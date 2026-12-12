@@ -1,0 +1,82 @@
+/* Shared branding and colors used in both themes. */
+:root {
+  --brand-orange: #fd9900;
+  --brand-charcoal: #2e2e2e;
+  --accent-hover: #ffaf32;
+  --on-accent: #241b10;
+  --selection-text: #1b1b1b;
+  --logo-default-frame: #656565;
+  --logo-petals: var(--brand-orange);
+
+  /* Project section */
+  --project-text: var(--text);
+  --project-muted: var(--muted);
+  --project-logo-frame: var(--hero-frame);
+  --project-logo-petals: var(--brand-orange);
+  --project-button-background: var(--accent);
+  --project-button-text: var(--on-accent);
+  --project-button-hover: var(--accent-hover);
+
+  --floating-shadow: #0002;
+}
+
+/* Dark theme (default). */
+:root {
+  color-scheme: dark;
+  --background: #1b1b1b;
+  --surface: #242424;
+  --text: #f0f0f0;
+  --muted: #ababab;
+  --accent: var(--brand-orange);
+  --accent-text: var(--brand-orange);
+  --line: #383838;
+  --section-background: #222222;
+  --project-background: #27231f;
+  --section-line: #333333;
+  --grid-line: #424242;
+  --nav-text: #c2c2c2;
+  --link-text: #d1d1d1;
+  --supporting-text: #aeaeae;
+  --brand-frame: #8a8a8a;
+  --hero-frame: #676767;
+  --icon-border: #765521;
+  --visual-background: #202020;
+  --visual-heading: #e0e0e0;
+  --diagram-background: #181818;
+  --diagram-border: #494949;
+  --diagram-window: #343434;
+  --diagram-window-border: #565656;
+  --diagram-focus: #80521d;
+  --diagram-focus-border: #e9a542;
+  --control-hover: #292929;
+}
+
+/* Light theme. Shared brand colors are inherited from above. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #faf8f4;
+  --surface: #ffffff;
+  --text: var(--brand-charcoal);
+  --muted: #65615b;
+  --accent-text: #935900;
+  --line: #ddd7ce;
+  --section-background: #f0ece6;
+  --project-background: #f2ebe2;
+  --section-line: #e0d9ce;
+  --grid-line: #d5cfc5;
+  --nav-text: #4e4a44;
+  --link-text: #3d3934;
+  --supporting-text: #67615a;
+  --brand-frame: var(--brand-charcoal);
+  --hero-frame: var(--brand-charcoal);
+  --icon-border: #d9b67e;
+  --visual-background: #fefdfa;
+  --visual-heading: #38342e;
+  --diagram-background: #eee9e1;
+  --diagram-border: #ccc3b6;
+  --diagram-window: #d9d2c7;
+  --diagram-window-border: #bcb2a4;
+  --diagram-focus: #f3cb8e;
+  --diagram-focus-border: #b67924;
+  --control-hover: #e9e3d9;
+}

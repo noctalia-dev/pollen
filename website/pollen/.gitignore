@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+.svelte-kit/
+build/
+
+# Generated direnv/devenv state and local overrides
+.direnv/
+.direnv.*
+.devenv*
+!.devenv.nix
+.envrc.local
+devenv.local.nix
+devenv.local.yaml
+
+# Local environment files
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store

@@ -1,0 +1,9 @@
+{
+  "tagName": "v0.1.0-alpha.1",
+  "name": "A first look at Pollen",
+  "publishedAt": "2026-12-06T09:00:00Z",
+  "htmlUrl": "https://github.com/noctalia-dev/pollen/releases",
+  "prerelease": true,
+  "sample": true,
+  "body": "# Pollen v0.1.0-alpha.1\n\nA first step toward a complete desktop, with the shell, compositor, files, and settings designed to work together.\n\n## Added\n\n- A desktop shell with panels, an application launcher, notifications, and quick settings.\n- Tiled, stacked, and scrolling window layouts, with independent workspaces for each display.\n- A file manager with tabs, split views, and file previews.\n- A settings application for displays, input devices, and appearance.\n\n## Appearance\n\n- A shared color palette across the desktop components.\n- Light and dark themes with configurable accent colors.\n- Panel layout and appearance options through Settings or TOML configuration files.\n\n## Fixes\n\n- Keep window focus consistent when moving between workspaces.\n- Preserve panel placement after reconnecting an external display.\n- Apply theme changes consistently to open settings windows.\n\n## Looking ahead\n\nThis is sample release content for the website. Version numbers, dates, and changes here are placeholders, not an available Pollen release."
+}
