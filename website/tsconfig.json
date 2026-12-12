@@ -1,0 +1,28 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "strict": true,
+    "moduleResolution": "bundler",
+    "rootDirs": [
+      ".",
+      ".svelte-kit/main/types",
+      ".svelte-kit/pollen/types"
+    ]
+  },
+  "include": [
+    "sites",
+    "tests",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "build",
+    "node_modules"
+  ]
+}
