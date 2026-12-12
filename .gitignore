@@ -1,0 +1,26 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# SvelteKit / Vite
+.svelte-kit/
+website/build/
+vite.config.*.timestamp-*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Environment and tooling
+.env
+.env.*
+!.env.example
+.direnv/
+.devenv/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
