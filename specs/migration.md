@@ -14,8 +14,8 @@ What each source project contributes to Pollen: kept, reworked or dropped.
 
 ## Shared library
 
+Taken from `noctalia-shell/lib`. The copies in `noctalia-greeter`, `luciole` and `xdg-desktop-portal-umbriel` are dropped.
+
 ## Decisions
 
-## Open questions
-
-- Have the `lib/` copies in the source projects diverged?
+- The shared library starts from `noctalia-shell/lib`. It is the source of truth; the other copies are not merged in.
