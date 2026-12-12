@@ -25,7 +25,9 @@ Each component keeps its own build so it can be built alone; a top-level build b
 
 ## Website
 
-One SvelteKit project in `website/`, with one directory per site under `website/sites/`. Each site is a separate static build deployed to its own host. Sites read colors and logos from `brand/` at build time. User docs will be another site rendering `docs/`.
+One SvelteKit project in `website/`, with one directory per site under `website/sites/`. Each site is a separate static build deployed to its own host. Sites read colors and logos from `brand/` at build time. The documentation site in `website/sites/docs/` renders Markdown from `docs/`.
+
+Blog and release feeds use `https://pollen.noctalia.dev` as their default public origin.
 
 ## Branches
 
@@ -39,10 +41,11 @@ Builds only the parts a change touches; the main branch builds everything.
 
 - One repository for everything Pollen ships. The shared library, the docs and every component exist once, and a change across components lands in one commit.
 - One website engine for every site, docs included, each site on its own host. One theme, one toolchain, and docs change in the same commit as the code they describe.
+- Each program has Release and Dev documentation, with Release selected by default. Readers can follow development without losing the instructions for the current release.
 - Wallpapers live in a separate `pollen-wallpapers` repository. Large binaries would stay in this repository's history forever.
 - Prototypes live on `proto/` branches until a spec covers them. The main branch only holds what the specs describe.
 
 ## Open questions
 
 - Domains: which host does the Pollen site use (`pollen.noctalia.dev` or `pollendesktop.com`), and which host serves the docs?
-- Docs versioning: does the docs site need a version per release?
+- Docs history: should older releases keep their own documentation?

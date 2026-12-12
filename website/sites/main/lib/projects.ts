@@ -1,10 +1,3 @@
-export const pollen = {
-  name: 'Pollen',
-  role: 'Desktop environment',
-  domain: 'pollen.noctalia.dev',
-  url: 'https://pollen.noctalia.dev'
-} as const;
-
 export const projects = [
   {
     id: 'shell',
@@ -34,5 +27,3 @@ export const projects = [
     logo: '/images/luciole.svg'
   }
 ] as const;
-
-export const githubUrl = 'https://github.com/noctalia-dev';

@@ -11,9 +11,12 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "SITE=main vite build && SITE=pollen vite build",
+    "build": "npm run build:main && npm run build:pollen && npm run build:docs",
+    "build:main": "SITE=main vite build",
+    "build:pollen": "SITE=pollen vite build",
+    "build:docs": "SITE=docs vite build",
     "preview": "vite preview",
-    "prepare": "SITE=main svelte-kit sync && SITE=pollen svelte-kit sync",
+    "prepare": "SITE=main svelte-kit sync && SITE=docs svelte-kit sync && SITE=pollen svelte-kit sync",
     "check": "npm run prepare && svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test --test-isolation=none tests/*.test.ts"
   },

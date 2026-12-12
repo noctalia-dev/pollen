@@ -2,7 +2,8 @@
   import IconArrowRight from '@tabler/icons-svelte-runes/icons/arrow-right';
   import IconArrowUpRight from '@tabler/icons-svelte-runes/icons/arrow-up-right';
   import IconBrandGithub from '@tabler/icons-svelte-runes/icons/brand-github';
-  import { pollen, projects, githubUrl } from '../lib/projects';
+  import { githubUrl, pollen } from '../../../shared/links';
+  import { projects } from '../lib/projects';
 </script>
 
 <svelte:head>

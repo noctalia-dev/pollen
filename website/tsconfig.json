@@ -12,11 +12,13 @@
     "moduleResolution": "bundler",
     "rootDirs": [
       ".",
+      ".svelte-kit/docs/types",
       ".svelte-kit/main/types",
       ".svelte-kit/pollen/types"
     ]
   },
   "include": [
+    "shared",
     "sites",
     "tests",
     "vite.config.ts"

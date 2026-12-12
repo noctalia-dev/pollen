@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pollen } from '../shared/links.ts';
 import { serializeRssFeed, type FeedItem } from '../sites/pollen/lib/rss.ts';
 import { renderMarkdown } from '../sites/pollen/lib/markdown.ts';
 
@@ -9,14 +10,14 @@ const item: FeedItem = {
 };
 
 function feed(items = [item]) {
-  return serializeRssFeed({ siteUrl: 'https://pollendesktop.com', title: 'Pollen blog', description: 'Notes & ideas.', path: '/blog', feedPath: '/blog/rss.xml', items });
+  return serializeRssFeed({ siteUrl: pollen.url, title: 'Pollen blog', description: 'Notes & ideas.', path: '/blog', feedPath: '/blog/rss.xml', items });
 }
 
 test('RSS contains absolute links, a self link, stable GUIDs, and reader-friendly dates', () => {
   const xml = feed();
-  assert.match(xml, /<link>https:\/\/pollendesktop.com\/blog<\/link>/);
-  assert.match(xml, /href="https:\/\/pollendesktop.com\/blog\/rss.xml" rel="self"/);
-  assert.match(xml, /<guid isPermaLink="true">https:\/\/pollendesktop.com\/blog\/hello-pollen<\/guid>/);
+  assert.ok(xml.includes('<link>https://pollen.noctalia.dev/blog</link>'));
+  assert.ok(xml.includes('href="https://pollen.noctalia.dev/blog/rss.xml" rel="self"'));
+  assert.ok(xml.includes('<guid isPermaLink="true">https://pollen.noctalia.dev/blog/hello-pollen</guid>'));
   assert.match(xml, /<pubDate>Sun, 06 Dec 2026 09:00:00 GMT<\/pubDate>/);
 });
 
@@ -35,7 +36,7 @@ test('combined feeds sort projects together by publication date and support empt
 });
 
 test('feed Markdown resolves relative article links and images against the public website', () => {
-  const html = renderMarkdown('[Releases](/releases)\n\n![Cover](/images/blog/cover.webp)', 'https://pollendesktop.com/blog/hello-pollen');
-  assert.match(html, /href="https:\/\/pollendesktop.com\/releases"/);
-  assert.match(html, /src="https:\/\/pollendesktop.com\/images\/blog\/cover.webp"/);
+  const html = renderMarkdown('[Releases](/releases)\n\n![Cover](/images/blog/cover.webp)', new URL(item.path, pollen.url).href);
+  assert.ok(html.includes('href="https://pollen.noctalia.dev/releases"'));
+  assert.ok(html.includes('src="https://pollen.noctalia.dev/images/blog/cover.webp"'));
 });

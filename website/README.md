@@ -1,22 +1,24 @@
 # Website
 
-One SvelteKit project that builds every site as a separate static build. Pick the site with `SITE`:
+One SvelteKit project builds three static sites.
 
-| Site | Source | Host |
+| Site | Source | Contents |
 | --- | --- | --- |
-| `main` | `sites/main/` | noctalia.dev: splash page linking to every project |
-| `pollen` | `sites/pollen/` | Pollen: landing page, blog, releases, RSS |
+| `main` | `sites/main/` | Project directory at noctalia.dev |
+| `pollen` | `sites/pollen/` | Pollen landing page, blog, releases and RSS |
+| `docs` | `sites/docs/` | User guides rendered from `../docs/` |
 
-Each site has its own `routes/`, `lib/`, `static/` and `app.html`. Colors, palettes and logos come from `../brand/` at build time; never copy them into a site.
+Each site owns its routes, components and static files. The main and docs sites share base styles and project links in `shared/`. Read brand assets directly from `../brand/` at build time.
 
 ## Development
 
-With Nix, devenv and direnv installed, run `direnv allow` (or `devenv shell`). Any Node.js 24 installation also works.
+Run `npm ci` in `website/` with Node.js 24. With Nix, enter the environment using `direnv allow` or `devenv shell`.
+
+Run `npm run dev` or `npm run preview` inside a site directory to select that site. From `website/`, the default is `pollen`. An explicit `SITE` takes precedence from any directory.
 
 ```sh
-npm ci
-SITE=pollen npm run dev
-SITE=main npm run dev
+SITE=docs npm run dev
+SITE=docs npm run preview   # after building
 ```
 
 ## Checks and build
@@ -25,14 +27,33 @@ SITE=main npm run dev
 npm run check
 npm test
 npm run build              # every site, into build/<site>/
-SITE=pollen npm run preview
+npm run build:docs         # one site, also available as build:main and build:pollen
 ```
 
 Deploy each `build/<site>/` to its host. No server runtime is needed.
 
+## Documentation
+
+Write Markdown in the repository's `docs/` directory. `README.md` is the index of its folder. For instance, `docs/luciole/getting-started.md` becomes `/luciole/getting-started/`. Start with a single `#` title. The first paragraph is the summary, and `##` and `###` headings populate the page outline. Link to other Markdown files and images with relative paths.
+
+Optional front matter groups and orders the navigation. The first page in each program is its entry point. Use `label` for a shorter sidebar title and an icon name from `sites/docs/lib/NavIcon.svelte`. On the home page a list of links with Markdown titles becomes a grid of guides.
+
+```yaml
+---
+program: Luciole
+section: Files and folders
+order: 4
+icon: folder
+---
+```
+
+Release uses the regular paths. Dev uses `/dev/` and inherits Release content. Add a file at the matching path under `docs/dev/` to override a guide or image, or use a new path for a Dev-only guide. Switching to Release from a Dev-only guide opens the first page of that program. Navigation, links and search follow the selected branch.
+
+The initial guides draw on `noctalia-dev/noctalia-docs/src/content/docs/{umbriel,luciole,noctalia}/` and the projects' `docs/user/` directories. The split-view screenshot comes from `noctalia-docs/src/assets/luciole/tabs-split-view.webp`. The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
+
 ## Main site
 
-Project destinations are configured in `sites/main/lib/projects.ts`.
+The Pollen and GitHub links live in `shared/links.ts`. Configure the project cards in `sites/main/lib/projects.ts`.
 
 To regenerate the splash artwork, install ImageMagick and DejaVu Sans and run `scripts/build-artwork.sh`. It uses `brand/logo/pollen-mark.svg` and the Drift wallpaper from a `pollen-wallpapers` checkout next to this repository; pass another wallpaper path as the first argument.
 
@@ -72,4 +93,4 @@ The filename becomes the URL: `a-new-post.md` is `/blog/a-new-post`. Posts are l
 - All releases: `/releases/rss.xml`
 - One project: `/releases/<project>/rss.xml`
 
-Set `SITE_URL` in the build environment to the public origin used in feeds. The default is `https://pollendesktop.com`.
+RSS links default to `https://pollen.noctalia.dev`. Set `SITE_URL` at build time to override the origin for all feeds.
