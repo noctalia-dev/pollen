@@ -28,5 +28,5 @@
 
 <style>
   button { display: inline-flex; gap: .4rem; align-items: center; padding: .35rem 0; color: var(--muted); font-size: .82rem; font-weight: 480; }
-  button:hover { color: var(--accent); }
+  button:hover { color: var(--accent-text); }
 </style>

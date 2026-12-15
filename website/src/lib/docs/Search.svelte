@@ -84,24 +84,24 @@
 </dialog>
 
 <style>
-  .trigger { display: flex; align-items: center; gap: .68rem; padding: 0 .7rem 0 .85rem; height: 2.65rem; color: var(--muted); font-size: .9rem; border: 1px solid var(--stroke); border-radius: .55rem; background: var(--surface); }
+  .trigger { display: flex; align-items: center; gap: .68rem; width: 24rem; padding: 0 .7rem 0 .85rem; height: 2.65rem; color: var(--muted); font-size: .875rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
   .trigger:hover { color: var(--text); border-color: var(--muted); }
-  kbd { font: inherit; font-size: .75rem; margin-left: auto; padding: .18rem .4rem; border: 1px solid var(--stroke); border-radius: .32rem; }
-  dialog { background: var(--background); color: var(--text); border: 1px solid var(--stroke); border-radius: .9rem; padding: 0; width: min(36rem, 94vw); max-height: 77dvh; margin: 12dvh auto auto; box-shadow: 0 1.5rem 5rem #0005; }
+  kbd { font: inherit; font-size: .75rem; white-space: nowrap; margin-left: auto; padding: .18rem .4rem; border: 1px solid var(--line); border-radius: .32rem; }
+  dialog { background: var(--background); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 0; width: min(36rem, 94vw); max-height: 77dvh; margin: 12dvh auto auto; box-shadow: 0 1.5rem 5rem #0005; }
   dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: #080706a8; backdrop-filter: blur(4px); }
-  .field { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line); color: var(--nav); }
+  .field { display: flex; align-items: center; gap: .75rem; padding: .65rem 1rem; border-bottom: 1px solid var(--line); color: var(--nav-text); }
   input { flex: 1; min-width: 0; padding: .65rem .25rem; background: transparent; color: var(--text); border: 0; font: inherit; }
   input::placeholder { color: var(--muted); }
   input:focus-visible { outline-offset: 0; border-radius: .3rem; }
   p { color: var(--muted); padding: 1rem 1.25rem .4rem; font-size: .85rem; }
   ul { overflow: auto; list-style: none; margin: 0; padding: .5rem; }
   a { display: flex; align-items: center; gap: .75rem; padding: .8rem; font-size: .925rem; border-radius: .45rem; outline-offset: -2px; }
-  a:hover, a:focus-visible { background: var(--selected); color: var(--accent); }
-  small { display: block; margin-top: .2rem; color: var(--nav); }
-  @media (max-width: 44rem) {
-    .trigger { width: 2.5rem; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--nav); }
+  a:hover, a:focus-visible { background: var(--selected); color: var(--accent-text); }
+  small { display: block; margin-top: .2rem; color: var(--nav-text); }
+  @media (max-width: 50rem) { kbd { display: none; } }
+  @media (max-width: 760px) {
+    .trigger { width: 2.5rem; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--nav-text); }
     .trigger span { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
-    kbd { display: none; }
   }
 </style>

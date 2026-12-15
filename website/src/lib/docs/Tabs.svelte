@@ -40,6 +40,6 @@
   .list { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--line); }
   button { padding: .5rem .8rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-size: .92rem; font-weight: 520; }
   button:hover { color: var(--text); }
-  button[aria-selected='true'] { color: var(--accent); border-bottom-color: var(--accent); }
+  button[aria-selected='true'] { color: var(--accent-text); border-bottom-color: var(--accent-text); }
   [role='tabpanel'] > :global(:first-child) { margin-top: 1rem; }
 </style>

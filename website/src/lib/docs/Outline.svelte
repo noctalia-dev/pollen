@@ -63,9 +63,9 @@
 </nav>
 
 <style>
-  nav { border-left: 1px solid var(--stroke); }
+  nav { border-left: 1px solid var(--line); }
   a { display: block; position: relative; margin-left: -1px; border-left: 2px solid transparent; padding: .44rem 0 .44rem 1rem; color: var(--muted); line-height: 1.5; font-size: .875rem; overflow-wrap: anywhere; }
   a:hover { color: var(--text); }
   a.sub { padding-left: 1.8rem; }
-  a[aria-current] { color: var(--accent); border-color: currentColor; font-weight: 500; }
+  a[aria-current] { color: var(--accent-text); border-color: currentColor; font-weight: 500; }
 </style>

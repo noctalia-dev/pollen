@@ -1,13 +1,19 @@
 <script lang="ts">
   import '#lib/docs/docs.css';
-  import { palette } from '#lib/brand.js';
-  import Header from '#lib/docs/Header.svelte';
+  import SiteHeader from '#lib/SiteHeader.svelte';
+  import Search from '#lib/docs/Search.svelte';
 
   let { data, children } = $props();
 </script>
 
-<div class="docs" style:--orange={palette.dark.primary} style:--ochre={palette.light.primary}>
+<div class="docs">
   <a class="skip-link" href="#main">Skip to content</a>
-  <Header home={data.home} />
+  <div class="docs-header">
+    <div class="frame">
+      <SiteHeader docsHome={data.home}>
+        <Search url="{data.home}search.json" />
+      </SiteHeader>
+    </div>
+  </div>
   {@render children()}
 </div>

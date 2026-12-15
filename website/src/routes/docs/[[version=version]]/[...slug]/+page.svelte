@@ -73,7 +73,7 @@
     </div>
 
     <article>
-      <h1>{article.title}{#if home}<span aria-hidden="true">.</span>{/if}</h1>
+      <h1>{article.title}</h1>
       {#if article.lead}<div class="lead" class:unreleased={article.leadUnreleased}>{@html article.lead}</div>{/if}
       {#if home}
         <div class="cover" aria-hidden="true">
