@@ -84,6 +84,26 @@ test('local images, code fences and repeated heading anchors render independentl
   assert.deepEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l', unreleased: false });
 });
 
+test('tabs hold code blocks and resolved links, and reject outline headings', () => {
+  const page = (body: string) => `---\nsection: Start\n---\n# Install\n\nPick yours.\n\n${body}`;
+  const tabs = '::: tabs\n== Tumbleweed\n```sh\nzypper in umbriel\n```\n== Leap 16.1\nSee [home](README.md).\n\n#### Repository\n\nAdd it first.\n:::\n\nAfter the tabs.';
+  const { articles } = buildDocs({ 'README.md': home, 'install.md': page(tabs) });
+  const [block, after] = articles.get('install')!.article.blocks;
+  assert.equal(block.type, 'tabs');
+  if (block.type !== 'tabs') return;
+  assert.deepEqual(block.tabs.map(tab => tab.label), ['Tumbleweed', 'Leap 16.1']);
+  assert.deepEqual(block.tabs[0].blocks, [{ type: 'code', language: 'sh', text: 'zypper in umbriel', unreleased: false }]);
+  assert.match(JSON.stringify(block.tabs[1].blocks), /href=\\"\/\\".*<h4 id=\\"repository\\">/);
+  assert.match(JSON.stringify(after), /After the tabs/);
+  assert.deepEqual(articles.get('install')!.article.headings, []);
+
+  const build = (body: string) => buildDocs({ 'README.md': home, 'install.md': page(body) });
+  assert.throws(() => build('::: tabs\n== A\nText'), /install.md: close the tabs/);
+  assert.throws(() => build('::: tabs\nText\n== A\nMore\n:::'), /install.md: start each tab/);
+  assert.throws(() => build('::: tabs\n== A\n## Heading\n:::'), /install.md: use #### or smaller/);
+  assert.throws(() => build('::: tabs\n== A\n[Bad](missing.md)\n:::'), /missing.md/);
+});
+
 test('search finds headings, page names and body text across programs', () => {
   const { search } = buildDocs(sources);
   assert.equal(searchDocs(search, 'LUCIOLE ctrl')[0].href, '/luciole/files/#open-a-tab');

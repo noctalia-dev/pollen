@@ -1,6 +1,6 @@
 import { posix as path } from 'node:path';
 import matter from 'gray-matter';
-import { Marked, type Token, type Tokens } from 'marked';
+import { Marked, type Token, type TokenizerExtension, type Tokens } from 'marked';
 
 export interface PageLink {
   href: string;
@@ -36,10 +36,35 @@ export interface SearchEntry {
   text: string;
 }
 
-type Block =
+export type Block =
   | { type: 'html'; html: string; unreleased: boolean }
   | { type: 'code'; language: string; text: string; unreleased: boolean }
+  | { type: 'tabs'; tabs: { label: string; blocks: Block[] }[]; unreleased: boolean }
   | { type: 'guides'; links: (PageLink & { description: string })[] };
+
+interface TabsToken {
+  type: 'tabs';
+  raw: string;
+  tabs: { label: string; tokens: Token[] }[];
+}
+
+// ::: tabs, then one `== Label` line per tab, then ::: on its own line.
+const tabs: TokenizerExtension = {
+  name: 'tabs',
+  level: 'block',
+  start: src => src.match(/^::: *tabs *$/m)?.index,
+  tokenizer(src) {
+    const match = /^::: *tabs *\n([\s\S]*?)\n:::[ \t]*(?:\n+|$)/.exec(src);
+    if (!match) return;
+    const [before, ...parts] = match[1].split(/^== +(.+?) *$/m);
+    if (before.trim() || !parts.length) throw new Error('start each tab with a "== Label" line');
+    const token: TabsToken = { type: 'tabs', raw: match[0], tabs: [] };
+    for (let i = 0; i < parts.length; i += 2) {
+      token.tabs.push({ label: parts[i], tokens: this.lexer.blockTokens(parts[i + 1].trim(), []) });
+    }
+    return token;
+  }
+};
 
 // docs/README.md lists the released versions the site links to, newest first. Older snapshots are pruned by removing them.
 function readVersions(source: string | undefined): string[] {
@@ -95,7 +120,13 @@ function readPage(file: string, source: string, prefix: string, programs: Progra
   // Track each block's source lines so blocks changed since the latest release can be marked.
   const unreleased = new WeakSet<Token>();
   let line = source.slice(0, source.length - content.length).split('\n').length;
-  const tokens = new Marked().lexer(content).filter(token => {
+  let tokens: Token[];
+  try {
+    tokens = new Marked({ extensions: [tabs] }).lexer(content);
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+  tokens = tokens.filter(token => {
     const last = line + token.raw.trimEnd().split('\n').length - 1;
     if (changed instanceof Set && [...changed].some(n => n >= line && n <= last)) unreleased.add(token);
     line += token.raw.split('\n').length - 1;
@@ -107,6 +138,12 @@ function readPage(file: string, source: string, prefix: string, programs: Progra
   if (hasTitle) tokens.shift();
   if (!title || typeof title !== 'string') throw new Error(`${file}: start the page with a # heading`);
   if (tokens.some(t => t.type === 'heading' && t.depth === 1)) throw new Error(`${file}: use one # heading`);
+  if (tokens.some(t => t.type === 'paragraph' && /^::: *tabs/.test(t.raw))) throw new Error(`${file}: close the tabs with ::: on its own line`);
+  // The outline links to headings, and a heading in a hidden tab cannot be scrolled to.
+  const tabGroups = tokens.filter(t => t.type === 'tabs') as unknown as TabsToken[];
+  if (tabGroups.some(group => group.tabs.some(tab => tab.tokens.some(t => t.type === 'heading' && t.depth <= 3)))) {
+    throw new Error(`${file}: use #### or smaller headings inside tabs`);
+  }
   const link: PageLink = {
     href: slug ? `${prefix}/${slug}/` : `${prefix}/`,
     label: data.label ?? title,
@@ -142,7 +179,8 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   });
 
   // Relative links name source files, so a missing target fails the build; the site gets the page URL.
-  markdown.walkTokens(tokens, token => {
+  markdown.walkTokens(tokens, function resolveLinks(token) {
+    if (token.type === 'tabs') for (const tab of (token as TabsToken).tabs) markdown.walkTokens(tab.tokens, resolveLinks);
     if (token.type !== 'link' && token.type !== 'image') return;
     if (/^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(token.href)) return;
     const [target, fragment] = token.href.split('#');
@@ -152,11 +190,26 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
     token.href = fragment ? `${url}#${fragment}` : url;
   });
 
-  function appendHtml(token: Token) {
+  function appendHtml(out: Block[], token: Token, isUnreleased: boolean) {
     const html = markdown.parser([token]);
-    const last = blocks.at(-1);
-    if (last?.type === 'html' && last.unreleased === unreleased.has(token)) last.html += html;
-    else blocks.push({ type: 'html', html, unreleased: unreleased.has(token) });
+    const last = out.at(-1);
+    if (last?.type === 'html' && last.unreleased === isUnreleased) last.html += html;
+    else out.push({ type: 'html', html, unreleased: isUnreleased });
+  }
+
+  function appendBlock(out: Block[], token: Token, isUnreleased: boolean) {
+    if (token.type === 'code') {
+      out.push({ type: 'code', language: token.lang ?? '', text: token.text, unreleased: isUnreleased });
+    } else if (token.type === 'tabs') {
+      const tabs = (token as TabsToken).tabs.map(({ label, tokens }) => {
+        const blocks: Block[] = [];
+        for (const inner of tokens) if (inner.type !== 'space') appendBlock(blocks, inner, false);
+        return { label, blocks };
+      });
+      out.push({ type: 'tabs', tabs, unreleased: isUnreleased });
+    } else {
+      appendHtml(out, token, isUnreleased);
+    }
   }
 
   const intro = tokens[0]?.type === 'paragraph' ? tokens.shift() as Tokens.Paragraph : null;
@@ -166,15 +219,13 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   search[0].text += ' ' + description;
 
   for (const token of tokens) {
-    if (token.type === 'code') {
-      blocks.push({ type: 'code', language: token.lang ?? '', text: token.text, unreleased: unreleased.has(token) });
-    } else if (file === 'README.md' && token.type === 'list' && !token.ordered) {
+    if (file === 'README.md' && token.type === 'list' && !token.ordered) {
       // A list of titled page links on the home page doubles as a guide grid.
       const links = guideLinks(token.items, pages);
       if (links.length) blocks.push({ type: 'guides', links });
-      else appendHtml(token);
+      else appendHtml(blocks, token, unreleased.has(token));
     } else {
-      appendHtml(token);
+      appendBlock(blocks, token, unreleased.has(token));
     }
     if (token.type === 'heading' && token.depth <= 3) {
       const heading = headings.at(-1)!;

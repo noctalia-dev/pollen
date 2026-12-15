@@ -11,6 +11,8 @@
   import Sidebar from '#lib/docs/Sidebar.svelte';
   import Outline from '#lib/docs/Outline.svelte';
   import CopyButton from '#lib/docs/CopyButton.svelte';
+  import Tabs from '#lib/docs/Tabs.svelte';
+  import type { Block } from '#lib/docs/content.ts';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -79,30 +81,35 @@
         </div>
       {/if}
 
-      {#each article.blocks as block}
-        {#if block.type === 'html'}
-          <div class="prose" class:unreleased={block.unreleased}>{@html block.html}</div>
-        {:else if block.type === 'code'}
-          <div class="code" class:unreleased={block.unreleased}>
-            <div class="toolbar">
-              <span>{block.language || 'Code'}</span>
-              <CopyButton code={block.text} />
+      {#snippet content(blocks: Block[])}
+        {#each blocks as block}
+          {#if block.type === 'html'}
+            <div class="prose" class:unreleased={block.unreleased}>{@html block.html}</div>
+          {:else if block.type === 'code'}
+            <div class="code" class:unreleased={block.unreleased}>
+              <div class="toolbar">
+                <span>{block.language || 'Code'}</span>
+                <CopyButton code={block.text} />
+              </div>
+              <pre><code>{block.text}</code></pre>
             </div>
-            <pre><code>{block.text}</code></pre>
-          </div>
-        {:else}
-          <div class="guides">
-            {#each block.links as link}
-              <a href={link.href}>
-                <span class="guide-icon"><NavIcon name={link.icon} size={22} /></span>
-                <strong>{link.label}</strong>
-                <IconArrowRight size={18} stroke={1.7} aria-hidden="true" />
-                <span class="description">{link.description}</span>
-              </a>
-            {/each}
-          </div>
-        {/if}
-      {/each}
+          {:else if block.type === 'tabs'}
+            <div class:unreleased={block.unreleased}><Tabs tabs={block.tabs} {content} /></div>
+          {:else}
+            <div class="guides">
+              {#each block.links as link}
+                <a href={link.href}>
+                  <span class="guide-icon"><NavIcon name={link.icon} size={22} /></span>
+                  <strong>{link.label}</strong>
+                  <IconArrowRight size={18} stroke={1.7} aria-hidden="true" />
+                  <span class="description">{link.description}</span>
+                </a>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+      {/snippet}
+      {@render content(article.blocks)}
     </article>
 
     {#if previous || next}

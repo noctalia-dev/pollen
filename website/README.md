@@ -42,6 +42,21 @@ icon: folder
 ---
 ```
 
+Tabs show alternatives, such as the commands for each distribution, without making the page longer:
+
+````md
+::: tabs
+== Tumbleweed
+```sh
+sudo zypper install umbriel
+```
+== Leap 16.1
+Add the Noctalia repository first.
+:::
+````
+
+Choosing a tab switches every tab with that label on the page, and the choice is remembered. Headings inside tabs are `####` or smaller, since the page outline cannot point into a hidden tab.
+
 The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name, icon and sections in sidebar order. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On the home page a list of links with Markdown titles becomes a grid of guides.
 
 ### Versions
