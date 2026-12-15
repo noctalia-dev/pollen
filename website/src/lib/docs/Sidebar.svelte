@@ -78,21 +78,21 @@
 <style>
   .navigation { display: grid; gap: 1.4rem; }
   details + details { margin-top: 1.25rem; }
-  summary, a { display: flex; align-items: center; gap: .7rem; border-radius: .5rem; }
+  summary, a { display: flex; align-items: center; gap: .7rem; border-radius: var(--radius-control); }
   summary { padding: .45rem .7rem; margin-bottom: .35rem; font-weight: 600; font-size: .89rem; letter-spacing: -.015em; }
   summary :global(svg:last-child) { margin-left: auto; color: var(--muted); }
   summary:hover :global(svg:last-child) { color: var(--text); }
   details:not([open]):not(.picker) summary :global(svg:last-child) { transform: rotate(-90deg); }
-  a { color: var(--nav); font-size: .905rem; line-height: 1.45; letter-spacing: -.01em; min-height: 2.45rem; margin-block: .12rem; padding: .5rem .72rem; }
+  a { color: var(--nav-text); font-size: .905rem; line-height: 1.45; letter-spacing: -.01em; min-height: 2.45rem; margin-block: .12rem; padding: .5rem .72rem; }
   a :global(svg) { color: var(--muted); }
   a :global(svg:last-child:not(:first-child)) { margin-left: auto; }
-  a:hover, .picker summary:hover { background: var(--hover); color: var(--text); }
-  a[aria-current] { color: var(--accent); background: var(--selected); font-weight: 560; }
+  a:hover, .picker summary:hover { background: var(--control-hover); color: var(--text); }
+  a[aria-current] { color: var(--accent-text); background: var(--selected); font-weight: 560; }
   a[aria-current] :global(svg) { color: inherit; }
-  .picker { margin-bottom: -.75rem; background: var(--surface); border-radius: .55rem; border: 1px solid var(--stroke); }
+  .picker { margin-bottom: -.75rem; background: var(--surface); border-radius: var(--radius-control); border: 1px solid var(--line); }
   .picker summary { padding: .68rem .75rem; font-size: .97rem; margin: 0; }
   .picker[open] summary :global(svg:last-child) { transform: rotate(180deg); }
   .picker nav { border-top: 1px solid var(--line); padding: .2rem; }
   .picker a, .programs a { min-height: 2.8rem; }
-  .next { margin-left: auto; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; color: var(--accent); background: var(--selected); }
+  .next { margin-left: auto; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; color: var(--accent-text); background: var(--selected); }
 </style>

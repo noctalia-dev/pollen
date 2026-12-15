@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import PollenLogo from './PollenLogo.svelte';
   import Icon from './Icon.svelte';
+  import { githubUrl } from './links';
 
+  let { docsHome, children }: { docsHome?: string; children?: Snippet } = $props();
   let lightTheme = $state(false);
   const onReleases = $derived(page.url.pathname.startsWith('/releases'));
   const onBlog = $derived(page.url.pathname.startsWith('/blog'));
@@ -30,17 +32,18 @@
   });
 </script>
 
-<header class="site-header container" id="top">
+<header class="site-header container" class:with-search={!!children} id="top">
   <a class="wordmark" href="/#top" aria-label="Pollen home">
     <span class="brand-symbol"><PollenLogo /></span><span>pollen</span>
   </a>
+  {@render children?.()}
   <nav aria-label="Main navigation">
     <a class="desktop-link" href="/#desktop">Desktop</a>
     <a class="customization-link" href="/#customization">Customization</a>
     <a class="releases-link" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
-    <a href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
-    <a href="/docs/">Docs</a>
-    <a href="https://github.com/noctalia-dev" target="_blank" rel="noreferrer" class="nav-github" aria-label="GitHub"><Icon name="github" size={19} /><span>GitHub</span></a>
+    <a class="blog-link" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
+    <a href={docsHome ?? '/docs/'} aria-current={docsHome ? 'page' : undefined}>Docs</a>
+    <a href={docsHome ? `${githubUrl}/pollen` : githubUrl} target="_blank" rel="noreferrer" class="nav-github" aria-label="GitHub"><Icon name="github" size={19} /><span>GitHub</span></a>
     <button class="theme-toggle" type="button" aria-label="Light mode" aria-pressed={lightTheme} title="Toggle light and dark mode" onclick={toggleTheme}>
       <span class="sun-icon"><Icon name="sun" size={21} /></span>
       <span class="moon-icon"><Icon name="moon" size={21} /></span>
@@ -50,6 +53,8 @@
 
 <style>
   .site-header { display: flex; align-items: center; justify-content: space-between; gap: 2rem; height: 5.5rem; }
+  .site-header.with-search { height: var(--header); }
+  .with-search .wordmark, .with-search nav { flex-shrink: 0; }
   .wordmark { display: flex; align-items: center; gap: .55rem; font-size: 1.85rem; font-weight: 600; letter-spacing: -.065em; }
   .brand-symbol { width: 2.65rem; --logo-frame: var(--brand-frame); }
   nav { display: flex; gap: 2.15rem; align-items: center; }
@@ -62,8 +67,17 @@
   :global(html[data-theme='light']) .moon-icon { display: block; }
   :global(html[data-theme='light']) .sun-icon { display: none; }
 
+  @media (max-width: 76rem) {
+    .with-search .customization-link, .with-search .desktop-link { display: none; }
+  }
+  @media (max-width: 60rem) {
+    .with-search { gap: 1rem; }
+    .with-search nav { gap: 1.2rem; }
+    .with-search .nav-github span { display: none; }
+  }
   @media (max-width: 760px) {
     .site-header { height: 4.8rem; gap: 1rem; }
+    .with-search .wordmark { margin-right: auto; }
     nav { gap: 1.2rem; }
     .customization-link { display: none; }
     .nav-github { padding-left: 1rem; }
@@ -73,8 +87,12 @@
     .wordmark { font-size: 1.5rem; }
     .brand-symbol { width: 2.1rem; }
     nav { gap: .8rem; }
-    .desktop-link, .nav-github { display: none; }
+    .desktop-link, .nav-github, .with-search .releases-link { display: none; }
+    .with-search nav { gap: .8rem; }
     .nav-github { border: 0; padding: 0; }
     .theme-toggle { width: 2.4rem; height: 2.4rem; }
+  }
+  @media (max-width: 23rem) {
+    .with-search .blog-link { display: none; }
   }
 </style>

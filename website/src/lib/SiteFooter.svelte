@@ -10,6 +10,7 @@
     <a href="/#customization">Customization</a>
     <a href="/releases">Releases</a>
     <a href="/blog">Blog</a>
+    <a href="/rss.xml" data-sveltekit-reload>RSS feed</a>
     <a href="/docs/">Docs</a>
     <a href={logoUrl} download="pollen-logo.svg">Brand assets</a>
     <a href="https://github.com/noctalia-dev" target="_blank" rel="noreferrer">GitHub</a>
