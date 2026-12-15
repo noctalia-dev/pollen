@@ -1,25 +1,74 @@
 ---
-section: Files and folders
-order: 3
-icon: eye
+section: Browsing
+order: 6
 ---
 
-# File previews
+# Preview and Properties
 
-Inspect a selection in Luciole without launching another application. Use the side panel to keep details visible or open a larger preview for one item.
+See what a file contains and inspect its details without opening it.
 
-## Show the side panel
+## Use the side preview
 
-Select a file and press `F8` to toggle the preview panel. Drag the divider to adjust its width. Luciole remembers the width and temporarily hides the panel when the window is too small.
+The side preview is on by default. `F8` toggles it, and **Settings → Appearance → Show Preview** controls it too. Drag its divider to change the saved width. Small windows collapse it temporarily when there is no room.
 
-Select a folder to see its size and item count. Large folders may take a moment to finish counting.
+![The side preview of an image with its details](assets/preview-side.webp)
 
-## Step through pictures
+It shows essential facts such as size, dimensions, format and duration when available. Selecting a folder shows its calculated size and how many files and folders it holds. Large folders may take a moment or report a partial result.
 
-Press Space on a single image. Use the left and right arrow keys to step through adjacent files. In grid view, the up and down arrows move by a whole row. Press Space or Escape to close the preview.
+## Open a quick preview
 
-A video preview shows a still frame. PDF previews show the first page when a suitable viewer helper is available.
+Select one item and press `Space`. Press `Space` or `Escape` to close it.
 
-## Inspect properties
+In the quick preview, `Left` and `Right` step one item. `Up` and `Down` step one list item or one grid row.
 
-Press `Alt+Return` for more details, such as image dimensions or the destination of a symbolic link. Properties stays open when you change windows, so you can compare it with another file. Press Escape to close it.
+For text files, use **Expand text preview** in the header to give the text more room. Use the same button to collapse it.
+
+Images, video stills or embedded video covers, the first PDF page and embedded audio artwork depend on available decoders and helpers. Video previews are still images, not playback. See [optional features](installation.md#optional-features).
+
+## Use custom thumbnailers
+
+Luciole reads the same `.thumbnailer` entries as GNOME Files. Put a user entry in `$XDG_DATA_HOME/thumbnailers` (normally `~/.local/share/thumbnailers`) or install a system entry in a `thumbnailers` directory on `$XDG_DATA_DIRS`. Register the file's MIME type with your system and restart Luciole after adding or changing an entry.
+
+Luciole reuses valid shared thumbnails first, then tries its built-in providers and any matching installed helper. Installed helpers need Bubblewrap and must write a PNG. Inside the sandbox they can read the source file and runtime files and write to a private output directory. If you change the command and want to regenerate a thumbnail Luciole already made, use **Settings → Thumbnails → Clear Cache**.
+
+## Preview text and desktop entries
+
+Readable local UTF-8 text formats, including YAML and desktop-entry contents, have text previews. With `bat` on `PATH`, recognized languages use the active Luciole palette in both previews. Desktop entries also show their localized application or link name and description in the preview and in Properties.
+
+Drag over text to select it in either preview. Press `Ctrl+A` with the text focused to select the whole excerpt and `Ctrl+C` to copy the selection.
+
+## Check file types
+
+Luciole uses the system MIME database, and inspects content when the name is not enough. A text `.bash_history` can show as **Plain text document** with MIME `text/plain`; an unrecognized binary stays a generic file. The list, preview and Properties show the same type.
+
+## Open Properties
+
+Press `Alt+Return`, or hold `Alt` while clicking an item (single-click with single-click opening, double-click with double-click opening). `Alt`-click works in List, Grid and Columns; `Alt`-drag still offers the transfer action menu.
+
+Properties shows the facts the system can read. Images can include pixel dimensions, videos codecs and duration, and PDFs page information. A mounted drive's Properties shows its file system type and live free space. The dialog stays open when you switch windows; close it with its buttons or `Escape`.
+
+## Count a folder's contents
+
+For a folder, Properties starts a separate recursive count and size calculation. Its **Stop** button cancels it, and detailed notes appear when parts could not be read.
+
+Totals stay inside the starting filesystem: a folder mounted inside the tree counts as one folder and is not entered unless you selected it too. Totals are unavailable for network locations and Trash.
+
+## Inspect a symbolic link
+
+For a symbolic link, Properties and the side preview show **Link Target** as stored in the link and **Resolved Target** as the final absolute path. A missing, inaccessible or looping target shows **Target Status** instead.
+
+The other facts and permission controls describe the link itself, and a folder link's target contents are not counted. Opening a valid link follows its target. An unavailable target reports an error and keeps the current folder open.
+
+## Change permissions and ownership
+
+Properties edits permissions and ownership on local files. With several items selected, changes apply to all of them. Recursive changes are explicit: selecting a folder never changes its contents by itself.
+
+Enable **Include Folder Contents**, choose separate file and folder changes, then click **Apply** to start a recursive job. **Details…** shows the per-item results in the same-sized dialog, with a scrolling list above the summary and buttons. **Back** returns to the editor; **Copy Report** copies the results.
+
+**Advanced Permissions** opens the POSIX ACL editor on supported local filesystems. Luciole reports changes the system refuses or does not support instead of claiming success.
+
+> Recursive permission changes skip mounted network shares inside the folder.
+
+## Change a folder's icon
+
+Local folders have a **Change Icon…** button in the Properties header. See [custom folder icons](views.md#show-custom-folder-icons).
