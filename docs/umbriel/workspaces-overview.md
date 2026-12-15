@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Window management
-order: 50
+order: 3
 icon: grid
 ---
 

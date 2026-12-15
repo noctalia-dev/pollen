@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Configuration
-order: 70
+order: 1
 icon: settings
 ---
 

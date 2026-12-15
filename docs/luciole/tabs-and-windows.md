@@ -1,7 +1,6 @@
 ---
-program: Luciole
 section: Files and folders
-order: 5
+order: 2
 icon: columns
 ---
 

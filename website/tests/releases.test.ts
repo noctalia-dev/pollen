@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   decodeReleaseSnapshot, descriptiveReleaseName, fetchReleasePages, formatReleaseDate,
   prepareReleases, releaseHref, summarizeRelease, type GithubRelease
-} from '../sites/pollen/lib/releases.ts';
-import { renderMarkdown } from '../sites/pollen/lib/markdown.ts';
+} from '#lib/releases.ts';
+import { renderMarkdown } from '#lib/markdown.ts';
 
 const release: GithubRelease = {
   tagName: 'v0.1.0', name: 'First release', publishedAt: '2026-12-01T22:30:00Z',
@@ -60,8 +60,8 @@ test('keeps content headings that are not version headings', () => {
 });
 
 test('release rows omit titles that repeat the version while keeping descriptive names', () => {
-  assert.equal(descriptiveReleaseName('v5.6.0', 'v5.6.0', 'Noctalia'), '');
-  assert.equal(descriptiveReleaseName('Noctalia 5.6.0', 'v5.6.0', 'Noctalia'), '');
+  assert.equal(descriptiveReleaseName('v1.0.0', 'v1.0.0', 'Umbriel'), '');
+  assert.equal(descriptiveReleaseName('Umbriel 1.0.0', 'v1.0.0', 'Umbriel'), '');
   assert.equal(descriptiveReleaseName('A first look at Pollen', 'v0.1.0-alpha.1', 'Pollen'), 'A first look at Pollen');
 });
 
@@ -74,17 +74,14 @@ test('summaries and links display cleanly and dates stay in UTC', () => {
   assert.equal(summarizeRelease('A **desktop** with [shared settings](https://example.com).\n\n## Added'), 'A desktop with shared settings.');
   assert.equal(formatReleaseDate('2026-12-01T23:30:00-03:00'), 'December 2, 2026');
   assert.equal(releaseHref('v0.1.0+preview/test'), '/releases/pollen/v0.1.0%2Bpreview%2Ftest');
-  assert.equal(releaseHref('v5.6.0', 'noctalia'), '/releases/noctalia/v5.6.0');
+  assert.equal(releaseHref('v1.0.0', 'umbriel'), '/releases/umbriel/v1.0.0');
 });
 
-test('fetches the selected project and keeps Noctalia legacy releases out of its archive', async () => {
+test('fetches the selected project and strips its version heading', async () => {
   let requested = '';
   await fetchReleasePages(async url => { requested = url; return Response.json([]); }, 'luciole');
   assert.match(requested, /repos\/noctalia-dev\/luciole\/releases/);
-  assert.deepEqual(prepareReleases([
-    { ...release, tagName: 'v4.7.0' }, { ...release, tagName: 'v5.0.0' }
-  ], 'noctalia').map(item => item.tagName), ['v5.0.0']);
-  assert.equal(prepareReleases([{ ...release, body: '# Luciole v1.0.0\n\nFiles.' }], 'luciole')[0].body, 'Files.');
+  assert.equal(prepareReleases([{ ...release, body: '# Luciole v1.0.0\n\nFiles.' }])[0].body, 'Files.');
 });
 
 test('release Markdown renders formatting while neutralizing executable content', () => {

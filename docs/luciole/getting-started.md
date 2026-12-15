@@ -1,13 +1,12 @@
 ---
-program: Luciole
 section: Files and folders
-order: 4
+order: 1
 icon: folder
 ---
 
 # Browsing files
 
-Luciole is Pollen’s file manager. Open it from the [app launcher](../shell/launcher.md) to start in your home folder, or give it a folder path in a terminal.
+Luciole is Pollen’s file manager. Open it from the [app launcher](../desktop/launcher.md) to start in your home folder, or give it a folder path in a terminal.
 
 ```sh
 luciole ~/Pictures

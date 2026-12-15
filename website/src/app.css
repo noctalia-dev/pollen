@@ -1,0 +1,34 @@
+/* Base styles for every page. Section styles live in lib/site.css and lib/docs/docs.css, scoped to their layout's wrapper. */
+@import './colors.css';
+
+:root {
+  font-family: 'Inter Variable', Inter, sans-serif;
+  color: var(--text);
+  background: var(--background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --page-width: 72rem;
+  --radius-panel: .65rem;
+  --radius-control: .4rem;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+button { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+h1, h2, h3, p { margin: 0; }
+::selection { color: var(--selection-text); background: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.skip-link { position: fixed; top: 0.75rem; left: 0.75rem; z-index: 20; padding: 0.8rem 1rem; background: var(--accent); color: var(--selection-text); transform: translateY(-180%); }
+.skip-link:focus { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

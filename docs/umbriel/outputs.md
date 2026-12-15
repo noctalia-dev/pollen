@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Configuration
-order: 80
+order: 2
 icon: monitor
 ---
 

@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Configuration
-order: 90
+order: 3
 icon: mouse
 ---
 

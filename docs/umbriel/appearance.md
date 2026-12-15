@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Configuration
-order: 100
+order: 4
 icon: palette
 ---
 

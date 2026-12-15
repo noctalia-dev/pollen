@@ -1,7 +1,6 @@
 ---
-program: Luciole
 section: Files and folders
-order: 6
+order: 3
 icon: eye
 ---
 

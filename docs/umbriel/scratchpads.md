@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Window management
-order: 60
+order: 5
 icon: window
 ---
 

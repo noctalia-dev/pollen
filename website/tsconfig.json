@@ -9,17 +9,10 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
-    "moduleResolution": "bundler",
-    "rootDirs": [
-      ".",
-      ".svelte-kit/docs/types",
-      ".svelte-kit/main/types",
-      ".svelte-kit/pollen/types"
-    ]
+    "moduleResolution": "bundler"
   },
   "include": [
-    "shared",
-    "sites",
+    "src",
     "tests",
     "vite.config.ts"
   ],

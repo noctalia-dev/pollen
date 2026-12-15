@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Getting started
-order: 20
+order: 2
 icon: keyboard
 ---
 

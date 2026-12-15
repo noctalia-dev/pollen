@@ -1,0 +1,231 @@
+import { posix as path } from 'node:path';
+import matter from 'gray-matter';
+import { Marked, type Token, type Tokens } from 'marked';
+
+export interface PageLink {
+  href: string;
+  label: string;
+  program: string;
+  programIcon: string;
+  section: string;
+  icon: string;
+  unreleased: boolean;
+}
+
+// Lines changed since the latest release, by path inside docs/: a set of 1-based line numbers, or 'page' for a new file.
+export type Unreleased = Map<string, Set<number> | 'page'>;
+
+interface Program {
+  folder: string;
+  name: string;
+  icon: string;
+  sections: string[];
+}
+
+export interface Heading {
+  id: string;
+  title: string;
+  depth: number;
+}
+
+export interface SearchEntry {
+  href: string;
+  program: string;
+  page: string;
+  heading: string;
+  text: string;
+}
+
+type Block =
+  | { type: 'html'; html: string; unreleased: boolean }
+  | { type: 'code'; language: string; text: string; unreleased: boolean }
+  | { type: 'guides'; links: (PageLink & { description: string })[] };
+
+// docs/README.md lists the released versions the site links to, newest first. Older snapshots are pruned by removing them.
+function readVersions(source: string | undefined): string[] {
+  const versions = source === undefined ? [] : matter(source).data.versions ?? [];
+  if (!Array.isArray(versions) || versions.some(version => typeof version !== 'string')) {
+    throw new Error('README.md: versions must be a list of quoted version strings');
+  }
+  return versions;
+}
+
+// docs/README.md lists every program once: its folder, sidebar name, icon and section order. The home program is first.
+function readPrograms(source: string | undefined): Program[] {
+  const programs = source === undefined ? undefined : matter(source).data.programs;
+  if (!Array.isArray(programs) || programs[0]?.folder !== '.') {
+    throw new Error('README.md: list the programs in its front matter, starting with folder "."');
+  }
+  for (const program of programs) {
+    const { folder, name, icon, sections } = program ?? {};
+    if (typeof folder !== 'string' || typeof name !== 'string' || typeof icon !== 'string' || !Array.isArray(sections)) {
+      throw new Error(`README.md: program ${JSON.stringify(program)} needs folder, name, icon and sections`);
+    }
+  }
+  return programs;
+}
+
+// Reads `git diff -U0 <tag> -- docs` output into the lines each docs file gained since that tag.
+export function unreleasedLines(diff: string): Unreleased {
+  const changes: Unreleased = new Map();
+  let created = false;
+  let file: string | undefined;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('--- ')) created = line === '--- /dev/null';
+    else if (line.startsWith('+++ ')) {
+      file = line.startsWith('+++ b/docs/') ? line.slice('+++ b/docs/'.length) : undefined;
+      if (file) changes.set(file, created ? 'page' : new Set());
+    } else if (file && line.startsWith('@@ ')) {
+      const lines = changes.get(file);
+      const [, start, count = '1'] = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/) ?? [];
+      if (lines instanceof Set) for (let n = 0; n < Number(count); n++) lines.add(Number(start) + n);
+    }
+  }
+  return changes;
+}
+
+function readPage(file: string, source: string, prefix: string, programs: Program[], changed: Set<number> | 'page' | undefined) {
+  const { data, content } = matter(source);
+  const folder = file.includes('/') ? file.slice(0, file.indexOf('/')) : '.';
+  const program = programs.find(program => program.folder === folder);
+  if (!program) throw new Error(`${file}: add a program for folder "${folder}" to README.md`);
+  const section = program.sections.indexOf(data.section);
+  if (section < 0) throw new Error(`${file}: section "${data.section}" is not listed for ${program.name} in README.md`);
+  const slug = file.replace(/(^|\/)README\.md$/, '').replace(/\.md$/, '');
+  // Track each block's source lines so blocks changed since the latest release can be marked.
+  const unreleased = new WeakSet<Token>();
+  let line = source.slice(0, source.length - content.length).split('\n').length;
+  const tokens = new Marked().lexer(content).filter(token => {
+    const last = line + token.raw.trimEnd().split('\n').length - 1;
+    if (changed instanceof Set && [...changed].some(n => n >= line && n <= last)) unreleased.add(token);
+    line += token.raw.split('\n').length - 1;
+    return token.type !== 'space';
+  });
+  const first = tokens[0];
+  const hasTitle = first?.type === 'heading' && first.depth === 1;
+  const title = hasTitle ? first.text : data.title;
+  if (hasTitle) tokens.shift();
+  if (!title || typeof title !== 'string') throw new Error(`${file}: start the page with a # heading`);
+  if (tokens.some(t => t.type === 'heading' && t.depth === 1)) throw new Error(`${file}: use one # heading`);
+  const link: PageLink = {
+    href: slug ? `${prefix}/${slug}/` : `${prefix}/`,
+    label: data.label ?? title,
+    program: program.name,
+    programIcon: program.icon,
+    section: data.section,
+    icon: data.icon ?? 'book',
+    unreleased: changed === 'page'
+  };
+  const rank = [programs.indexOf(program), section, data.order ?? Infinity];
+  return { file, slug, title, tokens, unreleased, link, rank };
+}
+
+function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLink>, images: Record<string, string>) {
+  const { file, tokens, unreleased, link, title } = page;
+  const headings: Heading[] = [];
+  const ids = new Set<string>();
+  const blocks: Block[] = [];
+  const search: SearchEntry[] = [{ href: link.href, program: link.program, page: link.label, heading: '', text: title }];
+  const markdown = new Marked({
+    renderer: {
+      html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+      heading({ text, tokens, depth }) {
+        const name = text.replace(/[`*_]/g, '');
+        const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+        let id = base;
+        for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+        ids.add(id);
+        if (depth <= 3) headings.push({ id, title: name, depth });
+        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
+      }
+    }
+  });
+
+  // Relative links name source files, so a missing target fails the build; the site gets the page URL.
+  markdown.walkTokens(tokens, token => {
+    if (token.type !== 'link' && token.type !== 'image') return;
+    if (/^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(token.href)) return;
+    const [target, fragment] = token.href.split('#');
+    const resolved = path.join(path.dirname(file), target);
+    const url = token.type === 'image' ? images[resolved] : pages.get(resolved)?.href;
+    if (!url) throw new Error(`${file}: unknown ${token.type} target ${token.href}`);
+    token.href = fragment ? `${url}#${fragment}` : url;
+  });
+
+  function appendHtml(token: Token) {
+    const html = markdown.parser([token]);
+    const last = blocks.at(-1);
+    if (last?.type === 'html' && last.unreleased === unreleased.has(token)) last.html += html;
+    else blocks.push({ type: 'html', html, unreleased: unreleased.has(token) });
+  }
+
+  const intro = tokens[0]?.type === 'paragraph' ? tokens.shift() as Tokens.Paragraph : null;
+  const description = intro?.text ?? title;
+  const lead = intro ? markdown.parser([intro]) : '';
+  const leadUnreleased = intro ? unreleased.has(intro) : false;
+  search[0].text += ' ' + description;
+
+  for (const token of tokens) {
+    if (token.type === 'code') {
+      blocks.push({ type: 'code', language: token.lang ?? '', text: token.text, unreleased: unreleased.has(token) });
+    } else if (file === 'README.md' && token.type === 'list' && !token.ordered) {
+      // A list of titled page links on the home page doubles as a guide grid.
+      const links = guideLinks(token.items, pages);
+      if (links.length) blocks.push({ type: 'guides', links });
+      else appendHtml(token);
+    } else {
+      appendHtml(token);
+    }
+    if (token.type === 'heading' && token.depth <= 3) {
+      const heading = headings.at(-1)!;
+      search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
+    } else {
+      search.at(-1)!.text += ' ' + token.raw.trim();
+    }
+  }
+  return { title, description, file, link, lead, leadUnreleased, headings, blocks, search };
+}
+
+function guideLinks(items: Tokens.ListItem[], pages: Map<string, PageLink>) {
+  const links = [];
+  for (const item of items) {
+    const first = item.tokens[0];
+    const inline = first.type === 'text' ? first.tokens : undefined;
+    const link = inline?.[0];
+    if (item.tokens.length !== 1 || inline?.length !== 1 || link?.type !== 'link' || !link.title) return [];
+    const page = Array.from(pages.values()).find(page => page.href === link.href);
+    if (!page) return [];
+    links.push({ ...page, label: link.text, description: link.title });
+  }
+  return links;
+}
+
+export function buildDocs(sources: Record<string, string>, images: Record<string, string> = {}, options: {
+  base?: string;
+  icons?: Iterable<string>;
+  unreleased?: Unreleased;
+} = {}) {
+  const { base = '', unreleased = new Map() } = options;
+  const icons = options.icons && new Set(options.icons);
+  const programs = readPrograms(sources['README.md']);
+  const pages = Object.entries(sources).map(([file, source]) => readPage(file, source, base, programs, unreleased.get(file)))
+    .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2] || a.file.localeCompare(b.file));
+  const links = new Map(pages.map(page => [page.file, page.link]));
+  if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate documentation URL');
+  if (icons) {
+    for (const { name, icon } of programs) if (!icons.has(icon)) throw new Error(`README.md: unknown icon "${icon}" for ${name}`);
+    for (const { file, link } of pages) if (!icons.has(link.icon)) throw new Error(`${file}: unknown icon "${link.icon}"`);
+  }
+  const byProgram = Map.groupBy(links.values(), link => link.program);
+  const navigation = new Map([...byProgram].map(([program, links]) => [
+    program, [...Map.groupBy(links, link => link.section).values()].flat()
+  ]));
+  const entryPages = [...navigation.values()].map(links => links[0]);
+  const search: SearchEntry[] = [];
+  const articles = new Map(pages.map(page => {
+    const { search: entries, ...article } = renderPage(page, links, images);
+    search.push(...entries);
+    return [page.slug, { article, navigation: navigation.get(article.link.program)!, programs: entryPages }];
+  }));
+  return { articles, search, versions: readVersions(sources['README.md']) };
+}

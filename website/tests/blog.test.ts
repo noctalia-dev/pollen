@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseBlogPost, publishedPosts } from '../sites/pollen/lib/blog-content.ts';
+import { parseBlogPost, publishedPosts } from '#lib/blog-content.ts';
 
 function post(date: string, extra = '') {
   return `---\ntitle: "A post"\ndate: "${date}"\nexcerpt: "A short introduction."\ncategory: "Design"\n${extra}\n---\n\n## Content\n\nA post body.`;

@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Getting started
-order: 10
+order: 1
 icon: rocket
 ---
 

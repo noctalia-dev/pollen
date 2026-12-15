@@ -1,67 +1,108 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildDocs } from '../sites/docs/lib/content.ts';
-import { searchDocs } from '../sites/docs/lib/search.ts';
+import { buildDocs, unreleasedLines } from '#lib/docs/content.ts';
+import { searchDocs } from '#lib/docs/search.ts';
+
+const home = `---
+section: Start
+programs:
+  - { folder: ., name: Pollen, icon: home, sections: [Start] }
+  - { folder: umbriel, name: Umbriel, icon: layers, sections: [Basics, Input] }
+  - { folder: luciole, name: Luciole, icon: folder, sections: [Files] }
+---
+# Home`;
 
 const sources = {
-  'README.md': '# Home\n\nWelcome.\n\n- [Layouts](umbriel/layout.md "Compare layouts")',
-  'umbriel/layout.md': '---\nprogram: Umbriel\norder: 1\n---\n# Layouts\n\nSee [keys](input/keys.md#bind).',
-  'umbriel/input/keys.md': '---\nprogram: Umbriel\norder: 2\n---\n# Keys\n\n## Bind\n\nUse Super.',
-  'dev/umbriel/input/keys.md': '---\nprogram: Umbriel\norder: 2\n---\n# Keys\n\n## Bind\n\nUse Alt.',
-  'dev/umbriel/tabs.md': '---\nprogram: Umbriel\norder: 3\n---\n# Tabs',
-  'luciole/files.md': '---\nprogram: Luciole\n---\n# Files\n\n## Open a tab\n\nPress Ctrl+T.'
+  'README.md': `${home}\n\nWelcome.\n\n- [Layouts](umbriel/layout.md "Compare layouts")`,
+  'umbriel/layout.md': '---\nsection: Basics\n---\n# Layouts\n\nSee [keys](input/keys.md#bind).',
+  'umbriel/input/keys.md': '---\nsection: Input\norder: 1\n---\n# Keys\n\n## Bind\n\nUse Super.',
+  'luciole/files.md': '---\nsection: Files\nicon: folder\n---\n# Files\n\n## Open a tab\n\nPress Ctrl+T.'
 };
 
 test('page order, project links and guide cards come from Markdown', () => {
   const { articles } = buildDocs(sources);
   const home = articles.get('')!;
   assert.equal(home.article.link.href, '/');
-  assert.equal(home.devHref, '/dev/');
   assert.deepEqual(home.article.blocks, [{ type: 'guides', links: [
     { ...articles.get('umbriel/layout')!.article.link, description: 'Compare layouts' }
   ] }]);
-  assert.deepEqual(home.programs.map(page => page.program).sort(), ['Luciole', 'Pollen', 'Umbriel']);
+  assert.deepEqual(home.programs.map(page => [page.program, page.programIcon]),
+    [['Pollen', 'home'], ['Umbriel', 'layers'], ['Luciole', 'folder']]);
   const layout = articles.get('umbriel/layout')!;
   assert.deepEqual(layout.navigation.map(page => page.label), ['Layouts', 'Keys']);
   assert.match(layout.article.lead, /href="\/umbriel\/input\/keys\/#bind"/);
 });
 
-test('Dev inherits pages, resolves links inside the branch and keeps overrides out of Release', () => {
-  const { articles } = buildDocs(sources);
-  const dev = articles.get('dev/umbriel/layout')!;
-  assert.equal(dev.releaseHref, '/umbriel/layout/');
-  assert.match(dev.article.lead, /href="\/dev\/umbriel\/input\/keys\/#bind"/);
-  assert.deepEqual(dev.navigation.map(page => page.label), ['Layouts', 'Keys', 'Tabs']);
-  assert.match(JSON.stringify(articles.get('dev/umbriel/input/keys')!.article.blocks), /Use Alt/);
-  assert.match(JSON.stringify(articles.get('umbriel/input/keys')!.article.blocks), /Use Super/);
-  assert.equal(articles.has('umbriel/tabs'), false);
-  assert.equal(articles.get('dev/umbriel/tabs')!.releaseHref, '/umbriel/layout/');
+test('blocks changed since the latest release are marked, new pages get a badge', () => {
+  const unreleased = unreleasedLines([
+    'diff --git a/docs/umbriel/input/keys.md b/docs/umbriel/input/keys.md',
+    '--- a/docs/umbriel/input/keys.md',
+    '+++ b/docs/umbriel/input/keys.md',
+    '@@ -9 +9 @@',
+    '-Use Alt.',
+    '+Use Super.',
+    'diff --git a/docs/luciole/files.md b/docs/luciole/files.md',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/docs/luciole/files.md',
+    '@@ -0,0 +1,3 @@'
+  ].join('\n'));
+  assert.deepEqual(unreleased, new Map<string, Set<number> | 'page'>([['umbriel/input/keys.md', new Set([9])], ['luciole/files.md', 'page']]));
+  const { articles } = buildDocs(sources, {}, { unreleased });
+  const keys = articles.get('umbriel/input/keys')!;
+  assert.deepEqual(keys.article.blocks.map(block => block.type === 'html' && [block.html, block.unreleased]),
+    [['<h2 id="bind">Bind</h2>', false], ['<p>Use Super.</p>\n', true]]);
+  assert.equal(keys.article.link.unreleased, false);
+  assert.equal(articles.get('luciole/files')!.article.link.unreleased, true);
+});
+
+test('a release snapshot serves every link under its base path', () => {
+  const { articles, versions } = buildDocs({ ...sources, 'README.md': sources['README.md'].replace('section: Start', 'section: Start\nversions: ["0.3", "0.2"]') }, {}, { base: '/0.3' });
+  assert.deepEqual(versions, ['0.3', '0.2']);
+  assert.equal(articles.get('')!.article.link.href, '/0.3/');
+  assert.match(articles.get('umbriel/layout')!.article.lead, /href="\/0.3\/umbriel\/input\/keys\/#bind"/);
+});
+
+test('section order comes from README.md, page order applies inside a section', () => {
+  const { articles } = buildDocs({
+    'README.md': home,
+    'umbriel/b.md': '---\nsection: Input\norder: 1\n---\n# B',
+    'umbriel/a.md': '---\nsection: Basics\norder: 9\n---\n# A',
+    'umbriel/c.md': '---\nsection: Basics\norder: 2\n---\n# C'
+  });
+  assert.deepEqual(articles.get('umbriel/a')!.navigation.map(page => page.label), ['C', 'A', 'B']);
 });
 
 test('local images, code fences and repeated heading anchors render independently', () => {
   const { articles } = buildDocs({
-    'guide/README.md': '# Files\n\nA tour.\n\n## View\n\n![Pane](pane.webp)\n\n## View\n\n```sh\nls -l\n```'
-  }, { 'guide/pane.webp': '/images/pane.webp', 'dev/guide/pane.webp': '/images/new.webp' });
-  const guide = articles.get('guide')!.article;
+    'README.md': home,
+    'umbriel/README.md': '---\nsection: Basics\n---\n# Files\n\nA tour.\n\n## View\n\n![Pane](pane.webp)\n\n## View\n\n```sh\nls -l\n```'
+  }, { 'umbriel/pane.webp': '/images/pane.webp' });
+  const guide = articles.get('umbriel')!.article;
   assert.deepEqual(guide.headings.map(h => h.id), ['view', 'view-2']);
   assert.match(JSON.stringify(guide.blocks), /images\/pane.webp/);
-  assert.match(JSON.stringify(articles.get('dev/guide')!.article.blocks), /images\/new.webp/);
-  assert.deepEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l' });
+  assert.deepEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l', unreleased: false });
 });
 
 test('search finds headings, page names and body text across programs', () => {
   const { search } = buildDocs(sources);
-  const release = search.filter(entry => !entry.href.startsWith('/dev/'));
-  assert.equal(searchDocs(release, 'LUCIOLE ctrl')[0].href, '/luciole/files/#open-a-tab');
-  assert.equal(searchDocs(release, 'umbriel keys')[0].href, '/umbriel/input/keys/');
-  assert.equal(searchDocs(release, 'no match').length, 0);
-  assert.equal(searchDocs(release, '').length, 4);
+  assert.equal(searchDocs(search, 'LUCIOLE ctrl')[0].href, '/luciole/files/#open-a-tab');
+  assert.equal(searchDocs(search, 'umbriel keys')[0].href, '/umbriel/input/keys/');
+  assert.equal(searchDocs(search, 'no match').length, 0);
+  assert.equal(searchDocs(search, '').length, 4);
 });
 
 test('invalid input fails with a useful message and raw HTML is escaped', () => {
-  assert.throws(() => buildDocs({ 'intro.md': 'No title' }), /intro.md/);
-  assert.throws(() => buildDocs({ 'intro.md': '# Intro\n\n[Bad](missing.md)' }), /missing.md/);
-  assert.throws(() => buildDocs({ 'intro.md': '# A', 'intro/README.md': '# B' }), /Duplicate/);
-  const { articles } = buildDocs({ 'intro.md': '# Intro\n\n<p>Text</p>' });
+  const page = (body: string) => `---\nsection: Start\n---\n${body}`;
+  const build = (files: Record<string, string>, icons?: string[]) => buildDocs({ 'README.md': home, ...files }, {}, { icons });
+  assert.throws(() => build({ 'intro.md': page('No title') }), /intro.md/);
+  assert.throws(() => build({ 'intro.md': page('# Intro\n\n[Bad](missing.md)') }), /missing.md/);
+  assert.throws(() => build({ 'umbriel/a.md': '---\nsection: Basics\n---\n# A', 'umbriel/a/README.md': '---\nsection: Basics\n---\n# B' }), /Duplicate/);
+  assert.throws(() => buildDocs({ 'intro.md': page('# Intro') }), /README.md: list the programs/);
+  assert.throws(() => build({ 'greeter/login.md': page('# Login') }), /greeter\/login.md: add a program for folder "greeter"/);
+  assert.throws(() => build({ 'umbriel/a.md': page('# A') }), /umbriel\/a.md: section "Start" is not listed for Umbriel/);
+  assert.throws(() => build({ 'intro.md': '---\nsection: Start\nicon: nope\n---\n# Intro' }, ['home', 'layers', 'folder', 'book']),
+    /intro.md: unknown icon "nope"/);
+  const { articles } = build({ 'intro.md': page('# Intro\n\n<p>Text</p>') });
   assert.match(JSON.stringify(articles.get('intro')!.article.blocks), /&lt;p&gt;/);
 });

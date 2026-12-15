@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Window management
-order: 40
+order: 2
 icon: stack
 ---
 

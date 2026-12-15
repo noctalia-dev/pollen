@@ -1,24 +1,21 @@
 # Website
 
-One SvelteKit project builds three static sites.
+One SvelteKit app builds pollendesktop.com as a static site.
 
-| Site | Source | Contents |
+| Section | Routes | Code and styles |
 | --- | --- | --- |
-| `main` | `sites/main/` | Project directory at noctalia.dev |
-| `pollen` | `sites/pollen/` | Pollen landing page, blog, releases and RSS |
-| `docs` | `sites/docs/` | User guides rendered from `../docs/` |
+| Site: home, blog, releases and RSS | `src/routes/(site)/` | `src/lib/`, `src/lib/site.css` |
+| Docs: user guides rendered from `../docs/` | `src/routes/docs/` | `src/lib/docs/` |
 
-Each site owns its routes, components and static files. The main and docs sites share base styles and project links in `shared/`. Read brand assets directly from `../brand/` at build time.
+`src/app.css` holds the base styles and colors for every page. Each section's own stylesheet is scoped to its layout's wrapper class (`.site` or `.docs`), so navigating between sections never mixes their styles. Import library code with `#lib/…`. Brand assets come from `../brand/` through `src/lib/brand.ts`.
 
 ## Development
 
 Run `npm ci` in `website/` with Node.js 24. With Nix, enter the environment using `direnv allow` or `devenv shell`.
 
-Run `npm run dev` or `npm run preview` inside a site directory to select that site. From `website/`, the default is `pollen`. An explicit `SITE` takes precedence from any directory.
-
 ```sh
-SITE=docs npm run dev
-SITE=docs npm run preview   # after building
+npm run dev
+npm run preview   # after building
 ```
 
 ## Checks and build
@@ -26,52 +23,52 @@ SITE=docs npm run preview   # after building
 ```sh
 npm run check
 npm test
-npm run build              # every site, into build/<site>/
-npm run build:docs         # one site, also available as build:main and build:pollen
+npm run build     # into build/
 ```
 
-Deploy each `build/<site>/` to its host. No server runtime is needed.
+Deploy `build/` to pollendesktop.com, then add the docs release snapshots (see [Versions](#versions)). No server runtime is needed.
 
 ## Documentation
 
-Write Markdown in the repository's `docs/` directory. `README.md` is the index of its folder. For instance, `docs/luciole/getting-started.md` becomes `/luciole/getting-started/`. Start with a single `#` title. The first paragraph is the summary, and `##` and `###` headings populate the page outline. Link to other Markdown files and images with relative paths.
+Write Markdown in the repository's `docs/` directory, for this site only; how GitHub renders it does not matter. `README.md` is the index of its folder. For instance, `docs/luciole/getting-started.md` becomes `/docs/luciole/getting-started/`. Start with a single `#` title. The first paragraph is the summary, and `##` and `###` headings populate the page outline. Link to other Markdown files and images with relative paths; a broken link fails the build.
 
-Optional front matter groups and orders the navigation. The first page in each program is its entry point. Use `label` for a shorter sidebar title and an icon name from `sites/docs/lib/NavIcon.svelte`. On the home page a list of links with Markdown titles becomes a grid of guides.
+The sidebar is built from front matter, so adding a page never means editing the site. Each page names its `section` and may set `order` (its position inside the section), `label` (a shorter sidebar title) and `icon`:
 
 ```yaml
 ---
-program: Luciole
 section: Files and folders
-order: 4
+order: 2
 icon: folder
 ---
 ```
 
-Release uses the regular paths. Dev uses `/dev/` and inherits Release content. Add a file at the matching path under `docs/dev/` to override a guide or image, or use a new path for a Dev-only guide. Switching to Release from a Dev-only guide opens the first page of that program. Navigation, links and search follow the selected branch.
+The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name, icon and sections in sidebar order. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On the home page a list of links with Markdown titles becomes a grid of guides.
+
+### Versions
+
+The site documents `main`. Document a change on `main` in the same commit as the code; there is no separate copy for unreleased work. The build compares `docs/` with the newest release tag and marks every block changed since then as coming in the next release, and new pages get a Next badge in the sidebar. The markers go away once a release tag includes the change. The comparison needs the full history and tags, so CI clones with `fetch-depth: 0`.
+
+Each release also keeps a frozen copy of its docs, served under `/docs/<version>/` and never rebuilt. At release time, build the tag with `DOCS_VERSION=<version>` and archive `build/docs/<version>/` together with `build/_app/immutable/`; its pages load their scripts and styles from there. At deploy time, unpack each listed version's archive into `build/`. Immutable files are named by content hash, so archives never overwrite each other or the current build. The `versions` list in `docs/README.md` front matter, newest first, decides which ones the version menu shows; remove an entry to prune it. With the list empty the menu is hidden.
 
 The initial guides draw on `noctalia-dev/noctalia-docs/src/content/docs/{umbriel,luciole,noctalia}/` and the projects' `docs/user/` directories. The split-view screenshot comes from `noctalia-docs/src/assets/luciole/tabs-split-view.webp`. The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
 
-## Main site
-
-The Pollen and GitHub links live in `shared/links.ts`. Configure the project cards in `sites/main/lib/projects.ts`.
-
-To regenerate the splash artwork, install ImageMagick and DejaVu Sans and run `scripts/build-artwork.sh`. It uses `brand/logo/pollen-mark.svg` and the Drift wallpaper from a `pollen-wallpapers` checkout next to this repository; pass another wallpaper path as the first argument.
-
 ## Pollen site
+
+The Pollen and GitHub links live in `src/lib/links.ts`.
 
 ### Colors
 
-Site colors are in `sites/pollen/colors.css`. The palette dots and Base16/Base24 downloads under Customization come from `brand/colors/`.
+Site colors are in `src/colors.css`. The palette dots and Base16/Base24 downloads under Customization come from `brand/colors/`.
 
 ### Releases
 
-The release index is at `/releases`, with project archives at `/releases/[project]` and notes at `/releases/[project]/[tag]`. Projects are defined in `RELEASE_PROJECTS` in `sites/pollen/lib/releases.ts`.
+The release index is at `/releases`, with project archives at `/releases/[project]` and notes at `/releases/[project]/[tag]`. Projects are defined in `RELEASE_PROJECTS` in `src/lib/releases.ts`.
 
-GitHub releases are fetched during development and builds. Successful fetches refresh `sites/pollen/lib/data/releases-[project]-cache.json`; keep these in version control so builds work when GitHub is unavailable. An optional `GITHUB_TOKEN` raises the API rate limit and stays server-side. When no Pollen release exists, the page shows the labeled example in `sites/pollen/lib/data/sample-release.json`.
+GitHub releases are fetched during development and builds. Successful fetches refresh `src/lib/data/releases-[project]-cache.json`; keep these in version control so builds work when GitHub is unavailable. An optional `GITHUB_TOKEN` raises the API rate limit and stays server-side. When no Pollen release exists, the page shows the labeled example in `src/lib/data/sample-release.json`.
 
 ### Blog
 
-Posts are Markdown files in `sites/pollen/content/blog/`:
+Posts are Markdown files in `src/content/blog/`:
 
 ```yaml
 ---
@@ -85,7 +82,7 @@ sample: false
 ---
 ```
 
-The filename becomes the URL: `a-new-post.md` is `/blog/a-new-post`. Posts are listed newest first; `draft: true` hides a post. Covers support `brand` and `layouts`. For a custom cover, put the image in `sites/pollen/static/images/blog/` and set `image` and `imageAlt`; HTTPS URLs also work. Landscape images around 1200 by 800 pixels work well.
+The filename becomes the URL: `a-new-post.md` is `/blog/a-new-post`. Posts are listed newest first; `draft: true` hides a post. Covers support `brand` and `layouts`. For a custom cover, put the image in `static/images/blog/` and set `image` and `imageAlt`; HTTPS URLs also work. Landscape images around 1200 by 800 pixels work well.
 
 ### RSS
 
@@ -93,4 +90,4 @@ The filename becomes the URL: `a-new-post.md` is `/blog/a-new-post`. Posts are l
 - All releases: `/releases/rss.xml`
 - One project: `/releases/<project>/rss.xml`
 
-RSS links default to `https://pollen.noctalia.dev`. Set `SITE_URL` at build time to override the origin for all feeds.
+RSS links default to `https://pollendesktop.com`. Set `SITE_URL` at build time to override the origin for all feeds.

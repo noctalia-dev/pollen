@@ -1,7 +1,6 @@
 ---
-program: Umbriel
 section: Window management
-order: 30
+order: 1
 icon: layout
 ---
 
