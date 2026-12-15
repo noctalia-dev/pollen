@@ -101,6 +101,10 @@ The filename becomes the URL: `a-new-post.md` is `/blog/a-new-post`. Posts are l
 
 ### RSS
 
+Subscribe to [Pollen's RSS feed](https://pollendesktop.com/rss.xml) for the latest 50 blog posts and releases across all projects, newest first.
+
+Separate feeds are also available.
+
 - Blog: `/blog/rss.xml`
 - All releases: `/releases/rss.xml`
 - One project: `/releases/<project>/rss.xml`
