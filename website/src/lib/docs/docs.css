@@ -50,9 +50,6 @@
   --top: 2.25rem;
   --sticky: calc(var(--header) + 1px);
 
-  button, summary { cursor: pointer; font: inherit; color: inherit; background: none; border: 0; padding: 0; }
-  summary { list-style: none; }
-  summary::-webkit-details-marker { display: none; }
   svg { flex-shrink: 0; }
   :focus-visible { outline-offset: 3px; }
   .skip-link { border-radius: .35rem; background: var(--orange); color: #21190d; font-weight: 600; }
