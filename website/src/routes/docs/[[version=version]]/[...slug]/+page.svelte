@@ -4,6 +4,7 @@
   import IconArrowLeft from '@tabler/icons-svelte-runes/icons/arrow-left';
   import IconChevronRight from '@tabler/icons-svelte-runes/icons/chevron-right';
   import IconHome from '@tabler/icons-svelte-runes/icons/home';
+  import IconLink from '@tabler/icons-svelte-runes/icons/link';
   import IconList from '@tabler/icons-svelte-runes/icons/list';
   import IconMenu from '@tabler/icons-svelte-runes/icons/menu-2';
   import { markUrl as mark } from '#lib/brand.js';
@@ -83,7 +84,16 @@
 
       {#snippet content(blocks: Block[])}
         {#each blocks as block}
-          {#if block.type === 'html'}
+          {#if block.type === 'heading'}
+            <div class="prose" class:unreleased={block.unreleased}>
+              <div class="section-heading">
+                {@html block.html}
+                <a class="permalink" href="#{block.heading.id}" aria-label="Link to {block.heading.title}">
+                  <IconLink size={20} stroke={1.8} aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          {:else if block.type === 'html'}
             <div class="prose" class:unreleased={block.unreleased}>{@html block.html}</div>
           {:else if block.type === 'code'}
             <div class="code" class:unreleased={block.unreleased}>

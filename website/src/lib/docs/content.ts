@@ -38,6 +38,7 @@ export interface SearchEntry {
 
 export type Block =
   | { type: 'html'; html: string; unreleased: boolean }
+  | { type: 'heading'; heading: Heading; html: string; unreleased: boolean }
   | { type: 'code'; language: string; text: string; unreleased: boolean }
   | { type: 'tabs'; tabs: { label: string; blocks: Block[] }[]; unreleased: boolean }
   | { type: 'guides'; links: (PageLink & { description: string })[] };
@@ -172,7 +173,7 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
         let id = base;
         for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
         ids.add(id);
-        if (depth <= 3) headings.push({ id, title: name, depth });
+        headings.push({ id, title: name, depth });
         return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
       }
     }
@@ -219,7 +220,15 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   search[0].text += ' ' + description;
 
   for (const token of tokens) {
-    if (file === 'README.md' && token.type === 'list' && !token.ordered) {
+    if (token.type === 'heading') {
+      const html = markdown.parser([token]);
+      const heading = headings.at(-1)!;
+      blocks.push({ type: 'heading', heading, html, unreleased: unreleased.has(token) });
+      if (heading.depth <= 3) {
+        search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
+        continue;
+      }
+    } else if (file === 'README.md' && token.type === 'list' && !token.ordered) {
       // A list of titled page links on the home page doubles as a guide grid.
       const links = guideLinks(token.items, pages);
       if (links.length) blocks.push({ type: 'guides', links });
@@ -227,14 +236,9 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
     } else {
       appendBlock(blocks, token, unreleased.has(token));
     }
-    if (token.type === 'heading' && token.depth <= 3) {
-      const heading = headings.at(-1)!;
-      search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
-    } else {
-      search.at(-1)!.text += ' ' + token.raw.trim();
-    }
+    search.at(-1)!.text += ' ' + token.raw.trim();
   }
-  return { title, description, file, link, lead, leadUnreleased, headings, blocks, search };
+  return { title, description, file, link, lead, leadUnreleased, headings: headings.filter(h => h.depth <= 3), blocks, search };
 }
 
 function guideLinks(items: Tokens.ListItem[], pages: Map<string, PageLink>) {

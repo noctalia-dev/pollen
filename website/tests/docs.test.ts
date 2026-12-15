@@ -50,7 +50,7 @@ test('blocks changed since the latest release are marked, new pages get a badge'
   assert.deepEqual(unreleased, new Map<string, Set<number> | 'page'>([['umbriel/input/keys.md', new Set([9])], ['luciole/files.md', 'page']]));
   const { articles } = buildDocs(sources, {}, { unreleased });
   const keys = articles.get('umbriel/input/keys')!;
-  assert.deepEqual(keys.article.blocks.map(block => block.type === 'html' && [block.html, block.unreleased]),
+  assert.deepEqual(keys.article.blocks.map(block => 'html' in block && [block.html, block.unreleased]),
     [['<h2 id="bind">Bind</h2>', false], ['<p>Use Super.</p>\n', true]]);
   assert.equal(keys.article.link.unreleased, false);
   assert.equal(articles.get('luciole/files')!.article.link.unreleased, true);
@@ -82,6 +82,20 @@ test('local images, code fences and repeated heading anchors render independentl
   assert.deepEqual(guide.headings.map(h => h.id), ['view', 'view-2']);
   assert.match(JSON.stringify(guide.blocks), /images\/pane.webp/);
   assert.deepEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l', unreleased: false });
+});
+
+test('section links share IDs with formatted headings, the outline and versioned search results', () => {
+  const { articles, search } = buildDocs({
+    'README.md': home,
+    'guide.md': '---\nsection: Start\n---\n# Guide\n\n## Open `Files`\n\n### Open Files\n\n#### More options'
+  }, {}, { base: '/docs/0.3' });
+  const { article } = articles.get('guide')!;
+  const sections = article.blocks.filter(block => block.type === 'heading');
+  assert.deepEqual(sections.map(block => block.heading.id), ['open-files', 'open-files-2', 'more-options']);
+  assert.equal(sections[0].html, '<h2 id="open-files">Open <code>Files</code></h2>');
+  assert.deepEqual(article.headings, sections.slice(0, 2).map(block => block.heading));
+  assert.deepEqual(search.filter(entry => entry.heading).map(entry => entry.href),
+    ['/docs/0.3/guide/#open-files', '/docs/0.3/guide/#open-files-2']);
 });
 
 test('tabs hold code blocks and resolved links, and reject outline headings', () => {
