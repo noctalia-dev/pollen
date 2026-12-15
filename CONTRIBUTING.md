@@ -1,0 +1,61 @@
+# Contributing
+
+Read [SCOPE.md](SCOPE.md) for what Pollen takes on and [ARCHITECTURE.md](ARCHITECTURE.md) for how its parts fit together. The repository layout is in the [README](README.md).
+
+## Build
+
+Each component keeps its own build so it can be built alone; a top-level build builds everything.
+
+## Website
+
+One SvelteKit app in `website/` builds pollendesktop.com: the home page, blog and releases, and the docs under `/docs/`, rendered from `docs/`. It reads colors and logos from `brand/` at build time.
+
+Blog and release feeds use `https://pollendesktop.com` as their default public origin.
+
+## Branches and commits
+
+Branches are named `<type>/<short-name>`, lowercase with hyphens. Types follow the commit types (`feat`, `fix`, `refactor`, `docs`, `chore`, `ci`), plus `proto/` for prototypes. Readiness is shown with draft pull requests, not branch names.
+
+Commits follow Conventional Commits: `type(scope): summary`.
+
+## CI
+
+Builds only the parts a change touches; the main branch builds everything.
+
+## Contribution rules
+
+- Every config key, IPC name, path and identifier has exactly one canonical name. No aliases, fallback chains or migration readers for renamed keys.
+- Never patch vendored code under `third_party/`.
+- User-facing config changes, and behavior changes users need to know about, update `docs/` in the same commit. It is user documentation, not a changelog.
+- User documentation is short. Lead with what the reader wants to do, keep paragraphs to a few sentences, and leave out what the interface already makes obvious. Pages are written for the docs site; see [website/README.md](website/README.md#documentation).
+- A change to a boundary (IPC, D-Bus, Wayland protocol, file, config key, package) updates [ARCHITECTURE.md](ARCHITECTURE.md) in the same commit. A settled decision is one line with its reason under `## Decisions` in the file it constrains; the discussion stays in the issue or pull request.
+- Code, comments, tests, documentation and commit messages describe Pollen's behavior and the protocol requirements directly, so they read on their own without knowledge of other projects.
+- Prose does not use em dashes or double hyphens as sentence punctuation.
+- A commit belongs to the person who submits it. They have read and understood every line, and they answer for it in review.
+- Author and `Co-authored-by` fields name people. Tools used along the way, from editors and code generators to AI assistants, are not listed as authors.
+
+## Code structure
+
+Reviews hold every change to these rules. New code follows them, and a change never adds a violation. Code migrated from the source projects is brought in line by dedicated refactoring commits, not as a condition on unrelated changes.
+
+- **Components meet at declared interfaces.** The compositor, desktop, greeter, settings and the other programs run as separate processes. They exchange data only through the Wayland protocols, IPC and D-Bus interfaces listed in [ARCHITECTURE.md](ARCHITECTURE.md), and never by reading each other's files or private state.
+- **Shared names are declared once.** A config key, IPC command, D-Bus name, socket path or protocol value used by two programs is defined in one place (`protocols/` or `lib/`) and referenced from there, never retyped as a literal.
+- **`lib/` sits at the bottom.** Programs depend on `lib/`; `lib/` depends on no program, and no program includes another program's sources. Logic two programs need moves into `lib/`, after checking that `lib/` does not already have it.
+- **Organize by feature.** In a program, a directory holds one feature (for example `overview/`, `launcher/`, `lock/`), with everything that feature needs, its D-Bus client included. `lib/` is a toolkit, so its directories are its subsystems (`render/`, `ui/`, `wayland/`). Neither grows grab-bag directories (`utils/`, `helpers/`, `common/`). Several files sharing a name prefix are asking for their own directory.
+- **One place per variant.** Adding a layout, bar widget, settings page, IPC command or config key means one declaration and its implementation. Lists, parsers and menus are generated from that declaration instead of edited by hand.
+- **Types rule out invalid states.** Prefer an enum to several flags that exclude each other, an optional to a flag paired with a value, and a variant to fields that only apply to one case. Handle every case explicitly so a new one fails to compile until it is handled.
+- **Small units.** A file passing roughly 1000 lines, or a struct that keeps gaining unrelated fields, is doing more than one job; split it by sub-feature. New files stay under that size, and a file already over it does not grow. Generated code is exempt.
+- **No forwarding layers.** A function or module that only calls through to another one is removed; callers use the target.
+- **Check input where it enters.** Wayland client requests, D-Bus and IPC messages, config files, Luau plugin calls, greetd replies, command-line arguments and the environment are parsed once at the edge into valid types, then trusted inside.
+  - A crash in the compositor ends the whole session, so nothing a client, plugin or config file controls may abort or trip an assertion.
+  - An ignored error needs a reason it is harmless, such as best-effort cleanup. Otherwise it is returned, logged, or shown to the user.
+
+## Decisions
+
+- One repository for everything Pollen ships. The shared library, the docs and every component exist once, and a change across components lands in one commit.
+- One website app for everything on pollendesktop.com, docs included. One build, one theme, one domain for users to remember, and docs change in the same commit as the code they describe.
+- noctalia.dev is the team's site and lives outside this repository. Everything this repository ships is presented on pollendesktop.com.
+- The docs document `main`, with changes since the last release marked automatically, and each release keeps a frozen copy under `/docs/<version>/`. Contributors keep one copy of the docs, and users on older releases still find theirs.
+- Each package except the `pollen` meta package gets one top-level directory, named after the distinctive word of the package name: `umbriel/`, `luciole/`, `desktop/` for `pollen-desktop`, `portal/` for `xdg-desktop-portal-umbriel`, `pinentry/` for `pinentry-pollen`. Each name is easy to find from the others, and the README layout maps directories to packages.
+- Prototypes live on `proto/` branches until ARCHITECTURE.md covers them. The main branch only holds what SCOPE.md and ARCHITECTURE.md describe.
+- Design discussion and open questions live in issues and pull requests, not in committed files. Committed docs hold only what is settled.

@@ -1,4 +1,6 @@
-# Product
+# Scope
+
+What Pollen is, for whom, and what it is not.
 
 ## Goal
 
@@ -6,7 +8,7 @@ A coherent desktop environment that people can find their way around without loo
 
 ## Audience
 
-Anyone curious about a fresh, good-looking desktop that works out of the box: Linux users, and people coming from Windows.
+Anyone curious about a fresh, good-looking desktop that works out of the box: Linux users, and people coming from other platforms.
 
 ## In scope
 
@@ -21,7 +23,7 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 - Printer management (CUPS front end)
 - Desktop portal: screen sharing, screenshots, global shortcuts, input capture
 
-### Shell
+### Desktop
 
 - Bars, multiple per output
 - Dock, merged with the taskbar
@@ -70,13 +72,14 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 Wanted, but only if the effort stays small.
 
 - Pinentry
+- Calculator
 
 ## Out of scope
 
 Pollen is a desktop, not a distribution or an app suite. It does not ship:
 
 - A distribution, package manager or app store
-- A terminal, text editor, browser, calculator, image viewer, video player or chat client
+- A terminal, text editor, browser, image viewer, video player or chat client
 
 ## Ground rules
 
@@ -86,9 +89,3 @@ Pollen is a desktop, not a distribution or an app suite. It does not ship:
 ## Decisions
 
 - Stacking is the default layout and tiling is opt-in. It is what newcomers, Windows users included, expect.
-- The project maintains packages for Arch, Nix, Fedora and Debian. Other distributions (Gentoo, Guix, openSUSE, Void) are packaged by their communities, as they already are for the source projects.
-
-## Open questions
-
-- How are advanced settings revealed: one global toggle, as in Noctalia, or one per page?
-- Does the desktop widget editor also edit the display manager's layout?

@@ -1,3 +1,3 @@
 # Greeter
 
-The login screen, based on the Noctalia greeter. See [specs/components/greeter.md](../specs/components/greeter.md).
+The login and lock screen, based on the Noctalia greeter. See [ARCHITECTURE.md](../ARCHITECTURE.md).

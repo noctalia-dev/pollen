@@ -1,25 +1,26 @@
 # Pollen
 
-A lightweight desktop environment built from Umbriel, Noctalia and the Noctalia greeter, reworked into one cohesive desktop.
+A lightweight desktop environment: the Umbriel compositor and the Luciole file manager, with Noctalia and its greeter reworked around them into one cohesive desktop.
 
-The project is in its specification phase. Start with [specs/README.md](specs/README.md).
+The project is in its design phase. Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+The code directories are empty until the architecture is settled.
 
 ## Layout
 
-| Path | Contents |
-| --- | --- |
-| `specs/` | Binding specifications: what Pollen is and how its parts fit together |
-| `lib/` | Shared library used by every component |
-| `compositor/` | Wayland compositor |
-| `shell/` | Desktop shell |
-| `greeter/` | Login screen |
-| `session/` | Session entry, systemd units, portal configuration |
-| `protocols/` | Protocols shared between components |
-| `third_party/` | Vendored dependencies |
-| `packaging/` | Distribution packages |
-| `tests/` | Tests that span components |
-| `docs/` | User documentation, rendered by the website |
-| `brand/` | Logo and colors |
-| `website/` | Websites |
+| Path | Package | Contents |
+| --- | --- | --- |
+| `lib/` | `pollen-libs` | Shared library used by every component |
+| `umbriel/` | `umbriel` | Umbriel, the Wayland compositor |
+| `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
+| `greeter/` | `pollen-greeter` | Login and lock screen |
+| `luciole/` | `luciole` | Luciole, the file manager |
+| `session/` | `pollen-session` | Session entry, systemd units, portal configuration |
+| `protocols/` | | Protocols shared between components |
+| `third_party/` | | Vendored dependencies |
+| `packaging/` | | Distribution packages |
+| `tests/` | | Tests that span components |
+| `docs/` | | User documentation, rendered by the website |
+| `brand/` | | Logo and colors |
+| `website/` | | One SvelteKit project, one static build per site |
 
-The code directories are empty until the specs are settled.
+Packages listed in [ARCHITECTURE.md](ARCHITECTURE.md#packages) without a directory here get one when their code arrives.

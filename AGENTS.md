@@ -1,14 +1,18 @@
 # AI guidance
 
-Pollen is in its specification phase. There is no code yet; the work is writing and reviewing `specs/`.
+Pollen is in its design phase: the code directories stay empty until [ARCHITECTURE.md](ARCHITECTURE.md) settles the boundaries.
 
-## Rules
+The project rules live in versioned files. Read them before changing anything; they are binding:
 
-- Read `specs/README.md` before changing anything.
-- Specs describe behavior, ownership and boundaries (IPC, D-Bus, Wayland protocols, files, config keys, packages). They do not describe classes or functions.
-- Never settle an open question by guessing. Add it to the document's `## Open questions` section.
-- A settled question moves from `## Open questions` to `## Decisions` as one line with a one-line reason. Longer discussion stays in the proposal or pull request.
-- Specs describe Pollen as it is meant to be. Do not document how the source projects used to work.
-- New ideas under discussion go in `specs/proposals/`. When accepted, fold them into the specs and delete the proposal.
-- The source projects live next to this repo (`../umbriel`, `../noctalia-shell`, `../noctalia-greeter`, `../luciole`, `../xdg-desktop-portal-umbriel`). Read them for research; quote facts from them with file paths. They are input, not specification.
-- Keep documents short. One topic per file.
+- [SCOPE.md](SCOPE.md): what Pollen is, for whom, and what it is not.
+- [ARCHITECTURE.md](ARCHITECTURE.md): processes, ownership, communication, packages.
+- [CONTRIBUTING.md](CONTRIBUTING.md): build, branches, commits, contribution rules, code structure.
+
+## Assistant-only rules
+
+- Never settle an open design question by guessing. Ask the maintainers; until it is answered it belongs in an issue, not in the docs.
+- Extend an existing document before adding a new file.
+- Pollen grows out of `noctalia-dev/umbriel`, `noctalia-dev/noctalia`, `noctalia-dev/noctalia-greeter`, `noctalia-dev/luciole` and `noctalia-dev/xdg-desktop-portal-umbriel`. Read them for research, from a local checkout if the user has one, and quote facts with file paths. They are input, not specification; do not document how they used to work.
+- Test anything that needs a compositor, the GPU or input devices in a nested Umbriel session built from this tree. The user's own session stays untouched: no restarting it, and no killing processes by name.
+- Give isolated runs their own `XDG_RUNTIME_DIR` and throwaway `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME`. Run comparison apps under `dbus-run-session` so they cannot reach the user's running instances.
+- Report the verification you performed and why it fits the change. A change is not incomplete merely because it adds no unit test.
