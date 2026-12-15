@@ -46,6 +46,7 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 - **Types rule out invalid states.** Prefer an enum to several flags that exclude each other, an optional to a flag paired with a value, and a variant to fields that only apply to one case. Handle every case explicitly so a new one fails to compile until it is handled.
 - **Small units.** A file passing roughly 1000 lines, or a struct that keeps gaining unrelated fields, is doing more than one job; split it by sub-feature. New files stay under that size, and a file already over it does not grow. Generated code is exempt.
 - **No forwarding layers.** A function or module that only calls through to another one is removed; callers use the target.
+- **Invariants live with the code.** A subtle constraint (an ordering, a workaround, a bug that must not come back) is a short comment at the code that enforces it, naming the test that pins it. There is no design-notes directory.
 - **Check input where it enters.** Wayland client requests, D-Bus and IPC messages, config files, Luau plugin calls, greetd replies, command-line arguments and the environment are parsed once at the edge into valid types, then trusted inside.
   - A crash in the compositor ends the whole session, so nothing a client, plugin or config file controls may abort or trip an assertion.
   - An ignored error needs a reason it is harmless, such as best-effort cleanup. Otherwise it is returned, logged, or shown to the user.

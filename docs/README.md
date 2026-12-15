@@ -15,11 +15,11 @@ programs:
   - folder: luciole
     name: Luciole
     icon: folder
-    sections: [Files and folders, Tools]
+    sections: [Getting started, Browsing, Files, Customizing]
   - folder: umbriel
     name: Umbriel
     icon: layers
-    sections: [Getting started, Window management, Configuration]
+    sections: [Getting started, Layouts, Workspaces, Windows, Rules, Displays and input, Appearance, Advanced]
 ---
 
 # Welcome to Pollen

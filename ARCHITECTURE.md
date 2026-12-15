@@ -26,7 +26,7 @@ Every package is built from one source release at one version. Programs that are
 
 | Package | Contents | Depends on |
 | --- | --- | --- |
-| `pollen-libs` | `libpollen.so`, private, in `/usr/lib/pollen/`; the library's fonts, translations and icons | none from Pollen |
+| `pollen-libs` | `libpollen.so`, private, in `/usr/lib/pollen/`; the library's icon font, translations and icons | none from Pollen |
 | `umbriel` | Compositor, default configuration | wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `pollen-libs (= version)`, `umbriel`, xdg-desktop-portal, PipeWire |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, polkit agent | `pollen-libs (= version)`, `umbriel` |
@@ -46,6 +46,7 @@ Every package is built from one source release at one version. Programs that are
 - Settings is a separate application, not part of the `pollen-desktop` process.
 - The lock screen runs in the greeter process, merged with the display manager. Login and unlock are the same screen, so they share one implementation.
 - The shared library starts from `noctalia-shell/lib`, the most complete version; changes in the other projects' versions are not merged in.
+- The icon font is built from the `noctalia-dev/tabler-icons` fork and committed in `lib/assets/fonts/`. Distribution builds are offline, and the font must match the icon names `lib/` uses.
 - The shared library is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
 - `libpollen.so` is private (no headers, no stable ABI, outside the linker path) and every package pins its exact version. Distribution library policy does not apply, and all packages come from the same release.
 - Init system units ship as inert files in `pollen-session`, never as a dependency. Pollen builds and runs without systemd.

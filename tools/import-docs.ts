@@ -1,13 +1,33 @@
-// TEMPORARY: one-time migration of the Umbriel and Luciole user docs into docs/.
-// Run it once at the switch-over, commit the result, and delete this script in the same commit.
+// TEMPORARY: migration of the Umbriel and Luciole user docs into docs/.
+// docs/ holds their latest released docs until the switch-over. At the switch-over, import the working trees
+// one last time, commit the result, and delete this script in the same commit.
 // Until then, fix the docs in the source projects: every run overwrites docs/umbriel/ and docs/luciole/.
 //
-// Usage: node tools/import-docs.ts [directory holding the umbriel and luciole checkouts, default ..]
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+// Usage: node tools/import-docs.ts [--released] [directory holding the umbriel and luciole checkouts, default ..]
+// --released imports each project's newest v* tag instead of its working tree.
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const sources = resolve(root, process.argv[2] ?? '..');
+const args = process.argv.slice(2);
+const released = args.includes('--released');
+const sources = resolve(root, args.find((arg) => arg !== '--released') ?? '..');
+
+// The project's docs/user/ directory, from the working tree or extracted from its newest release tag.
+function userDocs(project: string): string {
+  const checkout = join(sources, project);
+  if (!existsSync(join(checkout, 'docs/user'))) throw new Error(`${checkout}/docs/user not found; pass the directory holding the ${project} checkout`);
+  if (!released) return join(checkout, 'docs/user');
+  const tag = execFileSync('git', ['-C', checkout, 'tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' }).split('\n')[0];
+  if (!tag) throw new Error(`${project}: no v* release tag`);
+  const extracted = mkdtempSync(join(tmpdir(), `import-${project}-`));
+  const archive = execFileSync('git', ['-C', checkout, 'archive', '--format=tar', tag, 'docs/user'], { maxBuffer: 1 << 30 });
+  execFileSync('tar', ['-x', '-C', extracted], { input: archive });
+  console.log(`${project}: ${tag}`);
+  return join(extracted, 'docs/user');
+}
 
 // Sidebar sections in order, each with its pages in order. index becomes the folder's README.md.
 const projects: Record<string, Record<string, string[]>> = {
@@ -48,8 +68,7 @@ function convert(text: string, project: string): string {
 let index = readFileSync(join(root, 'docs/README.md'), 'utf8');
 
 for (const [project, sections] of Object.entries(projects)) {
-  const src = join(sources, project, 'docs/user');
-  if (!existsSync(src)) throw new Error(`${src} not found; pass the directory holding the ${project} checkout`);
+  const src = userDocs(project);
 
   const listed = Object.values(sections).flat();
   const found = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));

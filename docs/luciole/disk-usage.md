@@ -1,23 +1,53 @@
 ---
-section: Tools
-order: 1
-icon: chart
+section: Files
+order: 5
 ---
 
-# Disk usage
+# Disk Usage
 
-Find out which files and folders take up the most space on a local drive.
+See which folders and files take up space, and free some without leaving the view.
 
-## Start a scan
+## Open it
 
-Open a folder in Luciole and choose **Disk Usage** from the main menu. You can also right-click a folder or drive in the sidebar and choose the same action.
+Choose **Disk Usage** from any of these places:
 
-The list ranks entries by space used. The chart shows the same information as nested rectangles in **Treemap** or concentric rings in **Sunburst**.
+- The main menu, for the current folder.
+- The background context menu of a folder.
+- The context menu of a single folder.
+- The context menu of a place or drive in the sidebar.
+- The **Contents** card in a folder's **Properties**.
 
-## Explore the results
+It works on local folders. Trash, Recent and network folders cannot be analyzed.
 
-Select a folder in the list and press Right to look inside. Press Left to go up a level. Press Enter on a file to return to its folder with the file selected.
+## Read the chart
 
-## Check the totals
+The list on the left ranks the items in the current folder by size. The chart on the right shows the same items as a **Treemap** of nested boxes or as a **Sunburst** of rings; switch between them at the top. Small items are grouped into one box or ring segment.
 
-The scan stays on one filesystem. Check the footer for skipped mounts, unreadable items, and changes during the scan. If the item limit was reached, adjust **Settings → Views → Disk Usage Limit** and press `F5` to scan again.
+Sizes are the disk space actually used, so sparse files count only their written parts and hardlinked files count once, always under the same one of their paths. The scan stays on the folder's file system and skips anything mounted inside it. The footer reports skipped mounts, unreadable items and items that changed during the scan.
+
+A scan covers up to 2 million items. **Settings → Views → Disk Usage Limit** raises or lowers this, or removes it with **No Limit**; a folder with more items shows a partial result and the footer says the limit was reached. Which items make it into a partial result can differ from one scan to the next. A changed limit applies from the next scan or **Rescan**. Every scanned item stays in memory while the view is open, roughly 70 bytes each.
+
+## Move around
+
+- Click a folder in the chart to open it. In the list, double-click it, or select it and press `Enter` or `Right`; the first item inside is selected, so pressing `Right` again goes deeper.
+- Double-click a file or press `Enter` on it to close the view and show it selected in its folder.
+- Click a file to select it. All other items fade, and the selected item gets an outline.
+- Use the path bar, the up arrow, `Left`, `Backspace` or `Alt+Up` to go back up; the folder you left stays selected. In the Sunburst, the center also goes up.
+- The mouse Back and Forward buttons, `Alt+Left` and `Alt+Right` move through the folders you visited in the view.
+- Hover an item to see its size and contents in the footer.
+- `Up`, `Down`, `Home`, `End`, `Page Up` and `Page Down` move the selection in the list.
+- `Menu` or `Shift+F10` opens the context menu of the selected item; `Ctrl+Alt+C` copies its path.
+- `F5` scans again.
+- `Escape` clears the selection; press it again to close the view.
+
+**Open Folder** opens the current folder in the tab and closes the view.
+
+## Free space
+
+The footer names the selected item, and **Move to Trash** next to it moves that item to Trash. You can also press `Delete`. `Shift+Delete` deletes it permanently; this follows **Settings → General → Confirm Permanent Deletion**, as described in [Trash](trash.md).
+
+Right-click an item in the list or the chart for **Open Folder**, **Move to Trash**, **Delete Permanently** and **Copy Path**. **Delete Permanently** appears there only when **Settings → General → Show Delete Permanently in Context Menus** is on.
+
+After an item is removed, the view scans again and the footer shows the result.
+
+> Permanent deletion bypasses Trash and cannot be undone.

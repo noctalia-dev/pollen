@@ -21,9 +21,6 @@
   --top: 2.25rem;
   --sticky: calc(var(--header) + 1px);
 
-  button, summary { cursor: pointer; font: inherit; color: inherit; background: none; border: 0; padding: 0; }
-  summary { list-style: none; }
-  summary::-webkit-details-marker { display: none; }
   svg { flex-shrink: 0; }
   :focus-visible { outline-offset: 3px; }
   .docs-header { position: sticky; top: 0; z-index: 3; background: var(--background); border-bottom: 1px solid var(--line); }
