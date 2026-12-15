@@ -81,7 +81,34 @@ test('local images, code fences and repeated heading anchors render independentl
   const guide = articles.get('umbriel')!.article;
   assert.deepEqual(guide.headings.map(h => h.id), ['view', 'view-2']);
   assert.match(JSON.stringify(guide.blocks), /images\/pane.webp/);
-  assert.deepEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l', unreleased: false });
+  assert.partialDeepStrictEqual(guide.blocks.at(-1), { type: 'code', language: 'sh', text: 'ls -l', unreleased: false });
+});
+
+test('code highlighting preserves source and escapes markup', () => {
+  const source = '[workspaces]\nback_and_forth = true\ncross_output_switch = "<focus> & more"';
+  const code = (language: string) => {
+    const { articles } = buildDocs({ 'README.md': home + '\n\n```' + language + '\n' + source + '\n```' });
+    const block = articles.get('')!.article.blocks[0];
+    assert.equal(block.type, 'code');
+    assert.equal(block.text, source);
+    assert.match(block.html, /&lt;focus.*&amp; more/);
+    return block.html;
+  };
+  const html = code('TOML');
+  assert.match(html, /class="token table[^"]*">workspaces</);
+  assert.match(html, /class="token key[^"]*">back_and_forth</);
+  assert.match(html, /class="token boolean">true</);
+  assert.match(html, /class="token string">/);
+  for (const language of ['', 'text', 'unknown']) assert.doesNotMatch(code(language), /<span/);
+});
+
+test('each table scrolls independently of the surrounding prose', () => {
+  const table = '| Key | Default | Description |\n| --- | --- | --- |\n| `back_and_forth` | `false` | Switch back. |';
+  const { articles } = buildDocs({ 'README.md': [home, 'Settings.', table, 'More settings.', table].join('\n\n') });
+  const block = articles.get('')!.article.blocks[0];
+  assert.equal(block.type, 'html');
+  assert.match(block.html, /<div class="table-scroll"><table>[\s\S]*<th>Default<\/th>/);
+  assert.match(block.html, /<\/table>\s*<\/div>\s*<p>More settings\.<\/p>\s*<div class="table-scroll"><table>/);
 });
 
 test('section links share IDs with formatted headings, the outline and versioned search results', () => {
@@ -106,7 +133,12 @@ test('tabs hold code blocks and resolved links, and reject outline headings', ()
   assert.equal(block.type, 'tabs');
   if (block.type !== 'tabs') return;
   assert.deepEqual(block.tabs.map(tab => tab.label), ['Tumbleweed', 'Leap 16.1']);
-  assert.deepEqual(block.tabs[0].blocks, [{ type: 'code', language: 'sh', text: 'zypper in umbriel', unreleased: false }]);
+  const command = block.tabs[0].blocks[0];
+  assert.equal(command.type, 'code');
+  assert.equal(command.language, 'sh');
+  assert.equal(command.text, 'zypper in umbriel');
+  assert.equal(command.unreleased, false);
+  assert.match(command.html, /class="token function">zypper</);
   assert.match(JSON.stringify(block.tabs[1].blocks), /href=\\"\/\\".*<h4 id=\\"repository\\">/);
   assert.match(JSON.stringify(after), /After the tabs/);
   assert.deepEqual(articles.get('install')!.article.headings, []);

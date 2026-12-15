@@ -1,6 +1,10 @@
 import { posix as path } from 'node:path';
 import matter from 'gray-matter';
-import { Marked, type Token, type TokenizerExtension, type Tokens } from 'marked';
+import { Marked, Renderer, type Token, type TokenizerExtension, type Tokens } from 'marked';
+import Prism from 'prismjs';
+import loadLanguages from 'prismjs/components/index.js';
+
+loadLanguages(['bash', 'glsl', 'ini', 'json', 'nix', 'scheme', 'toml']);
 
 export interface PageLink {
   href: string;
@@ -39,7 +43,7 @@ export interface SearchEntry {
 export type Block =
   | { type: 'html'; html: string; unreleased: boolean }
   | { type: 'heading'; heading: Heading; html: string; unreleased: boolean }
-  | { type: 'code'; language: string; text: string; unreleased: boolean }
+  | { type: 'code'; language: string; text: string; html: string; unreleased: boolean }
   | { type: 'tabs'; tabs: { label: string; blocks: Block[] }[]; unreleased: boolean }
   | { type: 'guides'; links: (PageLink & { description: string })[] };
 
@@ -167,6 +171,9 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   const markdown = new Marked({
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+      table(token) {
+        return `<div class="table-scroll">${Renderer.prototype.table.call(this, token)}</div>`;
+      },
       heading({ text, tokens, depth }) {
         const name = text.replace(/[`*_]/g, '');
         const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
@@ -200,7 +207,11 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
 
   function appendBlock(out: Block[], token: Token, isUnreleased: boolean) {
     if (token.type === 'code') {
-      out.push({ type: 'code', language: token.lang ?? '', text: token.text, unreleased: isUnreleased });
+      const language = token.lang?.split(/\s+/, 1)[0].toLowerCase() ?? '';
+      const grammar = Object.hasOwn(Prism.languages, language) && Prism.languages[language];
+      // Even unknown fences need escaped HTML. See "code highlighting preserves source and escapes markup".
+      const html = Prism.highlight(token.text, typeof grammar === 'object' ? grammar : Prism.languages.plain, language);
+      out.push({ type: 'code', language, text: token.text, html, unreleased: isUnreleased });
     } else if (token.type === 'tabs') {
       const tabs = (token as TabsToken).tabs.map(({ label, tokens }) => {
         const blocks: Block[] = [];

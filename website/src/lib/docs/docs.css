@@ -116,9 +116,23 @@
   .toolbar { padding: .45rem 1.15rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
   .toolbar > span { color: var(--muted); font-size: .78rem; font-weight: 570; text-transform: uppercase; }
   pre { margin: 0; padding: 1.1rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
-  .prose table { border-collapse: collapse; width: 100%; margin: 1.3rem 0; font-size: .94rem; line-height: 1.65; }
-  .prose th, .prose td { text-align: left; vertical-align: top; border: 1px solid var(--line); padding: .7rem .95rem; }
+  .code .token {
+    &.comment, &.punctuation { color: var(--muted); }
+    &.class-name, &.selector, &.function { color: var(--accent-text); }
+    &.key, &.property, &.attr-name { color: var(--code-blue); }
+    &.string, &.attr-value, &.char { color: var(--code-green); }
+    &.boolean, &.keyword { color: var(--code-magenta); }
+    &.variable, &.builtin { color: var(--code-cyan); }
+    &.number, &.constant { color: var(--code-yellow); }
+    &.operator, &.tag { color: var(--code-red); }
+  }
+  .table-scroll { overflow-x: auto; margin-block: 1.3rem; border: 1px solid var(--line); border-radius: var(--radius-panel); }
+  .prose table { border-spacing: 0; width: 100%; overflow-wrap: normal; font-size: .94rem; line-height: 1.65; }
+  .prose th, .prose td { text-align: left; vertical-align: top; padding: .7rem .95rem; }
+  .prose th + th, .prose td + td { border-inline-start: 1px solid var(--line); }
+  .prose td { border-top: 1px solid var(--line); }
   .prose th { background: var(--surface); color: var(--text); font-weight: 580; }
+  .prose th:nth-child(n + 3):last-child { min-width: 22ch; }
 
   .guides {
     display: grid;

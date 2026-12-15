@@ -42,6 +42,8 @@ icon: folder
 ---
 ```
 
+Label fenced code blocks with a language such as `toml`, `sh`, `json`, `ini`, `nix`, `scheme` or `glsl` for syntax highlighting. Use `text` for plain output. Prism highlights code at build time, including examples inside tabs.
+
 Tabs show alternatives, such as the commands for each distribution, without making the page longer:
 
 ````md

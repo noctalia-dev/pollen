@@ -101,7 +101,7 @@
                 <span>{block.language || 'Code'}</span>
                 <CopyButton code={block.text} />
               </div>
-              <pre><code>{block.text}</code></pre>
+              <pre><code>{@html block.html}</code></pre>
             </div>
           {:else if block.type === 'tabs'}
             <div class:unreleased={block.unreleased}><Tabs tabs={block.tabs} {content} /></div>
