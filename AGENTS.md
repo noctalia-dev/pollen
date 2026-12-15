@@ -11,7 +11,7 @@ The project rules live in versioned files. Read them before changing anything; t
 ## Assistant-only rules
 
 - Never settle an open design question by guessing. Ask the maintainers; until it is answered it belongs in an issue, not in the docs.
-- Extend an existing document before adding a new file.
+- Put new text in the document that already covers its topic; start a new document only for a new topic.
 - Pollen grows out of `noctalia-dev/umbriel`, `noctalia-dev/noctalia`, `noctalia-dev/noctalia-greeter`, `noctalia-dev/luciole` and `noctalia-dev/xdg-desktop-portal-umbriel`. Read them for research, from a local checkout if the user has one, and quote facts with file paths. They are input, not specification; do not document how they used to work.
 - Test anything that needs a compositor, the GPU or input devices in a nested Umbriel session built from this tree. The user's own session stays untouched: no restarting it, and no killing processes by name.
 - Give isolated runs their own `XDG_RUNTIME_DIR` and throwaway `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME`. Run comparison apps under `dbus-run-session` so they cannot reach the user's running instances.

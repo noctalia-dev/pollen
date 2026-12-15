@@ -14,6 +14,7 @@ The code directories are empty until the architecture is settled.
 | `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
 | `greeter/` | `pollen-greeter` | Login and lock screen |
 | `luciole/` | `luciole` | Luciole, the file manager |
+| `settings/` | `pollen-settings` | The Settings app and onboarding |
 | `session/` | `pollen-session` | Session entry, systemd units, portal configuration |
 | `protocols/` | | Protocols shared between components |
 | `third_party/` | | Vendored dependencies |
