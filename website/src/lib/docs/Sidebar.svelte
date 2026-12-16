@@ -58,7 +58,7 @@
   summary :global(svg:last-child) { margin-left: auto; color: var(--muted); }
   summary:hover :global(svg:last-child) { color: var(--text); }
   details:not([open]):not(.picker) summary :global(svg:last-child) { transform: rotate(-90deg); }
-  a { color: var(--nav-text); font-size: .905rem; line-height: 1.45; letter-spacing: -.01em; min-height: 2.45rem; margin-block: .12rem; padding: .5rem .72rem; }
+  a { color: var(--nav-text); font-size: .905rem; line-height: 1.45; letter-spacing: -.01em; min-height: 2.05rem; margin-block: .06rem; padding: .32rem .72rem; }
   a :global(svg) { color: var(--muted); }
   a :global(svg:last-child:not(:first-child)) { margin-left: auto; }
   a:hover, .picker summary:hover { background: var(--control-hover); color: var(--text); }
