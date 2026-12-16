@@ -32,6 +32,34 @@ test('page order, project links and guide cards come from Markdown', () => {
   assert.match(layout.article.lead, /href="\/umbriel\/input\/keys\/#bind"/);
 });
 
+test('reference pages resolve the editable file independently of the docs tab', () => {
+  const index = home.replace('programs:', 'configFiles:\n  windows: ~/.config/umbriel/config.toml\n  colors: ~/.config/luciole/colors.toml\nprograms:');
+  const reference = (key: string) => `---\nsection: Start\nconfig: ${key}\n---\n# Preferences`;
+  const { articles } = buildDocs({
+    'README.md': index, 'windows.md': reference('windows'), 'palette.md': reference('colors')
+  });
+  assert.equal(articles.get('')!.article.configFile, undefined);
+  assert.equal(articles.get('windows')!.article.configFile, '~/.config/umbriel/config.toml');
+  assert.equal(articles.get('palette')!.article.configFile, '~/.config/luciole/colors.toml');
+  assert.throws(() => buildDocs({ 'README.md': index, 'test.md': reference('missing') }), /test.md: unknown config/);
+});
+
+test('a task can link to an individual reference key in the current docs version', () => {
+  const index = home.replace('programs:', 'configFiles:\n  files: ~/.config/luciole/config.toml\nprograms:');
+  const task = '---\nsection: Files\nreferences:\n  Folder view: reference/files.md#browser.view_mode\n---\n# Browse';
+  const file = '---\nsection: Files\nconfig: files\n---\n# Options\n\n## `[browser]`\n\n| Key | Meaning |\n| --- | --- |\n| `view_mode` | List or grid. |';
+  const { articles } = buildDocs({
+    'README.md': index, 'luciole/browse.md': task, 'luciole/reference/files.md': file
+  }, {}, { base: '/docs/0.4' });
+  assert.deepEqual(articles.get('luciole/browse')!.article.references, [
+    { label: 'Folder view', href: '/docs/0.4/luciole/reference/files/#browser.view_mode' }
+  ]);
+  const table = articles.get('luciole/reference/files')!.article.blocks[1];
+  assert.equal(table.type, 'html');
+  assert.match(table.html, /<td id="browser\.view_mode"><code>view_mode<\/code>/);
+  assert.throws(() => buildDocs({ 'README.md': index, 'luciole/browse.md': task }), /browse.md: unknown reference target/);
+});
+
 test('a program index can link to task guides while ordinary lists stay lists', () => {
   const { articles } = buildDocs({
     ...sources,

@@ -42,6 +42,18 @@ icon: folder
 ---
 ```
 
+For long navigation lists, set `compact: true` on the program in `docs/README.md` to open just the current section by default.
+
+On a settings reference page, add `config: umbriel` or another name from `configFiles` in `docs/README.md`. This adds a badge that copies the path to the file people edit by hand. Keep each page’s examples in that file and link to a separate page for other files.
+
+On a task page, use `references` to link to the corresponding settings below the instructions. Use the same relative paths as Markdown links. In a two-column table starting with `Key` under a heading like `[browser]`, a fragment such as `#browser.view_mode` goes to the individual row.
+
+```yaml
+references:
+  Folder view: reference/luciole.md#browser.view_mode
+  File manager colors: reference/luciole-colors.md#colors
+```
+
 Label fenced code blocks with a language such as `toml`, `sh`, `json`, `ini`, `nix`, `scheme` or `glsl` for syntax highlighting. Use `text` for plain output. Prism highlights code at build time, including examples inside tabs.
 
 Tabs show alternatives, such as the commands for each distribution, without making the page longer:

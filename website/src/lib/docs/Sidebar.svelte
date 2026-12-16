@@ -4,8 +4,9 @@
   import NavIcon from './NavIcon.svelte';
   import type { PageLink } from './content';
 
-  let { pages, current, programs, version, versions }: {
+  let { pages, current, programs, compact, version, versions }: {
     pages: PageLink[];
+    compact: boolean;
     current: PageLink;
     programs: PageLink[];
     version: string;
@@ -35,9 +36,9 @@
     </details>
   {/if}
 
-  <nav aria-label="Documentation">
+  <nav aria-label="Documentation" class:compact>
     {#each Object.entries(sections) as [section, links] (section)}
-      <details open>
+      <details open={!compact || section === current.section}>
         <summary>{section}<IconChevronDown size={16} aria-hidden="true" /></summary>
         {#each links ?? [] as link (link.href)}
           <a href={link.href} aria-current={link.href === current.href ? 'page' : undefined}>
@@ -53,6 +54,8 @@
 <style>
   .navigation { display: grid; gap: 1.4rem; }
   details + details { margin-top: 1.25rem; }
+  .compact details + details { margin-top: .35rem; }
+  .compact details[open] { margin-bottom: 1rem; }
   summary, a { display: flex; align-items: center; gap: .7rem; border-radius: var(--radius-control); }
   summary { padding: .45rem .7rem; margin-bottom: .35rem; font-weight: 600; font-size: .89rem; letter-spacing: -.015em; }
   summary :global(svg:last-child) { margin-left: auto; color: var(--muted); }

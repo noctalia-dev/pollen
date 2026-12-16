@@ -1,7 +1,9 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import IconArrowRight from '@tabler/icons-svelte-runes/icons/arrow-right';
   import IconArrowLeft from '@tabler/icons-svelte-runes/icons/arrow-left';
+  import IconBook from '@tabler/icons-svelte-runes/icons/book';
   import IconChevronRight from '@tabler/icons-svelte-runes/icons/chevron-right';
   import IconHome from '@tabler/icons-svelte-runes/icons/home';
   import IconLink from '@tabler/icons-svelte-runes/icons/link';
@@ -29,6 +31,16 @@
     menu.open = false;
     if (outline) outline.open = false;
   });
+
+  // Client-side navigation can scroll to a setting without updating :target.
+  $effect(() => {
+    const hash = page.url.hash.slice(1);
+    if (!hash || !article.configFile) return;
+    const cell = document.getElementById(hash);
+    if (!(cell instanceof HTMLTableCellElement)) return;
+    cell.setAttribute('aria-current', 'location');
+    return () => cell.removeAttribute('aria-current');
+  });
 </script>
 
 <svelte:head>
@@ -39,7 +51,7 @@
 </svelte:head>
 
 {#snippet sidebar()}
-  <Sidebar current={article.link} pages={data.navigation} programs={data.programs}
+  <Sidebar current={article.link} pages={data.navigation} programs={data.programs} compact={data.compact}
     version={data.version} versions={data.versions} />
 {/snippet}
 
@@ -65,16 +77,20 @@
     <div class="context">
       <nav aria-label="Breadcrumb">
         <a href={data.home} aria-label="Docs home"><IconHome size={17} stroke={1.7} aria-hidden="true" /></a>
-        <IconChevronRight size={14} aria-hidden="true" />
-        <span>{article.link.program}</span>
-        <IconChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">{article.link.label}</span>
+        <a href={data.navigation[0].href}><IconChevronRight size={14} aria-hidden="true" />{article.link.program}</a>
+        <span><IconChevronRight size={14} aria-hidden="true" />{article.link.section}</span>
+        <span aria-current="page"><IconChevronRight size={14} aria-hidden="true" />{article.link.label}</span>
       </nav>
       {#key article.file}<CopyButton />{/key}
     </div>
 
     <article>
       <h1>{article.title}</h1>
+      {#if article.configFile}
+        <div class="config-file">
+          {#key article.configFile}<CopyButton path={article.configFile} />{/key}
+        </div>
+      {/if}
       {#if article.lead}<div class="lead" class:unreleased={article.leadUnreleased}>{@html article.lead}</div>{/if}
       {#if home}
         <div class="cover" aria-hidden="true">
@@ -120,6 +136,16 @@
         {/each}
       {/snippet}
       {@render content(article.blocks)}
+      {#if article.references.length}
+        <nav class="reference-links" aria-label="Configuration reference">
+          <span><IconBook size={17} stroke={1.7} aria-hidden="true" />Configuration reference</span>
+          <ul>
+            {#each article.references as reference}
+              <li><a href={reference.href}>{reference.label}</a></li>
+            {/each}
+          </ul>
+        </nav>
+      {/if}
     </article>
 
     {#if previous || next}
