@@ -39,10 +39,10 @@ Builds only the parts a change touches; the main branch builds everything.
 Reviews hold every change to these rules. New code follows them, and a change never adds a violation. Code migrated from the source projects is brought in line by dedicated refactoring commits, not as a condition on unrelated changes.
 
 - **Components meet at declared interfaces.** The compositor, desktop, greeter, settings and the other programs run as separate processes. They exchange data only through the Wayland protocols, IPC and D-Bus interfaces listed in [ARCHITECTURE.md](ARCHITECTURE.md), and never by reading each other's files or private state.
-- **Shared names are declared once.** A config key, IPC command, D-Bus name, socket path or protocol value used by two programs is defined in one place (`protocols/` or `lib/`) and referenced from there, never retyped as a literal.
-- **`lib/` sits at the bottom.** Programs depend on `lib/`; `lib/` depends on no program, and no program includes another program's sources. Logic two programs need moves into `lib/`, after checking that `lib/` does not already have it.
-- **Reuse before writing.** Before adding a helper, search the program you are working in and `lib/` for one that already does the job, and use or extend it. A second helper doing the same thing is merged into the first.
-- **Organize by feature.** In a program, a directory holds one feature (for example `overview/`, `launcher/`, `lock/`), with everything that feature needs, its D-Bus client included. `lib/` is a toolkit, so its directories are its subsystems (`render/`, `ui/`, `wayland/`). Neither grows grab-bag directories (`utils/`, `helpers/`, `common/`). Several files sharing a name prefix are asking for their own directory.
+- **Shared names are declared once.** A config key, IPC command, D-Bus name, socket path or protocol value used by two programs is defined in one place (`protocols/` or `toolkit/`) and referenced from there, never retyped as a literal.
+- **`toolkit/` sits at the bottom.** Programs that use `toolkit/` depend on it; `toolkit/` depends on no program, and no program includes another program's sources. Logic two programs need moves into `toolkit/`, after checking that `toolkit/` does not already have it. Code only one program uses stays in that program: whatever the toolkit holds ships to every program that uses it.
+- **Reuse before writing.** Before adding a helper, search the program you are working in and `toolkit/` for one that already does the job, and use or extend it. A second helper doing the same thing is merged into the first.
+- **Organize by feature.** In a program, a directory holds one feature (for example `overview/`, `launcher/`, `lock/`), with everything that feature needs, its D-Bus client included. In `toolkit/`, directories are its subsystems (`render/`, `ui/`, `wayland/`). Neither grows grab-bag directories (`utils/`, `helpers/`, `common/`). Several files sharing a name prefix are asking for their own directory.
 - **One place per variant.** Adding a layout, bar widget, settings page, IPC command or config key means one declaration and its implementation. Lists, parsers and menus are generated from that declaration instead of edited by hand.
 - **Types rule out invalid states.** Prefer an enum to several flags that exclude each other, an optional to a flag paired with a value, and a variant to fields that only apply to one case. Handle every case explicitly so a new one fails to compile until it is handled.
 - **Small units.** A file passing roughly 1000 lines, or a struct that keeps gaining unrelated fields, is doing more than one job; split it by sub-feature. New files stay under that size, and a file already over it does not grow. Generated code is exempt.
@@ -54,7 +54,7 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 
 ## Decisions
 
-- One repository for everything Pollen ships. The shared library, the docs and every component exist once, and a change across components lands in one commit.
+- One repository for everything Pollen ships. The toolkit, the docs and every component exist once, and a change across components lands in one commit.
 - One website app for everything on pollendesktop.com, docs included. One build, one theme, one domain for users to remember, and docs change in the same commit as the code they describe.
 - noctalia.dev is the team's site and lives outside this repository. Everything this repository ships is presented on pollendesktop.com.
 - The docs document `main`, with changes since the last release marked automatically, and each release keeps a frozen copy under `/docs/<version>/`. Contributors keep one copy of the docs, and users on older releases still find theirs.

@@ -26,16 +26,16 @@ Every package is built from one source release at one version. Programs that are
 
 | Package | Contents | Depends on |
 | --- | --- | --- |
-| `pollen-libs` | `libpollen.so`, private, in `/usr/lib/pollen/`; the library's icon font, translations and icons | none from Pollen |
+| `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; the toolkit's icon font, translations and icons | none from Pollen |
 | `umbriel` | Compositor, default configuration | wlroots 0.20; optional: Xwayland, libsystemd, dinit |
-| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `pollen-libs (= version)`, `umbriel`, xdg-desktop-portal, PipeWire |
-| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, polkit agent | `pollen-libs (= version)`, `umbriel` |
-| `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-libs (= version)`, greetd, PAM |
-| `pollen-settings` | Settings app, onboarding | `pollen-libs (= version)`, `pollen-desktop` |
-| `pollen-printers` | Printer management (CUPS front end) | `pollen-libs (= version)`, CUPS |
-| `luciole` | File manager | `pollen-libs (= version)` |
-| `lumen` | Mount daemon and its tray item | `pollen-libs (= version)`, udisks2 |
-| `pinentry-pollen` | Pinentry, if it lands | `pollen-libs (= version)` |
+| `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `pollen-toolkit (= version)`, `umbriel`, xdg-desktop-portal, PipeWire |
+| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, polkit agent | `pollen-toolkit (= version)`, `umbriel` |
+| `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
+| `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
+| `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
+| `luciole` | File manager | `pollen-toolkit (= version)` |
+| `lumen` | Mount daemon and its tray item | `pollen-toolkit (= version)`, udisks2 |
+| `pinentry-pollen` | Pinentry, if it lands | `pollen-toolkit (= version)` |
 | `pollen-session` | Session entry (`wayland-sessions/*.desktop`), start script, portal configuration, systemd and dinit units | `umbriel`, `pollen-desktop`, `xdg-desktop-portal-umbriel` |
 | `pollen` | Meta package | `pollen-session`, `pollen-greeter`, `pollen-settings`; recommends `pollen-printers`, `luciole`, `lumen`, `pollen-wallpapers` |
 
@@ -45,13 +45,16 @@ Every package is built from one source release at one version. Programs that are
 - The compositor owns the overview. Umbriel has the most complete one, and Umbriel must stay usable without `pollen-desktop`.
 - Settings is a separate application, not part of the `pollen-desktop` process.
 - The lock screen runs in the greeter process, merged with the display manager. Login and unlock are the same screen, so they share one implementation.
-- The shared library starts from `noctalia-shell/lib`, the most complete version; changes in the other projects' versions are not merged in.
-- The icon font is built from the `noctalia-dev/tabler-icons` fork and committed in `lib/assets/fonts/`. Distribution builds are offline, and the font must match the icon names `lib/` uses.
-- The shared library is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
-- `libpollen.so` is private (no headers, no stable ABI, outside the linker path) and every package pins its exact version. Distribution library policy does not apply, and all packages come from the same release.
+- The greeter runs on Umbriel, not on a compositor of its own, so the move from the login screen to the desktop is seamless.
+- The toolkit starts from `noctalia-shell/lib`, the most complete version; changes in the other projects' versions are not merged in.
+- The icon font is built from the `noctalia-dev/tabler-icons` fork and committed in `toolkit/assets/fonts/`. Distribution builds are offline, and the font must match the icon names the toolkit uses.
+- The toolkit is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
+- `libpollen-toolkit.so` is private (no headers, no stable ABI, outside the linker path) and every package pins its exact version. Distribution library policy does not apply, and all packages come from the same release.
 - Init system units ship as inert files in `pollen-session`, never as a dependency. Pollen builds and runs without systemd.
 - Xwayland is an optional dependency. Pollen builds and runs without XWayland.
 - `umbriel` and `luciole` keep their names. They are known on their own and stay usable outside Pollen.
+- `umbriel` and `luciole` keep their own configuration folders and files, so each one works without the rest of Pollen.
+- Umbriel reads `config.toml`, written by hand, then `settings.toml`, written only by the Settings app. It reads `settings.toml` automatically, without an include, and its values win. No program edits a file written by hand.
 - The desktop UI's package and binary are `pollen-desktop`, built from `desktop/`. "Shell" is not used: `pollen-shell` would read as a rename of noctalia-shell, and the word is taken by shell toolkits; the desktop UI has no user-facing brand of its own.
 - The greeter supports greetd only. One login manager to integrate and test.
 - The project maintains packages for Arch and Nix. Other distributions (Fedora, Debian, Gentoo, Guix, openSUSE, Void) are packaged by their communities, as they already are for the source projects.

@@ -9,7 +9,7 @@ The code directories are empty until the architecture is settled.
 
 | Path | Package | Contents |
 | --- | --- | --- |
-| `lib/` | `pollen-libs` | Shared library used by every component |
+| `toolkit/` | `pollen-toolkit` | Shared graphics toolkit for Pollen's own programs |
 | `umbriel/` | `umbriel` | Umbriel, the Wayland compositor |
 | `desktop/` | `pollen-desktop` | Panels, launcher, notifications and the rest of the desktop UI |
 | `greeter/` | `pollen-greeter` | Login and lock screen |
