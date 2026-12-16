@@ -10,7 +10,6 @@ export interface PageLink {
   href: string;
   label: string;
   program: string;
-  programIcon: string;
   section: string;
   icon: string;
   unreleased: boolean;
@@ -22,7 +21,6 @@ export type Unreleased = Map<string, Set<number> | 'page'>;
 interface Program {
   folder: string;
   name: string;
-  icon: string;
   sections: string[];
 }
 
@@ -80,16 +78,16 @@ function readVersions(source: string | undefined): string[] {
   return versions;
 }
 
-// docs/README.md lists every program once: its folder, sidebar name, icon and section order. The home program is first.
+// docs/README.md lists every program once: its folder, tab name and section order. The home program is first.
 function readPrograms(source: string | undefined): Program[] {
   const programs = source === undefined ? undefined : matter(source).data.programs;
   if (!Array.isArray(programs) || programs[0]?.folder !== '.') {
     throw new Error('README.md: list the programs in its front matter, starting with folder "."');
   }
   for (const program of programs) {
-    const { folder, name, icon, sections } = program ?? {};
-    if (typeof folder !== 'string' || typeof name !== 'string' || typeof icon !== 'string' || !Array.isArray(sections)) {
-      throw new Error(`README.md: program ${JSON.stringify(program)} needs folder, name, icon and sections`);
+    const { folder, name, sections } = program ?? {};
+    if (typeof folder !== 'string' || typeof name !== 'string' || !Array.isArray(sections)) {
+      throw new Error(`README.md: program ${JSON.stringify(program)} needs folder, name and sections`);
     }
   }
   return programs;
@@ -153,7 +151,6 @@ function readPage(file: string, source: string, prefix: string, programs: Progra
     href: slug ? `${prefix}/${slug}/` : `${prefix}/`,
     label: data.label ?? title,
     program: program.name,
-    programIcon: program.icon,
     section: data.section,
     icon: data.icon ?? 'book',
     unreleased: changed === 'page'
@@ -278,10 +275,7 @@ export function buildDocs(sources: Record<string, string>, images: Record<string
     .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2] || a.file.localeCompare(b.file));
   const links = new Map(pages.map(page => [page.file, page.link]));
   if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate documentation URL');
-  if (icons) {
-    for (const { name, icon } of programs) if (!icons.has(icon)) throw new Error(`README.md: unknown icon "${icon}" for ${name}`);
-    for (const { file, link } of pages) if (!icons.has(link.icon)) throw new Error(`${file}: unknown icon "${link.icon}"`);
-  }
+  if (icons) for (const { file, link } of pages) if (!icons.has(link.icon)) throw new Error(`${file}: unknown icon "${link.icon}"`);
   const byProgram = Map.groupBy(links.values(), link => link.program);
   const navigation = new Map([...byProgram].map(([program, links]) => [
     program, [...Map.groupBy(links, link => link.section).values()].flat()

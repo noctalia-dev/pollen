@@ -1,6 +1,6 @@
 ---
-section: Panels
-order: 3
+section: Everyday use
+order: 1
 icon: clipboard
 ---
 

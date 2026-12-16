@@ -19,9 +19,16 @@ import columns from '@tabler/icons-svelte-runes/icons/layout-columns';
 import eye from '@tabler/icons-svelte-runes/icons/eye';
 import switcher from '@tabler/icons-svelte-runes/icons/arrows-exchange';
 import chart from '@tabler/icons-svelte-runes/icons/chart-pie';
+import bar from '@tabler/icons-svelte-runes/icons/layout-navbar';
+import dock from '@tabler/icons-svelte-runes/icons/layout-bottombar';
+import bell from '@tabler/icons-svelte-runes/icons/bell';
+import photo from '@tabler/icons-svelte-runes/icons/photo';
+import screenshot from '@tabler/icons-svelte-runes/icons/screenshot';
+import lock from '@tabler/icons-svelte-runes/icons/lock';
 
 // Icon names usable in docs front matter. The docs build rejects any other name.
 export const icons: Record<string, typeof book> = {
   book, home, layers, apps, adjustments, clipboard, folder, columns, eye, rocket, keyboard,
-  layout, stack, grid, window: windowIcon, settings, monitor, mouse, palette, switcher, chart
+  layout, stack, grid, window: windowIcon, settings, monitor, mouse, palette, switcher, chart,
+  bar, dock, bell, photo, screenshot, lock
 };

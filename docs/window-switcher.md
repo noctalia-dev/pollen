@@ -1,6 +1,6 @@
 ---
-section: Windows
-order: 1
+section: Everyday use
+order: 2
 icon: switcher
 ---
 

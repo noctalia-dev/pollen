@@ -66,7 +66,7 @@
       <nav aria-label="Breadcrumb">
         <a href={data.home} aria-label="Docs home"><IconHome size={17} stroke={1.7} aria-hidden="true" /></a>
         <IconChevronRight size={14} aria-hidden="true" />
-        <span>{home ? article.link.section : article.link.program}</span>
+        <span>{article.link.program}</span>
         <IconChevronRight size={14} aria-hidden="true" />
         <span aria-current="page">{article.link.label}</span>
       </nav>

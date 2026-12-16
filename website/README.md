@@ -59,7 +59,7 @@ Add the Noctalia repository first.
 
 Choosing a tab switches every tab with that label on the page, and the choice is remembered. Headings inside tabs are `####` or smaller, since the page outline cannot point into a hidden tab.
 
-The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name, icon and sections in sidebar order. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On the home page a list of links with Markdown titles becomes a grid of guides.
+The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name and sections in sidebar order. Pages directly in `docs/` belong to the first program, Pollen. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On the home page a list of links with Markdown titles becomes a grid of guides.
 
 ### Versions
 
@@ -67,7 +67,7 @@ The site documents `main`. Document a change on `main` in the same commit as the
 
 Each release also keeps a frozen copy of its docs, served under `/docs/<version>/` and never rebuilt. At release time, build the tag with `DOCS_VERSION=<version>` and archive `build/docs/<version>/` together with `build/_app/immutable/`; its pages load their scripts and styles from there. At deploy time, unpack each listed version's archive into `build/`. Immutable files are named by content hash, so archives never overwrite each other or the current build. The `versions` list in `docs/README.md` front matter, newest first, decides which ones the version menu shows; remove an entry to prune it. With the list empty the menu is hidden.
 
-The initial guides draw on `noctalia-dev/noctalia-docs/src/content/docs/{umbriel,luciole,noctalia}/` and the projects' `docs/user/` directories. The split-view screenshot comes from `noctalia-docs/src/assets/luciole/tabs-split-view.webp`. The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
+The initial guides draw on `noctalia-dev/noctalia-docs/src/content/docs/{umbriel,luciole,noctalia}/` and the `docs/user/` directories of `noctalia-dev/noctalia`, Umbriel and Luciole. The split-view screenshot comes from `noctalia-docs/src/assets/luciole/tabs-split-view.webp`. The two 1600 px wide banner images come from `pollen-wallpapers/2027/sculpted_drift_{dark,light}.webp`.
 
 ## Pollen site
 

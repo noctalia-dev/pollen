@@ -6,8 +6,8 @@
   const modes = ['dark', 'light'] as const;
   const projectUrl = 'https://github.com/noctalia-dev';
   const components = [
-    { name: 'Desktop', description: 'Panels, dock, application launcher, notifications, quick settings, and desktop widgets.', icon: 'shell' },
-    { name: 'Compositor', description: 'Native Wayland window management, flexible layouts, and workspaces for each display.', icon: 'windows' },
+    { name: 'Panels', description: 'Bars, dock, app launcher, notifications, control center, and desktop widgets.', icon: 'shell' },
+    { name: 'Windows and workspaces', description: 'Stacking, scrolling, and tiling layouts, with workspaces for each display.', icon: 'windows' },
     { name: 'Files', description: 'Tabs, split views, file previews, and an integrated file picker.', icon: 'folder' },
     { name: 'Settings', description: 'Displays, input, appearance, and system preferences in a single place.', icon: 'settings' },
     { name: 'Login and lock screen', description: 'Session selection, authentication, and screen locking.', icon: 'lock' },
@@ -25,7 +25,7 @@
   <title>Pollen | Desktop environment for Linux</title>
   <meta name="description" content="Pollen is an open source desktop environment for Linux, built around Wayland." />
   <meta property="og:title" content="Pollen | Desktop environment for Linux" />
-  <meta property="og:description" content="An open source Linux desktop with an integrated shell, compositor, file manager, and settings." />
+  <meta property="og:description" content="An open source Linux desktop: window management, panels, a file manager, and settings, designed together." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pollen" />
 </svelte:head>
@@ -34,9 +34,9 @@
   <section class="hero container" aria-labelledby="hero-title">
     <div class="hero-copy">
       <h1 id="hero-title">A Wayland desktop for Linux</h1>
-      <p class="hero-description">Pollen is an open source desktop environment with an integrated compositor, shell, file manager, and settings application.</p>
+      <p class="hero-description">Pollen is an open source desktop environment: window management, panels, a file manager, and a settings app, designed together.</p>
       <div class="hero-actions">
-        <a class="button button-primary" href="#desktop">Desktop features</a>
+        <a class="button button-primary" href="#desktop">See the components</a>
         <a class="source-link" href={projectUrl} target="_blank" rel="noreferrer"><Icon name="github" size={19} /> Source code</a>
       </div>
     </div>

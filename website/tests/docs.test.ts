@@ -6,9 +6,9 @@ import { searchDocs } from '#lib/docs/search.ts';
 const home = `---
 section: Start
 programs:
-  - { folder: ., name: Pollen, icon: home, sections: [Start] }
-  - { folder: umbriel, name: Umbriel, icon: layers, sections: [Basics, Input] }
-  - { folder: luciole, name: Luciole, icon: folder, sections: [Files] }
+  - { folder: ., name: Pollen, sections: [Start] }
+  - { folder: umbriel, name: Umbriel, sections: [Basics, Input] }
+  - { folder: luciole, name: Luciole, sections: [Files] }
 ---
 # Home`;
 
@@ -26,8 +26,7 @@ test('page order, project links and guide cards come from Markdown', () => {
   assert.deepEqual(home.article.blocks, [{ type: 'guides', links: [
     { ...articles.get('umbriel/layout')!.article.link, description: 'Compare layouts' }
   ] }]);
-  assert.deepEqual(home.programs.map(page => [page.program, page.programIcon]),
-    [['Pollen', 'home'], ['Umbriel', 'layers'], ['Luciole', 'folder']]);
+  assert.deepEqual(home.programs.map(page => page.program), ['Pollen', 'Umbriel', 'Luciole']);
   const layout = articles.get('umbriel/layout')!;
   assert.deepEqual(layout.navigation.map(page => page.label), ['Layouts', 'Keys']);
   assert.match(layout.article.lead, /href="\/umbriel\/input\/keys\/#bind"/);

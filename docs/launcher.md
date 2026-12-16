@@ -1,6 +1,6 @@
 ---
 section: Panels
-order: 1
+order: 3
 icon: apps
 ---
 
@@ -10,7 +10,7 @@ Find an application, switch to an open window, or run a calculation from the sam
 
 ## Find an application
 
-Open the launcher and type part of a name, such as `luci` for [Luciole](../luciole/getting-started.md). Choose the result with the arrow keys and press Enter. You can also search by category or keyword.
+Open the launcher and type part of a name, such as `luci` for [Luciole](luciole/getting-started.md). Choose the result with the arrow keys and press Enter. You can also search by category or keyword.
 
 Right-click a result to see its application actions. With the default key bindings, `Shift+Enter` opens the same menu.
 

@@ -38,7 +38,7 @@
   </a>
   {@render children?.()}
   <nav aria-label="Main navigation">
-    <a class="desktop-link" href="/#desktop">Desktop</a>
+    <a class="desktop-link" href="/#desktop">Components</a>
     <a class="customization-link" href="/#customization">Customization</a>
     <a class="releases-link" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
     <a class="blog-link" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>

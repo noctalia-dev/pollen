@@ -59,8 +59,7 @@
     display: grid;
     place-items: center;
     width: 100%;
-    aspect-ratio: 3.5;
-    min-height: 9.5rem;
+    height: 7.5rem;
     margin-top: 1.65rem;
     background: var(--surface) var(--wallpaper) center 44% / cover;
     border-radius: var(--radius-panel);

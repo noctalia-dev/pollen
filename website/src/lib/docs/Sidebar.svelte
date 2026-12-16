@@ -1,6 +1,5 @@
 <script lang="ts">
   import IconChevronDown from '@tabler/icons-svelte-runes/icons/chevron-down';
-  import IconChevronRight from '@tabler/icons-svelte-runes/icons/chevron-right';
   import IconTag from '@tabler/icons-svelte-runes/icons/tag';
   import NavIcon from './NavIcon.svelte';
   import type { PageLink } from './content';
@@ -13,32 +12,14 @@
     versions: string[];
   } = $props();
   const sections = $derived(Object.groupBy(pages, page => page.section));
-  const home = $derived(current.program === programs[0].program);
 </script>
 
-{#snippet programLinks()}
-  {#each programs as { program, programIcon, href } (program)}
-    {#if program !== current.program}
-      <a {href}>
-        <NavIcon name={programIcon} size={20} />{program}
-        <IconChevronRight size={15} aria-hidden="true" />
-      </a>
-    {/if}
-  {/each}
-{/snippet}
-
 <div class="navigation">
-  {#if !home}
-    {#key current.href}
-      <details class="picker">
-        <summary aria-label="Switch program, current program {current.program}">
-          <NavIcon name={current.programIcon} size={20} />{current.program}
-          <IconChevronDown size={17} aria-hidden="true" />
-        </summary>
-        <nav aria-label="Programs">{@render programLinks()}</nav>
-      </details>
-    {/key}
-  {/if}
+  <nav class="tabs" aria-label="Programs">
+    {#each programs as { program, href } (program)}
+      <a {href} aria-current={program === current.program ? 'true' : undefined}>{program}</a>
+    {/each}
+  </nav>
   {#if versions.length}
     <!-- Other versions are separate builds, so their links are external to this one. -->
     <details class="picker">
@@ -66,12 +47,6 @@
         {/each}
       </details>
     {/each}
-    {#if home}
-      <details class="programs" open>
-        <summary>Programs<IconChevronDown size={16} aria-hidden="true" /></summary>
-        {@render programLinks()}
-      </details>
-    {/if}
   </nav>
 </div>
 
@@ -93,6 +68,8 @@
   .picker summary { padding: .68rem .75rem; font-size: .97rem; margin: 0; }
   .picker[open] summary :global(svg:last-child) { transform: rotate(180deg); }
   .picker nav { border-top: 1px solid var(--line); padding: .2rem; }
-  .picker a, .programs a { min-height: 2.8rem; }
+  .picker a { min-height: 2.8rem; }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .2rem; padding: .2rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); }
+  .tabs a { justify-content: center; min-height: 2.3rem; margin: 0; padding: .4rem .5rem; font-weight: 560; }
   .next { margin-left: auto; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; color: var(--accent-text); background: var(--selected); }
 </style>
