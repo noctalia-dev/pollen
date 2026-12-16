@@ -15,11 +15,10 @@ Every package is built from one source release at one version. Programs that are
 | `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
-| `luciole` | File manager | `pollen-toolkit (= version)` |
-| `lumen` | Mount daemon and its tray item | `pollen-toolkit (= version)`, udisks2 |
+| `luciole` | File manager, `luciole-drives` | `pollen-toolkit (= version)`, GVfs, UDisks2 |
 | `pinentry-pollen` | Pinentry, if it lands | `pollen-toolkit (= version)` |
 | `pollen-session` | Session entry (`wayland-sessions/*.desktop`), start script, portal configuration, systemd and dinit units | `umbriel`, `pollen-desktop`, `xdg-desktop-portal-umbriel` |
-| `pollen` | Meta package | `pollen-session`, `pollen-greeter`, `pollen-settings`; recommends `pollen-printers`, `luciole`, `lumen`, `pollen-wallpapers` |
+| `pollen` | Meta package | `pollen-session`, `pollen-greeter`, `pollen-settings`; recommends `pollen-printers`, `luciole`, `pollen-wallpapers` |
 
 ## Decisions
 
@@ -27,7 +26,12 @@ Every package is built from one source release at one version. Programs that are
 
 - Settings is a separate application, not part of the `pollen-desktop` process.
 - The lock screen runs in the greeter process, merged with the display manager. Login and unlock are the same screen, so they share one implementation.
-- The greeter runs on Umbriel, not on a compositor of its own, so the move from the login screen to the desktop is seamless.
+- The greeter runs on Umbriel, not on a compositor of its own. At login, greetd starts Umbriel under the `greeter` account, and that Umbriel launches only `pollen-greeter` in login mode.
+- When the screen locks, the user's running Umbriel starts `pollen-greeter` in lock mode as that user. The idle timer and the session menu ask for a lock over Umbriel's socket; Umbriel handles the lock shortcut itself, so locking works even if `pollen-desktop` has crashed. Umbriel ignores a second lock request while locked.
+- `pollen-session` starts `pollen-desktop` and `pollen-polkit` once Umbriel is ready and has published the session environment: as user services under systemd; under dinit or without a service manager, through the session launcher inside the login session.
+- D-Bus starts the portal, Luciole and `luciole-drives` on demand. D-Bus alone does not start `luciole-drives` when a drive is plugged in, so `pollen-desktop` sends it a first request at startup when drive integration is on.
+- `luciole-drives` is a small daemon that watches, mounts, unmounts and safely removes drives. It ships in `luciole` and shares its drive code, which goes through GIO and GVfs, with UDisks2 behind them; Luciole browses drives and unlocks encrypted volumes, and works without Pollen. `pollen-desktop` shows the bar widget, drive menu and notifications, and keeps GVfs and UDisks2 out of its own dependencies.
+- Drives are not mounted automatically by default. Notifications cover a new drive, a safe removal and errors; startup and ordinary changes stay quiet.
 - The polkit agent is its own process, `pollen-polkit`. A password prompt stays apart from `pollen-desktop` and its plugins, and a crash in one does not take down the other.
 - Theme colors are computed by `pollen-theme`, a run-once program shipped in `pollen-desktop`.
 
@@ -53,12 +57,18 @@ Every package is built from one source release at one version. Programs that are
 
 - Init system units ship as inert files in `pollen-session`, never as a dependency. Pollen builds and runs without systemd.
 - The greeter supports greetd only. One login manager to integrate and test.
-- Shutdown and reboot go through `systemctl`, then `loginctl`, with no privilege-helper fallbacks.
+- Each login starts a fresh Umbriel as the user. Once greetd accepts the login, the greeter's Umbriel fades every display to a plain background and exits with the greeter; greetd then runs Pollen's session entry, which calls `start-umbriel` under systemd, dinit or neither. The new Umbriel draws the same background first, on the same virtual terminal, and keeps display modes where possible, so the handover stays smooth; a mode change can still blank the screen briefly.
+- Logout sends Umbriel `session-quit`, stops the session services, and greetd brings back the greeter.
+- Shutdown and reboot go through `systemctl`, then `loginctl`, with no privilege-helper fallbacks. If both fail, the error is shown and the session stays open.
 
 ### Failure behavior
 
 - The portal restarts after a lost connection to Umbriel rather than reconnecting.
-- Apps started by Umbriel stop when it crashes, so nothing keeps running without a screen.
+- When Umbriel crashes, the session ends, the apps it started stop, and greetd returns to the login screen.
+- Umbriel restarts the lock screen if it crashes while locked, so recovery works without `pollen-desktop`. Every screen stays covered and apps get no input until unlock. It retries at once, backs off after repeated crashes, and then offers a manual retry.
+- `pollen-session` restarts `pollen-desktop` and `pollen-polkit` independently of each other, the same way it starts them. A restart waits for the same readiness, retries are limited, and retrying stops when the session ends. If the desktop keeps crashing, the user can still restart it or log out through Umbriel; the user can retry an interrupted authentication request.
+- The portal restarts independently, with a retry limit.
+- After a crash, each program restores its last successful save. Passwords and pending prompts are discarded, and active screen shares end.
 
 ### Packages and naming
 
@@ -73,5 +83,4 @@ Every package is built from one source release at one version. Programs that are
 - The repository's flake ships the packages and the NixOS, Home Manager and hjem modules. Umbriel, noctalia-shell, noctalia-greeter and Luciole already maintain these in their own repositories.
 - Onboarding ships in `pollen-settings`. It sets a subset of the same settings.
 - Printer management is its own package, recommended by `pollen`. Users who do not print can leave it out.
-- `lumen` uses udisks2 for now. Its backend can be swapped without changing the package split.
 - Pinentry ships as `pinentry-pollen`. GnuPG's own variants (`pinentry-gnome3`, `pinentry-qt`, `pinentry-curses`) and third-party ones (`pinentry-rofi`, `pinentry-bemenu`) all use `pinentry-<name>`, and distributions select one through alternatives.
