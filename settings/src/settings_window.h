@@ -8,6 +8,7 @@
 #include "ui/drag_drop_controller.h"
 #include "wayland/toplevel_surface.h"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <set>
@@ -35,12 +36,12 @@ namespace pollen {
   class SettingsWindow {
   public:
     SettingsWindow(
-        WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, std::function<void(bool)> theme
+        WaylandConnection& wayland, RenderContext& render, TextInputService& textInput,
+        std::function<void(bool, std::string_view)> theme
     );
     ~SettingsWindow();
-    bool open(std::uint32_t width, std::uint32_t height);
+    bool open(std::uint32_t width, std::uint32_t height, Location initial);
     bool running() const { return m_surface.isRunning(); }
-    void startAt(std::string_view pageId);
 
   private:
     void prepare(bool needsUpdate, bool needsLayout);
@@ -71,7 +72,6 @@ namespace pollen {
     void previewDisplays();
     void keepDisplays();
     void revertDisplays();
-    void home(Flex& content);
     void domainHub(Flex& content);
     void detail(Flex& content);
     void results(Flex& content);
@@ -80,23 +80,32 @@ namespace pollen {
     void addSection(Flex& content, const std::vector<const Setting*>& definitions, std::string_view title);
     std::unique_ptr<Node> settingRow(const Setting& s);
     std::unique_ptr<Node> control(const Setting& s);
-    void addPreview(Flex& content, std::string_view kind);
     void updatePreview();
     void addDisplayMap(Flex& content);
     void addSurfaceManagement(Flex& content, bool dock);
     void addSurfaceGroups(Flex& content, const Page& page);
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
-    void addDesktopWidgetEditor(Flex& content);
     void openWidgetPicker(std::string target);
-    void closeWidgetPicker();
-    void buildWidgetPicker();
+    void closePicker();
+    void buildPicker();
+    void addWidgetPicker(Box& dialog);
+    void openFilePicker(const Setting& setting);
+    void addFilePicker(Box& dialog);
+    void browseTo(std::filesystem::path path);
+    void applyPath(const Setting& setting, const std::string& path);
+    std::unique_ptr<Node> pathControl(const Setting& setting, float width, bool active);
     void refreshWidgetPickerResults();
     void selectWidgetType(std::string type);
     void widgetEditor(Flex& content);
     void beginWidgetEditor(std::string name);
     void closeWidgetEditor();
-    void addRules(Flex& content);
+    void addCollection(Flex& content, Collection& collection);
+    void addProfile(Flex& content);
+    void addAccount(Box& sidebar, float width);
+    std::unique_ptr<Box> avatar(float size, std::string_view portrait);
+    void updateIdentity();
+    void changeFont();
     void addBindings(Flex& content);
     void bindingEditor(Flex& content);
     void editBinding(std::optional<std::size_t> index);
@@ -107,7 +116,7 @@ namespace pollen {
     WaylandConnection& m_wayland;
     RenderContext& m_render;
     TextInputService& m_textInput;
-    std::function<void(bool)> m_theme;
+    std::function<void(bool, std::string_view)> m_theme;
     Model m_model;
     AnimationManager m_animations;
     DragDropController m_widgetDrag;
@@ -126,23 +135,28 @@ namespace pollen {
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
+    struct FilePicker {
+      const Setting& field;
+      std::filesystem::path directory;
+      bool hidden = false;
+      std::string error;
+    };
+    std::optional<FilePicker> m_files;
     std::string m_pickerTarget, m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
-    std::size_t m_desktopWidgetIndex = 0;
     Label* m_countdown = nullptr;
     Input* m_search = nullptr;
+    Button* m_backButton = nullptr;
+    std::size_t m_searchBatches = 1;
     ScrollView* m_scroll = nullptr;
-    Box* m_preview = nullptr;
     Button* m_resetButton = nullptr;
     Node* m_highlightNode = nullptr;
     Location m_location;
-    std::vector<Location> m_history{{}};
+    std::vector<Location> m_history;
     std::size_t m_historyIndex = 0;
-    bool m_showAdvanced = false;
     std::string m_query, m_highlight, m_message;
-    std::string m_previewKind;
     std::string m_appPicker, m_appCandidate;
-    std::map<std::string, std::string> m_surfaceGroups;
+    std::map<std::string, std::string> m_activeGroups;
     std::string m_widgetEditor, m_widgetSection, m_widgetSelection;
     std::string m_listPicker, m_newListItem;
     std::string m_surfaceNameDraft;
@@ -160,7 +174,12 @@ namespace pollen {
     std::uint32_t m_width = 0, m_height = 0;
     bool m_chromeDirty = true, m_bodyDirty = true, m_actionsDirty = true, m_previewDirty = false;
     bool m_restoreFocus = false;
-    std::size_t m_ruleIndex = 0;
+    Label* m_sidebarName = nullptr;
+    Label* m_profileName = nullptr;
+    Box* m_sidebarAvatar = nullptr;
+    Box* m_profileAvatar = nullptr;
+    Box* m_initialsAvatar = nullptr;
+    std::string m_failedPhoto;
     int m_seconds = 0;
     Timer m_displayTimer;
     Timer m_toastTimer;

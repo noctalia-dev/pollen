@@ -2,52 +2,62 @@
 
 ## Information architecture
 
-The overview and five task-oriented hubs are the primary navigation:
-**Look & feel**, **Windows & spaces**, **Input & shortcuts**,
-**Displays & sound**, and **System & apps**. Pages belong to the user task,
-not the repository implementing the feature. The Look & feel hub further
-groups visual identity, desktop surfaces and desktop experience. Bars, dock,
-desktop widgets, floating panels, launcher/switcher and control center have
-their own focused pages instead of sharing an unrelated settings bucket.
+Settings opens on **Look & feel**. The five other categories are
+**Desktop & panels**, **Windows & spaces**, **Input & shortcuts**,
+**Displays & sound** and **System & apps**. Each category groups pages
+by task and has a header illustrated with the current palette.
+Breadcrumbs link pages to their category. History starts at the initial
+destination, including when a page is selected on the command line.
 
-Breadcrumbs, history, related-setting links, global search, and the global
-Advanced toggle provide several ways to reach a setting. Advanced options
-are mixed into their original groups when revealed; they are not a second
-hierarchy. Entity management (bars, widgets, bindings, application defaults)
-uses dedicated layouts rather than treating everything as a scalar field.
+The prototype groups options by task. Longer pages open one section at
+a time by default. Search opens the matching section or tab and highlights
+the control. Options that depend on a choice, such as a window layout,
+appear when that choice is active.
 
-A bar's default configuration is edited separately from its per-monitor
-overrides. Editing one field in an override does not copy the entire base
-profile. Widget sections contain named widget instances; a drag can move an
-instance between sections in one local model operation. The desktop widgets
-editor manages a different collection and uses the desktop-widget catalog.
+The profile in the sidebar uses the account details read at startup.
+The prototype reads the current user's name and icon through
+AccountsService. Local fallbacks include the login name, a face image in
+the home directory and initials. Choosing a picture changes the in-memory
+profile. Resetting the page restores the original values.
 
-## Source of truth
+A bar's per-monitor overrides inherit unchanged fields from the base bar.
+Its section tabs stay below the monitor selector across all sections.
+You can move a bar widget between sections in one operation.
 
-The prototype was developed against the neighboring Noctalia, Umbriel,
-Luciole, Noctalia Greeter and portal repositories. Its product boundaries and
-future setting ownership follow `../plans/PLAN.md` and
-`../plans/START_SEQUENCE.md`.
+**Desktop widgets** and **Lock & login screens** each have an **Edit
+widgets** button. The lock screen button appears when both the lock
+screen and its widgets are enabled. Both buttons explain that the
+external editor is unavailable in the prototype. The sign-in screen
+has a separate option to match the desktop appearance.
+
+## Sources
+
+The prototype explores the goals in [Scope](../../SCOPE.md). Package
+boundaries are documented in [Architecture](../../ARCHITECTURE.md).
 
 - `lib/` is an unmodified snapshot of Noctalia's reusable native toolkit
   (including the Tabler font). It is temporary until the monorepo uses one
   shared UI library.
-- `assets/Pollen.json` is the supplied Pollen palette from
-  `../pollen-colors/noctalia/Pollen.json`; the application mark originates
-  from `../pollen-branding/pollen-logo.svg`. The contrast-adapted light/dark
-  rasters use the same original mark.
+- `assets/Pollen.json` supplies the initial palette. The other built-in
+  colors in `src/palettes.h` come from the light and dark modes in
+  `noctalia/src/theme/builtin_palettes.cpp`.
+- The profile and file selection controls use the image and folder options
+  in `noctalia/src/shell/settings/settings_registry_shell.cpp` and
+  `noctalia/src/shell/settings/path_browse.cpp` as references.
+- The widget editor buttons and sign-in appearance option follow
+  `noctalia/src/shell/settings/settings_window_scene.cpp`.
 - `src/surface_settings.inc` projects the fields in Noctalia's bar, dock and
   monitor setting registries. The defaults come from **an isolated empty
   configuration** via `noctalia config export full --credentials omit`.
   The two auto-hide booleans appear as one UI choice. Length and optional
   radius controls retain their distinct semantics.
 - `src/shell_settings.inc` projects direct settings registry entries with
-  actual English labels, descriptions, defaults, control kinds, numeric
-  ranges and their advanced flags. The curated catalog supplies more
+  actual English labels, descriptions, defaults, control kinds and numeric
+  ranges. The curated catalog supplies more
   specialized controls and user-oriented group placement.
 - `src/widget_settings.inc` and `src/desktop_widget_settings.inc` project
   supported typed fields and their defaults from the bar and desktop widget
-  definitions. Their inspectors retain independent instance state.
+  definitions. Each bar widget keeps its own settings.
 - `src/compositor_settings.inc` projects supported scalar entries from
   Umbriel's `config schema --json` including actual defaults and enum values.
 - `src/bindings_data.inc` snapshots Umbriel's `examples/config.toml` and
@@ -58,40 +68,46 @@ future setting ownership follow `../plans/PLAN.md` and
   captured chord is released, on focus loss, or when the editor is dismissed.
   Compositor policy and explicitly exempt bindings remain in effect.
 
-The snapshot scripts in `tools/` are development-time tools; the package
-does not depend on a neighboring source checkout at runtime. Never export
-the real user configuration to refresh these snapshots. Use an isolated
-empty HOME, XDG_CONFIG_HOME, XDG_STATE_HOME and XDG_CACHE_HOME.
+## Regenerating assets and settings
+
+The application builds from the checked-in files. Both generators run
+in Node.js from the `settings/` development shell.
+
+- Edit `tools/generate-banners.js` and run `just banners`. The six SVGs in
+  `assets/banners/` share one canvas and palette. Each filename matches
+  its category ID. This command uses only Node.js built-ins.
+- To refresh the six catalog snapshots, run `npm ci --prefix tools` once
+  to install the TOML parser. Use a fresh `defaults.toml` from
+  `noctalia config export full --credentials omit` and a `schema.json`
+  from `umbriel config schema --json`. Run the exports in a private
+  D-Bus session with an empty home and disposable XDG runtime, config,
+  cache, data and state directories.
+
+With the two source checkouts beside `pollen/`, run
+`just snapshots defaults.toml schema.json`. To compare the snapshots
+without writing any files, run
+`node tools/snapshot.js --check ../../noctalia ../../umbriel defaults.toml schema.json`.
 
 ## Application structure
 
-- `catalog.*`: typed definitions, source ownership, search index and local
-  values; per-bar/monitor, per-widget and display draft state.
-- `bindings.*`: editable binding collection, trigger normalization and
-  conflict checks, source-derived action catalog.
-- `settings_window.cpp`: window, event routing, overview, hubs, general
-  controls, search and navigation.
-- `settings_window_widgets.cpp`: bar/dock object management, widget
-  placement, drag-and-drop, in-window picker and inspectors.
-- `settings_window_bindings.cpp`: binding list and editor.
-- `preview.*`: procedural UI previews; no desktop capture is involved.
-- `decoration.*`: xdg-decoration negotiation and lifetime management.
-- `tests/model_test.cpp`: validation, search, binding changes, bar inheritance,
-  cross-section widget moves, desktop widgets and display rollback.
+- `catalog.cpp`, `compositor.cpp` and `desktop.cpp` define controls.
+  `model.cpp` handles page metadata, search, validation and draft settings.
+  `collections.cpp` manages ordered rules, scratchpads and device overrides.
+- `profile.cpp` reads the current account. `settings_window_picker.cpp`
+  hosts the widget and file dialogs. A virtual grid loads thumbnails for
+  the visible part of the current folder.
+- `settings_window.cpp` handles navigation and input. Pages and controls
+  live in `settings_window_pages.cpp` and `settings_window_controls.cpp`.
+  Bar widgets and keyboard shortcuts have dedicated editors.
+- `banner.cpp` applies the current palette to each SVG and lays out the
+  title and description as native text on category pages. `preview.cpp`
+  draws the window layout switcher diagrams.
+- `tests/model_test.cpp` exercises search, reset, rule editing, widgets,
+  keyboard shortcuts, display rollback and profile isolation.
 
 ## Boundaries
 
-The catalog is source-derived and substantially broader than the initial
-hand-curated set, but this remains a first UI iteration. Some complex
-Noctalia editors (capsule groups, plugin-specific fields, dynamic notification
-filters, arbitrary idle/session action collections and live widget geometry)
-and Umbriel structured rule/effect/output schemas still need dedicated UX
-rather than an indiscriminate scalar dump. Sample apps, display modes,
-devices, wallpapers and service states are deliberately local fixtures.
-The prototype does not claim exhaustive feature parity or real system
-configuration support.
-
-Actual integration must preserve the owner-per-setting rule. Replace model
-mutations with owner-specific validation, configuration-origin/read-only
-handling, then acknowledgement/error reporting. Display rollback belongs
-to the compositor owner when integrated, not the settings process.
+Sample applications, devices, display modes and service states are local
+fixtures. The prototype covers a subset of the structured effect and rule
+options. Plugin-specific editors and live settings integration remain
+outside the mockup. No settings or account changes are written to disk.

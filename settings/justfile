@@ -13,6 +13,14 @@ run *args: build
 test: build
     meson test -C build-debug --print-errorlogs
 
+# Regenerate the six category illustrations.
+banners:
+    node tools/generate-banners.js
+
+# Refresh the prototype catalog from isolated exports and local source checkouts.
+snapshots defaults schema noctalia="../../noctalia" umbriel="../../umbriel":
+    node tools/snapshot.js {{quote(noctalia)}} {{quote(umbriel)}} {{quote(defaults)}} {{quote(schema)}}
+
 format:
     find src tests \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
 

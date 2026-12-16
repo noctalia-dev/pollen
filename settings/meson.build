@@ -2,6 +2,7 @@ project('pollen-settings', ['c', 'cpp'],
   version: '0.1.0',
   meson_version: '>=1.1',
   default_options: ['cpp_std=c++23', 'warning_level=3', 'buildtype=debugoptimized'])
+noctalia_ui_build_codecs = true
 subdir('lib')
 settings_inc = include_directories('src')
 scanner = find_program('wayland-scanner')
@@ -19,10 +20,19 @@ shortcuts_header = custom_target('keyboard-shortcuts-inhibit-header', input: sho
 shortcuts_source = custom_target('keyboard-shortcuts-inhibit-source', input: shortcuts_xml,
   output: 'keyboard-shortcuts-inhibit-unstable-v1-protocol.c', depends: shortcuts_header,
   command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+model = static_library('settings-model',
+  'src/catalog.cpp', 'src/model.cpp', 'src/compositor.cpp', 'src/desktop.cpp',
+  'src/collections.cpp', 'src/bindings.cpp',
+  include_directories: settings_inc, dependencies: noctalia_ui_dep)
 executable('pollen-settings',
-  ['src/main.cpp', 'src/catalog.cpp', 'src/bindings.cpp', 'src/settings_window.cpp', 'src/settings_window_widgets.cpp', 'src/settings_window_bindings.cpp', 'src/preview.cpp', 'src/decoration.cpp', 'src/shortcut_inhibit.cpp', decoration_header, decoration_source, shortcuts_header, shortcuts_source],
+  'src/main.cpp', 'src/profile.cpp', 'src/settings_window.cpp',
+  'src/settings_window_pages.cpp', 'src/settings_window_controls.cpp',
+  'src/settings_window_picker.cpp', 'src/settings_window_widgets.cpp', 'src/settings_window_bindings.cpp',
+  'src/preview.cpp', 'src/banner.cpp', 'src/decoration.cpp', 'src/shortcut_inhibit.cpp',
+  decoration_header, decoration_source, shortcuts_header, shortcuts_source,
+  link_with: model,
   include_directories: settings_inc,
-  dependencies: noctalia_ui_dep,
+  dependencies: noctalia_ui_codecs_dep,
   cpp_args: [
     '-DPOLLEN_SOURCE_ASSETS="' + meson.current_source_dir() / 'assets' + '"',
     '-DPOLLEN_LIBRARY_ASSETS="' + noctalia_ui_assets_dir + '"',
@@ -34,6 +44,6 @@ install_subdir('lib/assets/fonts', install_dir: get_option('datadir') / 'pollen-
 install_data('data/dev.noctalia.Pollen.Settings.desktop', install_dir: get_option('datadir') / 'applications')
 install_data('data/dev.noctalia.Pollen.Settings.svg',
   install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
-model_test = executable('settings-model-test', ['tests/model_test.cpp', 'src/catalog.cpp', 'src/bindings.cpp'],
-  include_directories: settings_inc, dependencies: noctalia_ui_dep)
+model_test = executable('settings-model-test', 'tests/model_test.cpp',
+  link_with: model, include_directories: settings_inc, dependencies: noctalia_ui_dep)
 test('settings-model', model_test)

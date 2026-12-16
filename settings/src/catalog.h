@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bindings.h"
+#include "profile.h"
 
 #include <map>
 #include <optional>
@@ -12,6 +13,7 @@
 namespace pollen {
 
   enum class Control { Toggle, Choice, Range, Stepper, Length, OptionalStepper, Color, Text, Application, List };
+  enum class PathKind { None, Image, Directory, Palette };
   enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
   using StringList = std::vector<std::string>;
   using Value = std::variant<bool, int, std::string, StringList, std::optional<int>>;
@@ -38,10 +40,10 @@ namespace pollen {
     Owner owner;
     Control control;
     Value initial;
-    bool advanced = false;
     std::vector<std::string> choices;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
+    PathKind pathKind() const;
   };
 
   struct MockApplication {
@@ -53,6 +55,8 @@ namespace pollen {
   const std::vector<Domain>& domains();
   const std::vector<Page>& pages();
   const std::vector<Setting>& settings();
+  void addCompositorSettings(std::vector<Setting>& fields);
+  void addDesktopSettings(std::vector<Setting>& fields);
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();
   const Page& page(std::string_view id);
@@ -66,13 +70,19 @@ namespace pollen {
   };
   std::vector<SearchHit> search(std::string_view query);
 
-  struct Rule {
-    std::string appId, title, workspace;
-    bool floating = true, pinned = false, captureBlocked = false;
-    int opacity = 100;
-    bool operator==(const Rule&) const = default;
+  // Sparse overrides keep unspecified fields at the page's declared defaults.
+  struct Collection {
+    std::string item, labelKey;
+    std::vector<Values> entries;
+    std::size_t selected = 0;
+
+    std::string label(std::size_t index) const;
+    void add();
+    bool remove();
+    bool move(int offset);
   };
-  const std::vector<Rule>& defaultRules();
+  using Collections = std::map<std::string, Collection, std::less<>>;
+  const Collections& defaultCollections();
 
   struct DesktopWidget {
     std::string id, type, output = "DP-1";
@@ -83,7 +93,7 @@ namespace pollen {
   };
   class Model {
   public:
-    Model();
+    explicit Model(Profile profile = {});
     const Value& get(const Setting& s) const;
     const Value& get(std::string_view id) const;
     bool set(const Setting& s, Value value);
@@ -134,7 +144,7 @@ namespace pollen {
     void addDesktopWidget(std::string type);
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
     BindingStore bindings;
-    std::vector<Rule> rules = defaultRules();
+    Collections collections = defaultCollections();
 
   private:
     struct Displays {
@@ -143,6 +153,7 @@ namespace pollen {
       bool operator==(const Displays&) const = default;
     };
     Values m_values;
+    Values m_initialProfile;
     Values m_workspaceOutputs[2];
     std::size_t m_workspaceOutput = 0;
     std::vector<SurfaceProfile> m_bars;

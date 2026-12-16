@@ -85,7 +85,6 @@ namespace pollen {
       line->addChild(std::move(key));
       auto edit = button("", "edit", [this, i] { editBinding(i); }, ButtonVariant::Ghost, 34);
       edit->setTooltip("Edit binding");
-      edit->setSize(34, 34);
       line->addChild(std::move(edit));
       auto remove = button(
           "", "trash",
@@ -96,7 +95,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 34
       );
-      remove->setSize(34, 34);
       remove->setTooltip("Remove binding");
       line->addChild(std::move(remove));
       list->addChild(std::move(line));
@@ -246,41 +244,39 @@ namespace pollen {
         fieldCard->addChild(std::move(help));
       }
     }
-    if (m_showAdvanced) {
-      field(
-          "Release action", "Optional action when the keys or mouse button are released.", m_bindingDraft.release,
-          "No release action"
-      );
-      field("Submap context", "Leave empty for the default context.", m_bindingDraft.context, "Default");
-      field(
-          "Switch to submap", "Optional transition after the action, or reset.", m_bindingDraft.nextSubmap,
-          "No transition"
-      );
-      auto toggleField = [&](std::string_view title, bool& v) {
-        auto line = row(10);
-        line->addChild(text(title, 14, ColorRole::OnSurface, FontWeight::Medium, 0));
-        spacer(*line);
-        auto t = std::make_unique<Toggle>();
-        t->setCheckedImmediate(v);
-        t->setOnChange([&v](bool b) { v = b; });
-        line->addChild(std::move(t));
-        fieldCard->addChild(std::move(line));
-      };
-      toggleField("Repeat while held", m_bindingDraft.repeat);
-      toggleField("Allow when locked", m_bindingDraft.allowLocked);
-      toggleField("Allow when shortcuts are inhibited", m_bindingDraft.allowInhibited);
-      auto cooldown = row(12);
-      cooldown->addChild(text("Cooldown", 14));
-      spacer(*cooldown);
-      auto stepper = std::make_unique<Stepper>();
-      stepper->setRange(0, 3600000);
-      stepper->setStep(50);
-      stepper->setValue(m_bindingDraft.cooldownMs);
-      stepper->setValueSuffix(" ms");
-      stepper->setOnValueChanged([this](int n) { m_bindingDraft.cooldownMs = n; });
-      cooldown->addChild(std::move(stepper));
-      fieldCard->addChild(std::move(cooldown));
-    }
+    field(
+        "Release action", "Optional action when the keys or mouse button are released.", m_bindingDraft.release,
+        "No release action"
+    );
+    field("Submap context", "Leave empty for the default context.", m_bindingDraft.context, "Default");
+    field(
+        "Switch to submap", "Optional transition after the action, or reset.", m_bindingDraft.nextSubmap,
+        "No transition"
+    );
+    auto toggleField = [&](std::string_view title, bool& v) {
+      auto line = row(10);
+      line->addChild(text(title, 14, ColorRole::OnSurface, FontWeight::Medium, 0));
+      spacer(*line);
+      auto t = std::make_unique<Toggle>();
+      t->setCheckedImmediate(v);
+      t->setOnChange([&v](bool b) { v = b; });
+      line->addChild(std::move(t));
+      fieldCard->addChild(std::move(line));
+    };
+    toggleField("Repeat while held", m_bindingDraft.repeat);
+    toggleField("Allow when locked", m_bindingDraft.allowLocked);
+    toggleField("Allow when shortcuts are inhibited", m_bindingDraft.allowInhibited);
+    auto cooldown = row(12);
+    cooldown->addChild(text("Cooldown", 14));
+    spacer(*cooldown);
+    auto stepper = std::make_unique<Stepper>();
+    stepper->setRange(0, 3600000);
+    stepper->setStep(50);
+    stepper->setValue(m_bindingDraft.cooldownMs);
+    stepper->setValueSuffix(" ms");
+    stepper->setOnValueChanged([this](int n) { m_bindingDraft.cooldownMs = n; });
+    cooldown->addChild(std::move(stepper));
+    fieldCard->addChild(std::move(cooldown));
     content.addChild(std::move(fieldCard));
     auto commands = row(8);
     spacer(*commands);

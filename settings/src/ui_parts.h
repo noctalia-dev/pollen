@@ -48,7 +48,7 @@ namespace pollen::parts {
   inline auto card(float padding = 16, float gap = 10) {
     auto f = column(gap);
     f->setPadding(padding);
-    f->setRadius(14);
+    f->setRadius(10);
     f->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
     f->setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.32F), 1);
     return f;
@@ -58,14 +58,21 @@ namespace pollen::parts {
       ButtonVariant variant = ButtonVariant::Ghost, float height = 38
   ) {
     auto b = std::make_unique<Button>();
-    b->setText(title);
+    if (!title.empty()) {
+      b->setText(title);
+      b->setFontSize(14);
+    } else {
+      // setFontSize creates a label whose gap shifts a lone glyph off center.
+      b->setPadding(0);
+      b->setSize(height, height);
+    }
     if (!glyph.empty()) {
       b->setGlyph(glyph);
+      b->setGlyphSize(title.empty() ? 18 : 14);
     }
-    b->setGlyphSize(17);
-    b->setFontSize(14);
     b->setControlHeight(height);
     b->setVariant(variant);
+    b->setStyleRadius(7);
     b->setOnClick(std::move(fn));
     b->setTabStop(true);
     return b;
@@ -88,16 +95,18 @@ namespace pollen::parts {
     b->setFlexGrow(1);
     f.addChild(std::move(b));
   }
-  inline void divider(Flex& f) {
-    auto b = box(withAlpha(palette.outlineVariant, 0.22F), 1, 1);
-    f.addChild(std::move(b));
+  inline auto dividerLine(float width, float height = 1) {
+    return box(withAlpha(palette.outlineVariant, .22F), width, height);
   }
+  inline void divider(Flex& f) { f.addChild(dividerLine(1)); }
   inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }
   inline bool enabled(const Model& m, std::string_view id) { return std::get<bool>(m.get(id)); }
   inline std::unique_ptr<Flex> copyBlock(std::string_view title, std::string_view subtitle, float titleSize = 15) {
     auto copy = column(5);
     copy->addChild(text(title, titleSize, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-    copy->addChild(text(subtitle, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    if (!subtitle.empty()) {
+      copy->addChild(text(subtitle, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    }
     copy->setFlexGrow(1);
     return copy;
   }

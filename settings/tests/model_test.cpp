@@ -1,5 +1,6 @@
 #include "catalog.h"
 
+#include <algorithm>
 #include <cassert>
 #include <set>
 
@@ -25,7 +26,86 @@ int main() {
       assert(!page(related).title.empty());
     }
   }
+  for (const auto& category : domains()) {
+    assert(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
+  }
+  assert(page("profile").domain == "personal");
+  assert(page("overview").domain == "workflow");
+  assert(setting("shell.avatar_path").pathKind() == PathKind::Image);
+  assert(setting("lockscreen.wallpaper").pathKind() == PathKind::Image);
+  assert(setting("dock.launcher_custom_image").pathKind() == PathKind::Image);
+  assert(setting("wallpaper.directory_light").pathKind() == PathKind::Directory);
+  assert(setting("shell.screenshot.directory").pathKind() == PathKind::Directory);
+  assert(setting("theme.custom_palette").pathKind() == PathKind::Palette);
+  assert(setting("profile.display_name").pathKind() == PathKind::None);
+  assert(setting("theme.builtin").choices.front() == "Pollen");
+
+  // Profile edits and reset use a snapshot. Tests never need a system bus or a real account.
+  Model account({"Dana Green", "/tmp/example.png"});
+  assert(account.changedCount() == 0);
+  assert(std::get<std::string>(account.get("profile.portrait")) == "Photo");
+  assert(account.set(setting("profile.display_name"), std::string("Kai")));
+  assert(account.set(setting("profile.portrait"), std::string("Moon")));
+  assert(account.set(setting("shell.avatar_path"), std::string("/tmp/second.png")));
+  assert(account.changedCount("profile") == 3);
+  assert(account.resetPage("profile"));
+  assert(std::get<std::string>(account.get("profile.display_name")) == "Dana Green");
+  assert(std::get<std::string>(account.get("shell.avatar_path")) == "/tmp/example.png");
+  assert(account.changedCount() == 0);
+
   Model m;
+  assert(std::get<std::string>(m.get("profile.portrait")) == "Initials");
+  assert(std::get<std::string>(m.get("layout.mode")) == "Stacking");
+  for (const auto& [id, defaults] : defaultCollections()) {
+    auto& group = m.collections.at(id);
+    assert(!group.entries.empty());
+    const auto& label = setting(group.labelKey);
+    assert(label.page == id);
+    const auto first = group.label(0);
+    group.add();
+    assert(m.set(label, std::string("New item")));
+    assert(group.label(group.selected) == "New item");
+    assert(!group.move(1));
+    assert(group.move(-1));
+    assert(group.label(group.selected) == "New item");
+    assert(group.remove());
+    assert(group.label(0) == first);
+    assert(m.changedCount(id) == 0);
+    while (group.remove()) {
+    }
+    assert(!m.set(label, std::string("Missing")));
+    assert(m.changedCount(id) > 0);
+    assert(m.resetPage(id));
+    assert(group.entries == defaults.entries && group.selected == 0);
+  }
+  assert(!m.set(setting("window_rule[].corner_radius"), std::optional<int>(-1)));
+  assert(m.set(setting("window_rule[].corner_radius"), std::optional<int>(0)));
+  m.collections.at("rules").selected = 1;
+  assert(!std::get<std::optional<int>>(m.get("window_rule[].corner_radius")));
+  assert(m.changedCount("rules") == 1);
+  m.resetPage("rules");
+  assert(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
+  assert(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
+  assert(m.set(setting("plugins.enabled"), StringList{"Timer", "Notes"}));
+  m.resetPage("plugins");
+  assert(m.set(setting("output.focus_at_startup"), true));
+  m.selectDisplay(1);
+  assert(m.set(setting("output.focus_at_startup"), true));
+  assert(m.set(setting("output.sdr_white"), 400));
+  m.selectDisplay(0);
+  assert(!std::get<bool>(m.get("output.focus_at_startup")));
+  assert(std::get<int>(m.get("output.sdr_white")) == 203);
+  assert(m.beginDisplayPreview());
+  m.revertDisplays();
+  m.selectDisplay(1);
+  assert(std::get<int>(m.get("output.sdr_white")) == 203);
+  m.selectDisplay(0);
+  for (const auto& key :
+       {"input.touchpad.drag_lock", "overview.right_button_pan", "animation.windows_in.curve", "scratchpad[].name",
+        "shell.screenshot.format", "system.monitor.cpu_poll_seconds", "hot_corners.bottom_left.action",
+        "layout.stacking.drop_zone_actions.top_right"}) {
+    assert(std::ranges::any_of(search(key), [key](const auto& hit) { return hit.settingId == key; }));
+  }
   for (const auto& s : settings()) {
     if (s.control == Control::Range || s.control == Control::Stepper) {
       const auto value = std::get<int>(s.initial);
@@ -34,9 +114,16 @@ int main() {
   }
   m.addDesktopWidget("clock");
   assert(m.desktopWidgets.size() == 1);
+  const auto& desktopFields = desktopWidgetSettings();
+  const auto shadow = std::ranges::find(desktopFields, "desktop_widget.clock.shadow", &Setting::id);
+  assert(shadow != desktopFields.end());
+  m.selectDesktopWidget(0);
+  assert(m.set(*shadow, false));
+  assert(!std::get<bool>(m.get(*shadow)));
   m.addDesktopWidget("clock");
   assert(m.desktopWidgets[0].id != m.desktopWidgets[1].id);
   m.selectDesktopWidget(1);
+  assert(std::get<bool>(m.get(*shadow)));
   assert(m.resetPage("desktop-widgets"));
   assert(m.desktopWidgets.empty());
   assert(m.changedCount() == 0);
@@ -124,4 +211,10 @@ int main() {
   assert(!search("blur radius").empty());
   assert(search("zzzz nonexistent").empty());
   assert(!search("hover delay").empty());
+  for (const auto* query : {"edit widgets", "widget editor"}) {
+    const auto hits = search(query);
+    for (const auto* id : {"desktop_widgets.enabled", "lockscreen_widgets.enabled"}) {
+      assert(std::ranges::find(hits, id, &SearchHit::settingId) != hits.end());
+    }
+  }
 }

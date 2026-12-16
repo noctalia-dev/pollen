@@ -1,5 +1,4 @@
 #include "core/input/key_chord.h"
-#include "preview.h"
 #include "settings_window.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
@@ -8,8 +7,6 @@
 #include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
-#include "ui/controls/stepper.h"
-#include "ui/controls/toggle.h"
 #include "ui_parts.h"
 
 #include <algorithm>
@@ -64,7 +61,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      rename->setSize(32, 32);
       rename->setTooltip("Rename bar");
       commands->addChild(std::move(rename));
       auto up = button(
@@ -75,7 +71,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      up->setSize(32, 32);
       up->setTooltip("Move bar up");
       up->setEnabled(m_model.selectedBar() > 0);
       commands->addChild(std::move(up));
@@ -87,7 +82,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      down->setSize(32, 32);
       down->setTooltip("Move bar down");
       down->setEnabled(m_model.selectedBar() + 1 < m_model.bars().size());
       commands->addChild(std::move(down));
@@ -99,7 +93,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      remove->setSize(32, 32);
       remove->setTooltip("Remove bar");
       remove->setEnabled(m_model.bars().size() > 1);
       commands->addChild(std::move(remove));
@@ -240,11 +233,11 @@ namespace pollen {
   void SettingsWindow::addSurfaceGroups(Flex& content, const Page& p) {
     std::vector<std::string> groups;
     for (const auto& s : settings()) {
-      if (s.page == p.id && (!s.advanced || m_showAdvanced) && !std::ranges::contains(groups, s.group)) {
+      if (s.page == p.id && !std::ranges::contains(groups, s.group)) {
         groups.push_back(s.group);
       }
     }
-    auto& selectedGroup = m_surfaceGroups[p.id];
+    auto& selectedGroup = m_activeGroups[p.id];
     if (!std::ranges::contains(groups, selectedGroup)) {
       selectedGroup = groups.front();
     }
@@ -257,7 +250,6 @@ namespace pollen {
         {"Effects", "sparkles"},
         {"Widget defaults", "typography"},
         {"Widget sections", "apps"},
-        {"Empty bar space", "mouse"},
         {"Launcher", "apps"},
         {"Icon focus styling", "focus"},
         {"Pinned applications", "pin"}
@@ -266,20 +258,21 @@ namespace pollen {
       auto b = button(
           groups[i], glyphs.contains(groups[i]) ? glyphs.at(groups[i]) : "adjustments-horizontal",
           [this, id = p.id, g = groups[i]] {
-            m_surfaceGroups[id] = g;
+            m_activeGroups[id] = g;
             m_highlight.clear();
             m_listPicker.clear();
             requestBody(true);
           },
-          groups[i] == selectedGroup ? ButtonVariant::Primary : ButtonVariant::Outline, 36
+          ButtonVariant::Outline, 36
       );
+      b->setSelected(groups[i] == selectedGroup);
       b->setFontSize(13);
       nav->addChild(std::move(b));
     }
     content.addChild(std::move(nav));
     std::vector<const Setting*> base;
     for (const auto& s : settings()) {
-      if (s.page == p.id && s.group == selectedGroup && (!s.advanced || m_showAdvanced)) {
+      if (s.page == p.id && s.group == selectedGroup) {
         base.push_back(&s);
       }
     }
@@ -328,22 +321,6 @@ namespace pollen {
           {"custom_button", "Custom button", "click"},
           {"audio_visualizer", "Audio visualizer", "wave-sine"},
           {"color_picker", "Color picker", "color-picker"}
-      };
-      return types;
-    }
-    const std::vector<ListEditorOption>& desktopWidgetTypes() {
-      static const std::vector<ListEditorOption> types{
-          {"audio_visualizer", "Audio visualizer", "wave-sine"},
-          {"button", "Button", "click"},
-          {"calendar", "Calendar", "calendar"},
-          {"clock", "Clock", "clock"},
-          {"fancy_audio_visualizer", "Fancy audio visualizer", "wave-sine"},
-          {"label", "Label", "typography"},
-          {"media_player", "Media player", "music"},
-          {"sticker", "Sticker", "photo"},
-          {"sysmon", "System monitor", "chart-line"},
-          {"volume", "Volume", "volume"},
-          {"weather", "Weather", "cloud"}
       };
       return types;
     }
@@ -471,59 +448,15 @@ namespace pollen {
     m_dispatcher.setFocus(nullptr);
     m_surface.requestLayout();
   }
-  void SettingsWindow::closeWidgetPicker() {
-    m_pickerTarget.clear();
-    m_pickerDirty = true;
-    m_surface.requestLayout();
-  }
   void SettingsWindow::selectWidgetType(std::string type) {
-    if (m_pickerTarget == "desktop") {
-      m_model.addDesktopWidget(std::move(type));
-      m_desktopWidgetIndex = m_model.desktopWidgets.size() - 1;
-    } else {
-      auto items = std::get<StringList>(m_model.get(m_pickerTarget));
-      items.push_back(m_model.addWidget(std::move(type)));
-      m_model.set(setting(m_pickerTarget), std::move(items));
-    }
-    closeWidgetPicker();
+    auto items = std::get<StringList>(m_model.get(m_pickerTarget));
+    items.push_back(m_model.addWidget(std::move(type)));
+    m_model.set(setting(m_pickerTarget), std::move(items));
+    closePicker();
     requestBody(true);
   }
-  void SettingsWindow::buildWidgetPicker() {
-    if (m_pickerOverlay) {
-      m_dispatcher.setFocus(nullptr);
-      m_root->removeChild(m_pickerOverlay);
-    }
-    m_pickerOverlay = nullptr;
-    m_pickerSearch = nullptr;
-    m_pickerResults = nullptr;
-    m_pickerDirty = false;
-    if (m_pickerTarget.empty()) {
-      return;
-    }
-    const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
-    auto overlay = box(rgba(0, 0, 0, .48F), w, h);
-    overlay->setZIndex(100);
-    auto scrim = std::make_unique<InputArea>();
-    scrim->setSize(w, h);
-    scrim->setOnClick([this](const auto&) { closeWidgetPicker(); });
-    overlay->addChild(std::move(scrim));
-    const float dw = std::min(w - 48, 620.F), dh = std::min(h - 48, 540.F);
-    auto dialog = box(palette.surfaceContainerLow, dw, dh, 16);
-    dialog->setBorder(palette.outlineVariant, 1);
-    auto shield = std::make_unique<InputArea>();
-    shield->setSize(dw, dh);
-    shield->setOnClick([](const auto&) {});
-    dialog->addChild(std::move(shield));
-    auto header = row(9);
-    header->setSize(dw - 32, 42);
-    header->addChild(icon("apps", 23));
-    header->addChild(text("Add widget", 21, ColorRole::OnSurface, FontWeight::SemiBold));
-    spacer(*header);
-    auto close = button("", "x", [this] { closeWidgetPicker(); }, ButtonVariant::Ghost, 36);
-    close->setSize(36, 36);
-    close->setTooltip("Close");
-    header->addChild(std::move(close));
-    place(*dialog, std::move(header), 16, 12);
+  void SettingsWindow::addWidgetPicker(Box& dialog) {
+    const auto dw = dialog.width(), dh = dialog.height();
     auto search = std::make_unique<Input>();
     search->setSize(dw - 32, 40);
     search->setValue(m_pickerQuery);
@@ -536,7 +469,7 @@ namespace pollen {
     });
     search->setSubmitOnEnter(true);
     search->setOnSubmit([this](const std::string&) {
-      const auto& options = m_pickerTarget == "desktop" ? desktopWidgetTypes() : barWidgetTypes();
+      const auto& options = barWidgetTypes();
       auto lower = [](std::string s) {
         std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return s;
@@ -549,18 +482,15 @@ namespace pollen {
         }
       }
     });
-    m_pickerSearch = place(*dialog, std::move(search), 16, 65);
+    m_pickerSearch = place(dialog, std::move(search), 16, 65);
     auto results = std::make_unique<ScrollView>();
     results->setSize(dw - 30, dh - 122);
     results->setScrollbarVisible(true);
     results->content()->setAlign(FlexAlign::Stretch);
     results->content()->setGap(5);
     results->content()->setPadding(2);
-    m_pickerResults = place(*dialog, std::move(results), 15, 114);
-    place(*overlay, std::move(dialog), (w - dw) * .5F, (h - dh) * .5F);
-    m_pickerOverlay = place(*m_root, std::move(overlay), 0, 0);
+    m_pickerResults = place(dialog, std::move(results), 15, 114);
     refreshWidgetPickerResults();
-    m_dispatcher.setFocus(m_pickerSearch->inputArea());
   }
   void SettingsWindow::refreshWidgetPickerResults() {
     m_pickerResultsDirty = false;
@@ -576,7 +506,7 @@ namespace pollen {
       return s;
     };
     const auto query = lower(m_pickerQuery);
-    auto opts = m_pickerTarget == "desktop" ? desktopWidgetTypes() : barWidgetTypes();
+    auto opts = barWidgetTypes();
     std::ranges::sort(opts, {}, &ListEditorOption::label);
     for (const auto& opt : opts) {
       if (lower(opt.label).contains(query) || lower(opt.value).contains(query)) {
@@ -596,160 +526,6 @@ namespace pollen {
       content.addChild(text("No widgets match.", 14, ColorRole::OnSurfaceVariant));
     }
     m_pickerResults->requestScrollToOffset(0);
-  }
-
-  void SettingsWindow::addDesktopWidgetEditor(Flex& content) {
-    auto panel = card(14, 12);
-    auto title = row(10);
-    title->addChild(copyBlock("Desktop widget editor", "Add a widget, then adjust its placement and appearance.", 16));
-    title->addChild(button("Add widget", "plus", [this] { openWidgetPicker("desktop"); }, ButtonVariant::Primary, 38));
-    panel->addChild(std::move(title));
-    auto scene = desktopPreview(m_model, "wallpaper", std::min(710.F, m_contentWidth - 32), 200);
-    const float sw = scene->width();
-    if (m_model.desktopWidgets.empty()) {
-      auto label = text("No desktop widgets yet", 17, ColorRole::OnSurface, FontWeight::SemiBold);
-      place(*scene, std::move(label), 20, 22);
-      place(
-          *scene,
-          text(
-              "Add a clock, calendar, media player, or another widget.", 13, ColorRole::OnSurfaceVariant,
-              FontWeight::Normal, 0
-          ),
-          20, 50
-      );
-    } else {
-      for (std::size_t i = 0; i < m_model.desktopWidgets.size(); ++i) {
-        const auto& widget = m_model.desktopWidgets[i];
-        if (!widget.enabled) {
-          continue;
-        }
-        const float ww = std::max(60.F, static_cast<float>(widget.width) / 1280 * sw),
-                    wh = std::max(28.F, static_cast<float>(widget.height) / 720 * 200);
-        auto preview = box(palette.surfaceContainer, ww, wh, 7);
-        preview->setBorder(i == m_desktopWidgetIndex ? palette.primary : palette.outlineVariant, 1);
-        auto name =
-            text(widget.type == "clock" ? "13:30" : widget.type, 12, ColorRole::OnSurface, FontWeight::Medium, 0);
-        name->setMaxWidth(ww - 10);
-        place(*preview, std::move(name), 5, 5);
-        auto area = std::make_unique<InputArea>();
-        area->setSize(ww, wh);
-        area->setCursorShape(4);
-        area->setOnClick([this, i](const auto&) {
-          m_desktopWidgetIndex = i;
-          requestBody(true);
-        });
-        preview->addChild(std::move(area));
-        place(
-            *scene, std::move(preview),
-            std::clamp(static_cast<float>(widget.x) / 1280 * sw - ww / 2, 0.F, std::max(0.F, sw - ww)),
-            std::clamp(static_cast<float>(widget.y) / 720 * 200 - wh / 2, 0.F, std::max(0.F, 200 - wh))
-        );
-      }
-    }
-    panel->addChild(std::move(scene));
-    for (std::size_t i = 0; i < m_model.desktopWidgets.size(); ++i) {
-      const auto& widget = m_model.desktopWidgets[i];
-      auto line = row(7);
-      auto select = button(
-          widget.id, "apps",
-          [this, i] {
-            m_desktopWidgetIndex = i;
-            requestBody(true);
-          },
-          ButtonVariant::Ghost, 35
-      );
-      select->setSelected(i == m_desktopWidgetIndex);
-      select->setFlexGrow(1);
-      select->setContentAlign(ButtonContentAlign::Start);
-      line->addChild(std::move(select));
-      line->addChild(button(
-          "", "trash",
-          [this, i] {
-            m_model.desktopWidgets.erase(m_model.desktopWidgets.begin() + static_cast<std::ptrdiff_t>(i));
-            m_desktopWidgetIndex = 0;
-            requestBody(true);
-          },
-          ButtonVariant::Ghost, 32
-      ));
-      panel->addChild(std::move(line));
-    }
-    content.addChild(std::move(panel));
-    if (m_model.desktopWidgets.empty()) {
-      return;
-    }
-    m_desktopWidgetIndex = std::min(m_desktopWidgetIndex, m_model.desktopWidgets.size() - 1);
-    auto& widget = m_model.desktopWidgets[m_desktopWidgetIndex];
-    auto properties = card(14, 10);
-    properties->addChild(text("Configure " + widget.id, 16, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-    auto output = row(10);
-    output->addChild(text("Monitor", 14));
-    spacer(*output);
-    auto select = std::make_unique<Select>();
-    select->setOptions({"DP-1", "eDP-1"});
-    select->setSize(210, 38);
-    select->setSelectedIndexSilently(widget.output == "DP-1" ? 0 : 1);
-    select->setOnSelectionChanged([this](std::size_t i, std::string_view) {
-      m_model.desktopWidgets[m_desktopWidgetIndex].output = i ? "eDP-1" : "DP-1";
-      requestBody(true);
-    });
-    output->addChild(std::move(select));
-    properties->addChild(std::move(output));
-    auto step = [this, &properties](
-                    std::string_view title, int DesktopWidget::* member, int min, int max, std::string suffix
-                ) {
-      auto r = row(8);
-      r->addChild(text(title, 14));
-      spacer(*r);
-      auto control = std::make_unique<Stepper>();
-      control->setRange(min, max);
-      control->setStep(1);
-      control->setValue(m_model.desktopWidgets[m_desktopWidgetIndex].*member);
-      control->setValueSuffix(std::move(suffix));
-      control->setSize(186, 38);
-      control->setOnValueChanged([this, member](int n) { m_model.desktopWidgets[m_desktopWidgetIndex].*member = n; });
-      control->setOnValueCommitted([this](int) { requestBody(true); });
-      r->addChild(std::move(control));
-      properties->addChild(std::move(r));
-    };
-    step("Horizontal position", &DesktopWidget::x, 0, 1280, "px");
-    step("Vertical position", &DesktopWidget::y, 0, 720, "px");
-    step("Width", &DesktopWidget::width, 40, 1280, "px");
-    step("Height", &DesktopWidget::height, 20, 720, "px");
-    step("Rotation", &DesktopWidget::rotation, -180, 180, "°");
-    auto toggle = [this, &properties](std::string_view title, bool DesktopWidget::* member) {
-      auto r = row(8);
-      r->addChild(text(title, 14));
-      spacer(*r);
-      auto control = std::make_unique<Toggle>();
-      control->setCheckedImmediate(m_model.desktopWidgets[m_desktopWidgetIndex].*member);
-      control->setOnChange([this, member](bool v) {
-        m_model.desktopWidgets[m_desktopWidgetIndex].*member = v;
-        requestBody(true);
-      });
-      r->addChild(std::move(control));
-      properties->addChild(std::move(r));
-    };
-    toggle("Enabled", &DesktopWidget::enabled);
-    toggle("Flip horizontally", &DesktopWidget::flipX);
-    toggle("Flip vertically", &DesktopWidget::flipY);
-    content.addChild(std::move(properties));
-    m_model.selectDesktopWidget(m_desktopWidgetIndex);
-    std::vector<std::string> groups;
-    const auto prefix = "desktop_widget." + widget.type + ".";
-    for (const auto& def : desktopWidgetSettings()) {
-      if (def.id.starts_with(prefix) && !std::ranges::contains(groups, def.group)) {
-        groups.push_back(def.group);
-      }
-    }
-    for (const auto& group : groups) {
-      std::vector<const Setting*> defs;
-      for (const auto& def : desktopWidgetSettings()) {
-        if (def.id.starts_with(prefix) && def.group == group) {
-          defs.push_back(&def);
-        }
-      }
-      addSection(content, defs, group);
-    }
   }
 
   void SettingsWindow::addListEditor(Flex& content, const Setting& s) {
@@ -778,7 +554,7 @@ namespace pollen {
           requestBody(true);
         });
         row->addChild(std::move(record));
-        row->addChild(button(
+        auto remove = button(
             "", "x",
             [this, &s, i] {
               auto values = std::get<StringList>(m_model.get(s));
@@ -790,7 +566,9 @@ namespace pollen {
               requestBody(true);
             },
             ButtonVariant::Ghost, 32
-        ));
+        );
+        remove->setTooltip("Remove key");
+        row->addChild(std::move(remove));
         content.addChild(std::move(row));
       }
       auto add = button(
@@ -811,9 +589,15 @@ namespace pollen {
         options.push_back({app.id, app.name, app.icon});
       }
     }
+    for (const auto& option : s.choices) {
+      options.push_back({option, option, ""});
+    }
     auto editor = std::make_unique<ListEditor>();
     editor->setAddLabel(s.id == "dock.pinned" ? "Add application" : "Add item");
     editor->setAddPlaceholder("Add item");
+    if (!s.choices.empty()) {
+      editor->setMaxItems(s.choices.size());
+    }
     editor->setSuggestedOptions(options);
     editor->setDragTooltip("Drag to reorder");
     wireListEditor(*editor, current, [this, &s](const auto& values) {

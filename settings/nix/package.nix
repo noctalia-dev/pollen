@@ -1,6 +1,6 @@
 { lib, stdenv, meson, ninja, pkg-config, wayland-scanner, wayland, wayland-protocols,
   libglvnd, libxkbcommon, freetype, fontconfig, cairo, glib, pango, harfbuzz,
-  nlohmann_json, stb, fetchFromGitHub, autoAddDriverRunpath }:
+  librsvg, libwebp, libjxl, nlohmann_json, stb, fetchFromGitHub, autoAddDriverRunpath }:
 let
   stb' = stb.overrideAttrs (_: {
     version = "unstable-2025-10-26";
@@ -17,12 +17,13 @@ in stdenv.mkDerivation {
   src = lib.cleanSourceWith {
     src = ../.;
     filter = path: type: lib.cleanSourceFilter path type &&
-      !(type == "directory" && (baseNameOf path == "build" || lib.hasPrefix "build-" (baseNameOf path))) && baseNameOf path != "result";
+      !(type == "directory" && (builtins.elem (baseNameOf path) [ "build" "node_modules" ]
+        || lib.hasPrefix "build-" (baseNameOf path))) && baseNameOf path != "result";
   };
   nativeBuildInputs = [ meson ninja pkg-config wayland-scanner autoAddDriverRunpath ];
   buildInputs = [
     wayland wayland-protocols libglvnd libxkbcommon freetype fontconfig cairo glib
-    pango harfbuzz nlohmann_json stb'
+    pango harfbuzz librsvg libwebp libjxl nlohmann_json stb'
   ];
   doCheck = true;
   meta = {
