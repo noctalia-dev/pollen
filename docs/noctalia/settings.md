@@ -1,0 +1,32 @@
+---
+section: Noctalia
+order: 4
+icon: settings
+label: Find and undo changes
+---
+
+# Find a setting or undo a change
+
+You can search for a setting without knowing which page it’s on. For example, try changing the language of the menus.
+
+## Find a setting
+
+1. Right-click an empty part of the bar to open [Control Center](controls.md), then open **Settings**.
+2. Click **Search settings** and type **language**.
+3. Choose a language from the list. Choose **Auto** to follow the language of your computer.
+
+You can also find **Language** under **Appearance → Interface**. If a translation is missing, you may still see some words in English.
+
+## If you can’t find an option
+
+Turn off **Overridden** to include settings you haven’t changed. Turn on **Advanced** to see more options. Clear the search box when you want to browse by category again.
+
+For an item on the bar, such as a clock, click it with the middle mouse button to open its settings. You can also find it under [Bar Widgets](bar.md).
+
+## Undo one change
+
+1. Turn on **Overridden** to see the choices you’ve saved in Settings.
+2. Find the option you want to restore and choose **Reset** beside it.
+3. Choose **Confirm Reset**. The other options keep their values.
+
+Resetting a choice brings back its default value. If you also change settings by hand, the value from your [configuration files](reference/README.md#which-file-wins) takes priority over the default.

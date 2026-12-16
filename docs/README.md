@@ -14,6 +14,9 @@ programs:
   - folder: luciole
     name: Luciole
     sections: [Getting started, Browsing, Files, Customizing]
+  - folder: noctalia
+    name: Preview
+    sections: [Noctalia, Apps and windows, Everyday tasks, Devices and power, Personalize, Reference]
 ---
 
 # Welcome to Pollen

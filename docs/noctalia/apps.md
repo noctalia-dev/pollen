@@ -1,0 +1,34 @@
+---
+section: Apps and windows
+order: 1
+icon: apps
+label: Open and pin apps
+---
+
+# Open and pin apps
+
+The launcher can find an app even if you only remember what it does. Try typing **browser** or **music**.
+
+## Find an app
+
+1. Click the launcher on the bar and type a few letters.
+2. Use the arrow keys to select a result. Press **Enter** to open it.
+3. To see other things the app can do, right-click its name. Some browsers, for example, let you open a private window here.
+
+Already opened the app? Type **/win** followed by part of the window title to [go back to it](windows.md).
+
+## Keep an app handy
+
+Right-click an app in the launcher and pin it. The next time you open the launcher, look for it under **Pinned**. In the **Simple** layout, clear the search box to see pins first.
+
+## Choose a layout
+
+Open **Settings**, choose **Launcher** and look for **Layout**.
+
+- Choose **Start Menu** to browse categories down the side. If you have pins, the menu opens on them.
+- Choose **Simple** for a search box and a short list of results.
+- Choose **Full** to switch between recent apps, favorites and the whole list.
+
+## Do more from the search box
+
+Type **/** to see the available searches. Select one to fill in its shortcut. Try **/emo heart** to copy a heart emoji, or **/wall** to [choose a background](wallpaper.md).

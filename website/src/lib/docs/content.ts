@@ -36,6 +36,7 @@ export interface SearchEntry {
   page: string;
   heading: string;
   text: string;
+  keys?: string[];
 }
 
 export type Block =
@@ -169,11 +170,18 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
       table(token) {
-        return `<div class="table-scroll">${Renderer.prototype.table.call(this, token)}</div>`;
+        const keyList = token.header.length === 2 && token.header[0].text === 'Key';
+        const entry = search.at(-1)!;
+        if (keyList && entry.heading.startsWith('[')) {
+          const keys = token.rows.map(row => row[0].text.replaceAll('`', '').toLowerCase());
+          (entry.keys ??= []).push(...keys);
+        }
+        return `<div class="table-scroll${keyList ? ' key-list' : ''}">${Renderer.prototype.table.call(this, token)}</div>`;
       },
       heading({ text, tokens, depth }) {
-        const name = text.replace(/[`*_]/g, '');
-        const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+        const name = text.replace(/`([^`]+)`|[*_]/g, '$1');
+        // Keep existing anchors stable while preserving code identifiers in the outline and search.
+        const base = text.replace(/[`*_]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
         let id = base;
         for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
         ids.add(id);
@@ -236,8 +244,8 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
         search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
         continue;
       }
-    } else if (file === 'README.md' && token.type === 'list' && !token.ordered) {
-      // A list of titled page links on the home page doubles as a guide grid.
+    } else if (path.basename(file) === 'README.md' && token.type === 'list' && !token.ordered) {
+      // Index pages can use a list of titled page links as a guide grid.
       const links = guideLinks(token.items, pages);
       if (links.length) blocks.push({ type: 'guides', links });
       else appendHtml(blocks, token, unreleased.has(token));

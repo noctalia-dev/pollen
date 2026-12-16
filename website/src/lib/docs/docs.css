@@ -129,6 +129,16 @@
   .prose td { border-top: 1px solid var(--line); }
   .prose th { background: var(--surface); color: var(--text); font-weight: 580; }
   .prose th:nth-child(n + 3):last-child { min-width: 22ch; }
+  .key-list { container-type: inline-size; }
+  @container (max-width: 38rem) {
+    .key-list table { overflow-wrap: anywhere; }
+    .key-list thead tr { display: flex; background: var(--surface); }
+    .key-list th + th { border: 0; padding-inline-start: 0; }
+    .key-list th + th::before { content: '/'; color: var(--muted); margin-right: .55rem; }
+    .key-list tbody tr { display: grid; }
+    .key-list td:first-child { padding-bottom: .15rem; }
+    .key-list td + td { border: 0; padding-top: 0; }
+  }
 
   .guides {
     display: grid;

@@ -71,5 +71,7 @@
   .picker a { min-height: 2.8rem; }
   .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .2rem; padding: .2rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); }
   .tabs a { justify-content: center; min-height: 2.3rem; margin: 0; padding: .4rem .5rem; font-weight: 560; }
+  .tabs:has(> :nth-child(4)) { grid-auto-columns: auto; }
+  .tabs:has(> :nth-child(4)) a { padding-inline: .2rem; font-size: .8125rem; }
   .next { margin-left: auto; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; color: var(--accent-text); background: var(--selected); }
 </style>
