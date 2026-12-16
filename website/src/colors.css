@@ -23,6 +23,7 @@
 /* Dark theme (default). */
 :root {
   color-scheme: dark;
+  --wallpaper: url('/images/drift-dark.webp');
   --background: #1b1b1b;
   --surface: #242424;
   --text: #f0f0f0;
@@ -54,6 +55,7 @@
 /* Light theme. Shared brand colors are inherited from above. */
 :root[data-theme='light'] {
   color-scheme: light;
+  --wallpaper: url('/images/drift-light.webp');
   --background: #faf8f4;
   --surface: #ffffff;
   --text: var(--brand-charcoal);

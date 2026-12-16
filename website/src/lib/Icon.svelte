@@ -3,6 +3,7 @@
   import IconLayoutNavbar from '@tabler/icons-svelte-runes/icons/layout-navbar';
   import IconLayoutDashboard from '@tabler/icons-svelte-runes/icons/layout-dashboard';
   import IconFolder from '@tabler/icons-svelte-runes/icons/folder';
+  import IconFileCode from '@tabler/icons-svelte-runes/icons/file-code';
   import IconAdjustmentsHorizontal from '@tabler/icons-svelte-runes/icons/adjustments-horizontal';
   import IconWorld from '@tabler/icons-svelte-runes/icons/world';
   import IconSun from '@tabler/icons-svelte-runes/icons/sun';
@@ -16,6 +17,7 @@
     shell: IconLayoutNavbar,
     windows: IconLayoutDashboard,
     folder: IconFolder,
+    'file-code': IconFileCode,
     settings: IconAdjustmentsHorizontal,
     globe: IconWorld,
     sun: IconSun,

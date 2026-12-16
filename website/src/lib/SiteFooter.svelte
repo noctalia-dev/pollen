@@ -11,6 +11,7 @@
   <div class="footer-links">
     <a href="/#desktop">Components</a>
     <a href="/#customization">Customization</a>
+    <a href="/#plugins">Plugins</a>
     <a href="/releases">Releases</a>
     <a href="/blog">Blog</a>
     <a href="/rss.xml" data-sveltekit-reload>RSS feed</a>

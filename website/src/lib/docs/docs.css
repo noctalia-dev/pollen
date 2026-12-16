@@ -12,10 +12,7 @@
   :root:has(.docs) { scroll-padding-top: 1rem; }
 }
 
-[data-theme='light'] .docs { --wallpaper: url('/images/drift-light.webp'); }
-
 .docs {
-  --wallpaper: url('/images/drift-dark.webp');
   --selected: color-mix(in srgb, var(--accent) 10%, var(--background));
   --gap: clamp(2.2rem, 4.75vw, 5rem);
   --top: 2.25rem;

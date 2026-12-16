@@ -75,7 +75,7 @@ The Pollen and GitHub links live in `src/lib/links.ts`.
 
 ### Colors
 
-Site colors are in `src/colors.css`. The palette dots and Base16/Base24 downloads under Customization come from `brand/colors/`.
+Site colors are in `src/colors.css`. The swatches under Customization show the light or dark palette from `brand/colors/shell/Pollen.json`.
 
 ### Releases
 

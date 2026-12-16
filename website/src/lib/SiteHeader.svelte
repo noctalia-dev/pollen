@@ -40,6 +40,7 @@
   <nav aria-label="Main navigation">
     <a class="desktop-link" href="/#desktop">Components</a>
     <a class="customization-link" href="/#customization">Customization</a>
+    <a class="plugins-link" href="/#plugins">Plugins</a>
     <a class="releases-link" href="/releases" aria-current={onReleases ? 'page' : undefined}>Releases</a>
     <a class="blog-link" href="/blog" aria-current={onBlog ? 'page' : undefined}>Blog</a>
     <a href={docsHome ?? '/docs/'} aria-current={docsHome ? 'page' : undefined}>Docs</a>
@@ -67,32 +68,37 @@
   :global(html[data-theme='light']) .moon-icon { display: block; }
   :global(html[data-theme='light']) .sun-icon { display: none; }
 
+  @media (max-width: 82rem) {
+    .with-search .plugins-link { display: none; }
+  }
   @media (max-width: 76rem) {
     .with-search .customization-link, .with-search .desktop-link { display: none; }
   }
+  @media (max-width: 64rem) {
+    .site-header { gap: 1rem; }
+    nav { gap: 1.2rem; }
+    .nav-github { padding-left: 1rem; }
+  }
   @media (max-width: 60rem) {
-    .with-search { gap: 1rem; }
-    .with-search nav { gap: 1.2rem; }
-    .with-search .nav-github span { display: none; }
+    .plugins-link, .nav-github span { display: none; }
   }
   @media (max-width: 760px) {
-    .site-header { height: 4.8rem; gap: 1rem; }
+    .site-header { height: 4.8rem; }
     .with-search .wordmark { margin-right: auto; }
-    nav { gap: 1.2rem; }
     .customization-link { display: none; }
-    .nav-github { padding-left: 1rem; }
+  }
+  @media (max-width: 38rem) {
+    .nav-github { display: none; }
   }
   @media (max-width: 520px) {
     .site-header { gap: .75rem; height: 4.5rem; }
     .wordmark { font-size: 1.5rem; }
     .brand-symbol { width: 2.1rem; }
     nav { gap: .8rem; }
-    .desktop-link, .nav-github, .with-search .releases-link { display: none; }
-    .with-search nav { gap: .8rem; }
-    .nav-github { border: 0; padding: 0; }
+    .desktop-link, .with-search .releases-link { display: none; }
     .theme-toggle { width: 2.4rem; height: 2.4rem; }
   }
   @media (max-width: 23rem) {
-    .with-search .blog-link { display: none; }
+    .blog-link { display: none; }
   }
 </style>
