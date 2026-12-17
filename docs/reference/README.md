@@ -1,0 +1,54 @@
+---
+section: Pollen
+config: pollen
+order: 1
+icon: book
+label: Find a setting
+---
+
+# Pollen configuration
+
+Pollen, Umbriel and Luciole each read their own files. Select the file path at the top of a reference page to copy it.
+
+## Which file do I edit?
+
+| What you want to change | File to edit |
+| --- | --- |
+| [Desktop panels](panels.md), [bar and dock](bars.md), [notifications](activity.md) | `~/.config/pollen/config.toml` |
+| [Umbriel settings](configuration.md), [layouts](umbriel.md), [workspaces](workspaces.md), [displays](outputs.md), [input](input.md), [global shortcuts](shortcuts.md) | `~/.config/umbriel/config.toml` |
+| [File views and shortcuts](luciole.md) | `~/.config/luciole/config.toml` |
+| [File manager palette](luciole-colors.md) | `~/.config/luciole/colors.toml` |
+
+Each table lists a key’s type and built-in default. Types use TOML terms; `enum` takes one of the values named in the description, and `color` takes a color role or a hex value. An empty default means the key is unset until you add it.
+
+Press **Ctrl + K** to look up a key. Try `clipboard_auto_paste` or include the table name with `shell.clipboard_auto_paste`. For help using the desktop, see the [task guides](../README.md).
+
+## Pollen tables
+
+A table is the heading in square brackets above a group of settings. Replace `<name>` with your own name. For instance, a bar called `main` uses `[bar.main]`.
+
+| Look up | Tables and keys |
+| --- | --- |
+| [Desktop and shortcuts](shell.md) | Accessibility, language, clipboard history, keyboard shortcuts, storage |
+| [Panels and launcher](panels.md) | Placement, search, Control Center, window switcher, on-screen indicators |
+| [Wallpaper and colors](appearance.md) | Pictures, rotation, palettes, app templates |
+| [Bars and dock](bars.md) | Placement, monitors, groups, widget actions |
+| [Bar widget keys](bar-widgets.md) | Options by widget type, from active window to workspaces |
+| [Desktop widget keys](desktop.md) | Position, size and options for each widget type |
+| [Alerts and calendar](activity.md) | Notifications, filters, screenshots, accounts and reminders |
+| [Devices and services](devices.md) | Sound, battery, Bluetooth, brightness, weather, system monitor |
+| [Idle and lock screen](session.md) | Timers, power actions and the login box |
+| [Plugins and automation](extensions.md) | Plugin sources, event hooks and scripting |
+
+## Which file wins?
+
+You can split your desktop settings across TOML files in `~/.config/pollen/`. Pollen reads them in alphabetical order. If a key appears in several files, the last value wins.
+
+For example, to turn off desktop sounds while leaving your music player alone, put this in `config.toml`.
+
+```toml
+[audio]
+enable_sounds = false
+```
+
+If `[audio]` is already there, change the key under that heading. Settings saves its own changes in `~/.local/state/pollen/settings.toml`. Those values take priority. To use your file again, [reset the option in Settings](../settings.md#undo-one-change).

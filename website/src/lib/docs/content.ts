@@ -9,21 +9,14 @@ loadLanguages(['bash', 'glsl', 'ini', 'json', 'nix', 'scheme', 'toml']);
 export interface PageLink {
   href: string;
   label: string;
-  program: string;
   section: string;
+  reference: boolean;
   icon: string;
   unreleased: boolean;
 }
 
 // Lines changed since the latest release, by path inside docs/: a set of 1-based line numbers, or 'page' for a new file.
 export type Unreleased = Map<string, Set<number> | 'page'>;
-
-interface Program {
-  folder: string;
-  name: string;
-  compact?: boolean;
-  sections: string[];
-}
 
 export interface Heading {
   id: string;
@@ -33,7 +26,7 @@ export interface Heading {
 
 export interface SearchEntry {
   href: string;
-  program: string;
+  section: string;
   page: string;
   heading: string;
   text: string;
@@ -80,23 +73,19 @@ function readVersions(source: string | undefined): string[] {
   return versions;
 }
 
-// docs/README.md lists every program once: its folder, tab name and section order. The home program is first.
-function readCatalog(source: string | undefined): { programs: Program[]; configFiles: Record<string, string> } {
-  const { programs, configFiles = {} } = source === undefined ? {} : matter(source).data;
-  if (!Array.isArray(programs) || programs[0]?.folder !== '.') {
-    throw new Error('README.md: list the programs in its front matter, starting with folder "."');
+// docs/README.md lists the guide sections and the reference sections, each in sidebar order.
+function readCatalog(source: string | undefined): { sections: string[]; reference: string[]; configFiles: Record<string, string> } {
+  const { sections, reference, configFiles = {} } = source === undefined ? {} : matter(source).data;
+  if ([sections, reference].some(list => !Array.isArray(list) || list.some(name => typeof name !== 'string'))) {
+    throw new Error('README.md: list the guide sections and the reference sections in its front matter');
   }
-  for (const program of programs) {
-    const { folder, name, sections } = program ?? {};
-    if (typeof folder !== 'string' || typeof name !== 'string' || !Array.isArray(sections)) {
-      throw new Error(`README.md: program ${JSON.stringify(program)} needs folder, name and sections`);
-    }
-  }
+  const duplicate = [...sections, ...reference].find((name, index, all) => all.indexOf(name) !== index);
+  if (duplicate) throw new Error(`README.md: section "${duplicate}" is listed twice`);
   if (!configFiles || typeof configFiles !== 'object' || Array.isArray(configFiles)
     || Object.values(configFiles).some(file => typeof file !== 'string' || !file.trim())) {
     throw new Error('README.md: configFiles must map names to file paths');
   }
-  return { programs, configFiles };
+  return { sections, reference, configFiles };
 }
 
 // Reads `git diff -U0 <tag> -- docs` output into the lines each docs file gained since that tag.
@@ -120,7 +109,7 @@ export function unreleasedLines(diff: string): Unreleased {
 
 function readPage(file: string, source: string, prefix: string, catalog: ReturnType<typeof readCatalog>, changed: Set<number> | 'page' | undefined) {
   const { data, content } = matter(source);
-  const { programs, configFiles } = catalog;
+  const { configFiles } = catalog;
   if (data.config !== undefined && (typeof data.config !== 'string' || !Object.hasOwn(configFiles, data.config))) {
     throw new Error(`${file}: unknown config "${data.config}" in README.md configFiles`);
   }
@@ -130,11 +119,11 @@ function readPage(file: string, source: string, prefix: string, catalog: ReturnT
       Object.entries(references).some(([label, target]) => !label.trim() || typeof target !== 'string' || !target.trim())) {
     throw new Error(`${file}: references must map link labels to Markdown pages`);
   }
-  const folder = file.includes('/') ? file.slice(0, file.indexOf('/')) : '.';
-  const program = programs.find(program => program.folder === folder);
-  if (!program) throw new Error(`${file}: add a program for folder "${folder}" to README.md`);
-  const section = program.sections.indexOf(data.section);
-  if (section < 0) throw new Error(`${file}: section "${data.section}" is not listed for ${program.name} in README.md`);
+  const reference = file.startsWith('reference/');
+  const section = (reference ? catalog.reference : catalog.sections).indexOf(data.section);
+  if (section < 0) {
+    throw new Error(`${file}: section "${data.section}" is not listed under ${reference ? 'reference' : 'sections'} in README.md`);
+  }
   const slug = file.replace(/(^|\/)README\.md$/, '').replace(/\.md$/, '');
   // Track each block's source lines so blocks changed since the latest release can be marked.
   const unreleased = new WeakSet<Token>();
@@ -166,16 +155,13 @@ function readPage(file: string, source: string, prefix: string, catalog: ReturnT
   const link: PageLink = {
     href: slug ? `${prefix}/${slug}/` : `${prefix}/`,
     label: data.label ?? title,
-    program: program.name,
     section: data.section,
+    reference,
     icon: data.icon ?? 'book',
     unreleased: changed === 'page'
   };
-  const rank = [programs.indexOf(program), section, data.order ?? Infinity];
-  return {
-    file, slug, title, tokens, unreleased, link, rank, configFile,
-    references: references as Record<string, string>, compact: program.compact === true
-  };
+  const rank = [reference ? 1 : 0, section, data.order ?? Infinity];
+  return { file, slug, title, tokens, unreleased, link, rank, configFile, references: references as Record<string, string> };
 }
 
 function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLink>, images: Record<string, string>) {
@@ -184,13 +170,21 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   const ids = new Set<string>();
   const keyIds = new WeakMap<Tokens.TableCell, string>();
   const blocks: Block[] = [];
-  const search: SearchEntry[] = [{ href: link.href, program: link.program, page: link.label, heading: '', text: title }];
+  const section = link.reference ? `${link.section} reference` : link.section;
+  const search: SearchEntry[] = [{ href: link.href, section, page: link.label, heading: '', text: title }];
   const markdown = new Marked({
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
       table(token) {
-        const keyList = token.header.length === 2 && token.header[0].text === 'Key';
+        const keyList = token.header[0].text === 'Key';
         const stack = keyList || (page.configFile && token.header.length === 2);
+        if (keyList && page.configFile) {
+          if (token.header.length !== 4 || token.header[1].text !== 'Type' || token.header[2].text !== 'Default') {
+            throw new Error(`${file}: a Key table needs Key, Type, Default and description columns`);
+          }
+          const untyped = token.rows.find(row => !row[1].text.trim());
+          if (untyped) throw new Error(`${file}: give ${untyped[0].text} a type`);
+        }
         const entry = search.at(-1)!;
         if (keyList && entry.heading.startsWith('[')) {
           const table = entry.heading.replace(/^\[+|\]+$/g, '').toLowerCase();
@@ -205,7 +199,10 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
             }
           }
         }
-        return `<div class="table-scroll${stack ? ' key-list' : ''}">${Renderer.prototype.table.call(this, token)}</div>`;
+        let html = Renderer.prototype.table.call(this, token);
+        // Long snake_case keys and values wrap at underscores instead of mid-word.
+        if (keyList) html = html.replace(/<code>[^<]*<\/code>/g, code => code.replaceAll('_', '_<wbr>'));
+        return `<div class="table-scroll${stack ? ' key-list' : ''}">${html}</div>`;
       },
       tablecell(cell) {
         const id = keyIds.get(cell);
@@ -281,7 +278,7 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
       const heading = headings.at(-1)!;
       blocks.push({ type: 'heading', heading, html, unreleased: unreleased.has(token) });
       if (heading.depth <= 3) {
-        search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
+        search.push({ href: `${link.href}#${heading.id}`, section, page: link.label, heading: heading.title, text: '' });
         continue;
       }
     } else if (path.basename(file) === 'README.md' && token.type === 'list' && !token.ordered) {
@@ -327,16 +324,12 @@ export function buildDocs(sources: Record<string, string>, images: Record<string
   const links = new Map(pages.map(page => [page.file, page.link]));
   if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate documentation URL');
   if (icons) for (const { file, link } of pages) if (!icons.has(link.icon)) throw new Error(`${file}: unknown icon "${link.icon}"`);
-  const byProgram = Map.groupBy(links.values(), link => link.program);
-  const navigation = new Map([...byProgram].map(([program, links]) => [
-    program, [...Map.groupBy(links, link => link.section).values()].flat()
-  ]));
-  const entryPages = [...navigation.values()].map(links => links[0]);
+  const navigation = [...links.values()];
   const search: SearchEntry[] = [];
   const articles = new Map(pages.map(page => {
     const { search: entries, ...article } = renderPage(page, links, images);
     search.push(...entries);
-    return [page.slug, { article, compact: page.compact, navigation: navigation.get(article.link.program)!, programs: entryPages }];
+    return [page.slug, { article, navigation }];
   }));
   return { articles, search, versions: readVersions(sources['README.md']) };
 }

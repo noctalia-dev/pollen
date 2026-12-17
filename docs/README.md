@@ -1,61 +1,45 @@
 ---
 section: Getting started
-label: Introduction
-icon: book
 order: 1
+icon: home
+label: Desktop guide
+references:
+  Find the right file: reference/README.md#which-file-do-i-edit
 versions: []
 configFiles:
   pollen: ~/.config/pollen/config.toml
   umbriel: ~/.config/umbriel/config.toml
   luciole: ~/.config/luciole/config.toml
   luciole-colors: ~/.config/luciole/colors.toml
-programs:
-  - folder: .
-    name: Pollen
-    sections: [Getting started, Panels, Everyday use, Personalize]
-  - folder: umbriel
-    name: Umbriel
-    sections: [Getting started, Layouts, Workspaces, Windows, Rules, Displays and input, Appearance, Advanced]
-  - folder: luciole
-    name: Luciole
-    sections: [Getting started, Browsing, Files, Customizing]
-  - folder: preview
-    name: Preview
-    compact: true
-    sections:
-      - Getting started
-      - Apps and windows
-      - Everyday tasks
-      - Files and folders
-      - Working with files
-      - Devices and power
-      - Personalize
-      - Pollen reference
-      - Umbriel reference
-      - Luciole reference
+sections: [Getting started, Apps and windows, Everyday tasks, Files and folders, Working with files, Devices and power, Personalize]
+reference: [Pollen, Umbriel, Luciole]
 ---
 
-# Welcome to Pollen
+# Pollen desktop guide
 
-Pollen is an open source desktop environment for Linux. It brings window management, panels and a launcher, and a file manager together on Wayland.
+Take a quick tour of Pollen or go straight to the task you want to do. This preview uses the current desktop controls. Some names may change.
 
-## Start here
+## Find your way around
 
-Open an app, choose a window layout, or find your files with Luciole.
+- [Take a tour](tour.md "Find your apps, quick controls and settings.")
+- [Open an app](apps.md "Search by name or pin a favorite.")
+- [Find a missing window](windows.md "Look across screens and workspaces.")
+- [Make the desktop yours](wallpaper.md "Match your desktop colors to a photo.")
+- [Connect to Wi-Fi](network.md "Join a network or retry a failed connection.")
+- [Take a screenshot](screenshots.md "Capture part of the screen and mark it up.")
+- [Find a file](find-files.md "Search folders or revisit recent files.")
+- [Use two folders at once](file-tabs.md "Copy files between two panes.")
 
-- [Quick start](quick-start.md "Log in, open apps and arrange windows.")
-- [App launcher](launcher.md "Find apps and switch between windows.")
-- [Window layouts](umbriel/layout.md "Compare stacking, scrolling, and tiling.")
-- [Browsing files](luciole/getting-started.md "Find your way around Luciole.")
-- [Keyboard shortcuts](umbriel/keybinds.md "Move between windows without a mouse.")
-- [Theme and colors](theme.md "Pick a palette and light or dark mode.")
+## Common questions
 
-## What Pollen includes
+- [How do I make the text bigger?](reading.md#make-text-larger)
+- [How do I undo a change in Settings?](settings.md#undo-one-change)
+- [How do I keep my screen awake during a presentation?](power.md#keep-the-screen-awake)
+- [Why is sound still coming from the speakers?](sound.md#switch-to-headphones)
+- [Can I paste something I copied earlier?](clipboard.md)
+- [How do I stop pop-ups while I work?](notifications.md)
 
-- **Panels and tools**: the [bar](bar.md), dock, launcher, notifications and [control center](control-center.md).
-- **Umbriel** arranges [windows](umbriel/layout.md) and manages [workspaces](umbriel/workspaces.md) on each display. Pollen starts with overlapping windows; you can turn on tiling when you want it.
-- **Luciole** lets you browse files in tabs and [compare two folders](luciole/tabs-and-windows.md) side by side.
+## More help
 
-## Get involved
-
-Explore the [Pollen repository](https://github.com/noctalia-dev/pollen) to follow development, read the architecture, or contribute a guide.
+- [Take a tour of Luciole](files.md) to learn your way around the file manager.
+- [Solve common problems](help.md) with windows, files and shortcuts.

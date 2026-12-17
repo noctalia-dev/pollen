@@ -21,9 +21,12 @@
   let { data }: { data: PageData } = $props();
   const article = $derived(data.article);
   const home = $derived(article.file === 'README.md');
-  const index = $derived(data.navigation.findIndex(link => link.href === article.link.href));
-  const previous = $derived(data.navigation[index - 1]);
-  const next = $derived(data.navigation[index + 1]);
+  // Previous and Next stay within the guides or within the reference.
+  const group = $derived(data.navigation.filter(link => link.reference === article.link.reference));
+  const index = $derived(group.findIndex(link => link.href === article.link.href));
+  const previous = $derived(group[index - 1]);
+  const next = $derived(group[index + 1]);
+  const referenceHome = $derived(data.navigation.find(link => link.reference));
 
   let menu: HTMLDetailsElement;
   let outline = $state<HTMLDetailsElement>();
@@ -44,15 +47,14 @@
 </script>
 
 <svelte:head>
-  <title>{article.title} | {article.link.program} Docs</title>
+  <title>{article.title} | Pollen Docs</title>
   <meta name="description" content={article.description} />
   <meta property="og:title" content="{article.title} | Pollen Docs" />
   <meta property="og:description" content={article.description} />
 </svelte:head>
 
 {#snippet sidebar()}
-  <Sidebar current={article.link} pages={data.navigation} programs={data.programs} compact={data.compact}
-    version={data.version} versions={data.versions} />
+  <Sidebar current={article.link} pages={data.navigation} version={data.version} versions={data.versions} />
 {/snippet}
 
 <div class="frame layout">
@@ -77,7 +79,9 @@
     <div class="context">
       <nav aria-label="Breadcrumb">
         <a href={data.home} aria-label="Docs home"><IconHome size={17} stroke={1.7} aria-hidden="true" /></a>
-        <a href={data.navigation[0].href}><IconChevronRight size={14} aria-hidden="true" />{article.link.program}</a>
+        {#if article.link.reference && referenceHome}
+          <a href={referenceHome.href}><IconChevronRight size={14} aria-hidden="true" />Reference</a>
+        {/if}
         <span><IconChevronRight size={14} aria-hidden="true" />{article.link.section}</span>
         <span aria-current="page"><IconChevronRight size={14} aria-hidden="true" />{article.link.label}</span>
       </nav>

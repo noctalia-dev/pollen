@@ -1,0 +1,181 @@
+---
+section: Pollen
+config: pollen
+order: 7
+icon: book
+label: Desktop widget keys
+---
+
+# Desktop widget settings by type
+
+Replace `<name>` with a widget ID. Put the options for that type in `[desktop_widgets.widget.<name>.settings]`. The [desktop editor](../widgets.md) can position and size widgets for you.
+
+## `[desktop_widgets]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `enabled` | bool | `true` | Display widgets over the wallpaper. |
+| `schema_version` | int | `2` | Format version used to read widget positions. |
+| `widget_order` | string array | `[]` | Widget names in drawing order. |
+
+## `[desktop_widgets.grid]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `cell_size` | int | `16` | Space between grid lines. |
+| `major_interval` | int | `4` | Number of grid cells between heavier lines. |
+| `visible` | bool | `true` | Show the alignment grid in the editor. |
+
+## `[desktop_widgets.widget.<name>]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `box_height` | float | `0.0` | Widget box height in logical pixels. `0.0` auto-fits the content. |
+| `box_width` | float | `0.0` | Widget box width in logical pixels. `0.0` auto-fits the content. |
+| `cx` | float | `0.0` | Horizontal coordinate of the widget center. |
+| `cy` | float | `0.0` | Vertical coordinate of the widget center. |
+| `enabled` | bool | `true` | Set to `false` to temporarily hide a widget without removing it. |
+| `flip_x` | bool | `false` | Mirror the widget horizontally around its center. |
+| `flip_y` | bool | `false` | Mirror the widget vertically around its center. |
+| `output` | string |  | Display connector name, for example `DP-1`. |
+| `rotation` | float | `0.0` | Rotation in radians. |
+| `type` | string | `"clock"` | Widget type (`clock`, `weather`, `media_player`, etc.). |
+
+## `[desktop_widgets.widget.<name>.settings]`
+
+Background options are shared. Text options depend on the widget. Add the keys for your widget type below to the same table.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `background` | bool | `true` | Show a filled rounded rectangle behind the widget. |
+| `background_color` | color | `"surface"` | Background fill color role or hex value. |
+| `background_opacity` | float | `0.8` | Background fill opacity from `0.0` to `1.0`. |
+| `background_padding` | int | `10` | Padding between content and background edge. |
+| `background_radius` | int | `12` | Corner radius in logical pixels. |
+| `color` | color |  | Text/glyph color role or hex value. |
+| `font_family` | string | `""` | Typeface for this widget. |
+| `shadow` | bool | `true` | Draw a drop shadow behind text and glyphs for readability on wallpapers. |
+
+## `clock`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `center_text` | bool | `true` | Center the digital time in the clock face. |
+| `circle` | bool | `true` | Show the outer ring and minute marks on an analog clock. |
+| `clock_style` | enum | `"digital"` | Choose an `analog` dial or a `digital` clock. |
+| `format` | string | `"{:%H:%M}"` | Digital clock format string. |
+| `show_seconds` | bool | `true` | Show the second hand on an analog clock. |
+| `timezone` | string | `""` | Time zone such as `Europe/Berlin`. Leave empty to follow the system. |
+
+## `calendar`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `font_family` | string | `""` | Typeface for calendar text. |
+| `show_events` | bool | `true` | Show the selected day's event list beside the month grid. |
+| `show_events_location` | bool | `false` | Show each event's location below its time in the event list. |
+| `show_week_numbers` | bool | `false` | Show ISO week numbers beside the month grid. |
+
+## `audio_visualizer`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `bands` | int | `32` | Number of frequency bands. |
+| `centered` | bool | `true` | Center bars vertically instead of aligning them to the bottom edge. |
+| `color_1` | color | `"primary"` | First gradient color role or hex value. |
+| `color_2` | color | `"primary"` | Second gradient color role or hex value. |
+| `mirrored` | bool | `true` | Mirror the spectrum horizontally. |
+| `show_wave` | bool | `false` | Render the spectrum as a smooth filled wave instead of discrete bars, with a smaller echo wave in `color_2`. |
+| `show_when_idle` | bool | `true` | Keep the widget visible even when no media is playing. |
+
+## `fancy_audio_visualizer`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `bar_width` | float | `0.6` | Width of radial bars. |
+| `bloom_intensity` | float | `0.5` | Glow intensity around active bars, waves, and rings. |
+| `fade_when_idle` | bool | `true` | Fade the widget out when no audio is active. |
+| `inner_diameter` | float | `0.7` | Diameter of the inner circular area. |
+| `primary_color` | color | `"primary"` | Primary color role or hex value. |
+| `ring_opacity` | float | `0.8` | Opacity multiplier for ring elements. |
+| `rotation_speed` | float | `0.5` | Rotation speed for animated elements. |
+| `secondary_color` | color | `"secondary"` | Secondary color role or hex value. |
+| `sensitivity` | float | `1.5` | Multiplier for bar and wave response. |
+| `visualization_mode` | enum | `"bars_rings"` | One of `"bars"`, `"wave"`, `"rings"`, `"bars_rings"`, `"wave_rings"`, or `"all"`. |
+| `wave_thickness` | float | `1.0` | Thickness of the wave fill and edge. |
+
+## `weather`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `forecast_days` | int | `3` | Number of days to show in the forecast, from 1 to 6. |
+| `show_forecast` | bool | `false` | Show upcoming daily forecast rows below the current conditions. |
+
+## `media_player`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `album_art_background` | bool | `false` | Fill the player card with a blurred, palette-scrimmed copy of the current album art. |
+| `album_art_blur` | int | `24` | Album-art background blur radius from `0` (sharp) to `96` pixels. |
+| `audio_visualizer` | bool | `false` | Show a subtle PipeWire spectrum behind the metadata and playback controls. |
+| `hide_when_no_media` | bool | `false` | Hide the widget when no MPRIS player is active. |
+| `layout` | enum | `"horizontal"` | Place cover art on the left (`horizontal`) or at the top (`vertical`). |
+
+## `button`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `background` | bool | `true` | Show the button's own fill and border. |
+| `color` | color | `""` | Label and glyph color role or fixed hex. |
+| `command` | string | `""` | Shell command run on left click. |
+| `glyph` | string | `"heart"` | Tabler glyph name shown before the label. |
+| `hover_background` | color | `"hover"` | Background color role on hover or hex value. |
+| `label` | string | `""` | Button text. |
+| `variant` | enum | `"default"` | Appearance of the button. |
+
+## `sticker`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `image_path` | string | `""` | Absolute path to the image file (PNG, JPEG, WebP, SVG, or GIF). |
+| `opacity` | float | `1.0` | Sticker image opacity from `0.0` to `1.0`. |
+
+## `label`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `color` | color | `"on_surface"` | Text color role for both lines or hex value. |
+| `description` | string | `""` | Body text under the title (omitted from layout when empty). |
+| `opacity` | float | `1.0` | Text opacity from `0.0` to `1.0`. |
+| `shadow` | bool | `true` | Drop shadow on the text. |
+| `title` | string | `"Title"` | Primary heading text. |
+
+## `volume`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `device` | enum | `"output"` | `"output"` for the default sink, `"input"` for the default source (mic). |
+| `fill_color` | color | `"primary"` | Accent color for the percentage and the filled portion of the glyph. |
+| `glyph` | string | `""` | Optional glyph override. |
+| `scroll_step` | int | `5` | Percent change per scroll step. |
+| `shadow` | bool | `true` | Drop shadow on text and the track glyph. |
+| `show_device` | bool | `true` | Show the default sink/source name under the status line. |
+| `track_color` | color | `"on_surface_variant"` | Dim base glyph color (shown at reduced opacity). |
+
+## `sysmon`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `color` | color | `"primary"` | Primary color role (graph line or gauge fill) or hex value. |
+| `color2` | color | `"secondary"` | Color of the second line on a graph. |
+| `display` | enum | `"graph"` | `"graph"` shows a scrolling history chart. `"gauge"` shows a compact pill gauge like the bar sysmon widget. |
+| `gauge_layout` | enum | `"horizontal"` | Arrange the gauge and value in a row or column. |
+| `highlight_color` | color | `"error"` | Color when a reading crosses a threshold. |
+| `interface` | string | `""` | Network interface to measure. Leave empty for the combined rate. |
+| `label_min_width` | int | `0` | Minimum width of the value next to a gauge. Zero sizes it automatically. |
+| `network_speed_compact` | bool | `false` | Use short unit suffixes such as `1.2M` instead of `1.2 MB/s` for `net_rx`/`net_tx`. |
+| `network_speed_decimal_places` | int | `1` | Number of decimal places for compact `net_rx`/`net_tx` values, from `0` to `3`. |
+| `network_speed_unit` | enum | `"auto"` | Unit used to display network transfer rates. |
+| `show_label` | bool | `true` | Show the current value as text. |
+| `stat` | enum | `"cpu_usage"` | Primary stat. |
+| `stat2` | enum | `""` | Optional second reading on a graph. |

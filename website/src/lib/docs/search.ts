@@ -12,7 +12,7 @@ export function searchDocs(entries: SearchEntry[], query: string) {
         return [{ ...entry, score: 2 }];
       }
     }
-    const text = `${entry.program} ${entry.page} ${entry.text}`.toLowerCase();
+    const text = `${entry.section} ${entry.page} ${entry.text}`.toLowerCase();
     if (!words.every(word => title.includes(word) || text.includes(word))) return [];
     return [{ ...entry, score: words.filter(word => title.includes(word)).length * 2 + (entry.heading ? 0 : 1) }];
   }).sort((a, b) => b.score - a.score);

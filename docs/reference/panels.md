@@ -1,0 +1,185 @@
+---
+section: Pollen
+config: pollen
+order: 3
+icon: book
+label: Panels and launcher
+---
+
+# Panels, launcher and clipboard
+
+The launcher, the clipboard and Control Center share panel controls. For clipboard history, see the [shell table](shell.md#shell).
+
+## `[shell.panel]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
+| `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `20`). |
+| `borders` | bool | `true` | Outline floating panels. |
+| `clipboard_placement` | enum | `"floating"` | Attach the clipboard panel to a bar or let it float. |
+| `clipboard_position` | string | `"center"` | Screen position of the clipboard panel. |
+| `control_center_placement` | enum | `"attached"` | Attach the control center panel to a bar or let it float. |
+| `control_center_position` | string | `"auto"` | Screen position of the control center panel. |
+| `floating_layer` | string | `"overlay"` | Drawing layer for floating panels. |
+| `floating_offset` | int | `8` | Gap in pixels between a floating panel and the bar edge, or the screen edge when pinned. |
+| `launcher_placement` | enum | `"floating"` | Attach the launcher panel to a bar or let it float. |
+| `launcher_position` | enum | `"center"` | Screen position of the launcher panel. |
+| `list_item_background` | bool | `false` | Filled rounded background behind launcher results and clipboard history rows. |
+| `open_near_click_clipboard` | bool | `false` | Open the clipboard panel near the clicked widget. |
+| `open_near_click_control_center` | bool | `false` | Open the control center panel near the clicked widget. |
+| `open_near_click_launcher` | bool | `false` | Open the launcher panel near the clicked widget. |
+| `open_near_click_session` | bool | `false` | Open the session panel near the clicked widget. |
+| `open_near_click_wallpaper` | bool | `false` | Open the wallpaper panel near the clicked widget. |
+| `polkit_placement` | enum | `"floating"` | Attach the authentication panel to a bar or let it float. |
+| `polkit_position` | string | `"center"` | Screen position of the authentication panel. |
+| `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
+| `session_position` | string | `"auto"` | Screen position of the session panel. |
+| `shadow` | bool | `true` | Drop shadow on attached and floating panels, styled by `[shell.shadow]`. |
+| `transparency_mode` | enum | `"solid"` | `solid` keeps panels and cards opaque, `soft` makes them lightly translucent, `glass` visibly translucent (card opacity stays readable). |
+| `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
+| `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
+| `wallpaper_show_names` | bool | `true` | Caption wallpaper picker thumbnails with file names. |
+
+## `[shell.launcher]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `app_grid` | bool | `false` | Icon grid for applications (including pins), Emoji, Wallpaper, Session, and the provider overview. |
+| `auto_paste` | enum | `"auto"` | Paste the result after copying from the launcher. |
+| `categories` | bool | `true` | Show category choices in the Simple layout. |
+| `category_icons_only` | bool | `false` | Hide text in category filters and the Start Menu sidebar. |
+| `colorize_icons` | bool | `false` | Tint application and window result icons with `[shell].app_icon_color`. |
+| `compact` | bool | `false` | Smaller icons, tighter padding, single-line rows without subtitles. |
+| `default_view` | enum | `"recent"` | First view in the Full layout. Choose `recent`, `pinned`, `all` or `categories`. |
+| `fetch_exchange_rates` | bool | `true` | Refresh currency rates from libqalculate's third-party online sources. |
+| `ignore_mouse` | bool | `false` | Ignore hover, clicks, scrolling, and touch inside the launcher and its menus. |
+| `layout` | enum | `"full"` | `full`, `simple`, or `startmenu`. |
+| `pinned` | string array | `[]` | Ordered desktop entry IDs for the Pinned view. |
+| `provider_prefix` | string | `"/"` | Common prefix character for every trigger word. |
+| `search_position` | enum | `"bottom"` | Place the Full layout toolbar at the `top` or `bottom`. |
+| `show_app_actions` | bool | `false` | List searchable `.desktop` actions next to applications, shown with the parent app name. |
+| `show_app_origin_indicator` | bool | `true` | Package-origin overlays (Flatpak, Snap, Nix, AppImage) on application results. |
+| `show_icons` | bool | `true` | Application icons in result rows. |
+| `show_navigation_labels` | bool | `true` | Show tab names in the Full layout when there is room. |
+| `show_session_button` | bool | `true` | Show the session shortcut. |
+| `show_settings_button` | bool | `true` | Show the Settings shortcut in Full and Start Menu layouts. |
+| `sort_by_usage` | bool | `true` | While tracking, boost frequent applications, emoji, panels, wallpapers, and dmenu entries. |
+| `track_usage` | bool | `true` | Record local history for Recent and usage ordering. |
+| `width` | int | `760` | Width in pixels for the Full and Start Menu layouts, from 560 to 1100. |
+
+## `[shell.launcher.providers.<name>]`
+
+The built-in searches include `calculator`, `emoji`, `panels`, `session`, `wallpaper` and `windows`.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `global` | bool |  | Also include the provider in un-prefixed search. |
+| `prefix` | string |  | Trigger word for `calculator`, `emoji`, `panels`, `session`, `wallpaper`, or `windows` (case-insensitive). |
+
+## `[shell.launcher.panels]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `ignored` | string array | `["polkit", "setup-wizard", "test", "launcher"]` | Panel ids the Panels provider never lists. |
+
+## `[shell.launcher.dmenu.entry.<name>]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `command` | string | `""` | Run through `/bin/sh -lc` once per launcher session. Each stdout line is a result. |
+| `exec` | string |  | Run detached on activation. |
+| `freeform` | bool | `false` | Make non-empty typed text an activatable result. |
+| `global` | bool | `false` | Also show results in un-prefixed search. |
+| `glyph` | string |  | Tabler glyph for every result. |
+| `label` | string |  | Title in the provider overview. |
+| `prefix` | string |  | Bare trigger word such as `cmd`, combined with `provider_prefix`. |
+
+## `[shell.window_switcher]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `colorize_icons` | bool | `false` | Tint app icons with `app_icon_color`. |
+| `current_workspace_only` | bool | `false` | List only windows of the workspace shown on each monitor. |
+| `mru` | bool | `false` | List the most recently used windows first. |
+| `show_all_outputs` | bool | `true` | `false` lists only windows on the monitor where the switcher opens. |
+| `show_app_icon` | bool | `true` | Show app icons over previews. |
+| `show_caption` | bool | `true` | Show window titles and app names below previews. |
+| `show_count` | bool | `true` | Show the current and total window count above previews. |
+| `style` | enum | `"carousel"` | Choose `carousel`, `compact`, `grid` or `icons`. |
+
+## `[control_center]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `hidden_tabs` | string array | `[]` | Tab IDs to hide from the sidebar. |
+| `show_avatar_border` | bool | `true` | Show the accent ring around the Home tab avatar. |
+| `show_session_button` | bool | `true` | Show the session shortcut. |
+| `show_shortcut_labels` | bool | `true` | Show text labels under Home shortcut icons. |
+| `sidebar` | enum | `"compact"` | Sidebar style for the Home tab. |
+| `sidebar_section` | enum | `"compact"` | Sidebar style when opening a specific tab directly. |
+| `width` | int | `700` | Control Center width in pixels (`600` to `1200`). |
+
+## `[control_center.calendar]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `hide_past_events` | bool | `false` | Hide today's finished events from the list (other days unaffected). |
+| `past_events_threshold_minutes` | int | `30` | With `hide_past_events` on, an event stays visible this many minutes after it ends (0 to 1440). |
+| `show_events_card` | bool | `true` | Show the event list beside the month grid. |
+| `show_events_location` | bool | `false` | Show each event's location below its time. |
+| `show_week_numbers` | bool | `false` | Show ISO 8601 week numbers left of the month grid, numbered by the week each row's Thursday falls in. |
+
+## `[control_center.media]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `show_visualizer` | bool | `true` | Show the PipeWire audio visualizer beside the playback controls. |
+
+## `[[control_center.shortcuts]]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `type` | string | `"wifi"` | Shortcut on the Home tab, such as `wifi` or `bluetooth`. |
+
+## `[osd]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `background_opacity` | float | `0.97` | Popup background opacity. |
+| `border` | bool | `true` | Outline around popup cards. |
+| `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
+| `border_width` | float | `1.0` | Outline width in logical pixels (`0` to `6`). |
+| `follow_focused_output` | bool | `false` | Show each popup on the focused output and keep it there until it hides. |
+| `hide_delay_ms` | int | `1400` | Time after each show before the popup starts hiding (`250` to `10000`). |
+| `monitors` | string array | `[]` | Connector names that show the OSD. |
+| `offset_x` | int | `20` | Horizontal margin from the screen edge. |
+| `offset_y` | int | `8` | Vertical margin from the screen edge. |
+| `orientation` | string | `"horizontal"` | `vertical` gives a taller gauge for volume, brightness and keyboard backlight. |
+| `position` | string | `"top_center"` | Screen position for horizontal pop-ups. |
+| `position_vertical` | string | `"top_center"` | Position of vertical pop-ups. |
+| `scale` | float | `1.0` | Size multiplier on top of `ui_scale` (`1.25` is 25% larger). |
+
+## `[osd.kinds]`
+
+Switch individual on-screen indicators on or off.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `bluetooth` | bool | `true` | Bluetooth toggle, including external and IPC changes. |
+| `brightness` | bool | `true` | Display brightness. |
+| `caffeine` | bool | `true` | Idle inhibitor toggle. |
+| `custom` | bool | `true` | Custom popups sent by plugins or scripts. |
+| `dnd` | bool | `true` | Do Not Disturb toggle. |
+| `keyboard_backlight` | bool | `true` | Keyboard backlight level. |
+| `keyboard_layout` | bool | `true` | Keyboard layout changes. |
+| `lock_keys` | bool | `true` | Caps, Num and Scroll Lock. |
+| `media` | bool | `true` | MPRIS track changes. |
+| `media_volume` | bool | `true` | MPRIS per-player volume, independent of `media`. |
+| `nightlight` | bool | `true` | Night light toggle. |
+| `power_profile` | bool | `true` | Power profile changes, including external and IPC changes. |
+| `privacy` | bool | `true` | Microphone, camera or screen share capture starting or stopping. |
+| `volume` | bool | `true` | Master volume toggle for both output and input popups. |
+| `volume_input` | bool | `true` | Input (microphone) volume. |
+| `volume_output` | bool | `true` | Output (speaker) volume. |
+| `wifi` | bool | `true` | Wi-Fi toggle, including external and IPC changes. |

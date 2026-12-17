@@ -1,31 +1,28 @@
 ---
-section: Panels
-order: 2
+section: Apps and windows
+order: 4
 icon: dock
+label: Use the dock
+references:
+  Dock: reference/bars.md#dock
 ---
 
-# Dock
+# Keep favorite apps in the dock
 
-The dock shows your pinned apps alongside the ones that are running. It is off by default; turn it on in **Settings → Dock**.
+The dock holds shortcuts to favorite apps alongside the apps you’re using. Turn it on in **Settings → Dock**.
 
-## Open and switch apps
+## Put your favorites in order
 
-Left-click an app with no windows to launch it. With one window, a click focuses or restores it; with several, clicks cycle through them. Clicking the focused window minimizes it.
+1. Open an app and right-click its icon in the dock to pin it.
+2. Press and hold the pinned icon until you can drag it.
+3. Drag along the dock. When the other icons move aside, release the button.
 
-Right-click an app to minimize or restore individual windows. A small dash marks an app whose windows are all minimized.
+Move the pointer away from the dock before releasing to cancel. If an icon won’t move, check that it’s pinned. An open app can appear in the dock without being pinned.
 
-## Reorder pinned apps
+## Bring back a minimized window
 
-Press and hold a pinned icon for about a third of a second, then drag it along the dock. Neighbors shift to show where it will land. Release to save the order. Moving off the dock while dragging cancels. Apps that are running but not pinned cannot be dragged.
+Look for a small dash under the app. It means all its windows are minimized. Click the icon to bring one back. If the app has several windows, click again to cycle through them or right-click and choose **Restore** for a specific window.
 
-## Hide the dock
+## Give windows more room
 
-The auto-hide control offers three modes:
-
-- **Off** keeps the dock visible.
-- **On** slides it away when the pointer leaves, and back when the pointer rests on the screen edge.
-- **Smart** shows the dock while the workspace is empty and hides it once windows open. It stays visible in the overview.
-
-## Adjust the look
-
-Turn on magnification to grow icons as the pointer moves along the dock. The focused app can be drawn larger or brighter than the rest. To show the dock only on some displays, use **Monitor Override** in the dock settings.
+Open **Settings → Dock** and turn on auto-hide. Move the pointer to the dock’s edge of the screen to bring it back. Choose **Smart** to keep the dock visible on an empty workspace.

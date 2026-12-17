@@ -1,29 +1,32 @@
 ---
-section: Panels
-order: 5
+section: Everyday tasks
+order: 3
 icon: bell
+label: Manage notifications
+references:
+  Notifications: reference/activity.md#notification
+  Filters: reference/activity.md#notification-filter-name
 ---
 
-# Notifications
+# Quiet notifications and read them later
 
-Pollen shows notifications from your apps as toasts and keeps them in a history you can review later.
+Use Do Not Disturb during a call or presentation. You can still check for messages when you’re ready.
 
-## Dismiss a toast
+## Pause interruptions
 
-Right-click a toast or use its close button to dismiss it. By default this only hides the toast: the entry stays in the notifications tab of the [control center](control-center.md) and counts as unread until you open that tab. Toasts that time out also stay in history.
+1. Right-click the notifications icon on the bar to switch on **Do Not Disturb**. You can also find it in **Control Center → Notifications**.
+2. When you’re ready for pop-ups again, switch it off in the same place.
 
-A progress bar on each toast counts down until it disappears. Critical notifications stay on screen until you dismiss them.
+If one app still interrupts you, check its rules in **Settings → Notifications → Filtering**. A rule can let an app through even while Do Not Disturb is on.
 
-## Review history
+## Read a message you missed
 
-Open the notifications tab in the [control center](control-center.md) to see past notifications. When an app withdraws a notification itself, for example after you read a message there, its entry stays but no longer counts as unread.
+Open **Control Center → Notifications**. Expand an app’s group to see its messages. To read all the apps’ messages in time order, turn off grouping in **Settings → Notifications → History**.
 
-In **Settings → Notifications → History**, choose how long to keep entries. By default, history is kept indefinitely. History and its image previews are encrypted on disk.
+## Quiet just one app
 
-## Place toasts
+Open **Settings → Notifications → Filtering**. Add a filter for the app. You can silence its sound or hide its pop-ups while keeping its messages in history.
 
-In **Settings → Notifications → Toasts**, choose where toasts appear, whether the newest one sits against the screen edge, and whether remaining toasts slide together after one is dismissed. You can show toasts on every monitor, on selected monitors, or on whichever display has focus. By default, toasts appear above fullscreen apps.
+If several filters could apply, move the more specific one above the general one. The first matching filter wins.
 
-## Tint app icons
-
-Turn on **Colorize App Icons** to tint app icons in toasts and history with your theme. Images and avatars keep their own colors.
+For a quieter desktop overall, [change which actions make a sound](sound.md#turn-off-desktop-sounds).

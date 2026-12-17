@@ -1,0 +1,118 @@
+---
+section: Pollen
+config: pollen
+order: 8
+icon: book
+label: Alerts and calendar
+---
+
+# Notifications, screenshots and calendars
+
+Look up settings for [pop-ups](../notifications.md), [captured images](../screenshots.md) and [events](../calendar.md).
+
+## `[notification]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `background_opacity` | float | `0.97` | Opacity of the pop-up background. |
+| `border` | bool | `true` | Draw an outline around the pop-up. |
+| `border_color` | color | `"outline_variant"` | Outline color as a palette name or hex value. |
+| `border_width` | float | `1.0` | Thickness of the outline. |
+| `collapse_on_dismiss` | bool | `true` | Close gaps when a pop-up disappears. |
+| `colorize_icons` | bool | `false` | Tint application icons in pop-ups. |
+| `enable_daemon` | bool | `true` | Handle app notifications. |
+| `filter_order` | string array |  | Apply the first matching filter in this list. |
+| `follow_focused_output` | bool | `false` | Send pop-ups to the active display. |
+| `group_by_app` | bool | `true` | Group history by sender. |
+| `history_retention_hours` | int | `0` | Hours to keep a message. |
+| `keep_dismissed_in_history` | bool | `true` | Keep dismissed messages in history. |
+| `layer` | string | `"overlay"` | Drawing layer for pop-ups. |
+| `max_visible` | int | `0` | Limit simultaneous pop-ups. |
+| `monitors` | string array | `[]` | Displays that can show notifications. |
+| `newest_on_edge` | bool | `false` | Place the newest pop-up nearest the screen edge. |
+| `offset_x` | int | `20` | Horizontal distance from the edge. |
+| `offset_y` | int | `8` | Vertical distance from the edge. |
+| `position` | string | `"top_right"` | Screen edge or corner for pop-ups. |
+| `scale` | float | `1.0` | Size multiplier for pop-ups. |
+| `show_actions` | bool | `true` | Show buttons supplied by the app. |
+| `show_app_name` | bool | `true` | Include the sender’s name in a pop-up. |
+| `show_progress_bar` | bool | `true` | Show notification progress. |
+| `width` | int | `360` | Pop-up width before scaling. |
+
+## `[notification.filter.<name>]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `allow_permanent` | bool | `true` | Let the sender request a persistent alert. |
+| `allowed_urgencies` | string array | `[]` | Notification levels this filter allows. |
+| `bypass_dnd` | bool | `false` | Show this alert during Do Not Disturb. |
+| `enabled` | bool | `true` | Apply this rule. |
+| `match` | string |  | Match the application, desktop entry or category. |
+| `match_content` | string |  | Match the title or body with a regular expression. |
+| `override_duration` | int |  | Override the display time in milliseconds. |
+| `play_sound` | bool | `true` | Allow a sound. |
+| `save_history` | bool | `true` | Keep the message in history. |
+| `show_toast` | bool | `true` | Show a pop-up. |
+
+## `[shell.screenshot]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `annotate` | bool | `false` | Open every capture in the annotation editor before saving or copying. |
+| `append_mode_suffix` | bool | `true` | Append `-region`, `-annotated`, `-window` or `-desktop` to the name. |
+| `confirm_region` | bool | `false` | Confirm region captures with Enter or Space. |
+| `copy_to_clipboard` | bool | `true` | Also put the PNG on the clipboard. |
+| `delete_clears_clipboard` | bool | `true` | Delete in the saved notification also removes the capture from the clipboard and its history. |
+| `directory` | string | `""` | Output folder. |
+| `filename_pattern` | string | `""` | Time and date pattern for filenames without the extension. |
+| `format` | enum | `"png"` | File format for saved screenshots. Choose `png`, `jpeg`, `webp` or `jxl`. |
+| `freeze_screen` | bool | `true` | Freeze the desktop before region selection. |
+| `pipe_command` | string | `""` | Command run with `/bin/sh -lc`, for annotators or uploaders (`swappy -f -`, `satty -f -`). |
+| `pipe_to_command` | bool | `false` | Pipe the PNG to `pipe_command` on stdin. |
+| `quality` | int | `90` | `1` to `100` for JPEG, WebP and JPEG XL. |
+| `region_border_width` | float | `2.0` | Border width around the selected region. |
+| `region_dim_opacity` | float | `0.65` | Opacity of the dimmed area around the region (`0.0` to `1.0`). |
+| `region_modifier` | enum | `"none"` | Key to hold while adjusting a capture area, such as `shift` or `space`. |
+| `remember_last_region` | bool | `false` | Pre-select the last region, also after a cancel. |
+| `save_to_file` | bool | `true` | Write captures to `directory`. |
+| `show_cursor` | bool | `false` | Initial Include Mouse Pointer choice. |
+| `show_region_dimensions` | bool | `true` | Show a size tooltip while resizing or moving. |
+| `show_region_hint` | bool | `true` | Show the confirm hint with keybinds. |
+| `skip_annotate_on_copy_save` | bool | `false` | Skip the annotation editor when using Copy or Save during region selection. |
+
+## `[calendar]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `dedupe_events` | bool | `false` | Merge an event that appears in more than one calendar. |
+| `dedupe_ignore_patterns` | string array | `[]` | Regexes stripped from titles before events are compared. |
+| `enabled` | bool | `false` | Turn on calendar sync. |
+| `event_date_format` | string | `"%A %e %B"` | Date format for events. |
+| `event_time_format` | string | `"%H:%M"` | Time format for events. |
+| `refresh_minutes` | int | `15` | Minutes between syncs. |
+
+## `[calendar.account.<name>]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `calendars` | string array | `[]` | IDs of calendars to sync. Leave empty for all selected calendars. |
+| `client_cert_file` | string |  | Client certificate for a server that requires one. |
+| `client_key_file` | string |  | Private key for the client certificate. |
+| `color` | color |  | Optional color role or hex color. |
+| `credential_source` | enum | `"secret-service"` | Where to read the account password. |
+| `name` | string |  | Display name. |
+| `password_file` | string |  | File to read when using a file-based password. |
+| `path` | string |  | Calendar directory. |
+| `provider` | string |  | `icloud` or `custom`. |
+| `server_url` | string |  | CalDAV discovery root, or the ICS URL. |
+| `type` | string |  | `caldav`, `google`, `vdir`, or `ics`. |
+| `username` | string |  | Account username or email. |
+
+## `[calendar.reminders]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `all_day_digest_time` | string | `"09:00"` | Local time (24-hour `HH:MM`) of one notification listing today's all-day events. |
+| `default_lead_minutes` | int | `10` | Lead time for events without their own reminder. |
+| `enabled` | bool | `true` | Show event reminders. |
+| `use_event_reminders` | bool | `true` | Honor per-event reminders. |

@@ -140,12 +140,15 @@
   .prose th { background: var(--surface); color: var(--text); font-weight: 580; }
   .prose th:nth-child(n + 3):last-child { min-width: 22ch; }
   .key-list { container-type: inline-size; }
-  .key-list table { overflow-wrap: anywhere; }
+  .key-list table { overflow-wrap: break-word; }
+  .key-list td:nth-child(2):not(:last-child) { white-space: nowrap; }
+  .key-list td:nth-child(3):not(:last-child) { max-width: 18ch; }
   @container (max-width: 38rem) {
     .key-list thead tr { display: flex; background: var(--surface); }
     .key-list th + th { border: 0; padding-inline-start: 0; }
     .key-list th + th::before { content: '/'; color: var(--muted); margin-right: .55rem; }
-    .key-list tbody tr { display: grid; }
+    .key-list tbody tr { display: grid; grid-template-columns: auto 1fr; }
+    .key-list td:first-child, .key-list td:last-child { grid-column: 1 / -1; }
     .key-list td:first-child { padding-bottom: .15rem; }
     .key-list td + td { border: 0; padding-top: 0; }
   }

@@ -5,10 +5,8 @@ import { searchDocs } from '#lib/docs/search.ts';
 
 const home = `---
 section: Start
-programs:
-  - { folder: ., name: Pollen, sections: [Start] }
-  - { folder: umbriel, name: Umbriel, sections: [Basics, Input] }
-  - { folder: luciole, name: Luciole, sections: [Files] }
+sections: [Start, Basics, Input, Files]
+reference: [Options]
 ---
 # Home`;
 
@@ -26,14 +24,13 @@ test('page order, project links and guide cards come from Markdown', () => {
   assert.deepEqual(home.article.blocks, [{ type: 'guides', links: [
     { ...articles.get('umbriel/layout')!.article.link, description: 'Compare layouts' }
   ] }]);
-  assert.deepEqual(home.programs.map(page => page.program), ['Pollen', 'Umbriel', 'Luciole']);
   const layout = articles.get('umbriel/layout')!;
-  assert.deepEqual(layout.navigation.map(page => page.label), ['Layouts', 'Keys']);
+  assert.deepEqual(layout.navigation.map(page => page.label), ['Home', 'Layouts', 'Keys', 'Files']);
   assert.match(layout.article.lead, /href="\/umbriel\/input\/keys\/#bind"/);
 });
 
 test('reference pages resolve the editable file independently of the docs tab', () => {
-  const index = home.replace('programs:', 'configFiles:\n  windows: ~/.config/umbriel/config.toml\n  colors: ~/.config/luciole/colors.toml\nprograms:');
+  const index = home.replace('sections:', 'configFiles:\n  windows: ~/.config/umbriel/config.toml\n  colors: ~/.config/luciole/colors.toml\nsections:');
   const reference = (key: string) => `---\nsection: Start\nconfig: ${key}\n---\n# Preferences`;
   const { articles } = buildDocs({
     'README.md': index, 'windows.md': reference('windows'), 'palette.md': reference('colors')
@@ -45,9 +42,9 @@ test('reference pages resolve the editable file independently of the docs tab', 
 });
 
 test('a task can link to an individual reference key in the current docs version', () => {
-  const index = home.replace('programs:', 'configFiles:\n  files: ~/.config/luciole/config.toml\nprograms:');
+  const index = home.replace('sections:', 'configFiles:\n  files: ~/.config/luciole/config.toml\nsections:');
   const task = '---\nsection: Files\nreferences:\n  Folder view: reference/files.md#browser.view_mode\n---\n# Browse';
-  const file = '---\nsection: Files\nconfig: files\n---\n# Options\n\n## `[browser]`\n\n| Key | Meaning |\n| --- | --- |\n| `view_mode` | List or grid. |';
+  const file = '---\nsection: Files\nconfig: files\n---\n# Options\n\n## `[browser]`\n\n| Key | Type | Default | Meaning |\n| --- | --- | --- | --- |\n| `view_mode` | enum | `"list"` | List or grid. |';
   const { articles } = buildDocs({
     'README.md': index, 'luciole/browse.md': task, 'luciole/reference/files.md': file
   }, {}, { base: '/docs/0.4' });
@@ -56,11 +53,31 @@ test('a task can link to an individual reference key in the current docs version
   ]);
   const table = articles.get('luciole/reference/files')!.article.blocks[1];
   assert.equal(table.type, 'html');
-  assert.match(table.html, /<td id="browser\.view_mode"><code>view_mode<\/code>/);
+  assert.match(table.html, /<td id="browser\.view_mode"><code>view_<wbr>mode<\/code>/);
   assert.throws(() => buildDocs({ 'README.md': index, 'luciole/browse.md': task }), /browse.md: unknown reference target/);
 });
 
-test('a program index can link to task guides while ordinary lists stay lists', () => {
+test('reference key tables need a type and a default', () => {
+  const index = home.replace('sections:', 'configFiles:\n  files: ~/.config/luciole/config.toml\nsections:');
+  const options = (table: string) => buildDocs({
+    'README.md': index, 'reference/files.md': `---\nsection: Options\nconfig: files\n---\n# Options\n\n## \`[browser]\`\n\n${table}`
+  });
+  assert.throws(() => options('| Key | Meaning |\n| --- | --- |\n| `view_mode` | List or grid. |'),
+    /reference\/files.md: a Key table needs Key, Type, Default and description columns/);
+  assert.throws(() => options('| Key | Type | Default | Meaning |\n| --- | --- | --- | --- |\n| `view_mode` |  | `"list"` | List or grid. |'),
+    /give `view_mode` a type/);
+});
+
+test('reference pages follow the guides and are labeled in search', () => {
+  const { articles, search } = buildDocs({ ...sources, 'reference/options.md': '---\nsection: Options\n---\n# Options' });
+  const options = articles.get('reference/options')!;
+  assert.equal(options.article.link.reference, true);
+  assert.equal(articles.get('luciole/files')!.article.link.reference, false);
+  assert.equal(articles.get('')!.navigation.at(-1), options.article.link);
+  assert.equal(searchDocs(search, 'options')[0].section, 'Options reference');
+});
+
+test('an index page can link to task guides while ordinary lists stay lists', () => {
   const { articles } = buildDocs({
     ...sources,
     'umbriel/README.md': '---\nsection: Basics\norder: 1\n---\n# Start\n\n- [Use the keyboard](input/keys.md "Try a shortcut")\n\n## More\n\n- [Layouts](layout.md)'
@@ -122,7 +139,7 @@ test('section order comes from README.md, page order applies inside a section', 
     'umbriel/a.md': '---\nsection: Basics\norder: 9\n---\n# A',
     'umbriel/c.md': '---\nsection: Basics\norder: 2\n---\n# C'
   });
-  assert.deepEqual(articles.get('umbriel/a')!.navigation.map(page => page.label), ['C', 'A', 'B']);
+  assert.deepEqual(articles.get('umbriel/a')!.navigation.map(page => page.label), ['Home', 'C', 'A', 'B']);
 });
 
 test('local images, code fences and repeated heading anchors render independently', () => {
@@ -159,8 +176,8 @@ test('each table scrolls independently of the surrounding prose', () => {
   const { articles } = buildDocs({ 'README.md': [home, 'Settings.', table, 'More settings.', table].join('\n\n') });
   const block = articles.get('')!.article.blocks[0];
   assert.equal(block.type, 'html');
-  assert.match(block.html, /<div class="table-scroll"><table>[\s\S]*<th>Default<\/th>/);
-  assert.match(block.html, /<\/table>\s*<\/div>\s*<p>More settings\.<\/p>\s*<div class="table-scroll"><table>/);
+  assert.match(block.html, /<div class="table-scroll key-list"><table>[\s\S]*<th>Default<\/th>/);
+  assert.match(block.html, /<\/table>\s*<\/div>\s*<p>More settings\.<\/p>\s*<div class="table-scroll key-list"><table>/);
 });
 
 test('section links share IDs with formatted headings, the outline and versioned search results', () => {
@@ -202,10 +219,10 @@ test('tabs hold code blocks and resolved links, and reject outline headings', ()
   assert.throws(() => build('::: tabs\n== A\n[Bad](missing.md)\n:::'), /missing.md/);
 });
 
-test('search finds headings, page names and body text across programs', () => {
+test('search finds headings, page names and body text', () => {
   const { search } = buildDocs(sources);
-  assert.equal(searchDocs(search, 'LUCIOLE ctrl')[0].href, '/luciole/files/#open-a-tab');
-  assert.equal(searchDocs(search, 'umbriel keys')[0].href, '/umbriel/input/keys/');
+  assert.equal(searchDocs(search, 'TAB ctrl')[0].href, '/luciole/files/#open-a-tab');
+  assert.equal(searchDocs(search, 'keys')[0].href, '/umbriel/input/keys/');
   assert.equal(searchDocs(search, 'no match').length, 0);
   assert.equal(searchDocs(search, '').length, 4);
 });
@@ -216,9 +233,10 @@ test('invalid input fails with a useful message and raw HTML is escaped', () => 
   assert.throws(() => build({ 'intro.md': page('No title') }), /intro.md/);
   assert.throws(() => build({ 'intro.md': page('# Intro\n\n[Bad](missing.md)') }), /missing.md/);
   assert.throws(() => build({ 'umbriel/a.md': '---\nsection: Basics\n---\n# A', 'umbriel/a/README.md': '---\nsection: Basics\n---\n# B' }), /Duplicate/);
-  assert.throws(() => buildDocs({ 'intro.md': page('# Intro') }), /README.md: list the programs/);
-  assert.throws(() => build({ 'greeter/login.md': page('# Login') }), /greeter\/login.md: add a program for folder "greeter"/);
-  assert.throws(() => build({ 'umbriel/a.md': page('# A') }), /umbriel\/a.md: section "Start" is not listed for Umbriel/);
+  assert.throws(() => buildDocs({ 'intro.md': page('# Intro') }), /README.md: list the guide sections and the reference sections/);
+  assert.throws(() => buildDocs({ 'README.md': home.replace('[Options]', '[Start]') }), /README.md: section "Start" is listed twice/);
+  assert.throws(() => build({ 'reference/a.md': page('# A') }), /reference\/a.md: section "Start" is not listed under reference in README.md/);
+  assert.throws(() => build({ 'a.md': '---\nsection: Options\n---\n# A' }), /a.md: section "Options" is not listed under sections in README.md/);
   assert.throws(() => build({ 'intro.md': '---\nsection: Start\nicon: nope\n---\n# Intro' }, ['home', 'layers', 'folder', 'book']),
     /intro.md: unknown icon "nope"/);
   const { articles } = build({ 'intro.md': page('# Intro\n\n<p>Text</p>') });
