@@ -36,10 +36,11 @@ namespace pollen {
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
-      if (group.entries.empty()) {
+      const bool draft = s.page == "rules" && ruleDraft;
+      if (!draft && group.entries.empty()) {
         return s.initial;
       }
-      const auto& fields = group.entries.at(group.selected).fields;
+      const auto& fields = draft ? ruleDraft->entry.fields : group.entries.at(group.selected).fields;
       auto value = fields.find(s.id);
       return value == fields.end() ? s.initial : value->second;
     }
@@ -112,7 +113,7 @@ namespace pollen {
       }
       return true;
     }
-    if (value.index() != s.initial.index()) {
+    if (value.index() != s.initial.index() && !(s.windowPattern() && std::holds_alternative<StringList>(value))) {
       return false;
     }
     if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
@@ -142,10 +143,14 @@ namespace pollen {
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       auto& group = it->second;
-      if (group.entries.empty() || (group.fixedMatch() && s.id.contains("[].match."))) {
+      const bool draft = s.page == "rules" && ruleDraft;
+      if (!draft && group.entries.empty()) {
         return false;
       }
-      auto& record = group.entries.at(group.selected);
+      auto& record = draft ? ruleDraft->entry : group.entries.at(group.selected);
+      if (record.defaults && s.id.contains("[].match.")) {
+        return false;
+      }
       if (s.id == "scratchpad[].name") {
         const auto& name = std::get<std::string>(value);
         if (scratchpadNameError(name)) {
@@ -166,14 +171,10 @@ namespace pollen {
         return false;
       }
       if (umbriel::inherits(s, value)) {
-        if (record.defaults && record.defaults->contains(s.id)) {
-          record.fields[s.id] = record.defaults->at(s.id);
-        } else {
-          record.fields.erase(s.id);
-        }
-      } else {
-        record.fields[s.id] = std::move(value);
+        record.resetField(s.id);
+        return true;
       }
+      record.fields[s.id] = std::move(value);
       if (record.defaults && record.fields == *record.defaults) {
         record.source.reset();
       }

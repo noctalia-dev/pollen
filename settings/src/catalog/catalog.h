@@ -54,6 +54,7 @@ namespace pollen {
     bool globalOverride() const {
       return owner == Owner::Compositor && !id.contains("[]") && !id.starts_with("output.");
     }
+    bool windowPattern() const { return id.starts_with("window_rule[].match.") && control == Control::Text; }
     bool outputSelector() const {
       return owner == Owner::Compositor
           && control == Control::Choice

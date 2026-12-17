@@ -4,6 +4,7 @@
 #include "render/render_context.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
+#include "ui/controls/select.h"
 #include "ui/controls/virtual_grid_view.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -17,22 +18,36 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
   bool SettingsWindow::pickerOpen() const {
-    return !m_pickerTarget.empty() || m_files || m_scratchpadPrompt || m_bindingView != BindingView::Closed;
+    return !m_pickerTarget.empty()
+        || m_files
+        || m_scratchpadPrompt
+        || m_model.ruleDraft
+        || m_bindingView != BindingView::Closed;
   }
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (m_bindingView != BindingView::Closed) {
+    if (m_bindingView != BindingView::Closed || m_model.ruleDraft) {
       clearFeedback();
     }
     m_bindingView = BindingView::Closed;
     m_pickerTarget.clear();
     m_files.reset();
     m_scratchpadPrompt.reset();
+    m_rulePicker.reset();
+    m_model.ruleDraft.reset();
+    if (!m_ruleFields.empty()) {
+      m_listPicker.clear();
+      m_ruleFields.clear();
+      m_rulePatterns.clear();
+    }
     m_pickerDirty = true;
     m_surface.requestLayout();
   }
-  void SettingsWindow::buildPicker() {
+  void SettingsWindow::buildPicker(Renderer& renderer) {
     m_dropdown.closeSelectDropdown();
+    if (m_model.ruleDraft && m_pickerResults && !m_pickerSearch) {
+      m_ruleScroll = m_pickerResults->scrollOffset();
+    }
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
       m_root->removeChild(m_pickerOverlay);
@@ -54,29 +69,48 @@ namespace pollen {
     scrim->setOnClick([this](const auto&) { closePicker(); });
     overlay->addChild(std::move(scrim));
     const bool binding = m_bindingView != BindingView::Closed;
-    const float dw = std::min(w - 48, binding ? 710.F : m_scratchpadPrompt ? 480.F : 620.F);
-    const float dh = binding ? bindingDialogHeight() : std::min(h - 48, m_scratchpadPrompt ? 250.F : 540.F);
-    auto dialog = box(binding ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
+    const bool editor = binding || m_model.ruleDraft;
+    const float dw = std::min(w - 48, binding ? 710.F : m_model.ruleDraft ? 704.F : m_scratchpadPrompt ? 480.F : 620.F);
+    const float dh = std::min(h - 48, binding ? 850.F : m_model.ruleDraft ? 660.F : m_scratchpadPrompt ? 250.F : 540.F);
+    auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
-    shield->setSize(dw, dh);
+    auto* backdrop = shield.get();
     shield->setOnClick([](const auto&) {});
     dialog->addChild(std::move(shield));
     auto header = row(9);
-    const float inset = binding ? 22 : 16;
+    const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, 42);
     std::string title;
-    if (browsingActions()) {
-      auto back = button("", "arrow-left", [this] { returnToBinding(); }, ButtonVariant::Ghost, 36);
+    if (browsingActions() || m_rulePicker) {
+      auto back = button(
+          "", "arrow-left",
+          [this] {
+            if (m_rulePicker) {
+              returnToRule();
+            } else {
+              returnToBinding();
+            }
+          },
+          ButtonVariant::Ghost, 36
+      );
       back->setTooltip(i18n::tr("settings.window.back"));
       header->addChild(std::move(back));
-      title = i18n::tr(
-          m_bindingView == BindingView::PressActions ? "settings.bindings.choose-press"
-                                                     : "settings.bindings.choose-release"
-      );
+      if (m_rulePicker) {
+        title =
+            i18n::tr(*m_rulePicker == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect");
+      } else {
+        title = i18n::tr(
+            m_bindingView == BindingView::PressActions ? "settings.bindings.choose-press"
+                                                       : "settings.bindings.choose-release"
+        );
+      }
     } else if (binding) {
       header->addChild(icon("keyboard", 23));
       title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
+    } else if (m_model.ruleDraft) {
+      header->addChild(icon("list-details", 23));
+      title = i18n::tr(m_model.ruleDraft->index ? "settings.rules.edit" : "settings.rules.add");
     } else if (m_scratchpadPrompt) {
       header->addChild(icon("layers-subtract", 23));
       title = i18n::tr("settings.scratchpads.choose");
@@ -90,10 +124,10 @@ namespace pollen {
     close->setTooltip(i18n::tr("common.close"));
     header->addChild(std::move(close));
     place(*dialog, std::move(header), inset, 12);
-    if (browsingActions()) {
-      addActionPicker(*dialog);
-    } else if (binding) {
-      addBindingEditor(*dialog);
+    if (browsingActions() || m_rulePicker) {
+      addOptionPicker(*dialog);
+    } else if (editor) {
+      addEditor(*dialog, renderer);
     } else if (m_scratchpadPrompt) {
       addScratchpadPicker(*dialog);
     } else if (m_files) {
@@ -101,13 +135,221 @@ namespace pollen {
     } else {
       addWidgetPicker(*dialog);
     }
-    place(*overlay, std::move(dialog), (w - dw) * .5F, (h - dh) * .5F);
+    backdrop->setSize(dw, dialog->height());
+    const auto top = (h - dialog->height()) * .5F;
+    place(*overlay, std::move(dialog), (w - dw) * .5F, top);
     m_pickerOverlay = place(*m_root, std::move(overlay), 0, 0);
     if (m_pickerSearch) {
       m_dispatcher.setFocus(m_pickerSearch->inputArea());
     } else {
       m_dispatcher.restoreTabFocus({.index = {}, .key = m_pickerFocus});
     }
+  }
+
+  void SettingsWindow::addEditor(Box& dialog, Renderer& renderer) {
+    const float w = dialog.width() - 44;
+    float h = dialog.height();
+    auto footer = row(9);
+    footer->setSize(w, 44);
+    footer->addChild(ui::spacer());
+    footer->addChild(button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38));
+    auto save = button(
+        i18n::tr(m_model.ruleDraft ? "settings.rules.save" : "settings.bindings.save"), "check",
+        [this] {
+          if (m_model.ruleDraft) {
+            saveWindowRule();
+          } else {
+            saveBinding();
+          }
+        },
+        ButtonVariant::Primary, 38
+    );
+    save->setTooltip(i18n::tr(m_model.ruleDraft ? "settings.rules.save-hint" : "settings.bindings.save-hint"));
+    if (m_model.ruleDraft) {
+      save->setEnabled(std::ranges::any_of(m_ruleFields, [](const auto* field) {
+        return !field->id.contains("[].match.");
+      }));
+    }
+    footer->addChild(std::move(save));
+
+    auto body = std::make_unique<ScrollView>();
+    body->setScrollbarVisible(true);
+    body->setSize(w + 12, h - 128);
+    auto& content = *body->content();
+    content.setAlign(FlexAlign::Stretch);
+    content.setPadding(0, 10, 4, 2);
+    content.setGap(22);
+    if (m_model.ruleDraft) {
+      body->setViewportPaddingH(0);
+      body->setViewportPaddingV(0);
+      body->requestScrollToOffset(m_ruleScroll);
+      content.setGap(18);
+      content.setPadding(8, 10, 14, 2);
+      addRuleSection(*body, RuleSection::Conditions);
+      content.addChild(dividerLine(1));
+      addRuleSection(*body, RuleSection::Changes);
+      LayoutConstraints constraints;
+      constraints.setExactWidth(body->width());
+      h = std::min(h, content.measure(renderer, constraints).height + 128);
+      dialog.setSize(dialog.width(), h);
+      body->setSize(body->width(), h - 128);
+    } else {
+      addBindingEditor(*body, std::min(380.F, w * .60F));
+    }
+    m_pickerResults = place(dialog, std::move(body), 20, 58);
+    place(dialog, dividerLine(w), 22, h - 64);
+    place(dialog, std::move(footer), 22, h - 54);
+  }
+
+  void SettingsWindow::addOptionPicker(Box& dialog) {
+    const float w = dialog.width() - 32;
+    auto filter = row(8);
+    filter->setSize(w, 40);
+    auto refresh = [this] {
+      m_pickerResultsDirty = true;
+      m_surface.requestLayout();
+    };
+    auto search = ui::input({
+        .out = &m_pickerSearch,
+        .value = m_pickerQuery,
+        .placeholder = i18n::tr(m_rulePicker ? "settings.window.search" : "settings.bindings.search-actions"),
+        .controlHeight = 38,
+        .clearButtonEnabled = true,
+        .flexGrow = 1,
+        .onChange =
+            [this, refresh](const auto& query) {
+              m_pickerQuery = query;
+              refresh();
+            },
+        .onSubmit =
+            [this](const auto&) {
+              if (m_rulePicker) {
+                const auto options = ruleOptions(*m_rulePicker, m_pickerQuery);
+                if (!options.empty()) {
+                  returnToRule(options.front());
+                }
+                return;
+              }
+              auto matches = matchingActions(m_pickerQuery, m_actionCategory);
+              if (!matches.empty()) {
+                returnToBinding(matches.front());
+              }
+            },
+    });
+    search->setSubmitOnEnter(true);
+    filter->addChild(std::move(search));
+    if (m_rulePicker == RuleSection::Changes) {
+      StringList groups{""}, names{i18n::tr("settings.rules.all-groups")};
+      for (const auto& field : settings()) {
+        if (field.page == "rules"
+            && !field.id.contains("[].match.")
+            && !std::ranges::contains(m_ruleFields, &field)
+            && !std::ranges::contains(groups, field.group)) {
+          groups.push_back(field.group);
+          names.push_back(i18n::tr("settings.navigation.groups." + field.group));
+        }
+      }
+      filter->addChild(
+          ui::select({
+              .options = std::move(names),
+              .selectedIndex = static_cast<std::size_t>(std::ranges::find(groups, m_ruleCategory) - groups.begin()),
+              .controlHeight = 38,
+              .width = 210,
+              .height = 38,
+              .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
+                m_ruleCategory = groups.at(i);
+                refresh();
+              },
+          })
+      );
+    } else if (!m_rulePicker) {
+      StringList groups{"All"};
+      for (const auto& action : actions()) {
+        if (!std::ranges::contains(groups, action.group)) {
+          groups.push_back(action.group);
+        }
+      }
+      filter->addChild(
+          ui::select({
+              .options = optionLabels(groups),
+              .selectedIndex =
+                  static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_actionCategory))),
+              .controlHeight = 38,
+              .width = 180,
+              .height = 38,
+              .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
+                m_actionCategory = groups.at(i);
+                refresh();
+              },
+          })
+      );
+    }
+    place(dialog, std::move(filter), 16, 62);
+
+    auto results = std::make_unique<ScrollView>();
+    results->setSize(w, dialog.height() - 121);
+    results->setScrollbarVisible(true);
+    results->setReserveScrollbarGutter(true);
+    results->content()->setAlign(FlexAlign::Stretch);
+    results->content()->setPadding(2);
+    m_pickerResults = place(dialog, std::move(results), 16, 110);
+    refreshOptionResults();
+  }
+
+  void SettingsWindow::refreshOptionResults() {
+    m_pickerResultsDirty = false;
+    auto& list = *m_pickerResults->content();
+    while (!list.children().empty()) {
+      list.removeChild(list.children().back().get());
+    }
+    auto colors = Button::defaultPalette(ButtonVariant::Ghost);
+    colors.hover.label = colorSpecFromRole(ColorRole::OnPrimary);
+    auto addOption = [&](std::string_view title, std::string_view subtitle, std::function<void()> choose,
+                         std::string_view tooltip = {}) {
+      auto item = ui::button({
+          .contentAlign = ButtonContentAlign::Start,
+          .variant = ButtonVariant::Ghost,
+          .customPalette = colors,
+          .paddingV = 9,
+          .paddingH = 10,
+          .gap = 4,
+          .onClick = std::move(choose),
+      });
+      item->setTabStop(true);
+      // Button animates the foreground of its direct label children with the fill.
+      item->setDirection(FlexDirection::Vertical);
+      item->setAlign(FlexAlign::Stretch);
+      item->addChild(text(title, 14, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+      if (!subtitle.empty()) {
+        item->addChild(text(subtitle, 13));
+      }
+      if (!tooltip.empty()) {
+        item->setTooltip(tooltip);
+      }
+      list.addChild(std::move(item));
+    };
+    if (m_rulePicker) {
+      for (const auto* field : ruleOptions(*m_rulePicker, m_pickerQuery)) {
+        const auto hint = *m_rulePicker == RuleSection::Conditions
+            ? field->description()
+            : i18n::tr("settings.navigation.groups." + field->group);
+        addOption(field->title(), hint, [this, field] { returnToRule(field); }, field->description());
+      }
+    } else {
+      for (const auto* action : matchingActions(m_pickerQuery, m_actionCategory)) {
+        addOption(
+            actionLabel(action->name), optionLabel(action->group), [this, action] { returnToBinding(action); },
+            action->name
+        );
+      }
+    }
+    if (list.children().empty()) {
+      list.addChild(text(
+          i18n::tr(m_rulePicker ? "settings.search.empty" : "settings.bindings.no-actions"), 14,
+          ColorRole::OnSurfaceVariant
+      ));
+    }
+    m_pickerResults->requestScrollToOffset(0);
   }
 
   namespace {

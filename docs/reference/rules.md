@@ -12,7 +12,11 @@ Use a rule to match certain windows or panels. For example, a window rule can se
 
 ## `[[window_rule]]`
 
-Each entry matches one set of windows. Placement keys starting with `default_` apply when the window opens. See [workspaces](workspaces.md) to create a named destination.
+Open **Settings → Windows & Spaces → Window rules** and choose **Add rule**. To open Firefox on workspace 2, set **When** to **Application ID** → **is** → `firefox`. Under **Then**, select **Choose an action**, search for **Workspace**, enter `2` and select **Save rule**.
+
+Use **Add condition** to narrow the match. A window must meet every condition. Use **+ or** beside a text value to allow alternatives, such as a second application ID. For advanced patterns, select **matches regex**. Remove the last condition to apply the rule to **All windows**. Use **Add action** to apply more settings to the same windows.
+
+Rules apply in order. When two matches change the same setting, the later rule wins. Placement keys starting with `default_` apply when the window opens. See [workspaces](workspaces.md) to create a named destination.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -50,7 +54,7 @@ Each entry matches one set of windows. Placement keys starting with `default_` a
 | `default_scrolling_column_order` | int |  | Order inside a named scrolling column. |
 | `default_scrolling_extent` | float |  | Initial scrolling column width as a fraction of the viewport. |
 | `default_scrolling_extent_px` | int |  | Initial scrolling column width in pixels. |
-| `default_workspace` | int or string |  | Open on this workspace. |
+| `default_workspace` | int or string |  | Open on a workspace by number (1 to 64) or name. |
 | `dim_behind` | float |  | Darken what is below the window on its output, 0.0 to 1.0. |
 | `focus_on_activate` | bool |  | Override `general.focus_on_activate`. |
 | `hdr` | enum |  | Override the output's HDR policy. |

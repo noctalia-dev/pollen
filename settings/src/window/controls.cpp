@@ -143,6 +143,9 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
+    if (s.page == "rules" && m_model.ruleDraft) {
+      return !s.id.contains("[].match.") || !m_model.ruleDraft->entry.defaults;
+    }
     if (s.id.contains("[].match.") && m_model.collections.at(s.page).fixedMatch()) {
       return false;
     }
@@ -259,7 +262,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
     const Value& value = m_model.get(s);
     const bool active = controlEnabled(s);
-    const auto width = std::clamp(m_contentWidth * .43F, 232.F, 310.F);
+    const auto width = s.page == "rules" ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
       return column(0);
@@ -316,10 +319,13 @@ namespace pollen {
     }
     case Control::FontFamily:
     case Control::FontWeight:
-      return fontControl(m_model, s, width, active, [this, &s](Value next) { change(s, std::move(next)); });
+      return fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
     case Control::Segmented:
     case Control::Choice: {
       auto choices = s.choices;
+      if (s.page == "rules" && m_model.ruleDraft && (choices.front() == "Any" || choices.front() == "Inherit")) {
+        choices.erase(choices.begin());
+      }
       if (s.id == "animation.workspaces.style" && selected(m_model, "animation.workspaces.effect").empty()) {
         std::erase(choices, "Reveal");
       }
@@ -450,10 +456,18 @@ namespace pollen {
       mode->setEnabled(active);
       mode->setOnSelectionChanged([this, &s](std::size_t i, std::string_view) {
         m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
+        if (m_model.ruleDraft) {
+          m_pickerFocus = s.id;
+          m_pickerDirty = true;
+          m_surface.requestLayout();
+          return;
+        }
         commitSetting(s);
         requestBody(true);
       });
-      controls->addChild(std::move(mode));
+      if (!m_model.ruleDraft || !n) {
+        controls->addChild(std::move(mode));
+      }
       if (n) {
         auto stepper = std::make_unique<Stepper>();
         stepper->setRange(
@@ -532,6 +546,10 @@ namespace pollen {
       select->setOnSelectionChanged([this, &s, tokens](std::size_t i, std::string_view) {
         const auto& token = tokens.at(i);
         m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
+        if (s.page == "rules" && m_model.ruleDraft) {
+          refreshRule(s.id);
+          return;
+        }
         commitSetting(s);
         requestBody(true);
       });
@@ -558,6 +576,10 @@ namespace pollen {
           Color color;
           const bool valid = v.starts_with('#') && tryParseHexColor(v, color);
           ptr->setInvalid(!valid);
+          if (s.page == "rules" && m_model.ruleDraft) {
+            m_model.set(s, v);
+            return;
+          }
           if (valid && s.owner != Owner::Compositor) {
             m_model.set(s, v);
             m_previewDirty = true;
@@ -583,6 +605,12 @@ namespace pollen {
       input->setFontSize(13);
       input->setEnabled(active);
       input->inputArea()->setTabFocusKey(s.id);
+      if (s.page == "rules" && m_model.ruleDraft) {
+        input->setPlaceholder(s.description());
+        input->setClearButtonEnabled(true);
+        input->setOnChange([this, &s](const std::string& text) { m_model.set(s, text); });
+        return input;
+      }
       if (s.owner == Owner::Compositor) {
         input->setSubmitOnEnter(true);
         input->setSubmitOnFocusLoss(true);
@@ -636,14 +664,22 @@ namespace pollen {
     return {};
   }
 
-  void SettingsWindow::change(const Setting& s, Value value) {
+  void SettingsWindow::change(const Setting& s, const Value& value) {
     if (s.owner == Owner::Compositor && m_model.get(s) == value) {
       requestBody(true);
       return;
     }
-    if (!m_model.set(s, std::move(value))) {
+    if (!m_model.set(s, value)) {
       requestBody(true);
       feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      return;
+    }
+    if (s.page == "rules" && m_model.ruleDraft) {
+      if (m_model.get(s) != value) {
+        m_pickerFocus = s.id;
+        m_pickerDirty = true;
+        m_surface.requestLayout();
+      }
       return;
     }
     commitSetting(s);

@@ -19,12 +19,28 @@ namespace pollen {
 
     bool changed() const { return !defaults || source || fields != *defaults; }
     bool persisted() const { return changed() && (source || !fields.empty()); }
+    void resetField(const std::string& id);
     void restore() {
       fields = *defaults;
       source.reset();
     }
     bool operator==(const Record&) const = default;
   };
+  struct RulePattern {
+    enum class Mode { Is, Contains, StartsWith, EndsWith, Regex };
+    Mode mode = Mode::Is;
+    std::string text;
+
+    static RulePattern parse(const std::string& expression);
+    std::string expression() const;
+    bool valid() const;
+  };
+
+  struct RuleDraft {
+    std::optional<std::size_t> index;
+    Record entry;
+  };
+
   struct Collection {
     std::string itemKey, labelKey;
     std::vector<Record> entries;
@@ -32,7 +48,7 @@ namespace pollen {
 
     std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
     bool fixedMatch() const { return !entries.empty() && entries.at(selected).defaults.has_value(); }
-    bool canMove(int offset) const;
+    bool canMove(std::size_t index, int offset) const;
     std::string label(std::size_t index) const;
     StringList names() const;
     void add();
@@ -129,6 +145,9 @@ namespace pollen {
     BindingStore bindings;
     SettingsRegistry registry;
     Collections collections = defaultCollections();
+    std::optional<RuleDraft> ruleDraft;
+    void editRule(std::optional<std::size_t> index);
+    bool applyRule();
 
   private:
     void retargetScratchpad(std::string_view from, std::string_view to);

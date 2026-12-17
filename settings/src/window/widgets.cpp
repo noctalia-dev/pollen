@@ -589,6 +589,13 @@ namespace pollen {
     for (const auto& option : s.choices) {
       options.push_back({option, optionLabel(option), ""});
     }
+    const auto refresh = [this, &s] {
+      if (s.page == "rules" && m_model.ruleDraft) {
+        refreshRule(s.id);
+      } else {
+        requestBody(true);
+      }
+    };
     auto editor = std::make_unique<ListEditor>();
     editor->setAddLabel(
         s.id == "dock.pinned" ? i18n::tr("settings.controls.add-app") : i18n::tr("settings.controls.add-item")
@@ -599,18 +606,18 @@ namespace pollen {
     }
     editor->setSuggestedOptions(options);
     editor->setDragTooltip(i18n::tr("settings.controls.reorder"));
-    wireListEditor(*editor, current, [this, &s](const auto& values) {
+    wireListEditor(*editor, current, [this, &s, refresh](const auto& values) {
       if (m_model.set(s, values)) {
         commitSetting(s);
       } else {
         feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       }
-      requestBody(true);
+      refresh();
     });
-    editor->setOnAddPickerRequested([this, id = s.id] {
+    editor->setOnAddPickerRequested([this, refresh, id = s.id] {
       m_listPicker = id;
       m_newListItem.clear();
-      requestBody(true);
+      refresh();
     });
     content.addChild(std::move(editor));
     if (m_listPicker == s.id && !options.empty()) {
@@ -639,7 +646,7 @@ namespace pollen {
       picker->addChild(std::move(select));
       picker->addChild(button(
           i18n::tr("common.add"), "plus",
-          [this, &s] {
+          [this, &s, refresh] {
             auto values = std::get<StringList>(m_model.get(s));
             values.push_back(m_newListItem);
             if (m_model.set(s, values)) {
@@ -648,15 +655,15 @@ namespace pollen {
               feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
             }
             m_listPicker.clear();
-            requestBody(true);
+            refresh();
           },
           ButtonVariant::Primary, 38
       ));
       picker->addChild(button(
           i18n::tr("common.cancel"), "x",
-          [this] {
+          [this, refresh] {
             m_listPicker.clear();
-            requestBody(true);
+            refresh();
           },
           ButtonVariant::Ghost, 38
       ));

@@ -14,7 +14,7 @@ Settings saves your changes in `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~
 
 Edit a default window or layer rule to change its effects. Settings saves its match conditions and the effects you change. To match different windows or layers, add a rule. Multiple rules can match the same window, so their order matters.
 
-Settings saves Umbriel changes as you edit them. On **Displays**, choose **Keep changes** to save the preview. **Reset page** removes the overrides for that page and leaves your entries in `config.toml` intact.
+Most changes save automatically. In the [window rule editor](rules.md#windowrule), choose **Save rule**. On **Displays**, choose **Keep changes** to save the preview. **Reset page** removes the overrides for that page and leaves your entries in `config.toml` intact.
 
 ## Check your changes
 

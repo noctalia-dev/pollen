@@ -146,6 +146,39 @@
       "title-bar": "The title bar buttons must fit within the title bar height.",
       "workspace-effect": "Choose a workspace effect before using Reveal."
     },
+    "rules": {
+      "add": "Add rule",
+      "edit": "Edit rule",
+      "save": "Save rule",
+      "save-hint": "Save rule (Ctrl+Enter)",
+      "saved": "Window rule saved.",
+      "count": "{count} rule",
+      "count-plural": "{count} rules",
+      "modified": "Modified",
+      "condition": "Add condition",
+      "effect": "Add action",
+      "fixed": "To target different windows, add a new rule.",
+      "empty": "Choose what to change for matching windows.",
+      "missing": "Choose at least one action.",
+      "remove-field": "Remove {field}",
+      "reset-field": "Restore {field}",
+      "value": "{field} ({value})",
+      "size": "{x} × {y} px",
+      "offset": "Offset ({x}, {y}) px",
+      "when": "When",
+      "then": "Then",
+      "all": "All conditions must match",
+      "choose-action": "Choose an action",
+      "example-app": "e.g. firefox",
+      "example-title": "e.g. Downloads",
+      "example-output": "e.g. DP-1",
+      "example-tag": "Window tag",
+      "or": "or",
+      "alternative": "Add another value for {field}",
+      "incomplete": "Set a value for {field} or remove it.",
+      "all-groups": "All categories",
+      "invalid-regex": "Check the regular expression for {field}."
+    },
     "collections": {
       "all-windows": "All windows",
       "default-match": "Choose what this rule does. To match other windows or layers, add a rule.",
@@ -607,7 +640,7 @@
           "title": "Profile"
         },
         "rules": {
-          "summary": "Set exceptions for specific applications and windows.",
+          "summary": "Rules apply from top to bottom. If two rules change the same setting, the later rule wins.",
           "title": "Window rules"
         },
         "scratchpads": {
@@ -916,7 +949,14 @@
       "workspaces": "Workspaces",
       "world-clock": "World Clock",
       "yes": "Yes",
-      "zoom": "Zoom"
+      "zoom": "Zoom",
+      "is": "is",
+      "contains": "contains",
+      "starts-with": "starts with",
+      "ends-with": "ends with",
+      "matches-regex": "matches regex",
+      "minimize": "Minimize",
+      "close": "Close"
     },
     "picker": {
       "browse": "Browse…",
@@ -4703,12 +4743,22 @@
         "attach-to-parent": {
           "label": "Attach dialogs"
         },
+        "backdrop-effect": {
+          "label": "Backdrop effect",
+          "description": "Preset name or off"
+        },
+        "background-render": {
+          "label": "Draw while hidden"
+        },
         "block-capture": {
           "description": "Exclude matching content from screenshots and screen sharing.",
           "label": "Hide from screen capture"
         },
         "blur": {
           "label": "Background blur"
+        },
+        "blur-client-requests": {
+          "label": "Allow app blur requests"
         },
         "blur-ignore-alpha": {
           "description": "Skip pixels below this opacity.",
@@ -4720,9 +4770,21 @@
         "blur-popups": {
           "label": "Blur popups"
         },
+        "border-color-focused": {
+          "label": "Focused border color"
+        },
+        "border-color-outer": {
+          "label": "Outer border color"
+        },
+        "border-color-unfocused": {
+          "label": "Unfocused border color"
+        },
         "border-effect": {
           "description": "Preset name",
           "label": "Border effect"
+        },
+        "border-effect-unfocused": {
+          "label": "Animate unfocused borders"
         },
         "border-width": {
           "label": "Border width (px)"
@@ -4738,6 +4800,14 @@
         },
         "default-floating": {
           "label": "Open floating"
+        },
+        "default-floating-size": {
+          "height": {
+            "label": "Floating height (%)"
+          },
+          "width": {
+            "label": "Floating width (%)"
+          }
         },
         "default-floating-size-px": {
           "height": {
@@ -4755,6 +4825,9 @@
         },
         "default-maximize": {
           "label": "Open maximized"
+        },
+        "default-maximize-to-edges": {
+          "label": "Maximize to screen edges"
         },
         "default-output": {
           "label": "Display"
@@ -4777,6 +4850,18 @@
           "description": "Open matching windows in the selected scratchpad.",
           "label": "Scratchpad"
         },
+        "default-scrolling-column": {
+          "label": "Column name"
+        },
+        "default-scrolling-column-order": {
+          "label": "Order in column"
+        },
+        "default-scrolling-extent": {
+          "label": "Column width (%)"
+        },
+        "default-scrolling-extent-px": {
+          "label": "Column width (px)"
+        },
         "default-workspace": {
           "description": "Enter a name or number.",
           "label": "Workspace"
@@ -4792,7 +4877,7 @@
         },
         "match": {
           "app-id": {
-            "description": "Match the application identifier, such as org.gnome.Calculator.",
+            "description": "Match the application that owns the window.",
             "label": "Application ID"
           },
           "at-startup": {
@@ -4838,10 +4923,11 @@
             "label": "Layout"
           },
           "output": {
-            "label": "Display"
+            "label": "Display",
+            "description": "Match the display name or connector."
           },
           "title": {
-            "description": "Leave blank to match any title.",
+            "description": "Match the text in the window title.",
             "label": "Window title"
           },
           "xdg-tag": {
@@ -4850,6 +4936,9 @@
         },
         "opacity": {
           "label": "Opacity"
+        },
+        "outer-border-width": {
+          "label": "Outer border width (px)"
         },
         "shadow": {
           "label": "Shadow"
@@ -4860,6 +4949,85 @@
         "title-bar": {
           "label": "Title bar"
         },
+        "title-bar-background": {
+          "label": "Title bar background"
+        },
+        "title-bar-background-unfocused": {
+          "label": "Unfocused background"
+        },
+        "title-bar-button-background": {
+          "label": "Show button backgrounds"
+        },
+        "title-bar-button-corner-radius": {
+          "label": "Button radius (px)"
+        },
+        "title-bar-button-gap": {
+          "label": "Button spacing (px)"
+        },
+        "title-bar-button-glyph": {
+          "label": "Show button icons"
+        },
+        "title-bar-button-glyph-size": {
+          "label": "Button icon size (px)"
+        },
+        "title-bar-button-glyph-stroke": {
+          "label": "Button icon stroke"
+        },
+        "title-bar-button-padding": {
+          "label": "Button padding (px)"
+        },
+        "title-bar-button-position": {
+          "label": "Button position"
+        },
+        "title-bar-button-size": {
+          "label": "Button size (px)"
+        },
+        "title-bar-buttons": {
+          "label": "Title bar buttons"
+        },
+        "title-bar-close": {
+          "label": "Close button color"
+        },
+        "title-bar-close-glyph": {
+          "label": "Close icon color"
+        },
+        "title-bar-close-glyph-hover": {
+          "label": "Close icon on hover"
+        },
+        "title-bar-font": {
+          "label": "Title bar font",
+          "description": "For example, Sans 10"
+        },
+        "title-bar-height": {
+          "label": "Title bar height (px)"
+        },
+        "title-bar-maximize": {
+          "label": "Maximize button color"
+        },
+        "title-bar-maximize-glyph": {
+          "label": "Maximize icon color"
+        },
+        "title-bar-maximize-glyph-hover": {
+          "label": "Maximize icon on hover"
+        },
+        "title-bar-minimize": {
+          "label": "Minimize button color"
+        },
+        "title-bar-minimize-glyph": {
+          "label": "Minimize icon color"
+        },
+        "title-bar-minimize-glyph-hover": {
+          "label": "Minimize icon on hover"
+        },
+        "title-bar-text": {
+          "label": "Title text color"
+        },
+        "title-bar-text-unfocused": {
+          "label": "Unfocused text color"
+        },
+        "title-bar-title-align": {
+          "label": "Title alignment"
+        },
         "touchpad-scroll-factor": {
           "label": "Touchpad scrolling"
         },
@@ -4869,6 +5037,9 @@
         "window-effect": {
           "description": "Preset name",
           "label": "Window effect"
+        },
+        "windowed-fullscreen": {
+          "label": "Fullscreen within window"
         }
       },
       "workspace": {

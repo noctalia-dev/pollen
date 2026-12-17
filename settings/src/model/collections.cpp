@@ -1,7 +1,9 @@
 #include "i18n/i18n.h"
 #include "model/model.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
+#include <regex>
 
 namespace pollen {
   const Collections& defaultCollections() {
@@ -15,6 +17,105 @@ namespace pollen {
     return defaults;
   }
 
+  void Record::resetField(const std::string& id) {
+    if (defaults && defaults->contains(id)) {
+      fields[id] = defaults->at(id);
+    } else {
+      fields.erase(id);
+    }
+    if (defaults && fields == *defaults) {
+      source.reset();
+    }
+  }
+
+  namespace {
+    constexpr std::string_view metacharacters = R"(\^$.|?*+()[]{})";
+  }
+
+  std::string RulePattern::expression() const {
+    if (mode == Mode::Regex) {
+      return text;
+    }
+    std::string result;
+    if (mode == Mode::Is || mode == Mode::StartsWith) {
+      result += '^';
+    }
+    for (char c : text) {
+      if (metacharacters.contains(c)) {
+        result += '\\';
+      }
+      result += c;
+    }
+    if (mode == Mode::Is || mode == Mode::EndsWith) {
+      result += '$';
+    }
+    return result;
+  }
+
+  RulePattern RulePattern::parse(const std::string& expression) {
+    std::string_view literal = expression;
+    const bool start = literal.starts_with('^');
+    if (start) {
+      literal.remove_prefix(1);
+    }
+    RulePattern result;
+    bool end = false;
+    while (!literal.empty()) {
+      if (literal == "$") {
+        end = true;
+        break;
+      }
+      if (literal.starts_with('\\') && literal.size() > 1 && metacharacters.contains(literal[1])) {
+        literal.remove_prefix(1);
+      } else if (metacharacters.contains(literal.front())) {
+        return {Mode::Regex, expression};
+      }
+      result.text += literal.front();
+      literal.remove_prefix(1);
+    }
+    if (result.text.empty()) {
+      return {Mode::Regex, expression};
+    }
+    result.mode = start ? (end ? Mode::Is : Mode::StartsWith) : (end ? Mode::EndsWith : Mode::Contains);
+    return result;
+  }
+
+  bool RulePattern::valid() const {
+    if (text.empty()) {
+      return false;
+    }
+    if (mode == Mode::Regex) {
+      try {
+        static_cast<void>(std::regex(text));
+      } catch (const std::regex_error&) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void Model::editRule(std::optional<std::size_t> index) {
+    const auto& entries = collections.at("rules").entries;
+    ruleDraft = RuleDraft{index, index ? entries.at(*index) : Record{}};
+  }
+
+  bool Model::applyRule() {
+    if (!ruleDraft || std::ranges::none_of(ruleDraft->entry.fields, [](const auto& pair) {
+          return !pair.first.contains("[].match.");
+        })) {
+      return false;
+    }
+    auto& rules = collections.at("rules");
+    if (ruleDraft->index) {
+      rules.selected = *ruleDraft->index;
+    } else {
+      rules.add();
+    }
+    rules.entries.at(rules.selected) = std::move(ruleDraft->entry);
+    ruleDraft.reset();
+    return true;
+  }
+
   std::string Collection::label(std::size_t index) const {
     const auto& fields = entries.at(index).fields;
     auto value = fields.find(labelKey);
@@ -22,6 +123,9 @@ namespace pollen {
       value = fields.find("window_rule[].match.title");
     }
     if (value != fields.end()) {
+      if (const auto* items = std::get_if<StringList>(&value->second)) {
+        return StringUtils::join(*items, ", ");
+      }
       return std::get<std::string>(value->second);
     }
     if (entries[index].defaults && labelKey == "window_rule[].match.app_id") {
@@ -34,7 +138,11 @@ namespace pollen {
     StringList result;
     for (const auto& entry : entries) {
       if (auto it = entry.fields.find(labelKey); it != entry.fields.end()) {
-        result.push_back(std::get<std::string>(it->second));
+        if (const auto* items = std::get_if<StringList>(&it->second)) {
+          result.insert(result.end(), items->begin(), items->end());
+        } else {
+          result.push_back(std::get<std::string>(it->second));
+        }
       }
     }
     return result;
@@ -60,16 +168,16 @@ namespace pollen {
     return true;
   }
 
-  bool Collection::canMove(int offset) const {
-    const auto next = static_cast<std::ptrdiff_t>(selected) + offset;
+  bool Collection::canMove(std::size_t index, int offset) const {
+    const auto next = static_cast<std::ptrdiff_t>(index) + offset;
     if (next < 0 || static_cast<std::size_t>(next) >= entries.size()) {
       return false;
     }
-    return !entries.empty() && entries[selected].changed() && entries[static_cast<std::size_t>(next)].changed();
+    return index < entries.size() && entries[index].changed() && entries[static_cast<std::size_t>(next)].changed();
   }
 
   bool Collection::move(int offset) {
-    if (!canMove(offset)) {
+    if (!canMove(selected, offset)) {
       return false;
     }
     const auto target = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(selected) + offset);

@@ -216,6 +216,90 @@ namespace {
     assert(toml::parse_file(path.string()).empty());
   }
 
+  void checkRuleDrafts(const fs::path& path) {
+    Model model;
+    umbriel::Store store;
+    assert(store.load(model));
+    auto& rules = model.collections.at("rules");
+    const auto original = rules.entries;
+    const auto& app = setting("window_rule[].match.app_id");
+    const auto& blur = setting("window_rule[].blur");
+    const auto& workspace = setting("window_rule[].default_workspace");
+    model.editRule(0);
+    assert(!model.set(app, std::string("firefox")));
+    assert(model.set(blur, std::string("No")));
+    assert(model.get(blur) == Value{"No"} && rules.entries == original);
+    assert(store.save(model) && toml::parse_file(path.string()).empty());
+    model.ruleDraft.reset();
+    assert(model.get(blur) == Value{"Yes"});
+
+    model.editRule({});
+    assert(model.set(app, std::string("^firefox$")));
+    assert(!model.applyRule() && rules.entries == original);
+    assert(model.set(workspace, std::string("2")));
+    assert(model.applyRule() && !model.ruleDraft);
+    assert(rules.entries.size() == original.size() + 1);
+    assert(store.save(model) && store.load(model));
+    const auto doc = toml::parse_file(path.string());
+    assert(doc["window_rule"].as_array()->size() == 1);
+    assert(doc["window_rule"][0]["match"]["app_id"] == "^firefox$");
+    assert(doc["window_rule"][0]["default_workspace"] == 2);
+    assert(model.get(workspace) == Value{"2"});
+    model.editRule(model.collections.at("rules").selected);
+    assert(model.set(workspace, std::string("Work")));
+    assert(model.applyRule() && store.save(model));
+    assert(toml::parse_file(path.string())["window_rule"][0]["default_workspace"] == "Work");
+    model.editRule(model.collections.at("rules").selected);
+    model.ruleDraft->entry.resetField(app.id);
+    assert(model.set(blur, std::string("Yes")));
+    model.ruleDraft->entry.resetField(workspace.id);
+    assert(model.applyRule() && store.save(model));
+    const auto saved = toml::parse_file(path.string());
+    assert(!saved["window_rule"][0]["match"] && !saved["window_rule"][0]["default_workspace"]);
+    assert(saved["window_rule"][0]["blur"] == true);
+    assert(model.resetPage("rules") && store.save(model));
+  }
+
+  void checkRulePatterns(const fs::path& path) {
+    using Mode = RulePattern::Mode;
+    const std::string app = R"(dev.app+[beta]$)";
+    for (auto mode : {Mode::Is, Mode::Contains, Mode::StartsWith, Mode::EndsWith}) {
+      const RulePattern pattern{mode, app};
+      const auto parsed = RulePattern::parse(pattern.expression());
+      assert(parsed.text == app && parsed.mode == mode && parsed.valid());
+    }
+    assert((RulePattern{Mode::Is, app}.expression() == R"(^dev\.app\+\[beta\]\$$)"));
+    assert(RulePattern::parse("^$").mode == Mode::Regex);
+    assert(RulePattern::parse("^a|b$").mode == Mode::Regex);
+    assert(!RulePattern::parse("[").valid());
+    assert(!RulePattern{}.valid());
+
+    Model model;
+    umbriel::Store store;
+    assert(store.load(model));
+    model.editRule({});
+    const StringList apps{"^firefox$", "^chromium$"};
+    assert(model.set(setting("window_rule[].match.app_id"), apps));
+    assert(model.set(setting("window_rule[].match.layout"), StringList{"Scrolling", "Master"}));
+    assert(model.set(setting("window_rule[].match.is_focused"), std::string("No")));
+    assert(model.set(setting("window_rule[].default_floating_size.width"), 65));
+    assert(model.set(setting("window_rule[].default_scrolling_column_order"), std::optional(-2)));
+    assert(model.set(setting("window_rule[].title_bar_buttons"), StringList{"Close", "Minimize"}));
+    assert(model.set(setting("window_rule[].title_bar_button_glyph_stroke"), 125));
+    assert(model.set(setting("window_rule[].border_color_focused"), std::string("#ff8800")));
+    const auto fields = model.ruleDraft->entry.fields;
+    assert(model.applyRule() && store.save(model) && store.load(model));
+    const auto& rules = model.collections.at("rules");
+    assert(rules.entries.back().fields == fields && rules.label(rules.selected) == "^firefox$, ^chromium$");
+    const auto doc = toml::parse_file(path.string());
+    const auto rule = doc["window_rule"][0];
+    assert(rule["match"]["app_id"][1] == "^chromium$" && rule["match"]["layout"][0] == "scrolling");
+    assert(rule["match"]["is_focused"] == false && rule["default_floating_size"]["width"] == 0.65);
+    assert(rule["title_bar_button_glyph_stroke"] == 1.25 && rule["title_bar_buttons"][0] == "close");
+    assert(rule["default_scrolling_column_order"] == -2 && rule["border_color_focused"] == "#ff8800");
+    assert(model.resetPage("rules") && store.save(model));
+  }
+
   void checkRuleOrder(const fs::path& path) {
     std::ofstream(path) << R"(
 [[window_rule]]
@@ -258,6 +342,8 @@ int main() {
   checkRules(path);
   checkModifier(path);
   checkScratchpads(path);
+  checkRuleDrafts(path);
+  checkRulePatterns(path);
   checkRuleOrder(path);
   assert(std::distance(fs::directory_iterator(dir), fs::directory_iterator{}) == 1);
   std::ifstream config(dir / "config.toml");

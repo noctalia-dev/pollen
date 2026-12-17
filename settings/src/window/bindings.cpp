@@ -366,7 +366,9 @@ namespace pollen {
     line.addChild(std::move(edit));
   }
 
-  void SettingsWindow::addBindingSubmaps(ScrollView& body) {
+  void SettingsWindow::addBindingEditor(ScrollView& body, float width) {
+    addBindingFields(*body.content(), width);
+    behaviorFields(*body.content(), m_bindingDraft);
     auto section = column(6);
     auto fields = card(3, 0);
     auto expand = button(
@@ -550,34 +552,6 @@ namespace pollen {
     actionField(true, m_bindingDraft.release);
   }
 
-  float SettingsWindow::bindingDialogHeight() const { return std::min(static_cast<float>(m_height) - 48, 850.F); }
-
-  void SettingsWindow::addBindingEditor(Box& dialog) {
-    const float w = dialog.width() - 44, h = dialog.height();
-    auto footer = row(9);
-    footer->setSize(w, 44);
-    footer->addChild(ui::spacer());
-    footer->addChild(button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38));
-    auto save =
-        button(i18n::tr("settings.bindings.save"), "check", [this] { saveBinding(); }, ButtonVariant::Primary, 38);
-    save->setTooltip(i18n::tr("settings.bindings.save-hint"));
-    footer->addChild(std::move(save));
-
-    auto body = std::make_unique<ScrollView>();
-    body->setScrollbarVisible(true);
-    body->setSize(w + 12, h - 128);
-    auto& content = *body->content();
-    content.setAlign(FlexAlign::Stretch);
-    content.setPadding(0, 10, 4, 2);
-    content.setGap(22);
-    addBindingFields(content, std::min(380.F, w * .60F));
-    behaviorFields(content, m_bindingDraft);
-    addBindingSubmaps(*body);
-    place(dialog, std::move(body), 20, 58);
-    place(dialog, dividerLine(w), 22, h - 64);
-    place(dialog, std::move(footer), 22, h - 54);
-  }
-
   bool SettingsWindow::browsingActions() const {
     return m_bindingView == BindingView::PressActions || m_bindingView == BindingView::ReleaseActions;
   }
@@ -602,98 +576,4 @@ namespace pollen {
     m_surface.requestLayout();
   }
 
-  void SettingsWindow::addActionPicker(Box& dialog) {
-    const float w = dialog.width() - 32;
-    auto filter = row(8);
-    filter->setSize(w, 40);
-    auto refresh = [this] {
-      m_pickerResultsDirty = true;
-      m_surface.requestLayout();
-    };
-    auto search = ui::input({
-        .out = &m_pickerSearch,
-        .value = m_pickerQuery,
-        .placeholder = i18n::tr("settings.bindings.search-actions"),
-        .controlHeight = 38,
-        .clearButtonEnabled = true,
-        .flexGrow = 1,
-        .onChange =
-            [this, refresh](const auto& query) {
-              m_pickerQuery = query;
-              refresh();
-            },
-        .onSubmit =
-            [this](const auto&) {
-              auto matches = matchingActions(m_pickerQuery, m_actionCategory);
-              if (!matches.empty()) {
-                returnToBinding(matches.front());
-              }
-            },
-    });
-    search->setSubmitOnEnter(true);
-    filter->addChild(std::move(search));
-    StringList groups{"All"};
-    for (const auto& action : actions()) {
-      if (!std::ranges::contains(groups, action.group)) {
-        groups.push_back(action.group);
-      }
-    }
-    filter->addChild(
-        ui::select({
-            .options = optionLabels(groups),
-            .selectedIndex =
-                static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_actionCategory))),
-            .controlHeight = 38,
-            .width = 180,
-            .height = 38,
-            .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
-              m_actionCategory = groups.at(i);
-              refresh();
-            },
-        })
-    );
-    place(dialog, std::move(filter), 16, 62);
-
-    auto results = std::make_unique<ScrollView>();
-    results->setSize(w, dialog.height() - 121);
-    results->setScrollbarVisible(true);
-    results->setReserveScrollbarGutter(true);
-    results->content()->setAlign(FlexAlign::Stretch);
-    results->content()->setPadding(2);
-    m_pickerResults = place(dialog, std::move(results), 16, 110);
-    refreshActionResults();
-  }
-
-  void SettingsWindow::refreshActionResults() {
-    m_pickerResultsDirty = false;
-    auto& list = *m_pickerResults->content();
-    while (!list.children().empty()) {
-      list.removeChild(list.children().back().get());
-    }
-    auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-    colors.hover.label = colorSpecFromRole(ColorRole::OnPrimary);
-    for (const auto* action : matchingActions(m_pickerQuery, m_actionCategory)) {
-      auto item = ui::button({
-          .contentAlign = ButtonContentAlign::Start,
-          .variant = ButtonVariant::Ghost,
-          .customPalette = colors,
-          .paddingV = 9,
-          .paddingH = 10,
-          .gap = 4,
-          .onClick = [this, action] { returnToBinding(action); },
-      });
-      item->setTabStop(true);
-      // Button animates the foreground of its direct label children with the fill.
-      item->setDirection(FlexDirection::Vertical);
-      item->setAlign(FlexAlign::Stretch);
-      item->addChild(text(actionLabel(action->name), 14, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-      item->addChild(text(optionLabel(action->group), 13));
-      item->setTooltip(action->name);
-      list.addChild(std::move(item));
-    }
-    if (list.children().empty()) {
-      list.addChild(text(i18n::tr("settings.bindings.no-actions"), 14, ColorRole::OnSurfaceVariant));
-    }
-    m_pickerResults->requestScrollToOffset(0);
-  }
 } // namespace pollen

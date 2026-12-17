@@ -94,7 +94,9 @@ namespace pollen::umbriel {
         }
       }
       // Position and size each describe one effect. Keep the other coordinates when one changes.
-      for (std::string_view prefix : {"window_rule[].default_position.", "window_rule[].default_floating_size_px."}) {
+      for (std::string_view prefix :
+           {"window_rule[].default_position.", "window_rule[].default_floating_size.",
+            "window_rule[].default_floating_size_px."}) {
         if (std::ranges::any_of(edits, [&](const auto& pair) { return pair.first.starts_with(prefix); })) {
           for (const auto& [key, value] : record.fields) {
             if (key.starts_with(prefix)) {

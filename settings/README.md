@@ -89,6 +89,9 @@ a compositor or testing automatic loading. `just test` works without Umbriel.
   scratchpads or customize animations. Choose a scratchpad in a shortcut
   or window rule. Settings updates both when you rename a scratchpad and
   asks where to move references when you remove one while others remain.
+- **Window rules** lists rules in order. Choose **Add rule**, set the
+  conditions under **When** and choose actions under **Then**. Press
+  **Ctrl+Enter** to save or **Esc** to cancel.
 - **Bars & Widgets** lets you arrange widgets across Start, Center and End.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the

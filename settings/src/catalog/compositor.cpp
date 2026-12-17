@@ -2,6 +2,7 @@
 #include "i18n/i18n.h"
 
 #include <array>
+#include <limits>
 #include <string_view>
 
 namespace pollen {
@@ -120,8 +121,8 @@ namespace pollen {
       Section match{out, compositor, "rules", "match-windows", "window_rule[].match."};
       match.text("app_id");
       match.text("title");
-      match.select("layout", {"Any", "Stacking", "Scrolling", "Dwindle", "Master"});
-      match.select("output", {"Any"});
+      match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"});
+      match.text("output");
       match.select("content_type", {"Any", "None", "Photo", "Video", "Game"}, 0);
       match.text("xdg_tag");
       for (const std::string key :
@@ -138,10 +139,18 @@ namespace pollen {
       rule.select("default_pinned", inherit);
       rule.select("default_focused", inherit);
       rule.select("default_maximize", inherit);
+      rule.select("default_maximize_to_edges", inherit);
       rule.select("default_fullscreen", inherit);
       rule.select("attach_to_parent", inherit, 0);
       rule.select("default_column_display", {"Inherit", "Normal", "Tabbed"}, 0);
+      rule.group = "scrolling-layout";
+      rule.text("default_scrolling_column");
+      rule.optional("default_scrolling_column_order", std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+      rule.percent("default_scrolling_extent", 50, 10, 400);
+      rule.optional("default_scrolling_extent_px", 1, 100000);
       rule.group = "size-position";
+      rule.percent("default_floating_size.width", 50, 10, 100);
+      rule.percent("default_floating_size.height", 50, 10, 100);
       rule.select(
           "default_position.anchor",
           {"Center", "Top", "Bottom", "Left", "Right", "Top left", "Top right", "Bottom left", "Bottom right"}
@@ -155,10 +164,40 @@ namespace pollen {
       rule.select("title_bar", {"Inherit", "On", "Negotiated", "Forced", "Off"});
       rule.select("shadow", inherit);
       rule.optional("border_width", 0, 100);
+      rule.optional("outer_border_width", 0, 100);
       rule.optional("corner_radius", 0, 100);
+      rule.text("backdrop_effect");
       rule.text("border_effect");
+      rule.select("border_effect_unfocused", inherit);
       rule.text("window_effect");
+      rule.group = "border-colors";
+      for (const auto* key : {"border_color_focused", "border_color_unfocused", "border_color_outer"}) {
+        out.push_back(colorPicker(rule.prefix + key, rule.page, rule.group, compositor, ""));
+      }
+      rule.group = "title-bar";
+      rule.optional("title_bar_height", 16, 128);
+      rule.text("title_bar_font");
+      rule.select("title_bar_title_align", {"Inherit", "Left", "Center", "Right"});
+      rule.items("title_bar_buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
+      rule.select("title_bar_button_position", {"Inherit", "Left", "Right"});
+      rule.optional("title_bar_button_size", -1, 128);
+      rule.optional("title_bar_button_padding", -1, 100);
+      rule.optional("title_bar_button_corner_radius", -1, 100);
+      rule.optional("title_bar_button_gap", 0, 100);
+      rule.select("title_bar_button_glyph", {"Inherit", "Always", "Hover", "Never"});
+      rule.optional("title_bar_button_glyph_size", -1, 128);
+      rule.slider("title_bar_button_glyph_stroke", -100, -100, 1600, 1, " × 0.01 px");
+      rule.select("title_bar_button_background", inherit);
+      rule.group = "title-bar-colors";
+      for (const auto* key :
+           {"background", "background_unfocused", "text", "text_unfocused", "close", "close_glyph", "close_glyph_hover",
+            "maximize", "maximize_glyph", "maximize_glyph_hover", "minimize", "minimize_glyph",
+            "minimize_glyph_hover"}) {
+        out.push_back(colorPicker(rule.prefix + "title_bar_" + key, rule.page, rule.group, compositor, ""));
+      }
       rule.group = "behavior";
+      rule.select("background_render", inherit);
+      rule.select("windowed_fullscreen", inherit);
       rule.select("focus_on_activate", inherit);
       rule.select("allow_shortcuts_inhibit", inherit);
       rule.select("confine_pointer", inherit, 0);
@@ -166,6 +205,8 @@ namespace pollen {
       rule.select("vrr", {"Inherit", "Disabled", "Always", "Fullscreen"}, 0);
       rule.select("hdr", {"Inherit", "Off", "On", "Auto", "Fullscreen"}, 0);
       rule.percent("touchpad_scroll_factor", 100, 10, 1000);
+      rule.group = "privacy-blur";
+      rule.select("blur_client_requests", inherit);
       Section layer{out, compositor, "layers", "match-panels", "layer_rule[]."};
       layer.text("match.namespace");
       layer.select("match.layer", {"Any", "Background", "Bottom", "Top", "Overlay"});

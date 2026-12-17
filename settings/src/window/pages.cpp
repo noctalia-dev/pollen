@@ -335,6 +335,43 @@ namespace pollen {
     content.addChild(std::move(grid));
   }
 
+  void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
+    if (!collection.entries[index].changed()) {
+      return;
+    }
+    if (m_location.page != "rules" || collection.canMove(index, -1) || collection.canMove(index, 1)) {
+      for (int delta : {-1, 1}) {
+        auto move = button(
+            "", delta < 0 ? "arrow-up" : "arrow-down",
+            [this, &collection, index, delta] {
+              collection.selected = index;
+              if (collection.move(delta)) {
+                syncUmbriel(UmbrielOperation::Save);
+                requestBody(true);
+              }
+            },
+            ButtonVariant::Ghost, 34
+        );
+        move->setEnabled(collection.canMove(index, delta));
+        move->setTooltip(
+            delta < 0 ? i18n::tr("settings.collections.move-up") : i18n::tr("settings.collections.move-down")
+        );
+        line.addChild(std::move(move));
+      }
+    }
+    const bool reset = collection.entries[index].defaults.has_value();
+    auto del = button(
+        "", reset ? "arrow-back-up" : "trash",
+        [this, &collection, index] {
+          collection.selected = index;
+          removeEntry(collection);
+        },
+        ButtonVariant::Ghost, 34
+    );
+    del->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.collections.remove"));
+    line.addChild(std::move(del));
+  }
+
   void SettingsWindow::addCollection(Flex& content, Collection& collection) {
     auto panel = card(13, 10);
     auto line = row(8);
@@ -357,32 +394,7 @@ namespace pollen {
         requestBody(true);
       });
       line->addChild(std::move(picker));
-      if (collection.entries[collection.selected].changed()) {
-        for (int delta : {-1, 1}) {
-          auto move = button(
-              "", delta < 0 ? "arrow-up" : "arrow-down",
-              [this, &collection, delta] {
-                if (collection.move(delta)) {
-                  syncUmbriel(UmbrielOperation::Save);
-                  requestBody(true);
-                }
-              },
-              ButtonVariant::Ghost, 34
-          );
-          move->setEnabled(collection.canMove(delta));
-          move->setTooltip(
-              delta < 0 ? i18n::tr("settings.collections.move-up") : i18n::tr("settings.collections.move-down")
-          );
-          line->addChild(std::move(move));
-        }
-        const bool reset = collection.fixedMatch();
-        auto del = button(
-            "", reset ? "arrow-back-up" : "trash", [this, &collection] { removeEntry(collection); },
-            ButtonVariant::Ghost, 34
-        );
-        del->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.collections.remove"));
-        line->addChild(std::move(del));
-      }
+      addEntryActions(*line, collection, collection.selected);
     } else {
       line->addChild(text(
           i18n::tr(m_location.page == "scratchpads" ? "settings.scratchpads.implicit" : "settings.collections.empty"),
@@ -510,6 +522,13 @@ namespace pollen {
       scope->addChild(std::move(select));
       panel->addChild(std::move(scope));
       content.addChild(std::move(panel));
+    }
+    if (p.id == "rules") {
+      if (m_umbrielFailure != UmbrielOperation::Load) {
+        addWindowRules(content);
+      }
+      addRelated(content, p);
+      return;
     }
     if (auto group = m_model.collections.find(p.id); group != m_model.collections.end()) {
       if (m_umbrielFailure == UmbrielOperation::Load) {

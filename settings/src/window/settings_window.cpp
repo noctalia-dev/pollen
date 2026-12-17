@@ -317,16 +317,21 @@ namespace pollen {
     }
     const bool wasRecording = recordingChord();
     if (pickerOpen() && e.pressed && !wasRecording) {
-      if (browsingActions()
+      if ((browsingActions() || m_rulePicker)
           && (KeySymbol::isEscape(e.sym) || ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)))) {
-        returnToBinding();
+        if (m_rulePicker) {
+          returnToRule();
+        } else {
+          returnToBinding();
+        }
         return;
       }
       if (KeySymbol::isEscape(e.sym)) {
         closePicker();
         return;
       }
-      if (browsingActions()
+      if ((browsingActions() || m_rulePicker)
+          && m_pickerSearch
           && m_pickerResults
           && e.modifiers == 0
           && (KeySymbol::isDown(e.sym) || KeySymbol::isUp(e.sym))) {
@@ -351,6 +356,10 @@ namespace pollen {
       }
       if (m_files && (e.modifiers & KeyMod::Alt) && KeySymbol::isUp(e.sym)) {
         browseTo(m_files->directory.parent_path());
+        return;
+      }
+      if (m_model.ruleDraft && !m_rulePicker && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
+        saveWindowRule();
         return;
       }
       if (editingBinding() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
@@ -458,9 +467,9 @@ namespace pollen {
       }
     }
     if (m_pickerDirty) {
-      buildPicker();
-    } else if (m_pickerResultsDirty && browsingActions()) {
-      refreshActionResults();
+      buildPicker(renderer);
+    } else if (m_pickerResultsDirty && (browsingActions() || m_rulePicker)) {
+      refreshOptionResults();
     } else if (m_pickerResultsDirty) {
       refreshWidgetPickerResults();
     }
@@ -517,6 +526,9 @@ namespace pollen {
   }
 
   void SettingsWindow::commitSetting(const Setting& field) {
+    if (m_model.ruleDraft && field.page == "rules") {
+      return;
+    }
     if ((field.owner == Owner::Compositor && field.page != "displays") || field.id == "accessibility.reduce_motion") {
       syncUmbriel(UmbrielOperation::Save);
       if (m_model.collections.contains(field.page)) {
@@ -909,7 +921,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingBinding();
+      const bool editing = editingBinding() || m_model.ruleDraft;
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto anchor = column();
       anchor->setSize(w, 100);
@@ -943,8 +955,8 @@ namespace pollen {
       toast->addChild(std::move(label));
       anchor->addChild(std::move(toast));
       const auto x = editing ? (static_cast<float>(m_width) - w) * .5F : static_cast<float>(m_width) - w - 22;
-      const auto bottom = editing ? (static_cast<float>(m_height) + bindingDialogHeight()) * .5F - 76
-                                  : static_cast<float>(m_height) - 22;
+      const auto height = static_cast<float>(m_height);
+      const auto bottom = editing && m_pickerResults ? (height + m_pickerResults->height()) * .5F - 12 : height - 22;
       m_toast = place(*m_root, std::move(anchor), x, bottom - 100);
     }
     m_actionsDirty = false;

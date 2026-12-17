@@ -4,6 +4,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <set>
@@ -160,7 +161,8 @@ namespace pollen::umbriel {
   }
 
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
-    if (value.index() != field.initial.index()) {
+    if (value.index() != field.initial.index()
+        && !(field.windowPattern() && std::holds_alternative<StringList>(value))) {
       return {};
     }
     if (const auto* flag = std::get_if<bool>(&value)) {
@@ -186,6 +188,14 @@ namespace pollen::umbriel {
           return {};
         }
         return numbers;
+      }
+      // Umbriel treats a quoted number as a workspace name. See checkRuleDrafts.
+      if (field.id == "window_rule[].default_workspace") {
+        int index = 0;
+        const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), index);
+        if (error == std::errc{} && end == text->data() + text->size() && index >= 1 && index <= 64) {
+          return index;
+        }
       }
       if (validText(field, *text)) {
         return *text;
@@ -257,6 +267,12 @@ namespace pollen::umbriel {
         return StringUtils::join(parts, " ");
       }
       return {};
+    }
+    if (field.windowPattern() && std::holds_alternative<StringList>(value)) {
+      return std::get<StringList>(value);
+    }
+    if (field.id == "window_rule[].match.layout" && std::holds_alternative<std::string>(value)) {
+      return displayValue(field, StringList{std::get<std::string>(value)});
     }
     if (field.control == Control::Text || field.control == Control::Color) {
       const auto* text = std::get_if<std::string>(&value);
