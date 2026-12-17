@@ -64,7 +64,7 @@ foreach _settings_dir : ['banners', 'translations']
   )
 endforeach
 # The source bundle links to brand/. Install the originals so the package is self-contained.
-install_data('../brand/colors/shell/Pollen.json', '../brand/logo/pollen-mark.svg',
+install_data('../brand/colors/pollen.json', '../brand/logo/pollen-mark.svg',
   install_dir: _settings_assets,
   install_tag: 'pollen-settings',
 )

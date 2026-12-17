@@ -133,7 +133,7 @@ int main() {
   i18n::Service::instance().init("en");
   registryValues();
   registryEdits();
-  assert(std::filesystem::is_regular_file(paths::assetPath("Pollen.json")));
+  assert(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {
     if (!language.empty()) {

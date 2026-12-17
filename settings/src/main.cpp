@@ -216,9 +216,9 @@ int main(int argc, char** argv) {
       const auto& page = pollen::page(initialPage);
       initial = {page.domain, page.id};
     }
-    std::ifstream paletteFile(paths::assetPath("Pollen.json"));
+    std::ifstream paletteFile(paths::assetPath("pollen.json"));
     if (!paletteFile) {
-      throw std::runtime_error("Cannot open Pollen.json");
+      throw std::runtime_error("Cannot open pollen.json");
     }
     const json colors = json::parse(paletteFile);
     auto theme = [&](bool light, std::string_view name) {
