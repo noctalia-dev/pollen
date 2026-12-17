@@ -1,4 +1,5 @@
 #include "core/input/key_chord.h"
+#include "i18n/i18n.h"
 #include "settings_window.h"
 #include "ui/controls/input.h"
 #include "ui/controls/keybind_recorder.h"
@@ -17,13 +18,16 @@ namespace pollen {
     auto introduction = card(13, 9);
     auto heading = row(10);
     heading->addChild(copyBlock(
-        "Bindings", std::format("{} bindings · Mod is the compositor modifier.", m_model.bindings.items().size()), 16
+        i18n::tr("settings.bindings.title"),
+        i18n::trp("settings.bindings.count", static_cast<long>(m_model.bindings.items().size())), 16
     ));
-    heading->addChild(button("Add binding", "plus", [this] { editBinding(std::nullopt); }, ButtonVariant::Primary, 42));
+    heading->addChild(button(
+        i18n::tr("settings.bindings.add"), "plus", [this] { editBinding(std::nullopt); }, ButtonVariant::Primary, 42
+    ));
     introduction->addChild(std::move(heading));
     auto filter = row(9);
     auto input = std::make_unique<Input>();
-    input->setPlaceholder("Filter by action or key");
+    input->setPlaceholder(i18n::tr("settings.bindings.filter"));
     input->setValue(m_bindingFilter);
     input->setFlexGrow(1);
     input->setControlHeight(38);
@@ -37,7 +41,7 @@ namespace pollen {
                                     "Windows", "Workspaces", "Overview",           "Scratchpad", "Screencasting",
                                     "System"};
     auto group = std::make_unique<Select>();
-    group->setOptions(groups);
+    group->setOptions(optionLabels(groups));
     group->setSize(200, 38);
     group->setSelectedIndexSilently(
         static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindingGroup)))
@@ -61,7 +65,7 @@ namespace pollen {
         continue;
       }
       if (matches++) {
-        divider(*list);
+        list->addChild(dividerLine(1));
       }
       auto line = row(10);
       line->setPadding(10, 11);
@@ -71,7 +75,8 @@ namespace pollen {
       ));
       auto copy = copyBlock(
           bindingLabel(binding),
-          (binding.context.empty() ? std::string{} : "Submap " + binding.context + " · ")
+          (binding.context.empty() ? std::string{}
+                                   : i18n::tr("settings.bindings.submap", "context", binding.context) + " · ")
               + (binding.action.empty() ? binding.release : binding.action),
           14
       );
@@ -84,38 +89,36 @@ namespace pollen {
       key->addChild(text(binding.trigger, 13, ColorRole::OnSurface, FontWeight::Medium, 0));
       line->addChild(std::move(key));
       auto edit = button("", "edit", [this, i] { editBinding(i); }, ButtonVariant::Ghost, 34);
-      edit->setTooltip("Edit binding");
+      edit->setTooltip(i18n::tr("settings.bindings.edit"));
       line->addChild(std::move(edit));
       auto remove = button(
           "", "trash",
           [this, i] {
             m_model.bindings.remove(i);
             requestBody(true);
-            feedback("Binding removed.");
+            feedback(i18n::tr("settings.bindings.removed"));
           },
           ButtonVariant::Ghost, 34
       );
-      remove->setTooltip("Remove binding");
+      remove->setTooltip(i18n::tr("settings.bindings.remove"));
       line->addChild(std::move(remove));
       list->addChild(std::move(line));
     }
     if (matches == 0) {
       list->setPadding(18);
-      list->addChild(text("No bindings match.", 15, ColorRole::OnSurface, FontWeight::SemiBold));
+      list->addChild(text(i18n::tr("settings.bindings.empty"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
       list->addChild(
-          text("Try a different filter, or add a new binding.", 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+          text(i18n::tr("settings.bindings.empty-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
       );
     }
     content.addChild(std::move(list));
     auto note = card(12, 6);
-    note->addChild(text("Application shortcuts", 15, ColorRole::OnSurface, FontWeight::SemiBold));
-    note->addChild(text(
-        "Application-owned global shortcuts are separate from compositor bindings. Desktop panel navigation keys are "
-        "configured separately.",
-        13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-    ));
+    note->addChild(text(i18n::tr("settings.bindings.app-shortcuts"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+    note->addChild(
+        text(i18n::tr("settings.bindings.app-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+    );
     note->addChild(button(
-        "Desktop navigation keys", "keyboard", [this] { navigate({"input", "navigation-keys"}); },
+        i18n::tr("settings.bindings.navigation"), "keyboard", [this] { navigate({"input", "navigation-keys"}); },
         ButtonVariant::Outline, 36
     ));
     content.addChild(std::move(note));
@@ -140,8 +143,9 @@ namespace pollen {
   }
   void SettingsWindow::bindingEditor(Flex& content) {
     addTitle(
-        content, "KEYBOARD SHORTCUTS", m_bindingIndex ? "Edit binding" : "Add binding",
-        "Assign an action to a keyboard chord, modifier tap, or modified mouse / wheel input."
+        content, i18n::tr("settings.bindings.heading"),
+        m_bindingIndex ? i18n::tr("settings.bindings.edit") : i18n::tr("settings.bindings.add"),
+        i18n::tr("settings.bindings.description")
     );
     auto fieldCard = card(14, 12);
     auto field = [&](std::string_view title, std::string_view description, std::string& value,
@@ -159,14 +163,15 @@ namespace pollen {
       return ptr;
     };
     auto* trigger = field(
-        "Trigger", "For example Mod+Return, Mod, Mod+WheelUp, or XF86AudioMute.", m_bindingDraft.trigger, "Mod+…"
+        i18n::tr("settings.bindings.trigger"), i18n::tr("settings.bindings.trigger-hint"), m_bindingDraft.trigger,
+        "Mod+…"
     );
     auto triggerRow = row(8);
     auto recorder = std::make_unique<KeybindRecorder>();
     recorder->setAllowSuper(true);
     recorder->setModifierPolicy(ModifierPolicy::Optional);
-    recorder->setUnsetPlaceholder("Record keyboard chord");
-    recorder->setRecordingPlaceholder("Press keys…");
+    recorder->setUnsetPlaceholder(i18n::tr("settings.bindings.record"));
+    recorder->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
     recorder->setSize(250, 38);
     recorder->setOnCommit([this, trigger](KeyChord chord) {
       auto spec = keyChordToString(chord);
@@ -177,16 +182,17 @@ namespace pollen {
       trigger->setValue(spec);
     });
     triggerRow->addChild(std::move(recorder));
-    triggerRow->addChild(text(
-        "Mouse and modifier-only triggers can be entered above.", 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-    ));
+    triggerRow->addChild(
+        text(i18n::tr("settings.bindings.manual"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+    );
     fieldCard->addChild(std::move(triggerRow));
     auto* action = field(
-        "Press action", "Choose an Umbriel action or use spawn followed by an application command.",
-        m_bindingDraft.action, "window-close"
+        i18n::tr("settings.bindings.press"), i18n::tr("settings.bindings.press-hint"), m_bindingDraft.action,
+        "window-close"
     );
     auto browse = button(
-        m_browseActions ? "Hide action catalog" : "Browse actions", m_browseActions ? "chevron-up" : "list-details",
+        m_browseActions ? i18n::tr("settings.bindings.hide") : i18n::tr("settings.bindings.browse"),
+        m_browseActions ? "chevron-up" : "list-details",
         [this] {
           m_browseActions = !m_browseActions;
           requestBody(true);
@@ -202,7 +208,7 @@ namespace pollen {
         }
       }
       auto categoriesControl = std::make_unique<Select>();
-      categoriesControl->setOptions(categories);
+      categoriesControl->setOptions(optionLabels(categories));
       if (!std::ranges::contains(categories, m_actionCategory)) {
         m_actionCategory = categories.front();
       }
@@ -228,11 +234,9 @@ namespace pollen {
       if (!candidates.empty()) {
         auto select = std::make_unique<Select>();
         select->setOptions(labels);
-        select->setPlaceholder("Choose an action");
+        select->setPlaceholder(i18n::tr("settings.bindings.choose"));
         select->setControlHeight(40);
-        auto help = text(
-            "Select an action to see its argument syntax.", 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-        );
+        auto help = text(i18n::tr("settings.bindings.syntax"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
         auto* helpPtr = help.get();
         select->setOnSelectionChanged([this, candidates, action, helpPtr](std::size_t i, std::string_view) {
           const auto& a = candidates.at(i);
@@ -245,30 +249,33 @@ namespace pollen {
       }
     }
     field(
-        "Release action", "Optional action when the keys or mouse button are released.", m_bindingDraft.release,
-        "No release action"
+        i18n::tr("settings.bindings.release"), i18n::tr("settings.bindings.release-hint"), m_bindingDraft.release,
+        i18n::tr("settings.bindings.no-release")
     );
-    field("Submap context", "Leave empty for the default context.", m_bindingDraft.context, "Default");
     field(
-        "Switch to submap", "Optional transition after the action, or reset.", m_bindingDraft.nextSubmap,
-        "No transition"
+        i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"), m_bindingDraft.context,
+        i18n::tr("settings.bindings.default")
+    );
+    field(
+        i18n::tr("settings.bindings.switch"), i18n::tr("settings.bindings.switch-hint"), m_bindingDraft.nextSubmap,
+        i18n::tr("settings.bindings.no-transition")
     );
     auto toggleField = [&](std::string_view title, bool& v) {
       auto line = row(10);
       line->addChild(text(title, 14, ColorRole::OnSurface, FontWeight::Medium, 0));
-      spacer(*line);
+      line->addChild(ui::spacer());
       auto t = std::make_unique<Toggle>();
       t->setCheckedImmediate(v);
       t->setOnChange([&v](bool b) { v = b; });
       line->addChild(std::move(t));
       fieldCard->addChild(std::move(line));
     };
-    toggleField("Repeat while held", m_bindingDraft.repeat);
-    toggleField("Allow when locked", m_bindingDraft.allowLocked);
-    toggleField("Allow when shortcuts are inhibited", m_bindingDraft.allowInhibited);
+    toggleField(i18n::tr("settings.bindings.repeat"), m_bindingDraft.repeat);
+    toggleField(i18n::tr("settings.bindings.locked"), m_bindingDraft.allowLocked);
+    toggleField(i18n::tr("settings.bindings.inhibited"), m_bindingDraft.allowInhibited);
     auto cooldown = row(12);
-    cooldown->addChild(text("Cooldown", 14));
-    spacer(*cooldown);
+    cooldown->addChild(text(i18n::tr("settings.bindings.cooldown"), 14));
+    cooldown->addChild(ui::spacer());
     auto stepper = std::make_unique<Stepper>();
     stepper->setRange(0, 3600000);
     stepper->setStep(50);
@@ -279,10 +286,10 @@ namespace pollen {
     fieldCard->addChild(std::move(cooldown));
     content.addChild(std::move(fieldCard));
     auto commands = row(8);
-    spacer(*commands);
-    commands->addChild(button("Cancel", "x", [this] { cancelBinding(); }, ButtonVariant::Outline, 42));
+    commands->addChild(ui::spacer());
+    commands->addChild(button(i18n::tr("common.cancel"), "x", [this] { cancelBinding(); }, ButtonVariant::Outline, 42));
     commands->addChild(button(
-        "Save binding", "check",
+        i18n::tr("settings.bindings.save"), "check",
         [this] {
           if (auto err = m_model.bindings.validate(m_bindingDraft, m_bindingIndex)) {
             feedback(*err);
@@ -290,7 +297,7 @@ namespace pollen {
           }
           m_model.bindings.save(m_bindingDraft, m_bindingIndex);
           cancelBinding();
-          feedback("Binding saved in this preview.");
+          feedback(i18n::tr("settings.bindings.saved"));
         },
         ButtonVariant::Primary, 42
     ));

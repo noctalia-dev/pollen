@@ -1,4 +1,5 @@
 #include "core/input/key_chord.h"
+#include "i18n/i18n.h"
 #include "settings_window.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
@@ -8,10 +9,10 @@
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
 #include "ui_parts.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <ranges>
 #include <set>
 
@@ -22,8 +23,8 @@ namespace pollen {
     if (!dock) {
       auto header = row(7);
       header->setWrap(true);
-      header->addChild(text("Bar", 15, ColorRole::OnSurface, FontWeight::SemiBold));
-      spacer(*header);
+      header->addChild(text(i18n::tr("settings.widgets.bar"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+      header->addChild(ui::spacer());
       std::vector<std::string> names;
       for (const auto& b : m_model.bars()) {
         names.push_back(b.name);
@@ -40,7 +41,7 @@ namespace pollen {
       });
       header->addChild(std::move(chooser));
       header->addChild(button(
-          "Add bar", "plus",
+          i18n::tr("settings.widgets.add-bar"), "plus",
           [this] {
             m_addBar = true;
             m_renameBar = false;
@@ -61,7 +62,7 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      rename->setTooltip("Rename bar");
+      rename->setTooltip(i18n::tr("settings.widgets.rename-bar"));
       commands->addChild(std::move(rename));
       auto up = button(
           "", "arrow-up",
@@ -71,7 +72,7 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      up->setTooltip("Move bar up");
+      up->setTooltip(i18n::tr("settings.widgets.move-up"));
       up->setEnabled(m_model.selectedBar() > 0);
       commands->addChild(std::move(up));
       auto down = button(
@@ -82,7 +83,7 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      down->setTooltip("Move bar down");
+      down->setTooltip(i18n::tr("settings.widgets.move-down"));
       down->setEnabled(m_model.selectedBar() + 1 < m_model.bars().size());
       commands->addChild(std::move(down));
       auto remove = button(
@@ -93,7 +94,7 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 32
       );
-      remove->setTooltip("Remove bar");
+      remove->setTooltip(i18n::tr("settings.widgets.remove-bar"));
       remove->setEnabled(m_model.bars().size() > 1);
       commands->addChild(std::move(remove));
       header->addChild(std::move(commands));
@@ -102,26 +103,26 @@ namespace pollen {
         auto field = row(10);
         auto input = std::make_unique<Input>();
         input->setValue(m_surfaceNameDraft);
-        input->setPlaceholder("Bar name");
+        input->setPlaceholder(i18n::tr("settings.widgets.bar-name"));
         input->setFlexGrow(1);
         input->setControlHeight(36);
         input->setOnChange([this](const std::string& v) { m_surfaceNameDraft = v; });
         field->addChild(std::move(input));
         field->addChild(button(
-            m_addBar ? "Create" : "Rename", "check",
+            m_addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
             [this] {
               if (m_addBar ? m_model.addBar(m_surfaceNameDraft) : m_model.renameBar(m_surfaceNameDraft)) {
                 m_addBar = false;
                 m_renameBar = false;
                 requestBody(true);
               } else {
-                feedback("Choose a unique bar name using letters, numbers, hyphens or underscores.");
+                feedback(i18n::tr("settings.widgets.invalid-name"));
               }
             },
             ButtonVariant::Primary, 36
         ));
         field->addChild(button(
-            "Cancel", "x",
+            i18n::tr("common.cancel"), "x",
             [this] {
               m_addBar = false;
               m_renameBar = false;
@@ -134,12 +135,12 @@ namespace pollen {
       if (m_confirmRemoveBar) {
         auto confirm = column(6);
         confirm->addChild(text(
-            "Remove " + m_model.surfaceProfile(false).name + " and its monitor overrides?", 14, ColorRole::Error,
-            FontWeight::Medium, 0
+            i18n::tr("settings.widgets.confirm-remove", "name", m_model.surfaceProfile(false).name), 14,
+            ColorRole::Error, FontWeight::Medium, 0
         ));
         auto actions = row(8);
         actions->addChild(button(
-            "Remove bar", "trash",
+            i18n::tr("settings.widgets.remove-bar"), "trash",
             [this] {
               m_model.deleteBar();
               m_confirmRemoveBar = false;
@@ -148,7 +149,7 @@ namespace pollen {
             ButtonVariant::Destructive, 36
         ));
         actions->addChild(button(
-            "Cancel", "x",
+            i18n::tr("common.cancel"), "x",
             [this] {
               m_confirmRemoveBar = false;
               requestBody(true);
@@ -158,12 +159,12 @@ namespace pollen {
         confirm->addChild(std::move(actions));
         manager->addChild(std::move(confirm));
       }
-      divider(*manager);
+      manager->addChild(dividerLine(1));
     }
     auto scope = row(10);
-    scope->addChild(text("Monitor scope", 15, ColorRole::OnSurface, FontWeight::SemiBold));
-    spacer(*scope);
-    std::vector<std::string> scopes{"All displays"};
+    scope->addChild(text(i18n::tr("settings.widgets.monitor-scope"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+    scope->addChild(ui::spacer());
+    std::vector<std::string> scopes{i18n::tr("settings.widgets.all-displays")};
     for (const auto& [name, _] : m_model.surfaceProfile(dock).overrides) {
       scopes.push_back(name);
     }
@@ -179,7 +180,7 @@ namespace pollen {
     });
     scope->addChild(std::move(select));
     scope->addChild(button(
-        "Add override", "plus",
+        i18n::tr("settings.widgets.add-override"), "plus",
         [this] {
           m_addMonitor = true;
           requestBody(true);
@@ -203,7 +204,7 @@ namespace pollen {
         add->addChild(std::move(b));
       }
       add->addChild(button(
-          "Cancel", "x",
+          i18n::tr("common.cancel"), "x",
           [this] {
             m_addMonitor = false;
             requestBody(true);
@@ -214,11 +215,11 @@ namespace pollen {
     }
     if (!current.empty()) {
       auto inherited = row(10);
-      inherited->addChild(copyBlock(
-          "Editing " + current, "Unchanged settings inherit from All displays. Override only what you need.", 14
-      ));
+      inherited->addChild(
+          copyBlock(i18n::tr("settings.widgets.editing", "name", current), i18n::tr("settings.widgets.inheritance"), 14)
+      );
       inherited->addChild(button(
-          "Remove override", "trash",
+          i18n::tr("settings.widgets.remove-override"), "trash",
           [this, dock] {
             m_model.removeMonitorOverride(dock);
             requestBody(true);
@@ -244,28 +245,29 @@ namespace pollen {
     auto nav = row(7);
     nav->setWrap(true);
     const std::map<std::string, std::string> glyphs{
-        {"Behavior", "adjustments-horizontal"},
-        {"Layout & spacing", "ruler"},
-        {"Shape", "shape"},
-        {"Effects", "sparkles"},
-        {"Widget defaults", "typography"},
-        {"Widget sections", "apps"},
-        {"Launcher", "apps"},
-        {"Icon focus styling", "focus"},
-        {"Pinned applications", "pin"}
+        {"behavior", "adjustments-horizontal"},
+        {"layout-spacing", "ruler"},
+        {"shape", "shape"},
+        {"effects", "sparkles"},
+        {"widget-defaults", "typography"},
+        {"widget-sections", "apps"},
+        {"launcher", "apps"},
+        {"icon-focus-styling", "focus"},
+        {"pinned-applications", "pin"}
     };
-    for (std::size_t i = 0; i < groups.size(); ++i) {
+    for (const auto& group : groups) {
       auto b = button(
-          groups[i], glyphs.contains(groups[i]) ? glyphs.at(groups[i]) : "adjustments-horizontal",
-          [this, id = p.id, g = groups[i]] {
-            m_activeGroups[id] = g;
+          i18n::tr("settings.navigation.groups." + group),
+          glyphs.contains(group) ? glyphs.at(group) : "adjustments-horizontal",
+          [this, id = p.id, group] {
+            m_activeGroups[id] = group;
             m_highlight.clear();
             m_listPicker.clear();
             requestBody(true);
           },
           ButtonVariant::Outline, 36
       );
-      b->setSelected(groups[i] == selectedGroup);
+      b->setSelected(group == selectedGroup);
       b->setFontSize(13);
       nav->addChild(std::move(b));
     }
@@ -276,7 +278,7 @@ namespace pollen {
         base.push_back(&s);
       }
     }
-    if (p.id == "panels" && selectedGroup == "Widget sections") {
+    if (p.id == "panels" && selectedGroup == "widget-sections") {
       addWidgetSections(content);
       return;
     }
@@ -286,54 +288,61 @@ namespace pollen {
   }
 
   namespace {
-    const std::vector<ListEditorOption>& barWidgetTypes() {
-      static const std::vector<ListEditorOption> types{
-          {"launcher", "Launcher", "apps"},
-          {"wallpaper", "Wallpaper", "photo"},
-          {"workspaces", "Workspaces", "layers-subtract"},
-          {"clock", "Clock", "clock"},
-          {"media", "Media", "music"},
-          {"tray", "System tray", "dots"},
-          {"notifications", "Notifications", "bell"},
-          {"clipboard", "Clipboard", "clipboard"},
-          {"network", "Network", "wifi"},
-          {"bluetooth", "Bluetooth", "bluetooth"},
-          {"volume", "Volume", "volume"},
-          {"brightness", "Brightness", "sun"},
-          {"battery", "Battery", "battery"},
-          {"control-center", "Control center", "adjustments-horizontal"},
-          {"session", "Session", "power"},
-          {"active_window", "Active window", "app-window"},
-          {"taskbar", "Taskbar", "layout-bottombar"},
-          {"keyboard_layout", "Keyboard layout", "keyboard"},
-          {"lock_keys", "Lock keys", "lock"},
-          {"nightlight", "Night light", "moon"},
-          {"power_profile", "Power profile", "bolt"},
-          {"privacy", "Privacy", "shield-lock"},
-          {"screenshot", "Screenshot", "camera"},
-          {"settings", "Settings", "settings"},
-          {"spacer", "Spacer", "space"},
-          {"sysmon", "System monitor", "chart-line"},
-          {"text", "Text", "typography"},
-          {"theme_mode", "Theme mode", "sun-moon"},
-          {"weather", "Weather", "cloud"},
-          {"caffeine", "Caffeine", "coffee"},
-          {"custom_button", "Custom button", "click"},
-          {"audio_visualizer", "Audio visualizer", "wave-sine"},
-          {"color_picker", "Color picker", "color-picker"}
+    std::vector<ListEditorOption> barWidgetTypes() {
+      return {
+          {"launcher", i18n::tr("settings.widgets.names.launcher"), "apps"},
+          {"wallpaper", i18n::tr("settings.widgets.names.wallpaper"), "photo"},
+          {"workspaces", i18n::tr("settings.widgets.names.workspaces"), "layers-subtract"},
+          {"clock", i18n::tr("settings.widgets.names.clock"), "clock"},
+          {"media", i18n::tr("settings.widgets.names.media"), "music"},
+          {"tray", i18n::tr("settings.widgets.names.tray"), "dots"},
+          {"notifications", i18n::tr("settings.widgets.names.notifications"), "bell"},
+          {"clipboard", i18n::tr("settings.widgets.names.clipboard"), "clipboard"},
+          {"network", i18n::tr("settings.widgets.names.network"), "wifi"},
+          {"bluetooth", i18n::tr("settings.widgets.names.bluetooth"), "bluetooth"},
+          {"volume", i18n::tr("settings.widgets.names.volume"), "volume"},
+          {"brightness", i18n::tr("settings.widgets.names.brightness"), "sun"},
+          {"battery", i18n::tr("settings.widgets.names.battery"), "battery"},
+          {"control-center", i18n::tr("settings.widgets.names.control-center"), "adjustments-horizontal"},
+          {"session", i18n::tr("settings.widgets.names.session"), "power"},
+          {"active_window", i18n::tr("settings.widgets.names.active-window"), "app-window"},
+          {"taskbar", i18n::tr("settings.widgets.names.taskbar"), "layout-bottombar"},
+          {"keyboard_layout", i18n::tr("settings.widgets.names.keyboard-layout"), "keyboard"},
+          {"lock_keys", i18n::tr("settings.widgets.names.lock-keys"), "lock"},
+          {"nightlight", i18n::tr("settings.widgets.names.nightlight"), "moon"},
+          {"power_profile", i18n::tr("settings.widgets.names.power-profile"), "bolt"},
+          {"privacy", i18n::tr("settings.widgets.names.privacy"), "shield-lock"},
+          {"screenshot", i18n::tr("settings.widgets.names.screenshot"), "camera"},
+          {"settings", i18n::tr("settings.window.title"), "settings"},
+          {"spacer", i18n::tr("settings.widgets.names.spacer"), "space"},
+          {"sysmon", i18n::tr("settings.widgets.names.sysmon"), "chart-line"},
+          {"text", i18n::tr("settings.widgets.names.text"), "typography"},
+          {"theme_mode", i18n::tr("settings.widgets.names.theme-mode"), "sun-moon"},
+          {"weather", i18n::tr("settings.widgets.names.weather"), "cloud"},
+          {"caffeine", i18n::tr("settings.widgets.names.caffeine"), "coffee"},
+          {"custom_button", i18n::tr("settings.widgets.names.custom-button"), "click"},
+          {"audio_visualizer", i18n::tr("settings.widgets.names.audio-visualizer"), "wave-sine"},
+          {"color_picker", i18n::tr("settings.widgets.names.color-picker"), "color-picker"}
       };
-      return types;
+    }
+
+    std::vector<ListEditorOption> matchingWidgetTypes(std::string_view search) {
+      const auto query = StringUtils::normalizeForSearch(search);
+      auto options = barWidgetTypes();
+      std::erase_if(options, [&](const ListEditorOption& option) {
+        return !StringUtils::normalizeForSearch(option.label).contains(query)
+            && !StringUtils::normalizeForSearch(option.value).contains(query);
+      });
+      std::ranges::sort(options, {}, &ListEditorOption::label);
+      return options;
     }
   } // namespace
 
   void SettingsWindow::addWidgetSections(Flex& content) {
-    const auto& types = barWidgetTypes();
+    const auto types = barWidgetTypes();
     auto headline = column(7);
-    headline->addChild(text("Arrange widgets", 18, ColorRole::OnSurface, FontWeight::SemiBold));
-    headline->addChild(text(
-        "Drag widgets to reorder or move them between Start, Center and End. Click a widget to configure it.", 13,
-        ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-    ));
+    headline->addChild(text(i18n::tr("settings.widgets.arrange"), 18, ColorRole::OnSurface, FontWeight::SemiBold));
+    headline->addChild(text(i18n::tr("settings.widgets.hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
     content.addChild(std::move(headline));
     const float sectionW = m_contentWidth - 2;
     const float chipW = std::clamp((sectionW - 48) / 3, 166.F, 238.F);
@@ -353,14 +362,16 @@ namespace pollen {
           20
       ));
       title->addChild(text(
-          key == "bar.start"        ? "Start"
-              : key == "bar.center" ? "Center"
-                                    : "End",
+          key == "bar.start"        ? i18n::tr("settings.widgets.start")
+              : key == "bar.center" ? i18n::tr("settings.widgets.center")
+                                    : i18n::tr("settings.widgets.end"),
           16, ColorRole::OnSurface, FontWeight::SemiBold
       ));
       title->addChild(text(std::to_string(items.size()), 13, ColorRole::OnSurfaceVariant));
-      spacer(*title);
-      title->addChild(button("Add widget", "plus", [this, key] { openWidgetPicker(key); }, ButtonVariant::Outline, 34));
+      title->addChild(ui::spacer());
+      title->addChild(button(
+          i18n::tr("settings.widgets.add"), "plus", [this, key] { openWidgetPicker(key); }, ButtonVariant::Outline, 34
+      ));
       section->addChild(std::move(title));
       auto itemsFlow = row(4);
       itemsFlow->setWrap(true);
@@ -379,7 +390,10 @@ namespace pollen {
         const auto& name = items[i];
         const auto type = m_model.widgetType(name);
         const auto it = std::ranges::find(types, type, &ListEditorOption::value);
-        const auto title = it == types.end() ? name : it->label;
+        auto widgetTitle = it == types.end() ? name : it->label;
+        if (name != type) {
+          widgetTitle += " · " + name;
+        }
         const auto glyph = it == types.end() ? "apps" : it->icon;
         auto chunk = row(2);
         chunk->addChild(zone(i, 6, 38));
@@ -396,17 +410,17 @@ namespace pollen {
         drag->setDragType("bar-widget");
         drag->setPayload(key + "|" + std::to_string(i));
         drag->setPreviewAncestor(1);
-        drag->setTooltip("Drag to another section or configure");
+        drag->setTooltip(i18n::tr("settings.widgets.drag"));
         drag->setOnClick([this, name] { beginWidgetEditor(name); });
         drag->addChild(icon("grip-vertical", 15, ColorRole::OnSurfaceVariant));
         drag->addChild(icon(glyph, 17, ColorRole::Primary));
-        auto label = text(title + (name == type ? "" : " · " + name), 13, ColorRole::OnSurface, FontWeight::Medium, 0);
+        auto label = text(widgetTitle, 13, ColorRole::OnSurface, FontWeight::Medium, 0);
         label->setFlexGrow(1);
         drag->addChild(std::move(label));
         cell->addChild(std::move(drag));
         auto config = button("", "settings", [this, name] { beginWidgetEditor(name); }, ButtonVariant::Ghost, 30);
         config->setSize(27, 30);
-        config->setTooltip("Configure " + name);
+        config->setTooltip(i18n::tr("settings.widgets.configure", "name", name));
         cell->addChild(std::move(config));
         auto remove = button(
             "", "x",
@@ -421,16 +435,16 @@ namespace pollen {
             ButtonVariant::Ghost, 30
         );
         remove->setSize(27, 30);
-        remove->setTooltip("Remove " + name);
+        remove->setTooltip(i18n::tr("settings.widgets.remove", "name", name));
         cell->addChild(std::move(remove));
         chunk->addChild(std::move(cell));
         itemsFlow->addChild(std::move(chunk));
       }
       if (items.empty()) {
         auto emptySection = zone(0, sectionW - 24, 40);
-        emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant, .4F), 1);
+        emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
         emptySection->setPadding(10, 12);
-        emptySection->addChild(text("Drop widgets here", 13, ColorRole::OnSurfaceVariant));
+        emptySection->addChild(text(i18n::tr("settings.widgets.drop"), 13, ColorRole::OnSurfaceVariant));
         itemsFlow->addChild(std::move(emptySection));
       } else {
         itemsFlow->addChild(zone(items.size(), 25, 38));
@@ -460,7 +474,7 @@ namespace pollen {
     auto search = std::make_unique<Input>();
     search->setSize(dw - 32, 40);
     search->setValue(m_pickerQuery);
-    search->setPlaceholder("Search widgets");
+    search->setPlaceholder(i18n::tr("settings.widgets.search"));
     search->setClearButtonEnabled(true);
     search->setOnChange([this](const std::string& value) {
       m_pickerQuery = value;
@@ -469,17 +483,9 @@ namespace pollen {
     });
     search->setSubmitOnEnter(true);
     search->setOnSubmit([this](const std::string&) {
-      const auto& options = barWidgetTypes();
-      auto lower = [](std::string s) {
-        std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return s;
-      };
-      auto query = lower(m_pickerQuery);
-      for (const auto& opt : options) {
-        if (lower(opt.label).contains(query) || lower(opt.value).contains(query)) {
-          selectWidgetType(opt.value);
-          break;
-        }
+      const auto options = matchingWidgetTypes(m_pickerQuery);
+      if (!options.empty()) {
+        selectWidgetType(options.front().value);
       }
     });
     m_pickerSearch = place(dialog, std::move(search), 16, 65);
@@ -501,29 +507,20 @@ namespace pollen {
     while (!content.children().empty()) {
       content.removeChild(content.children().back().get());
     }
-    auto lower = [](std::string s) {
-      std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-      return s;
-    };
-    const auto query = lower(m_pickerQuery);
-    auto opts = barWidgetTypes();
-    std::ranges::sort(opts, {}, &ListEditorOption::label);
-    for (const auto& opt : opts) {
-      if (lower(opt.label).contains(query) || lower(opt.value).contains(query)) {
-        auto tile = row(10);
-        tile->setPadding(4, 8);
-        tile->addChild(icon(opt.icon, 22));
-        auto caption = text(opt.label, 15, ColorRole::OnSurface, FontWeight::Medium, 0);
-        caption->setFlexGrow(1);
-        tile->addChild(std::move(caption));
-        tile->addChild(
-            button("Add", "plus", [this, id = opt.value] { selectWidgetType(id); }, ButtonVariant::Outline, 32)
-        );
-        content.addChild(std::move(tile));
-      }
+    for (const auto& opt : matchingWidgetTypes(m_pickerQuery)) {
+      auto tile = row(10);
+      tile->setPadding(4, 8);
+      tile->addChild(icon(opt.icon, 22));
+      auto caption = text(opt.label, 15, ColorRole::OnSurface, FontWeight::Medium, 0);
+      caption->setFlexGrow(1);
+      tile->addChild(std::move(caption));
+      tile->addChild(button(
+          i18n::tr("common.add"), "plus", [this, id = opt.value] { selectWidgetType(id); }, ButtonVariant::Outline, 32
+      ));
+      content.addChild(std::move(tile));
     }
     if (content.children().empty()) {
-      content.addChild(text("No widgets match.", 14, ColorRole::OnSurfaceVariant));
+      content.addChild(text(i18n::tr("settings.widgets.empty"), 14, ColorRole::OnSurfaceVariant));
     }
     m_pickerResults->requestScrollToOffset(0);
   }
@@ -535,8 +532,8 @@ namespace pollen {
         auto row = parts::row(8);
         auto record = std::make_unique<KeybindRecorder>();
         record->setModifierPolicy(ModifierPolicy::Optional);
-        record->setUnsetPlaceholder("Record key");
-        record->setRecordingPlaceholder("Press keys…");
+        record->setUnsetPlaceholder(i18n::tr("settings.controls.record"));
+        record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
         record->setSize(220, 38);
         if (i < current.size()) {
           record->setChord(parseKeyChordSpec(current[i], false));
@@ -567,12 +564,12 @@ namespace pollen {
             },
             ButtonVariant::Ghost, 32
         );
-        remove->setTooltip("Remove key");
+        remove->setTooltip(i18n::tr("settings.controls.remove-key"));
         row->addChild(std::move(remove));
         content.addChild(std::move(row));
       }
       auto add = button(
-          "Add key", "plus",
+          i18n::tr("settings.controls.add-key"), "plus",
           [this, id = s.id] {
             m_listPicker = id;
             requestBody(true);
@@ -590,16 +587,18 @@ namespace pollen {
       }
     }
     for (const auto& option : s.choices) {
-      options.push_back({option, option, ""});
+      options.push_back({option, optionLabel(option), ""});
     }
     auto editor = std::make_unique<ListEditor>();
-    editor->setAddLabel(s.id == "dock.pinned" ? "Add application" : "Add item");
-    editor->setAddPlaceholder("Add item");
+    editor->setAddLabel(
+        s.id == "dock.pinned" ? i18n::tr("settings.controls.add-app") : i18n::tr("settings.controls.add-item")
+    );
+    editor->setAddPlaceholder(i18n::tr("settings.controls.add-item"));
     if (!s.choices.empty()) {
       editor->setMaxItems(s.choices.size());
     }
     editor->setSuggestedOptions(options);
-    editor->setDragTooltip("Drag to reorder");
+    editor->setDragTooltip(i18n::tr("settings.controls.reorder"));
     wireListEditor(*editor, current, [this, &s](const auto& values) {
       m_model.set(s, values);
       requestBody(true);
@@ -635,7 +634,7 @@ namespace pollen {
       select->setOnSelectionChanged([this, ids](std::size_t i, std::string_view) { m_newListItem = ids.at(i); });
       picker->addChild(std::move(select));
       picker->addChild(button(
-          "Add", "plus",
+          i18n::tr("common.add"), "plus",
           [this, &s] {
             auto values = std::get<StringList>(m_model.get(s));
             values.push_back(m_newListItem);
@@ -646,7 +645,7 @@ namespace pollen {
           ButtonVariant::Primary, 38
       ));
       picker->addChild(button(
-          "Cancel", "x",
+          i18n::tr("common.cancel"), "x",
           [this] {
             m_listPicker.clear();
             requestBody(true);
@@ -672,18 +671,20 @@ namespace pollen {
   }
   void SettingsWindow::widgetEditor(Flex& content) {
     const auto type = m_model.widgetType(m_widgetEditor);
-    addTitle(content, "BAR WIDGET", m_widgetEditor, "Configure this widget instance · " + type);
-    auto actions = row(8);
-    actions->addChild(
-        button("Back to widget section", "chevron-left", [this] { closeWidgetEditor(); }, ButtonVariant::Outline, 38)
+    addTitle(
+        content, i18n::tr("settings.widgets.title"), m_widgetEditor, i18n::tr("settings.widgets.instance", "type", type)
     );
-    spacer(*actions);
+    auto actions = row(8);
     actions->addChild(button(
-        "Reset widget", "refresh",
+        i18n::tr("settings.widgets.back"), "chevron-left", [this] { closeWidgetEditor(); }, ButtonVariant::Outline, 38
+    ));
+    actions->addChild(ui::spacer());
+    actions->addChild(button(
+        i18n::tr("settings.widgets.reset"), "refresh",
         [this] {
           m_model.resetWidget();
           requestBody(true);
-          feedback("Widget settings reset.");
+          feedback(i18n::tr("settings.widgets.reset-done"));
         },
         ButtonVariant::Ghost, 38
     ));
@@ -715,7 +716,7 @@ namespace pollen {
     tabs->setWrap(true);
     for (const auto& group : groups) {
       auto b = button(
-          group, "adjustments-horizontal",
+          i18n::tr("settings.navigation.groups." + group), "adjustments-horizontal",
           [this, group] {
             m_widgetSection = group;
             requestBody(true);

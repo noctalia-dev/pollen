@@ -4,6 +4,8 @@
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "core/timer_manager.h"
+#include "core/ui_strings.h"
+#include "i18n/i18n.h"
 #include "palettes.h"
 #include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
@@ -18,10 +20,9 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <stdexcept>
@@ -31,26 +32,53 @@
 namespace {
   using nlohmann::json;
 
+  std::string keyNameLabel(std::string_view name) {
+    static const std::map<std::string_view, std::string_view> names{
+        {"Return", "enter"},
+        {"KP_Enter", "numpad-enter"},
+        {"space", "space"},
+        {"Prior", "page-up"},
+        {"Next", "page-down"},
+        {"Escape", "escape"},
+        {"Tab", "tab"},
+        {"ISO_Left_Tab", "tab"},
+        {"BackSpace", "backspace"},
+        {"Delete", "delete"},
+        {"Insert", "insert"},
+        {"Home", "home"},
+        {"End", "end"},
+        {"Left", "left"},
+        {"Right", "right"},
+        {"Up", "up"},
+        {"Down", "down"},
+    };
+    const auto it = names.find(name);
+    if (it == names.end()) {
+      return {};
+    }
+    return i18n::tr("ui.controls.key-names." + std::string(it->second));
+  }
+
   Palette loadPalette(const json& data, bool light, std::string_view name) {
     const auto& j = data.at(light ? "light" : "dark");
-    auto color = [&](const char* key) { return hex(j.at(key).get<std::string>()); };
+    auto color = [&](ColorRole role) { return hex(j.at(colorRoleToken(role)).get<std::string>()); };
     Palette p;
-    p.primary = color("primary");
-    p.onPrimary = color("on_primary");
-    p.secondary = color("secondary");
-    p.onSecondary = color("on_secondary");
-    p.tertiary = color("tertiary");
-    p.onTertiary = color("on_tertiary");
-    p.error = color("error");
-    p.onError = color("on_error");
-    p.surface = color("surface");
-    p.onSurface = color("on_surface");
-    p.surfaceContainer = color("surface_container");
-    p.onSurfaceVariant = color("on_surface_variant");
-    p.outlineVariant = color("outline_variant");
-    p.shadow = color("shadow");
-    p.hover = color("hover");
-    p.onHover = color("on_hover");
+    p.primary = color(ColorRole::Primary);
+    p.onPrimary = color(ColorRole::OnPrimary);
+    p.secondary = color(ColorRole::Secondary);
+    p.onSecondary = color(ColorRole::OnSecondary);
+    p.tertiary = color(ColorRole::Tertiary);
+    p.onTertiary = color(ColorRole::OnTertiary);
+    p.error = color(ColorRole::Error);
+    p.onError = color(ColorRole::OnError);
+    p.surface = color(ColorRole::Surface);
+    p.onSurface = color(ColorRole::OnSurface);
+    p.surfaceContainer = color(ColorRole::SurfaceContainer);
+    p.onSurfaceVariant = color(ColorRole::OnSurfaceVariant);
+    p.outlineVariant = color(ColorRole::OutlineVariant);
+    p.shadow = color(ColorRole::Shadow);
+    p.hover = color(ColorRole::Hover);
+    p.onHover = color(ColorRole::OnHover);
     for (const auto& scheme : pollen::schemes) {
       if (scheme.name != name) {
         continue;
@@ -150,41 +178,39 @@ namespace {
 
 int main(int argc, char** argv) {
   try {
-    pollen::Location initial{"personal", {}};
+    setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
+    std::string_view initialPage;
     for (int i = 1; i < argc; ++i) {
       const std::string_view arg = argv[i];
       if (arg == "--help") {
+        i18n::Service::instance().init();
         std::cout << "Usage: pollen-settings [--page PAGE]\n"
                      "Native interactive settings prototype. No settings are written.\n\nPages:\n";
         for (const auto& p : pollen::pages()) {
-          std::cout << "  " << p.id << " — " << p.title << '\n';
+          std::cout << "  " << p.id << " — " << p.title() << '\n';
         }
         return 0;
       }
       if (arg == "--version") {
-        std::cout << "pollen-settings 0.1.0\n";
+        std::cout << "pollen-settings " POLLEN_VERSION "\n";
         return 0;
       }
       if (arg == "--page" && i + 1 < argc) {
-        const auto& page = pollen::page(argv[++i]);
-        initial = {page.domain, page.id};
+        initialPage = argv[++i];
       } else {
         throw std::runtime_error("Unknown option; use --help");
       }
     }
-    setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
-    // Build-tree and installed packages have separate explicit asset roots.
-    const auto exe = std::filesystem::canonical("/proc/self/exe");
-    const bool inBuild = std::filesystem::exists(exe.parent_path() / "meson-info");
-    std::filesystem::path app = inBuild ? POLLEN_SOURCE_ASSETS : POLLEN_INSTALL_ASSETS;
-    std::filesystem::path lib = inBuild ? POLLEN_LIBRARY_ASSETS : POLLEN_INSTALL_ASSETS;
-    if (const char* dir = std::getenv("POLLEN_SETTINGS_APP_ASSETS_DIR")) {
-      app = dir;
+    i18n::Service::instance().init();
+    setUiStrings({
+        .keyName = keyNameLabel,
+        .selectPlaceholder = [] { return i18n::tr("ui.controls.select.placeholder"); },
+    });
+    pollen::Location initial{"personal", {}};
+    if (!initialPage.empty()) {
+      const auto& page = pollen::page(initialPage);
+      initial = {page.domain, page.id};
     }
-    if (const char* dir = std::getenv("POLLEN_SETTINGS_LIBRARY_ASSETS_DIR")) {
-      lib = dir;
-    }
-    paths::setAssetRoots({app, lib});
     std::ifstream paletteFile(paths::assetPath("Pollen.json"));
     if (!paletteFile) {
       throw std::runtime_error("Cannot open Pollen.json");

@@ -8,24 +8,21 @@
 namespace pollen {
   namespace {
     using namespace parts;
-    int number(const Model& m, std::string_view id) { return std::get<int>(m.get(id)); }
+    float number(const Model& m, std::string_view id) { return static_cast<float>(std::get<int>(m.get(id))); }
 
-    void rect(Node& p, Color c, float x, float y, float w, float h, float radius = 4) {
-      place(p, box(c, w, h, radius), x, y);
-    }
     void windows(Box& scene, const Model& model, std::string_view layout, float x, float y, float w, float h) {
       const auto gap = std::min(h * .12F, 2.F + number(model, "layout.gap") * .24F);
       const auto radius = std::clamp(number(model, "appearance.corner_radius") * .42F, 0.F, 9.F);
       auto tile = [&](float left, float top, float width, float height, bool focused = false) {
         const auto r = std::min({radius, width * .23F, height * .23F});
-        const bool light = isResolvedLightTheme();
-        const auto selected = lerpColor(palette.surface, palette.primary, light ? .27F : .46F);
-        const auto normal = palette.surfaceContainerHigh;
         if (layout == "Stacking") {
-          rect(scene, withAlpha(palette.shadow, .23F), x + left, y + top + 2, width, height, r);
+          auto shadow = ui::box(
+              {.fill = colorSpecFromRole(ColorRole::Shadow, .23F), .radius = r, .width = width, .height = height}
+          );
+          place(scene, std::move(shadow), x + left, y + top + 2);
         }
-        auto block = box(focused ? selected : normal, width, height, r);
-        block->setBorder(focused ? palette.primary : withAlpha(palette.outlineVariant, .8F), 1);
+        auto block = box(focused ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHigh, width, height, r);
+        block->setBorder(itemStateBorder(focused, false, false), Style::borderWidth);
         place(scene, std::move(block), x + left, y + top);
       };
       if (layout == "Stacking") {
@@ -64,8 +61,8 @@ namespace pollen {
   } // namespace
 
   std::unique_ptr<Box> layoutPreview(const Model& model, std::string_view mode, float w, float h) {
-    auto diagram = box(isResolvedLightTheme() ? rgbHex(0xf5f2ee) : rgbHex(0x181818), w, h, 7);
-    diagram->setBorder(withAlpha(palette.outlineVariant, .55F), 1);
+    auto diagram = box(ColorRole::Surface, w, h, 7);
+    diagram->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
     diagram->setClipChildren(true);
     windows(*diagram, model, mode, 7, 7, w - 14, h - 14);
     return diagram;

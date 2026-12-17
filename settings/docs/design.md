@@ -35,11 +35,17 @@ has a separate option to match the desktop appearance.
 The prototype explores the goals in [Scope](../../SCOPE.md). Package
 boundaries are documented in [Architecture](../../ARCHITECTURE.md).
 
-- `lib/` is an unmodified snapshot of Noctalia's reusable native toolkit
-  (including the Tabler font). It is temporary until the monorepo uses one
-  shared UI library.
-- `assets/Pollen.json` supplies the initial palette. The other built-in
-  colors in `src/palettes.h` come from the light and dark modes in
+- Settings links to the [shared toolkit](../../toolkit/) through Meson's
+  `toolkit_dep`. The toolkit owns the controls, rendering, icon font,
+  palette roles and translation service.
+- [The English catalog](../assets/translations/en.json) supplies the UI
+  text and the fallback for other languages. Add each language file beside
+  it, list its code under `shell.lang` in `src/catalog.cpp` and add its
+  native name under `settings.languages` in `en.json`. An empty code
+  follows the system language.
+- [The Pollen palette](../../brand/colors/shell/Pollen.json) supplies the
+  initial colors. The other built-in colors in `src/palettes.h` come from
+  the light and dark modes in
   `noctalia/src/theme/builtin_palettes.cpp`.
 - The profile and file selection controls use the image and folder options
   in `noctalia/src/shell/settings/settings_registry_shell.cpp` and
@@ -52,9 +58,9 @@ boundaries are documented in [Architecture](../../ARCHITECTURE.md).
   The two auto-hide booleans appear as one UI choice. Length and optional
   radius controls retain their distinct semantics.
 - `src/shell_settings.inc` projects direct settings registry entries with
-  actual English labels, descriptions, defaults, control kinds and numeric
-  ranges. The curated catalog supplies more
-  specialized controls and user-oriented group placement.
+  defaults, control kinds and numeric ranges. The generator updates the
+  English field labels, descriptions and groups in the translation catalog.
+  The curated catalog supplies specialized controls and group placement.
 - `src/widget_settings.inc` and `src/desktop_widget_settings.inc` project
   supported typed fields and their defaults from the bar and desktop widget
   definitions. Each bar widget keeps its own settings.
@@ -71,12 +77,12 @@ boundaries are documented in [Architecture](../../ARCHITECTURE.md).
 ## Regenerating assets and settings
 
 The application builds from the checked-in files. Both generators run
-in Node.js from the `settings/` development shell.
+in Node.js from the repository root inside `nix develop`.
 
-- Edit `tools/generate-banners.js` and run `just banners`. The six SVGs in
+- Edit `settings/tools/generate-banners.js` and run `just banners`. The six SVGs in
   `assets/banners/` share one canvas and palette. Each filename matches
   its category ID. This command uses only Node.js built-ins.
-- To refresh the six catalog snapshots, run `npm ci --prefix tools` once
+- To refresh the six catalog snapshots, run `npm ci --prefix settings/tools` once
   to install the TOML parser. Use a fresh `defaults.toml` from
   `noctalia config export full --credentials omit` and a `schema.json`
   from `umbriel config schema --json`. Run the exports in a private
@@ -86,7 +92,7 @@ in Node.js from the `settings/` development shell.
 With the two source checkouts beside `pollen/`, run
 `just snapshots defaults.toml schema.json`. To compare the snapshots
 without writing any files, run
-`node tools/snapshot.js --check ../../noctalia ../../umbriel defaults.toml schema.json`.
+`node settings/tools/snapshot.js --check ../noctalia ../umbriel defaults.toml schema.json`.
 
 ## Application structure
 

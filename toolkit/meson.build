@@ -4,9 +4,9 @@
 # Outputs:
 #   toolkit_dep               what a program links: include root, system dependencies
 #                             and generated protocol headers
-#   toolkit_lib               libpollen-toolkit.so, installed in <libdir>/pollen/; a
-#                             program linking it sets install_rpath to that directory
+#   toolkit_install_dir       private directory for libpollen-toolkit.so and the programs' install_rpath
 #   toolkit_protocol_headers  generated Wayland client protocol headers
+#   toolkit_env               source assets for meson devenv and tests
 
 # ── Dependencies ──────────────────────────────────────────────────────────────
 _toolkit_egl_dep = dependency('egl', required: false)
@@ -20,12 +20,6 @@ _toolkit_gles2_dep = dependency('glesv2', required: false)
 if not _toolkit_gles2_dep.found()
   _toolkit_gles2_dep = dependency('epoxy')
 endif
-
-foreach _toolkit_header : ['stb/stb_image_resize2.h', 'stb/stb_image_write.h']
-  if not cc.has_header(_toolkit_header)
-    error('pollen-toolkit: ' + _toolkit_header + ' not found')
-  endif
-endforeach
 
 _toolkit_dependencies = [
   dependency('wayland-client'),
@@ -47,6 +41,64 @@ _toolkit_dependencies = [
   dependency('nlohmann_json'),
 ]
 
+# ── Wayland protocols bound by the toolkit ────────────────────────────────────
+_toolkit_protocol_sources = []
+toolkit_protocol_headers = []
+
+foreach _toolkit_p : [
+  ['xdg-output-unstable-v1',
+    wayland_protocols_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
+  ['xdg-shell',
+    wayland_protocols_dir / 'stable/xdg-shell/xdg-shell.xml'],
+  ['xdg-activation-v1',
+    wayland_protocols_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
+  ['fractional-scale-v1',
+    wayland_protocols_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
+  ['viewporter',
+    wayland_protocols_dir / 'stable/viewporter/viewporter.xml'],
+  ['text-input-unstable-v3', files('protocols/text-input-unstable-v3.xml')],
+  ['cursor-shape-v1', files('protocols/cursor-shape-v1.xml')],
+]
+  _toolkit_h = custom_target(_toolkit_p[0] + '-client-header',
+    input:   _toolkit_p[1],
+    output:  _toolkit_p[0] + '-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  _toolkit_c = custom_target(_toolkit_p[0] + '-client-source',
+    input:   _toolkit_p[1],
+    output:  _toolkit_p[0] + '-client-protocol.c',
+    # public-code: programs calling the inline request wrappers resolve the interfaces from the library.
+    command: [wayland_scanner, 'public-code', '@INPUT@', '@OUTPUT@'],
+    depends: _toolkit_h,  # the .c includes the .h
+  )
+  _toolkit_protocol_sources += _toolkit_c
+  toolkit_protocol_headers += _toolkit_h
+endforeach
+
+_toolkit_inc = include_directories('.')  # toolkit/ and its build dir, where protocol headers are generated
+
+# `meson devenv -C build-debug` runs programs from the build tree against the source assets.
+toolkit_env = {'POLLEN_TOOLKIT_ASSETS_DIR': meson.current_source_dir() / 'assets'}
+meson.add_devenv(toolkit_env)
+
+# A split build still uses this checkout's private headers and protocol definitions.
+toolkit_install_dir = get_option('toolkit_libdir')
+if toolkit_install_dir != ''
+  toolkit_dep = declare_dependency(
+    link_args: [toolkit_install_dir / 'libpollen-toolkit.so'],
+    dependencies: _toolkit_dependencies,
+    include_directories: _toolkit_inc,
+    sources: toolkit_protocol_headers,
+  )
+  subdir_done()
+endif
+
+foreach _toolkit_header : ['stb/stb_image_resize2.h', 'stb/stb_image_write.h']
+  if not cc.has_header(_toolkit_header)
+    error('pollen-toolkit: ' + _toolkit_header + ' not found')
+  endif
+endforeach
+
 # Codec libraries appear only in .cpp files, so programs do not inherit them.
 _toolkit_private_dependencies = [
   wuffs_dep,
@@ -65,43 +117,6 @@ _toolkit_cpp_args = [
   '-DPOLLEN_TOOLKIT_INSTALL_PREFIX="' + get_option('prefix') + '"',
   '-DPOLLEN_TOOLKIT_INSTALL_DATADIR="' + get_option('datadir') + '"',
 ]
-
-# ── Wayland protocols bound by the toolkit ────────────────────────────────────
-_toolkit_wayland_scanner = find_program('wayland-scanner')
-_toolkit_protos_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
-
-_toolkit_protocol_sources = []
-toolkit_protocol_headers = []
-
-foreach _toolkit_p : [
-  ['xdg-output-unstable-v1',
-    _toolkit_protos_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
-  ['xdg-shell',
-    _toolkit_protos_dir / 'stable/xdg-shell/xdg-shell.xml'],
-  ['xdg-activation-v1',
-    _toolkit_protos_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
-  ['fractional-scale-v1',
-    _toolkit_protos_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
-  ['viewporter',
-    _toolkit_protos_dir / 'stable/viewporter/viewporter.xml'],
-  ['text-input-unstable-v3', files('protocols/text-input-unstable-v3.xml')],
-  ['cursor-shape-v1', files('protocols/cursor-shape-v1.xml')],
-]
-  _toolkit_h = custom_target(_toolkit_p[0] + '-client-header',
-    input:   _toolkit_p[1],
-    output:  _toolkit_p[0] + '-client-protocol.h',
-    command: [_toolkit_wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
-  )
-  _toolkit_c = custom_target(_toolkit_p[0] + '-client-source',
-    input:   _toolkit_p[1],
-    output:  _toolkit_p[0] + '-client-protocol.c',
-    # public-code: programs calling the inline request wrappers resolve the interfaces from the library.
-    command: [_toolkit_wayland_scanner, 'public-code', '@INPUT@', '@OUTPUT@'],
-    depends: _toolkit_h,  # the .c includes the .h
-  )
-  _toolkit_protocol_sources += _toolkit_c
-  toolkit_protocol_headers += _toolkit_h
-endforeach
 
 # ── Library ───────────────────────────────────────────────────────────────────
 _toolkit_sources = files(
@@ -226,15 +241,14 @@ if sanitize
   _toolkit_sources += files('core/lsan_suppressions.cpp')
 endif
 
-_toolkit_inc = include_directories('.')  # toolkit/ and its build dir, where protocol headers are generated
-
+toolkit_install_dir = get_option('prefix') / get_option('libdir') / 'pollen'
 toolkit_lib = shared_library('pollen-toolkit',
   sources: _toolkit_sources + _toolkit_protocol_sources + toolkit_protocol_headers,
   dependencies: _toolkit_dependencies + _toolkit_private_dependencies,
   include_directories: _toolkit_inc,
   cpp_args: pollen_cpp_args + _toolkit_cpp_args,
   install: true,
-  install_dir: get_option('libdir') / 'pollen',
+  install_dir: toolkit_install_dir,
   install_tag: 'pollen-toolkit',
 )
 
@@ -250,11 +264,6 @@ install_subdir('assets',
   install_tag: 'pollen-toolkit',
   strip_directory: true,
 )
-
-# `meson devenv -C build-debug` runs programs from the build tree against the source assets.
-_toolkit_devenv = environment()
-_toolkit_devenv.set('POLLEN_TOOLKIT_ASSETS_DIR', meson.current_source_dir() / 'assets')
-meson.add_devenv(_toolkit_devenv)
 
 if build_tests
   subdir('tests')

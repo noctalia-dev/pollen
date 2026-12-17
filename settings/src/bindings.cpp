@@ -1,23 +1,17 @@
 #include "bindings.h"
 
 #include "core/input/key_chord.h"
+#include "i18n/i18n.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cctype>
 #include <ranges>
-#include <sstream>
 
 namespace pollen {
   namespace {
 #include "bindings_data.inc"
 
-    std::string lower(std::string_view raw) {
-      std::string result(raw);
-      std::ranges::transform(result, result.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-      });
-      return result;
-    }
     const ActionInfo* findAction(std::string_view name) {
       const auto it = std::ranges::find(kActions, name, &ActionInfo::name);
       return it == kActions.end() ? nullptr : &*it;
@@ -53,10 +47,10 @@ namespace pollen {
   std::string actionName(std::string_view action) { return std::string(action.substr(0, action.find(' '))); }
   std::string actionLabel(std::string_view action) {
     if (action == "spawn noctalia msg panel-toggle launcher") {
-      return "Open launcher";
+      return i18n::tr("settings.bindings.launcher");
     }
     if (action == "spawn kitty") {
-      return "Open terminal";
+      return i18n::tr("settings.bindings.terminal");
     }
     if (action.starts_with("spawn noctalia msg volume-")) {
       return human(action.substr(19));
@@ -65,17 +59,18 @@ namespace pollen {
       return human(action.substr(19));
     }
     if (action.starts_with("spawn noctalia msg media ")) {
-      return "Media " + std::string(action.substr(25));
+      return i18n::tr("settings.bindings.media", "action", action.substr(25));
     }
     if (action.starts_with("workspace-switch --index ")) {
-      return "Switch to workspace " + std::string(action.substr(25));
+      return i18n::tr("settings.bindings.workspace", "index", action.substr(25));
     }
     if (action.starts_with("window-move-to-workspace --index ")) {
-      return "Move window to workspace "
-          + std::string(action.substr(std::string_view("window-move-to-workspace --index ").size()));
+      return i18n::tr(
+          "settings.bindings.move", "index", action.substr(std::string_view("window-move-to-workspace --index ").size())
+      );
     }
     if (action.starts_with("spawn ")) {
-      return "Launch " + std::string(action.substr(6));
+      return i18n::tr("settings.bindings.launch", "name", action.substr(6));
     }
     return human(actionName(action));
   }
@@ -90,20 +85,13 @@ namespace pollen {
     return info ? info->group : "System";
   }
   std::optional<std::string> canonicalTrigger(std::string_view trigger) {
-    auto raw = lower(trigger);
-    raw.erase(std::remove_if(raw.begin(), raw.end(), [](unsigned char c) { return std::isspace(c) != 0; }), raw.end());
-    if (raw.empty()) {
+    auto raw = StringUtils::toLower(trigger);
+    std::erase_if(raw, [](unsigned char c) { return std::isspace(c) != 0; });
+    const auto tokens = StringUtils::split(raw, '+');
+    if (std::ranges::any_of(tokens, &std::string_view::empty)) {
       return {};
     }
-    std::vector<std::string> tokens;
-    std::istringstream stream(raw);
-    for (std::string t; std::getline(stream, t, '+');) {
-      tokens.push_back(t);
-    }
-    if (tokens.empty() || std::ranges::any_of(tokens, [](const auto& t) { return t.empty(); }) || raw.back() == '+') {
-      return {};
-    }
-    auto modifier = [](std::string s) -> std::optional<std::string> {
+    auto modifier = [](std::string_view s) -> std::optional<std::string> {
       if (s == "mod" || s == "logo" || s == "win" || s == "super") {
         return "super";
       }
@@ -111,7 +99,7 @@ namespace pollen {
         return "ctrl";
       }
       if (s == "alt" || s == "shift") {
-        return s;
+        return std::string(s);
       }
       return {};
     };
@@ -130,11 +118,7 @@ namespace pollen {
       }
       mods.push_back(*m);
       std::ranges::sort(mods);
-      std::string result = "tap:";
-      for (auto& mod : mods) {
-        result += mod + "+";
-      }
-      return result;
+      return "tap:" + StringUtils::join(mods, "+") + "+";
     }
     if (last.starts_with("wheel") || last.starts_with("mouse")) {
       static const std::vector<std::string> special{"wheelup",     "wheeldown", "wheelleft",
@@ -144,57 +128,44 @@ namespace pollen {
         return {};
       }
       std::ranges::sort(mods);
-      std::string result;
-      for (auto& m : mods) {
-        result += m + "+";
-      }
-      return result + last;
+      return StringUtils::join(mods, "+") + "+" + std::string(last);
     }
-    std::string spec;
-    for (auto& m : mods) {
-      spec += m + "+";
-    }
-    spec += last;
-    auto chord = parseKeyChordSpec(spec, true);
+    mods.emplace_back(last);
+    auto chord = parseKeyChordSpec(StringUtils::join(mods, "+"), true);
     if (!chord) {
       return {};
     }
-    return lower(keyChordToString(*chord));
+    return StringUtils::toLower(keyChordToString(*chord));
   }
   bool bindingMatches(const Binding& b, std::string_view query) {
-    std::istringstream terms(lower(query));
-    const std::string searchable = lower(
+    const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
+    const std::string searchable = StringUtils::normalizeForSearch(
         bindingLabel(b) + " " + b.trigger + " " + b.action + " " + b.release + " " + b.context + " " + bindingGroup(b)
     );
-    for (std::string term; terms >> term;) {
-      if (!searchable.contains(term)) {
-        return false;
-      }
-    }
-    return true;
+    return std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); });
   }
   std::optional<std::string> BindingStore::validate(const Binding& b, std::optional<std::size_t> editing) const {
     const auto trigger = canonicalTrigger(b.trigger);
     if (!trigger) {
-      return "Enter a valid key, modifier tap, or modified mouse/wheel chord.";
+      return i18n::tr("settings.bindings.invalid-trigger");
     }
     if (b.action.empty() && b.release.empty()) {
-      return "Choose at least one press or release action.";
+      return i18n::tr("settings.bindings.missing-action");
     }
     if (!actionValid(b.action) || !actionValid(b.release)) {
-      return "Choose an existing action and include its required arguments.";
+      return i18n::tr("settings.bindings.invalid-action");
     }
     if (b.cooldownMs < 0 || b.cooldownMs > 3600000) {
-      return "Cooldown must be between 0 and 3600000 ms.";
+      return i18n::tr("settings.bindings.invalid-cooldown");
     }
     if (editing && *editing >= m_items.size()) {
-      return "The binding no longer exists.";
+      return i18n::tr("settings.bindings.missing-binding");
     }
     for (std::size_t i = 0; i < m_items.size(); ++i) {
       if ((!editing || i != *editing)
           && m_items[i].context == b.context
           && canonicalTrigger(m_items[i].trigger) == trigger) {
-        return "This trigger is already assigned to " + bindingLabel(m_items[i]) + ".";
+        return i18n::tr("settings.bindings.conflict", "name", bindingLabel(m_items[i]));
       }
     }
     return {};

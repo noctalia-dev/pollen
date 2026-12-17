@@ -27,16 +27,21 @@ namespace pollen {
   };
 
   struct Domain {
-    std::string id, title, icon, summary;
+    std::string id, icon;
+    std::string title() const;
+    std::string summary() const;
   };
 
   struct Page {
-    std::string id, domain, title, icon, summary;
+    std::string id, domain, icon;
     std::vector<std::string> related;
+    std::string title() const;
+    std::string summary() const;
   };
 
   struct Setting {
-    std::string id, page, group, title, description, keywords;
+    Setting(std::string key, std::string pageId, std::string groupId, Owner source, Control kind, Value value);
+    std::string id, page, group, keywords;
     Owner owner;
     Control control;
     Value initial;
@@ -44,10 +49,18 @@ namespace pollen {
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
     PathKind pathKind() const;
+    std::string title() const;
+    std::string description() const;
+
+  private:
+    std::string m_translationKey;
   };
 
+  std::string optionLabel(std::string_view value);
+  StringList optionLabels(const StringList& values);
+
   struct MockApplication {
-    std::string id, name, icon, description;
+    std::string id, name, icon, descriptionKey;
   };
   const std::vector<MockApplication>& applications();
   const MockApplication& application(std::string_view id);
@@ -55,8 +68,8 @@ namespace pollen {
   const std::vector<Domain>& domains();
   const std::vector<Page>& pages();
   const std::vector<Setting>& settings();
-  void addCompositorSettings(std::vector<Setting>& fields);
-  void addDesktopSettings(std::vector<Setting>& fields);
+  void addCompositorSettings(std::vector<Setting>& out);
+  void addDesktopSettings(std::vector<Setting>& out);
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();
   const Page& page(std::string_view id);
@@ -72,7 +85,7 @@ namespace pollen {
 
   // Sparse overrides keep unspecified fields at the page's declared defaults.
   struct Collection {
-    std::string item, labelKey;
+    std::string itemKey, labelKey;
     std::vector<Values> entries;
     std::size_t selected = 0;
 

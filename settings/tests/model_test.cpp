@@ -1,16 +1,37 @@
 #include "catalog.h"
+#include "core/application_identity.h"
+#include "core/files/resource_paths.h"
+#include "i18n/i18n.h"
+#include "render/text/glyph_registry.h"
 
 #include <algorithm>
 #include <cassert>
+#include <filesystem>
 #include <set>
 
 using namespace pollen;
 
 int main() {
+  setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
+  i18n::Service::instance().init("en");
+  assert(std::filesystem::is_regular_file(paths::assetPath("Pollen.json")));
+  assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
+  for (const auto& language : setting("shell.lang").choices) {
+    if (!language.empty()) {
+      assert(std::filesystem::is_regular_file(paths::assetPath("translations/" + language + ".json")));
+      assert(!i18n::Service::instance().lookup("settings.languages." + language).empty());
+    }
+  }
+  for (const auto* catalog : {&settings(), &widgetSettings(), &desktopWidgetSettings()}) {
+    for (const auto& field : *catalog) {
+      assert(!field.title().empty() && !field.title().starts_with("!!"));
+      assert(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
+    }
+  }
   std::set<std::string> ids;
   for (const auto& s : settings()) {
     assert(ids.insert(s.id).second);
-    assert(!page(s.page).title.empty());
+    assert(!page(s.page).title().empty());
     if (s.control == Control::Choice || s.control == Control::Application) {
       assert(!s.choices.empty());
     }
@@ -21,12 +42,18 @@ int main() {
     }
   }
   for (const auto& p : pages()) {
-    assert(!domain(p.domain).title.empty());
+    assert(!p.title().empty() && !p.title().starts_with("!!"));
+    assert(!p.summary().empty() && !p.summary().starts_with("!!"));
+    assert(GlyphRegistry::contains(p.icon));
+    assert(!domain(p.domain).title().empty());
     for (const auto& related : p.related) {
-      assert(!page(related).title.empty());
+      assert(!page(related).title().empty());
     }
   }
   for (const auto& category : domains()) {
+    assert(!category.title().empty() && !category.title().starts_with("!!"));
+    assert(!category.summary().empty() && !category.summary().starts_with("!!"));
+    assert(GlyphRegistry::contains(category.icon));
     assert(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
   assert(page("profile").domain == "personal");
@@ -54,6 +81,10 @@ int main() {
   assert(account.changedCount() == 0);
 
   Model m;
+  assert(std::get<std::string>(m.get("shell.lang")).empty());
+  assert(m.set(setting("shell.lang"), std::string("en")));
+  assert(m.resetPage("general"));
+  assert(std::get<std::string>(m.get("shell.lang")).empty());
   assert(std::get<std::string>(m.get("profile.portrait")) == "Initials");
   assert(std::get<std::string>(m.get("layout.mode")) == "Stacking");
   for (const auto& [id, defaults] : defaultCollections()) {
@@ -136,6 +167,9 @@ int main() {
   assert(m.changedCount() == 0);
   assert(m.bindings.items().size() == 73);
   assert(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
+  assert(!canonicalTrigger("Mod+"));
+  assert(!canonicalTrigger("Mod++A"));
+  assert(!canonicalTrigger("Ctrl+Control+A"));
   assert(!canonicalTrigger("WheelDown"));
   assert(canonicalTrigger("Mod+WheelDown"));
   assert(canonicalTrigger("Mod"));

@@ -2,24 +2,24 @@
 
 #include "core/files/resource_paths.h"
 #include "core/input/key_modifiers.h"
+#include "core/input/key_symbols.h"
 #include "decoration.h"
+#include "i18n/i18n.h"
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "preview.h"
-#include "render/core/texture_manager.h"
 #include "render/render_context.h"
 #include "shortcut_inhibit.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
+#include "ui/scroll_into_view.h"
 #include "ui_parts.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include <algorithm>
-#include <cairo.h>
 #include <chrono>
-#include <cstring>
 #include <utility>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -40,50 +40,9 @@ namespace pollen {
       auto b = button(title, glyph, std::move(callback), ButtonVariant::Ghost, 40);
       b->setContentAlign(ButtonContentAlign::Start);
       b->setPadding(7, 11);
-      b->setStyleRadius(7);
       b->setGlyphSize(18);
-      auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-      colors.selected = Button::ButtonStateColors{
-          colorSpecFromRole(ColorRole::PrimaryContainer), clearColorSpec(), colorSpecFromRole(ColorRole::Primary)
-      };
-      colors.hover = {
-          colorSpecFromRole(ColorRole::SurfaceContainer), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)
-      };
-      b->setCustomPalette(colors);
       b->setSelected(active);
       return b;
-    }
-
-    std::unique_ptr<Image> logo(Renderer& renderer) {
-      const auto path = paths::assetPath(isResolvedLightTheme() ? "logo-light.png" : "logo-dark.png");
-      auto source = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
-          cairo_image_surface_create_from_png(path.c_str()), cairo_surface_destroy
-      );
-      if (cairo_surface_status(source.get()) != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error("Cannot load Pollen logo");
-      }
-      const int w = cairo_image_surface_get_width(source.get()), h = cairo_image_surface_get_height(source.get());
-      const auto* data = cairo_image_surface_get_data(source.get());
-      const int stride = cairo_image_surface_get_stride(source.get());
-      std::vector<std::uint8_t> rgba(static_cast<std::size_t>(w * h * 4));
-      for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-          std::uint32_t argb = 0;
-          std::memcpy(&argb, data + y * stride + x * 4, 4);
-          const auto alpha = (argb >> 24) & 255U;
-          auto* out = rgba.data() + static_cast<std::size_t>((y * w + x) * 4);
-          for (int channel = 0; channel < 3; ++channel) {
-            const auto value = (argb >> (16 - channel * 8)) & 255U;
-            out[channel] = static_cast<std::uint8_t>(alpha ? std::min(255U, (value * 255U + alpha / 2) / alpha) : 0);
-          }
-          out[3] = static_cast<std::uint8_t>(alpha);
-        }
-      }
-      auto image = std::make_unique<Image>();
-      image->setSize(34, 34);
-      image->setFit(ImageFit::Contain);
-      image->setSourceRaw(renderer, rgba.data(), rgba.size(), w, h, w * 4, PixmapFormat::RGBA);
-      return image;
     }
 
   } // namespace
@@ -154,13 +113,10 @@ namespace pollen {
       if (m_recordingSession && !recordingChord()) {
         stopShortcutRecording();
       }
-      if (m_scroll && focused && InputDispatcher::keyboardModality()) {
-        for (auto* n = static_cast<Node*>(focused); n; n = n->parent()) {
-          if (n == m_scroll->content()) {
-            m_scroll->requestScrollIntoView(focused);
-            m_surface.requestLayout();
-            break;
-          }
+      if (focused && InputDispatcher::keyboardModality()) {
+        if (auto* scroll = findEnclosingScrollView(focused)) {
+          scroll->requestScrollIntoView(focused);
+          m_surface.requestLayout();
         }
       }
     });
@@ -214,7 +170,7 @@ namespace pollen {
              .height = height,
              .minWidth = 800,
              .minHeight = 530,
-             .title = "Settings",
+             .title = i18n::tr("settings.window.title"),
              .appId = "dev.noctalia.Pollen.Settings"}
         )) {
       return false;
@@ -262,8 +218,7 @@ namespace pollen {
   }
 
   void SettingsWindow::syncShortcutRecording() {
-    // The mirrored UI library marks its recorder as capturing all keys only
-    // while it is listening. Never inhibit shortcuts for ordinary text fields.
+    // Only the active chord recorder captures all keys. Leave text fields uninhibited.
     if (m_finishingChord
         || !recordingChord()
         || m_recordingSession
@@ -274,7 +229,7 @@ namespace pollen {
     m_shortcutsInhibitor =
         m_wayland.extension<ShortcutInhibitManager>().inhibit(m_surface.wlSurface(), m_wayland.seat());
     if (!m_shortcutsInhibitor) {
-      feedback("Reserved shortcuts may need to be entered manually on this compositor.");
+      feedback(i18n::tr("settings.bindings.reserved"));
       return;
     }
     static const zwp_keyboard_shortcuts_inhibitor_v1_listener listener{
@@ -323,7 +278,7 @@ namespace pollen {
   void SettingsWindow::shortcutInhibitionUnavailable() {
     if (recordingChord()) {
       m_dispatcher.setFocus(nullptr);
-      feedback("Compositor shortcut capture is unavailable. Enter reserved shortcuts manually.");
+      feedback(i18n::tr("settings.bindings.capture-unavailable"));
     }
     stopShortcutRecording();
   }
@@ -344,11 +299,11 @@ namespace pollen {
       return;
     }
     if ((!m_pickerTarget.empty() || m_files) && e.pressed) {
-      if (e.sym == XKB_KEY_Escape) {
+      if (KeySymbol::isEscape(e.sym)) {
         closePicker();
         return;
       }
-      if (e.sym == XKB_KEY_Tab || e.sym == XKB_KEY_ISO_Left_Tab) {
+      if (KeySymbol::isTab(e.sym)) {
         if (m_pickerOverlay) {
           m_dispatcher.cycleTabFocusInSubtree(m_pickerOverlay, (e.modifiers & KeyMod::Shift) != 0);
         }
@@ -359,7 +314,7 @@ namespace pollen {
         m_pickerSearch->selectAll();
         return;
       }
-      if (m_files && (e.modifiers & KeyMod::Alt) && e.sym == XKB_KEY_Up) {
+      if (m_files && (e.modifiers & KeyMod::Alt) && KeySymbol::isUp(e.sym)) {
         browseTo(m_files->directory.parent_path());
         return;
       }
@@ -385,31 +340,31 @@ namespace pollen {
         }
         return;
       }
-      if ((e.modifiers & KeyMod::Alt) && e.sym == XKB_KEY_Left) {
+      if ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)) {
         back();
         return;
       }
-      if ((e.modifiers & KeyMod::Alt) && e.sym == XKB_KEY_Right) {
+      if ((e.modifiers & KeyMod::Alt) && KeySymbol::isRight(e.sym)) {
         forward();
         return;
       }
-      if (e.sym == XKB_KEY_Escape && !m_query.empty()) {
+      if (KeySymbol::isEscape(e.sym) && !m_query.empty()) {
         clearSearch();
         return;
       }
-      if (e.sym == XKB_KEY_Escape && !m_appPicker.empty()) {
+      if (KeySymbol::isEscape(e.sym) && !m_appPicker.empty()) {
         cancelAppPicker();
         return;
       }
-      if (e.sym == XKB_KEY_Escape && m_editBinding) {
+      if (KeySymbol::isEscape(e.sym) && m_editBinding) {
         cancelBinding();
         return;
       }
-      if (e.sym == XKB_KEY_Escape && !m_widgetEditor.empty()) {
+      if (KeySymbol::isEscape(e.sym) && !m_widgetEditor.empty()) {
         closeWidgetEditor();
         return;
       }
-      if (e.sym == XKB_KEY_Tab || e.sym == XKB_KEY_ISO_Left_Tab) {
+      if (KeySymbol::isTab(e.sym)) {
         m_dispatcher.cycleTabFocus((e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab);
         return;
       }
@@ -491,7 +446,7 @@ namespace pollen {
     m_surface.requestLayout();
   }
   void SettingsWindow::feedback(std::string msg) {
-    if (!msg.starts_with("Preview updated") && msg != "Rule edited.") {
+    if (!msg.empty()) {
       m_message = std::move(msg);
       m_toastTimer.start(std::chrono::milliseconds(3200), [this] {
         m_message.clear();
@@ -609,23 +564,25 @@ namespace pollen {
     m_pickerDirty = !m_pickerTarget.empty() || m_files.has_value();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const float rail = w < 900 ? 192 : kRail;
-    m_root = box(palette.surface, w, h);
+    m_root = box(ColorRole::Surface, w, h);
     m_widgetDrag.setOverlayRoot(m_root.get());
     m_root->setAnimationManager(&m_animations);
     m_root->setPopupContext(&m_dropdown);
     m_dropdown.setParent(
         m_surface.xdgSurface(), m_surface.wlSurface(), m_wayland.outputForSurface(m_surface.wlSurface())
     );
-    auto header = box(palette.surface, w, kHeader);
-    place(*header, logo(m_surface.renderTarget().renderer()), 18, 16);
-    place(*header, text("Settings", 21, ColorRole::OnSurface, FontWeight::SemiBold), 60, 19);
+    auto header = box(ColorRole::Surface, w, kHeader);
+    auto logo = ui::image({.width = 34, .height = 34});
+    logo->setSourceFile(m_surface.renderTarget().renderer(), paths::assetPath("pollen-mark.svg").string());
+    place(*header, std::move(logo), 18, 16);
+    place(*header, text(i18n::tr("settings.window.title"), 21, ColorRole::OnSurface, FontWeight::SemiBold), 60, 19);
     auto arrows = row(4);
     auto prev = button("", "chevron-left", [this] { back(); });
     m_backButton = prev.get();
     auto next = button("", "chevron-right", [this] { forward(); });
     next->setEnabled(m_historyIndex + 1 < m_history.size());
-    prev->setTooltip("Go back (Alt+Left)");
-    next->setTooltip("Go forward (Alt+Right)");
+    prev->setTooltip(i18n::tr("settings.window.back"));
+    next->setTooltip(i18n::tr("settings.window.forward"));
     prev->setSize(36, 38);
     next->setSize(36, 38);
     arrows->addChild(std::move(prev));
@@ -635,12 +592,12 @@ namespace pollen {
     const float searchX = rail + 104;
     const float modeX = w - (m_serverDecorated ? 54 : 165);
     const float searchW = std::min(460.F, modeX - searchX - 18);
-    auto searchFrame = box(palette.surfaceContainerLow, searchW, 40, 8);
-    searchFrame->setBorder(withAlpha(palette.outlineVariant, .4F), 1);
+    auto searchFrame = box(ColorRole::SurfaceContainerLow, searchW, 40, 8);
+    searchFrame->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
     place(*searchFrame, icon("search", 17, ColorRole::OnSurfaceVariant), 12, 12);
     auto input = std::make_unique<Input>();
     input->setValue(m_query);
-    input->setPlaceholder("Search settings");
+    input->setPlaceholder(i18n::tr("settings.window.search-placeholder"));
     input->setFrameVisible(false);
     input->setClearButtonEnabled(true);
     input->setFontSize(14);
@@ -660,8 +617,8 @@ namespace pollen {
     m_search = place(*searchFrame, std::move(input), 35, 1);
     Box* shortcut = nullptr;
     if (searchW >= 315) {
-      auto hint = box(clearColor(), 51, 22, 5);
-      hint->setBorder(withAlpha(palette.outlineVariant, .48F), 1);
+      auto hint = ui::box({.styleRadius = 5, .width = 51, .height = 22});
+      hint->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
       place(*hint, text("Ctrl + F", 11, ColorRole::OnSurfaceVariant), 6, 4);
       hint->setHitTestVisible(false);
       hint->setVisible(m_query.empty());
@@ -680,16 +637,16 @@ namespace pollen {
         [this, light] { change(setting("theme.mode"), std::string(light ? "Dark" : "Light")); }, ButtonVariant::Outline,
         36
     );
-    mode->setTooltip(light ? "Use dark mode" : "Use light mode");
+    mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
     place(*header, std::move(mode), modeX, 15);
 
     if (!m_serverDecorated) {
       auto minimize = button("", "minus", [this] { m_surface.minimize(); });
       auto maximize = button("", "square", [this] { m_surface.toggleMaximized(); });
       auto close = button("", "x", [this] { m_surface.close(); });
-      minimize->setTooltip("Minimize");
-      maximize->setTooltip("Maximize / restore");
-      close->setTooltip("Close");
+      minimize->setTooltip(i18n::tr("settings.window.minimize"));
+      maximize->setTooltip(i18n::tr("settings.window.maximize"));
+      close->setTooltip(i18n::tr("common.close"));
       for (auto* b : {minimize.get(), maximize.get(), close.get()}) {
         b->setControlHeight(32);
         b->setSize(32, 32);
@@ -710,14 +667,15 @@ namespace pollen {
     place(*m_root, std::move(header), 0, 0);
     place(*m_root, dividerLine(w), 0, kHeader);
 
-    auto railBox = box(palette.surface, rail, h - kHeader - 1);
+    auto railBox = box(ColorRole::Surface, rail, h - kHeader - 1);
     addAccount(*railBox, rail);
     auto nav = column(4);
     nav->setSize(rail - 24, 0);
     for (const auto& d : domains()) {
-      auto b = navButton(d.title, d.icon, d.id == m_location.domain && m_location.page != "profile", [this, id = d.id] {
-        navigate({id, {}});
-      });
+      auto b =
+          navButton(d.title(), d.icon, d.id == m_location.domain && m_location.page != "profile", [this, id = d.id] {
+            navigate({id, {}});
+          });
       if (rail < 200) {
         b->setFontSize(13);
       }
@@ -730,7 +688,7 @@ namespace pollen {
 
     m_bodyWidth = w - rail - 1;
     m_bodyHeight = h - kHeader - 1;
-    m_body = place(*m_root, box(palette.surface, m_bodyWidth, m_bodyHeight), rail + 1, kHeader + 1);
+    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth, m_bodyHeight), rail + 1, kHeader + 1);
 
     m_surface.setSceneRoot(m_root.get());
     m_dispatcher.setSceneRoot(m_root.get());
@@ -760,23 +718,25 @@ namespace pollen {
       crumb->setSize(m_bodyWidth - 2 * kBodyPad, 0);
       if (!m_query.empty()) {
         crumb->addChild(icon("search", 16, ColorRole::OnSurfaceVariant));
-        crumb->addChild(text("Search", 13, ColorRole::OnSurfaceVariant));
-        spacer(*crumb);
-        crumb->addChild(button("Clear search", "x", [this] { clearSearch(); }, ButtonVariant::Ghost, 30));
+        crumb->addChild(text(i18n::tr("settings.window.search"), 13, ColorRole::OnSurfaceVariant));
+        crumb->addChild(ui::spacer());
+        crumb->addChild(
+            button(i18n::tr("settings.window.clear-search"), "x", [this] { clearSearch(); }, ButtonVariant::Ghost, 30)
+        );
       } else {
         const auto& category = domain(m_location.domain);
         crumb->addChild(button(
-            category.title, category.icon, [this] { navigate({m_location.domain, {}}); }, ButtonVariant::Ghost, 30
+            category.title(), category.icon, [this] { navigate({m_location.domain, {}}); }, ButtonVariant::Ghost, 30
         ));
         crumb->addChild(icon("chevron-right", 14, ColorRole::OnSurfaceVariant));
         if (!m_appPicker.empty()) {
           crumb->addChild(
-              button("Default apps & files", "folder", [this] { cancelAppPicker(); }, ButtonVariant::Ghost, 30)
+              button(page("apps").title(), page("apps").icon, [this] { cancelAppPicker(); }, ButtonVariant::Ghost, 30)
           );
           crumb->addChild(icon("chevron-right", 14, ColorRole::OnSurfaceVariant));
-          crumb->addChild(text("Choose app", 13, ColorRole::OnSurfaceVariant));
+          crumb->addChild(text(i18n::tr("settings.window.choose-app"), 13, ColorRole::OnSurfaceVariant));
         } else {
-          crumb->addChild(text(page(m_location.page).title, 13, ColorRole::Primary));
+          crumb->addChild(text(page(m_location.page).title(), 13, ColorRole::Primary));
         }
       }
       place(*m_body, std::move(crumb), kBodyPad, 9);
@@ -836,8 +796,8 @@ namespace pollen {
     }
     if (!m_message.empty()) {
       const float w = std::min(450.F, m_bodyWidth - 40);
-      auto toast = box(palette.surfaceContainerHigh, w, 72, 12);
-      toast->setBorder(withAlpha(palette.outlineVariant, .6F), 1);
+      auto toast = box(ColorRole::SurfaceContainerHigh, w, 72, 12);
+      toast->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
       toast->setHitTestVisible(false);
       place(*toast, icon("info-circle", 20), 14, 14);
       auto label = text(m_message, 13, ColorRole::OnSurface, FontWeight::Medium, 0);

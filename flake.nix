@@ -1,0 +1,29 @@
+{
+  description = "Pollen";
+  inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
+  outputs =
+    { self, nixpkgs }:
+    let
+      eachSystem =
+        f:
+        nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+          system: f nixpkgs.legacyPackages.${system}
+        );
+    in
+    {
+      packages = eachSystem (pkgs: rec {
+        pollen-toolkit = pkgs.callPackage ./packaging/nix/pollen-toolkit.nix { };
+        pollen-settings = pkgs.callPackage ./packaging/nix/pollen-settings.nix { inherit pollen-toolkit; };
+        default = pollen-settings;
+      });
+
+      devShells = eachSystem (
+        pkgs:
+        import ./packaging/nix/devshell.nix {
+          inherit pkgs;
+          packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        }
+      );
+      formatter = eachSystem (pkgs: pkgs.nixfmt);
+    };
+}

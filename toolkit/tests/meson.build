@@ -1,7 +1,4 @@
 # Unit tests of the toolkit. Executables build only for `meson test`.
-_toolkit_test_env = environment()
-_toolkit_test_env.set('POLLEN_TOOLKIT_ASSETS_DIR', meson.current_source_dir() / '..' / 'assets')
-
 _toolkit_test_dep = declare_dependency(
   dependencies: toolkit_dep,
   link_whole: static_library('toolkit_test_identity', 'test_identity.cpp',
@@ -23,7 +20,7 @@ foreach _toolkit_test : [
       override_options: ['b_ndebug=false'],
       build_by_default: false,
     ),
-    env: _toolkit_test_env,
+    env: toolkit_env,
   )
 endforeach
 
@@ -31,7 +28,7 @@ endforeach
 _toolkit_text_input_server_h = custom_target('text-input-test-server-header',
   input: '../protocols/text-input-unstable-v3.xml',
   output: 'text-input-test-server-protocol.h',
-  command: [_toolkit_wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 test('text_input_service',
   executable('text_input_service_test', 'text_input_service_test.cpp', _toolkit_text_input_server_h,
@@ -39,5 +36,5 @@ test('text_input_service',
     override_options: ['b_ndebug=false'],
     build_by_default: false,
   ),
-  env: _toolkit_test_env,
+  env: toolkit_env,
 )

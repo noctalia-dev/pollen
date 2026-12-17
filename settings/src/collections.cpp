@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "i18n/i18n.h"
 
 #include <algorithm>
 
@@ -6,7 +7,7 @@ namespace pollen {
   const Collections& defaultCollections() {
     static const Collections defaults{
         {"rules",
-         {"Rule",
+         {"settings.collections.rule",
           "window_rule[].match.app_id",
           {{{"window_rule[].match.title", std::string("Picture-in-Picture")},
             {"window_rule[].default_floating", std::string("Yes")},
@@ -16,14 +17,17 @@ namespace pollen {
            {{"window_rule[].match.app_id", std::string("dev.noctalia.Luciole")},
             {"window_rule[].default_workspace", std::string("Files")}}}}},
         {"layers",
-         {"Layer rule", "layer_rule[].match.namespace", {{{"layer_rule[].match.namespace", std::string("panel")}}}}},
+         {"settings.collections.layer",
+          "layer_rule[].match.namespace",
+          {{{"layer_rule[].match.namespace", std::string("panel")}}}}},
         {"workspace-rules",
-         {"Workspace",
+         {"settings.collections.workspace",
           "workspace[].name",
           {{{"workspace[].name", std::string("Code")}}, {{"workspace[].name", std::string("Media")}}}}},
-        {"scratchpads", {"Scratchpad", "scratchpad[].name", {{{"scratchpad[].name", std::string("Notes")}}}}},
+        {"scratchpads",
+         {"settings.collections.scratchpad", "scratchpad[].name", {{{"scratchpad[].name", std::string("Notes")}}}}},
         {"devices",
-         {"Device",
+         {"settings.collections.device",
           "input.device[].name",
           {{{"input.device[].name", std::string("USB mouse")}},
            {{"input.device[].name", std::string("Built-in touchpad")}}}}},
@@ -40,7 +44,7 @@ namespace pollen {
     if (value != fields.end()) {
       return std::get<std::string>(value->second);
     }
-    return item + " " + std::to_string(index + 1);
+    return i18n::tr(itemKey) + " " + std::to_string(index + 1);
   }
 
   void Collection::add() {
@@ -64,8 +68,9 @@ namespace pollen {
     if (next < 0 || static_cast<std::size_t>(next) >= entries.size()) {
       return false;
     }
-    std::swap(entries[selected], entries[next]);
-    selected = static_cast<std::size_t>(next);
+    const auto target = static_cast<std::size_t>(next);
+    std::swap(entries[selected], entries[target]);
+    selected = target;
     return true;
   }
 } // namespace pollen

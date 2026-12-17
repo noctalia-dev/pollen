@@ -4,9 +4,14 @@ Read [SCOPE.md](SCOPE.md) for what Pollen takes on and [ARCHITECTURE.md](ARCHITE
 
 ## Build
 
-One Meson project builds the whole repository. Each component is a directory added to the root `meson.build`. A program gets a feature option in `meson.options`, and building one program alone means disabling the others; the toolkit always builds. Distribution packages build from the same source with `-Dtests=disabled`. Every installed file is tagged with the package that ships it, so a split package installs its part of one build with `meson install --tags <package>`.
+One Meson project builds the whole repository. Each component is a directory added to the root `meson.build`. Each program gets a feature option in `meson.options`. To build one program, use `-Dauto_features=disabled` and enable that program. The toolkit builds when an enabled program needs it or when explicitly requested with `-Dtoolkit=true`. Distribution packages build from the same source with `-Dtests=disabled`. Every installed file is tagged with the package that ships it, so a split package installs its part of one build with `meson install --tags <package>`.
 
 `just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory.
+
+On Nix, `nix develop` provides the full development shell. Use
+`nix develop .#pollen-toolkit` or `nix develop .#pollen-settings` to work on
+one component and its dependencies. The same `just` commands use separate
+build directories such as `build-settings-debug/` in these shells.
 
 ## Website
 

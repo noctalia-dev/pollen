@@ -28,3 +28,7 @@ __pycache__/
 # Meson
 /build-*/
 /compile_commands.json
+
+# Nix
+/result
+/result-*

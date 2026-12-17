@@ -66,9 +66,10 @@ namespace pollen {
     void beginAppPicker(const Setting& setting);
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
-    void feedback(std::string msg);
+    void feedback(std::string msg = {});
     void change(const Setting& s, Value value);
     void synchronizeTheme();
+    void synchronizeLanguage();
     void previewDisplays();
     void keepDisplays();
     void revertDisplays();
@@ -77,7 +78,7 @@ namespace pollen {
     void results(Flex& content);
     void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
     void addPageCard(Flex& parent, const Page& page);
-    void addSection(Flex& content, const std::vector<const Setting*>& definitions, std::string_view title);
+    void addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group);
     std::unique_ptr<Node> settingRow(const Setting& s);
     std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
@@ -90,11 +91,11 @@ namespace pollen {
     void closePicker();
     void buildPicker();
     void addWidgetPicker(Box& dialog);
-    void openFilePicker(const Setting& setting);
+    void openFilePicker(const Setting& field);
     void addFilePicker(Box& dialog);
     void browseTo(std::filesystem::path path);
-    void applyPath(const Setting& setting, const std::string& path);
-    std::unique_ptr<Node> pathControl(const Setting& setting, float width, bool active);
+    void applyPath(const Setting& field, const std::string& path);
+    std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
     void refreshWidgetPickerResults();
     void selectWidgetType(std::string type);
     void widgetEditor(Flex& content);

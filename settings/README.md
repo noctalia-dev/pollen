@@ -6,44 +6,38 @@ running desktop alone.
 
 ## Run
 
-From the repository root on NixOS, configure the debug build once.
+Run these commands from the repository root on NixOS.
 
 ```sh
-cd settings
 nix develop
-just configure
 just run
 ```
 
-For later runs, use `just run` inside the development shell. After an
-update to the dependencies, re-enter `nix develop` and run
-`meson setup --reconfigure build-debug` before rebuilding.
+The first run configures the Meson debug build. `just run` builds Settings
+and its [shared toolkit](../toolkit/) and starts the app with the source
+assets. Run `just configure` again after changing build dependencies.
 
 Use `just run --page panels` or `just run --page shortcuts` to open a page
-directly. Run `./build-debug/pollen-settings --help` for the list of pages.
+directly. `just run --help` lists the page IDs. For an optimized build,
+use `just mode=release run`.
 
-To try an optimized build inside the development shell, run
+See [Nix packaging](../packaging/nix/README.md) to build the packages or
+install Settings on NixOS.
 
-```sh
-meson setup build-release --buildtype=release
-meson compile -C build-release
-./build-release/pollen-settings
-```
+Outside Nix, follow the [repository build instructions](../CONTRIBUTING.md#build).
+The [toolkit build](../toolkit/meson.build) lists the UI and image codec
+dependencies. Settings is enabled by default. Use `-Dauto_features=disabled -Dtoolkit=true`
+for a toolkit-only build.
 
-Build the installable package with `nix build path:.` or run it with
-`nix run path:.` from `settings/`. Outside Nix, see [the library build
-contract](lib/meson.build) for the UI dependencies and the image codecs,
-including librsvg, WebP and JPEG XL.
-
-| Command          | Purpose                                            |
-| ---------------- | -------------------------------------------------- |
-| `just configure` | Configure the Meson debug build                    |
-| `just build`     | Compile the application                            |
-| `just run`       | Build and open Settings inside a Wayland session   |
-| `just test`      | Run in-memory model tests                          |
-| `just banners`   | Regenerate the six category SVGs with Node.js      |
-| `just format`    | Format application source (not the library mirror) |
-| `just lint`      | Run clang-tidy on application source               |
+| Command          | Purpose                                       |
+| ---------------- | --------------------------------------------- |
+| `just configure` | Configure the Meson debug build               |
+| `just build`     | Compile all enabled components                |
+| `just run`       | Build and open Settings in a Wayland session  |
+| `just test`      | Run the toolkit and Settings tests            |
+| `just banners`   | Regenerate the six category SVGs with Node.js |
+| `just format`    | Format the project C++ sources                |
+| `just lint`      | Run clang-tidy on the project C++ sources     |
 
 ## Explore the prototype
 

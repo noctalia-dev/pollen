@@ -1,4 +1,5 @@
 #include "core/input/key_chord.h"
+#include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "settings_window.h"
 #include "ui/controls/input.h"
@@ -32,7 +33,7 @@ namespace pollen {
     }
   } // namespace
   void
-  SettingsWindow::addSection(Flex& content, const std::vector<const Setting*>& definitions, std::string_view title) {
+  SettingsWindow::addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group) {
     std::vector<const Setting*> visible;
     for (const auto* s : definitions) {
       if ((s->page == "panels" || s->page == "dock" || (s->page == "workspaces" && s->id.starts_with("output.")))
@@ -46,14 +47,16 @@ namespace pollen {
       return;
     }
     auto section = column(9);
-    if (!title.empty()) {
-      section->addChild(text(title, 16, ColorRole::OnSurface, FontWeight::SemiBold));
+    if (!group.empty()) {
+      section->addChild(
+          text(i18n::tr("settings.navigation.groups." + group), 16, ColorRole::OnSurface, FontWeight::SemiBold)
+      );
     }
     auto rows = card(5, 0);
     for (const auto* s : visible) {
       rows->addChild(settingRow(*s));
       if (s != visible.back()) {
-        divider(*rows);
+        rows->addChild(dividerLine(1));
       }
     }
     section->addChild(std::move(rows));
@@ -63,11 +66,11 @@ namespace pollen {
     if (s.control == Control::List) {
       auto block = column(10);
       block->setPadding(12);
-      block->addChild(copyBlock(s.title, s.description, 14));
+      block->addChild(copyBlock(s.title(), s.description(), 14));
       if (controlEnabled(s)) {
         addListEditor(*block, s);
       } else {
-        block->addChild(text("Not used in the current setup", 13, ColorRole::OnSurfaceVariant));
+        block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
       }
       if (m_highlight == s.id) {
         m_highlightNode = block.get();
@@ -77,17 +80,20 @@ namespace pollen {
     auto line = m_contentWidth < 650 ? column(10) : row(16);
     line->setPadding(12, 12);
     line->setMinHeight(64);
-    auto copy = copyBlock(s.title, s.description, 14);
+    auto copy = copyBlock(s.title(), s.description(), 14);
     if (m_contentWidth < 650) {
       copy->setFlexGrow(0);
     }
     if ((s.page == "panels" || s.page == "dock") && !m_model.monitorScope(s.page == "dock").empty()) {
       auto status = row(6);
       status->addChild(icon(m_model.inherited(s) ? "link" : "edit", 13, ColorRole::OnSurfaceVariant));
-      status->addChild(text(m_model.inherited(s) ? "Inherited" : "Overridden", 12, ColorRole::OnSurfaceVariant));
+      status->addChild(text(
+          m_model.inherited(s) ? i18n::tr("settings.controls.inherited") : i18n::tr("settings.controls.overridden"), 12,
+          ColorRole::OnSurfaceVariant
+      ));
       if (!m_model.inherited(s)) {
         status->addChild(button(
-            "Inherit", "refresh",
+            i18n::tr("settings.controls.inherit"), "refresh",
             [this, &s] {
               m_model.resetInherited(s);
               requestBody(true);
@@ -99,8 +105,8 @@ namespace pollen {
     }
     line->addChild(std::move(copy));
     if (m_highlight == s.id) {
-      line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer, .7F));
-      line->setBorder(colorSpecFromRole(ColorRole::Primary, .75F), 1);
+      line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
+      line->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
       line->setRadius(9);
       m_highlightNode = line.get();
     }
@@ -112,11 +118,11 @@ namespace pollen {
       controls->setJustify(FlexJustify::End);
       if (desktop || lock) {
         controls->addChild(button(
-            "Edit widgets", "external-link",
+            i18n::tr("settings.controls.edit-widgets"), "external-link",
             [this, desktop] {
               feedback(
-                  desktop ? "The desktop widget editor isn’t available in this preview."
-                          : "The lock screen widget editor isn’t available in this preview."
+                  desktop ? i18n::tr("settings.controls.desktop-widgets-unavailable")
+                          : i18n::tr("settings.controls.lock-widgets-unavailable")
               );
             },
             ButtonVariant::Outline
@@ -231,10 +237,10 @@ namespace pollen {
       t->setOnChange([this, &s, ptr](bool v) {
         if (!m_model.set(s, v)) {
           ptr->setCheckedImmediate(std::get<bool>(m_model.get(s)));
-          feedback("Keep at least one display enabled.");
+          feedback(i18n::tr("settings.displays.keep-one"));
           return;
         }
-        feedback("Preview updated · " + s.title);
+        feedback();
         if (s.page == "profile") {
           m_chromeDirty = true;
         }
@@ -270,7 +276,18 @@ namespace pollen {
       const auto it = std::ranges::find(s.choices, std::get<std::string>(value));
       const auto index = static_cast<std::size_t>(std::distance(s.choices.begin(), it));
       auto c = std::make_unique<Select>();
-      c->setOptions(s.choices);
+      if (s.id == "shell.lang") {
+        StringList labels;
+        labels.reserve(s.choices.size());
+        for (const auto& lang : s.choices) {
+          labels.push_back(
+              lang.empty() ? i18n::tr("settings.options.system-language") : i18n::tr("settings.languages." + lang)
+          );
+        }
+        c->setOptions(labels);
+      } else {
+        c->setOptions(s.id == "theme.builtin" ? s.choices : optionLabels(s.choices));
+      }
       c->setSelectedIndexSilently(index);
       c->setEnabled(active);
       c->setSize(width, 38);
@@ -290,7 +307,7 @@ namespace pollen {
       stepper->setOnValueChanged([this, &s](int n) {
         m_model.set(s, n);
         m_previewDirty = true;
-        feedback("Preview updated · " + s.title);
+        feedback();
       });
       stepper->setOnValueCommitted([this, &s](int) {
         if (s.page == "panels" || s.page == "dock" || s.page == "displays") {
@@ -313,7 +330,7 @@ namespace pollen {
       stepper->setOnValueChanged([this, &s, percent](int v) {
         m_model.set(s, std::to_string(v) + (percent ? "%" : "px"));
         m_previewDirty = true;
-        feedback("Preview updated · " + s.title);
+        feedback();
       });
       stepper->setOnValueCommitted([this](int) { requestBody(true); });
       controls->addChild(std::move(stepper));
@@ -334,7 +351,7 @@ namespace pollen {
       auto controls = row(7);
       const auto n = std::get<std::optional<int>>(value);
       auto mode = std::make_unique<Select>();
-      mode->setOptions({"Automatic", "Custom"});
+      mode->setOptions({i18n::tr("settings.controls.automatic"), i18n::tr("settings.controls.custom")});
       mode->setSelectedIndexSilently(n ? 1 : 0);
       mode->setSize(132, 38);
       mode->setEnabled(active);
@@ -356,7 +373,7 @@ namespace pollen {
         stepper->setOnValueChanged([this, &s](int v) {
           m_model.set(s, std::optional<int>{v});
           m_previewDirty = true;
-          feedback("Preview updated · " + s.title);
+          feedback();
         });
         controls->addChild(std::move(stepper));
       }
@@ -381,7 +398,7 @@ namespace pollen {
         const auto n = static_cast<int>(std::lround(v));
         if (m_model.set(s, n)) {
           label->setText(valueLabel(s, n));
-          feedback("Preview updated · " + s.title);
+          feedback();
           m_previewDirty = true;
           m_surface.requestLayout();
         }
@@ -394,29 +411,20 @@ namespace pollen {
       const auto& current = std::get<std::string>(value);
       auto controls = column(7);
       controls->setSize(width, 0);
-      std::vector<std::string> labels{"Default / inherit"}, tokens{""};
+      std::vector<std::string> labels{i18n::tr("settings.controls.default-color")}, tokens{""};
       std::vector<ColorSpec> indicators{clearColorSpec()};
       for (const auto& role : kColorRoleTokens) {
-        std::string name(role.token);
-        std::ranges::replace(name, '_', ' ');
-        if (!name.empty()) {
-          name.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
-        }
-        labels.push_back(name);
+        labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(role.token)));
         tokens.emplace_back(role.token);
         indicators.push_back(colorSpecFromRole(role.role));
       }
       const bool custom = current.starts_with('#');
-      labels.push_back(custom ? current : "Custom color…");
+      labels.push_back(custom ? current : i18n::tr("settings.controls.custom-color"));
       tokens.emplace_back("custom");
-      Color customColor = palette.primary;
-      if (custom) {
-        try {
-          customColor = hex(current);
-        } catch (const std::invalid_argument&) {
-        }
-      }
-      indicators.push_back(fixedColorSpec(customColor));
+      Color parsed;
+      indicators.push_back(
+          custom && tryParseHexColor(current, parsed) ? fixedColorSpec(parsed) : colorSpecFromRole(ColorRole::Primary)
+      );
       auto select = std::make_unique<Select>();
       select->setOptions(labels);
       select->setOptionIndicators(indicators);
@@ -430,7 +438,7 @@ namespace pollen {
       );
       select->setOnSelectionChanged([this, &s, tokens](std::size_t i, std::string_view) {
         const auto& token = tokens.at(i);
-        m_model.set(s, token == "custom" ? std::string("#fd9900") : token);
+        m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
         requestBody(true);
       });
       controls->addChild(std::move(select));
@@ -441,14 +449,13 @@ namespace pollen {
         input->setPlaceholder("#RRGGBB");
         auto* ptr = input.get();
         input->setOnChange([this, &s, ptr](const std::string& v) {
-          try {
-            (void)hex(v);
-            ptr->setInvalid(false);
+          Color color;
+          const bool valid = v.starts_with('#') && tryParseHexColor(v, color);
+          ptr->setInvalid(!valid);
+          if (valid) {
             m_model.set(s, v);
             m_previewDirty = true;
             m_surface.requestLayout();
-          } catch (const std::invalid_argument&) {
-            ptr->setInvalid(true);
           }
         });
         controls->addChild(std::move(input));
@@ -475,7 +482,7 @@ namespace pollen {
         if (s.id == "profile.display_name") {
           m_previewDirty = true;
         }
-        feedback("Preview updated · " + s.title);
+        feedback();
       });
       return input;
     }
@@ -487,7 +494,10 @@ namespace pollen {
       auto name = text(app.name, 14, ColorRole::OnSurface, FontWeight::Medium, 0);
       name->setFlexGrow(1);
       b->addChild(std::move(name));
-      b->addChild(button("Change", "chevron-right", [this, &s] { beginAppPicker(s); }, ButtonVariant::Outline, 36));
+      b->addChild(button(
+          i18n::tr("settings.controls.change"), "chevron-right", [this, &s] { beginAppPicker(s); },
+          ButtonVariant::Outline, 36
+      ));
       return b;
     }
     }
@@ -496,14 +506,16 @@ namespace pollen {
 
   void SettingsWindow::change(const Setting& s, Value value) {
     if (!m_model.set(s, std::move(value))) {
-      feedback("That value is not available in this preview.");
+      feedback(i18n::tr("settings.controls.unavailable"));
       return;
     }
-    feedback("Preview updated · " + s.title);
+    feedback();
     if (s.id == "theme.mode" || s.id == "theme.builtin" || s.id == "theme.source") {
       synchronizeTheme();
       m_chromeDirty = true;
       requestBody(true);
+    } else if (s.id == "shell.lang") {
+      synchronizeLanguage();
     } else if (s.id == "shell.font_family") {
       changeFont();
     } else if (s.page == "profile") {
@@ -530,6 +542,13 @@ namespace pollen {
     requestBody(true);
   }
 
+  void SettingsWindow::synchronizeLanguage() {
+    i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
+    m_surface.setTitle(i18n::tr("settings.window.title"));
+    m_chromeDirty = true;
+    requestBody(true);
+  }
+
   void SettingsWindow::synchronizeTheme() {
     const auto light = selected(m_model, "theme.mode") == "Light";
     m_theme(light, selected(m_model, "theme.source") == "Built-in" ? selected(m_model, "theme.builtin") : "Pollen");
@@ -548,32 +567,44 @@ namespace pollen {
     auto copy = column(4);
     copy->setFlexGrow(1);
     if (m_model.displayPreviewing()) {
-      copy->addChild(text("Keep these display changes?", 15, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+      copy->addChild(
+          text(i18n::tr("settings.displays.keep-question"), 15, ColorRole::OnSurface, FontWeight::SemiBold, 0)
+      );
       auto label = text(
-          std::format("Reverting in {} seconds.", m_seconds), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+          i18n::trp("settings.displays.countdown", m_seconds), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       );
       m_countdown = label.get();
       copy->addChild(std::move(label));
     } else {
-      copy->addChild(text("Display changes ready to preview", 15, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-      copy->addChild(text("Review before keeping changes.", 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+      copy->addChild(text(i18n::tr("settings.displays.ready"), 15, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+      copy->addChild(
+          text(i18n::tr("settings.displays.review"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+      );
     }
     line->addChild(std::move(copy));
     auto actions = row(6);
     if (m_model.displayPreviewing()) {
-      actions->addChild(button("Revert", "arrow-back-up", [this] { revertDisplays(); }, ButtonVariant::Outline, 34));
-      actions->addChild(button("Keep changes", "check", [this] { keepDisplays(); }, ButtonVariant::Primary, 34));
+      actions->addChild(button(
+          i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revertDisplays(); }, ButtonVariant::Outline,
+          34
+      ));
+      actions->addChild(
+          button(i18n::tr("settings.displays.keep"), "check", [this] { keepDisplays(); }, ButtonVariant::Primary, 34)
+      );
     } else {
       actions->addChild(button(
-          "Discard", "x",
+          i18n::tr("settings.displays.discard"), "x",
           [this] {
             m_model.discardDisplayDraft();
-            feedback("Display draft discarded.");
+            feedback(i18n::tr("settings.displays.discarded"));
             requestBody(true);
           },
           ButtonVariant::Ghost, 34
       ));
-      actions->addChild(button("Preview", "device-desktop", [this] { previewDisplays(); }, ButtonVariant::Primary, 34));
+      actions->addChild(button(
+          i18n::tr("settings.displays.preview"), "device-desktop", [this] { previewDisplays(); },
+          ButtonVariant::Primary, 34
+      ));
     }
     panel->addChild(std::move(line));
     panel->addChild(std::move(actions));
@@ -583,10 +614,10 @@ namespace pollen {
   void SettingsWindow::addDisplayMap(Flex& content) {
     auto map = card(16, 12);
     auto header = row(8);
-    header->addChild(text("Display arrangement", 16, ColorRole::OnSurface, FontWeight::SemiBold));
-    spacer(*header);
+    header->addChild(text(i18n::tr("settings.displays.arrangement"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
+    header->addChild(ui::spacer());
     auto swap = button(
-        "Swap positions", "arrows-exchange",
+        i18n::tr("settings.displays.swap"), "arrows-exchange",
         [this] {
           if (m_model.swapDisplays()) {
             requestBody(true);
@@ -616,18 +647,20 @@ namespace pollen {
       b->setGlyphSize(28);
       b->setSelected(active);
       monitor->addChild(std::move(b));
-      monitor->addChild(text(i == 0 ? "External monitor" : "Built-in display", 13, ColorRole::OnSurfaceVariant));
+      monitor->addChild(text(
+          i == 0 ? i18n::tr("settings.displays.external") : i18n::tr("settings.displays.built-in"), 13,
+          ColorRole::OnSurfaceVariant
+      ));
       monitors->addChild(std::move(monitor));
     }
     map->addChild(std::move(monitors));
     map->addChild(text(
-        std::format("Editing {}  ·  Select a screen above.", m_model.selectedDisplay() == 0 ? "DP-1" : "eDP-1"), 13,
+        i18n::tr("settings.displays.editing", "name", m_model.selectedDisplay() == 0 ? "DP-1" : "eDP-1"), 13,
         ColorRole::Primary, FontWeight::Medium
     ));
-    map->addChild(text(
-        "Changes are staged. Preview displays, then keep or revert within 15 seconds. No real output is changed.", 13,
-        ColorRole::OnSurfaceVariant, FontWeight::Normal, 3
-    ));
+    map->addChild(
+        text(i18n::tr("settings.displays.instructions"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3)
+    );
     content.addChild(std::move(map));
   }
   void SettingsWindow::previewDisplays() {
@@ -638,9 +671,9 @@ namespace pollen {
     m_displayTimer.startRepeating(std::chrono::seconds(1), [this] {
       if (--m_seconds <= 0) {
         revertDisplays();
-        feedback("Display preview timed out. Previous layout restored.");
+        feedback(i18n::tr("settings.displays.timeout"));
       } else if (m_countdown) {
-        m_countdown->setText(std::format("Reverting in {} seconds.", m_seconds));
+        m_countdown->setText(i18n::trp("settings.displays.countdown", m_seconds));
         m_surface.requestLayout();
       }
     });
@@ -650,13 +683,13 @@ namespace pollen {
   void SettingsWindow::keepDisplays() {
     m_displayTimer.stop();
     m_model.keepDisplays();
-    feedback("Display preview kept for this session.");
+    feedback(i18n::tr("settings.displays.kept"));
     requestBody(true);
   }
   void SettingsWindow::revertDisplays() {
     m_displayTimer.stop();
     m_model.revertDisplays();
-    feedback("Previous display layout restored.");
+    feedback(i18n::tr("settings.displays.restored"));
     requestBody(true);
   }
 

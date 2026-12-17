@@ -1,7 +1,7 @@
 # Pollen: one Meson project builds the whole repository.
 #
 # Each component is a directory added below with subdir(). A program gets a
-# feature option in meson.options; the toolkit always builds.
+# feature option in meson.options. Only UI programs need the toolkit.
 #
 # Variable names: a component's outputs start with its directory name
 # (toolkit_dep). Variables used inside a single meson.build start with an
@@ -59,8 +59,24 @@ sanitize = get_option('b_sanitize') != 'none'
 # so a plain build compiles just the programs and libraries.
 build_tests = get_option('tests').allowed()
 
-subdir('third_party')
-subdir('toolkit')
+build_settings = get_option('settings').allowed()
+generated_headers = []
+if get_option('toolkit') or build_settings
+  wayland_scanner = find_program('wayland-scanner')
+  wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
+  if get_option('toolkit_libdir') == ''
+    subdir('third_party')
+  endif
+  subdir('toolkit')
+  generated_headers += toolkit_protocol_headers
+endif
+
+if build_settings
+  subdir('settings')
+  generated_headers += settings_protocol_headers
+endif
 
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).
-alias_target('generated-headers', toolkit_protocol_headers)
+if generated_headers.length() > 0
+  alias_target('generated-headers', generated_headers)
+endif

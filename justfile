@@ -1,8 +1,11 @@
 set positional-arguments
 
 mode := "debug"
+component := env("POLLEN_COMPONENT", "")
+build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
+
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit"
+sources := "toolkit settings/src settings/tests"
 
 default:
     @just --list
@@ -13,29 +16,48 @@ configure m=mode:
     set -euo pipefail
     args=(--buildtype={{ if m == "release" { "release" } else { "debug" } }} -Dwerror=true)
     if [[ "{{m}}" == "asan" ]]; then args+=(-Db_sanitize=address,undefined); fi
-    if [[ -d "build-{{m}}" ]]; then args+=(--reconfigure); fi
-    meson setup "build-{{m}}" "${args[@]}"
-    ln -sfn "build-{{m}}/compile_commands.json" compile_commands.json
+    component={{quote(component)}}
+    case "$component" in
+        "") ;;
+        toolkit) args+=(-Dauto_features=disabled -Dtests=enabled -Dtoolkit=true) ;;
+        *) args+=(-Dauto_features=disabled -Dtests=enabled "-D${component}=enabled") ;;
+    esac
+    if [[ -d "{{build_prefix}}{{m}}" ]]; then args+=(--reconfigure); fi
+    meson setup "{{build_prefix}}{{m}}" "${args[@]}"
+    ln -sfn "{{build_prefix}}{{m}}/compile_commands.json" compile_commands.json
 
 build m=mode: (_configured m)
-    meson compile -C "build-{{m}}"
+    meson compile -C "{{build_prefix}}{{m}}"
+
+# Build and launch Settings against the source assets.
+run *args: (_configured mode)
+    meson compile -C "{{build_prefix}}{{mode}}" pollen-settings
+    meson devenv -C "{{build_prefix}}{{mode}}" pollen-settings "$@"
+
+# Regenerate the Settings category illustrations.
+banners:
+    node settings/tools/generate-banners.js
+
+# Refresh Settings from isolated exports and local source checkouts.
+snapshots defaults schema noctalia="../noctalia" umbriel="../umbriel":
+    node settings/tools/snapshot.js {{quote(noctalia)}} {{quote(umbriel)}} {{quote(defaults)}} {{quote(schema)}}
 
 # Build and run the unit tests. Extra arguments go to meson test: `just test debug log`.
 test m=mode *args: (_configured m)
-    meson test -C "build-{{m}}" --print-errorlogs {{args}}
+    meson test -C "{{build_prefix}}{{m}}" --print-errorlogs {{args}}
 
 # clang-tidy over every component, or only the given files: `just lint toolkit/ui/style.cpp`.
 lint *files: (_configured mode)
     #!/usr/bin/env bash
     set -euo pipefail
-    meson compile -C "build-{{mode}}" generated-headers
+    meson compile -C "{{build_prefix}}{{mode}}" generated-headers
     if (($# > 0)); then
         pattern="$(realpath -e -- "$@" | sed 's/[.]/\\./g' | paste -sd'|')"
     else
         dirs="{{sources}}"
         pattern="$(realpath .)/(${dirs// /|})/.*"
     fi
-    run-clang-tidy -quiet -p "build-{{mode}}" -j "$(nproc)" '-warnings-as-errors=*' "^($pattern)$"
+    run-clang-tidy -quiet -p "{{build_prefix}}{{mode}}" -j "$(nproc)" '-warnings-as-errors=*' "^($pattern)$"
 
 format: _check_formatter
     find {{sources}} \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
@@ -46,7 +68,7 @@ format-check: _check_formatter
 _configured m:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -f "build-{{m}}/build.ninja" ]]; then just configure "{{m}}"; fi
+    if [[ ! -f "{{build_prefix}}{{m}}/build.ninja" ]]; then just configure "{{m}}"; fi
 
 _check_formatter:
     #!/usr/bin/env bash

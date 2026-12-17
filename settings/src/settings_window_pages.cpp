@@ -1,4 +1,5 @@
 #include "core/input/key_symbols.h"
+#include "i18n/i18n.h"
 #include "preview.h"
 #include "render/render_context.h"
 #include "settings_window.h"
@@ -6,6 +7,7 @@
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui_parts.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +16,6 @@
 #include <glib.h>
 #include <linux/input-event-codes.h>
 #include <ranges>
-#include <sstream>
 
 namespace pollen {
   using namespace parts;
@@ -29,21 +30,14 @@ namespace pollen {
       auto* ptr = area.get();
       auto* bg = &card;
       auto visual = [ptr, bg, selected, footer] {
-        const bool over = ptr->hovered();
-        bg->setFill(
-            selected   ? palette.primaryContainer
-                : over ? palette.surfaceContainer
-                       : palette.surfaceContainerLow
-        );
-        if (footer && !(ptr->focused() && InputDispatcher::keyboardModality())) {
+        const bool focused = ptr->focused() && InputDispatcher::keyboardModality();
+        bg->setFill(colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow));
+        if (footer && !focused) {
           bg->clearBorder();
           return;
         }
         bg->setBorder(
-            selected                                                    ? palette.primary
-                : ptr->focused() && InputDispatcher::keyboardModality() ? palette.secondary
-                                                                        : withAlpha(palette.outlineVariant, .4F),
-            selected || ptr->focused() ? 1.5F : 1.F
+            itemStateBorder(selected, focused, ptr->hovered()), focused ? Style::focusRingWidth : Style::borderWidth
         );
       };
       area->setOnEnter([visual](const auto&) { visual(); });
@@ -79,17 +73,20 @@ namespace pollen {
         && !m_editBinding
         && m_widgetEditor.empty()) {
       auto reset = button(
-          "Reset page", "refresh",
+          i18n::tr("settings.window.reset-page"), "refresh",
           [this] {
             m_model.resetPage(m_location.page);
             if (m_location.page == "appearance") {
               synchronizeTheme();
               changeFont();
             }
+            if (m_location.page == "general") {
+              synchronizeLanguage();
+            }
             if (m_location.page == "profile") {
               m_chromeDirty = true;
             }
-            feedback("Page reset.");
+            feedback(i18n::tr("settings.window.reset-done"));
             requestBody(true);
           },
           ButtonVariant::Ghost, 34
@@ -106,21 +103,18 @@ namespace pollen {
   namespace {
     std::string displayName(const Model& model) {
       auto name = selected(model, "profile.display_name");
-      return name.find_first_not_of(" \t") == std::string::npos ? "Your profile" : name;
+      return StringUtils::isBlank(name) ? i18n::tr("settings.profile.fallback-name") : name;
     }
 
     std::string initials(const Model& model) {
       const auto name = displayName(model);
       std::string letters;
-      std::istringstream words(name);
-      for (std::string word; words >> word;) {
+      for (const auto& word : StringUtils::splitWhitespace(name)) {
         const auto first = g_utf8_get_char(word.c_str());
         if (!g_unichar_isalnum(first)) {
           continue;
         }
-        char utf8[6];
-        const auto length = g_unichar_to_utf8(g_unichar_toupper(first), utf8);
-        letters.append(utf8, length);
+        letters += StringUtils::utf32ToUtf8(g_unichar_toupper(first));
         if (g_utf8_strlen(letters.c_str(), -1) == 2) {
           break;
         }
@@ -131,8 +125,8 @@ namespace pollen {
 
   std::unique_ptr<Box> SettingsWindow::avatar(float size, std::string_view portrait) {
     const auto radius = enabled(m_model, "shell.circular_avatar") ? size / 2 : size * .2F;
-    auto frame = box(palette.primaryContainer, size, size, radius);
-    frame->setBorder(withAlpha(palette.primary, .32F), 1);
+    auto frame = box(ColorRole::PrimaryContainer, size, size, radius);
+    frame->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
     const auto path = selected(m_model, "shell.avatar_path");
     if (portrait == "Photo" && !path.empty() && path != m_failedPhoto) {
       auto image = std::make_unique<Image>();
@@ -144,7 +138,7 @@ namespace pollen {
         if (ptr->loadState() == ImageLoadState::Failed) {
           m_failedPhoto = selected(m_model, "shell.avatar_path");
           m_chromeDirty = true;
-          feedback("Couldn’t load that photo. Check the image path.");
+          feedback(i18n::tr("settings.profile.load-failed"));
         }
         m_surface.requestLayout();
       });
@@ -183,7 +177,7 @@ namespace pollen {
         const auto tint = rgbHex(portrait == "Mountains" ? 0x9acdae : portrait == "Moon" ? 0xb5b0ee : 0xf0ac9b);
         frame->setFill(tint);
         frame->clearBorder();
-        glyph->setColor(fixedColorSpec(rgbHex(0x282630)));
+        glyph->setColor(readableTextColorForBackground(tint));
       }
       place(*frame, std::move(glyph), size * .225F, size * .225F);
     }
@@ -191,16 +185,16 @@ namespace pollen {
   }
 
   void SettingsWindow::addAccount(Box& sidebar, float width) {
-    auto tile = box(palette.surfaceContainerLow, width, 76);
+    auto tile = box(ColorRole::SurfaceContainerLow, width, 76);
     const float top = sidebar.height() - tile->height();
     place(sidebar, dividerLine(width), 0, top - 1);
-    auto slot = box(clearColor(), 38, 38);
+    auto slot = ui::box({.width = 38, .height = 38});
     slot->addChild(avatar(38, selected(m_model, "profile.portrait")));
     m_sidebarAvatar = place(*tile, std::move(slot), 20, 19);
     auto name = text(displayName(m_model), 14, ColorRole::OnSurface, FontWeight::SemiBold);
     name->setMaxWidth(width - 108);
     m_sidebarName = place(*tile, std::move(name), 70, 18);
-    place(*tile, text("Edit profile", 12, ColorRole::OnSurfaceVariant), 70, 40);
+    place(*tile, text(i18n::tr("settings.profile.edit"), 12, ColorRole::OnSurfaceVariant), 70, 40);
     place(*tile, icon("chevron-right", 15, ColorRole::OnSurfaceVariant), width - 32, 31);
     actionOverlay(*tile, [this] { navigate({"personal", "profile"}); }, m_location.page == "profile", true);
     place(sidebar, std::move(tile), 0, top);
@@ -229,7 +223,7 @@ namespace pollen {
   void SettingsWindow::addProfile(Flex& content) {
     auto panel = card(19, 15);
     auto identity = row(18);
-    auto slot = box(clearColor(), 74, 74);
+    auto slot = ui::box({.width = 74, .height = 74});
     m_profileAvatar = slot.get();
     slot->addChild(avatar(74, selected(m_model, "profile.portrait")));
     identity->addChild(std::move(slot));
@@ -239,10 +233,10 @@ namespace pollen {
     name->setMaxWidth(m_contentWidth - 160);
     m_profileName = name.get();
     details->addChild(std::move(name));
-    details->addChild(text("Changes last until you close Settings.", 13, ColorRole::OnSurfaceVariant));
+    details->addChild(text(i18n::tr("settings.profile.session"), 13, ColorRole::OnSurfaceVariant));
     identity->addChild(std::move(details));
     panel->addChild(std::move(identity));
-    divider(*panel);
+    panel->addChild(dividerLine(1));
     panel->addChild(settingRow(setting("profile.display_name")));
     content.addChild(std::move(panel));
 
@@ -251,19 +245,19 @@ namespace pollen {
     if (m_highlight == portrait.id) {
       m_highlightNode = choices.get();
     }
-    choices->addChild(text("Profile picture", 16, ColorRole::OnSurface, FontWeight::SemiBold));
+    choices->addChild(text(i18n::tr("settings.profile.picture"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
     auto options = row(10);
     options->setWrap(true);
     for (const auto& item : portrait.choices) {
       const bool active = item == selected(m_model, portrait.id);
-      auto tile = box(palette.surface, 83, 91, 9);
-      auto portraitSlot = box(clearColor(), 46, 46);
+      auto tile = box(ColorRole::Surface, 83, 91, 9);
+      auto portraitSlot = ui::box({.width = 46, .height = 46});
       if (item == "Initials") {
         m_initialsAvatar = portraitSlot.get();
       }
       portraitSlot->addChild(avatar(46, item));
       place(*tile, std::move(portraitSlot), 18.5F, 10);
-      auto caption = text(item, 12, active ? ColorRole::Primary : ColorRole::OnSurface);
+      auto caption = text(optionLabel(item), 12, active ? ColorRole::Primary : ColorRole::OnSurface);
       caption->setMinWidth(83);
       caption->setTextAlign(TextAlign::Center);
       place(*tile, std::move(caption), 0, 65);
@@ -284,21 +278,21 @@ namespace pollen {
     if (selected(m_model, portrait.id) == "Photo" || m_highlight == "shell.avatar_path") {
       choices->addChild(settingRow(setting("shell.avatar_path")));
     }
-    divider(*choices);
+    choices->addChild(dividerLine(1));
     choices->addChild(settingRow(setting("shell.circular_avatar")));
     content.addChild(std::move(choices));
   }
 
   void SettingsWindow::addPageCard(Flex& parent, const Page& p) {
     const float w = m_contentWidth >= 705 ? (m_contentWidth - 14) / 2 : m_contentWidth - 2;
-    auto tile = box(palette.surfaceContainerLow, w, 94, 10);
-    auto mark = box(palette.primaryContainer, 40, 40, 10);
+    auto tile = box(ColorRole::SurfaceContainerLow, w, 94, 10);
+    auto mark = box(ColorRole::PrimaryContainer, 40, 40, 10);
     place(*mark, icon(p.icon, 22), 9, 9);
     place(*tile, std::move(mark), 16, 27);
-    auto title = text(p.title, 16, ColorRole::OnSurface, FontWeight::SemiBold);
+    auto title = text(p.title(), 16, ColorRole::OnSurface, FontWeight::SemiBold);
     title->setMaxWidth(w - 114);
     place(*tile, std::move(title), 70, 17);
-    auto desc = text(p.summary, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+    auto desc = text(p.summary(), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     desc->setMaxWidth(w - 114);
     place(*tile, std::move(desc), 70, 43);
     place(*tile, icon("chevron-right", 16, ColorRole::OnSurfaceVariant), w - 32, 39);
@@ -356,7 +350,9 @@ namespace pollen {
             ButtonVariant::Ghost, 34
         );
         move->setEnabled(delta < 0 ? collection.selected > 0 : collection.selected + 1 < collection.entries.size());
-        move->setTooltip(delta < 0 ? "Move earlier" : "Move later");
+        move->setTooltip(
+            delta < 0 ? i18n::tr("settings.collections.move-up") : i18n::tr("settings.collections.move-down")
+        );
         line->addChild(std::move(move));
       }
       auto del = button(
@@ -367,14 +363,14 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 34
       );
-      del->setTooltip("Remove selected entry");
+      del->setTooltip(i18n::tr("settings.collections.remove"));
       line->addChild(std::move(del));
     } else {
-      line->addChild(text("No entries yet", 14, ColorRole::OnSurfaceVariant));
+      line->addChild(text(i18n::tr("settings.collections.empty"), 14, ColorRole::OnSurfaceVariant));
     }
-    spacer(*line);
+    line->addChild(ui::spacer());
     line->addChild(button(
-        "Add " + collection.item, "plus",
+        i18n::tr("settings.collections.add", "name", i18n::tr(collection.itemKey)), "plus",
         [this, &collection] {
           collection.add();
           m_activeGroups.erase(m_location.page);
@@ -390,16 +386,13 @@ namespace pollen {
   void SettingsWindow::results(Flex& content) {
     auto hits = search(m_query);
     addTitle(
-        content, "", "Search results",
-        std::format("{} {} for “{}”", hits.size(), hits.size() == 1 ? "match" : "matches", m_query)
+        content, "", i18n::tr("settings.search.title"),
+        i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
     );
     if (hits.empty()) {
       auto no = card(24);
-      no->addChild(text("No matching settings", 19, ColorRole::OnSurface, FontWeight::SemiBold));
-      no->addChild(text(
-          "Try a task or everyday term such as “monitor”, “tiling”, “tap” or “shortcut”.", 14,
-          ColorRole::OnSurfaceVariant, FontWeight::Normal, 3
-      ));
+      no->addChild(text(i18n::tr("settings.search.empty"), 19, ColorRole::OnSurface, FontWeight::SemiBold));
+      no->addChild(text(i18n::tr("settings.search.hint"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
       content.addChild(std::move(no));
       return;
     }
@@ -413,15 +406,18 @@ namespace pollen {
       auto line = row(11);
       line->setPadding(8, 10);
       line->addChild(icon(p.icon, 20));
-      const auto caption = domain(p.domain).title + " / " + p.title + (s ? " / " + s->group : "");
+      const auto caption = domain(p.domain).title()
+          + " / "
+          + p.title()
+          + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
       line->addChild(copyBlock(
-          s ? s->title
-              : hit.bindingQuery.empty() ? p.title
+          s ? s->title()
+              : hit.bindingQuery.empty() ? p.title()
                                          : actionLabel(hit.bindingQuery),
           caption, 14
       ));
       auto b = button(
-          "Open", "arrow-up-right",
+          i18n::tr("common.open"), "arrow-up-right",
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.bindingQuery] {
             m_bindingFilter = query;
             m_bindingGroup = "All";
@@ -432,13 +428,13 @@ namespace pollen {
       line->addChild(std::move(b));
       list->addChild(std::move(line));
       if (i + 1 < count) {
-        divider(*list);
+        list->addChild(dividerLine(1));
       }
     }
     content.addChild(std::move(list));
     if (count < hits.size()) {
       content.addChild(button(
-          "Show more results", "chevron-down",
+          i18n::tr("settings.search.more"), "chevron-down",
           [this] {
             ++m_searchBatches;
             requestBody(true);
@@ -450,7 +446,7 @@ namespace pollen {
 
   void SettingsWindow::detail(Flex& content) {
     const auto& p = page(m_location.page);
-    addTitle(content, "", p.title, p.summary);
+    addTitle(content, "", p.title(), p.summary());
     if (p.id == "profile") {
       addProfile(content);
       addRelated(content, p);
@@ -465,9 +461,13 @@ namespace pollen {
     if (p.id == "workspaces") {
       auto panel = card(14, 10);
       auto scope = row(12);
-      scope->addChild(copyBlock("Monitor", "Workspace arrangements are configured per output.", 15));
+      scope->addChild(
+          copyBlock(i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), 15)
+      );
       auto select = std::make_unique<Select>();
-      select->setOptions({"DP-1 · External monitor", "eDP-1 · Built-in display"});
+      select->setOptions(
+          {"DP-1 · " + i18n::tr("settings.displays.external"), "eDP-1 · " + i18n::tr("settings.displays.built-in")}
+      );
       select->setSize(280, 38);
       select->setSelectedIndexSilently(m_model.workspaceOutput());
       select->setOnSelectionChanged([this](std::size_t i, std::string_view) {
@@ -488,12 +488,7 @@ namespace pollen {
       auto hint = card(12, 6);
       auto r = row(10);
       r->addChild(icon("apps", 23));
-      r->addChild(copyBlock(
-          "Choose applications",
-          "Defaults are based on the kind of link or file you open. The chooser only shows sample installed "
-          "applications that support that type.",
-          15
-      ));
+      r->addChild(copyBlock(i18n::tr("settings.apps.choose"), i18n::tr("settings.apps.hint"), 15));
       hint->addChild(std::move(r));
       content.addChild(std::move(hint));
     }
@@ -508,6 +503,7 @@ namespace pollen {
       addRelated(content, p);
       return;
     }
+    const auto layoutGroup = StringUtils::toLower(selected(m_model, "layout.mode")) + "-layout";
     StringList groups;
     std::map<std::string, std::vector<const Setting*>> sections;
     for (const auto& field : settings()) {
@@ -515,8 +511,8 @@ namespace pollen {
         continue;
       }
       if (p.id == "layout"
-          && field.group.ends_with(" layout")
-          && !field.group.starts_with(selected(m_model, "layout.mode"))
+          && field.group.ends_with("-layout")
+          && field.group != layoutGroup
           && m_highlight != field.id) {
         continue;
       }
@@ -538,7 +534,7 @@ namespace pollen {
 
     const bool grouped = groups.size() > 3 && !enabled(m_model, "shell.settings_expand_all_groups");
     if (grouped && p.id == "layout") {
-      auto chosen = std::ranges::find(groups, selected(m_model, "layout.mode") + " layout");
+      auto chosen = std::ranges::find(groups, layoutGroup);
       if (chosen != groups.end()) {
         std::rotate(groups.begin(), chosen, chosen + 1);
       }
@@ -559,7 +555,7 @@ namespace pollen {
       const bool expanded = m_activeGroups.at(p.id) == group;
       auto section = card(4, 0);
       auto heading = button(
-          group, expanded ? "chevron-down" : "chevron-right",
+          i18n::tr("settings.navigation.groups." + group), expanded ? "chevron-down" : "chevron-right",
           [this, id = p.id, group, expanded] {
             m_activeGroups[id] = expanded ? "" : group;
             m_highlight.clear();
@@ -568,11 +564,6 @@ namespace pollen {
           },
           ButtonVariant::Ghost, 44
       );
-      auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-      colors.hover = {
-          colorSpecFromRole(ColorRole::SurfaceContainer), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)
-      };
-      heading->setCustomPalette(colors);
       heading->setContentAlign(ButtonContentAlign::Start);
       heading->setFontSize(15);
       heading->setGlyphSize(16);
@@ -586,7 +577,7 @@ namespace pollen {
               && !controlEnabled(*field)) {
             continue;
           }
-          divider(*section);
+          section->addChild(dividerLine(1));
           section->addChild(settingRow(*field));
         }
       }
@@ -600,8 +591,9 @@ namespace pollen {
 
     const auto& def = setting("layout.mode");
     const auto current = selected(m_model, def.id);
-    const std::array<std::string_view, 4> descriptions{
-        "Overlapping windows", "Side by side", "Split into tiles", "One main window"
+    const std::array<std::string, 4> descriptions{
+        i18n::tr("settings.layout.stacking"), i18n::tr("settings.layout.scrolling"),
+        i18n::tr("settings.layout.dwindle"), i18n::tr("settings.layout.master")
     };
     const std::size_t cols = m_contentWidth >= 760 ? 4 : 2;
     const float tileW = (m_contentWidth - static_cast<float>(cols - 1) * 10 - 6) / static_cast<float>(cols);
@@ -610,12 +602,16 @@ namespace pollen {
       for (std::size_t i = start; i < std::min(start + cols, def.choices.size()); ++i) {
         const auto& mode = def.choices[i];
         const bool active = mode == current;
-        auto tile = box(active ? palette.primaryContainer : palette.surfaceContainerLow, tileW, 161, 10);
-        auto slot = box(clearColor(), tileW - 20, 89, 8);
+        auto tile = box(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow, tileW, 161, 10);
+        auto slot = ui::box({.styleRadius = 8, .width = tileW - 20, .height = 89});
         slot->addChild(layoutPreview(m_model, mode, slot->width(), slot->height()));
         m_layoutPreviews.emplace_back(slot.get(), mode);
         place(*tile, std::move(slot), 10, 10);
-        place(*tile, text(mode, 15, active ? ColorRole::Primary : ColorRole::OnSurface, FontWeight::SemiBold), 11, 108);
+        place(
+            *tile,
+            text(optionLabel(mode), 15, active ? ColorRole::Primary : ColorRole::OnSurface, FontWeight::SemiBold), 11,
+            108
+        );
         if (active) {
           place(*tile, icon("circle-check-filled", 18), tileW - 28, 108);
         }
@@ -626,7 +622,7 @@ namespace pollen {
             *tile,
             [this, mode] {
               m_highlight.clear();
-              m_activeGroups["layout"] = mode + " layout";
+              m_activeGroups["layout"] = StringUtils::toLower(mode) + "-layout";
               change(setting("layout.mode"), mode);
             },
             active
@@ -659,32 +655,35 @@ namespace pollen {
   }
   void SettingsWindow::appPicker(Flex& content) {
     const auto& s = setting(m_appPicker);
-    addTitle(content, "DEFAULT APPS", "Choose an application", s.title + " · " + s.description);
+    addTitle(
+        content, i18n::tr("settings.apps.title"), i18n::tr("settings.apps.choose-one"),
+        s.title() + " · " + s.description()
+    );
     auto current = card(14, 9);
     auto r = row(12);
     const auto& old = application(selected(m_model, s.id));
     r->addChild(icon(old.icon, 25));
-    r->addChild(copyBlock("Current default", old.name, 15));
+    r->addChild(copyBlock(i18n::tr("settings.apps.current"), old.name, 15));
     current->addChild(std::move(r));
     content.addChild(std::move(current));
     auto heading = row(8);
-    heading->addChild(text("Compatible installed applications", 16, ColorRole::OnSurface, FontWeight::SemiBold, 0));
-    spacer(*heading);
+    heading->addChild(text(i18n::tr("settings.apps.compatible"), 16, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+    heading->addChild(ui::spacer());
     heading->addChild(text(std::to_string(s.choices.size()), 13, ColorRole::OnSurfaceVariant));
     content.addChild(std::move(heading));
     for (const auto& id : s.choices) {
       const auto& app = application(id);
       const float w = m_contentWidth - 2;
-      auto tile = box(palette.surfaceContainerLow, w, 76, 12);
-      auto mark = box(withAlpha(palette.primary, .11F), 42, 42, 10);
+      auto tile = box(ColorRole::SurfaceContainerLow, w, 76, 12);
+      auto mark = box(ColorRole::PrimaryContainer, 42, 42, 10);
       place(*mark, icon(app.icon, 24), 9, 9);
       place(*tile, std::move(mark), 14, 17);
       auto name = text(app.name, 16, ColorRole::OnSurface, FontWeight::SemiBold, 0);
       name->setMaxWidth(w - 124);
       place(*tile, std::move(name), 70, 12);
       auto desc = text(
-          app.description + (id == old.id ? " · Current default" : ""), 13, ColorRole::OnSurfaceVariant,
-          FontWeight::Normal, 0
+          i18n::tr(app.descriptionKey) + (id == old.id ? " · " + i18n::tr("settings.apps.current") : ""), 13,
+          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       );
       desc->setMaxWidth(w - 124);
       place(*tile, std::move(desc), 70, 39);
@@ -708,10 +707,12 @@ namespace pollen {
       content.addChild(std::move(tile));
     }
     auto actions = row(8);
-    spacer(*actions);
-    actions->addChild(button("Cancel", "x", [this] { cancelAppPicker(); }, ButtonVariant::Outline, 40));
+    actions->addChild(ui::spacer());
+    actions->addChild(
+        button(i18n::tr("common.cancel"), "x", [this] { cancelAppPicker(); }, ButtonVariant::Outline, 40)
+    );
     auto confirm = button(
-        "Set as default", "check",
+        i18n::tr("settings.apps.set-default"), "check",
         [this] {
           const auto id = m_appPicker;
           m_model.set(setting(id), m_appCandidate);
@@ -727,13 +728,13 @@ namespace pollen {
   }
   void SettingsWindow::addRelated(Flex& content, const Page& p) {
     auto related = column(8);
-    related->addChild(text("Related settings", 16, ColorRole::OnSurface, FontWeight::SemiBold));
+    related->addChild(text(i18n::tr("settings.window.related"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
     auto options = row(8);
     options->setWrap(true);
     for (const auto& id : p.related) {
       const auto& target = page(id);
       auto b = button(
-          target.title, target.icon, [this, loc = Location{target.domain, target.id}] { navigate(loc); },
+          target.title(), target.icon, [this, loc = Location{target.domain, target.id}] { navigate(loc); },
           ButtonVariant::Outline, 36
       );
       b->setFontSize(13);

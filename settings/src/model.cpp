@@ -1,48 +1,39 @@
 #include "catalog.h"
 #include "core/input/key_chord.h"
+#include "i18n/i18n.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cctype>
 #include <ranges>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 
 namespace pollen {
-  namespace {
-    std::string lower(std::string_view in) {
-      std::string result(in);
-      std::ranges::transform(result, result.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-      });
-      return result;
-    }
-  } // namespace
-
   const std::vector<MockApplication>& applications() {
     static const std::vector<MockApplication> all{
-        {"firefox.desktop", "Firefox", "brand-firefox", "Web browser"},
-        {"chromium.desktop", "Chromium", "brand-chrome", "Web browser"},
-        {"org.gnome.Epiphany.desktop", "GNOME Web", "world", "Web browser"},
-        {"thunderbird.desktop", "Thunderbird", "mail", "Email and calendar"},
-        {"org.gnome.Evolution.desktop", "Evolution", "mail", "Email and calendar"},
-        {"dev.noctalia.Luciole.desktop", "Luciole", "folder", "File manager"},
-        {"org.gnome.Nautilus.desktop", "Files", "folder", "File manager"},
-        {"thunar.desktop", "Thunar", "folder", "File manager"},
-        {"kitty.desktop", "Kitty", "terminal-2", "Terminal emulator"},
-        {"foot.desktop", "Foot", "terminal-2", "Terminal emulator"},
-        {"Alacritty.desktop", "Alacritty", "terminal-2", "Terminal emulator"},
-        {"org.gnome.Console.desktop", "Console", "terminal-2", "Terminal emulator"},
-        {"org.gnome.TextEditor.desktop", "Text Editor", "file-text", "Text editor"},
-        {"org.kde.kate.desktop", "Kate", "file-code", "Text editor"},
-        {"code.desktop", "Visual Studio Code", "brand-vscode", "Code editor"},
-        {"org.gnome.Loupe.desktop", "Loupe", "photo", "Image viewer"},
-        {"org.kde.gwenview.desktop", "Gwenview", "photo", "Image viewer"},
-        {"org.gimp.GIMP.desktop", "GIMP", "photo-edit", "Image editor"},
-        {"org.gnome.Evince.desktop", "Document Viewer", "file-type-pdf", "PDF reader"},
-        {"org.kde.okular.desktop", "Okular", "file-type-pdf", "Document viewer"},
-        {"vlc.desktop", "VLC", "player-play", "Media player"},
-        {"mpv.desktop", "mpv", "player-play", "Media player"},
+        {"firefox.desktop", "Firefox", "brand-firefox", "settings.apps.types.web-browser"},
+        {"chromium.desktop", "Chromium", "brand-chrome", "settings.apps.types.web-browser"},
+        {"org.gnome.Epiphany.desktop", "GNOME Web", "world", "settings.apps.types.web-browser"},
+        {"thunderbird.desktop", "Thunderbird", "mail", "settings.apps.types.email-and-calendar"},
+        {"org.gnome.Evolution.desktop", "Evolution", "mail", "settings.apps.types.email-and-calendar"},
+        {"dev.noctalia.Luciole.desktop", "Luciole", "folder", "settings.apps.types.file-manager"},
+        {"org.gnome.Nautilus.desktop", "Files", "folder", "settings.apps.types.file-manager"},
+        {"thunar.desktop", "Thunar", "folder", "settings.apps.types.file-manager"},
+        {"kitty.desktop", "Kitty", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"foot.desktop", "Foot", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"Alacritty.desktop", "Alacritty", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"org.gnome.Console.desktop", "Console", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"org.gnome.TextEditor.desktop", "Text Editor", "file-text", "settings.apps.types.text-editor"},
+        {"org.kde.kate.desktop", "Kate", "file-code", "settings.apps.types.text-editor"},
+        {"code.desktop", "Visual Studio Code", "brand-vscode", "settings.apps.types.code-editor"},
+        {"org.gnome.Loupe.desktop", "Loupe", "photo", "settings.apps.types.image-viewer"},
+        {"org.kde.gwenview.desktop", "Gwenview", "photo", "settings.apps.types.image-viewer"},
+        {"org.gimp.GIMP.desktop", "GIMP", "photo-edit", "settings.apps.types.image-editor"},
+        {"org.gnome.Evince.desktop", "Document Viewer", "file-type-pdf", "settings.apps.types.pdf-reader"},
+        {"org.kde.okular.desktop", "Okular", "file-type-pdf", "settings.apps.types.document-viewer"},
+        {"vlc.desktop", "VLC", "player-play", "settings.apps.types.media-player"},
+        {"mpv.desktop", "mpv", "player-play", "settings.apps.types.media-player"},
     };
     return all;
   }
@@ -54,278 +45,64 @@ namespace pollen {
     return *it;
   }
 
+  std::string Domain::title() const { return i18n::tr("settings.navigation.categories." + id + ".title"); }
+  std::string Domain::summary() const { return i18n::tr("settings.navigation.categories." + id + ".summary"); }
+  std::string Page::title() const { return i18n::tr("settings.navigation.sections." + id + ".title"); }
+  std::string Page::summary() const { return i18n::tr("settings.navigation.sections." + id + ".summary"); }
+
   const std::vector<Domain>& domains() {
     static const std::vector<Domain> all{
-        {"personal", "Look & feel", "palette", "Profile, colors, wallpaper and window style."},
-        {"surfaces", "Desktop & panels", "layout-dashboard", "Bars, widgets, the launcher and plugins."},
-        {"workflow", "Windows & spaces", "app-window", "Layouts, workspaces, rules and effects."},
-        {"input", "Input & shortcuts", "keyboard", "Keyboard, mouse, touchpad and gestures."},
-        {"devices", "Displays & sound", "device-desktop", "Monitors, night light and audio devices."},
-        {"system", "System & apps", "adjustments-horizontal", "Startup, privacy, power and accessibility."},
+        {"personal", "palette"}, {"surfaces", "layout-dashboard"}, {"workflow", "app-window"},
+        {"input", "keyboard"},   {"devices", "device-desktop"},    {"system", "adjustments-horizontal"},
     };
     return all;
   }
 
   const std::vector<Page>& pages() {
     static const std::vector<Page> all{
-        {"profile",
-         "personal",
-         "Profile",
-         "user-circle",
-         "Choose the name and picture shown on your desktop.",
-         {"login", "control-center"}},
-        {"appearance",
-         "personal",
-         "Appearance",
-         "palette",
-         "Choose colors, fonts and the shape of desktop controls.",
-         {"wallpaper", "effects"}},
-        {"wallpaper",
-         "personal",
-         "Wallpaper",
-         "photo",
-         "Set your desktop background and how it changes.",
-         {"appearance", "panels"}},
-        {"panels",
-         "surfaces",
-         "Bars & widgets",
-         "layout-navbar",
-         "Arrange widgets and customize the bar on each display.",
-         {"dock", "desktop"}},
-        {"dock",
-         "surfaces",
-         "Dock",
-         "layout-bottombar",
-         "Configure pinned applications, visibility, size and monitor overrides.",
-         {"panels", "desktop"}},
-        {"desktop-widgets",
-         "surfaces",
-         "Desktop widgets",
-         "layout-dashboard",
-         "Show desktop widgets and adjust the placement grid.",
-         {"panels", "wallpaper"}},
-        {"floating-panels",
-         "surfaces",
-         "Floating panels",
-         "layout-sidebar",
-         "Control the appearance and placement of desktop panels.",
-         {"panels", "appearance"}},
-        {"control-center",
-         "surfaces",
-         "Control center",
-         "adjustments-horizontal",
-         "Choose shortcuts, tabs and the control center presentation.",
-         {"floating-panels", "notifications"}},
-        {"desktop",
-         "surfaces",
-         "Launcher & switcher",
-         "apps",
-         "Configure the application launcher and window switcher.",
-         {"panels", "shortcuts"}},
-        {"notifications",
-         "surfaces",
-         "Notifications",
-         "bell",
-         "Decide how alerts and on-screen indicators appear.",
-         {"sound", "privacy"}},
-        {"login",
-         "personal",
-         "Lock & login screens",
-         "lock",
-         "Choose a background, lock screen widgets and unlock options.",
-         {"power", "appearance"}},
-        {"decorations",
-         "personal",
-         "Window style",
-         "app-window",
-         "Title bars, window buttons, tabs and borders.",
-         {"appearance", "layout"}},
-        {"plugins",
-         "surfaces",
-         "Plugins",
-         "puzzle",
-         "Manage extensions and their update sources.",
-         {"panels", "desktop-widgets"}},
-        {"layout",
-         "workflow",
-         "Window layout",
-         "layout-grid",
-         "Choose how new windows are arranged and sized.",
-         {"workspaces", "decorations", "rules"}},
-        {"workspaces",
-         "workflow",
-         "Workspaces",
-         "layers-subtract",
-         "Manage virtual desktops, naming and navigation.",
-         {"workspace-rules", "overview", "gestures"}},
-        {"workspace-rules",
-         "workflow",
-         "Workspace rules",
-         "layout-grid",
-         "Give individual workspaces a home monitor and layout.",
-         {"workspaces", "layout"}},
-        {"scratchpads",
-         "workflow",
-         "Scratchpads",
-         "layers-subtract",
-         "Keep groups of windows ready to show or hide together.",
-         {"rules", "shortcuts"}},
-        {"overview",
-         "workflow",
-         "Window overview",
-         "layout-dashboard",
-         "Choose which windows appear and how to move between them.",
-         {"workspaces", "gestures"}},
-        {"rules",
-         "workflow",
-         "Window rules",
-         "list-details",
-         "Set exceptions for specific applications and windows.",
-         {"layout", "privacy"}},
-        {"layers",
-         "workflow",
-         "Panel rules",
-         "layout-navbar",
-         "Set blur and capture behavior for specific layers.",
-         {"rules", "floating-panels"}},
-        {"effects",
-         "workflow",
-         "Motion & effects",
-         "sparkles",
-         "Control transitions, blur, shadows and compositor effects.",
-         {"animations", "appearance", "accessibility"}},
-        {"animations",
-         "workflow",
-         "Window animations",
-         "sparkles",
-         "Tune the timing and movement of individual transitions.",
-         {"effects", "accessibility"}},
-        {"keyboard",
-         "input",
-         "Keyboard",
-         "keyboard",
-         "Language, key repeat and keyboard behavior.",
-         {"shortcuts", "gestures"}},
-        {"pointer",
-         "input",
-         "Mouse & pointer",
-         "mouse",
-         "Pointer speed, buttons, scrolling and focus.",
-         {"gestures", "layout"}},
-        {"touchpad",
-         "input",
-         "Touchpad",
-         "hand-move",
-         "Tapping, dragging, scrolling and palm protection.",
-         {"pointer", "gestures"}},
-        {"tablet",
-         "input",
-         "Drawing tablet & touch",
-         "device-tablet",
-         "Choose where touch and pen input appear.",
-         {"pointer", "displays"}},
-        {"devices",
-         "input",
-         "Device overrides",
-         "adjustments-horizontal",
-         "Customize a specific mouse, keyboard or touchpad.",
-         {"keyboard", "touchpad"}},
-        {"shortcuts",
-         "input",
-         "Keyboard shortcuts",
-         "command",
-         "Choose shortcuts for apps, windows and workspaces.",
-         {"navigation-keys", "gestures"}},
-        {"navigation-keys",
-         "input",
-         "Desktop navigation keys",
-         "arrow-autofit-width",
-         "Change keys that navigate and activate controls in desktop panels.",
-         {"shortcuts", "keyboard"}},
-        {"gestures",
-         "input",
-         "Gestures & corners",
-         "hand-move",
-         "Navigate the desktop using swipes and hot corners.",
-         {"shortcuts", "workspaces"}},
-        {"displays",
-         "devices",
-         "Displays",
-         "device-desktop",
-         "Arrange monitors and choose a mode, scale and orientation.",
-         {"nightlight", "accessibility"}},
-        {"nightlight",
-         "devices",
-         "Night light & color",
-         "sun-moon",
-         "Warm the display in the evening and manage brightness.",
-         {"displays", "appearance"}},
-        {"sound",
-         "devices",
-         "Sound",
-         "volume",
-         "Choose playback and recording devices and desktop sounds.",
-         {"notifications", "connections"}},
-        {"connections",
-         "devices",
-         "Network & Bluetooth",
-         "wifi",
-         "Review your wireless connections and paired devices.",
-         {"sound", "privacy"}},
-        {"startup",
-         "system",
-         "Startup & session",
-         "power",
-         "Choose startup apps, lid actions and session shortcuts.",
-         {"power", "apps"}},
-        {"clipboard",
-         "system",
-         "Clipboard",
-         "clipboard",
-         "Control copy history and pasting.",
-         {"privacy", "shortcuts"}},
-        {"screenshots",
-         "system",
-         "Screenshots",
-         "camera",
-         "Capture, edit, copy and save screenshots.",
-         {"privacy", "shortcuts"}},
-        {"monitor",
-         "system",
-         "System monitor",
-         "activity",
-         "Set refresh rates and resource warning levels.",
-         {"panels", "notifications"}},
-        {"power",
-         "system",
-         "Power & idle",
-         "battery-charging",
-         "Set what happens when you step away or use battery power.",
-         {"login", "nightlight"}},
-        {"apps",
-         "system",
-         "Default apps & files",
-         "folder",
-         "Choose how to open files and browse folders.",
-         {"desktop", "shortcuts"}},
-        {"privacy",
-         "system",
-         "Privacy & permissions",
-         "shield-lock",
-         "Review clipboard, privacy indicators and portal behavior.",
-         {"rules", "notifications"}},
-        {"accessibility",
-         "system",
-         "Accessibility",
-         "accessible",
-         "Adjust readability, motion and interaction.",
-         {"appearance", "effects"}},
-        {"general",
-         "system",
-         "General preferences",
-         "settings",
-         "Language, calendar, clock and units.",
-         {"keyboard", "desktop"}},
+        {"profile", "personal", "user-circle", {"login", "control-center"}},
+        {"appearance", "personal", "palette", {"wallpaper", "effects"}},
+        {"wallpaper", "personal", "photo", {"appearance", "panels"}},
+        {"panels", "surfaces", "layout-navbar", {"dock", "desktop"}},
+        {"dock", "surfaces", "layout-bottombar", {"panels", "desktop"}},
+        {"desktop-widgets", "surfaces", "layout-dashboard", {"panels", "wallpaper"}},
+        {"floating-panels", "surfaces", "layout-sidebar", {"panels", "appearance"}},
+        {"control-center", "surfaces", "adjustments-horizontal", {"floating-panels", "notifications"}},
+        {"desktop", "surfaces", "apps", {"panels", "shortcuts"}},
+        {"notifications", "surfaces", "bell", {"sound", "privacy"}},
+        {"login", "personal", "lock", {"power", "appearance"}},
+        {"decorations", "personal", "app-window", {"appearance", "layout"}},
+        {"plugins", "surfaces", "puzzle", {"panels", "desktop-widgets"}},
+        {"layout", "workflow", "layout-grid", {"workspaces", "decorations", "rules"}},
+        {"workspaces", "workflow", "layers-subtract", {"workspace-rules", "overview", "gestures"}},
+        {"workspace-rules", "workflow", "layout-grid", {"workspaces", "layout"}},
+        {"scratchpads", "workflow", "layers-subtract", {"rules", "shortcuts"}},
+        {"overview", "workflow", "layout-dashboard", {"workspaces", "gestures"}},
+        {"rules", "workflow", "list-details", {"layout", "privacy"}},
+        {"layers", "workflow", "layout-navbar", {"rules", "floating-panels"}},
+        {"effects", "workflow", "sparkles", {"animations", "appearance", "accessibility"}},
+        {"animations", "workflow", "sparkles", {"effects", "accessibility"}},
+        {"keyboard", "input", "keyboard", {"shortcuts", "gestures"}},
+        {"pointer", "input", "mouse", {"gestures", "layout"}},
+        {"touchpad", "input", "hand-move", {"pointer", "gestures"}},
+        {"tablet", "input", "device-tablet", {"pointer", "displays"}},
+        {"devices", "input", "adjustments-horizontal", {"keyboard", "touchpad"}},
+        {"shortcuts", "input", "command", {"navigation-keys", "gestures"}},
+        {"navigation-keys", "input", "arrow-autofit-width", {"shortcuts", "keyboard"}},
+        {"gestures", "input", "hand-move", {"shortcuts", "workspaces"}},
+        {"displays", "devices", "device-desktop", {"nightlight", "accessibility"}},
+        {"nightlight", "devices", "sun-moon", {"displays", "appearance"}},
+        {"sound", "devices", "volume", {"notifications", "connections"}},
+        {"connections", "devices", "wifi", {"sound", "privacy"}},
+        {"startup", "system", "power", {"power", "apps"}},
+        {"clipboard", "system", "clipboard", {"privacy", "shortcuts"}},
+        {"screenshots", "system", "camera", {"privacy", "shortcuts"}},
+        {"monitor", "system", "activity", {"panels", "notifications"}},
+        {"power", "system", "battery-charging", {"login", "nightlight"}},
+        {"apps", "system", "folder", {"desktop", "shortcuts"}},
+        {"privacy", "system", "shield-lock", {"rules", "notifications"}},
+        {"accessibility", "system", "accessible", {"appearance", "effects"}},
+        {"general", "system", "settings", {"keyboard", "desktop"}},
     };
     return all;
   }
@@ -353,11 +130,7 @@ namespace pollen {
   }
 
   std::vector<SearchHit> search(std::string_view query) {
-    std::istringstream input(lower(query));
-    std::vector<std::string> terms;
-    for (std::string term; input >> term;) {
-      terms.push_back(term);
-    }
+    const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     if (terms.empty()) {
       return {};
     }
@@ -367,8 +140,8 @@ namespace pollen {
     };
     std::vector<Scored> hits;
     auto score = [&](std::string_view title, std::string_view description) {
-      const auto name = lower(title);
-      const auto context = lower(description);
+      const auto name = StringUtils::normalizeForSearch(title);
+      const auto context = StringUtils::normalizeForSearch(description);
       int total = 0;
       for (const auto& term : terms) {
         if (name.contains(term)) {
@@ -382,14 +155,25 @@ namespace pollen {
       return total;
     };
     for (const auto& p : pages()) {
-      const auto n = score(p.title, p.summary + " " + domain(p.domain).title);
+      const auto n = score(p.title(), p.summary() + " " + domain(p.domain).title());
       if (n > 0) {
         hits.push_back({n + 1, {p.id, {}, {}}});
       }
     }
     for (const auto& s : settings()) {
       const auto& p = page(s.page);
-      const auto n = score(s.title, s.description + " " + s.keywords + " " + s.group + " " + p.title + " " + s.id);
+      const auto n = score(
+          s.title(),
+          s.description()
+              + " "
+              + s.keywords
+              + " "
+              + i18n::tr("settings.navigation.groups." + s.group)
+              + " "
+              + p.title()
+              + " "
+              + s.id
+      );
       if (n > 0) {
         hits.push_back({n, {s.page, s.id, {}}});
       }
@@ -404,6 +188,7 @@ namespace pollen {
     }
     std::ranges::stable_sort(hits, std::greater{}, &Scored::score);
     std::vector<SearchHit> result;
+    result.reserve(hits.size());
     for (auto& h : hits) {
       result.push_back(std::move(h.hit));
     }

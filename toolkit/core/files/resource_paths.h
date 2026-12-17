@@ -16,8 +16,8 @@ namespace paths {
   // without searching elsewhere. Relative roots are anchored to the startup working directory.
   void setAssetRoots(AssetRoots roots);
 
-  // Uses the explicit application root when configured. Otherwise the shell's existing discovery
-  // uses <envPrefix>_APP_ASSETS_DIR, the executable's location, and <datadir>/<name>/assets.
+  // Without an explicit root, look for the application's English catalog under
+  // <envPrefix>_APP_ASSETS_DIR, relative to the executable, and in <datadir>/<name>/assets.
   const std::filesystem::path& assetsRoot();
   std::filesystem::path assetPath(std::string_view relativePath);
 

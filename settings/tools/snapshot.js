@@ -11,7 +11,7 @@ import { widgets } from './snapshots/widgets.js';
 
 const { values, positionals } = parseArgs({ options: { check: { type: 'boolean' } }, allowPositionals: true });
 if (positionals.length !== 4) {
-  console.error('Usage: node tools/snapshot.js [--check] NOCTALIA UMBRIEL DEFAULTS.toml SCHEMA.json');
+  console.error('Usage: node settings/tools/snapshot.js [--check] NOCTALIA UMBRIEL DEFAULTS.toml SCHEMA.json');
   process.exit(1);
 }
 const [noctalia, umbriel, toml, json] = positionals;
@@ -24,10 +24,10 @@ function tr(key) {
 }
 
 // Keep the controls explicitly authored in catalog.cpp in their original positions.
-const catalog = read(import.meta.dirname, '../src/catalog.cpp');
+const source = read(import.meta.dirname, '../src/catalog.cpp');
 const curated = new Set(
   Array.from(
-    catalog.matchAll(
+    source.matchAll(
       /\b(?:choice|toggle|range|stepper|length|optionalStepper|colorPicker|entry|list)\(\s*"([^"]+)"/g,
     ),
     (m) => m[1],
@@ -46,15 +46,39 @@ const snapshots = {
 for (const [name, lines] of Object.entries(snapshots)) {
   if (lines.length < 2) throw new Error(`Empty snapshot for ${name}. Check the source checkout and exports.`);
 }
-for (const [name, lines] of Object.entries(snapshots)) {
-  const file = new URL(`../src/${name}.inc`, import.meta.url);
-  const output = lines.join('\n') + '\n';
-  if (existsSync(file) && readFileSync(file, 'utf8') === output) continue;
+const english = new URL('../assets/translations/en.json', import.meta.url);
+const catalog = JSON.parse(readFileSync(english, 'utf8'));
+function render(row) {
+  if (typeof row === 'string') return row;
+  const { settings } = catalog;
+  settings.navigation.groups[row.groupId] = row.group;
+  const path = row.id.replaceAll('[]', '').replaceAll('_', '-').split('.');
+  let node = settings.schema;
+  if (path[0] === 'widget') {
+    path.shift();
+    node = settings.widgets.settings;
+  }
+  for (const key of path) node = (node[key] ??= {});
+  node.label = row.label;
+  if (row.description) node.description = row.description;
+  else delete node.description;
+  return row.line;
+}
+
+function update(file, output) {
+  if (existsSync(file) && readFileSync(file, 'utf8') === output) return;
+  const name = file.pathname.split('/').pop();
   if (values.check) {
-    console.error(`Out of date: ${name}.inc`);
+    console.error(`Out of date: ${name}`);
     process.exitCode = 1;
   } else {
     writeFileSync(file, output);
-    console.log(`Updated ${name}.inc`);
+    console.log(`Updated ${name}`);
   }
 }
+
+const outputs = Object.entries(snapshots).map(([name, lines]) =>
+  [new URL(`../src/${name}.inc`, import.meta.url), lines.map(render).join('\n') + '\n']
+);
+for (const [file, output] of outputs) update(file, output);
+update(english, JSON.stringify(catalog, null, 2) + '\n');

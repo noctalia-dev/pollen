@@ -53,8 +53,9 @@ function literal(value) {
   throw new Error(`Unsupported field value: ${value}`);
 }
 
-export function field(labels, [kind, ...args], owner = 'Shell') {
-  if (kind === 'choice' && args[1] < 0) throw new Error(`Unknown default choice for ${labels[0]}`);
-  const values = [...labels.map(literal), 'O::' + owner, ...args.map(literal)];
-  return `    ${kind}(${values.join(', ')}),`;
+export function field([id, page, group, label, description], [kind, ...args], owner = 'Shell') {
+  if (kind === 'choice' && args[1] < 0) throw new Error(`Unknown default choice for ${id}`);
+  const groupId = group.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const values = [literal(id), literal(page), literal(groupId), 'O::' + owner, ...args.map(literal)];
+  return { id, groupId, group, label, description, line: `    ${kind}(${values.join(', ')}),` };
 }
