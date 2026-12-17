@@ -8,6 +8,10 @@
 # underscore and that name (_toolkit_sources), because every subdir() shares
 # this project's variable namespace. Vendored libraries in third_party/ are
 # named after the library (wuffs_dep).
+#
+# Every installed file carries install_tag with the name of the package that ships it
+# (install_tag: 'pollen-toolkit'), so a split package installs its part of one build with
+# `meson install --tags <package>`.
 project('pollen', ['c', 'cpp'],
   version: files('VERSION'),
   meson_version: '>=1.1',

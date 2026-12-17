@@ -4,7 +4,7 @@ Read [SCOPE.md](SCOPE.md) for what Pollen takes on and [ARCHITECTURE.md](ARCHITE
 
 ## Build
 
-One Meson project builds the whole repository. Each component is a directory added to the root `meson.build`. A program gets a feature option in `meson.options`, and building one program alone means disabling the others; the toolkit always builds. Distribution packages build from the same source with the options their split needs, and `-Dtests=disabled`.
+One Meson project builds the whole repository. Each component is a directory added to the root `meson.build`. A program gets a feature option in `meson.options`, and building one program alone means disabling the others; the toolkit always builds. Distribution packages build from the same source with `-Dtests=disabled`. Every installed file is tagged with the package that ships it, so a split package installs its part of one build with `meson install --tags <package>`.
 
 `just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory.
 

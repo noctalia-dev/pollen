@@ -235,6 +235,7 @@ toolkit_lib = shared_library('pollen-toolkit',
   cpp_args: pollen_cpp_args + _toolkit_cpp_args,
   install: true,
   install_dir: get_option('libdir') / 'pollen',
+  install_tag: 'pollen-toolkit',
 )
 
 toolkit_dep = declare_dependency(
@@ -244,7 +245,11 @@ toolkit_dep = declare_dependency(
   sources: toolkit_protocol_headers,
 )
 
-install_subdir('assets', install_dir: get_option('datadir') / 'pollen-toolkit', strip_directory: true)
+install_subdir('assets',
+  install_dir: get_option('datadir') / 'pollen-toolkit',
+  install_tag: 'pollen-toolkit',
+  strip_directory: true,
+)
 
 # `meson devenv -C build-debug` runs programs from the build tree against the source assets.
 _toolkit_devenv = environment()
