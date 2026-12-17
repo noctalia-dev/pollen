@@ -42,6 +42,23 @@ banners:
 snapshots defaults schema noctalia="../noctalia" umbriel="../umbriel":
     node settings/tools/snapshot.js {{quote(noctalia)}} {{quote(umbriel)}} {{quote(defaults)}} {{quote(schema)}}
 
+# Validate an actual Settings save over Umbriel's packaged configuration.
+check-umbriel binary="../umbriel/build-debug/umbriel" defaults="../umbriel/examples/config.toml": (_configured mode)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    build="{{build_prefix}}{{mode}}"
+    meson compile -C "$build" settings-umbriel-test
+    root=$(mktemp -d)
+    trap 'rm -rf -- "$root"' EXIT
+    export HOME="$root" TMPDIR="$root" XDG_RUNTIME_DIR="$root/run" XDG_CONFIG_HOME="$root/config"
+    export XDG_CACHE_HOME="$root/cache" XDG_DATA_HOME="$root/data" XDG_STATE_HOME="$root/state"
+    unset UMBRIEL_SOCKET DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
+    mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
+    ln -s "$(realpath -e {{quote(defaults)}})" "$root/defaults.toml"
+    printf '[include]\nfiles = ["defaults.toml", "settings.toml"]\n' > "$root/config.toml"
+    meson devenv -C "$build" "$PWD/$build/settings/settings-umbriel-test" --write-sample "$root/settings.toml"
+    dbus-run-session -- {{quote(binary)}} config validate -c "$root/config.toml"
+
 # Build and run the unit tests. Extra arguments go to meson test: `just test debug log`.
 test m=mode *args: (_configured m)
     meson test -C "{{build_prefix}}{{m}}" --print-errorlogs {{args}}

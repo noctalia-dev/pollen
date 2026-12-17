@@ -15,6 +15,21 @@ Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
 A failed save keeps **Retry** and **Discard** available in Settings.
 
+## Current Umbriel limitations
+
+Umbriel currently selects one root configuration file. It does not yet
+load `settings.toml` automatically after its packaged defaults, so saved
+changes can appear in Settings without taking effect in your session.
+
+You can change what a default shortcut does. Removing it or moving it to
+different keys requires Umbriel to support disabling the original binding.
+**Add shortcut** leaves the original binding in place.
+
+Adding a named scratchpad replaces the implicit scratchpad. Umbriel then
+ignores the four default scratchpad shortcuts until you give each action
+a target. In **Keyboard shortcuts**, choose **Enter manually** and append
+the scratchpad name to each action, for example `scratchpad-toggle Notes`.
+
 ## Run
 
 Run these commands from the repository root on NixOS.
@@ -50,6 +65,16 @@ for a toolkit-only build.
 | `just banners`   | Regenerate the six category SVGs with Node.js |
 | `just format`    | Format the project C++ sources                |
 | `just lint`      | Run clang-tidy on the project C++ sources     |
+
+### Check a save with Umbriel
+
+Run `just check-umbriel` to validate a sample Settings save against
+`../umbriel/examples/config.toml` using `../umbriel/build-debug/umbriel`.
+To use another build, pass the binary and defaults file in that order.
+
+The check uses a temporary home and `dbus-run-session`. It includes both
+files explicitly, so it checks their combined contents without starting
+a compositor or testing automatic loading. `just test` works without Umbriel.
 
 ## Explore the prototype
 

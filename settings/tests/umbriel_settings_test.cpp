@@ -109,10 +109,7 @@ namespace {
     assert(toml::parse_file(path.string()).empty());
   }
 
-  void catalogRoundTrip(const fs::path& path) {
-    Model model;
-    umbriel::Store store;
-    assert(store.load(model));
+  void editCatalog(Model& model) {
     for (const auto& field : settings()) {
       if (!field.globalOverride()) {
         continue;
@@ -141,6 +138,13 @@ namespace {
       }
       assert(model.set(field, value));
     }
+  }
+
+  void catalogRoundTrip(const fs::path& path) {
+    Model model;
+    umbriel::Store store;
+    assert(store.load(model));
+    editCatalog(model);
     assert(store.save(model));
     Model reopened;
     assert(store.load(reopened));
@@ -166,6 +170,56 @@ namespace {
     assert(toml::parse_file(path.string()).empty());
   }
 
+  void addNamedEntries(Model& model) {
+    for (const auto* page : {"devices", "workspace-rules", "scratchpads"}) {
+      auto& group = model.collections.at(page);
+      group.add();
+      assert(model.set(setting(group.labelKey), std::string("Example")));
+    }
+    assert(model.set(setting("input.device[].sensitivity"), std::optional(25)));
+  }
+
+  void writeSample(const fs::path& path, const fs::path& destination) {
+    Model model;
+    model.setMonitors({{.name = "DP-1", .width = 1920}});
+    umbriel::Store store;
+    assert(store.load(model));
+    editCatalog(model);
+
+    // Keep Mod distinct from the explicit Shift and Ctrl in the bundled shortcuts.
+    assert(model.set(setting("general.mod_key"), std::string("Super")));
+    const auto& items = model.bindings.items();
+    const auto close = std::ranges::find(items, "Mod+Q", &Binding::trigger);
+    assert(close != items.end());
+    auto edit = *close;
+    edit.action = "overview-open";
+    edit.repeat = true;
+    edit.cooldownMs = 120;
+    assert(model.bindings.save(edit, static_cast<std::size_t>(close - items.begin())));
+    assert(model.bindings.save({.trigger = "Ctrl+F12", .action = "window-close", .context = "resize"}));
+
+    addNamedEntries(model);
+    // The sample's named scratchpad replaces the implicit one. Give each bare action a target.
+    const auto bareScratchpad = [](const Binding& binding) {
+      const auto* action = findAction(binding.action);
+      return action && action->arguments == "[<scratchpad>]";
+    };
+    for (auto it = std::ranges::find_if(items, bareScratchpad); it != items.end();
+         it = std::ranges::find_if(items, bareScratchpad)) {
+      auto binding = *it;
+      binding.action += " Example";
+      assert(model.bindings.save(binding, static_cast<std::size_t>(it - items.begin())));
+    }
+    model.collections.at("rules").selected = 1;
+    assert(model.set(setting("window_rule[].default_floating"), std::string("No")));
+    assert(model.set(setting("layer_rule[].blur"), std::string("No")));
+    assert(model.set(setting("output.scale"), std::string("150%")));
+    assert(model.beginDisplayPreview());
+    model.keepDisplays();
+    assert(store.save(model));
+    fs::copy_file(path, destination);
+  }
+
   void collections(const fs::path& path) {
     std::ofstream(path) << "[[window_rule]]\nmatch.app_id='test'\nopacity=0.71234\nextra=true\n";
     Model model;
@@ -177,12 +231,10 @@ namespace {
     rules.add();
     assert(model.set(setting("window_rule[].match.title"), std::string("New")));
     assert(rules.move(-1));
-    for (const auto* page : {"devices", "layers", "workspace-rules", "scratchpads"}) {
-      auto& group = model.collections.at(page);
-      group.add();
-      assert(model.set(setting(group.labelKey), std::string("Example")));
-    }
-    assert(model.set(setting("input.device[].sensitivity"), std::optional(25)));
+    addNamedEntries(model);
+    auto& layers = model.collections.at("layers");
+    layers.add();
+    assert(model.set(setting(layers.labelKey), std::string("Example")));
     assert(store.save(model));
     const auto doc = toml::parse_file(path.string());
     assert(doc["window_rule"][1]["extra"] == true && doc["window_rule"][1]["opacity"] == 0.71234);
@@ -350,7 +402,7 @@ namespace {
   }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
   g_autofree char* home = g_dir_make_tmp("pollen-settings-XXXXXX", nullptr);
   if (!home || !g_setenv("XDG_CONFIG_HOME", home, true)) {
     return 1;
@@ -358,6 +410,12 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   const auto path = fs::path(home) / "umbriel" / "settings.toml";
+  if (argc == 3 && std::string_view(argv[1]) == "--write-sample") {
+    writeSample(path, argv[2]);
+    fs::remove_all(home);
+    return 0;
+  }
+  assert(argc == 1);
   roundTrip(path);
   shortcuts(path);
   catalogRoundTrip(path);
