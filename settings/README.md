@@ -34,8 +34,10 @@ just run
 ```
 
 The first run configures the Meson debug build. `just run` builds Settings
-and its [shared toolkit](../toolkit/) and starts the app with the source
-assets. Run `just configure` again after changing build dependencies.
+and its [shared toolkit](../toolkit/) and starts the app. You can also run
+`./build-debug/settings/pollen-settings` directly after building. Meson
+links both asset directories into the build tree. Run `just configure`
+again after changing build dependencies.
 
 Use `just run --page panels` or `just run --page shortcuts` to open a page
 directly. `just run --help` lists the page IDs. For an optimized build,

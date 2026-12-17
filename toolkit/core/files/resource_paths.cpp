@@ -119,6 +119,14 @@ namespace paths {
         kLog.warn("POLLEN_TOOLKIT_ASSETS_DIR is not a valid toolkit asset directory: {}", overridePath.string());
       }
 
+      if (auto exe = executablePath()) {
+        const auto buildAssets = exe->parent_path().parent_path() / "toolkit" / "assets";
+        if (isLibraryAssetRoot(buildAssets)) {
+          kLog.debug("using toolkit assets from {}", buildAssets.string());
+          return buildAssets;
+        }
+      }
+
       const std::filesystem::path installed = installedDataRoot() / "pollen-toolkit";
       if (isLibraryAssetRoot(installed)) {
         kLog.debug("using toolkit assets from {}", installed.string());

@@ -93,6 +93,9 @@ if toolkit_install_dir != ''
   subdir_done()
 endif
 
+# All executables in the build tree share the toolkit's source fonts.
+run_command('ln', '-sfnT', meson.current_source_dir() / 'assets', meson.current_build_dir() / 'assets', check: true)
+
 foreach _toolkit_header : ['stb/stb_image_resize2.h', 'stb/stb_image_write.h']
   if not cc.has_header(_toolkit_header)
     error('pollen-toolkit: ' + _toolkit_header + ' not found')

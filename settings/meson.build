@@ -78,6 +78,8 @@ install_symlink('dev.noctalia.Pollen.Settings.svg',
   install_tag: 'pollen-settings',
 )
 
+# Direct launches look for the application bundle beside the executable.
+run_command('ln', '-sfnT', meson.current_source_dir() / 'assets', meson.current_build_dir() / 'assets', check: true)
 _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 'assets'}
 meson.add_devenv(_settings_env)
 
@@ -115,6 +117,7 @@ if build_tests
       override_options: ['b_ndebug=false'],
       build_by_default: false,
     ),
-    env: toolkit_env + _settings_env,
+    # Exercise build-tree discovery for the catalog, palette and toolkit glyphs.
+    env: {'POLLEN_SETTINGS_APP_ASSETS_DIR': '', 'POLLEN_TOOLKIT_ASSETS_DIR': ''},
   )
 endif

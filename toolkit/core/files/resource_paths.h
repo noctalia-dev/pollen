@@ -21,8 +21,8 @@ namespace paths {
   const std::filesystem::path& assetsRoot();
   std::filesystem::path assetPath(std::string_view relativePath);
 
-  // The toolkit's own assets (the glyph font and its metadata), installed in <datadir>/pollen-toolkit.
-  // POLLEN_TOOLKIT_ASSETS_DIR overrides that location. An explicit library root bypasses discovery.
+  // Look for the glyph font and metadata under POLLEN_TOOLKIT_ASSETS_DIR, in the build tree's
+  // toolkit/assets, then in <datadir>/pollen-toolkit. An explicit library root bypasses discovery.
   const std::filesystem::path& libraryAssetsRoot();
   std::filesystem::path libraryAssetPath(std::string_view relativePath);
 
