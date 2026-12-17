@@ -28,7 +28,7 @@ namespace {
   public:
     ViewportRenderer() {
       m_text.initialize(nullptr, nullptr);
-      m_glyph.initialize(paths::libraryAssetPath("fonts/tabler.ttf").string(), nullptr, nullptr);
+      m_glyph.initialize(paths::libraryAssetPath("fonts/pollen-tabler.ttf").string(), nullptr, nullptr);
     }
 
     TextMetrics measureText(

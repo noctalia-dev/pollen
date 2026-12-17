@@ -8,7 +8,7 @@
 // Glyph names resolve in this order:
 // 1. Explicit codepoint literals such as U+F123 or 0xF123.
 // 2. Semantic aliases from glyph_registry.cpp.
-// 3. Native Tabler icon names from assets/fonts/tabler.json.
+// 3. Native Tabler icon names from assets/fonts/pollen-tabler.json.
 namespace GlyphRegistry {
 
   struct TablerGlyphMetadata {

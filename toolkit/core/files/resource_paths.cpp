@@ -105,8 +105,8 @@ namespace paths {
     bool isLibraryAssetRoot(const std::filesystem::path& root) {
       std::error_code ec;
       return !root.empty()
-          && std::filesystem::is_regular_file(root / "fonts" / "tabler.ttf", ec)
-          && std::filesystem::is_regular_file(root / "fonts" / "tabler.json", ec);
+          && std::filesystem::is_regular_file(root / "fonts" / "pollen-tabler.ttf", ec)
+          && std::filesystem::is_regular_file(root / "fonts" / "pollen-tabler.json", ec);
     }
 
     std::filesystem::path resolveLibraryAssetsRoot() {
@@ -127,7 +127,7 @@ namespace paths {
       throw std::runtime_error(
           "could not locate toolkit assets in "
           + installed.string()
-          + ": fonts/tabler.ttf and fonts/tabler.json are required"
+          + ": fonts/pollen-tabler.ttf and fonts/pollen-tabler.json are required"
       );
     }
 

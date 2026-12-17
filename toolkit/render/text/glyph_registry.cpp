@@ -160,9 +160,9 @@ const std::unordered_map<std::string, std::string_view> kAliases = {
     return static_cast<char32_t>(codepoint);
   }
 
-  // Calls `add(name, codepoint, category)` for every valid entry of tabler.json.
+  // Calls `add(name, codepoint, category)` for every valid entry of pollen-tabler.json.
   template <class Add> void readTablerCatalog(Add&& add) {
-    const std::filesystem::path path = paths::libraryAssetPath("fonts/tabler.json");
+    const std::filesystem::path path = paths::libraryAssetPath("fonts/pollen-tabler.json");
     std::ifstream file(path);
     if (!file.is_open()) {
       kLog.warn("failed to open Tabler glyph metadata: {}", path.string());
