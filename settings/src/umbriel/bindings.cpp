@@ -56,8 +56,8 @@ namespace pollen::umbriel {
   Result readBindings(
       BindingStore& bindings, const toml::table& document, const toml::table& packaged, std::string_view modifier
   ) {
-    bindings = {};
-    bindings.setModifier(std::string(modifier));
+    std::vector<Binding> saved;
+    std::vector<DefaultBinding> inherited;
     const auto* local = document["keybinds"].as_table();
     const auto* defaults = packaged["keybinds"].as_table();
     if ((!local && document.contains("keybinds")) || (!defaults && packaged.contains("keybinds"))) {
@@ -66,30 +66,23 @@ namespace pollen::umbriel {
     if (local) {
       for (const auto& [key, node] : *local) {
         auto binding = decode(key.str(), node, packaged["keybinds"][key].as_table());
-        if (!binding || !bindings.save(*binding)) {
+        if (!binding) {
           return std::unexpected("Invalid shortcut: " + std::string(key.str()));
         }
+        saved.push_back(std::move(*binding));
       }
     }
     if (defaults) {
-      std::vector<DefaultBinding> inherited;
       for (const auto& [key, node] : *defaults) {
         auto binding = decode(key.str(), node);
         if (!binding) {
           return std::unexpected("Invalid Umbriel shortcut: " + std::string(key.str()));
         }
-        // Only an identical TOML key replaces a key from an earlier file. Reordered modifiers collide.
-        if (local && !local->contains(key.str())) {
-          const auto trigger = canonicalTrigger(binding->trigger, modifier);
-          for (const auto& saved : bindings.local()) {
-            if (saved.context == binding->context && canonicalTrigger(saved.trigger, modifier) == trigger) {
-              return std::unexpected("Duplicate shortcut: " + saved.trigger);
-            }
-          }
-        }
         inherited.push_back({std::move(*binding), node.is_table() && node.as_table()->contains("action")});
       }
-      bindings.setDefaults(std::move(inherited));
+    }
+    if (auto error = bindings.load(std::move(saved), std::move(inherited), modifier)) {
+      return std::unexpected(*error);
     }
     return {};
   }

@@ -1,15 +1,12 @@
 # Pollen Settings
 
-A native C++23 settings app for Wayland. Settings saves Umbriel edits,
-including shortcuts, in `$XDG_CONFIG_HOME/umbriel/settings.toml`
-(usually `~/.config/umbriel/settings.toml`). Other components are still
-previews and their changes last until the window closes.
+A native C++23 settings app for Wayland. Settings saves Umbriel edits in
+`$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`).
+Other components are previews and their changes last until the window closes.
 
-Settings shows Umbriel’s packaged defaults with your saved changes applied.
-It ignores the standalone `config.toml`, including its shortcuts and rules.
 Opening Settings creates no file. Changing one shortcut saves just that
 binding. **Restore default** removes an individual override, and **Reset
-page** removes all changes on that page.
+page** removes the overrides for that page.
 
 Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
@@ -17,18 +14,15 @@ A failed save keeps **Retry** and **Discard** available in Settings.
 
 ## Current Umbriel limitations
 
-Umbriel currently selects one root configuration file. It does not yet
-load `settings.toml` automatically after its packaged defaults, so saved
-changes can appear in Settings without taking effect in your session.
+Settings shows Umbriel’s packaged defaults and saved overrides. Handwritten
+shortcuts and rules from `~/.config/umbriel/config.toml` and its includes
+are absent from the editor and its conflict checks. Umbriel still needs
+to load the state file automatically after resolving the configuration.
+Until then, saving a change in Settings does not apply it to your session.
 
 You can change what a default shortcut does. Removing it or moving it to
 different keys requires Umbriel to support disabling the original binding.
 **Add shortcut** leaves the original binding in place.
-
-Adding a named scratchpad replaces the implicit scratchpad. Umbriel then
-ignores the four default scratchpad shortcuts until you give each action
-a target. In **Keyboard shortcuts**, choose **Enter manually** and append
-the scratchpad name to each action, for example `scratchpad-toggle Notes`.
 
 ## Run
 
@@ -92,7 +86,9 @@ a compositor or testing automatic loading. `just test` works without Umbriel.
   set the activity and critical thresholds.
 - Try **Window layout** to compare Stacking, Scrolling, Dwindle and Master.
   Use **Windows & Spaces** to set workspace rules, group windows into
-  scratchpads or customize animations.
+  scratchpads or customize animations. Choose a scratchpad in a shortcut
+  or window rule. Settings updates both when you rename a scratchpad and
+  asks where to move references when you remove one while others remain.
 - **Bars & Widgets** lets you arrange widgets across Start, Center and End.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
@@ -100,7 +96,8 @@ a compositor or testing automatic loading. `just test` works without Umbriel.
 - In **Keyboard shortcuts**, edit a default to change what its keys do.
   Choose **Add shortcut** to assign different keys. The recorder checks
   defaults and saved changes in the current submap and keeps your previous
-  choice if the keys are taken.
+  choice if the keys are taken. Changing the **Mod** key keeps all bindings
+  and flags shortcuts that now use the same physical keys.
   **Enter manually** lets you type a modifier tap, mouse or wheel trigger
   and edit commands directly. Expand **Submaps** to choose a temporary
   set of shortcuts. Press **Ctrl+Enter** to save or **Esc** to go back.

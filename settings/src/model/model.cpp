@@ -146,6 +146,25 @@ namespace pollen {
         return false;
       }
       auto& record = group.entries.at(group.selected);
+      if (s.id == "scratchpad[].name") {
+        const auto& name = std::get<std::string>(value);
+        if (scratchpadNameError(name)) {
+          return false;
+        }
+        if (auto old = record.fields.find(s.id); old != record.fields.end()) {
+          retargetScratchpad(std::get<std::string>(old->second), name);
+        } else if (group.names().empty()) {
+          retargetScratchpad("default", name);
+        }
+      } else if (s.page == "scratchpads" && !record.fields.contains(group.labelKey)) {
+        return false;
+      } else if (
+          s.id == "window_rule[].default_scratchpad"
+          && !umbriel::inherits(s, value)
+          && !std::ranges::contains(scratchpadTargets(), std::get<std::string>(value))
+      ) {
+        return false;
+      }
       if (umbriel::inherits(s, value)) {
         if (record.defaults && record.defaults->contains(s.id)) {
           record.fields[s.id] = record.defaults->at(s.id);
@@ -228,7 +247,12 @@ namespace pollen {
     }
     return get(s) != s.initial;
   }
-  bool Model::resetPage(std::string_view id) {
+  bool Model::resetPage(std::string_view id, std::string_view scratchpad) {
+    if (id == "scratchpads") {
+      for (const auto& name : collections.at("scratchpads").names()) {
+        retargetScratchpad(name, "default");
+      }
+    }
     if (auto group = collections.find(id); group != collections.end()) {
       std::erase_if(group->second.entries, [](const Record& entry) { return !entry.defaults; });
       for (auto& entry : group->second.entries) {
@@ -256,7 +280,16 @@ namespace pollen {
       desktopWidgets.clear();
     }
     if (id == "shortcuts") {
+      const auto names = scratchpadTargets();
+      if (names.size() == 1) {
+        scratchpad = names.front();
+      } else if (!std::ranges::contains(names, scratchpad)) {
+        return false;
+      }
       bindings.reset();
+      if (scratchpad != "default") {
+        bindings.retargetScratchpad("default", scratchpad);
+      }
     }
     for (const auto& s : settings()) {
       if (s.page == id) {

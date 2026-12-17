@@ -17,7 +17,7 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
   bool SettingsWindow::pickerOpen() const {
-    return !m_pickerTarget.empty() || m_files || m_bindingView != BindingView::Closed;
+    return !m_pickerTarget.empty() || m_files || m_scratchpadPrompt || m_bindingView != BindingView::Closed;
   }
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
@@ -27,6 +27,7 @@ namespace pollen {
     m_bindingView = BindingView::Closed;
     m_pickerTarget.clear();
     m_files.reset();
+    m_scratchpadPrompt.reset();
     m_pickerDirty = true;
     m_surface.requestLayout();
   }
@@ -53,8 +54,8 @@ namespace pollen {
     scrim->setOnClick([this](const auto&) { closePicker(); });
     overlay->addChild(std::move(scrim));
     const bool binding = m_bindingView != BindingView::Closed;
-    const float dw = std::min(w - 48, binding ? 710.F : 620.F);
-    const float dh = binding ? bindingDialogHeight() : std::min(h - 48, 540.F);
+    const float dw = std::min(w - 48, binding ? 710.F : m_scratchpadPrompt ? 480.F : 620.F);
+    const float dh = binding ? bindingDialogHeight() : std::min(h - 48, m_scratchpadPrompt ? 250.F : 540.F);
     auto dialog = box(binding ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
@@ -76,6 +77,9 @@ namespace pollen {
     } else if (binding) {
       header->addChild(icon("keyboard", 23));
       title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
+    } else if (m_scratchpadPrompt) {
+      header->addChild(icon("layers-subtract", 23));
+      title = i18n::tr("settings.scratchpads.choose");
     } else {
       header->addChild(icon(m_files ? "folder" : "apps", 23));
       title = m_files ? m_files->field.title() : i18n::tr("settings.widgets.add");
@@ -90,6 +94,8 @@ namespace pollen {
       addActionPicker(*dialog);
     } else if (binding) {
       addBindingEditor(*dialog);
+    } else if (m_scratchpadPrompt) {
+      addScratchpadPicker(*dialog);
     } else if (m_files) {
       addFilePicker(*dialog);
     } else {
@@ -100,7 +106,7 @@ namespace pollen {
     if (m_pickerSearch) {
       m_dispatcher.setFocus(m_pickerSearch->inputArea());
     } else {
-      m_dispatcher.restoreTabFocus({.index = {}, .key = m_bindingFocus});
+      m_dispatcher.restoreTabFocus({.index = {}, .key = m_pickerFocus});
     }
   }
 

@@ -51,4 +51,4 @@ For example, to turn off desktop sounds while leaving your music player alone, p
 enable_sounds = false
 ```
 
-If `[audio]` is already there, change the key under that heading. Settings saves its own changes in `~/.local/state/pollen/settings.toml`. Those values take priority. To use your file again, [reset the option in Settings](../settings.md#undo-one-change).
+If `[audio]` is already there, change the key under that heading. Settings saves its own changes in `~/.local/state/pollen/pollen.toml`. Those values take priority. To use your file again, [reset the option in Settings](../settings.md#undo-one-change).

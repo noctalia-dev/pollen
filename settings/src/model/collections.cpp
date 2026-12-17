@@ -30,6 +30,16 @@ namespace pollen {
     return i18n::tr(itemKey) + " " + std::to_string(index + 1);
   }
 
+  StringList Collection::names() const {
+    StringList result;
+    for (const auto& entry : entries) {
+      if (auto it = entry.fields.find(labelKey); it != entry.fields.end()) {
+        result.push_back(std::get<std::string>(it->second));
+      }
+    }
+    return result;
+  }
+
   void Collection::add() {
     selected = entries.size();
     entries.emplace_back();

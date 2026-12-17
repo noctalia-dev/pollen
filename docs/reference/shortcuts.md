@@ -19,11 +19,13 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-**Keyboard shortcuts** shows default shortcuts and your changes in Settings. Edit a shortcut marked **Default** to change its action. Settings saves just that binding in `settings.toml`. Choose **Restore default** to remove the override.
+**Keyboard shortcuts** shows default shortcuts and your changes in Settings. Edit a shortcut marked **Default** to change its action. Settings saves just that binding in [`~/.local/state/pollen/umbriel.toml`](configuration.md). Choose **Restore default** to remove the override.
 
 A default keeps its keys and active submap. **Add shortcut** assigns another key combination and leaves the original shortcut in place.
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
+
+Changing `Mod` can make two shortcuts use the same keys. For example, with `Mod` set to **Shift**, both `Mod+Space` and `Mod+Shift+Space` use **Shift + Space**. Settings keeps both bindings and marks the overlap in **Keyboard shortcuts**.
 
 See [Umbriel actions](actions.md) for more commands. For startup commands, see [general settings](configuration.md#general).
 

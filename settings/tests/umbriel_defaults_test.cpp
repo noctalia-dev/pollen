@@ -80,7 +80,7 @@ namespace {
     assert(toml::parse_file(path.string())["keybinds"]["XF86AudioMute"]["allow_when_locked"] == false);
     assert(store.load(model) && items.front() == mute);
     assert(model.resetPage("shortcuts") && store.save(model));
-    std::ofstream(path) << "[keybinds]\n'Super+Q'='overview-open'\n";
+    std::ofstream(path) << "[keybinds]\n'Shift+Mod+Space'='overview-open'\n";
     assert(!store.load(model));
     std::ofstream(path) << "";
   }
@@ -118,6 +118,104 @@ namespace {
     assert(model.resetPage("layers") && store.save(model));
     assert(toml::parse_file(path.string()).empty());
   }
+  std::size_t bindingIndex(const BindingStore& store, std::string_view keys) {
+    const auto& items = store.items();
+    const auto it = std::ranges::find(items, keys, &Binding::trigger);
+    assert(it != items.end());
+    return static_cast<std::size_t>(it - items.begin());
+  }
+
+  void checkModifier(const fs::path& path) {
+    Model model;
+    umbriel::Store store;
+    assert(store.load(model));
+    auto& bindings = model.bindings;
+    const auto& items = bindings.items();
+    const auto count = items.size();
+    assert(bindings.overlaps("Super").empty());
+    assert(model.set(setting("general.mod_key"), std::string("Shift")));
+    const auto move = bindingIndex(bindings, "Mod+Shift+Space");
+    const auto toggle = bindingIndex(bindings, "Mod+Space");
+    assert(bindings.overlaps("Shift").at(move) == toggle);
+    assert(items.size() == count && !bindings.changed());
+    assert(bindings.conflict("Shift+Space", {}) && !bindings.conflict("Shift+Space", "resize"));
+    auto edit = items[move];
+    edit.cooldownMs = 23;
+    assert(bindings.save(edit, move));
+    assert(store.save(model) && store.load(model));
+    assert(items.size() == count && items[bindingIndex(bindings, edit.trigger)] == edit);
+    assert(items[bindingIndex(bindings, "Mod+Space")].action == "scratchpad-toggle");
+    assert(model.resetPage("keyboard") && model.resetPage("shortcuts"));
+    assert(store.save(model) && toml::parse_file(path.string()).empty());
+
+    // A literal Super and a configurable Mod are different Umbriel bindings even when the keys overlap.
+    std::ofstream(path) << "[keybinds]\n'Super+Q'='overview-open'\n";
+    assert(store.load(model));
+    assert(items.size() == count + 1);
+    assert(
+        !bindings.overlaps("Super").empty() && bindings.overlaps("Ctrl").contains(bindingIndex(bindings, "Mod+Space"))
+    );
+    assert(!bindings.overlaps("Ctrl").contains(bindingIndex(bindings, "Super+Q")));
+    assert(model.resetPage("shortcuts") && store.save(model));
+  }
+
+  void checkScratchpads(const fs::path& path) {
+    Model model;
+    umbriel::Store store;
+    assert(store.load(model));
+    const auto& field = setting("scratchpad[].name");
+    const auto& target = setting("window_rule[].default_scratchpad");
+    auto& pads = model.collections.at("scratchpads");
+    auto& rules = model.collections.at("rules");
+    auto& bindings = model.bindings;
+    const auto& items = bindings.items();
+    const auto initial = items.size();
+    assert(model.scratchpadTargets() == StringList{"default"});
+    assert(!model.set(target, std::string("Missing")));
+    rules.add();
+    assert(model.set(setting(rules.labelKey), std::string("app")));
+    assert(model.set(target, std::string("default")));
+    assert(bindings.save({.trigger = "Ctrl+F10", .action = "spawn scratchpad-toggle", .release = "scratchpad-toggle"}));
+    pads.add();
+    assert(!model.set(field, std::string("default")));
+    assert(!model.set(field, std::string(" ")));
+    assert(model.set(field, std::string("My Notes")));
+    assert(model.get(target) == Value{"My Notes"});
+    assert(bindings.local().size() == 5 && items.size() == initial + 1);
+    for (const auto* keys : {"Mod+Space", "Mod+Shift+Space", "Mod+Ctrl+Space", "Mod+Tab"}) {
+      assert(scratchpadTarget(items[bindingIndex(bindings, keys)].action) == "My Notes");
+    }
+    assert(items.front().action == "spawn scratchpad-toggle");
+    assert(items.front().release == R"(scratchpad-toggle "My Notes")");
+    assert(store.save(model));
+    const auto doc = toml::parse_file(path.string());
+    assert(doc["keybinds"].as_table()->size() == 5);
+    assert(doc["window_rule"][0]["default_scratchpad"] == "My Notes");
+    assert(model.set(field, std::string("Work")));
+    assert(items.front().release == "scratchpad-toggle Work");
+    pads.add();
+    assert(!model.set(field, std::string("Work")));
+    assert(model.set(field, std::string("Music")));
+    assert(model.get(target) == Value{"Work"});
+    assert(!model.resetPage("shortcuts"));
+    assert(!model.restoreShortcut(bindingIndex(bindings, "Mod+Space")));
+    assert(model.restoreShortcut(bindingIndex(bindings, "Mod+Space"), "Music"));
+    assert(model.scratchpadReferenced("Music"));
+    pads.selected = 0;
+    assert(!model.removeScratchpad() && !model.removeScratchpad("Work") && !model.removeScratchpad("Missing"));
+    assert(model.get(target) == Value{"Work"} && pads.entries.size() == 2);
+    assert(model.removeScratchpad("Music") && model.get(target) == Value{"Music"});
+    assert(!model.scratchpadReferenced("Work"));
+    assert(store.save(model) && store.load(model));
+    assert(model.get(target) == Value{"Music"});
+    assert(model.removeScratchpad() && model.get(target) == Value{"default"});
+    assert(bindings.local().size() == 1 && bindings.local().front().release == "scratchpad-toggle");
+    assert(store.save(model));
+    assert(!toml::parse_file(path.string()).contains("scratchpad"));
+    assert(model.resetPage("shortcuts") && model.resetPage("rules") && store.save(model));
+    assert(toml::parse_file(path.string()).empty());
+  }
+
   void checkRuleOrder(const fs::path& path) {
     std::ofstream(path) << R"(
 [[window_rule]]
@@ -144,19 +242,24 @@ opacity = 0.75
 
 int main() {
   g_autofree char* home = g_dir_make_tmp("pollen-defaults-XXXXXX", nullptr);
-  assert(home && g_setenv("XDG_CONFIG_HOME", home, true));
+  assert(home && g_setenv("XDG_CONFIG_HOME", (fs::path(home) / "config").c_str(), true));
+  assert(g_setenv("HOME", home, true));
+  g_unsetenv("XDG_STATE_HOME");
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  const auto dir = fs::path(home) / "umbriel";
-  fs::create_directory(dir);
-  const auto path = dir / "settings.toml";
+  const auto dir = fs::path(home) / "config" / "umbriel";
+  fs::create_directories(dir);
+  const auto path = fs::path(home) / ".local" / "state" / "pollen" / "umbriel.toml";
   const std::string standalone = "layout.gap = 73\n[keybinds]\n'Mod+Q'='spawn foot'\n'Ctrl+Alt+1'='spawn foot'\n"
                                  "[[window_rule]]\nmatch.app_id='Standalone'\n";
   std::ofstream(dir / "config.toml") << standalone;
   checkDefaults(path);
   checkShortcuts(path);
   checkRules(path);
+  checkModifier(path);
+  checkScratchpads(path);
   checkRuleOrder(path);
+  assert(std::distance(fs::directory_iterator(dir), fs::directory_iterator{}) == 1);
   std::ifstream config(dir / "config.toml");
   assert(std::string(std::istreambuf_iterator<char>(config), {}) == standalone);
   fs::remove_all(home);

@@ -74,6 +74,7 @@ namespace pollen {
     void change(const Setting& s, Value value);
     enum class UmbrielOperation { Load, Save };
     bool syncUmbriel(UmbrielOperation operation);
+    std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
     void addUmbrielError(float top);
     void synchronizeTheme();
@@ -112,6 +113,20 @@ namespace pollen {
     void beginWidgetEditor(std::string name);
     void closeWidgetEditor();
     void addCollection(Flex& content, Collection& collection);
+    void resetCurrentPage(std::string_view target = {});
+    void removeShortcut(std::size_t index, std::string_view target = {});
+    void removeEntry(Collection& collection, std::string_view target = {});
+    std::unique_ptr<Node> scratchpadSelect(
+        std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
+    );
+    struct ScratchpadPrompt {
+      std::string message, confirm;
+      StringList targets;
+      std::function<void(std::string_view)> accept;
+      std::size_t selected = 0;
+    };
+    void chooseScratchpad(ScratchpadPrompt prompt);
+    void addScratchpadPicker(Box& dialog);
     void addProfile(Flex& content);
     void addAccount(Box& sidebar, float width);
     std::unique_ptr<Box> avatar(float size, std::string_view portrait);
@@ -165,6 +180,7 @@ namespace pollen {
       std::string error;
     };
     std::optional<FilePicker> m_files;
+    std::optional<ScratchpadPrompt> m_scratchpadPrompt;
     std::string m_pickerTarget, m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Label* m_countdown = nullptr;
@@ -189,7 +205,7 @@ namespace pollen {
     enum class BindingView { Closed, Shortcut, Text, PressActions, ReleaseActions };
     BindingView m_bindingView = BindingView::Closed;
     bool m_showSubmaps = false;
-    std::string m_actionCategory, m_bindingFocus;
+    std::string m_actionCategory, m_pickerFocus;
     bool editingBinding() const { return m_bindingView == BindingView::Shortcut || m_bindingView == BindingView::Text; }
     bool m_addBar = false, m_renameBar = false, m_confirmRemoveBar = false;
     bool m_addMonitor = false;

@@ -58,6 +58,7 @@ namespace pollen {
     introduction->addChild(std::move(filter));
     content.addChild(std::move(introduction));
 
+    const auto overlaps = m_model.bindings.overlaps(std::get<std::string>(m_model.get("general.mod_key")));
     auto list = card(5, 0);
     std::size_t matches = 0;
     for (std::size_t i = 0; i < m_model.bindings.items().size(); ++i) {
@@ -95,6 +96,14 @@ namespace pollen {
         }
       }
       auto copy = copyBlock(bindingLabel(binding), details, 14);
+      if (overlaps.contains(i)) {
+        copy->addChild(text(
+            i18n::tr(
+                "settings.bindings.overlap", "keys", shortcutLabel(m_model.bindings.items().at(overlaps.at(i)).trigger)
+            ),
+            13, ColorRole::Primary, FontWeight::Medium, 0
+        ));
+      }
       line->addChild(std::move(copy));
       auto key = column(3);
       key->setRadius(7);
@@ -112,17 +121,8 @@ namespace pollen {
         continue;
       }
       const bool reset = m_model.bindings.hasDefault(i);
-      auto remove = button(
-          "", reset ? "arrow-back-up" : "trash",
-          [this, i, reset] {
-            m_model.bindings.remove(i);
-            requestBody(true);
-            if (syncUmbriel(UmbrielOperation::Save)) {
-              feedback(i18n::tr(reset ? "settings.bindings.restored" : "settings.bindings.removed"), Notice::Success);
-            }
-          },
-          ButtonVariant::Ghost, 34
-      );
+      auto remove =
+          button("", reset ? "arrow-back-up" : "trash", [this, i] { removeShortcut(i); }, ButtonVariant::Ghost, 34);
       remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.bindings.remove"));
       line->addChild(std::move(remove));
       list->addChild(std::move(line));
@@ -157,7 +157,7 @@ namespace pollen {
     m_bindingDraft = index ? m_model.bindings.items().at(*index) : Binding{};
     m_showSubmaps = !m_bindingDraft.context.empty() || !m_bindingDraft.nextSubmap.empty();
     m_bindingView = BindingView::Shortcut;
-    m_bindingFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
+    m_pickerFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
     clearFeedback();
@@ -167,6 +167,10 @@ namespace pollen {
 
   void SettingsWindow::saveBinding() {
     if (const auto error = m_model.bindings.validate(m_bindingDraft, m_bindingIndex)) {
+      feedback(*error, Notice::Warning);
+      return;
+    }
+    if (auto error = m_model.scratchpadBindingError(m_bindingDraft)) {
       feedback(*error, Notice::Warning);
       return;
     }
@@ -404,7 +408,7 @@ namespace pollen {
         i18n::tr(manual ? "settings.bindings.use-picker" : "settings.bindings.manual"), manual ? "keyboard" : "code",
         [this, manual] {
           m_bindingView = manual ? BindingView::Shortcut : BindingView::Text;
-          m_bindingFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
+          m_pickerFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
           m_pickerDirty = true;
           m_surface.requestLayout();
         },
@@ -494,8 +498,9 @@ namespace pollen {
       auto* line = optionRow(group, i18n::tr(release ? "settings.bindings.release" : "settings.bindings.press"));
       const bool arguments =
           action && action->arguments.starts_with('<') && !command.starts_with("spawn noctalia msg ");
+      const auto target = scratchpadTarget(command);
       const auto title = command.empty() ? i18n::tr(release ? "settings.bindings.none" : "settings.bindings.choose")
-                                         : actionLabel(arguments ? action->name : command);
+                                         : actionLabel(arguments || target ? action->name : command);
       auto choose = button(
           title, "list-details",
           [this, release] {
@@ -521,7 +526,7 @@ namespace pollen {
             "", "x",
             [this, &command, key] {
               command.clear();
-              m_bindingFocus = key;
+              m_pickerFocus = key;
               m_pickerDirty = true;
               m_surface.requestLayout();
             },
@@ -530,7 +535,12 @@ namespace pollen {
         clear->setTooltip(i18n::tr("settings.bindings.clear-action"));
         line->addChild(std::move(clear));
       }
-      if (arguments && action->name == "submap") {
+      if (target) {
+        optionRow(group, i18n::tr("settings.collections.scratchpad"))
+            ->addChild(scratchpadSelect(*target, width, false, [&command](const auto& name) {
+              command = scratchpadCommand(command, name);
+            }));
+      } else if (arguments && action->name == "submap") {
         addSubmapChoice(*optionRow(group, i18n::tr("settings.bindings.target-submap")), SubmapField::Action, command);
       } else if (arguments) {
         addActionArguments(group, *action, command, width, key);
@@ -577,12 +587,17 @@ namespace pollen {
     auto& command = release ? m_bindingDraft.release : m_bindingDraft.action;
     if (action && actionName(command) != action->name) {
       command = action->name;
-      if (action->arguments.starts_with("<name>") && action->arguments.contains("--index <1-64>")) {
+      if (scratchpadTarget(command)) {
+        const auto targets = m_model.scratchpadTargets();
+        if (targets.size() == 1) {
+          command = scratchpadCommand(command, targets.front());
+        }
+      } else if (action->arguments.starts_with("<name>") && action->arguments.contains("--index <1-64>")) {
         command += " --index 1";
       }
     }
     m_bindingView = BindingView::Shortcut;
-    m_bindingFocus = release ? "binding-release" : "binding-press";
+    m_pickerFocus = release ? "binding-release" : "binding-press";
     m_pickerDirty = true;
     m_surface.requestLayout();
   }

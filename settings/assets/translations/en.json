@@ -93,6 +93,11 @@
       "new-submap": "New submap…",
       "no-actions": "No actions match. Try another search or category.",
       "none": "None",
+      "overlap": "Shares keys with {keys}",
+      "overlap-count": "{count} shortcut shares keys. Review Keyboard shortcuts.",
+      "overlap-count-plural": "{count} shortcuts share keys. Review Keyboard shortcuts.",
+      "overlap-option": "{count} shortcut overlaps",
+      "overlap-option-plural": "{count} shortcuts overlap",
       "press": "On press",
       "previous-submap": "Return to previous submap",
       "record": "Record shortcut",
@@ -123,6 +128,23 @@
       "value": "Option",
       "workspace": "Switch to workspace {index}",
       "workspace-number": "Workspace"
+    },
+    "scratchpads": {
+      "choose": "Choose a scratchpad",
+      "duplicate": "A scratchpad named “{name}” already exists.",
+      "first": "Your first named scratchpad takes over the default scratchpad’s shortcuts and window rules.",
+      "implicit": "Using the default scratchpad",
+      "invalid-binding": "Choose an existing scratchpad for {keys}.",
+      "invalid-name": "Enter a unique name. The name “default” and names starting with two hyphens are reserved.",
+      "invalid-rule": "A window rule points to a missing scratchpad, “{name}”. Choose an existing scratchpad.",
+      "move-remove": "Move and remove",
+      "remove": "Where should the shortcuts and window rules for “{name}” point after you remove it?",
+      "reset": "Which scratchpad should the default shortcuts use after you reset this page?",
+      "restore": "Which scratchpad should this shortcut use when you restore its default action?"
+    },
+    "validation": {
+      "title-bar": "The title bar buttons must fit within the title bar height.",
+      "workspace-effect": "Choose a workspace effect before using Reveal."
     },
     "collections": {
       "all-windows": "All windows",
@@ -215,7 +237,7 @@
       "discarded": "Display draft discarded.",
       "editing": "Editing {name}  ·  Select a screen above.",
       "external": "External monitor",
-      "instructions": "Preview the layout here. Choose Keep changes within 15 seconds to save it to settings.toml.",
+      "instructions": "Preview the layout here. Choose Keep changes within 15 seconds to save it to umbriel.toml.",
       "keep": "Keep changes",
       "keep-one": "Keep at least one display enabled.",
       "keep-question": "Keep these display changes?",
@@ -4752,7 +4774,7 @@
           }
         },
         "default-scratchpad": {
-          "description": "Enter a scratchpad name.",
+          "description": "Open matching windows in the selected scratchpad.",
           "label": "Scratchpad"
         },
         "default-workspace": {
@@ -5763,7 +5785,7 @@
       "discard": "Discard",
       "forward": "Go forward (Alt+Right)",
       "light-mode": "Use light mode",
-      "load-failed": "Couldn’t load Umbriel settings. Check settings.toml and try again.",
+      "load-failed": "Couldn’t load Umbriel settings. Check umbriel.toml and try again.",
       "maximize": "Maximize / restore",
       "minimize": "Minimize",
       "related": "Related settings",

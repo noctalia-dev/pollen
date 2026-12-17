@@ -27,7 +27,7 @@ namespace pollen::umbriel {
       return defaults;
     }
 
-    fs::path settingsPath() { return FileUtils::expandXdgBaseDir("$XDG_CONFIG_HOME/umbriel/settings.toml"); }
+    fs::path settingsPath() { return FileUtils::expandXdgBaseDir(settingsFile); }
 
     std::expected<toml::table, std::string> readDocument(const fs::path& path) {
       struct stat info{};
@@ -124,7 +124,7 @@ namespace pollen::umbriel {
       const auto path = settingsPath();
       const auto dir = path.parent_path();
       if (!path.is_absolute()) {
-        return std::unexpected("No absolute configuration directory");
+        return std::unexpected("No absolute state directory");
       }
       if (g_mkdir_with_parents(dir.c_str(), 0700) != 0) {
         return std::unexpected(std::format("{}: {}", dir.string(), g_strerror(errno)));
@@ -155,6 +155,9 @@ namespace pollen::umbriel {
       if (auto result = readCollections(collections, *document, packagedDefaults()); !result) {
         return result;
       }
+      if (auto result = current.validate(bindings, collections); !result) {
+        return result;
+      }
       std::ostringstream stream;
       if (!(stream << *document << '\n')) {
         return std::unexpected("Unable to serialize Umbriel settings");
@@ -173,7 +176,7 @@ namespace pollen::umbriel {
   Result Store::load(Model& model) {
     const auto path = settingsPath();
     if (!path.is_absolute()) {
-      return std::unexpected("No absolute configuration directory");
+      return std::unexpected("No absolute state directory");
     }
     auto document = readDocument(path);
     if (!document) {
@@ -203,6 +206,9 @@ namespace pollen::umbriel {
   }
 
   Result Store::save(Model& model) {
+    if (auto result = model.registry.validate(model.bindings, model.collections); !result) {
+      return result;
+    }
     auto next = m_saved;
     writeBindings(model.bindings, next, packagedDefaults());
     if (auto result = writeCollections(model.collections, next); !result) {

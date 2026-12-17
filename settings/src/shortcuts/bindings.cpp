@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <ranges>
 #include <set>
+#include <tuple>
 
 namespace pollen {
   namespace {
@@ -70,7 +72,31 @@ namespace pollen {
     std::ranges::stable_partition(matches, [&](const auto* action) { return action->name == normalized; });
     return matches;
   }
-  std::string actionName(std::string_view action) { return std::string(action.substr(0, action.find(' '))); }
+  std::string actionName(std::string_view action) {
+    return std::string(action.substr(0, action.find_first_of(" \t\n\r")));
+  }
+  std::optional<std::string> scratchpadTarget(std::string_view command) {
+    const auto* action = findAction(actionName(command));
+    if (!action || action->arguments != "[<scratchpad>]") {
+      return {};
+    }
+    const auto words = StringUtils::splitShellWords(command);
+    if (!words || words->empty() || words->size() > 2 || (words->size() == 2 && words->back().starts_with("--"))) {
+      return std::string{};
+    }
+    return words->size() == 1 ? "default" : words->back();
+  }
+
+  std::string scratchpadCommand(std::string_view action, std::string_view name) {
+    auto command = actionName(action);
+    if (name != "default") {
+      command += ' ';
+      command += name.find_first_of(" \t\n\r\"'\\") == std::string_view::npos ? std::string(name)
+                                                                              : StringUtils::quoteDouble(name);
+    }
+    return command;
+  }
+
   std::string actionLabel(std::string_view action) {
     const auto name = actionName(action);
     const auto label = i18n::Service::instance().lookup("settings.bindings.actions." + name);
@@ -109,6 +135,9 @@ namespace pollen {
                                : i18n::tr("settings.bindings.switch-named", "name", target);
     }
     if (const auto* info = findAction(name)) {
+      if (auto target = scratchpadTarget(action); target && *target != "default" && !target->empty()) {
+        return info->description + " · " + *target;
+      }
       return info->description;
     }
     return human(name);
@@ -125,62 +154,81 @@ namespace pollen {
     const auto* info = findAction(actionName(b.action.empty() ? b.release : b.action));
     return info ? info->group : "System";
   }
+  namespace {
+    // Umbriel keeps Mod separate in its config and ORs the physical modifiers at dispatch.
+    // The trigger tests in model_test cover both identities.
+    std::optional<std::string> parseTrigger(std::string_view trigger, std::optional<std::string_view> modKey) {
+      auto raw = StringUtils::toLower(trigger);
+      std::erase_if(raw, [](unsigned char c) { return std::isspace(c) != 0; });
+      const auto tokens = StringUtils::split(raw, '+');
+      if (tokens.empty() || std::ranges::any_of(tokens, &std::string_view::empty)) {
+        return {};
+      }
+      bool useMod = false;
+      std::vector<std::string> mods;
+      bool tap = true;
+      for (std::size_t i = 0; i < tokens.size(); ++i) {
+        auto token = tokens[i];
+        if (token == "mod") {
+          if (useMod) {
+            return {};
+          }
+          useMod = true;
+          continue;
+        }
+        if (token == "logo" || token == "win") {
+          token = "super";
+        }
+        if (token == "control") {
+          token = "ctrl";
+        }
+        if (token != "super" && token != "ctrl" && token != "alt" && token != "shift") {
+          if (i + 1 != tokens.size()) {
+            return {};
+          }
+          tap = false;
+          break;
+        }
+        if (std::ranges::contains(mods, token)) {
+          return {};
+        }
+        mods.emplace_back(token);
+      }
+      const std::string prefix = useMod && !modKey ? "mod:" : "";
+      if (useMod && modKey) {
+        auto key = *modKey == "Automatic" ? "super" : StringUtils::toLower(*modKey);
+        if (!std::ranges::contains(mods, key)) {
+          mods.push_back(std::move(key));
+        }
+      }
+      if (tap) {
+        std::ranges::sort(mods);
+        return prefix + "tap:" + StringUtils::join(mods, "+") + "+";
+      }
+      auto last = tokens.back();
+      if (last.starts_with("wheel") || last.starts_with("mouse")) {
+        static const std::vector<std::string> special{"wheelup",     "wheeldown", "wheelleft",
+                                                      "wheelright",  "mouseleft", "mouseright",
+                                                      "mousemiddle", "mouseback", "mouseforward"};
+        if ((!useMod && mods.empty()) || !std::ranges::contains(special, last)) {
+          return {};
+        }
+        std::ranges::sort(mods);
+        return prefix + StringUtils::join(mods, "+") + "+" + std::string(last);
+      }
+      mods.emplace_back(last);
+      auto chord = parseKeyChordSpec(StringUtils::join(mods, "+"), true);
+      if (!chord) {
+        return {};
+      }
+      return prefix + StringUtils::toLower(keyChordToString(*chord));
+    }
+  } // namespace
+
   std::optional<std::string> canonicalTrigger(std::string_view trigger, std::string_view modKey) {
-    auto raw = StringUtils::toLower(trigger);
-    std::erase_if(raw, [](unsigned char c) { return std::isspace(c) != 0; });
-    const auto tokens = StringUtils::split(raw, '+');
-    if (std::ranges::any_of(tokens, &std::string_view::empty)) {
-      return {};
-    }
-    auto modifier = [modKey](std::string_view s) -> std::optional<std::string> {
-      if (s == "mod") {
-        return modKey == "Alt" || modKey == "Shift" || modKey == "Ctrl" ? StringUtils::toLower(modKey) : "super";
-      }
-      if (s == "logo" || s == "win" || s == "super") {
-        return "super";
-      }
-      if (s == "control" || s == "ctrl") {
-        return "ctrl";
-      }
-      if (s == "alt" || s == "shift") {
-        return std::string(s);
-      }
-      return {};
-    };
-    std::vector<std::string> mods;
-    for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
-      auto m = modifier(tokens[i]);
-      if (!m || std::ranges::contains(mods, *m)) {
-        return {};
-      }
-      mods.push_back(*m);
-    }
-    auto last = tokens.back();
-    if (auto m = modifier(last)) {
-      if (std::ranges::contains(mods, *m)) {
-        return {};
-      }
-      mods.push_back(*m);
-      std::ranges::sort(mods);
-      return "tap:" + StringUtils::join(mods, "+") + "+";
-    }
-    if (last.starts_with("wheel") || last.starts_with("mouse")) {
-      static const std::vector<std::string> special{"wheelup",     "wheeldown", "wheelleft",
-                                                    "wheelright",  "mouseleft", "mouseright",
-                                                    "mousemiddle", "mouseback", "mouseforward"};
-      if (mods.empty() || !std::ranges::contains(special, last)) {
-        return {};
-      }
-      std::ranges::sort(mods);
-      return StringUtils::join(mods, "+") + "+" + std::string(last);
-    }
-    mods.emplace_back(last);
-    auto chord = parseKeyChordSpec(StringUtils::join(mods, "+"), true);
-    if (!chord) {
-      return {};
-    }
-    return StringUtils::toLower(keyChordToString(*chord));
+    return parseTrigger(trigger, modKey);
   }
+
   bool bindingMatches(const Binding& b, std::string_view query) {
     const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     const std::string searchable = StringUtils::normalizeForSearch(
@@ -225,6 +273,12 @@ namespace pollen {
   }
   std::optional<std::string>
   BindingStore::conflict(std::string_view keys, std::string_view context, std::optional<std::size_t> editing) const {
+    if (editing
+        && *editing < m_items.size()
+        && m_items[*editing].trigger == keys
+        && m_items[*editing].context == context) {
+      return {};
+    }
     const auto trigger = canonicalTrigger(keys, m_modKey);
     if (!trigger) {
       return {};
@@ -323,31 +377,78 @@ namespace pollen {
     return it == m_defaults.end() ? nullptr : &*it;
   }
 
-  void BindingStore::setDefaults(std::vector<DefaultBinding> bindings) {
-    m_defaults = std::move(bindings);
+  std::optional<std::string>
+  BindingStore::load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier) {
+    m_modKey = modifier;
+    m_items = std::move(local);
+    m_localCount = m_items.size();
+    m_defaults = std::move(defaults);
     refresh();
+    std::set<std::pair<std::string, std::string>> configured;
+    for (std::size_t i = 0; i < m_items.size(); ++i) {
+      const auto& item = m_items[i];
+      auto key = parseTrigger(item.trigger, std::nullopt);
+      if (!key || validate(item, i)) {
+        return "Invalid shortcut: " + item.trigger;
+      }
+      if (!configured.emplace(item.context, *key).second) {
+        return "Duplicate shortcut: " + item.trigger;
+      }
+    }
+    return {};
   }
 
-  void BindingStore::setModifier(std::string modifier) {
-    m_modKey = std::move(modifier);
+  std::map<std::size_t, std::size_t> BindingStore::overlaps(std::string_view modifier) const {
+    std::map<std::tuple<std::string, std::string, bool>, std::size_t> seen;
+    std::map<std::size_t, std::size_t> matches;
+    for (std::size_t i = 0; i < m_items.size(); ++i) {
+      const auto& item = m_items[i];
+      const auto trigger = canonicalTrigger(item.trigger, modifier);
+      if (!trigger) {
+        continue;
+      }
+      for (bool release : {false, true}) {
+        if ((release ? item.release : item.action).empty()) {
+          continue;
+        }
+        const auto [it, inserted] = seen.try_emplace(std::tuple{item.context, *trigger, release}, i);
+        if (!inserted) {
+          matches.try_emplace(it->second, i);
+          matches.try_emplace(i, it->second);
+        }
+      }
+    }
+    return matches;
+  }
+
+  void BindingStore::retargetScratchpad(std::string_view from, std::string_view to) {
+    // Rebuild the override list once. Saving each edit separately would change the remaining row indices.
+    std::vector<Binding> edits;
+    for (std::size_t i = 0; i < m_items.size(); ++i) {
+      auto& item = m_items[i];
+      bool changed = false;
+      for (auto* command : {&item.action, &item.release}) {
+        if (scratchpadTarget(*command) == from) {
+          *command = scratchpadCommand(*command, to);
+          changed = true;
+        }
+      }
+      if (changed ? !std::ranges::contains(m_defaults, item, &DefaultBinding::binding) : !isDefault(i)) {
+        edits.push_back(std::move(item));
+      }
+    }
+    m_items = std::move(edits);
+    m_localCount = m_items.size();
     refresh();
   }
 
   void BindingStore::refresh() {
-    // Only the prefix contains overrides. Resetting one reveals the matching packaged shortcut.
+    // Only the identical TOML key overrides a packaged binding. A different Mod setting must never hide a row.
     m_items.resize(m_localCount);
-    if (m_defaults.empty()) {
-      return;
-    }
-    std::set<std::pair<std::string, std::string>> seen;
-    auto unique = [&](const Binding& b) {
-      return seen.emplace(b.context, canonicalTrigger(b.trigger, m_modKey).value_or(b.trigger)).second;
-    };
-    for (const auto& binding : local()) {
-      unique(binding);
-    }
     for (const auto& entry : m_defaults) {
-      if (unique(entry.binding)) {
+      if (!std::ranges::any_of(local(), [&](const Binding& b) {
+            return b.context == entry.binding.context && b.trigger == entry.binding.trigger;
+          })) {
         m_items.push_back(entry.binding);
       }
     }

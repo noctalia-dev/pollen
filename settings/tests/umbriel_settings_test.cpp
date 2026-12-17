@@ -36,7 +36,7 @@ namespace {
     assert(model.set(setting("input.mouse.natural_scroll"), false));
     assert(model.set(setting("animation.duration_ms"), 450));
     assert(store.save(model));
-    assert(!fs::exists(path.parent_path() / "config.toml"));
+    assert(!fs::exists(g_getenv("XDG_CONFIG_HOME")));
     assert((fs::status(path).permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
     const auto doc = toml::parse_file(path.string());
     assert(doc.size() == 3 && !doc.contains("keybinds"));
@@ -186,8 +186,6 @@ namespace {
     assert(store.load(model));
     editCatalog(model);
 
-    // Keep Mod distinct from the explicit Shift and Ctrl in the bundled shortcuts.
-    assert(model.set(setting("general.mod_key"), std::string("Super")));
     const auto& items = model.bindings.items();
     const auto close = std::ranges::find(items, "Mod+Q", &Binding::trigger);
     assert(close != items.end());
@@ -199,17 +197,6 @@ namespace {
     assert(model.bindings.save({.trigger = "Ctrl+F12", .action = "window-close", .context = "resize"}));
 
     addNamedEntries(model);
-    // The sample's named scratchpad replaces the implicit one. Give each bare action a target.
-    const auto bareScratchpad = [](const Binding& binding) {
-      const auto* action = findAction(binding.action);
-      return action && action->arguments == "[<scratchpad>]";
-    };
-    for (auto it = std::ranges::find_if(items, bareScratchpad); it != items.end();
-         it = std::ranges::find_if(items, bareScratchpad)) {
-      auto binding = *it;
-      binding.action += " Example";
-      assert(model.bindings.save(binding, static_cast<std::size_t>(it - items.begin())));
-    }
     model.collections.at("rules").selected = 1;
     assert(model.set(setting("window_rule[].default_floating"), std::string("No")));
     assert(model.set(setting("layer_rule[].blur"), std::string("No")));
@@ -292,8 +279,9 @@ namespace {
   }
 
   void preserveOtherSettings(const fs::path& path) {
-    const auto config = path.parent_path() / "config.toml";
+    const auto config = fs::path(g_getenv("XDG_CONFIG_HOME")) / "umbriel" / "config.toml";
     const std::string handWritten = "# Keep this comment\n[layout]\ngap = 22\n";
+    fs::create_directories(config.parent_path());
     std::ofstream(config) << handWritten;
     const std::string source = "[layout]\ngap = 16\n[input.mouse]\nsensitivity = 0.1234\n"
                                "[keybinds]\n'Mod+Q' = 'window-close'\n[[window_rule]]\nopacity = 0.75\n";
@@ -355,6 +343,36 @@ namespace {
     assert(!b.save(second) && read(path) == previous);
   }
 
+  void dependentChanges(const fs::path& path) {
+    std::ofstream(path) << "";
+    Model first, second;
+    umbriel::Store a, b;
+    assert(a.load(first) && b.load(second));
+    assert(first.bindings.save({.trigger = "Ctrl+F12", .action = "scratchpad-toggle Missing"}));
+    assert(!a.save(first) && read(path).empty());
+    assert(first.resetPage("shortcuts"));
+    first.collections.at("scratchpads").add();
+    assert(first.set(setting("scratchpad[].name"), std::string("Notes")));
+    assert(a.save(first));
+    const auto saved = read(path);
+    assert(second.bindings.save({.trigger = "Ctrl+F12", .release = "scratchpad-toggle"}));
+    assert(!b.save(second) && read(path) == saved);
+    assert(first.resetPage("shortcuts") && a.save(first));
+    assert(first.bindings.local().size() == 4);
+    assert(first.resetPage("scratchpads") && a.save(first));
+    assert(toml::parse_file(path.string()).empty());
+
+    assert(a.load(first) && b.load(second));
+    assert(first.set(setting("appearance.title_bar.height"), 16));
+    assert(second.set(setting("appearance.title_bar.button_size"), std::optional(20)));
+    assert(a.save(first));
+    const auto before = read(path);
+    assert(!b.save(second) && read(path) == before);
+    assert(second.registry.find("appearance.title_bar.button_size")->pending());
+    assert(first.registry.set("animation.workspaces.style", std::string("Reveal")));
+    assert(!a.save(first) && read(path) == before);
+  }
+
   void rejectedChanges(const fs::path& path) {
     for (const std::string bad :
          {"[layout", "layout = 7", "layout.gap = true", "layout.gap = 501", "layout.gap = 4294967300",
@@ -388,7 +406,7 @@ namespace {
     assert(locker.save(locked));
     assert(toml::parse_file(path.string())["layout"]["gap"] == 14);
 
-    const auto config = path.parent_path() / "config.toml";
+    const auto config = fs::path(g_getenv("XDG_CONFIG_HOME")) / "umbriel" / "config.toml";
     const auto original = read(config);
     fs::remove(path);
     fs::create_symlink(config, path);
@@ -404,12 +422,14 @@ namespace {
 
 int main(int argc, char** argv) {
   g_autofree char* home = g_dir_make_tmp("pollen-settings-XXXXXX", nullptr);
-  if (!home || !g_setenv("XDG_CONFIG_HOME", home, true)) {
+  if (!home
+      || !g_setenv("XDG_CONFIG_HOME", (fs::path(home) / "config").c_str(), true)
+      || !g_setenv("XDG_STATE_HOME", (fs::path(home) / "state").c_str(), true)) {
     return 1;
   }
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  const auto path = fs::path(home) / "umbriel" / "settings.toml";
+  const auto path = fs::path(home) / "state" / "pollen" / "umbriel.toml";
   if (argc == 3 && std::string_view(argv[1]) == "--write-sample") {
     writeSample(path, argv[2]);
     fs::remove_all(home);
@@ -424,6 +444,7 @@ int main(int argc, char** argv) {
   preserveOtherSettings(path);
   independentChanges(path);
   conflictingChords(path);
+  dependentChanges(path);
   rejectedChanges(path);
   fs::remove_all(home);
 }

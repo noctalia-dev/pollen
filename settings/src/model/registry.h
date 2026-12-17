@@ -11,6 +11,9 @@
 
 namespace pollen {
   struct Setting;
+  struct Collection;
+  class BindingStore;
+  using Collections = std::map<std::string, Collection, std::less<>>;
   enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
   using StringList = std::vector<std::string>;
   using Value = std::variant<bool, int, std::string, StringList, std::optional<int>>;
@@ -43,9 +46,11 @@ namespace pollen {
     bool set(std::string_view id, const Value& value);
     bool reset(std::string_view id);
     [[nodiscard]] SaveResult save(Owner owner, const Writer& write, bool additionalEdits = false);
+    [[nodiscard]] SaveResult validate(const BindingStore& bindings, const Collections& collections) const;
     void discard(Owner owner);
 
   private:
+    [[nodiscard]] static SaveResult validateScratchpads(const BindingStore& bindings, const Collections& collections);
     struct Entry {
       const Setting& field;
       State state;

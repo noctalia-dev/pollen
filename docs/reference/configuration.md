@@ -8,9 +8,9 @@ label: Files and startup
 
 # Umbriel configuration
 
-Write your settings in `~/.config/umbriel/config.toml`. Umbriel then reads `~/.config/umbriel/settings.toml`, where Settings saves changes. Values from Settings take priority. For a panel, the bar or the dock, use [Pollen’s file](README.md) instead.
+Write your Umbriel settings in `~/.config/umbriel/config.toml`. For a panel, the bar or the dock, use [Pollen’s file](README.md) instead.
 
-Settings shows Umbriel’s packaged defaults and the changes saved in `settings.toml`. It skips your handwritten `config.toml`, so its shortcuts and rules stay out of the editor and its conflict checks.
+Settings saves your changes in `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`). The editor currently shows those overrides on top of the packaged defaults. Its conflict checks exclude handwritten shortcuts and rules. Umbriel does not yet load the overrides automatically.
 
 Edit a default window or layer rule to change its effects. Settings saves its match conditions and the effects you change. To match different windows or layers, add a rule. Multiple rules can match the same window, so their order matters.
 
@@ -18,7 +18,7 @@ Settings saves Umbriel changes as you edit them. On **Displays**, choose **Keep 
 
 ## Check your changes
 
-Run `umbriel config validate` to check for mistakes. A valid change usually takes effect when you save the file. If a change fails, Umbriel keeps its last working settings. Check the file and line shown in the error message.
+Run `umbriel config validate` to check your handwritten configuration. Umbriel usually applies valid changes when you save the file. If a change fails, Umbriel keeps its last working settings. Check the file and line shown in the error message.
 
 ## `[include]`
 

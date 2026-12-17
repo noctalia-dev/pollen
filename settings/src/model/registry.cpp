@@ -1,6 +1,7 @@
 #include "model/registry.h"
 
 #include "catalog/catalog.h"
+#include "i18n/i18n.h"
 #include "umbriel/values.h"
 
 #include <algorithm>
@@ -84,6 +85,20 @@ namespace pollen {
     }
     it->second.restore({});
     return true;
+  }
+
+  SettingsRegistry::SaveResult
+  SettingsRegistry::validate(const BindingStore& bindings, const Collections& collections) const {
+    // Check the effective values together, including changes merged from another Settings window.
+    const auto& size = std::get<std::optional<int>>(find("appearance.title_bar.button_size")->displayed);
+    if (size && *size > std::get<int>(find("appearance.title_bar.height")->displayed)) {
+      return std::unexpected(i18n::tr("settings.validation.title-bar"));
+    }
+    if (find("animation.workspaces.style")->displayed == Value{"Reveal"}
+        && std::get<std::string>(find("animation.workspaces.effect")->displayed).empty()) {
+      return std::unexpected(i18n::tr("settings.validation.workspace-effect"));
+    }
+    return validateScratchpads(bindings, collections);
   }
 
   SettingsRegistry::SaveResult SettingsRegistry::save(Owner owner, const Writer& write, bool additionalEdits) {

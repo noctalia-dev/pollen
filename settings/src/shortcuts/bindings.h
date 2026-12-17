@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -24,6 +25,9 @@ namespace pollen {
   std::string actionLabel(std::string_view action);
   std::string shortcutLabel(std::string_view trigger);
   std::string actionName(std::string_view action);
+  // No value for other action kinds. An empty target indicates a malformed selector.
+  std::optional<std::string> scratchpadTarget(std::string_view command);
+  std::string scratchpadCommand(std::string_view action, std::string_view name);
   // Return canonical comparison identity for supported Umbriel triggers. The
   // native session's configured modifier is Super by default, but Mod is retained
   // in the editable representation.
@@ -44,10 +48,13 @@ namespace pollen {
     std::optional<std::string> validate(const Binding& b, std::optional<std::size_t> editing = {}) const;
     bool save(Binding b, std::optional<std::size_t> editing = {});
     void remove(std::size_t index);
-    void setDefaults(std::vector<DefaultBinding> bindings);
+    std::optional<std::string>
+    load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier);
+    std::map<std::size_t, std::size_t> overlaps(std::string_view modifier) const;
+    void retargetScratchpad(std::string_view from, std::string_view to);
     const DefaultBinding* defaultFor(std::size_t index) const;
     bool hasDefault(std::size_t index) const { return defaultFor(index) != nullptr; }
-    void setModifier(std::string modifier);
+    void setModifier(std::string modifier) { m_modKey = std::move(modifier); }
     bool isDefault(std::size_t index) const { return index >= m_localCount; }
     std::span<const Binding> local() const { return {m_items.data(), m_localCount}; }
     void reset();

@@ -34,11 +34,11 @@ namespace pollen {
     bool fixedMatch() const { return !entries.empty() && entries.at(selected).defaults.has_value(); }
     bool canMove(int offset) const;
     std::string label(std::size_t index) const;
+    StringList names() const;
     void add();
     bool remove();
     bool move(int offset);
   };
-  using Collections = std::map<std::string, Collection, std::less<>>;
   const Collections& defaultCollections();
 
   struct DesktopWidget {
@@ -67,8 +67,14 @@ namespace pollen {
     const Value& get(std::string_view id) const;
     bool set(const Setting& s, Value value);
     void updateMotion();
+    StringList scratchpadTargets() const;
+    std::optional<std::string> scratchpadNameError(std::string_view name) const;
+    std::optional<std::string> scratchpadBindingError(const Binding& binding) const;
+    bool scratchpadReferenced(std::string_view name) const;
+    bool removeScratchpad(std::string_view replacement = {});
+    bool restoreShortcut(std::size_t index, std::string_view target = {});
     bool changed(const Setting& s) const;
-    bool resetPage(std::string_view pageId);
+    bool resetPage(std::string_view pageId, std::string_view scratchpad = {});
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
@@ -125,6 +131,7 @@ namespace pollen {
     Collections collections = defaultCollections();
 
   private:
+    void retargetScratchpad(std::string_view from, std::string_view to);
     std::vector<Monitor> m_monitors;
     Values m_values;
     Values m_initialProfile;

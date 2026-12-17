@@ -303,6 +303,17 @@ int main() {
   assert(!canonicalTrigger("Mod+"));
   assert(!canonicalTrigger("Mod++A"));
   assert(!canonicalTrigger("Ctrl+Control+A"));
+  assert(canonicalTrigger("Mod+Shift+Space", "Shift") == canonicalTrigger("Shift+Space"));
+  assert(canonicalTrigger("Ctrl+Mod+WheelUp", "Ctrl") == canonicalTrigger("Ctrl+WheelUp"));
+  assert(canonicalTrigger("Mod+Alt", "Alt") == canonicalTrigger("Alt"));
+  assert(canonicalTrigger("Mod+Super+MouseLeft", "Super") == canonicalTrigger("Super+MouseLeft"));
+  assert(!canonicalTrigger("Mod+Mod+T"));
+  assert(scratchpadTarget(R"(scratchpad-toggle 'Project A')") == "Project A");
+  const std::string_view quoted = R"(A "quote" and \ backslash)";
+  assert(scratchpadTarget(scratchpadCommand("scratchpad-toggle", quoted)) == quoted);
+  assert(!scratchpadTarget("spawn scratchpad-toggle Music"));
+  assert(m.scratchpadBindingError({.trigger = "Ctrl+F12", .action = "scratchpad-toggle Missing"}));
+  assert(m.scratchpadBindingError({.trigger = "Ctrl+F12", .release = "scratchpad-toggle too many"}));
   assert(!canonicalTrigger("WheelDown"));
   assert(canonicalTrigger("Mod+WheelDown"));
   assert(canonicalTrigger("Mod"));

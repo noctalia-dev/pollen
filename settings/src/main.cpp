@@ -14,6 +14,7 @@
 #include "ui/controls/input.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/store.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
 #include "window/settings_window.h"
@@ -184,9 +185,12 @@ int main(int argc, char** argv) {
       const std::string_view arg = argv[i];
       if (arg == "--help") {
         i18n::Service::instance().init();
-        std::cout << "Usage: pollen-settings [--page PAGE]\n"
-                     "Umbriel changes and shortcuts are saved in $XDG_CONFIG_HOME/umbriel/settings.toml.\n"
-                     "Other changes last until the window closes.\n\nPages:\n";
+        std::cout
+            << "Usage: pollen-settings [--page PAGE]\n"
+               "Umbriel changes and shortcuts are saved in "
+            << pollen::umbriel::settingsFile
+            << ".\n"
+               "Other changes last until the window closes.\n\nPages:\n";
         for (const auto& p : pollen::pages()) {
           std::cout << "  " << p.id << " — " << p.title() << '\n';
         }

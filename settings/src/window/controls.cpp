@@ -99,6 +99,15 @@ namespace pollen {
       }
       copy->addChild(std::move(status));
     }
+    if (s.id == "general.mod_key") {
+      const auto count = m_model.bindings.overlaps(std::get<std::string>(m_model.get(s))).size();
+      if (count) {
+        copy->addChild(text(
+            i18n::trp("settings.bindings.overlap-count", static_cast<long>(count)), 13, ColorRole::Primary,
+            FontWeight::Medium, 0
+        ));
+      }
+    }
     line->addChild(std::move(copy));
     if (m_highlight == s.id || (upper && m_highlight == upper->id)) {
       line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
@@ -343,6 +352,14 @@ namespace pollen {
       } else {
         labels = s.id == "theme.builtin" ? choices : optionLabels(choices);
       }
+      if (s.id == "general.mod_key") {
+        for (std::size_t i = 0; i < choices.size(); ++i) {
+          const auto count = m_model.bindings.overlaps(choices[i]).size();
+          if (count) {
+            labels[i] += " · " + i18n::trp("settings.bindings.overlap-option", static_cast<long>(count));
+          }
+        }
+      }
       if (s.control == Control::Segmented) {
         auto segments = std::make_unique<Segmented>();
         segments->setCompact(true);
@@ -552,6 +569,11 @@ namespace pollen {
       return controls;
     }
     case Control::Text: {
+      if (s.id == "window_rule[].default_scratchpad") {
+        return scratchpadSelect(std::get<std::string>(value), width, true, [this, &s](const auto& name) {
+          change(s, name);
+        });
+      }
       if (s.pathKind() != PathKind::None) {
         return pathControl(s, width, active);
       }
@@ -568,6 +590,13 @@ namespace pollen {
         input->setOnSubmit([this, &s, box](const std::string& text) {
           if (text == std::get<std::string>(m_model.get(s))) {
             return;
+          }
+          if (s.id == "scratchpad[].name") {
+            if (const auto error = m_model.scratchpadNameError(text)) {
+              box->setInvalid(true);
+              feedback(*error, Notice::Warning);
+              return;
+            }
           }
           if (!m_model.set(s, text)) {
             box->setInvalid(true);
@@ -619,7 +648,13 @@ namespace pollen {
     }
     commitSetting(s);
     feedback();
-    if (s.id == "theme.mode" || s.id == "theme.builtin" || s.id == "theme.source") {
+    if (s.id == "general.mod_key") {
+      const auto count = m_model.bindings.overlaps(std::get<std::string>(m_model.get(s))).size();
+      if (count && !m_umbrielFailure) {
+        feedback(i18n::trp("settings.bindings.overlap-count", static_cast<long>(count)), Notice::Warning);
+      }
+      requestBody(true);
+    } else if (s.id == "theme.mode" || s.id == "theme.builtin" || s.id == "theme.source") {
       synchronizeTheme();
       m_chromeDirty = true;
       requestBody(true);

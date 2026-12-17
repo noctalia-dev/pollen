@@ -24,4 +24,10 @@ If you use several screens, move the pointer to the one where you want the scrat
 
 Open the scratchpad and select the window. Press **Super + Ctrl + Space** to return it to its original workspace.
 
-You can also keep separate scratchpads for different tasks. See the [scratchpad reference](reference/workspaces.md#scratchpad).
+## Use separate scratchpads
+
+In **Settings → Windows & Spaces → Scratchpads**, add a name for each task. The first named scratchpad takes over the default scratchpad’s shortcuts and window rules. You can choose a different scratchpad in each shortcut or rule.
+
+Renaming a scratchpad updates its shortcuts and rules. If you remove one that’s still in use, Settings asks which remaining scratchpad should take them over. Removing the last one sends them back to the default scratchpad.
+
+See the [scratchpad reference](reference/workspaces.md#scratchpad) for the available options.

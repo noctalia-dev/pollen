@@ -56,6 +56,35 @@ namespace pollen {
     }
 
   } // namespace
+  void SettingsWindow::resetCurrentPage(std::string_view target) {
+    const bool resetUmbriel = m_location.page == "shortcuts"
+        || m_location.page == "accessibility"
+        || std::ranges::any_of(settings(), [this](const Setting& field) {
+                                return field.page == m_location.page && field.owner == Owner::Compositor;
+                              });
+    if (!m_model.resetPage(m_location.page, target)) {
+      chooseScratchpad(
+          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"), m_model.scratchpadTargets(),
+           [this](std::string_view name) { resetCurrentPage(name); }}
+      );
+      return;
+    }
+    if (m_location.page == "appearance") {
+      synchronizeTheme();
+      changeFont();
+    }
+    if (m_location.page == "general") {
+      synchronizeLanguage();
+    }
+    if (m_location.page == "profile") {
+      m_chromeDirty = true;
+    }
+    if (!resetUmbriel || syncUmbriel(UmbrielOperation::Save)) {
+      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
+    }
+    requestBody(true);
+  }
+
   void
   SettingsWindow::addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle) {
     auto heading = column(7);
@@ -72,30 +101,7 @@ namespace pollen {
         && m_appPicker.empty()
         && m_widgetEditor.empty()) {
       auto reset = button(
-          i18n::tr("settings.window.reset-page"), "refresh",
-          [this] {
-            const bool resetUmbriel = m_location.page == "shortcuts"
-                || m_location.page == "accessibility"
-                || std::ranges::any_of(settings(), [this](const Setting& field) {
-                                        return field.page == m_location.page && field.owner == Owner::Compositor;
-                                      });
-            m_model.resetPage(m_location.page);
-            if (m_location.page == "appearance") {
-              synchronizeTheme();
-              changeFont();
-            }
-            if (m_location.page == "general") {
-              synchronizeLanguage();
-            }
-            if (m_location.page == "profile") {
-              m_chromeDirty = true;
-            }
-            if (!resetUmbriel || syncUmbriel(UmbrielOperation::Save)) {
-              feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
-            }
-            requestBody(true);
-          },
-          ButtonVariant::Ghost, 34
+          i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost, 34
       );
       reset->setEnabled(m_model.changedCount(m_location.page) > 0);
       m_resetButton = reset.get();
@@ -371,19 +377,17 @@ namespace pollen {
         }
         const bool reset = collection.fixedMatch();
         auto del = button(
-            "", reset ? "arrow-back-up" : "trash",
-            [this, &collection] {
-              collection.remove();
-              syncUmbriel(UmbrielOperation::Save);
-              requestBody(true);
-            },
+            "", reset ? "arrow-back-up" : "trash", [this, &collection] { removeEntry(collection); },
             ButtonVariant::Ghost, 34
         );
         del->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.collections.remove"));
         line->addChild(std::move(del));
       }
     } else {
-      line->addChild(text(i18n::tr("settings.collections.empty"), 14, ColorRole::OnSurfaceVariant));
+      line->addChild(text(
+          i18n::tr(m_location.page == "scratchpads" ? "settings.scratchpads.implicit" : "settings.collections.empty"),
+          14, ColorRole::OnSurfaceVariant
+      ));
     }
     line->addChild(ui::spacer());
     line->addChild(button(
@@ -398,6 +402,11 @@ namespace pollen {
         ButtonVariant::Primary, 36
     ));
     panel->addChild(std::move(line));
+    if (m_location.page == "scratchpads" && collection.names().empty()) {
+      panel->addChild(
+          text(i18n::tr("settings.scratchpads.first"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+      );
+    }
     if (collection.fixedMatch()) {
       panel->addChild(
           text(i18n::tr("settings.collections.default-match"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
@@ -508,6 +517,11 @@ namespace pollen {
       }
       addCollection(content, group->second);
       if (group->second.entries.empty()) {
+        return;
+      }
+      if (p.id == "scratchpads"
+          && !group->second.entries[group->second.selected].fields.contains(group->second.labelKey)) {
+        addSection(content, {&setting(group->second.labelKey)}, "scratchpad");
         return;
       }
     }

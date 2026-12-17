@@ -55,8 +55,9 @@ check-umbriel binary="../umbriel/build-debug/umbriel" defaults="../umbriel/examp
     unset UMBRIEL_SOCKET DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
     mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME"
     ln -s "$(realpath -e {{quote(defaults)}})" "$root/defaults.toml"
-    printf '[include]\nfiles = ["defaults.toml", "settings.toml"]\n' > "$root/config.toml"
-    meson devenv -C "$build" "$PWD/$build/settings/settings-umbriel-test" --write-sample "$root/settings.toml"
+    mkdir -m 700 "$XDG_STATE_HOME/pollen"
+    printf '[include]\nfiles = ["defaults.toml", "state/pollen/umbriel.toml"]\n' > "$root/config.toml"
+    meson devenv -C "$build" "$PWD/$build/settings/settings-umbriel-test" --write-sample "$XDG_STATE_HOME/pollen/umbriel.toml"
     dbus-run-session -- {{quote(binary)}} config validate -c "$root/config.toml"
 
 # Build and run the unit tests. Extra arguments go to meson test: `just test debug log`.

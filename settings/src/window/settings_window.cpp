@@ -480,6 +480,17 @@ namespace pollen {
     m_surface.requestLayout();
   }
 
+  std::string SettingsWindow::umbrielErrorText(UmbrielOperation operation) const {
+    if (operation == UmbrielOperation::Load) {
+      return i18n::tr("settings.window.load-failed");
+    }
+    // Only show translated validation messages. Keep raw file errors in the log.
+    if (auto result = m_model.registry.validate(m_model.bindings, m_model.collections); !result) {
+      return result.error();
+    }
+    return i18n::tr("settings.window.save-failed");
+  }
+
   bool SettingsWindow::syncUmbriel(UmbrielOperation operation) {
     if (operation == UmbrielOperation::Save && m_umbrielFailure == UmbrielOperation::Load) {
       return false;
@@ -490,13 +501,7 @@ namespace pollen {
       if (m_umbrielFailure != operation) {
         clearFeedback();
         // Keep the recovery actions visible in the window, including when there is no notification service.
-        m_notifications.send(
-            Notice::Error, i18n::tr("settings.window.title"),
-            i18n::tr(
-                operation == UmbrielOperation::Save ? "settings.window.save-failed" : "settings.window.load-failed"
-            ),
-            {}
-        );
+        m_notifications.send(Notice::Error, i18n::tr("settings.window.title"), umbrielErrorText(operation), {});
       }
       m_umbrielFailure = operation;
       if (m_body) {
@@ -529,10 +534,7 @@ namespace pollen {
     panel->setRadius(10);
     panel->setFill(colorSpecFromRole(ColorRole::ErrorContainer));
     panel->addChild(icon("alert-circle", 20, ColorRole::OnErrorContainer));
-    auto message = text(
-        i18n::tr(saving ? "settings.window.save-failed" : "settings.window.load-failed"), 13,
-        ColorRole::OnErrorContainer, FontWeight::Medium, 3
-    );
+    auto message = text(umbrielErrorText(operation), 13, ColorRole::OnErrorContainer, FontWeight::Medium, 3);
     message->setFlexGrow(1);
     panel->addChild(std::move(message));
     if (saving) {

@@ -5,6 +5,7 @@
 #include <toml++/toml.hpp>
 
 namespace pollen::umbriel {
+  inline constexpr char settingsFile[] = "$XDG_STATE_HOME/pollen/umbriel.toml";
   using Result = SettingsRegistry::SaveResult;
 
   class Store {
