@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-// The opt-in codec pack (noctalia_ui_codecs_dep): Wuffs (PNG, JPEG, GIF, BMP, ...), ICO, WebP, JPEG XL,
-// SVG through librsvg, and HEIF/AVIF through a runtime-loaded libheif.
+// Image codecs: Wuffs (PNG, JPEG, GIF, BMP, ...), ICO, WebP, JPEG XL, SVG through librsvg, and HEIF/AVIF
+// through a runtime-loaded libheif. A program opts in with installImageDecoder().
 namespace codecs {
 
   // Makes this pack the process image decoder (setImageDecoder()).

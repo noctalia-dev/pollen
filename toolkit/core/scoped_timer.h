@@ -25,7 +25,7 @@ void logSlowOperation(Logger log, float ms, std::format_string<Args...> fmt, Arg
 // Lightweight, opt-in wall-clock profiling. Output is gated behind the
 // <envPrefix>_PROFILE env var so normal runs stay
 // silent; set it to any non-empty value to surface timing lines.
-namespace noctalia::profiling {
+namespace pollen::profiling {
 
   // Evaluated once on first use.
   inline bool enabled() {
@@ -70,4 +70,4 @@ namespace noctalia::profiling {
     StopWatch m_watch;
   };
 
-} // namespace noctalia::profiling
+} // namespace pollen::profiling

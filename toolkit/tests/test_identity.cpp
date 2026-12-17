@@ -5,7 +5,7 @@
 namespace {
 
   const bool kIdentitySet = [] {
-    setApplicationIdentity({.name = "noctalia", .envPrefix = "NOCTALIA"});
+    setApplicationIdentity({.name = "pollen-toolkit-test", .envPrefix = "POLLEN_TOOLKIT_TEST"});
     return true;
   }();
 

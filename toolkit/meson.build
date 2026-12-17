@@ -62,8 +62,8 @@ if _toolkit_dl_dep.found()
 endif
 
 _toolkit_cpp_args = [
-  '-DNOCTALIA_UI_INSTALL_PREFIX="' + get_option('prefix') + '"',
-  '-DNOCTALIA_UI_INSTALL_DATADIR="' + get_option('datadir') + '"',
+  '-DPOLLEN_TOOLKIT_INSTALL_PREFIX="' + get_option('prefix') + '"',
+  '-DPOLLEN_TOOLKIT_INSTALL_DATADIR="' + get_option('datadir') + '"',
 ]
 
 # ── Wayland protocols bound by the toolkit ────────────────────────────────────
