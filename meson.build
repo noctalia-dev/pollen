@@ -54,3 +54,9 @@ sanitize = get_option('b_sanitize') != 'none'
 # Test executables are defined unless -Dtests=disabled and build only for `meson test`,
 # so a plain build compiles just the programs and libraries.
 build_tests = get_option('tests').allowed()
+
+subdir('third_party')
+subdir('toolkit')
+
+# Generated headers clang-tidy needs before it can parse the sources (`just lint`).
+alias_target('generated-headers', toolkit_protocol_headers)

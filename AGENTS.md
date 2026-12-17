@@ -1,6 +1,6 @@
 # AI guidance
 
-Pollen is in its design phase: the code directories stay empty until [ARCHITECTURE.md](ARCHITECTURE.md) settles the boundaries.
+Pollen is in its design phase. Code arrives one component at a time once [ARCHITECTURE.md](ARCHITECTURE.md) settles its boundaries; `toolkit/` came first.
 
 The project rules live in versioned files. Read them before changing anything; they are binding:
 

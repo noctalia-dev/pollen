@@ -3,7 +3,7 @@
 A lightweight desktop environment: the Umbriel compositor and the Luciole file manager, with Noctalia and its greeter reworked around them into one cohesive desktop.
 
 The project is in its design phase. Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-The code directories are empty until the architecture is settled.
+Code arrives one component at a time once the architecture settles its boundaries, starting with `toolkit/`.
 
 ## Layout
 
