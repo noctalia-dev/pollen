@@ -7,13 +7,75 @@
 #include <algorithm>
 #include <cassert>
 #include <filesystem>
+#include <limits>
 #include <set>
 
 using namespace pollen;
 
+namespace {
+  void registryValues() {
+    Model model;
+    auto& registry = model.registry;
+    const auto& gap = setting("layout.gap");
+    const auto& mode = setting("layout.mode");
+    const auto& sensitivity = setting("input.mouse.sensitivity");
+    const auto& scroll = setting("input.mouse.natural_scroll");
+    const auto& duration = setting("animation.duration_ms");
+
+    assert(!registry.find("shell.lang"));
+    assert(!registry.load("unknown", 1, {}));
+    assert(!registry.reset("unknown"));
+    assert(!registry.set("unknown", 1));
+    assert(registry.load(gap.id, 16, 12));
+    assert(model.get(gap) == Value{12} && model.changed(gap));
+    assert(registry.reset(gap.id));
+    assert(model.get(gap) == Value{16} && !model.changed(gap));
+    assert(model.set(gap, 8));
+    assert(model.changed(gap) && registry.find(gap.id)->overrideValue == Scalar{8});
+    assert(!registry.load(gap.id, 501, 2));
+    assert(!registry.load(gap.id, 20, -1));
+    assert(!model.set(gap, true));
+    assert(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == Scalar{16});
+
+    assert(registry.load(mode.id, std::string("dwindle"), {}));
+    assert(model.get(mode) == Value{"Dwindle"} && !model.changed(mode));
+    assert(!registry.load(mode.id, {}, std::string("Dwindle")));
+    assert(model.set(mode, std::string("Stacking")));
+    assert(registry.find(mode.id)->overrideValue == Scalar{"stacking"});
+    assert(model.changedCount("layout") == 2);
+
+    assert(registry.load(sensitivity.id, -0.5, 0.1234));
+    assert(model.get(sensitivity) == Value{12});
+    assert(registry.find(sensitivity.id)->overrideValue == Scalar{0.1234});
+    assert(!registry.load(sensitivity.id, 0, {}));
+    assert(!registry.load(sensitivity.id, 1.01, {}));
+    assert(!registry.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
+    assert(model.set(sensitivity, -30));
+    assert(registry.find(sensitivity.id)->overrideValue == Scalar{-0.3});
+    assert(!model.set(sensitivity, 101));
+    assert(!model.changed(scroll));
+    assert(model.set(scroll, false) && model.changed(scroll));
+    assert(registry.find(scroll.id)->overrideValue == Scalar{false});
+    assert(!registry.load(scroll.id, 0, {}));
+    assert(model.resetPage("pointer"));
+    assert(model.get(sensitivity) == Value{-50});
+    assert(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
+    assert(model.changedCount("pointer") == 0);
+
+    assert(model.set(duration, 10000));
+    assert(!model.set(duration, 10001) && !model.set(duration, 0));
+    assert(model.resetPage("layout"));
+    assert(model.get(mode) == Value{"Dwindle"} && model.get(gap) == Value{16});
+    assert(model.changedCount() == 1 && model.get(duration) == Value{10000});
+    assert(model.resetPage("effects"));
+    assert(model.get(duration) == Value{250} && model.changedCount() == 0);
+  }
+} // namespace
+
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  registryValues();
   assert(std::filesystem::is_regular_file(paths::assetPath("Pollen.json")));
   assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {

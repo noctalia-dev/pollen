@@ -206,7 +206,7 @@ namespace pollen {
     m_widgetValues["output_volume"]["widget.volume.device"] = std::string("Output");
     m_dock = defaultSurface(true, "dock");
     for (const auto& s : settings()) {
-      if (collections.contains(s.page) || s.page == "panels" || s.page == "dock") {
+      if (s.binding || collections.contains(s.page) || s.page == "panels" || s.page == "dock") {
         continue;
       }
       if (s.page == "workspaces" && s.id.starts_with("output.")) {
@@ -234,6 +234,9 @@ namespace pollen {
   }
 
   const Value& Model::get(const Setting& s) const {
+    if (s.binding) {
+      return registry.find(s.id)->displayed;
+    }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
       if (group.entries.empty()) {
@@ -281,6 +284,9 @@ namespace pollen {
   const Value& Model::get(std::string_view id) const { return get(setting(id)); }
 
   bool Model::set(const Setting& s, Value value) {
+    if (s.binding) {
+      return registry.set(s.id, value);
+    }
     if (value.index() != s.initial.index()) {
       return false;
     }
@@ -379,6 +385,9 @@ namespace pollen {
   }
 
   bool Model::changed(const Setting& s) const {
+    if (s.binding) {
+      return registry.find(s.id)->overrideValue.has_value();
+    }
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
     }
@@ -416,6 +425,10 @@ namespace pollen {
     }
     for (const auto& s : settings()) {
       if (s.page == id) {
+        if (s.binding) {
+          registry.reset(s.id);
+          continue;
+        }
         auto initial = m_initialProfile.find(s.id);
         set(s, initial != m_initialProfile.end() ? initial->second : s.initial);
       }

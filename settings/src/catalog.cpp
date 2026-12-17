@@ -58,6 +58,11 @@ namespace pollen {
   }
 
   namespace {
+    Setting bindScalar(Setting field, ScalarSpec spec) {
+      field.binding = std::move(spec);
+      return field;
+    }
+
     Setting fontFamily(std::string id, std::string page, std::string group, Owner owner, std::string initial) {
       return {std::move(id), std::move(page), std::move(group), owner, Control::FontFamily, std::move(initial)};
     }
@@ -142,11 +147,14 @@ namespace pollen {
           choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
           toggle("lockscreen_widgets.enabled", "login", "widgets", O::Shell, false, "edit widgets widget editor"),
 
-          choice(
-              "layout.mode", "layout", "default-layout", O::Compositor, {"Stacking", "Scrolling", "Dwindle", "Master"},
-              0, "tiling tiled floating split layout arrangement"
+          bindScalar(
+              choice(
+                  "layout.mode", "layout", "default-layout", O::Compositor,
+                  {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"
+              ),
+              EnumValues{{"stacking", "scrolling", "dwindle", "master"}}
           ),
-          range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px"),
+          bindScalar(range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px"), IntegerRange{0, 500}),
           range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px"),
           toggle("input.tiled_edge_resize", "layout", "interaction", O::Compositor, false),
           choice(
@@ -196,9 +204,11 @@ namespace pollen {
           stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s"),
           entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
 
-          range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%"),
+          bindScalar(
+              range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%"), Percentage{}
+          ),
           choice("input.mouse.accel_profile", "pointer", "mouse", O::Compositor, {"Adaptive", "Flat"}),
-          toggle("input.mouse.natural_scroll", "pointer", "mouse", O::Compositor, false),
+          bindScalar(toggle("input.mouse.natural_scroll", "pointer", "mouse", O::Compositor, false), Boolean{}),
           toggle("input.mouse.left_handed", "pointer", "mouse", O::Compositor, false),
           toggle("input.touchpad.tap", "touchpad", "touchpad", O::Compositor, true),
           toggle("input.touchpad.natural_scroll", "touchpad", "touchpad", O::Compositor, true),

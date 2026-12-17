@@ -49,14 +49,23 @@ namespace pollen::parts {
       input->inputArea()->setTabFocusKey(s.id);
       auto* box = input.get();
       input->setOnChange([box](const std::string&) { box->setInvalid(false); });
-      input->setOnSubmit([&s, &model, box, unit, setValue, onCommit](const std::string& value) {
+      input->setOnSubmit([&s, &model, box, unit, setValue, onChange, onCommit](const std::string& value) {
+        const int before = std::get<int>(model.get(s));
+        // An inherited value can be outside the slider range or between steps.
+        if (value == unit.format(before)) {
+          box->setInvalid(false);
+          return;
+        }
         const auto parsed = StringUtils::parseDotDecimal<double>(value);
         if (!parsed || *parsed < s.minimum / unit.scale || *parsed > s.maximum / unit.scale) {
           box->setInvalid(true);
           return;
         }
-        const int before = std::get<int>(model.get(s));
         const double snapped = setValue(*parsed * unit.scale);
+        // The slider skips its callback if its thumb was already at this step.
+        if (std::get<int>(model.get(s)) != snapped && model.set(s, static_cast<int>(std::lround(snapped)))) {
+          onChange();
+        }
         box->setInvalid(false);
         box->setValue(unit.format(snapped));
         if (onCommit && before != snapped) {

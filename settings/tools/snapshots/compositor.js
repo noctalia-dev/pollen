@@ -165,7 +165,8 @@ export function compositor(options, seen) {
       title = 'Swipe ' + name;
       description = `Choose what happens when you swipe ${name}.`;
     }
-    rows.push(field([key, page, group, title, description], args, 'Compositor'));
+    const binding = key === 'animation.duration_ms' ? `IntegerRange{${option.min}, ${option.max}}` : undefined;
+    rows.push(field([key, page, group, title, description], args, 'Compositor', binding));
     seen.add(key);
   }
   return rows;

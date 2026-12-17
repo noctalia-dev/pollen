@@ -2,12 +2,12 @@
 
 #include "bindings.h"
 #include "profile.h"
+#include "registry.h"
 
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 namespace pollen {
@@ -30,9 +30,6 @@ namespace pollen {
   };
   enum class PathKind { None, Image, Directory, Palette };
   enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
-  using StringList = std::vector<std::string>;
-  using Value = std::variant<bool, int, std::string, StringList, std::optional<int>>;
-  using Values = std::map<std::string, Value, std::less<>>;
 
   struct SurfaceProfile {
     std::string name;
@@ -60,6 +57,7 @@ namespace pollen {
     Owner owner;
     Control control;
     Value initial;
+    std::optional<ScalarSpec> binding;
     std::vector<std::string> choices;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
@@ -173,6 +171,7 @@ namespace pollen {
     void addDesktopWidget(std::string type);
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
     BindingStore bindings;
+    SettingsRegistry registry;
     Collections collections = defaultCollections();
 
   private:

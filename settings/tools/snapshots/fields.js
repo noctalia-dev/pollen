@@ -53,9 +53,11 @@ function literal(value) {
   throw new Error(`Unsupported field value: ${value}`);
 }
 
-export function field([id, page, group, label, description], [kind, ...args], owner = 'Shell') {
+export function field([id, page, group, label, description], [kind, ...args], owner = 'Shell', binding) {
   if (['choice', 'segmented'].includes(kind) && args[1] < 0) throw new Error(`Unknown default choice for ${id}`);
   const groupId = group.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const values = [literal(id), literal(page), literal(groupId), 'O::' + owner, ...args.map(literal)];
-  return { id, groupId, group, label, description, line: `    ${kind}(${values.join(', ')}),` };
+  const control = `${kind}(${values.join(', ')})`;
+  const entry = binding ? `bindScalar(${control}, ${binding})` : control;
+  return { id, groupId, group, label, description, line: `    ${entry},` };
 }

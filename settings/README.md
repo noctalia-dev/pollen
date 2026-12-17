@@ -74,5 +74,13 @@ Settings respects the negotiated xdg-decoration mode and does not draw its
 own minimize, maximize or close buttons when the compositor chooses
 server-side decorations.
 
-See [UX and implementation notes](docs/design.md) for source provenance,
-model ownership, and the remaining integration work.
+## Refresh the settings catalog
+
+The build uses checked-in snapshots. To refresh them, place the Noctalia
+and Umbriel checkouts beside `pollen/` and run `npm ci --prefix settings/tools`
+once from the repository root.
+
+In a private D-Bus session with an empty home and disposable XDG directories,
+export `defaults.toml` with `noctalia config export full --credentials omit`
+and `schema.json` with `umbriel config schema --json`. Then run
+`just snapshots defaults.toml schema.json`.

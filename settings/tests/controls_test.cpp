@@ -64,6 +64,28 @@ namespace {
     assert(critical.value() == "25" && std::get<int>(model.get(high)) == 25);
   }
 
+  void registeredSliders() {
+    Model model;
+    const auto& gap = setting("layout.gap");
+    const auto& sensitivity = setting("input.mouse.sensitivity");
+    assert(model.registry.load(gap.id, 73, {}));
+    assert(model.registry.load(sensitivity.id, {}, 0.1234));
+    auto gaps = parts::sliderControl(model, gap, nullptr, true, [] {});
+    auto speed = parts::sliderControl(model, sensitivity, nullptr, true, [] {});
+    auto& gapInput = child<Input>(*gaps, 1);
+    auto& speedInput = child<Input>(*speed, 1);
+    assert(gapInput.value() == "73" && speedInput.value() == "12");
+    submit(gapInput, gapInput.value());
+    submit(speedInput, speedInput.value());
+    assert(!gapInput.invalid() && !speedInput.invalid());
+    assert(!model.changed(gap) && model.get(gap) == Value{73});
+    assert(model.registry.find(sensitivity.id)->overrideValue == Scalar{0.1234});
+    submit(gapInput, "40");
+    submit(speedInput, "10");
+    assert(model.registry.find(gap.id)->overrideValue == Scalar{40});
+    assert(model.registry.find(sensitivity.id)->overrideValue == Scalar{0.1});
+  }
+
   void checkboxes() {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return key == XKB_KEY_space && mods == 0;
@@ -124,6 +146,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   sliderValues();
+  registeredSliders();
   thresholds();
   checkboxes();
   fonts();

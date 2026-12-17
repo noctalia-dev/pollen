@@ -20,7 +20,7 @@ endforeach
 
 _settings_model = static_library('settings-model',
   'src/catalog.cpp', 'src/model.cpp', 'src/compositor.cpp', 'src/desktop.cpp',
-  'src/collections.cpp', 'src/bindings.cpp',
+  'src/collections.cpp', 'src/bindings.cpp', 'src/registry.cpp',
   dependencies: toolkit_dep,
   cpp_args: pollen_cpp_args,
 )

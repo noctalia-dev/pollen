@@ -8,7 +8,7 @@
     stepper("animation.dim_unfocused.duration_ms", "animations", "inactive-windows", O::Compositor, 250, 1, 10000, 1, "ms"),
     entry("animation.dim_unfocused.effect", "animations", "inactive-windows", O::Compositor, ""),
     toggle("animation.dim_unfocused.enabled", "animations", "inactive-windows", O::Compositor, true),
-    stepper("animation.duration_ms", "effects", "desktop-motion", O::Compositor, 250, 1, 10000, 1, "ms"),
+    bindScalar(stepper("animation.duration_ms", "effects", "desktop-motion", O::Compositor, 250, 1, 10000, 1, "ms"), IntegerRange{1, 10000}),
     stepper("animation.layers.duration_ms", "animations", "panels", O::Compositor, 250, 1, 10000, 1, "ms"),
     entry("animation.layers.effect", "animations", "panels", O::Compositor, ""),
     toggle("animation.layers.enabled", "animations", "panels", O::Compositor, false),
