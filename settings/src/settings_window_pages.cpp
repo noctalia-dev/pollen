@@ -70,7 +70,6 @@ namespace pollen {
         && m_location.page != "displays"
         && m_query.empty()
         && m_appPicker.empty()
-        && !m_editBinding
         && m_widgetEditor.empty()) {
       auto reset = button(
           i18n::tr("settings.window.reset-page"), "refresh",

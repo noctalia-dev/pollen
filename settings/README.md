@@ -60,8 +60,12 @@ for a toolkit-only build.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
-- **Keyboard shortcuts** supports recording a chord, checking conflicts and
-  editing commands. The recorder requests temporary Wayland shortcut
+- In **Keyboard shortcuts**, choose **Add shortcut** or edit an existing
+  shortcut. Record the trigger and choose actions for press and release.
+  **Enter manually** lets you type a modifier tap, mouse or wheel trigger
+  and edit commands directly. Expand **Submaps** to choose a temporary
+  set of shortcuts. Press **Ctrl+Enter** to save or **Esc** to go back.
+  The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.
 - **Displays** stages a layout for 15 seconds. If you skip confirmation,
   the previous layout returns.

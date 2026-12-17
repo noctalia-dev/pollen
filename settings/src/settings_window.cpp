@@ -298,14 +298,32 @@ namespace pollen {
       }
       return;
     }
-    if ((!m_pickerTarget.empty() || m_files) && e.pressed) {
+    const bool wasRecording = recordingChord();
+    if (pickerOpen() && e.pressed && !wasRecording) {
+      if (browsingActions()
+          && (KeySymbol::isEscape(e.sym) || ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)))) {
+        returnToBinding();
+        return;
+      }
       if (KeySymbol::isEscape(e.sym)) {
         closePicker();
         return;
       }
+      if (browsingActions()
+          && m_pickerResults
+          && e.modifiers == 0
+          && (KeySymbol::isDown(e.sym) || KeySymbol::isUp(e.sym))) {
+        auto* focus = m_dispatcher.focusedArea();
+        if (focus == m_pickerSearch->inputArea() || findEnclosingScrollView(focus) == m_pickerResults) {
+          m_dispatcher.cycleTabFocusInSubtree(m_pickerResults->content(), KeySymbol::isUp(e.sym));
+          return;
+        }
+      }
       if (KeySymbol::isTab(e.sym)) {
         if (m_pickerOverlay) {
-          m_dispatcher.cycleTabFocusInSubtree(m_pickerOverlay, (e.modifiers & KeyMod::Shift) != 0);
+          m_dispatcher.cycleTabFocusInSubtree(
+              m_pickerOverlay, (e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab
+          );
         }
         return;
       }
@@ -318,10 +336,11 @@ namespace pollen {
         browseTo(m_files->directory.parent_path());
         return;
       }
-      m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
-      return;
+      if (m_bindingNotice && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
+        saveBinding();
+        return;
+      }
     }
-    const bool wasRecording = recordingChord();
     if (wasRecording) {
       if (e.repeat) {
         return;
@@ -332,7 +351,7 @@ namespace pollen {
         m_recordedKeys.erase(e.key);
       }
     }
-    if (e.pressed && !wasRecording) {
+    if (e.pressed && !wasRecording && !pickerOpen()) {
       if ((e.modifiers & KeyMod::Ctrl) && (e.sym == XKB_KEY_f || e.sym == XKB_KEY_l)) {
         if (m_search) {
           m_dispatcher.setFocus(m_search->inputArea());
@@ -354,10 +373,6 @@ namespace pollen {
       }
       if (KeySymbol::isEscape(e.sym) && !m_appPicker.empty()) {
         cancelAppPicker();
-        return;
-      }
-      if (KeySymbol::isEscape(e.sym) && m_editBinding) {
-        cancelBinding();
         return;
       }
       if (KeySymbol::isEscape(e.sym) && !m_widgetEditor.empty()) {
@@ -427,6 +442,8 @@ namespace pollen {
     }
     if (m_pickerDirty) {
       buildPicker();
+    } else if (m_pickerResultsDirty && browsingActions()) {
+      refreshActionResults();
     } else if (m_pickerResultsDirty) {
       refreshWidgetPickerResults();
     }
@@ -446,6 +463,11 @@ namespace pollen {
     m_surface.requestLayout();
   }
   void SettingsWindow::feedback(std::string msg) {
+    if (m_bindingNotice && !msg.empty()) {
+      m_bindingNotice->setText(msg);
+      m_surface.requestLayout();
+      return;
+    }
     if (!msg.empty()) {
       m_message = std::move(msg);
       m_toastTimer.start(std::chrono::milliseconds(3200), [this] {
@@ -460,7 +482,6 @@ namespace pollen {
   void SettingsWindow::navigate(Location loc, std::string highlight) {
     m_appPicker.clear();
     m_appCandidate.clear();
-    m_editBinding = false;
     m_widgetEditor.clear();
     m_listPicker.clear();
     m_addBar = false;
@@ -490,10 +511,6 @@ namespace pollen {
   void SettingsWindow::back() {
     if (!m_appPicker.empty()) {
       cancelAppPicker();
-      return;
-    }
-    if (m_editBinding) {
-      cancelBinding();
       return;
     }
     if (!m_widgetEditor.empty()) {
@@ -561,7 +578,8 @@ namespace pollen {
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
-    m_pickerDirty = !m_pickerTarget.empty() || m_files.has_value();
+    m_bindingNotice = nullptr;
+    m_pickerDirty = pickerOpen();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const float rail = w < 900 ? 192 : kRail;
     m_root = box(ColorRole::Surface, w, h);
@@ -763,8 +781,6 @@ namespace pollen {
       results(content);
     } else if (!m_appPicker.empty()) {
       appPicker(content);
-    } else if (m_editBinding) {
-      bindingEditor(content);
     } else if (!m_widgetEditor.empty()) {
       widgetEditor(content);
     } else if (m_location.page.empty()) {
@@ -784,9 +800,7 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(
-        m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || m_editBinding || !m_widgetEditor.empty()
-    );
+    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgetEditor.empty());
     if (m_resetButton) {
       m_resetButton->setEnabled(m_model.changedCount(m_location.page) > 0);
     }

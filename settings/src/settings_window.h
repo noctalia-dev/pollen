@@ -89,6 +89,7 @@ namespace pollen {
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
     void openWidgetPicker(std::string target);
+    bool pickerOpen() const;
     void closePicker();
     void buildPicker();
     void addWidgetPicker(Box& dialog);
@@ -109,9 +110,17 @@ namespace pollen {
     void updateIdentity();
     void changeFont();
     void addBindings(Flex& content);
-    void bindingEditor(Flex& content);
     void editBinding(std::optional<std::size_t> index);
-    void cancelBinding();
+    void addBindingEditor(Box& dialog);
+    void addBindingFields(Flex& content, float width);
+    void addBindingSubmaps(ScrollView& body);
+    enum class SubmapField { Active, After, Action };
+    void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
+    void saveBinding();
+    bool browsingActions() const;
+    void addActionPicker(Box& dialog);
+    void refreshActionResults();
+    void returnToBinding(const ActionInfo* action = nullptr);
     void addRelated(Flex& content, const Page& page);
     bool controlEnabled(const Setting& s) const;
 
@@ -165,9 +174,11 @@ namespace pollen {
     std::string m_bindingGroup = "All", m_bindingFilter;
     std::optional<std::size_t> m_bindingIndex;
     Binding m_bindingDraft;
-    bool m_editBinding = false;
-    std::string m_actionCategory = "Windows";
-    bool m_browseActions = false;
+    enum class BindingView { Closed, Shortcut, Text, PressActions, ReleaseActions };
+    BindingView m_bindingView = BindingView::Closed;
+    bool m_showSubmaps = false;
+    std::string m_actionCategory, m_bindingFocus;
+    Label* m_bindingNotice = nullptr;
     bool m_addBar = false, m_renameBar = false, m_confirmRemoveBar = false;
     bool m_addMonitor = false;
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;

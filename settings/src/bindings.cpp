@@ -12,10 +12,6 @@ namespace pollen {
   namespace {
 #include "bindings_data.inc"
 
-    const ActionInfo* findAction(std::string_view name) {
-      const auto it = std::ranges::find(kActions, name, &ActionInfo::name);
-      return it == kActions.end() ? nullptr : &*it;
-    }
     std::string human(std::string_view raw) {
       std::string value(raw);
       std::ranges::replace(value, '-', ' ');
@@ -24,6 +20,10 @@ namespace pollen {
       }
       return value;
     }
+    bool validSubmapName(std::string_view name) {
+      return !StringUtils::trimView(name).empty() && name != "reset" && name != "disable" && !name.contains(']');
+    }
+
     bool actionValid(std::string_view action) {
       if (action.empty()) {
         return true;
@@ -35,7 +35,11 @@ namespace pollen {
       }
       // A command with required arguments must have an argument. The mock never
       // executes or attempts to resolve application commands.
-      if (spec->arguments.starts_with('<') && !action.contains(' ')) {
+      const auto args = StringUtils::trimView(action.substr(name.size()));
+      if (name == "submap") {
+        return args == "reset" || validSubmapName(args);
+      }
+      if (spec->arguments.starts_with('<') && args.empty()) {
         return false;
       }
       return true;
@@ -43,9 +47,37 @@ namespace pollen {
   } // namespace
 
   const std::vector<ActionInfo>& actions() { return kActions; }
+  const ActionInfo* findAction(std::string_view name) {
+    const auto it = std::ranges::find(kActions, name, &ActionInfo::name);
+    return it == kActions.end() ? nullptr : &*it;
+  }
+  std::vector<const ActionInfo*> matchingActions(std::string_view query, std::string_view group) {
+    const auto normalized = StringUtils::normalizeForSearch(query);
+    const auto terms = StringUtils::splitWhitespace(normalized);
+    std::vector<const ActionInfo*> matches;
+    for (const auto& action : actions()) {
+      if (group != "All" && group != action.group) {
+        continue;
+      }
+      const auto searchable = StringUtils::normalizeForSearch(
+          action.name + " " + actionLabel(action.name) + " " + action.description + " " + action.group
+      );
+      if (std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); })) {
+        matches.push_back(&action);
+      }
+    }
+    // Enter chooses the first result. An exact command should beat a longer name containing it.
+    std::ranges::stable_partition(matches, [&](const auto* action) { return action->name == normalized; });
+    return matches;
+  }
   const std::vector<Binding>& defaultBindings() { return kBindings; }
   std::string actionName(std::string_view action) { return std::string(action.substr(0, action.find(' '))); }
   std::string actionLabel(std::string_view action) {
+    const auto name = actionName(action);
+    const auto label = i18n::Service::instance().lookup("settings.bindings.actions." + name);
+    if (!label.empty() && action == name) {
+      return std::string(label);
+    }
     if (action == "spawn noctalia msg panel-toggle launcher") {
       return i18n::tr("settings.bindings.launcher");
     }
@@ -72,8 +104,18 @@ namespace pollen {
     if (action.starts_with("spawn ")) {
       return i18n::tr("settings.bindings.launch", "name", action.substr(6));
     }
-    return human(actionName(action));
+    if (action.starts_with("submap ")) {
+      const auto target = StringUtils::trimView(action.substr(7));
+      return target == "reset" ? i18n::tr("settings.bindings.previous-submap")
+                               : i18n::tr("settings.bindings.switch-named", "name", target);
+    }
+    if (const auto* info = findAction(name)) {
+      return info->description;
+    }
+    return human(name);
   }
+
+  std::string shortcutLabel(std::string_view trigger) { return StringUtils::replaceAll(trigger, "+", " + "); }
   std::string bindingLabel(const Binding& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
   std::string bindingGroup(const Binding& b) {
     if (b.action.starts_with("spawn noctalia msg volume-")
@@ -140,9 +182,44 @@ namespace pollen {
   bool bindingMatches(const Binding& b, std::string_view query) {
     const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     const std::string searchable = StringUtils::normalizeForSearch(
-        bindingLabel(b) + " " + b.trigger + " " + b.action + " " + b.release + " " + b.context + " " + bindingGroup(b)
+        bindingLabel(b)
+        + " "
+        + b.trigger
+        + " "
+        + b.action
+        + " "
+        + b.release
+        + " "
+        + b.context
+        + " "
+        + b.nextSubmap
+        + " "
+        + bindingGroup(b)
     );
     return std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); });
+  }
+  std::vector<std::string> BindingStore::submaps(const Binding& draft) const {
+    std::vector<std::string> names;
+    const auto add = [&](std::string_view name) {
+      if (validSubmapName(name) && !std::ranges::contains(names, name)) {
+        names.emplace_back(name);
+      }
+    };
+    const auto collect = [&](const Binding& b) {
+      add(b.context);
+      add(b.nextSubmap);
+      for (std::string_view command : {std::string_view(b.action), std::string_view(b.release)}) {
+        if (command.starts_with("submap ")) {
+          add(StringUtils::trimView(command.substr(7)));
+        }
+      }
+    };
+    for (const auto& binding : m_items) {
+      collect(binding);
+    }
+    collect(draft);
+    std::ranges::sort(names);
+    return names;
   }
   std::optional<std::string> BindingStore::validate(const Binding& b, std::optional<std::size_t> editing) const {
     const auto trigger = canonicalTrigger(b.trigger);
@@ -154,6 +231,10 @@ namespace pollen {
     }
     if (!actionValid(b.action) || !actionValid(b.release)) {
       return i18n::tr("settings.bindings.invalid-action");
+    }
+    if ((!b.context.empty() && !validSubmapName(b.context))
+        || (!b.nextSubmap.empty() && b.nextSubmap != "reset" && !validSubmapName(b.nextSubmap))) {
+      return i18n::tr("settings.bindings.invalid-submap");
     }
     if (b.cooldownMs < 0 || b.cooldownMs > 3600000) {
       return i18n::tr("settings.bindings.invalid-cooldown");

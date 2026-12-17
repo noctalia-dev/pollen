@@ -16,13 +16,20 @@
 namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
+  bool SettingsWindow::pickerOpen() const {
+    return !m_pickerTarget.empty() || m_files || m_bindingView != BindingView::Closed;
+  }
   void SettingsWindow::closePicker() {
+    m_dispatcher.setFocus(nullptr);
+    m_bindingView = BindingView::Closed;
+    m_bindingNotice = nullptr;
     m_pickerTarget.clear();
     m_files.reset();
     m_pickerDirty = true;
     m_surface.requestLayout();
   }
   void SettingsWindow::buildPicker() {
+    m_dropdown.closeSelectDropdown();
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
       m_root->removeChild(m_pickerOverlay);
@@ -30,9 +37,11 @@ namespace pollen {
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
+    m_bindingNotice = nullptr;
     m_pickerDirty = false;
     m_pickerResultsDirty = false;
-    if (m_pickerTarget.empty() && !m_files) {
+    if (!pickerOpen()) {
+      m_dispatcher.restoreStashedTabFocus();
       return;
     }
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
@@ -42,33 +51,56 @@ namespace pollen {
     scrim->setSize(w, h);
     scrim->setOnClick([this](const auto&) { closePicker(); });
     overlay->addChild(std::move(scrim));
-    const float dw = std::min(w - 48, 620.F), dh = std::min(h - 48, 540.F);
-    auto dialog = box(ColorRole::SurfaceContainerLow, dw, dh, 16);
+    const bool binding = m_bindingView != BindingView::Closed;
+    const float dw = std::min(w - 48, binding ? 710.F : 620.F);
+    const float dh = std::min(h - 48, binding ? 850.F : 540.F);
+    auto dialog = box(binding ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
     shield->setSize(dw, dh);
     shield->setOnClick([](const auto&) {});
     dialog->addChild(std::move(shield));
     auto header = row(9);
-    header->setSize(dw - 32, 42);
-    header->addChild(icon(m_files ? "folder" : "apps", 23));
-    header->addChild(text(
-        m_files ? m_files->field.title() : i18n::tr("settings.widgets.add"), 21, ColorRole::OnSurface,
-        FontWeight::SemiBold
-    ));
+    const float inset = binding ? 22 : 16;
+    header->setSize(dw - 2 * inset, 42);
+    std::string title;
+    if (browsingActions()) {
+      auto back = button("", "arrow-left", [this] { returnToBinding(); }, ButtonVariant::Ghost, 36);
+      back->setTooltip(i18n::tr("settings.window.back"));
+      header->addChild(std::move(back));
+      title = i18n::tr(
+          m_bindingView == BindingView::PressActions ? "settings.bindings.choose-press"
+                                                     : "settings.bindings.choose-release"
+      );
+    } else if (binding) {
+      header->addChild(icon("keyboard", 23));
+      title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
+    } else {
+      header->addChild(icon(m_files ? "folder" : "apps", 23));
+      title = m_files ? m_files->field.title() : i18n::tr("settings.widgets.add");
+    }
+    header->addChild(text(title, 21, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
     auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, 36);
     close->setTooltip(i18n::tr("common.close"));
     header->addChild(std::move(close));
-    place(*dialog, std::move(header), 16, 12);
-    if (m_files) {
+    place(*dialog, std::move(header), inset, 12);
+    if (browsingActions()) {
+      addActionPicker(*dialog);
+    } else if (binding) {
+      addBindingEditor(*dialog);
+    } else if (m_files) {
       addFilePicker(*dialog);
     } else {
       addWidgetPicker(*dialog);
     }
     place(*overlay, std::move(dialog), (w - dw) * .5F, (h - dh) * .5F);
     m_pickerOverlay = place(*m_root, std::move(overlay), 0, 0);
-    m_dispatcher.setFocus(m_pickerSearch->inputArea());
+    if (m_pickerSearch) {
+      m_dispatcher.setFocus(m_pickerSearch->inputArea());
+    } else {
+      m_dispatcher.restoreTabFocus({.index = {}, .key = m_bindingFocus});
+    }
   }
 
   namespace {
