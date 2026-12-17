@@ -29,7 +29,6 @@ namespace pollen {
     List
   };
   enum class PathKind { None, Image, Directory, Palette };
-  enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
 
   struct SurfaceProfile {
     std::string name;

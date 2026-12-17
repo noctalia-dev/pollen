@@ -27,13 +27,13 @@ namespace {
     assert(!registry.reset("unknown"));
     assert(!registry.set("unknown", 1));
     assert(registry.load(gap.id, 16, 12));
+    assert(!registry.load(gap.id, 501, 2));
+    assert(!registry.load(gap.id, 20, -1));
     assert(model.get(gap) == Value{12} && model.changed(gap));
     assert(registry.reset(gap.id));
     assert(model.get(gap) == Value{16} && !model.changed(gap));
     assert(model.set(gap, 8));
     assert(model.changed(gap) && registry.find(gap.id)->overrideValue == Scalar{8});
-    assert(!registry.load(gap.id, 501, 2));
-    assert(!registry.load(gap.id, 20, -1));
     assert(!model.set(gap, true));
     assert(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == Scalar{16});
 
@@ -54,9 +54,9 @@ namespace {
     assert(registry.find(sensitivity.id)->overrideValue == Scalar{-0.3});
     assert(!model.set(sensitivity, 101));
     assert(!model.changed(scroll));
+    assert(!registry.load(scroll.id, 0, {}));
     assert(model.set(scroll, false) && model.changed(scroll));
     assert(registry.find(scroll.id)->overrideValue == Scalar{false});
-    assert(!registry.load(scroll.id, 0, {}));
     assert(model.resetPage("pointer"));
     assert(model.get(sensitivity) == Value{-50});
     assert(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
@@ -70,12 +70,69 @@ namespace {
     assert(model.resetPage("effects"));
     assert(model.get(duration) == Value{250} && model.changedCount() == 0);
   }
+
+  void registryEdits() {
+    Model model;
+    auto& registry = model.registry;
+    const auto& gap = setting("layout.gap");
+    const auto& mode = setting("layout.mode");
+    const auto& scroll = setting("input.mouse.natural_scroll");
+    const auto& speed = setting("input.mouse.sensitivity");
+    assert(registry.load(gap.id, 16, 12));
+    assert(registry.load(speed.id, {}, 0.1234));
+    assert(model.changed(gap) && !registry.find(gap.id)->pending());
+
+    int writes = 0;
+    SettingsRegistry::Edits received;
+    auto write = [&](const SettingsRegistry::Edits& edits) -> SettingsRegistry::SaveResult {
+      ++writes;
+      received = edits;
+      return {};
+    };
+    assert(registry.save(Owner::Compositor, write) && writes == 0);
+    assert(model.set(gap, 18) && model.set(gap, 12));
+    assert(!registry.find(gap.id)->pending());
+    assert(model.set(scroll, true) && registry.reset(scroll.id));
+    assert(registry.save(Owner::Compositor, write) && writes == 0);
+
+    assert(model.resetPage("layout"));
+    assert(!model.changed(gap) && registry.find(gap.id)->pending());
+    assert(model.set(mode, std::string("Master")));
+    assert(model.set(scroll, false));
+    assert(!registry.load(gap.id, 18, 14));
+    assert(registry.save(Owner::Shell, write) && writes == 0);
+    registry.discard(Owner::Shell);
+    const SettingsRegistry::Edits expected{
+        {gap.id, std::nullopt},
+        {mode.id, std::string("master")},
+        {scroll.id, false},
+    };
+    auto failed = registry.save(Owner::Compositor, [&](const auto& edits) -> SettingsRegistry::SaveResult {
+      assert(edits == expected);
+      return std::unexpected("write failed");
+    });
+    assert(!failed && failed.error() == "write failed");
+    assert(registry.find(gap.id)->savedOverride == Scalar{12});
+    assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
+    assert(registry.save(Owner::Compositor, write) && writes == 1 && received == expected);
+    assert(registry.save(Owner::Compositor, write) && writes == 1);
+    assert(!registry.find(gap.id)->savedOverride);
+    assert(model.changed(scroll) && !registry.find(scroll.id)->pending());
+
+    assert(model.set(gap, 10) && model.set(speed, 80));
+    assert(registry.reset(mode.id));
+    registry.discard(Owner::Compositor);
+    assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
+    assert(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == Scalar{0.1234});
+    assert(registry.save(Owner::Compositor, write) && writes == 1);
+  }
 } // namespace
 
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   registryValues();
+  registryEdits();
   assert(std::filesystem::is_regular_file(paths::assetPath("Pollen.json")));
   assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {

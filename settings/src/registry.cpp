@@ -64,7 +64,7 @@ namespace pollen {
       if (!field.binding) {
         continue;
       }
-      if (!m_entries.try_emplace(field.id, Entry{field, {{}, {}, field.initial}}).second) {
+      if (!m_entries.try_emplace(field.id, Entry{field, {.displayed = field.initial}}).second) {
         throw std::logic_error("Duplicate registered setting: " + field.id);
       }
     }
@@ -78,7 +78,7 @@ namespace pollen {
   bool
   SettingsRegistry::load(std::string_view id, std::optional<Scalar> inherited, std::optional<Scalar> overrideValue) {
     auto it = m_entries.find(id);
-    if (it == m_entries.end()) {
+    if (it == m_entries.end() || it->second.state.pending()) {
       return false;
     }
     auto& [field, state] = it->second;
@@ -92,7 +92,12 @@ namespace pollen {
         return false;
       }
     }
-    state = {std::move(inherited), std::move(overrideValue), std::move(*display)};
+    state = {
+        .inherited = std::move(inherited),
+        .savedOverride = overrideValue,
+        .overrideValue = std::move(overrideValue),
+        .displayed = std::move(*display),
+    };
     return true;
   }
 
@@ -111,8 +116,46 @@ namespace pollen {
     return true;
   }
 
+  void SettingsRegistry::Entry::restore(const std::optional<Scalar>& value) {
+    state.overrideValue = value;
+    // Both layers were validated on load. A reset always follows the inherited layer.
+    const auto& effective = value ? value : state.inherited;
+    state.displayed = effective ? displayValue(field, *effective).value() : field.initial;
+  }
+
   bool SettingsRegistry::reset(std::string_view id) {
-    const auto* state = find(id);
-    return state && load(id, state->inherited, {});
+    auto it = m_entries.find(id);
+    if (it == m_entries.end()) {
+      return false;
+    }
+    it->second.restore({});
+    return true;
+  }
+
+  SettingsRegistry::SaveResult SettingsRegistry::save(Owner owner, const Writer& write) {
+    Edits edits;
+    for (const auto& [id, entry] : m_entries) {
+      if (entry.field.owner == owner && entry.state.pending()) {
+        edits.emplace(id, entry.state.overrideValue);
+      }
+    }
+    if (edits.empty()) {
+      return {};
+    }
+    auto result = write(edits);
+    if (result) {
+      for (auto& [id, value] : edits) {
+        m_entries.at(id).state.savedOverride = std::move(value);
+      }
+    }
+    return result;
+  }
+
+  void SettingsRegistry::discard(Owner owner) {
+    for (auto& [id, entry] : m_entries) {
+      if (entry.field.owner == owner && entry.state.pending()) {
+        entry.restore(entry.state.savedOverride);
+      }
+    }
   }
 } // namespace pollen
