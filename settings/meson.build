@@ -18,10 +18,16 @@ foreach _settings_protocol : ['xdg-decoration', 'keyboard-shortcuts-inhibit']
   )
 endforeach
 
+_settings_dependencies = [
+  toolkit_dep,
+  dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
+  dependency('tomlplusplus', version: '>=3.4', include_type: 'system'),
+]
 _settings_model = static_library('settings-model',
   'src/catalog.cpp', 'src/model.cpp', 'src/compositor.cpp', 'src/desktop.cpp',
   'src/collections.cpp', 'src/bindings.cpp', 'src/registry.cpp',
-  dependencies: toolkit_dep,
+  'src/umbriel_settings.cpp',
+  dependencies: _settings_dependencies,
   cpp_args: pollen_cpp_args,
 )
 
@@ -68,6 +74,17 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
+  test('settings-umbriel',
+    executable('settings-umbriel-test', 'tests/umbriel_settings_test.cpp',
+      include_directories: include_directories('src'),
+      link_with: _settings_model,
+      dependencies: _settings_dependencies,
+      cpp_args: pollen_cpp_args,
+      override_options: ['b_ndebug=false'],
+      build_by_default: false,
+    ),
+    env: toolkit_env + _settings_env,
+  )
   test('settings-controls',
     executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
       include_directories: include_directories('src'),

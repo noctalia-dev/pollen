@@ -26,7 +26,8 @@ install Settings on NixOS.
 
 Outside Nix, follow the [repository build instructions](../CONTRIBUTING.md#build).
 The [toolkit build](../toolkit/meson.build) lists the UI and image codec
-dependencies. Settings is enabled by default. Use `-Dauto_features=disabled -Dtoolkit=true`
+dependencies. Settings requires GLib 2.76 or newer and toml++ 3.4 or newer.
+Settings is enabled by default. Use `-Dauto_features=disabled -Dtoolkit=true`
 for a toolkit-only build.
 
 | Command          | Purpose                                       |

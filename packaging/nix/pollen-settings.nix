@@ -2,6 +2,7 @@
   lib,
   stdenv,
   pollen-toolkit,
+  tomlplusplus,
 }:
 stdenv.mkDerivation {
   pname = "pollen-settings";
@@ -20,7 +21,11 @@ stdenv.mkDerivation {
       ../../settings/data
     ];
   };
-  buildInputs = [ pollen-toolkit ] ++ pollen-toolkit.uiDependencies;
+  buildInputs = [
+    pollen-toolkit
+    tomlplusplus
+  ]
+  ++ pollen-toolkit.uiDependencies;
   mesonFlags = [
     "-Dauto_features=disabled"
     "-Dsettings=enabled"
