@@ -10,9 +10,9 @@ label: Files and startup
 
 Write your Umbriel settings in `~/.config/umbriel/config.toml`. For a panel, the bar or the dock, use [Pollen’s file](README.md) instead.
 
-Settings saves your changes in `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`). The editor currently shows those overrides on top of the packaged defaults. Its conflict checks exclude handwritten shortcuts and rules. Umbriel does not yet load the overrides automatically.
+In a Pollen session, Umbriel loads `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`) on top of `config.toml` via `--overrides`. Standalone Umbriel ignores this file unless `--overrides` is passed. Settings talks to Umbriel over IPC to read your resolved configuration and persist changes into that override file without touching `config.toml`.
 
-Edit a default window or layer rule to change its effects. Settings saves its match conditions and the effects you change. To match different windows or layers, add a rule. Multiple rules can match the same window, so their order matters.
+Tables merge key by key, while ordered lists such as `[[window_rule]]` and `[[layer_rule]]` replace the base list as a whole when overridden. Multiple rules can match the same window, so their order matters.
 
 Most changes save automatically. In the [window rule editor](rules.md#windowrule), choose **Save rule**. On **Displays**, choose **Keep changes** to save the preview. **Reset page** removes the overrides for that page and leaves your entries in `config.toml` intact.
 

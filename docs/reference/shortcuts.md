@@ -19,9 +19,7 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-**Keyboard shortcuts** shows default shortcuts and your changes in Settings. Edit a shortcut marked **Default** to change its action. Settings saves just that binding in [`~/.local/state/pollen/umbriel.toml`](configuration.md). Choose **Restore default** to remove the override.
-
-A default keeps its keys and active submap. **Add shortcut** assigns another key combination and leaves the original shortcut in place.
+**Keyboard shortcuts** shows your resolved shortcuts (defaults, entries from `config.toml`, and overrides from Settings). Editing a shortcut saves only that binding in [`~/.local/state/pollen/umbriel.toml`](configuration.md). Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore default** to remove the override.
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
 

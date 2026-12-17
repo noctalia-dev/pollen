@@ -12,17 +12,16 @@ Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
 A failed save keeps **Retry** and **Discard** available in Settings.
 
-## Current Umbriel limitations
+## Current prototype limitations
 
-Settings shows Umbriel’s packaged defaults and saved overrides. Handwritten
-shortcuts and rules from `~/.config/umbriel/config.toml` and its includes
-are absent from the editor and its conflict checks. Umbriel still needs
-to load the state file automatically after resolving the configuration.
-Until then, saving a change in Settings does not apply it to your session.
-
-You can change what a default shortcut does. Removing it or moving it to
-different keys requires Umbriel to support disabling the original binding.
-**Add shortcut** leaves the original binding in place.
+Right now, Settings reads packaged defaults and writes
+`$XDG_STATE_HOME/pollen/umbriel.toml` directly, so handwritten entries from
+`~/.config/umbriel/config.toml` and its includes are absent and saves do not
+reload Umbriel yet. Per [ARCHITECTURE.md](../ARCHITECTURE.md), the target
+boundary is daemon-owned IPC: Umbriel loads `--overrides <path>` (passed by
+`pollen-session`), supports `"unbind"` for inherited chords, and serves
+resolved base + overrides and persistent batch mutations over its socket so
+Settings drops direct file I/O.
 
 ## Run
 
