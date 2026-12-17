@@ -337,8 +337,8 @@ namespace pollen {
       StringList labels;
       for (std::size_t i = 0; i < collection.entries.size(); ++i) {
         auto label = collection.label(i);
-        if (collection.entries[i].inherited) {
-          label += " · " + i18n::tr("settings.window.from-umbriel");
+        if (!collection.entries[i].changed()) {
+          label += " · " + i18n::tr("settings.bindings.default");
         }
         labels.push_back(std::move(label));
       }
@@ -351,7 +351,7 @@ namespace pollen {
         requestBody(true);
       });
       line->addChild(std::move(picker));
-      if (collection.editable()) {
+      if (collection.entries[collection.selected].changed()) {
         for (int delta : {-1, 1}) {
           auto move = button(
               "", delta < 0 ? "arrow-up" : "arrow-down",
@@ -363,17 +363,15 @@ namespace pollen {
               },
               ButtonVariant::Ghost, 34
           );
-          move->setEnabled(
-              delta < 0 ? collection.selected > 0 && !collection.entries[collection.selected - 1].inherited
-                        : collection.selected + 1 < collection.entries.size()
-          );
+          move->setEnabled(collection.canMove(delta));
           move->setTooltip(
               delta < 0 ? i18n::tr("settings.collections.move-up") : i18n::tr("settings.collections.move-down")
           );
           line->addChild(std::move(move));
         }
+        const bool reset = collection.fixedMatch();
         auto del = button(
-            "", "trash",
+            "", reset ? "arrow-back-up" : "trash",
             [this, &collection] {
               collection.remove();
               syncUmbriel(UmbrielOperation::Save);
@@ -381,7 +379,7 @@ namespace pollen {
             },
             ButtonVariant::Ghost, 34
         );
-        del->setTooltip(i18n::tr("settings.collections.remove"));
+        del->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.collections.remove"));
         line->addChild(std::move(del));
       }
     } else {
@@ -400,26 +398,12 @@ namespace pollen {
         ButtonVariant::Primary, 36
     ));
     panel->addChild(std::move(line));
-    if (!m_umbriel.connected()) {
+    if (collection.fixedMatch()) {
       panel->addChild(
-          text(i18n::tr("settings.window.offline"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+          text(i18n::tr("settings.collections.default-match"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
       );
     }
     content.addChild(std::move(panel));
-    if (!collection.entries.empty() && !collection.editable()) {
-      auto details = card(16, 12);
-      details->addChild(
-          text(i18n::tr("settings.collections.read-only"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-      );
-      for (const auto& [key, value] : *collection.entries[collection.selected].inherited) {
-        auto field = std::ranges::find(settings(), std::string(collection.path()) + "[]." + key, &Setting::id);
-        auto detailRow = row(12);
-        detailRow->addChild(copyBlock(field == settings().end() ? key : field->title(), value, 14));
-        details->addChild(dividerLine(1));
-        details->addChild(std::move(detailRow));
-      }
-      content.addChild(std::move(details));
-    }
   }
 
   void SettingsWindow::results(Flex& content) {
@@ -523,7 +507,7 @@ namespace pollen {
         return;
       }
       addCollection(content, group->second);
-      if (!group->second.editable()) {
+      if (group->second.entries.empty()) {
         return;
       }
     }
@@ -553,6 +537,9 @@ namespace pollen {
     std::map<std::string, std::vector<const Setting*>> sections;
     for (const auto& field : settings()) {
       if (field.page != p.id || field.id == "layout.mode") {
+        continue;
+      }
+      if (field.id.contains("[].match.") && !controlEnabled(field) && m_highlight != field.id) {
         continue;
       }
       if (p.id == "layout"

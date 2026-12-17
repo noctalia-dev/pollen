@@ -5,11 +5,11 @@ including shortcuts, in `$XDG_CONFIG_HOME/umbriel/settings.toml`
 (usually `~/.config/umbriel/settings.toml`). Other components are still
 previews and their changes last until the window closes.
 
-When Settings opens, it asks Umbriel for the active configuration over
-IPC and loads its own overrides. Entries marked **From Umbriel** are
-read-only. **Reset page** removes only changes saved in Settings.
-Without a compositor socket, Settings shows local overrides and defaults
-and can check for conflicts only among local entries.
+Settings shows Umbriel’s packaged defaults with your saved changes applied.
+It ignores the standalone `config.toml`, including its shortcuts and rules.
+Opening Settings creates no file. Changing one shortcut saves just that
+binding. **Restore default** removes an individual override, and **Reset
+page** removes all changes on that page.
 
 Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
@@ -72,9 +72,10 @@ for a toolkit-only build.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
-- In **Keyboard shortcuts**, choose **Add shortcut** or edit one you saved
-  in Settings. The recorder warns immediately if the keys are taken in
-  the current submap and keeps your previous choice.
+- In **Keyboard shortcuts**, edit a default to change what its keys do.
+  Choose **Add shortcut** to assign different keys. The recorder checks
+  defaults and saved changes in the current submap and keeps your previous
+  choice if the keys are taken.
   **Enter manually** lets you type a modifier tap, mouse or wheel trigger
   and edit commands directly. Expand **Submaps** to choose a temporary
   set of shortcuts. Press **Ctrl+Enter** to save or **Esc** to go back.
@@ -96,9 +97,10 @@ in `window/`, shared UI controls in `controls/`, and shortcut handling in
 
 ## Refresh the settings catalog
 
-The build uses checked-in snapshots. To refresh them, place the Noctalia
-and Umbriel checkouts beside `pollen/` and run `npm ci --prefix settings/tools`
-once from the repository root.
+The build uses checked-in snapshots. The catalog pairs Umbriel’s schema
+with the settings enabled in its packaged `examples/config.toml`.
+To refresh the snapshots, place the Noctalia and Umbriel checkouts beside
+`pollen/` and run `npm ci --prefix settings/tools` once from the repository root.
 
 In a private D-Bus session with an empty home and disposable XDG directories,
 export `defaults.toml` with `noctalia config export full --credentials omit`

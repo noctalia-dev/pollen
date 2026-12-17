@@ -56,9 +56,12 @@
       "command": "Command",
       "command-hint": "Application or command",
       "conflict": "{keys} is already assigned. Try different keys.",
-      "conflict-inherited": "Umbriel already uses {keys}. Try different keys.",
+      "conflict-inherited": "{keys} is a default shortcut. Edit it to change its action.",
       "context": "Active submap",
       "context-hint": "This shortcut works only in the selected submap.",
+      "default-press": "Choose an action to replace the default press action.",
+      "default-trigger": "Choose what these default keys do. To use different keys, add a shortcut.",
+      "restored": "Default shortcut restored.",
       "cooldown": "Cooldown",
       "cooldown-hint": "How long to wait between activations.",
       "count": "{count} shortcut",
@@ -122,7 +125,8 @@
       "workspace-number": "Workspace"
     },
     "collections": {
-      "read-only": "From Umbriel · Read-only. Edit this entry in your Umbriel configuration.",
+      "all-windows": "All windows",
+      "default-match": "Choose what this rule does. To match other windows or layers, add a rule.",
       "add": "Add {name}",
       "device": "Device",
       "empty": "No entries yet",
@@ -5751,8 +5755,7 @@
       "title": "BAR WIDGET"
     },
     "window": {
-      "from-umbriel": "From Umbriel",
-      "offline": "Umbriel is unavailable. Only entries saved in Settings are shown. Other entries can’t be checked for conflicts.",
+      "restore-default": "Restore default",
       "back": "Go back (Alt+Left)",
       "choose-app": "Choose app",
       "clear-search": "Clear search",
@@ -5760,7 +5763,7 @@
       "discard": "Discard",
       "forward": "Go forward (Alt+Right)",
       "light-mode": "Use light mode",
-      "load-failed": "Couldn’t load settings. Check Umbriel and settings.toml, then try again.",
+      "load-failed": "Couldn’t load Umbriel settings. Check settings.toml and try again.",
       "maximize": "Maximize / restore",
       "minimize": "Minimize",
       "related": "Related settings",

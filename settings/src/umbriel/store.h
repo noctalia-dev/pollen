@@ -9,12 +9,10 @@ namespace pollen::umbriel {
 
   class Store {
   public:
-    [[nodiscard]] Result load(Model& model, std::string socket = {});
-    bool connected() const { return !m_socket.empty(); }
+    [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
 
   private:
-    std::string m_socket;
     toml::table m_saved;
   };
 } // namespace pollen::umbriel

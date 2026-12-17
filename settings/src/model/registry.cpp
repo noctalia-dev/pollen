@@ -58,7 +58,7 @@ namespace pollen {
       return false;
     }
     auto& [field, state] = it->second;
-    if (inherits(field, value)) {
+    if (inherits(field, value) || (state.inherited && displayValue(field, *state.inherited) == value)) {
       return reset(id);
     }
     auto next = configValue(field, value);

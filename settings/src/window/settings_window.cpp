@@ -13,7 +13,6 @@
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
-#include "umbriel-ipc/client.h"
 #include "umbriel/store.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
@@ -485,8 +484,7 @@ namespace pollen {
     if (operation == UmbrielOperation::Save && m_umbrielFailure == UmbrielOperation::Load) {
       return false;
     }
-    const auto result = operation == UmbrielOperation::Load ? m_umbriel.load(m_model, umbriel::ipc::socketPath())
-                                                            : m_umbriel.save(m_model);
+    const auto result = operation == UmbrielOperation::Load ? m_umbriel.load(m_model) : m_umbriel.save(m_model);
     if (!result) {
       logError("Umbriel settings: {}", result.error());
       if (m_umbrielFailure != operation) {
@@ -516,6 +514,9 @@ namespace pollen {
   void SettingsWindow::commitSetting(const Setting& field) {
     if ((field.owner == Owner::Compositor && field.page != "displays") || field.id == "accessibility.reduce_motion") {
       syncUmbriel(UmbrielOperation::Save);
+      if (m_model.collections.contains(field.page)) {
+        requestBody(true);
+      }
     }
   }
 

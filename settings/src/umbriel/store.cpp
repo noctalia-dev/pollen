@@ -1,9 +1,7 @@
 #include "umbriel/store.h"
 
 #include "umbriel/document.h"
-#include "umbriel/values.h"
 #include "util/file_utils.h"
-#include "util/string_utils.h"
 
 #include <cerrno>
 #include <fcntl.h>
@@ -21,6 +19,13 @@ namespace pollen::umbriel {
   namespace {
 
     namespace fs = std::filesystem;
+
+    const toml::table& packagedDefaults() {
+      static const auto defaults = toml::parse(
+#include "generated/umbriel_defaults.inc"
+      );
+      return defaults;
+    }
 
     fs::path settingsPath() { return FileUtils::expandXdgBaseDir("$XDG_CONFIG_HOME/umbriel/settings.toml"); }
 
@@ -48,7 +53,7 @@ namespace pollen::umbriel {
       }
     }
 
-    Result loadDocument(SettingsRegistry& registry, const toml::table& document, const toml::table* active = nullptr) {
+    Result loadDocument(SettingsRegistry& registry, const toml::table& document) {
       for (const auto& field : settings()) {
         if (!field.globalOverride()) {
           continue;
@@ -61,16 +66,11 @@ namespace pollen::umbriel {
         if (!value) {
           return std::unexpected(value.error());
         }
-        auto inherited = state.inherited;
-        if (active) {
-          auto running = readValue(*active, field.id, field);
-          // A running compositor can expose values beyond the editor's range. Never copy them into the file.
-          inherited = running && *running && displayValue(field, **running) ? *running : std::nullopt;
-          if (inherited == *value) {
-            inherited.reset();
-          }
+        auto defaults = readValue(packagedDefaults(), field.id, field);
+        if (!defaults) {
+          return std::unexpected(defaults.error());
         }
-        if (!registry.load(field.id, std::move(inherited), std::move(*value))) {
+        if (!registry.load(field.id, std::move(*defaults), std::move(*value))) {
           return std::unexpected("Invalid value for " + field.id);
         }
       }
@@ -120,7 +120,7 @@ namespace pollen::umbriel {
       return {};
     }
 
-    Result writeEdits(const toml::table& saved, const toml::table& next, std::string_view socket) {
+    Result writeEdits(const toml::table& saved, const toml::table& next) {
       const auto path = settingsPath();
       const auto dir = path.parent_path();
       if (!path.is_absolute()) {
@@ -138,25 +138,21 @@ namespace pollen::umbriel {
       if (!document) {
         return std::unexpected(document.error());
       }
-      auto active = readActive(socket, *document, &next);
-      if (!active) {
-        return std::unexpected(active.error());
-      }
       if (auto result = merge(*document, saved, next); !result) {
         return result;
       }
       // Concurrent writers can add equivalent chords under different TOML keys. Check the combined file.
       SettingsRegistry current;
-      if (auto result = loadDocument(current, *document, &*active); !result) {
+      if (auto result = loadDocument(current, *document); !result) {
         return result;
       }
       BindingStore bindings;
       const auto& modKey = std::get<std::string>(current.find("general.mod_key")->displayed);
-      if (auto result = readBindings(bindings, *document, *active, modKey); !result) {
+      if (auto result = readBindings(bindings, *document, packagedDefaults(), modKey); !result) {
         return result;
       }
       Collections collections;
-      if (auto result = readCollections(collections, *document, *active); !result) {
+      if (auto result = readCollections(collections, *document, packagedDefaults()); !result) {
         return result;
       }
       std::ostringstream stream;
@@ -174,7 +170,7 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  Result Store::load(Model& model, std::string socket) {
+  Result Store::load(Model& model) {
     const auto path = settingsPath();
     if (!path.is_absolute()) {
       return std::unexpected("No absolute configuration directory");
@@ -183,37 +179,32 @@ namespace pollen::umbriel {
     if (!document) {
       return std::unexpected(document.error());
     }
-    auto active = readActive(socket, *document);
-    if (!active) {
-      return std::unexpected(active.error());
-    }
     auto candidate = model;
     candidate.registry.discard(Owner::Compositor);
-    if (auto result = loadDocument(candidate.registry, *document, socket.empty() ? nullptr : &*active); !result) {
+    if (auto result = loadDocument(candidate.registry, *document); !result) {
       return result;
     }
     if (auto result = readBindings(
-            candidate.bindings, *document, *active, std::get<std::string>(candidate.get("general.mod_key"))
+            candidate.bindings, *document, packagedDefaults(), std::get<std::string>(candidate.get("general.mod_key"))
         );
         !result) {
       return result;
     }
-    if (auto result = readCollections(candidate.collections, *document, *active); !result) {
+    if (auto result = readCollections(candidate.collections, *document, packagedDefaults()); !result) {
       return result;
     }
-    if (auto result = readOutputs(candidate, *document, *active); !result) {
+    if (auto result = readOutputs(candidate, *document, packagedDefaults()); !result) {
       return result;
     }
     candidate.updateMotion();
     model = std::move(candidate);
     m_saved = std::move(*document);
-    m_socket = std::move(socket);
     return {};
   }
 
   Result Store::save(Model& model) {
     auto next = m_saved;
-    writeBindings(model.bindings, next);
+    writeBindings(model.bindings, next, packagedDefaults());
     if (auto result = writeCollections(model.collections, next); !result) {
       return result;
     }
@@ -226,15 +217,17 @@ namespace pollen::umbriel {
           for (const auto& [id, value] : edits) {
             patch(next, id, value);
           }
-          if (auto result = writeEdits(m_saved, next, m_socket); !result) {
+          if (auto result = writeEdits(m_saved, next); !result) {
             return result;
           }
           m_saved = std::move(next);
           for (auto& [page, group] : model.collections) {
             std::size_t index = 0;
             for (auto& record : group.entries) {
-              if (!record.inherited && (!record.fields.empty() || record.source)) {
+              if (record.persisted()) {
                 record.source = index++;
+              } else {
+                record.source.reset();
               }
             }
           }

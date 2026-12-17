@@ -19,9 +19,9 @@ namespace pollen {
     return names;
   }
 
-  void Model::loadOutputs(Displays displays, std::vector<Values> workspaces, Displays active) {
-    m_activeOutputs = std::move(active);
-    m_activeOutputs.outputs.resize(m_monitors.size());
+  void Model::loadOutputs(Displays displays, std::vector<Values> workspaces, Displays packaged) {
+    m_defaultOutputs = std::move(packaged);
+    m_defaultOutputs.outputs.resize(m_monitors.size());
     m_confirmed = std::move(displays);
     m_workspaceOutputs = std::move(workspaces);
     discardDisplayDraft();
@@ -39,8 +39,8 @@ namespace pollen {
     if (auto it = values.find(field.id); it != values.end()) {
       return it->second;
     }
-    const auto& active = m_activeOutputs.outputs.at(index);
-    if (auto it = active.find(field.id); it != active.end()) {
+    const auto& packaged = m_defaultOutputs.outputs.at(index);
+    if (auto it = packaged.find(field.id); it != packaged.end()) {
       return it->second;
     }
     const auto& defaults = m_monitors.at(index).defaults;
@@ -151,7 +151,7 @@ namespace pollen {
   void Model::discardDisplayDraft() { revertDisplays(); }
 
   bool Model::reversedDisplays() const {
-    const auto& positions = m_draft.positions.empty() ? m_activeOutputs.positions : m_draft.positions;
+    const auto& positions = m_draft.positions.empty() ? m_defaultOutputs.positions : m_draft.positions;
     return positions.size() == 2 && positions[0].first > positions[1].first;
   }
   bool Model::swapDisplays() {

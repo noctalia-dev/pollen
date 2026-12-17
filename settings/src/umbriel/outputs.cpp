@@ -157,13 +157,13 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  Result readOutputs(Model& model, const toml::table& document, const toml::table& active) {
+  Result readOutputs(Model& model, const toml::table& document, const toml::table& packaged) {
     Displays displays, inherited;
     std::vector<Values> workspaces;
     if (auto result = decodeOutputs(model, document, displays, &workspaces); !result) {
       return result;
     }
-    if (auto result = decodeOutputs(model, active, inherited, nullptr); !result) {
+    if (auto result = decodeOutputs(model, packaged, inherited, nullptr); !result) {
       return result;
     }
     model.loadOutputs(std::move(displays), std::move(workspaces), std::move(inherited));

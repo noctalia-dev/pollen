@@ -30,6 +30,11 @@ namespace pollen {
   std::optional<std::string> canonicalTrigger(std::string_view trigger, std::string_view modKey = "Super");
   bool bindingMatches(const Binding& b, std::string_view query);
 
+  struct DefaultBinding {
+    Binding binding;
+    bool requiresPress = false;
+  };
+
   class BindingStore {
   public:
     const std::vector<Binding>& items() const { return m_items; }
@@ -39,9 +44,11 @@ namespace pollen {
     std::optional<std::string> validate(const Binding& b, std::optional<std::size_t> editing = {}) const;
     bool save(Binding b, std::optional<std::size_t> editing = {});
     void remove(std::size_t index);
-    void inherit(std::vector<Binding> bindings);
+    void setDefaults(std::vector<DefaultBinding> bindings);
+    const DefaultBinding* defaultFor(std::size_t index) const;
+    bool hasDefault(std::size_t index) const { return defaultFor(index) != nullptr; }
     void setModifier(std::string modifier);
-    bool inherited(std::size_t index) const { return index >= m_localCount; }
+    bool isDefault(std::size_t index) const { return index >= m_localCount; }
     std::span<const Binding> local() const { return {m_items.data(), m_localCount}; }
     void reset();
     bool changed() const { return m_localCount != 0; }
@@ -50,6 +57,7 @@ namespace pollen {
     void refresh();
     std::string m_modKey = "Super";
     std::size_t m_localCount = 0;
-    std::vector<Binding> m_items, m_active;
+    std::vector<Binding> m_items;
+    std::vector<DefaultBinding> m_defaults;
   };
 } // namespace pollen

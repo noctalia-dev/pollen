@@ -20,7 +20,6 @@ endforeach
 
 _settings_dependencies = [
   toolkit_dep,
-  umbriel_ipc_dep,
   dependency('gio-2.0', include_type: 'system'),
   dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
   dependency('tomlplusplus', version: '>=3.4', include_type: 'system'),
@@ -31,7 +30,7 @@ _settings_model = static_library('settings-model',
   'src/model/model.cpp', 'src/model/registry.cpp', 'src/model/collections.cpp',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp',
   'src/shortcuts/bindings.cpp',
-  'src/umbriel/active.cpp', 'src/umbriel/store.cpp', 'src/umbriel/document.cpp', 'src/umbriel/values.cpp',
+  'src/umbriel/store.cpp', 'src/umbriel/document.cpp', 'src/umbriel/values.cpp',
   'src/umbriel/bindings.cpp', 'src/umbriel/collections.cpp', 'src/umbriel/outputs.cpp',
   include_directories: include_directories('src'),
   dependencies: _settings_dependencies,
@@ -83,7 +82,7 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
-  foreach name, file : {'umbriel': 'umbriel_settings', 'umbriel-active': 'umbriel_active'}
+  foreach name, file : {'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src'),

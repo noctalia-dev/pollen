@@ -234,7 +234,7 @@ namespace pollen {
           && m_items[i].context == context
           && canonicalTrigger(m_items[i].trigger, m_modKey) == trigger) {
         return i18n::tr(
-            inherited(i) ? "settings.bindings.conflict-inherited" : "settings.bindings.conflict", "keys",
+            isDefault(i) ? "settings.bindings.conflict-inherited" : "settings.bindings.conflict", "keys",
             shortcutLabel(keys)
         );
       }
@@ -268,8 +268,19 @@ namespace pollen {
     if (b.cooldownMs < 0 || b.cooldownMs > 3600000) {
       return i18n::tr("settings.bindings.invalid-cooldown");
     }
-    if (editing && inherited(*editing)) {
-      return i18n::tr("settings.bindings.missing-binding");
+    if (editing) {
+      if (*editing >= m_items.size()) {
+        return i18n::tr("settings.bindings.missing-binding");
+      }
+      const auto& original = m_items[*editing];
+      if (const auto* base = defaultFor(*editing)) {
+        if (b.trigger != original.trigger || b.context != original.context) {
+          return i18n::tr("settings.bindings.default-trigger");
+        }
+        if (base->requiresPress && b.action.empty()) {
+          return i18n::tr("settings.bindings.default-press");
+        }
+      }
     }
     return {};
   }
@@ -277,7 +288,11 @@ namespace pollen {
     if (validate(b, editing)) {
       return false;
     }
-    if (editing) {
+    if (editing && std::ranges::contains(m_defaults, b, &DefaultBinding::binding)) {
+      remove(*editing);
+      return true;
+    }
+    if (editing && !isDefault(*editing)) {
       m_items[*editing] = std::move(b);
     } else {
       m_items.insert(m_items.begin() + static_cast<std::ptrdiff_t>(m_localCount), std::move(b));
@@ -288,7 +303,7 @@ namespace pollen {
   }
 
   void BindingStore::remove(std::size_t index) {
-    if (!inherited(index)) {
+    if (!isDefault(index)) {
       m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(index));
       --m_localCount;
       refresh();
@@ -300,8 +315,16 @@ namespace pollen {
     refresh();
   }
 
-  void BindingStore::inherit(std::vector<Binding> bindings) {
-    m_active = std::move(bindings);
+  const DefaultBinding* BindingStore::defaultFor(std::size_t index) const {
+    const auto& item = m_items.at(index);
+    const auto it = std::ranges::find_if(m_defaults, [&](const auto& entry) {
+      return entry.binding.trigger == item.trigger && entry.binding.context == item.context;
+    });
+    return it == m_defaults.end() ? nullptr : &*it;
+  }
+
+  void BindingStore::setDefaults(std::vector<DefaultBinding> bindings) {
+    m_defaults = std::move(bindings);
     refresh();
   }
 
@@ -311,9 +334,9 @@ namespace pollen {
   }
 
   void BindingStore::refresh() {
-    // Removing a local binding can reveal the same key from Umbriel again.
+    // Only the prefix contains overrides. Resetting one reveals the matching packaged shortcut.
     m_items.resize(m_localCount);
-    if (m_active.empty()) {
+    if (m_defaults.empty()) {
       return;
     }
     std::set<std::pair<std::string, std::string>> seen;
@@ -323,9 +346,9 @@ namespace pollen {
     for (const auto& binding : local()) {
       unique(binding);
     }
-    for (const auto& binding : m_active) {
-      if (unique(binding)) {
-        m_items.push_back(binding);
+    for (const auto& entry : m_defaults) {
+      if (unique(entry.binding)) {
+        m_items.push_back(entry.binding);
       }
     }
   }

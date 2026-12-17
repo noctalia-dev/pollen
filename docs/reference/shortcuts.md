@@ -19,7 +19,9 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-**Keyboard shortcuts** shows bindings reported by Umbriel alongside those saved in Settings. To change a binding marked **From Umbriel**, edit the file where you defined it.
+**Keyboard shortcuts** shows default shortcuts and your changes in Settings. Edit a shortcut marked **Default** to change its action. Settings saves just that binding in `settings.toml`. Choose **Restore default** to remove the override.
+
+A default keeps its keys and active submap. **Add shortcut** assigns another key combination and leaves the original shortcut in place.
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
 

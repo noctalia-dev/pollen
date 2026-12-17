@@ -134,6 +134,9 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
+    if (s.id.contains("[].match.") && m_model.collections.at(s.page).fixedMatch()) {
+      return false;
+    }
     if ((s.owner == Owner::Compositor || s.id == "accessibility.reduce_motion")
         && m_umbrielFailure == UmbrielOperation::Load) {
       return false;

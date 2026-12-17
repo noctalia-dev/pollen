@@ -15,9 +15,14 @@ namespace pollen {
   struct Record {
     Values fields;
     std::optional<std::size_t> source;
-    // Keep the exact match expressions and options for read-only rules, including fields without a control.
-    using Details = std::vector<std::pair<std::string, std::string>>;
-    std::optional<Details> inherited;
+    std::optional<Values> defaults;
+
+    bool changed() const { return !defaults || source || fields != *defaults; }
+    bool persisted() const { return changed() && (source || !fields.empty()); }
+    void restore() {
+      fields = *defaults;
+      source.reset();
+    }
     bool operator==(const Record&) const = default;
   };
   struct Collection {
@@ -26,7 +31,8 @@ namespace pollen {
     std::size_t selected = 0;
 
     std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
-    bool editable() const { return !entries.empty() && !entries.at(selected).inherited; }
+    bool fixedMatch() const { return !entries.empty() && entries.at(selected).defaults.has_value(); }
+    bool canMove(int offset) const;
     std::string label(std::size_t index) const;
     void add();
     bool remove();
@@ -91,7 +97,7 @@ namespace pollen {
     StringList outputNames() const;
     const Displays& displays() const { return m_confirmed; }
     const std::vector<Values>& workspaceOverrides() const { return m_workspaceOutputs; }
-    void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays active = {});
+    void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays packaged = {});
     bool setOutput(const Setting& field, Value value);
     const Value& outputValue(const Setting& field) const;
     void selectDisplay(std::size_t index);
@@ -135,7 +141,7 @@ namespace pollen {
     SurfaceProfile& mutableSurfaceProfile(bool dock);
     static SurfaceProfile defaultSurface(bool dock, std::string name);
     const Value& outputValueAt(const Setting& field, std::size_t index) const;
-    Displays m_activeOutputs;
+    Displays m_defaultOutputs;
     Displays m_confirmed;
     Displays m_draft;
     bool m_previewing = false;

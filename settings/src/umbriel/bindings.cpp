@@ -15,7 +15,17 @@ namespace pollen::umbriel {
       return true;
     }
 
-    std::optional<Binding> decode(std::string_view chord, const toml::node& node) {
+    bool readOptions(const toml::table& options, Binding& b) {
+      return option(options, "action", b.action)
+          && option(options, "release", b.release)
+          && option(options, "submap", b.nextSubmap)
+          && option(options, "repeat", b.repeat)
+          && option(options, "allow_when_locked", b.allowLocked)
+          && option(options, "allow_when_inhibited", b.allowInhibited)
+          && option(options, "cooldown_ms", b.cooldownMs);
+    }
+
+    std::optional<Binding> decode(std::string_view chord, const toml::node& node, const toml::table* base = nullptr) {
       Binding b;
       if (chord.starts_with("submap[")) {
         auto end = chord.find(']');
@@ -32,13 +42,8 @@ namespace pollen::umbriel {
       if (const auto* action = node.as_string()) {
         b.action = action->get();
       } else if (const auto* options = node.as_table()) {
-        if (!option(*options, "action", b.action)
-            || !option(*options, "release", b.release)
-            || !option(*options, "submap", b.nextSubmap)
-            || !option(*options, "repeat", b.repeat)
-            || !option(*options, "allow_when_locked", b.allowLocked)
-            || !option(*options, "allow_when_inhibited", b.allowInhibited)
-            || !option(*options, "cooldown_ms", b.cooldownMs)) {
+        // Umbriel deep-merges tables, while a string replaces the entire shortcut.
+        if ((base && !readOptions(*base, b)) || !readOptions(*options, b)) {
           return {};
         }
       } else {
@@ -49,26 +54,26 @@ namespace pollen::umbriel {
   } // namespace
 
   Result readBindings(
-      BindingStore& bindings, const toml::table& document, const toml::table& active, std::string_view modifier
+      BindingStore& bindings, const toml::table& document, const toml::table& packaged, std::string_view modifier
   ) {
     bindings = {};
     bindings.setModifier(std::string(modifier));
     const auto* local = document["keybinds"].as_table();
-    const auto* running = active["keybinds"].as_table();
-    if ((!local && document.contains("keybinds")) || (!running && active.contains("keybinds"))) {
+    const auto* defaults = packaged["keybinds"].as_table();
+    if ((!local && document.contains("keybinds")) || (!defaults && packaged.contains("keybinds"))) {
       return std::unexpected("Expected [keybinds]");
     }
     if (local) {
       for (const auto& [key, node] : *local) {
-        auto binding = decode(key.str(), node);
+        auto binding = decode(key.str(), node, packaged["keybinds"][key].as_table());
         if (!binding || !bindings.save(*binding)) {
           return std::unexpected("Invalid shortcut: " + std::string(key.str()));
         }
       }
     }
-    if (running) {
-      std::vector<Binding> inherited;
-      for (const auto& [key, node] : *running) {
+    if (defaults) {
+      std::vector<DefaultBinding> inherited;
+      for (const auto& [key, node] : *defaults) {
         auto binding = decode(key.str(), node);
         if (!binding) {
           return std::unexpected("Invalid Umbriel shortcut: " + std::string(key.str()));
@@ -82,19 +87,20 @@ namespace pollen::umbriel {
             }
           }
         }
-        inherited.push_back(std::move(*binding));
+        inherited.push_back({std::move(*binding), node.is_table() && node.as_table()->contains("action")});
       }
-      bindings.inherit(std::move(inherited));
+      bindings.setDefaults(std::move(inherited));
     }
     return {};
   }
 
-  void writeBindings(const BindingStore& bindings, toml::table& document) {
+  void writeBindings(const BindingStore& bindings, toml::table& document, const toml::table& packaged) {
     toml::table result;
     for (const auto& b : bindings.local()) {
       const auto key = b.context.empty() ? b.trigger : "submap[" + b.context + "]," + b.trigger;
       auto previous = document["keybinds"][key];
-      if (previous && decode(key, *previous.node()) == b) {
+      const auto base = packaged["keybinds"][key];
+      if (previous && decode(key, *previous.node(), base.as_table()) == b) {
         result.insert(key, *previous.node());
         continue;
       }
@@ -112,16 +118,17 @@ namespace pollen::umbriel {
       if (!b.nextSubmap.empty()) {
         options.insert("submap", b.nextSubmap);
       }
-      if (!b.repeat) {
-        options.insert("repeat", false);
+      // Explicitly turn off options that would otherwise survive the table merge.
+      if (!b.repeat || base["repeat"] == false) {
+        options.insert("repeat", b.repeat);
       }
-      if (b.allowLocked) {
-        options.insert("allow_when_locked", true);
+      if (b.allowLocked || base["allow_when_locked"] == true) {
+        options.insert("allow_when_locked", b.allowLocked);
       }
-      if (b.allowInhibited) {
-        options.insert("allow_when_inhibited", true);
+      if (b.allowInhibited || base["allow_when_inhibited"] == true) {
+        options.insert("allow_when_inhibited", b.allowInhibited);
       }
-      if (b.cooldownMs) {
+      if (b.cooldownMs || base["cooldown_ms"]) {
         options.insert("cooldown_ms", b.cooldownMs);
       }
       if (options.empty()) {

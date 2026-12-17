@@ -142,14 +142,21 @@ namespace pollen {
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       auto& group = it->second;
-      if (!group.editable()) {
+      if (group.entries.empty() || (group.fixedMatch() && s.id.contains("[].match."))) {
         return false;
       }
-      auto& fields = group.entries.at(group.selected).fields;
+      auto& record = group.entries.at(group.selected);
       if (umbriel::inherits(s, value)) {
-        fields.erase(s.id);
+        if (record.defaults && record.defaults->contains(s.id)) {
+          record.fields[s.id] = record.defaults->at(s.id);
+        } else {
+          record.fields.erase(s.id);
+        }
       } else {
-        fields[s.id] = std::move(value);
+        record.fields[s.id] = std::move(value);
+      }
+      if (record.defaults && record.fields == *record.defaults) {
+        record.source.reset();
       }
       return true;
     }
@@ -202,8 +209,9 @@ namespace pollen {
     if (s.globalOverride()) {
       return registry.find(s.id)->overrideValue.has_value();
     }
-    if (auto it = collections.find(s.page); it != collections.end() && !it->second.editable()) {
-      return false;
+    if (auto it = collections.find(s.page); it != collections.end() && it->second.fixedMatch()) {
+      const auto& record = it->second.entries[it->second.selected];
+      return record.defaults->contains(s.id) ? get(s) != record.defaults->at(s.id) : record.fields.contains(s.id);
     }
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
@@ -222,7 +230,10 @@ namespace pollen {
   }
   bool Model::resetPage(std::string_view id) {
     if (auto group = collections.find(id); group != collections.end()) {
-      std::erase_if(group->second.entries, [](const Record& entry) { return !entry.inherited; });
+      std::erase_if(group->second.entries, [](const Record& entry) { return !entry.defaults; });
+      for (auto& entry : group->second.entries) {
+        entry.restore();
+      }
       group->second.selected = 0;
       return true;
     }
@@ -286,8 +297,7 @@ namespace pollen {
       }
     }
     for (const auto& [key, group] : collections) {
-      if ((id.empty() || id == key)
-          && std::ranges::any_of(group.entries, [](const Record& record) { return !record.inherited; })) {
+      if ((id.empty() || id == key) && std::ranges::any_of(group.entries, &Record::changed)) {
         ++count;
       }
     }

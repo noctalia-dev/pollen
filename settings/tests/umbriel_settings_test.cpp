@@ -54,7 +54,7 @@ namespace {
     assert(reopened.get("input.mouse.sensitivity") == Value{-30});
     assert(reopened.changedCount() == 5);
     assert(reopened.registry.reset("layout.gap"));
-    assert(reopened.get("layout.gap") == Value{73});
+    assert(reopened.get("layout.gap") == setting("layout.gap").initial);
     assert(store.save(reopened));
     auto updated = toml::parse_file(path.string());
     assert(!updated["layout"]["gap"] && updated["layout"]["mode"] == "dwindle");
@@ -69,8 +69,8 @@ namespace {
   void shortcuts(const fs::path& path) {
     Model model;
     umbriel::Store store;
-    assert(store.load(model) && model.bindings.items().empty());
-    Binding simple{.trigger = "Mod+Q", .action = "window-close"};
+    assert(store.load(model) && !model.bindings.changed());
+    Binding simple{.trigger = "Ctrl+Alt+F9", .action = "window-close"};
     Binding advanced{
         .trigger = "Ctrl+F12",
         .action = "spawn kitty",
@@ -90,7 +90,7 @@ namespace {
     assert(store.save(model));
     const auto doc = toml::parse_file(path.string());
     assert(doc.size() == 1 && doc["keybinds"].as_table()->size() == 2);
-    assert(doc["keybinds"]["Mod+Q"] == "window-close");
+    assert(doc["keybinds"]["Ctrl+Alt+F9"] == "window-close");
     assert(doc["keybinds"]["submap[resize],Ctrl+F12"]["cooldown_ms"] == 150);
     Model reopened;
     assert(store.load(reopened));
@@ -98,13 +98,13 @@ namespace {
     const auto index = static_cast<std::size_t>(
         std::ranges::find(reopened.bindings.items(), simple) - reopened.bindings.items().begin()
     );
-    simple.trigger = "Mod+W";
+    simple.trigger = "Ctrl+Alt+F10";
     assert(reopened.bindings.save(simple, index));
     assert(store.save(reopened));
-    assert(!toml::parse_file(path.string())["keybinds"]["Mod+Q"]);
+    assert(!toml::parse_file(path.string())["keybinds"]["Ctrl+Alt+F9"]);
     reopened.bindings.remove(index);
     assert(store.save(reopened));
-    assert(store.load(model) && model.bindings.items() == std::vector{advanced});
+    assert(store.load(model) && model.bindings.local().size() == 1 && model.bindings.local().front() == advanced);
     assert(model.resetPage("shortcuts") && store.save(model));
     assert(toml::parse_file(path.string()).empty());
   }
@@ -149,7 +149,7 @@ namespace {
         continue;
       }
       assert(model.get(field) == reopened.get(field));
-      assert(reopened.registry.find(field.id)->savedOverride.has_value());
+      assert(reopened.registry.find(field.id)->savedOverride == model.registry.find(field.id)->overrideValue);
     }
     const auto doc = toml::parse_file(path.string());
     assert(doc["animation"]["windows_drag"]["settle_after_pause_s"] == 0.25);
@@ -277,9 +277,9 @@ namespace {
     assert(a.load(first) && b.load(second));
     const auto untouched = read(path);
     assert(a.save(first) && read(path) == untouched);
-    assert(first.bindings.save({.trigger = "Mod+F", .action = "overview-open"}));
+    assert(first.bindings.save({.trigger = "Ctrl+F", .action = "overview-open"}));
     assert(a.save(first));
-    assert(second.bindings.save({.trigger = "Mod+O", .action = "overview-toggle"}));
+    assert(second.bindings.save({.trigger = "Ctrl+O", .action = "overview-toggle"}));
     assert(b.save(second));
     const auto doc = toml::parse_file(path.string());
     assert(doc["keybinds"].as_table()->size() == 3);

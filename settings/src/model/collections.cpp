@@ -24,8 +24,8 @@ namespace pollen {
     if (value != fields.end()) {
       return std::get<std::string>(value->second);
     }
-    if (const auto& details = entries[index].inherited; details && !details->empty()) {
-      return details->front().first + " = " + details->front().second;
+    if (entries[index].defaults && labelKey == "window_rule[].match.app_id") {
+      return i18n::tr("settings.collections.all-windows");
     }
     return i18n::tr(itemKey) + " " + std::to_string(index + 1);
   }
@@ -36,8 +36,12 @@ namespace pollen {
   }
 
   bool Collection::remove() {
-    if (!editable()) {
+    if (entries.empty() || !entries[selected].changed()) {
       return false;
+    }
+    if (fixedMatch()) {
+      entries[selected].restore();
+      return true;
     }
     entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(selected));
     if (selected && selected == entries.size()) {
@@ -46,15 +50,19 @@ namespace pollen {
     return true;
   }
 
-  bool Collection::move(int offset) {
+  bool Collection::canMove(int offset) const {
     const auto next = static_cast<std::ptrdiff_t>(selected) + offset;
     if (next < 0 || static_cast<std::size_t>(next) >= entries.size()) {
       return false;
     }
-    const auto target = static_cast<std::size_t>(next);
-    if (!editable() || entries[target].inherited) {
+    return !entries.empty() && entries[selected].changed() && entries[static_cast<std::size_t>(next)].changed();
+  }
+
+  bool Collection::move(int offset) {
+    if (!canMove(offset)) {
       return false;
     }
+    const auto target = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(selected) + offset);
     std::swap(entries[selected], entries[target]);
     selected = target;
     return true;
