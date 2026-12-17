@@ -1,0 +1,41 @@
+---
+section: Umbriel reference
+config: umbriel
+order: 7
+icon: keyboard
+label: Shortcuts and corners
+---
+
+# Global shortcuts and hot corners
+
+Umbriel handles shortcuts that work across apps. For keys that only work in a panel, see [Pollen’s panel shortcuts](shell.md#keybinds). Luciole has its own [file manager shortcuts](luciole-shortcuts.md).
+
+## `[keybinds]`
+
+Write the key combination on the left and the action on the right. In a desktop session, `Mod` usually means **Super**. For example, to open the [workspace overview](../overview.md) with **Super + O**, use this binding.
+
+```toml
+[keybinds]
+"Mod+O" = "overview-toggle"
+```
+
+If the table or shortcut already exists, edit the existing entry. See [Umbriel actions](actions.md) for more commands. For startup commands, see [general settings](configuration.md#general). For startup commands, see [general settings](configuration.md#general).
+
+## `[hot_corners.<corner>]`
+
+A hot corner runs an action when you leave the pointer there. Replace `<corner>` with `top_left`, `top_right`, `bottom_left` or `bottom_right`.
+
+| Key | What it controls |
+| --- | --- |
+| `action` | Action to run, such as `"overview-open"`. |
+| `delay_ms` | How long the pointer must stay in the corner, from `0` to `10000` milliseconds. |
+| `enabled` | Turn this corner on or off. |
+
+For example, to open the overview after half a second in the top left, use this table.
+
+```toml
+[hot_corners.top_left]
+enabled = true
+delay_ms = 500
+action = "overview-open"
+```

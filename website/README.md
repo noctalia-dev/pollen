@@ -42,6 +42,18 @@ icon: folder
 ---
 ```
 
+For long navigation lists, set `compact: true` on the program in `docs/README.md` to open just the current section by default.
+
+On a settings reference page, add `config: umbriel` or another name from `configFiles` in `docs/README.md`. This adds a badge that copies the path to the file people edit by hand. Keep each page’s examples in that file and link to a separate page for other files.
+
+On a task page, use `references` to link to the corresponding settings below the instructions. Use the same relative paths as Markdown links. In a two-column table starting with `Key` under a heading like `[browser]`, a fragment such as `#browser.view_mode` goes to the individual row.
+
+```yaml
+references:
+  Folder view: reference/luciole.md#browser.view_mode
+  File manager colors: reference/luciole-colors.md#colors
+```
+
 Label fenced code blocks with a language such as `toml`, `sh`, `json`, `ini`, `nix`, `scheme` or `glsl` for syntax highlighting. Use `text` for plain output. Prism highlights code at build time, including examples inside tabs.
 
 Tabs show alternatives, such as the commands for each distribution, without making the page longer:
@@ -59,7 +71,7 @@ Add the Noctalia repository first.
 
 Choosing a tab switches every tab with that label on the page, and the choice is remembered. Headings inside tabs are `####` or smaller, since the page outline cannot point into a hidden tab.
 
-The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name and sections in sidebar order. Pages directly in `docs/` belong to the first program, Pollen. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On the home page a list of links with Markdown titles becomes a grid of guides.
+The top-level folder decides the program. `docs/README.md` lists the programs once, home first, each with its folder, name and sections in sidebar order. Pages directly in `docs/` belong to the first program, Pollen. A new program or section is one entry there. The build fails on a page whose folder or section is not listed. Icon names come from `src/lib/docs/icons.ts`; add an import there to use a new one. On any index page (`README.md`), a list of links with Markdown titles becomes a grid of guides.
 
 ### Versions
 

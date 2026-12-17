@@ -4,6 +4,11 @@ label: Introduction
 icon: book
 order: 1
 versions: []
+configFiles:
+  pollen: ~/.config/pollen/config.toml
+  umbriel: ~/.config/umbriel/config.toml
+  luciole: ~/.config/luciole/config.toml
+  luciole-colors: ~/.config/luciole/colors.toml
 programs:
   - folder: .
     name: Pollen
@@ -14,6 +19,20 @@ programs:
   - folder: luciole
     name: Luciole
     sections: [Getting started, Browsing, Files, Customizing]
+  - folder: preview
+    name: Preview
+    compact: true
+    sections:
+      - Getting started
+      - Apps and windows
+      - Everyday tasks
+      - Files and folders
+      - Working with files
+      - Devices and power
+      - Personalize
+      - Pollen reference
+      - Umbriel reference
+      - Luciole reference
 ---
 
 # Welcome to Pollen

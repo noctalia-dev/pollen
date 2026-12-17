@@ -32,6 +32,59 @@ test('page order, project links and guide cards come from Markdown', () => {
   assert.match(layout.article.lead, /href="\/umbriel\/input\/keys\/#bind"/);
 });
 
+test('reference pages resolve the editable file independently of the docs tab', () => {
+  const index = home.replace('programs:', 'configFiles:\n  windows: ~/.config/umbriel/config.toml\n  colors: ~/.config/luciole/colors.toml\nprograms:');
+  const reference = (key: string) => `---\nsection: Start\nconfig: ${key}\n---\n# Preferences`;
+  const { articles } = buildDocs({
+    'README.md': index, 'windows.md': reference('windows'), 'palette.md': reference('colors')
+  });
+  assert.equal(articles.get('')!.article.configFile, undefined);
+  assert.equal(articles.get('windows')!.article.configFile, '~/.config/umbriel/config.toml');
+  assert.equal(articles.get('palette')!.article.configFile, '~/.config/luciole/colors.toml');
+  assert.throws(() => buildDocs({ 'README.md': index, 'test.md': reference('missing') }), /test.md: unknown config/);
+});
+
+test('a task can link to an individual reference key in the current docs version', () => {
+  const index = home.replace('programs:', 'configFiles:\n  files: ~/.config/luciole/config.toml\nprograms:');
+  const task = '---\nsection: Files\nreferences:\n  Folder view: reference/files.md#browser.view_mode\n---\n# Browse';
+  const file = '---\nsection: Files\nconfig: files\n---\n# Options\n\n## `[browser]`\n\n| Key | Meaning |\n| --- | --- |\n| `view_mode` | List or grid. |';
+  const { articles } = buildDocs({
+    'README.md': index, 'luciole/browse.md': task, 'luciole/reference/files.md': file
+  }, {}, { base: '/docs/0.4' });
+  assert.deepEqual(articles.get('luciole/browse')!.article.references, [
+    { label: 'Folder view', href: '/docs/0.4/luciole/reference/files/#browser.view_mode' }
+  ]);
+  const table = articles.get('luciole/reference/files')!.article.blocks[1];
+  assert.equal(table.type, 'html');
+  assert.match(table.html, /<td id="browser\.view_mode"><code>view_mode<\/code>/);
+  assert.throws(() => buildDocs({ 'README.md': index, 'luciole/browse.md': task }), /browse.md: unknown reference target/);
+});
+
+test('a program index can link to task guides while ordinary lists stay lists', () => {
+  const { articles } = buildDocs({
+    ...sources,
+    'umbriel/README.md': '---\nsection: Basics\norder: 1\n---\n# Start\n\n- [Use the keyboard](input/keys.md "Try a shortcut")\n\n## More\n\n- [Layouts](layout.md)'
+  }, {}, { base: '/docs' });
+  const blocks = articles.get('umbriel')!.article.blocks;
+  assert.equal(blocks[0].type, 'guides');
+  assert.equal(blocks[0].links[0].href, '/docs/umbriel/input/keys/');
+  assert.equal(blocks[2].type, 'html');
+  assert.match(blocks[2].html, /<ul>/);
+});
+
+test('table names keep underscores in the outline and search without changing existing links', () => {
+  const { articles, search } = buildDocs({
+    'README.md': home + '\n\nTry searching for `control_center.show_avatar_border`.\n\n## `[control_center]`\n\n| Key | Purpose |\n| --- | --- |\n| `show_avatar_border` | Outline the avatar. |'
+  });
+  assert.deepEqual(articles.get('')!.article.headings[0], { id: 'controlcenter', title: '[control_center]', depth: 2 });
+  const table = articles.get('')!.article.blocks[1];
+  assert.equal(table.type, 'html');
+  assert.match(table.html, /class="table-scroll key-list"/);
+  for (const query of ['show_avatar_border', 'control_center.show_avatar_border', 'control_center show_avatar_border']) {
+    assert.equal(searchDocs(search, query)[0].href, '/#controlcenter');
+  }
+});
+
 test('blocks changed since the latest release are marked, new pages get a badge', () => {
   const unreleased = unreleasedLines([
     'diff --git a/docs/umbriel/input/keys.md b/docs/umbriel/input/keys.md',

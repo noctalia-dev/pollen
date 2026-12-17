@@ -1,0 +1,134 @@
+---
+section: Luciole reference
+config: luciole
+order: 1
+icon: folder
+label: File manager
+---
+
+# File manager preferences
+
+Luciole stores folder views, file handling and its [shortcuts](luciole-shortcuts.md) together. The [file manager palette](luciole-colors.md) has its own file.
+
+## Which file wins?
+
+Write your preferences in `~/.config/luciole/config.toml`. Luciole loads `~/.config/luciole/settings.toml` afterward. To restore a value from your file, reset the corresponding choice in [Luciole’s Settings](../file-settings.md).
+
+To check a file before using it, run `luciole config validate` followed by the path to the file.
+
+## `[browser]`
+
+Use a single table for these keys, including the ones for Open and Save dialogs. For example, to start in a grid with folders first, use these values.
+
+```toml
+[browser]
+view_mode = "grid"
+directories_first = true
+```
+
+| Key | What it controls |
+| --- | --- |
+| `accessed_column_width` | Width of the accessed column. Default `156`. |
+| `activation_mode` | Open items with `single_click` or `double_click`. |
+| `always_show_full_path` | Show the current folder's absolute path or location URI in an editable field. Applies live. |
+| `always_show_status_bar` | Keep the status bar visible when idle, showing item count and free space. |
+| `always_show_tab_bar` | Keep the tab bar visible with a single tab. |
+| `background_opacity` | `0` (clear) to `1` (opaque) for the window background. Menus and dialogs stay opaque. |
+| `browse_archives` | Open browses supported archives in Luciole. `false` opens them in the default application. **Browse Archive** stays in the context menu. |
+| `calculate_folder_sizes` | Calculate folder sizes in the background for the List view Size column, sorting by Size and the preview's Contents row, and when Properties opens. `false` leaves them empty and Properties shows **Calculate**. |
+| `center_tabs` | Group tabs in the middle of the tab bar instead of at its leading edge. |
+| `chooser_directories_first` | Show folders before files in Open and Save dialogs. |
+| `chooser_grid_icon_size` | Grid icon size in Open and Save dialogs. |
+| `chooser_hidden_last` | Show hidden entries last in Open and Save dialogs. |
+| `chooser_list_icon_size` | List icon size in Open and Save dialogs. |
+| `chooser_show_hidden` | Show hidden items in file picker windows. |
+| `chooser_show_preview` | Show the side preview in file picker windows. Toggling it there changes only this key. |
+| `chooser_sort_by` | Column used to sort items in Open and Save dialogs. |
+| `chooser_sort_descending` | Reverse the sort order in Open and Save dialogs. |
+| `chooser_start_folder` | Start the file picker in `home` or the `last` folder used. A folder suggested by the app takes priority. |
+| `chooser_view_mode` | `"list"`, `"grid"`, `"miller"`. Kept apart from `view_mode`. In Columns, a selected folder is what a folder picker returns and where a save goes. |
+| `color_scheme` | Choose `auto`, `light` or `dark`. See [file manager colors](luciole-colors.md). |
+| `column_order` | List of column names in display order. Include `type`, `size` and `modified`. |
+| `compact_menus` | Use shorter context menu rows with caption-size text. Disabling adds padding and uses body-size text. |
+| `confirm_drive_removal` | Ask before Safely Remove, Eject or Unmount from the sidebar or its context menu. |
+| `confirm_permanent_deletion` | Ask before permanently deleting, including `Shift+Delete` and selections in Trash. Empty Trash and unavailable-Trash selections always ask. |
+| `context_menu_icons` | Show action icons at the start of context menu rows. Disabling removes the icon column only. |
+| `corner_radius_scale` | `0` (square) to `2` (extra rounded), scaling every corner radius. Applies live. |
+| `created_column_width` | Width of the created column. Default `156`. |
+| `date_format` | `"iso"` (`2026-12-03 19:34`), `"friendly"` (`Today, 05:05`, `Yesterday, 19:34`, `Nov 10, 07:15`, `Aug 9, 2025`), or `"relative"` (`5 minutes ago`, `Yesterday`, `3 weeks ago`) in file lists, Grid captions and archives. Tooltips, Properties, Preview and transfer conflict dialogs keep exact dates. |
+| `density` | `"compact"`, `"comfortable"`. |
+| `directories_first` | List folders before files. |
+| `disk_usage_limit` | Maximum items in a Disk Usage scan. Use `10000`, `100000`, `1000000`, `2000000`, `10000000` or `0` for no limit. |
+| `drop_action` | Choose `menu`, `copy` or `move` for a drop without a modifier key. |
+| `expandable_folders` | Expand folders within List view. |
+| `filename_truncation` | `"middle"` keeps both ends of long names. `"end"` keeps the beginning. Grid keeps two-line wrapping. |
+| `folder_size_limit` | Maximum items counted per folder for the Size column and preview. Use `10000`, `100000`, `1000000`, `10000000` or `0` for no limit. A partial size starts with `≥`. |
+| `grid_icon_size` | Icon size for grid view. Choose `32`, `48`, `64`, `80`, `96`, `128`, `160`, `192`, `256`. |
+| `group_by` | `"none"`, `"type"`, `"modified"`. List/Grid headings, with sorting inside each group. Follows optional per-folder saving. Columns and file pickers stay ungrouped. |
+| `group_column_width` | Width of the group column. Default `128`. |
+| `hidden_last` | Sort shown hidden items after visible ones. `directories_first` applies within each group. |
+| `items_column_width` | Width of the items column. Default `96`. |
+| `list_icon_size` | List icon size. Choose `16`, `20`, `24`, `28`, `32`, `40`, `48` or `64`. Use `0` for the default of `32`. |
+| `location_column_width` | Width of the location column. Default `260`. |
+| `miller_column_width` | Preferred column width, integer `180` through `800`. Individual columns can keep their own width. |
+| `miller_icon_size` | Icon size in columns. Use `0` to follow the density setting or choose one of the sizes for `list_icon_size`. |
+| `miller_show_parents` | Include parent folders when entering Column view. |
+| `modified_column_width` | Width of the modified column. Default `156`. |
+| `name_column_width` | Width of the name column. Default `0` (automatic). |
+| `operations_button` | Show the File Operations button `"always"`, `"busy"` (while a job runs or a failed one is listed) or `"never"`. The main menu still opens File Operations. |
+| `owner_column_width` | Width of the owner column. Default `128`. |
+| `permissions_column_width` | Width of the permissions column. Default `112`. |
+| `preview_width` | Width of the preview pane in logical pixels, from `208` to `800`. |
+| `reduce_animations` | Skip animated transitions (entries fading in, smooth scrolling, the sidebar drawer). Applies live. |
+| `remember_folder_views` | Remember the view and sorting for each folder. |
+| `remember_recent` | Add files opened or picked in Luciole to the shared recent files list. |
+| `restore_last_window` | Reopen the tabs of the last closed window, once, in a new window or at startup without a location. |
+| `selection_gutters` | Keep visible gaps between adjacent selected tiles. Disable for one connected selection block. |
+| `show_accessed_column` | Show the accessed column in list view. |
+| `show_backups` | Non-directory backup names ending in `~`. |
+| `show_close_buttons` | Show close buttons on tabs, dialogs, panes, the preview and archives. Window controls, `Escape` and Close/Cancel still work when hidden. |
+| `show_created_column` | Show the created column in list view. |
+| `show_drives` | Show drives, removable devices and network shares in the sidebar. |
+| `show_emblems` | File emblems. |
+| `show_folder_in_title` | Title each browser window after the folder its active pane shows (`Downloads - Luciole`). Disable to title every window `Luciole`. File picker windows keep their own title. Open windows switch live. |
+| `show_group_column` | Show the group column in list view. |
+| `show_hidden` | Show hidden files and folders. |
+| `show_items_column` | Show the items column in list view. |
+| `show_location_column` | Show the location column in list view. |
+| `show_modified_caption` | Modified-time caption in Grid view. |
+| `show_modified_column` | Show the modified column in list view. |
+| `show_network` | Show Network in the sidebar. |
+| `show_new_folder_button` | Show the New Folder button in the toolbar. File pickers always show it, and `Ctrl+Shift+N` and the folder background menu still create folders. |
+| `show_owner_column` | Show the owner column in list view. |
+| `show_parent_button` | Show the parent folder button in the toolbar. `Alt+Up` and the breadcrumbs still go up. |
+| `show_permanent_deletion` | Also show Delete Permanently where Move to Trash is available. Unavailable-Trash selections always offer Delete Permanently. |
+| `show_permissions_column` | Show the permissions column in list view. |
+| `show_preview` | Open the preview pane when there is room. |
+| `show_recent` | Show Recent in the sidebar when the system can list recent files. |
+| `show_search_field` | Keep the search/filter field visible in the toolbar. When hidden, `Ctrl+F`, Search Files and direct typing still reveal it while active. |
+| `show_sidebar` | Show the docked sidebar in wide windows. Narrow windows use a temporary drawer. |
+| `show_sidebar_button` | Show the sidebar button in the toolbar. The main menu and its shortcut still toggle the sidebar. |
+| `show_size_caption` | Size caption in Grid view. |
+| `show_size_column` | Show the size column in list view. |
+| `show_sort_button` | Show the sort button in the toolbar. The main menu and the folder background menu still sort. |
+| `show_type_caption` | Type caption in Grid view. |
+| `show_type_column` | Show the type column in list view. |
+| `show_view_switch` | Show the Grid/List/Columns switch in the toolbar. The main menu and `Ctrl+1`/`2`/`3` still switch views. |
+| `sidebar_tree` | Sidebar folder tree. |
+| `sidebar_width` | Integer `160` through `400`. |
+| `single_click_location_edit` | When breadcrumbs are shown, edit the path with a single click on the current breadcrumb or unused space. |
+| `single_window` | Open new folders as tabs in a single window. |
+| `size_column_width` | Width of the size column. Default `118`. |
+| `sort_by` | `"name"`, `"type"`, `"size"`, `"modified"`, `"accessed"`, `"created"`, `"owner"`, `"group"`, `"permissions"`, `"location"`, `"items"`. |
+| `sort_descending` | Reverse sort direction. |
+| `switch_to_new_tab` | Switch to a folder opened in a new tab. Disable to keep browsing the current tab. |
+| `terminal_command` | Terminal command with optional arguments, for example `"foot"`. Empty uses `$TERMINAL`, then automatic discovery. |
+| `thumbnail_cache_mib` | Integer `16` through `8192`. Bounds the whole shared cache, oldest thumbnails pruned first. |
+| `thumbnail_max_file_mib` | Thumbnail source limit, integer `1` through `1024`. Does not limit video or audio files. |
+| `thumbnail_policy` | Choose `never`, `local` or `all` for thumbnail previews. |
+| `time_format` | `"24h"` (`19:34`) or `"12h"` (`7:34 PM`) clock for file timestamps across views, tooltips, Properties, Preview and conflict dialogs. |
+| `toolbar_order` | Toolbar items left to right, from `"sidebar"`, `"back"`, `"forward"`, `"parent"`, `"location"`, `"search"`, `"new_folder"`, `"empty_trash"`, `"sort"`, `"view"`, `"operations"` and `"menu"`. Omitted ones follow in that order. `empty_trash` shows only in Trash. |
+| `type_column_width` | Width of the type column. Default `152`. |
+| `typing_mode` | `"search"` searches filenames recursively. `"filter"` filters the current folder only. `"typeahead"` selects names. |
+| `use_ssd` | Let the compositor draw the title bar and borders when it supports them. Disable to always draw Luciole's own. Open windows switch live. |
+| `view_mode` | Start in `list`, `grid` or `miller` (columns) view. |

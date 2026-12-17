@@ -21,6 +21,7 @@ export type Unreleased = Map<string, Set<number> | 'page'>;
 interface Program {
   folder: string;
   name: string;
+  compact?: boolean;
   sections: string[];
 }
 
@@ -36,6 +37,7 @@ export interface SearchEntry {
   page: string;
   heading: string;
   text: string;
+  keys?: string[];
 }
 
 export type Block =
@@ -79,8 +81,8 @@ function readVersions(source: string | undefined): string[] {
 }
 
 // docs/README.md lists every program once: its folder, tab name and section order. The home program is first.
-function readPrograms(source: string | undefined): Program[] {
-  const programs = source === undefined ? undefined : matter(source).data.programs;
+function readCatalog(source: string | undefined): { programs: Program[]; configFiles: Record<string, string> } {
+  const { programs, configFiles = {} } = source === undefined ? {} : matter(source).data;
   if (!Array.isArray(programs) || programs[0]?.folder !== '.') {
     throw new Error('README.md: list the programs in its front matter, starting with folder "."');
   }
@@ -90,7 +92,11 @@ function readPrograms(source: string | undefined): Program[] {
       throw new Error(`README.md: program ${JSON.stringify(program)} needs folder, name and sections`);
     }
   }
-  return programs;
+  if (!configFiles || typeof configFiles !== 'object' || Array.isArray(configFiles)
+    || Object.values(configFiles).some(file => typeof file !== 'string' || !file.trim())) {
+    throw new Error('README.md: configFiles must map names to file paths');
+  }
+  return { programs, configFiles };
 }
 
 // Reads `git diff -U0 <tag> -- docs` output into the lines each docs file gained since that tag.
@@ -112,8 +118,18 @@ export function unreleasedLines(diff: string): Unreleased {
   return changes;
 }
 
-function readPage(file: string, source: string, prefix: string, programs: Program[], changed: Set<number> | 'page' | undefined) {
+function readPage(file: string, source: string, prefix: string, catalog: ReturnType<typeof readCatalog>, changed: Set<number> | 'page' | undefined) {
   const { data, content } = matter(source);
+  const { programs, configFiles } = catalog;
+  if (data.config !== undefined && (typeof data.config !== 'string' || !Object.hasOwn(configFiles, data.config))) {
+    throw new Error(`${file}: unknown config "${data.config}" in README.md configFiles`);
+  }
+  const configFile = data.config === undefined ? undefined : configFiles[data.config];
+  const references = data.references ?? {};
+  if (typeof references !== 'object' || Array.isArray(references) ||
+      Object.entries(references).some(([label, target]) => !label.trim() || typeof target !== 'string' || !target.trim())) {
+    throw new Error(`${file}: references must map link labels to Markdown pages`);
+  }
   const folder = file.includes('/') ? file.slice(0, file.indexOf('/')) : '.';
   const program = programs.find(program => program.folder === folder);
   if (!program) throw new Error(`${file}: add a program for folder "${folder}" to README.md`);
@@ -156,24 +172,50 @@ function readPage(file: string, source: string, prefix: string, programs: Progra
     unreleased: changed === 'page'
   };
   const rank = [programs.indexOf(program), section, data.order ?? Infinity];
-  return { file, slug, title, tokens, unreleased, link, rank };
+  return {
+    file, slug, title, tokens, unreleased, link, rank, configFile,
+    references: references as Record<string, string>, compact: program.compact === true
+  };
 }
 
 function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLink>, images: Record<string, string>) {
   const { file, tokens, unreleased, link, title } = page;
   const headings: Heading[] = [];
   const ids = new Set<string>();
+  const keyIds = new WeakMap<Tokens.TableCell, string>();
   const blocks: Block[] = [];
   const search: SearchEntry[] = [{ href: link.href, program: link.program, page: link.label, heading: '', text: title }];
   const markdown = new Marked({
     renderer: {
       html: ({ text }) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
       table(token) {
-        return `<div class="table-scroll">${Renderer.prototype.table.call(this, token)}</div>`;
+        const keyList = token.header.length === 2 && token.header[0].text === 'Key';
+        const stack = keyList || (page.configFile && token.header.length === 2);
+        const entry = search.at(-1)!;
+        if (keyList && entry.heading.startsWith('[')) {
+          const table = entry.heading.replace(/^\[+|\]+$/g, '').toLowerCase();
+          for (const [cell] of token.rows) {
+            const key = cell.text.replaceAll('`', '').toLowerCase();
+            (entry.keys ??= []).push(key);
+            // A guide can point straight to a setting in a long table, e.g. #browser.view_mode.
+            const id = `${table}.${key}`;
+            if (page.configFile && /^[a-z0-9._-]+$/.test(id) && !ids.has(id)) {
+              ids.add(id);
+              keyIds.set(cell, id);
+            }
+          }
+        }
+        return `<div class="table-scroll${stack ? ' key-list' : ''}">${Renderer.prototype.table.call(this, token)}</div>`;
+      },
+      tablecell(cell) {
+        const id = keyIds.get(cell);
+        if (!id) return Renderer.prototype.tablecell.call(this, cell);
+        return `<td id="${id}">${this.parser.parseInline(cell.tokens)}</td>`;
       },
       heading({ text, tokens, depth }) {
-        const name = text.replace(/[`*_]/g, '');
-        const base = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+        const name = text.replace(/`([^`]+)`|[*_]/g, '$1');
+        // Keep existing anchors stable while preserving code identifiers in the outline and search.
+        const base = text.replace(/[`*_]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
         let id = base;
         for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
         ids.add(id);
@@ -184,15 +226,21 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
   });
 
   // Relative links name source files, so a missing target fails the build; the site gets the page URL.
+  function resolveTarget(href: string, type: 'image' | 'link' | 'reference') {
+    const [target, fragment] = href.split('#');
+    const resolved = path.join(path.dirname(file), target);
+    const url = type === 'image' ? images[resolved] : pages.get(resolved)?.href;
+    if (!url) throw new Error(`${file}: unknown ${type} target ${href}`);
+    return fragment ? `${url}#${fragment}` : url;
+  }
+  const references = Object.entries(page.references).map(([label, target]) => ({
+    label, href: resolveTarget(target, 'reference')
+  }));
   markdown.walkTokens(tokens, function resolveLinks(token) {
     if (token.type === 'tabs') for (const tab of (token as TabsToken).tabs) markdown.walkTokens(tab.tokens, resolveLinks);
     if (token.type !== 'link' && token.type !== 'image') return;
     if (/^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(token.href)) return;
-    const [target, fragment] = token.href.split('#');
-    const resolved = path.join(path.dirname(file), target);
-    const url = token.type === 'image' ? images[resolved] : pages.get(resolved)?.href;
-    if (!url) throw new Error(`${file}: unknown ${token.type} target ${token.href}`);
-    token.href = fragment ? `${url}#${fragment}` : url;
+    token.href = resolveTarget(token.href, token.type);
   });
 
   function appendHtml(out: Block[], token: Token, isUnreleased: boolean) {
@@ -236,8 +284,8 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
         search.push({ href: `${link.href}#${heading.id}`, program: link.program, page: link.label, heading: heading.title, text: '' });
         continue;
       }
-    } else if (file === 'README.md' && token.type === 'list' && !token.ordered) {
-      // A list of titled page links on the home page doubles as a guide grid.
+    } else if (path.basename(file) === 'README.md' && token.type === 'list' && !token.ordered) {
+      // Index pages can use a list of titled page links as a guide grid.
       const links = guideLinks(token.items, pages);
       if (links.length) blocks.push({ type: 'guides', links });
       else appendHtml(blocks, token, unreleased.has(token));
@@ -246,7 +294,10 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
     }
     search.at(-1)!.text += ' ' + token.raw.trim();
   }
-  return { title, description, file, link, lead, leadUnreleased, headings: headings.filter(h => h.depth <= 3), blocks, search };
+  return {
+    title, description, file, configFile: page.configFile, references, link,
+    lead, leadUnreleased, headings: headings.filter(h => h.depth <= 3), blocks, search
+  };
 }
 
 function guideLinks(items: Tokens.ListItem[], pages: Map<string, PageLink>) {
@@ -270,8 +321,8 @@ export function buildDocs(sources: Record<string, string>, images: Record<string
 } = {}) {
   const { base = '', unreleased = new Map() } = options;
   const icons = options.icons && new Set(options.icons);
-  const programs = readPrograms(sources['README.md']);
-  const pages = Object.entries(sources).map(([file, source]) => readPage(file, source, base, programs, unreleased.get(file)))
+  const catalog = readCatalog(sources['README.md']);
+  const pages = Object.entries(sources).map(([file, source]) => readPage(file, source, base, catalog, unreleased.get(file)))
     .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2] || a.file.localeCompare(b.file));
   const links = new Map(pages.map(page => [page.file, page.link]));
   if (new Set(pages.map(page => page.slug)).size !== pages.length) throw new Error('Duplicate documentation URL');
@@ -285,7 +336,7 @@ export function buildDocs(sources: Record<string, string>, images: Record<string
   const articles = new Map(pages.map(page => {
     const { search: entries, ...article } = renderPage(page, links, images);
     search.push(...entries);
-    return [page.slug, { article, navigation: navigation.get(article.link.program)!, programs: entryPages }];
+    return [page.slug, { article, compact: page.compact, navigation: navigation.get(article.link.program)!, programs: entryPages }];
   }));
   return { articles, search, versions: readVersions(sources['README.md']) };
 }
