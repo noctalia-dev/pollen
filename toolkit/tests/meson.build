@@ -1,6 +1,6 @@
 # Unit tests of the toolkit. Executables build only for `meson test`.
 _toolkit_test_env = environment()
-_toolkit_test_env.set('NOCTALIA_LIBRARY_ASSETS_DIR', meson.current_source_dir() / '..' / 'assets')
+_toolkit_test_env.set('POLLEN_TOOLKIT_ASSETS_DIR', meson.current_source_dir() / '..' / 'assets')
 
 _toolkit_test_dep = declare_dependency(
   dependencies: toolkit_dep,

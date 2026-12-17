@@ -21,10 +21,8 @@ namespace paths {
   const std::filesystem::path& assetsRoot();
   std::filesystem::path assetPath(std::string_view relativePath);
 
-  // The library's own assets (lib/assets: the glyph font and its metadata). Discovery uses
-  // <envPrefix>_LIBRARY_ASSETS_DIR, then the application asset root (installed applications copy
-  // them there), then lib/assets beside the build dir. An explicit library root bypasses
-  // discovery, including the application asset requirements.
+  // The toolkit's own assets (the glyph font and its metadata), installed in <datadir>/pollen-toolkit.
+  // POLLEN_TOOLKIT_ASSETS_DIR overrides that location. An explicit library root bypasses discovery.
   const std::filesystem::path& libraryAssetsRoot();
   std::filesystem::path libraryAssetPath(std::string_view relativePath);
 

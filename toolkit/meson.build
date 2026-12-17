@@ -244,6 +244,13 @@ toolkit_dep = declare_dependency(
   sources: toolkit_protocol_headers,
 )
 
+install_subdir('assets', install_dir: get_option('datadir') / 'pollen-toolkit', strip_directory: true)
+
+# `meson devenv -C build-debug` runs programs from the build tree against the source assets.
+_toolkit_devenv = environment()
+_toolkit_devenv.set('POLLEN_TOOLKIT_ASSETS_DIR', meson.current_source_dir() / 'assets')
+meson.add_devenv(_toolkit_devenv)
+
 if build_tests
   subdir('tests')
 endif

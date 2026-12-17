@@ -23,14 +23,12 @@ namespace paths {
     std::optional<AssetRoots> gAssetRoots;
     std::atomic_bool gAssetLookupStarted = false;
 
-    std::filesystem::path installedAssetsRoot() {
+    std::filesystem::path installedDataRoot() {
       const std::filesystem::path datadir(NOCTALIA_UI_INSTALL_DATADIR);
-      const std::string& name = applicationIdentity().name;
-      if (datadir.is_absolute()) {
-        return datadir / name / "assets";
-      }
-      return std::filesystem::path(NOCTALIA_UI_INSTALL_PREFIX) / datadir / name / "assets";
+      return datadir.is_absolute() ? datadir : std::filesystem::path(NOCTALIA_UI_INSTALL_PREFIX) / datadir;
     }
+
+    std::filesystem::path installedAssetsRoot() { return installedDataRoot() / applicationIdentity().name / "assets"; }
 
     bool isAssetRoot(const std::filesystem::path& root) {
       if (root.empty()) {
@@ -112,30 +110,24 @@ namespace paths {
     }
 
     std::filesystem::path resolveLibraryAssetsRoot() {
-      const std::string envName = applicationEnvVar("LIBRARY_ASSETS_DIR");
-      if (const char* env = std::getenv(envName.c_str()); env != nullptr && env[0] != '\0') {
+      if (const char* env = std::getenv("POLLEN_TOOLKIT_ASSETS_DIR"); env != nullptr && env[0] != '\0') {
         const std::filesystem::path overridePath(env);
         if (isLibraryAssetRoot(overridePath)) {
-          kLog.debug("using library assets from {}", overridePath.string());
+          kLog.debug("using toolkit assets from {}", overridePath.string());
           return overridePath;
         }
-        kLog.warn("{} is not a valid library asset bundle: {}", envName, overridePath.string());
+        kLog.warn("POLLEN_TOOLKIT_ASSETS_DIR is not a valid toolkit asset directory: {}", overridePath.string());
       }
 
-      // Installed: the application installs lib/assets into its own asset directory.
-      std::vector<std::filesystem::path> candidates{assetsRoot()};
-      // Build tree: lib/assets beside the build directory, as the application's assets/ is.
-      if (auto exe = executablePath()) {
-        appendUnique(candidates, exe->parent_path().parent_path() / "lib" / "assets");
-      }
-      for (const auto& candidate : candidates) {
-        if (isLibraryAssetRoot(candidate)) {
-          kLog.debug("using library assets from {}", candidate.string());
-          return candidate;
-        }
+      const std::filesystem::path installed = installedDataRoot() / "pollen-toolkit";
+      if (isLibraryAssetRoot(installed)) {
+        kLog.debug("using toolkit assets from {}", installed.string());
+        return installed;
       }
       throw std::runtime_error(
-          "could not locate library assets: fonts/noctalia-tabler.ttf and fonts/tabler.json are required"
+          "could not locate toolkit assets in "
+          + installed.string()
+          + ": fonts/noctalia-tabler.ttf and fonts/tabler.json are required"
       );
     }
 

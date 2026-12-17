@@ -77,6 +77,7 @@ Every package is built from one source release at one version. Programs that are
 - The toolkit starts from `noctalia-shell/lib`, the most complete version; changes in the other projects' versions are not merged in.
 - The icon font is built from the `noctalia-dev/tabler-icons` fork and committed in `toolkit/assets/fonts/`. Distribution builds are offline, and the font must match the icon names the toolkit uses.
 - The toolkit is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
+- The toolkit installs its data, such as the icon font, in `<datadir>/pollen-toolkit/`. `POLLEN_TOOLKIT_ASSETS_DIR` points elsewhere for development and tests; programs do not copy it into their own data.
 - `libpollen-toolkit.so` is private (no headers, no stable ABI, outside the linker path) and every package pins its exact version. Distribution library policy does not apply, and all packages come from the same release.
 - Xwayland is an optional dependency. Pollen builds and runs without XWayland.
 - `umbriel` and `luciole` keep their names. They are known on their own and stay usable outside Pollen.
