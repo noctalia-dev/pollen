@@ -4,22 +4,31 @@
   import NavIcon from './NavIcon.svelte';
   import type { PageLink } from './content';
 
-  let { pages, current, programs, version, versions }: {
+  let { pages, current, version, versions }: {
     pages: PageLink[];
     current: PageLink;
-    programs: PageLink[];
     version: string;
     versions: string[];
   } = $props();
-  const sections = $derived(Object.groupBy(pages, page => page.section));
+  const guides = $derived(Object.entries(Object.groupBy(pages.filter(page => !page.reference), page => page.section)));
+  const reference = $derived(Object.entries(Object.groupBy(pages.filter(page => page.reference), page => page.section)));
 </script>
 
+{#snippet sections(entries: [string, PageLink[] | undefined][])}
+  {#each entries as [section, links] (section)}
+    <details open={section === current.section}>
+      <summary>{section}<IconChevronDown size={16} aria-hidden="true" /></summary>
+      {#each links ?? [] as link (link.href)}
+        <a href={link.href} aria-current={link.href === current.href ? 'page' : undefined}>
+          <NavIcon name={link.icon} />{link.label}
+          {#if link.unreleased}<span class="next" title="Coming in the next release">Next</span>{/if}
+        </a>
+      {/each}
+    </details>
+  {/each}
+{/snippet}
+
 <div class="navigation">
-  <nav class="tabs" aria-label="Programs">
-    {#each programs as { program, href } (program)}
-      <a {href} aria-current={program === current.program ? 'true' : undefined}>{program}</a>
-    {/each}
-  </nav>
   {#if versions.length}
     <!-- Other versions are separate builds, so their links are external to this one. -->
     <details class="picker">
@@ -35,24 +44,20 @@
     </details>
   {/if}
 
-  <nav aria-label="Documentation">
-    {#each Object.entries(sections) as [section, links] (section)}
-      <details open>
-        <summary>{section}<IconChevronDown size={16} aria-hidden="true" /></summary>
-        {#each links ?? [] as link (link.href)}
-          <a href={link.href} aria-current={link.href === current.href ? 'page' : undefined}>
-            <NavIcon name={link.icon} />{link.label}
-            {#if link.unreleased}<span class="next" title="Coming in the next release">Next</span>{/if}
-          </a>
-        {/each}
-      </details>
-    {/each}
+  <nav aria-label="Documentation" class="sections">
+    {@render sections(guides)}
+    {#if reference.length}
+      <p class="group">Configuration reference</p>
+      {@render sections(reference)}
+    {/if}
   </nav>
 </div>
 
 <style>
   .navigation { display: grid; gap: 1.4rem; }
-  details + details { margin-top: 1.25rem; }
+  .sections details + details { margin-top: .35rem; }
+  .sections details[open] { margin-bottom: 1rem; }
+  .group { margin: 1rem 0 .35rem; padding: 1.1rem .7rem 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   summary, a { display: flex; align-items: center; gap: .7rem; border-radius: var(--radius-control); }
   summary { padding: .45rem .7rem; margin-bottom: .35rem; font-weight: 600; font-size: .89rem; letter-spacing: -.015em; }
   summary :global(svg:last-child) { margin-left: auto; color: var(--muted); }
@@ -69,7 +74,5 @@
   .picker[open] summary :global(svg:last-child) { transform: rotate(180deg); }
   .picker nav { border-top: 1px solid var(--line); padding: .2rem; }
   .picker a { min-height: 2.8rem; }
-  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .2rem; padding: .2rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); }
-  .tabs a { justify-content: center; min-height: 2.3rem; margin: 0; padding: .4rem .5rem; font-weight: 560; }
   .next { margin-left: auto; padding: .05rem .45rem; border-radius: 1rem; font-size: .72rem; font-weight: 600; color: var(--accent-text); background: var(--selected); }
 </style>

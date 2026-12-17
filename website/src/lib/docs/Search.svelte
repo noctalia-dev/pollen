@@ -75,7 +75,7 @@
           {#if hit.heading}<IconHash size={18} aria-hidden="true" />
           {:else}<IconFile size={18} stroke={1.7} aria-hidden="true" />{/if}
           <span>{hit.heading || hit.page}
-            <small>{hit.heading ? `${hit.program} / ${hit.page}` : hit.program}</small>
+            <small>{hit.heading ? `${hit.section} / ${hit.page}` : hit.section}</small>
           </span>
         </a>
       </li>

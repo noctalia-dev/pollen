@@ -1,7 +1,9 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import IconArrowRight from '@tabler/icons-svelte-runes/icons/arrow-right';
   import IconArrowLeft from '@tabler/icons-svelte-runes/icons/arrow-left';
+  import IconBook from '@tabler/icons-svelte-runes/icons/book';
   import IconChevronRight from '@tabler/icons-svelte-runes/icons/chevron-right';
   import IconHome from '@tabler/icons-svelte-runes/icons/home';
   import IconLink from '@tabler/icons-svelte-runes/icons/link';
@@ -19,9 +21,12 @@
   let { data }: { data: PageData } = $props();
   const article = $derived(data.article);
   const home = $derived(article.file === 'README.md');
-  const index = $derived(data.navigation.findIndex(link => link.href === article.link.href));
-  const previous = $derived(data.navigation[index - 1]);
-  const next = $derived(data.navigation[index + 1]);
+  // Previous and Next stay within the guides or within the reference.
+  const group = $derived(data.navigation.filter(link => link.reference === article.link.reference));
+  const index = $derived(group.findIndex(link => link.href === article.link.href));
+  const previous = $derived(group[index - 1]);
+  const next = $derived(group[index + 1]);
+  const referenceHome = $derived(data.navigation.find(link => link.reference));
 
   let menu: HTMLDetailsElement;
   let outline = $state<HTMLDetailsElement>();
@@ -29,18 +34,27 @@
     menu.open = false;
     if (outline) outline.open = false;
   });
+
+  // Client-side navigation can scroll to a setting without updating :target.
+  $effect(() => {
+    const hash = page.url.hash.slice(1);
+    if (!hash || !article.configFile) return;
+    const cell = document.getElementById(hash);
+    if (!(cell instanceof HTMLTableCellElement)) return;
+    cell.setAttribute('aria-current', 'location');
+    return () => cell.removeAttribute('aria-current');
+  });
 </script>
 
 <svelte:head>
-  <title>{article.title} | {article.link.program} Docs</title>
+  <title>{article.title} | Pollen Docs</title>
   <meta name="description" content={article.description} />
   <meta property="og:title" content="{article.title} | Pollen Docs" />
   <meta property="og:description" content={article.description} />
 </svelte:head>
 
 {#snippet sidebar()}
-  <Sidebar current={article.link} pages={data.navigation} programs={data.programs}
-    version={data.version} versions={data.versions} />
+  <Sidebar current={article.link} pages={data.navigation} version={data.version} versions={data.versions} />
 {/snippet}
 
 <div class="frame layout">
@@ -65,16 +79,22 @@
     <div class="context">
       <nav aria-label="Breadcrumb">
         <a href={data.home} aria-label="Docs home"><IconHome size={17} stroke={1.7} aria-hidden="true" /></a>
-        <IconChevronRight size={14} aria-hidden="true" />
-        <span>{article.link.program}</span>
-        <IconChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">{article.link.label}</span>
+        {#if article.link.reference && referenceHome}
+          <a href={referenceHome.href}><IconChevronRight size={14} aria-hidden="true" />Reference</a>
+        {/if}
+        <span><IconChevronRight size={14} aria-hidden="true" />{article.link.section}</span>
+        <span aria-current="page"><IconChevronRight size={14} aria-hidden="true" />{article.link.label}</span>
       </nav>
       {#key article.file}<CopyButton />{/key}
     </div>
 
     <article>
       <h1>{article.title}</h1>
+      {#if article.configFile}
+        <div class="config-file">
+          {#key article.configFile}<CopyButton path={article.configFile} />{/key}
+        </div>
+      {/if}
       {#if article.lead}<div class="lead" class:unreleased={article.leadUnreleased}>{@html article.lead}</div>{/if}
       {#if home}
         <div class="cover" aria-hidden="true">
@@ -120,6 +140,16 @@
         {/each}
       {/snippet}
       {@render content(article.blocks)}
+      {#if article.references.length}
+        <nav class="reference-links" aria-label="Configuration reference">
+          <span><IconBook size={17} stroke={1.7} aria-hidden="true" />Configuration reference</span>
+          <ul>
+            {#each article.references as reference}
+              <li><a href={reference.href}>{reference.label}</a></li>
+            {/each}
+          </ul>
+        </nav>
+      {/if}
     </article>
 
     {#if previous || next}

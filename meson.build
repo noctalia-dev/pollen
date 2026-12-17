@@ -1,0 +1,66 @@
+# Pollen: one Meson project builds the whole repository.
+#
+# Each component is a directory added below with subdir(). A program gets a
+# feature option in meson.options; the toolkit always builds.
+#
+# Variable names: a component's outputs start with its directory name
+# (toolkit_dep). Variables used inside a single meson.build start with an
+# underscore and that name (_toolkit_sources), because every subdir() shares
+# this project's variable namespace. Vendored libraries in third_party/ are
+# named after the library (wuffs_dep).
+#
+# Every installed file carries install_tag with the name of the package that ships it
+# (install_tag: 'pollen-toolkit'), so a split package installs its part of one build with
+# `meson install --tags <package>`.
+project('pollen', ['c', 'cpp'],
+  version: files('VERSION'),
+  meson_version: '>=1.1',
+  default_options: [
+    'cpp_std=c++23',
+    'cpp_extensions=false',
+    # Warnings come from pollen_cpp_args on Pollen's own targets, so vendored code stays quiet.
+    'warning_level=0',
+    # A new compiler warning must not break distribution builds; `just configure` passes -Dwerror=true.
+    'werror=false',
+    'b_ndebug=if-release',
+  ],
+)
+
+cc = meson.get_compiler('c')
+cpp = meson.get_compiler('cpp')
+
+# libc++ needs an opt-in flag for its experimental library parts; libstdc++ exposes them unconditionally.
+is_libcxx = cpp.get_define('_LIBCPP_VERSION', prefix: '#include <version>') != ''
+if is_libcxx
+  add_project_arguments('-fexperimental-library', language: 'cpp')
+  add_project_link_arguments('-lc++experimental', language: 'cpp')
+endif
+
+# Standard library assertions outside release builds: an inverted std::clamp bound or an
+# out-of-range index aborts during development instead of misbehaving silently.
+if get_option('buildtype') != 'release'
+  if is_libcxx
+    add_project_arguments('-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE', language: 'cpp')
+  else
+    add_project_arguments('-D_GLIBCXX_ASSERTIONS', language: 'cpp')
+  endif
+endif
+
+# Every Pollen target compiles with these. PipeWire's pkg-config forces the two -fno-strict-*
+# flags on its users, so all targets use them and follow the same rules.
+pollen_cpp_args = [
+  '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wpedantic', '-Wconversion', '-Wshadow',
+  '-fno-strict-aliasing', '-fno-strict-overflow',
+]
+
+sanitize = get_option('b_sanitize') != 'none'
+
+# Test executables are defined unless -Dtests=disabled and build only for `meson test`,
+# so a plain build compiles just the programs and libraries.
+build_tests = get_option('tests').allowed()
+
+subdir('third_party')
+subdir('toolkit')
+
+# Generated headers clang-tidy needs before it can parse the sources (`just lint`).
+alias_target('generated-headers', toolkit_protocol_headers)

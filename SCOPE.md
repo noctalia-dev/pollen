@@ -65,7 +65,7 @@ Anyone curious about a fresh, good-looking desktop that works out of the box: Li
 ### Files
 
 - Luciole file manager
-- Lumen mount daemon, with a tray item
+- `luciole-drives`, a small daemon that mounts drives
 
 ## Maybe in scope
 

@@ -5,6 +5,11 @@
   --header: 5rem;
 }
 
+@media (height > 28rem) {
+  :root:has(.docs .config-file) { scroll-padding-top: calc(var(--header) + 4.5rem); }
+  .docs .config-file { position: sticky; top: var(--sticky); z-index: 1; }
+}
+
 @media (max-width: 44rem) {
   :root:has(.docs) { --header: 4rem; }
 }
@@ -48,10 +53,14 @@
   main:focus { outline: none; }
   .context, .context nav { display: flex; align-items: center; gap: .64rem; flex-wrap: wrap; }
   .context { min-height: 1.95rem; justify-content: space-between; margin-bottom: 1.55rem; font-size: .875rem; color: var(--muted); }
-  .context a { display: grid; align-items: center; min-height: 1.65rem; min-width: 1.5rem; }
+  .context nav > * { display: inline-flex; gap: inherit; align-items: center; min-height: 1.65rem; }
+  .context nav svg { color: var(--muted); }
+  .context > button { flex-shrink: 0; }
   .context a:hover, .context [aria-current] { color: var(--accent-text); }
   h1 { font-size: clamp(2.2rem, 3vw, 2.75rem); line-height: 1.1; font-weight: 600; letter-spacing: -.06em; text-wrap: balance; }
   .lead { color: var(--muted); font-size: 1.0625rem; line-height: 1.8; margin-top: 1.25rem; text-wrap: pretty; }
+  .config-file { display: flex; padding-block: .85rem; background: var(--background); }
+  .config-file + .lead { margin-top: .15rem; }
   .cover {
     display: grid;
     place-items: center;
@@ -102,7 +111,7 @@
   .prose li { padding-left: .3rem; margin: .5rem 0; }
   .prose li::marker { color: var(--accent-text); }
   .prose strong { color: var(--text); font-weight: 550; }
-  .prose img { margin-block: 1rem; border-radius: var(--radius-panel); }
+  .prose img { margin-block: 1rem; border-radius: var(--radius-panel); border: 1px solid var(--line); box-shadow: 0 .5rem 1.5rem #0002; }
   :is(.lead, .prose) a { color: var(--accent-text); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
   :is(.lead, .prose) a:hover { text-decoration-thickness: 2px; }
   .prose blockquote { margin: 1.5rem 0; background: var(--selected); padding: .3rem 1.3rem; border-left: .2rem solid var(--accent); }
@@ -127,8 +136,22 @@
   .prose th, .prose td { text-align: left; vertical-align: top; padding: .7rem .95rem; }
   .prose th + th, .prose td + td { border-inline-start: 1px solid var(--line); }
   .prose td { border-top: 1px solid var(--line); }
+  .key-list tr:has(td:is(:target, [aria-current="location"])) { background: var(--selected); }
   .prose th { background: var(--surface); color: var(--text); font-weight: 580; }
   .prose th:nth-child(n + 3):last-child { min-width: 22ch; }
+  .key-list { container-type: inline-size; }
+  .key-list table { overflow-wrap: break-word; }
+  .key-list td:nth-child(2):not(:last-child) { white-space: nowrap; }
+  .key-list td:nth-child(3):not(:last-child) { max-width: 18ch; }
+  @container (max-width: 38rem) {
+    .key-list thead tr { display: flex; background: var(--surface); }
+    .key-list th + th { border: 0; padding-inline-start: 0; }
+    .key-list th + th::before { content: '/'; color: var(--muted); margin-right: .55rem; }
+    .key-list tbody tr { display: grid; grid-template-columns: auto 1fr; }
+    .key-list td:first-child, .key-list td:last-child { grid-column: 1 / -1; }
+    .key-list td:first-child { padding-bottom: .15rem; }
+    .key-list td + td { border: 0; padding-top: 0; }
+  }
 
   .guides {
     display: grid;
@@ -165,6 +188,12 @@
   .guides a:focus-visible { outline-offset: -3px; }
   .guides a:hover { background: var(--control-hover); }
   .guides a:hover > svg { color: var(--accent-text); transform: translateX(3px); }
+  .reference-links, .reference-links ul { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem 1rem; }
+  .reference-links { margin-top: 2rem; font-size: .9rem; line-height: 1.5; }
+  .reference-links span { display: flex; gap: .45rem; align-items: center; color: var(--muted); }
+  .reference-links ul { list-style: none; padding: 0; margin: 0; }
+  .reference-links a { display: block; color: var(--accent-text); text-underline-offset: .22em; }
+  .reference-links a:hover { text-decoration: underline; }
   .pagination { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1.6rem; display: flex; gap: 1rem; }
   .pagination a { display: grid; gap: .5rem; align-content: start; font-weight: 550; max-width: 48%; }
   .pagination span { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .85rem; font-weight: 450; }

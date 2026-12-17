@@ -1,29 +1,42 @@
 ---
-section: Panels
+section: Personalize
 order: 1
 icon: bar
+label: Arrange the bar
+references:
+  Bar placement: reference/bars.md#bar-name
+  Widget options: reference/bar-widgets.md
+  Clocks: reference/bar-widgets.md#widget-clock
 ---
 
-# Bar
+# Arrange the bar
 
-The bar sits along a screen edge and holds widgets for apps, workspaces, the clock, and system status.
+Each small item on the bar is a widget. You can move the clock, put battery and sound together or make space by hiding items you rarely use.
 
-## Arrange widgets
+## Add or move a widget
 
-Each bar has three lanes: start, center, and end. Open **Settings → Bar** to add, remove, or reorder widgets in each lane. Middle-click any widget to jump straight to its settings.
+1. Open **Settings → Bar**. If you have several bars, choose the one you want to change.
+2. Open **Bar Widgets** and choose where the item belongs. On a horizontal bar, the three areas run from left to right.
+3. Add a widget, such as **Clock** or **Screenshot**, or drag one you already have into place.
 
-## Choose widgets
+To change one item later, middle-click it on the bar. This opens its settings directly.
 
-Built-in widgets cover windows and layout (workspaces, taskbar, active window, clock), audio and media (volume, now playing, weather), and system status (battery, network, Bluetooth, brightness, keyboard layout, tray, and resource monitors). Some widgets can show only their icon and reveal the value when you hover them.
+## Show two time zones
 
-## Place the bar
+Two copies of the same clock usually share their settings. Give the second clock its own name so you can change it separately.
 
-Put a bar on the top, bottom, left, or right edge. You can define several bars, and each appears on every monitor. Per-monitor overrides let one display use a different position, size, or set of widgets.
+1. In **Bar Widgets**, choose **Add Widget** and turn on **Named Widget**.
+2. Choose **Clock** and give it a name you’ll recognize, such as **Berlin**.
+3. Middle-click the new clock and set **Timezone** to **Europe/Berlin**. Leave the first clock’s time zone empty to keep it on local time.
 
-By default the bar reserves space, so windows stay clear of it. Right-click an empty part of the bar to open the [control center](control-center.md).
+## Keep related items together
 
-## Hide the bar
+Select two or more widgets in the same area and click **Group**. For example, group the volume and microphone controls. Drag the group by its handle to move both at once.
 
-Turn on auto-hide to slide the bar away when the pointer leaves it. Move the pointer to that screen edge to bring it back. It also peeks briefly when you switch workspaces.
+To save space, turn on **Accordion**. Only the first item stays visible until you move the pointer over it. To separate the items, open the group’s style editor and choose **Ungroup**.
 
-Choose **Smart** to keep the bar visible while the workspace is empty and hide it once windows open. Minimized windows do not hide it.
+## Move or hide the bar
+
+In **Settings → Bar**, choose the screen edge you want. To let windows use that space, turn on auto-hide. Move the pointer to that edge to bring the bar back.
+
+Choose **Smart** to see the bar on an empty workspace and hide it when you open a window. You can [set up the dock](dock.md) separately.

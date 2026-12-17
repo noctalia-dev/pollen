@@ -1,0 +1,7 @@
+option('tests', type: 'feature', value: 'auto', description: 'Define the unit tests (auto: on); they build only for meson test')
+option(
+  'system_libraries',
+  type: 'boolean',
+  value: false,
+  description: 'Use system copies of the libraries vendored in third_party/ (Wuffs)',
+)

@@ -1,25 +1,31 @@
 ---
-section: Everyday use
-order: 1
+section: Everyday tasks
+order: 2
 icon: clipboard
+label: Paste an earlier copy
+references:
+  Clipboard history: reference/shell.md#shell.clipboard_enabled
+  Automatic paste: reference/shell.md#shell.clipboard_auto_paste
 ---
 
-# Clipboard history
+# Paste something you copied earlier
 
-Reuse text or images that you copied earlier. Clipboard history is available from the clipboard panel, its bar widget, and the control center.
+When you copy a second item, the first one can still be in your clipboard history. You can reuse text and pictures without reopening the original app.
 
-## Reuse a copy
+## Pick an earlier item
 
-Open the history and select an entry. Press Enter to activate it. If automatic paste is enabled, Pollen also sends a paste command to the active application.
+1. Click where you want the item to go.
+2. Open **Clipboard** from the bar or Control Center.
+3. Select an entry and press **Enter**. If the app doesn’t paste it automatically, use the app’s **Paste** command.
 
-To copy without pasting, use the copy button in the entry’s preview. You can then switch windows and paste when ready.
+To copy something for later, use the copy button in the preview. It leaves the document you’re working on unchanged.
 
-## Keep frequent entries
+## Keep a useful entry
 
-Pin an entry you want to keep. Pinned items do not count toward the history limit. When you reduce the limit, Pollen removes the oldest unpinned entries first.
+Pin an item you use often. As you copy more things, older entries drop off the list, but pinned items stay. When clearing the list, choose **Keep pinned** if you want to save those entries.
 
-## Adjust history
+## Stop keeping a history
 
-In **Settings → Desktop → Clipboard**, choose how many unpinned items to remember and whether to confirm before clearing history. When the history contains both pinned and unpinned items, the confirmation dialog lets you keep the pins.
+Search Settings for **Clipboard** and turn off history. You can still cut, copy and paste normally. Keeping the last copy available after its app closes is a separate choice on the same page.
 
-Turning off history stops recording new entries. Normal copy and paste still work.
+If the list disappears after you sign out, unlock your keyring and choose **Retry** on the Clipboard settings page. While the keyring is locked, new copies may only last for the current session.

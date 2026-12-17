@@ -1,29 +1,31 @@
 ---
 section: Personalize
-order: 1
+order: 2
 icon: photo
+label: Choose a background
+references:
+  Wallpaper: reference/appearance.md#wallpaper
+  Rotation: reference/appearance.md#wallpaper-automation
 ---
 
-# Wallpaper and widgets
+# Choose a desktop background
 
-Pick a wallpaper for each display, change it automatically, and place widgets such as a clock or weather on your background.
+You can use one image across your displays or choose a separate picture for each screen.
 
-## Pick a wallpaper
+## Use one of your photos
 
-Open the wallpaper picker to browse thumbnails from your wallpaper folder. Click a tile to apply it. Select one display in the toolbar to change only that display, or **ALL** to change every display. You can also pick a solid color.
+1. Open **Settings → Wallpaper**. Set **Wallpaper Directory** to the folder containing your pictures. The usual starting point is your Pictures folder.
+2. Click the wallpaper button on the bar. If you don’t have one, open the launcher and type **/wall**.
+3. In the wallpaper picker, choose a display or **All** and click a picture. The launcher shortcut applies your choice to every display.
 
-Use the fill mode selector to choose how the image covers the screen: crop, fit, center, stretch, repeat, or span one image across all displays.
+If part of a picture is missing, change **Fill Mode**. **Fit** keeps the whole picture visible and may leave space at the edges. **Crop** fills the screen and trims the edges. **Span** stretches one scene across displays.
 
-## Keep favorites
+## Change pictures automatically
 
-Star a tile to bookmark it, and star it again to remove it. Favorites appear at the top of the picker. A favorite can also remember a theme mode and palette.
+Open **Settings → Wallpaper → Automation**. Turn on **Automatic Rotation**, choose an interval and pick an order. Turn on **Pause in Fullscreen** if you want to keep the picture still while watching a film.
 
-## Rotate wallpapers
+## Make the colors follow the picture
 
-Turn on automatic rotation to switch wallpapers at a set interval, in random or alphabetical order. Rotation can pause while a window is fullscreen.
+Choose **Wallpaper** as your [palette source](colors.md#match-the-wallpaper). Every time you pick a new image, the desktop colors change with it.
 
-## Add widgets
-
-Pollen can show widgets on your background: a clock, calendar, weather, media player, volume, system monitor, audio visualizer, stickers, labels and buttons.
-
-To arrange them, choose **Settings → Desktop → Toggle Editor** and switch to an empty workspace so nothing covers the editor. Click a widget to select it, then drag to move or resize it. Widgets snap to a grid, the screen edges and each other; hold Shift to place them freely.
+You can also put a [clock or calendar](widgets.md) on top of the picture.

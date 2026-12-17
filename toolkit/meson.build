@@ -1,0 +1,261 @@
+# pollen-toolkit: core utilities, rendering, text, Wayland transport, UI controls,
+# image codecs and i18n, shared by Pollen's programs. toolkit/ is the include root.
+#
+# Outputs:
+#   toolkit_dep               what a program links: include root, system dependencies
+#                             and generated protocol headers
+#   toolkit_lib               libpollen-toolkit.so, installed in <libdir>/pollen/; a
+#                             program linking it sets install_rpath to that directory
+#   toolkit_protocol_headers  generated Wayland client protocol headers
+
+# ── Dependencies ──────────────────────────────────────────────────────────────
+_toolkit_egl_dep = dependency('egl', required: false)
+if not _toolkit_egl_dep.found()
+  _toolkit_egl_dep = dependency('wayland-egl', required: false)
+endif
+if not _toolkit_egl_dep.found()
+  _toolkit_egl_dep = dependency('epoxy')
+endif
+_toolkit_gles2_dep = dependency('glesv2', required: false)
+if not _toolkit_gles2_dep.found()
+  _toolkit_gles2_dep = dependency('epoxy')
+endif
+
+foreach _toolkit_header : ['stb/stb_image_resize2.h', 'stb/stb_image_write.h']
+  if not cc.has_header(_toolkit_header)
+    error('pollen-toolkit: ' + _toolkit_header + ' not found')
+  endif
+endforeach
+
+_toolkit_dependencies = [
+  dependency('wayland-client'),
+  _toolkit_egl_dep,
+  _toolkit_gles2_dep,
+  dependency('wayland-egl'),
+  dependency('freetype2'),
+  dependency('fontconfig'),
+  dependency('cairo'),
+  dependency('cairo-ft'),
+  dependency('pango', version: '>=1.50'),
+  dependency('pangocairo'),
+  dependency('pangoft2'),
+  dependency('harfbuzz'),
+  dependency('xkbcommon'),
+  # glib headers use C extensions that Clang flags under -Wpedantic; mark them as system.
+  dependency('glib-2.0', include_type: 'system'),
+  dependency('gio-2.0', include_type: 'system'),
+  dependency('nlohmann_json'),
+]
+
+# Codec libraries appear only in .cpp files, so programs do not inherit them.
+_toolkit_private_dependencies = [
+  wuffs_dep,
+  dependency('librsvg-2.0'),
+  dependency('libwebp'),
+  dependency('libwebpdemux'),
+  dependency('libjxl'),
+  dependency('libjxl_threads'),
+]
+_toolkit_dl_dep = cpp.find_library('dl', required: false)
+if _toolkit_dl_dep.found()
+  _toolkit_private_dependencies += _toolkit_dl_dep
+endif
+
+_toolkit_cpp_args = [
+  '-DPOLLEN_TOOLKIT_INSTALL_PREFIX="' + get_option('prefix') + '"',
+  '-DPOLLEN_TOOLKIT_INSTALL_DATADIR="' + get_option('datadir') + '"',
+]
+
+# ── Wayland protocols bound by the toolkit ────────────────────────────────────
+_toolkit_wayland_scanner = find_program('wayland-scanner')
+_toolkit_protos_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
+
+_toolkit_protocol_sources = []
+toolkit_protocol_headers = []
+
+foreach _toolkit_p : [
+  ['xdg-output-unstable-v1',
+    _toolkit_protos_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
+  ['xdg-shell',
+    _toolkit_protos_dir / 'stable/xdg-shell/xdg-shell.xml'],
+  ['xdg-activation-v1',
+    _toolkit_protos_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
+  ['fractional-scale-v1',
+    _toolkit_protos_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
+  ['viewporter',
+    _toolkit_protos_dir / 'stable/viewporter/viewporter.xml'],
+  ['text-input-unstable-v3', files('protocols/text-input-unstable-v3.xml')],
+  ['cursor-shape-v1', files('protocols/cursor-shape-v1.xml')],
+]
+  _toolkit_h = custom_target(_toolkit_p[0] + '-client-header',
+    input:   _toolkit_p[1],
+    output:  _toolkit_p[0] + '-client-protocol.h',
+    command: [_toolkit_wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  _toolkit_c = custom_target(_toolkit_p[0] + '-client-source',
+    input:   _toolkit_p[1],
+    output:  _toolkit_p[0] + '-client-protocol.c',
+    # public-code: programs calling the inline request wrappers resolve the interfaces from the library.
+    command: [_toolkit_wayland_scanner, 'public-code', '@INPUT@', '@OUTPUT@'],
+    depends: _toolkit_h,  # the .c includes the .h
+  )
+  _toolkit_protocol_sources += _toolkit_c
+  toolkit_protocol_headers += _toolkit_h
+endforeach
+
+# ── Library ───────────────────────────────────────────────────────────────────
+_toolkit_sources = files(
+  'core/application_identity.cpp',
+  'core/deferred_call.cpp',
+  'core/files/file_watcher.cpp',
+  'core/files/resource_paths.cpp',
+  'core/inotify/inotify.cpp',
+  'core/input/key_chord.cpp',
+  'core/input/keybind_matcher.cpp',
+  'core/log.cpp',
+  'core/process/process_fds.cpp',
+  'core/timer_manager.cpp',
+  'core/ui_phase.cpp',
+  'core/ui_strings.cpp',
+  'i18n/i18n.cpp',
+  'i18n/i18n_service.cpp',
+  'i18n/language_tag.cpp',
+  'render/animation/animation.cpp',
+  'render/animation/animation_manager.cpp',
+  'render/animation/motion_service.cpp',
+  'render/backend/gles_framebuffer.cpp',
+  'render/backend/gles_render_backend.cpp',
+  'render/backend/gles_texture_manager.cpp',
+  'render/backend/render_backend.cpp',
+  'render/codecs/codecs.cpp',
+  'render/codecs/heif_library.cpp',
+  'render/codecs/icon_color_scheme.cpp',
+  'render/codecs/image_encoder.cpp',
+  'render/codecs/image_file_loader.cpp',
+  'render/codecs/raster_decoder.cpp',
+  'render/codecs/svg_rasterizer.cpp',
+  'render/codecs/thumbnail_service.cpp',
+  'render/core/async_texture_cache.cpp',
+  'render/core/color.cpp',
+  'render/core/image_decoder.cpp',
+  'render/core/image_effects.cpp',
+  'render/core/image_orientation.cpp',
+  'render/core/image_resize.cpp',
+  'render/core/shader_program.cpp',
+  'render/core/shared_texture_cache.cpp',
+  'render/core/stb_image_resize_impl.cpp',
+  'render/gl_shared_context.cpp',
+  'render/programs/blur_program.cpp',
+  'render/programs/glyph_program.cpp',
+  'render/programs/image_program.cpp',
+  'render/programs/rect_program.cpp',
+  'render/programs/ring_program.cpp',
+  'render/programs/spinner_program.cpp',
+  'render/render_context.cpp',
+  'render/render_target.cpp',
+  'render/scene/input_area.cpp',
+  'render/scene/input_dispatcher.cpp',
+  'render/scene/node.cpp',
+  'render/scene/ring_node.cpp',
+  'render/text/cairo_glyph_renderer.cpp',
+  'render/text/cairo_text_renderer.cpp',
+  'render/text/font_registry.cpp',
+  'render/text/font_weight_catalog.cpp',
+  'render/text/glyph_registry.cpp',
+  'render/text/system_font.cpp',
+  'ui/app_icon_colorization.cpp',
+  'ui/builders.cpp',
+  'ui/controls/box.cpp',
+  'ui/controls/button.cpp',
+  'ui/controls/checkbox.cpp',
+  'ui/controls/collapsible.cpp',
+  'ui/controls/color_swatch_preview.cpp',
+  'ui/controls/context_menu.cpp',
+  'ui/controls/context_menu_popup.cpp',
+  'ui/controls/drag_source.cpp',
+  'ui/controls/drop_zone.cpp',
+  'ui/controls/fill_label.cpp',
+  'ui/controls/flex.cpp',
+  'ui/controls/glyph.cpp',
+  'ui/controls/grid_tile.cpp',
+  'ui/controls/grid_view.cpp',
+  'ui/controls/image.cpp',
+  'ui/controls/input.cpp',
+  'ui/controls/keybind_recorder.cpp',
+  'ui/controls/label.cpp',
+  'ui/controls/list_drag.cpp',
+  'ui/controls/list_editor.cpp',
+  'ui/controls/progress_bar.cpp',
+  'ui/controls/radio_button.cpp',
+  'ui/controls/range_slider.cpp',
+  'ui/controls/ring.cpp',
+  'ui/controls/roving_list_nav.cpp',
+  'ui/controls/scroll_view.cpp',
+  'ui/controls/scrollbar.cpp',
+  'ui/controls/segmented.cpp',
+  'ui/controls/select.cpp',
+  'ui/controls/select_dropdown_popup.cpp',
+  'ui/controls/selectable_label.cpp',
+  'ui/controls/separator.cpp',
+  'ui/controls/slider.cpp',
+  'ui/controls/spacer.cpp',
+  'ui/controls/spinner.cpp',
+  'ui/controls/stepper.cpp',
+  'ui/controls/toggle.cpp',
+  'ui/controls/virtual_grid_view.cpp',
+  'ui/controls/virtual_list_view.cpp',
+  'ui/drag_drop_controller.cpp',
+  'ui/palette.cpp',
+  'ui/popup_chrome.cpp',
+  'ui/scroll_into_view.cpp',
+  'ui/split_pane_focus.cpp',
+  'ui/style.cpp',
+  'ui/surface_shadow.cpp',
+  'util/clamp.cpp',
+  'util/string_utils.cpp',
+  'wayland/popup_surface.cpp',
+  'wayland/subsurface.cpp',
+  'wayland/surface.cpp',
+  'wayland/text_input_service.cpp',
+  'wayland/toplevel_surface.cpp',
+  'wayland/wayland_connection.cpp',
+  'wayland/wayland_seat.cpp',
+)
+
+if sanitize
+  _toolkit_sources += files('core/lsan_suppressions.cpp')
+endif
+
+_toolkit_inc = include_directories('.')  # toolkit/ and its build dir, where protocol headers are generated
+
+toolkit_lib = shared_library('pollen-toolkit',
+  sources: _toolkit_sources + _toolkit_protocol_sources + toolkit_protocol_headers,
+  dependencies: _toolkit_dependencies + _toolkit_private_dependencies,
+  include_directories: _toolkit_inc,
+  cpp_args: pollen_cpp_args + _toolkit_cpp_args,
+  install: true,
+  install_dir: get_option('libdir') / 'pollen',
+  install_tag: 'pollen-toolkit',
+)
+
+toolkit_dep = declare_dependency(
+  link_with: toolkit_lib,
+  dependencies: _toolkit_dependencies,
+  include_directories: _toolkit_inc,
+  sources: toolkit_protocol_headers,
+)
+
+install_subdir('assets',
+  install_dir: get_option('datadir') / 'pollen-toolkit',
+  install_tag: 'pollen-toolkit',
+  strip_directory: true,
+)
+
+# `meson devenv -C build-debug` runs programs from the build tree against the source assets.
+_toolkit_devenv = environment()
+_toolkit_devenv.set('POLLEN_TOOLKIT_ASSETS_DIR', meson.current_source_dir() / 'assets')
+meson.add_devenv(_toolkit_devenv)
+
+if build_tests
+  subdir('tests')
+endif
