@@ -1,0 +1,145 @@
+#pragma once
+
+#include "catalog/catalog.h"
+#include "model/profile.h"
+
+namespace pollen {
+  struct SurfaceProfile {
+    std::string name;
+    Values base;
+    std::map<std::string, Values, std::less<>> overrides;
+    bool operator==(const SurfaceProfile&) const = default;
+  };
+
+  // Sparse overrides keep unspecified fields at the page's declared defaults.
+  struct Record {
+    Values fields;
+    std::optional<std::size_t> source;
+    // Keep the exact match expressions and options for read-only rules, including fields without a control.
+    using Details = std::vector<std::pair<std::string, std::string>>;
+    std::optional<Details> inherited;
+    bool operator==(const Record&) const = default;
+  };
+  struct Collection {
+    std::string itemKey, labelKey;
+    std::vector<Record> entries;
+    std::size_t selected = 0;
+
+    std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
+    bool editable() const { return !entries.empty() && !entries.at(selected).inherited; }
+    std::string label(std::size_t index) const;
+    void add();
+    bool remove();
+    bool move(int offset);
+  };
+  using Collections = std::map<std::string, Collection, std::less<>>;
+  const Collections& defaultCollections();
+
+  struct DesktopWidget {
+    std::string id, type, output = "DP-1";
+    int x = 640, y = 360, width = 280, height = 150, rotation = 0;
+    bool enabled = true, flipX = false, flipY = false;
+    std::map<std::string, Value, std::less<>> settings;
+    bool operator==(const DesktopWidget&) const = default;
+  };
+  struct Monitor {
+    std::string name;
+    int width = 0;
+    Values defaults;
+  };
+
+  struct Displays {
+    std::vector<Values> outputs;
+    std::vector<std::pair<int, int>> positions;
+    bool operator==(const Displays&) const = default;
+  };
+
+  class Model {
+  public:
+    explicit Model(Profile profile = {});
+    const Value& get(const Setting& s) const;
+    const Value& get(std::string_view id) const;
+    bool set(const Setting& s, Value value);
+    void updateMotion();
+    bool changed(const Setting& s) const;
+    bool resetPage(std::string_view pageId);
+    std::size_t changedCount(std::string_view pageId = {}) const;
+
+    const std::vector<SurfaceProfile>& bars() const { return m_bars; }
+    std::size_t selectedBar() const { return m_bar; }
+    void selectBar(std::size_t index);
+    bool addBar(std::string name);
+    bool renameBar(std::string name);
+    bool deleteBar();
+    bool moveBar(int offset);
+    const SurfaceProfile& surfaceProfile(bool dock) const;
+    std::string monitorScope(bool dock) const;
+    void selectMonitorScope(bool dock, std::string scope);
+    bool addMonitorOverride(bool dock, std::string monitor);
+    void removeMonitorOverride(bool dock);
+    bool inherited(const Setting& setting) const;
+    void resetInherited(const Setting& setting);
+
+    bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
+    std::string widgetType(std::string_view name) const;
+    std::string addWidget(std::string type);
+    void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
+    const std::string& selectedWidget() const { return m_selectedWidget; }
+    void resetWidget();
+    void setMonitors(std::vector<Monitor> monitors);
+    const std::vector<Monitor>& monitors() const { return m_monitors; }
+    StringList outputNames() const;
+    const Displays& displays() const { return m_confirmed; }
+    const std::vector<Values>& workspaceOverrides() const { return m_workspaceOutputs; }
+    void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays active = {});
+    bool setOutput(const Setting& field, Value value);
+    const Value& outputValue(const Setting& field) const;
+    void selectDisplay(std::size_t index);
+    void selectWorkspaceOutput(std::size_t i) {
+      if (i < m_monitors.size()) {
+        m_workspaceOutput = i;
+      }
+    }
+    std::size_t workspaceOutput() const { return m_workspaceOutput; }
+    std::size_t selectedDisplay() const { return m_display; }
+    bool displayDirty() const;
+    bool displayPreviewing() const { return m_previewing; }
+    bool beginDisplayPreview();
+    void keepDisplays();
+    void revertDisplays();
+    void discardDisplayDraft();
+    bool swapDisplays();
+    bool reversedDisplays() const;
+
+    std::vector<DesktopWidget> desktopWidgets;
+    void addDesktopWidget(std::string type);
+    void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
+    BindingStore bindings;
+    SettingsRegistry registry;
+    Collections collections = defaultCollections();
+
+  private:
+    std::vector<Monitor> m_monitors;
+    Values m_values;
+    Values m_initialProfile;
+    std::vector<Values> m_workspaceOutputs;
+    std::size_t m_workspaceOutput = 0;
+    std::vector<SurfaceProfile> m_bars;
+    SurfaceProfile m_dock;
+    std::map<std::string, std::string, std::less<>> m_widgetTypes;
+    std::map<std::string, Values, std::less<>> m_widgetValues;
+    std::string m_selectedWidget;
+    std::size_t m_selectedDesktopWidget = 0;
+    std::size_t m_bar = 0;
+    std::string m_barScope, m_dockScope;
+    SurfaceProfile& mutableSurfaceProfile(bool dock);
+    static SurfaceProfile defaultSurface(bool dock, std::string name);
+    const Value& outputValueAt(const Setting& field, std::size_t index) const;
+    Displays m_activeOutputs;
+    Displays m_confirmed;
+    Displays m_draft;
+    bool m_previewing = false;
+    std::size_t m_display = 0;
+  };
+
+} // namespace pollen

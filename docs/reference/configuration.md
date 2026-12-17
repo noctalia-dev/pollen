@@ -10,6 +10,10 @@ label: Files and startup
 
 Write your settings in `~/.config/umbriel/config.toml`. Umbriel then reads `~/.config/umbriel/settings.toml`, where Settings saves changes. Values from Settings take priority. For a panel, the bar or the dock, use [Pollen’s file](README.md) instead.
 
+When you open Settings, it asks Umbriel for the active configuration. Rules, devices and shortcuts marked **From Umbriel** are read-only. Multiple window rules can match the same app, so check their order and effects before adding a rule.
+
+Settings saves Umbriel changes as you edit them. On **Displays**, choose **Keep changes** to save the preview. **Reset page** removes the overrides for that page and leaves your entries in `config.toml` intact.
+
 ## Check your changes
 
 Run `umbriel config validate` to check for mistakes. A valid change usually takes effect when you save the file. If a change fails, Umbriel keeps its last working settings. Check the file and line shown in the error message.

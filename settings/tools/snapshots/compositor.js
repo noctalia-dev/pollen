@@ -62,6 +62,7 @@ const labels = {
   'appearance.blur.enabled': ['Background blur', 'Soften the desktop behind translucent surfaces.'],
   'appearance.shadow.enabled': ['Window shadows', 'Draw shadows beneath windows.'],
   'appearance.border_width': ['Border width', 'Thickness of the frame around each window.'],
+  'animation.workspaces.style': ['Style', 'Reveal requires an animation effect preset with a shader.'],
   'animation.duration_ms': ['Transition duration', 'Default timing for animations without spring motion.'],
   'overview.zoom': ['Overview size', 'Adjust the size of the workspace previews.'],
   'overview.background_blur': ['Blur the background', 'Soften the desktop behind the overview.'],
@@ -165,8 +166,7 @@ export function compositor(options, seen) {
       title = 'Swipe ' + name;
       description = `Choose what happens when you swipe ${name}.`;
     }
-    const binding = key === 'animation.duration_ms' ? `IntegerRange{${option.min}, ${option.max}}` : undefined;
-    rows.push(field([key, page, group, title, description], args, 'Compositor', binding));
+    rows.push(field([key, page, group, title, description], args, 'Compositor'));
     seen.add(key);
   }
   return rows;

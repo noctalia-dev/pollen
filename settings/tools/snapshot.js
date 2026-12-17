@@ -24,7 +24,7 @@ function tr(key) {
 }
 
 // Keep the controls explicitly authored in catalog.cpp in their original positions.
-const source = read(import.meta.dirname, '../src/catalog.cpp');
+const source = read(import.meta.dirname, '../src/catalog/catalog.cpp');
 const curated = new Set(
   Array.from(
     source.matchAll(
@@ -78,7 +78,7 @@ function update(file, output) {
 }
 
 const outputs = Object.entries(snapshots).map(([name, lines]) =>
-  [new URL(`../src/${name}.inc`, import.meta.url), lines.map(render).join('\n') + '\n']
+  [new URL(`../src/generated/${name}.inc`, import.meta.url), lines.map(render).join('\n') + '\n']
 );
 for (const [file, output] of outputs) update(file, output);
 update(english, JSON.stringify(catalog, null, 2) + '\n');

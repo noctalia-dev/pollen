@@ -1,0 +1,124 @@
+#pragma once
+
+#include "model/model.h"
+#include "ui/builders.h"
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+
+namespace pollen::parts {
+  std::unique_ptr<Flex> sliderControl(
+      Model& model, const Setting& field, const Setting* upper, bool active, std::function<void()> onChange,
+      std::function<void()> onCommit = {}
+  );
+  std::unique_ptr<Select>
+  fontControl(const Model& model, const Setting& field, float width, bool active, std::function<void(Value)> onChange);
+
+  inline auto text(
+      std::string_view content, float size = Style::fontSizeBody, ColorRole role = ColorRole::OnSurface,
+      FontWeight weight = FontWeight::Normal, int lines = 1
+  ) {
+    return ui::label(
+        {.text = std::string(content),
+         .fontSize = size,
+         .fontWeight = weight,
+         .color = colorSpecFromRole(role),
+         .maxLines = lines}
+    );
+  }
+  inline auto icon(std::string_view name, float size = Style::fontSizeHeader, ColorRole role = ColorRole::Primary) {
+    return ui::glyph({.glyph = std::string(name), .glyphSize = size, .color = colorSpecFromRole(role)});
+  }
+  inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
+  inline auto row(float gap = 10) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
+  inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
+    auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
+    // The Control Center stores hidden tabs, but a check marks a visible tab.
+    const bool inverted = field.id == "control_center.hidden_tabs";
+    const auto& stored = std::get<StringList>(model.get(field));
+    for (const auto& option : field.choices) {
+      auto item = row(Style::spaceXs);
+      item->addChild(
+          ui::checkbox({
+              .checked = std::ranges::contains(stored, option) != inverted,
+              .onChange = [&model, &field, option, inverted, onChange](bool checked) {
+                const auto& current = std::get<StringList>(model.get(field));
+                StringList next;
+                for (const auto& value : field.choices) {
+                  if (value == option ? checked != inverted : std::ranges::contains(current, value)) {
+                    next.push_back(value);
+                  }
+                }
+                onChange(std::move(next));
+              },
+          })
+      );
+      item->addChild(text(optionLabel(option)));
+      group->addChild(std::move(item));
+    }
+    return group;
+  }
+  inline auto card(float padding = Style::spaceLg, float gap = 10) {
+    return ui::column({
+        .align = FlexAlign::Stretch,
+        .gap = gap,
+        .padding = padding,
+        .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+        .styleRadius = 10,
+        .border = colorSpecFromRole(ColorRole::OutlineVariant),
+    });
+  }
+  inline auto button(
+      std::string_view title, std::string_view glyph, std::function<void()> fn,
+      ButtonVariant variant = ButtonVariant::Ghost, float height = Style::controlHeight
+  ) {
+    ui::ButtonProps props{.controlHeight = height, .variant = variant, .styleRadius = 7, .onClick = std::move(fn)};
+    if (!title.empty()) {
+      props.text = title;
+      props.fontSize = Style::fontSizeBody;
+    } else {
+      // Setting the font size creates a label whose gap shifts a lone glyph off center.
+      props.padding = 0;
+      props.width = height;
+      props.height = height;
+    }
+    if (!glyph.empty()) {
+      props.glyph = glyph;
+      props.glyphSize = title.empty() ? 18 : 14;
+    }
+    auto control = ui::button(std::move(props));
+    control->setTabStop(true);
+    return control;
+  }
+  inline auto box(ColorRole role, float w, float h, float radius = 0) {
+    return ui::box({.fill = colorSpecFromRole(role), .styleRadius = radius, .width = w, .height = h});
+  }
+  template <class T> T* place(Node& parent, std::unique_ptr<T> child, float x, float y) {
+    child->setPosition(x, y);
+    auto* ptr = child.get();
+    parent.addChild(std::move(child));
+    return ptr;
+  }
+  inline auto dividerLine(float width, float height = 1) {
+    return ui::separator({
+        .color = colorSpecFromRole(ColorRole::OutlineVariant),
+        .orientation = height > 1 ? SeparatorOrientation::VerticalRule : SeparatorOrientation::HorizontalRule,
+        .gradientEdges = false,
+        .width = width,
+        .height = height,
+    });
+  }
+  inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }
+  inline bool enabled(const Model& m, std::string_view id) { return std::get<bool>(m.get(id)); }
+  inline std::unique_ptr<Flex> copyBlock(std::string_view title, std::string_view subtitle, float titleSize = 15) {
+    auto copy = column(5);
+    copy->addChild(text(title, titleSize, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+    if (!subtitle.empty()) {
+      copy->addChild(text(subtitle, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    }
+    copy->setFlexGrow(1);
+    return copy;
+  }
+
+} // namespace pollen::parts

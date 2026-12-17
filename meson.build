@@ -72,6 +72,7 @@ if get_option('toolkit') or build_settings
 endif
 
 if build_settings
+  subdir('protocols/umbriel-ipc')
   subdir('settings')
   generated_headers += settings_protocol_headers
 endif

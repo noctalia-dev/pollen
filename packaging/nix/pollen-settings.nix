@@ -15,6 +15,7 @@ stdenv.mkDerivation {
       ../../meson.options
       ../../toolkit
       ../../brand
+      ../../protocols
       ../../settings/meson.build
       ../../settings/src
       ../../settings/assets

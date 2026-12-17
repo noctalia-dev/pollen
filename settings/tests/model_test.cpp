@@ -1,7 +1,7 @@
-#include "catalog.h"
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
 #include "i18n/i18n.h"
+#include "model/model.h"
 #include "render/text/glyph_registry.h"
 
 #include <algorithm>
@@ -33,30 +33,30 @@ namespace {
     assert(registry.reset(gap.id));
     assert(model.get(gap) == Value{16} && !model.changed(gap));
     assert(model.set(gap, 8));
-    assert(model.changed(gap) && registry.find(gap.id)->overrideValue == Scalar{8});
+    assert(model.changed(gap) && registry.find(gap.id)->overrideValue == ConfigValue{8});
     assert(!model.set(gap, true));
-    assert(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == Scalar{16});
+    assert(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == ConfigValue{16});
 
     assert(registry.load(mode.id, std::string("dwindle"), {}));
     assert(model.get(mode) == Value{"Dwindle"} && !model.changed(mode));
     assert(!registry.load(mode.id, {}, std::string("Dwindle")));
     assert(model.set(mode, std::string("Stacking")));
-    assert(registry.find(mode.id)->overrideValue == Scalar{"stacking"});
+    assert(registry.find(mode.id)->overrideValue == ConfigValue{"stacking"});
     assert(model.changedCount("layout") == 2);
 
     assert(registry.load(sensitivity.id, -0.5, 0.1234));
     assert(model.get(sensitivity) == Value{12});
-    assert(registry.find(sensitivity.id)->overrideValue == Scalar{0.1234});
+    assert(registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
     assert(!registry.load(sensitivity.id, 0, {}));
     assert(!registry.load(sensitivity.id, 1.01, {}));
     assert(!registry.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
     assert(model.set(sensitivity, -30));
-    assert(registry.find(sensitivity.id)->overrideValue == Scalar{-0.3});
+    assert(registry.find(sensitivity.id)->overrideValue == ConfigValue{-0.3});
     assert(!model.set(sensitivity, 101));
     assert(!model.changed(scroll));
     assert(!registry.load(scroll.id, 0, {}));
     assert(model.set(scroll, false) && model.changed(scroll));
-    assert(registry.find(scroll.id)->overrideValue == Scalar{false});
+    assert(registry.find(scroll.id)->overrideValue == ConfigValue{false});
     assert(model.resetPage("pointer"));
     assert(model.get(sensitivity) == Value{-50});
     assert(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
@@ -112,7 +112,7 @@ namespace {
       return std::unexpected("write failed");
     });
     assert(!failed && failed.error() == "write failed");
-    assert(registry.find(gap.id)->savedOverride == Scalar{12});
+    assert(registry.find(gap.id)->savedOverride == ConfigValue{12});
     assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
     assert(registry.save(Owner::Compositor, write) && writes == 1 && received == expected);
     assert(registry.save(Owner::Compositor, write) && writes == 1);
@@ -123,7 +123,7 @@ namespace {
     assert(registry.reset(mode.id));
     registry.discard(Owner::Compositor);
     assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
-    assert(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == Scalar{0.1234});
+    assert(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == ConfigValue{0.1234});
     assert(registry.save(Owner::Compositor, write) && writes == 1);
   }
 } // namespace
@@ -200,6 +200,10 @@ int main() {
   assert(account.changedCount() == 0);
 
   Model m;
+  m.setMonitors(
+      {{.name = "DP-1", .width = 2560},
+       {.name = "eDP-1", .width = 1920, .defaults = {{"output.scale", std::string("125%")}}}}
+  );
   assert(std::get<std::string>(m.get("shell.lang")).empty());
   assert(m.set(setting("shell.lang"), std::string("en")));
   assert(m.resetPage("general"));
@@ -208,9 +212,11 @@ int main() {
   assert(std::get<std::string>(m.get("layout.mode")) == "Stacking");
   for (const auto& [id, defaults] : defaultCollections()) {
     auto& group = m.collections.at(id);
-    assert(!group.entries.empty());
+    assert(group.entries.empty());
     const auto& label = setting(group.labelKey);
     assert(label.page == id);
+    group.add();
+    assert(m.set(label, std::string("First item")));
     const auto first = group.label(0);
     group.add();
     assert(m.set(label, std::string("New item")));
@@ -220,17 +226,18 @@ int main() {
     assert(group.label(group.selected) == "New item");
     assert(group.remove());
     assert(group.label(0) == first);
-    assert(m.changedCount(id) == 0);
+    assert(m.changedCount(id) == 1);
     while (group.remove()) {
     }
     assert(!m.set(label, std::string("Missing")));
-    assert(m.changedCount(id) > 0);
+    assert(m.changedCount(id) == 0);
     assert(m.resetPage(id));
     assert(group.entries == defaults.entries && group.selected == 0);
   }
+  m.collections.at("rules").add();
   assert(!m.set(setting("window_rule[].corner_radius"), std::optional<int>(-1)));
   assert(m.set(setting("window_rule[].corner_radius"), std::optional<int>(0)));
-  m.collections.at("rules").selected = 1;
+  m.collections.at("rules").add();
   assert(!std::get<std::optional<int>>(m.get("window_rule[].corner_radius")));
   assert(m.changedCount("rules") == 1);
   m.resetPage("rules");
@@ -285,7 +292,7 @@ int main() {
   assert(!m.set(setting("layout.gap"), -1));
   m.resetPage("layout");
   assert(m.changedCount() == 0);
-  assert(m.bindings.items().size() == 73);
+  assert(m.bindings.items().empty());
   assert(matchingActions("", "All").size() == actions().size());
   const auto close = matchingActions("CLOSE focused", "Windows");
   assert(std::ranges::contains(close, findAction("window-close")));
@@ -300,17 +307,23 @@ int main() {
   assert(canonicalTrigger("Mod+WheelDown"));
   assert(canonicalTrigger("Mod"));
   Binding binding{.trigger = "Mod+Q", .action = "window-close", .release = {}, .context = {}, .nextSubmap = {}};
+  assert(m.bindings.save(binding));
   assert(m.bindings.validate(binding));
+  assert(m.bindings.conflict("Super+Q", {}));
+  assert(!m.bindings.conflict("Mod+Q", {}, 0));
+  assert(!m.bindings.conflict("Mod+Q", "resize"));
+  assert(!m.bindings.conflict("Mod+W", {}));
+  m.bindings.remove(0);
   binding.trigger = "Ctrl+Alt+F12";
   assert(m.bindings.save(binding));
-  assert(m.bindings.items().size() == 74);
+  assert(m.bindings.items().size() == 1);
   binding.release = "window-close";
   binding.action.clear();
   binding.context = "navigation";
   binding.nextSubmap = "reset";
   binding.cooldownMs = 250;
-  assert(m.bindings.save(binding, 73));
-  assert(m.bindings.items().at(73) == binding);
+  assert(m.bindings.save(binding, 0));
+  assert(m.bindings.items().at(0) == binding);
   Binding draft;
   draft.action = "submap resize";
   draft.nextSubmap = "navigation";
@@ -329,8 +342,8 @@ int main() {
   draft.context.clear();
   draft.action = "spawn  ";
   assert(m.bindings.validate(draft));
-  m.bindings.remove(73);
-  assert(m.bindings.items().size() == 73);
+  m.bindings.remove(0);
+  assert(m.bindings.items().empty());
   assert(!m.set(setting("defaults.browser"), std::string("kitty.desktop")));
   assert(m.set(setting("defaults.browser"), std::string("chromium.desktop")));
   m.resetPage("apps");

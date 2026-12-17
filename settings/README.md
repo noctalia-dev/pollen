@@ -1,8 +1,19 @@
 # Pollen Settings
 
-A native C++23 settings prototype for Wayland. Changes live in memory until
-the window closes. Display previews, shortcuts and commands leave the
-running desktop alone.
+A native C++23 settings app for Wayland. Settings saves Umbriel edits,
+including shortcuts, in `$XDG_CONFIG_HOME/umbriel/settings.toml`
+(usually `~/.config/umbriel/settings.toml`). Other components are still
+previews and their changes last until the window closes.
+
+When Settings opens, it asks Umbriel for the active configuration over
+IPC and loads its own overrides. Entries marked **From Umbriel** are
+read-only. **Reset page** removes only changes saved in Settings.
+Without a compositor socket, Settings shows local overrides and defaults
+and can check for conflicts only among local entries.
+
+Settings sends confirmations, warnings and errors to the desktop notification
+service. If the service is unavailable, messages appear in the window.
+A failed save keeps **Retry** and **Discard** available in Settings.
 
 ## Run
 
@@ -61,19 +72,27 @@ for a toolkit-only build.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
-- In **Keyboard shortcuts**, choose **Add shortcut** or edit an existing
-  shortcut. Record the trigger and choose actions for press and release.
+- In **Keyboard shortcuts**, choose **Add shortcut** or edit one you saved
+  in Settings. The recorder warns immediately if the keys are taken in
+  the current submap and keeps your previous choice.
   **Enter manually** lets you type a modifier tap, mouse or wheel trigger
   and edit commands directly. Expand **Submaps** to choose a temporary
   set of shortcuts. Press **Ctrl+Enter** to save or **Esc** to go back.
   The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.
-- **Displays** stages a layout for 15 seconds. If you skip confirmation,
-  the previous layout returns.
+- **Displays** previews a layout inside Settings. Choose **Keep changes**
+  within 15 seconds to save it. A timeout or **Revert** leaves the file alone.
 
 Settings respects the negotiated xdg-decoration mode and does not draw its
 own minimize, maximize or close buttons when the compositor chooses
 server-side decorations.
+
+## Source layout
+
+Under `src/`, `catalog/` defines settings and pages, `model/` tracks edits,
+and `umbriel/` reads and writes overrides. The window and page builders live
+in `window/`, shared UI controls in `controls/`, and shortcut handling in
+`shortcuts/`. Refresh `generated/` with the snapshot tool below.
 
 ## Refresh the settings catalog
 

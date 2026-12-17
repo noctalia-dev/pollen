@@ -19,7 +19,11 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-If the table or shortcut already exists, edit the existing entry. See [Umbriel actions](actions.md) for more commands. For startup commands, see [general settings](configuration.md#general). For startup commands, see [general settings](configuration.md#general).
+**Keyboard shortcuts** shows bindings reported by Umbriel alongside those saved in Settings. To change a binding marked **From Umbriel**, edit the file where you defined it.
+
+If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
+
+See [Umbriel actions](actions.md) for more commands. For startup commands, see [general settings](configuration.md#general).
 
 ## `[hot_corners.<corner>]`
 

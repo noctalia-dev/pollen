@@ -1,0 +1,199 @@
+#include "catalog/catalog.h"
+#include "core/input/key_chord.h"
+#include "i18n/i18n.h"
+#include "util/string_utils.h"
+
+#include <algorithm>
+#include <cctype>
+#include <ranges>
+#include <set>
+#include <stdexcept>
+
+namespace pollen {
+  const std::vector<MockApplication>& applications() {
+    static const std::vector<MockApplication> all{
+        {"firefox.desktop", "Firefox", "brand-firefox", "settings.apps.types.web-browser"},
+        {"chromium.desktop", "Chromium", "brand-chrome", "settings.apps.types.web-browser"},
+        {"org.gnome.Epiphany.desktop", "GNOME Web", "world", "settings.apps.types.web-browser"},
+        {"thunderbird.desktop", "Thunderbird", "mail", "settings.apps.types.email-and-calendar"},
+        {"org.gnome.Evolution.desktop", "Evolution", "mail", "settings.apps.types.email-and-calendar"},
+        {"dev.noctalia.Luciole.desktop", "Luciole", "folder", "settings.apps.types.file-manager"},
+        {"org.gnome.Nautilus.desktop", "Files", "folder", "settings.apps.types.file-manager"},
+        {"thunar.desktop", "Thunar", "folder", "settings.apps.types.file-manager"},
+        {"kitty.desktop", "Kitty", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"foot.desktop", "Foot", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"Alacritty.desktop", "Alacritty", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"org.gnome.Console.desktop", "Console", "terminal-2", "settings.apps.types.terminal-emulator"},
+        {"org.gnome.TextEditor.desktop", "Text Editor", "file-text", "settings.apps.types.text-editor"},
+        {"org.kde.kate.desktop", "Kate", "file-code", "settings.apps.types.text-editor"},
+        {"code.desktop", "Visual Studio Code", "brand-vscode", "settings.apps.types.code-editor"},
+        {"org.gnome.Loupe.desktop", "Loupe", "photo", "settings.apps.types.image-viewer"},
+        {"org.kde.gwenview.desktop", "Gwenview", "photo", "settings.apps.types.image-viewer"},
+        {"org.gimp.GIMP.desktop", "GIMP", "photo-edit", "settings.apps.types.image-editor"},
+        {"org.gnome.Evince.desktop", "Document Viewer", "file-type-pdf", "settings.apps.types.pdf-reader"},
+        {"org.kde.okular.desktop", "Okular", "file-type-pdf", "settings.apps.types.document-viewer"},
+        {"vlc.desktop", "VLC", "player-play", "settings.apps.types.media-player"},
+        {"mpv.desktop", "mpv", "player-play", "settings.apps.types.media-player"},
+    };
+    return all;
+  }
+  const MockApplication& application(std::string_view id) {
+    auto it = std::ranges::find(applications(), id, &MockApplication::id);
+    if (it == applications().end()) {
+      throw std::out_of_range("Unknown application");
+    }
+    return *it;
+  }
+
+  std::string Domain::title() const { return i18n::tr("settings.navigation.categories." + id + ".title"); }
+  std::string Domain::summary() const { return i18n::tr("settings.navigation.categories." + id + ".summary"); }
+  std::string Page::title() const { return i18n::tr("settings.navigation.sections." + id + ".title"); }
+  std::string Page::summary() const { return i18n::tr("settings.navigation.sections." + id + ".summary"); }
+
+  const std::vector<Domain>& domains() {
+    static const std::vector<Domain> all{
+        {"personal", "palette"}, {"surfaces", "layout-dashboard"}, {"workflow", "app-window"},
+        {"input", "keyboard"},   {"devices", "device-desktop"},    {"system", "adjustments-horizontal"},
+    };
+    return all;
+  }
+
+  const std::vector<Page>& pages() {
+    static const std::vector<Page> all{
+        {"profile", "personal", "user-circle", {"login", "control-center"}},
+        {"appearance", "personal", "palette", {"wallpaper", "effects"}},
+        {"wallpaper", "personal", "photo", {"appearance", "panels"}},
+        {"panels", "surfaces", "layout-navbar", {"dock", "desktop"}},
+        {"dock", "surfaces", "layout-bottombar", {"panels", "desktop"}},
+        {"desktop-widgets", "surfaces", "layout-dashboard", {"panels", "wallpaper"}},
+        {"floating-panels", "surfaces", "layout-sidebar", {"panels", "appearance"}},
+        {"control-center", "surfaces", "adjustments-horizontal", {"floating-panels", "notifications"}},
+        {"desktop", "surfaces", "apps", {"panels", "shortcuts"}},
+        {"notifications", "surfaces", "bell", {"sound", "privacy"}},
+        {"login", "personal", "lock", {"power", "appearance"}},
+        {"decorations", "personal", "app-window", {"appearance", "layout"}},
+        {"plugins", "surfaces", "puzzle", {"panels", "desktop-widgets"}},
+        {"layout", "workflow", "layout-grid", {"workspaces", "decorations", "rules"}},
+        {"workspaces", "workflow", "layers-subtract", {"workspace-rules", "overview", "gestures"}},
+        {"workspace-rules", "workflow", "layout-grid", {"workspaces", "layout"}},
+        {"scratchpads", "workflow", "layers-subtract", {"rules", "shortcuts"}},
+        {"overview", "workflow", "layout-dashboard", {"workspaces", "gestures"}},
+        {"rules", "workflow", "list-details", {"layout", "privacy"}},
+        {"layers", "workflow", "layout-navbar", {"rules", "floating-panels"}},
+        {"effects", "workflow", "sparkles", {"animations", "appearance", "accessibility"}},
+        {"animations", "workflow", "sparkles", {"effects", "accessibility"}},
+        {"keyboard", "input", "keyboard", {"shortcuts", "gestures"}},
+        {"pointer", "input", "mouse", {"gestures", "layout"}},
+        {"touchpad", "input", "hand-move", {"pointer", "gestures"}},
+        {"tablet", "input", "device-tablet", {"pointer", "displays"}},
+        {"devices", "input", "adjustments-horizontal", {"keyboard", "touchpad"}},
+        {"shortcuts", "input", "command", {"navigation-keys", "gestures"}},
+        {"navigation-keys", "input", "arrow-autofit-width", {"shortcuts", "keyboard"}},
+        {"gestures", "input", "hand-move", {"shortcuts", "workspaces"}},
+        {"displays", "devices", "device-desktop", {"nightlight", "accessibility"}},
+        {"nightlight", "devices", "sun-moon", {"displays", "appearance"}},
+        {"sound", "devices", "volume", {"notifications", "connections"}},
+        {"connections", "devices", "wifi", {"sound", "privacy"}},
+        {"startup", "system", "power", {"power", "apps"}},
+        {"clipboard", "system", "clipboard", {"privacy", "shortcuts"}},
+        {"screenshots", "system", "camera", {"privacy", "shortcuts"}},
+        {"monitor", "system", "activity", {"panels", "notifications"}},
+        {"power", "system", "battery-charging", {"login", "nightlight"}},
+        {"apps", "system", "folder", {"desktop", "shortcuts"}},
+        {"privacy", "system", "shield-lock", {"rules", "notifications"}},
+        {"accessibility", "system", "accessible", {"appearance", "effects"}},
+        {"general", "system", "settings", {"keyboard", "desktop"}},
+    };
+    return all;
+  }
+
+  const Page& page(std::string_view id) {
+    auto it = std::ranges::find(pages(), id, &Page::id);
+    if (it == pages().end()) {
+      throw std::out_of_range("Unknown page");
+    }
+    return *it;
+  }
+  const Domain& domain(std::string_view id) {
+    auto it = std::ranges::find(domains(), id, &Domain::id);
+    if (it == domains().end()) {
+      throw std::out_of_range("Unknown domain");
+    }
+    return *it;
+  }
+  const Setting& setting(std::string_view id) {
+    const auto& catalog = id.starts_with("widget.") ? widgetSettings() : settings();
+    auto it = std::ranges::find(catalog, id, &Setting::id);
+    if (it == catalog.end()) {
+      throw std::out_of_range("Unknown setting");
+    }
+    return *it;
+  }
+
+  std::vector<SearchHit> search(std::string_view query, const std::vector<Binding>& bindings) {
+    const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
+    if (terms.empty()) {
+      return {};
+    }
+    struct Scored {
+      int score;
+      SearchHit hit;
+    };
+    std::vector<Scored> hits;
+    auto score = [&](std::string_view title, std::string_view description) {
+      const auto name = StringUtils::normalizeForSearch(title);
+      const auto context = StringUtils::normalizeForSearch(description);
+      int total = 0;
+      for (const auto& term : terms) {
+        if (name.contains(term)) {
+          total += 5;
+        } else if (context.contains(term)) {
+          total += 1;
+        } else {
+          return 0;
+        }
+      }
+      return total;
+    };
+    for (const auto& p : pages()) {
+      const auto n = score(p.title(), p.summary() + " " + domain(p.domain).title());
+      if (n > 0) {
+        hits.push_back({n + 1, {p.id, {}, {}}});
+      }
+    }
+    for (const auto& s : settings()) {
+      const auto& p = page(s.page);
+      const auto n = score(
+          s.title(),
+          s.description()
+              + " "
+              + s.keywords
+              + " "
+              + i18n::tr("settings.navigation.groups." + s.group)
+              + " "
+              + p.title()
+              + " "
+              + s.id
+      );
+      if (n > 0) {
+        hits.push_back({n, {s.page, s.id, {}}});
+      }
+    }
+    std::set<std::string> seenActions;
+    for (const auto& b : bindings) {
+      const auto label = bindingLabel(b);
+      const auto n = score(label, b.action + " " + b.trigger + " " + bindingGroup(b) + " keyboard shortcut");
+      if (n > 0 && seenActions.insert(b.action).second) {
+        hits.push_back({n, {"shortcuts", "", b.action}});
+      }
+    }
+    std::ranges::stable_sort(hits, std::greater{}, &Scored::score);
+    std::vector<SearchHit> result;
+    result.reserve(hits.size());
+    for (auto& h : hits) {
+      result.push_back(std::move(h.hit));
+    }
+    return result;
+  }
+
+} // namespace pollen

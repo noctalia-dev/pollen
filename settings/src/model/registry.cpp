@@ -1,0 +1,115 @@
+#include "model/registry.h"
+
+#include "catalog/catalog.h"
+#include "umbriel/values.h"
+
+#include <algorithm>
+#include <stdexcept>
+
+namespace pollen {
+  using namespace umbriel;
+
+  SettingsRegistry::SettingsRegistry() {
+    for (const auto& field : settings()) {
+      if (!field.globalOverride()) {
+        continue;
+      }
+      if (!m_entries.try_emplace(field.id, Entry{field, {.displayed = field.initial}}).second) {
+        throw std::logic_error("Duplicate registered setting: " + field.id);
+      }
+    }
+  }
+
+  const SettingsRegistry::State* SettingsRegistry::find(std::string_view id) const {
+    auto it = m_entries.find(id);
+    return it == m_entries.end() ? nullptr : &it->second.state;
+  }
+
+  bool SettingsRegistry::load(
+      std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue
+  ) {
+    auto it = m_entries.find(id);
+    if (it == m_entries.end() || it->second.state.pending()) {
+      return false;
+    }
+    auto& [field, state] = it->second;
+    auto display = inherited ? displayValue(field, *inherited) : std::optional(field.initial);
+    if (!display) {
+      return false;
+    }
+    if (overrideValue) {
+      display = displayValue(field, *overrideValue);
+      if (!display) {
+        return false;
+      }
+    }
+    state = {
+        .inherited = std::move(inherited),
+        .savedOverride = overrideValue,
+        .overrideValue = std::move(overrideValue),
+        .displayed = std::move(*display),
+    };
+    return true;
+  }
+
+  bool SettingsRegistry::set(std::string_view id, const Value& value) {
+    auto it = m_entries.find(id);
+    if (it == m_entries.end()) {
+      return false;
+    }
+    auto& [field, state] = it->second;
+    if (inherits(field, value)) {
+      return reset(id);
+    }
+    auto next = configValue(field, value);
+    if (!next) {
+      return false;
+    }
+    state.overrideValue = std::move(next);
+    state.displayed = value;
+    return true;
+  }
+
+  void SettingsRegistry::Entry::restore(const std::optional<ConfigValue>& value) {
+    state.overrideValue = value;
+    // Both layers were validated on load. A reset always follows the inherited layer.
+    const auto& effective = value ? value : state.inherited;
+    state.displayed = effective ? displayValue(field, *effective).value() : field.initial;
+  }
+
+  bool SettingsRegistry::reset(std::string_view id) {
+    auto it = m_entries.find(id);
+    if (it == m_entries.end()) {
+      return false;
+    }
+    it->second.restore({});
+    return true;
+  }
+
+  SettingsRegistry::SaveResult SettingsRegistry::save(Owner owner, const Writer& write, bool additionalEdits) {
+    Edits edits;
+    for (const auto& [id, entry] : m_entries) {
+      if (entry.field.owner == owner && entry.state.pending()) {
+        edits.emplace(id, entry.state.overrideValue);
+      }
+    }
+    if (edits.empty() && !additionalEdits) {
+      return {};
+    }
+    auto result = write(edits);
+    if (result) {
+      for (auto& [id, value] : edits) {
+        m_entries.at(id).state.savedOverride = std::move(value);
+      }
+    }
+    return result;
+  }
+
+  void SettingsRegistry::discard(Owner owner) {
+    for (auto& [id, entry] : m_entries) {
+      if (entry.field.owner == owner && entry.state.pending()) {
+        entry.restore(entry.state.savedOverride);
+      }
+    }
+  }
+} // namespace pollen

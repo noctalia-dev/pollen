@@ -1,8 +1,8 @@
+#include "controls/ui_parts.h"
 #include "core/application_identity.h"
 #include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
-#include "ui_parts.h"
 
 #include <cassert>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -79,11 +79,11 @@ namespace {
     submit(speedInput, speedInput.value());
     assert(!gapInput.invalid() && !speedInput.invalid());
     assert(!model.changed(gap) && model.get(gap) == Value{73});
-    assert(model.registry.find(sensitivity.id)->overrideValue == Scalar{0.1234});
+    assert(model.registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
     submit(gapInput, "40");
     submit(speedInput, "10");
-    assert(model.registry.find(gap.id)->overrideValue == Scalar{40});
-    assert(model.registry.find(sensitivity.id)->overrideValue == Scalar{0.1});
+    assert(model.registry.find(gap.id)->overrideValue == ConfigValue{40});
+    assert(model.registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1});
   }
 
   void checkboxes() {

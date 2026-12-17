@@ -12,6 +12,7 @@
       "compatible": "Compatible installed applications",
       "current": "Current default",
       "hint": "Defaults are based on the kind of link or file you open. The chooser only shows sample installed applications that support that type.",
+      "preview-default": "{name} is the selected default in this preview.",
       "set-default": "Set as default",
       "title": "DEFAULT APPS",
       "types": {
@@ -54,7 +55,8 @@
       "clear-action": "Remove action",
       "command": "Command",
       "command-hint": "Application or command",
-      "conflict": "This shortcut already runs “{name}”.",
+      "conflict": "{keys} is already assigned. Try different keys.",
+      "conflict-inherited": "Umbriel already uses {keys}. Try different keys.",
       "context": "Active submap",
       "context-hint": "This shortcut works only in the selected submap.",
       "cooldown": "Cooldown",
@@ -64,12 +66,15 @@
       "default": "Default",
       "edit": "Edit shortcut",
       "empty": "No shortcuts match.",
+      "empty-saved": "No shortcuts to show",
+      "scope": "Add a shortcut to save it in Settings.",
       "empty-hint": "Try another search or add a shortcut.",
       "filter": "Filter by action or key",
       "inhibited": "Allow when shortcuts are inhibited",
       "inhibited-hint": "Keep this shortcut available in games and remote desktops.",
       "invalid-action": "Choose an action and fill in its required options.",
       "invalid-cooldown": "Cooldown must be between 0 and 3600000 ms.",
+      "invalid-release": "Choose a keyboard key or mouse button and an action that can run on release.",
       "invalid-submap": "Submap names cannot contain ] or use the reserved names reset or disable.",
       "invalid-trigger": "Record a shortcut or enter a valid key combination.",
       "keep-submap": "Stay in current submap",
@@ -96,7 +101,7 @@
       "reserved": "Reserved shortcuts may need to be entered manually on this compositor.",
       "save": "Save shortcut",
       "save-hint": "Save shortcut (Ctrl+Enter)",
-      "saved": "Shortcut saved in this preview.",
+      "saved": "Shortcut saved.",
       "search-actions": "Search actions by name or description",
       "shortcut": "Keys & Actions",
       "submap": "Submap {context}",
@@ -117,6 +122,7 @@
       "workspace-number": "Workspace"
     },
     "collections": {
+      "read-only": "From Umbriel · Read-only. Edit this entry in your Umbriel configuration.",
       "add": "Add {name}",
       "device": "Device",
       "empty": "No entries yet",
@@ -205,11 +211,11 @@
       "discarded": "Display draft discarded.",
       "editing": "Editing {name}  ·  Select a screen above.",
       "external": "External monitor",
-      "instructions": "Changes are staged. Preview displays, then keep or revert within 15 seconds. No real output is changed.",
+      "instructions": "Preview the layout here. Choose Keep changes within 15 seconds to save it to settings.toml.",
       "keep": "Keep changes",
       "keep-one": "Keep at least one display enabled.",
       "keep-question": "Keep these display changes?",
-      "kept": "Display preview kept for this session.",
+      "kept": "Display settings saved.",
       "monitor": "Monitor",
       "preview": "Preview",
       "ready": "Display changes ready to preview",
@@ -1176,7 +1182,8 @@
             "label": "Animate"
           },
           "style": {
-            "label": "Style"
+            "label": "Style",
+            "description": "Reveal requires an animation effect preset with a shader."
           }
         }
       },
@@ -2410,7 +2417,7 @@
       },
       "effects": {
         "border": {
-          "description": "Choose a decorative border preset.",
+          "description": "Enter a border preset name or “off”.",
           "label": "Border effect"
         },
         "border-unfocused": {
@@ -2418,7 +2425,7 @@
           "label": "Effects on unfocused windows"
         },
         "cursor": {
-          "description": "Choose an optional cursor shader preset.",
+          "description": "Enter a cursor preset name or “off”.",
           "label": "Pointer effect"
         },
         "in-capture": {
@@ -2471,7 +2478,7 @@
           "label": "Attach dialogs"
         },
         "autostart": {
-          "description": "Start these apps in order. Commands are only listed in this preview.",
+          "description": "Run these commands in order when Umbriel starts.",
           "label": "Startup commands"
         },
         "focus-on-activate": {
@@ -3883,7 +3890,7 @@
           "label": "Scale floating windows"
         },
         "spawn-when-empty": {
-          "description": "Command to start when showing an empty scratchpad. Never run in this preview.",
+          "description": "Command to run when showing an empty scratchpad.",
           "label": "Open when empty"
         },
         "sticky": {
@@ -5744,17 +5751,23 @@
       "title": "BAR WIDGET"
     },
     "window": {
+      "from-umbriel": "From Umbriel",
+      "offline": "Umbriel is unavailable. Only entries saved in Settings are shown. Other entries can’t be checked for conflicts.",
       "back": "Go back (Alt+Left)",
       "choose-app": "Choose app",
       "clear-search": "Clear search",
       "dark-mode": "Use dark mode",
+      "discard": "Discard",
       "forward": "Go forward (Alt+Right)",
       "light-mode": "Use light mode",
+      "load-failed": "Couldn’t load settings. Check Umbriel and settings.toml, then try again.",
       "maximize": "Maximize / restore",
       "minimize": "Minimize",
       "related": "Related settings",
       "reset-done": "Page reset.",
       "reset-page": "Reset page",
+      "retry": "Retry",
+      "save-failed": "Couldn’t save Umbriel settings. Discard reloads the file and removes unsaved changes.",
       "search": "Search",
       "search-placeholder": "Search settings",
       "title": "Settings"
