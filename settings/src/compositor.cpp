@@ -9,7 +9,6 @@ namespace pollen {
     using namespace fields;
     constexpr auto compositor = Owner::Compositor;
     const StringList inherit{"Inherit", "Yes", "No"};
-    const StringList outputs{"Automatic", "DP-1", "eDP-1"};
     const StringList layouts{"Inherit", "Stacking", "Scrolling", "Dwindle", "Master"};
 
     void inputSettings(std::vector<Setting>& out) {
@@ -84,7 +83,7 @@ namespace pollen {
         stacking.select(edge, {edge.contains('_') ? "Snap to quarter" : "Snap to half", "Maximize", "Do nothing"});
       }
       Section layout{out, compositor, "layout", "window-behavior", "layout."};
-      layout.items("new_exits_fullscreen", {}, {"Tiled", "Floating", "Pinned"});
+      layout.checks("new_exits_fullscreen", {}, {"Tiled", "Floating", "Pinned"});
       layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {});
       Section decor{out, compositor, "decorations", "title-bar", "appearance.title_bar."};
       decor.items("buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
@@ -92,9 +91,9 @@ namespace pollen {
       output.optional("layout.scrolling.default_extent_fraction", 10, 400);
       Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[]."};
       workspace.text("name");
-      workspace.select("output", outputs);
+      workspace.select("output", outputChoices);
       workspace.optional("index", 1, 64);
-      workspace.select("home_output", outputs);
+      workspace.select("home_output", outputChoices);
       workspace.select("persistent", inherit);
       workspace.optional("order", -100000, 100000);
       Section pad{out, compositor, "scratchpads", "scratchpad", "scratchpad[]."};
@@ -132,7 +131,7 @@ namespace pollen {
       }
       Section rule{out, compositor, "rules", "open-on", "window_rule[]."};
       rule.text("default_workspace");
-      rule.select("default_output", outputs);
+      rule.select("default_output", outputChoices);
       rule.text("default_scratchpad");
       rule.group = "opening-behavior";
       rule.select("default_floating", inherit);

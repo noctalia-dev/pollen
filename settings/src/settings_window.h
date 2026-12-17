@@ -79,8 +79,9 @@ namespace pollen {
     void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
     void addPageCard(Flex& parent, const Page& page);
     void addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group);
-    std::unique_ptr<Node> settingRow(const Setting& s);
-    std::unique_ptr<Node> control(const Setting& s);
+    void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
+    std::unique_ptr<Node> settingRow(const Setting& s, const Setting* upper = nullptr);
+    std::unique_ptr<Node> control(const Setting& s, const Setting* upper);
     void updatePreview();
     void addDisplayMap(Flex& content);
     void addSurfaceManagement(Flex& content, bool dock);
@@ -177,9 +178,9 @@ namespace pollen {
     bool m_restoreFocus = false;
     Label* m_sidebarName = nullptr;
     Label* m_profileName = nullptr;
-    Box* m_sidebarAvatar = nullptr;
-    Box* m_profileAvatar = nullptr;
-    Box* m_initialsAvatar = nullptr;
+    Node* m_sidebarAvatar = nullptr;
+    Node* m_profileAvatar = nullptr;
+    Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
     int m_seconds = 0;
     Timer m_displayTimer;

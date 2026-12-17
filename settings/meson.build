@@ -25,10 +25,13 @@ _settings_model = static_library('settings-model',
   cpp_args: pollen_cpp_args,
 )
 
+_settings_controls = files('src/slider_control.cpp', 'src/font_control.cpp')
+
 executable('pollen-settings',
   'src/main.cpp', 'src/profile.cpp', 'src/settings_window.cpp',
   'src/settings_window_pages.cpp', 'src/settings_window_controls.cpp',
   'src/settings_window_picker.cpp', 'src/settings_window_widgets.cpp', 'src/settings_window_bindings.cpp',
+  _settings_controls,
   'src/preview.cpp', 'src/banner.cpp', 'src/decoration.cpp', 'src/shortcut_inhibit.cpp',
   settings_protocol_headers, _settings_protocol_sources,
   link_with: _settings_model,
@@ -65,6 +68,17 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
+  test('settings-controls',
+    executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
+      include_directories: include_directories('src'),
+      link_with: _settings_model,
+      dependencies: toolkit_dep,
+      cpp_args: pollen_cpp_args,
+      override_options: ['b_ndebug=false'],
+      build_by_default: false,
+    ),
+    env: toolkit_env + _settings_env,
+  )
   test('settings-model',
     executable('settings-model-test', 'tests/model_test.cpp',
       include_directories: include_directories('src'),

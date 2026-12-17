@@ -57,6 +57,16 @@ namespace pollen {
     return PathKind::None;
   }
 
+  namespace {
+    Setting fontFamily(std::string id, std::string page, std::string group, Owner owner, std::string initial) {
+      return {std::move(id), std::move(page), std::move(group), owner, Control::FontFamily, std::move(initial)};
+    }
+
+    Setting fontWeight(std::string id, std::string page, std::string group, Owner owner, Value initial) {
+      return {std::move(id), std::move(page), std::move(group), owner, Control::FontWeight, std::move(initial)};
+    }
+  } // namespace
+
   const std::vector<Setting>& settings() {
     static const auto all = [] {
       StringList palettes{"Pollen"};
@@ -64,17 +74,14 @@ namespace pollen {
         palettes.emplace_back(scheme.name);
       }
       std::vector<Setting> result{
-          choice("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"}),
-          choice(
+          segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"}),
+          segmented(
               "theme.source", "appearance", "color-style", O::Shell,
               {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
           ),
           choice("theme.builtin", "appearance", "color-style", O::Shell, std::move(palettes)),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%"),
-          choice(
-              "shell.font_family", "appearance", "typography", O::Shell,
-              {"Inter", "System default", "Noto Sans", "Sans Serif"}
-          ),
+          fontFamily("shell.font_family", "appearance", "typography", O::Shell, "Inter"),
           range("accessibility.font_scale", "appearance", "typography", O::Shell, 100, 75, 175, 5, "%"),
           choice(
               "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
@@ -89,13 +96,13 @@ namespace pollen {
               "wallpaper.default.path", "wallpaper", "background", O::Shell,
               {"Amber dunes", "Verdant hills", "Blue hour", "Solid color"}
           ),
-          choice(
+          segmented(
               "wallpaper.fill_mode", "wallpaper", "background", O::Shell,
               {"Crop", "Fit", "Center", "Stretch", "Repeat", "Span"}
           ),
           toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false),
           stepper("wallpaper.automation.interval_seconds", "wallpaper", "slideshow", O::Shell, 1800, 1, 86400, 1, "s"),
-          choice("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"}),
+          segmented("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"}),
           range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 0, 3000, 100, " ms"),
 
 #include "surface_settings.inc"
@@ -104,7 +111,7 @@ namespace pollen {
               "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,
               "edit widgets widget editor"
           ),
-          choice("shell.launcher.layout", "desktop", "launcher", O::Shell, {"Full", "Simple"}),
+          segmented("shell.launcher.layout", "desktop", "launcher", O::Shell, {"Full", "Simple"}),
           choice(
               "shell.launcher.default_view", "desktop", "launcher", O::Shell, {"Recent", "Pinned", "All", "Categories"}
           ),
@@ -114,7 +121,7 @@ namespace pollen {
               {"Carousel", "Compact", "Grid", "Icons"}
           ),
           toggle("shell.window_switcher.mru", "desktop", "window-switcher", O::Shell, false),
-          choice(
+          segmented(
               "shell.panel.transparency_mode", "floating-panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
           ),
 
@@ -185,8 +192,8 @@ namespace pollen {
               {"English (US)", "German", "French", "English (UK)"}
           ),
           toggle("input.keyboard.numlock_toggle", "keyboard", "layout", O::Compositor, false),
-          range("input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms"),
-          range("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s"),
+          stepper("input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms"),
+          stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s"),
           entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
 
           range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%"),
@@ -198,7 +205,10 @@ namespace pollen {
           toggle("input.touchpad.disable_while_typing", "touchpad", "touchpad", O::Compositor, true),
           choice("input.focus.follows_mouse", "pointer", "focus", O::Compositor, {"Off", "Sloppy", "Always"}),
           toggle("input.focus.hover_raises", "pointer", "focus", O::Compositor, true),
-          range("input.focus.hover_raise_delay_ms", "pointer", "focus", O::Compositor, 0, 0, 1500, 50, " ms"),
+          stepper("input.focus.hover_raise_delay_ms", "pointer", "focus", O::Compositor, 0, 0, 1500, 50, " ms"),
+          choice("input.tablet.map_to_output", "tablet", "tablet", O::Compositor, outputChoices),
+          choice("input.touch.map_to_output", "tablet", "touch", O::Compositor, outputChoices),
+          choice("general.xwayland_primary_output", "startup", "compatibility", O::Compositor, outputChoices),
 
           list("keybinds.cancel", "navigation-keys", "panel-navigation", O::Shell, {"Escape"}),
           list("keybinds.category_next", "navigation-keys", "panel-navigation", O::Shell, {"Ctrl+Tab"}),
@@ -263,9 +273,9 @@ namespace pollen {
 
           choice("power.profile", "power", "power-profile", O::Service, {"Balanced", "Power saver", "Performance"}),
           toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false),
-          range("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min"),
+          stepper("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min"),
           toggle("idle.behavior.screen-off.enabled", "power", "when-idle", O::Shell, false),
-          range("idle.behavior.screen-off.timeout", "power", "when-idle", O::Shell, 11, 1, 60, 1, " min"),
+          stepper("idle.behavior.screen-off.timeout", "power", "when-idle", O::Shell, 11, 1, 60, 1, " min"),
           toggle("lockscreen.lock_before_suspend", "power", "suspend", O::Shell, true),
 
           appDefault(
@@ -304,7 +314,7 @@ namespace pollen {
           toggle("files.always_show_full_path", "apps", "files-folders", O::Files, false),
 
           toggle("shell.clipboard_enabled", "clipboard", "clipboard", O::Shell, true),
-          range("shell.clipboard_history_max_entries", "clipboard", "clipboard", O::Shell, 100, 10, 500, 10, " items"),
+          stepper("shell.clipboard_history_max_entries", "clipboard", "clipboard", O::Shell, 100, 10, 10000, 10),
           toggle("shell.clipboard_keep_from_closed_apps", "clipboard", "clipboard", O::Shell, true),
           toggle("shell.telemetry_enabled", "privacy", "desktop-privacy", O::Shell, false),
           toggle("shell.offline_mode", "privacy", "desktop-privacy", O::Shell, false),
@@ -317,9 +327,9 @@ namespace pollen {
           toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false),
 
           choice("shell.lang", "general", "language-region", O::Shell, {"", "en"}),
-          choice("shell.time_format", "general", "date-time", O::Shell, {"24-hour", "12-hour"}),
+          entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}"),
           toggle("control_center.calendar.show_week_numbers", "general", "date-time", O::Shell, false),
-          choice("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"}),
+          segmented("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"}),
 #include "compositor_settings.inc"
 #include "shell_settings.inc"
       };
@@ -340,14 +350,14 @@ namespace pollen {
         toggle("widget.common.show_glyph", "widget", "content", O::Shell, true),
         range("widget.common.scale", "widget", "size-text", O::Shell, 100, 20, 250, 5, "%"),
         range("widget.common.font_scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
-        entry("widget.common.font_family", "widget", "size-text", O::Shell, ""),
-        entry("widget.common.font_weight", "widget", "size-text", O::Shell, ""),
-        entry("widget.common.color", "widget", "colors", O::Shell, ""),
-        entry("widget.common.icon_color", "widget", "colors", O::Shell, ""),
+        fontFamily("widget.common.font_family", "widget", "size-text", O::Shell, ""),
+        fontWeight("widget.common.font_weight", "widget", "size-text", O::Shell, ""),
+        colorPicker("widget.common.color", "widget", "colors", O::Shell, ""),
+        colorPicker("widget.common.icon_color", "widget", "colors", O::Shell, ""),
         toggle("widget.common.capsule", "widget", "capsule", O::Shell, false),
-        entry("widget.common.capsule_fill", "widget", "capsule", O::Shell, ""),
-        entry("widget.common.capsule_border", "widget", "capsule", O::Shell, ""),
-        entry("widget.common.capsule_foreground", "widget", "capsule", O::Shell, ""),
+        colorPicker("widget.common.capsule_fill", "widget", "capsule", O::Shell, ""),
+        colorPicker("widget.common.capsule_border", "widget", "capsule", O::Shell, ""),
+        colorPicker("widget.common.capsule_foreground", "widget", "capsule", O::Shell, ""),
         range("widget.common.capsule_padding", "widget", "capsule", O::Shell, 6, 0, 48, 1, " px"),
         range("widget.common.capsule_opacity", "widget", "capsule", O::Shell, 100, 0, 100, 1, "%"),
         choice("widget.common.scroll_repeat", "widget", "behavior", O::Shell, {"Auto", "Gesture", "Steps"}),

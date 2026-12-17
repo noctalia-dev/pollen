@@ -4,7 +4,7 @@ import { field, human } from './fields.js';
 const bar = {
   Behavior:
     'enabled position auto_hide_mode auto_hide_delay_ms show_on_workspace_switch reserve_space auto_hide_reserve_space layer dead_zone.click_through',
-  'Layout & spacing': 'thickness scale margin_ends margin_edge margin_opposite_edge padding widget_spacing',
+  'Layout & Spacing': 'thickness scale margin_ends margin_edge margin_opposite_edge padding widget_spacing',
   Shape:
     'radius radius_top_left radius_top_right radius_bottom_left radius_bottom_right concave_edge_corners border border_width',
   Effects: 'background_opacity compositor_blur shadow contact_shadow panel_overlap',
@@ -16,7 +16,7 @@ const bar = {
 const dock = {
   Behavior:
     'enabled active_monitor_only auto_hide_mode auto_hide_reveal_delay_ms reserve_space layer show_running show_dots show_instance_count',
-  'Layout & spacing':
+  'Layout & Spacing':
     'position icon_size main_axis_padding cross_axis_padding item_spacing margin_ends margin_edge',
   Launcher: 'launcher_position launcher_icon launcher_custom_image launcher_custom_image_colorize',
   Shape:
@@ -83,7 +83,6 @@ const numeric = {
   border_width: [0, 200, 5, ' × 0.1 px', 10],
   background_opacity: [0, 100, 1, '%', 100],
   panel_overlap: [-2, 3, 1, 'px', 1],
-  font_weight: [100, 900, 100, '', 1],
   font_scale: [20, 250, 1, '%', 100],
   capsule_thickness: [10, 100, 1, '%', 100],
   capsule_radius: [0, 80, 1, ' px', 1],
@@ -106,11 +105,12 @@ const choices = {
   position: ['Top', 'Bottom', 'Left', 'Right'],
   layer: ['Top', 'Overlay', 'Auto'],
   launcher_position: ['None', 'Start', 'End'],
-  auto_hide_mode: ['Never', 'When pointer leaves', 'When workspace has windows'],
+  auto_hide_mode: ['Off', 'On', 'Smart'],
 };
 
 const descriptions = {
-  auto_hide_mode: 'Never hide, hide when the pointer leaves, or hide while the active workspace has windows.',
+  font_family: 'Choose Inherit to use the interface font for widgets on this bar.',
+  auto_hide_mode: 'On hides when the pointer leaves. Smart hides while the active workspace has windows.',
   start: 'Widgets on the leading side of the bar.',
   center: 'Widgets centered on the bar.',
   end: 'Widgets on the trailing side of the bar.',
@@ -131,11 +131,13 @@ function control(section, key, value) {
   const isBar = section === 'bar';
   if (choices[key]) {
     const options = !isBar && key === 'layer' ? ['Top', 'Overlay'] : choices[key];
-    return ['choice', options, key === 'auto_hide_mode' ? 0 : options.indexOf(human(value))];
+    return ['segmented', options, key === 'auto_hide_mode' ? 0 : options.indexOf(human(value))];
   }
+  if (key === 'font_family') return ['fontFamily', value];
+  if (key === 'font_weight') return ['fontWeight', value];
   if (typeof value === 'boolean') return ['toggle', value];
   if (isBar && key === 'margin_ends') return ['length', value];
-  if (isBar && key === 'capsule_radius') return ['optionalStepper', 0, 80];
+  if (isBar && key === 'capsule_radius') return ['optionalStepper', 0, 80, 'px'];
   if (numeric[key]) {
     const [min, max, step, unit, scale] = numeric[key];
     const edge = isBar && ['margin_edge', 'margin_opposite_edge'].includes(key);

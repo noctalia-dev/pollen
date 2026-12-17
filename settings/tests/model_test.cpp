@@ -32,7 +32,7 @@ int main() {
   for (const auto& s : settings()) {
     assert(ids.insert(s.id).second);
     assert(!page(s.page).title().empty());
-    if (s.control == Control::Choice || s.control == Control::Application) {
+    if (s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application) {
       assert(!s.choices.empty());
     }
     if (s.control == Control::Application) {
@@ -117,6 +117,7 @@ int main() {
   m.resetPage("rules");
   assert(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
   assert(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
+  assert(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
   assert(m.set(setting("plugins.enabled"), StringList{"Timer", "Notes"}));
   m.resetPage("plugins");
   assert(m.set(setting("output.focus_at_startup"), true));
@@ -184,6 +185,35 @@ int main() {
   assert(m.set(setting("defaults.browser"), std::string("chromium.desktop")));
   m.resetPage("apps");
   assert(m.changedCount() == 0);
+  assert(setting("audio.sound_theme").choices.front() == "freedesktop");
+  assert(setting("audio.spectrum_frame_rate").control == Control::Choice);
+  assert(!m.set(setting("audio.spectrum_frame_rate"), std::string("61")));
+  assert(setting("bar.font_family").control == Control::FontFamily);
+  assert(setting("bar.font_weight").control == Control::FontWeight);
+  assert(setting("widget.common.color").control == Control::Color);
+  assert(setting("widget.volume.device").control == Control::Segmented);
+  assert(setting("widget.sysmon.stat").control == Control::Choice);
+  assert(setting("bar.position").control == Control::Segmented);
+  assert(setting("bar.auto_hide_mode").control == Control::Segmented);
+  assert(setting("dock.auto_hide_mode").control == Control::Segmented);
+  assert(setting("wallpaper.transition").control == Control::MultiSelect);
+  assert(setting("lockscreen.transition").control == Control::MultiSelect);
+  assert(setting("control_center.hidden_tabs").control == Control::MultiSelect);
+  assert(setting("control_center.shortcuts").control == Control::List);
+  for (const auto* id :
+       {"input.tablet.map_to_output", "input.touch.map_to_output", "general.xwayland_primary_output"}) {
+    assert(setting(id).control == Control::Choice);
+    assert(setting(id).choices == setting("workspace[].output").choices);
+  }
+  assert(setting("theme.mode").control == Control::Segmented);
+  assert(!m.set(setting("theme.mode"), std::string("Bogus")));
+  assert(setting("shell.clipboard_history_max_entries").control == Control::Stepper);
+  assert(setting("input.cursor.hide_timeout_ms").control == Control::Stepper);
+  assert(setting("layout.struts.left").control == Control::Stepper);
+  assert(setting("animation.windows_drag.settle_after_pause_s").unit == "ms");
+  const auto& glyphSize = setting("appearance.title_bar.button_glyph_size");
+  assert(glyphSize.control == Control::OptionalStepper && !std::get<std::optional<int>>(m.get(glyphSize)));
+  assert(!m.set(glyphSize, std::optional<int>(0)));
   assert(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
   assert(setting("bar.margin_ends").control == Control::Length);
   assert(setting("dock.auto_hide_reveal_delay_ms").control == Control::Stepper);

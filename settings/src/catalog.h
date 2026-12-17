@@ -12,7 +12,22 @@
 
 namespace pollen {
 
-  enum class Control { Toggle, Choice, Range, Stepper, Length, OptionalStepper, Color, Text, Application, List };
+  enum class Control {
+    Toggle,
+    Choice,
+    Segmented,
+    FontFamily,
+    FontWeight,
+    Range,
+    Stepper,
+    Length,
+    OptionalStepper,
+    Color,
+    Text,
+    Application,
+    MultiSelect,
+    List
+  };
   enum class PathKind { None, Image, Directory, Palette };
   enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
   using StringList = std::vector<std::string>;
@@ -69,6 +84,7 @@ namespace pollen {
   const std::vector<Page>& pages();
   const std::vector<Setting>& settings();
   void addCompositorSettings(std::vector<Setting>& out);
+  const std::map<std::string, std::string>& soundThemes();
   void addDesktopSettings(std::vector<Setting>& out);
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();

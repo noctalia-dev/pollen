@@ -2,9 +2,9 @@
 
 ## Information architecture
 
-Settings opens on **Look & feel**. The five other categories are
-**Desktop & panels**, **Windows & spaces**, **Input & shortcuts**,
-**Displays & sound** and **System & apps**. Each category groups pages
+Settings opens on **Look & Feel**. The five other categories are
+**Desktop & Panels**, **Windows & Spaces**, **Input & Shortcuts**,
+**Displays & Sound** and **System & Apps**. Each category groups pages
 by task and has a header illustrated with the current palette.
 Breadcrumbs link pages to their category. History starts at the initial
 destination, including when a page is selected on the command line.
@@ -24,7 +24,7 @@ A bar's per-monitor overrides inherit unchanged fields from the base bar.
 Its section tabs stay below the monitor selector across all sections.
 You can move a bar widget between sections in one operation.
 
-**Desktop widgets** and **Lock & login screens** each have an **Edit
+**Desktop widgets** and **Lock & Login Screens** each have an **Edit
 widgets** button. The lock screen button appears when both the lock
 screen and its widgets are enabled. Both buttons explain that the
 external editor is unavailable in the prototype. The sign-in screen

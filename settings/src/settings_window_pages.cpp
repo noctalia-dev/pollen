@@ -125,14 +125,16 @@ namespace pollen {
 
   std::unique_ptr<Box> SettingsWindow::avatar(float size, std::string_view portrait) {
     const auto radius = enabled(m_model, "shell.circular_avatar") ? size / 2 : size * .2F;
-    auto frame = box(ColorRole::PrimaryContainer, size, size, radius);
-    frame->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
+    auto frame = ui::box({
+        .fill = colorSpecFromRole(ColorRole::PrimaryContainer),
+        .border = colorSpecFromRole(ColorRole::Primary),
+        .radius = radius,
+        .width = size,
+        .height = size,
+    });
     const auto path = selected(m_model, "shell.avatar_path");
     if (portrait == "Photo" && !path.empty() && path != m_failedPhoto) {
-      auto image = std::make_unique<Image>();
-      image->setSize(size, size);
-      image->setRadius(radius);
-      image->setFit(ImageFit::Cover);
+      auto image = ui::image({.fit = ImageFit::Cover, .radius = radius, .width = size, .height = size});
       auto* ptr = image.get();
       image->setAsyncReadyCallback([this, ptr] {
         if (ptr->loadState() == ImageLoadState::Failed) {
@@ -188,7 +190,7 @@ namespace pollen {
     auto tile = box(ColorRole::SurfaceContainerLow, width, 76);
     const float top = sidebar.height() - tile->height();
     place(sidebar, dividerLine(width), 0, top - 1);
-    auto slot = ui::box({.width = 38, .height = 38});
+    auto slot = ui::node({.width = 38, .height = 38});
     slot->addChild(avatar(38, selected(m_model, "profile.portrait")));
     m_sidebarAvatar = place(*tile, std::move(slot), 20, 19);
     auto name = text(displayName(m_model), 14, ColorRole::OnSurface, FontWeight::SemiBold);
@@ -210,7 +212,7 @@ namespace pollen {
       if (!slot) {
         continue;
       }
-      while (slot->children().size() > 1) {
+      while (!slot->children().empty()) {
         slot->removeChild(slot->children().back().get());
       }
       slot->addChild(
@@ -223,7 +225,7 @@ namespace pollen {
   void SettingsWindow::addProfile(Flex& content) {
     auto panel = card(19, 15);
     auto identity = row(18);
-    auto slot = ui::box({.width = 74, .height = 74});
+    auto slot = ui::node({.width = 74, .height = 74});
     m_profileAvatar = slot.get();
     slot->addChild(avatar(74, selected(m_model, "profile.portrait")));
     identity->addChild(std::move(slot));
@@ -251,7 +253,7 @@ namespace pollen {
     for (const auto& item : portrait.choices) {
       const bool active = item == selected(m_model, portrait.id);
       auto tile = box(ColorRole::Surface, 83, 91, 9);
-      auto portraitSlot = ui::box({.width = 46, .height = 46});
+      auto portraitSlot = ui::node({.width = 46, .height = 46});
       if (item == "Initials") {
         m_initialsAvatar = portraitSlot.get();
       }
@@ -526,6 +528,12 @@ namespace pollen {
           continue;
         }
       }
+      if (p.id == "workspaces"
+          && field.id.starts_with("output.")
+          && m_highlight != field.id
+          && !controlEnabled(field)) {
+        continue;
+      }
       if (!sections.contains(field.group)) {
         groups.push_back(field.group);
       }
@@ -570,16 +578,8 @@ namespace pollen {
       heading->inputArea()->setTabFocusKey("section-" + group);
       section->addChild(std::move(heading));
       if (expanded) {
-        for (const auto* field : sections.at(group)) {
-          if (p.id == "workspaces"
-              && field->id.starts_with("output.")
-              && m_highlight != field->id
-              && !controlEnabled(*field)) {
-            continue;
-          }
-          section->addChild(dividerLine(1));
-          section->addChild(settingRow(*field));
-        }
+        section->addChild(dividerLine(1));
+        addSettingRows(*section, sections.at(group));
       }
       stack->addChild(std::move(section));
     }

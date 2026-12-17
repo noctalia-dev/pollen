@@ -1,44 +1,26 @@
-#include "core/input/key_chord.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
+#include "render/text/system_font.h"
 #include "settings_window.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
-#include "ui/controls/slider.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
 #include "ui_parts.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
-#include <cmath>
-#include <format>
 #include <ranges>
 
 namespace pollen {
   using namespace parts;
-  namespace {
-    std::string valueLabel(const Setting& s, int n) {
-      if (s.unit == " × 0.1 px") {
-        return std::format("{:.1f} px", n / 10.0);
-      }
-      if (s.unit == " × 0.01 px") {
-        return std::format("{:.2f} px", n / 100.0);
-      }
-      if (s.unit == " × 0.01") {
-        return std::format("{:.2f}", n / 100.0);
-      }
-      return std::to_string(n) + s.unit;
-    }
-  } // namespace
+  using parts::text;
+
   void
   SettingsWindow::addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group) {
     std::vector<const Setting*> visible;
     for (const auto* s : definitions) {
-      if ((s->page == "panels" || s->page == "dock" || (s->page == "workspaces" && s->id.starts_with("output.")))
-          && s->id != m_highlight
-          && !controlEnabled(*s)) {
+      if ((s->page == "panels" || s->page == "dock") && s->id != m_highlight && !controlEnabled(*s)) {
         continue;
       }
       visible.push_back(s);
@@ -53,24 +35,37 @@ namespace pollen {
       );
     }
     auto rows = card(5, 0);
-    for (const auto* s : visible) {
-      rows->addChild(settingRow(*s));
-      if (s != visible.back()) {
-        rows->addChild(dividerLine(1));
-      }
-    }
+    addSettingRows(*rows, visible);
     section->addChild(std::move(rows));
     content.addChild(std::move(section));
   }
-  std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s) {
-    if (s.control == Control::List) {
+
+  void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
+    if (fields.size() == 2
+        && fields.front()->id.ends_with("_activity_threshold")
+        && fields.back()->id.ends_with("_critical_threshold")) {
+      rows.addChild(settingRow(*fields.front(), fields.back()));
+      return;
+    }
+    for (const auto* field : fields) {
+      if (field != fields.front()) {
+        rows.addChild(dividerLine(1));
+      }
+      rows.addChild(settingRow(*field));
+    }
+  }
+
+  std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s, const Setting* upper) {
+    if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(10);
       block->setPadding(12);
       block->addChild(copyBlock(s.title(), s.description(), 14));
-      if (controlEnabled(s)) {
+      if (!controlEnabled(s)) {
+        block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
+      } else if (s.control == Control::List) {
         addListEditor(*block, s);
       } else {
-        block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
+        block->addChild(control(s, nullptr));
       }
       if (m_highlight == s.id) {
         m_highlightNode = block.get();
@@ -80,7 +75,9 @@ namespace pollen {
     auto line = m_contentWidth < 650 ? column(10) : row(16);
     line->setPadding(12, 12);
     line->setMinHeight(64);
-    auto copy = copyBlock(s.title(), s.description(), 14);
+    auto copy = upper
+        ? copyBlock(i18n::tr("settings.controls.thresholds"), i18n::tr("settings.controls.thresholds-hint"), 14)
+        : copyBlock(s.title(), s.description(), 14);
     if (m_contentWidth < 650) {
       copy->setFlexGrow(0);
     }
@@ -104,7 +101,7 @@ namespace pollen {
       copy->addChild(std::move(status));
     }
     line->addChild(std::move(copy));
-    if (m_highlight == s.id) {
+    if (m_highlight == s.id || (upper && m_highlight == upper->id)) {
       line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
       line->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
       line->setRadius(9);
@@ -128,10 +125,10 @@ namespace pollen {
             ButtonVariant::Outline
         ));
       }
-      controls->addChild(control(s));
+      controls->addChild(control(s, upper));
       line->addChild(std::move(controls));
     } else {
-      line->addChild(control(s));
+      line->addChild(control(s, upper));
     }
     return line;
   }
@@ -152,6 +149,20 @@ namespace pollen {
     if (s.id == "backdrop.blur_intensity" || s.id == "backdrop.tint_intensity") {
       return enabled(m_model, "backdrop.enabled");
     }
+    if (s.id == "audio.sound_theme"
+        || s.id == "audio.sound_volume"
+        || (s.id.starts_with("audio.enable_") && s.id.ends_with("_sounds") && s.id != "audio.enable_sounds")) {
+      return enabled(m_model, "audio.enable_sounds");
+    }
+    if (s.id.starts_with("system.monitor.") && s.id != "system.monitor.enabled") {
+      return enabled(m_model, "system.monitor.enabled");
+    }
+    if (s.id.starts_with("widget.common.capsule_")) {
+      return enabled(m_model, "widget.common.capsule");
+    }
+    if (s.id == "shell.session.grid_columns") {
+      return enabled(m_model, "shell.session.grid");
+    }
     if (s.id == "shell.clipboard_auto_paste") {
       return enabled(m_model, "shell.clipboard_enabled");
     }
@@ -162,13 +173,13 @@ namespace pollen {
       return false;
     }
     if (s.id == "bar.auto_hide_delay_ms") {
-      return selected(m_model, "bar.auto_hide_mode") == "When pointer leaves";
+      return selected(m_model, "bar.auto_hide_mode") == "On";
     }
     if (s.id == "bar.show_on_workspace_switch" || s.id == "bar.auto_hide_reserve_space") {
-      return selected(m_model, "bar.auto_hide_mode") != "Never";
+      return selected(m_model, "bar.auto_hide_mode") != "Off";
     }
     if (s.id == "dock.auto_hide_reveal_delay_ms") {
-      return selected(m_model, "dock.auto_hide_mode") != "Never";
+      return selected(m_model, "dock.auto_hide_mode") != "Off";
     }
     if (s.id.starts_with("bar.capsule_")) {
       return enabled(m_model, "bar.capsule");
@@ -221,13 +232,15 @@ namespace pollen {
     return true;
   }
 
-  std::unique_ptr<Node> SettingsWindow::control(const Setting& s) {
+  std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
     const Value& value = m_model.get(s);
     const bool active = controlEnabled(s);
     const auto width = std::clamp(m_contentWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
       return column(0);
+    case Control::MultiSelect:
+      return checkChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
     case Control::Toggle: {
       auto t = std::make_unique<Toggle>();
       t->setCheckedImmediate(std::get<bool>(value));
@@ -264,6 +277,10 @@ namespace pollen {
             || s.id == "idle.behavior.screen-off.enabled"
             || s.id == "nightlight.enabled"
             || s.id == "network.wifi"
+            || s.id == "audio.enable_sounds"
+            || s.id == "system.monitor.enabled"
+            || s.id == "widget.common.capsule"
+            || s.id == "shell.session.grid"
             || s.id == "shell.clipboard_enabled") {
           requestBody(true);
         } else {
@@ -272,29 +289,57 @@ namespace pollen {
       });
       return t;
     }
+    case Control::FontFamily:
+    case Control::FontWeight:
+      return fontControl(m_model, s, width, active, [this, &s](Value next) { change(s, std::move(next)); });
+    case Control::Segmented:
     case Control::Choice: {
       const auto it = std::ranges::find(s.choices, std::get<std::string>(value));
       const auto index = static_cast<std::size_t>(std::distance(s.choices.begin(), it));
-      auto c = std::make_unique<Select>();
+      StringList labels;
       if (s.id == "shell.lang") {
-        StringList labels;
         labels.reserve(s.choices.size());
         for (const auto& lang : s.choices) {
           labels.push_back(
               lang.empty() ? i18n::tr("settings.options.system-language") : i18n::tr("settings.languages." + lang)
           );
         }
-        c->setOptions(labels);
+      } else if (s.id == "audio.sound_theme") {
+        for (const auto& id : s.choices) {
+          labels.push_back(soundThemes().at(id));
+        }
+      } else if (s.id == "audio.spectrum_frame_rate") {
+        for (const auto& fps : s.choices) {
+          labels.push_back(i18n::tr("settings.schema.audio.spectrum-frame-rate.option", "fps", fps));
+        }
       } else {
-        c->setOptions(s.id == "theme.builtin" ? s.choices : optionLabels(s.choices));
+        labels = s.id == "theme.builtin" ? s.choices : optionLabels(s.choices);
       }
-      c->setSelectedIndexSilently(index);
-      c->setEnabled(active);
-      c->setSize(width, 38);
-      c->setControlHeight(38);
-      c->setFontSize(13);
-      c->setOnSelectionChanged([this, &s](std::size_t i, std::string_view) { change(s, s.choices.at(i)); });
-      return c;
+      if (s.control == Control::Segmented) {
+        auto segments = std::make_unique<Segmented>();
+        segments->setCompact(true);
+        segments->setFontSize(Style::fontSizeCaption);
+        for (const auto& label : labels) {
+          segments->addOption(label);
+        }
+        segments->setEnabled(active);
+        segments->setSelectedIndexSilently(index);
+        segments->focusArea()->setTabFocusKey(s.id);
+        segments->setOnChange([this, &s](std::size_t i) { change(s, s.choices.at(i)); });
+        const auto size = segments->measure(m_surface.renderTarget().renderer(), LayoutConstraints::unconstrained());
+        if (size.width <= (m_contentWidth < 650 ? m_contentWidth - 48 : m_contentWidth * .55F)) {
+          return segments;
+        }
+      }
+      return ui::select({
+          .options = std::move(labels),
+          .selectedIndex = index,
+          .fontSize = Style::fontSizeCaption,
+          .enabled = active,
+          .width = width,
+          .height = Style::controlHeight,
+          .onSelectionChanged = [this, &s](std::size_t i, std::string_view) { change(s, s.choices.at(i)); },
+      });
     }
     case Control::Stepper: {
       auto stepper = std::make_unique<Stepper>();
@@ -365,9 +410,7 @@ namespace pollen {
         stepper->setRange(s.minimum, s.maximum);
         stepper->setValue(*n);
         stepper->setStep(1);
-        if (s.page == "panels" || s.page == "dock") {
-          stepper->setValueSuffix("px");
-        }
+        stepper->setValueSuffix(s.unit);
         stepper->setEnabled(active);
         stepper->setSize(148, 38);
         stepper->setOnValueChanged([this, &s](int v) {
@@ -380,32 +423,18 @@ namespace pollen {
       return controls;
     }
     case Control::Range: {
-      auto container = row(8);
-      auto slider = std::make_unique<Slider>();
-      slider->setSize(width - 64, 38);
-      slider->setRange(s.minimum, s.maximum);
-      slider->setStep(s.step);
-      slider->setValue(std::get<int>(value));
-      slider->setEnabled(active);
-      slider->setWheelAdjustEnabled(false);
+      std::function<void()> onCommit;
       if ((s.page == "panels" || s.page == "dock") && !m_model.monitorScope(s.page == "dock").empty()) {
-        slider->setOnDragEnd([this] { requestBody(true); });
+        onCommit = [this] { requestBody(true); };
       }
-      auto shown = text(valueLabel(s, std::get<int>(value)), 13, ColorRole::OnSurfaceVariant);
-      shown->setMinWidth(78);
-      auto* label = shown.get();
-      slider->setOnValueChanged([this, &s, label](double v) {
-        const auto n = static_cast<int>(std::lround(v));
-        if (m_model.set(s, n)) {
-          label->setText(valueLabel(s, n));
-          feedback();
-          m_previewDirty = true;
-          m_surface.requestLayout();
-        }
-      });
-      container->addChild(std::move(slider));
-      container->addChild(std::move(shown));
-      return container;
+      return sliderControl(
+          m_model, s, upper, active,
+          [this] {
+            m_previewDirty = true;
+            feedback();
+          },
+          std::move(onCommit)
+      );
     }
     case Control::Color: {
       const auto& current = std::get<std::string>(value);
@@ -518,6 +547,8 @@ namespace pollen {
       synchronizeLanguage();
     } else if (s.id == "shell.font_family") {
       changeFont();
+    } else if (s.control == Control::FontFamily) {
+      requestBody(true);
     } else if (s.page == "profile") {
       m_chromeDirty = true;
       requestBody(true);
@@ -537,7 +568,10 @@ namespace pollen {
   }
   void SettingsWindow::changeFont() {
     const auto family = selected(m_model, "shell.font_family");
-    m_render.setTextFontFamily(family == "System default" || family == "Sans Serif" ? "sans-serif" : family);
+    if (family.empty()) {
+      ::text::refreshSystemFont();
+    }
+    m_render.setTextFontFamily(::text::resolveFontFamily(family));
     m_chromeDirty = true;
     requestBody(true);
   }

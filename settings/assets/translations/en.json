@@ -138,6 +138,20 @@
       "default-color": "Default / inherit",
       "desktop-widgets-unavailable": "The desktop widget editor isn’t available in this preview.",
       "edit-widgets": "Edit widgets",
+      "font-weights": {
+        "100": "Thin",
+        "200": "Extra Light",
+        "300": "Light",
+        "350": "Semi Light",
+        "380": "Book",
+        "400": "Regular",
+        "500": "Medium",
+        "600": "Semi Bold",
+        "700": "Bold",
+        "800": "Extra Bold",
+        "900": "Heavy",
+        "1000": "Extra Heavy"
+      },
       "inherit": "Inherit",
       "inherited": "Inherited",
       "lock-widgets-unavailable": "The lock screen widget editor isn’t available in this preview.",
@@ -146,6 +160,8 @@
       "record": "Record key",
       "remove-key": "Remove key",
       "reorder": "Drag to reorder",
+      "thresholds": "Activity and critical thresholds",
+      "thresholds-hint": "The first value marks activity. The second marks the critical level.",
       "unavailable": "That value is not available in this preview.",
       "unused": "Not used in the current setup"
     },
@@ -186,27 +202,27 @@
       "categories": {
         "devices": {
           "summary": "Monitors, night light and audio devices.",
-          "title": "Displays & sound"
+          "title": "Displays & Sound"
         },
         "input": {
           "summary": "Keyboard, mouse, touchpad and gestures.",
-          "title": "Input & shortcuts"
+          "title": "Input & Shortcuts"
         },
         "personal": {
           "summary": "Profile, colors, wallpaper and window style.",
-          "title": "Look & feel"
+          "title": "Look & Feel"
         },
         "surfaces": {
           "summary": "Bars, widgets, the launcher and plugins.",
-          "title": "Desktop & panels"
+          "title": "Desktop & Panels"
         },
         "system": {
           "summary": "Startup, privacy, power and accessibility.",
-          "title": "System & apps"
+          "title": "System & Apps"
         },
         "workflow": {
           "summary": "Layouts, workspaces, rules and effects.",
-          "title": "Windows & spaces"
+          "title": "Windows & Spaces"
         }
       },
       "groups": {
@@ -236,7 +252,7 @@
         "clipboard": "Clipboard",
         "closing-windows": "Closing windows",
         "color": "Color",
-        "color-style": "Color & style",
+        "color-style": "Color & Style",
         "colors": "Colors",
         "compatibility": "Compatibility",
         "compositor-integration": "Compositor integration",
@@ -245,7 +261,7 @@
         "cpu-temperature": "CPU temperature",
         "cpu-usage": "CPU usage",
         "cursor": "Cursor",
-        "date-time": "Date & time",
+        "date-time": "Date & Time",
         "default-layout": "Default layout",
         "desktop-motion": "Desktop motion",
         "desktop-preferences": "Desktop preferences",
@@ -263,7 +279,7 @@
         "enabled-plugins": "Enabled plugins",
         "event-commands": "Event commands",
         "file-type-associations": "File type associations",
-        "files-folders": "Files & folders",
+        "files-folders": "Files & Folders",
         "focus": "Focus",
         "four-finger-swipes": "Four-finger swipes",
         "free-space": "Free space",
@@ -283,13 +299,13 @@
         "keyboard": "Keyboard",
         "keyboard-details": "Keyboard details",
         "kinds": "Kinds",
-        "language-region": "Language & region",
+        "language-region": "Language & Region",
         "laptop-lid": "Laptop lid",
         "launcher": "Launcher",
         "launcher-details": "Launcher details",
         "layout": "Layout",
         "layout-behavior": "Layout behavior",
-        "layout-spacing": "Layout & spacing",
+        "layout-spacing": "Layout & Spacing",
         "location": "Location",
         "lock-and-suspend": "Lock and suspend",
         "lock-screen": "Lock screen",
@@ -325,7 +341,7 @@
         "power-profile": "Power profile",
         "preferred-applications": "Preferred applications",
         "preferred-terminal": "Preferred terminal",
-        "privacy-blur": "Privacy & blur",
+        "privacy-blur": "Privacy & Blur",
         "privacy-indicators": "Privacy indicators",
         "readability": "Readability",
         "recording": "Recording",
@@ -348,10 +364,10 @@
         "shadow": "Shadow",
         "shape": "Shape",
         "sign-in-screen": "Sign-in screen",
-        "size-position": "Size & position",
-        "size-text": "Size & text",
+        "size-position": "Size & Position",
+        "size-text": "Size & Text",
         "slideshow": "Slideshow",
-        "sources-updates": "Sources & updates",
+        "sources-updates": "Sources & Updates",
         "spacing": "Spacing",
         "stacking-layout": "Stacking layout",
         "suspend": "Suspend",
@@ -362,7 +378,7 @@
         "tab-bar-colors": "Tab bar colors",
         "tabbed-windows": "Tabbed windows",
         "tablet": "Tablet",
-        "tapping-dragging": "Tapping & dragging",
+        "tapping-dragging": "Tapping & Dragging",
         "three-finger-swipes": "Three-finger swipes",
         "title-bar": "Title bar",
         "title-bar-colors": "Title bar colors",
@@ -413,7 +429,7 @@
         },
         "apps": {
           "summary": "Choose how to open files and browse folders.",
-          "title": "Default apps & files"
+          "title": "Default Apps & Files"
         },
         "clipboard": {
           "summary": "Control copy history and pasting.",
@@ -433,7 +449,7 @@
         },
         "desktop": {
           "summary": "Configure the application launcher and window switcher.",
-          "title": "Launcher & switcher"
+          "title": "Launcher & Switcher"
         },
         "desktop-widgets": {
           "summary": "Show desktop widgets and adjust the placement grid.",
@@ -453,7 +469,7 @@
         },
         "effects": {
           "summary": "Control transitions, blur, shadows and compositor effects.",
-          "title": "Motion & effects"
+          "title": "Motion & Effects"
         },
         "floating-panels": {
           "summary": "Control the appearance and placement of desktop panels.",
@@ -465,7 +481,7 @@
         },
         "gestures": {
           "summary": "Navigate the desktop using swipes and hot corners.",
-          "title": "Gestures & corners"
+          "title": "Gestures & Corners"
         },
         "keyboard": {
           "summary": "Language, key repeat and keyboard behavior.",
@@ -481,7 +497,7 @@
         },
         "login": {
           "summary": "Choose a background, lock screen widgets and unlock options.",
-          "title": "Lock & login screens"
+          "title": "Lock & Login Screens"
         },
         "monitor": {
           "summary": "Set refresh rates and resource warning levels.",
@@ -493,7 +509,7 @@
         },
         "nightlight": {
           "summary": "Warm the display in the evening and manage brightness.",
-          "title": "Night light & color"
+          "title": "Night Light & Color"
         },
         "notifications": {
           "summary": "Decide how alerts and on-screen indicators appear.",
@@ -505,7 +521,7 @@
         },
         "panels": {
           "summary": "Arrange widgets and customize the bar on each display.",
-          "title": "Bars & widgets"
+          "title": "Bars & Widgets"
         },
         "plugins": {
           "summary": "Manage extensions and their update sources.",
@@ -513,15 +529,15 @@
         },
         "pointer": {
           "summary": "Pointer speed, buttons, scrolling and focus.",
-          "title": "Mouse & pointer"
+          "title": "Mouse & Pointer"
         },
         "power": {
           "summary": "Set what happens when you step away or use battery power.",
-          "title": "Power & idle"
+          "title": "Power & Idle"
         },
         "privacy": {
           "summary": "Review clipboard, privacy indicators and portal behavior.",
-          "title": "Privacy & permissions"
+          "title": "Privacy & Permissions"
         },
         "profile": {
           "summary": "Choose the name and picture shown on your desktop.",
@@ -549,11 +565,11 @@
         },
         "startup": {
           "summary": "Choose startup apps, lid actions and session shortcuts.",
-          "title": "Startup & session"
+          "title": "Startup & Session"
         },
         "tablet": {
           "summary": "Choose where touch and pen input appear.",
-          "title": "Drawing tablet & touch"
+          "title": "Drawing Tablet & Touch"
         },
         "touchpad": {
           "summary": "Tapping, dragging, scrolling and palm protection.",
@@ -602,6 +618,7 @@
       "bars": "Bars",
       "bars-rings": "Bars rings",
       "blue-hour": "Blue hour",
+      "bluetooth": "Bluetooth",
       "both": "Both",
       "bottom": "Bottom",
       "bottom-center": "Bottom Center",
@@ -613,6 +630,7 @@
       "built-in-microphone": "Built-in microphone",
       "built-in-speakers": "Built-in speakers",
       "button-areas": "Button areas",
+      "calendar": "Calendar",
       "carousel": "Carousel",
       "cat": "Cat",
       "categories": "Categories",
@@ -631,14 +649,17 @@
       "cpu-temperature": "CPU Temperature",
       "cpu-usage": "CPU Usage",
       "crop": "Crop",
+      "crt": "CRT",
       "custom": "Custom",
       "dark": "Dark",
       "default": "Default",
       "desktop": "Desktop",
       "destructive": "Destructive",
       "device-default": "Device default",
+      "diamond": "Diamond",
       "digital": "Digital",
       "disabled": "Disabled",
+      "disc": "Disc",
       "disk-free": "Disk Free",
       "disk-used": "Disk Used",
       "do-nothing": "Do nothing",
@@ -679,6 +700,7 @@
       "global": "Global",
       "glow": "Glow",
       "glyph": "Glyph",
+      "golden": "Golden",
       "gpu-temperature": "GPU Temperature",
       "gpu-usage": "GPU Usage",
       "gpu-vram": "GPU VRAM",
@@ -690,6 +712,7 @@
       "headphones": "Headphones",
       "hidden": "Hidden",
       "home": "Home",
+      "honeycomb": "Honeycomb",
       "horizontal": "Horizontal",
       "hover": "Hover",
       "icon-and-text": "Icon and Text",
@@ -703,14 +726,18 @@
       "initials": "Initials",
       "input": "Input",
       "inside-pill": "Inside Pill",
+      "kaomoji": "Kaomoji",
       "landscape": "Landscape",
       "launcher": "Launcher",
       "left": "Left",
       "light": "Light",
       "linear": "Linear",
+      "lyrics": "Lyrics",
       "master": "Master",
       "maximize": "Maximize",
-      "media-brightness": "Media & brightness",
+      "media": "Media",
+      "media-brightness": "Media & Brightness",
+      "melt": "Melt",
       "middle": "Middle",
       "middle-button": "Middle button",
       "minimal": "Minimal",
@@ -718,17 +745,19 @@
       "monochrome": "Monochrome",
       "moon": "Moon",
       "mountains": "Mountains",
-      "move-size": "Move & size",
+      "move-size": "Move & Size",
       "name": "Name",
       "named": "Named",
       "native": "Native",
       "negotiated": "Negotiated",
+      "network": "Network",
       "network-rx": "Network RX",
       "network-tx": "Network TX",
       "never": "Never",
       "no": "No",
       "none": "None",
       "normal": "Normal",
+      "notes": "Notes",
       "off": "Off",
       "official-only": "Official only",
       "on": "On",
@@ -743,6 +772,7 @@
       "performance": "Performance",
       "photo": "Photo",
       "pinned": "Pinned",
+      "pixel": "Pixel",
       "popin": "Popin",
       "power-saver": "Power saver",
       "primary": "Primary",
@@ -772,6 +802,7 @@
       "single-click": "Single click",
       "slide": "Slide",
       "sloppy": "Sloppy",
+      "smart": "Smart",
       "snap-to-half": "Snap to half",
       "snap-to-quarter": "Snap to quarter",
       "snappy": "Snappy",
@@ -785,6 +816,7 @@
       "start": "Start",
       "steps": "Steps",
       "stretch": "Stretch",
+      "stripes": "Stripes",
       "studio": "Studio",
       "symbolic": "Symbolic",
       "system": "System",
@@ -792,7 +824,9 @@
       "system-language": "System language",
       "tabbed": "Tabbed",
       "text-only": "Text Only",
+      "tiled": "Tiled",
       "time": "Time",
+      "timer": "Timer",
       "titles": "Titles",
       "tonal-spot": "Tonal spot",
       "top": "Top",
@@ -807,16 +841,17 @@
       "verdant-hills": "Verdant hills",
       "vertical": "Vertical",
       "video": "Video",
+      "vortex": "Vortex",
       "wave": "Wave",
       "wave-rings": "Wave rings",
-      "when-pointer-leaves": "When pointer leaves",
-      "when-workspace-has-windows": "When workspace has windows",
       "while-playing": "While Playing",
       "window": "Window",
       "window-overview": "Window overview",
       "windows": "Windows",
+      "wipe": "Wipe",
       "workspace-overview": "Workspace overview",
       "workspaces": "Workspaces",
+      "world-clock": "World Clock",
       "yes": "Yes",
       "zoom": "Zoom"
     },
@@ -1324,7 +1359,8 @@
           "label": "Sound effects volume"
         },
         "spectrum-frame-rate": {
-          "label": "Visualizer frame rate"
+          "label": "Visualizer frame rate",
+          "option": "{fps} fps"
         }
       },
       "backdrop": {
@@ -1347,7 +1383,7 @@
           "label": "Hide delay"
         },
         "auto-hide-mode": {
-          "description": "Never hide, hide when the pointer leaves, or hide while the active workspace has windows.",
+          "description": "On hides when the pointer leaves. Smart hides while the active workspace has windows.",
           "label": "Auto-hide"
         },
         "auto-hide-reserve-space": {
@@ -1437,7 +1473,7 @@
           "label": "End section"
         },
         "font-family": {
-          "description": "Typeface for this bar's widgets; leave empty to inherit the global font (per-widget Font Family overrides this)",
+          "description": "Choose Inherit to use the interface font for widgets on this bar.",
           "label": "Font family"
         },
         "font-scale": {
@@ -1780,8 +1816,8 @@
           }
         },
         "hidden-tabs": {
-          "description": "Hide sections you rarely use.",
-          "label": "Hidden tabs"
+          "description": "Choose which tabs appear in the Control Center.",
+          "label": "Visible tabs"
         },
         "media": {
           "show-visualizer": {
@@ -2189,7 +2225,7 @@
           "label": "Active scale"
         },
         "auto-hide-mode": {
-          "description": "Never hide, hide when the pointer leaves, or hide while the active workspace has windows.",
+          "description": "On hides when the pointer leaves. Smart hides while the active workspace has windows.",
           "label": "Auto-hide"
         },
         "auto-hide-reveal-delay-ms": {
@@ -4291,7 +4327,7 @@
           "label": "Anonymous startup ping"
         },
         "time-format": {
-          "description": "Choose how the desktop clock displays time.",
+          "description": "Use {:%H:%M} for a 24-hour clock or {:%I:%M %p} for a 12-hour clock.",
           "label": "Clock format"
         },
         "umbriel-audio-provider-enabled": {
@@ -5094,7 +5130,7 @@
             "label": "Padding"
           },
           "color": {
-            "description": "Theme color role or hex color; empty inherits.",
+            "description": "Choose a theme color or a custom hex color, or inherit the bar color.",
             "label": "Text color"
           },
           "custom-label": {
@@ -5106,7 +5142,7 @@
             "label": "Enabled"
           },
           "font-family": {
-            "description": "Empty inherits the bar font.",
+            "description": "Choose Inherit to use the bar’s font.",
             "label": "Font family"
           },
           "font-scale": {
@@ -5114,11 +5150,11 @@
             "label": "Font scale"
           },
           "font-weight": {
-            "description": "Empty inherits the bar font weight.",
+            "description": "Choose Inherit to use the bar’s font weight.",
             "label": "Font weight"
           },
           "icon-color": {
-            "description": "Theme color role or hex color; empty inherits.",
+            "description": "Choose a theme color or a custom hex color, or inherit the bar color.",
             "label": "Icon color"
           },
           "interactive": {

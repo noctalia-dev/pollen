@@ -3,10 +3,18 @@
 #include "catalog.h"
 #include "ui/builders.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
 namespace pollen::parts {
+  std::unique_ptr<Flex> sliderControl(
+      Model& model, const Setting& field, const Setting* upper, bool active, std::function<void()> onChange,
+      std::function<void()> onCommit = {}
+  );
+  std::unique_ptr<Select>
+  fontControl(const Model& model, const Setting& field, float width, bool active, std::function<void(Value)> onChange);
+
   inline auto text(
       std::string_view content, float size = Style::fontSizeBody, ColorRole role = ColorRole::OnSurface,
       FontWeight weight = FontWeight::Normal, int lines = 1
@@ -24,6 +32,33 @@ namespace pollen::parts {
   }
   inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
   inline auto row(float gap = 10) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
+  inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
+    auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
+    // The Control Center stores hidden tabs, but a check marks a visible tab.
+    const bool inverted = field.id == "control_center.hidden_tabs";
+    const auto& stored = std::get<StringList>(model.get(field));
+    for (const auto& option : field.choices) {
+      auto item = row(Style::spaceXs);
+      item->addChild(
+          ui::checkbox({
+              .checked = std::ranges::contains(stored, option) != inverted,
+              .onChange = [&model, &field, option, inverted, onChange](bool checked) {
+                const auto& current = std::get<StringList>(model.get(field));
+                StringList next;
+                for (const auto& value : field.choices) {
+                  if (value == option ? checked != inverted : std::ranges::contains(current, value)) {
+                    next.push_back(value);
+                  }
+                }
+                onChange(std::move(next));
+              },
+          })
+      );
+      item->addChild(text(optionLabel(option)));
+      group->addChild(std::move(item));
+    }
+    return group;
+  }
   inline auto card(float padding = Style::spaceLg, float gap = 10) {
     return ui::column({
         .align = FlexAlign::Stretch,

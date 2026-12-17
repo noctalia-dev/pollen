@@ -41,7 +41,7 @@ for a toolkit-only build.
 
 ## Explore the prototype
 
-- Settings opens on **Look & feel**. Choose a category in the sidebar.
+- Settings opens on **Look & Feel**. Choose a category in the sidebar.
   The illustrations follow the built-in palette and light or dark mode.
 - Open **Profile** at the bottom of the sidebar. Settings reads the display
   name and photo from AccountsService when available. Choose **Photo** to
@@ -50,11 +50,16 @@ for a toolkit-only build.
 - Press **Ctrl+F** to search and **Enter** to open the first result.
   Settings opens the matching section and highlights the control.
   Choose **Expand All Settings Groups** to keep every section open.
+- Type an exact value beside a slider and press **Enter**. Settings snaps
+  the value to the nearest step. On **System monitor**, the two handles
+  set the activity and critical thresholds.
 - Try **Window layout** to compare Stacking, Scrolling, Dwindle and Master.
-  Use **Windows & spaces** to set workspace rules, group windows into
+  Use **Windows & Spaces** to set workspace rules, group windows into
   scratchpads or customize animations.
-- **Bars & widgets** lets you arrange widgets across Start, Center and End.
-  Try an override to change a bar on one monitor.
+- **Bars & Widgets** lets you arrange widgets across Start, Center and End.
+  Try an override to change a bar on one monitor. Choose **Inherit** for
+  a widget’s font to follow the bar, or for the bar’s font to follow the
+  interface font.
 - **Keyboard shortcuts** supports recording a chord, checking conflicts and
   editing commands. The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.

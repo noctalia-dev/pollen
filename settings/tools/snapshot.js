@@ -28,7 +28,7 @@ const source = read(import.meta.dirname, '../src/catalog.cpp');
 const curated = new Set(
   Array.from(
     source.matchAll(
-      /\b(?:choice|toggle|range|stepper|length|optionalStepper|colorPicker|entry|list)\(\s*"([^"]+)"/g,
+      /\b(?:choice|segmented|fontFamily|fontWeight|toggle|range|stepper|length|optionalStepper|colorPicker|entry|list)\(\s*"([^"]+)"/g,
     ),
     (m) => m[1],
   ),

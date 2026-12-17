@@ -122,8 +122,9 @@ namespace pollen {
     return *it;
   }
   const Setting& setting(std::string_view id) {
-    auto it = std::ranges::find(settings(), id, &Setting::id);
-    if (it == settings().end()) {
+    const auto& catalog = id.starts_with("widget.") ? widgetSettings() : settings();
+    auto it = std::ranges::find(catalog, id, &Setting::id);
+    if (it == catalog.end()) {
       throw std::out_of_range("Unknown setting");
     }
     return *it;
@@ -283,7 +284,7 @@ namespace pollen {
     if (value.index() != s.initial.index()) {
       return false;
     }
-    if ((s.control == Control::Choice || s.control == Control::Application)
+    if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
         && !std::ranges::contains(s.choices, std::get<std::string>(value))) {
       return false;
     }
@@ -293,7 +294,7 @@ namespace pollen {
         return false;
       }
     }
-    if (s.control == Control::List && !s.choices.empty()) {
+    if (std::holds_alternative<StringList>(value) && !s.choices.empty()) {
       std::set<std::string> seen;
       for (const auto& item : std::get<StringList>(value)) {
         if (!std::ranges::contains(s.choices, item) || !seen.insert(item).second) {

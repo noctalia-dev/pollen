@@ -18,7 +18,8 @@ function control(kind, args) {
     args.matchAll(/\{"([^"]+)",\s*"desktop-widgets\.editor\.settings\.[^"]+"\}/g),
     (m) => m[1],
   );
-  if (choices.includes(value)) return ['choice', choices.map(human), choices.indexOf(value)];
+  if (choices.includes(value))
+    return [kind === 'segmented' ? 'segmented' : 'choice', choices.map(human), choices.indexOf(value)];
 }
 
 export function desktopWidgets(repo, tr) {

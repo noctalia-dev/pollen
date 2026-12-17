@@ -50,7 +50,7 @@ function location(key, section, group) {
     if (key.startsWith(prefix)) return target;
   }
   const titles = {
-    Appearance: { theme: 'Color & style', interface: 'Interface', templates: 'App integration' }[group],
+    Appearance: { theme: 'Color & Style', interface: 'Interface', templates: 'App integration' }[group],
     Wallpaper: 'Wallpaper details',
     Shell: 'Desktop preferences',
     Templates: 'App templates',
@@ -78,6 +78,7 @@ function numeric(key, value, control, ranges) {
   if (step < 1 || n < min || n > max) return;
   const initial = min + Math.round((n - min) / step) * step;
   let unit = /_ms$|duration/.test(key) ? ' ms' : '';
+  if (key.endsWith('_minutes')) unit = ' min';
   if (scale === 100) unit = key.includes('width') ? ' × 0.01 px' : '%';
   const stepper = control.startsWith('StepperSetting');
   if (stepper) unit = control.match(/\.valueSuffix\s*=\s*"([^"]*)"/)?.[1] ?? unit;
@@ -89,7 +90,10 @@ function control(key, value, source, tr, ranges) {
   if (typeof value === 'string') {
     const choices = [...source.matchAll(/\{\s*"([^"]+)"\s*,\s*"((?:settings|common|theme)\.[^"]+)"\s*\}/g)];
     const index = choices.findIndex(([, name]) => name === value);
-    if (index >= 0) return ['choice', choices.map(([, name, label]) => tr(label) || human(name)), index];
+    if (index >= 0) {
+      const kind = source.startsWith('asSegmented(') ? 'segmented' : 'choice';
+      return [kind, choices.map(([, name, label]) => tr(label) || human(name)), index];
+    }
     if (source.startsWith('TextSetting')) return ['entry', value];
     if (source.startsWith('colorSpecPicker')) return ['colorPicker', value];
   }

@@ -1,8 +1,43 @@
 #include "setting_fields.h"
 
+#include <filesystem>
+#include <glib.h>
 #include <tuple>
 
 namespace pollen {
+  const std::map<std::string, std::string>& soundThemes() {
+    static const auto themes = [] {
+      std::map<std::string, std::string> names;
+      auto scan = [&](const std::filesystem::path& data) {
+        const auto root = data / "sounds";
+        auto* dir = g_dir_open(root.c_str(), 0, nullptr);
+        if (!dir) {
+          return;
+        }
+        while (const char* id = g_dir_read_name(dir)) {
+          const auto index = root / id / "index.theme";
+          auto* file = g_key_file_new();
+          if (g_key_file_load_from_file(file, index.c_str(), G_KEY_FILE_NONE, nullptr)
+              && g_key_file_has_group(file, "Sound Theme")
+              && !g_key_file_get_boolean(file, "Sound Theme", "Hidden", nullptr)) {
+            auto* name = g_key_file_get_locale_string(file, "Sound Theme", "Name", nullptr, nullptr);
+            names.try_emplace(id, name ? name : id);
+            g_free(name);
+          }
+          g_key_file_free(file);
+        }
+        g_dir_close(dir);
+      };
+      scan(g_get_user_data_dir());
+      for (const auto* dir = g_get_system_data_dirs(); *dir; ++dir) {
+        scan(*dir);
+      }
+      names.try_emplace("freedesktop", "freedesktop");
+      return names;
+    }();
+    return themes;
+  }
+
   namespace {
     using namespace fields;
     constexpr auto desktop = Owner::Shell;
@@ -13,11 +48,11 @@ namespace pollen {
       profile.text("display_name");
       profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"});
       Section theme{out, desktop, "appearance", "color-style", "theme."};
-      theme.select("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
+      theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
       theme.text("community_palette", "Oxocarbon");
       theme.text("custom_palette");
       theme.select("wallpaper_scheme", {"Content", "Tonal spot", "Fruit salad", "Rainbow", "Monochrome"});
-      theme.select("terminal_colors", {"Palette", "Standard"}, 0);
+      theme.segments("terminal_colors", {"Palette", "Standard"}, 0);
       theme.group = "app-integration";
       theme.items("templates.builtin_ids", {}, {});
       theme.items("templates.community_ids", {}, {});
@@ -28,7 +63,7 @@ namespace pollen {
             out, lock ? Owner::Greeter : desktop, lock ? "login" : "wallpaper", "transitions",
             lock ? "lockscreen." : "wallpaper."
         };
-        background.items("transition", transitions, transitions);
+        background.checks("transition", transitions, transitions);
         Section grid{
             out, lock ? Owner::Greeter : desktop, lock ? "login" : "desktop-widgets", "widget-grid",
             lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid."
@@ -54,7 +89,7 @@ namespace pollen {
            }) {
         Section panel{out, desktop, "floating-panels", label, "shell.panel."};
         const bool attached = key == "control_center" || key == "session";
-        panel.select(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0);
+        panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0);
         panel.select(
             key + "_position",
             {"Automatic", "Center", "Top left", "Top center", "Top right", "Bottom left", "Bottom center",
@@ -66,30 +101,36 @@ namespace pollen {
         }
       }
       Section center{out, desktop, "control-center", "control-center", "control_center."};
-      center.number("width", 700, 600, 1200, " px");
-      center.select("sidebar", {"Icons only", "Icons and labels", "Hidden"});
-      center.select("sidebar_section", {"Icons only", "Icons and labels", "Hidden"});
+      center.slider("width", 700, 600, 1200, 10, " px");
+      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"});
+      center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"});
       const StringList tabs{"Wi-Fi", "Bluetooth", "Keep awake", "Night light", "Notifications", "Power profile"};
       center.items("shortcuts", tabs, tabs);
-      center.items("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"});
+      center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"});
       center.flag("calendar.show_events_card", true);
       center.flag("media.show_visualizer", true);
       Section launcher{out, desktop, "desktop", "launcher", "shell.launcher."};
-      launcher.number("width", 760, 560, 1100, " px");
-      launcher.select("search_position", {"Bottom", "Top"});
+      launcher.slider("width", 760, 560, 1100, 10, " px");
+      launcher.segments("search_position", {"Bottom", "Top"});
       launcher.items("panels.ignored", {"polkit", "setup-wizard", "test", "launcher"}, {});
       const StringList paste{"Automatic", "Off", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"};
       launcher.select("auto_paste", paste);
       Section clipboard{out, desktop, "clipboard", "clipboard", "shell."};
       clipboard.select("clipboard_auto_paste", paste);
       Section notification{out, desktop, "notifications", "toasts", "notification."};
-      notification.number("width", 360, 240, 500, " px");
+      notification.slider("width", 360, 240, 500, 10, " px");
       Section shot{out, desktop, "screenshots", "save-images", "shell.screenshot."};
       shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"});
       shot.select("region_modifier", {"None", "Super", "Ctrl", "Alt", "Shift", "Space"});
       Section audio{out, desktop, "sound", "desktop-sounds", "audio."};
-      audio.text("sound_theme", "freedesktop");
-      audio.number("spectrum_frame_rate", 60, 30, 240, " fps");
+      StringList themes{"freedesktop"};
+      for (const auto& [id, name] : soundThemes()) {
+        if (id != "freedesktop") {
+          themes.push_back(id);
+        }
+      }
+      audio.select("sound_theme", std::move(themes));
+      audio.select("spectrum_frame_rate", {"30", "60", "100", "120", "144", "165", "240"}, 1);
       audio.items("application_volume_sinks", {}, {});
       Section brightness{out, desktop, "nightlight", "brightness", "brightness."};
       brightness.items("ignore_mmids", {}, {});
@@ -97,7 +138,7 @@ namespace pollen {
       plugins.select("auto_update", {"All sources", "Official only", "Off"});
       plugins.items("source", {"Official", "Community"});
       plugins.group = "enabled-plugins";
-      plugins.items("enabled", {}, {"Timer", "Notes", "World Clock", "Kaomoji", "Lyrics"});
+      plugins.checks("enabled", {}, {"Timer", "Notes", "World Clock", "Kaomoji", "Lyrics"});
     }
 
     void session(std::vector<Setting>& out) {
@@ -134,7 +175,7 @@ namespace pollen {
       for (const auto& [key, seconds] : std::initializer_list<std::pair<std::string, int>>{
                {"cpu", 2}, {"gpu", 5}, {"disk", 10}, {"memory", 2}, {"network", 3}
            }) {
-        monitor.number(key + "_poll_seconds", seconds, 1, 60, " s");
+        monitor.slider(key + "_poll_seconds", seconds, 0, 120, 1, " s");
       }
       for (const auto& [key, label, active, critical] :
            std::initializer_list<std::tuple<std::string, std::string, int, int>>{
@@ -150,8 +191,8 @@ namespace pollen {
            }) {
         monitor.group = label;
         const bool temp = key.ends_with("_temp");
-        monitor.number(key + "_activity_threshold", active, 0, temp ? 150 : 100, temp ? " °C" : "%");
-        monitor.number(key + "_critical_threshold", critical, 0, temp ? 150 : 100, temp ? " °C" : "%");
+        monitor.slider(key + "_activity_threshold", active, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
+        monitor.slider(key + "_critical_threshold", critical, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
       }
       monitor.group = "monitoring";
       monitor.text("cpu_temp_sensor_path");

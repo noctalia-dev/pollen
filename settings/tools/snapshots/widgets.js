@@ -9,7 +9,10 @@ function control(type, value, block, tr) {
     ),
   ];
   const index = values.findIndex(([, option]) => option === value);
-  if (index >= 0) return ['choice', values.map(([, , key, label]) => tr(label) || human(key)), index];
+  if (index >= 0) {
+    const kind = /\.segmented\s*=\s*true\b/.test(block) ? 'segmented' : 'choice';
+    return [kind, values.map(([, , key, label]) => tr(label) || human(key)), index];
+  }
   if (type === 'bool' && ['true', 'false'].includes(value)) return ['toggle', value === 'true'];
   if (type === 'std::string') {
     if (value === undefined) return ['entry', ''];

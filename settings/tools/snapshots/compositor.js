@@ -124,12 +124,23 @@ function control({ path, type, default: value, values, min, max }) {
   if (type === 'color' && typeof value === 'string') return ['colorPicker', value];
   if (typeof value !== 'number' || !(min <= value && value <= max && min < max)) return;
   if (type === 'int' && Number.isInteger(value) && max <= 3600000) {
-    const step = max - min > 2000 && (value - min) % 50 === 0 ? 50 : 1;
-    return ['range', value, min, max, step, path.endsWith('_ms') ? ' ms' : ''];
+    if (path.startsWith('appearance.') && value === -1 && min === -1) {
+      // A negative default derives the dimension from the surrounding decoration.
+      const positive = path.endsWith('.button_size') || path.endsWith('.button_glyph_size');
+      return ['optionalStepper', positive ? 1 : 0, max, 'px'];
+    }
+    if (path.endsWith('_ms')) return ['stepper', value, min, max, 1, 'ms'];
+    if (path.startsWith('layout.struts.')) return ['stepper', value, min, max, 1, 'px'];
+    if (path === 'effects.max_fps') return ['stepper', value, min, max, 1, 'fps'];
+    if (path === 'appearance.tab_bar.max_tabs' || path === 'appearance.blur.passes')
+      return ['stepper', value, min, max, 1];
+    return ['range', value, min, max, 1, ' px'];
   }
   if (type === 'float' && Math.abs(max) <= 10000) {
     const [n, lo, hi] = [value, min, max].map((v) => Math.round(v * 100));
-    const unit = Math.max(Math.abs(min), Math.abs(max)) <= 5 ? '%' : ' × 0.01';
+    if (path.endsWith('_s')) return ['stepper', n * 10, lo * 10, hi * 10, 10, 'ms'];
+    let unit = Math.max(Math.abs(min), Math.abs(max)) <= 5 ? '%' : ' × 0.01';
+    if (path.endsWith('_px') || path.endsWith('glyph_stroke')) unit = ' × 0.01 px';
     if (lo < hi) return ['range', n, lo, hi, 1, unit];
   }
 }

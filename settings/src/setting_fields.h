@@ -6,6 +6,8 @@
 
 namespace pollen::fields {
   using O = Owner;
+  inline const StringList outputChoices{"Automatic", "DP-1", "eDP-1"};
+
   inline Setting
   toggle(std::string id, std::string page, std::string group, O owner, bool initial, std::string keywords = {}) {
     Setting s{std::move(id), std::move(page), std::move(group), owner, Control::Toggle, initial};
@@ -20,6 +22,16 @@ namespace pollen::fields {
               owner,         Control::Choice, choices.at(static_cast<std::size_t>(initial))};
     s.choices = std::move(choices);
     s.keywords = std::move(keywords);
+    return s;
+  }
+  inline Setting segmented(
+      std::string id, std::string page, std::string group, O owner, StringList choices, int initial = 0,
+      std::string keywords = {}
+  ) {
+    auto s = choice(
+        std::move(id), std::move(page), std::move(group), owner, std::move(choices), initial, std::move(keywords)
+    );
+    s.control = Control::Segmented;
     return s;
   }
   inline Setting appDefault(std::string id, std::string group, StringList candidates, std::string keywords = {}) {
@@ -51,10 +63,13 @@ namespace pollen::fields {
     s.maximum = 4096;
     return s;
   }
-  inline Setting optionalStepper(std::string id, std::string page, std::string group, O owner, int min, int max) {
+  inline Setting optionalStepper(
+      std::string id, std::string page, std::string group, O owner, int min, int max, std::string unit = {}
+  ) {
     Setting s{std::move(id), std::move(page), std::move(group), owner, Control::OptionalStepper, std::optional<int>{}};
     s.minimum = min;
     s.maximum = max;
+    s.unit = std::move(unit);
     return s;
   }
   inline Setting entry(std::string id, std::string page, std::string group, O owner, std::string initial) {
@@ -78,6 +93,9 @@ namespace pollen::fields {
     void select(const std::string& key, StringList choices, int index = 0) const {
       out.push_back(choice(prefix + key, page, group, owner, std::move(choices), index));
     }
+    void segments(const std::string& key, StringList choices, int index = 0) const {
+      out.push_back(segmented(prefix + key, page, group, owner, std::move(choices), index));
+    }
     void text(const std::string& key, std::string initial = {}) const {
       out.push_back(entry(prefix + key, page, group, owner, std::move(initial)));
     }
@@ -87,6 +105,9 @@ namespace pollen::fields {
     void optional(const std::string& key, int lo, int hi) const {
       out.push_back(optionalStepper(prefix + key, page, group, owner, lo, hi));
     }
+    void slider(const std::string& key, int value, int lo, int hi, int step, std::string unit) const {
+      out.push_back(range(prefix + key, page, group, owner, value, lo, hi, step, std::move(unit)));
+    }
     void percent(const std::string& key, int value, int lo = 0, int hi = 100) const {
       out.push_back(range(prefix + key, page, group, owner, value, lo, hi, 1, "%"));
     }
@@ -94,6 +115,10 @@ namespace pollen::fields {
       auto field = list(prefix + key, page, group, owner, std::move(values));
       field.choices = std::move(options);
       out.push_back(std::move(field));
+    }
+    void checks(const std::string& key, StringList values, StringList options) const {
+      items(key, std::move(values), std::move(options));
+      out.back().control = Control::MultiSelect;
     }
   };
 } // namespace pollen::fields
