@@ -263,11 +263,11 @@ namespace pollen {
           range("audio.sound_volume", "sound", "desktop-sounds", O::Shell, 50, 0, 100, 5, "%"),
           toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
 
-          toggle("network.wifi", "connections", "wi-fi", O::Service, true),
-          choice("network.active", "connections", "wi-fi", O::Service, {"Home", "Studio", "Guest"}),
-          toggle("bluetooth.enabled", "connections", "bluetooth", O::Service, true),
-          toggle("bluetooth.connect_when_enabled", "connections", "bluetooth", O::Shell, false),
-          toggle("bluetooth.connection_notifications", "connections", "bluetooth", O::Shell, false),
+          toggle("network.wifi", "network", "wi-fi", O::Service, true),
+          choice("network.active", "network", "wi-fi", O::Service, {"Home", "Studio", "Guest"}),
+          toggle("bluetooth.enabled", "bluetooth", "general", O::Service, true),
+          toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
+          toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
 
           choice("power.profile", "power", "power-profile", O::Service, {"Balanced", "Power saver", "Performance"}),
           toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false),

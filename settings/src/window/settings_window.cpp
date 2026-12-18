@@ -32,6 +32,7 @@ namespace pollen {
     constexpr float kRail = 228;
     constexpr float kHeader = 66;
     constexpr float kBodyPad = 26;
+    constexpr float kMaxContentWidth = 1040;
 
     void empty(Box& n) {
       while (n.children().size() > 1) {
@@ -551,7 +552,7 @@ namespace pollen {
     }
   }
 
-  void SettingsWindow::addUmbrielError(float top) {
+  void SettingsWindow::addUmbrielError(float left, float top) {
     const auto operation = *m_umbrielFailure;
     const bool saving = operation == UmbrielOperation::Save;
     auto panel = row(10);
@@ -573,7 +574,7 @@ namespace pollen {
         i18n::tr("settings.window.retry"), "refresh", [this, operation] { syncUmbriel(operation); },
         ButtonVariant::Primary, 34
     ));
-    place(*m_body, std::move(panel), kBodyPad, top);
+    place(*m_body, std::move(panel), left, top);
   }
   void SettingsWindow::clearFeedback() {
     m_notifications.clearFallback();
@@ -618,9 +619,6 @@ namespace pollen {
       }
     }
     m_highlight = std::move(highlight);
-    if (!m_highlight.empty()) {
-      m_activeGroups[loc.page] = setting(m_highlight).group;
-    }
     if (loc != m_location) {
       m_history.resize(m_historyIndex + 1);
       m_history.push_back(loc);
@@ -852,10 +850,14 @@ namespace pollen {
     m_countdown = nullptr;
     m_scroll = nullptr;
     empty(*m_body);
+    const float available = m_bodyWidth - 2 * kBodyPad - 10;
+    m_contentWidth = std::min(available, kMaxContentWidth);
+    const float inset = (available - m_contentWidth) / 2;
+    const float left = kBodyPad + inset;
     float scrollTop = 22;
     if (!m_query.empty() || !m_location.page.empty()) {
       auto crumb = row(5);
-      crumb->setSize(m_bodyWidth - 2 * kBodyPad, 0);
+      crumb->setSize(m_contentWidth + 10, 0);
       if (!m_query.empty()) {
         crumb->addChild(icon("search", 16, ColorRole::OnSurfaceVariant));
         crumb->addChild(text(i18n::tr("settings.window.search"), 13, ColorRole::OnSurfaceVariant));
@@ -879,23 +881,22 @@ namespace pollen {
           crumb->addChild(text(page(m_location.page).title(), 13, ColorRole::Primary));
         }
       }
-      place(*m_body, std::move(crumb), kBodyPad, 9);
+      place(*m_body, std::move(crumb), left, 9);
       scrollTop = 52;
     }
-    m_contentWidth = m_bodyWidth - 2 * kBodyPad - 10;
     if (m_umbrielFailure == UmbrielOperation::Save
         || (m_umbrielFailure == UmbrielOperation::Load
             && m_query.empty()
             && !m_location.page.empty()
             && page(m_location.page).umbrielFields() != UmbrielFields::None)) {
-      addUmbrielError(scrollTop);
+      addUmbrielError(left, scrollTop);
       scrollTop += 86;
     }
     if (m_model.displayDirty() || m_model.displayPreviewing()) {
       auto actions = column(0);
       actions->setSize(m_contentWidth, 0);
       addDisplayActions(*actions);
-      place(*m_body, std::move(actions), kBodyPad, scrollTop - 6);
+      place(*m_body, std::move(actions), left, scrollTop - 6);
       scrollTop += 112;
     }
     auto scroll = std::make_unique<ScrollView>();
@@ -906,7 +907,7 @@ namespace pollen {
     scroll->content()->setGap(18);
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
     auto& content = *m_scroll->content();
-    content.setPadding(4, 1, 26, 1);
+    content.setPadding(4, 1 + inset, 26, 1 + inset);
     if (!m_query.empty()) {
       results(content);
     } else if (!m_appPicker.empty()) {

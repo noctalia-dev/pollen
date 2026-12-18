@@ -409,7 +409,7 @@ namespace pollen {
         [this, &collection] {
           collection.add();
           m_listPicker.clear();
-          m_activeGroups.erase(m_location.page);
+          m_expandedGroups.erase(m_location.page);
           m_highlight.clear();
           requestBody(true);
         },
@@ -554,7 +554,7 @@ namespace pollen {
       }
       if (p.id == "scratchpads"
           && !group->second.entries[group->second.selected].fields.contains(group->second.labelKey)) {
-        addSection(content, {&setting(group->second.labelKey)}, "scratchpad");
+        addSections(content, {&setting(group->second.labelKey)});
         return;
       }
     }
@@ -571,29 +571,28 @@ namespace pollen {
       addRelated(content, p);
       return;
     }
-    if (p.id == "panels" || p.id == "dock") {
+    const bool surface = p.id == "panels" || p.id == "dock";
+    if (surface) {
       addSurfaceManagement(content, p.id == "dock");
-      addSurfaceGroups(content, p);
-      addRelated(content, p);
-      return;
     }
     const auto layoutGroup = StringUtils::toLower(selected(m_model, "layout.mode")) + "-layout";
-    StringList groups;
-    std::map<std::string, std::vector<const Setting*>> sections;
+    std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
       if (field.page != p.id || field.id == "layout.mode") {
         continue;
       }
-      if (field.id.contains("[].match.") && !controlEnabled(field) && m_highlight != field.id) {
+      if (field.id == m_highlight) {
+        fieldsToShow.push_back(&field);
         continue;
       }
-      if (p.id == "layout"
-          && field.group.ends_with("-layout")
-          && field.group != layoutGroup
-          && m_highlight != field.id) {
+      const bool workspaceOutput = p.id == "workspaces" && field.id.starts_with("output.");
+      if ((surface || workspaceOutput || field.ruleCondition()) && !controlEnabled(field)) {
         continue;
       }
-      if (p.id == "appearance" && m_highlight != field.id) {
+      if (p.id == "layout" && field.group.ends_with("-layout") && field.group != layoutGroup) {
+        continue;
+      }
+      if (p.id == "appearance") {
         const auto source = selected(m_model, "theme.source");
         if ((field.id == "theme.builtin" && source != "Built-in")
             || (field.id == "theme.community_palette" && source != "Community")
@@ -603,62 +602,12 @@ namespace pollen {
           continue;
         }
       }
-      if (p.id == "workspaces"
-          && field.id.starts_with("output.")
-          && m_highlight != field.id
-          && !controlEnabled(field)) {
-        continue;
-      }
-      if (!sections.contains(field.group)) {
-        groups.push_back(field.group);
-      }
-      sections[field.group].push_back(&field);
+      fieldsToShow.push_back(&field);
     }
-
-    const bool grouped = groups.size() > 3 && !enabled(m_model, "shell.settings_expand_all_groups");
-    if (grouped && p.id == "layout") {
-      auto chosen = std::ranges::find(groups, layoutGroup);
-      if (chosen != groups.end()) {
-        std::rotate(groups.begin(), chosen, chosen + 1);
-      }
+    if (p.id == "layout") {
+      std::ranges::stable_partition(fieldsToShow, [&](const Setting* field) { return field->group == layoutGroup; });
     }
-    // A missing entry opens the first section. An empty value keeps all sections collapsed.
-    if (grouped) {
-      auto& active = m_activeGroups.try_emplace(p.id, groups.front()).first->second;
-      if (!active.empty() && !std::ranges::contains(groups, active)) {
-        active = groups.front();
-      }
-    }
-    auto stack = column(grouped ? 9 : 18);
-    for (const auto& group : groups) {
-      if (!grouped) {
-        addSection(*stack, sections.at(group), group);
-        continue;
-      }
-      const bool expanded = m_activeGroups.at(p.id) == group;
-      auto section = card(4, 0);
-      auto heading = button(
-          i18n::tr("settings.navigation.groups." + group), expanded ? "chevron-down" : "chevron-right",
-          [this, id = p.id, group, expanded] {
-            m_activeGroups[id] = expanded ? "" : group;
-            m_highlight.clear();
-            m_listPicker.clear();
-            requestBody(true);
-          },
-          ButtonVariant::Ghost, 44
-      );
-      heading->setContentAlign(ButtonContentAlign::Start);
-      heading->setFontSize(15);
-      heading->setGlyphSize(16);
-      heading->inputArea()->setTabFocusKey("section-" + group);
-      section->addChild(std::move(heading));
-      if (expanded) {
-        section->addChild(dividerLine(1));
-        addSettingRows(*section, sections.at(group));
-      }
-      stack->addChild(std::move(section));
-    }
-    content.addChild(std::move(stack));
+    addSections(content, fieldsToShow);
     addRelated(content, p);
   }
   void SettingsWindow::addLayoutPicker(Flex& content) {
@@ -701,7 +650,7 @@ namespace pollen {
               *tile,
               [this, mode] {
                 m_highlight.clear();
-                m_activeGroups["layout"] = StringUtils::toLower(mode) + "-layout";
+                m_expandedGroups["layout"].insert(StringUtils::toLower(mode) + "-layout");
                 change(setting("layout.mode"), mode);
               },
               active

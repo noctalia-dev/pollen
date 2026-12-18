@@ -1,7 +1,9 @@
 #include "ui/controls/collapsible.h"
 
+#include "core/input/keybind_matcher.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "ui/controls/glyph.h"
 #include "ui/style.h"
@@ -16,12 +18,18 @@ Collapsible::Collapsible() {
   setAlign(FlexAlign::Stretch);
 
   auto area = std::make_unique<InputArea>();
-  area->setOnClick([this](const InputArea::PointerData&) {
-    setExpanded(!m_expanded);
-    if (m_onToggle) {
-      m_onToggle(m_expanded);
+  area->setFocusable(true);
+  area->setOnClick([this](const InputArea::PointerData&) { toggleFromInput(); });
+  area->setOnKeyDown([this](const InputArea::KeyData& key) {
+    if (key.pressed && KeybindMatcher::matches(KeybindAction::Validate, key.sym, key.modifiers)) {
+      toggleFromInput();
     }
   });
+  area->setOnEnter([this](const InputArea::PointerData&) { refreshHeader(); });
+  area->setOnLeave([this] { refreshHeader(); });
+  area->setOnFocusGain([this] { refreshHeader(); });
+  area->setOnFocusLoss([this] { refreshHeader(); });
+  area->setOnKeyboardModalityChange([this] { refreshHeader(); });
   area->setEnabled(false);
   m_headerInput = static_cast<InputArea*>(addChild(std::move(area)));
 
@@ -29,6 +37,7 @@ Collapsible::Collapsible() {
   headerRow->setDirection(FlexDirection::Horizontal);
   headerRow->setAlign(FlexAlign::Center);
   headerRow->setGap(Style::spaceXs);
+  headerRow->setStyleRadius(Style::radiusMd);
   headerRow->setPadding(m_headerPaddingV, m_headerPaddingH);
   m_headerRow = static_cast<Flex*>(m_headerInput->addChild(std::move(headerRow)));
 
@@ -44,6 +53,29 @@ Collapsible::Collapsible() {
   clip->setExcludeSubtreeFromTabOrder(true);
   m_clipContainer = addChild(std::move(clip));
   m_clipContainer->setParticipatesInLayout(false);
+}
+
+void Collapsible::toggleFromInput() {
+  if (!m_headerInput->enabled()) {
+    return;
+  }
+  setExpanded(!m_expanded);
+  if (m_onToggle) {
+    m_onToggle(m_expanded);
+  }
+}
+
+void Collapsible::refreshHeader() {
+  if (m_headerInput->hovered()) {
+    m_headerRow->setFill(colorSpecFromRole(ColorRole::OnSurface, 0.06F));
+  } else {
+    m_headerRow->clearFill();
+  }
+  if (m_headerInput->focused() && InputDispatcher::keyboardModality()) {
+    m_headerRow->setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth);
+  } else {
+    m_headerRow->clearBorder();
+  }
 }
 
 void Collapsible::setHeader(std::unique_ptr<Node> header) {
@@ -85,6 +117,8 @@ void Collapsible::setExpanded(bool expanded) {
     return;
   }
   m_expanded = expanded;
+  // Tab follows the requested state even while the body animates (collapsible_test).
+  m_clipContainer->setExcludeSubtreeFromTabOrder(!expanded);
 
   if (animationManager() != nullptr) {
     if (m_animId != 0) {
@@ -107,6 +141,7 @@ void Collapsible::setExpandedImmediate(bool expanded) {
     return;
   }
   m_expanded = expanded;
+  m_clipContainer->setExcludeSubtreeFromTabOrder(!expanded);
   if (m_animId != 0 && animationManager() != nullptr) {
     animationManager()->cancel(m_animId);
     m_animId = 0;
@@ -121,6 +156,7 @@ void Collapsible::setScale(float scale) {
   }
   if (m_headerRow != nullptr) {
     m_headerRow->setGap(Style::spaceXs * m_scale);
+    m_headerRow->setStyleRadius(Style::radiusMd, m_scale);
     m_headerRow->setPadding(m_headerPaddingV * m_scale, m_headerPaddingH * m_scale);
   }
   markLayoutDirty();
@@ -144,7 +180,6 @@ void Collapsible::applyExpandedProgress(float t) {
 
   m_clipHeight = t * m_bodyNaturalHeight;
   if (m_clipContainer != nullptr) {
-    m_clipContainer->setExcludeSubtreeFromTabOrder(t <= 0.0F);
     m_clipContainer->setFrameSize(m_clipContainer->width(), m_clipHeight);
   }
 

@@ -20,6 +20,8 @@ You can search for a setting without knowing which page it’s on. For example, 
 
 You can also find **Language** under **Appearance → Interface**. If a translation is missing, you may still see some words in English.
 
+Pages with several groups let you open more than one at a time. Search opens the group containing your result. To start with every group open, turn on **Expand All Settings Groups**.
+
 ## If you can’t find an option
 
 Turn off **Overridden** to include settings you haven’t changed. Turn on **Advanced** to see more options. Clear the search box when you want to browse by category again.

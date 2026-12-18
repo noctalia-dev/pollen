@@ -26,8 +26,11 @@ public:
   void setOnToggle(std::function<void(bool expanded)> callback);
 
   bool expanded() const noexcept { return m_expanded; }
+  InputArea* headerInput() const noexcept { return m_headerInput; }
 
 private:
+  void toggleFromInput();
+  void refreshHeader();
   void applyExpandedProgress(float t);
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;

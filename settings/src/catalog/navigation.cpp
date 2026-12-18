@@ -52,8 +52,13 @@ namespace pollen {
 
   const std::vector<Domain>& domains() {
     static const std::vector<Domain> all{
-        {"personal", "palette"}, {"surfaces", "layout-dashboard"}, {"workflow", "app-window"},
-        {"input", "keyboard"},   {"devices", "device-desktop"},    {"system", "adjustments-horizontal"},
+        {"personal", "palette"},
+        {"surfaces", "layout-dashboard"},
+        {"workflow", "app-window"},
+        {"input", "keyboard"},
+        {"devices", "device-desktop"},
+        {"connections", "access-point"},
+        {"system", "adjustments-horizontal"},
     };
     return all;
   }
@@ -92,8 +97,9 @@ namespace pollen {
         {"gestures", "input", "hand-move", {"shortcuts", "workspaces"}},
         {"displays", "devices", "device-desktop", {"nightlight", "accessibility"}},
         {"nightlight", "devices", "sun-moon", {"displays", "appearance"}},
-        {"sound", "devices", "volume", {"notifications", "connections"}},
-        {"connections", "devices", "wifi", {"sound", "privacy"}},
+        {"sound", "devices", "volume", {"notifications", "bluetooth"}},
+        {"network", "connections", "wifi", {"bluetooth", "privacy"}},
+        {"bluetooth", "connections", "bluetooth", {"network", "sound"}},
         {"startup", "system", "power", {"power", "apps"}},
         {"clipboard", "system", "clipboard", {"privacy", "shortcuts"}},
         {"screenshots", "system", "camera", {"privacy", "shortcuts"}},

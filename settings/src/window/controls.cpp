@@ -2,6 +2,7 @@
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "render/text/system_font.h"
+#include "ui/controls/collapsible.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
@@ -15,31 +16,122 @@ namespace pollen {
   using namespace parts;
   using parts::text;
 
-  void
-  SettingsWindow::addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group) {
-    std::vector<const Setting*> visible;
-    for (const auto* s : definitions) {
-      if ((s->page == "panels" || s->page == "dock") && s->id != m_highlight && !controlEnabled(*s)) {
-        continue;
+  namespace {
+    struct SettingGroup {
+      std::string id, title;
+      std::vector<const Setting*> rows;
+      const Setting* toggle = nullptr;
+    };
+
+    std::vector<SettingGroup>
+    settingGroups(const std::vector<const Setting*>& fields, const SettingsRegistry& registry) {
+      std::vector<SettingGroup> groups;
+      for (const auto* field : fields) {
+        auto group = std::ranges::find(groups, field->group, &SettingGroup::id);
+        if (group == groups.end()) {
+          groups.push_back({field->group, i18n::tr("settings.navigation.groups." + field->group), {field}});
+        } else {
+          group->rows.push_back(field);
+        }
       }
-      visible.push_back(s);
+      if (groups.size() < 2 || fields.front()->page != "animations") {
+        return groups;
+      }
+      std::ranges::sort(groups, {}, &SettingGroup::title);
+      for (auto& group : groups) {
+        auto toggle = std::ranges::find_if(group.rows, [](const Setting* field) {
+          return field->id.ends_with(".enabled") || field->id == "animation.windows_drag.physics";
+        });
+        if (group.rows.size() > 1 && toggle != group.rows.end() && registry.find((*toggle)->id)->supported) {
+          group.toggle = *toggle;
+          group.rows.erase(toggle);
+        }
+      }
+      return groups;
     }
-    if (visible.empty()) {
+  } // namespace
+
+  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& fields) {
+    auto groups = settingGroups(fields, m_model.registry);
+    if (groups.empty()) {
       return;
     }
-    auto section = column(9);
-    if (!group.empty()) {
-      section->addChild(
-          text(i18n::tr("settings.navigation.groups." + group), 16, ColorRole::OnSurface, FontWeight::SemiBold)
-      );
+    auto stack = column(0);
+    stack->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
+    stack->setStyleRadius(10);
+    stack->setPadding(4);
+    if (groups.size() == 1) {
+      addSettingRows(*stack, fields);
+      content.addChild(std::move(stack));
+      return;
     }
-    auto rows = card(5, 0);
-    addSettingRows(*rows, visible);
-    section->addChild(std::move(rows));
-    content.addChild(std::move(section));
+
+    const bool expandAll = enabled(m_model, "shell.settings_expand_all_groups");
+    if (m_expandAllGroups != expandAll) {
+      m_expandedGroups.clear();
+      m_expandAllGroups = expandAll;
+    }
+    const auto key = m_widgetEditor.empty() ? m_location.page : "widget." + m_widgetEditor;
+    auto [it, fresh] = m_expandedGroups.try_emplace(key);
+    auto& expanded = it->second;
+    for (auto& group : groups) {
+      const bool first = &group == &groups.front();
+      if (!first) {
+        stack->addChild(dividerLine(1));
+      }
+      auto section = std::make_unique<Collapsible>();
+      section->setHeaderPadding(0, 12);
+      section->headerInput()->setTabFocusKey("section-" + group.id);
+      auto heading = row(12);
+      heading->setMinHeight(44);
+      auto title = text(group.title, 15, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+      title->setFlexGrow(1);
+      auto* label = title.get();
+      heading->addChild(std::move(title));
+      if (group.toggle) {
+        heading->addChild(control(*group.toggle, nullptr));
+        if (group.toggle->id == m_highlight) {
+          heading->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
+          m_highlightNode = heading.get();
+        }
+      }
+      section->setHeader(std::move(heading));
+      const bool highlightRow = std::ranges::contains(group.rows, m_highlight, &Setting::id);
+      if ((fresh && (expandAll || first)) || highlightRow) {
+        expanded.insert(group.id);
+      }
+      auto body = column(0);
+      auto update = [this, label, rows = body.get(), fields = std::move(group.rows)](bool open) {
+        label->setColor(colorSpecFromRole(open ? ColorRole::Primary : ColorRole::OnSurface));
+        // Build expensive controls such as font lists only on first expansion.
+        if (open && rows->children().empty()) {
+          addSettingRows(*rows, fields);
+        }
+      };
+      section->setBody(std::move(body));
+      section->setExpandedImmediate(expanded.contains(group.id));
+      update(section->expanded());
+      section->setOnToggle([this, key, id = group.id, update = std::move(update), highlightRow](bool open) {
+        if (open) {
+          m_expandedGroups[key].insert(id);
+        } else {
+          m_expandedGroups[key].erase(id);
+          if (highlightRow) {
+            m_highlight.clear();
+          }
+        }
+        update(open);
+      });
+      stack->addChild(std::move(section));
+    }
+    content.addChild(std::move(stack));
   }
 
   void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
+    if (fields.front()->page == "panels" && fields.front()->group == "widget-sections") {
+      addWidgetSections(rows);
+      return;
+    }
     if (fields.size() == 2
         && fields.front()->id.ends_with("_activity_threshold")
         && fields.back()->id.ends_with("_critical_threshold")) {

@@ -78,7 +78,7 @@ namespace pollen {
     bool syncUmbriel(UmbrielOperation operation);
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
-    void addUmbrielError(float top);
+    void addUmbrielError(float left, float top);
     void synchronizeTheme();
     void synchronizeLanguage();
     void previewDisplays();
@@ -89,14 +89,13 @@ namespace pollen {
     void results(Flex& content);
     void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
     void addPageCard(Flex& parent, const Page& page);
-    void addSection(Flex& content, const std::vector<const Setting*>& definitions, const std::string& group);
+    void addSections(Flex& content, const std::vector<const Setting*>& fields);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     std::unique_ptr<Node> settingRow(const Setting& s, const Setting* upper = nullptr);
     std::unique_ptr<Node> control(const Setting& s, const Setting* upper);
     void updatePreview();
     void addDisplayMap(Flex& content);
     void addSurfaceManagement(Flex& content, bool dock);
-    void addSurfaceGroups(Flex& content, const Page& page);
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
     void openWidgetPicker(std::string target);
@@ -218,8 +217,9 @@ namespace pollen {
     std::size_t m_historyIndex = 0;
     std::string m_query, m_highlight, m_message;
     std::string m_appPicker, m_appCandidate;
-    std::map<std::string, std::string> m_activeGroups;
-    std::string m_widgetEditor, m_widgetSection, m_widgetSelection;
+    std::map<std::string, std::set<std::string>> m_expandedGroups;
+    bool m_expandAllGroups = false;
+    std::string m_widgetEditor, m_widgetSelection;
     std::string m_listPicker, m_newListItem;
     std::string m_surfaceNameDraft;
     std::string m_bindingGroup = "All", m_bindingFilter;

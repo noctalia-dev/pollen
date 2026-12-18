@@ -508,6 +508,10 @@
     },
     "navigation": {
       "categories": {
+        "connections": {
+          "summary": "Wi-Fi networks and Bluetooth devices.",
+          "title": "Connections"
+        },
         "devices": {
           "summary": "Monitors, night light and audio devices.",
           "title": "Displays & Sound"
@@ -581,7 +585,6 @@
         "disk-usage": "Disk usage",
         "display-features": "Display features",
         "drag-edge-scroll": "Drag edge scroll",
-        "dragging-windows": "Dragging windows",
         "dwindle-layout": "Dwindle layout",
         "effects": "Effects",
         "enabled-plugins": "Enabled plugins",
@@ -712,6 +715,7 @@
         "window-behavior": "Window behavior",
         "window-borders": "Window borders",
         "window-colors": "Window colors",
+        "window-drag-physics": "Window drag physics",
         "window-frame": "Window frame",
         "window-layout": "Window layout",
         "window-spread": "Window spread",
@@ -739,13 +743,13 @@
           "summary": "Choose how to open files and browse folders.",
           "title": "Default Apps & Files"
         },
+        "bluetooth": {
+          "summary": "Manage device reconnection and notifications.",
+          "title": "Bluetooth"
+        },
         "clipboard": {
           "summary": "Control copy history and pasting.",
           "title": "Clipboard"
-        },
-        "connections": {
-          "summary": "Review your wireless connections and paired devices.",
-          "title": "Network & Bluetooth"
         },
         "control-center": {
           "summary": "Choose shortcuts, tabs and the control center presentation.",
@@ -814,6 +818,10 @@
         "navigation-keys": {
           "summary": "Change keys that navigate and activate controls in desktop panels.",
           "title": "Desktop navigation keys"
+        },
+        "network": {
+          "summary": "Turn Wi-Fi on or off and choose a network.",
+          "title": "Network"
         },
         "nightlight": {
           "summary": "Warm the display in the evening and manage brightness.",
@@ -1334,7 +1342,8 @@
             "label": "Damping"
           },
           "max-displacement-px": {
-            "label": "Max displacement px"
+            "label": "Maximum displacement",
+            "description": "Limit how far the window can stretch."
           },
           "physics": {
             "label": "Physics"
@@ -1343,7 +1352,8 @@
             "label": "Pointer response"
           },
           "settle-after-pause-s": {
-            "label": "Settle after pause s"
+            "label": "Settle after a pause",
+            "description": "Stop the wobble if rendering pauses for this long."
           },
           "stiffness": {
             "label": "Stiffness"
@@ -5340,7 +5350,6 @@
       "add-bar": "Add bar",
       "add-override": "Add override",
       "all-displays": "All displays",
-      "arrange": "Arrange widgets",
       "back": "Back to widget section",
       "bar": "Bar",
       "bar-name": "Bar name",

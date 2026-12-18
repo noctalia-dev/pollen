@@ -231,62 +231,6 @@ namespace pollen {
     content.addChild(std::move(manager));
   }
 
-  void SettingsWindow::addSurfaceGroups(Flex& content, const Page& p) {
-    std::vector<std::string> groups;
-    for (const auto& s : settings()) {
-      if (s.page == p.id && !std::ranges::contains(groups, s.group)) {
-        groups.push_back(s.group);
-      }
-    }
-    auto& selectedGroup = m_activeGroups[p.id];
-    if (!std::ranges::contains(groups, selectedGroup)) {
-      selectedGroup = groups.front();
-    }
-    auto nav = row(7);
-    nav->setWrap(true);
-    const std::map<std::string, std::string> glyphs{
-        {"behavior", "adjustments-horizontal"},
-        {"layout-spacing", "ruler"},
-        {"shape", "shape"},
-        {"effects", "sparkles"},
-        {"widget-defaults", "typography"},
-        {"widget-sections", "apps"},
-        {"launcher", "apps"},
-        {"icon-focus-styling", "focus"},
-        {"pinned-applications", "pin"}
-    };
-    for (const auto& group : groups) {
-      auto b = button(
-          i18n::tr("settings.navigation.groups." + group),
-          glyphs.contains(group) ? glyphs.at(group) : "adjustments-horizontal",
-          [this, id = p.id, group] {
-            m_activeGroups[id] = group;
-            m_highlight.clear();
-            m_listPicker.clear();
-            requestBody(true);
-          },
-          ButtonVariant::Outline, 36
-      );
-      b->setSelected(group == selectedGroup);
-      b->setFontSize(13);
-      nav->addChild(std::move(b));
-    }
-    content.addChild(std::move(nav));
-    std::vector<const Setting*> base;
-    for (const auto& s : settings()) {
-      if (s.page == p.id && s.group == selectedGroup) {
-        base.push_back(&s);
-      }
-    }
-    if (p.id == "panels" && selectedGroup == "widget-sections") {
-      addWidgetSections(content);
-      return;
-    }
-    if (!base.empty()) {
-      addSection(content, base, selectedGroup);
-    }
-  }
-
   namespace {
     std::vector<ListEditorOption> barWidgetTypes() {
       return {
@@ -340,17 +284,15 @@ namespace pollen {
 
   void SettingsWindow::addWidgetSections(Flex& content) {
     const auto types = barWidgetTypes();
-    auto headline = column(7);
-    headline->addChild(text(i18n::tr("settings.widgets.arrange"), 18, ColorRole::OnSurface, FontWeight::SemiBold));
-    headline->addChild(text(i18n::tr("settings.widgets.hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
-    content.addChild(std::move(headline));
-    const float sectionW = m_contentWidth - 2;
+    content.setGap(10);
+    content.setPadding(0, 12, 12, 12);
+    content.addChild(text(i18n::tr("settings.widgets.hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    const float sectionW = m_contentWidth - 34;
     const float chipW = std::clamp((sectionW - 48) / 3, 166.F, 238.F);
     for (std::string key : {"bar.start", "bar.center", "bar.end"}) {
       const auto& def = setting(key);
       const auto items = std::get<StringList>(m_model.get(def));
       auto section = card(12, 12);
-      section->setSize(sectionW, 0);
       if (key == m_highlight) {
         m_highlightNode = section.get();
       }
@@ -674,7 +616,6 @@ namespace pollen {
   void SettingsWindow::beginWidgetEditor(std::string name) {
     m_widgetEditor = std::move(name);
     m_model.selectWidget(m_widgetEditor);
-    m_widgetSection.clear();
     m_chromeDirty = true;
     requestBody();
   }
@@ -718,33 +659,7 @@ namespace pollen {
         defs.push_back(&s);
       }
     }
-    std::vector<std::string> groups;
-    for (const auto* s : defs) {
-      if (!std::ranges::contains(groups, s->group)) {
-        groups.push_back(s->group);
-      }
-    }
-    if (!std::ranges::contains(groups, m_widgetSection)) {
-      m_widgetSection = groups.front();
-    }
-    auto tabs = row(8);
-    tabs->setWrap(true);
-    for (const auto& group : groups) {
-      auto b = button(
-          i18n::tr("settings.navigation.groups." + group), "adjustments-horizontal",
-          [this, group] {
-            m_widgetSection = group;
-            requestBody(true);
-          },
-          group == m_widgetSection ? ButtonVariant::Primary : ButtonVariant::Outline, 36
-      );
-      tabs->addChild(std::move(b));
-    }
-    content.addChild(std::move(tabs));
-    std::erase_if(defs, [this](const Setting* s) { return s->group != m_widgetSection; });
-    if (!defs.empty()) {
-      addSection(content, defs, m_widgetSection);
-    }
+    addSections(content, defs);
   }
 
 } // namespace pollen

@@ -64,7 +64,7 @@ for a toolkit-only build.
 | `just build`     | Compile all enabled components                |
 | `just run`       | Build and open Settings in a Wayland session  |
 | `just test`      | Run the toolkit and Settings tests            |
-| `just banners`   | Regenerate the six category SVGs with Node.js |
+| `just banners`   | Regenerate the category SVGs with Node.js     |
 | `just format`    | Format the project C++ sources                |
 | `just lint`      | Run clang-tidy on the project C++ sources     |
 
@@ -80,13 +80,17 @@ a compositor.
 
 - Settings opens on **Look & Feel**. Choose a category in the sidebar.
   The illustrations follow the built-in palette and light or dark mode.
+- In **Connections**, open **Network** or **Bluetooth** to try the sample
+  controls. They leave the computer’s connections unchanged.
 - Open **Profile** at the bottom of the sidebar. Settings reads the display
   name and photo from AccountsService when available. Choose **Photo** to
   browse local images. **Reset page** restores the original profile.
   Edits never update the system account.
 - Press **Ctrl+F** to search and **Enter** to open the first result.
   Settings opens the matching section and highlights the control.
-  Choose **Expand All Settings Groups** to keep every section open.
+- Pages with one group show their controls directly. On longer pages,
+  open as many groups as you need. **Expand All Settings Groups** opens
+  every group by default.
 - Type an exact value beside a slider and press **Enter**. Settings snaps
   the value to the nearest step. On **System monitor**, the two handles
   set the activity and critical thresholds.

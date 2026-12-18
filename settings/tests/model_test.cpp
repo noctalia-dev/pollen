@@ -213,10 +213,22 @@ int main() {
     assert(!category.title().empty() && !category.title().starts_with("!!"));
     assert(!category.summary().empty() && !category.summary().starts_with("!!"));
     assert(GlyphRegistry::contains(category.icon));
+    assert(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
     assert(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
   assert(page("profile").domain == "personal");
   assert(page("overview").domain == "workflow");
+  assert(page("network").domain == "connections");
+  assert(page("bluetooth").domain == "connections");
+  Model connections;
+  assert(connections.set(setting("network.wifi"), false));
+  assert(connections.set(setting("bluetooth.enabled"), false));
+  assert(connections.resetPage("network"));
+  assert(std::get<bool>(connections.get("network.wifi")));
+  assert(!std::get<bool>(connections.get("bluetooth.enabled")));
+  assert(connections.resetPage("bluetooth") && connections.changedCount() == 0);
+  assert(std::ranges::contains(search("connected network"), "network", &SearchHit::pageId));
+  assert(std::ranges::contains(search("reconnect trusted devices"), "bluetooth", &SearchHit::pageId));
   assert(setting("shell.avatar_path").pathKind() == PathKind::Image);
   assert(setting("lockscreen.wallpaper").pathKind() == PathKind::Image);
   assert(setting("dock.launcher_custom_image").pathKind() == PathKind::Image);
