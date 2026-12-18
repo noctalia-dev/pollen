@@ -190,7 +190,7 @@ namespace pollen {
     manager->addChild(std::move(scope));
     if (m_addMonitor) {
       auto add = row(8);
-      for (std::string monitor : {"DP-1", "eDP-1"}) {
+      for (const auto& monitor : m_model.outputNames()) {
         auto b = button(
             monitor, "device-desktop",
             [this, dock, monitor] {

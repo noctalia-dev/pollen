@@ -10,6 +10,7 @@
 #include "window/settings_window.h"
 
 #include <algorithm>
+#include <charconv>
 #include <ranges>
 
 namespace pollen {
@@ -48,6 +49,42 @@ namespace pollen {
         }
       }
       return groups;
+    }
+
+    int parseLengthValue(std::string_view spec) {
+      int n = 0;
+      const auto digits = spec.ends_with('%') ? spec.substr(0, spec.size() - 1) : spec;
+      std::from_chars(digits.data(), digits.data() + digits.size(), n);
+      return n;
+    }
+
+    bool affectsControlState(const Setting& s) {
+      return s.page == "panels"
+          || s.page == "dock"
+          || s.page == "displays"
+          || s.id == "lockscreen.enabled"
+          || s.id == "lockscreen_widgets.enabled"
+          || s.id == "layout.stacking.drop_zones"
+          || s.id == "input.touchpad.enabled"
+          || s.id.starts_with("hot_corners.")
+          || s.id == "idle.behavior.lock-and-suspend.enabled"
+          || s.id == "backdrop.enabled"
+          || s.id == "shell.settings_expand_all_groups"
+          || s.id == "shell.circular_avatar"
+          || s.id == "wallpaper.automation.enabled"
+          || s.id == "input.focus.hover_raises"
+          || s.id == "idle.behavior.lock.enabled"
+          || s.id == "idle.behavior.screen-off.enabled"
+          || s.id == "nightlight.enabled"
+          || s.id == "network.wifi"
+          || s.id == "audio.enable_sounds"
+          || s.id == "system.monitor.enabled"
+          || s.id == "widget.common.capsule"
+          || s.id == "shell.session.grid"
+          || s.id == "shell.clipboard_enabled"
+          || s.id == "layout.mode"
+          || s.id == "output.workspaces"
+          || s.id == "input.focus.follows_mouse";
     }
   } // namespace
 
@@ -393,29 +430,7 @@ namespace pollen {
         }
         m_previewDirty = true;
         // Dependent controls need their enabled states recomputed.
-        if (s.page == "panels"
-            || s.page == "dock"
-            || s.id == "lockscreen.enabled"
-            || s.id == "lockscreen_widgets.enabled"
-            || s.id == "layout.stacking.drop_zones"
-            || s.id == "input.touchpad.enabled"
-            || s.id.starts_with("hot_corners.")
-            || s.id == "idle.behavior.lock-and-suspend.enabled"
-            || s.id == "backdrop.enabled"
-            || s.id == "shell.settings_expand_all_groups"
-            || s.id == "shell.circular_avatar"
-            || s.page == "displays"
-            || s.id == "wallpaper.automation.enabled"
-            || s.id == "input.focus.hover_raises"
-            || s.id == "idle.behavior.lock.enabled"
-            || s.id == "idle.behavior.screen-off.enabled"
-            || s.id == "nightlight.enabled"
-            || s.id == "network.wifi"
-            || s.id == "audio.enable_sounds"
-            || s.id == "system.monitor.enabled"
-            || s.id == "widget.common.capsule"
-            || s.id == "shell.session.grid"
-            || s.id == "shell.clipboard_enabled") {
+        if (affectsControlState(s)) {
           requestBody(true);
         } else {
           m_surface.requestLayout();
@@ -494,7 +509,7 @@ namespace pollen {
         segments->setEnabled(active);
         segments->setSelectedIndexSilently(index);
         segments->focusArea()->setTabFocusKey(s.id);
-        segments->setOnChange([this, &s](std::size_t i) { change(s, s.choices.at(i)); });
+        segments->setOnChange([this, &s, choices](std::size_t i) { change(s, choices.at(i)); });
         const auto size = segments->measure(m_surface.renderTarget().renderer(), LayoutConstraints::unconstrained());
         if (size.width <= (m_contentWidth < 650 ? m_contentWidth - 48 : m_contentWidth * .55F)) {
           return segments;
@@ -537,7 +552,7 @@ namespace pollen {
       auto controls = row(7);
       const auto spec = std::get<std::string>(value);
       const bool percent = spec.ends_with('%');
-      int n = std::stoi(spec);
+      const int n = parseLengthValue(spec);
       auto stepper = std::make_unique<Stepper>();
       stepper->setRange(0, percent ? 49 : s.maximum);
       stepper->setStep(1);
@@ -557,7 +572,7 @@ namespace pollen {
       unit->setSize(82, 38);
       unit->setEnabled(active);
       unit->setOnSelectionChanged([this, &s](std::size_t i, std::string_view) {
-        const int v = std::stoi(std::get<std::string>(m_model.get(s)));
+        const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
         m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
         requestBody(true);
       });
@@ -821,14 +836,7 @@ namespace pollen {
     } else if (s.page == "profile") {
       m_chromeDirty = true;
       requestBody(true);
-    } else if (
-        s.page == "panels"
-        || s.page == "dock"
-        || s.page == "displays"
-        || s.id == "layout.mode"
-        || s.id == "output.workspaces"
-        || s.id == "input.focus.follows_mouse"
-    ) {
+    } else if (affectsControlState(s)) {
       requestBody(true);
     } else {
       m_previewDirty = true;

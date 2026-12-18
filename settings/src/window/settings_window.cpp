@@ -21,6 +21,7 @@
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <format>
 #include <utility>
@@ -117,10 +118,13 @@ namespace pollen {
             if (delimiter == std::string_view::npos) {
               return {};
             }
-            return {
-                std::string(raw.substr(0, delimiter)),
-                static_cast<std::size_t>(std::stoul(std::string(raw.substr(delimiter + 1))))
-            };
+            const auto indexText = raw.substr(delimiter + 1);
+            std::size_t index = 0;
+            const auto [end, error] = std::from_chars(indexText.data(), indexText.data() + indexText.size(), index);
+            if (error != std::errc{} || end != indexText.data() + indexText.size()) {
+              return {};
+            }
+            return {std::string(raw.substr(0, delimiter)), index};
           };
           const auto [source, from] = position(payload);
           const auto [destination, to] = position(target);

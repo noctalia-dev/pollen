@@ -89,7 +89,7 @@ namespace pollen {
     void previewDisplays();
     void keepDisplays();
     void revertDisplays(bool timeout = false);
-    bool clearDisplayPreview();
+    void finishDisplayPreview(std::string_view messageKey, Notice kind);
     void domainHub(Flex& content);
     void detail(Flex& content);
     void results(Flex& content);
@@ -104,6 +104,8 @@ namespace pollen {
     void addSurfaceManagement(Flex& content, bool dock);
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
+    enum class PickerKind { None, OptionPicker, BindingEditor, RuleEditor, DisplayPreview, ScratchpadPrompt, Files, WidgetPicker };
+    PickerKind pickerKind() const;
     void openWidgetPicker(std::string target);
     bool pickerOpen() const;
     void closePicker();

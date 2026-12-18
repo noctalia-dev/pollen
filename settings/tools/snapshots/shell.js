@@ -132,7 +132,10 @@ export function shell(repo, defaults, tr, seen) {
       const title =
         { 'shell.avatar_path': 'Photo file', 'shell.circular_avatar': 'Round picture' }[key] ?? tr(labelKey);
       const description = descriptions[key] ?? tr(descKey);
-      if (!title || !description) continue;
+      if (!title || !description) {
+        console.warn(`Skipping ${key}: missing translation (${labelKey} / ${descKey})`);
+        continue;
+      }
       rows.push(field([key, ...location(key, section, group), title, description], args));
       seen.add(key);
     }

@@ -17,14 +17,31 @@
 namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
-  bool SettingsWindow::pickerOpen() const {
-    return !m_pickerTarget.empty()
-        || m_files
-        || m_model.displayPreviewing()
-        || m_scratchpadPrompt
-        || m_model.ruleDraft
-        || m_bindingView != BindingView::Closed;
+  SettingsWindow::PickerKind SettingsWindow::pickerKind() const {
+    if (browsingActions() || m_rulePicker) {
+      return PickerKind::OptionPicker;
+    }
+    if (m_bindingView != BindingView::Closed) {
+      return PickerKind::BindingEditor;
+    }
+    if (m_model.ruleDraft) {
+      return PickerKind::RuleEditor;
+    }
+    if (m_model.displayPreviewing()) {
+      return PickerKind::DisplayPreview;
+    }
+    if (m_scratchpadPrompt) {
+      return PickerKind::ScratchpadPrompt;
+    }
+    if (m_files) {
+      return PickerKind::Files;
+    }
+    if (!m_pickerTarget.empty()) {
+      return PickerKind::WidgetPicker;
+    }
+    return PickerKind::None;
   }
+  bool SettingsWindow::pickerOpen() const { return pickerKind() != PickerKind::None; }
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
     if (m_bindingView != BindingView::Closed || m_model.ruleDraft) {
@@ -77,6 +94,7 @@ namespace pollen {
       }
     });
     overlay->addChild(std::move(scrim));
+    const auto kind = pickerKind();
     const bool binding = m_bindingView != BindingView::Closed;
     const bool editor = binding || m_model.ruleDraft;
     const float dw = std::min(
@@ -102,7 +120,8 @@ namespace pollen {
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, 42);
     std::string title;
-    if (browsingActions() || m_rulePicker) {
+    switch (kind) {
+    case PickerKind::OptionPicker: {
       auto back = button(
           "", "arrow-left",
           [this] {
@@ -116,30 +135,41 @@ namespace pollen {
       );
       back->setTooltip(i18n::tr("settings.window.back"));
       header->addChild(std::move(back));
-      if (m_rulePicker) {
-        title =
-            i18n::tr(*m_rulePicker == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect");
-      } else {
-        title = i18n::tr("settings.bindings.choose");
-      }
-    } else if (binding) {
+      title = m_rulePicker
+          ? i18n::tr(*m_rulePicker == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect")
+          : i18n::tr("settings.bindings.choose");
+      break;
+    }
+    case PickerKind::BindingEditor:
       header->addChild(icon("keyboard", 23));
       title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
-    } else if (m_model.ruleDraft) {
+      break;
+    case PickerKind::RuleEditor: {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
       title = m_model.ruleDraft->page == "layers"
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
-    } else if (preview) {
+      break;
+    }
+    case PickerKind::DisplayPreview:
       header->addChild(icon("device-desktop", 23));
       title = i18n::tr("settings.displays.keep-question");
-    } else if (m_scratchpadPrompt) {
+      break;
+    case PickerKind::ScratchpadPrompt:
       header->addChild(icon("layers-subtract", 23));
       title = i18n::tr("settings.scratchpads.choose");
-    } else {
-      header->addChild(icon(m_files ? "folder" : "apps", 23));
-      title = m_files ? m_files->field.title() : i18n::tr("settings.widgets.add");
+      break;
+    case PickerKind::Files:
+      header->addChild(icon("folder", 23));
+      title = m_files->field.title();
+      break;
+    case PickerKind::WidgetPicker:
+      header->addChild(icon("apps", 23));
+      title = i18n::tr("settings.widgets.add");
+      break;
+    case PickerKind::None:
+      break;
     }
     header->addChild(text(title, 21, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
@@ -149,18 +179,28 @@ namespace pollen {
       header->addChild(std::move(close));
     }
     place(*dialog, std::move(header), inset, 12);
-    if (browsingActions() || m_rulePicker) {
+    switch (kind) {
+    case PickerKind::OptionPicker:
       addOptionPicker(*dialog, renderer);
-    } else if (editor) {
+      break;
+    case PickerKind::BindingEditor:
+    case PickerKind::RuleEditor:
       addEditor(*dialog, renderer);
-    } else if (preview) {
+      break;
+    case PickerKind::DisplayPreview:
       addDisplayConfirmation(*dialog);
-    } else if (m_scratchpadPrompt) {
+      break;
+    case PickerKind::ScratchpadPrompt:
       addScratchpadPicker(*dialog);
-    } else if (m_files) {
+      break;
+    case PickerKind::Files:
       addFilePicker(*dialog);
-    } else {
+      break;
+    case PickerKind::WidgetPicker:
       addWidgetPicker(*dialog);
+      break;
+    case PickerKind::None:
+      break;
     }
     backdrop->setSize(dw, dialog->height());
     const auto top = (h - dialog->height()) * .5F;

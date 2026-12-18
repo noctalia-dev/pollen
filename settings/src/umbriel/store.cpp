@@ -204,7 +204,7 @@ namespace pollen::umbriel {
       }
       const auto& monitors = *snapshot.monitors;
       const auto it = std::ranges::find(monitors, model.monitors()[old].name, &Monitor::name);
-      return static_cast<std::size_t>(it - monitors.begin());
+      return it == monitors.end() ? 0 : static_cast<std::size_t>(it - monitors.begin());
     };
     const auto display = selected(model.selectedDisplay()), workspace = selected(model.workspaceOutput());
     if (auto result = apply(model, std::move(snapshot)); !result) {

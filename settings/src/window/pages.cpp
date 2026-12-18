@@ -10,7 +10,6 @@
 #include "window/settings_window.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <format>
 #include <glib.h>
@@ -618,9 +617,8 @@ namespace pollen {
     }
     auto section = column(9);
     const auto current = selected(m_model, def.id);
-    const std::array<std::string, 4> descriptions{
-        i18n::tr("settings.layout.stacking"), i18n::tr("settings.layout.scrolling"),
-        i18n::tr("settings.layout.dwindle"), i18n::tr("settings.layout.master")
+    const auto layoutDescription = [](std::string_view mode) {
+      return i18n::tr("settings.layout." + StringUtils::toLower(mode));
     };
     const std::size_t cols = m_contentWidth >= 760 ? 4 : 2;
     const float tileW = (m_contentWidth - static_cast<float>(cols - 1) * 10 - 6) / static_cast<float>(cols);
@@ -642,7 +640,7 @@ namespace pollen {
         if (active) {
           place(*tile, icon("circle-check-filled", 18), tileW - 28, 108);
         }
-        auto desc = text(descriptions[i], 12, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
+        auto desc = text(layoutDescription(mode), 12, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
         desc->setMaxWidth(tileW - 22);
         place(*tile, std::move(desc), 11, 132);
         if (controlEnabled(def)) {

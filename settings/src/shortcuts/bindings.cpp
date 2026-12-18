@@ -145,7 +145,7 @@ namespace pollen {
   }
   std::optional<std::string> scratchpadTarget(std::string_view command) {
     const auto* action = findAction(actionName(command));
-    if (!action || action->arguments != "[<scratchpad>]") {
+    if (!action || action->arguments != kScratchpadArg) {
       return {};
     }
     const auto words = StringUtils::splitShellWords(command);

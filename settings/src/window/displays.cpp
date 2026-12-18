@@ -37,10 +37,13 @@ namespace pollen {
     content.addChild(std::move(panel));
   }
 
+  namespace {
+    std::string displayCountdownText(int seconds) { return i18n::trp("settings.displays.countdown", seconds); }
+  } // namespace
+
   void SettingsWindow::addDisplayConfirmation(Box& dialog) {
-    auto message = text(
-        i18n::trp("settings.displays.countdown", m_seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2
-    );
+    auto message =
+        text(displayCountdownText(m_seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     message->setMaxWidth(dialog.width() - 40);
     m_countdown = place(dialog, std::move(message), 20, 64);
     auto actions = row(10);
@@ -156,7 +159,7 @@ namespace pollen {
       if (m_seconds <= 0) {
         revertDisplays(true);
       } else if (m_countdown) {
-        m_countdown->setText(i18n::trp("settings.displays.countdown", m_seconds));
+        m_countdown->setText(displayCountdownText(m_seconds));
         m_surface.requestLayout();
       }
     });
@@ -173,34 +176,27 @@ namespace pollen {
       logError("Umbriel display save: {}", result.error());
       m_model.revertDisplays();
     }
-    closePicker();
-    if (clearDisplayPreview()) {
-      feedback(
-          i18n::tr(result ? "settings.displays.kept" : "settings.window.save-failed"),
-          result ? Notice::Success : Notice::Error
-      );
-    }
-    requestBody(true);
+    finishDisplayPreview(
+        result ? "settings.displays.kept" : "settings.window.save-failed", result ? Notice::Success : Notice::Error
+    );
   }
-  bool SettingsWindow::clearDisplayPreview() {
+  void SettingsWindow::finishDisplayPreview(std::string_view messageKey, Notice kind) {
+    m_displayTimer.stop();
+    closePicker();
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Umbriel display rollback: {}", result.error());
       feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
-      return false;
-    }
-    return true;
-  }
-  void SettingsWindow::revertDisplays(bool timeout) {
-    m_displayTimer.stop();
-    m_model.revertDisplays();
-    closePicker();
-    if (clearDisplayPreview()) {
-      feedback(
-          i18n::tr(timeout ? "settings.displays.timeout" : "settings.displays.restored"),
-          timeout ? Notice::Warning : Notice::Success
-      );
+    } else {
+      feedback(i18n::tr(messageKey), kind);
     }
     requestBody(true);
+  }
+  void SettingsWindow::revertDisplays(bool timeout) {
+    m_model.revertDisplays();
+    finishDisplayPreview(
+        timeout ? "settings.displays.timeout" : "settings.displays.restored",
+        timeout ? Notice::Warning : Notice::Success
+    );
   }
 
 } // namespace pollen

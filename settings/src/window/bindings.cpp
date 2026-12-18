@@ -170,7 +170,10 @@ namespace pollen {
       feedback(*error, Notice::Warning);
       return;
     }
-    m_model.bindings.save(m_bindingDraft, m_bindingIndex);
+    if (!m_model.bindings.save(m_bindingDraft, m_bindingIndex)) {
+      feedback(i18n::tr("settings.window.save-failed"), Notice::Error);
+      return;
+    }
     closePicker();
     requestBody(true);
     if (syncUmbriel(UmbrielOperation::Save)) {
@@ -200,7 +203,7 @@ namespace pollen {
     addActionArguments(Flex& group, const ActionInfo& action, std::string& command, float width, std::string_view key) {
       const auto args = StringUtils::trimView(std::string_view(command).substr(action.name.size()));
       // Only a plain workspace index fits a stepper. Keep names and extra flags intact.
-      if (action.arguments.contains("--index <1-64>") && args.starts_with("--index ")) {
+      if (action.arguments.contains(kWorkspaceIndexArg) && args.starts_with("--index ")) {
         int index = 0;
         const auto value = args.substr(8);
         const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), index);
@@ -559,7 +562,7 @@ namespace pollen {
         if (targets.size() == 1) {
           command = scratchpadCommand(command, targets.front());
         }
-      } else if (action->arguments.starts_with("<name>") && action->arguments.contains("--index <1-64>")) {
+      } else if (action->arguments.starts_with("<name>") && action->arguments.contains(kWorkspaceIndexArg)) {
         command += " --index 1";
       }
     }

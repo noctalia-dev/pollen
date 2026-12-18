@@ -49,8 +49,11 @@ const snapshots = {
 for (const [name, lines] of Object.entries(snapshots)) {
   if (lines.length < 2) throw new Error(`Empty snapshot for ${name}. Check the source checkout and exports.`);
 }
+const renderedIds = new Set();
 function render(row) {
   if (typeof row === 'string') return row;
+  if (renderedIds.has(row.id)) throw new Error(`Duplicate snapshot setting id: ${row.id}`);
+  renderedIds.add(row.id);
   const { settings } = catalog;
   settings.navigation.groups[row.groupId] = row.group;
   const path = row.id.replaceAll('[]', '').replaceAll('_', '-').split('.');

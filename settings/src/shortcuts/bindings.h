@@ -37,6 +37,8 @@ namespace pollen {
   std::string bindingGroup(const Binding& binding);
   std::string actionLabel(std::string_view action);
   std::string shortcutLabel(std::string_view trigger);
+  inline constexpr std::string_view kScratchpadArg = "[<scratchpad>]";
+  inline constexpr std::string_view kWorkspaceIndexArg = "--index <1-64>";
   std::string actionName(std::string_view action);
   // No value for other action kinds. An empty target indicates a malformed selector.
   std::optional<std::string> scratchpadTarget(std::string_view command);
