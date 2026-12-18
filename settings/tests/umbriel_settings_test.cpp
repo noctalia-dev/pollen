@@ -93,6 +93,7 @@ namespace {
     peer.layers["overrides_path"] = nullptr;
     peer.layers["effective"] = {{"layout", {{"gap", 15}}}, {"keybinds", {{"Mod+Q", "spawn private-app"}}}};
     assert(peer.load(store, model) && !store.writable());
+    assert(store.ruleTargets("rules").empty() && store.ruleTargets("layers").empty());
     assert(model.bindings.items().empty() && model.get("layout.gap") == Value{15});
     assert(page("shortcuts").umbrielFields() == UmbrielFields::All);
     for (const auto& [id, group] : model.collections) {
@@ -115,6 +116,22 @@ namespace {
     assert(!peer.load(store, model) && !store.writable());
     peer.layers["base"].clear();
     peer.layers["effective"].clear();
+  }
+
+  void ruleTargets(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    assert(peer.load(store, model) && store.writable());
+    std::jthread server([&] {
+      const auto windows = Json::parse(R"([{"app_id":"z.app"},{"app_id":"a"},{"app_id":"a"},{"app_id":""},{}])");
+      assert(peer.request({{"ok", windows}}).at("cmd") == "windows");
+      const auto layers = Json::parse(R"([{"namespace":"bar"},{"namespace":"bar"},{"namespace":42},null])");
+      assert(peer.request({{"ok", layers}}).at("cmd") == "layers");
+      assert(peer.request({{"ok", Json::object()}}).at("cmd") == "layers");
+    });
+    assert(store.ruleTargets("rules") == (StringList{"a", "z.app"}));
+    assert(store.ruleTargets("layers") == StringList{"bar"});
+    assert(store.ruleTargets("layers").empty() && store.writable());
   }
 
   void roundTrip(Peer& peer) {
@@ -269,7 +286,7 @@ namespace {
     assert(model.bindings.items()[1].context == "nav");
     assert(model.restoreShortcut(1));
     auto& rules = model.collections.at("rules");
-    model.editRule(0);
+    model.editRule("rules", 0);
     assert(model.set(setting("window_rule[].match.app_id"), std::string("^firefox$")));
     assert(model.applyRule() && rules.move(1));
     auto batch = peer.save(store, model);
@@ -411,6 +428,7 @@ int main(int argc, char** argv) {
     assert(!store.writable() || store.save(model));
   } else {
     disabled(peer);
+    ruleTargets(peer);
     roundTrip(peer);
     animationCurves(peer);
     unsupportedField(peer);

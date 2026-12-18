@@ -207,7 +207,7 @@ namespace pollen {
       rule.percent("touchpad_scroll_factor", 100, 10, 1000);
       rule.group = "privacy-blur";
       rule.select("blur_client_requests", inherit);
-      Section layer{out, compositor, "layers", "match-panels", "layer_rule[]."};
+      Section layer{out, compositor, "layers", "match-layers", "layer_rule[]."};
       layer.text("match.namespace");
       layer.select("match.layer", {"Any", "Background", "Bottom", "Top", "Overlay"});
       layer.select("match.at_startup", {"Any", "Yes", "No"});

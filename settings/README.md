@@ -95,9 +95,10 @@ a compositor.
   scratchpads or customize animations. Choose a scratchpad in a shortcut
   or window rule. Settings updates both when you rename a scratchpad and
   asks where to move references when you remove one while others remain.
-- **Window rules** lists rules in order. Choose **Add rule**, set the
-  conditions under **When** and choose actions under **Then**. Press
-  **Ctrl+Enter** to save or **Esc** to cancel.
+- In **Window rules** or **Layer rules**, choose **Add rule** and pick an
+  open app or layer. Use **Enter manually** for a pattern or an app that
+  isn't running. Choose what to change and use **Add setting** for more
+  options. Press **Ctrl+Enter** to save or **Esc** to cancel.
 - **Bars & Widgets** lets you arrange widgets across Start, Center and End.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the

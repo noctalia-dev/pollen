@@ -152,7 +152,7 @@ namespace pollen {
     if (s.usesUmbriel() && !m_umbriel.writable()) {
       return false;
     }
-    if (s.page == "rules" && m_model.ruleDraft) {
+    if (m_model.editingRule(s)) {
       return true;
     }
     if (s.id.starts_with("output.") && m_model.monitors().empty()) {
@@ -264,7 +264,7 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
     const Value& value = m_model.get(s);
     const bool active = controlEnabled(s);
-    const auto width = s.page == "rules" ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
+    const auto width = m_model.editingRule(s) ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
       return column(0);
@@ -332,7 +332,9 @@ namespace pollen {
           }
         }
       }
-      if (s.page == "rules" && m_model.ruleDraft && (choices.front() == "Any" || choices.front() == "Inherit")) {
+      if (m_model.editingRule(s)
+          && !s.commonRuleSetting()
+          && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
       if (s.id == "animation.workspaces.style" && selected(m_model, "animation.workspaces.effect").empty()) {
@@ -366,6 +368,9 @@ namespace pollen {
         }
       } else {
         labels = s.id == "theme.builtin" ? choices : optionLabels(choices);
+      }
+      if (s.commonRuleSetting() && choices.front() == "Inherit") {
+        labels.front() = i18n::tr("settings.rules.unchanged");
       }
       if (s.id == "general.mod_key") {
         for (std::size_t i = 0; i < choices.size(); ++i) {
@@ -555,7 +560,7 @@ namespace pollen {
       select->setOnSelectionChanged([this, &s, tokens](std::size_t i, std::string_view) {
         const auto& token = tokens.at(i);
         m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
-        if (s.page == "rules" && m_model.ruleDraft) {
+        if (m_model.editingRule(s)) {
           refreshRule(s.id);
           return;
         }
@@ -585,7 +590,7 @@ namespace pollen {
           Color color;
           const bool valid = v.starts_with('#') && tryParseHexColor(v, color);
           ptr->setInvalid(!valid);
-          if (s.page == "rules" && m_model.ruleDraft) {
+          if (m_model.editingRule(s)) {
             m_model.set(s, v);
             return;
           }
@@ -614,8 +619,8 @@ namespace pollen {
       input->setFontSize(13);
       input->setEnabled(active);
       input->inputArea()->setTabFocusKey(s.id);
-      if (s.page == "rules" && m_model.ruleDraft) {
-        input->setPlaceholder(s.description());
+      if (m_model.editingRule(s)) {
+        input->setPlaceholder(s.commonRuleSetting() ? i18n::tr("settings.rules.unchanged") : s.description());
         input->setClearButtonEnabled(true);
         input->setOnChange([this, &s](const std::string& text) { m_model.set(s, text); });
         return input;
@@ -683,7 +688,7 @@ namespace pollen {
       feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
       return;
     }
-    if (s.page == "rules" && m_model.ruleDraft) {
+    if (m_model.editingRule(s)) {
       if (m_model.get(s) != value) {
         m_pickerFocus = s.id;
         m_pickerDirty = true;

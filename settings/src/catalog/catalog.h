@@ -58,7 +58,14 @@ namespace pollen {
     bool globalOverride() const {
       return owner == Owner::Compositor && !id.contains("[]") && !id.starts_with("output.");
     }
-    bool windowPattern() const { return id.starts_with("window_rule[].match.") && control == Control::Text; }
+    bool ruleCondition() const { return id.contains("[].match."); }
+    bool rulePattern() const { return ruleCondition() && control == Control::Text; }
+    bool commonRuleSetting() const {
+      return id == "window_rule[].default_workspace"
+          || id == "window_rule[].default_floating"
+          || id == "layer_rule[].blur"
+          || id == "layer_rule[].block_capture";
+    }
     bool animationCurve() const {
       return id.starts_with("animation.") && (id.ends_with(".curve") || id.ends_with(".workspace_curve"));
     }

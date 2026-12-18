@@ -590,7 +590,7 @@ namespace pollen {
       options.push_back({option, optionLabel(option), ""});
     }
     const auto refresh = [this, &s] {
-      if (s.page == "rules" && m_model.ruleDraft) {
+      if (m_model.editingRule(s)) {
         refreshRule(s.id);
       } else {
         requestBody(true);

@@ -336,7 +336,9 @@ namespace pollen {
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
-    if (m_location.page != "rules" || collection.canMove(index, -1) || collection.canMove(index, 1)) {
+    if ((m_location.page != "rules" && m_location.page != "layers")
+        || collection.canMove(index, -1)
+        || collection.canMove(index, 1)) {
       for (int delta : {-1, 1}) {
         auto move = button(
             "", delta < 0 ? "arrow-up" : "arrow-down",
@@ -536,8 +538,8 @@ namespace pollen {
       panel->addChild(std::move(scope));
       content.addChild(std::move(panel));
     }
-    if (p.id == "rules") {
-      addWindowRules(content);
+    if (p.id == "rules" || p.id == "layers") {
+      addRules(content);
       addRelated(content, p);
       return;
     }

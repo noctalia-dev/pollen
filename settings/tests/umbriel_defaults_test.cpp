@@ -117,7 +117,7 @@ namespace {
 
     Model model;
     auto doc = Json::object();
-    model.editRule({});
+    model.editRule("rules", {});
     const StringList apps{"^firefox$", "^chromium$"};
     assert(model.set(setting("window_rule[].match.app_id"), apps));
     assert(model.set(setting("window_rule[].match.layout"), StringList{"Scrolling", "Master"}));
@@ -183,22 +183,56 @@ namespace {
     auto& rules = model.collections.at("rules");
     const auto& app = setting("window_rule[].match.app_id");
     const auto& workspace = setting("window_rule[].default_workspace");
-    model.editRule(0);
+    model.editRule("rules", 0);
     assert(model.set(app, std::string("^firefox$")));
     assert(umbriel::writeCollections(model.collections, doc, base) && doc.empty());
     model.ruleDraft.reset();
-    model.editRule({});
+    model.editRule("rules", {});
     assert(model.set(app, std::string("^firefox$")) && !model.applyRule());
     assert(model.set(workspace, std::string("2")) && model.applyRule());
     assert(rules.entries.size() == 3 && umbriel::writeCollections(model.collections, doc, base));
     assert(doc["window_rule"][2]["default_workspace"] == 2);
+    assert(!doc["window_rule"][2].contains("default_floating"));
     assert(doc["window_rule"][0]["unknown"] == 42 && doc["window_rule"][1]["opacity"] == 0.751);
     assert(umbriel::readCollections(model.collections, doc, base));
-    model.editRule(2);
+    model.editRule("rules", 2);
     model.ruleDraft->entry.resetField(app.id);
     assert(model.set(workspace, std::string("Work")) && model.applyRule());
     assert(umbriel::writeCollections(model.collections, doc, base));
     assert(!doc["window_rule"][2].contains("match") && doc["window_rule"][2]["default_workspace"] == "Work");
+  }
+
+  void checkLayerRules() {
+    Model model;
+    const auto base = Json::parse(R"({
+      "window_rule":[{"blur":true}],
+      "layer_rule":[{"match":{"namespace":["^bar$","^menu-"]},"blur":true,"unknown":7},{"dim_behind":0.2}]
+    })");
+    auto doc = Json::object();
+    assert(umbriel::readCollections(model.collections, doc, base));
+    const auto& target = setting("layer_rule[].match.namespace");
+    const auto& blur = setting("layer_rule[].blur");
+    const auto& capture = setting("layer_rule[].block_capture");
+    model.editRule("layers", 0);
+    assert(model.get(target) == Value(StringList{"^bar$", "^menu-"}));
+    assert(model.get(setting("window_rule[].blur")) == Value{"Yes"});
+    assert(model.set(blur, std::string("No")));
+    assert(umbriel::writeCollections(model.collections, doc, base) && doc.empty());
+    model.ruleDraft.reset();
+    model.editRule("layers", 0);
+    assert(model.get(blur) == Value{"Yes"});
+    assert(model.set(blur, std::string("Inherit")) && !model.applyRule());
+    assert(model.set(capture, std::string("No")) && model.applyRule());
+    assert(umbriel::writeCollections(model.collections, doc, base));
+    auto expected = base["layer_rule"];
+    expected[0].erase("blur");
+    expected[0]["block_capture"] = false;
+    assert(doc.size() == 1 && doc["layer_rule"] == expected);
+    model.editRule("layers", {});
+    assert(model.set(target, StringList{"^bar$", "^launcher$"}) && !model.applyRule());
+    assert(model.set(blur, std::string("Yes")) && model.applyRule());
+    assert(umbriel::writeCollections(model.collections, doc, base));
+    assert(doc["layer_rule"][2] == Json::parse(R"({"match":{"namespace":["^bar$","^launcher$"]},"blur":true})"));
   }
 } // namespace
 
@@ -209,5 +243,6 @@ int main() {
   checkScratchpads();
   checkNamedScratchpads();
   checkRuleDrafts();
+  checkLayerRules();
   checkRulePatterns();
 }

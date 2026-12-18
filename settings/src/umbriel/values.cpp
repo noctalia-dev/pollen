@@ -161,8 +161,7 @@ namespace pollen::umbriel {
   }
 
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
-    if (value.index() != field.initial.index()
-        && !(field.windowPattern() && std::holds_alternative<StringList>(value))) {
+    if (value.index() != field.initial.index() && !(field.rulePattern() && std::holds_alternative<StringList>(value))) {
       return {};
     }
     if (const auto* flag = std::get_if<bool>(&value)) {
@@ -277,7 +276,7 @@ namespace pollen::umbriel {
       }
       return {};
     }
-    if (field.windowPattern() && std::holds_alternative<StringList>(value)) {
+    if (field.rulePattern() && std::holds_alternative<StringList>(value)) {
       return std::get<StringList>(value);
     }
     if (field.id == "window_rule[].match.layout" && std::holds_alternative<std::string>(value)) {

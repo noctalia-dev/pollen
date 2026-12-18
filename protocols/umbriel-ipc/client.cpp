@@ -83,7 +83,8 @@ namespace pollen::umbriel::ipc {
     }
 
     using nlohmann::json;
-    Reply query(std::string_view socket, const json& request, Deadline deadline) {
+    Reply
+    query(std::string_view socket, const json& request, Deadline deadline, json::value_t type = json::value_t::object) {
       auto reply = exchange(socket, request.dump() + "\n", deadline);
       if (!reply) {
         return std::unexpected(reply.error());
@@ -93,13 +94,13 @@ namespace pollen::umbriel::ipc {
         return std::unexpected(error->get<std::string>());
       }
       auto ok = message.find("ok");
-      if (ok == message.end() || !ok->is_object()) {
-        return std::unexpected("Invalid Umbriel config reply");
+      if (ok == message.end() || ok->type() != type) {
+        return std::unexpected("Invalid Umbriel reply");
       }
       return std::move(*ok);
     }
 
-    Reply layers(std::string_view socket, const json& request, Deadline deadline) {
+    Reply configLayers(std::string_view socket, const json& request, Deadline deadline) {
       auto reply = query(socket, request, deadline);
       if (reply
           && (!reply->contains("overrides")
@@ -126,6 +127,14 @@ namespace pollen::umbriel::ipc {
     return stat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode) ? path : std::string{};
   }
 
+  Reply windows(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "windows"}}, deadline, json::value_t::array);
+  }
+
+  Reply layers(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "layers"}}, deadline, json::value_t::array);
+  }
+
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline) {
     auto reply = query(socket, {{"cmd", "config-get"}, {"args", {key}}}, deadline);
     if (!reply) {
@@ -141,7 +150,7 @@ namespace pollen::umbriel::ipc {
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {
-    auto reply = layers(socket, {{"cmd", "config-dump"}}, deadline);
+    auto reply = configLayers(socket, {{"cmd", "config-dump"}}, deadline);
     if (!reply) {
       return reply;
     }
@@ -158,6 +167,6 @@ namespace pollen::umbriel::ipc {
   }
 
   Reply configOverrides(std::string_view socket, const json& set, const json& unset, Deadline deadline) {
-    return layers(socket, {{"cmd", "config-overrides"}, {"set", set}, {"unset", unset}}, deadline);
+    return configLayers(socket, {{"cmd", "config-overrides"}, {"set", set}, {"unset", unset}}, deadline);
   }
 } // namespace pollen::umbriel::ipc

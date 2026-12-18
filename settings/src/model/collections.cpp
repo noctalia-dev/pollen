@@ -83,9 +83,9 @@ namespace pollen {
     return true;
   }
 
-  void Model::editRule(std::optional<std::size_t> index) {
-    const auto& entries = collections.at("rules").entries;
-    ruleDraft = RuleDraft{index, index ? entries.at(*index) : Record{}};
+  void Model::editRule(const std::string& page, std::optional<std::size_t> index) {
+    const auto& entries = collections.at(page).entries;
+    ruleDraft = RuleDraft{page, index, index ? entries.at(*index) : Record{}};
   }
 
   bool Model::applyRule() {
@@ -94,7 +94,7 @@ namespace pollen {
         })) {
       return false;
     }
-    auto& rules = collections.at("rules");
+    auto& rules = collections.at(ruleDraft->page);
     if (ruleDraft->index) {
       rules.selected = *ruleDraft->index;
     } else {

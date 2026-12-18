@@ -3,18 +3,18 @@ section: Umbriel
 config: umbriel
 order: 10
 icon: layers
-label: Window and panel rules
+label: Window and layer rules
 ---
 
-# Window and panel rules
+# Window and layer rules
 
-Use a rule to match certain windows or panels. For example, a window rule can send one app to the workspace where you normally use it.
+Window rules control app windows. Layer rules control surfaces such as bars, launchers and notifications.
 
 ## `[[window_rule]]`
 
-Open **Settings → Windows & Spaces → Window rules** and choose **Add rule**. To open Firefox on workspace 2, set **When** to **Application ID** → **is** → `firefox`. Under **Then**, select **Choose an action**, search for **Workspace**, enter `2` and select **Save rule**.
+Open **Settings → Windows & Spaces → Window rules** and choose **Add rule**. To open Firefox on workspace 2, choose Firefox’s application ID from the list of open apps, enter `2` in **Workspace** and select **Save rule**. Use **Add setting** for other changes, such as window size or opacity.
 
-Use **Add condition** to narrow the match. A window must meet every condition. Use **+ or** beside a text value to allow alternatives, such as a second application ID. For advanced patterns, select **matches regex**. Remove the last condition to apply the rule to **All windows**. Use **Add action** to apply more settings to the same windows.
+Choose **Enter manually** to type an ID or use **matches regex** for a pattern. If there are no open apps, you can type the ID directly. **Add alternative** lets one condition match any of several values. Use **Add condition** to narrow the match, for example to windows with a specific title. A window must meet every condition. Remove the last condition to apply the rule to **All windows**.
 
 Rules apply in order. When two matches change the same setting, the later rule wins. Placement keys starting with `default_` apply when the window opens. See [workspaces](workspaces.md) to create a named destination.
 
@@ -114,7 +114,7 @@ Rules apply in order. When two matches change the same setting, the later rule w
 
 ## `[[layer_rule]]`
 
-These rules apply to surfaces such as panels and overlays.
+Open **Settings → Windows & Spaces → Layer rules** and choose **Add rule**. For example, to keep a bar out of recordings, choose its **Layer namespace**, set **Hide from screen capture** to **Yes** and select **Save rule**. You can also enter a namespace manually or use **Add condition** to match a specific layer, such as **Overlay**.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

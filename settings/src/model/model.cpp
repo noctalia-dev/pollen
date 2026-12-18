@@ -36,7 +36,7 @@ namespace pollen {
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
-      const bool draft = s.page == "rules" && ruleDraft;
+      const bool draft = editingRule(s);
       if (!draft && group.entries.empty()) {
         return s.initial;
       }
@@ -113,7 +113,7 @@ namespace pollen {
       }
       return true;
     }
-    if (value.index() != s.initial.index() && !(s.windowPattern() && std::holds_alternative<StringList>(value))) {
+    if (value.index() != s.initial.index() && !(s.rulePattern() && std::holds_alternative<StringList>(value))) {
       return false;
     }
     if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
@@ -143,7 +143,7 @@ namespace pollen {
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       auto& group = it->second;
-      const bool draft = s.page == "rules" && ruleDraft;
+      const bool draft = editingRule(s);
       if (!draft && group.entries.empty()) {
         return false;
       }

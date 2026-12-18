@@ -359,7 +359,7 @@ namespace pollen {
         return;
       }
       if (m_model.ruleDraft && !m_rulePicker && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        saveWindowRule();
+        saveRule();
         return;
       }
       if (editingBinding() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
@@ -526,7 +526,7 @@ namespace pollen {
   }
 
   void SettingsWindow::commitSetting(const Setting& field) {
-    if (m_model.ruleDraft && field.page == "rules") {
+    if (m_model.editingRule(field)) {
       return;
     }
     if (field.usesUmbriel() && field.page != "displays") {

@@ -29,6 +29,7 @@ namespace pollen {
   };
 
   struct RuleDraft {
+    std::string page;
     std::optional<std::size_t> index;
     Record entry;
   };
@@ -146,7 +147,8 @@ namespace pollen {
     SettingsRegistry registry;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
-    void editRule(std::optional<std::size_t> index);
+    void editRule(const std::string& page, std::optional<std::size_t> index);
+    bool editingRule(const Setting& field) const { return ruleDraft && ruleDraft->page == field.page; }
     bool applyRule();
 
   private:

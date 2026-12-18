@@ -12,6 +12,7 @@ namespace pollen::umbriel {
   public:
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
+    StringList ruleTargets(std::string_view page) const;
     bool writable() const { return !m_path.empty(); }
     bool hasRuntimeOverrides() const { return m_runtime; }
 
