@@ -29,17 +29,21 @@ namespace pollen {
       for (const auto& b : m_model.bars()) {
         names.push_back(b.name);
       }
-      auto chooser = std::make_unique<Select>();
-      chooser->setOptions(names);
-      chooser->setSelectedIndexSilently(m_model.selectedBar());
-      chooser->setSize(std::min(210.F, m_contentWidth * .29F), 36);
-      chooser->setOnSelectionChanged([this](std::size_t i, std::string_view) {
-        m_model.selectBar(i);
-        m_renameBar = false;
-        m_confirmRemoveBar = false;
-        requestBody(true);
-      });
-      header->addChild(std::move(chooser));
+      header->addChild(
+          ui::select({
+              .options = std::move(names),
+              .selectedIndex = m_model.selectedBar(),
+              .width = std::min(210.F, m_contentWidth * .29F),
+              .height = 36,
+              .onSelectionChanged =
+                  [this](std::size_t i, std::string_view) {
+                    m_model.selectBar(i);
+                    m_renameBar = false;
+                    m_confirmRemoveBar = false;
+                    requestBody(true);
+                  },
+          })
+      );
       header->addChild(button(
           i18n::tr("settings.widgets.add-bar"), "plus",
           [this] {
@@ -101,13 +105,15 @@ namespace pollen {
       manager->addChild(std::move(header));
       if (m_addBar || m_renameBar) {
         auto field = row(10);
-        auto input = std::make_unique<Input>();
-        input->setValue(m_surfaceNameDraft);
-        input->setPlaceholder(i18n::tr("settings.widgets.bar-name"));
-        input->setFlexGrow(1);
-        input->setControlHeight(36);
-        input->setOnChange([this](const std::string& v) { m_surfaceNameDraft = v; });
-        field->addChild(std::move(input));
+        field->addChild(
+            ui::input({
+                .value = m_surfaceNameDraft,
+                .placeholder = i18n::tr("settings.widgets.bar-name"),
+                .controlHeight = 36,
+                .flexGrow = 1,
+                .onChange = [this](const std::string& v) { m_surfaceNameDraft = v; },
+            })
+        );
         field->addChild(button(
             m_addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
             [this] {
@@ -168,17 +174,21 @@ namespace pollen {
     for (const auto& [name, _] : m_model.surfaceProfile(dock).overrides) {
       scopes.push_back(name);
     }
-    auto select = std::make_unique<Select>();
-    select->setOptions(scopes);
     const auto current = m_model.monitorScope(dock);
     auto idx = current.empty() ? 0 : std::distance(scopes.begin(), std::ranges::find(scopes, current));
-    select->setSelectedIndexSilently(static_cast<std::size_t>(idx));
-    select->setSize(std::min(260.F, m_contentWidth * .35F), 36);
-    select->setOnSelectionChanged([this, dock, scopes](std::size_t i, std::string_view) {
-      m_model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
-      requestBody(true);
-    });
-    scope->addChild(std::move(select));
+    scope->addChild(
+        ui::select({
+            .options = scopes,
+            .selectedIndex = static_cast<std::size_t>(idx),
+            .width = std::min(260.F, m_contentWidth * .35F),
+            .height = 36,
+            .onSelectionChanged =
+                [this, dock, scopes](std::size_t i, std::string_view) {
+                  m_model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
+                  requestBody(true);
+                },
+        })
+    );
     scope->addChild(button(
         i18n::tr("settings.widgets.add-override"), "plus",
         [this] {
@@ -417,30 +427,39 @@ namespace pollen {
   }
   void SettingsWindow::addWidgetPicker(Box& dialog) {
     const auto dw = dialog.width(), dh = dialog.height();
-    auto search = std::make_unique<Input>();
-    search->setSize(dw - 32, 40);
-    search->setValue(m_pickerQuery);
-    search->setPlaceholder(i18n::tr("settings.widgets.search"));
-    search->setClearButtonEnabled(true);
-    search->setOnChange([this](const std::string& value) {
-      m_pickerQuery = value;
-      m_pickerResultsDirty = true;
-      m_surface.requestLayout();
-    });
-    search->setSubmitOnEnter(true);
-    search->setOnSubmit([this](const std::string&) {
-      const auto options = matchingWidgetTypes(m_pickerQuery);
-      if (!options.empty()) {
-        selectWidgetType(options.front().value);
-      }
+    auto search = ui::input({
+        .value = m_pickerQuery,
+        .placeholder = i18n::tr("settings.widgets.search"),
+        .clearButtonEnabled = true,
+        .width = dw - 32,
+        .height = 40,
+        .onChange =
+            [this](const std::string& value) {
+              m_pickerQuery = value;
+              m_pickerResultsDirty = true;
+              m_surface.requestLayout();
+            },
+        .onSubmit =
+            [this](const std::string&) {
+              const auto options = matchingWidgetTypes(m_pickerQuery);
+              if (!options.empty()) {
+                selectWidgetType(options.front().value);
+              }
+            },
+        .configure = [](Input& field) { field.setSubmitOnEnter(true); },
     });
     m_pickerSearch = place(dialog, std::move(search), 16, 65);
-    auto results = std::make_unique<ScrollView>();
-    results->setSize(dw - 30, dh - 122);
-    results->setScrollbarVisible(true);
-    results->content()->setAlign(FlexAlign::Stretch);
-    results->content()->setGap(5);
-    results->content()->setPadding(2);
+    auto results = ui::scrollView({
+        .scrollbarVisible = true,
+        .width = dw - 30,
+        .height = dh - 122,
+        .configure =
+            [](ScrollView& view) {
+              view.content()->setAlign(FlexAlign::Stretch);
+              view.content()->setGap(5);
+              view.content()->setPadding(2);
+            },
+    });
     m_pickerResults = place(dialog, std::move(results), 15, 114);
     refreshWidgetPickerResults();
   }
@@ -578,18 +597,20 @@ namespace pollen {
       if (ids.empty()) {
         return;
       }
-      auto select = std::make_unique<Select>();
-      select->setOptions(names);
-      select->setFlexGrow(1);
-      select->setSize(280, 38);
       if (!std::ranges::contains(ids, m_newListItem)) {
         m_newListItem = ids.front();
       }
-      select->setSelectedIndexSilently(
-          static_cast<std::size_t>(std::distance(ids.begin(), std::ranges::find(ids, m_newListItem)))
+      picker->addChild(
+          ui::select({
+              .options = std::move(names),
+              .selectedIndex =
+                  static_cast<std::size_t>(std::distance(ids.begin(), std::ranges::find(ids, m_newListItem))),
+              .width = 280,
+              .height = 38,
+              .flexGrow = 1,
+              .onSelectionChanged = [this, ids](std::size_t i, std::string_view) { m_newListItem = ids.at(i); },
+          })
       );
-      select->setOnSelectionChanged([this, ids](std::size_t i, std::string_view) { m_newListItem = ids.at(i); });
-      picker->addChild(std::move(select));
       picker->addChild(button(
           i18n::tr("common.add"), "plus",
           [this, &s, refresh] {

@@ -377,7 +377,6 @@ namespace pollen {
     auto panel = card(13, 10);
     auto line = row(8);
     if (!collection.entries.empty()) {
-      auto picker = std::make_unique<Select>();
       StringList labels;
       for (std::size_t i = 0; i < collection.entries.size(); ++i) {
         auto label = collection.label(i);
@@ -386,15 +385,20 @@ namespace pollen {
         }
         labels.push_back(std::move(label));
       }
-      picker->setOptions(labels);
-      picker->setSize(std::min(330.F, m_contentWidth - 300), 38);
-      picker->setSelectedIndexSilently(collection.selected);
-      picker->setOnSelectionChanged([this, &collection](std::size_t index, std::string_view) {
-        collection.selected = index;
-        m_listPicker.clear();
-        requestBody(true);
-      });
-      line->addChild(std::move(picker));
+      line->addChild(
+          ui::select({
+              .options = std::move(labels),
+              .selectedIndex = collection.selected,
+              .width = std::min(330.F, m_contentWidth - 300),
+              .height = 38,
+              .onSelectionChanged =
+                  [this, &collection](std::size_t index, std::string_view) {
+                    collection.selected = index;
+                    m_listPicker.clear();
+                    requestBody(true);
+                  },
+          })
+      );
       addEntryActions(*line, collection, collection.selected);
     } else {
       line->addChild(text(
@@ -529,15 +533,19 @@ namespace pollen {
       scope->addChild(
           copyBlock(i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), 15)
       );
-      auto select = std::make_unique<Select>();
-      select->setOptions(m_model.outputNames());
-      select->setSize(280, 38);
-      select->setSelectedIndexSilently(m_model.workspaceOutput());
-      select->setOnSelectionChanged([this](std::size_t i, std::string_view) {
-        m_model.selectWorkspaceOutput(i);
-        requestBody(true);
-      });
-      scope->addChild(std::move(select));
+      scope->addChild(
+          ui::select({
+              .options = m_model.outputNames(),
+              .selectedIndex = m_model.workspaceOutput(),
+              .width = 280,
+              .height = 38,
+              .onSelectionChanged =
+                  [this](std::size_t i, std::string_view) {
+                    m_model.selectWorkspaceOutput(i);
+                    requestBody(true);
+                  },
+          })
+      );
       panel->addChild(std::move(scope));
       content.addChild(std::move(panel));
     }

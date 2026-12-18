@@ -397,12 +397,12 @@ namespace pollen {
     case Control::MultiSelect:
       return checkChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
     case Control::Toggle: {
-      auto t = std::make_unique<Toggle>();
-      t->setCheckedImmediate(std::get<bool>(value));
-      t->setEnabled(active);
-      t->setTabFocusKey(s.id);
-      auto* ptr = t.get();
-      t->setOnChange([this, &s, ptr](bool v) {
+      auto toggle = ui::toggle({
+          .checkedImmediate = std::get<bool>(value),
+          .enabled = active,
+          .configure = [&s](Toggle& control) { control.setTabFocusKey(s.id); },
+      });
+      toggle->setOnChange([this, &s, ptr = toggle.get()](bool v) {
         if (!m_model.set(s, v)) {
           ptr->setCheckedImmediate(std::get<bool>(m_model.get(s)));
           feedback(i18n::tr("settings.displays.keep-one"), Notice::Warning);
@@ -421,7 +421,7 @@ namespace pollen {
           m_surface.requestLayout();
         }
       });
-      return t;
+      return toggle;
     }
     case Control::FontFamily:
     case Control::FontWeight:
@@ -485,16 +485,20 @@ namespace pollen {
         }
       }
       if (s.control == Control::Segmented) {
-        auto segments = std::make_unique<Segmented>();
-        segments->setCompact(true);
-        segments->setFontSize(Style::fontSizeCaption);
+        std::vector<ui::SegmentedOption> options;
+        options.reserve(labels.size());
         for (const auto& label : labels) {
-          segments->addOption(label);
+          options.push_back({.label = label});
         }
-        segments->setEnabled(active);
-        segments->setSelectedIndexSilently(index);
-        segments->focusArea()->setTabFocusKey(s.id);
-        segments->setOnChange([this, &s, choices](std::size_t i) { change(s, choices.at(i)); });
+        auto segments = ui::segmented({
+            .options = std::move(options),
+            .selectedIndex = index,
+            .fontSize = Style::fontSizeCaption,
+            .compact = true,
+            .enabled = active,
+            .onChange = [this, &s, choices](std::size_t i) { change(s, choices.at(i)); },
+            .configure = [&s](Segmented& control) { control.focusArea()->setTabFocusKey(s.id); },
+        });
         const auto size = segments->measure(m_surface.renderTarget().renderer(), LayoutConstraints::unconstrained());
         if (size.width <= (m_contentWidth < 650 ? m_contentWidth - 48 : m_contentWidth * .55F)) {
           return segments;
@@ -512,99 +516,120 @@ namespace pollen {
           },
       });
     }
-    case Control::Stepper: {
-      auto stepper = std::make_unique<Stepper>();
-      stepper->setRange(s.minimum, s.maximum);
-      stepper->setStep(s.step);
-      stepper->setValue(std::get<int>(value));
-      stepper->setValueSuffix(s.unit);
-      stepper->setEnabled(active);
-      stepper->setSize(std::min(186.F, width), 38);
-      stepper->setOnValueChanged([this, &s](int n) {
-        m_model.set(s, n);
-        m_previewDirty = true;
-        feedback();
+    case Control::Stepper:
+      return ui::stepper({
+          .minValue = s.minimum,
+          .maxValue = s.maximum,
+          .step = s.step,
+          .value = std::get<int>(value),
+          .enabled = active,
+          .valueSuffix = s.unit,
+          .width = std::min(186.F, width),
+          .height = 38,
+          .onValueChanged =
+              [this, &s](int n) {
+                m_model.set(s, n);
+                m_previewDirty = true;
+                feedback();
+              },
+          .onValueCommitted =
+              [this, &s](int) {
+                commitSetting(s);
+                if (s.page == "panels" || s.page == "dock" || s.page == "displays") {
+                  requestBody(true);
+                }
+              },
       });
-      stepper->setOnValueCommitted([this, &s](int) {
-        commitSetting(s);
-        if (s.page == "panels" || s.page == "dock" || s.page == "displays") {
-          requestBody(true);
-        }
-      });
-      return stepper;
-    }
     case Control::Length: {
       auto controls = row(7);
       const auto spec = std::get<std::string>(value);
       const bool percent = spec.ends_with('%');
       const int n = parseLengthValue(spec);
-      auto stepper = std::make_unique<Stepper>();
-      stepper->setRange(0, percent ? 49 : s.maximum);
-      stepper->setStep(1);
-      stepper->setValue(n);
-      stepper->setSize(160, 38);
-      stepper->setEnabled(active);
-      stepper->setOnValueChanged([this, &s, percent](int v) {
-        m_model.set(s, std::to_string(v) + (percent ? "%" : "px"));
-        m_previewDirty = true;
-        feedback();
-      });
-      stepper->setOnValueCommitted([this](int) { requestBody(true); });
-      controls->addChild(std::move(stepper));
-      auto unit = std::make_unique<Select>();
-      unit->setOptions({"px", "%"});
-      unit->setSelectedIndexSilently(percent ? 1 : 0);
-      unit->setSize(82, 38);
-      unit->setEnabled(active);
-      unit->setOnSelectionChanged([this, &s](std::size_t i, std::string_view) {
-        const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
-        m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
-        requestBody(true);
-      });
-      controls->addChild(std::move(unit));
+      controls->addChild(
+          ui::stepper({
+              .minValue = 0,
+              .maxValue = percent ? 49 : s.maximum,
+              .step = 1,
+              .value = n,
+              .enabled = active,
+              .width = 160,
+              .height = 38,
+              .onValueChanged =
+                  [this, &s, percent](int v) {
+                    m_model.set(s, std::to_string(v) + (percent ? "%" : "px"));
+                    m_previewDirty = true;
+                    feedback();
+                  },
+              .onValueCommitted = [this](int) { requestBody(true); },
+          })
+      );
+      controls->addChild(
+          ui::select({
+              .options = StringList{"px", "%"},
+              .selectedIndex = percent ? 1U : 0U,
+              .enabled = active,
+              .width = 82,
+              .height = 38,
+              .onSelectionChanged =
+                  [this, &s](std::size_t i, std::string_view) {
+                    const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
+                    m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
+                    requestBody(true);
+                  },
+          })
+      );
       return controls;
     }
     case Control::OptionalStepper: {
       auto controls = row(7);
       const auto n = std::get<std::optional<int>>(value);
-      auto mode = std::make_unique<Select>();
-      mode->setOptions({i18n::tr("settings.controls.automatic"), i18n::tr("settings.controls.custom")});
-      mode->setSelectedIndexSilently(n ? 1 : 0);
-      mode->setSize(132, 38);
-      mode->setEnabled(active);
-      mode->setOnSelectionChanged([this, &s](std::size_t i, std::string_view) {
-        m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
-        if (m_model.ruleDraft) {
-          m_pickerFocus = s.id;
-          m_pickerDirty = true;
-          m_surface.requestLayout();
-          return;
-        }
-        commitSetting(s);
-        requestBody(true);
-      });
       if (!m_model.ruleDraft || !n) {
-        controls->addChild(std::move(mode));
+        controls->addChild(
+            ui::select({
+                .options = StringList{i18n::tr("settings.controls.automatic"), i18n::tr("settings.controls.custom")},
+                .selectedIndex = n ? 1U : 0U,
+                .enabled = active,
+                .width = 132,
+                .height = 38,
+                .onSelectionChanged =
+                    [this, &s](std::size_t i, std::string_view) {
+                      m_model.set(
+                          s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{}
+                      );
+                      if (m_model.ruleDraft) {
+                        m_pickerFocus = s.id;
+                        m_pickerDirty = true;
+                        m_surface.requestLayout();
+                        return;
+                      }
+                      commitSetting(s);
+                      requestBody(true);
+                    },
+            })
+        );
       }
       if (n) {
-        auto stepper = std::make_unique<Stepper>();
-        stepper->setRange(
-            s.minimum,
-            s.id == "appearance.title_bar.button_size" ? std::get<int>(m_model.get("appearance.title_bar.height"))
-                                                       : s.maximum
+        controls->addChild(
+            ui::stepper({
+                .minValue = s.minimum,
+                .maxValue = s.id == "appearance.title_bar.button_size"
+                    ? std::get<int>(m_model.get("appearance.title_bar.height"))
+                    : s.maximum,
+                .step = 1,
+                .value = *n,
+                .enabled = active,
+                .valueSuffix = s.unit,
+                .width = 148,
+                .height = 38,
+                .onValueChanged =
+                    [this, &s](int v) {
+                      m_model.set(s, std::optional<int>{v});
+                      m_previewDirty = true;
+                      feedback();
+                    },
+                .onValueCommitted = [this, &s](int) { commitSetting(s); },
+            })
         );
-        stepper->setValue(*n);
-        stepper->setStep(1);
-        stepper->setValueSuffix(s.unit);
-        stepper->setEnabled(active);
-        stepper->setSize(148, 38);
-        stepper->setOnValueChanged([this, &s](int v) {
-          m_model.set(s, std::optional<int>{v});
-          m_previewDirty = true;
-          feedback();
-        });
-        stepper->setOnValueCommitted([this, &s](int) { commitSetting(s); });
-        controls->addChild(std::move(stepper));
       }
       return controls;
     }
@@ -650,37 +675,41 @@ namespace pollen {
       indicators.push_back(
           custom && tryParseHexColor(current, parsed) ? fixedColorSpec(parsed) : colorSpecFromRole(ColorRole::Primary)
       );
-      auto select = std::make_unique<Select>();
-      select->setOptions(labels);
-      select->setOptionIndicators(indicators);
-      select->setSize(width, 38);
-      select->setEnabled(active);
       auto it = std::ranges::find(tokens, current);
-      select->setSelectedIndexSilently(
-          custom                   ? labels.size() - 1
-              : it == tokens.end() ? 0
-                                   : static_cast<std::size_t>(std::distance(tokens.begin(), it))
+      controls->addChild(
+          ui::select({
+              .options = std::move(labels),
+              .selectedIndex = custom ? tokens.size() - 1
+                  : it == tokens.end() ? 0
+                                       : static_cast<std::size_t>(std::distance(tokens.begin(), it)),
+              .optionIndicators = std::move(indicators),
+              .enabled = active,
+              .width = width,
+              .height = 38,
+              .onSelectionChanged =
+                  [this, &s, tokens](std::size_t i, std::string_view) {
+                    const auto& token = tokens.at(i);
+                    m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
+                    if (m_model.editingRule(s)) {
+                      refreshRule(s.id);
+                      return;
+                    }
+                    commitSetting(s);
+                    requestBody(true);
+                  },
+          })
       );
-      select->setOnSelectionChanged([this, &s, tokens](std::size_t i, std::string_view) {
-        const auto& token = tokens.at(i);
-        m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
-        if (m_model.editingRule(s)) {
-          refreshRule(s.id);
-          return;
-        }
-        commitSetting(s);
-        requestBody(true);
-      });
-      controls->addChild(std::move(select));
       if (custom) {
-        auto input = std::make_unique<Input>();
-        input->setSize(width, 38);
-        input->setValue(current);
-        input->setPlaceholder("#RRGGBB");
-        input->setEnabled(active);
+        auto input = ui::input({
+            .value = current,
+            .placeholder = "#RRGGBB",
+            .enabled = active,
+            .width = width,
+            .height = 38,
+            .submitOnFocusLoss = true,
+        });
         auto* ptr = input.get();
         input->setSubmitOnEnter(true);
-        input->setSubmitOnFocusLoss(true);
         input->setOnSubmit([this, &s, ptr](const std::string& v) {
           if (s.owner == Owner::Compositor && v != std::get<std::string>(m_model.get(s))) {
             if (m_model.set(s, v)) {
@@ -717,12 +746,14 @@ namespace pollen {
       if (s.pathKind() != PathKind::None) {
         return pathControl(s, width, active);
       }
-      auto input = std::make_unique<Input>();
-      input->setValue(std::get<std::string>(value));
-      input->setSize(width, 38);
-      input->setFontSize(13);
-      input->setEnabled(active);
-      input->inputArea()->setTabFocusKey(s.id);
+      auto input = ui::input({
+          .value = std::get<std::string>(value),
+          .fontSize = 13,
+          .enabled = active,
+          .width = width,
+          .height = 38,
+          .configure = [&s](Input& field) { field.inputArea()->setTabFocusKey(s.id); },
+      });
       if (m_model.editingRule(s)) {
         input->setPlaceholder(s.commonRuleSetting() ? i18n::tr("settings.rules.unchanged") : s.description());
         input->setClearButtonEnabled(true);

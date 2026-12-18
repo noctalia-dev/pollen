@@ -188,10 +188,7 @@ namespace pollen {
     save->setTooltip(i18n::tr(m_model.ruleDraft ? "settings.rules.save-hint" : "settings.bindings.save-hint"));
     footer->addChild(std::move(save));
 
-    auto body = std::make_unique<ScrollView>();
-    body->setScrollbarVisible(true);
-    body->setViewportPaddingH(0);
-    body->setViewportPaddingV(0);
+    auto body = ui::scrollView({.scrollbarVisible = true, .viewportPaddingH = 0, .viewportPaddingV = 0});
     auto& content = *body->content();
     content.setAlign(FlexAlign::Stretch);
     content.setPadding(8, 10, m_model.ruleDraft ? 14 : 8, 2);
@@ -301,13 +298,18 @@ namespace pollen {
     }
     place(dialog, std::move(filter), 16, 62);
 
-    auto results = std::make_unique<ScrollView>();
-    results->setSize(w, dialog.height() - 121);
-    results->setScrollbarVisible(true);
-    results->setReserveScrollbarGutter(true);
-    results->content()->setAlign(FlexAlign::Stretch);
-    results->content()->setPadding(2);
-    results->content()->setGap(activeRulePicker() ? 0 : 16);
+    auto results = ui::scrollView({
+        .scrollbarVisible = true,
+        .width = w,
+        .height = dialog.height() - 121,
+        .configure =
+            [this](ScrollView& view) {
+              view.setReserveScrollbarGutter(true);
+              view.content()->setAlign(FlexAlign::Stretch);
+              view.content()->setPadding(2);
+              view.content()->setGap(activeRulePicker() ? 0 : 16);
+            },
+    });
     m_pickerResults = place(dialog, std::move(results), 16, 110);
     refreshOptionResults();
     if (activeRulePicker()) {
@@ -414,10 +416,7 @@ namespace pollen {
       FileTile() {
         setRadius(8);
         glyph = place(*this, icon("folder", 32), 0, 17);
-        auto image = std::make_unique<Image>();
-        image->setSize(78, 56);
-        image->setRadius(6);
-        thumbnail = place(*this, std::move(image), 0, 5);
+        thumbnail = place(*this, ui::image({.radius = 6, .width = 78, .height = 56}), 0, 5);
         auto label = text("", 13);
         label->setTextAlign(TextAlign::Center);
         caption = place(*this, std::move(label), 5, 69);
@@ -510,24 +509,29 @@ namespace pollen {
 
   std::unique_ptr<Node> SettingsWindow::pathControl(const Setting& field, float width, bool active) {
     auto controls = row(7);
-    auto input = std::make_unique<Input>();
-    input->setValue(std::get<std::string>(m_model.get(field)));
-    input->setSize(width - 105, 38);
-    input->setFontSize(13);
-    input->setEnabled(active);
-    input->inputArea()->setTabFocusKey(field.id);
-    input->setPlaceholder(
-        field.pathKind() == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
-                                                : i18n::tr("settings.picker.file-path")
+    controls->addChild(
+        ui::input({
+            .value = std::get<std::string>(m_model.get(field)),
+            .placeholder = field.pathKind() == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
+                                                                   : i18n::tr("settings.picker.file-path"),
+            .fontSize = 13,
+            .enabled = active,
+            .width = width - 105,
+            .height = 38,
+            .onSubmit =
+                [this, &field](const std::string& path) {
+                  if (std::get<std::string>(m_model.get(field)) != path || (!path.empty() && path == m_failedPhoto)) {
+                    applyPath(field, path);
+                  }
+                },
+            .submitOnFocusLoss = true,
+            .configure =
+                [&field](Input& control) {
+                  control.inputArea()->setTabFocusKey(field.id);
+                  control.setSubmitOnEnter(true);
+                },
+        })
     );
-    input->setSubmitOnEnter(true);
-    input->setSubmitOnFocusLoss(true);
-    input->setOnSubmit([this, &field](const std::string& path) {
-      if (std::get<std::string>(m_model.get(field)) != path || (!path.empty() && path == m_failedPhoto)) {
-        applyPath(field, path);
-      }
-    });
-    controls->addChild(std::move(input));
     auto browse = button(
         i18n::tr("settings.picker.browse"), "folder", [this, &field] { openFilePicker(field); }, ButtonVariant::Outline
     );
@@ -609,14 +613,17 @@ namespace pollen {
     std::error_code ec;
     photos->setEnabled(fs::is_directory(pictures, ec));
     toolbar->addChild(std::move(photos));
-    auto path = std::make_unique<Input>();
-    path->setValue(browser.directory.string());
-    path->setSize(w - 208, 38);
-    path->setFontSize(13);
-    path->setSubmitOnEnter(true);
-    path->setOnSubmit([this](const std::string& value) { browseTo(value); });
-    m_pickerSearch = path.get();
-    toolbar->addChild(std::move(path));
+    toolbar->addChild(
+        ui::input({
+            .out = &m_pickerSearch,
+            .value = browser.directory.string(),
+            .fontSize = 13,
+            .width = w - 208,
+            .height = 38,
+            .onSubmit = [this](const std::string& value) { browseTo(value); },
+            .configure = [](Input& control) { control.setSubmitOnEnter(true); },
+        })
+    );
     auto hidden = button("", browser.hidden ? "eye" : "eye-off", [this] {
       if (auto* files = activeFiles()) {
         files->hidden = !files->hidden;

@@ -30,31 +30,37 @@ namespace pollen {
     heading->addChild(std::move(add));
     introduction->addChild(std::move(heading));
     auto filter = row(9);
-    auto input = std::make_unique<Input>();
-    input->setPlaceholder(i18n::tr("settings.bindings.filter"));
-    input->setValue(m_bindingFilter);
-    input->setFlexGrow(1);
-    input->setControlHeight(38);
-    input->inputArea()->setTabFocusKey("binding-filter");
-    input->setOnChange([this](const std::string& v) {
-      m_bindingFilter = v;
-      requestBody(true);
-    });
-    filter->addChild(std::move(input));
+    filter->addChild(
+        ui::input({
+            .value = m_bindingFilter,
+            .placeholder = i18n::tr("settings.bindings.filter"),
+            .controlHeight = 38,
+            .flexGrow = 1,
+            .onChange =
+                [this](const std::string& v) {
+                  m_bindingFilter = v;
+                  requestBody(true);
+                },
+            .configure = [](Input& field) { field.inputArea()->setTabFocusKey("binding-filter"); },
+        })
+    );
     std::vector<std::string> groups{"All",     "Apps",       "Media & brightness", "Focus",      "Move & size",
                                     "Windows", "Workspaces", "Overview",           "Scratchpad", "Screencasting",
                                     "System"};
-    auto group = std::make_unique<Select>();
-    group->setOptions(optionLabels(groups));
-    group->setSize(200, 38);
-    group->setSelectedIndexSilently(
-        static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindingGroup)))
+    filter->addChild(
+        ui::select({
+            .options = optionLabels(groups),
+            .selectedIndex =
+                static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindingGroup))),
+            .width = 200,
+            .height = 38,
+            .onSelectionChanged =
+                [this, groups](std::size_t i, std::string_view) {
+                  m_bindingGroup = groups.at(i);
+                  requestBody(true);
+                },
+        })
     );
-    group->setOnSelectionChanged([this, groups](std::size_t i, std::string_view) {
-      m_bindingGroup = groups.at(i);
-      requestBody(true);
-    });
-    filter->addChild(std::move(group));
     introduction->addChild(std::move(filter));
     content.addChild(std::move(introduction));
 

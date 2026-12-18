@@ -34,10 +34,7 @@ namespace pollen {
     const auto path = paths::assetPath("banners/" + domain.id + ".svg");
     const auto art = codecs::rasterizeSvg(FileUtils::readBinaryFile(path.string()), 920, bannerStyles());
     if (art) {
-      auto image = std::make_unique<Image>();
-      image->setSize(w, height);
-      image->setFit(ImageFit::Cover);
-      image->setRadius(12);
+      auto image = ui::image({.fit = ImageFit::Cover, .radius = 12, .width = w, .height = height});
       image->setSourceRaw(
           renderer, art->rgba.data(), art->rgba.size(), art->width, art->height, art->width * 4, PixmapFormat::RGBA
       );

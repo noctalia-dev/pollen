@@ -676,25 +676,31 @@ namespace pollen {
     auto searchFrame = box(ColorRole::SurfaceContainerLow, searchW, 40, 8);
     searchFrame->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
     place(*searchFrame, icon("search", 17, ColorRole::OnSurfaceVariant), 12, 12);
-    auto input = std::make_unique<Input>();
-    input->setValue(m_query);
-    input->setPlaceholder(i18n::tr("settings.window.search-placeholder"));
-    input->setFrameVisible(false);
-    input->setClearButtonEnabled(true);
-    input->setFontSize(14);
-    input->setControlHeight(38);
-    input->setSize(searchW - 42, 38);
-    input->setSubmitOnEnter(true);
-    input->setOnSubmit([this](const std::string& value) {
-      const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
-      if (!hits.empty()) {
-        const auto& p = page(hits.front().pageId);
-        m_bindingFilter = hits.front().bindingQuery;
-        m_bindingGroup = "All";
-        navigate({p.domain, p.id}, hits.front().settingId);
-      }
+    auto input = ui::input({
+        .value = m_query,
+        .placeholder = i18n::tr("settings.window.search-placeholder"),
+        .fontSize = 14,
+        .controlHeight = 38,
+        .clearButtonEnabled = true,
+        .frameVisible = false,
+        .width = searchW - 42,
+        .height = 38,
+        .onSubmit =
+            [this](const std::string& value) {
+              const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
+              if (!hits.empty()) {
+                const auto& p = page(hits.front().pageId);
+                m_bindingFilter = hits.front().bindingQuery;
+                m_bindingGroup = "All";
+                navigate({p.domain, p.id}, hits.front().settingId);
+              }
+            },
+        .configure =
+            [](Input& field) {
+              field.setSubmitOnEnter(true);
+              field.inputArea()->setTabFocusKey("search");
+            },
     });
-    input->inputArea()->setTabFocusKey("search");
     m_search = place(*searchFrame, std::move(input), 35, 1);
     Box* shortcut = nullptr;
     if (searchW >= 315) {
@@ -850,12 +856,17 @@ namespace pollen {
       scrollBottom -= 78;
       place(*m_body, std::move(actions), left, scrollBottom + 6);
     }
-    auto scroll = std::make_unique<ScrollView>();
-    scroll->setScrollbarVisible(true);
-    scroll->setReserveScrollbarGutter(true);
-    scroll->setSize(m_bodyWidth - 2 * kBodyPad + 10, scrollBottom - scrollTop);
-    scroll->content()->setAlign(FlexAlign::Stretch);
-    scroll->content()->setGap(18);
+    auto scroll = ui::scrollView({
+        .scrollbarVisible = true,
+        .width = m_bodyWidth - 2 * kBodyPad + 10,
+        .height = scrollBottom - scrollTop,
+        .configure =
+            [](ScrollView& view) {
+              view.setReserveScrollbarGutter(true);
+              view.content()->setAlign(FlexAlign::Stretch);
+              view.content()->setGap(18);
+            },
+    });
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
     auto& content = *m_scroll->content();
     content.setPadding(4, 1 + inset, 26, 1 + inset);
