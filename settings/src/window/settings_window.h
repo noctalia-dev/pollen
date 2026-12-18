@@ -149,7 +149,7 @@ namespace pollen {
     void addBindings(Flex& content);
     void editBinding(std::optional<std::size_t> index);
     void addEditor(Box& dialog, Renderer& renderer);
-    void addBindingFields(Flex& content, float width);
+    void addBindingFields(ScrollView& body, float width);
     void addBindingEditor(ScrollView& body, float width);
     enum class SubmapField { Active, After, Action };
     void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
@@ -222,7 +222,7 @@ namespace pollen {
     Binding m_bindingDraft;
     enum class BindingView { Closed, Shortcut, Text, PressActions, ReleaseActions };
     BindingView m_bindingView = BindingView::Closed;
-    bool m_showSubmaps = false;
+    bool m_showBindingAdvanced = false;
     std::string m_actionCategory, m_pickerFocus;
     bool editingBinding() const { return m_bindingView == BindingView::Shortcut || m_bindingView == BindingView::Text; }
     bool m_addBar = false, m_renameBar = false, m_confirmRemoveBar = false;

@@ -71,7 +71,8 @@ namespace pollen {
     const bool binding = m_bindingView != BindingView::Closed;
     const bool editor = binding || m_model.ruleDraft;
     const float dw = std::min(w - 48, binding ? 710.F : m_model.ruleDraft ? 704.F : m_scratchpadPrompt ? 480.F : 620.F);
-    const float dh = std::min(h - 48, binding ? 850.F : m_model.ruleDraft ? 660.F : m_scratchpadPrompt ? 250.F : 540.F);
+    const float pickerHeight = binding ? 850.F : m_model.ruleDraft ? 660.F : m_scratchpadPrompt ? 250.F : 540.F;
+    const float dh = editingBinding() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
@@ -100,10 +101,7 @@ namespace pollen {
         title =
             i18n::tr(*m_rulePicker == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect");
       } else {
-        title = i18n::tr(
-            m_bindingView == BindingView::PressActions ? "settings.bindings.choose-press"
-                                                       : "settings.bindings.choose-release"
-        );
+        title = i18n::tr("settings.bindings.choose");
       }
     } else if (binding) {
       header->addChild(icon("keyboard", 23));
@@ -174,28 +172,25 @@ namespace pollen {
 
     auto body = std::make_unique<ScrollView>();
     body->setScrollbarVisible(true);
-    body->setSize(w + 12, h - 128);
+    body->setViewportPaddingH(0);
+    body->setViewportPaddingV(0);
     auto& content = *body->content();
     content.setAlign(FlexAlign::Stretch);
-    content.setPadding(0, 10, 4, 2);
-    content.setGap(22);
+    content.setPadding(8, 10, m_model.ruleDraft ? 14 : 8, 2);
+    content.setGap(m_model.ruleDraft ? 18 : 14);
     if (m_model.ruleDraft) {
-      body->setViewportPaddingH(0);
-      body->setViewportPaddingV(0);
       body->requestScrollToOffset(m_ruleScroll);
-      content.setGap(18);
-      content.setPadding(8, 10, 14, 2);
       addRuleSection(*body, RuleSection::Conditions);
       content.addChild(dividerLine(1));
       addRuleSection(*body, RuleSection::Changes);
-      LayoutConstraints constraints;
-      constraints.setExactWidth(body->width());
-      h = std::min(h, content.measure(renderer, constraints).height + 128);
-      dialog.setSize(dialog.width(), h);
-      body->setSize(body->width(), h - 128);
     } else {
       addBindingEditor(*body, std::min(380.F, w * .60F));
     }
+    LayoutConstraints constraints;
+    constraints.setExactWidth(w + 12);
+    h = std::min(h, content.measure(renderer, constraints).height + 128);
+    dialog.setSize(dialog.width(), h);
+    body->setSize(w + 12, h - 128);
     m_pickerResults = place(dialog, std::move(body), 20, 58);
     place(dialog, dividerLine(w), 22, h - 64);
     place(dialog, std::move(footer), 22, h - 54);
@@ -292,6 +287,9 @@ namespace pollen {
     results->setReserveScrollbarGutter(true);
     results->content()->setAlign(FlexAlign::Stretch);
     results->content()->setPadding(2);
+    if (browsingActions()) {
+      results->content()->setGap(16);
+    }
     m_pickerResults = place(dialog, std::move(results), 16, 110);
     refreshOptionResults();
   }
@@ -304,8 +302,8 @@ namespace pollen {
     }
     auto colors = Button::defaultPalette(ButtonVariant::Ghost);
     colors.hover.label = colorSpecFromRole(ColorRole::OnPrimary);
-    auto addOption = [&](std::string_view title, std::string_view subtitle, std::function<void()> choose,
-                         std::string_view tooltip = {}) {
+    auto option = [&](std::string_view title, std::string_view subtitle, std::function<void()> choose,
+                      std::string_view tooltip = {}) {
       auto item = ui::button({
           .contentAlign = ButtonContentAlign::Start,
           .variant = ButtonVariant::Ghost,
@@ -319,27 +317,33 @@ namespace pollen {
       // Button animates the foreground of its direct label children with the fill.
       item->setDirection(FlexDirection::Vertical);
       item->setAlign(FlexAlign::Stretch);
-      item->addChild(text(title, 14, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+      item->addChild(
+          text(title, 14, ColorRole::OnSurface, subtitle.empty() ? FontWeight::Medium : FontWeight::SemiBold, 0)
+      );
       if (!subtitle.empty()) {
         item->addChild(text(subtitle, 13));
       }
       if (!tooltip.empty()) {
         item->setTooltip(tooltip);
       }
-      list.addChild(std::move(item));
+      return item;
     };
     if (m_rulePicker) {
       for (const auto* field : ruleOptions(*m_rulePicker, m_pickerQuery)) {
         const auto hint = *m_rulePicker == RuleSection::Conditions
             ? field->description()
             : i18n::tr("settings.navigation.groups." + field->group);
-        addOption(field->title(), hint, [this, field] { returnToRule(field); }, field->description());
+        list.addChild(option(field->title(), hint, [this, field] { returnToRule(field); }, field->description()));
       }
     } else {
+      Flex* group = nullptr;
+      std::string_view category;
       for (const auto* action : matchingActions(m_pickerQuery, m_actionCategory)) {
-        addOption(
-            action->title(), optionLabel(action->group), [this, action] { returnToBinding(action); }, action->name
-        );
+        if (!group || category != action->group) {
+          category = action->group;
+          group = &optionGroup(list, m_actionCategory == "All" ? optionLabel(category) : "");
+        }
+        group->addChild(option(action->title(), {}, [this, action] { returnToBinding(action); }, action->name));
       }
     }
     if (list.children().empty()) {

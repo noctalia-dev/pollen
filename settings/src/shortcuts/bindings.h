@@ -27,6 +27,7 @@ namespace pollen {
     std::string trigger, action, release, context, nextSubmap;
     bool repeat = true, allowLocked = false, allowInhibited = false;
     int cooldownMs = 0;
+    bool usesAdvancedOptions() const;
     bool operator==(const Binding&) const = default;
   };
   const std::vector<ActionInfo>& actions();

@@ -151,7 +151,7 @@ namespace pollen {
   void SettingsWindow::editBinding(std::optional<std::size_t> index) {
     m_bindingIndex = index;
     m_bindingDraft = index ? m_model.bindings.items().at(*index) : Binding{};
-    m_showSubmaps = !m_bindingDraft.context.empty() || !m_bindingDraft.nextSubmap.empty();
+    m_showBindingAdvanced = m_bindingDraft.usesAdvancedOptions();
     m_bindingView = BindingView::Shortcut;
     m_pickerFocus = "binding-trigger";
     m_dispatcher.stashTabFocus();
@@ -184,27 +184,16 @@ namespace pollen {
         group.addChild(dividerLine(1));
       }
       auto line = row(14);
-      line->setPadding(10, 14);
+      line->setPadding(8, 14);
       line->addChild(copyBlock(title, detail, 14));
       auto* result = line.get();
       group.addChild(std::move(line));
       return result;
     }
 
-    auto optionGroup(Flex& content, std::string_view title, std::unique_ptr<Button> accessory = nullptr) {
-      auto section = column(6);
-      auto heading = row(10);
-      heading->addChild(text(title, 15, ColorRole::Primary, FontWeight::SemiBold));
-      if (accessory) {
-        heading->addChild(ui::spacer());
-        heading->addChild(std::move(accessory));
-      }
-      section->addChild(std::move(heading));
-      auto group = card(3, 0);
-      auto* result = group.get();
-      section->addChild(std::move(group));
-      content.addChild(std::move(section));
-      return result;
+    void bindingFlag(Flex& group, std::string_view title, bool& value, std::string_view hint = {}) {
+      auto flag = ui::toggle({.checkedImmediate = value, .onChange = [&value](bool next) { value = next; }});
+      optionRow(group, title, hint)->addChild(std::move(flag));
     }
 
     void
@@ -270,14 +259,8 @@ namespace pollen {
           ->addChild(std::move(input));
     }
 
-    void behaviorFields(Flex& content, Binding& draft) {
-      auto& behavior = *optionGroup(content, i18n::tr("settings.bindings.behavior"));
-      auto flag = [&](std::string_view title, std::string_view detail, bool& value) {
-        optionRow(behavior, title, detail)
-            ->addChild(ui::toggle({.checkedImmediate = value, .onChange = [&value](bool next) { value = next; }}));
-      };
-      flag(i18n::tr("settings.bindings.repeat"), {}, draft.repeat);
-      optionRow(behavior, i18n::tr("settings.bindings.cooldown"), i18n::tr("settings.bindings.cooldown-hint"))
+    void advancedBehavior(Flex& group, Binding& draft) {
+      optionRow(group, i18n::tr("settings.bindings.cooldown"), i18n::tr("settings.bindings.cooldown-hint"))
           ->addChild(
               ui::stepper({
                   .minValue = 0,
@@ -288,8 +271,11 @@ namespace pollen {
                   .onValueChanged = [&draft](int n) { draft.cooldownMs = n; },
               })
           );
-      flag(i18n::tr("settings.bindings.locked"), {}, draft.allowLocked);
-      flag(i18n::tr("settings.bindings.inhibited"), i18n::tr("settings.bindings.inhibited-hint"), draft.allowInhibited);
+      bindingFlag(group, i18n::tr("settings.bindings.locked"), draft.allowLocked);
+      bindingFlag(
+          group, i18n::tr("settings.bindings.inhibited"), draft.allowInhibited,
+          i18n::tr("settings.bindings.inhibited-hint")
+      );
     }
   } // namespace
 
@@ -363,57 +349,65 @@ namespace pollen {
   }
 
   void SettingsWindow::addBindingEditor(ScrollView& body, float width) {
-    addBindingFields(*body.content(), width);
-    behaviorFields(*body.content(), m_bindingDraft);
+    auto& content = *body.content();
+    addBindingFields(body, width);
+    auto& behavior = optionGroup(content, i18n::tr("settings.bindings.behavior"));
+    bindingFlag(behavior, i18n::tr("settings.bindings.repeat"), m_bindingDraft.repeat);
+
     auto section = column(6);
-    auto fields = card(3, 0);
     auto expand = button(
-        i18n::tr("settings.bindings.submaps"), m_showSubmaps ? "chevron-down" : "chevron-right", {},
+        i18n::tr("settings.bindings.advanced"), m_showBindingAdvanced ? "chevron-down" : "chevron-right",
+        [this] {
+          m_showBindingAdvanced = !m_showBindingAdvanced;
+          m_pickerFocus = "binding-advanced";
+          m_pickerDirty = true;
+          m_surface.requestLayout();
+        },
         ButtonVariant::Ghost, 36
     );
+    expand->inputArea()->setTabFocusKey("binding-advanced");
     expand->setContentAlign(ButtonContentAlign::Start);
     expand->setPadding(4, 0);
     expand->setFontSize(15);
     expand->label()->setFontWeight(FontWeight::SemiBold);
-    expand->setOnClick([this, &body, group = fields.get(), header = expand.get()] {
-      m_showSubmaps = !m_showSubmaps;
-      header->setGlyph(m_showSubmaps ? "chevron-down" : "chevron-right");
-      group->setVisible(m_showSubmaps);
-      if (m_showSubmaps) {
-        body.requestScrollIntoView(group);
-      }
-      m_surface.requestLayout();
-    });
     section->addChild(std::move(expand));
-    section->addChild(
-        text(i18n::tr("settings.bindings.submaps-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-    );
-    auto* active =
-        optionRow(*fields, i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"));
-    addSubmapChoice(*active, SubmapField::Active, m_bindingDraft.context);
-    auto* after = optionRow(*fields, i18n::tr("settings.bindings.switch"), i18n::tr("settings.bindings.switch-hint"));
-    addSubmapChoice(*after, SubmapField::After, m_bindingDraft.nextSubmap);
-    fields->setVisible(m_showSubmaps);
-    section->addChild(std::move(fields));
-    body.content()->addChild(std::move(section));
+    if (m_pickerFocus == "binding-advanced") {
+      body.requestScrollIntoView(section.get());
+    }
+    if (m_showBindingAdvanced) {
+      auto fields = card(3, 0);
+      optionRow(*fields, i18n::tr("settings.bindings.manual"), i18n::tr("settings.bindings.manual-hint"))
+          ->addChild(
+              ui::toggle({
+                  .checkedImmediate = m_bindingView == BindingView::Text,
+                  .onChange = [this](bool manual) {
+                    m_bindingView = manual ? BindingView::Text : BindingView::Shortcut;
+                    m_pickerFocus = "binding-trigger";
+                    m_pickerDirty = true;
+                    m_surface.requestLayout();
+                  },
+              })
+          );
+      advancedBehavior(*fields, m_bindingDraft);
+      section->addChild(std::move(fields));
+    }
+    content.addChild(std::move(section));
+    if (m_showBindingAdvanced) {
+      auto& submaps =
+          optionGroup(content, i18n::tr("settings.bindings.submaps"), i18n::tr("settings.bindings.submaps-hint"));
+      auto* active =
+          optionRow(submaps, i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"));
+      addSubmapChoice(*active, SubmapField::Active, m_bindingDraft.context);
+      auto* after = optionRow(submaps, i18n::tr("settings.bindings.switch"), i18n::tr("settings.bindings.switch-hint"));
+      addSubmapChoice(*after, SubmapField::After, m_bindingDraft.nextSubmap);
+    }
   }
 
-  void SettingsWindow::addBindingFields(Flex& content, float width) {
+  void SettingsWindow::addBindingFields(ScrollView& body, float width) {
     const bool manual = m_bindingView == BindingView::Text;
-    auto toggle = button(
-        i18n::tr(manual ? "settings.bindings.use-picker" : "settings.bindings.manual"), manual ? "keyboard" : "code",
-        [this, manual] {
-          m_bindingView = manual ? BindingView::Shortcut : BindingView::Text;
-          m_pickerFocus = "binding-trigger";
-          m_pickerDirty = true;
-          m_surface.requestLayout();
-        },
-        ButtonVariant::Ghost, 30
-    );
-    auto& group = *optionGroup(content, i18n::tr("settings.bindings.shortcut"), std::move(toggle));
+    auto& group = optionGroup(*body.content(), i18n::tr("settings.bindings.shortcut"));
     auto* trigger = optionRow(
-        group, i18n::tr("settings.bindings.trigger"),
-        i18n::tr(manual ? "settings.bindings.trigger-hint" : "settings.bindings.record-hint")
+        group, i18n::tr("settings.bindings.trigger"), manual ? i18n::tr("settings.bindings.trigger-hint") : ""
     );
     if (manual) {
       auto field = [&](Flex& line, const std::string& key, std::string& value, std::string placeholder) {
@@ -542,6 +536,9 @@ namespace pollen {
         addSubmapChoice(*optionRow(group, i18n::tr("settings.bindings.target-submap")), SubmapField::Action, command);
       } else if (arguments) {
         addActionArguments(group, *action, command, width, key);
+      }
+      if (m_pickerFocus == key) {
+        body.requestScrollIntoView(group.children().back().get());
       }
     };
     actionField(false, m_bindingDraft.action);

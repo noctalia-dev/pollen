@@ -69,6 +69,20 @@ namespace pollen::parts {
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
     });
   }
+  inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
+    auto section = column(6);
+    if (!title.empty()) {
+      section->addChild(text(title, 15, ColorRole::Primary, FontWeight::SemiBold));
+    }
+    if (!hint.empty()) {
+      section->addChild(text(hint, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    }
+    auto group = card(3, 0);
+    auto& result = *group;
+    section->addChild(std::move(group));
+    content.addChild(std::move(section));
+    return result;
+  }
   inline auto button(
       std::string_view title, std::string_view glyph, std::function<void()> fn,
       ButtonVariant variant = ButtonVariant::Ghost, float height = Style::controlHeight

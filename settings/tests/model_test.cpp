@@ -293,15 +293,38 @@ int main() {
   m.resetPage("layout");
   assert(m.changedCount() == 0);
   assert(m.bindings.items().empty());
-  assert(matchingActions("", "All").size() == actions().size());
+  const auto allActions = matchingActions("", "All");
+  assert(allActions.size() == actions().size());
+  for (const auto& matches : {allActions, matchingActions("window", "All")}) {
+    std::set<std::string_view> groups;
+    std::string_view previous;
+    for (const auto* action : matches) {
+      if (previous != action->group) {
+        assert(groups.insert(action->group).second);
+        previous = action->group;
+      }
+    }
+    assert(groups.size() > 1);
+  }
   const auto close = matchingActions("CLOSE focused", "Windows");
   assert(std::ranges::contains(close, findAction("window-close")));
   assert(matchingActions("window-close", "Apps").empty());
   assert(matchingActions("not-an-action", "All").empty());
   assert(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
+  assert(matchingActions("spawn", "All").at(0)->name == "spawn");
   for (const auto& action : actions()) {
+    assert(std::ranges::contains(allActions, &action));
     assert(!action.title().empty() && !action.title().starts_with("!!"));
   }
+  assert(!Binding{}.usesAdvancedOptions());
+  assert(!Binding{.repeat = false}.usesAdvancedOptions());
+  assert(Binding{.allowLocked = true}.usesAdvancedOptions());
+  assert(Binding{.allowInhibited = true}.usesAdvancedOptions());
+  assert(Binding{.cooldownMs = 50}.usesAdvancedOptions());
+  assert(Binding{.context = "resize"}.usesAdvancedOptions());
+  assert(Binding{.nextSubmap = "reset"}.usesAdvancedOptions());
+  assert(Binding{.action = "submap resize"}.usesAdvancedOptions());
+  assert(Binding{.release = "submap reset"}.usesAdvancedOptions());
   const auto overview = matchingActions("overview", "Overview");
   assert(overview.size() == 3);
   assert(!findAction("overview-close")->toggle());

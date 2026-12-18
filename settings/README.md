@@ -103,12 +103,13 @@ a compositor.
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
 - In **Keyboard shortcuts**, edit an inherited shortcut to change its
-  keys or action. The recorder checks inherited shortcuts and saved changes in the current submap and keeps your previous
-  choice if the keys are taken. Changing the **Mod** key keeps all bindings
-  and flags shortcuts that now use the same physical keys.
-  **Enter manually** lets you type a modifier tap, mouse or wheel trigger
-  and edit commands directly. Expand **Submaps** to choose a temporary
-  set of shortcuts. Press **Ctrl+Enter** to save or **Esc** to go back.
+  keys or action. The recorder keeps your previous choice if the keys
+  are taken in the current submap. Changing the **Mod** key keeps all
+  bindings and flags shortcuts that now use the same physical keys.
+  Expand **Advanced** to set a cooldown, choose a submap or control when
+  a shortcut can run. Turn on **Enter manually** there to type a modifier
+  tap, mouse button or wheel trigger and edit commands directly.
+  Press **Ctrl+Enter** to save or **Esc** to go back.
   The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.
 - **Displays** previews a layout inside Settings. Choose **Keep changes**

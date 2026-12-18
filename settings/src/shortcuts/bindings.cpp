@@ -120,10 +120,28 @@ namespace pollen {
     }
     // Enter chooses the first result. An exact command should beat a longer name containing it.
     std::ranges::stable_partition(matches, [&](const auto* action) { return action->name == normalized; });
+    // Keep each category together in first-match order, including after an exact match.
+    if (group == "All") {
+      auto first = matches.begin();
+      while (first != matches.end()) {
+        const auto& category = (*first)->group;
+        first =
+            std::stable_partition(first, matches.end(), [&](const auto* action) { return action->group == category; });
+      }
+    }
     return matches;
   }
   std::string actionName(std::string_view action) {
     return std::string(action.substr(0, action.find_first_of(" \t\n\r")));
+  }
+  bool Binding::usesAdvancedOptions() const {
+    return allowLocked
+        || allowInhibited
+        || cooldownMs != 0
+        || !context.empty()
+        || !nextSubmap.empty()
+        || actionName(action) == "submap"
+        || actionName(release) == "submap";
   }
   std::optional<std::string> scratchpadTarget(std::string_view command) {
     const auto* action = findAction(actionName(command));

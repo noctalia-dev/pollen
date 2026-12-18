@@ -27,6 +27,8 @@ When Umbriel starts [with an overrides file](configuration.md), **Keyboard short
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
 
+To bind a modifier tap, mouse button or scroll wheel, expand **Advanced** and turn on **Enter manually**. You can also set a cooldown, choose a submap or allow the shortcut on the lock screen under **Advanced**.
+
 Changing `Mod` can make two shortcuts use the same keys. For example, with `Mod` set to **Shift**, both `Mod+Space` and `Mod+Shift+Space` use **Shift + Space**. Settings keeps both bindings and marks the overlap in **Keyboard shortcuts**.
 
 See [Umbriel actions](actions.md) for more commands. For startup commands, see [general settings](configuration.md#general).
