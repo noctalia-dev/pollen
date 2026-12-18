@@ -89,7 +89,7 @@ if build_tests
   foreach name, file : {'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
-        include_directories: include_directories('src'),
+        include_directories: include_directories('src', '../toolkit/tests'),
         link_with: _settings_model,
         dependencies: _settings_dependencies,
         cpp_args: pollen_cpp_args,
@@ -101,7 +101,7 @@ if build_tests
   endforeach
   test('settings-controls',
     executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
-      include_directories: include_directories('src'),
+      include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: toolkit_dep,
       cpp_args: pollen_cpp_args,
@@ -112,7 +112,7 @@ if build_tests
   )
   test('settings-model',
     executable('settings-model-test', 'tests/model_test.cpp',
-      include_directories: include_directories('src'),
+      include_directories: include_directories('src', '../toolkit/tests'),
       link_with: _settings_model,
       dependencies: toolkit_dep,
       cpp_args: pollen_cpp_args,

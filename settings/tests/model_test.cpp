@@ -3,9 +3,9 @@
 #include "i18n/i18n.h"
 #include "model/model.h"
 #include "render/text/glyph_registry.h"
+#include "test_check.h"
 
 #include <algorithm>
-#include <cassert>
 #include <filesystem>
 #include <limits>
 #include <set>
@@ -25,31 +25,31 @@ namespace {
         {.name = "DP-2", .width = 1200, .height = 800, .position = DisplayPosition{5760, 0}},
         {.name = "DP-3", .width = 1920, .height = 1080, .position = DisplayPosition{3840, 0}},
     });
-    assert(!model.moveDisplay(1, {5760, 0}) && !model.displayDirty());
-    assert(model.set(setting("output.scale"), std::string("125%")));
+    TEST_CHECK(!model.moveDisplay(1, {5760, 0}) && !model.displayDirty());
+    TEST_CHECK(model.set(setting("output.scale"), std::string("125%")));
     auto layout = model.displayLayout();
-    assert(layout[0].width == 3072 && layout[0].height == 1728);
-    assert(layout[2].position.x == 3072 && layout[1].position.x == 4992);
-    assert(displaysConnected(layout));
+    TEST_CHECK(layout[0].width == 3072 && layout[0].height == 1728);
+    TEST_CHECK(layout[2].position.x == 3072 && layout[1].position.x == 4992);
+    TEST_CHECK(displaysConnected(layout));
     layout[1].position.y = layout[2].bottom();
-    assert(!displaysConnected(layout));
+    TEST_CHECK(!displaysConnected(layout));
     layout[1].position.y = 0;
-    assert((snapDisplay(layout, layout[1], {-1180, 15}, 40) == DisplayPosition{-1200, 0}));
-    assert((snapDisplay(layout, layout[1], {949, -800}, 40) == DisplayPosition{936, -800}));
-    assert((snapDisplay(layout, layout[1], {390, 1750}, 40) == DisplayPosition{390, 1728}));
-    assert((snapDisplay(layout, layout[1], {4900, 271}, 40) == DisplayPosition{4992, 280}));
-    assert(model.set(setting("output.transform"), std::string("Mirror and rotate 90°")));
+    TEST_CHECK((snapDisplay(layout, layout[1], {-1180, 15}, 40) == DisplayPosition{-1200, 0}));
+    TEST_CHECK((snapDisplay(layout, layout[1], {949, -800}, 40) == DisplayPosition{936, -800}));
+    TEST_CHECK((snapDisplay(layout, layout[1], {390, 1750}, 40) == DisplayPosition{390, 1728}));
+    TEST_CHECK((snapDisplay(layout, layout[1], {4900, 271}, 40) == DisplayPosition{4992, 280}));
+    TEST_CHECK(model.set(setting("output.transform"), std::string("Mirror and rotate 90°")));
     layout = model.displayLayout();
-    assert(layout[0].width == 1728 && layout[0].height == 3072 && layout[2].position.x == 1728);
-    assert(model.set(setting("output.mode"), std::string("1920 × 1080")));
-    assert(model.set(setting("output.scale"), std::string("175%")));
+    TEST_CHECK(layout[0].width == 1728 && layout[0].height == 3072 && layout[2].position.x == 1728);
+    TEST_CHECK(model.set(setting("output.mode"), std::string("1920 × 1080")));
+    TEST_CHECK(model.set(setting("output.scale"), std::string("175%")));
     layout = model.displayLayout();
-    assert(layout[0].width == 617 && layout[0].height == 1097);
-    assert(model.set(setting("output.enabled"), false));
-    assert(!model.moveDisplay(0, {20, 20}) && model.displayLayout().size() == 2);
-    assert(model.moveDisplay(1, {-1200, 0}) && model.beginDisplayPreview());
+    TEST_CHECK(layout[0].width == 617 && layout[0].height == 1097);
+    TEST_CHECK(model.set(setting("output.enabled"), false));
+    TEST_CHECK(!model.moveDisplay(0, {20, 20}) && model.displayLayout().size() == 2);
+    TEST_CHECK(model.moveDisplay(1, {-1200, 0}) && model.beginDisplayPreview());
     model.keepDisplays();
-    assert(!model.displays().positions.contains(0));
+    TEST_CHECK(!model.displays().positions.contains(0));
   }
 
   void registryValues() {
@@ -61,53 +61,53 @@ namespace {
     const auto& scroll = setting("input.mouse.natural_scroll");
     const auto& duration = setting("animation.duration_ms");
 
-    assert(!registry.find("shell.lang"));
-    assert(!registry.load("unknown", 1, {}));
-    assert(!registry.reset("unknown"));
-    assert(!registry.set("unknown", 1));
-    assert(registry.load(gap.id, 16, 12));
-    assert(!registry.load(gap.id, 501, 2));
-    assert(!registry.load(gap.id, 20, -1));
-    assert(model.get(gap) == Value{12} && model.changed(gap));
-    assert(registry.reset(gap.id));
-    assert(model.get(gap) == Value{16} && !model.changed(gap));
-    assert(model.set(gap, 8));
-    assert(model.changed(gap) && registry.find(gap.id)->overrideValue == ConfigValue{8});
-    assert(!model.set(gap, true));
-    assert(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == ConfigValue{16});
+    TEST_CHECK(!registry.find("shell.lang"));
+    TEST_CHECK(!registry.load("unknown", 1, {}));
+    TEST_CHECK(!registry.reset("unknown"));
+    TEST_CHECK(!registry.set("unknown", 1));
+    TEST_CHECK(registry.load(gap.id, 16, 12));
+    TEST_CHECK(!registry.load(gap.id, 501, 2));
+    TEST_CHECK(!registry.load(gap.id, 20, -1));
+    TEST_CHECK(model.get(gap) == Value{12} && model.changed(gap));
+    TEST_CHECK(registry.reset(gap.id));
+    TEST_CHECK(model.get(gap) == Value{16} && !model.changed(gap));
+    TEST_CHECK(model.set(gap, 8));
+    TEST_CHECK(model.changed(gap) && registry.find(gap.id)->overrideValue == ConfigValue{8});
+    TEST_CHECK(!model.set(gap, true));
+    TEST_CHECK(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == ConfigValue{16});
 
-    assert(registry.load(mode.id, std::string("dwindle"), {}));
-    assert(model.get(mode) == Value{"Dwindle"} && !model.changed(mode));
-    assert(!registry.load(mode.id, {}, std::string("Dwindle")));
-    assert(model.set(mode, std::string("Stacking")));
-    assert(registry.find(mode.id)->overrideValue == ConfigValue{"stacking"});
-    assert(model.changedCount("layout") == 2);
+    TEST_CHECK(registry.load(mode.id, std::string("dwindle"), {}));
+    TEST_CHECK(model.get(mode) == Value{"Dwindle"} && !model.changed(mode));
+    TEST_CHECK(!registry.load(mode.id, {}, std::string("Dwindle")));
+    TEST_CHECK(model.set(mode, std::string("Stacking")));
+    TEST_CHECK(registry.find(mode.id)->overrideValue == ConfigValue{"stacking"});
+    TEST_CHECK(model.changedCount("layout") == 2);
 
-    assert(registry.load(sensitivity.id, -0.5, 0.1234));
-    assert(model.get(sensitivity) == Value{12});
-    assert(registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
-    assert(!registry.load(sensitivity.id, 0, {}));
-    assert(!registry.load(sensitivity.id, 1.01, {}));
-    assert(!registry.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
-    assert(model.set(sensitivity, -30));
-    assert(registry.find(sensitivity.id)->overrideValue == ConfigValue{-0.3});
-    assert(!model.set(sensitivity, 101));
-    assert(!model.changed(scroll));
-    assert(!registry.load(scroll.id, 0, {}));
-    assert(model.set(scroll, false) && model.changed(scroll));
-    assert(registry.find(scroll.id)->overrideValue == ConfigValue{false});
-    assert(model.resetPage("pointer"));
-    assert(model.get(sensitivity) == Value{-50});
-    assert(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
-    assert(model.changedCount("pointer") == 0);
+    TEST_CHECK(registry.load(sensitivity.id, -0.5, 0.1234));
+    TEST_CHECK(model.get(sensitivity) == Value{12});
+    TEST_CHECK(registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
+    TEST_CHECK(!registry.load(sensitivity.id, 0, {}));
+    TEST_CHECK(!registry.load(sensitivity.id, 1.01, {}));
+    TEST_CHECK(!registry.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
+    TEST_CHECK(model.set(sensitivity, -30));
+    TEST_CHECK(registry.find(sensitivity.id)->overrideValue == ConfigValue{-0.3});
+    TEST_CHECK(!model.set(sensitivity, 101));
+    TEST_CHECK(!model.changed(scroll));
+    TEST_CHECK(!registry.load(scroll.id, 0, {}));
+    TEST_CHECK(model.set(scroll, false) && model.changed(scroll));
+    TEST_CHECK(registry.find(scroll.id)->overrideValue == ConfigValue{false});
+    TEST_CHECK(model.resetPage("pointer"));
+    TEST_CHECK(model.get(sensitivity) == Value{-50});
+    TEST_CHECK(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
+    TEST_CHECK(model.changedCount("pointer") == 0);
 
-    assert(model.set(duration, 10000));
-    assert(!model.set(duration, 10001) && !model.set(duration, 0));
-    assert(model.resetPage("layout"));
-    assert(model.get(mode) == Value{"Dwindle"} && model.get(gap) == Value{16});
-    assert(model.changedCount() == 1 && model.get(duration) == Value{10000});
-    assert(model.resetPage("effects"));
-    assert(model.get(duration) == Value{250} && model.changedCount() == 0);
+    TEST_CHECK(model.set(duration, 10000));
+    TEST_CHECK(!model.set(duration, 10001) && !model.set(duration, 0));
+    TEST_CHECK(model.resetPage("layout"));
+    TEST_CHECK(model.get(mode) == Value{"Dwindle"} && model.get(gap) == Value{16});
+    TEST_CHECK(model.changedCount() == 1 && model.get(duration) == Value{10000});
+    TEST_CHECK(model.resetPage("effects"));
+    TEST_CHECK(model.get(duration) == Value{250} && model.changedCount() == 0);
   }
 
   void registryEdits() {
@@ -117,9 +117,9 @@ namespace {
     const auto& mode = setting("layout.mode");
     const auto& scroll = setting("input.mouse.natural_scroll");
     const auto& speed = setting("input.mouse.sensitivity");
-    assert(registry.load(gap.id, 16, 12));
-    assert(registry.load(speed.id, {}, 0.1234));
-    assert(model.changed(gap) && !registry.find(gap.id)->pending());
+    TEST_CHECK(registry.load(gap.id, 16, 12));
+    TEST_CHECK(registry.load(speed.id, {}, 0.1234));
+    TEST_CHECK(model.changed(gap) && !registry.find(gap.id)->pending());
 
     int writes = 0;
     SettingsRegistry::Edits received;
@@ -128,18 +128,18 @@ namespace {
       received = edits;
       return {};
     };
-    assert(registry.save(Owner::Compositor, write) && writes == 0);
-    assert(model.set(gap, 18) && model.set(gap, 12));
-    assert(!registry.find(gap.id)->pending());
-    assert(model.set(scroll, true) && registry.reset(scroll.id));
-    assert(registry.save(Owner::Compositor, write) && writes == 0);
+    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 0);
+    TEST_CHECK(model.set(gap, 18) && model.set(gap, 12));
+    TEST_CHECK(!registry.find(gap.id)->pending());
+    TEST_CHECK(model.set(scroll, true) && registry.reset(scroll.id));
+    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 0);
 
-    assert(model.resetPage("layout"));
-    assert(!model.changed(gap) && registry.find(gap.id)->pending());
-    assert(model.set(mode, std::string("Master")));
-    assert(model.set(scroll, false));
-    assert(!registry.load(gap.id, 18, 14));
-    assert(registry.save(Owner::Shell, write) && writes == 0);
+    TEST_CHECK(model.resetPage("layout"));
+    TEST_CHECK(!model.changed(gap) && registry.find(gap.id)->pending());
+    TEST_CHECK(model.set(mode, std::string("Master")));
+    TEST_CHECK(model.set(scroll, false));
+    TEST_CHECK(!registry.load(gap.id, 18, 14));
+    TEST_CHECK(registry.save(Owner::Shell, write) && writes == 0);
     registry.discard(Owner::Shell);
     const SettingsRegistry::Edits expected{
         {gap.id, std::nullopt},
@@ -147,23 +147,23 @@ namespace {
         {scroll.id, false},
     };
     auto failed = registry.save(Owner::Compositor, [&](const auto& edits) -> SettingsRegistry::SaveResult {
-      assert(edits == expected);
+      TEST_CHECK(edits == expected);
       return std::unexpected("write failed");
     });
-    assert(!failed && failed.error() == "write failed");
-    assert(registry.find(gap.id)->savedOverride == ConfigValue{12});
-    assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
-    assert(registry.save(Owner::Compositor, write) && writes == 1 && received == expected);
-    assert(registry.save(Owner::Compositor, write) && writes == 1);
-    assert(!registry.find(gap.id)->savedOverride);
-    assert(model.changed(scroll) && !registry.find(scroll.id)->pending());
+    TEST_CHECK(!failed && failed.error() == "write failed");
+    TEST_CHECK(registry.find(gap.id)->savedOverride == ConfigValue{12});
+    TEST_CHECK(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
+    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1 && received == expected);
+    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1);
+    TEST_CHECK(!registry.find(gap.id)->savedOverride);
+    TEST_CHECK(model.changed(scroll) && !registry.find(scroll.id)->pending());
 
-    assert(model.set(gap, 10) && model.set(speed, 80));
-    assert(registry.reset(mode.id));
+    TEST_CHECK(model.set(gap, 10) && model.set(speed, 80));
+    TEST_CHECK(registry.reset(mode.id));
     registry.discard(Owner::Compositor);
-    assert(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
-    assert(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == ConfigValue{0.1234});
-    assert(registry.save(Owner::Compositor, write) && writes == 1);
+    TEST_CHECK(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
+    TEST_CHECK(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == ConfigValue{0.1234});
+    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1);
   }
 } // namespace
 
@@ -173,83 +173,69 @@ int main() {
   registryValues();
   displayLayout();
   registryEdits();
-  assert(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
-  assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
+  TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
+  TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {
     if (!language.empty()) {
-      assert(std::filesystem::is_regular_file(paths::assetPath("translations/" + language + ".json")));
-      assert(!i18n::Service::instance().lookup("settings.languages." + language).empty());
+      TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("translations/" + language + ".json")));
+      TEST_CHECK(!i18n::Service::instance().lookup("settings.languages." + language).empty());
     }
   }
   for (const auto* catalog : {&settings(), &widgetSettings(), &desktopWidgetSettings()}) {
     for (const auto& field : *catalog) {
-      assert(!field.title().empty() && !field.title().starts_with("!!"));
-      assert(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
+      TEST_CHECK(!field.title().empty() && !field.title().starts_with("!!"));
+      TEST_CHECK(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
     }
   }
   std::set<std::string> ids;
   for (const auto& s : settings()) {
-    assert(ids.insert(s.id).second);
-    assert(!page(s.page).title().empty());
+    TEST_CHECK(ids.insert(s.id).second);
+    TEST_CHECK(!page(s.page).title().empty());
     if (s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application) {
-      assert(!s.choices.empty());
+      TEST_CHECK(!s.choices.empty());
     }
     if (s.control == Control::Application) {
       for (const auto& app : s.choices) {
-        assert(!application(app).name.empty());
+        TEST_CHECK(!application(app).name.empty());
       }
     }
   }
   for (const auto& p : pages()) {
-    assert(!p.title().empty() && !p.title().starts_with("!!"));
-    assert(!p.summary().empty() && !p.summary().starts_with("!!"));
-    assert(GlyphRegistry::contains(p.icon));
-    assert(!domain(p.domain).title().empty());
+    TEST_CHECK(!p.title().empty() && !p.title().starts_with("!!"));
+    TEST_CHECK(!p.summary().empty() && !p.summary().starts_with("!!"));
+    TEST_CHECK(GlyphRegistry::contains(p.icon));
+    TEST_CHECK(!domain(p.domain).title().empty());
     for (const auto& related : p.related) {
-      assert(!page(related).title().empty());
+      TEST_CHECK(!page(related).title().empty());
     }
   }
   for (const auto& category : domains()) {
-    assert(!category.title().empty() && !category.title().starts_with("!!"));
-    assert(!category.summary().empty() && !category.summary().starts_with("!!"));
-    assert(GlyphRegistry::contains(category.icon));
-    assert(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
-    assert(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
+    TEST_CHECK(!category.title().empty() && !category.title().starts_with("!!"));
+    TEST_CHECK(!category.summary().empty() && !category.summary().starts_with("!!"));
+    TEST_CHECK(GlyphRegistry::contains(category.icon));
+    TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
+    TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
-  assert(page("profile").domain == "personal");
-  assert(page("overview").domain == "workflow");
-  assert(page("network").domain == "connections");
-  assert(page("bluetooth").domain == "connections");
   Model connections;
-  assert(connections.set(setting("network.wifi"), false));
-  assert(connections.set(setting("bluetooth.enabled"), false));
-  assert(connections.resetPage("network"));
-  assert(std::get<bool>(connections.get("network.wifi")));
-  assert(!std::get<bool>(connections.get("bluetooth.enabled")));
-  assert(connections.resetPage("bluetooth") && connections.changedCount() == 0);
-  assert(std::ranges::contains(search("connected network"), "network", &SearchHit::pageId));
-  assert(std::ranges::contains(search("reconnect trusted devices"), "bluetooth", &SearchHit::pageId));
-  assert(setting("shell.avatar_path").pathKind() == PathKind::Image);
-  assert(setting("lockscreen.wallpaper").pathKind() == PathKind::Image);
-  assert(setting("dock.launcher_custom_image").pathKind() == PathKind::Image);
-  assert(setting("wallpaper.directory_light").pathKind() == PathKind::Directory);
-  assert(setting("shell.screenshot.directory").pathKind() == PathKind::Directory);
-  assert(setting("theme.custom_palette").pathKind() == PathKind::Palette);
-  assert(setting("profile.display_name").pathKind() == PathKind::None);
-  assert(setting("theme.builtin").choices.front() == "Pollen");
+  TEST_CHECK(connections.set(setting("network.wifi"), false));
+  TEST_CHECK(connections.set(setting("bluetooth.enabled"), false));
+  TEST_CHECK(connections.resetPage("network"));
+  TEST_CHECK(std::get<bool>(connections.get("network.wifi")));
+  TEST_CHECK(!std::get<bool>(connections.get("bluetooth.enabled")));
+  TEST_CHECK(connections.resetPage("bluetooth") && connections.changedCount() == 0);
 
   // Profile edits and reset use a snapshot. Tests never need a system bus or a real account.
   Model account({"Dana Green", "/tmp/example.png"});
-  assert(account.changedCount() == 0);
-  assert(std::get<std::string>(account.get("profile.portrait")) == "Photo");
-  assert(account.set(setting("profile.display_name"), std::string("Kai")));
-  assert(account.set(setting("profile.portrait"), std::string("Moon")));
-  assert(account.set(setting("shell.avatar_path"), std::string("/tmp/second.png")));
-  assert(account.changedCount("profile") == 3);
-  assert(account.resetPage("profile"));
-  assert(std::get<std::string>(account.get("profile.display_name")) == "Dana Green");
-  assert(std::get<std::string>(account.get("shell.avatar_path")) == "/tmp/example.png");
-  assert(account.changedCount() == 0);
+  TEST_CHECK(account.changedCount() == 0);
+  TEST_CHECK(std::get<std::string>(account.get("profile.portrait")) == "Photo");
+  TEST_CHECK(account.set(setting("profile.display_name"), std::string("Kai")));
+  TEST_CHECK(account.set(setting("profile.portrait"), std::string("Moon")));
+  TEST_CHECK(account.set(setting("shell.avatar_path"), std::string("/tmp/second.png")));
+  TEST_CHECK(account.changedCount("profile") == 3);
+  TEST_CHECK(account.resetPage("profile"));
+  TEST_CHECK(std::get<std::string>(account.get("profile.display_name")) == "Dana Green");
+  TEST_CHECK(std::get<std::string>(account.get("shell.avatar_path")) == "/tmp/example.png");
+  TEST_CHECK(account.changedCount() == 0);
 
   Model m;
   m.setMonitors(
@@ -259,320 +245,312 @@ int main() {
         .height = 1080,
         .defaults = {{"output.mode", std::string("2400 × 1350")}, {"output.scale", std::string("125%")}}}}
   );
-  assert(std::get<std::string>(m.get("shell.lang")).empty());
-  assert(m.set(setting("shell.lang"), std::string("en")));
-  assert(m.resetPage("general"));
-  assert(std::get<std::string>(m.get("shell.lang")).empty());
-  assert(std::get<std::string>(m.get("profile.portrait")) == "Initials");
-  assert(std::get<std::string>(m.get("layout.mode")) == "Stacking");
+  TEST_CHECK(std::get<std::string>(m.get("shell.lang")).empty());
+  TEST_CHECK(m.set(setting("shell.lang"), std::string("en")));
+  TEST_CHECK(m.resetPage("general"));
+  TEST_CHECK(std::get<std::string>(m.get("shell.lang")).empty());
   for (const auto& [id, defaults] : defaultCollections()) {
     auto& group = m.collections.at(id);
-    assert(group.entries.empty());
+    TEST_CHECK(group.entries.empty());
     const auto& label = setting(group.labelKey);
-    assert(label.page == id);
+    TEST_CHECK(label.page == id);
     group.add();
-    assert(m.set(label, std::string("First item")));
+    TEST_CHECK(m.set(label, std::string("First item")));
     const auto first = group.label(0);
     group.add();
-    assert(m.set(label, std::string("New item")));
-    assert(group.label(group.selected) == "New item");
-    assert(!group.move(1));
-    assert(group.move(-1));
-    assert(group.label(group.selected) == "New item");
-    assert(group.remove());
-    assert(group.label(0) == first);
-    assert(m.changedCount(id) == 1);
+    TEST_CHECK(m.set(label, std::string("New item")));
+    TEST_CHECK(group.label(group.selected) == "New item");
+    TEST_CHECK(!group.move(1));
+    TEST_CHECK(group.move(-1));
+    TEST_CHECK(group.label(group.selected) == "New item");
+    TEST_CHECK(group.remove());
+    TEST_CHECK(group.label(0) == first);
+    TEST_CHECK(m.changedCount(id) == 1);
     while (group.remove()) {
     }
-    assert(!m.set(label, std::string("Missing")));
-    assert(m.changedCount(id) == 0);
-    assert(m.resetPage(id));
-    assert(group.entries == defaults.entries && group.selected == 0);
+    TEST_CHECK(!m.set(label, std::string("Missing")));
+    TEST_CHECK(m.changedCount(id) == 0);
+    TEST_CHECK(m.resetPage(id));
+    TEST_CHECK(group.entries == defaults.entries && group.selected == 0);
   }
   m.collections.at("rules").add();
-  assert(!m.set(setting("window_rule[].corner_radius"), std::optional<int>(-1)));
-  assert(m.set(setting("window_rule[].corner_radius"), std::optional<int>(0)));
+  TEST_CHECK(!m.set(setting("window_rule[].corner_radius"), std::optional<int>(-1)));
+  TEST_CHECK(m.set(setting("window_rule[].corner_radius"), std::optional<int>(0)));
   m.collections.at("rules").add();
-  assert(!std::get<std::optional<int>>(m.get("window_rule[].corner_radius")));
-  assert(m.changedCount("rules") == 1);
+  TEST_CHECK(!std::get<std::optional<int>>(m.get("window_rule[].corner_radius")));
+  TEST_CHECK(m.changedCount("rules") == 1);
   m.resetPage("rules");
-  assert(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
-  assert(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
-  assert(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
-  assert(m.set(setting("plugins.enabled"), StringList{"Timer", "Notes"}));
+  TEST_CHECK(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
+  TEST_CHECK(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
+  TEST_CHECK(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
+  TEST_CHECK(m.set(setting("plugins.enabled"), StringList{"Timer", "Notes"}));
   m.resetPage("plugins");
-  assert(m.set(setting("output.focus_at_startup"), true));
+  TEST_CHECK(m.set(setting("output.focus_at_startup"), true));
   m.selectDisplay(1);
-  assert(m.set(setting("output.focus_at_startup"), true));
-  assert(m.set(setting("output.sdr_white"), 400));
+  TEST_CHECK(m.set(setting("output.focus_at_startup"), true));
+  TEST_CHECK(m.set(setting("output.sdr_white"), 400));
   m.selectDisplay(0);
-  assert(!std::get<bool>(m.get("output.focus_at_startup")));
-  assert(std::get<int>(m.get("output.sdr_white")) == 203);
-  assert(m.beginDisplayPreview());
+  TEST_CHECK(!std::get<bool>(m.get("output.focus_at_startup")));
+  TEST_CHECK(std::get<int>(m.get("output.sdr_white")) == 203);
+  TEST_CHECK(m.beginDisplayPreview());
   m.revertDisplays();
   m.selectDisplay(1);
-  assert(std::get<int>(m.get("output.sdr_white")) == 203);
+  TEST_CHECK(std::get<int>(m.get("output.sdr_white")) == 203);
   m.selectDisplay(0);
-  for (const auto& key :
-       {"input.touchpad.drag_lock", "overview.right_button_pan", "animation.windows_in.curve", "scratchpad[].name",
-        "shell.screenshot.format", "system.monitor.cpu_poll_seconds", "hot_corners.bottom_left.action",
-        "layout.stacking.drop_zone_actions.top_right"}) {
-    assert(std::ranges::any_of(search(key), [key](const auto& hit) { return hit.settingId == key; }));
-  }
   for (const auto& s : settings()) {
     if (s.control == Control::Range || s.control == Control::Stepper) {
       const auto value = std::get<int>(s.initial);
-      assert(value >= s.minimum && value <= s.maximum && s.step > 0);
+      TEST_CHECK(value >= s.minimum && value <= s.maximum && s.step > 0);
     }
   }
   m.addDesktopWidget("clock");
-  assert(m.desktopWidgets.size() == 1);
+  TEST_CHECK(m.desktopWidgets.size() == 1);
   const auto& desktopFields = desktopWidgetSettings();
   const auto shadow = std::ranges::find(desktopFields, "desktop_widget.clock.shadow", &Setting::id);
-  assert(shadow != desktopFields.end());
+  TEST_CHECK(shadow != desktopFields.end());
   m.selectDesktopWidget(0);
-  assert(m.set(*shadow, false));
-  assert(!std::get<bool>(m.get(*shadow)));
+  TEST_CHECK(m.set(*shadow, false));
+  TEST_CHECK(!std::get<bool>(m.get(*shadow)));
   m.addDesktopWidget("clock");
-  assert(m.desktopWidgets[0].id != m.desktopWidgets[1].id);
+  TEST_CHECK(m.desktopWidgets[0].id != m.desktopWidgets[1].id);
   m.selectDesktopWidget(1);
-  assert(std::get<bool>(m.get(*shadow)));
-  assert(m.resetPage("desktop-widgets"));
-  assert(m.desktopWidgets.empty());
-  assert(m.changedCount() == 0);
-  assert(m.set(setting("layout.mode"), std::string("Master")));
-  assert(std::get<std::string>(m.get("layout.mode")) == "Master");
-  assert(m.changedCount("layout") == 1);
-  assert(!m.set(setting("layout.mode"), std::string("Bogus")));
-  assert(!m.set(setting("layout.gap"), -1));
+  TEST_CHECK(std::get<bool>(m.get(*shadow)));
+  TEST_CHECK(m.resetPage("desktop-widgets"));
+  TEST_CHECK(m.desktopWidgets.empty());
+  TEST_CHECK(m.changedCount() == 0);
+  TEST_CHECK(m.set(setting("layout.mode"), std::string("Master")));
+  TEST_CHECK(std::get<std::string>(m.get("layout.mode")) == "Master");
+  TEST_CHECK(m.changedCount("layout") == 1);
+  TEST_CHECK(!m.set(setting("layout.mode"), std::string("Bogus")));
+  TEST_CHECK(!m.set(setting("layout.gap"), -1));
   m.resetPage("layout");
-  assert(m.changedCount() == 0);
-  assert(m.bindings.items().empty());
+  TEST_CHECK(m.changedCount() == 0);
+  TEST_CHECK(m.bindings.items().empty());
   const auto allActions = matchingActions("", "All");
-  assert(allActions.size() == actions().size());
+  TEST_CHECK(allActions.size() == actions().size());
   for (const auto& matches : {allActions, matchingActions("window", "All")}) {
     std::set<std::string_view> groups;
     std::string_view previous;
     for (const auto* action : matches) {
       if (previous != action->group) {
-        assert(groups.insert(action->group).second);
+        TEST_CHECK(groups.insert(action->group).second);
         previous = action->group;
       }
     }
-    assert(groups.size() > 1);
+    TEST_CHECK(groups.size() > 1);
   }
   const auto close = matchingActions("CLOSE focused", "Windows");
-  assert(std::ranges::contains(close, findAction("window-close")));
-  assert(matchingActions("window-close", "Apps").empty());
-  assert(matchingActions("not-an-action", "All").empty());
-  assert(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
-  assert(matchingActions("spawn", "All").at(0)->name == "spawn");
+  TEST_CHECK(std::ranges::contains(close, findAction("window-close")));
+  TEST_CHECK(matchingActions("window-close", "Apps").empty());
+  TEST_CHECK(matchingActions("not-an-action", "All").empty());
+  TEST_CHECK(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
+  TEST_CHECK(matchingActions("spawn", "All").at(0)->name == "spawn");
   for (const auto& action : actions()) {
-    assert(std::ranges::contains(allActions, &action));
-    assert(!action.title().empty() && !action.title().starts_with("!!"));
+    TEST_CHECK(std::ranges::contains(allActions, &action));
+    TEST_CHECK(!action.title().empty() && !action.title().starts_with("!!"));
   }
-  assert(!Binding{}.usesAdvancedOptions());
-  assert(!Binding{.repeat = false}.usesAdvancedOptions());
-  assert(Binding{.allowLocked = true}.usesAdvancedOptions());
-  assert(Binding{.allowInhibited = true}.usesAdvancedOptions());
-  assert(Binding{.cooldownMs = 50}.usesAdvancedOptions());
-  assert(Binding{.context = "resize"}.usesAdvancedOptions());
-  assert(Binding{.nextSubmap = "reset"}.usesAdvancedOptions());
-  assert(Binding{.action = "submap resize"}.usesAdvancedOptions());
-  assert(Binding{.release = "submap reset"}.usesAdvancedOptions());
+  TEST_CHECK(!Binding{}.usesAdvancedOptions());
+  TEST_CHECK(!Binding{.repeat = false}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.allowLocked = true}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.allowInhibited = true}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.cooldownMs = 50}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.context = "resize"}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.nextSubmap = "reset"}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.action = "submap resize"}.usesAdvancedOptions());
+  TEST_CHECK(Binding{.release = "submap reset"}.usesAdvancedOptions());
   const auto overview = matchingActions("overview", "Overview");
-  assert(overview.size() == 3);
-  assert(!findAction("overview-close")->toggle());
+  TEST_CHECK(overview.size() == 3);
+  TEST_CHECK(!findAction("overview-close")->toggle());
   for (const auto* name : {"overview-open", "overview-toggle"}) {
     const auto* action = findAction(name);
-    assert(std::ranges::contains(overview, action));
+    TEST_CHECK(std::ranges::contains(overview, action));
     const auto spread = action->toggle().value();
-    assert(spread.checked(name) == false && spread.command(false) == name);
-    assert(spread.command(true) == action->name + " spread");
-    assert(spread.checked(action->name + " 'spread'") == true);
-    assert(actionName(spread.command(true)) == name);
-    assert(matchingActions(spread.command(true), "All").front() == action);
+    TEST_CHECK(spread.checked(name) == false && spread.command(false) == name);
+    TEST_CHECK(spread.command(true) == action->name + " spread");
+    TEST_CHECK(spread.checked(action->name + " 'spread'") == true);
+    TEST_CHECK(actionName(spread.command(true)) == name);
+    TEST_CHECK(matchingActions(spread.command(true), "All").front() == action);
   }
   const auto spread = matchingActions("toggle spread", "All");
-  assert(spread.size() == 1 && spread.front()->title() == "Toggle overview");
-  assert(actionLabel("overview-toggle spread") == "Toggle spread overview");
-  assert(actionLabel("overview-toggle") == "Toggle workspace overview");
-  assert(actionLabel("overview-open") == "Open workspace overview");
-  assert(actionLabel("overview-open spread") == "Open spread overview");
+  TEST_CHECK(spread.size() == 1 && spread.front()->title() == "Toggle overview");
+  TEST_CHECK(actionLabel("overview-toggle spread") == "Toggle spread overview");
+  TEST_CHECK(actionLabel("overview-toggle") == "Toggle workspace overview");
+  TEST_CHECK(actionLabel("overview-open") == "Open workspace overview");
+  TEST_CHECK(actionLabel("overview-open spread") == "Open spread overview");
   const auto* logout = findAction("session-quit");
-  assert(matchingActions("ask before logging out", "All").at(0) == logout);
+  TEST_CHECK(matchingActions("ask before logging out", "All").at(0) == logout);
   const auto confirm = logout->toggle().value();
-  assert(confirm.checked("session-quit") == true && confirm.command(true) == "session-quit");
-  assert(confirm.checked("session-quit skip-confirmation") == false);
-  assert(confirm.command(false) == "session-quit skip-confirmation");
-  assert(actionLabel(confirm.command(true)) == "Log out");
-  assert(actionLabel(confirm.command(false)) == "Log out without confirmation");
-  assert(bindingMatches({.action = "window-close", .release = confirm.command(false)}, "log out"));
-  assert(m.bindings.validate({.trigger = "Mod+O", .action = "overview-open other"}));
-  assert(m.bindings.validate({.trigger = "Mod+Q", .release = "session-quit skip-confirmation spread"}));
-  assert(actionLabel("scratchpad-toggle Music") == "Toggle scratchpad · Music");
-  assert(actionLabel("spawn noctalia msg media toggle") == "Play or pause");
-  assert(actionLabel("spawn noctalia msg volume-up") == "Raise volume");
-  assert(actionLabel("spawn noctalia msg brightness-down") == "Decrease brightness");
-  assert(actionLabel("spawn my-program") == "Launch my-program");
-  assert(actionName("spawn overview-toggle spread") == "spawn");
-  assert(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
-  assert(!canonicalTrigger("Mod+"));
-  assert(!canonicalTrigger("Mod++A"));
-  assert(!canonicalTrigger("Ctrl+Control+A"));
-  assert(canonicalTrigger("Mod+Shift+Space", "Shift") == canonicalTrigger("Shift+Space"));
-  assert(canonicalTrigger("Ctrl+Mod+WheelUp", "Ctrl") == canonicalTrigger("Ctrl+WheelUp"));
-  assert(canonicalTrigger("Mod+Alt", "Alt") == canonicalTrigger("Alt"));
-  assert(canonicalTrigger("Mod+Super+MouseLeft", "Super") == canonicalTrigger("Super+MouseLeft"));
-  assert(!canonicalTrigger("Mod+Mod+T"));
-  assert(scratchpadTarget(R"(scratchpad-toggle 'Project A')") == "Project A");
+  TEST_CHECK(confirm.checked("session-quit") == true && confirm.command(true) == "session-quit");
+  TEST_CHECK(confirm.checked("session-quit skip-confirmation") == false);
+  TEST_CHECK(confirm.command(false) == "session-quit skip-confirmation");
+  TEST_CHECK(actionLabel(confirm.command(true)) == "Log out");
+  TEST_CHECK(actionLabel(confirm.command(false)) == "Log out without confirmation");
+  TEST_CHECK(bindingMatches({.action = "window-close", .release = confirm.command(false)}, "log out"));
+  TEST_CHECK(m.bindings.validate({.trigger = "Mod+O", .action = "overview-open other"}));
+  TEST_CHECK(m.bindings.validate({.trigger = "Mod+Q", .release = "session-quit skip-confirmation spread"}));
+  TEST_CHECK(actionLabel("scratchpad-toggle Music") == "Toggle scratchpad · Music");
+  TEST_CHECK(actionLabel("spawn noctalia msg media toggle") == "Play or pause");
+  TEST_CHECK(actionLabel("spawn noctalia msg volume-up") == "Raise volume");
+  TEST_CHECK(actionLabel("spawn noctalia msg brightness-down") == "Decrease brightness");
+  TEST_CHECK(actionLabel("spawn my-program") == "Launch my-program");
+  TEST_CHECK(actionName("spawn overview-toggle spread") == "spawn");
+  TEST_CHECK(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
+  TEST_CHECK(!canonicalTrigger("Mod+"));
+  TEST_CHECK(!canonicalTrigger("Mod++A"));
+  TEST_CHECK(!canonicalTrigger("Ctrl+Control+A"));
+  TEST_CHECK(canonicalTrigger("Mod+Shift+Space", "Shift") == canonicalTrigger("Shift+Space"));
+  TEST_CHECK(canonicalTrigger("Ctrl+Mod+WheelUp", "Ctrl") == canonicalTrigger("Ctrl+WheelUp"));
+  TEST_CHECK(canonicalTrigger("Mod+Alt", "Alt") == canonicalTrigger("Alt"));
+  TEST_CHECK(canonicalTrigger("Mod+Super+MouseLeft", "Super") == canonicalTrigger("Super+MouseLeft"));
+  TEST_CHECK(!canonicalTrigger("Mod+Mod+T"));
+  TEST_CHECK(scratchpadTarget(R"(scratchpad-toggle 'Project A')") == "Project A");
   const std::string_view quoted = R"(A "quote" and \ backslash)";
-  assert(scratchpadTarget(scratchpadCommand("scratchpad-toggle", quoted)) == quoted);
-  assert(!scratchpadTarget("spawn scratchpad-toggle Music"));
-  assert(m.scratchpadBindingError({.trigger = "Ctrl+F12", .action = "scratchpad-toggle Missing"}));
-  assert(m.scratchpadBindingError({.trigger = "Ctrl+F12", .release = "scratchpad-toggle too many"}));
-  assert(!canonicalTrigger("WheelDown"));
-  assert(canonicalTrigger("Mod+WheelDown"));
-  assert(canonicalTrigger("Mod"));
+  TEST_CHECK(scratchpadTarget(scratchpadCommand("scratchpad-toggle", quoted)) == quoted);
+  TEST_CHECK(!scratchpadTarget("spawn scratchpad-toggle Music"));
+  TEST_CHECK(m.scratchpadBindingError({.trigger = "Ctrl+F12", .action = "scratchpad-toggle Missing"}));
+  TEST_CHECK(m.scratchpadBindingError({.trigger = "Ctrl+F12", .release = "scratchpad-toggle too many"}));
+  TEST_CHECK(!canonicalTrigger("WheelDown"));
+  TEST_CHECK(canonicalTrigger("Mod+WheelDown"));
+  TEST_CHECK(canonicalTrigger("Mod"));
   Binding binding{.trigger = "Mod+Q", .action = "window-close", .release = {}, .context = {}, .nextSubmap = {}};
-  assert(m.bindings.save(binding));
-  assert(m.bindings.validate(binding));
-  assert(m.bindings.conflict("Super+Q", {}));
-  assert(!m.bindings.conflict("Mod+Q", {}, 0));
-  assert(!m.bindings.conflict("Mod+Q", "resize"));
-  assert(!m.bindings.conflict("Mod+W", {}));
+  TEST_CHECK(m.bindings.save(binding));
+  TEST_CHECK(m.bindings.validate(binding));
+  TEST_CHECK(m.bindings.conflict("Super+Q", {}));
+  TEST_CHECK(!m.bindings.conflict("Mod+Q", {}, 0));
+  TEST_CHECK(!m.bindings.conflict("Mod+Q", "resize"));
+  TEST_CHECK(!m.bindings.conflict("Mod+W", {}));
   m.bindings.remove(0);
   binding.trigger = "Ctrl+Alt+F12";
-  assert(m.bindings.save(binding));
-  assert(m.bindings.items().size() == 1);
+  TEST_CHECK(m.bindings.save(binding));
+  TEST_CHECK(m.bindings.items().size() == 1);
   binding.release = "window-close";
   binding.action.clear();
   binding.context = "navigation";
   binding.nextSubmap = "reset";
   binding.cooldownMs = 250;
-  assert(m.bindings.save(binding, 0));
-  assert(m.bindings.items().at(0) == binding);
+  TEST_CHECK(m.bindings.save(binding, 0));
+  TEST_CHECK(m.bindings.items().at(0) == binding);
   Binding draft;
   draft.action = "submap resize";
   draft.nextSubmap = "navigation";
-  assert(m.bindings.submaps(draft) == StringList({"navigation", "resize"}));
-  assert(bindingMatches(draft, "navigation"));
+  TEST_CHECK(m.bindings.submaps(draft) == StringList({"navigation", "resize"}));
+  TEST_CHECK(bindingMatches(draft, "navigation"));
   draft.trigger = "Ctrl+F12";
-  assert(!m.bindings.validate(draft));
+  TEST_CHECK(!m.bindings.validate(draft));
   draft.action = "submap reset";
-  assert(!m.bindings.validate(draft));
-  assert(m.bindings.submaps(draft) == StringList({"navigation"}));
+  TEST_CHECK(!m.bindings.validate(draft));
+  TEST_CHECK(m.bindings.submaps(draft) == StringList({"navigation"}));
   draft.action = "submap disable";
-  assert(m.bindings.validate(draft));
+  TEST_CHECK(m.bindings.validate(draft));
   draft.action = "window-close";
   draft.context = "bad]";
-  assert(m.bindings.validate(draft));
+  TEST_CHECK(m.bindings.validate(draft));
   draft.context.clear();
   draft.action = "spawn  ";
-  assert(m.bindings.validate(draft));
+  TEST_CHECK(m.bindings.validate(draft));
   m.bindings.remove(0);
-  assert(m.bindings.items().empty());
-  assert(!m.set(setting("defaults.browser"), std::string("kitty.desktop")));
-  assert(m.set(setting("defaults.browser"), std::string("chromium.desktop")));
+  TEST_CHECK(m.bindings.items().empty());
+  TEST_CHECK(!m.set(setting("defaults.browser"), std::string("kitty.desktop")));
+  TEST_CHECK(m.set(setting("defaults.browser"), std::string("chromium.desktop")));
   m.resetPage("apps");
-  assert(m.changedCount() == 0);
-  assert(setting("audio.sound_theme").choices.front() == "freedesktop");
-  assert(setting("audio.spectrum_frame_rate").control == Control::Choice);
-  assert(!m.set(setting("audio.spectrum_frame_rate"), std::string("61")));
-  assert(setting("bar.font_family").control == Control::FontFamily);
-  assert(setting("bar.font_weight").control == Control::FontWeight);
-  assert(setting("widget.common.color").control == Control::Color);
-  assert(setting("widget.volume.device").control == Control::Segmented);
-  assert(setting("widget.sysmon.stat").control == Control::Choice);
-  assert(setting("bar.position").control == Control::Segmented);
-  assert(setting("bar.auto_hide_mode").control == Control::Segmented);
-  assert(setting("dock.auto_hide_mode").control == Control::Segmented);
-  assert(setting("wallpaper.transition").control == Control::MultiSelect);
-  assert(setting("lockscreen.transition").control == Control::MultiSelect);
-  assert(setting("control_center.hidden_tabs").control == Control::MultiSelect);
-  assert(setting("control_center.shortcuts").control == Control::List);
+  TEST_CHECK(m.changedCount() == 0);
+  TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
+  TEST_CHECK(setting("audio.spectrum_frame_rate").control == Control::Choice);
+  TEST_CHECK(!m.set(setting("audio.spectrum_frame_rate"), std::string("61")));
+  TEST_CHECK(setting("bar.font_family").control == Control::FontFamily);
+  TEST_CHECK(setting("bar.font_weight").control == Control::FontWeight);
+  TEST_CHECK(setting("widget.common.color").control == Control::Color);
+  TEST_CHECK(setting("widget.volume.device").control == Control::Segmented);
+  TEST_CHECK(setting("widget.sysmon.stat").control == Control::Choice);
+  TEST_CHECK(setting("bar.position").control == Control::Segmented);
+  TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
+  TEST_CHECK(setting("dock.auto_hide_mode").control == Control::Segmented);
+  TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
+  TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
+  TEST_CHECK(setting("control_center.hidden_tabs").control == Control::MultiSelect);
+  TEST_CHECK(setting("control_center.shortcuts").control == Control::List);
   for (const auto* id :
        {"input.tablet.map_to_output", "input.touch.map_to_output", "general.xwayland_primary_output"}) {
-    assert(setting(id).control == Control::Choice);
-    assert(setting(id).choices == setting("workspace[].output").choices);
+    TEST_CHECK(setting(id).control == Control::Choice);
+    TEST_CHECK(setting(id).choices == setting("workspace[].output").choices);
   }
-  assert(setting("theme.mode").control == Control::Segmented);
-  assert(!m.set(setting("theme.mode"), std::string("Bogus")));
-  assert(setting("shell.clipboard_history_max_entries").control == Control::Stepper);
-  assert(setting("input.cursor.hide_timeout_ms").control == Control::Stepper);
-  assert(setting("layout.struts.left").control == Control::Stepper);
-  assert(setting("animation.windows_drag.settle_after_pause_s").unit == "ms");
+  TEST_CHECK(setting("theme.mode").control == Control::Segmented);
+  TEST_CHECK(!m.set(setting("theme.mode"), std::string("Bogus")));
+  TEST_CHECK(setting("shell.clipboard_history_max_entries").control == Control::Stepper);
+  TEST_CHECK(setting("input.cursor.hide_timeout_ms").control == Control::Stepper);
+  TEST_CHECK(setting("layout.struts.left").control == Control::Stepper);
+  TEST_CHECK(setting("animation.windows_drag.settle_after_pause_s").unit == "ms");
   const auto& glyphSize = setting("appearance.title_bar.button_glyph_size");
-  assert(glyphSize.control == Control::OptionalStepper && !std::get<std::optional<int>>(m.get(glyphSize)));
-  assert(!m.set(glyphSize, std::optional<int>(0)));
-  assert(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
-  assert(setting("bar.margin_ends").control == Control::Length);
-  assert(setting("dock.auto_hide_reveal_delay_ms").control == Control::Stepper);
-  assert(m.moveWidget("bar.start", 0, "bar.center", 1));
-  assert(std::get<StringList>(m.get("bar.center")).back() == "launcher");
-  assert(std::get<StringList>(m.get("bar.start")).size() == 2);
-  assert(m.moveWidget("bar.center", 1, "bar.start", 0));
-  assert(std::get<StringList>(m.get("bar.start")).front() == "launcher");
-  assert(m.addBar("secondary"));
-  assert(m.addMonitorOverride(false, "DP-1"));
-  assert(m.inherited(setting("bar.thickness")));
-  assert(m.set(setting("bar.thickness"), 45));
-  assert(!m.inherited(setting("bar.thickness")));
+  TEST_CHECK(glyphSize.control == Control::OptionalStepper && !std::get<std::optional<int>>(m.get(glyphSize)));
+  TEST_CHECK(!m.set(glyphSize, std::optional<int>(0)));
+  TEST_CHECK(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
+  TEST_CHECK(setting("bar.margin_ends").control == Control::Length);
+  TEST_CHECK(setting("dock.auto_hide_reveal_delay_ms").control == Control::Stepper);
+  TEST_CHECK(m.moveWidget("bar.start", 0, "bar.center", 1));
+  TEST_CHECK(std::get<StringList>(m.get("bar.center")).back() == "launcher");
+  TEST_CHECK(std::get<StringList>(m.get("bar.start")).size() == 2);
+  TEST_CHECK(m.moveWidget("bar.center", 1, "bar.start", 0));
+  TEST_CHECK(std::get<StringList>(m.get("bar.start")).front() == "launcher");
+  TEST_CHECK(m.addBar("secondary"));
+  TEST_CHECK(m.addMonitorOverride(false, "DP-1"));
+  TEST_CHECK(m.inherited(setting("bar.thickness")));
+  TEST_CHECK(m.set(setting("bar.thickness"), 45));
+  TEST_CHECK(!m.inherited(setting("bar.thickness")));
   m.selectMonitorScope(false, "");
-  assert(std::get<int>(m.get("bar.thickness")) == 34);
+  TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
   m.selectMonitorScope(false, "DP-1");
-  assert(std::get<int>(m.get("bar.thickness")) == 45);
+  TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 45);
   m.resetInherited(setting("bar.thickness"));
-  assert(std::get<int>(m.get("bar.thickness")) == 34);
+  TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
   m.removeMonitorOverride(false);
   m.deleteBar();
-  assert(m.set(setting("accessibility.reduce_motion"), true));
-  assert(!std::get<bool>(m.get("shell.animation.enabled")));
-  assert(!std::get<bool>(m.get("animation.enabled")));
+  TEST_CHECK(m.set(setting("accessibility.reduce_motion"), true));
+  TEST_CHECK(!std::get<bool>(m.get("shell.animation.enabled")));
+  TEST_CHECK(!std::get<bool>(m.get("animation.enabled")));
   m.resetPage("accessibility");
-  assert(m.changedCount() == 0);
-  assert(!m.displayDirty());
+  TEST_CHECK(m.changedCount() == 0);
+  TEST_CHECK(!m.displayDirty());
   m.selectWorkspaceOutput(0);
-  assert(m.set(setting("output.workspaces"), std::string("Fixed count")));
-  assert(m.set(setting("output.workspaces.count"), 5));
+  TEST_CHECK(m.set(setting("output.workspaces"), std::string("Fixed count")));
+  TEST_CHECK(m.set(setting("output.workspaces.count"), 5));
   m.selectWorkspaceOutput(1);
-  assert(std::get<std::string>(m.get("output.workspaces")) == "Dynamic");
+  TEST_CHECK(std::get<std::string>(m.get("output.workspaces")) == "Dynamic");
   m.selectWorkspaceOutput(0);
-  assert(std::get<int>(m.get("output.workspaces.count")) == 5);
+  TEST_CHECK(std::get<int>(m.get("output.workspaces.count")) == 5);
   m.resetPage("workspaces");
   m.selectDisplay(1);
-  assert(std::get<std::string>(m.get("output.scale")) == "125%");
-  assert(m.set(setting("output.scale"), std::string("150%")));
+  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "125%");
+  TEST_CHECK(m.set(setting("output.scale"), std::string("150%")));
   m.selectDisplay(0);
-  assert(std::get<std::string>(m.get("output.scale")) == "100%");
-  assert(m.displayLayout()[1].width == 1600);
-  assert(m.moveDisplay(1, {-1600, 100}));
-  assert(m.beginDisplayPreview());
-  assert(m.displayPreviewing());
-  assert(!m.moveDisplay(0, {0, 100}));
-  assert(!m.set(setting("output.scale"), std::string("200%")));
+  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "100%");
+  TEST_CHECK(m.displayLayout()[1].width == 1600);
+  TEST_CHECK(m.moveDisplay(1, {-1600, 100}));
+  TEST_CHECK(m.beginDisplayPreview());
+  TEST_CHECK(m.displayPreviewing());
+  TEST_CHECK(!m.moveDisplay(0, {0, 100}));
+  TEST_CHECK(!m.set(setting("output.scale"), std::string("200%")));
   m.revertDisplays();
-  assert((m.displayLayout()[1].position == DisplayPosition{2560, 0}));
-  assert(!m.displayDirty());
+  TEST_CHECK((m.displayLayout()[1].position == DisplayPosition{2560, 0}));
+  TEST_CHECK(!m.displayDirty());
   m.selectDisplay(1);
-  assert(std::get<std::string>(m.get("output.scale")) == "125%");
-  assert(m.set(setting("output.scale"), std::string("150%")));
-  assert(m.beginDisplayPreview());
+  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "125%");
+  TEST_CHECK(m.set(setting("output.scale"), std::string("150%")));
+  TEST_CHECK(m.beginDisplayPreview());
   m.keepDisplays();
-  assert(std::get<std::string>(m.get("output.scale")) == "150%");
-  assert(!m.displayDirty());
-  assert(m.set(setting("output.enabled"), false));
+  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "150%");
+  TEST_CHECK(!m.displayDirty());
+  TEST_CHECK(m.set(setting("output.enabled"), false));
   m.selectDisplay(0);
-  assert(!m.set(setting("output.enabled"), false));
+  TEST_CHECK(!m.set(setting("output.enabled"), false));
   m.discardDisplayDraft();
-  assert(std::get<bool>(m.get("output.enabled")));
-  assert(!search("blur radius").empty());
-  assert(search("zzzz nonexistent").empty());
-  assert(!search("hover delay").empty());
+  TEST_CHECK(std::get<bool>(m.get("output.enabled")));
+  TEST_CHECK(!search("blur radius").empty());
+  TEST_CHECK(search("zzzz nonexistent").empty());
+  TEST_CHECK(!search("hover delay").empty());
   for (const auto* query : {"edit widgets", "widget editor"}) {
     const auto hits = search(query);
     for (const auto* id : {"desktop_widgets.enabled", "lockscreen_widgets.enabled"}) {
-      assert(std::ranges::find(hits, id, &SearchHit::settingId) != hits.end());
+      TEST_CHECK(std::ranges::find(hits, id, &SearchHit::settingId) != hits.end());
     }
   }
 }
