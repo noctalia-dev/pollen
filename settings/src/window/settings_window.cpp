@@ -79,6 +79,8 @@ namespace pollen {
     }
     m_model.setMonitors(std::move(monitors));
     syncUmbriel(UmbrielOperation::Load);
+    m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshUmbriel(); });
+    m_wayland.setOutputChangeCallback([this] { refreshUmbriel(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
     m_surface.setRoleLifecycleCallbacks(
@@ -153,6 +155,7 @@ namespace pollen {
         return;
       }
       if (entered) {
+        refreshUmbriel();
         syncShortcutRecording();
       } else {
         if (recordingChord()) {
@@ -172,6 +175,12 @@ namespace pollen {
   }
 
   SettingsWindow::~SettingsWindow() {
+    m_refresh.reset();
+    m_wayland.setOutputChangeCallback({});
+    m_displayTimer.stop();
+    if (auto result = m_umbriel.endDisplayPreview(); !result) {
+      logError("Cannot restore display layout on exit: {}", result.error());
+    }
     stopShortcutRecording();
     m_wayland.setKeyboardModifiersCallback({});
     m_wayland.setKeyboardFocusCallback({});
@@ -444,6 +453,7 @@ namespace pollen {
     if (!m_render.makeCurrent(m_surface.renderTarget())) {
       return;
     }
+    applyUmbrielRefresh();
     const bool resized = m_width != m_surface.width() || m_height != m_surface.height();
     if (resized || m_chromeDirty || !m_root) {
       const bool keepFocus = m_restoreFocus || resized;
@@ -504,78 +514,6 @@ namespace pollen {
     m_surface.requestLayout();
   }
 
-  std::string SettingsWindow::umbrielErrorText(UmbrielOperation operation) const {
-    if (operation == UmbrielOperation::Load) {
-      return i18n::tr("settings.window.load-failed");
-    }
-    // Only show translated validation messages. Keep raw IPC errors in the log.
-    if (auto result = m_model.registry.validate(m_model.bindings, m_model.collections); !result) {
-      return result.error();
-    }
-    return i18n::tr("settings.window.save-failed");
-  }
-
-  bool SettingsWindow::syncUmbriel(UmbrielOperation operation) {
-    if (operation == UmbrielOperation::Save && !m_umbriel.writable()) {
-      return false;
-    }
-    const auto result = operation == UmbrielOperation::Load ? m_umbriel.load(m_model) : m_umbriel.save(m_model);
-    if (!result) {
-      logError("Umbriel settings: {}", result.error());
-      if (operation == UmbrielOperation::Save && m_umbrielFailure != operation) {
-        clearFeedback();
-        // Keep the recovery actions visible in the window, including when there is no notification service.
-        m_notifications.send(Notice::Error, i18n::tr("settings.window.title"), umbrielErrorText(operation), {});
-      }
-      m_umbrielFailure = operation;
-      if (m_body) {
-        requestBody(true);
-      }
-      return false;
-    }
-    if (m_umbrielFailure) {
-      m_umbrielFailure.reset();
-      requestBody(true);
-    }
-    return true;
-  }
-
-  void SettingsWindow::commitSetting(const Setting& field) {
-    if (m_model.editingRule(field)) {
-      return;
-    }
-    if (field.usesUmbriel() && field.page != "displays") {
-      syncUmbriel(UmbrielOperation::Save);
-      if (m_model.collections.contains(field.page)) {
-        requestBody(true);
-      }
-    }
-  }
-
-  void SettingsWindow::addUmbrielError(float left, float top) {
-    const auto operation = *m_umbrielFailure;
-    const bool saving = operation == UmbrielOperation::Save;
-    auto panel = row(10);
-    panel->setSize(m_contentWidth, 74);
-    panel->setPadding(8, 12);
-    panel->setRadius(10);
-    panel->setFill(colorSpecFromRole(ColorRole::ErrorContainer));
-    panel->addChild(icon("alert-circle", 20, ColorRole::OnErrorContainer));
-    auto message = text(umbrielErrorText(operation), 13, ColorRole::OnErrorContainer, FontWeight::Medium, 3);
-    message->setFlexGrow(1);
-    panel->addChild(std::move(message));
-    if (saving) {
-      panel->addChild(button(
-          i18n::tr("settings.window.discard"), "", [this] { syncUmbriel(UmbrielOperation::Load); },
-          ButtonVariant::Outline, 34
-      ));
-    }
-    panel->addChild(button(
-        i18n::tr("settings.window.retry"), "refresh", [this, operation] { syncUmbriel(operation); },
-        ButtonVariant::Primary, 34
-    ));
-    place(*m_body, std::move(panel), left, top);
-  }
   void SettingsWindow::clearFeedback() {
     m_notifications.clearFallback();
     m_toastTimer.stop();

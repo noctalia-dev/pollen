@@ -1,6 +1,7 @@
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
 
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <string_view>
@@ -105,15 +106,44 @@ namespace pollen {
       pad.flag("sticky");
       pad.flag("modal", true);
       pad.flag("proportional_size", false);
+      const auto globalCount = out.size();
       for (const auto* section : {&workspace, &pad}) {
         Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout."};
         custom.select("mode", layouts);
-        custom.optional("gap", 0, 100);
+        custom.optional("gap", 0, 500);
         custom.select("stacking.drop_zones", inherit);
         custom.optional("master.default_width_fraction", 10, 90);
         custom.select("master.position", {"Inherit", "Left", "Center", "Right"}, 0);
         custom.optional("scrolling.default_extent_fraction", 10, 400);
         custom.select("dwindle.preserve_split", inherit, 0);
+
+        // Share the global labels, groups and choices. Scrolling step is desktop-wide.
+        for (std::size_t i = 0; i < globalCount; ++i) {
+          const auto& id = out[i].id;
+          if (!id.starts_with("layout.")
+              || id == "layout.scrolling.scroll_step"
+              || std::ranges::contains(out, section->prefix + id, &Setting::id)) {
+            continue;
+          }
+          auto field = out[i];
+          field.id = section->prefix + id;
+          field.page = section->page;
+          if (field.control == Control::Toggle || field.control == Control::Choice) {
+            if (field.control == Control::Toggle) {
+              field.choices = inherit;
+            } else {
+              field.choices.insert(field.choices.begin(), "Inherit");
+            }
+            field.control = Control::Choice;
+            field.initial = "Inherit";
+          } else if (field.control == Control::Stepper) {
+            field.control = Control::OptionalStepper;
+            field.initial = std::optional<int>{};
+          } else if (field.control == Control::List || field.control == Control::MultiSelect) {
+            field.initial = StringList{};
+          }
+          out.push_back(std::move(field));
+        }
       }
     }
 
@@ -123,6 +153,7 @@ namespace pollen {
       match.text("title");
       match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"});
       match.text("output");
+      match.text("workspace");
       match.select("content_type", {"Any", "None", "Photo", "Video", "Game"}, 0);
       match.text("xdg_tag");
       for (const std::string key :

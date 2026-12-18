@@ -19,6 +19,8 @@ namespace pollen::umbriel::ipc {
   // An absent config section is a successful query with a null value.
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);
   Reply configDump(std::string_view socket, Deadline deadline);
+  Reply setRuntimeOutputs(std::string_view socket, const nlohmann::json& outputs, Deadline deadline);
+  Reply unsetRuntimeOutputs(std::string_view socket, Deadline deadline);
   Reply
   configOverrides(std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, Deadline deadline);
 } // namespace pollen::umbriel::ipc

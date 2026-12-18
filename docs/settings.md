@@ -22,6 +22,8 @@ You can also find **Language** under **Appearance → Interface**. If a translat
 
 Pages with several groups let you open more than one at a time. Search opens the group containing your result. To start with every group open, turn on **Expand All Settings Groups**.
 
+Settings picks up changes to your Umbriel configuration and connected displays while it is open. Finish editing a rule or shortcut and keep or discard pending display changes to see the latest values.
+
 ## If you can’t find an option
 
 Turn off **Overridden** to include settings you haven’t changed. Turn on **Advanced** to see more options. Clear the search box when you want to browse by category again.

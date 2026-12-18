@@ -200,6 +200,43 @@ namespace {
     assert(model.set(workspace, std::string("Work")) && model.applyRule());
     assert(umbriel::writeCollections(model.collections, doc, base));
     assert(!doc["window_rule"][2].contains("match") && doc["window_rule"][2]["default_workspace"] == "Work");
+    const auto& current = setting("window_rule[].match.workspace");
+    assert(current.ruleCondition() && !current.rulePattern());
+    for (const auto& value : {Json("Chat"), Json(3), Json("3")}) {
+      doc["window_rule"][2]["match"]["workspace"] = value;
+      assert(umbriel::readCollections(model.collections, doc, base));
+      model.editRule("rules", 2);
+      assert(model.get(current) == Value{value.is_string() ? value.get<std::string>() : "3"});
+      assert(model.set(workspace, std::string("Other")) && model.applyRule());
+      assert(umbriel::writeCollections(model.collections, doc, base));
+      assert(doc["window_rule"][2]["match"]["workspace"] == value);
+    }
+  }
+
+  void checkLayoutOverrides() {
+    for (const std::string kind : {"workspace", "scratchpad"}) {
+      Model model;
+      const auto prefix = kind + "[].layout.";
+      const auto layout = Json::parse(R"({
+        "tabs":{"wrap_focus":false}, "struts":{"left":-14}, "extent_presets":[0.33333,0.5],
+        "new_exits_fullscreen":"all", "stacking":{"drop_zone_actions":{"top":"region"}}
+      })");
+      auto saved = Json::object();
+      Json base;
+      base[kind].push_back({{"name", "Chat"}, {"layout", layout}});
+      assert(umbriel::readCollections(model.collections, saved, base));
+      assert(model.get(prefix + "tabs.wrap_focus") == Value{"No"});
+      assert(model.get(prefix + "stacking.drop_zone_actions.top") == Value{"Snap to half"});
+      assert(model.get(prefix + "struts.left") == Value{std::optional{-14}});
+      assert(std::get<StringList>(model.get(prefix + "new_exits_fullscreen")).size() == 3);
+      assert(model.set(setting(prefix + "tabs.wrap_focus"), std::string("Inherit")));
+      assert(model.set(setting(prefix + "scrolling.center_focused"), std::string("On overflow")));
+      assert(umbriel::writeCollections(model.collections, saved, base));
+      auto expected = layout;
+      expected.erase("tabs");
+      expected["scrolling"]["center_focused"] = "on_overflow";
+      assert(saved[kind][0]["layout"] == expected);
+    }
   }
 
   void checkLayerRules() {
@@ -243,6 +280,7 @@ int main() {
   checkScratchpads();
   checkNamedScratchpads();
   checkRuleDrafts();
+  checkLayoutOverrides();
   checkLayerRules();
   checkRulePatterns();
 }

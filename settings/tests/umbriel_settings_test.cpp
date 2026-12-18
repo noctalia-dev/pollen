@@ -178,6 +178,75 @@ namespace {
     }
   }
 
+  void refresh(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    const auto refresh = [&] {
+      std::jthread server([&] {
+        peer.dump();
+        if (peer.layers["overrides_path"].is_string()) {
+          assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+        }
+      });
+      auto snapshot = umbriel::Store::read();
+      assert(snapshot);
+      auto result = store.refresh(model, std::move(*snapshot));
+      assert(result);
+      return *result;
+    };
+    peer.outputs = Json::parse(R"([{"name":"DP-1"},{"name":"DP-2"}])");
+    peer.layers["base"]["appearance"]["corner_shape"] = "smooth";
+    assert(peer.load(store, model) && !refresh());
+    assert(model.get("appearance.corner_shape") == Value{"Smooth"});
+    model.selectDisplay(1);
+    model.selectWorkspaceOutput(1);
+    peer.outputs[0]["focused"] = true;
+    assert(!refresh());
+    peer.layers["overrides"]["appearance"]["corner_shape"] = "circular";
+    model.editRule("rules", {});
+    assert(!refresh() && model.ruleDraft);
+    model.ruleDraft.reset();
+    assert(refresh() && model.get("appearance.corner_shape") == Value{"Circular"});
+    assert(model.selectedDisplay() == 1 && model.workspaceOutput() == 1);
+    peer.outputs.erase(0);
+    assert(refresh() && model.selectedDisplay() == 0 && model.outputNames() == StringList{"DP-2"});
+    peer.outputs.push_back({{"name", "DP-3"}});
+    assert(model.set(setting("output.scale"), std::string("125%")));
+    assert(!refresh() && model.displayDirty());
+    model.discardDisplayDraft();
+    assert(refresh() && model.monitors().size() == 2);
+    peer.outputs.clear();
+    assert(refresh() && model.monitors().empty());
+    peer.layers["overrides_path"] = nullptr;
+    assert(refresh() && !store.writable());
+    peer.layers["overrides_path"] = "/session/overrides.toml";
+    peer.layers["base"].clear();
+    peer.layers["overrides"].clear();
+    assert(refresh() && store.writable());
+  }
+
+  void scrollFactors(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& base = peer.layers["base"];
+    auto& saved = peer.layers["overrides"];
+    base["input"]["mouse"]["scroll_factor"] = 1.5;
+    saved["input"]["touchpad"]["scroll_factor"] = 0.755;
+    assert(peer.load(store, model));
+    assert(model.get("input.mouse.scroll_factor.vertical") == Value{150});
+    assert(model.get("input.touchpad.scroll_factor.horizontal") == Value{76});
+    assert(store.save(model));
+    assert(model.set(setting("input.mouse.scroll_factor.vertical"), 130));
+    assert(model.set(setting("input.touchpad.scroll_factor.horizontal"), 110));
+    const auto edit = peer.save(store, model);
+    assert(edit.at("set").at("input.mouse.scroll_factor.horizontal") == 1.5);
+    assert(edit.at("set").at("input.mouse.scroll_factor.vertical") == 1.3);
+    const auto& pad = edit.at("set").at("input.touchpad.scroll_factor");
+    assert(pad.at("vertical") == 0.755 && pad.at("horizontal") == 1.1);
+    saved.clear();
+    base.clear();
+  }
+
   void animationCurves(Peer& peer) {
     Model model;
     umbriel::Store store;
@@ -484,6 +553,106 @@ namespace {
         == Json::array({R"(output."Panel abc 123".mode)", R"(output."Panel abc 123".scale)", "output.dp-2.position"})
     );
   }
+
+  void displayPreview(Peer& peer) {
+    using Preview = umbriel::Store::Preview;
+    Model model;
+    umbriel::Store store;
+    peer.outputs = Json::parse(R"([{"name":"DP-1","enabled":true,"scale":1.0,
+      "position":{"x":0,"y":0},"logical_size":{"width":1920,"height":1080}}])");
+    auto& runtime = peer.layers["runtime_overrides"];
+    auto& saved = peer.layers["overrides"];
+    runtime["layout"]["gap"] = 9;
+    peer.layers["base"] = Json::object();
+    saved = Json::object();
+    assert(peer.load(store, model));
+    const auto preview = [&](Preview expected, bool reject = false) {
+      std::jthread server([&] {
+        peer.dump();
+        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+        if (expected == Preview::Live) {
+          const auto request = peer.request(reject ? Json{{"err", "bad mode"}} : Json{{"ok", nullptr}});
+          assert(request.at("cmd") == "config-set");
+          assert(request.at("args") == Json::array({"output", R"({"DP-1" = {"scale" = 1.25}})"}));
+          if (reject) {
+            peer.dump();
+          } else {
+            runtime["output"]["DP-1"]["scale"] = 1.25;
+          }
+        }
+      });
+      auto result = store.previewDisplays(model);
+      assert(reject ? !result : result == expected);
+    };
+    const auto finish = [&] {
+      std::jthread server([&] {
+        peer.dump();
+        const auto request = peer.request({{"ok", nullptr}});
+        assert(request.at("cmd") == "config-unset" && request.at("args") == Json::array({"output"}));
+        runtime.erase("output");
+      });
+      assert(store.endDisplayPreview());
+    };
+    assert(model.set(setting("output.scale"), std::string("125%")));
+    runtime["output"]["DP-1"]["scale"] = 1.2;
+    preview(Preview::RuntimeConflict);
+    runtime.erase("output");
+    peer.outputs[0]["scale"] = 1.5;
+    preview(Preview::Outdated);
+    peer.outputs[0]["scale"] = 1.0;
+    preview(Preview::Live, true);
+    preview(Preview::Live);
+    assert(model.beginDisplayPreview());
+    model.revertDisplays();
+    finish();
+    assert(saved.empty() && runtime.at("layout").at("gap") == 9);
+    assert(model.get("output.scale") == Value{"100%"});
+
+    assert(model.set(setting("output.scale"), std::string("125%")));
+    preview(Preview::Live);
+    assert(model.beginDisplayPreview());
+    {
+      std::jthread server([&] { assert(peer.request({{"ok", Json::array()}}).at("cmd") == "outputs"); });
+      assert(!store.keepDisplays(model) && model.displayPreviewing());
+    }
+    Json edit;
+    {
+      std::jthread server([&] {
+        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+        peer.dump();
+        edit = peer.request({{"ok", peer.layers}});
+      });
+      assert(store.keepDisplays(model) && !model.displayDirty());
+    }
+    assert(edit.at("cmd") == "config-overrides");
+    assert((edit.at("set") == Json{{"output.DP-1.scale", 1.25}}));
+    saved["output"]["DP-1"]["scale"] = 1.25;
+    finish();
+    assert(model.resetPage("displays"));
+    preview(Preview::IncludesResets);
+    assert(store.endDisplayPreview());
+
+    // Another client can take over during the countdown. Neither keep nor clear its layout.
+    model.discardDisplayDraft();
+    saved.clear();
+    assert(peer.load(store, model));
+    assert(model.set(setting("output.scale"), std::string("125%")));
+    preview(Preview::Live);
+    assert(model.beginDisplayPreview());
+    runtime["output"]["DP-1"]["scale"] = 1.4;
+    {
+      std::jthread server([&] {
+        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+        peer.dump();
+        peer.dump();
+      });
+      assert(!store.keepDisplays(model));
+      model.revertDisplays();
+      assert(!store.endDisplayPreview());
+    }
+    assert(store.endDisplayPreview());
+    assert(saved.empty() && runtime.at("output").at("DP-1").at("scale") == 1.4);
+  }
 } // namespace
 
 int main(int argc, char** argv) {
@@ -514,6 +683,8 @@ int main(int argc, char** argv) {
     disabled(peer);
     ruleTargets(peer);
     roundTrip(peer);
+    refresh(peer);
+    scrollFactors(peer);
     animationCurves(peer);
     unsupportedField(peer);
     shortcutOptions(peer);
@@ -521,6 +692,7 @@ int main(int argc, char** argv) {
     catalogRoundTrip(peer);
     outputs(peer);
     liveDisplays(peer);
+    displayPreview(peer);
   }
   fs::remove_all(home);
 }

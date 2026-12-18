@@ -148,6 +148,7 @@ namespace pollen {
           ),
           range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px"),
           range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px"),
+          choice("appearance.corner_shape", "layout", "spacing", O::Compositor, {"Smooth", "Circular"}),
           toggle("input.tiled_edge_resize", "layout", "interaction", O::Compositor, false),
           choice(
               "layout.scrolling.center_focused", "layout", "scrolling-layout", O::Compositor,

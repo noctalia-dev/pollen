@@ -1,4 +1,5 @@
 #include "controls/ui_parts.h"
+#include "core/log.h"
 #include "i18n/i18n.h"
 #include "window/settings_window.h"
 
@@ -20,9 +21,9 @@ namespace pollen {
     auto copy = column(4);
     copy->setFlexGrow(1);
     if (m_model.displayPreviewing()) {
-      copy->addChild(
-          text(i18n::tr("settings.displays.keep-question"), 15, ColorRole::OnSurface, FontWeight::SemiBold, 0)
-      );
+      const auto* question =
+          m_previewIncludesResets ? "settings.displays.reset-preview" : "settings.displays.keep-question";
+      copy->addChild(text(i18n::tr(question), 15, ColorRole::OnSurface, FontWeight::SemiBold, 0));
       auto label = text(
           i18n::trp("settings.displays.countdown", m_seconds), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       );
@@ -115,14 +116,38 @@ namespace pollen {
     content.addChild(std::move(map));
   }
   void SettingsWindow::previewDisplays() {
-    if (!m_model.beginDisplayPreview()) {
+    using Preview = umbriel::Store::Preview;
+    if (m_umbrielFailure || !clearDisplayPreview()) {
       return;
     }
+    if (m_refresh) {
+      m_refresh->stale = true;
+    }
+    const auto preview = m_umbriel.previewDisplays(m_model);
+    if (!preview) {
+      logError("Umbriel display preview: {}", preview.error());
+      feedback(i18n::tr("settings.displays.preview-failed"), Notice::Error);
+      return;
+    }
+    if (*preview == Preview::RuntimeConflict || *preview == Preview::Outdated) {
+      feedback(
+          i18n::tr(
+              *preview == Preview::RuntimeConflict ? "settings.displays.runtime-conflict" : "settings.displays.outdated"
+          ),
+          Notice::Warning
+      );
+      return;
+    }
+    m_model.beginDisplayPreview();
+    m_previewIncludesResets = *preview == Preview::IncludesResets;
     m_seconds = 15;
+    m_displayDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(m_seconds);
     m_displayTimer.startRepeating(std::chrono::seconds(1), [this] {
-      if (--m_seconds <= 0) {
-        revertDisplays();
-        feedback(i18n::tr("settings.displays.timeout"), Notice::Warning);
+      m_seconds = static_cast<int>(
+          std::chrono::ceil<std::chrono::seconds>(m_displayDeadline - std::chrono::steady_clock::now()).count()
+      );
+      if (m_seconds <= 0) {
+        revertDisplays(true);
       } else if (m_countdown) {
         m_countdown->setText(i18n::trp("settings.displays.countdown", m_seconds));
         m_surface.requestLayout();
@@ -132,17 +157,41 @@ namespace pollen {
     m_actionsDirty = true;
   }
   void SettingsWindow::keepDisplays() {
+    if (std::chrono::steady_clock::now() >= m_displayDeadline) {
+      revertDisplays(true);
+      return;
+    }
     m_displayTimer.stop();
-    m_model.keepDisplays();
-    if (syncUmbriel(UmbrielOperation::Save)) {
-      feedback(i18n::tr("settings.displays.kept"), Notice::Success);
+    auto result = m_umbriel.keepDisplays(m_model);
+    if (!result) {
+      logError("Umbriel display save: {}", result.error());
+      m_model.revertDisplays();
+    }
+    if (clearDisplayPreview()) {
+      feedback(
+          i18n::tr(result ? "settings.displays.kept" : "settings.window.save-failed"),
+          result ? Notice::Success : Notice::Error
+      );
     }
     requestBody(true);
   }
-  void SettingsWindow::revertDisplays() {
+  bool SettingsWindow::clearDisplayPreview() {
+    if (auto result = m_umbriel.endDisplayPreview(); !result) {
+      logError("Umbriel display rollback: {}", result.error());
+      feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
+      return false;
+    }
+    return true;
+  }
+  void SettingsWindow::revertDisplays(bool timeout) {
     m_displayTimer.stop();
     m_model.revertDisplays();
-    feedback(i18n::tr("settings.displays.restored"), Notice::Success);
+    if (clearDisplayPreview()) {
+      feedback(
+          i18n::tr(timeout ? "settings.displays.timeout" : "settings.displays.restored"),
+          timeout ? Notice::Warning : Notice::Success
+      );
+    }
     requestBody(true);
   }
 

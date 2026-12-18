@@ -17,6 +17,7 @@ namespace pollen::umbriel {
   void writeBindings(const BindingStore& bindings, Json& document, const Json& base);
   Result readCollections(Collections& collections, const Json& document, const Json& base);
   Result writeCollections(const Collections& collections, Json& document, const Json& base);
-  Result readOutputs(Model& model, const Json& document, const Json& base, const Json& outputs);
-  Result writeOutputs(const Model& model, Json& document);
+  std::vector<Monitor> readMonitors(const Json& outputs);
+  Result readOutputs(Model& model, const Json& document, const Json& base, std::vector<Monitor> monitors);
+  Result writeOutputs(const Model& model, const Displays& displays, Json& document);
 } // namespace pollen::umbriel

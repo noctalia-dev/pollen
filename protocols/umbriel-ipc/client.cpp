@@ -111,6 +111,19 @@ namespace pollen::umbriel::ipc {
       }
       return reply;
     }
+
+    // config-set takes a single TOML value. An inline table applies all heads together.
+    std::string outputTable(const json& table) {
+      std::string value = "{";
+      for (const auto& [key, field] : table.items()) {
+        if (value.size() > 1) {
+          value += ", ";
+        }
+        value += json(key).dump() + " = ";
+        value += field.is_object() ? outputTable(field) : field.dump();
+      }
+      return value + "}";
+    }
   } // namespace
 
   std::string socketPath() {
@@ -151,6 +164,16 @@ namespace pollen::umbriel::ipc {
       return std::unexpected("Invalid Umbriel config reply");
     }
     return std::move(reply->at("value"));
+  }
+
+  Reply setRuntimeOutputs(std::string_view socket, const json& outputs, Deadline deadline) {
+    return query(
+        socket, {{"cmd", "config-set"}, {"args", {"output", outputTable(outputs)}}}, deadline, json::value_t::null
+    );
+  }
+
+  Reply unsetRuntimeOutputs(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "config-unset"}, {"args", {"output"}}}, deadline, json::value_t::null);
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {

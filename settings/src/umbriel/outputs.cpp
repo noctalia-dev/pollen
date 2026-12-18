@@ -7,70 +7,70 @@
 #include <format>
 
 namespace pollen::umbriel {
-  namespace {
-    std::vector<Monitor> readMonitors(const Json& outputs) {
-      std::vector<Monitor> monitors;
-      for (const auto& output : outputs) {
-        const auto& name = lookup(output, "name");
-        if (!name.is_string() || name.get_ref<const std::string&>().empty()) {
+  std::vector<Monitor> readMonitors(const Json& outputs) {
+    std::vector<Monitor> monitors;
+    for (const auto& output : outputs) {
+      const auto& name = lookup(output, "name");
+      if (!name.is_string() || name.get_ref<const std::string&>().empty()) {
+        continue;
+      }
+      Monitor monitor{.name = name.get<std::string>()};
+      if (const auto& identity = lookup(output, "config_name"); identity.is_string()) {
+        monitor.configName = identity.get<std::string>();
+      }
+      const auto& size = lookup(output, "logical_size");
+      const auto& pos = lookup(output, "position");
+      if (lookup(size, "width").is_number_integer() && lookup(size, "height").is_number_integer()) {
+        monitor.width = size.at("width").get<int>();
+        monitor.height = size.at("height").get<int>();
+        if (monitor.width > 0
+            && monitor.height > 0
+            && lookup(pos, "x").is_number_integer()
+            && lookup(pos, "y").is_number_integer()) {
+          monitor.position = {pos.at("x").get<int>(), pos.at("y").get<int>()};
+        }
+      }
+      auto& defaults = monitor.defaults;
+      if (const auto& enabled = lookup(output, "enabled"); enabled.is_boolean()) {
+        defaults["output.enabled"] = enabled.get<bool>();
+      }
+      if (const auto& scale = lookup(output, "scale"); scale.is_number() && scale >= 0.25 && scale <= 4) {
+        defaults["output.scale"] = std::format("{:g}%", scale.get<double>() * 100);
+      }
+      if (const auto& transform = lookup(output, "transform"); transform.is_string()) {
+        if (auto value = displayValue(setting("output.transform"), transform.get<std::string>())) {
+          defaults["output.transform"] = *value;
+        }
+      }
+      for (const auto& mode : lookup(output, "modes")) {
+        const auto& width = lookup(mode, "width");
+        const auto& height = lookup(mode, "height");
+        const auto& refresh = lookup(mode, "refresh_mhz");
+        if (!width.is_number_integer()
+            || !height.is_number_integer()
+            || !refresh.is_number_integer()
+            || width <= 0
+            || height <= 0) {
           continue;
         }
-        Monitor monitor{.name = name.get<std::string>()};
-        if (const auto& identity = lookup(output, "config_name"); identity.is_string()) {
-          monitor.configName = identity.get<std::string>();
-        }
-        const auto& size = lookup(output, "logical_size");
-        const auto& pos = lookup(output, "position");
-        if (lookup(size, "width").is_number_integer() && lookup(size, "height").is_number_integer()) {
-          monitor.width = size.at("width").get<int>();
-          monitor.height = size.at("height").get<int>();
-          if (monitor.width > 0
-              && monitor.height > 0
-              && lookup(pos, "x").is_number_integer()
-              && lookup(pos, "y").is_number_integer()) {
-            monitor.position = {pos.at("x").get<int>(), pos.at("y").get<int>()};
+        auto& item = monitor.modes.emplace_back(
+            std::format("{} × {}", width.get<int>(), height.get<int>()),
+            refresh > 0 ? std::format("{} Hz", refresh.get<double>() / 1000) : std::string{}
+        );
+        if (lookup(mode, "current") == true
+            || (!defaults.contains("output.mode") && lookup(mode, "preferred") == true)) {
+          defaults["output.mode"] = item.resolution;
+          if (!item.refresh.empty()) {
+            defaults["output.refresh"] = item.refresh;
           }
         }
-        auto& defaults = monitor.defaults;
-        if (const auto& enabled = lookup(output, "enabled"); enabled.is_boolean()) {
-          defaults["output.enabled"] = enabled.get<bool>();
-        }
-        if (const auto& scale = lookup(output, "scale"); scale.is_number() && scale >= 0.25 && scale <= 4) {
-          defaults["output.scale"] = std::format("{:g}%", scale.get<double>() * 100);
-        }
-        if (const auto& transform = lookup(output, "transform"); transform.is_string()) {
-          if (auto value = displayValue(setting("output.transform"), transform.get<std::string>())) {
-            defaults["output.transform"] = *value;
-          }
-        }
-        for (const auto& mode : lookup(output, "modes")) {
-          const auto& width = lookup(mode, "width");
-          const auto& height = lookup(mode, "height");
-          const auto& refresh = lookup(mode, "refresh_mhz");
-          if (!width.is_number_integer()
-              || !height.is_number_integer()
-              || !refresh.is_number_integer()
-              || width <= 0
-              || height <= 0) {
-            continue;
-          }
-          auto& item = monitor.modes.emplace_back(
-              std::format("{} × {}", width.get<int>(), height.get<int>()),
-              refresh > 0 ? std::format("{} Hz", refresh.get<double>() / 1000) : std::string{}
-          );
-          if (lookup(mode, "current") == true
-              || (!defaults.contains("output.mode") && lookup(mode, "preferred") == true)) {
-            defaults["output.mode"] = item.resolution;
-            if (!item.refresh.empty()) {
-              defaults["output.refresh"] = item.refresh;
-            }
-          }
-        }
-        monitors.push_back(std::move(monitor));
       }
-      return monitors;
+      monitors.push_back(std::move(monitor));
     }
+    return monitors;
+  }
 
+  namespace {
     std::string outputKey(const Json& root, const std::string& name) {
       for (const auto& [key, table] : root.items()) {
         if (StringUtils::toLower(key) == StringUtils::toLower(name)) {
@@ -217,11 +217,7 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  Result readOutputs(Model& model, const Json& document, const Json& base, const Json& outputs) {
-    auto monitors = readMonitors(outputs);
-    if (monitors.empty()) {
-      monitors = model.monitors();
-    }
+  Result readOutputs(Model& model, const Json& document, const Json& base, std::vector<Monitor> monitors) {
     // Umbriel prefers a monitor identity to its connector. Reuse the spelling of the winning table.
     for (auto& monitor : monitors) {
       const auto match = [&](const std::string& name) {
@@ -247,8 +243,7 @@ namespace pollen::umbriel {
     return {};
   }
 
-  Result writeOutputs(const Model& model, Json& document) {
-    const auto& displays = model.displays();
+  Result writeOutputs(const Model& model, const Displays& displays, Json& document) {
     for (std::size_t i = 0; i < model.monitors().size(); ++i) {
       const auto& monitor = model.monitors()[i];
       const auto& workspace = model.workspaceOverrides()[i];

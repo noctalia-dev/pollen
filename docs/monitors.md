@@ -16,7 +16,9 @@ Use your second display for a call, a browser or a document you want to keep in 
 
 Open **Settings → Displays & Sound → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. Their edges snap together so the pointer can cross between them.
 
-Choose **Preview**, then **Keep changes** within 15 seconds to save. **Reset page** lets you preview the layout from your Umbriel configuration again.
+Choose **Preview** to try the layout on your screens. Choose **Keep changes** within 15 seconds to save. Leave Settings open and wait for the countdown to finish to return to the previous layout, or choose **Revert**.
+
+**Reset page** restores the layout from your Umbriel configuration. If a setting returns to automatic detection, Settings tells you that the change takes effect when you confirm. Clear any temporary display overrides you set through Umbriel before starting a preview.
 
 ## Move a window
 

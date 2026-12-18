@@ -202,7 +202,7 @@ namespace pollen::umbriel {
         return numbers;
       }
       // Umbriel treats a quoted number as a workspace name. See checkRuleDrafts.
-      if (field.id == "window_rule[].default_workspace") {
+      if (field.workspaceReference()) {
         int index = 0;
         const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), index);
         if (error == std::errc{} && end == text->data() + text->size() && index >= 1 && index <= 64) {
@@ -218,7 +218,7 @@ namespace pollen::umbriel {
       if (!validList(field, *items)) {
         return {};
       }
-      if (field.id == "layout.extent_presets") {
+      if (field.id.ends_with("layout.extent_presets")) {
         NumberList numbers;
         for (const auto& item : *items) {
           const auto n = StringUtils::parseDotDecimal<double>(item);
@@ -278,7 +278,7 @@ namespace pollen::umbriel {
         }
         parts.push_back(std::format("{}", n));
       }
-      if (field.id == "layout.extent_presets" && configValue(field, parts)) {
+      if (field.id.ends_with("layout.extent_presets") && configValue(field, parts)) {
         return parts;
       }
       if (field.id == "input.tablet.calibration_matrix" && parts.size() == 6) {

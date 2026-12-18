@@ -71,6 +71,7 @@ namespace pollen {
 
   struct DisplayMode {
     std::string resolution, refresh;
+    bool operator==(const DisplayMode&) const = default;
   };
 
   struct Monitor {
@@ -80,6 +81,7 @@ namespace pollen {
     Values defaults;
     std::string configName;
     std::vector<DisplayMode> modes;
+    bool operator==(const Monitor&) const = default;
   };
 
   struct DisplayRect {
@@ -142,6 +144,7 @@ namespace pollen {
     const std::vector<Monitor>& monitors() const { return m_monitors; }
     StringList outputNames() const;
     const Displays& displays() const { return m_confirmed; }
+    const Displays& displayDraft() const { return m_draft; }
     const std::vector<Values>& workspaceOverrides() const { return m_workspaceOutputs; }
     void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays inherited = {});
     bool setOutput(const Setting& field, Value value);

@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <thread>
 
 class Box;
 class Button;
@@ -75,6 +76,9 @@ namespace pollen {
     void clearFeedback();
     void change(const Setting& s, const Value& value);
     enum class UmbrielOperation { Load, Save };
+    bool canRefreshUmbriel() const;
+    void refreshUmbriel();
+    void applyUmbrielRefresh();
     bool syncUmbriel(UmbrielOperation operation);
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
@@ -83,7 +87,8 @@ namespace pollen {
     void synchronizeLanguage();
     void previewDisplays();
     void keepDisplays();
-    void revertDisplays();
+    void revertDisplays(bool timeout = false);
+    bool clearDisplayPreview();
     void domainHub(Flex& content);
     void detail(Flex& content);
     void results(Flex& content);
@@ -245,7 +250,16 @@ namespace pollen {
     Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
     int m_seconds = 0;
+    bool m_previewIncludesResets = false;
+    std::chrono::steady_clock::time_point m_displayDeadline;
     Timer m_displayTimer;
+    Timer m_refreshTimer;
+    struct Refresh {
+      bool stale = false;
+      std::optional<umbriel::Store::Snapshot> ready;
+    };
+    std::shared_ptr<Refresh> m_refresh;
+    std::jthread m_refreshWorker;
     Timer m_toastTimer;
     Notice m_notice = Notice::Info;
     Notifications m_notifications;

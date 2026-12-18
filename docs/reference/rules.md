@@ -18,6 +18,8 @@ Choose **Enter manually** to type an ID or use **matches regex** for a pattern. 
 
 Rules apply in order. When two matches change the same setting, the later rule wins. Placement keys starting with `default_` apply when the window opens. See [workspaces](workspaces.md) to create a named destination.
 
+Use **Current workspace** to apply a change while a window is on a particular workspace. A name follows the workspace between displays. A number follows its position on each display. Add **Display** to limit the rule to one screen.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `allow_shortcuts_inhibit` | bool |  | Let the app take over compositor shortcuts. |
@@ -75,6 +77,7 @@ Rules apply in order. When two matches change the same setting, the later rule w
 | `match.layout` | enum or array |  | Match windows in the `stacking`, `scrolling`, `dwindle` or `master` layout. |
 | `match.output` | string or string array |  | The output the window is on, or for an opening window, the output its placement rules select. |
 | `match.title` | string or string array |  | The window title. |
+| `match.workspace` | int or string |  | Exact workspace name or position from 1 to 64 on its display. |
 | `match.xdg_tag` | string or string array |  | A tag the application sets on its window. |
 | `opacity` | float |  | Surface opacity, 0.0 to 1.0. |
 | `outer_border_width` | int |  | Override `appearance.outer_border_width`, 0 to 100. |

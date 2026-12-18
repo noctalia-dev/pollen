@@ -488,12 +488,17 @@
       "keep-question": "Keep these display changes?",
       "kept": "Display settings saved.",
       "monitor": "Monitor",
+      "outdated": "Displays or their settings changed. Discard the draft and try again.",
       "position": "Position  {x}, {y}",
       "preview": "Preview",
+      "preview-failed": "Umbriel couldn’t preview this layout. Check that at least one display is enabled.",
       "ready": "Display changes ready to preview",
+      "reset-preview": "Automatic settings take effect only after you keep changes.",
       "restored": "Previous display layout restored.",
       "revert": "Revert",
       "review": "Review before keeping changes.",
+      "rollback-failed": "Couldn’t remove the display preview. Check Umbriel’s temporary display settings.",
+      "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
       "timeout": "Display preview timed out. Previous layout restored.",
       "workspace-scope": "Workspace arrangements are configured per output."
     },
@@ -955,6 +960,7 @@
       "center-left": "Center Left",
       "center-right": "Center Right",
       "centered": "Centered",
+      "circular": "Circular",
       "column": "Column",
       "community": "Community",
       "compact": "Compact",
@@ -1119,6 +1125,7 @@
       "slide": "Slide",
       "sloppy": "Sloppy",
       "smart": "Smart",
+      "smooth": "Smooth",
       "snap-to-half": "Snap to half",
       "snap-to-quarter": "Snap to quarter",
       "snappy": "Snappy",
@@ -1515,6 +1522,9 @@
         "corner-radius": {
           "description": "Round the corners of application windows.",
           "label": "Window corner radius"
+        },
+        "corner-shape": {
+          "label": "Window corner shape"
         },
         "drag-opacity": {
           "label": "Drag opacity"
@@ -5151,6 +5161,10 @@
           "title": {
             "description": "Match the text in the window title.",
             "label": "Window title"
+          },
+          "workspace": {
+            "description": "Match a workspace by its exact name or position on the display.",
+            "label": "Current workspace"
           },
           "xdg-tag": {
             "label": "Window tag"

@@ -157,6 +157,22 @@ namespace pollen {
       auto block = column(10);
       block->setPadding(12);
       block->addChild(copyBlock(s.title(), s.description(), 14));
+      if (s.id.contains("[].layout.")) {
+        const auto& group = m_model.collections.at(s.page);
+        if (!group.entries.empty() && group.entries.at(group.selected).fields.contains(s.id)) {
+          block->addChild(button(
+              i18n::tr("settings.controls.inherit"), "refresh",
+              [this, &s] {
+                auto& current = m_model.collections.at(s.page);
+                current.entries.at(current.selected).resetField(s.id);
+                commitSetting(s);
+              },
+              ButtonVariant::Ghost, 28
+          ));
+        } else {
+          block->addChild(text(i18n::tr("settings.controls.inherited"), 13, ColorRole::OnSurfaceVariant));
+        }
+      }
       if (!controlEnabled(s)) {
         block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
       } else if (s.control == Control::List) {

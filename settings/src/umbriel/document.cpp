@@ -22,6 +22,12 @@ namespace pollen::umbriel {
   }
 
   ReadValue readValue(const Json& document, std::string_view path, const Setting& field) {
+    if (path.ends_with(".scroll_factor.horizontal") || path.ends_with(".scroll_factor.vertical")) {
+      const auto& factor = atPath(document, path.substr(0, path.rfind('.')));
+      if (factor.is_number()) {
+        return factor.get<double>();
+      }
+    }
     const auto& node = atPath(document, path);
     // Umbriel reports unset decoration sizes as -1 and an unspecified XKB layout as an empty string.
     if (node.is_null()
@@ -34,13 +40,13 @@ namespace pollen::umbriel {
     }
     if (node.is_string()) {
       auto text = node.get<std::string>();
-      if (field.id == "layout.new_exits_fullscreen") {
+      if (field.id.ends_with("layout.new_exits_fullscreen")) {
         return text == "all" ? StringList{"tiled", "floating", "pinned"} : StringList{text};
       }
       return text;
     }
     if (node.is_array()) {
-      if (field.id == "layout.extent_presets" || field.id == "input.tablet.calibration_matrix") {
+      if (field.id.ends_with("layout.extent_presets") || field.id == "input.tablet.calibration_matrix") {
         if (std::ranges::all_of(node, &Json::is_number)) {
           return node.get<NumberList>();
         }
@@ -54,7 +60,7 @@ namespace pollen::umbriel {
     if (node.is_number_integer()
         && node >= std::numeric_limits<int>::min()
         && node <= std::numeric_limits<int>::max()) {
-      if (field.id == "window_rule[].default_workspace") {
+      if (field.workspaceReference()) {
         return std::to_string(node.get<int>());
       }
       return node.get<int>();

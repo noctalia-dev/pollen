@@ -16,6 +16,7 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 | --- | --- | --- | --- |
 | `border_width` | int | `2` | Inner border width in logical pixels. |
 | `corner_radius` | int | `10` | Radius of the whole decorated window. `0` keeps it square. |
+| `corner_shape` | enum | `"smooth"` | Choose `smooth` for a gradual curve or `circular` for a quarter circle. |
 | `drag_opacity` | float | `0.75` | Opacity while dragging a window. |
 | `opaque_fullscreen` | bool | `true` | Draw fullscreen windows over the backdrop and ignore window rule `opacity`. |
 | `outer_border_width` | int | `0` | Outer ring width in logical pixels. |

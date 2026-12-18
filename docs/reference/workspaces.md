@@ -30,6 +30,8 @@ layout.mode = "stacking"
 
 Umbriel applies the [desktop layout](umbriel.md) first, then the display layout, a matching name and finally a matching position.
 
+In Settings, choose **Inherit** for a workspace or scratchpad layout option to remove just that override. The other options keep their values.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `home_output` | string |  | Home monitor of a named workspace, by connector or monitor identity. |

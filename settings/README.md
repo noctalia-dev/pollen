@@ -21,6 +21,11 @@ Opening Settings creates no file. Umbriel validates, saves and applies edits.
 Temporary overrides take priority in the running session and stay out of
 saved changes.
 
+Settings refreshes the configuration and display inventory in the background.
+It defers refreshes while you edit a field, use an editor or have unsaved
+display changes. If another client changed the same setting, discard your
+pending edit to reload the latest values.
+
 Editing a shortcut saves only that binding. Moving or removing an inherited
 shortcut disables the original keys with `"unbind"`. **Restore inherited
 shortcut** removes a binding override. Editing an ordered list such as window
@@ -29,6 +34,21 @@ rules saves the entire list. **Reset page** restores the inherited settings.
 Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
 A failed save keeps **Retry** and **Discard** available in Settings.
+
+### Display preview
+
+**Preview** applies a temporary `output` override through Umbriel. **Keep
+changes** saves the layout. **Revert**, a 15-second timeout or closing
+Settings normally removes the preview. A reset to automatic placement or
+mode can only take effect when the saved override is removed. Settings
+flags these resets before you confirm. Existing runtime display overrides
+block a preview.
+
+**The countdown runs in Settings.** If Settings crashes or is forcibly
+stopped, the temporary layout can remain active until logout. Check
+`umbriel config dump` first. If `runtime_overrides.output` contains only
+the abandoned preview, run `umbriel config unset output` to clear it.
+This command clears every temporary display override in the session.
 
 ## Run
 
@@ -118,9 +138,8 @@ a compositor.
   The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.
 - **Displays** uses Umbriel’s `outputs` reply for monitor identities and
-  supported modes. Drag the numbered screens to arrange them. **Reset page**
-  clears display overrides in the preview. Choose **Keep changes** within
-  15 seconds to save. A timeout or **Revert** leaves the file alone.
+  supported modes. Drag the numbered screens to arrange them, then
+  [preview the layout](#display-preview).
 
 Settings respects the negotiated xdg-decoration mode and does not draw its
 own minimize, maximize or close buttons when the compositor chooses
