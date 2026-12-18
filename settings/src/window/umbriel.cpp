@@ -81,8 +81,6 @@ namespace pollen {
       logError("Umbriel settings: {}", result.error());
       if (operation == UmbrielOperation::Save && m_umbrielFailure != operation) {
         clearFeedback();
-        // Keep the recovery actions visible in the window, including when there is no notification service.
-        m_notifications.send(Notice::Error, i18n::tr("settings.window.title"), umbrielErrorText(operation), {});
       }
       m_umbrielFailure = operation;
       if (m_body) {
@@ -109,28 +107,4 @@ namespace pollen {
     }
   }
 
-  void SettingsWindow::addUmbrielError(float left, float top) {
-    const auto operation = *m_umbrielFailure;
-    const bool saving = operation == UmbrielOperation::Save;
-    auto panel = row(10);
-    panel->setSize(m_contentWidth, 74);
-    panel->setPadding(8, 12);
-    panel->setRadius(10);
-    panel->setFill(colorSpecFromRole(ColorRole::ErrorContainer));
-    panel->addChild(icon("alert-circle", 20, ColorRole::OnErrorContainer));
-    auto message = text(umbrielErrorText(operation), 13, ColorRole::OnErrorContainer, FontWeight::Medium, 3);
-    message->setFlexGrow(1);
-    panel->addChild(std::move(message));
-    if (saving) {
-      panel->addChild(button(
-          i18n::tr("settings.window.discard"), "", [this] { syncUmbriel(UmbrielOperation::Load); },
-          ButtonVariant::Outline, 34
-      ));
-    }
-    panel->addChild(button(
-        i18n::tr("settings.window.retry"), "refresh", [this, operation] { syncUmbriel(operation); },
-        ButtonVariant::Primary, 34
-    ));
-    place(*m_body, std::move(panel), left, top);
-  }
 } // namespace pollen

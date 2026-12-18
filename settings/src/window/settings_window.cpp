@@ -526,7 +526,6 @@ namespace pollen {
   }
 
   void SettingsWindow::clearFeedback() {
-    m_notifications.clearFallback();
     m_toastTimer.stop();
     m_message.clear();
     m_actionsDirty = true;
@@ -535,15 +534,10 @@ namespace pollen {
   void SettingsWindow::feedback(const std::string& msg, Notice kind) {
     if (!msg.empty()) {
       clearFeedback();
-      const auto title = m_location.page.empty() ? i18n::tr("settings.window.title") : page(m_location.page).title();
-      m_notifications.send(kind, title, msg, [this, msg, kind] {
-        m_notice = kind;
-        m_message = msg;
-        m_toastTimer.start(std::chrono::milliseconds(3200), [this] {
-          m_message.clear();
-          m_actionsDirty = true;
-          m_surface.requestLayout();
-        });
+      m_notice = kind;
+      m_message = msg;
+      m_toastTimer.start(std::chrono::milliseconds(3200), [this] {
+        m_message.clear();
         m_actionsDirty = true;
         m_surface.requestLayout();
       });
@@ -837,7 +831,15 @@ namespace pollen {
             && m_query.empty()
             && !m_location.page.empty()
             && page(m_location.page).umbrielFields() != UmbrielFields::None)) {
-      addUmbrielError(left, scrollTop);
+      const auto operation = *m_umbrielFailure;
+      std::function<void()> discard;
+      if (operation == UmbrielOperation::Save) {
+        discard = [this] { syncUmbriel(UmbrielOperation::Load); };
+      }
+      addSyncError(
+          left, scrollTop, umbrielErrorText(operation), [this, operation] { syncUmbriel(operation); },
+          std::move(discard)
+      );
       scrollTop += 86;
     }
     float scrollBottom = m_bodyHeight - 4;
@@ -877,6 +879,27 @@ namespace pollen {
     m_bodyDirty = false;
     m_previewDirty = false;
     m_actionsDirty = true;
+  }
+
+  void SettingsWindow::addSyncError(
+      float left, float top, std::string_view message, std::function<void()> retry, std::function<void()> discard
+  ) {
+    auto panel = row(10);
+    panel->setSize(m_contentWidth, 74);
+    panel->setPadding(8, 12);
+    panel->setRadius(10);
+    panel->setFill(colorSpecFromRole(ColorRole::ErrorContainer));
+    panel->addChild(icon("alert-circle", 20, ColorRole::OnErrorContainer));
+    auto label = text(message, 13, ColorRole::OnErrorContainer, FontWeight::Medium, 3);
+    label->setFlexGrow(1);
+    panel->addChild(std::move(label));
+    if (discard) {
+      panel->addChild(button(i18n::tr("settings.window.discard"), "", std::move(discard), ButtonVariant::Outline, 34));
+    }
+    panel->addChild(
+        button(i18n::tr("settings.window.retry"), "refresh", std::move(retry), ButtonVariant::Primary, 34)
+    );
+    place(*m_body, std::move(panel), left, top);
   }
 
   void SettingsWindow::updateActions() {

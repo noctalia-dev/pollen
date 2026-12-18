@@ -8,7 +8,6 @@
 #include "ui/drag_drop_controller.h"
 #include "umbriel/store.h"
 #include "wayland/toplevel_surface.h"
-#include "window/notifications.h"
 
 #include <filesystem>
 #include <functional>
@@ -34,6 +33,8 @@ struct KeyboardEvent;
 struct PointerEvent;
 
 namespace pollen {
+  inline constexpr auto settingsAppId = "dev.noctalia.Pollen.Settings";
+  enum class Notice { Info, Success, Warning, Error };
 
   struct Location {
     std::string domain, page;
@@ -83,7 +84,10 @@ namespace pollen {
     bool syncUmbriel(UmbrielOperation operation);
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
-    void addUmbrielError(float left, float top);
+    void addSyncError(
+        float left, float top, std::string_view message, std::function<void()> retry,
+        std::function<void()> discard = {}
+    );
     void synchronizeTheme();
     void synchronizeLanguage();
     void addDisplayConfirmation(Box& dialog);
@@ -297,6 +301,5 @@ namespace pollen {
     std::jthread m_refreshWorker;
     Timer m_toastTimer;
     Notice m_notice = Notice::Info;
-    Notifications m_notifications;
   };
 } // namespace pollen
