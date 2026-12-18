@@ -84,9 +84,8 @@ namespace pollen {
       section->headerInput()->setTabFocusKey("section-" + group.id);
       auto heading = row(12);
       heading->setMinHeight(44);
-      auto title = text(group.title, 15, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+      auto title = text(group.title, Style::fontSizeTitle, ColorRole::Secondary, FontWeight::Bold, 0);
       title->setFlexGrow(1);
-      auto* label = title.get();
       heading->addChild(std::move(title));
       if (group.toggle) {
         heading->addChild(control(*group.toggle, nullptr));
@@ -101,8 +100,7 @@ namespace pollen {
         expanded.insert(group.id);
       }
       auto body = column(0);
-      auto update = [this, label, rows = body.get(), fields = std::move(group.rows)](bool open) {
-        label->setColor(colorSpecFromRole(open ? ColorRole::Primary : ColorRole::OnSurface));
+      auto update = [this, rows = body.get(), fields = std::move(group.rows)](bool open) {
         // Build expensive controls such as font lists only on first expansion.
         if (open && rows->children().empty()) {
           addSettingRows(*rows, fields);

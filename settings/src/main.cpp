@@ -16,10 +16,12 @@
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
+#include "window/clipboard.h"
 #include "window/settings_window.h"
 
 #include <algorithm>
 #include <cerrno>
+#include <csignal>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -116,6 +118,7 @@ namespace {
 
   void loop(WaylandConnection& connection, pollen::SettingsWindow& window, AsyncTextureCache& images) {
     auto* display = connection.display();
+    auto& clipboard = connection.extension<pollen::Clipboard>();
     while (window.running()) {
       if (wl_display_dispatch_pending(display) < 0) {
         throw std::runtime_error("Wayland dispatch failed");
@@ -136,6 +139,7 @@ namespace {
       }
       std::vector<pollfd> fds{{wl_display_get_fd(display), POLLIN, 0}, {DeferredCall::wakeFd(), POLLIN, 0}};
       const auto imageFds = images.addPollFds(fds);
+      const auto clipboardFds = clipboard.addPollFds(fds);
       if (wl_display_flush(display) < 0) {
         if (errno == EAGAIN) {
           fds[0].events |= POLLOUT;
@@ -145,7 +149,8 @@ namespace {
         }
       }
       int timeout = -1;
-      for (const int t : {TimerManager::instance().pollTimeoutMs(), connection.repeatPollTimeoutMs()}) {
+      for (const int t :
+           {TimerManager::instance().pollTimeoutMs(), connection.repeatPollTimeoutMs(), clipboard.pollTimeoutMs()}) {
         if (t >= 0) {
           timeout = timeout < 0 ? t : std::min(timeout, t);
         }
@@ -168,6 +173,7 @@ namespace {
       } else {
         wl_display_cancel_read(display);
       }
+      clipboard.dispatch(fds, clipboardFds);
       images.dispatch(fds, imageFds);
       if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
         throw std::runtime_error("Wayland connection closed");
@@ -243,6 +249,8 @@ int main(int argc, char** argv) {
     });
     Style::setInputBordersEnabled(true);
     Style::setButtonBordersEnabled(true);
+    // A clipboard reader can close its pipe before we finish writing.
+    std::signal(SIGPIPE, SIG_IGN);
     WaylandConnection connection;
     if (!connection.connect()) {
       throw std::runtime_error("Cannot connect to a Wayland compositor");

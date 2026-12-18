@@ -4,8 +4,10 @@
 
 #include <array>
 #include <cmath>
+#include <numeric>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <wayland-util.h>
 
 namespace {
@@ -64,6 +66,35 @@ namespace {
 
     TEST_CHECK(sameMetrics(oneA, oneB));
     TEST_CHECK(sameMetrics(hiA, hiB));
+  }
+
+  void cursorStopsCase(CairoTextRenderer& renderer) {
+    // At zero wrap width both paths use the same layout. The wrapped path always
+    // queries Pango's strong caret, including inside ligatures and RTL runs.
+    const auto check = [&](std::string_view text, const std::vector<std::size_t>& offsets) {
+      std::vector<float> stops;
+      std::vector<TextCursorStop> reference;
+      renderer.measureCursorStops(1.25F, text, 14.0F, offsets, stops);
+      renderer.measureCursorStopsWrapped(1.25F, text, 14.0F, offsets, 0.0F, reference);
+      TEST_CHECK(stops.size() == offsets.size());
+      for (std::size_t i = 0; i < stops.size(); ++i) {
+        TEST_CHECK(std::abs(stops[i] - reference[i].x) < 0.01F);
+      }
+    };
+    check("office", {0, 1, 2, 3, 4, 5, 6});
+    check("a€b", {0, 1, 4, 5});
+    check("e\u0301x", {0, 1, 3, 4});
+    check("aאב", {0, 1, 3, 5});
+    check("a\nb", {0, 1, 2, 3});
+    check("abc", {2, 0, 1, 3});
+
+    const std::string pasted(80000, 'a');
+    std::vector<std::size_t> offsets(pasted.size() + 1);
+    std::ranges::iota(offsets, 0U);
+    std::vector<float> stops;
+    renderer.measureCursorStops(1.0F, pasted, 14.0F, offsets, stops);
+    TEST_CHECK(stops.size() == offsets.size());
+    TEST_CHECK(std::abs(stops.back() - renderer.measure(1.0F, pasted, 14.0F).width) < 0.1F);
   }
 
   void middleEllipsisSpacingCase(CairoTextRenderer& renderer) {
@@ -131,6 +162,7 @@ int main() {
 
   scaleKeyedCacheCase(renderer);
   wrappingBoundaryCase(renderer);
+  cursorStopsCase(renderer);
   middleEllipsisSpacingCase(renderer);
   fractionalScaleResizeStabilityCase();
   return 0;

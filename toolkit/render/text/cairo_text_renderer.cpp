@@ -19,6 +19,7 @@
 #include <pango/pango-attributes.h>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -127,6 +128,16 @@ namespace {
     } while (!found && pango_attr_iterator_next(iterator));
     pango_attr_iterator_destroy(iterator);
     return found;
+  }
+
+  int pangoIndex(std::size_t offset, std::size_t size) {
+    return static_cast<int>(std::min<std::size_t>({offset, size, std::numeric_limits<int>::max()}));
+  }
+
+  PangoRectangle cursorRect(PangoLayout* layout, std::size_t offset, std::size_t size) {
+    PangoRectangle strong{};
+    pango_layout_get_cursor_pos(layout, pangoIndex(offset, size), &strong, nullptr);
+    return strong;
   }
 
   struct VerticalExtents {
@@ -694,31 +705,43 @@ void CairoTextRenderer::measureCursorStops(
 ) {
   maybeSyncFontConfig();
   outStops.clear();
-  outStops.reserve(byteOffsets.size());
-
-  if (byteOffsets.empty()) {
-    return;
-  }
-  if (m_pangoContext == nullptr || text.empty()) {
+  if (byteOffsets.empty() || m_pangoContext == nullptr || text.empty()) {
     outStops.resize(byteOffsets.size(), 0.0F);
     return;
   }
 
-  PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
-  const float invScale = 1.0F / contentScale;
-  const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
-  for (const std::size_t offset : byteOffsets) {
-    const std::size_t clampedOffset = std::min(offset, text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
-    PangoRectangle strong{};
-    PangoRectangle weak{};
-    pango_layout_get_cursor_pos(layout, index, &strong, &weak);
-    outStops.push_back(static_cast<float>(strong.x) * pscale * invScale);
+  outStops.reserve(byteOffsets.size());
+  g_autoptr(PangoLayout) layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * contentScale);
+  // Walk plain LTR text once to avoid rescanning long pastes at every caret (cursorStopsCase).
+  int count = 0;
+  const auto* attrs = pango_layout_get_log_attrs_readonly(layout, &count);
+  if (std::cmp_equal(count, byteOffsets.size())
+      && byteOffsets.back() == text.size()
+      && pango_layout_get_line_count(layout) == 1) {
+    g_autoptr(PangoLayoutIter) iter = pango_layout_get_iter(layout);
+    PangoRectangle rect{};
+    do {
+      const auto i = outStops.size();
+      const auto* run = pango_layout_iter_get_run_readonly(iter);
+      if (!run
+          || run->item->analysis.level != 0
+          || !attrs[i].is_cursor_position
+          || !std::cmp_equal(pango_layout_iter_get_index(iter), byteOffsets[i])) {
+        break;
+      }
+      pango_layout_iter_get_char_extents(iter, &rect);
+      outStops.push_back(static_cast<float>(rect.x) * unit);
+    } while (pango_layout_iter_next_char(iter));
+    if (outStops.size() + 1 == byteOffsets.size()) {
+      outStops.push_back(static_cast<float>(cursorRect(layout, byteOffsets.back(), text.size()).x) * unit);
+      return;
+    }
+    outStops.clear();
   }
-
-  g_object_unref(layout);
+  for (const std::size_t offset : byteOffsets) {
+    outStops.push_back(static_cast<float>(cursorRect(layout, offset, text.size()).x) * unit);
+  }
 }
 
 void CairoTextRenderer::measureCursorStopsWrapped(
@@ -727,40 +750,24 @@ void CairoTextRenderer::measureCursorStopsWrapped(
 ) {
   maybeSyncFontConfig();
   outStops.clear();
-  outStops.reserve(byteOffsets.size());
-
-  if (byteOffsets.empty()) {
-    return;
-  }
   const float fallbackHeight = fontSize > 0.0F ? fontSize : 1.0F;
-  if (m_pangoContext == nullptr || text.empty()) {
+  if (byteOffsets.empty() || m_pangoContext == nullptr || text.empty()) {
     outStops.resize(byteOffsets.size(), TextCursorStop{0.0F, 0.0F, fallbackHeight});
     return;
   }
 
-  // Same layout parameters as the draw path for a wrapping maxLines=0 text
-  // node, so caret geometry matches rendered pixels.
-  PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
-  const float invScale = 1.0F / contentScale;
-  const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
+  // Match the wrapping maxLines=0 layout used for drawing.
+  outStops.reserve(byteOffsets.size());
+  g_autoptr(PangoLayout) layout =
+      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * contentScale);
   for (const std::size_t offset : byteOffsets) {
-    const std::size_t clampedOffset = std::min(offset, text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
-    PangoRectangle strong{};
-    PangoRectangle weak{};
-    pango_layout_get_cursor_pos(layout, index, &strong, &weak);
+    const auto strong = cursorRect(layout, offset, text.size());
     outStops.push_back(
-        TextCursorStop{
-            static_cast<float>(strong.x) * pscale * invScale,
-            static_cast<float>(strong.y) * pscale * invScale,
-            static_cast<float>(strong.height) * pscale * invScale,
-        }
+        {static_cast<float>(strong.x) * unit, static_cast<float>(strong.y) * unit,
+         static_cast<float>(strong.height) * unit}
     );
   }
-
-  g_object_unref(layout);
 }
 
 std::unique_ptr<TextSelectionLayout> CairoTextRenderer::makeTextSelectionLayout(
@@ -786,25 +793,17 @@ void CairoTextRenderer::measureCharSpans(
     return;
   }
   outSpans.reserve(byteOffsets.size() - 1);
-
   // Same layout as measureCursorStops, so spans and caret stops share one coordinate space.
-  PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
-  const float invScale = 1.0F / contentScale;
-  const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
+  g_autoptr(PangoLayout) layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
+  const float unit = 1.0F / (PANGO_SCALE * contentScale);
   for (std::size_t i = 0; i + 1 < byteOffsets.size(); ++i) {
-    const std::size_t clampedOffset = std::min(byteOffsets[i], text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
     PangoRectangle pos{};
     // Width is negative for a right-to-left character.
-    pango_layout_index_to_pos(layout, index, &pos);
-    const float x0 = static_cast<float>(pos.x) * pscale * invScale;
-    const float x1 = static_cast<float>(pos.x + pos.width) * pscale * invScale;
+    pango_layout_index_to_pos(layout, pangoIndex(byteOffsets[i], text.size()), &pos);
+    const float x0 = static_cast<float>(pos.x) * unit;
+    const float x1 = static_cast<float>(pos.x + pos.width) * unit;
     outSpans.push_back(TextCharSpan{std::min(x0, x1), std::max(x0, x1)});
   }
-
-  g_object_unref(layout);
 }
 
 // ── Rasterization ───────────────────────────────────────────────────────────
