@@ -38,9 +38,9 @@ run *args: (_configured mode)
 banners:
     node settings/tools/generate-banners.js
 
-# Refresh Settings from isolated exports and local source checkouts.
-snapshots defaults schema noctalia="../noctalia" umbriel="../umbriel":
-    node settings/tools/snapshot.js {{quote(noctalia)}} {{quote(umbriel)}} {{quote(defaults)}} {{quote(schema)}}
+# Regenerate the Settings catalog from isolated exports and local source checkouts.
+catalog defaults schema noctalia="../noctalia" umbriel="../umbriel":
+    node settings/tools/generate-catalog.js {{quote(noctalia)}} {{quote(umbriel)}} {{quote(defaults)}} {{quote(schema)}}
 
 # Exercise the Umbriel client on a private socket, optionally replaying a config dump.
 check-umbriel dump="": (_configured mode)

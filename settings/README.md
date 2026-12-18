@@ -145,13 +145,15 @@ server-side decorations.
 
 Under `src/`, `catalog/` defines settings and pages, `model/` tracks edits,
 and `umbriel/` maps settings to Umbriel IPC requests. The window and page builders live
-in `window/`, shared UI controls in `controls/`, and shortcut handling in
-`shortcuts/`. Refresh `generated/` with the snapshot tool below.
+in `window/`, shared UI controls in `controls/`, and shortcut handling in `shortcuts/`. Refresh `generated/` with the catalog generator below.
 
 ## Refresh the settings catalog
 
-The build uses checked-in snapshots. The catalog uses Umbriel’s schema
+The build uses checked-in generated files. The catalog uses Umbriel’s schema
 and action list. Values come from the running compositor.
+The Noctalia-derived shell, surface and widget imports are temporary bootstrap
+inputs; once Pollen owns those settings, only the Umbriel outputs need to be
+regenerated.
 For each new action, add a short title under `settings.bindings.actions` in
 `assets/translations/en.json`. The picker also searches Umbriel’s descriptions.
 
@@ -161,4 +163,4 @@ To refresh the snapshots, place the Noctalia and Umbriel checkouts beside
 In a private D-Bus session with an empty home and disposable XDG directories,
 export `defaults.toml` with `noctalia config export full --credentials omit`
 and `schema.json` with `umbriel config schema --json`. Then run
-`just snapshots defaults.toml schema.json`.
+`just catalog defaults.toml schema.json`.

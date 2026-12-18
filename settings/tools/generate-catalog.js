@@ -1,17 +1,17 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { parse } from 'smol-toml';
-import { bindings } from './snapshots/bindings.js';
-import { compositor } from './snapshots/compositor.js';
-import { desktopWidgets } from './snapshots/desktop-widgets.js';
-import { lookup, read } from './snapshots/fields.js';
-import { shell } from './snapshots/shell.js';
-import { surfaces } from './snapshots/surfaces.js';
-import { widgets } from './snapshots/widgets.js';
+import { bindings } from './catalog/bindings.js';
+import { compositor } from './catalog/compositor.js';
+import { desktopWidgets } from './catalog/desktop-widgets.js';
+import { lookup, read } from './catalog/fields.js';
+import { shell } from './catalog/shell.js';
+import { surfaces } from './catalog/surfaces.js';
+import { widgets } from './catalog/widgets.js';
 
 const { values, positionals } = parseArgs({ options: { check: { type: 'boolean' } }, allowPositionals: true });
 if (positionals.length !== 4) {
-  console.error('Usage: node settings/tools/snapshot.js [--check] NOCTALIA UMBRIEL DEFAULTS.toml SCHEMA.json');
+  console.error('Usage: node settings/tools/generate-catalog.js [--check] NOCTALIA UMBRIEL DEFAULTS.toml SCHEMA.json');
   process.exit(1);
 }
 const [noctalia, umbriel, toml, json] = positionals;
