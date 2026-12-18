@@ -5,6 +5,7 @@
 #include "core/timer_manager.h"
 #include "features/displays/display_controller.h"
 #include "model/model.h"
+#include "platform/shortcut_recorder.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
@@ -30,7 +31,6 @@ class RenderContext;
 class Renderer;
 class TextInputService;
 struct zxdg_toplevel_decoration_v1;
-struct zwp_keyboard_shortcuts_inhibitor_v1;
 struct KeyboardEvent;
 struct PointerEvent;
 
@@ -57,10 +57,6 @@ namespace pollen {
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
     bool recordingChord() const;
-    void syncShortcutRecording();
-    void stopShortcutRecording();
-    void finishShortcutRecording();
-    void shortcutInhibitionUnavailable();
     void navigate(Location location, std::string highlight = {});
     void back();
     void forward();
@@ -180,10 +176,7 @@ namespace pollen {
     DragDropController m_widgetDrag;
     InputDispatcher m_dispatcher;
     zxdg_toplevel_decoration_v1* m_decoration = nullptr;
-    zwp_keyboard_shortcuts_inhibitor_v1* m_shortcutsInhibitor = nullptr;
-    bool m_recordingSession = false, m_finishingChord = false;
-    std::set<std::uint32_t> m_recordedKeys;
-    Timer m_shortcutTimer;
+    ShortcutRecorder m_shortcutRecorder;
     bool m_serverDecorated = false;
     ToplevelSurface m_surface;
     SelectDropdownPopup m_dropdown;

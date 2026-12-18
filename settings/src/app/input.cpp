@@ -3,16 +3,12 @@
 #include "app/settings_window.h"
 #include "core/input/key_modifiers.h"
 #include "core/input/key_symbols.h"
-#include "i18n/i18n.h"
-#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
-#include "platform/shortcut_inhibit.h"
 #include "render/scene/input_area.h"
 #include "ui/controls/box.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
 #include "wayland/wayland_connection.h"
 
-#include <chrono>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pollen {
@@ -41,8 +37,8 @@ namespace pollen {
       m_dispatcher.pointerMotion(x, y, e.serial);
       break;
     case PointerEvent::Type::Button:
-      if (e.pressed && m_finishingChord) {
-        stopShortcutRecording();
+      if (e.pressed && m_shortcutRecorder.finishing()) {
+        m_shortcutRecorder.stop();
       }
       m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
       break;
@@ -55,78 +51,12 @@ namespace pollen {
       );
       break;
     }
-    syncShortcutRecording();
+    m_shortcutRecorder.sync();
   }
 
   bool SettingsWindow::recordingChord() const {
     const auto* focus = m_dispatcher.focusedArea();
     return focus && focus->capturesAllKeys();
-  }
-
-  void SettingsWindow::syncShortcutRecording() {
-    // Only the active chord recorder captures all keys. Leave text fields uninhibited.
-    if (m_finishingChord
-        || !recordingChord()
-        || m_recordingSession
-        || m_wayland.lastKeyboardSurface() != m_surface.wlSurface()) {
-      return;
-    }
-    m_recordingSession = true;
-    m_shortcutsInhibitor =
-        m_wayland.extension<ShortcutInhibitManager>().inhibit(m_surface.wlSurface(), m_wayland.seat());
-    if (!m_shortcutsInhibitor) {
-      feedback(i18n::tr("settings.bindings.reserved"), Notice::Warning);
-      return;
-    }
-    static const zwp_keyboard_shortcuts_inhibitor_v1_listener listener{
-        .active =
-            [](void* data, zwp_keyboard_shortcuts_inhibitor_v1*) {
-              auto& self = *static_cast<SettingsWindow*>(data);
-              if (!self.m_finishingChord) {
-                self.m_shortcutTimer.stop();
-              }
-            },
-        .inactive =
-            [](void* data, zwp_keyboard_shortcuts_inhibitor_v1*) {
-              static_cast<SettingsWindow*>(data)->shortcutInhibitionUnavailable();
-            }
-    };
-    zwp_keyboard_shortcuts_inhibitor_v1_add_listener(m_shortcutsInhibitor, &listener, this);
-    // Some compositors can decline the request (e.g. via a window rule)
-    // without an initial inactive event. Don't wait indefinitely.
-    m_shortcutTimer.start(std::chrono::seconds(1), [this] { shortcutInhibitionUnavailable(); });
-  }
-
-  void SettingsWindow::stopShortcutRecording() {
-    m_shortcutTimer.stop();
-    if (m_shortcutsInhibitor) {
-      zwp_keyboard_shortcuts_inhibitor_v1_destroy(m_shortcutsInhibitor);
-      m_shortcutsInhibitor = nullptr;
-    }
-    m_recordingSession = false;
-    m_finishingChord = false;
-    m_recordedKeys.clear();
-  }
-
-  void SettingsWindow::finishShortcutRecording() {
-    // The recorder commits on key-down. Keep the inhibitor until key-up and
-    // modifier release, so a Super tap or release binding cannot fire.
-    if (!m_shortcutsInhibitor || (m_recordedKeys.empty() && m_wayland.keyboardModifiers() == 0)) {
-      stopShortcutRecording();
-    } else if (!m_finishingChord) {
-      m_finishingChord = true;
-      m_wayland.stopKeyRepeat();
-      // Bound the release wait if a keyboard is disconnected mid-chord.
-      m_shortcutTimer.start(std::chrono::seconds(3), [this] { stopShortcutRecording(); });
-    }
-  }
-
-  void SettingsWindow::shortcutInhibitionUnavailable() {
-    if (recordingChord()) {
-      m_dispatcher.setFocus(nullptr);
-      feedback(i18n::tr("settings.bindings.capture-unavailable"), Notice::Error);
-    }
-    stopShortcutRecording();
   }
 
   void SettingsWindow::keyboard(const KeyboardEvent& e) {
@@ -137,10 +67,10 @@ namespace pollen {
     if (m_wayland.lastKeyboardSurface() != m_surface.wlSurface()) {
       return;
     }
-    if (m_finishingChord) {
+    if (m_shortcutRecorder.finishing()) {
       if (!e.pressed) {
-        m_recordedKeys.erase(e.key);
-        finishShortcutRecording();
+        m_shortcutRecorder.keyReleased(e.key);
+        m_shortcutRecorder.finish();
       }
       return;
     }
@@ -205,9 +135,9 @@ namespace pollen {
         return;
       }
       if (e.pressed) {
-        m_recordedKeys.insert(e.key);
+        m_shortcutRecorder.keyPressed(e.key);
       } else {
-        m_recordedKeys.erase(e.key);
+        m_shortcutRecorder.keyReleased(e.key);
       }
     }
     if (e.pressed && !wasRecording && !pickerOpen()) {
@@ -245,11 +175,11 @@ namespace pollen {
     }
     m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
     if (wasRecording && !recordingChord()) {
-      finishShortcutRecording();
+      m_shortcutRecorder.finish();
     } else {
-      syncShortcutRecording();
+      m_shortcutRecorder.sync();
       if (!wasRecording && recordingChord() && e.pressed) {
-        m_recordedKeys.insert(e.key);
+        m_shortcutRecorder.keyPressed(e.key);
       }
     }
   }

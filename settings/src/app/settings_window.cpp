@@ -54,6 +54,13 @@ namespace pollen {
       std::function<void(bool, std::string_view)> theme
   )
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)), m_model(readProfile()),
+        m_shortcutRecorder({
+            .wayland = m_wayland,
+            .surface = m_surface,
+            .recordingChord = [this] { return recordingChord(); },
+            .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
+            .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
+        }),
         m_surface(wayland), m_dropdown(wayland, render),
         m_display({
             .model = m_model,
@@ -122,7 +129,7 @@ namespace pollen {
           }
         },
         [this] {
-          stopShortcutRecording();
+          m_shortcutRecorder.stop();
           if (m_decoration) {
             zxdg_toplevel_decoration_v1_destroy(m_decoration);
           }
@@ -163,8 +170,8 @@ namespace pollen {
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
     m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* focused) {
-      if (m_recordingSession && !recordingChord()) {
-        stopShortcutRecording();
+      if (m_shortcutRecorder.hasSession() && !recordingChord()) {
+        m_shortcutRecorder.stop();
       }
       if (focused && InputDispatcher::keyboardModality()) {
         if (auto* scroll = findEnclosingScrollView(focused)) {
@@ -181,20 +188,20 @@ namespace pollen {
       }
       if (entered) {
         refreshUmbriel();
-        syncShortcutRecording();
+        m_shortcutRecorder.sync();
       } else {
         if (recordingChord()) {
           m_dispatcher.setFocus(nullptr);
         }
-        stopShortcutRecording();
+        m_shortcutRecorder.stop();
         if (!m_dropdown.isSelectDropdownOpen()) {
           m_dispatcher.cancelPointerCapture();
         }
       }
     });
     m_wayland.setKeyboardModifiersCallback([this](std::uint32_t) {
-      if (m_finishingChord) {
-        finishShortcutRecording();
+      if (m_shortcutRecorder.finishing()) {
+        m_shortcutRecorder.finish();
       }
     });
   }
@@ -206,7 +213,7 @@ namespace pollen {
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Cannot restore display layout on exit: {}", result.error());
     }
-    stopShortcutRecording();
+    m_shortcutRecorder.stop();
     m_wayland.setKeyboardModifiersCallback({});
     m_wayland.setKeyboardFocusCallback({});
     m_wayland.setKeyboardEventCallback({});
@@ -415,7 +422,7 @@ namespace pollen {
   }
 
   void SettingsWindow::rebuildChrome() {
-    stopShortcutRecording();
+    m_shortcutRecorder.stop();
     m_widgetDrag.cancel();
     m_widgetDrag.setOverlayRoot(nullptr);
     m_dropdown.closeSelectDropdown();
@@ -572,8 +579,8 @@ namespace pollen {
   }
 
   void SettingsWindow::rebuildBody() {
-    if (!m_finishingChord) {
-      stopShortcutRecording();
+    if (!m_shortcutRecorder.finishing()) {
+      m_shortcutRecorder.stop();
     }
     m_widgetDrag.cancel();
     m_dropdown.closeSelectDropdown();
