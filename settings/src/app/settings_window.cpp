@@ -30,6 +30,7 @@ namespace pollen {
     constexpr float kHeader = 66;
     constexpr float kBodyPad = 26;
     constexpr float kMaxContentWidth = 1040;
+    constexpr auto settingsAppId = "dev.noctalia.Pollen.Settings";
 
     void empty(Box& n) {
       while (n.children().size() > 1) {
@@ -62,6 +63,36 @@ namespace pollen {
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
         }),
         m_surface(wayland), m_dropdown(wayland, render),
+        m_rules({
+            .model = m_model,
+            .umbriel = m_umbriel,
+            .stashTabFocus = [this] { m_dispatcher.stashTabFocus(); },
+            .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
+            .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
+            .clearFeedback = [this] { clearFeedback(); },
+            .closePicker = [this] { closePicker(); },
+            .requestBody = [this] { requestBody(true); },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+            .saveUmbriel = [this] { return syncUmbriel(UmbrielOperation::Save); },
+            .pickerOpen = [this] { return pickerOpen(); },
+            .hasRulePicker = [this] { return activeRulePicker().has_value(); },
+            .openRuleModal = [this] { m_modal = RuleModal{}; },
+            .openRulePickerModal = [this](RuleSection section) { m_modal = RuleModal{.picker = section}; },
+            .pickerFocus = [this]() -> std::string& { return m_pickerFocus; },
+            .pickerQuery = [this]() -> std::string& { return m_pickerQuery; },
+            .rebuildPicker =
+                [this] {
+                  m_pickerDirty = true;
+                  m_surface.requestLayout();
+                },
+            .listPicker = [this]() -> std::string& { return m_listPicker; },
+            .highlight = [this]() -> std::string& { return m_highlight; },
+            .addEntryActions = [this](
+                                   Flex& line, Collection& collection, std::size_t index
+                               ) { addEntryActions(line, collection, index); },
+            .makeControl = [this](const Setting& field) { return control(field, nullptr); },
+            .addListEditor = [this](Flex& block, const Setting& field) { addListEditor(block, field); },
+        }),
         m_display({
             .model = m_model,
             .umbriel = m_umbriel,

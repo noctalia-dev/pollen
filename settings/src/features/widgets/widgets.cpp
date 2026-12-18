@@ -558,7 +558,7 @@ namespace pollen {
     }
     const auto refresh = [this, &s] {
       if (m_model.editingRule(s)) {
-        refreshRule(s.id);
+        m_rules.refresh(s.id);
       } else {
         requestBody(true);
       }

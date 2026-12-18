@@ -549,7 +549,7 @@ namespace pollen {
       content.addChild(std::move(panel));
     }
     if (p.id == "rules" || p.id == "layers") {
-      addRules(content);
+      m_rules.addList(content, m_location.page);
       addRelated(content, p);
       return;
     }

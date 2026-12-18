@@ -686,7 +686,7 @@ namespace pollen {
                 const auto& token = tokens.at(i);
                 m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
                 if (m_model.editingRule(s)) {
-                  refreshRule(s.id);
+                  m_rules.refresh(s.id);
                   return;
                 }
                 commitSetting(s);

@@ -79,7 +79,7 @@ namespace pollen {
       if ((browsingActions() || activeRulePicker())
           && (KeySymbol::isEscape(e.sym) || ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)))) {
         if (activeRulePicker()) {
-          returnToRule();
+          m_rules.returnFromPicker();
         } else {
           m_bindings.returnFromPicker();
         }
@@ -122,7 +122,7 @@ namespace pollen {
         return;
       }
       if (m_model.ruleDraft && !activeRulePicker() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        saveRule();
+        m_rules.save();
         return;
       }
       if (editingBinding() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {

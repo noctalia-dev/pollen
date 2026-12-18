@@ -5,6 +5,7 @@
 #include "core/timer_manager.h"
 #include "features/bindings/bindings_editor.h"
 #include "features/displays/display_controller.h"
+#include "features/rules/rules_editor.h"
 #include "model/model.h"
 #include "platform/shortcut_recorder.h"
 #include "render/animation/animation_manager.h"
@@ -116,20 +117,6 @@ namespace pollen {
     void closeWidgetEditor();
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
-    void addRules(Flex& content);
-    void editRule(std::optional<std::size_t> index, const Setting* field = nullptr);
-    enum class RuleSection { Conditions, Changes };
-    void addRuleSection(ScrollView& body, RuleSection kind);
-    void openRulePicker(RuleSection section, const Setting* replace = nullptr);
-    std::unique_ptr<Flex> ruleField(const Setting& field, bool canReplace, bool onlyCondition);
-    std::unique_ptr<Select> ruleTarget(const Setting& field, bool onlyCondition);
-    void addPatternRows(Flex& rows, const Setting& field);
-    void removeRuleField(const Setting& field);
-    void refreshRule(std::string focus = {});
-    std::vector<const Setting*>
-    ruleOptions(RuleSection section, std::string_view query = {}, std::string_view category = {}) const;
-    void returnToRule(const Setting* field = nullptr);
-    void saveRule();
     void resetCurrentPage(std::string_view target = {});
     void removeShortcut(std::size_t index, std::string_view target = {});
     void removeEntry(Collection& collection, std::string_view target = {});
@@ -240,16 +227,6 @@ namespace pollen {
 
     const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
 
-    struct RuleState {
-      std::vector<const Setting*> fields;
-      const Setting* replaceField = nullptr;
-      std::map<std::string, std::vector<RulePattern>> patterns;
-      StringList targets;
-      bool manualTarget = false;
-      std::string category;
-      float scroll = 0;
-    };
-
     struct WidgetState {
       std::string editor;
       std::string selection;
@@ -260,7 +237,7 @@ namespace pollen {
       bool addMonitor = false;
     };
 
-    RuleState m_rules;
+    RulesEditor m_rules;
     DisplayController m_display;
     BindingsEditor m_bindings;
     WidgetState m_widgets;
