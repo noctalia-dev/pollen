@@ -1,0 +1,9 @@
+pre-commit:
+  jobs:
+    - name: clang-format
+      glob: "*.{cpp,h}"
+      exclude:
+        - "third_party/**"
+        - "**/generated/**"
+      run: clang-format -i {staged_files}
+      stage_fixed: true
