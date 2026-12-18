@@ -10,6 +10,7 @@
 #include "window/settings_window.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <ranges>
 
@@ -58,33 +59,107 @@ namespace pollen {
       return n;
     }
 
+    enum class DepKind { Enabled, Equal, NotEqual };
+    enum class TargetMatch { Exact, Prefix, AudioSoundToggle, HotCornerChild };
+
+    struct DependencyRule {
+      std::string_view controller;
+      std::string_view target;
+      TargetMatch match = TargetMatch::Exact;
+      DepKind kind = DepKind::Enabled;
+      std::string_view value = {};
+      std::string_view page = {};
+
+      bool matchesTarget(const Setting& s) const {
+        if (!page.empty() && s.page != page) {
+          return false;
+        }
+        switch (match) {
+        case TargetMatch::Exact:
+          return s.id == target;
+        case TargetMatch::Prefix:
+          return s.id.starts_with(target) && s.id != controller;
+        case TargetMatch::AudioSoundToggle:
+          return s.id.starts_with("audio.enable_") && s.id.ends_with("_sounds") && s.id != "audio.enable_sounds";
+        case TargetMatch::HotCornerChild:
+          return s.id.starts_with("hot_corners.") && !s.id.ends_with(".enabled");
+        }
+        return false;
+      }
+
+      bool satisfied(const Model& model, const Setting& s) const {
+        const auto source = match == TargetMatch::HotCornerChild ? s.id.substr(0, s.id.rfind('.')) + ".enabled"
+                                                                 : std::string(controller);
+        switch (kind) {
+        case DepKind::Enabled:
+          return enabled(model, source);
+        case DepKind::Equal:
+          return selected(model, source) == value;
+        case DepKind::NotEqual:
+          return selected(model, source) != value;
+        }
+        return true;
+      }
+    };
+
+    // Single source of truth for both controlEnabled() and body rebuild triggers.
+    constexpr auto kDependencyRules = std::to_array<DependencyRule>({
+        {"layout.stacking.drop_zones", "layout.stacking.drop_zone_actions.", TargetMatch::Prefix},
+        {"", "", TargetMatch::HotCornerChild},
+        {"input.touchpad.enabled", "input.touchpad.", TargetMatch::Prefix, DepKind::Enabled, {}, "touchpad"},
+        {"idle.behavior.lock-and-suspend.enabled", "idle.behavior.lock-and-suspend.timeout"},
+        {"backdrop.enabled", "backdrop.blur_intensity"},
+        {"backdrop.enabled", "backdrop.tint_intensity"},
+        {"audio.enable_sounds", "audio.sound_theme"},
+        {"audio.enable_sounds", "audio.sound_volume"},
+        {"audio.enable_sounds", "", TargetMatch::AudioSoundToggle},
+        {"system.monitor.enabled", "system.monitor.", TargetMatch::Prefix},
+        {"widget.common.capsule", "widget.common.capsule_", TargetMatch::Prefix},
+        {"shell.session.grid", "shell.session.grid_columns"},
+        {"shell.clipboard_enabled", "shell.clipboard_auto_paste"},
+        {"shell.clipboard_enabled", "shell.clipboard_history_max_entries"},
+        {"shell.clipboard_enabled", "shell.clipboard_keep_from_closed_apps"},
+        {"output.enabled", "output.", TargetMatch::Prefix, DepKind::Enabled, {}, "displays"},
+        {"bar.auto_hide_mode", "bar.auto_hide_delay_ms", TargetMatch::Exact, DepKind::Equal, "On"},
+        {"bar.auto_hide_mode", "bar.show_on_workspace_switch", TargetMatch::Exact, DepKind::NotEqual, "Off"},
+        {"bar.auto_hide_mode", "bar.auto_hide_reserve_space", TargetMatch::Exact, DepKind::NotEqual, "Off"},
+        {"dock.auto_hide_mode", "dock.auto_hide_reveal_delay_ms", TargetMatch::Exact, DepKind::NotEqual, "Off"},
+        {"bar.capsule", "bar.capsule_", TargetMatch::Prefix},
+        {"dock.magnification", "dock.magnification_scale"},
+        {"dock.launcher_position", "dock.launcher_", TargetMatch::Prefix, DepKind::NotEqual, "None"},
+        {"output.workspaces", "output.workspaces.names", TargetMatch::Exact, DepKind::Equal, "Named"},
+        {"output.workspaces", "output.min_workspaces", TargetMatch::Exact, DepKind::Equal, "Dynamic"},
+        {"output.workspaces", "output.workspaces.count", TargetMatch::Exact, DepKind::Equal, "Fixed count"},
+        {"wallpaper.automation.enabled", "wallpaper.automation.interval_seconds"},
+        {"wallpaper.automation.enabled", "wallpaper.automation.order"},
+        {"dock.enabled", "dock.position"},
+        {"dock.enabled", "dock.icon_size"},
+        {"dock.enabled", "dock.auto_hide_mode"},
+        {"dock.enabled", "dock.magnification"},
+        {"input.focus.follows_mouse", "input.focus.hover_raises", TargetMatch::Exact, DepKind::NotEqual, "Off"},
+        {"input.focus.hover_raises", "input.focus.hover_raise_delay_ms"},
+        {"input.focus.follows_mouse", "input.focus.hover_raise_delay_ms", TargetMatch::Exact, DepKind::NotEqual, "Off"},
+        {"idle.behavior.lock.enabled", "idle.behavior.lock.timeout"},
+        {"idle.behavior.screen-off.enabled", "idle.behavior.screen-off.timeout"},
+        {"nightlight.enabled", "nightlight.temperature_night"},
+        {"nightlight.enabled", "nightlight.temperature_day"},
+        {"nightlight.enabled", "nightlight.force"},
+        {"network.wifi", "network.active"},
+    });
+
     bool affectsControlState(const Setting& s) {
-      return s.page == "panels"
+      if (s.page == "panels"
           || s.page == "dock"
           || s.page == "displays"
           || s.id == "lockscreen.enabled"
           || s.id == "lockscreen_widgets.enabled"
-          || s.id == "layout.stacking.drop_zones"
-          || s.id == "input.touchpad.enabled"
-          || s.id.starts_with("hot_corners.")
-          || s.id == "idle.behavior.lock-and-suspend.enabled"
-          || s.id == "backdrop.enabled"
           || s.id == "shell.settings_expand_all_groups"
           || s.id == "shell.circular_avatar"
-          || s.id == "wallpaper.automation.enabled"
-          || s.id == "input.focus.hover_raises"
-          || s.id == "idle.behavior.lock.enabled"
-          || s.id == "idle.behavior.screen-off.enabled"
-          || s.id == "nightlight.enabled"
-          || s.id == "network.wifi"
-          || s.id == "audio.enable_sounds"
-          || s.id == "system.monitor.enabled"
-          || s.id == "widget.common.capsule"
-          || s.id == "shell.session.grid"
-          || s.id == "shell.clipboard_enabled"
           || s.id == "layout.mode"
-          || s.id == "output.workspaces"
-          || s.id == "input.focus.follows_mouse";
+          || (s.id.starts_with("hot_corners.") && s.id.ends_with(".enabled"))) {
+        return true;
+      }
+      return std::ranges::any_of(kDependencyRules, [&](const auto& r) { return r.controller == s.id; });
     }
   } // namespace
 
@@ -304,102 +379,12 @@ namespace pollen {
     if ((s.id == "output.mode" || s.id == "output.refresh") && m_model.displayChoices(s).empty()) {
       return false;
     }
-    if (s.id.starts_with("layout.stacking.drop_zone_actions.")) {
-      return enabled(m_model, "layout.stacking.drop_zones");
-    }
-    if (s.id.starts_with("hot_corners.") && !s.id.ends_with(".enabled")) {
-      return enabled(m_model, s.id.substr(0, s.id.rfind('.')) + ".enabled");
-    }
-    if (s.id.starts_with("input.touchpad.") && s.page == "touchpad" && s.id != "input.touchpad.enabled") {
-      return enabled(m_model, "input.touchpad.enabled");
-    }
-    if (s.id == "idle.behavior.lock-and-suspend.timeout") {
-      return enabled(m_model, "idle.behavior.lock-and-suspend.enabled");
-    }
-    if (s.id == "backdrop.blur_intensity" || s.id == "backdrop.tint_intensity") {
-      return enabled(m_model, "backdrop.enabled");
-    }
-    if (s.id == "audio.sound_theme"
-        || s.id == "audio.sound_volume"
-        || (s.id.starts_with("audio.enable_") && s.id.ends_with("_sounds") && s.id != "audio.enable_sounds")) {
-      return enabled(m_model, "audio.enable_sounds");
-    }
-    if (s.id.starts_with("system.monitor.") && s.id != "system.monitor.enabled") {
-      return enabled(m_model, "system.monitor.enabled");
-    }
-    if (s.id.starts_with("widget.common.capsule_")) {
-      return enabled(m_model, "widget.common.capsule");
-    }
-    if (s.id == "shell.session.grid_columns") {
-      return enabled(m_model, "shell.session.grid");
-    }
-    if (s.id == "shell.clipboard_auto_paste") {
-      return enabled(m_model, "shell.clipboard_enabled");
-    }
     if (s.page == "displays" && m_model.displayPreviewing()) {
       return false;
     }
-    if (s.page == "displays" && s.id != "output.enabled" && !enabled(m_model, "output.enabled")) {
-      return false;
-    }
-    if (s.id == "bar.auto_hide_delay_ms") {
-      return selected(m_model, "bar.auto_hide_mode") == "On";
-    }
-    if (s.id == "bar.show_on_workspace_switch" || s.id == "bar.auto_hide_reserve_space") {
-      return selected(m_model, "bar.auto_hide_mode") != "Off";
-    }
-    if (s.id == "dock.auto_hide_reveal_delay_ms") {
-      return selected(m_model, "dock.auto_hide_mode") != "Off";
-    }
-    if (s.id.starts_with("bar.capsule_")) {
-      return enabled(m_model, "bar.capsule");
-    }
-    if (s.id == "dock.magnification_scale") {
-      return enabled(m_model, "dock.magnification");
-    }
-    if (s.id.starts_with("dock.launcher_") && s.id != "dock.launcher_position") {
-      return selected(m_model, "dock.launcher_position") != "None";
-    }
-    if (s.id == "output.workspaces.names") {
-      return selected(m_model, "output.workspaces") == "Named";
-    }
-    if (s.id == "output.min_workspaces") {
-      return selected(m_model, "output.workspaces") == "Dynamic";
-    }
-    if (s.id == "output.workspaces.count") {
-      return selected(m_model, "output.workspaces") == "Fixed count";
-    }
-    if (s.id == "wallpaper.automation.interval_seconds" || s.id == "wallpaper.automation.order") {
-      return enabled(m_model, "wallpaper.automation.enabled");
-    }
-    if (s.id == "dock.position"
-        || s.id == "dock.icon_size"
-        || s.id == "dock.auto_hide_mode"
-        || s.id == "dock.magnification") {
-      return enabled(m_model, "dock.enabled");
-    }
-    if (s.id == "input.focus.hover_raises") {
-      return selected(m_model, "input.focus.follows_mouse") != "Off";
-    }
-    if (s.id == "input.focus.hover_raise_delay_ms") {
-      return enabled(m_model, "input.focus.hover_raises") && selected(m_model, "input.focus.follows_mouse") != "Off";
-    }
-    if (s.id == "idle.behavior.lock.timeout") {
-      return enabled(m_model, "idle.behavior.lock.enabled");
-    }
-    if (s.id == "idle.behavior.screen-off.timeout") {
-      return enabled(m_model, "idle.behavior.screen-off.enabled");
-    }
-    if (s.id == "shell.clipboard_history_max_entries" || s.id == "shell.clipboard_keep_from_closed_apps") {
-      return enabled(m_model, "shell.clipboard_enabled");
-    }
-    if (s.id == "nightlight.temperature_night" || s.id == "nightlight.temperature_day" || s.id == "nightlight.force") {
-      return enabled(m_model, "nightlight.enabled");
-    }
-    if (s.id == "network.active") {
-      return enabled(m_model, "network.wifi");
-    }
-    return true;
+    return std::ranges::all_of(kDependencyRules, [&](const auto& rule) {
+      return !rule.matchesTarget(s) || rule.satisfied(m_model, s);
+    });
   }
 
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {

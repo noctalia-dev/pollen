@@ -74,7 +74,7 @@ namespace pollen {
   }
 
   void SettingsWindow::chooseScratchpad(ScratchpadPrompt prompt) {
-    m_scratchpadPrompt = std::move(prompt);
+    m_modal = std::move(prompt);
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
     m_pickerFocus = "scratchpad-cancel";
@@ -83,7 +83,7 @@ namespace pollen {
   }
 
   void SettingsWindow::addScratchpadPicker(Box& dialog) {
-    auto& prompt = *m_scratchpadPrompt;
+    auto& prompt = *activeScratchpadPrompt();
     const float width = dialog.width() - 40;
     auto body = column(14);
     body->setSize(width, 0);
@@ -94,7 +94,11 @@ namespace pollen {
          .controlHeight = 38,
          .width = width,
          .height = 38,
-         .onSelectionChanged = [this](std::size_t i, std::string_view) { m_scratchpadPrompt->selected = i; }}
+         .onSelectionChanged = [this](std::size_t i, std::string_view) {
+           if (auto* active = activeScratchpadPrompt()) {
+             active->selected = i;
+           }
+         }}
     );
     body->addChild(std::move(choice));
     place(dialog, std::move(body), 20, 66);
@@ -108,9 +112,11 @@ namespace pollen {
     buttons->addChild(button(
         prompt.confirm, "check",
         [this] {
-          auto selection = std::move(*m_scratchpadPrompt);
-          closePicker();
-          selection.accept(selection.targets.at(selection.selected));
+          if (auto* active = activeScratchpadPrompt()) {
+            auto selection = std::move(*active);
+            closePicker();
+            selection.accept(selection.targets.at(selection.selected));
+          }
         },
         ButtonVariant::Primary, 38
     ));

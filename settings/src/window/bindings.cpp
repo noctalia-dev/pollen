@@ -152,7 +152,7 @@ namespace pollen {
     m_bindingIndex = index;
     m_bindingDraft = index ? m_model.bindings.items().at(*index) : Binding{};
     m_showBindingAdvanced = m_bindingDraft.usesAdvancedOptions();
-    m_bindingView = BindingView::Shortcut;
+    m_modal = BindingModal{BindingModal::View::Shortcut};
     m_pickerFocus = "binding-trigger";
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
@@ -382,9 +382,9 @@ namespace pollen {
       optionRow(*fields, i18n::tr("settings.bindings.manual"), i18n::tr("settings.bindings.manual-hint"))
           ->addChild(
               ui::toggle({
-                  .checkedImmediate = m_bindingView == BindingView::Text,
+                  .checkedImmediate = activeBinding() && activeBinding()->view == BindingModal::View::Text,
                   .onChange = [this](bool manual) {
-                    m_bindingView = manual ? BindingView::Text : BindingView::Shortcut;
+                    m_modal = BindingModal{manual ? BindingModal::View::Text : BindingModal::View::Shortcut};
                     m_pickerFocus = "binding-trigger";
                     m_pickerDirty = true;
                     m_surface.requestLayout();
@@ -407,7 +407,7 @@ namespace pollen {
   }
 
   void SettingsWindow::addBindingFields(ScrollView& body, float width) {
-    const bool manual = m_bindingView == BindingView::Text;
+    const bool manual = activeBinding() && activeBinding()->view == BindingModal::View::Text;
     auto& group = optionGroup(*body.content(), i18n::tr("settings.bindings.shortcut"));
     auto* trigger = optionRow(
         group, i18n::tr("settings.bindings.trigger"), manual ? i18n::tr("settings.bindings.trigger-hint") : ""
@@ -487,7 +487,7 @@ namespace pollen {
       auto choose = button(
           title, "list-details",
           [this, release] {
-            m_bindingView = release ? BindingView::ReleaseActions : BindingView::PressActions;
+            m_modal = BindingModal{release ? BindingModal::View::ReleaseActions : BindingModal::View::PressActions};
             m_actionCategory = "All";
             m_pickerQuery.clear();
             m_pickerDirty = true;
@@ -549,11 +549,13 @@ namespace pollen {
   }
 
   bool SettingsWindow::browsingActions() const {
-    return m_bindingView == BindingView::PressActions || m_bindingView == BindingView::ReleaseActions;
+    const auto* modal = activeBinding();
+    return modal && modal->browsingActions();
   }
 
   void SettingsWindow::returnToBinding(const ActionInfo* action) {
-    const bool release = m_bindingView == BindingView::ReleaseActions;
+    const auto* modal = activeBinding();
+    const bool release = modal && modal->view == BindingModal::View::ReleaseActions;
     auto& command = release ? m_bindingDraft.release : m_bindingDraft.action;
     if (action && actionName(command) != action->name) {
       command = action->name;
@@ -566,7 +568,7 @@ namespace pollen {
         command += " --index 1";
       }
     }
-    m_bindingView = BindingView::Shortcut;
+    m_modal = BindingModal{BindingModal::View::Shortcut};
     m_pickerFocus = release ? "binding-release" : "binding-press";
     m_pickerDirty = true;
     m_surface.requestLayout();

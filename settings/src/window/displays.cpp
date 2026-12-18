@@ -146,6 +146,7 @@ namespace pollen {
       }
       return;
     }
+    m_modal = DisplayPreviewModal{};
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
     m_pickerFocus = "display-revert";

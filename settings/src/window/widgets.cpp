@@ -397,7 +397,7 @@ namespace pollen {
   }
 
   void SettingsWindow::openWidgetPicker(std::string target) {
-    m_pickerTarget = std::move(target);
+    m_modal = WidgetPicker{std::move(target)};
     m_pickerQuery.clear();
     m_pickerDirty = true;
     m_dropdown.closeSelectDropdown();
@@ -405,9 +405,13 @@ namespace pollen {
     m_surface.requestLayout();
   }
   void SettingsWindow::selectWidgetType(std::string type) {
-    auto items = std::get<StringList>(m_model.get(m_pickerTarget));
+    auto* picker = activeWidgetPicker();
+    if (!picker) {
+      return;
+    }
+    auto items = std::get<StringList>(m_model.get(picker->target));
     items.push_back(m_model.addWidget(std::move(type)));
-    m_model.set(setting(m_pickerTarget), std::move(items));
+    m_model.set(setting(picker->target), std::move(items));
     closePicker();
     requestBody(true);
   }

@@ -159,6 +159,7 @@ namespace pollen {
     m_dispatcher.setFocus(nullptr);
     clearFeedback();
     const auto& page = m_location.page;
+    m_modal = RuleModal{};
     m_model.editRule(page, index);
     m_ruleTargets = m_umbriel.ruleTargets(page);
     std::ranges::sort(m_ruleTargets, {}, StringUtils::normalizeForSearch);
@@ -282,7 +283,7 @@ namespace pollen {
         options.push_back(&field);
       }
     }
-    if (m_rulePicker) {
+    if (activeRulePicker()) {
       sortRuleFields(options);
       if (section == RuleSection::Changes && category.empty()) {
         std::ranges::stable_sort(options, {}, [](const Setting* field) {
@@ -301,7 +302,7 @@ namespace pollen {
   }
 
   void SettingsWindow::openRulePicker(RuleSection section, const Setting* replace) {
-    m_rulePicker = section;
+    m_modal = RuleModal{.picker = section};
     m_replaceRuleField = replace;
     m_pickerQuery.clear();
     m_ruleCategory.clear();
@@ -313,7 +314,7 @@ namespace pollen {
   }
 
   void SettingsWindow::returnToRule(const Setting* field) {
-    m_rulePicker.reset();
+    m_modal = RuleModal{};
     m_ruleCategory.clear();
     const auto* replace = std::exchange(m_replaceRuleField, nullptr);
     if (!field) {

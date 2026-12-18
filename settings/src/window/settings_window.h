@@ -16,6 +16,7 @@
 #include <optional>
 #include <set>
 #include <thread>
+#include <variant>
 
 class Box;
 class Button;
@@ -104,8 +105,6 @@ namespace pollen {
     void addSurfaceManagement(Flex& content, bool dock);
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
-    enum class PickerKind { None, OptionPicker, BindingEditor, RuleEditor, DisplayPreview, ScratchpadPrompt, Files, WidgetPicker };
-    PickerKind pickerKind() const;
     void openWidgetPicker(std::string target);
     bool pickerOpen() const;
     void closePicker();
@@ -196,14 +195,47 @@ namespace pollen {
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
     struct FilePicker {
-      const Setting& field;
+      const Setting* field = nullptr;
       std::filesystem::path directory;
       bool hidden = false;
       std::string error;
     };
-    std::optional<FilePicker> m_files;
-    std::optional<ScratchpadPrompt> m_scratchpadPrompt;
-    std::optional<RuleSection> m_rulePicker;
+    struct WidgetPicker {
+      std::string target;
+    };
+    struct DisplayPreviewModal {};
+    struct RuleModal {
+      std::optional<RuleSection> picker;
+    };
+    struct BindingModal {
+      enum class View { Shortcut, Text, PressActions, ReleaseActions };
+      View view = View::Shortcut;
+      bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
+      bool editing() const { return view == View::Shortcut || view == View::Text; }
+    };
+    using Modal = std::variant<
+        std::monostate,
+        WidgetPicker,
+        FilePicker,
+        ScratchpadPrompt,
+        DisplayPreviewModal,
+        RuleModal,
+        BindingModal>;
+    Modal m_modal;
+    FilePicker* activeFiles() { return std::get_if<FilePicker>(&m_modal); }
+    const FilePicker* activeFiles() const { return std::get_if<FilePicker>(&m_modal); }
+    ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
+    const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
+    WidgetPicker* activeWidgetPicker() { return std::get_if<WidgetPicker>(&m_modal); }
+    const WidgetPicker* activeWidgetPicker() const { return std::get_if<WidgetPicker>(&m_modal); }
+    RuleModal* activeRuleModal() { return std::get_if<RuleModal>(&m_modal); }
+    const RuleModal* activeRuleModal() const { return std::get_if<RuleModal>(&m_modal); }
+    std::optional<RuleSection> activeRulePicker() const {
+      const auto* modal = activeRuleModal();
+      return modal ? modal->picker : std::nullopt;
+    }
+    BindingModal* activeBinding() { return std::get_if<BindingModal>(&m_modal); }
+    const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
     std::vector<const Setting*> m_ruleFields;
     const Setting* m_replaceRuleField = nullptr;
     std::map<std::string, std::vector<RulePattern>> m_rulePatterns;
@@ -211,7 +243,7 @@ namespace pollen {
     bool m_manualRuleTarget = false;
     std::string m_ruleCategory;
     float m_ruleScroll = 0;
-    std::string m_pickerTarget, m_pickerQuery;
+    std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Label* m_countdown = nullptr;
     Input* m_search = nullptr;
@@ -233,11 +265,12 @@ namespace pollen {
     std::string m_bindingGroup = "All", m_bindingFilter;
     std::optional<std::size_t> m_bindingIndex;
     Binding m_bindingDraft;
-    enum class BindingView { Closed, Shortcut, Text, PressActions, ReleaseActions };
-    BindingView m_bindingView = BindingView::Closed;
     bool m_showBindingAdvanced = false;
     std::string m_actionCategory, m_pickerFocus;
-    bool editingBinding() const { return m_bindingView == BindingView::Shortcut || m_bindingView == BindingView::Text; }
+    bool editingBinding() const {
+      const auto* modal = activeBinding();
+      return modal && modal->editing();
+    }
     bool m_addBar = false, m_renameBar = false, m_confirmRemoveBar = false;
     bool m_addMonitor = false;
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;

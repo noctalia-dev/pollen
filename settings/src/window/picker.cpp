@@ -17,41 +17,13 @@
 namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
-  SettingsWindow::PickerKind SettingsWindow::pickerKind() const {
-    if (browsingActions() || m_rulePicker) {
-      return PickerKind::OptionPicker;
-    }
-    if (m_bindingView != BindingView::Closed) {
-      return PickerKind::BindingEditor;
-    }
-    if (m_model.ruleDraft) {
-      return PickerKind::RuleEditor;
-    }
-    if (m_model.displayPreviewing()) {
-      return PickerKind::DisplayPreview;
-    }
-    if (m_scratchpadPrompt) {
-      return PickerKind::ScratchpadPrompt;
-    }
-    if (m_files) {
-      return PickerKind::Files;
-    }
-    if (!m_pickerTarget.empty()) {
-      return PickerKind::WidgetPicker;
-    }
-    return PickerKind::None;
-  }
-  bool SettingsWindow::pickerOpen() const { return pickerKind() != PickerKind::None; }
+  bool SettingsWindow::pickerOpen() const { return !std::holds_alternative<std::monostate>(m_modal); }
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (m_bindingView != BindingView::Closed || m_model.ruleDraft) {
+    if (activeBinding() || activeRuleModal() || m_model.ruleDraft) {
       clearFeedback();
     }
-    m_bindingView = BindingView::Closed;
-    m_pickerTarget.clear();
-    m_files.reset();
-    m_scratchpadPrompt.reset();
-    m_rulePicker.reset();
+    m_modal = std::monostate{};
     m_model.ruleDraft.reset();
     if (!m_ruleFields.empty()) {
       m_listPicker.clear();
@@ -94,20 +66,22 @@ namespace pollen {
       }
     });
     overlay->addChild(std::move(scrim));
-    const auto kind = pickerKind();
-    const bool binding = m_bindingView != BindingView::Closed;
-    const bool editor = binding || m_model.ruleDraft;
+    const bool binding = activeBinding() != nullptr;
+    const bool rule = activeRuleModal() != nullptr;
+    const bool optionPicker = browsingActions() || activeRulePicker().has_value();
+    const bool scratchpad = activeScratchpadPrompt() != nullptr;
+    const bool editor = binding || rule;
     const float dw = std::min(
         w - 48,
-        binding                               ? 710.F
-            : m_model.ruleDraft               ? 704.F
-            : (m_scratchpadPrompt || preview) ? 480.F
-                                              : 620.F
+        binding                     ? 710.F
+            : rule                  ? 704.F
+            : (scratchpad || preview) ? 480.F
+                                    : 620.F
     );
     const float pickerHeight = binding ? 850.F
-        : m_model.ruleDraft            ? 660.F
+        : rule                         ? 660.F
         : preview                      ? 174.F
-        : m_scratchpadPrompt           ? 250.F
+        : scratchpad                   ? 250.F
                                        : 540.F;
     const float dh = editingBinding() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
@@ -120,12 +94,11 @@ namespace pollen {
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, 42);
     std::string title;
-    switch (kind) {
-    case PickerKind::OptionPicker: {
+    if (optionPicker) {
       auto back = button(
           "", "arrow-left",
           [this] {
-            if (m_rulePicker) {
+            if (activeRulePicker()) {
               returnToRule();
             } else {
               returnToBinding();
@@ -135,41 +108,32 @@ namespace pollen {
       );
       back->setTooltip(i18n::tr("settings.window.back"));
       header->addChild(std::move(back));
-      title = m_rulePicker
-          ? i18n::tr(*m_rulePicker == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect")
+      title = activeRulePicker()
+          ? i18n::tr(
+                *activeRulePicker() == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect"
+            )
           : i18n::tr("settings.bindings.choose");
-      break;
-    }
-    case PickerKind::BindingEditor:
+    } else if (binding) {
       header->addChild(icon("keyboard", 23));
       title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
-      break;
-    case PickerKind::RuleEditor: {
+    } else if (rule) {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
       title = m_model.ruleDraft->page == "layers"
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
-      break;
-    }
-    case PickerKind::DisplayPreview:
+    } else if (preview) {
       header->addChild(icon("device-desktop", 23));
       title = i18n::tr("settings.displays.keep-question");
-      break;
-    case PickerKind::ScratchpadPrompt:
+    } else if (scratchpad) {
       header->addChild(icon("layers-subtract", 23));
       title = i18n::tr("settings.scratchpads.choose");
-      break;
-    case PickerKind::Files:
+    } else if (const auto* files = activeFiles()) {
       header->addChild(icon("folder", 23));
-      title = m_files->field.title();
-      break;
-    case PickerKind::WidgetPicker:
+      title = files->field->title();
+    } else {
       header->addChild(icon("apps", 23));
       title = i18n::tr("settings.widgets.add");
-      break;
-    case PickerKind::None:
-      break;
     }
     header->addChild(text(title, 21, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
@@ -179,28 +143,18 @@ namespace pollen {
       header->addChild(std::move(close));
     }
     place(*dialog, std::move(header), inset, 12);
-    switch (kind) {
-    case PickerKind::OptionPicker:
+    if (optionPicker) {
       addOptionPicker(*dialog, renderer);
-      break;
-    case PickerKind::BindingEditor:
-    case PickerKind::RuleEditor:
+    } else if (editor) {
       addEditor(*dialog, renderer);
-      break;
-    case PickerKind::DisplayPreview:
+    } else if (preview) {
       addDisplayConfirmation(*dialog);
-      break;
-    case PickerKind::ScratchpadPrompt:
+    } else if (scratchpad) {
       addScratchpadPicker(*dialog);
-      break;
-    case PickerKind::Files:
+    } else if (activeFiles()) {
       addFilePicker(*dialog);
-      break;
-    case PickerKind::WidgetPicker:
+    } else {
       addWidgetPicker(*dialog);
-      break;
-    case PickerKind::None:
-      break;
     }
     backdrop->setSize(dw, dialog->height());
     const auto top = (h - dialog->height()) * .5F;
@@ -270,7 +224,7 @@ namespace pollen {
     auto search = ui::input({
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
-        .placeholder = i18n::tr(m_rulePicker ? "settings.window.search" : "settings.bindings.search-actions"),
+        .placeholder = i18n::tr(activeRulePicker() ? "settings.window.search" : "settings.bindings.search-actions"),
         .controlHeight = 38,
         .clearButtonEnabled = true,
         .flexGrow = 1,
@@ -281,8 +235,8 @@ namespace pollen {
             },
         .onSubmit =
             [this](const auto&) {
-              if (m_rulePicker) {
-                const auto options = ruleOptions(*m_rulePicker, m_pickerQuery, m_ruleCategory);
+              if (const auto rulePicker = activeRulePicker()) {
+                const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_ruleCategory);
                 if (!options.empty()) {
                   const auto exact = std::ranges::find(
                       options, StringUtils::normalizeForSearch(m_pickerQuery),
@@ -300,7 +254,7 @@ namespace pollen {
     });
     search->setSubmitOnEnter(true);
     filter->addChild(std::move(search));
-    if (m_rulePicker == RuleSection::Changes) {
+    if (activeRulePicker() == RuleSection::Changes) {
       StringList groups{""}, names{i18n::tr("settings.rules.all-groups")};
       for (const auto* field : ruleOptions(RuleSection::Changes)) {
         if (groups.back() != field->group) {
@@ -323,7 +277,7 @@ namespace pollen {
             })
         );
       }
-    } else if (!m_rulePicker) {
+    } else if (!activeRulePicker()) {
       StringList groups{"All"};
       for (const auto& action : actions()) {
         if (!std::ranges::contains(groups, action.group)) {
@@ -353,10 +307,10 @@ namespace pollen {
     results->setReserveScrollbarGutter(true);
     results->content()->setAlign(FlexAlign::Stretch);
     results->content()->setPadding(2);
-    results->content()->setGap(m_rulePicker ? 0 : 16);
+    results->content()->setGap(activeRulePicker() ? 0 : 16);
     m_pickerResults = place(dialog, std::move(results), 16, 110);
     refreshOptionResults();
-    if (m_rulePicker) {
+    if (activeRulePicker()) {
       LayoutConstraints constraints;
       constraints.setExactWidth(m_pickerResults->contentViewportWidth(true));
       const auto contentHeight = m_pickerResults->content()->measure(renderer, constraints).height;
@@ -400,8 +354,8 @@ namespace pollen {
       }
       return item;
     };
-    if (m_rulePicker) {
-      const auto options = ruleOptions(*m_rulePicker, m_pickerQuery, m_ruleCategory);
+    if (const auto rulePicker = activeRulePicker()) {
+      const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_ruleCategory);
       const bool grouped = !options.empty() && options.front()->group != options.back()->group;
       std::string_view category;
       for (const auto* field : options) {
@@ -429,7 +383,7 @@ namespace pollen {
     }
     if (list.children().empty()) {
       list.addChild(text(
-          i18n::tr(m_rulePicker ? "settings.search.empty" : "settings.bindings.no-actions"), 14,
+          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.bindings.no-actions"), 14,
           ColorRole::OnSurfaceVariant
       ));
     }
@@ -598,16 +552,17 @@ namespace pollen {
       path =
           field.pathKind() == PathKind::Image && fs::is_directory(pictures, ec) ? pictures : fs::path(g_get_home_dir());
     }
-    m_files.emplace(FilePicker{field, path, false, {}});
+    m_modal = FilePicker{&field, path, false, {}};
     m_pickerDirty = true;
     m_surface.requestLayout();
   }
 
   void SettingsWindow::browseTo(fs::path path) {
-    if (!m_files) {
+    auto* files = activeFiles();
+    if (!files) {
       return;
     }
-    auto& browser = *m_files;
+    auto& browser = *files;
     path = FileUtils::expandUserPath(path.string());
     if (path.is_relative()) {
       path = browser.directory / path;
@@ -620,9 +575,9 @@ namespace pollen {
         browser.directory = std::move(path);
       }
     } else if (
-        accepts(browser.field.pathKind(), path) && fs::is_regular_file(path, ec) && access(path.c_str(), R_OK) == 0
+        accepts(browser.field->pathKind(), path) && fs::is_regular_file(path, ec) && access(path.c_str(), R_OK) == 0
     ) {
-      applyPath(browser.field, path.string());
+      applyPath(*browser.field, path.string());
       closePicker();
       return;
     } else {
@@ -633,11 +588,15 @@ namespace pollen {
   }
 
   void SettingsWindow::addFilePicker(Box& dialog) {
-    const auto& browser = *m_files;
-    const auto kind = browser.field.pathKind();
+    const auto& browser = *activeFiles();
+    const auto kind = browser.field->pathKind();
     const float w = dialog.width(), h = dialog.height();
     auto toolbar = row(6);
-    auto up = button("", "arrow-up", [this] { browseTo(m_files->directory.parent_path()); });
+    auto up = button("", "arrow-up", [this] {
+      if (const auto* files = activeFiles()) {
+        browseTo(files->directory.parent_path());
+      }
+    });
     up->setEnabled(browser.directory.has_relative_path());
     up->setTooltip(i18n::tr("settings.picker.parent"));
     toolbar->addChild(std::move(up));
@@ -659,9 +618,11 @@ namespace pollen {
     m_pickerSearch = path.get();
     toolbar->addChild(std::move(path));
     auto hidden = button("", browser.hidden ? "eye" : "eye-off", [this] {
-      m_files->hidden = !m_files->hidden;
-      m_pickerDirty = true;
-      m_surface.requestLayout();
+      if (auto* files = activeFiles()) {
+        files->hidden = !files->hidden;
+        m_pickerDirty = true;
+        m_surface.requestLayout();
+      }
     });
     hidden->setTooltip(
         browser.hidden ? i18n::tr("settings.picker.hide-hidden") : i18n::tr("settings.picker.show-hidden")
@@ -719,8 +680,10 @@ namespace pollen {
       auto use = button(
           i18n::tr("settings.picker.select"), "check",
           [this] {
-            applyPath(m_files->field, m_files->directory.string());
-            closePicker();
+            if (const auto* files = activeFiles()) {
+              applyPath(*files->field, files->directory.string());
+              closePicker();
+            }
           },
           ButtonVariant::Primary
       );

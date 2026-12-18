@@ -348,9 +348,9 @@ namespace pollen {
     }
     const bool wasRecording = recordingChord();
     if (pickerOpen() && e.pressed && !wasRecording) {
-      if ((browsingActions() || m_rulePicker)
+      if ((browsingActions() || activeRulePicker())
           && (KeySymbol::isEscape(e.sym) || ((e.modifiers & KeyMod::Alt) && KeySymbol::isLeft(e.sym)))) {
-        if (m_rulePicker) {
+        if (activeRulePicker()) {
           returnToRule();
         } else {
           returnToBinding();
@@ -365,7 +365,7 @@ namespace pollen {
         closePicker();
         return;
       }
-      if ((browsingActions() || m_rulePicker)
+      if ((browsingActions() || activeRulePicker())
           && m_pickerSearch
           && m_pickerResults
           && e.modifiers == 0
@@ -389,11 +389,11 @@ namespace pollen {
         m_pickerSearch->selectAll();
         return;
       }
-      if (m_files && (e.modifiers & KeyMod::Alt) && KeySymbol::isUp(e.sym)) {
-        browseTo(m_files->directory.parent_path());
+      if (const auto* files = activeFiles(); files && (e.modifiers & KeyMod::Alt) && KeySymbol::isUp(e.sym)) {
+        browseTo(files->directory.parent_path());
         return;
       }
-      if (m_model.ruleDraft && !m_rulePicker && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
+      if (m_model.ruleDraft && !activeRulePicker() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
         saveRule();
         return;
       }
@@ -504,7 +504,7 @@ namespace pollen {
     }
     if (m_pickerDirty) {
       buildPicker(renderer);
-    } else if (m_pickerResultsDirty && (browsingActions() || m_rulePicker)) {
+    } else if (m_pickerResultsDirty && (browsingActions() || activeRulePicker())) {
       refreshOptionResults();
     } else if (m_pickerResultsDirty) {
       refreshWidgetPickerResults();
