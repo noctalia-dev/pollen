@@ -1,4 +1,4 @@
-#include "window/decoration.h"
+#include "window/platform/decoration.h"
 
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 

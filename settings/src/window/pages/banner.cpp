@@ -5,7 +5,7 @@
 #include "render/core/texture_manager.h"
 #include "ui/controls/image.h"
 #include "util/file_utils.h"
-#include "window/preview.h"
+#include "window/pages/preview.h"
 
 #include <algorithm>
 #include <format>

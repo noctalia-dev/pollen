@@ -16,8 +16,8 @@
 #include "umbriel/store.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
-#include "window/decoration.h"
-#include "window/preview.h"
+#include "window/pages/preview.h"
+#include "window/platform/decoration.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include <algorithm>

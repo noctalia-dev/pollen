@@ -1,4 +1,4 @@
-#include "window/preview.h"
+#include "window/pages/preview.h"
 
 #include "controls/ui_parts.h"
 #include "model/model.h"

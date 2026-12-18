@@ -6,7 +6,7 @@
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "util/string_utils.h"
-#include "window/preview.h"
+#include "window/pages/preview.h"
 #include "window/settings_window.h"
 
 #include <algorithm>
