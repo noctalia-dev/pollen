@@ -1,0 +1,125 @@
+#include "ui/ui_parts.h"
+#include "i18n/i18n.h"
+#include "ui/controls/select.h"
+#include "app/settings_window.h"
+
+#include <algorithm>
+
+namespace pollen {
+  using namespace parts;
+
+  std::unique_ptr<Node> SettingsWindow::scratchpadSelect(
+      std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
+  ) {
+    auto names = m_model.scratchpadTargets();
+    StringList labels = names;
+    if (names.front() == "default") {
+      labels.front() = i18n::tr("settings.bindings.default");
+    }
+    if (optional) {
+      names.insert(names.begin(), "");
+      labels.insert(labels.begin(), i18n::tr("settings.bindings.none"));
+    }
+    const auto it = std::ranges::find(names, current);
+    auto select = ui::select(
+        {.options = std::move(labels),
+         .placeholder = i18n::tr("settings.scratchpads.choose"),
+         .controlHeight = 38,
+         .width = width,
+         .height = 38,
+         .onSelectionChanged = [names, onChange = std::move(onChange)](std::size_t i, std::string_view) {
+           onChange(names.at(i));
+         }}
+    );
+    if (it == names.end()) {
+      select->clearSelection();
+    } else {
+      select->setSelectedIndexSilently(static_cast<std::size_t>(it - names.begin()));
+    }
+    return select;
+  }
+
+  void SettingsWindow::removeEntry(Collection& collection, std::string_view target) {
+    if (m_location.page == "scratchpads") {
+      if (!m_model.removeScratchpad(target)) {
+        const auto name = collection.label(collection.selected);
+        auto others = collection.names();
+        std::erase(others, name);
+        chooseScratchpad(
+            {i18n::tr("settings.scratchpads.remove", "name", name), i18n::tr("settings.scratchpads.move-remove"),
+             std::move(others), [this, &collection](std::string_view next) { removeEntry(collection, next); }}
+        );
+        return;
+      }
+    } else {
+      collection.remove();
+    }
+    syncUmbriel(UmbrielOperation::Save);
+    requestBody(true);
+  }
+
+  void SettingsWindow::removeShortcut(std::size_t index, std::string_view target) {
+    const bool reset = !m_model.bindings.isDefault(index) && m_model.bindings.hasDefault(index);
+    if (!m_model.restoreShortcut(index, target)) {
+      chooseScratchpad(
+          {i18n::tr("settings.scratchpads.restore"), i18n::tr("settings.window.restore-default"),
+           m_model.scratchpadTargets(), [this, index](std::string_view next) { removeShortcut(index, next); }}
+      );
+      return;
+    }
+    requestBody(true);
+    if (syncUmbriel(UmbrielOperation::Save)) {
+      feedback(i18n::tr(reset ? "settings.bindings.restored" : "settings.bindings.removed"), Notice::Success);
+    }
+  }
+
+  void SettingsWindow::chooseScratchpad(ScratchpadPrompt prompt) {
+    m_modal = std::move(prompt);
+    m_dispatcher.stashTabFocus();
+    m_dispatcher.setFocus(nullptr);
+    m_pickerFocus = "scratchpad-cancel";
+    m_pickerDirty = true;
+    m_surface.requestLayout();
+  }
+
+  void SettingsWindow::addScratchpadPicker(Box& dialog) {
+    auto& prompt = *activeScratchpadPrompt();
+    const float width = dialog.width() - 40;
+    auto body = column(14);
+    body->setSize(width, 0);
+    body->addChild(text(prompt.message, 14, ColorRole::OnSurface, FontWeight::Normal, 3));
+    auto choice = ui::select(
+        {.options = prompt.targets,
+         .selectedIndex = prompt.selected,
+         .controlHeight = 38,
+         .width = width,
+         .height = 38,
+         .onSelectionChanged = [this](std::size_t i, std::string_view) {
+           if (auto* active = activeScratchpadPrompt()) {
+             active->selected = i;
+           }
+         }}
+    );
+    body->addChild(std::move(choice));
+    place(dialog, std::move(body), 20, 66);
+
+    auto buttons = row(10);
+    buttons->setSize(width, 38);
+    buttons->addChild(ui::spacer());
+    auto cancel = button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38);
+    cancel->inputArea()->setTabFocusKey("scratchpad-cancel");
+    buttons->addChild(std::move(cancel));
+    buttons->addChild(button(
+        prompt.confirm, "check",
+        [this] {
+          if (auto* active = activeScratchpadPrompt()) {
+            auto selection = std::move(*active);
+            closePicker();
+            selection.accept(selection.targets.at(selection.selected));
+          }
+        },
+        ButtonVariant::Primary, 38
+    ));
+    place(dialog, std::move(buttons), 20, dialog.height() - 58);
+  }
+} // namespace pollen

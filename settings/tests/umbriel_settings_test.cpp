@@ -1,6 +1,6 @@
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
-#include "umbriel/document.h"
+#include "backends/umbriel/document.h"
 
 #include <algorithm>
 #include <cassert>

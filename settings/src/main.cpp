@@ -16,8 +16,8 @@
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
-#include "window/platform/clipboard.h"
-#include "window/settings_window.h"
+#include "platform/clipboard.h"
+#include "app/settings_window.h"
 
 #include <algorithm>
 #include <cerrno>

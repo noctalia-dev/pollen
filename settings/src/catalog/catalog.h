@@ -1,7 +1,7 @@
 #pragma once
 
 #include "model/registry.h"
-#include "shortcuts/bindings.h"
+#include "features/bindings/bindings.h"
 
 #include <map>
 #include <optional>
