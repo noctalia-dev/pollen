@@ -1,7 +1,9 @@
 #pragma once
 
+#include "app/notice.h"
 #include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
+#include "features/displays/display_controller.h"
 #include "model/model.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
@@ -33,8 +35,6 @@ struct KeyboardEvent;
 struct PointerEvent;
 
 namespace pollen {
-  inline constexpr auto settingsAppId = "dev.noctalia.Pollen.Settings";
-  enum class Notice { Info, Success, Warning, Error };
 
   struct Location {
     std::string domain, page;
@@ -69,7 +69,6 @@ namespace pollen {
     void rebuildChrome();
     void rebuildBody();
     void updateActions();
-    void addDisplayActions(Flex& content);
     void addLayoutPicker(Flex& content);
     void appPicker(Flex& content);
     void beginAppPicker(const Setting& setting);
@@ -90,11 +89,6 @@ namespace pollen {
     );
     void synchronizeTheme();
     void synchronizeLanguage();
-    void addDisplayConfirmation(Box& dialog);
-    void previewDisplays();
-    void keepDisplays();
-    void revertDisplays(bool timeout = false);
-    void finishDisplayPreview(std::string_view messageKey, Notice kind);
     void domainHub(Flex& content);
     void detail(Flex& content);
     void results(Flex& content);
@@ -105,7 +99,6 @@ namespace pollen {
     std::unique_ptr<Node> settingRow(const Setting& s, const Setting* upper = nullptr);
     std::unique_ptr<Node> control(const Setting& s, const Setting* upper);
     void updatePreview();
-    void addDisplayMap(Flex& content);
     void addSurfaceManagement(Flex& content, bool dock);
     void addListEditor(Flex& content, const Setting& setting);
     void addWidgetSections(Flex& content);
@@ -266,13 +259,6 @@ namespace pollen {
       float scroll = 0;
     };
 
-    struct DisplayState {
-      Label* countdown = nullptr;
-      int seconds = 0;
-      std::chrono::steady_clock::time_point deadline;
-      Timer timer;
-    };
-
     struct BindingState {
       std::string group = "All";
       std::string filter;
@@ -293,7 +279,7 @@ namespace pollen {
     };
 
     RuleState m_rules;
-    DisplayState m_display;
+    DisplayController m_display;
     BindingState m_bindings;
     WidgetState m_widgets;
     std::string m_pickerQuery;

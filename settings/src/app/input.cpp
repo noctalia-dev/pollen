@@ -157,7 +157,7 @@ namespace pollen {
       }
       if (KeySymbol::isEscape(e.sym)) {
         if (m_model.displayPreviewing()) {
-          revertDisplays();
+          m_display.revert();
           return;
         }
         closePicker();

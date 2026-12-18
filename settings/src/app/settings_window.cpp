@@ -2,6 +2,7 @@
 
 #include "backends/umbriel/store.h"
 #include "core/files/resource_paths.h"
+#include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
@@ -53,7 +54,31 @@ namespace pollen {
       std::function<void(bool, std::string_view)> theme
   )
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)), m_model(readProfile()),
-        m_surface(wayland), m_dropdown(wayland, render) {
+        m_surface(wayland), m_dropdown(wayland, render),
+        m_display({
+            .model = m_model,
+            .umbriel = m_umbriel,
+            .canPreview = [this] { return !m_umbrielFailure && !pickerOpen(); },
+            .invalidateRefresh =
+                [this] {
+                  if (m_refresh) {
+                    m_refresh->stale = true;
+                  }
+                },
+            .openPreviewModal =
+                [this] {
+                  m_modal = DisplayPreviewModal{};
+                  m_dispatcher.stashTabFocus();
+                  m_dispatcher.setFocus(nullptr);
+                  m_pickerFocus = "display-revert";
+                  m_pickerDirty = true;
+                },
+            .closeModal = [this] { closePicker(); },
+            .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
+            .rebuildBody = [this] { requestBody(true); },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+            .shiftHeld = [this] { return (m_wayland.keyboardModifiers() & KeyMod::Shift) != 0; },
+        }) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
       if (output.connectorName.empty()) {
@@ -177,7 +202,7 @@ namespace pollen {
   SettingsWindow::~SettingsWindow() {
     m_refresh.reset();
     m_wayland.setOutputChangeCallback({});
-    m_display.timer.stop();
+    m_display.stopTimer();
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Cannot restore display layout on exit: {}", result.error());
     }
@@ -399,7 +424,7 @@ namespace pollen {
     m_scroll = nullptr;
     m_toast = nullptr;
     m_resetButton = nullptr;
-    m_display.countdown = nullptr;
+    m_display.clearCountdown();
     m_search = nullptr;
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
@@ -614,7 +639,7 @@ namespace pollen {
     if (m_model.displayDirty() && !m_model.displayPreviewing()) {
       auto actions = column(0);
       actions->setSize(m_contentWidth, 0);
-      addDisplayActions(*actions);
+      m_display.addActions(*actions, m_contentWidth);
       scrollBottom -= 78;
       place(*m_body, std::move(actions), left, scrollBottom + 6);
     }

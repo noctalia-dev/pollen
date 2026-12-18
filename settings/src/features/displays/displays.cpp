@@ -1,21 +1,25 @@
-#include "app/settings_window.h"
-#include "core/input/key_modifiers.h"
 #include "core/log.h"
+#include "features/displays/display_controller.h"
 #include "i18n/i18n.h"
+#include "ui/controls/box.h"
 #include "ui/ui_parts.h"
-#include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <chrono>
 #include <format>
 
 namespace pollen {
   using namespace parts;
   using parts::text;
 
-  void SettingsWindow::addDisplayActions(Flex& content) {
+  namespace {
+    std::string displayCountdownText(int seconds) { return i18n::trp("settings.displays.countdown", seconds); }
+  } // namespace
+
+  DisplayController::DisplayController(DisplayHost host) : m_host(std::move(host)) {}
+
+  void DisplayController::addActions(Flex& content, float width) {
     auto panel = row(10);
-    panel->setSize(m_contentWidth, 60);
+    panel->setSize(width, 60);
     panel->setPadding(10, 12);
     panel->setRadius(10);
     panel->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
@@ -25,51 +29,44 @@ namespace pollen {
     panel->addChild(button(
         i18n::tr("settings.displays.discard"), "x",
         [this] {
-          m_model.discardDisplayDraft();
-          feedback(i18n::tr("settings.displays.discarded"), Notice::Success);
-          requestBody(true);
+          m_host.model.discardDisplayDraft();
+          m_host.feedback(i18n::tr("settings.displays.discarded"), Notice::Success);
+          m_host.rebuildBody();
         },
         ButtonVariant::Ghost, 34
     ));
     panel->addChild(button(
-        i18n::tr("settings.displays.preview"), "device-desktop", [this] { previewDisplays(); }, ButtonVariant::Primary,
-        34
+        i18n::tr("settings.displays.preview"), "device-desktop", [this] { preview(); }, ButtonVariant::Primary, 34
     ));
     content.addChild(std::move(panel));
   }
 
-  namespace {
-    std::string displayCountdownText(int seconds) { return i18n::trp("settings.displays.countdown", seconds); }
-  } // namespace
-
-  void SettingsWindow::addDisplayConfirmation(Box& dialog) {
-    auto message =
-        text(displayCountdownText(m_display.seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+  void DisplayController::addConfirmation(Box& dialog) {
+    auto message = text(displayCountdownText(m_seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     message->setMaxWidth(dialog.width() - 40);
-    m_display.countdown = place(dialog, std::move(message), 20, 64);
+    m_countdown = place(dialog, std::move(message), 20, 64);
     auto actions = row(10);
     actions->setSize(dialog.width() - 40, 38);
     actions->addChild(ui::spacer());
-    auto revert = button(
-        i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revertDisplays(); }, ButtonVariant::Outline, 38
-    );
-    revert->inputArea()->setTabFocusKey("display-revert");
-    actions->addChild(std::move(revert));
+    auto revertButton =
+        button(i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revert(); }, ButtonVariant::Outline, 38);
+    revertButton->inputArea()->setTabFocusKey("display-revert");
+    actions->addChild(std::move(revertButton));
     actions->addChild(
-        button(i18n::tr("settings.displays.keep"), "check", [this] { keepDisplays(); }, ButtonVariant::Primary, 38)
+        button(i18n::tr("settings.displays.keep"), "check", [this] { keep(); }, ButtonVariant::Primary, 38)
     );
     place(dialog, std::move(actions), 20, dialog.height() - 58);
   }
 
-  void SettingsWindow::addDisplayMap(Flex& content) {
+  void DisplayController::addMap(Flex& content, float width) {
     auto map = card(16, 12);
     auto header = row(8);
     header->addChild(text(i18n::tr("settings.displays.arrangement"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
-    const auto selected = m_model.selectedDisplay();
-    const auto layout = m_model.displayLayout();
-    const bool editable = m_umbriel.writable() && !m_model.displayPreviewing();
-    auto names = m_model.outputNames();
+    const auto selected = m_host.model.selectedDisplay();
+    const auto layout = m_host.model.displayLayout();
+    const bool editable = m_host.umbriel.writable() && !m_host.model.displayPreviewing();
+    auto names = m_host.model.outputNames();
     for (std::size_t i = 0; i < names.size(); ++i) {
       names[i] = std::format("{}  ·  {}", i + 1, names[i]);
     }
@@ -81,8 +78,8 @@ namespace pollen {
             .width = 180,
             .height = 34,
             .onSelectionChanged = [this](std::size_t index, std::string_view) {
-              m_model.selectDisplay(index);
-              requestBody(true);
+              m_host.model.selectDisplay(index);
+              m_host.rebuildBody();
             },
         })
     );
@@ -110,96 +107,89 @@ namespace pollen {
       showPosition(initial);
       details->addChild(std::move(position));
       map->addChild(displayMap(
-          m_model, m_contentWidth - 32, editable, [this] { requestBody(true); },
-          {.precise = [this] { return (m_wayland.keyboardModifiers() & KeyMod::Shift) != 0; },
-           .onPosition = std::move(showPosition)}
+          m_host.model, width - 32, editable, [this] { m_host.rebuildBody(); },
+          {.precise = [this] { return m_host.shiftHeld(); }, .onPosition = std::move(showPosition)}
       ));
     }
     map->addChild(std::move(details));
     content.addChild(std::move(map));
   }
 
-  void SettingsWindow::previewDisplays() {
+  void DisplayController::preview() {
     using Error = umbriel::Store::PreviewError;
-    if (m_umbrielFailure || pickerOpen()) {
+    if (!m_host.canPreview()) {
       return;
     }
-    if (m_refresh) {
-      m_refresh->stale = true;
-    }
-    const auto timeout = m_umbriel.previewDisplays(m_model);
+    m_host.invalidateRefresh();
+    const auto timeout = m_host.umbriel.previewDisplays(m_host.model);
     if (!timeout) {
       switch (timeout.error()) {
       case Error::RuntimeConflict:
-        feedback(i18n::tr("settings.displays.runtime-conflict"), Notice::Warning);
+        m_host.feedback(i18n::tr("settings.displays.runtime-conflict"), Notice::Warning);
         break;
       case Error::Outdated:
-        feedback(i18n::tr("settings.displays.outdated"), Notice::Warning);
+        m_host.feedback(i18n::tr("settings.displays.outdated"), Notice::Warning);
         break;
       case Error::Unsupported:
-        feedback(i18n::tr("settings.displays.preview-unsupported"), Notice::Warning);
+        m_host.feedback(i18n::tr("settings.displays.preview-unsupported"), Notice::Warning);
         break;
       case Error::Busy:
-        feedback(i18n::tr("settings.displays.preview-busy"), Notice::Warning);
+        m_host.feedback(i18n::tr("settings.displays.preview-busy"), Notice::Warning);
         break;
       case Error::Failed:
-        feedback(i18n::tr("settings.displays.preview-failed"), Notice::Error);
+        m_host.feedback(i18n::tr("settings.displays.preview-failed"), Notice::Error);
         break;
       }
       return;
     }
-    m_modal = DisplayPreviewModal{};
-    m_dispatcher.stashTabFocus();
-    m_dispatcher.setFocus(nullptr);
-    m_pickerFocus = "display-revert";
-    m_pickerDirty = true;
-    m_display.seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
-    m_display.deadline = std::chrono::steady_clock::now() + *timeout;
-    m_display.timer.startRepeating(std::chrono::seconds(1), [this] {
-      m_display.seconds = static_cast<int>(
-          std::chrono::ceil<std::chrono::seconds>(m_display.deadline - std::chrono::steady_clock::now()).count()
+    m_host.openPreviewModal();
+    m_seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
+    m_deadline = std::chrono::steady_clock::now() + *timeout;
+    m_timer.startRepeating(std::chrono::seconds(1), [this] {
+      m_seconds = static_cast<int>(
+          std::chrono::ceil<std::chrono::seconds>(m_deadline - std::chrono::steady_clock::now()).count()
       );
-      if (m_display.seconds <= 0) {
-        revertDisplays(true);
-      } else if (m_display.countdown) {
-        m_display.countdown->setText(displayCountdownText(m_display.seconds));
-        m_surface.requestLayout();
+      if (m_seconds <= 0) {
+        revert(true);
+      } else if (m_countdown) {
+        m_countdown->setText(displayCountdownText(m_seconds));
+        m_host.requestLayout();
       }
     });
-    requestBody(true);
+    m_host.rebuildBody();
   }
 
-  void SettingsWindow::keepDisplays() {
-    if (std::chrono::steady_clock::now() >= m_display.deadline) {
-      revertDisplays(true);
+  void DisplayController::keep() {
+    if (std::chrono::steady_clock::now() >= m_deadline) {
+      revert(true);
       return;
     }
-    m_display.timer.stop();
-    auto result = m_umbriel.keepDisplays(m_model);
+    m_timer.stop();
+    auto result = m_host.umbriel.keepDisplays(m_host.model);
     if (!result) {
       logError("Umbriel display save: {}", result.error());
-      m_model.revertDisplays();
+      m_host.model.revertDisplays();
     }
-    finishDisplayPreview(
+    finishPreview(
         result ? "settings.displays.kept" : "settings.window.save-failed", result ? Notice::Success : Notice::Error
     );
   }
 
-  void SettingsWindow::finishDisplayPreview(std::string_view messageKey, Notice kind) {
-    m_display.timer.stop();
-    closePicker();
-    if (auto result = m_umbriel.endDisplayPreview(); !result) {
+  void DisplayController::finishPreview(std::string_view messageKey, Notice kind) {
+    m_timer.stop();
+    m_host.closeModal();
+    if (auto result = m_host.umbriel.endDisplayPreview(); !result) {
       logError("Umbriel display rollback: {}", result.error());
-      feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
+      m_host.feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
     } else {
-      feedback(i18n::tr(messageKey), kind);
+      m_host.feedback(i18n::tr(messageKey), kind);
     }
-    requestBody(true);
+    m_host.rebuildBody();
   }
 
-  void SettingsWindow::revertDisplays(bool timeout) {
-    m_model.revertDisplays();
-    finishDisplayPreview(
+  void DisplayController::revert(bool timeout) {
+    m_host.model.revertDisplays();
+    finishPreview(
         timeout ? "settings.displays.timeout" : "settings.displays.restored",
         timeout ? Notice::Warning : Notice::Success
     );

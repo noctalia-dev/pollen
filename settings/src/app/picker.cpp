@@ -50,7 +50,7 @@ namespace pollen {
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
-    m_display.countdown = nullptr;
+    m_display.clearCountdown();
     m_pickerDirty = false;
     m_pickerResultsDirty = false;
     if (!pickerOpen()) {
@@ -141,7 +141,7 @@ namespace pollen {
     } else if (editor) {
       addEditor(*dialog, renderer);
     } else if (preview) {
-      addDisplayConfirmation(*dialog);
+      m_display.addConfirmation(*dialog);
     } else if (scratchpad) {
       addScratchpadPicker(*dialog);
     } else if (activeFiles()) {

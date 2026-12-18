@@ -526,7 +526,7 @@ namespace pollen {
       if (m_model.monitors().empty()) {
         return;
       }
-      addDisplayMap(content);
+      m_display.addMap(content, m_contentWidth);
     }
     if (p.id == "workspaces" && !m_model.monitors().empty()) {
       auto panel = card(14, 10);
