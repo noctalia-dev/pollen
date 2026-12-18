@@ -15,3 +15,4 @@ IncludeCategories:
   - Regex: '^<.*>'
     Priority: 2
 InsertBraces: true
+SeparateDefinitionBlocks: Always

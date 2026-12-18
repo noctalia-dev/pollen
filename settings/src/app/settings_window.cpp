@@ -1,19 +1,19 @@
 #include "app/settings_window.h"
 
-#include "ui/ui_parts.h"
+#include "backends/umbriel/store.h"
 #include "core/files/resource_paths.h"
 #include "core/log.h"
+#include "features/pages/preview.h"
 #include "i18n/i18n.h"
+#include "platform/decoration.h"
 #include "render/render_context.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
-#include "backends/umbriel/store.h"
+#include "ui/ui_parts.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
-#include "features/pages/preview.h"
-#include "platform/decoration.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 
 #include <algorithm>
@@ -35,6 +35,7 @@ namespace pollen {
         n.removeChild(n.children().back().get());
       }
     }
+
     std::unique_ptr<Button>
     navButton(std::string_view title, std::string_view glyph, bool active, std::function<void()> callback) {
       auto b = button(title, glyph, std::move(callback), ButtonVariant::Ghost, 40);
@@ -329,6 +330,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::back() {
     if (!m_appPicker.empty()) {
       cancelAppPicker();
@@ -351,6 +353,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::forward() {
     m_appPicker.clear();
     m_appCandidate.clear();
@@ -364,6 +367,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::clearSearch() {
     m_query.clear();
     if (m_search) {
@@ -373,6 +377,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::changeQuery(std::string q) {
     m_searchBatches = 1;
     m_query = std::move(q);
@@ -617,12 +622,11 @@ namespace pollen {
         .scrollbarVisible = true,
         .width = m_bodyWidth - 2 * kBodyPad + 10,
         .height = scrollBottom - scrollTop,
-        .configure =
-            [](ScrollView& view) {
-              view.setReserveScrollbarGutter(true);
-              view.content()->setAlign(FlexAlign::Stretch);
-              view.content()->setGap(18);
-            },
+        .configure = [](ScrollView& view) {
+          view.setReserveScrollbarGutter(true);
+          view.content()->setAlign(FlexAlign::Stretch);
+          view.content()->setGap(18);
+        },
     });
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
     auto& content = *m_scroll->content();
@@ -664,14 +668,14 @@ namespace pollen {
     if (discard) {
       panel->addChild(button(i18n::tr("settings.window.discard"), "", std::move(discard), ButtonVariant::Outline, 34));
     }
-    panel->addChild(
-        button(i18n::tr("settings.window.retry"), "refresh", std::move(retry), ButtonVariant::Primary, 34)
-    );
+    panel->addChild(button(i18n::tr("settings.window.retry"), "refresh", std::move(retry), ButtonVariant::Primary, 34));
     place(*m_body, std::move(panel), left, top);
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgets.editor.empty());
+    m_backButton->setEnabled(
+        m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgets.editor.empty()
+    );
     if (m_resetButton) {
       m_resetButton->setEnabled(m_model.changedCount(m_location.page) > 0);
     }

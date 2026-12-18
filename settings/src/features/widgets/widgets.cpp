@@ -1,4 +1,4 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
 #include "ui/controls/drag_source.h"
@@ -8,8 +8,8 @@
 #include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
+#include "ui/ui_parts.h"
 #include "util/string_utils.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +18,7 @@
 
 namespace pollen {
   using namespace parts;
+
   void SettingsWindow::addSurfaceManagement(Flex& content, bool dock) {
     auto manager = card(14, 10);
     if (!dock) {
@@ -35,13 +36,12 @@ namespace pollen {
               .selectedIndex = m_model.selectedBar(),
               .width = std::min(210.F, m_contentWidth * .29F),
               .height = 36,
-              .onSelectionChanged =
-                  [this](std::size_t i, std::string_view) {
-                    m_model.selectBar(i);
-                    m_widgets.renameBar = false;
-                    m_widgets.confirmRemoveBar = false;
-                    requestBody(true);
-                  },
+              .onSelectionChanged = [this](std::size_t i, std::string_view) {
+                m_model.selectBar(i);
+                m_widgets.renameBar = false;
+                m_widgets.confirmRemoveBar = false;
+                requestBody(true);
+              },
           })
       );
       header->addChild(button(
@@ -117,7 +117,8 @@ namespace pollen {
         field->addChild(button(
             m_widgets.addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
             [this] {
-              if (m_widgets.addBar ? m_model.addBar(m_widgets.surfaceNameDraft) : m_model.renameBar(m_widgets.surfaceNameDraft)) {
+              if (m_widgets.addBar ? m_model.addBar(m_widgets.surfaceNameDraft)
+                                   : m_model.renameBar(m_widgets.surfaceNameDraft)) {
                 m_widgets.addBar = false;
                 m_widgets.renameBar = false;
                 requestBody(true);
@@ -182,11 +183,10 @@ namespace pollen {
             .selectedIndex = static_cast<std::size_t>(idx),
             .width = std::min(260.F, m_contentWidth * .35F),
             .height = 36,
-            .onSelectionChanged =
-                [this, dock, scopes](std::size_t i, std::string_view) {
-                  m_model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
-                  requestBody(true);
-                },
+            .onSelectionChanged = [this, dock, scopes](std::size_t i, std::string_view) {
+              m_model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
+              requestBody(true);
+            },
         })
     );
     scope->addChild(button(
@@ -414,6 +414,7 @@ namespace pollen {
     m_dispatcher.setFocus(nullptr);
     m_surface.requestLayout();
   }
+
   void SettingsWindow::selectWidgetType(std::string type) {
     auto* picker = activeWidgetPicker();
     if (!picker) {
@@ -425,6 +426,7 @@ namespace pollen {
     closePicker();
     requestBody(true);
   }
+
   void SettingsWindow::addWidgetPicker(Box& dialog) {
     const auto dw = dialog.width(), dh = dialog.height();
     auto search = ui::input({
@@ -453,16 +455,16 @@ namespace pollen {
         .scrollbarVisible = true,
         .width = dw - 30,
         .height = dh - 122,
-        .configure =
-            [](ScrollView& view) {
-              view.content()->setAlign(FlexAlign::Stretch);
-              view.content()->setGap(5);
-              view.content()->setPadding(2);
-            },
+        .configure = [](ScrollView& view) {
+          view.content()->setAlign(FlexAlign::Stretch);
+          view.content()->setGap(5);
+          view.content()->setPadding(2);
+        },
     });
     m_pickerResults = place(dialog, std::move(results), 15, 114);
     refreshWidgetPickerResults();
   }
+
   void SettingsWindow::refreshWidgetPickerResults() {
     m_pickerResultsDirty = false;
     if (!m_pickerResults) {
@@ -644,16 +646,19 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::closeWidgetEditor() {
     m_widgets.editor.clear();
     m_model.selectWidget({});
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::widgetEditor(Flex& content) {
     const auto type = m_model.widgetType(m_widgets.editor);
     addTitle(
-        content, i18n::tr("settings.widgets.title"), m_widgets.editor, i18n::tr("settings.widgets.instance", "type", type)
+        content, i18n::tr("settings.widgets.title"), m_widgets.editor,
+        i18n::tr("settings.widgets.instance", "type", type)
     );
     auto actions = row(8);
     actions->addChild(button(

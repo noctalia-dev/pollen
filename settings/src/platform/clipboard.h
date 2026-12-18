@@ -15,6 +15,7 @@ namespace pollen {
   class Clipboard final : public WaylandExtension, public TextClipboard, public PollSource {
   public:
     explicit Clipboard(WaylandConnection& connection) : m_connection(connection) {}
+
     void
     onGlobal(wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version) override;
     void onGlobalRemove(std::uint32_t name) override;
@@ -36,15 +37,19 @@ namespace pollen {
       std::unique_ptr<wl_data_offer, decltype(&wl_data_offer_destroy)> handle{nullptr, wl_data_offer_destroy};
       std::string mime;
     };
+
     struct Read {
       std::function<void(std::optional<std::string>)> callback;
       std::string text;
     };
+
     struct Write {
       std::shared_ptr<const std::string> text;
       std::size_t offset = 0;
     };
+
     using Clock = std::chrono::steady_clock;
+
     struct Transfer {
       int fd;
       std::variant<Read, Write> data;

@@ -1,8 +1,8 @@
 #include "backends/umbriel/store.h"
 
+#include "backends/umbriel/document.h"
 #include "core/log.h"
 #include "umbriel-ipc/client.h"
-#include "backends/umbriel/document.h"
 
 #include <algorithm>
 #include <set>

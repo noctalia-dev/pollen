@@ -23,6 +23,7 @@ namespace pollen {
     std::string title() const;
     std::optional<ActionToggle> toggle() const;
   };
+
   struct Binding {
     std::string trigger, action, release, context, nextSubmap;
     bool repeat = true, allowLocked = false, allowInhibited = false;
@@ -30,6 +31,7 @@ namespace pollen {
     bool usesAdvancedOptions() const;
     bool operator==(const Binding&) const = default;
   };
+
   const std::vector<ActionInfo>& actions();
   const ActionInfo* findAction(std::string_view name);
   std::vector<const ActionInfo*> matchingActions(std::string_view query, std::string_view group);
@@ -57,6 +59,7 @@ namespace pollen {
   class BindingStore {
   public:
     const std::vector<Binding>& items() const { return m_items; }
+
     std::vector<std::string> submaps(const Binding& draft) const;
     std::optional<std::string>
     conflict(std::string_view keys, std::string_view context, std::optional<std::size_t> editing = {}) const;
@@ -64,18 +67,26 @@ namespace pollen {
     bool save(Binding b, std::optional<std::size_t> editing = {});
     void remove(std::size_t index);
     void load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier);
+
     const std::vector<Binding>& unbound() const { return m_unbound; }
+
     std::map<std::size_t, std::size_t> overlaps(std::string_view modifier) const;
     void retargetScratchpad(std::string_view from, std::string_view to);
     const DefaultBinding* defaultFor(std::size_t index) const;
+
     bool hasDefault(std::size_t index) const { return defaultFor(index) != nullptr; }
+
     void setModifier(std::string modifier) {
       m_modKey = std::move(modifier);
       refresh();
     }
+
     bool isDefault(std::size_t index) const { return index >= m_localCount; }
+
     std::span<const Binding> local() const { return {m_items.data(), m_localCount}; }
+
     void reset();
+
     bool changed() const { return m_localCount != 0 || !m_unbound.empty(); }
 
   private:

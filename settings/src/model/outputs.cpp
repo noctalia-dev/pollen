@@ -1,5 +1,5 @@
-#include "model/model.h"
 #include "backends/umbriel/values.h"
+#include "model/model.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,6 +172,7 @@ namespace pollen {
   }
 
   bool Model::displayDirty() const { return m_draft != m_confirmed; }
+
   bool Model::beginDisplayPreview() {
     if (!displayDirty() || displayPreviewing()) {
       return false;
@@ -179,16 +180,19 @@ namespace pollen {
     m_previewing = true;
     return true;
   }
+
   void Model::keepDisplays() {
     if (m_previewing) {
       m_confirmed = m_draft;
     }
     m_previewing = false;
   }
+
   void Model::revertDisplays() {
     m_previewing = false;
     m_draft = m_confirmed;
   }
+
   void Model::discardDisplayDraft() { revertDisplays(); }
 
   std::vector<DisplayRect> Model::displayLayout() const {

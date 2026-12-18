@@ -1,8 +1,8 @@
-#include "ui/ui_parts.h"
 #include "core/application_identity.h"
 #include "core/input/keybind_matcher.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
+#include "ui/ui_parts.h"
 
 #include <cassert>
 #include <cmath>

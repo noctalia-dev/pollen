@@ -1,12 +1,12 @@
 #pragma once
 
+#include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
 #include "model/model.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/drag_drop_controller.h"
-#include "backends/umbriel/store.h"
 #include "wayland/toplevel_surface.h"
 
 #include <filesystem>
@@ -49,6 +49,7 @@ namespace pollen {
     );
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
+
     bool running() const { return m_surface.isRunning(); }
 
   private:
@@ -85,8 +86,7 @@ namespace pollen {
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
     void addSyncError(
-        float left, float top, std::string_view message, std::function<void()> retry,
-        std::function<void()> discard = {}
+        float left, float top, std::string_view message, std::function<void()> retry, std::function<void()> discard = {}
     );
     void synchronizeTheme();
     void synchronizeLanguage();
@@ -146,12 +146,14 @@ namespace pollen {
     std::unique_ptr<Node> scratchpadSelect(
         std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
     );
+
     struct ScratchpadPrompt {
       std::string message, confirm;
       StringList targets;
       std::function<void(std::string_view)> accept;
       std::size_t selected = 0;
     };
+
     void chooseScratchpad(ScratchpadPrompt prompt);
     void addScratchpadPicker(Box& dialog);
     void addProfile(Flex& content);
@@ -198,48 +200,62 @@ namespace pollen {
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
+
     struct FilePicker {
       const Setting* field = nullptr;
       std::filesystem::path directory;
       bool hidden = false;
       std::string error;
     };
+
     struct WidgetPicker {
       std::string target;
     };
+
     struct DisplayPreviewModal {};
+
     struct RuleModal {
       std::optional<RuleSection> picker;
     };
+
     struct BindingModal {
       enum class View { Shortcut, Text, PressActions, ReleaseActions };
       View view = View::Shortcut;
+
       bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
+
       bool editing() const { return view == View::Shortcut || view == View::Text; }
     };
+
     using Modal = std::variant<
-        std::monostate,
-        WidgetPicker,
-        FilePicker,
-        ScratchpadPrompt,
-        DisplayPreviewModal,
-        RuleModal,
-        BindingModal>;
+        std::monostate, WidgetPicker, FilePicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, BindingModal>;
     Modal m_modal;
+
     FilePicker* activeFiles() { return std::get_if<FilePicker>(&m_modal); }
+
     const FilePicker* activeFiles() const { return std::get_if<FilePicker>(&m_modal); }
+
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
+
     const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
+
     WidgetPicker* activeWidgetPicker() { return std::get_if<WidgetPicker>(&m_modal); }
+
     const WidgetPicker* activeWidgetPicker() const { return std::get_if<WidgetPicker>(&m_modal); }
+
     RuleModal* activeRuleModal() { return std::get_if<RuleModal>(&m_modal); }
+
     const RuleModal* activeRuleModal() const { return std::get_if<RuleModal>(&m_modal); }
+
     std::optional<RuleSection> activeRulePicker() const {
       const auto* modal = activeRuleModal();
       return modal ? modal->picker : std::nullopt;
     }
+
     BindingModal* activeBinding() { return std::get_if<BindingModal>(&m_modal); }
+
     const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
+
     struct RuleState {
       std::vector<const Setting*> fields;
       const Setting* replaceField = nullptr;
@@ -249,12 +265,14 @@ namespace pollen {
       std::string category;
       float scroll = 0;
     };
+
     struct DisplayState {
       Label* countdown = nullptr;
       int seconds = 0;
       std::chrono::steady_clock::time_point deadline;
       Timer timer;
     };
+
     struct BindingState {
       std::string group = "All";
       std::string filter;
@@ -263,6 +281,7 @@ namespace pollen {
       bool showAdvanced = false;
       std::string actionCategory;
     };
+
     struct WidgetState {
       std::string editor;
       std::string selection;
@@ -272,6 +291,7 @@ namespace pollen {
       bool confirmRemoveBar = false;
       bool addMonitor = false;
     };
+
     RuleState m_rules;
     DisplayState m_display;
     BindingState m_bindings;
@@ -293,10 +313,12 @@ namespace pollen {
     bool m_expandAllGroups = false;
     std::string m_listPicker, m_newListItem;
     std::string m_pickerFocus;
+
     bool editingBinding() const {
       const auto* modal = activeBinding();
       return modal && modal->editing();
     }
+
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;
     float m_contentWidth = 0, m_bodyWidth = 0, m_bodyHeight = 0;
     float m_restoreScroll = 0;
@@ -310,10 +332,12 @@ namespace pollen {
     Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
     Timer m_refreshTimer;
+
     struct Refresh {
       bool stale = false;
       std::optional<umbriel::Store::Snapshot> ready;
     };
+
     std::shared_ptr<Refresh> m_refresh;
     std::jthread m_refreshWorker;
     Timer m_toastTimer;

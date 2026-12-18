@@ -1,7 +1,7 @@
-#include "ui/ui_parts.h"
 #include "i18n/i18n.h"
 #include "render/text/font_weight_catalog.h"
 #include "render/text/system_font.h"
+#include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

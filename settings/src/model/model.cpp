@@ -79,6 +79,7 @@ namespace pollen {
     }
     return m_values.at(s.id);
   }
+
   const Value& Model::get(std::string_view id) const { return get(setting(id)); }
 
   bool Model::set(const Setting& s, Value value) {
@@ -241,6 +242,7 @@ namespace pollen {
     }
     return get(s) != s.initial;
   }
+
   bool Model::resetPage(std::string_view id, std::string_view scratchpad, bool umbrielEditable) {
     if (id == "scratchpads" || id == "shortcuts" || id == "rules") {
       return resetWithScratchpads(id, scratchpad);
@@ -300,6 +302,7 @@ namespace pollen {
     }
     return true;
   }
+
   std::size_t Model::changedCount(std::string_view id) const {
     std::size_t count = 0;
     for (const auto& s : settings()) {

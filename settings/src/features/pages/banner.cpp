@@ -1,11 +1,11 @@
-#include "ui/ui_parts.h"
 #include "core/files/resource_paths.h"
 #include "core/log.h"
+#include "features/pages/preview.h"
 #include "render/codecs/svg_rasterizer.h"
 #include "render/core/texture_manager.h"
 #include "ui/controls/image.h"
+#include "ui/ui_parts.h"
 #include "util/file_utils.h"
-#include "features/pages/preview.h"
 
 #include <algorithm>
 #include <format>

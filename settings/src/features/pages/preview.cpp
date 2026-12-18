@@ -1,13 +1,14 @@
 #include "features/pages/preview.h"
 
-#include "ui/ui_parts.h"
 #include "model/model.h"
+#include "ui/ui_parts.h"
 
 #include <algorithm>
 
 namespace pollen {
   namespace {
     using namespace parts;
+
     float number(const Model& m, std::string_view id) { return static_cast<float>(std::get<int>(m.get(id))); }
 
     void windows(Box& scene, const Model& model, std::string_view layout, float x, float y, float w, float h) {

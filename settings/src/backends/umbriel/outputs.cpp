@@ -159,6 +159,7 @@ namespace pollen::umbriel {
       }
       table["mode"] = text;
     }
+
     // Inherited display and workspace values share one lookup. Only local values go into the editable layers.
     Result
     decodeOutputs(const Model& model, const Json& document, Displays& displays, std::vector<Values>* workspaces) {

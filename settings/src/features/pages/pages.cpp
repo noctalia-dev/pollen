@@ -1,13 +1,13 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/input/key_symbols.h"
+#include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
+#include "ui/ui_parts.h"
 #include "util/string_utils.h"
-#include "features/pages/preview.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,6 +18,7 @@
 
 namespace pollen {
   using namespace parts;
+
   namespace {
     void actionOverlay(Box& card, const std::function<void()>& callback, bool selected = false, bool footer = false) {
       auto area = std::make_unique<InputArea>();
@@ -55,6 +56,7 @@ namespace pollen {
     }
 
   } // namespace
+
   void SettingsWindow::resetCurrentPage(std::string_view target) {
     const bool resetUmbriel = m_umbriel.writable() && page(m_location.page).umbrielFields() != UmbrielFields::None;
     if (!m_model.resetPage(m_location.page, target, m_umbriel.writable())) {
@@ -391,12 +393,11 @@ namespace pollen {
               .selectedIndex = collection.selected,
               .width = std::min(330.F, m_contentWidth - 300),
               .height = 38,
-              .onSelectionChanged =
-                  [this, &collection](std::size_t index, std::string_view) {
-                    collection.selected = index;
-                    m_listPicker.clear();
-                    requestBody(true);
-                  },
+              .onSelectionChanged = [this, &collection](std::size_t index, std::string_view) {
+                collection.selected = index;
+                m_listPicker.clear();
+                requestBody(true);
+              },
           })
       );
       addEntryActions(*line, collection, collection.selected);
@@ -539,11 +540,10 @@ namespace pollen {
               .selectedIndex = m_model.workspaceOutput(),
               .width = 280,
               .height = 38,
-              .onSelectionChanged =
-                  [this](std::size_t i, std::string_view) {
-                    m_model.selectWorkspaceOutput(i);
-                    requestBody(true);
-                  },
+              .onSelectionChanged = [this](std::size_t i, std::string_view) {
+                m_model.selectWorkspaceOutput(i);
+                requestBody(true);
+              },
           })
       );
       panel->addChild(std::move(scope));
@@ -617,6 +617,7 @@ namespace pollen {
     addSections(content, fieldsToShow);
     addRelated(content, p);
   }
+
   void SettingsWindow::addLayoutPicker(Flex& content) {
     const auto& def = setting("layout.mode");
     if (!m_model.registry.find(def.id)->supported) {
@@ -682,6 +683,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::cancelAppPicker() {
     const auto id = m_appPicker;
     m_appPicker.clear();
@@ -690,6 +692,7 @@ namespace pollen {
     m_chromeDirty = true;
     requestBody();
   }
+
   void SettingsWindow::appPicker(Flex& content) {
     const auto& s = setting(m_appPicker);
     addTitle(
@@ -763,6 +766,7 @@ namespace pollen {
     actions->addChild(std::move(confirm));
     content.addChild(std::move(actions));
   }
+
   void SettingsWindow::addRelated(Flex& content, const Page& p) {
     auto related = column(8);
     related->addChild(text(i18n::tr("settings.window.related"), 16, ColorRole::OnSurface, FontWeight::SemiBold));

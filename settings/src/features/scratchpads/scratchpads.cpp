@@ -1,7 +1,7 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "i18n/i18n.h"
 #include "ui/controls/select.h"
-#include "app/settings_window.h"
+#include "ui/ui_parts.h"
 
 #include <algorithm>
 

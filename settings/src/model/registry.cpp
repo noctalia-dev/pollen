@@ -1,8 +1,8 @@
 #include "model/registry.h"
 
+#include "backends/umbriel/values.h"
 #include "catalog/catalog.h"
 #include "i18n/i18n.h"
-#include "backends/umbriel/values.h"
 
 #include <algorithm>
 #include <stdexcept>

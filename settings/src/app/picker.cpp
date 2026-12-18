@@ -1,4 +1,4 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
@@ -6,9 +6,9 @@
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui/controls/virtual_grid_view.h"
+#include "ui/ui_parts.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <glib.h>
@@ -17,7 +17,9 @@
 namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
+
   bool SettingsWindow::pickerOpen() const { return !std::holds_alternative<std::monostate>(m_modal); }
+
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
     if (activeBinding() || activeRuleModal() || m_model.ruleDraft) {
@@ -35,6 +37,7 @@ namespace pollen {
     m_pickerDirty = true;
     m_surface.requestLayout();
   }
+
   void SettingsWindow::buildPicker(Renderer& renderer) {
     m_dropdown.closeSelectDropdown();
     if (m_model.ruleDraft && m_pickerResults && !m_pickerSearch) {
@@ -71,18 +74,8 @@ namespace pollen {
     const bool optionPicker = browsingActions() || activeRulePicker().has_value();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
     const bool editor = binding || rule;
-    const float dw = std::min(
-        w - 48,
-        binding                     ? 710.F
-            : rule                  ? 704.F
-            : (scratchpad || preview) ? 480.F
-                                    : 620.F
-    );
-    const float pickerHeight = binding ? 850.F
-        : rule                         ? 660.F
-        : preview                      ? 174.F
-        : scratchpad                   ? 250.F
-                                       : 540.F;
+    const float dw = std::min(w - 48, binding ? 710.F : rule ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
+    const float pickerHeight = binding ? 850.F : rule ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
     const float dh = editingBinding() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
@@ -284,8 +277,9 @@ namespace pollen {
       filter->addChild(
           ui::select({
               .options = optionLabels(groups),
-              .selectedIndex =
-                  static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory))),
+              .selectedIndex = static_cast<std::size_t>(
+                  std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory))
+              ),
               .controlHeight = 38,
               .width = 180,
               .height = 38,
@@ -302,13 +296,12 @@ namespace pollen {
         .scrollbarVisible = true,
         .width = w,
         .height = dialog.height() - 121,
-        .configure =
-            [this](ScrollView& view) {
-              view.setReserveScrollbarGutter(true);
-              view.content()->setAlign(FlexAlign::Stretch);
-              view.content()->setPadding(2);
-              view.content()->setGap(activeRulePicker() ? 0 : 16);
-            },
+        .configure = [this](ScrollView& view) {
+          view.setReserveScrollbarGutter(true);
+          view.content()->setAlign(FlexAlign::Stretch);
+          view.content()->setPadding(2);
+          view.content()->setGap(activeRulePicker() ? 0 : 16);
+        },
     });
     m_pickerResults = place(dialog, std::move(results), 16, 110);
     refreshOptionResults();
@@ -407,6 +400,7 @@ namespace pollen {
       fs::path path;
       bool folder;
     };
+
     struct FileTile final : Box {
       Glyph* glyph;
       Image* thumbnail;
@@ -454,13 +448,18 @@ namespace pollen {
           }
         });
       }
+
       ~FileGrid() override { setAdapter(nullptr); }
 
     private:
       std::size_t itemCount() const override { return m_items.size(); }
+
       std::unique_ptr<Node> createTile() override { return std::make_unique<FileTile>(); }
+
       void onActivate(std::size_t i) override { m_activate(m_items.at(i).path); }
+
       std::string itemTooltip(std::size_t i) const override { return m_items.at(i).path.filename().string(); }
+
       void bindTile(Node& node, std::size_t i, bool selected, bool hovered) override {
         auto& tile = static_cast<FileTile&>(node);
         const auto& item = m_items.at(i);
@@ -488,6 +487,7 @@ namespace pollen {
         tile.caption->setMinWidth(tile.width() - 10);
         tile.caption->setMaxWidth(tile.width() - 10);
       }
+
       Renderer& m_renderer;
       std::vector<Item> m_items;
       bool m_images;

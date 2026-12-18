@@ -1,4 +1,4 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
@@ -6,8 +6,8 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
+#include "ui/ui_parts.h"
 #include "util/string_utils.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <charconv>
@@ -16,6 +16,7 @@
 
 namespace pollen {
   using namespace parts;
+
   void SettingsWindow::addBindings(Flex& content) {
     auto introduction = card(13, 9);
     auto heading = row(10);
@@ -54,11 +55,10 @@ namespace pollen {
                 static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindings.group))),
             .width = 200,
             .height = 38,
-            .onSelectionChanged =
-                [this, groups](std::size_t i, std::string_view) {
-                  m_bindings.group = groups.at(i);
-                  requestBody(true);
-                },
+            .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
+              m_bindings.group = groups.at(i);
+              requestBody(true);
+            },
         })
     );
     introduction->addChild(std::move(filter));
@@ -443,7 +443,8 @@ namespace pollen {
       };
       field(*trigger, "binding-trigger", m_bindings.draft.trigger, "Mod+Return");
       field(
-          *optionRow(group, i18n::tr("settings.bindings.press")), "binding-press", m_bindings.draft.action, "window-close"
+          *optionRow(group, i18n::tr("settings.bindings.press")), "binding-press", m_bindings.draft.action,
+          "window-close"
       );
       field(
           *optionRow(group, i18n::tr("settings.bindings.release")), "binding-release", m_bindings.draft.release,
@@ -456,7 +457,8 @@ namespace pollen {
     record->setModifierPolicy(ModifierPolicy::Optional);
     record->setTabFocusKey("binding-trigger");
     record->setUnsetPlaceholder(
-        m_bindings.draft.trigger.empty() ? i18n::tr("settings.bindings.record") : shortcutLabel(m_bindings.draft.trigger)
+        m_bindings.draft.trigger.empty() ? i18n::tr("settings.bindings.record")
+                                         : shortcutLabel(m_bindings.draft.trigger)
     );
     record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
     record->setSize(width, 42);

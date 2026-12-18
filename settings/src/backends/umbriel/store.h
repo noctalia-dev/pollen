@@ -17,6 +17,7 @@ namespace pollen::umbriel {
       Json layers;
       std::optional<std::vector<Monitor>> monitors;
     };
+
     using ReadResult = std::expected<Snapshot, std::string>;
     static ReadResult read();
     [[nodiscard]] std::expected<bool, std::string> refresh(Model& model, Snapshot snapshot);
@@ -27,7 +28,9 @@ namespace pollen::umbriel {
     [[nodiscard]] Result keepDisplays(Model& model);
     [[nodiscard]] Result endDisplayPreview();
     StringList ruleTargets(std::string_view page) const;
+
     bool writable() const { return !m_path.empty(); }
+
     bool hasRuntimeOverrides() const { return m_runtime; }
 
   private:

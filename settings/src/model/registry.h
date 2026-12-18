@@ -53,12 +53,14 @@ namespace pollen {
 
   private:
     [[nodiscard]] static SaveResult validateScratchpads(const BindingStore& bindings, const Collections& collections);
+
     struct Entry {
       const Setting& field;
       State state;
 
       void restore(const std::optional<ConfigValue>& value);
     };
+
     std::map<std::string, Entry, std::less<>> m_entries;
   };
 } // namespace pollen

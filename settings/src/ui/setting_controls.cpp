@@ -1,4 +1,4 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "render/text/system_font.h"
@@ -7,7 +7,7 @@
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
-#include "app/settings_window.h"
+#include "ui/ui_parts.h"
 
 #include <algorithm>
 #include <array>
@@ -570,12 +570,11 @@ namespace pollen {
               .enabled = active,
               .width = 82,
               .height = 38,
-              .onSelectionChanged =
-                  [this, &s](std::size_t i, std::string_view) {
-                    const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
-                    m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
-                    requestBody(true);
-                  },
+              .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
+                const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
+                m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
+                requestBody(true);
+              },
           })
       );
       return controls;
@@ -591,20 +590,17 @@ namespace pollen {
                 .enabled = active,
                 .width = 132,
                 .height = 38,
-                .onSelectionChanged =
-                    [this, &s](std::size_t i, std::string_view) {
-                      m_model.set(
-                          s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{}
-                      );
-                      if (m_model.ruleDraft) {
-                        m_pickerFocus = s.id;
-                        m_pickerDirty = true;
-                        m_surface.requestLayout();
-                        return;
-                      }
-                      commitSetting(s);
-                      requestBody(true);
-                    },
+                .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
+                  m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
+                  if (m_model.ruleDraft) {
+                    m_pickerFocus = s.id;
+                    m_pickerDirty = true;
+                    m_surface.requestLayout();
+                    return;
+                  }
+                  commitSetting(s);
+                  requestBody(true);
+                },
             })
         );
       }
@@ -679,24 +675,23 @@ namespace pollen {
       controls->addChild(
           ui::select({
               .options = std::move(labels),
-              .selectedIndex = custom ? tokens.size() - 1
+              .selectedIndex = custom  ? tokens.size() - 1
                   : it == tokens.end() ? 0
                                        : static_cast<std::size_t>(std::distance(tokens.begin(), it)),
               .optionIndicators = std::move(indicators),
               .enabled = active,
               .width = width,
               .height = 38,
-              .onSelectionChanged =
-                  [this, &s, tokens](std::size_t i, std::string_view) {
-                    const auto& token = tokens.at(i);
-                    m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
-                    if (m_model.editingRule(s)) {
-                      refreshRule(s.id);
-                      return;
-                    }
-                    commitSetting(s);
-                    requestBody(true);
-                  },
+              .onSelectionChanged = [this, &s, tokens](std::size_t i, std::string_view) {
+                const auto& token = tokens.at(i);
+                m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
+                if (m_model.editingRule(s)) {
+                  refreshRule(s.id);
+                  return;
+                }
+                commitSetting(s);
+                requestBody(true);
+              },
           })
       );
       if (custom) {
@@ -859,6 +854,7 @@ namespace pollen {
       m_surface.requestLayout();
     }
   }
+
   void SettingsWindow::changeFont() {
     const auto family = selected(m_model, "shell.font_family");
     if (family.empty()) {

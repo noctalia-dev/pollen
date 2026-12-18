@@ -37,6 +37,7 @@ namespace pollen {
     };
     return all;
   }
+
   const MockApplication& application(std::string_view id) {
     auto it = std::ranges::find(applications(), id, &MockApplication::id);
     if (it == applications().end()) {
@@ -46,8 +47,11 @@ namespace pollen {
   }
 
   std::string Domain::title() const { return i18n::tr("settings.navigation.categories." + id + ".title"); }
+
   std::string Domain::summary() const { return i18n::tr("settings.navigation.categories." + id + ".summary"); }
+
   std::string Page::title() const { return i18n::tr("settings.navigation.sections." + id + ".title"); }
+
   std::string Page::summary() const { return i18n::tr("settings.navigation.sections." + id + ".summary"); }
 
   const std::vector<Domain>& domains() {
@@ -120,6 +124,7 @@ namespace pollen {
     }
     return *it;
   }
+
   const Domain& domain(std::string_view id) {
     auto it = std::ranges::find(domains(), id, &Domain::id);
     if (it == domains().end()) {
@@ -127,6 +132,7 @@ namespace pollen {
     }
     return *it;
   }
+
   const Setting& setting(std::string_view id) {
     const auto& catalog = id.starts_with("widget.") ? widgetSettings() : settings();
     auto it = std::ranges::find(catalog, id, &Setting::id);
@@ -155,10 +161,12 @@ namespace pollen {
     if (terms.empty()) {
       return {};
     }
+
     struct Scored {
       int score;
       SearchHit hit;
     };
+
     std::vector<Scored> hits;
     auto score = [&](std::string_view title, std::string_view description) {
       const auto name = StringUtils::normalizeForSearch(title);

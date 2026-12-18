@@ -1,6 +1,6 @@
-#include "ui/ui_parts.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "render/animation/animation_manager.h"
+#include "ui/ui_parts.h"
 
 #include <cmath>
 #include <format>

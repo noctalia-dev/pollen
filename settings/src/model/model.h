@@ -15,9 +15,12 @@ namespace pollen {
   struct Record {
     Values fields;
     std::optional<std::size_t> source;
+
     void resetField(const std::string& id) { fields.erase(id); }
+
     bool operator==(const Record&) const = default;
   };
+
   struct RulePattern {
     enum class Mode { Is, Contains, StartsWith, EndsWith, Regex };
     Mode mode = Mode::Is;
@@ -40,14 +43,18 @@ namespace pollen {
     std::size_t selected = 0;
 
     std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
+
     std::vector<Record> inherited;
     bool overridden = false;
+
     bool changed() const { return overridden || entries != inherited; }
+
     void reset() {
       entries = inherited;
       selected = 0;
       overridden = false;
     }
+
     bool canMove(std::size_t index, int offset) const;
     std::string label(std::size_t index) const;
     StringList names(bool useInherited = false) const;
@@ -55,6 +62,7 @@ namespace pollen {
     bool remove();
     bool move(int offset);
   };
+
   const Collections& defaultCollections();
 
   struct DesktopWidget {
@@ -64,6 +72,7 @@ namespace pollen {
     std::map<std::string, Value, std::less<>> settings;
     bool operator==(const DesktopWidget&) const = default;
   };
+
   struct DisplayPosition {
     int x = 0, y = 0;
     bool operator==(const DisplayPosition&) const = default;
@@ -88,7 +97,9 @@ namespace pollen {
     std::size_t index;
     DisplayPosition position;
     int width, height;
+
     int right() const { return position.x + width; }
+
     int bottom() const { return position.y + height; }
   };
 
@@ -120,7 +131,9 @@ namespace pollen {
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
+
     std::size_t selectedBar() const { return m_bar; }
+
     void selectBar(std::size_t index);
     bool addBar(std::string name);
     bool renameBar(std::string name);
@@ -137,28 +150,43 @@ namespace pollen {
     bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
     std::string widgetType(std::string_view name) const;
     std::string addWidget(std::string type);
+
     void selectWidget(std::string name) { m_selectedWidget = std::move(name); }
+
     const std::string& selectedWidget() const { return m_selectedWidget; }
+
     void resetWidget();
     void setMonitors(std::vector<Monitor> monitors);
+
     const std::vector<Monitor>& monitors() const { return m_monitors; }
+
     StringList outputNames() const;
+
     const Displays& displays() const { return m_confirmed; }
+
     const Displays& displayDraft() const { return m_draft; }
+
     const std::vector<Values>& workspaceOverrides() const { return m_workspaceOutputs; }
+
     void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays inherited = {});
     bool setOutput(const Setting& field, Value value);
     const Value& outputValue(const Setting& field) const;
     void selectDisplay(std::size_t index);
+
     void selectWorkspaceOutput(std::size_t i) {
       if (i < m_monitors.size()) {
         m_workspaceOutput = i;
       }
     }
+
     std::size_t workspaceOutput() const { return m_workspaceOutput; }
+
     std::size_t selectedDisplay() const { return m_display; }
+
     bool displayDirty() const;
+
     bool displayPreviewing() const { return m_previewing; }
+
     bool beginDisplayPreview();
     void keepDisplays();
     void revertDisplays();
@@ -169,14 +197,18 @@ namespace pollen {
 
     std::vector<DesktopWidget> desktopWidgets;
     void addDesktopWidget(std::string type);
+
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
+
     BindingStore bindings;
     StringList animationCurves;
     SettingsRegistry registry;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);
+
     bool editingRule(const Setting& field) const { return ruleDraft && ruleDraft->page == field.page; }
+
     bool applyRule();
 
   private:

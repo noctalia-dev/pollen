@@ -1,3 +1,4 @@
+#include "app/settings_window.h"
 #include "catalog/palettes.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
@@ -7,6 +8,7 @@
 #include "core/timer_manager.h"
 #include "core/ui_strings.h"
 #include "i18n/i18n.h"
+#include "platform/clipboard.h"
 #include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
@@ -16,8 +18,6 @@
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
-#include "platform/clipboard.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <cerrno>

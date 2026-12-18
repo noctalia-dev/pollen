@@ -364,6 +364,7 @@ namespace pollen {
     };
     return all;
   }
+
   const std::vector<Setting>& desktopWidgetSettings() {
     static const std::vector<Setting> all{
 #include "generated/desktop_widget_settings.inc"

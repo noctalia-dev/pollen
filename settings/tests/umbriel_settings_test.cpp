@@ -1,6 +1,6 @@
+#include "backends/umbriel/document.h"
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
-#include "backends/umbriel/document.h"
 
 #include <algorithm>
 #include <cassert>
@@ -30,7 +30,9 @@ namespace {
       assert(bind(m_fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
       assert(listen(m_fd, 4) == 0);
     }
+
     ~Peer() { close(m_fd); }
+
     Peer(const Peer&) = delete;
     Peer& operator=(const Peer&) = delete;
 

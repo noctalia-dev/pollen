@@ -1,7 +1,7 @@
 #pragma once
 
-#include "model/registry.h"
 #include "features/bindings/bindings.h"
+#include "model/registry.h"
 
 #include <map>
 #include <optional>
@@ -54,29 +54,38 @@ namespace pollen {
     std::vector<std::string> choices;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
+
     bool usesUmbriel() const { return owner == Owner::Compositor || id == "accessibility.reduce_motion"; }
+
     bool globalOverride() const {
       return owner == Owner::Compositor && !id.contains("[]") && !id.starts_with("output.");
     }
+
     bool ruleCondition() const { return id.contains("[].match."); }
+
     bool workspaceReference() const {
       return id == "window_rule[].default_workspace" || id == "window_rule[].match.workspace";
     }
+
     bool rulePattern() const { return ruleCondition() && control == Control::Text && !workspaceReference(); }
+
     bool commonRuleSetting() const {
       return id == "window_rule[].default_workspace"
           || id == "window_rule[].default_floating"
           || id == "layer_rule[].blur"
           || id == "layer_rule[].block_capture";
     }
+
     bool animationCurve() const {
       return id.starts_with("animation.") && (id.ends_with(".curve") || id.ends_with(".workspace_curve"));
     }
+
     bool outputSelector() const {
       return owner == Owner::Compositor
           && control == Control::Choice
           && (id.ends_with(".output") || id.ends_with("_output"));
     }
+
     PathKind pathKind() const;
     std::string title() const;
     std::string description() const;
@@ -91,6 +100,7 @@ namespace pollen {
   struct MockApplication {
     std::string id, name, icon, descriptionKey;
   };
+
   const std::vector<MockApplication>& applications();
   const MockApplication& application(std::string_view id);
 
@@ -111,6 +121,7 @@ namespace pollen {
     std::string settingId;
     std::string bindingQuery;
   };
+
   std::vector<SearchHit>
   search(std::string_view query, const std::vector<Binding>& bindings = {}, bool umbrielEditable = true);
 

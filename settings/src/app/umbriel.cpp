@@ -1,8 +1,8 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
-#include "app/settings_window.h"
+#include "ui/ui_parts.h"
 
 namespace pollen {
   using namespace parts;

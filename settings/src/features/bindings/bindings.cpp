@@ -24,6 +24,7 @@ namespace pollen {
       }
       return value;
     }
+
     bool validSubmapName(std::string_view name) {
       return !StringUtils::trimView(name).empty() && name != "reset" && name != "disable" && !name.contains(']');
     }
@@ -95,10 +96,12 @@ namespace pollen {
   std::string ActionInfo::title() const { return i18n::tr("settings.bindings.actions." + name); }
 
   const std::vector<ActionInfo>& actions() { return kActions; }
+
   const ActionInfo* findAction(std::string_view name) {
     const auto it = std::ranges::find(kActions, name, &ActionInfo::name);
     return it == kActions.end() ? nullptr : &*it;
   }
+
   std::vector<const ActionInfo*> matchingActions(std::string_view query, std::string_view group) {
     const auto normalized = StringUtils::normalizeForSearch(query);
     const auto terms = StringUtils::splitWhitespace(normalized);
@@ -131,9 +134,11 @@ namespace pollen {
     }
     return matches;
   }
+
   std::string actionName(std::string_view action) {
     return std::string(action.substr(0, action.find_first_of(" \t\n\r")));
   }
+
   bool Binding::usesAdvancedOptions() const {
     return allowLocked
         || allowInhibited
@@ -143,6 +148,7 @@ namespace pollen {
         || actionName(action) == "submap"
         || actionName(release) == "submap";
   }
+
   std::optional<std::string> scratchpadTarget(std::string_view command) {
     const auto* action = findAction(actionName(command));
     if (!action || action->arguments != kScratchpadArg) {
@@ -214,7 +220,9 @@ namespace pollen {
   }
 
   std::string shortcutLabel(std::string_view trigger) { return StringUtils::replaceAll(trigger, "+", " + "); }
+
   std::string bindingLabel(const Binding& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
+
   std::string bindingGroup(const Binding& b) {
     if (b.action.starts_with("spawn noctalia msg volume-")
         || b.action.starts_with("spawn noctalia msg media ")
@@ -224,6 +232,7 @@ namespace pollen {
     const auto* info = findAction(actionName(b.action.empty() ? b.release : b.action));
     return info ? info->group : "System";
   }
+
   namespace {
     // Umbriel keeps Mod separate in its config and ORs the physical modifiers at dispatch.
     // The trigger tests in model_test cover both identities.
@@ -320,6 +329,7 @@ namespace pollen {
     );
     return std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); });
   }
+
   std::vector<std::string> BindingStore::submaps(const Binding& draft) const {
     std::vector<std::string> names;
     const auto add = [&](std::string_view name) {
@@ -343,6 +353,7 @@ namespace pollen {
     std::ranges::sort(names);
     return names;
   }
+
   std::optional<std::string>
   BindingStore::conflict(std::string_view keys, std::string_view context, std::optional<std::size_t> editing) const {
     if (editing
@@ -367,6 +378,7 @@ namespace pollen {
     }
     return {};
   }
+
   std::optional<std::string> BindingStore::validate(const Binding& b, std::optional<std::size_t> editing) const {
     const auto trigger = canonicalTrigger(b.trigger, m_modKey);
     if (!trigger) {
@@ -405,6 +417,7 @@ namespace pollen {
     }
     return {};
   }
+
   bool BindingStore::save(Binding b, std::optional<std::size_t> editing) {
     if (validate(b, editing)) {
       return false;

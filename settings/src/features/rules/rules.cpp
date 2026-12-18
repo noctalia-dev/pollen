@@ -1,16 +1,17 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
+#include "backends/umbriel/values.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
-#include "backends/umbriel/values.h"
+#include "ui/ui_parts.h"
 #include "util/string_utils.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 
 namespace pollen {
   using namespace parts;
+
   namespace {
     void sortRuleFields(std::vector<const Setting*>& fields) {
       std::ranges::stable_sort(fields, {}, [](const Setting* field) {

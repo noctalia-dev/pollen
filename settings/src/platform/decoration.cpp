@@ -14,11 +14,13 @@ namespace pollen {
       m_name = name;
     }
   }
+
   void DecorationManager::onGlobalRemove(std::uint32_t name) {
     if (name == m_name) {
       releaseGlobals();
     }
   }
+
   void DecorationManager::releaseGlobals() {
     if (m_manager) {
       zxdg_decoration_manager_v1_destroy(m_manager);

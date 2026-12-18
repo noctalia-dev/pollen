@@ -1,9 +1,9 @@
-#include "ui/ui_parts.h"
+#include "app/settings_window.h"
 #include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
+#include "ui/ui_parts.h"
 #include "wayland/wayland_connection.h"
-#include "app/settings_window.h"
 
 #include <algorithm>
 #include <chrono>
@@ -12,6 +12,7 @@
 namespace pollen {
   using namespace parts;
   using parts::text;
+
   void SettingsWindow::addDisplayActions(Flex& content) {
     auto panel = row(10);
     panel->setSize(m_contentWidth, 60);
@@ -117,6 +118,7 @@ namespace pollen {
     map->addChild(std::move(details));
     content.addChild(std::move(map));
   }
+
   void SettingsWindow::previewDisplays() {
     using Error = umbriel::Store::PreviewError;
     if (m_umbrielFailure || pickerOpen()) {
@@ -166,6 +168,7 @@ namespace pollen {
     });
     requestBody(true);
   }
+
   void SettingsWindow::keepDisplays() {
     if (std::chrono::steady_clock::now() >= m_display.deadline) {
       revertDisplays(true);
@@ -181,6 +184,7 @@ namespace pollen {
         result ? "settings.displays.kept" : "settings.window.save-failed", result ? Notice::Success : Notice::Error
     );
   }
+
   void SettingsWindow::finishDisplayPreview(std::string_view messageKey, Notice kind) {
     m_display.timer.stop();
     closePicker();
@@ -192,6 +196,7 @@ namespace pollen {
     }
     requestBody(true);
   }
+
   void SettingsWindow::revertDisplays(bool timeout) {
     m_model.revertDisplays();
     finishDisplayPreview(
