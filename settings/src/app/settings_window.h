@@ -240,16 +240,44 @@ namespace pollen {
     }
     BindingModal* activeBinding() { return std::get_if<BindingModal>(&m_modal); }
     const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
-    std::vector<const Setting*> m_ruleFields;
-    const Setting* m_replaceRuleField = nullptr;
-    std::map<std::string, std::vector<RulePattern>> m_rulePatterns;
-    StringList m_ruleTargets;
-    bool m_manualRuleTarget = false;
-    std::string m_ruleCategory;
-    float m_ruleScroll = 0;
+    struct RuleState {
+      std::vector<const Setting*> fields;
+      const Setting* replaceField = nullptr;
+      std::map<std::string, std::vector<RulePattern>> patterns;
+      StringList targets;
+      bool manualTarget = false;
+      std::string category;
+      float scroll = 0;
+    };
+    struct DisplayState {
+      Label* countdown = nullptr;
+      int seconds = 0;
+      std::chrono::steady_clock::time_point deadline;
+      Timer timer;
+    };
+    struct BindingState {
+      std::string group = "All";
+      std::string filter;
+      std::optional<std::size_t> index;
+      Binding draft;
+      bool showAdvanced = false;
+      std::string actionCategory;
+    };
+    struct WidgetState {
+      std::string editor;
+      std::string selection;
+      std::string surfaceNameDraft;
+      bool addBar = false;
+      bool renameBar = false;
+      bool confirmRemoveBar = false;
+      bool addMonitor = false;
+    };
+    RuleState m_rules;
+    DisplayState m_display;
+    BindingState m_bindings;
+    WidgetState m_widgets;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
-    Label* m_countdown = nullptr;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
     std::size_t m_searchBatches = 1;
@@ -263,20 +291,12 @@ namespace pollen {
     std::string m_appPicker, m_appCandidate;
     std::map<std::string, std::set<std::string>> m_expandedGroups;
     bool m_expandAllGroups = false;
-    std::string m_widgetEditor, m_widgetSelection;
     std::string m_listPicker, m_newListItem;
-    std::string m_surfaceNameDraft;
-    std::string m_bindingGroup = "All", m_bindingFilter;
-    std::optional<std::size_t> m_bindingIndex;
-    Binding m_bindingDraft;
-    bool m_showBindingAdvanced = false;
-    std::string m_actionCategory, m_pickerFocus;
+    std::string m_pickerFocus;
     bool editingBinding() const {
       const auto* modal = activeBinding();
       return modal && modal->editing();
     }
-    bool m_addBar = false, m_renameBar = false, m_confirmRemoveBar = false;
-    bool m_addMonitor = false;
     std::vector<std::pair<Box*, std::string>> m_layoutPreviews;
     float m_contentWidth = 0, m_bodyWidth = 0, m_bodyHeight = 0;
     float m_restoreScroll = 0;
@@ -289,9 +309,6 @@ namespace pollen {
     Node* m_profileAvatar = nullptr;
     Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
-    int m_seconds = 0;
-    std::chrono::steady_clock::time_point m_displayDeadline;
-    Timer m_displayTimer;
     Timer m_refreshTimer;
     struct Refresh {
       bool stale = false;

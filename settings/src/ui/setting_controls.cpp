@@ -183,7 +183,7 @@ namespace pollen {
       m_expandedGroups.clear();
       m_expandAllGroups = expandAll;
     }
-    const auto key = m_widgetEditor.empty() ? m_location.page : "widget." + m_widgetEditor;
+    const auto key = m_widgets.editor.empty() ? m_location.page : "widget." + m_widgets.editor;
     auto [it, fresh] = m_expandedGroups.try_emplace(key);
     auto& expanded = it->second;
     for (auto& group : groups) {

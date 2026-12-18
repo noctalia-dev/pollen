@@ -25,12 +25,12 @@ namespace pollen {
     }
     m_modal = std::monostate{};
     m_model.ruleDraft.reset();
-    if (!m_ruleFields.empty()) {
+    if (!m_rules.fields.empty()) {
       m_listPicker.clear();
-      m_ruleFields.clear();
-      m_rulePatterns.clear();
-      m_ruleTargets.clear();
-      m_manualRuleTarget = false;
+      m_rules.fields.clear();
+      m_rules.patterns.clear();
+      m_rules.targets.clear();
+      m_rules.manualTarget = false;
     }
     m_pickerDirty = true;
     m_surface.requestLayout();
@@ -38,7 +38,7 @@ namespace pollen {
   void SettingsWindow::buildPicker(Renderer& renderer) {
     m_dropdown.closeSelectDropdown();
     if (m_model.ruleDraft && m_pickerResults && !m_pickerSearch) {
-      m_ruleScroll = m_pickerResults->scrollOffset();
+      m_rules.scroll = m_pickerResults->scrollOffset();
     }
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
@@ -47,7 +47,7 @@ namespace pollen {
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
-    m_countdown = nullptr;
+    m_display.countdown = nullptr;
     m_pickerDirty = false;
     m_pickerResultsDirty = false;
     if (!pickerOpen()) {
@@ -115,7 +115,7 @@ namespace pollen {
           : i18n::tr("settings.bindings.choose");
     } else if (binding) {
       header->addChild(icon("keyboard", 23));
-      title = i18n::tr(m_bindingIndex ? "settings.bindings.edit" : "settings.bindings.add");
+      title = i18n::tr(m_bindings.index ? "settings.bindings.edit" : "settings.bindings.add");
     } else if (rule) {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
@@ -194,7 +194,7 @@ namespace pollen {
     content.setPadding(8, 10, m_model.ruleDraft ? 14 : 8, 2);
     content.setGap(m_model.ruleDraft ? 18 : 14);
     if (m_model.ruleDraft) {
-      body->requestScrollToOffset(m_ruleScroll);
+      body->requestScrollToOffset(m_rules.scroll);
       addRuleSection(*body, RuleSection::Conditions);
       addRuleSection(*body, RuleSection::Changes);
     } else {
@@ -233,7 +233,7 @@ namespace pollen {
         .onSubmit =
             [this](const auto&) {
               if (const auto rulePicker = activeRulePicker()) {
-                const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_ruleCategory);
+                const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_rules.category);
                 if (!options.empty()) {
                   const auto exact = std::ranges::find(
                       options, StringUtils::normalizeForSearch(m_pickerQuery),
@@ -243,7 +243,7 @@ namespace pollen {
                 }
                 return;
               }
-              auto matches = matchingActions(m_pickerQuery, m_actionCategory);
+              auto matches = matchingActions(m_pickerQuery, m_bindings.actionCategory);
               if (!matches.empty()) {
                 returnToBinding(matches.front());
               }
@@ -263,12 +263,12 @@ namespace pollen {
         filter->addChild(
             ui::select({
                 .options = std::move(names),
-                .selectedIndex = static_cast<std::size_t>(std::ranges::find(groups, m_ruleCategory) - groups.begin()),
+                .selectedIndex = static_cast<std::size_t>(std::ranges::find(groups, m_rules.category) - groups.begin()),
                 .controlHeight = 38,
                 .width = 210,
                 .height = 38,
                 .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
-                  m_ruleCategory = groups.at(i);
+                  m_rules.category = groups.at(i);
                   refresh();
                 },
             })
@@ -285,12 +285,12 @@ namespace pollen {
           ui::select({
               .options = optionLabels(groups),
               .selectedIndex =
-                  static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_actionCategory))),
+                  static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory))),
               .controlHeight = 38,
               .width = 180,
               .height = 38,
               .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
-                m_actionCategory = groups.at(i);
+                m_bindings.actionCategory = groups.at(i);
                 refresh();
               },
           })
@@ -357,7 +357,7 @@ namespace pollen {
       return item;
     };
     if (const auto rulePicker = activeRulePicker()) {
-      const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_ruleCategory);
+      const auto options = ruleOptions(*rulePicker, m_pickerQuery, m_rules.category);
       const bool grouped = !options.empty() && options.front()->group != options.back()->group;
       std::string_view category;
       for (const auto* field : options) {
@@ -375,10 +375,10 @@ namespace pollen {
     } else {
       Flex* group = nullptr;
       std::string_view category;
-      for (const auto* action : matchingActions(m_pickerQuery, m_actionCategory)) {
+      for (const auto* action : matchingActions(m_pickerQuery, m_bindings.actionCategory)) {
         if (!group || category != action->group) {
           category = action->group;
-          group = &optionGroup(list, m_actionCategory == "All" ? optionLabel(category) : "");
+          group = &optionGroup(list, m_bindings.actionCategory == "All" ? optionLabel(category) : "");
         }
         group->addChild(option(action->title(), {}, [this, action] { returnToBinding(action); }, action->name));
       }

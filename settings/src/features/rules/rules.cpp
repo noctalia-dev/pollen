@@ -161,20 +161,20 @@ namespace pollen {
     const auto& page = m_location.page;
     m_modal = RuleModal{};
     m_model.editRule(page, index);
-    m_ruleTargets = m_umbriel.ruleTargets(page);
-    std::ranges::sort(m_ruleTargets, {}, StringUtils::normalizeForSearch);
-    m_manualRuleTarget = false;
+    m_rules.targets = m_umbriel.ruleTargets(page);
+    std::ranges::sort(m_rules.targets, {}, StringUtils::normalizeForSearch);
+    m_rules.manualTarget = false;
     const auto& rule = m_model.ruleDraft->entry;
-    m_ruleFields.clear();
-    m_rulePatterns.clear();
-    m_replaceRuleField = nullptr;
-    m_ruleCategory.clear();
+    m_rules.fields.clear();
+    m_rules.patterns.clear();
+    m_rules.replaceField = nullptr;
+    m_rules.category.clear();
     for (const auto& item : settings()) {
       if (item.page != page) {
         continue;
       }
       if (item.commonRuleSetting()) {
-        m_ruleFields.push_back(&item);
+        m_rules.fields.push_back(&item);
         continue;
       }
       if (!rule.fields.contains(item.id)) {
@@ -184,9 +184,9 @@ namespace pollen {
       if (item.ruleCondition() && std::holds_alternative<StringList>(value) && std::get<StringList>(value).empty()) {
         continue;
       }
-      m_ruleFields.push_back(&item);
+      m_rules.fields.push_back(&item);
       if (item.rulePattern()) {
-        auto& patterns = m_rulePatterns[item.id];
+        auto& patterns = m_rules.patterns[item.id];
         if (const auto* values = std::get_if<StringList>(&value)) {
           for (const auto& pattern : *values) {
             patterns.push_back(RulePattern::parse(pattern));
@@ -196,8 +196,8 @@ namespace pollen {
         }
       }
     }
-    sortRuleFields(m_ruleFields);
-    m_ruleScroll = 0;
+    sortRuleFields(m_rules.fields);
+    m_rules.scroll = 0;
     if (!index && (!field || !field->ruleCondition())) {
       returnToRule(&setting(m_model.collections.at(page).labelKey));
     }
@@ -212,11 +212,11 @@ namespace pollen {
 
   void SettingsWindow::saveRule() {
     m_dispatcher.setFocus(nullptr);
-    for (const auto* field : m_ruleFields) {
+    for (const auto* field : m_rules.fields) {
       if (field->commonRuleSetting()) {
         continue;
       }
-      if (auto it = m_rulePatterns.find(field->id); it != m_rulePatterns.end()) {
+      if (auto it = m_rules.patterns.find(field->id); it != m_rules.patterns.end()) {
         StringList values;
         for (const auto& pattern : it->second) {
           if (!pattern.valid()) {
@@ -263,7 +263,7 @@ namespace pollen {
       if (!m_model.editingRule(field)
           || field.ruleCondition() != (section == RuleSection::Conditions)
           || (!category.empty() && field.group != category)
-          || std::ranges::contains(m_ruleFields, &field)) {
+          || std::ranges::contains(m_rules.fields, &field)) {
         continue;
       }
       if (terms.empty()) {
@@ -303,9 +303,9 @@ namespace pollen {
 
   void SettingsWindow::openRulePicker(RuleSection section, const Setting* replace) {
     m_modal = RuleModal{.picker = section};
-    m_replaceRuleField = replace;
+    m_rules.replaceField = replace;
     m_pickerQuery.clear();
-    m_ruleCategory.clear();
+    m_rules.category.clear();
     refreshRule(
         replace                                  ? "choose-" + replace->id
             : section == RuleSection::Conditions ? "add-condition"
@@ -315,8 +315,8 @@ namespace pollen {
 
   void SettingsWindow::returnToRule(const Setting* field) {
     m_modal = RuleModal{};
-    m_ruleCategory.clear();
-    const auto* replace = std::exchange(m_replaceRuleField, nullptr);
+    m_rules.category.clear();
+    const auto* replace = std::exchange(m_rules.replaceField, nullptr);
     if (!field) {
       refreshRule(m_pickerFocus);
       return;
@@ -324,25 +324,25 @@ namespace pollen {
     // A new rule starts with an empty target. Reuse that row for a title-only or layer-only match.
     if (!replace && field->ruleCondition() && !m_model.ruleDraft->index) {
       const auto& key = m_model.collections.at(field->page).labelKey;
-      const auto target = m_rulePatterns.find(key);
-      if (target != m_rulePatterns.end() && target->second.size() == 1 && target->second.front().text.empty()) {
+      const auto target = m_rules.patterns.find(key);
+      if (target != m_rules.patterns.end() && target->second.size() == 1 && target->second.front().text.empty()) {
         replace = &setting(key);
       }
     }
     if (replace) {
       m_listPicker.clear();
       m_model.ruleDraft->entry.resetField(replace->id);
-      m_rulePatterns.erase(replace->id);
-      std::ranges::replace(m_ruleFields, replace, field);
+      m_rules.patterns.erase(replace->id);
+      std::ranges::replace(m_rules.fields, replace, field);
     } else {
-      m_ruleFields.push_back(field);
+      m_rules.fields.push_back(field);
     }
-    sortRuleFields(m_ruleFields);
+    sortRuleFields(m_rules.fields);
     if (field->rulePattern()) {
       if (field->id == m_model.collections.at(field->page).labelKey) {
-        m_manualRuleTarget = false;
+        m_rules.manualTarget = false;
       }
-      m_rulePatterns[field->id].emplace_back();
+      m_rules.patterns[field->id].emplace_back();
     } else if (field->control == Control::Choice && !field->outputSelector()) {
       const auto& first = field->choices.front();
       m_model.set(*field, field->choices.at(first == "Inherit" || first == "Any" ? 1 : 0));
@@ -361,14 +361,14 @@ namespace pollen {
     auto& entry = m_model.ruleDraft->entry;
     entry.resetField(field.id);
     if (!entry.fields.contains(field.id)) {
-      std::erase(m_ruleFields, &field);
-      m_rulePatterns.erase(field.id);
+      std::erase(m_rules.fields, &field);
+      m_rules.patterns.erase(field.id);
     }
     refreshRule(field.ruleCondition() ? "add-condition" : "add-action");
   }
 
   void SettingsWindow::addPatternRows(Flex& rows, const Setting& field) {
-    const auto& patterns = m_rulePatterns.at(field.id);
+    const auto& patterns = m_rules.patterns.at(field.id);
     const auto* placeholder = field.id.ends_with("app_id") ? "settings.rules.example-app"
         : field.id.ends_with("namespace")                  ? "settings.rules.example-layer"
         : field.id.ends_with("title")                      ? "settings.rules.example-title"
@@ -387,7 +387,7 @@ namespace pollen {
               .width = 146,
               .height = 38,
               .onSelectionChanged = [this, &field, i](std::size_t index, std::string_view) {
-                m_rulePatterns.at(field.id).at(i).mode = static_cast<RulePattern::Mode>(index);
+                m_rules.patterns.at(field.id).at(i).mode = static_cast<RulePattern::Mode>(index);
               },
           })
       );
@@ -397,7 +397,7 @@ namespace pollen {
           .fontSize = 14,
           .controlHeight = 38,
           .flexGrow = 1,
-          .onChange = [this, &field, i](const auto& value) { m_rulePatterns.at(field.id).at(i).text = value; },
+          .onChange = [this, &field, i](const auto& value) { m_rules.patterns.at(field.id).at(i).text = value; },
       });
       input->inputArea()->setTabFocusKey(i ? field.id + "-" + std::to_string(i) : field.id);
       line->addChild(std::move(input));
@@ -405,7 +405,7 @@ namespace pollen {
         auto remove = button(
             "", "x",
             [this, &field, i] {
-              auto& values = m_rulePatterns.at(field.id);
+              auto& values = m_rules.patterns.at(field.id);
               values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
               refreshRule(field.id);
             },
@@ -419,36 +419,36 @@ namespace pollen {
   }
 
   std::unique_ptr<Select> SettingsWindow::ruleTarget(const Setting& field, bool onlyCondition) {
-    if (m_manualRuleTarget || m_ruleTargets.empty() || field.id != m_model.collections.at(field.page).labelKey) {
+    if (m_rules.manualTarget || m_rules.targets.empty() || field.id != m_model.collections.at(field.page).labelKey) {
       return nullptr;
     }
-    const auto& patterns = m_rulePatterns.at(field.id);
+    const auto& patterns = m_rules.patterns.at(field.id);
     if (patterns.size() != 1 || patterns.front().mode != RulePattern::Mode::Is) {
       return nullptr;
     }
     const auto& value = patterns.front().text;
-    const auto match = std::ranges::find(m_ruleTargets, value);
-    if (!value.empty() && match == m_ruleTargets.end()) {
+    const auto match = std::ranges::find(m_rules.targets, value);
+    if (!value.empty() && match == m_rules.targets.end()) {
       return nullptr;
     }
-    auto options = m_ruleTargets;
+    auto options = m_rules.targets;
     options.push_back(i18n::tr("settings.rules.manual"));
     if (onlyCondition) {
       options.push_back(allTargets(field.page));
     }
     return ui::select({
         .options = std::move(options),
-        .selectedIndex = static_cast<std::size_t>(match - m_ruleTargets.begin()),
+        .selectedIndex = static_cast<std::size_t>(match - m_rules.targets.begin()),
         .clearSelection = value.empty(),
         .placeholder = i18n::tr(field.page == "layers" ? "settings.rules.choose-layer" : "settings.rules.choose-app"),
         .fontSize = 14,
         .width = 310,
         .height = 38,
         .onSelectionChanged = [this, &field](std::size_t index, std::string_view) {
-          if (index < m_ruleTargets.size()) {
-            m_rulePatterns.at(field.id).front().text = m_ruleTargets[index];
-          } else if (index == m_ruleTargets.size()) {
-            m_manualRuleTarget = true;
+          if (index < m_rules.targets.size()) {
+            m_rules.patterns.at(field.id).front().text = m_rules.targets[index];
+          } else if (index == m_rules.targets.size()) {
+            m_rules.manualTarget = true;
             refreshRule(field.id);
           } else {
             removeRuleField(field);
@@ -487,7 +487,7 @@ namespace pollen {
         line->addChild(button(
             i18n::tr("settings.rules.alternative"), "plus",
             [this, &field] {
-              auto& values = m_rulePatterns.at(field.id);
+              auto& values = m_rules.patterns.at(field.id);
               values.push_back({values.back().mode, {}});
               refreshRule(field.id + "-" + std::to_string(values.size() - 1));
             },
@@ -516,7 +516,7 @@ namespace pollen {
 
   void SettingsWindow::addRuleSection(ScrollView& body, RuleSection kind) {
     const bool conditions = kind == RuleSection::Conditions;
-    const auto count = std::ranges::count_if(m_ruleFields, [conditions](const Setting* field) {
+    const auto count = std::ranges::count_if(m_rules.fields, [conditions](const Setting* field) {
       return field->ruleCondition() == conditions;
     });
     const auto* title = conditions ? "settings.rules.conditions" : "settings.rules.settings";
@@ -543,7 +543,7 @@ namespace pollen {
       group->addChild(text(allTargets(m_model.ruleDraft->page), 14, ColorRole::OnSurface, FontWeight::Medium));
     }
     bool first = true;
-    for (const auto* field : m_ruleFields) {
+    for (const auto* field : m_rules.fields) {
       if (field->ruleCondition() != conditions) {
         continue;
       }

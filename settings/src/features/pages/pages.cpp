@@ -100,7 +100,7 @@ namespace pollen {
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()
-        && m_widgetEditor.empty()) {
+        && m_widgets.editor.empty()) {
       auto reset = button(
           i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost, 34
       );
@@ -463,8 +463,8 @@ namespace pollen {
       auto b = button(
           i18n::tr("common.open"), "arrow-up-right",
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.bindingQuery] {
-            m_bindingFilter = query;
-            m_bindingGroup = "All";
+            m_bindings.filter = query;
+            m_bindings.group = "All";
             navigate(loc, id);
           },
           ButtonVariant::Ghost, 32

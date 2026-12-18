@@ -43,9 +43,9 @@ namespace pollen {
 
   void SettingsWindow::addDisplayConfirmation(Box& dialog) {
     auto message =
-        text(displayCountdownText(m_seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+        text(displayCountdownText(m_display.seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     message->setMaxWidth(dialog.width() - 40);
-    m_countdown = place(dialog, std::move(message), 20, 64);
+    m_display.countdown = place(dialog, std::move(message), 20, 64);
     auto actions = row(10);
     actions->setSize(dialog.width() - 40, 38);
     actions->addChild(ui::spacer());
@@ -151,27 +151,27 @@ namespace pollen {
     m_dispatcher.setFocus(nullptr);
     m_pickerFocus = "display-revert";
     m_pickerDirty = true;
-    m_seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
-    m_displayDeadline = std::chrono::steady_clock::now() + *timeout;
-    m_displayTimer.startRepeating(std::chrono::seconds(1), [this] {
-      m_seconds = static_cast<int>(
-          std::chrono::ceil<std::chrono::seconds>(m_displayDeadline - std::chrono::steady_clock::now()).count()
+    m_display.seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
+    m_display.deadline = std::chrono::steady_clock::now() + *timeout;
+    m_display.timer.startRepeating(std::chrono::seconds(1), [this] {
+      m_display.seconds = static_cast<int>(
+          std::chrono::ceil<std::chrono::seconds>(m_display.deadline - std::chrono::steady_clock::now()).count()
       );
-      if (m_seconds <= 0) {
+      if (m_display.seconds <= 0) {
         revertDisplays(true);
-      } else if (m_countdown) {
-        m_countdown->setText(displayCountdownText(m_seconds));
+      } else if (m_display.countdown) {
+        m_display.countdown->setText(displayCountdownText(m_display.seconds));
         m_surface.requestLayout();
       }
     });
     requestBody(true);
   }
   void SettingsWindow::keepDisplays() {
-    if (std::chrono::steady_clock::now() >= m_displayDeadline) {
+    if (std::chrono::steady_clock::now() >= m_display.deadline) {
       revertDisplays(true);
       return;
     }
-    m_displayTimer.stop();
+    m_display.timer.stop();
     auto result = m_umbriel.keepDisplays(m_model);
     if (!result) {
       logError("Umbriel display save: {}", result.error());
@@ -182,7 +182,7 @@ namespace pollen {
     );
   }
   void SettingsWindow::finishDisplayPreview(std::string_view messageKey, Notice kind) {
-    m_displayTimer.stop();
+    m_display.timer.stop();
     closePicker();
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Umbriel display rollback: {}", result.error());

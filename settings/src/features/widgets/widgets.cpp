@@ -38,8 +38,8 @@ namespace pollen {
               .onSelectionChanged =
                   [this](std::size_t i, std::string_view) {
                     m_model.selectBar(i);
-                    m_renameBar = false;
-                    m_confirmRemoveBar = false;
+                    m_widgets.renameBar = false;
+                    m_widgets.confirmRemoveBar = false;
                     requestBody(true);
                   },
           })
@@ -47,9 +47,9 @@ namespace pollen {
       header->addChild(button(
           i18n::tr("settings.widgets.add-bar"), "plus",
           [this] {
-            m_addBar = true;
-            m_renameBar = false;
-            m_surfaceNameDraft.clear();
+            m_widgets.addBar = true;
+            m_widgets.renameBar = false;
+            m_widgets.surfaceNameDraft.clear();
             requestBody(true);
           },
           ButtonVariant::Primary, 36
@@ -59,9 +59,9 @@ namespace pollen {
       auto rename = button(
           "", "edit",
           [this] {
-            m_renameBar = true;
-            m_addBar = false;
-            m_surfaceNameDraft = m_model.surfaceProfile(false).name;
+            m_widgets.renameBar = true;
+            m_widgets.addBar = false;
+            m_widgets.surfaceNameDraft = m_model.surfaceProfile(false).name;
             requestBody(true);
           },
           ButtonVariant::Ghost, 32
@@ -93,7 +93,7 @@ namespace pollen {
       auto remove = button(
           "", "trash",
           [this] {
-            m_confirmRemoveBar = true;
+            m_widgets.confirmRemoveBar = true;
             requestBody(true);
           },
           ButtonVariant::Ghost, 32
@@ -103,23 +103,23 @@ namespace pollen {
       commands->addChild(std::move(remove));
       header->addChild(std::move(commands));
       manager->addChild(std::move(header));
-      if (m_addBar || m_renameBar) {
+      if (m_widgets.addBar || m_widgets.renameBar) {
         auto field = row(10);
         field->addChild(
             ui::input({
-                .value = m_surfaceNameDraft,
+                .value = m_widgets.surfaceNameDraft,
                 .placeholder = i18n::tr("settings.widgets.bar-name"),
                 .controlHeight = 36,
                 .flexGrow = 1,
-                .onChange = [this](const std::string& v) { m_surfaceNameDraft = v; },
+                .onChange = [this](const std::string& v) { m_widgets.surfaceNameDraft = v; },
             })
         );
         field->addChild(button(
-            m_addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
+            m_widgets.addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
             [this] {
-              if (m_addBar ? m_model.addBar(m_surfaceNameDraft) : m_model.renameBar(m_surfaceNameDraft)) {
-                m_addBar = false;
-                m_renameBar = false;
+              if (m_widgets.addBar ? m_model.addBar(m_widgets.surfaceNameDraft) : m_model.renameBar(m_widgets.surfaceNameDraft)) {
+                m_widgets.addBar = false;
+                m_widgets.renameBar = false;
                 requestBody(true);
               } else {
                 feedback(i18n::tr("settings.widgets.invalid-name"), Notice::Warning);
@@ -130,15 +130,15 @@ namespace pollen {
         field->addChild(button(
             i18n::tr("common.cancel"), "x",
             [this] {
-              m_addBar = false;
-              m_renameBar = false;
+              m_widgets.addBar = false;
+              m_widgets.renameBar = false;
               requestBody(true);
             },
             ButtonVariant::Ghost, 36
         ));
         manager->addChild(std::move(field));
       }
-      if (m_confirmRemoveBar) {
+      if (m_widgets.confirmRemoveBar) {
         auto confirm = column(6);
         confirm->addChild(text(
             i18n::tr("settings.widgets.confirm-remove", "name", m_model.surfaceProfile(false).name), 14,
@@ -149,7 +149,7 @@ namespace pollen {
             i18n::tr("settings.widgets.remove-bar"), "trash",
             [this] {
               m_model.deleteBar();
-              m_confirmRemoveBar = false;
+              m_widgets.confirmRemoveBar = false;
               requestBody(true);
             },
             ButtonVariant::Destructive, 36
@@ -157,7 +157,7 @@ namespace pollen {
         actions->addChild(button(
             i18n::tr("common.cancel"), "x",
             [this] {
-              m_confirmRemoveBar = false;
+              m_widgets.confirmRemoveBar = false;
               requestBody(true);
             },
             ButtonVariant::Ghost, 36
@@ -192,20 +192,20 @@ namespace pollen {
     scope->addChild(button(
         i18n::tr("settings.widgets.add-override"), "plus",
         [this] {
-          m_addMonitor = true;
+          m_widgets.addMonitor = true;
           requestBody(true);
         },
         ButtonVariant::Outline, 36
     ));
     manager->addChild(std::move(scope));
-    if (m_addMonitor) {
+    if (m_widgets.addMonitor) {
       auto add = row(8);
       for (const auto& monitor : m_model.outputNames()) {
         auto b = button(
             monitor, "device-desktop",
             [this, dock, monitor] {
               m_model.addMonitorOverride(dock, monitor);
-              m_addMonitor = false;
+              m_widgets.addMonitor = false;
               requestBody(true);
             },
             ButtonVariant::Outline, 34
@@ -216,7 +216,7 @@ namespace pollen {
       add->addChild(button(
           i18n::tr("common.cancel"), "x",
           [this] {
-            m_addMonitor = false;
+            m_widgets.addMonitor = false;
             requestBody(true);
           },
           ButtonVariant::Ghost, 34
@@ -639,21 +639,21 @@ namespace pollen {
   }
 
   void SettingsWindow::beginWidgetEditor(std::string name) {
-    m_widgetEditor = std::move(name);
-    m_model.selectWidget(m_widgetEditor);
+    m_widgets.editor = std::move(name);
+    m_model.selectWidget(m_widgets.editor);
     m_chromeDirty = true;
     requestBody();
   }
   void SettingsWindow::closeWidgetEditor() {
-    m_widgetEditor.clear();
+    m_widgets.editor.clear();
     m_model.selectWidget({});
     m_chromeDirty = true;
     requestBody();
   }
   void SettingsWindow::widgetEditor(Flex& content) {
-    const auto type = m_model.widgetType(m_widgetEditor);
+    const auto type = m_model.widgetType(m_widgets.editor);
     addTitle(
-        content, i18n::tr("settings.widgets.title"), m_widgetEditor, i18n::tr("settings.widgets.instance", "type", type)
+        content, i18n::tr("settings.widgets.title"), m_widgets.editor, i18n::tr("settings.widgets.instance", "type", type)
     );
     auto actions = row(8);
     actions->addChild(button(

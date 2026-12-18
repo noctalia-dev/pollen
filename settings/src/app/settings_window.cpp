@@ -176,7 +176,7 @@ namespace pollen {
   SettingsWindow::~SettingsWindow() {
     m_refresh.reset();
     m_wayland.setOutputChangeCallback({});
-    m_displayTimer.stop();
+    m_display.timer.stop();
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Cannot restore display layout on exit: {}", result.error());
     }
@@ -306,12 +306,12 @@ namespace pollen {
   void SettingsWindow::navigate(Location loc, std::string highlight) {
     m_appPicker.clear();
     m_appCandidate.clear();
-    m_widgetEditor.clear();
+    m_widgets.editor.clear();
     m_listPicker.clear();
-    m_addBar = false;
-    m_renameBar = false;
-    m_confirmRemoveBar = false;
-    m_addMonitor = false;
+    m_widgets.addBar = false;
+    m_widgets.renameBar = false;
+    m_widgets.confirmRemoveBar = false;
+    m_widgets.addMonitor = false;
     if (!m_query.empty()) {
       m_query.clear();
       if (m_search) {
@@ -334,7 +334,7 @@ namespace pollen {
       cancelAppPicker();
       return;
     }
-    if (!m_widgetEditor.empty()) {
+    if (!m_widgets.editor.empty()) {
       closeWidgetEditor();
       return;
     }
@@ -394,7 +394,7 @@ namespace pollen {
     m_scroll = nullptr;
     m_toast = nullptr;
     m_resetButton = nullptr;
-    m_countdown = nullptr;
+    m_display.countdown = nullptr;
     m_search = nullptr;
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
@@ -447,8 +447,8 @@ namespace pollen {
               const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
               if (!hits.empty()) {
                 const auto& p = page(hits.front().pageId);
-                m_bindingFilter = hits.front().bindingQuery;
-                m_bindingGroup = "All";
+                m_bindings.filter = hits.front().bindingQuery;
+                m_bindings.group = "All";
                 navigate({p.domain, p.id}, hits.front().settingId);
               }
             },
@@ -631,7 +631,7 @@ namespace pollen {
       results(content);
     } else if (!m_appPicker.empty()) {
       appPicker(content);
-    } else if (!m_widgetEditor.empty()) {
+    } else if (!m_widgets.editor.empty()) {
       widgetEditor(content);
     } else if (m_location.page.empty()) {
       domainHub(content);
@@ -671,7 +671,7 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgetEditor.empty());
+    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgets.editor.empty());
     if (m_resetButton) {
       m_resetButton->setEnabled(m_model.changedCount(m_location.page) > 0);
     }
