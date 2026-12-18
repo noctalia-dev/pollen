@@ -102,7 +102,7 @@ namespace pollen {
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()
-        && m_widgets.editor.empty()) {
+        && !m_widgets.editing()) {
       auto reset = button(
           i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost, 34
       );
@@ -579,7 +579,7 @@ namespace pollen {
     }
     const bool surface = p.id == "panels" || p.id == "dock";
     if (surface) {
-      addSurfaceManagement(content, p.id == "dock");
+      m_widgets.addSurfaceManagement(content, p.id == "dock", m_contentWidth);
     }
     const auto layoutGroup = StringUtils::toLower(selected(m_model, "layout.mode")) + "-layout";
     std::vector<const Setting*> fieldsToShow;

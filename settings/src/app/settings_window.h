@@ -6,6 +6,7 @@
 #include "features/bindings/bindings_editor.h"
 #include "features/displays/display_controller.h"
 #include "features/rules/rules_editor.h"
+#include "features/widgets/widgets_editor.h"
 #include "model/model.h"
 #include "platform/shortcut_recorder.h"
 #include "render/animation/animation_manager.h"
@@ -97,24 +98,14 @@ namespace pollen {
     std::unique_ptr<Node> settingRow(const Setting& s, const Setting* upper = nullptr);
     std::unique_ptr<Node> control(const Setting& s, const Setting* upper);
     void updatePreview();
-    void addSurfaceManagement(Flex& content, bool dock);
-    void addListEditor(Flex& content, const Setting& setting);
-    void addWidgetSections(Flex& content);
-    void openWidgetPicker(std::string target);
     bool pickerOpen() const;
     void closePicker();
     void buildPicker(Renderer& renderer);
-    void addWidgetPicker(Box& dialog);
     void openFilePicker(const Setting& field);
     void addFilePicker(Box& dialog);
     void browseTo(std::filesystem::path path);
     void applyPath(const Setting& field, const std::string& path);
     std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
-    void refreshWidgetPickerResults();
-    void selectWidgetType(std::string type);
-    void widgetEditor(Flex& content);
-    void beginWidgetEditor(std::string name);
-    void closeWidgetEditor();
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
     void resetCurrentPage(std::string_view target = {});
@@ -227,20 +218,10 @@ namespace pollen {
 
     const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
 
-    struct WidgetState {
-      std::string editor;
-      std::string selection;
-      std::string surfaceNameDraft;
-      bool addBar = false;
-      bool renameBar = false;
-      bool confirmRemoveBar = false;
-      bool addMonitor = false;
-    };
-
     RulesEditor m_rules;
     DisplayController m_display;
     BindingsEditor m_bindings;
-    WidgetState m_widgets;
+    WidgetsEditor m_widgets;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Input* m_search = nullptr;

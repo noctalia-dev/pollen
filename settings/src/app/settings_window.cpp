@@ -91,7 +91,7 @@ namespace pollen {
                                    Flex& line, Collection& collection, std::size_t index
                                ) { addEntryActions(line, collection, index); },
             .makeControl = [this](const Setting& field) { return control(field, nullptr); },
-            .addListEditor = [this](Flex& block, const Setting& field) { addListEditor(block, field); },
+            .addListEditor = [this](Flex& block, const Setting& field) { m_widgets.addListEditor(block, field); },
         }),
         m_display({
             .model = m_model,
@@ -160,6 +160,44 @@ namespace pollen {
                   m_pickerDirty = true;
                   m_surface.requestLayout();
                 },
+        }),
+        m_widgets({
+            .model = m_model,
+            .dragController = m_widgetDrag,
+            .requestBody = [this] { requestBody(true); },
+            .markChromeDirty = [this] { m_chromeDirty = true; },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+            .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
+            .commitSetting = [this](const Setting& field) { commitSetting(field); },
+            .refreshRule = [this](const std::string& id) { m_rules.refresh(id); },
+            .openPickerModal =
+                [this](std::string target) {
+                  m_modal = WidgetPicker{std::move(target)};
+                  m_pickerDirty = true;
+                  m_dropdown.closeSelectDropdown();
+                  m_dispatcher.setFocus(nullptr);
+                  m_surface.requestLayout();
+                },
+            .closePicker = [this] { closePicker(); },
+            .activePickerTarget =
+                [this] {
+                  const auto* picker = activeWidgetPicker();
+                  return picker ? picker->target : std::string{};
+                },
+            .pickerQuery = [this]() -> std::string& { return m_pickerQuery; },
+            .setPickerSearch = [this](Input* input) { m_pickerSearch = input; },
+            .pickerResults = [this] { return m_pickerResults; },
+            .setPickerResults = [this](ScrollView* view) { m_pickerResults = view; },
+            .setPickerResultsDirty = [this](bool dirty) { m_pickerResultsDirty = dirty; },
+            .listPicker = [this]() -> std::string& { return m_listPicker; },
+            .newListItem = [this]() -> std::string& { return m_newListItem; },
+            .highlight = [this]() -> std::string& { return m_highlight; },
+            .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
+            .addTitle = [this](
+                            Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle
+                        ) { addTitle(content, eyebrow, title, subtitle); },
+            .addSections =
+                [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
         }) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
@@ -372,7 +410,7 @@ namespace pollen {
     } else if (m_pickerResultsDirty && (browsingActions() || activeRulePicker())) {
       refreshOptionResults();
     } else if (m_pickerResultsDirty) {
-      refreshWidgetPickerResults();
+      m_widgets.refreshPickerResults();
     }
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);
@@ -414,12 +452,8 @@ namespace pollen {
   void SettingsWindow::navigate(Location loc, std::string highlight) {
     m_appPicker.clear();
     m_appCandidate.clear();
-    m_widgets.editor.clear();
+    m_widgets.resetSurfaceState();
     m_listPicker.clear();
-    m_widgets.addBar = false;
-    m_widgets.renameBar = false;
-    m_widgets.confirmRemoveBar = false;
-    m_widgets.addMonitor = false;
     if (!m_query.empty()) {
       m_query.clear();
       if (m_search) {
@@ -443,8 +477,8 @@ namespace pollen {
       cancelAppPicker();
       return;
     }
-    if (!m_widgets.editor.empty()) {
-      closeWidgetEditor();
+    if (m_widgets.editing()) {
+      m_widgets.closeEditor();
       return;
     }
     if (!m_query.empty()) {
@@ -741,8 +775,8 @@ namespace pollen {
       results(content);
     } else if (!m_appPicker.empty()) {
       appPicker(content);
-    } else if (!m_widgets.editor.empty()) {
-      widgetEditor(content);
+    } else if (m_widgets.editing()) {
+      m_widgets.buildEditor(content);
     } else if (m_location.page.empty()) {
       domainHub(content);
     } else {
@@ -779,9 +813,7 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(
-        m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || !m_widgets.editor.empty()
-    );
+    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || m_widgets.editing());
     if (m_resetButton) {
       m_resetButton->setEnabled(m_model.changedCount(m_location.page) > 0);
     }

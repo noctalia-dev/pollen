@@ -164,8 +164,8 @@ namespace pollen {
         cancelAppPicker();
         return;
       }
-      if (KeySymbol::isEscape(e.sym) && !m_widgets.editor.empty()) {
-        closeWidgetEditor();
+      if (KeySymbol::isEscape(e.sym) && m_widgets.editing()) {
+        m_widgets.closeEditor();
         return;
       }
       if (KeySymbol::isTab(e.sym)) {

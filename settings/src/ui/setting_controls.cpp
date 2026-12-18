@@ -183,7 +183,7 @@ namespace pollen {
       m_expandedGroups.clear();
       m_expandAllGroups = expandAll;
     }
-    const auto key = m_widgets.editor.empty() ? m_location.page : "widget." + m_widgets.editor;
+    const auto key = m_widgets.editing() ? "widget." + m_widgets.editor() : m_location.page;
     auto [it, fresh] = m_expandedGroups.try_emplace(key);
     auto& expanded = it->second;
     for (auto& group : groups) {
@@ -239,7 +239,7 @@ namespace pollen {
 
   void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
     if (fields.front()->page == "panels" && fields.front()->group == "widget-sections") {
-      addWidgetSections(rows);
+      m_widgets.addWidgetSections(rows, m_contentWidth);
       return;
     }
     if (fields.size() == 2
@@ -286,7 +286,7 @@ namespace pollen {
       if (!controlEnabled(s)) {
         block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
       } else if (s.control == Control::List) {
-        addListEditor(*block, s);
+        m_widgets.addListEditor(*block, s);
       } else {
         block->addChild(control(s, nullptr));
       }

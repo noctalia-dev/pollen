@@ -144,7 +144,7 @@ namespace pollen {
     } else if (activeFiles()) {
       addFilePicker(*dialog);
     } else {
-      addWidgetPicker(*dialog);
+      m_widgets.addPicker(*dialog);
     }
     backdrop->setSize(dw, dialog->height());
     const auto top = (h - dialog->height()) * .5F;
