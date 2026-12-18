@@ -19,6 +19,41 @@ namespace {
     input.inputArea()->dispatchFocusLoss();
   }
 
+  void dragDisplay() {
+    Model model;
+    model.setMonitors({
+        {.name = "DP-1", .width = 1600, .height = 900, .position = DisplayPosition{0, 0}},
+        {.name = "DP-2", .width = 1200, .height = 900, .position = DisplayPosition{1600, 0}},
+    });
+    int changes = 0;
+    auto map = parts::displayMap(model, 608, true, [&] { ++changes; });
+    auto& left = child<Button>(*map, 1);
+    auto& right = child<Button>(*map, 2);
+    auto* area = right.inputArea();
+    const float dx = left.x() - right.x();
+    const float dy = -right.height() - 4;
+    const float start = right.x();
+    area->dispatchPress(12, 12, BTN_LEFT, true);
+    area->dispatchMotion(12 + dx, 12 + dy);
+    assert(right.translateX() == dx && right.translateY() == dy && !model.displayDirty());
+    area->dispatchCancel();
+    assert(right.x() == start && right.translateX() == 0 && right.translateY() == 0 && changes == 0);
+
+    area->dispatchPress(12, 12, BTN_LEFT, true);
+    area->dispatchMotion(12 + dx, 12 + dy);
+    area->dispatchPress(-5, -5, BTN_LEFT, false);
+    assert(changes == 1 && model.selectedDisplay() == 1);
+    assert((model.displayLayout()[1].position == DisplayPosition{0, -900}));
+    assert(model.beginDisplayPreview());
+    auto preview = parts::displayMap(model, 608, true, [&] { ++changes; });
+    auto* locked = child<Button>(*preview, 2).inputArea();
+    locked->dispatchPress(12, 12, BTN_LEFT, true);
+    locked->dispatchMotion(12 - dx, 12 - dy);
+    locked->dispatchPress(-5, -5, BTN_LEFT, false);
+    model.keepDisplays();
+    assert(changes == 1 && (model.displays().positions.at(1) == DisplayPosition{0, -900}));
+  }
+
   void sliderValues() {
     Model model;
     const auto& field = setting("bar.border_width");
@@ -145,6 +180,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  dragDisplay();
   sliderValues();
   registeredSliders();
   thresholds();

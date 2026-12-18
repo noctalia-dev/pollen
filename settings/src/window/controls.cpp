@@ -158,9 +158,7 @@ namespace pollen {
     if (s.id.starts_with("output.") && m_model.monitors().empty()) {
       return false;
     }
-    if (s.id == "output.refresh"
-        && !m_model.monitors().at(m_model.selectedDisplay()).defaults.contains("output.mode")
-        && !m_model.displays().outputs.at(m_model.selectedDisplay()).contains("output.mode")) {
+    if ((s.id == "output.mode" || s.id == "output.refresh") && m_model.displayChoices(s).empty()) {
       return false;
     }
     if (s.id.starts_with("layout.stacking.drop_zone_actions.")) {
@@ -324,7 +322,7 @@ namespace pollen {
       return fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
     case Control::Segmented:
     case Control::Choice: {
-      auto choices = s.choices;
+      auto choices = s.page == "displays" ? m_model.displayChoices(s) : s.choices;
       if (s.animationCurve()) {
         for (const auto& name : m_model.animationCurves) {
           if (!std::ranges::contains(choices, name)) {

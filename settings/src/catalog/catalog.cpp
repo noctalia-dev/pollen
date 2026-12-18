@@ -228,10 +228,8 @@ namespace pollen {
           list("keybinds.validate", "navigation-keys", "panel-navigation", O::Shell, {"Return", "KP_Enter", "space"}),
 
           toggle("output.enabled", "displays", "selected-display", O::Compositor, true),
-          choice(
-              "output.mode", "displays", "selected-display", O::Compositor, {"2560 × 1440", "1920 × 1080", "1280 × 720"}
-          ),
-          choice("output.refresh", "displays", "selected-display", O::Compositor, {"144 Hz", "120 Hz", "60 Hz"}),
+          choice("output.mode", "displays", "selected-display", O::Compositor, {"Automatic"}),
+          choice("output.refresh", "displays", "selected-display", O::Compositor, {"Automatic"}),
           choice(
               "output.scale", "displays", "selected-display", O::Compositor, {"100%", "125%", "150%", "175%", "200%"}
           ),

@@ -126,7 +126,8 @@ namespace pollen {
     void addPatternRows(Flex& rows, const Setting& field);
     void removeRuleField(const Setting& field);
     void refreshRule(std::string focus = {});
-    std::vector<const Setting*> ruleOptions(RuleSection section, std::string_view query = {}) const;
+    std::vector<const Setting*>
+    ruleOptions(RuleSection section, std::string_view query = {}, std::string_view category = {}) const;
     void returnToRule(const Setting* field = nullptr);
     void saveRule();
     void resetCurrentPage(std::string_view target = {});

@@ -118,7 +118,7 @@ namespace pollen {
     }
     if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
         && !s.outputSelector()
-        && !std::ranges::contains(s.choices, std::get<std::string>(value))) {
+        && !std::ranges::contains(s.page == "displays" ? displayChoices(s) : s.choices, std::get<std::string>(value))) {
       return false;
     }
     if (s.control == Control::OptionalStepper) {
@@ -250,7 +250,9 @@ namespace pollen {
       return true;
     }
     if (id == "displays") {
-      discardDisplayDraft();
+      if (umbrielEditable && !displayPreviewing()) {
+        m_draft = {.outputs = std::vector<Values>(m_monitors.size())};
+      }
       return true;
     }
     if (id == "panels" || id == "dock") {
@@ -310,7 +312,9 @@ namespace pollen {
         ++count;
       }
     }
-    if ((id.empty() || id == "displays") && displayDirty()) {
+    if ((id.empty() || id == "displays")
+        && (!m_draft.positions.empty()
+            || std::ranges::any_of(m_draft.outputs, [](const auto& fields) { return !fields.empty(); }))) {
       ++count;
     }
     if ((id.empty() || id == "shortcuts") && bindings.changed()) {

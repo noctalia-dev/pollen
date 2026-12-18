@@ -37,7 +37,7 @@ _settings_model = static_library('settings-model',
   cpp_args: pollen_cpp_args,
 )
 
-_settings_controls = files('src/controls/slider_control.cpp', 'src/controls/font_control.cpp')
+_settings_controls = files('src/controls/slider_control.cpp', 'src/controls/font_control.cpp', 'src/controls/display_map.cpp')
 
 executable('pollen-settings',
   'src/main.cpp', 'src/model/profile.cpp', 'src/shortcuts/shortcut_inhibit.cpp',

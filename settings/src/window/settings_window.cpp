@@ -61,7 +61,15 @@ namespace pollen {
       if (output.connectorName.empty()) {
         continue;
       }
-      Monitor monitor{.name = output.connectorName, .width = output.effectiveLogicalWidth()};
+      Monitor monitor{.name = output.connectorName, .width = output.logicalWidth, .height = output.logicalHeight};
+      if (output.logicalWidth > 0 && output.logicalHeight > 0) {
+        monitor.position = {output.logicalX, output.logicalY};
+      }
+      const auto& transforms = setting("output.transform").choices;
+      const auto transform = static_cast<std::size_t>(output.effectiveTransform());
+      if (transform < transforms.size()) {
+        monitor.defaults["output.transform"] = transforms[transform];
+      }
       if (output.width > 0 && output.height > 0) {
         monitor.defaults["output.mode"] = std::format("{} × {}", output.width, output.height);
       }
@@ -197,8 +205,14 @@ namespace pollen {
   }
 
   void SettingsWindow::pointer(const PointerEvent& e) {
-    if (m_dropdown.onPointerEvent(e)) {
-      return;
+    if (m_dropdown.isSelectDropdownOpen()) {
+      if (m_dropdown.onPointerEvent(e)) {
+        return;
+      }
+      if (e.type == PointerEvent::Type::Button && e.pressed) {
+        m_dropdown.closeSelectDropdown();
+        return;
+      }
     }
     if (e.surface != m_surface.wlSurface()) {
       return;

@@ -13,6 +13,45 @@
 using namespace pollen;
 
 namespace {
+  void displayLayout() {
+    Model model;
+    model.setMonitors({
+        {.name = "DP-1",
+         .width = 3840,
+         .height = 2160,
+         .position = DisplayPosition{0, 0},
+         .defaults = {{"output.mode", std::string("3840 × 2160")}},
+         .modes = {{"3840 × 2160", "60 Hz"}, {"1920 × 1080", "60 Hz"}}},
+        {.name = "DP-2", .width = 1200, .height = 800, .position = DisplayPosition{5760, 0}},
+        {.name = "DP-3", .width = 1920, .height = 1080, .position = DisplayPosition{3840, 0}},
+    });
+    assert(!model.moveDisplay(1, {5760, 0}) && !model.displayDirty());
+    assert(model.set(setting("output.scale"), std::string("125%")));
+    auto layout = model.displayLayout();
+    assert(layout[0].width == 3072 && layout[0].height == 1728);
+    assert(layout[2].position.x == 3072 && layout[1].position.x == 4992);
+    assert(displaysConnected(layout));
+    layout[1].position.y = layout[2].bottom();
+    assert(!displaysConnected(layout));
+    layout[1].position.y = 0;
+    assert((snapDisplay(layout, layout[1], {-1180, 15}, 40) == DisplayPosition{-1200, 0}));
+    assert((snapDisplay(layout, layout[1], {949, -800}, 40) == DisplayPosition{936, -800}));
+    assert((snapDisplay(layout, layout[1], {390, 1750}, 40) == DisplayPosition{390, 1728}));
+    assert((snapDisplay(layout, layout[1], {4900, 271}, 40) == DisplayPosition{4992, 280}));
+    assert(model.set(setting("output.transform"), std::string("Mirror and rotate 90°")));
+    layout = model.displayLayout();
+    assert(layout[0].width == 1728 && layout[0].height == 3072 && layout[2].position.x == 1728);
+    assert(model.set(setting("output.mode"), std::string("1920 × 1080")));
+    assert(model.set(setting("output.scale"), std::string("175%")));
+    layout = model.displayLayout();
+    assert(layout[0].width == 617 && layout[0].height == 1097);
+    assert(model.set(setting("output.enabled"), false));
+    assert(!model.moveDisplay(0, {20, 20}) && model.displayLayout().size() == 2);
+    assert(model.moveDisplay(1, {-1200, 0}) && model.beginDisplayPreview());
+    model.keepDisplays();
+    assert(!model.displays().positions.contains(0));
+  }
+
   void registryValues() {
     Model model;
     auto& registry = model.registry;
@@ -132,6 +171,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   registryValues();
+  displayLayout();
   registryEdits();
   assert(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   assert(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
@@ -201,8 +241,11 @@ int main() {
 
   Model m;
   m.setMonitors(
-      {{.name = "DP-1", .width = 2560},
-       {.name = "eDP-1", .width = 1920, .defaults = {{"output.scale", std::string("125%")}}}}
+      {{.name = "DP-1", .width = 2560, .height = 1440},
+       {.name = "eDP-1",
+        .width = 1920,
+        .height = 1080,
+        .defaults = {{"output.mode", std::string("2400 × 1350")}, {"output.scale", std::string("125%")}}}}
   );
   assert(std::get<std::string>(m.get("shell.lang")).empty());
   assert(m.set(setting("shell.lang"), std::string("en")));
@@ -490,12 +533,15 @@ int main() {
   assert(m.set(setting("output.scale"), std::string("150%")));
   m.selectDisplay(0);
   assert(std::get<std::string>(m.get("output.scale")) == "100%");
-  assert(m.swapDisplays());
+  assert(m.displayLayout()[1].width == 1600);
+  assert(m.moveDisplay(1, {-1600, 100}));
   assert(m.beginDisplayPreview());
   assert(m.displayPreviewing());
+  assert(!m.moveDisplay(0, {0, 100}));
   assert(!m.set(setting("output.scale"), std::string("200%")));
   m.revertDisplays();
-  assert(!m.reversedDisplays());
+  assert((m.displayLayout()[1].position == DisplayPosition{2560, 0}));
+  assert(!m.displayDirty());
   m.selectDisplay(1);
   assert(std::get<std::string>(m.get("output.scale")) == "125%");
   assert(m.set(setting("output.scale"), std::string("150%")));

@@ -76,6 +76,10 @@ namespace pollen {
     if (m_location.page == "profile") {
       m_chromeDirty = true;
     }
+    if (m_location.page == "displays") {
+      requestBody(true);
+      return;
+    }
     if (!resetUmbriel || syncUmbriel(UmbrielOperation::Save)) {
       feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
     }
@@ -93,7 +97,7 @@ namespace pollen {
     titleLabel->setFlexGrow(1);
     titleRow->addChild(std::move(titleLabel));
     if (!m_location.page.empty()
-        && m_location.page != "displays"
+        && (m_location.page != "displays" || !m_model.displayPreviewing())
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()

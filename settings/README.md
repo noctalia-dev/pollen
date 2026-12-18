@@ -113,8 +113,10 @@ a compositor.
   Press **Ctrl+Enter** to save or **Esc** to go back.
   The recorder requests temporary Wayland shortcut
   inhibition and releases it after capture or on focus loss.
-- **Displays** previews a layout inside Settings. Choose **Keep changes**
-  within 15 seconds to save it. A timeout or **Revert** leaves the file alone.
+- **Displays** uses Umbriel’s `outputs` reply for monitor identities and
+  supported modes. Drag the numbered screens to arrange them. **Reset page**
+  clears display overrides in the preview. Choose **Keep changes** within
+  15 seconds to save. A timeout or **Revert** leaves the file alone.
 
 Settings respects the negotiated xdg-decoration mode and does not draw its
 own minimize, maximize or close buttons when the compositor chooses

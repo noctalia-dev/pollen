@@ -2,7 +2,10 @@
 #include "umbriel/values.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <set>
+#include <sstream>
 
 namespace pollen {
   void Model::setMonitors(std::vector<Monitor> monitors) {
@@ -34,13 +37,34 @@ namespace pollen {
     return outputValueAt(field, field.page == "displays" ? m_display : m_workspaceOutput);
   }
 
+  StringList Model::displayChoices(const Setting& field) const {
+    if (m_monitors.empty() || (field.id != "output.mode" && field.id != "output.refresh")) {
+      return field.choices;
+    }
+    const auto& monitor = m_monitors[m_display];
+    const auto& resolution = std::get<std::string>(get("output.mode"));
+    StringList choices;
+    for (const auto& mode : monitor.modes) {
+      const auto& label = field.id == "output.mode" ? mode.resolution : mode.refresh;
+      if (field.id == "output.refresh" && mode.resolution != resolution) {
+        continue;
+      }
+      if (!label.empty() && !std::ranges::contains(choices, label)) {
+        choices.push_back(label);
+      }
+    }
+    return choices;
+  }
+
   const Value& Model::outputValueAt(const Setting& field, std::size_t index) const {
     const auto& values = field.page == "displays" ? m_draft.outputs.at(index) : m_workspaceOutputs.at(index);
     if (auto it = values.find(field.id); it != values.end()) {
       return it->second;
     }
     const auto& inherited = m_defaultOutputs.outputs.at(index);
-    if (auto it = inherited.find(field.id); it != inherited.end()) {
+    // Resolution and refresh rate share one Umbriel mode string. A local mode replaces the entire pair.
+    if (auto it = inherited.find(field.id);
+        it != inherited.end() && !(field.id == "output.refresh" && values.contains("output.mode"))) {
       return it->second;
     }
     const auto& defaults = m_monitors.at(index).defaults;
@@ -56,10 +80,24 @@ namespace pollen {
     if (display && displayPreviewing()) {
       return false;
     }
-    if (field.id == "output.refresh"
-        && !m_draft.outputs[m_display].contains("output.mode")
-        && !m_monitors[m_display].defaults.contains("output.mode")) {
-      return false;
+    if (field.id == "output.refresh") {
+      const auto& mode = std::get<std::string>(get("output.mode"));
+      if (!mode.contains(" × ")) {
+        return false;
+      }
+      m_draft.outputs[m_display]["output.mode"] = mode;
+    }
+    if (field.id == "output.mode") {
+      auto& fields = m_draft.outputs[m_display];
+      auto rate = std::get<std::string>(get("output.refresh"));
+      fields[field.id] = std::move(value);
+      auto rates = displayChoices(setting("output.refresh"));
+      if (rates.empty()) {
+        fields.erase("output.refresh");
+      } else {
+        fields["output.refresh"] = std::ranges::contains(rates, rate) ? rate : rates.front();
+      }
+      return true;
     }
     if (!display) {
       auto& workspace = m_workspaceOutputs[m_workspaceOutput];
@@ -97,6 +135,9 @@ namespace pollen {
             }
           }
         }
+      }
+      if (field.id == "output.workspaces.count" || field.id == "output.workspaces.names") {
+        workspace["output.workspaces"] = field.id == "output.workspaces.count" ? "Fixed count" : "Named";
       }
     }
     if (field.id == "output.enabled" && !std::get<bool>(value)) {
@@ -150,21 +191,167 @@ namespace pollen {
   }
   void Model::discardDisplayDraft() { revertDisplays(); }
 
-  bool Model::reversedDisplays() const {
-    const auto& positions = m_draft.positions.empty() ? m_defaultOutputs.positions : m_draft.positions;
-    return positions.size() == 2 && positions[0].first > positions[1].first;
+  std::vector<DisplayRect> Model::displayLayout() const {
+    std::vector<DisplayRect> layout;
+    std::optional<DisplayPosition> next;
+    std::vector<std::size_t> automatic;
+    bool reflow = m_draft.positions.size() < m_confirmed.positions.size();
+    for (std::size_t i = 0; i < m_monitors.size(); ++i) {
+      if (!std::get<bool>(outputValueAt(setting("output.enabled"), i))) {
+        reflow |= m_monitors[i].position.has_value();
+        continue;
+      }
+      const auto& monitor = m_monitors[i];
+      const auto value = [&](const Setting& field) -> const std::string& {
+        return std::get<std::string>(outputValueAt(field, i));
+      };
+      const auto& mode = value(setting("output.mode"));
+      const auto& scale = value(setting("output.scale"));
+      const auto& transform = setting("output.transform");
+      const auto& orientation = value(transform);
+      int width = monitor.width, height = monitor.height;
+      const auto changed = [&](const std::string& key, const std::string& label) {
+        auto it = monitor.defaults.find(key);
+        return label != std::get<std::string>(it == monitor.defaults.end() ? setting(key).initial : it->second);
+      };
+      if (width <= 0
+          || height <= 0
+          || changed("output.mode", mode)
+          || changed("output.scale", scale)
+          || changed(transform.id, orientation)) {
+        // Mode keywords use the current pixel size until the compositor chooses a new mode.
+        auto parseMode = [&](const std::string& label) {
+          std::istringstream input(label);
+          std::string by;
+          int w = 0, h = 0;
+          if (!(input >> w >> by >> h) || by != "×" || w <= 0 || h <= 0) {
+            return false;
+          }
+          const auto rotation = std::ranges::find(transform.choices, orientation) - transform.choices.begin();
+          if (rotation % 2 != 0) {
+            std::swap(w, h);
+          }
+          // The output layout truncates fractional logical units. Rounding up leaves a pointer gap (displayLayout).
+          const auto factor = static_cast<float>(umbriel::outputScale(scale).value_or(1));
+          width = std::max(1, static_cast<int>(static_cast<float>(std::min(w, 16384)) / factor));
+          height = std::max(1, static_cast<int>(static_cast<float>(std::min(h, 16384)) / factor));
+          return true;
+        };
+        if (!parseMode(mode) && monitor.defaults.contains("output.mode")) {
+          parseMode(std::get<std::string>(monitor.defaults.at("output.mode")));
+        }
+        reflow = true;
+      }
+      if (width <= 0 || height <= 0) {
+        continue;
+      }
+      auto& rect = layout.emplace_back(i, monitor.position.value_or(DisplayPosition{}), width, height);
+      if (m_draft.positions.contains(i)) {
+        rect.position = m_draft.positions.at(i);
+      } else if (m_defaultOutputs.positions.contains(i)) {
+        rect.position = m_defaultOutputs.positions.at(i);
+      } else {
+        automatic.push_back(layout.size() - 1);
+        reflow |= !monitor.position;
+        continue;
+      }
+      if (!next || rect.right() > next->x) {
+        next = {rect.right(), rect.position.y};
+      }
+    }
+    // Automatic outputs follow the rightmost explicit output in their live left-to-right order.
+    if (reflow) {
+      std::ranges::stable_sort(automatic, {}, [&](std::size_t slot) { return layout[slot].position.x; });
+      for (auto slot : automatic) {
+        auto& rect = layout[slot];
+        rect.position = next.value_or(DisplayPosition{});
+        next = {rect.right(), rect.position.y};
+      }
+    }
+    return layout;
   }
-  bool Model::swapDisplays() {
-    if (displayPreviewing() || m_monitors.size() != 2) {
+
+  bool Model::moveDisplay(std::size_t index, DisplayPosition position) {
+    if (displayPreviewing()) {
       return false;
     }
-    const auto first = reversedDisplays() ? 0U : 1U;
-    if (m_monitors[first].width <= 0) {
+    const auto layout = displayLayout();
+    const auto moving = std::ranges::find(layout, index, &DisplayRect::index);
+    if (moving == layout.end() || moving->position == position) {
       return false;
     }
-    m_draft.positions.resize(2);
-    m_draft.positions[first] = {0, 0};
-    m_draft.positions[1 - first] = {m_monitors[first].width, 0};
+    // Once a screen is placed explicitly, automatic neighbours would move to its right.
+    // Pin only those neighbours, leaving inherited positions alone (see outputs()).
+    for (const auto& rect : layout) {
+      if (!m_defaultOutputs.positions.contains(rect.index)) {
+        m_draft.positions.try_emplace(rect.index, rect.position);
+      }
+    }
+    m_draft.positions[index] = position;
     return true;
+  }
+
+  bool displaysConnected(const std::vector<DisplayRect>& layout) {
+    if (layout.empty()) {
+      return true;
+    }
+    std::vector<std::size_t> reached{0};
+    for (std::size_t i = 0; i < reached.size(); ++i) {
+      const auto& from = layout[reached[i]];
+      for (std::size_t j = 0; j < layout.size(); ++j) {
+        const auto& to = layout[j];
+        const int x = std::min(from.right(), to.right()) - std::max(from.position.x, to.position.x);
+        const int y = std::min(from.bottom(), to.bottom()) - std::max(from.position.y, to.position.y);
+        // A shared corner alone gives the pointer no edge to cross.
+        if (x >= 0 && y >= 0 && (x > 0 || y > 0) && !std::ranges::contains(reached, j)) {
+          reached.push_back(j);
+        }
+      }
+    }
+    return reached.size() == layout.size();
+  }
+
+  DisplayPosition snapDisplay(
+      const std::vector<DisplayRect>& layout, const DisplayRect& moving, DisplayPosition target, int tolerance
+  ) {
+    auto best = moving.position;
+    auto distance = std::numeric_limits<double>::infinity();
+    auto consider = [&](DisplayPosition position) {
+      const auto d = std::hypot(position.x - target.x, position.y - target.y);
+      if (d >= distance || std::abs(position.x) > 100000 || std::abs(position.y) > 100000) {
+        return;
+      }
+      for (const auto& rect : layout) {
+        if (rect.index != moving.index
+            && position.x < rect.right()
+            && position.x + moving.width > rect.position.x
+            && position.y < rect.bottom()
+            && position.y + moving.height > rect.position.y) {
+          return;
+        }
+      }
+      distance = d;
+      best = position;
+    };
+    // Keep an edge in common for pointer travel. Along it, align starts, centres or ends when close.
+    auto align = [tolerance](int value, int size, int start, int end) {
+      const int overlap = std::clamp(tolerance, 1, std::min(size, end - start));
+      const int anchors[]{start, (start + end - size) / 2, end - size};
+      const auto nearest = std::ranges::min(anchors, {}, [value](int a) { return std::abs(value - a); });
+      return std::abs(value - nearest) <= tolerance ? nearest
+                                                    : std::clamp(value, start - size + overlap, end - overlap);
+    };
+    for (const auto& rect : layout) {
+      if (rect.index == moving.index) {
+        continue;
+      }
+      const int x = align(target.x, moving.width, rect.position.x, rect.right());
+      const int y = align(target.y, moving.height, rect.position.y, rect.bottom());
+      consider({rect.position.x - moving.width, y});
+      consider({rect.right(), y});
+      consider({x, rect.position.y - moving.height});
+      consider({x, rect.bottom()});
+    }
+    return best;
   }
 } // namespace pollen

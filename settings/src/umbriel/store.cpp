@@ -10,7 +10,7 @@ namespace pollen::umbriel {
   namespace {
     ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
 
-    Result populate(Model& model, const Json& base, const Json& saved, bool editable) {
+    Result populate(Model& model, const Json& base, const Json& saved, bool editable, const Json& outputs) {
       model.registry.discard(Owner::Compositor);
       std::set<std::string> curves;
       for (const auto* layer : {&base, &saved}) {
@@ -46,10 +46,7 @@ namespace pollen::umbriel {
       if (auto result = readCollections(model.collections, saved, base); !result) {
         return result;
       }
-      if (auto result = readOutputs(model, saved, base); !result) {
-        return result;
-      }
-      return {};
+      return readOutputs(model, saved, base, outputs);
     }
 
     std::string segment(const std::string& key) {
@@ -135,7 +132,14 @@ namespace pollen::umbriel {
     try {
       // Runtime overrides are temporary. Keep them out of the editable model and its reset values.
       const auto& base = dump->at(path.is_null() ? "effective" : "base");
-      if (auto result = populate(candidate, base, dump->at("overrides"), path.is_string()); !result) {
+      // The inventory supplies identities and supported modes. Only the config layers supply edits.
+      Json outputs;
+      if (path.is_string()) {
+        if (auto inventory = ipc::outputs(m_socket, deadline())) {
+          outputs = std::move(*inventory);
+        }
+      }
+      if (auto result = populate(candidate, base, dump->at("overrides"), path.is_string(), outputs); !result) {
         return result;
       }
     } catch (const Json::exception& e) {

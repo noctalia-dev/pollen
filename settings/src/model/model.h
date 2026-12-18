@@ -64,15 +64,39 @@ namespace pollen {
     std::map<std::string, Value, std::less<>> settings;
     bool operator==(const DesktopWidget&) const = default;
   };
+  struct DisplayPosition {
+    int x = 0, y = 0;
+    bool operator==(const DisplayPosition&) const = default;
+  };
+
+  struct DisplayMode {
+    std::string resolution, refresh;
+  };
+
   struct Monitor {
     std::string name;
-    int width = 0;
+    int width = 0, height = 0;
+    std::optional<DisplayPosition> position;
     Values defaults;
+    std::string configName;
+    std::vector<DisplayMode> modes;
   };
+
+  struct DisplayRect {
+    std::size_t index;
+    DisplayPosition position;
+    int width, height;
+    int right() const { return position.x + width; }
+    int bottom() const { return position.y + height; }
+  };
+
+  bool displaysConnected(const std::vector<DisplayRect>& layout);
+  DisplayPosition
+  snapDisplay(const std::vector<DisplayRect>& layout, const DisplayRect& moving, DisplayPosition target, int tolerance);
 
   struct Displays {
     std::vector<Values> outputs;
-    std::vector<std::pair<int, int>> positions;
+    std::map<std::size_t, DisplayPosition> positions;
     bool operator==(const Displays&) const = default;
   };
 
@@ -136,8 +160,9 @@ namespace pollen {
     void keepDisplays();
     void revertDisplays();
     void discardDisplayDraft();
-    bool swapDisplays();
-    bool reversedDisplays() const;
+    std::vector<DisplayRect> displayLayout() const;
+    StringList displayChoices(const Setting& field) const;
+    bool moveDisplay(std::size_t index, DisplayPosition position);
 
     std::vector<DesktopWidget> desktopWidgets;
     void addDesktopWidget(std::string type);

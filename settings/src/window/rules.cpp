@@ -12,6 +12,12 @@
 namespace pollen {
   using namespace parts;
   namespace {
+    void sortRuleFields(std::vector<const Setting*>& fields) {
+      std::ranges::stable_sort(fields, {}, [](const Setting* field) {
+        return StringUtils::normalizeForSearch(field->title());
+      });
+    }
+
     std::string allTargets(std::string_view page) {
       return i18n::tr(page == "layers" ? "settings.rules.all-layers" : "settings.collections.all-windows");
     }
@@ -155,6 +161,7 @@ namespace pollen {
     const auto& page = m_location.page;
     m_model.editRule(page, index);
     m_ruleTargets = m_umbriel.ruleTargets(page);
+    std::ranges::sort(m_ruleTargets, {}, StringUtils::normalizeForSearch);
     m_manualRuleTarget = false;
     const auto& rule = m_model.ruleDraft->entry;
     m_ruleFields.clear();
@@ -188,7 +195,7 @@ namespace pollen {
         }
       }
     }
-    std::ranges::stable_partition(m_ruleFields, &Setting::commonRuleSetting);
+    sortRuleFields(m_ruleFields);
     m_ruleScroll = 0;
     if (!index && (!field || !field->ruleCondition())) {
       returnToRule(&setting(m_model.collections.at(page).labelKey));
@@ -246,14 +253,15 @@ namespace pollen {
     }
   }
 
-  std::vector<const Setting*> SettingsWindow::ruleOptions(RuleSection section, std::string_view query) const {
+  std::vector<const Setting*>
+  SettingsWindow::ruleOptions(RuleSection section, std::string_view query, std::string_view category) const {
     std::vector<const Setting*> options;
     const auto normalized = StringUtils::normalizeForSearch(query);
     const auto terms = StringUtils::splitWhitespace(normalized);
     for (const auto& field : settings()) {
       if (!m_model.editingRule(field)
           || field.ruleCondition() != (section == RuleSection::Conditions)
-          || (m_rulePicker && !m_ruleCategory.empty() && field.group != m_ruleCategory)
+          || (!category.empty() && field.group != category)
           || std::ranges::contains(m_ruleFields, &field)) {
         continue;
       }
@@ -274,14 +282,13 @@ namespace pollen {
         options.push_back(&field);
       }
     }
-    if (!terms.empty()) {
-      const auto match = std::ranges::find_if(options, [&](const Setting* field) {
-        return StringUtils::normalizeForSearch(field->title()) == normalized;
-      });
-      if (match != options.end()) {
-        const auto& group = (*match)->group;
-        std::rotate(options.begin(), match, match + 1);
-        std::ranges::stable_partition(options, [&](const auto* field) { return field->group == group; });
+    if (m_rulePicker) {
+      sortRuleFields(options);
+      if (section == RuleSection::Changes && category.empty()) {
+        std::ranges::stable_sort(options, {}, [](const Setting* field) {
+          const auto name = i18n::tr("settings.navigation.groups." + field->group);
+          return std::pair{StringUtils::normalizeForSearch(name), std::string_view(field->group)};
+        });
       }
     }
     return options;
@@ -329,6 +336,7 @@ namespace pollen {
     } else {
       m_ruleFields.push_back(field);
     }
+    sortRuleFields(m_ruleFields);
     if (field->rulePattern()) {
       if (field->id == m_model.collections.at(field->page).labelKey) {
         m_manualRuleTarget = false;
@@ -507,13 +515,10 @@ namespace pollen {
 
   void SettingsWindow::addRuleSection(ScrollView& body, RuleSection kind) {
     const bool conditions = kind == RuleSection::Conditions;
-    const bool layers = m_model.ruleDraft->page == "layers";
     const auto count = std::ranges::count_if(m_ruleFields, [conditions](const Setting* field) {
       return field->ruleCondition() == conditions;
     });
-    const auto* title = conditions
-        ? (layers ? "settings.navigation.groups.match-layers" : "settings.navigation.groups.match-windows")
-        : (layers ? "settings.rules.layer-settings" : "settings.rules.window-settings");
+    const auto* title = conditions ? "settings.rules.conditions" : "settings.rules.settings";
     auto section = column(6);
     auto heading = row(9);
     heading->addChild(text(i18n::tr(title), 15, ColorRole::Primary, FontWeight::SemiBold));

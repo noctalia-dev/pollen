@@ -58,7 +58,14 @@ namespace {
     }
 
     umbriel::Result load(umbriel::Store& store, Model& model) const {
-      std::jthread server([this] { dump(); });
+      std::jthread server([this] {
+        dump();
+        const auto& path = umbriel::lookup(layers, "overrides_path");
+        if (path.is_string() && !path.get_ref<const std::string&>().empty()) {
+          const auto query = request({{"ok", outputs}});
+          assert(query.at("cmd") == "outputs");
+        }
+      });
       return store.load(model);
     }
 
@@ -75,6 +82,7 @@ namespace {
       return edit;
     }
 
+    Json outputs = Json::array();
     Json layers = {
         {"base", Json::object()},
         {"overrides", Json::object()},
@@ -376,13 +384,16 @@ namespace {
 
   void outputs(Peer& peer) {
     Model model;
-    model.setMonitors({{.name = "DP-4", .width = 1920}, {.name = "HDMI.1", .width = 1200}});
+    model.setMonitors(
+        {{.name = "DP-4", .width = 1920, .height = 1080, .modes = {{"1920 × 1080", "60 Hz"}}},
+         {.name = "HDMI.1", .width = 1200, .height = 900}}
+    );
     umbriel::Store store;
     assert(peer.load(store, model));
     assert(model.set(setting("output.scale"), std::string("150%")));
     assert(model.set(setting("output.mode"), std::string("1920 × 1080")));
     assert(model.set(setting("output.refresh"), std::string("60 Hz")));
-    assert(model.swapDisplays() && model.beginDisplayPreview());
+    assert(model.moveDisplay(0, {32, -720}) && model.beginDisplayPreview());
     model.selectWorkspaceOutput(1);
     assert(model.set(setting("output.min_workspaces"), 3));
     const auto preview = peer.save(store, model);
@@ -396,9 +407,82 @@ namespace {
     assert(commit.at("unset") == Json::array({R"(output."HDMI.1".min_workspaces)"}));
     const auto& edits = commit.at("set");
     assert(edits.at(R"(output."HDMI.1".workspaces)")[0] == "Files");
-    assert(edits.at("output.DP-4.position")[0] == 1200);
+    assert(edits.at("output.DP-4.position") == Json::array({32, -720}));
+    assert(edits.at(R"(output."HDMI.1".position)") == Json::array({1280, 0}));
     assert(edits.at("output.DP-4.mode") == "1920x1080@60");
     assert(edits.at("output.DP-4.scale") == 1.5);
+
+    // Neither a missing position on a sibling nor a disconnected output should flatten the two layers.
+    peer.layers["base"]["output"]["DP-4"] = {{"position", {-1920, 80}}, {"mode", "1920x1080"}};
+    peer.layers["overrides"]["output"] = {
+        {"HDMI.1", {{"position", {0, 110}}}}, {"unplugged", {{"position", {1200, 0}}}}
+    };
+    assert(peer.load(store, model));
+    auto layout = model.displayLayout();
+    assert((layout[0].position == DisplayPosition{-1920, 80}));
+    assert((layout[1].position == DisplayPosition{0, 110}));
+    assert(model.moveDisplay(1, {-1920, -820}) && model.beginDisplayPreview());
+    model.keepDisplays();
+    const auto moved = peer.save(store, model);
+    assert((moved.at("set") == Json{{R"(output."HDMI.1".position)", {-1920, -820}}}));
+    assert(moved.at("unset").empty());
+  }
+
+  void liveDisplays(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    peer.outputs = Json::parse(R"([
+      {"name":"DP-1","config_name":"Panel ABC 123","enabled":true,
+       "position":{"x":0,"y":0},"logical_size":{"width":1920,"height":1080},"scale":1.0,
+       "transform":"normal","modes":[
+         {"width":1920,"height":1080,"refresh_mhz":60000,"current":true},
+         {"width":2560,"height":1440,"refresh_mhz":359979},
+         {"width":2560,"height":1440,"refresh_mhz":119880}]},
+      {"name":"DP-2","enabled":true,"modes":[{"width":1920,"height":1080,"refresh_mhz":164917,"current":true}]},
+      {"name":"HDMI-A-1","enabled":false,"modes":[]}
+    ])");
+    peer.layers["base"]["output"] = {
+        {"DP-1", {{"mode", "1280x720"}}},
+        {"Panel abc 123", {{"mode", "2560x1440@359.979"}, {"position", {0, 0}}, {"workspaces", 9}}},
+        {"dp-2", {{"position", {2560, 0}}, {"workspaces", "dynamic"}}}
+    };
+    peer.layers["overrides"]["output"] = {{"Panel abc 123", {{"scale", 1.25}}}};
+    assert(peer.load(store, model));
+    assert(model.monitors().size() == 3 && model.displayLayout().size() == 2);
+    assert(model.get("output.mode") == Value{"2560 × 1440"});
+    assert(model.get("output.refresh") == Value{"359.979 Hz"});
+    assert(model.get("output.scale") == Value{"125%"} && model.displayLayout()[0].width == 2048);
+    assert(model.get("output.workspaces.count") == Value{9});
+    assert((model.displayChoices(setting("output.refresh")) == StringList{"359.979 Hz", "119.88 Hz"}));
+    assert(!model.set(setting("output.refresh"), std::string("144 Hz")));
+    assert(model.set(setting("output.refresh"), std::string("119.88 Hz")));
+    model.selectDisplay(1);
+    assert(model.get("output.refresh") == Value{"164.917 Hz"});
+    assert(model.displayLayout()[1].position.x == 2560);
+    assert(model.moveDisplay(1, {2048, 0}));
+    assert(model.beginDisplayPreview());
+    model.keepDisplays();
+    const auto commit = peer.save(store, model);
+    assert(
+        (commit.at("set")
+         == Json{{R"(output."Panel abc 123".mode)", "2560x1440@119.88"}, {"output.dp-2.position", {2048, 0}}})
+    );
+    assert(commit.at("unset").empty());
+    peer.layers["overrides"]["output"]["Panel abc 123"]["mode"] = "2560x1440@119.88";
+    peer.layers["overrides"]["output"]["dp-2"]["position"] = {2048, 0};
+    assert(peer.load(store, model));
+    assert(model.get("output.refresh") == Value{"119.88 Hz"});
+    assert(model.resetPage("displays") && model.displayDirty());
+    assert(model.get("output.refresh") == Value{"359.979 Hz"});
+    assert(model.displayLayout()[1].position.x == 2560);
+    assert(model.beginDisplayPreview());
+    model.keepDisplays();
+    const auto reset = peer.save(store, model);
+    assert(reset.at("set").empty());
+    assert(
+        reset.at("unset")
+        == Json::array({R"(output."Panel abc 123".mode)", R"(output."Panel abc 123".scale)", "output.dp-2.position"})
+    );
   }
 } // namespace
 
@@ -436,6 +520,7 @@ int main(int argc, char** argv) {
     shortcutsAndRules(peer);
     catalogRoundTrip(peer);
     outputs(peer);
+    liveDisplays(peer);
   }
   fs::remove_all(home);
 }

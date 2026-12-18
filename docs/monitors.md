@@ -12,6 +12,12 @@ references:
 
 Use your second display for a call, a browser or a document you want to keep in sight. You can move one window at a time or keep several together on a [workspace](workspaces.md).
 
+## Arrange your screens
+
+Open **Settings → Displays & Sound → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. Their edges snap together so the pointer can cross between them.
+
+Choose **Preview**, then **Keep changes** within 15 seconds to save. **Reset page** lets you preview the layout from your Umbriel configuration again.
+
 ## Move a window
 
 Drag the title bar toward the other screen. If you can’t grab the title bar, hold **Super** and drag inside the window. To find a window without moving it, search for its title in the [launcher](windows.md).

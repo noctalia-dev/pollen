@@ -41,7 +41,7 @@ namespace pollen::umbriel {
         return label == "10 bit" ? 10 : 8;
       }
       if (id == "output.scale") {
-        return std::stoi(label) / 100.0;
+        return outputScale(label).value_or(1);
       }
       if (id == "output.vrr" && label == "Off") {
         return "disabled";
@@ -117,6 +117,16 @@ namespace pollen::umbriel {
       return n >= field.minimum && n <= field.maximum;
     }
   } // namespace
+
+  std::optional<double> outputScale(std::string_view label) {
+    if (label.ends_with('%')) {
+      if (auto percent = StringUtils::parseDotDecimal<double>(label.substr(0, label.size() - 1));
+          percent && *percent >= 25 && *percent <= 400) {
+        return *percent / 100;
+      }
+    }
+    return std::nullopt;
+  }
 
   bool inherits(const Setting& field, const Value& value) {
     if (const auto* n = std::get_if<std::optional<int>>(&value)) {

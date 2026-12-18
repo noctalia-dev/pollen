@@ -135,6 +135,10 @@ namespace pollen::umbriel::ipc {
     return query(socket, {{"cmd", "layers"}}, deadline, json::value_t::array);
   }
 
+  Reply outputs(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", "outputs"}}, deadline, json::value_t::array);
+  }
+
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline) {
     auto reply = query(socket, {{"cmd", "config-get"}, {"args", {key}}}, deadline);
     if (!reply) {

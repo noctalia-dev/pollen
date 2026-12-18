@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 
 namespace pollen {
   using namespace parts;
@@ -68,48 +69,49 @@ namespace pollen {
     auto header = row(8);
     header->addChild(text(i18n::tr("settings.displays.arrangement"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
-    auto swap = button(
-        i18n::tr("settings.displays.swap"), "arrows-exchange",
-        [this] {
-          if (m_model.swapDisplays()) {
-            requestBody(true);
-          }
-        },
-        ButtonVariant::Outline, 32
-    );
-    swap->setEnabled(m_model.monitors().size() == 2 && !m_model.displayPreviewing() && m_umbriel.writable());
-    header->addChild(std::move(swap));
-    map->addChild(std::move(header));
-    auto monitors = row(16);
-    monitors->setJustify(FlexJustify::Center);
-    monitors->setWrap(true);
-    for (std::size_t slot = 0; slot < m_model.monitors().size(); ++slot) {
-      const auto i = m_model.reversedDisplays() ? 1 - slot : slot;
-      const bool active = i == m_model.selectedDisplay();
-      auto monitor = column(8);
-      const float width = i == 0 ? std::min(240.F, m_contentWidth * .45F) : std::min(190.F, m_contentWidth * .35F);
-      monitor->setSize(width, 0);
-      auto b = button(
-          m_model.monitors()[i].name, "device-desktop",
-          [this, i] {
-            m_model.selectDisplay(i);
-            requestBody(true);
-          },
-          active ? ButtonVariant::Primary : ButtonVariant::Outline, i == 0 ? 108 : 82
-      );
-      b->setGlyphSize(28);
-      b->setSelected(active);
-      monitor->addChild(std::move(b));
-      monitors->addChild(std::move(monitor));
+    const auto selected = m_model.selectedDisplay();
+    const auto layout = m_model.displayLayout();
+    const bool editable = m_umbriel.writable() && !m_model.displayPreviewing();
+    auto names = m_model.outputNames();
+    for (std::size_t i = 0; i < names.size(); ++i) {
+      names[i] = std::format("{}  ·  {}", i + 1, names[i]);
     }
-    map->addChild(std::move(monitors));
-    map->addChild(text(
-        i18n::tr("settings.displays.editing", "name", m_model.monitors()[m_model.selectedDisplay()].name), 13,
-        ColorRole::Primary, FontWeight::Medium
-    ));
-    map->addChild(
-        text(i18n::tr("settings.displays.instructions"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3)
+    header->addChild(
+        ui::select({
+            .options = std::move(names),
+            .selectedIndex = selected,
+            .controlHeight = 34,
+            .width = 180,
+            .height = 34,
+            .onSelectionChanged = [this](std::size_t index, std::string_view) {
+              m_model.selectDisplay(index);
+              requestBody(true);
+            },
+        })
     );
+    map->addChild(std::move(header));
+    if (!layout.empty()) {
+      map->addChild(displayMap(m_model, m_contentWidth - 32, editable, [this] { requestBody(true); }));
+    }
+    auto details = row(10);
+    if (editable && layout.size() > 1) {
+      const bool connected = displaysConnected(layout);
+      auto hint = text(
+          i18n::tr(connected ? "settings.displays.instructions" : "settings.displays.gap"), 13,
+          connected ? ColorRole::OnSurfaceVariant : ColorRole::Error, FontWeight::Normal, 0
+      );
+      hint->setFlexGrow(1);
+      details->addChild(std::move(hint));
+    } else {
+      details->addChild(ui::spacer());
+    }
+    if (const auto current = std::ranges::find(layout, selected, &DisplayRect::index); current != layout.end()) {
+      details->addChild(text(
+          i18n::tr("settings.displays.position", "x", current->position.x, "y", current->position.y), 13,
+          ColorRole::OnSurfaceVariant
+      ));
+    }
+    map->addChild(std::move(details));
     content.addChild(std::move(map));
   }
   void SettingsWindow::previewDisplays() {
