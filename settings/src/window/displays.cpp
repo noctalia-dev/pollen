@@ -77,9 +77,7 @@ namespace pollen {
         },
         ButtonVariant::Outline, 32
     );
-    swap->setEnabled(
-        m_model.monitors().size() == 2 && !m_model.displayPreviewing() && m_umbrielFailure != UmbrielOperation::Load
-    );
+    swap->setEnabled(m_model.monitors().size() == 2 && !m_model.displayPreviewing() && m_umbriel.writable());
     header->addChild(std::move(swap));
     map->addChild(std::move(header));
     auto monitors = row(16);

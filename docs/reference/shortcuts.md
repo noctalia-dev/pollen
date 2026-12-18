@@ -19,7 +19,11 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
-**Keyboard shortcuts** shows your resolved shortcuts (defaults, entries from `config.toml`, and overrides from Settings). Editing a shortcut saves only that binding in [`~/.local/state/pollen/umbriel.toml`](configuration.md). Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore default** to remove the override.
+To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
+
+**Log out** asks for confirmation by default. Turn off **Ask before logging out** only if you want the shortcut to end your session immediately (`session-quit skip-confirmation`).
+
+When Umbriel starts [with an overrides file](configuration.md), **Keyboard shortcuts** shows inherited shortcuts and saved edits. Editing a shortcut saves only that binding in the overrides file. Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore inherited shortcut** to remove an individual override, or **Reset page** to restore all inherited shortcuts.
 
 If the keys you record are already in use in the same submap, Settings warns you and keeps your previous choice. You can use the same keys in another submap.
 

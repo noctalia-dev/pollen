@@ -101,11 +101,10 @@ namespace pollen {
       line->setPadding(11, 10);
       line->addChild(icon(rule.fields.contains("window_rule[].match.app_id") ? "apps" : "app-window", 20));
       line->addChild(copyBlock(summary(rule, true), summary(rule, false)));
-      if (rule.defaults) {
-        line->addChild(text(
-            i18n::tr(rule.changed() ? "settings.rules.modified" : "settings.bindings.default"), 12,
-            rule.changed() ? ColorRole::Primary : ColorRole::OnSurfaceVariant, FontWeight::Medium
-        ));
+      if (!rules.changed()) {
+        line->addChild(
+            text(i18n::tr("settings.controls.inherited"), 12, ColorRole::OnSurfaceVariant, FontWeight::Medium)
+        );
       }
       auto edit = button("", "edit", [this, i] { editWindowRule(i); }, ButtonVariant::Ghost, 34);
       edit->inputArea()->setTabFocusKey("edit-rule-" + std::to_string(i));
@@ -142,7 +141,7 @@ namespace pollen {
         continue;
       }
       m_ruleFields.push_back(&item);
-      if (item.windowPattern() && !rule.defaults) {
+      if (item.windowPattern()) {
         auto& patterns = m_rulePatterns[item.id];
         if (const auto* values = std::get_if<StringList>(&value)) {
           for (const auto& pattern : *values) {
@@ -387,7 +386,6 @@ namespace pollen {
   void SettingsWindow::addRuleSection(ScrollView& body, RuleSection kind) {
     const auto& rule = m_model.ruleDraft->entry;
     const bool conditions = kind == RuleSection::Conditions;
-    const bool fixed = conditions && rule.defaults;
     const auto count = std::ranges::count_if(m_ruleFields, [conditions](const Setting* field) {
       return condition(*field) == conditions;
     });
@@ -402,7 +400,7 @@ namespace pollen {
       heading->addChild(text(i18n::tr("settings.rules.all"), 13, ColorRole::OnSurfaceVariant));
     }
     heading->addChild(ui::spacer());
-    const bool available = !fixed && std::ranges::any_of(settings(), [&](const Setting& field) {
+    const bool available = std::ranges::any_of(settings(), [&](const Setting& field) {
       return field.page == "rules" && condition(field) == conditions && !std::ranges::contains(m_ruleFields, &field);
     });
     if (available && (conditions || count)) {
@@ -414,12 +412,9 @@ namespace pollen {
       heading->addChild(std::move(add));
     }
     section->addChild(std::move(heading));
-    if (fixed || (conditions && !count)) {
+    if (conditions && !count) {
       auto match = card(13);
       match->addChild(text(summary(rule, true), 14, ColorRole::OnSurface, FontWeight::Medium, 0));
-      if (fixed) {
-        match->addChild(text(i18n::tr("settings.rules.fixed"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
-      }
       section->addChild(std::move(match));
     } else if (!count) {
       auto add = button(
@@ -438,9 +433,8 @@ namespace pollen {
           addPatternRows(*block, *field);
         } else {
           auto line = row(8);
-          const bool inherited = rule.defaults && rule.defaults->contains(field->id);
           const bool full = field->control == Control::List || field->control == Control::MultiSelect;
-          if (inherited || !available) {
+          if (!available) {
             line->addChild(text(field->title(), 14, ColorRole::OnSurface, FontWeight::Medium, 0));
           } else {
             line->addChild(ruleFieldButton(*field));
@@ -449,15 +443,8 @@ namespace pollen {
           if (!full) {
             line->addChild(control(*field, nullptr));
           }
-          auto remove = button(
-              "", inherited ? "arrow-back-up" : "x", [this, field] { removeRuleField(*field); }, ButtonVariant::Ghost,
-              30
-          );
-          remove->setTooltip(
-              i18n::tr(
-                  inherited ? "settings.rules.reset-field" : "settings.rules.remove-field", "field", field->title()
-              )
-          );
+          auto remove = button("", "x", [this, field] { removeRuleField(*field); }, ButtonVariant::Ghost, 30);
+          remove->setTooltip(i18n::tr("settings.rules.remove-field", "field", field->title()));
           line->addChild(std::move(remove));
           block->addChild(std::move(line));
           if (field->control == Control::List) {

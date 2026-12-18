@@ -8,8 +8,20 @@
 #include <vector>
 
 namespace pollen {
+  struct ActionToggle {
+    std::string_view name, flag, labelKey, hintKey;
+    bool defaultChecked = false;
+
+    std::optional<bool> checked(std::string_view command) const;
+    std::string command(bool checked) const;
+    std::string title(bool checked) const;
+  };
+
   struct ActionInfo {
     std::string name, arguments, description, group;
+
+    std::string title() const;
+    std::optional<ActionToggle> toggle() const;
   };
   struct Binding {
     std::string trigger, action, release, context, nextSubmap;
@@ -48,23 +60,27 @@ namespace pollen {
     std::optional<std::string> validate(const Binding& b, std::optional<std::size_t> editing = {}) const;
     bool save(Binding b, std::optional<std::size_t> editing = {});
     void remove(std::size_t index);
-    std::optional<std::string>
-    load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier);
+    void load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier);
+    const std::vector<Binding>& unbound() const { return m_unbound; }
     std::map<std::size_t, std::size_t> overlaps(std::string_view modifier) const;
     void retargetScratchpad(std::string_view from, std::string_view to);
     const DefaultBinding* defaultFor(std::size_t index) const;
     bool hasDefault(std::size_t index) const { return defaultFor(index) != nullptr; }
-    void setModifier(std::string modifier) { m_modKey = std::move(modifier); }
+    void setModifier(std::string modifier) {
+      m_modKey = std::move(modifier);
+      refresh();
+    }
     bool isDefault(std::size_t index) const { return index >= m_localCount; }
     std::span<const Binding> local() const { return {m_items.data(), m_localCount}; }
     void reset();
-    bool changed() const { return m_localCount != 0; }
+    bool changed() const { return m_localCount != 0 || !m_unbound.empty(); }
 
   private:
+    bool sameChord(const Binding& a, const Binding& b) const;
     void refresh();
     std::string m_modKey = "Super";
     std::size_t m_localCount = 0;
-    std::vector<Binding> m_items;
+    std::vector<Binding> m_items, m_unbound;
     std::vector<DefaultBinding> m_defaults;
   };
 } // namespace pollen

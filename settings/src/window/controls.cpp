@@ -55,6 +55,12 @@ namespace pollen {
   }
 
   std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s, const Setting* upper) {
+    if (s.globalOverride() && !m_model.registry.find(s.id)->supported) {
+      auto line = row(10);
+      line->setPadding(12);
+      line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), 14));
+      return line;
+    }
     if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(10);
       block->setPadding(12);
@@ -143,15 +149,11 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
+    if (s.usesUmbriel() && !m_umbriel.writable()) {
+      return false;
+    }
     if (s.page == "rules" && m_model.ruleDraft) {
-      return !s.id.contains("[].match.") || !m_model.ruleDraft->entry.defaults;
-    }
-    if (s.id.contains("[].match.") && m_model.collections.at(s.page).fixedMatch()) {
-      return false;
-    }
-    if ((s.owner == Owner::Compositor || s.id == "accessibility.reduce_motion")
-        && m_umbrielFailure == UmbrielOperation::Load) {
-      return false;
+      return true;
     }
     if (s.id.starts_with("output.") && m_model.monitors().empty()) {
       return false;
@@ -323,6 +325,13 @@ namespace pollen {
     case Control::Segmented:
     case Control::Choice: {
       auto choices = s.choices;
+      if (s.animationCurve()) {
+        for (const auto& name : m_model.animationCurves) {
+          if (!std::ranges::contains(choices, name)) {
+            choices.push_back(name);
+          }
+        }
+      }
       if (s.page == "rules" && m_model.ruleDraft && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }

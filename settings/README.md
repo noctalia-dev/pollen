@@ -1,27 +1,34 @@
 # Pollen Settings
 
-A native C++23 settings app for Wayland. Settings saves Umbriel edits in
-`$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`).
-Other components are previews and their changes last until the window closes.
+A native C++23 settings app for Wayland. Settings talks to Umbriel over
+[its control socket](../protocols/umbriel-ipc/). Other components are
+previews and their changes last until the window closes.
 
-Opening Settings creates no file. Changing one shortcut saves just that
-binding. **Restore default** removes an individual override, and **Reset
-page** removes the overrides for that page.
+## Enable Umbriel editing
+
+Use a version of Umbriel that supports `config-dump` and `config-overrides`.
+For a standalone session, start Umbriel with an overrides file.
+
+```sh
+umbriel --overrides "${XDG_STATE_HOME:-$HOME/.local/state}/pollen/umbriel.toml"
+```
+
+Without `--overrides`, pages such as **Keyboard shortcuts** and **Window
+rules** show setup instructions. On shared pages, other controls still work.
+
+Umbriel resolves `config.toml` and its includes, then applies saved overrides.
+Opening Settings creates no file. Umbriel validates, saves and applies edits.
+Temporary overrides take priority in the running session and stay out of
+saved changes.
+
+Editing a shortcut saves only that binding. Moving or removing an inherited
+shortcut disables the original keys with `"unbind"`. **Restore inherited
+shortcut** removes a binding override. Editing an ordered list such as window
+rules saves the entire list. **Reset page** restores the inherited settings.
 
 Settings sends confirmations, warnings and errors to the desktop notification
 service. If the service is unavailable, messages appear in the window.
 A failed save keeps **Retry** and **Discard** available in Settings.
-
-## Current prototype limitations
-
-Right now, Settings reads packaged defaults and writes
-`$XDG_STATE_HOME/pollen/umbriel.toml` directly, so handwritten entries from
-`~/.config/umbriel/config.toml` and its includes are absent and saves do not
-reload Umbriel yet. Per [ARCHITECTURE.md](../ARCHITECTURE.md), the target
-boundary is daemon-owned IPC: Umbriel loads `--overrides <path>` (passed by
-`pollen-session`), supports `"unbind"` for inherited chords, and serves
-resolved base + overrides and persistent batch mutations over its socket so
-Settings drops direct file I/O.
 
 ## Run
 
@@ -47,7 +54,7 @@ install Settings on NixOS.
 
 Outside Nix, follow the [repository build instructions](../CONTRIBUTING.md#build).
 The [toolkit build](../toolkit/meson.build) lists the UI and image codec
-dependencies. Settings requires GLib 2.76 or newer and toml++ 3.4 or newer.
+dependencies. Settings requires GLib 2.76 or newer and nlohmann_json.
 Settings is enabled by default. Use `-Dauto_features=disabled -Dtoolkit=true`
 for a toolkit-only build.
 
@@ -61,15 +68,13 @@ for a toolkit-only build.
 | `just format`    | Format the project C++ sources                |
 | `just lint`      | Run clang-tidy on the project C++ sources     |
 
-### Check a save with Umbriel
+### Check the Umbriel client
 
-Run `just check-umbriel` to validate a sample Settings save against
-`../umbriel/examples/config.toml` using `../umbriel/build-debug/umbriel`.
-To use another build, pass the binary and defaults file in that order.
-
-The check uses a temporary home and `dbus-run-session`. It includes both
-files explicitly, so it checks their combined contents without starting
-a compositor or testing automatic loading. `just test` works without Umbriel.
+`just check-umbriel` tests loading, editing and resetting settings over a
+private socket. Pass a saved JSON response to `just check-umbriel dump.json`
+to check that Settings can also load those layers. The fixture must contain
+the contents of the `ok` object from `config-dump`. These checks run without
+a compositor.
 
 ## Explore the prototype
 
@@ -97,9 +102,8 @@ a compositor or testing automatic loading. `just test` works without Umbriel.
   Try an override to change a bar on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
-- In **Keyboard shortcuts**, edit a default to change what its keys do.
-  Choose **Add shortcut** to assign different keys. The recorder checks
-  defaults and saved changes in the current submap and keeps your previous
+- In **Keyboard shortcuts**, edit an inherited shortcut to change its
+  keys or action. The recorder checks inherited shortcuts and saved changes in the current submap and keeps your previous
   choice if the keys are taken. Changing the **Mod** key keeps all bindings
   and flags shortcuts that now use the same physical keys.
   **Enter manually** lets you type a modifier tap, mouse or wheel trigger
@@ -117,14 +121,17 @@ server-side decorations.
 ## Source layout
 
 Under `src/`, `catalog/` defines settings and pages, `model/` tracks edits,
-and `umbriel/` reads and writes overrides. The window and page builders live
+and `umbriel/` maps settings to Umbriel IPC requests. The window and page builders live
 in `window/`, shared UI controls in `controls/`, and shortcut handling in
 `shortcuts/`. Refresh `generated/` with the snapshot tool below.
 
 ## Refresh the settings catalog
 
-The build uses checked-in snapshots. The catalog pairs Umbriel’s schema
-with the settings enabled in its packaged `examples/config.toml`.
+The build uses checked-in snapshots. The catalog uses Umbriel’s schema
+and action list. Values come from the running compositor.
+For each new action, add a short title under `settings.bindings.actions` in
+`assets/translations/en.json`. The picker also searches Umbriel’s descriptions.
+
 To refresh the snapshots, place the Noctalia and Umbriel checkouts beside
 `pollen/` and run `npm ci --prefix settings/tools` once from the repository root.
 

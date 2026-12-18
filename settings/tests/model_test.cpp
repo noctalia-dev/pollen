@@ -299,6 +299,45 @@ int main() {
   assert(matchingActions("window-close", "Apps").empty());
   assert(matchingActions("not-an-action", "All").empty());
   assert(matchingActions("workspace-switch", "All").at(0)->name == "workspace-switch");
+  for (const auto& action : actions()) {
+    assert(!action.title().empty() && !action.title().starts_with("!!"));
+  }
+  const auto overview = matchingActions("overview", "Overview");
+  assert(overview.size() == 3);
+  assert(!findAction("overview-close")->toggle());
+  for (const auto* name : {"overview-open", "overview-toggle"}) {
+    const auto* action = findAction(name);
+    assert(std::ranges::contains(overview, action));
+    const auto spread = action->toggle().value();
+    assert(spread.checked(name) == false && spread.command(false) == name);
+    assert(spread.command(true) == action->name + " spread");
+    assert(spread.checked(action->name + " 'spread'") == true);
+    assert(actionName(spread.command(true)) == name);
+    assert(matchingActions(spread.command(true), "All").front() == action);
+  }
+  const auto spread = matchingActions("toggle spread", "All");
+  assert(spread.size() == 1 && spread.front()->title() == "Toggle overview");
+  assert(actionLabel("overview-toggle spread") == "Toggle spread overview");
+  assert(actionLabel("overview-toggle") == "Toggle workspace overview");
+  assert(actionLabel("overview-open") == "Open workspace overview");
+  assert(actionLabel("overview-open spread") == "Open spread overview");
+  const auto* logout = findAction("session-quit");
+  assert(matchingActions("ask before logging out", "All").at(0) == logout);
+  const auto confirm = logout->toggle().value();
+  assert(confirm.checked("session-quit") == true && confirm.command(true) == "session-quit");
+  assert(confirm.checked("session-quit skip-confirmation") == false);
+  assert(confirm.command(false) == "session-quit skip-confirmation");
+  assert(actionLabel(confirm.command(true)) == "Log out");
+  assert(actionLabel(confirm.command(false)) == "Log out without confirmation");
+  assert(bindingMatches({.action = "window-close", .release = confirm.command(false)}, "log out"));
+  assert(m.bindings.validate({.trigger = "Mod+O", .action = "overview-open other"}));
+  assert(m.bindings.validate({.trigger = "Mod+Q", .release = "session-quit skip-confirmation spread"}));
+  assert(actionLabel("scratchpad-toggle Music") == "Toggle scratchpad · Music");
+  assert(actionLabel("spawn noctalia msg media toggle") == "Play or pause");
+  assert(actionLabel("spawn noctalia msg volume-up") == "Raise volume");
+  assert(actionLabel("spawn noctalia msg brightness-down") == "Decrease brightness");
+  assert(actionLabel("spawn my-program") == "Launch my-program");
+  assert(actionName("spawn overview-toggle spread") == "spawn");
   assert(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
   assert(!canonicalTrigger("Mod+"));
   assert(!canonicalTrigger("Mod++A"));

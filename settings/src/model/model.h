@@ -15,15 +15,7 @@ namespace pollen {
   struct Record {
     Values fields;
     std::optional<std::size_t> source;
-    std::optional<Values> defaults;
-
-    bool changed() const { return !defaults || source || fields != *defaults; }
-    bool persisted() const { return changed() && (source || !fields.empty()); }
-    void resetField(const std::string& id);
-    void restore() {
-      fields = *defaults;
-      source.reset();
-    }
+    void resetField(const std::string& id) { fields.erase(id); }
     bool operator==(const Record&) const = default;
   };
   struct RulePattern {
@@ -47,10 +39,17 @@ namespace pollen {
     std::size_t selected = 0;
 
     std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
-    bool fixedMatch() const { return !entries.empty() && entries.at(selected).defaults.has_value(); }
+    std::vector<Record> inherited;
+    bool overridden = false;
+    bool changed() const { return overridden || entries != inherited; }
+    void reset() {
+      entries = inherited;
+      selected = 0;
+      overridden = false;
+    }
     bool canMove(std::size_t index, int offset) const;
     std::string label(std::size_t index) const;
-    StringList names() const;
+    StringList names(bool useInherited = false) const;
     void add();
     bool remove();
     bool move(int offset);
@@ -83,14 +82,14 @@ namespace pollen {
     const Value& get(std::string_view id) const;
     bool set(const Setting& s, Value value);
     void updateMotion();
-    StringList scratchpadTargets() const;
+    StringList scratchpadTargets(bool inherited = false) const;
     std::optional<std::string> scratchpadNameError(std::string_view name) const;
     std::optional<std::string> scratchpadBindingError(const Binding& binding) const;
     bool scratchpadReferenced(std::string_view name) const;
     bool removeScratchpad(std::string_view replacement = {});
     bool restoreShortcut(std::size_t index, std::string_view target = {});
     bool changed(const Setting& s) const;
-    bool resetPage(std::string_view pageId, std::string_view scratchpad = {});
+    bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
@@ -119,7 +118,7 @@ namespace pollen {
     StringList outputNames() const;
     const Displays& displays() const { return m_confirmed; }
     const std::vector<Values>& workspaceOverrides() const { return m_workspaceOutputs; }
-    void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays packaged = {});
+    void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays inherited = {});
     bool setOutput(const Setting& field, Value value);
     const Value& outputValue(const Setting& field) const;
     void selectDisplay(std::size_t index);
@@ -143,6 +142,7 @@ namespace pollen {
     void addDesktopWidget(std::string type);
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
     BindingStore bindings;
+    StringList animationCurves;
     SettingsRegistry registry;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
@@ -150,6 +150,7 @@ namespace pollen {
     bool applyRule();
 
   private:
+    bool resetWithScratchpads(std::string_view page, std::string_view target);
     void retargetScratchpad(std::string_view from, std::string_view to);
     std::vector<Monitor> m_monitors;
     Values m_values;

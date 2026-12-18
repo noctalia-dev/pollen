@@ -130,7 +130,21 @@ namespace pollen {
     return *it;
   }
 
-  std::vector<SearchHit> search(std::string_view query, const std::vector<Binding>& bindings) {
+  UmbrielFields Page::umbrielFields() const {
+    bool compositor = id == "shortcuts", other = false;
+    for (const auto& field : settings()) {
+      if (field.page == id) {
+        if (field.usesUmbriel()) {
+          compositor = true;
+        } else {
+          other = true;
+        }
+      }
+    }
+    return !compositor ? UmbrielFields::None : other ? UmbrielFields::Some : UmbrielFields::All;
+  }
+
+  std::vector<SearchHit> search(std::string_view query, const std::vector<Binding>& bindings, bool umbrielEditable) {
     const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     if (terms.empty()) {
       return {};
@@ -162,6 +176,9 @@ namespace pollen {
       }
     }
     for (const auto& s : settings()) {
+      if (!umbrielEditable && s.usesUmbriel()) {
+        continue;
+      }
       const auto& p = page(s.page);
       const auto n = score(
           s.title(),
@@ -179,12 +196,14 @@ namespace pollen {
         hits.push_back({n, {s.page, s.id, {}}});
       }
     }
-    std::set<std::string> seenActions;
-    for (const auto& b : bindings) {
-      const auto label = bindingLabel(b);
-      const auto n = score(label, b.action + " " + b.trigger + " " + bindingGroup(b) + " keyboard shortcut");
-      if (n > 0 && seenActions.insert(b.action).second) {
-        hits.push_back({n, {"shortcuts", "", b.action}});
+    if (umbrielEditable) {
+      std::set<std::string> seenActions;
+      for (const auto& b : bindings) {
+        const auto label = bindingLabel(b);
+        const auto n = score(label, b.action + " " + b.trigger + " " + bindingGroup(b) + " keyboard shortcut");
+        if (n > 0 && seenActions.insert(b.action).second) {
+          hits.push_back({n, {"shortcuts", "", b.action}});
+        }
       }
     }
     std::ranges::stable_sort(hits, std::greater{}, &Scored::score);

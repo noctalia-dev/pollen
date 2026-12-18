@@ -338,8 +338,7 @@ namespace pollen {
     } else {
       for (const auto* action : matchingActions(m_pickerQuery, m_actionCategory)) {
         addOption(
-            actionLabel(action->name), optionLabel(action->group), [this, action] { returnToBinding(action); },
-            action->name
+            action->title(), optionLabel(action->group), [this, action] { returnToBinding(action); }, action->name
         );
       }
     }

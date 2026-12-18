@@ -2,18 +2,22 @@
 
 #include "model/model.h"
 
-#include <toml++/toml.hpp>
+#include <nlohmann/json.hpp>
 
 namespace pollen::umbriel {
-  inline constexpr char settingsFile[] = "$XDG_STATE_HOME/pollen/umbriel.toml";
   using Result = SettingsRegistry::SaveResult;
+  using Json = nlohmann::json;
 
   class Store {
   public:
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
+    bool writable() const { return !m_path.empty(); }
+    bool hasRuntimeOverrides() const { return m_runtime; }
 
   private:
-    toml::table m_saved;
+    std::string m_socket, m_path;
+    Json m_base, m_saved;
+    bool m_runtime = false;
   };
 } // namespace pollen::umbriel

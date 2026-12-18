@@ -81,7 +81,7 @@ namespace pollen {
       const bool isDefault = m_model.bindings.isDefault(i);
       auto details = optionLabel(bindingGroup(binding));
       if (isDefault) {
-        details += " · " + i18n::tr("settings.bindings.default");
+        details += " · " + i18n::tr("settings.controls.inherited");
       }
       if (!binding.context.empty()) {
         details += " · " + i18n::tr("settings.bindings.submap", "context", binding.context);
@@ -116,11 +116,7 @@ namespace pollen {
       edit->inputArea()->setTabFocusKey(std::format("edit-binding-{}", i));
       edit->setTooltip(i18n::tr("settings.bindings.edit"));
       line->addChild(std::move(edit));
-      if (isDefault) {
-        list->addChild(std::move(line));
-        continue;
-      }
-      const bool reset = m_model.bindings.hasDefault(i);
+      const bool reset = !isDefault && m_model.bindings.hasDefault(i);
       auto remove =
           button("", reset ? "arrow-back-up" : "trash", [this, i] { removeShortcut(i); }, ButtonVariant::Ghost, 34);
       remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.bindings.remove"));
@@ -157,7 +153,7 @@ namespace pollen {
     m_bindingDraft = index ? m_model.bindings.items().at(*index) : Binding{};
     m_showSubmaps = !m_bindingDraft.context.empty() || !m_bindingDraft.nextSubmap.empty();
     m_bindingView = BindingView::Shortcut;
-    m_pickerFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
+    m_pickerFocus = "binding-trigger";
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
     clearFeedback();
@@ -392,11 +388,9 @@ namespace pollen {
     section->addChild(
         text(i18n::tr("settings.bindings.submaps-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
     );
-    if (!editingDefaultBinding()) {
-      auto* active =
-          optionRow(*fields, i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"));
-      addSubmapChoice(*active, SubmapField::Active, m_bindingDraft.context);
-    }
+    auto* active =
+        optionRow(*fields, i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"));
+    addSubmapChoice(*active, SubmapField::Active, m_bindingDraft.context);
     auto* after = optionRow(*fields, i18n::tr("settings.bindings.switch"), i18n::tr("settings.bindings.switch-hint"));
     addSubmapChoice(*after, SubmapField::After, m_bindingDraft.nextSubmap);
     fields->setVisible(m_showSubmaps);
@@ -410,25 +404,17 @@ namespace pollen {
         i18n::tr(manual ? "settings.bindings.use-picker" : "settings.bindings.manual"), manual ? "keyboard" : "code",
         [this, manual] {
           m_bindingView = manual ? BindingView::Shortcut : BindingView::Text;
-          m_pickerFocus = editingDefaultBinding() ? "binding-press" : "binding-trigger";
+          m_pickerFocus = "binding-trigger";
           m_pickerDirty = true;
           m_surface.requestLayout();
         },
         ButtonVariant::Ghost, 30
     );
     auto& group = *optionGroup(content, i18n::tr("settings.bindings.shortcut"), std::move(toggle));
-    const bool fixed = editingDefaultBinding();
     auto* trigger = optionRow(
         group, i18n::tr("settings.bindings.trigger"),
-        i18n::tr(
-            fixed        ? "settings.bindings.default-trigger"
-                : manual ? "settings.bindings.trigger-hint"
-                         : "settings.bindings.record-hint"
-        )
+        i18n::tr(manual ? "settings.bindings.trigger-hint" : "settings.bindings.record-hint")
     );
-    if (fixed) {
-      trigger->addChild(text(shortcutLabel(m_bindingDraft.trigger), 14, ColorRole::OnSurface, FontWeight::SemiBold));
-    }
     if (manual) {
       auto field = [&](Flex& line, const std::string& key, std::string& value, std::string placeholder) {
         auto input = ui::input(
@@ -452,9 +438,7 @@ namespace pollen {
         input->inputArea()->setTabFocusKey(key);
         line.addChild(std::move(input));
       };
-      if (!fixed) {
-        field(*trigger, "binding-trigger", m_bindingDraft.trigger, "Mod+Return");
-      }
+      field(*trigger, "binding-trigger", m_bindingDraft.trigger, "Mod+Return");
       field(
           *optionRow(group, i18n::tr("settings.bindings.press")), "binding-press", m_bindingDraft.action, "window-close"
       );
@@ -464,36 +448,34 @@ namespace pollen {
       );
       return;
     }
-    if (!fixed) {
-      auto record = std::make_unique<KeybindRecorder>();
-      record->setAllowSuper(true);
-      record->setModifierPolicy(ModifierPolicy::Optional);
-      record->setTabFocusKey("binding-trigger");
-      record->setUnsetPlaceholder(
-          m_bindingDraft.trigger.empty() ? i18n::tr("settings.bindings.record") : shortcutLabel(m_bindingDraft.trigger)
-      );
-      record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
-      record->setSize(width, 42);
-      record->setOnCommit([this, recorder = record.get()](KeyChord chord) {
-        auto spec = keyChordToString(chord);
-        // The toolkit records the candidate before this callback. Keep our last accepted placeholder on a conflict.
-        recorder->setChord(std::nullopt);
-        if (auto conflict = m_model.bindings.conflict(spec, m_bindingDraft.context, m_bindingIndex)) {
-          feedback(*conflict, Notice::Warning);
-          return;
-        }
-        clearFeedback();
-        feedback();
-        const auto& modKey = std::get<std::string>(m_model.get("general.mod_key"));
-        const std::string modifier = modKey == "Automatic" ? "Super" : modKey;
-        if (auto p = spec.find(modifier + "+"); p != std::string::npos) {
-          spec.replace(p, modifier.size(), "Mod");
-        }
-        m_bindingDraft.trigger = spec;
-        recorder->setUnsetPlaceholder(shortcutLabel(spec));
-      });
-      trigger->addChild(std::move(record));
-    }
+    auto record = std::make_unique<KeybindRecorder>();
+    record->setAllowSuper(true);
+    record->setModifierPolicy(ModifierPolicy::Optional);
+    record->setTabFocusKey("binding-trigger");
+    record->setUnsetPlaceholder(
+        m_bindingDraft.trigger.empty() ? i18n::tr("settings.bindings.record") : shortcutLabel(m_bindingDraft.trigger)
+    );
+    record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
+    record->setSize(width, 42);
+    record->setOnCommit([this, recorder = record.get()](KeyChord chord) {
+      auto spec = keyChordToString(chord);
+      // The toolkit records the candidate before this callback. Keep our last accepted placeholder on a conflict.
+      recorder->setChord(std::nullopt);
+      if (auto conflict = m_model.bindings.conflict(spec, m_bindingDraft.context, m_bindingIndex)) {
+        feedback(*conflict, Notice::Warning);
+        return;
+      }
+      clearFeedback();
+      feedback();
+      const auto& modKey = std::get<std::string>(m_model.get("general.mod_key"));
+      const std::string modifier = modKey == "Automatic" ? "Super" : modKey;
+      if (auto p = spec.find(modifier + "+"); p != std::string::npos) {
+        spec.replace(p, modifier.size(), "Mod");
+      }
+      m_bindingDraft.trigger = spec;
+      recorder->setUnsetPlaceholder(shortcutLabel(spec));
+    });
+    trigger->addChild(std::move(record));
     auto actionField = [&](bool release, std::string& command) {
       const auto* action = findAction(actionName(command));
       const auto* key = release ? "binding-release" : "binding-press";
@@ -501,8 +483,10 @@ namespace pollen {
       const bool arguments =
           action && action->arguments.starts_with('<') && !command.starts_with("spawn noctalia msg ");
       const auto target = scratchpadTarget(command);
-      const auto title = command.empty() ? i18n::tr(release ? "settings.bindings.none" : "settings.bindings.choose")
-                                         : actionLabel(arguments || target ? action->name : command);
+      const auto option = action ? action->toggle() : std::nullopt;
+      const auto title = command.empty()  ? i18n::tr(release ? "settings.bindings.none" : "settings.bindings.choose")
+          : arguments || target || option ? action->title()
+                                          : actionLabel(command);
       auto choose = button(
           title, "list-details",
           [this, release] {
@@ -522,6 +506,7 @@ namespace pollen {
       if (!command.empty()) {
         choose->setTooltip(command);
       }
+      auto* actionButton = choose.get();
       line->addChild(std::move(choose));
       if (canClear) {
         auto clear = button(
@@ -537,7 +522,18 @@ namespace pollen {
         clear->setTooltip(i18n::tr("settings.bindings.clear-action"));
         line->addChild(std::move(clear));
       }
-      if (target) {
+      if (option) {
+        optionRow(group, i18n::tr(option->labelKey), i18n::tr(option->hintKey))
+            ->addChild(
+                ui::toggle({
+                    .checkedImmediate = option->checked(command).value_or(option->defaultChecked),
+                    .onChange = [&command, actionButton, toggle = *option](bool enabled) {
+                      command = toggle.command(enabled);
+                      actionButton->setTooltip(command);
+                    },
+                })
+            );
+      } else if (target) {
         optionRow(group, i18n::tr("settings.collections.scratchpad"))
             ->addChild(scratchpadSelect(*target, width, false, [&command](const auto& name) {
               command = scratchpadCommand(command, name);

@@ -59,7 +59,7 @@ namespace pollen {
   }
 
   void SettingsWindow::removeShortcut(std::size_t index, std::string_view target) {
-    const bool reset = m_model.bindings.hasDefault(index);
+    const bool reset = !m_model.bindings.isDefault(index) && m_model.bindings.hasDefault(index);
     if (!m_model.restoreShortcut(index, target)) {
       chooseScratchpad(
           {i18n::tr("settings.scratchpads.restore"), i18n::tr("settings.window.restore-default"),

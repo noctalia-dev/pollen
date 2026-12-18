@@ -1,6 +1,6 @@
 import { contents, read } from './fields.js';
 
-export function bindings(repo) {
+export function bindings(repo, labels) {
   const source = read(repo, 'src/config/keybind_parse.cpp');
   const registry = source.match(/constexpr ActionSpec kActionSpecs\[\]\s*=\s*\{/);
   if (!registry) throw new Error('Missing Umbriel action registry');
@@ -19,6 +19,7 @@ export function bindings(repo) {
   ];
   const actions = specs.matchAll(/\{\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,\s*"([^"]+)"\s*,\s*KeybindAction::\w+/g);
   for (const [, name, argument, description] of actions) {
+    if (!labels[name]) throw new Error(`Missing action label for ${name}`);
     const fields = [name, argument, description, groups.get(name) ?? 'System'];
     rows.push(`    {${fields.map((v) => JSON.stringify(v)).join(', ')}},`);
   }

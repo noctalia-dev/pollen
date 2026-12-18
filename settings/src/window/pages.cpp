@@ -57,14 +57,11 @@ namespace pollen {
 
   } // namespace
   void SettingsWindow::resetCurrentPage(std::string_view target) {
-    const bool resetUmbriel = m_location.page == "shortcuts"
-        || m_location.page == "accessibility"
-        || std::ranges::any_of(settings(), [this](const Setting& field) {
-                                return field.page == m_location.page && field.owner == Owner::Compositor;
-                              });
-    if (!m_model.resetPage(m_location.page, target)) {
+    const bool resetUmbriel = m_umbriel.writable() && page(m_location.page).umbrielFields() != UmbrielFields::None;
+    if (!m_model.resetPage(m_location.page, target, m_umbriel.writable())) {
       chooseScratchpad(
-          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"), m_model.scratchpadTargets(),
+          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
+           m_model.scratchpadTargets(m_location.page == "scratchpads"),
            [this](std::string_view name) { resetCurrentPage(name); }}
       );
       return;
@@ -97,6 +94,7 @@ namespace pollen {
     titleRow->addChild(std::move(titleLabel));
     if (!m_location.page.empty()
         && m_location.page != "displays"
+        && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()
         && m_widgetEditor.empty()) {
@@ -108,7 +106,9 @@ namespace pollen {
       titleRow->addChild(std::move(reset));
     }
     heading->addChild(std::move(titleRow));
-    heading->addChild(text(subtitle, 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
+    if (!subtitle.empty()) {
+      heading->addChild(text(subtitle, 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
+    }
     content.addChild(std::move(heading));
   }
 
@@ -336,9 +336,6 @@ namespace pollen {
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
-    if (!collection.entries[index].changed()) {
-      return;
-    }
     if (m_location.page != "rules" || collection.canMove(index, -1) || collection.canMove(index, 1)) {
       for (int delta : {-1, 1}) {
         auto move = button(
@@ -359,16 +356,15 @@ namespace pollen {
         line.addChild(std::move(move));
       }
     }
-    const bool reset = collection.entries[index].defaults.has_value();
     auto del = button(
-        "", reset ? "arrow-back-up" : "trash",
+        "", "trash",
         [this, &collection, index] {
           collection.selected = index;
           removeEntry(collection);
         },
         ButtonVariant::Ghost, 34
     );
-    del->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.collections.remove"));
+    del->setTooltip(i18n::tr("settings.collections.remove"));
     line.addChild(std::move(del));
   }
 
@@ -380,8 +376,8 @@ namespace pollen {
       StringList labels;
       for (std::size_t i = 0; i < collection.entries.size(); ++i) {
         auto label = collection.label(i);
-        if (!collection.entries[i].changed()) {
-          label += " · " + i18n::tr("settings.bindings.default");
+        if (!collection.changed()) {
+          label += " · " + i18n::tr("settings.controls.inherited");
         }
         labels.push_back(std::move(label));
       }
@@ -419,16 +415,11 @@ namespace pollen {
           text(i18n::tr("settings.scratchpads.first"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
       );
     }
-    if (collection.fixedMatch()) {
-      panel->addChild(
-          text(i18n::tr("settings.collections.default-match"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-      );
-    }
     content.addChild(std::move(panel));
   }
 
   void SettingsWindow::results(Flex& content) {
-    auto hits = search(m_query, m_model.bindings.items());
+    auto hits = search(m_query, m_model.bindings.items(), m_umbriel.writable());
     addTitle(
         content, "", i18n::tr("settings.search.title"),
         i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
@@ -490,7 +481,29 @@ namespace pollen {
 
   void SettingsWindow::detail(Flex& content) {
     const auto& p = page(m_location.page);
-    addTitle(content, "", p.title(), p.summary());
+    const auto fields = p.umbrielFields();
+    const bool unavailable = !m_umbriel.writable() && fields != UmbrielFields::None;
+    const bool explanationOnly = unavailable && fields == UmbrielFields::All;
+    addTitle(content, "", p.title(), explanationOnly ? "" : p.summary());
+    if (unavailable && m_umbrielFailure != UmbrielOperation::Load) {
+      auto help = card(16, 8);
+      help->addChild(
+          text(i18n::tr("settings.window.enable-overrides"), 15, ColorRole::OnSurface, FontWeight::Medium, 0)
+      );
+      help->addChild(text(
+          "umbriel --overrides ~/.local/state/pollen/umbriel.toml", 14, ColorRole::OnSurfaceVariant, FontWeight::Normal,
+          0
+      ));
+      content.addChild(std::move(help));
+    }
+    if (explanationOnly) {
+      return;
+    }
+    if (fields != UmbrielFields::None && m_umbriel.hasRuntimeOverrides() && m_umbriel.writable()) {
+      content.addChild(
+          text(i18n::tr("settings.window.runtime-overrides"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
+      );
+    }
     if (p.id == "profile") {
       addProfile(content);
       addRelated(content, p);
@@ -524,16 +537,11 @@ namespace pollen {
       content.addChild(std::move(panel));
     }
     if (p.id == "rules") {
-      if (m_umbrielFailure != UmbrielOperation::Load) {
-        addWindowRules(content);
-      }
+      addWindowRules(content);
       addRelated(content, p);
       return;
     }
     if (auto group = m_model.collections.find(p.id); group != m_model.collections.end()) {
-      if (m_umbrielFailure == UmbrielOperation::Load) {
-        return;
-      }
       addCollection(content, group->second);
       if (group->second.entries.empty()) {
         return;
@@ -553,9 +561,7 @@ namespace pollen {
       content.addChild(std::move(hint));
     }
     if (p.id == "shortcuts") {
-      if (m_umbrielFailure != UmbrielOperation::Load) {
-        addBindings(content);
-      }
+      addBindings(content);
       addRelated(content, p);
       return;
     }
@@ -650,9 +656,12 @@ namespace pollen {
     addRelated(content, p);
   }
   void SettingsWindow::addLayoutPicker(Flex& content) {
-    auto section = column(9);
-
     const auto& def = setting("layout.mode");
+    if (!m_model.registry.find(def.id)->supported) {
+      content.addChild(settingRow(def));
+      return;
+    }
+    auto section = column(9);
     const auto current = selected(m_model, def.id);
     const std::array<std::string, 4> descriptions{
         i18n::tr("settings.layout.stacking"), i18n::tr("settings.layout.scrolling"),

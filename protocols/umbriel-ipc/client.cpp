@@ -81,6 +81,35 @@ namespace pollen::umbriel::ipc {
       }
       return std::unexpected("Incomplete or oversized Umbriel reply");
     }
+
+    using nlohmann::json;
+    Reply query(std::string_view socket, const json& request, Deadline deadline) {
+      auto reply = exchange(socket, request.dump() + "\n", deadline);
+      if (!reply) {
+        return std::unexpected(reply.error());
+      }
+      auto message = json::parse(*reply, nullptr, false);
+      if (auto error = message.find("err"); error != message.end() && error->is_string()) {
+        return std::unexpected(error->get<std::string>());
+      }
+      auto ok = message.find("ok");
+      if (ok == message.end() || !ok->is_object()) {
+        return std::unexpected("Invalid Umbriel config reply");
+      }
+      return std::move(*ok);
+    }
+
+    Reply layers(std::string_view socket, const json& request, Deadline deadline) {
+      auto reply = query(socket, request, deadline);
+      if (reply
+          && (!reply->contains("overrides")
+              || !reply->at("overrides").is_object()
+              || !reply->contains("effective")
+              || !reply->at("effective").is_object())) {
+        return std::unexpected("Invalid Umbriel config reply");
+      }
+      return reply;
+    }
   } // namespace
 
   std::string socketPath() {
@@ -97,25 +126,38 @@ namespace pollen::umbriel::ipc {
     return stat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode) ? path : std::string{};
   }
 
-  std::expected<nlohmann::json, std::string>
-  configGet(std::string_view socket, std::string_view key, Clock::time_point deadline) {
-    using nlohmann::json;
-    const json request = {{"cmd", "config-get"}, {"args", {key}}};
-    auto reply = exchange(socket, request.dump() + "\n", deadline);
+  Reply configGet(std::string_view socket, std::string_view key, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", "config-get"}, {"args", {key}}}, deadline);
     if (!reply) {
-      return std::unexpected(reply.error());
-    }
-    auto message = json::parse(*reply, nullptr, false);
-    if (auto error = message.find("err"); error != message.end() && error->is_string()) {
-      if (*error == "unknown config key: " + std::string(key)) {
+      if (reply.error() == "unknown config key: " + std::string(key)) {
         return json(nullptr);
       }
-      return std::unexpected(error->get<std::string>());
+      return reply;
     }
-    auto result = message.find("ok");
-    if (result == message.end() || !result->contains("value")) {
+    if (!reply->contains("value")) {
       return std::unexpected("Invalid Umbriel config reply");
     }
-    return std::move(result->at("value"));
+    return std::move(reply->at("value"));
+  }
+
+  Reply configDump(std::string_view socket, Deadline deadline) {
+    auto reply = layers(socket, {{"cmd", "config-dump"}}, deadline);
+    if (!reply) {
+      return reply;
+    }
+    const auto path = reply->find("overrides_path");
+    if (path == reply->end()
+        || (!path->is_null() && (!path->is_string() || path->get_ref<const std::string&>().empty()))
+        || !reply->contains("base")
+        || !reply->at("base").is_object()
+        || !reply->contains("runtime_overrides")
+        || !reply->at("runtime_overrides").is_object()) {
+      return std::unexpected("Invalid Umbriel configuration layers");
+    }
+    return reply;
+  }
+
+  Reply configOverrides(std::string_view socket, const json& set, const json& unset, Deadline deadline) {
+    return layers(socket, {{"cmd", "config-overrides"}, {"set", set}, {"unset", unset}}, deadline);
   }
 } // namespace pollen::umbriel::ipc

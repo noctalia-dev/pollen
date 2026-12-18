@@ -171,6 +171,9 @@ namespace pollen::umbriel {
     if (const auto* text = std::get_if<std::string>(&value)) {
       if (field.control == Control::Choice) {
         if (!field.outputSelector() && !std::ranges::contains(field.choices, *text)) {
+          if (field.animationCurve() && !text->empty()) {
+            return *text;
+          }
           return {};
         }
         return choice(field, *text);
@@ -243,6 +246,12 @@ namespace pollen::umbriel {
         if (!inherits(field, label) && choice(field, label) == value) {
           return label;
         }
+      }
+      // Umbriel also accepts named Beziers, springs and easings beyond the picker presets.
+      if (const auto* text = std::get_if<std::string>(&value); text
+          && !text->empty()
+          && (field.animationCurve() || field.id == "input.keyboard.layout" || field.id.starts_with("hot_corners."))) {
+        return *text;
       }
       return {};
     }

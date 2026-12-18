@@ -19,8 +19,8 @@ namespace pollen {
     return names;
   }
 
-  void Model::loadOutputs(Displays displays, std::vector<Values> workspaces, Displays packaged) {
-    m_defaultOutputs = std::move(packaged);
+  void Model::loadOutputs(Displays displays, std::vector<Values> workspaces, Displays inherited) {
+    m_defaultOutputs = std::move(inherited);
     m_defaultOutputs.outputs.resize(m_monitors.size());
     m_confirmed = std::move(displays);
     m_workspaceOutputs = std::move(workspaces);
@@ -39,8 +39,8 @@ namespace pollen {
     if (auto it = values.find(field.id); it != values.end()) {
       return it->second;
     }
-    const auto& packaged = m_defaultOutputs.outputs.at(index);
-    if (auto it = packaged.find(field.id); it != packaged.end()) {
+    const auto& inherited = m_defaultOutputs.outputs.at(index);
+    if (auto it = inherited.find(field.id); it != inherited.end()) {
       return it->second;
     }
     const auto& defaults = m_monitors.at(index).defaults;

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { parse, stringify } from 'smol-toml';
+import { parse } from 'smol-toml';
 import { bindings } from './snapshots/bindings.js';
 import { compositor } from './snapshots/compositor.js';
 import { desktopWidgets } from './snapshots/desktop-widgets.js';
@@ -34,21 +34,12 @@ const curated = new Set(
   ),
 );
 
-// This is the file Umbriel installs in its data directory. Never resolve a user's config or includes.
-const { include, ...packaged } = parse(read(umbriel, 'examples/config.toml'));
-if (include?.files?.length || include?.optional?.files?.length) {
-  throw new Error('The packaged Umbriel defaults now require includes. Review the snapshot input.');
-}
+const english = new URL('../assets/translations/en.json', import.meta.url);
+const catalog = JSON.parse(readFileSync(english, 'utf8'));
 
 // Generate everything before replacing any files so a bad input leaves the catalog intact.
 const snapshots = {
-  bindings_data: bindings(umbriel),
-  umbriel_defaults: [
-    "// Generated from Umbriel's packaged examples/config.toml.",
-    'R"toml(',
-    stringify(packaged).trim(),
-    ')toml"',
-  ],
+  bindings_data: bindings(umbriel, catalog.settings.bindings.actions),
   compositor_settings: compositor(schema.options, new Set(curated)),
   shell_settings: shell(noctalia, defaults, tr, new Set(curated)),
   surface_settings: surfaces(defaults, translations.settings.schema),
@@ -58,8 +49,6 @@ const snapshots = {
 for (const [name, lines] of Object.entries(snapshots)) {
   if (lines.length < 2) throw new Error(`Empty snapshot for ${name}. Check the source checkout and exports.`);
 }
-const english = new URL('../assets/translations/en.json', import.meta.url);
-const catalog = JSON.parse(readFileSync(english, 'utf8'));
 function render(row) {
   if (typeof row === 'string') return row;
   const { settings } = catalog;

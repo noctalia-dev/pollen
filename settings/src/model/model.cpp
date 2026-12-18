@@ -148,9 +148,6 @@ namespace pollen {
         return false;
       }
       auto& record = draft ? ruleDraft->entry : group.entries.at(group.selected);
-      if (record.defaults && s.id.contains("[].match.")) {
-        return false;
-      }
       if (s.id == "scratchpad[].name") {
         const auto& name = std::get<std::string>(value);
         if (scratchpadNameError(name)) {
@@ -175,9 +172,6 @@ namespace pollen {
         return true;
       }
       record.fields[s.id] = std::move(value);
-      if (record.defaults && record.fields == *record.defaults) {
-        record.source.reset();
-      }
       return true;
     }
     if (s.id.starts_with("output.")) {
@@ -229,9 +223,8 @@ namespace pollen {
     if (s.globalOverride()) {
       return registry.find(s.id)->overrideValue.has_value();
     }
-    if (auto it = collections.find(s.page); it != collections.end() && it->second.fixedMatch()) {
-      const auto& record = it->second.entries[it->second.selected];
-      return record.defaults->contains(s.id) ? get(s) != record.defaults->at(s.id) : record.fields.contains(s.id);
+    if (auto it = collections.find(s.page); it != collections.end()) {
+      return it->second.changed();
     }
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
@@ -248,18 +241,12 @@ namespace pollen {
     }
     return get(s) != s.initial;
   }
-  bool Model::resetPage(std::string_view id, std::string_view scratchpad) {
-    if (id == "scratchpads") {
-      for (const auto& name : collections.at("scratchpads").names()) {
-        retargetScratchpad(name, "default");
-      }
+  bool Model::resetPage(std::string_view id, std::string_view scratchpad, bool umbrielEditable) {
+    if (id == "scratchpads" || id == "shortcuts" || id == "rules") {
+      return resetWithScratchpads(id, scratchpad);
     }
     if (auto group = collections.find(id); group != collections.end()) {
-      std::erase_if(group->second.entries, [](const Record& entry) { return !entry.defaults; });
-      for (auto& entry : group->second.entries) {
-        entry.restore();
-      }
-      group->second.selected = 0;
+      group->second.reset();
       return true;
     }
     if (id == "displays") {
@@ -280,20 +267,8 @@ namespace pollen {
     if (id == "desktop-widgets") {
       desktopWidgets.clear();
     }
-    if (id == "shortcuts") {
-      const auto names = scratchpadTargets();
-      if (names.size() == 1) {
-        scratchpad = names.front();
-      } else if (!std::ranges::contains(names, scratchpad)) {
-        return false;
-      }
-      bindings.reset();
-      if (scratchpad != "default") {
-        bindings.retargetScratchpad("default", scratchpad);
-      }
-    }
     for (const auto& s : settings()) {
-      if (s.page == id) {
+      if (s.page == id && (umbrielEditable || !s.usesUmbriel())) {
         if (s.id.starts_with("output.")) {
           if (!m_workspaceOutputs.empty()) {
             m_workspaceOutputs[m_workspaceOutput].erase(s.id);
@@ -331,7 +306,7 @@ namespace pollen {
       }
     }
     for (const auto& [key, group] : collections) {
-      if ((id.empty() || id == key) && std::ranges::any_of(group.entries, &Record::changed)) {
+      if ((id.empty() || id == key) && group.changed()) {
         ++count;
       }
     }

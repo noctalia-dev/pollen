@@ -493,7 +493,7 @@ namespace pollen {
     if (operation == UmbrielOperation::Load) {
       return i18n::tr("settings.window.load-failed");
     }
-    // Only show translated validation messages. Keep raw file errors in the log.
+    // Only show translated validation messages. Keep raw IPC errors in the log.
     if (auto result = m_model.registry.validate(m_model.bindings, m_model.collections); !result) {
       return result.error();
     }
@@ -501,13 +501,13 @@ namespace pollen {
   }
 
   bool SettingsWindow::syncUmbriel(UmbrielOperation operation) {
-    if (operation == UmbrielOperation::Save && m_umbrielFailure == UmbrielOperation::Load) {
+    if (operation == UmbrielOperation::Save && !m_umbriel.writable()) {
       return false;
     }
     const auto result = operation == UmbrielOperation::Load ? m_umbriel.load(m_model) : m_umbriel.save(m_model);
     if (!result) {
       logError("Umbriel settings: {}", result.error());
-      if (m_umbrielFailure != operation) {
+      if (operation == UmbrielOperation::Save && m_umbrielFailure != operation) {
         clearFeedback();
         // Keep the recovery actions visible in the window, including when there is no notification service.
         m_notifications.send(Notice::Error, i18n::tr("settings.window.title"), umbrielErrorText(operation), {});
@@ -529,7 +529,7 @@ namespace pollen {
     if (m_model.ruleDraft && field.page == "rules") {
       return;
     }
-    if ((field.owner == Owner::Compositor && field.page != "displays") || field.id == "accessibility.reduce_motion") {
+    if (field.usesUmbriel() && field.page != "displays") {
       syncUmbriel(UmbrielOperation::Save);
       if (m_model.collections.contains(field.page)) {
         requestBody(true);
@@ -731,7 +731,7 @@ namespace pollen {
     input->setSize(searchW - 42, 38);
     input->setSubmitOnEnter(true);
     input->setOnSubmit([this](const std::string& value) {
-      const auto hits = search(value, m_model.bindings.items());
+      const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
       if (!hits.empty()) {
         const auto& p = page(hits.front().pageId);
         m_bindingFilter = hits.front().bindingQuery;
@@ -869,7 +869,11 @@ namespace pollen {
       scrollTop = 52;
     }
     m_contentWidth = m_bodyWidth - 2 * kBodyPad - 10;
-    if (m_umbrielFailure) {
+    if (m_umbrielFailure == UmbrielOperation::Save
+        || (m_umbrielFailure == UmbrielOperation::Load
+            && m_query.empty()
+            && !m_location.page.empty()
+            && page(m_location.page).umbrielFields() != UmbrielFields::None)) {
       addUmbrielError(scrollTop);
       scrollTop += 86;
     }

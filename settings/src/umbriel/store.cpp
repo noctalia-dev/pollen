@@ -1,217 +1,146 @@
 #include "umbriel/store.h"
 
+#include "core/log.h"
+#include "umbriel-ipc/client.h"
 #include "umbriel/document.h"
-#include "util/file_utils.h"
 
-#include <cerrno>
-#include <fcntl.h>
-#include <filesystem>
-#include <format>
-#include <glib/gstdio.h>
 #include <set>
-#include <sstream>
-#include <sys/file.h>
-#include <sys/stat.h>
-#include <toml++/toml.hpp>
-#include <utility>
 
 namespace pollen::umbriel {
   namespace {
+    ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
 
-    namespace fs = std::filesystem;
-
-    const toml::table& packagedDefaults() {
-      static const auto defaults = toml::parse(
-#include "generated/umbriel_defaults.inc"
-      );
-      return defaults;
-    }
-
-    fs::path settingsPath() { return FileUtils::expandXdgBaseDir(settingsFile); }
-
-    std::expected<toml::table, std::string> readDocument(const fs::path& path) {
-      struct stat info{};
-      if (lstat(path.c_str(), &info) != 0) {
-        if (errno == ENOENT) {
-          return toml::table{};
+    Result populate(Model& model, const Json& base, const Json& saved, bool editable) {
+      model.registry.discard(Owner::Compositor);
+      std::set<std::string> curves;
+      for (const auto* layer : {&base, &saved}) {
+        for (const auto* path : {"animation.beziers", "animation.springs"}) {
+          for (const auto& [name, definition] : atPath(*layer, path).items()) {
+            curves.insert(name);
+          }
         }
-        return std::unexpected(std::format("{}: {}", path.string(), g_strerror(errno)));
       }
-      if (!S_ISREG(info.st_mode) || info.st_nlink != 1) {
-        return std::unexpected(std::format("Expected a regular file with no other links at {}", path.string()));
-      }
-      g_autofree char* text = nullptr;
-      g_autoptr(GError) error = nullptr;
-      gsize length = 0;
-      if (!g_file_get_contents(path.c_str(), &text, &length, &error)) {
-        return std::unexpected(error->message);
-      }
-      try {
-        return toml::parse(std::string_view(text, length), path.string());
-      } catch (const toml::parse_error& e) {
-        return std::unexpected(std::format("{}:{}: {}", path.string(), e.source().begin.line, e.description()));
-      }
-    }
-
-    Result loadDocument(SettingsRegistry& registry, const toml::table& document) {
+      model.animationCurves.assign(curves.begin(), curves.end());
       for (const auto& field : settings()) {
         if (!field.globalOverride()) {
           continue;
         }
-        const auto& state = *registry.find(field.id);
-        if (state.pending()) {
-          return std::unexpected("Unsaved changes to " + field.id);
+        auto inherited = readValue(base, field.id, field);
+        auto local = readValue(saved, field.id, field);
+        if (!inherited || !local || !model.registry.load(field.id, std::move(*inherited), std::move(*local))) {
+          // Keep the original value in the IPC layers and isolate the failure to its control.
+          logWarn("Unsupported Umbriel value for {}", field.id);
+          model.registry.markUnsupported(field.id);
         }
-        auto value = readValue(document, field.id, field);
-        if (!value) {
-          return std::unexpected(value.error());
-        }
-        auto defaults = readValue(packagedDefaults(), field.id, field);
-        if (!defaults) {
-          return std::unexpected(defaults.error());
-        }
-        if (!registry.load(field.id, std::move(*defaults), std::move(*value))) {
-          return std::unexpected("Invalid value for " + field.id);
-        }
+      }
+      model.updateMotion();
+      if (!editable) {
+        model.bindings = {};
+        model.collections = defaultCollections();
+        return {};
+      }
+      const auto modifier = std::get<std::string>(model.get("general.mod_key"));
+      if (auto result = readBindings(model.bindings, saved, base, modifier); !result) {
+        return result;
+      }
+      if (auto result = readCollections(model.collections, saved, base); !result) {
+        return result;
+      }
+      if (auto result = readOutputs(model, saved, base); !result) {
+        return result;
       }
       return {};
     }
 
-    // Merge independent changes, but treat each binding and each ordered rule list as a unit.
-    Result
-    merge(toml::table& current, const toml::table& saved, const toml::table& next, const std::string& path = {}) {
-      std::set<std::string_view> keys;
-      for (const auto& [key, value] : saved) {
-        keys.insert(key.str());
+    std::string segment(const std::string& key) {
+      return key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == key.npos
+          ? key
+          : Json(key).dump();
+    }
+
+    // Only touch edited paths. Bindings and ordered lists are indivisible (shortcutsAndRules).
+    Result changes(
+        const Json& before, const Json& after, const Json& current, Json& set, Json& unset, const std::string& path = {}
+    ) {
+      std::set<std::string> keys;
+      for (const auto* layer : {&before, &after}) {
+        for (const auto& [key, value] : layer->items()) {
+          keys.insert(key);
+        }
       }
-      for (const auto& [key, value] : next) {
-        keys.insert(key.str());
-      }
-      for (auto key : keys) {
-        auto before = saved[key], after = next[key];
-        if (before == after || current[key] == after) {
+      for (const auto& key : keys) {
+        const auto& from = lookup(before, key);
+        const auto& to = lookup(after, key);
+        const auto& live = lookup(current, key);
+        if (from == to || live == to) {
           continue;
         }
-        if (current[key] == before) {
-          if (after) {
-            current.insert_or_assign(key, *after.node());
-          } else {
-            current.erase(key);
+        const auto id = path.empty() ? segment(key) : path + "." + segment(key);
+        if (path != "keybinds"
+            && (from.is_object() || from.is_null())
+            && (to.is_object() || to.is_null())
+            && (live.is_object() || live.is_null())) {
+          if (auto result = changes(from, to, live, set, unset, id); !result) {
+            return result;
           }
           continue;
         }
-        const auto id = path.empty() ? std::string(key) : path + "." + std::string(key);
-        if (path == "keybinds"
-            || !current[key].is_table()
-            || (before && !before.is_table())
-            || (after && !after.is_table())) {
+        if (live != from) {
           return std::unexpected("Another change was saved for " + id);
         }
-        const toml::table empty;
-        auto& table = *current[key].as_table();
-        auto result = merge(table, before ? *before.as_table() : empty, after ? *after.as_table() : empty, id);
-        if (!result) {
-          return result;
+        // Umbriel merges tables recursively. Clear stale options before replacing a shortcut table.
+        if (to.is_null() || (from.is_object() && to.is_object())) {
+          unset.push_back(id);
         }
-        if (table.empty()) {
-          current.erase(key);
+        if (!to.is_null()) {
+          set[id] = to;
         }
-      }
-      return {};
-    }
-
-    Result writeEdits(const toml::table& saved, const toml::table& next) {
-      const auto path = settingsPath();
-      const auto dir = path.parent_path();
-      if (!path.is_absolute()) {
-        return std::unexpected("No absolute state directory");
-      }
-      if (g_mkdir_with_parents(dir.c_str(), 0700) != 0) {
-        return std::unexpected(std::format("{}: {}", dir.string(), g_strerror(errno)));
-      }
-      // Replacing the file also replaces its inode. Lock the parent for the whole read-modify-write.
-      g_autofd int lock = open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-      if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB) != 0) {
-        return std::unexpected(std::format("{}: {}", dir.string(), g_strerror(errno)));
-      }
-      auto document = readDocument(path);
-      if (!document) {
-        return std::unexpected(document.error());
-      }
-      if (auto result = merge(*document, saved, next); !result) {
-        return result;
-      }
-      // Concurrent writers can add equivalent chords under different TOML keys. Check the combined file.
-      SettingsRegistry current;
-      if (auto result = loadDocument(current, *document); !result) {
-        return result;
-      }
-      BindingStore bindings;
-      const auto& modKey = std::get<std::string>(current.find("general.mod_key")->displayed);
-      if (auto result = readBindings(bindings, *document, packagedDefaults(), modKey); !result) {
-        return result;
-      }
-      Collections collections;
-      if (auto result = readCollections(collections, *document, packagedDefaults()); !result) {
-        return result;
-      }
-      if (auto result = current.validate(bindings, collections); !result) {
-        return result;
-      }
-      std::ostringstream stream;
-      if (!(stream << *document << '\n')) {
-        return std::unexpected("Unable to serialize Umbriel settings");
-      }
-      const auto text = stream.view();
-      g_autoptr(GError) error = nullptr;
-      if (!g_file_set_contents_full(
-              path.c_str(), text.data(), static_cast<gssize>(text.size()), G_FILE_SET_CONTENTS_CONSISTENT, 0600, &error
-          )) {
-        return std::unexpected(error->message);
       }
       return {};
     }
   } // namespace
 
   Result Store::load(Model& model) {
-    const auto path = settingsPath();
-    if (!path.is_absolute()) {
-      return std::unexpected("No absolute state directory");
+    m_path.clear();
+    m_socket = ipc::socketPath();
+    if (m_socket.empty()) {
+      return std::unexpected("No Umbriel socket");
     }
-    auto document = readDocument(path);
-    if (!document) {
-      return std::unexpected(document.error());
+    auto dump = ipc::configDump(m_socket, deadline());
+    if (!dump) {
+      return std::unexpected(dump.error());
     }
+    const auto& path = dump->at("overrides_path");
     auto candidate = model;
-    candidate.registry.discard(Owner::Compositor);
-    if (auto result = loadDocument(candidate.registry, *document); !result) {
-      return result;
+    try {
+      // Runtime overrides are temporary. Keep them out of the editable model and its reset values.
+      const auto& base = dump->at(path.is_null() ? "effective" : "base");
+      if (auto result = populate(candidate, base, dump->at("overrides"), path.is_string()); !result) {
+        return result;
+      }
+    } catch (const Json::exception& e) {
+      return std::unexpected(e.what());
     }
-    if (auto result = readBindings(
-            candidate.bindings, *document, packagedDefaults(), std::get<std::string>(candidate.get("general.mod_key"))
-        );
-        !result) {
-      return result;
-    }
-    if (auto result = readCollections(candidate.collections, *document, packagedDefaults()); !result) {
-      return result;
-    }
-    if (auto result = readOutputs(candidate, *document, packagedDefaults()); !result) {
-      return result;
-    }
-    candidate.updateMotion();
     model = std::move(candidate);
-    m_saved = std::move(*document);
+    m_runtime = !dump->at("runtime_overrides").empty();
+    m_base = std::move(dump->at("base"));
+    m_saved = std::move(dump->at("overrides"));
+    if (path.is_string()) {
+      m_path = path.get<std::string>();
+    }
     return {};
   }
 
   Result Store::save(Model& model) {
+    if (!writable()) {
+      return std::unexpected("Umbriel requires --overrides to save settings");
+    }
     if (auto result = model.registry.validate(model.bindings, model.collections); !result) {
       return result;
     }
     auto next = m_saved;
-    writeBindings(model.bindings, next, packagedDefaults());
-    if (auto result = writeCollections(model.collections, next); !result) {
+    writeBindings(model.bindings, next, m_base);
+    if (auto result = writeCollections(model.collections, next, m_base); !result) {
       return result;
     }
     if (auto result = writeOutputs(model, next); !result) {
@@ -221,19 +150,34 @@ namespace pollen::umbriel {
         Owner::Compositor,
         [&](const auto& edits) -> Result {
           for (const auto& [id, value] : edits) {
-            patch(next, id, value);
+            patch(next, id, value ? encode(*value) : Json(nullptr));
           }
-          if (auto result = writeEdits(m_saved, next); !result) {
+          auto current = ipc::configDump(m_socket, deadline());
+          if (!current) {
+            return std::unexpected(current.error());
+          }
+          if (current->at("overrides_path") != m_path || current->at("base") != m_base) {
+            return std::unexpected("Umbriel configuration changed. Reload before saving.");
+          }
+          auto set = Json::object(), unset = Json::array();
+          if (auto result = changes(m_saved, next, current->at("overrides"), set, unset); !result) {
             return result;
+          }
+          if (!set.empty() || !unset.empty()) {
+            auto result = ipc::configOverrides(m_socket, set, unset, deadline());
+            if (!result) {
+              return std::unexpected(result.error());
+            }
           }
           m_saved = std::move(next);
           for (auto& [page, group] : model.collections) {
-            std::size_t index = 0;
-            for (auto& record : group.entries) {
-              if (record.persisted()) {
-                record.source = index++;
-              } else {
-                record.source.reset();
+            if (group.changed()) {
+              group.overridden = !atPath(m_saved, group.path()).is_null();
+              std::size_t index = 0;
+              for (auto& record : group.entries) {
+                if (record.source || !record.fields.empty()) {
+                  record.source = index++;
+                }
               }
             }
           }

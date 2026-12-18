@@ -35,7 +35,10 @@ namespace pollen {
     std::string summary() const;
   };
 
+  enum class UmbrielFields { None, Some, All };
+
   struct Page {
+    UmbrielFields umbrielFields() const;
     std::string id, domain, icon;
     std::vector<std::string> related;
     std::string title() const;
@@ -51,10 +54,14 @@ namespace pollen {
     std::vector<std::string> choices;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
+    bool usesUmbriel() const { return owner == Owner::Compositor || id == "accessibility.reduce_motion"; }
     bool globalOverride() const {
       return owner == Owner::Compositor && !id.contains("[]") && !id.starts_with("output.");
     }
     bool windowPattern() const { return id.starts_with("window_rule[].match.") && control == Control::Text; }
+    bool animationCurve() const {
+      return id.starts_with("animation.") && (id.ends_with(".curve") || id.ends_with(".workspace_curve"));
+    }
     bool outputSelector() const {
       return owner == Owner::Compositor
           && control == Control::Choice
@@ -94,6 +101,7 @@ namespace pollen {
     std::string settingId;
     std::string bindingQuery;
   };
-  std::vector<SearchHit> search(std::string_view query, const std::vector<Binding>& bindings = {});
+  std::vector<SearchHit>
+  search(std::string_view query, const std::vector<Binding>& bindings = {}, bool umbrielEditable = true);
 
 } // namespace pollen

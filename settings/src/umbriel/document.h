@@ -4,18 +4,19 @@
 
 namespace pollen::umbriel {
   using ReadValue = std::expected<std::optional<ConfigValue>, std::string>;
-  ReadValue readValue(const toml::table& document, std::string_view path, const Setting& field);
-  void patch(toml::table& table, std::string_view path, const std::optional<ConfigValue>& value);
+  const Json& lookup(const Json& document, std::string_view key);
+  const Json& atPath(const Json& document, std::string_view path);
+  ReadValue readValue(const Json& document, std::string_view path, const Setting& field);
+  void patch(Json& table, std::string_view path, const Json& value);
+  Json encode(const ConfigValue& value);
 
-  Result readField(const toml::table& row, std::string_view key, const Setting& field, Values& fields);
-  Result writeField(toml::table& row, std::string_view key, const Setting& field, const Values& fields);
+  Result readField(const Json& row, std::string_view key, const Setting& field, Values& fields);
+  Result writeField(Json& row, std::string_view key, const Setting& field, const Values& fields);
 
-  Result readBindings(
-      BindingStore& bindings, const toml::table& document, const toml::table& packaged, std::string_view modifier
-  );
-  void writeBindings(const BindingStore& bindings, toml::table& document, const toml::table& packaged);
-  Result readCollections(Collections& collections, const toml::table& document, const toml::table& packaged);
-  Result writeCollections(const Collections& collections, toml::table& document);
-  Result readOutputs(Model& model, const toml::table& document, const toml::table& packaged);
-  Result writeOutputs(const Model& model, toml::table& document);
+  Result readBindings(BindingStore& bindings, const Json& document, const Json& base, std::string_view modifier);
+  void writeBindings(const BindingStore& bindings, Json& document, const Json& base);
+  Result readCollections(Collections& collections, const Json& document, const Json& base);
+  Result writeCollections(const Collections& collections, Json& document, const Json& base);
+  Result readOutputs(Model& model, const Json& document, const Json& base);
+  Result writeOutputs(const Model& model, Json& document);
 } // namespace pollen::umbriel

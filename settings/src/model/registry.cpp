@@ -53,9 +53,14 @@ namespace pollen {
     return true;
   }
 
+  void SettingsRegistry::markUnsupported(const std::string& id) {
+    auto& entry = m_entries.at(id);
+    entry.state = {.displayed = entry.field.initial, .supported = false};
+  }
+
   bool SettingsRegistry::set(std::string_view id, const Value& value) {
     auto it = m_entries.find(id);
-    if (it == m_entries.end()) {
+    if (it == m_entries.end() || !it->second.state.supported) {
       return false;
     }
     auto& [field, state] = it->second;
@@ -80,7 +85,7 @@ namespace pollen {
 
   bool SettingsRegistry::reset(std::string_view id) {
     auto it = m_entries.find(id);
-    if (it == m_entries.end()) {
+    if (it == m_entries.end() || !it->second.state.supported) {
       return false;
     }
     it->second.restore({});
@@ -89,7 +94,7 @@ namespace pollen {
 
   SettingsRegistry::SaveResult
   SettingsRegistry::validate(const BindingStore& bindings, const Collections& collections) const {
-    // Check the effective values together, including changes merged from another Settings window.
+    // Check related fields together before asking Umbriel to apply the batch.
     const auto& size = std::get<std::optional<int>>(find("appearance.title_bar.button_size")->displayed);
     if (size && *size > std::get<int>(find("appearance.title_bar.height")->displayed)) {
       return std::unexpected(i18n::tr("settings.validation.title-bar"));

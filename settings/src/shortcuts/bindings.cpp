@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 #include <map>
 #include <ranges>
 #include <set>
@@ -37,6 +38,9 @@ namespace pollen {
         return false;
       }
       // Validate the action without running the command.
+      if (const auto option = spec->toggle()) {
+        return option->checked(action).has_value();
+      }
       const auto args = StringUtils::trimView(action.substr(name.size()));
       if (name == "submap") {
         return args == "reset" || validSubmapName(args);
@@ -47,6 +51,48 @@ namespace pollen {
       return true;
     }
   } // namespace
+
+  std::optional<bool> ActionToggle::checked(std::string_view command) const {
+    const auto words = StringUtils::splitShellWords(command);
+    if (!words || words->empty() || words->front() != name || words->size() > 2) {
+      return {};
+    }
+    if (words->size() == 1 || words->back().empty()) {
+      return defaultChecked;
+    }
+    if (words->back() != flag) {
+      return {};
+    }
+    return !defaultChecked;
+  }
+
+  std::string ActionToggle::command(bool checked) const {
+    return checked == defaultChecked ? std::string(name) : std::format("{} {}", name, flag);
+  }
+
+  std::string ActionToggle::title(bool checked) const {
+    auto key = std::format("settings.bindings.actions.{}", name);
+    if (checked != defaultChecked) {
+      key += std::format("-{}", flag);
+    } else if (flag == "spread") {
+      key += "-workspace";
+    }
+    return i18n::tr(key);
+  }
+
+  std::optional<ActionToggle> ActionInfo::toggle() const {
+    if (arguments == "[spread]") {
+      return ActionToggle{name, "spread", "settings.bindings.spread", "settings.bindings.spread-hint"};
+    }
+    if (arguments == "[skip-confirmation]") {
+      return ActionToggle{
+          name, "skip-confirmation", "settings.bindings.confirm-logout", "settings.bindings.confirm-logout-hint", true
+      };
+    }
+    return {};
+  }
+
+  std::string ActionInfo::title() const { return i18n::tr("settings.bindings.actions." + name); }
 
   const std::vector<ActionInfo>& actions() { return kActions; }
   const ActionInfo* findAction(std::string_view name) {
@@ -61,9 +107,13 @@ namespace pollen {
       if (group != "All" && group != action.group) {
         continue;
       }
-      const auto searchable = StringUtils::normalizeForSearch(
-          action.name + " " + actionLabel(action.name) + " " + action.description + " " + action.group
-      );
+      auto keywords = action.name + " " + action.title() + " " + action.description + " " + action.group;
+      if (const auto option = action.toggle()) {
+        keywords += std::format(
+            " {} {} {} {}", option->flag, i18n::tr(option->labelKey), option->title(true), option->title(false)
+        );
+      }
+      const auto searchable = StringUtils::normalizeForSearch(keywords);
       if (std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); })) {
         matches.push_back(&action);
       }
@@ -99,24 +149,21 @@ namespace pollen {
 
   std::string actionLabel(std::string_view action) {
     const auto name = actionName(action);
-    const auto label = i18n::Service::instance().lookup("settings.bindings.actions." + name);
-    if (!label.empty() && action == name) {
-      return std::string(label);
-    }
-    if (action == "spawn noctalia msg panel-toggle launcher") {
-      return i18n::tr("settings.bindings.launcher");
-    }
     if (action == "spawn kitty") {
       return i18n::tr("settings.bindings.terminal");
     }
-    if (action.starts_with("spawn noctalia msg volume-")) {
-      return human(action.substr(19));
-    }
-    if (action.starts_with("spawn noctalia msg brightness-")) {
-      return human(action.substr(19));
-    }
-    if (action.starts_with("spawn noctalia msg media ")) {
-      return i18n::tr("settings.bindings.media", "action", action.substr(25));
+    constexpr std::string_view desktop = "spawn noctalia msg ";
+    if (action.starts_with(desktop)) {
+      const auto command = action.substr(desktop.size());
+      const auto label = i18n::Service::instance().lookup(
+          "settings.bindings.desktop-actions." + StringUtils::replaceAll(command, " ", "-")
+      );
+      if (!label.empty()) {
+        return std::string(label);
+      }
+      if (command.starts_with("volume-") || command.starts_with("brightness-") || command.starts_with("media ")) {
+        return human(command);
+      }
     }
     if (action.starts_with("workspace-switch --index ")) {
       return i18n::tr("settings.bindings.workspace", "index", action.substr(25));
@@ -135,10 +182,15 @@ namespace pollen {
                                : i18n::tr("settings.bindings.switch-named", "name", target);
     }
     if (const auto* info = findAction(name)) {
-      if (auto target = scratchpadTarget(action); target && *target != "default" && !target->empty()) {
-        return info->description + " · " + *target;
+      if (const auto option = info->toggle()) {
+        if (const auto checked = option->checked(action)) {
+          return option->title(*checked);
+        }
       }
-      return info->description;
+      if (auto target = scratchpadTarget(action); target && *target != "default" && !target->empty()) {
+        return info->title() + " · " + *target;
+      }
+      return info->title();
     }
     return human(name);
   }
@@ -240,6 +292,8 @@ namespace pollen {
         + " "
         + b.release
         + " "
+        + (b.release.empty() ? "" : actionLabel(b.release))
+        + " "
         + b.context
         + " "
         + b.nextSubmap
@@ -326,14 +380,9 @@ namespace pollen {
       if (*editing >= m_items.size()) {
         return i18n::tr("settings.bindings.missing-binding");
       }
-      const auto& original = m_items[*editing];
-      if (const auto* base = defaultFor(*editing)) {
-        if (b.trigger != original.trigger || b.context != original.context) {
-          return i18n::tr("settings.bindings.default-trigger");
-        }
-        if (base->requiresPress && b.action.empty()) {
-          return i18n::tr("settings.bindings.default-press");
-        }
+      if (const auto* base = defaultFor(*editing);
+          base && sameChord(b, base->binding) && base->requiresPress && b.action.empty()) {
+        return i18n::tr("settings.bindings.default-press");
       }
     }
     return {};
@@ -342,13 +391,18 @@ namespace pollen {
     if (validate(b, editing)) {
       return false;
     }
-    if (editing && std::ranges::contains(m_defaults, b, &DefaultBinding::binding)) {
-      remove(*editing);
-      return true;
+    if (editing) {
+      const auto& before = m_items[*editing];
+      if (!sameChord(before, b) && hasDefault(*editing)) {
+        m_unbound.push_back({.trigger = before.trigger, .action = "unbind", .context = before.context});
+      }
+      if (!isDefault(*editing)) {
+        m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(*editing));
+        --m_localCount;
+      }
     }
-    if (editing && !isDefault(*editing)) {
-      m_items[*editing] = std::move(b);
-    } else {
+    std::erase_if(m_unbound, [&](const Binding& old) { return sameChord(old, b); });
+    if (!std::ranges::contains(m_defaults, b, &DefaultBinding::binding)) {
       m_items.insert(m_items.begin() + static_cast<std::ptrdiff_t>(m_localCount), std::move(b));
       ++m_localCount;
     }
@@ -357,45 +411,52 @@ namespace pollen {
   }
 
   void BindingStore::remove(std::size_t index) {
-    if (!isDefault(index)) {
+    if (index >= m_items.size()) {
+      return;
+    }
+    if (isDefault(index)) {
+      const auto& original = m_items[index];
+      m_unbound.push_back({.trigger = original.trigger, .action = "unbind", .context = original.context});
+    } else {
       m_items.erase(m_items.begin() + static_cast<std::ptrdiff_t>(index));
       --m_localCount;
-      refresh();
     }
+    refresh();
   }
 
   void BindingStore::reset() {
     m_localCount = 0;
+    m_unbound.clear();
     refresh();
+  }
+
+  bool BindingStore::sameChord(const Binding& a, const Binding& b) const {
+    if (a.context != b.context) {
+      return false;
+    }
+    if (a.trigger == b.trigger) {
+      return true;
+    }
+    const auto key = canonicalTrigger(a.trigger, m_modKey);
+    return key && key == canonicalTrigger(b.trigger, m_modKey);
   }
 
   const DefaultBinding* BindingStore::defaultFor(std::size_t index) const {
     const auto& item = m_items.at(index);
-    const auto it = std::ranges::find_if(m_defaults, [&](const auto& entry) {
-      return entry.binding.trigger == item.trigger && entry.binding.context == item.context;
-    });
+    const auto it = std::ranges::find_if(m_defaults, [&](const auto& entry) { return sameChord(entry.binding, item); });
     return it == m_defaults.end() ? nullptr : &*it;
   }
 
-  std::optional<std::string>
-  BindingStore::load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier) {
+  void BindingStore::load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier) {
     m_modKey = modifier;
-    m_items = std::move(local);
+    m_unbound.clear();
+    m_items.clear();
+    for (auto& entry : local) {
+      (entry.action == "unbind" ? m_unbound : m_items).push_back(std::move(entry));
+    }
     m_localCount = m_items.size();
     m_defaults = std::move(defaults);
     refresh();
-    std::set<std::pair<std::string, std::string>> configured;
-    for (std::size_t i = 0; i < m_items.size(); ++i) {
-      const auto& item = m_items[i];
-      auto key = parseTrigger(item.trigger, std::nullopt);
-      if (!key || validate(item, i)) {
-        return "Invalid shortcut: " + item.trigger;
-      }
-      if (!configured.emplace(item.context, *key).second) {
-        return "Duplicate shortcut: " + item.trigger;
-      }
-    }
-    return {};
   }
 
   std::map<std::size_t, std::size_t> BindingStore::overlaps(std::string_view modifier) const {
@@ -443,12 +504,12 @@ namespace pollen {
   }
 
   void BindingStore::refresh() {
-    // Only the identical TOML key overrides a packaged binding. A different Mod setting must never hide a row.
     m_items.resize(m_localCount);
     for (const auto& entry : m_defaults) {
-      if (!std::ranges::any_of(local(), [&](const Binding& b) {
-            return b.context == entry.binding.context && b.trigger == entry.binding.trigger;
-          })) {
+      const auto matches = [&](const Binding& b) { return sameChord(b, entry.binding); };
+      if (entry.binding.action != "unbind"
+          && !std::ranges::any_of(local(), matches)
+          && !std::ranges::any_of(m_unbound, matches)) {
         m_items.push_back(entry.binding);
       }
     }

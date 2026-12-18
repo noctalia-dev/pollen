@@ -7,30 +7,29 @@
 
 namespace pollen::umbriel {
   namespace {
-    Result readWorkspaces(const toml::table& table, Values& fields) {
-      auto value = table["workspaces"];
-      if (!value) {
+    Result readWorkspaces(const Json& table, Values& fields) {
+      const auto& value = lookup(table, "workspaces");
+      if (value.is_null()) {
         return {};
       }
-      if (value.is_integer()) {
-        auto count = value.value<int>();
-        if (!count || *count < 1 || *count > 64) {
+      if (value.is_number_integer()) {
+        if (value < 1 || value > 64) {
           return std::unexpected("Invalid workspace count");
         }
         fields["output.workspaces"] = "Fixed count";
-        fields["output.workspaces.count"] = *count;
+        fields["output.workspaces.count"] = value.get<int>();
       } else if (value.is_array()) {
-        if (value.as_array()->empty() || value.as_array()->size() > 64) {
+        if (value.empty() || value.size() > 64) {
           return std::unexpected("Invalid workspace count");
         }
         StringList names;
-        for (const auto& item : *value.as_array()) {
+        for (const auto& item : value) {
           if (!item.is_string()
-              || item.as_string()->get().empty()
-              || std::ranges::contains(names, item.as_string()->get())) {
+              || item.get_ref<const std::string&>().empty()
+              || std::ranges::contains(names, item.get_ref<const std::string&>())) {
             return std::unexpected("Invalid workspace name");
           }
-          names.push_back(item.as_string()->get());
+          names.push_back(item.get_ref<const std::string&>());
         }
         fields["output.workspaces"] = "Named";
         fields["output.workspaces.names"] = std::move(names);
@@ -42,7 +41,7 @@ namespace pollen::umbriel {
       return {};
     }
 
-    void writeWorkspaces(toml::table& table, const Values& fields) {
+    void writeWorkspaces(Json& table, const Values& fields) {
       if (!fields.contains("output.workspaces")) {
         table.erase("workspaces");
         return;
@@ -50,9 +49,7 @@ namespace pollen::umbriel {
       auto mode = std::get<std::string>(fields.at("output.workspaces"));
       if (mode == "Fixed count") {
         const auto& count = setting("output.workspaces.count");
-        table.insert_or_assign(
-            "workspaces", std::get<int>(fields.contains(count.id) ? fields.at(count.id) : count.initial)
-        );
+        table["workspaces"] = std::get<int>(fields.contains(count.id) ? fields.at(count.id) : count.initial);
       } else if (mode == "Named") {
         if (!fields.contains("output.workspaces.names")) {
           return;
@@ -64,7 +61,7 @@ namespace pollen::umbriel {
         }
         patch(table, "workspaces", names);
       } else {
-        table.insert_or_assign("workspaces", StringUtils::toLower(mode));
+        table["workspaces"] = StringUtils::toLower(mode);
       }
     }
 
@@ -76,7 +73,7 @@ namespace pollen::umbriel {
           || field.id == "output.scale";
     }
 
-    void writeMode(toml::table& table, const Monitor& monitor, const Values& fields) {
+    void writeMode(Json& table, const Monitor& monitor, const Values& fields) {
       if (!fields.contains("output.mode") && !fields.contains("output.refresh")) {
         table.erase("mode");
         return;
@@ -87,34 +84,32 @@ namespace pollen::umbriel {
         const auto& rate = std::get<std::string>(fields.at("output.refresh"));
         text += "@" + rate.substr(0, rate.find(' '));
       }
-      table.insert_or_assign("mode", text);
+      table["mode"] = text;
     }
     // Inherited display and workspace values share one lookup. Only local values go into the editable layers.
-    Result decodeOutputs(
-        const Model& model, const toml::table& document, Displays& displays, std::vector<Values>* workspaces
-    ) {
-      auto root = document["output"];
-      if (root && !root.is_table()) {
+    Result
+    decodeOutputs(const Model& model, const Json& document, Displays& displays, std::vector<Values>* workspaces) {
+      const auto& root = lookup(document, "output");
+      if (!root.is_null() && !root.is_object()) {
         return std::unexpected("Expected [output]");
       }
       bool positioned = true;
       for (const auto& monitor : model.monitors()) {
         auto& display = displays.outputs.emplace_back();
         auto& workspace = workspaces ? workspaces->emplace_back() : display;
-        auto node = root[monitor.name];
-        if (!node) {
+        const auto& node = lookup(root, monitor.name);
+        if (node.is_null()) {
           positioned = false;
           continue;
         }
-        const auto* table = node.as_table();
-        if (!table) {
+        if (!node.is_object()) {
           return std::unexpected("Invalid output " + monitor.name);
         }
-        if (auto result = readWorkspaces(*table, workspace); !result && workspaces) {
+        if (auto result = readWorkspaces(node, workspace); !result) {
           return result;
         }
-        if (node["mode"]) {
-          auto mode = node["mode"].value<std::string>();
+        if (node.contains("mode")) {
+          const auto* mode = node["mode"].get_ptr<const std::string*>();
           if (!mode) {
             return std::unexpected("Invalid mode for " + monitor.name);
           }
@@ -124,18 +119,18 @@ namespace pollen::umbriel {
             display["output.refresh"] = mode->substr(at + 1) + " Hz";
           }
         }
-        if (node["scale"]) {
-          auto scale = node["scale"].value<double>();
-          if (!scale || !std::isfinite(*scale) || *scale < 0.25 || *scale > 4) {
+        if (node.contains("scale")) {
+          const auto& scale = node["scale"];
+          if (!scale.is_number() || scale < 0.25 || scale > 4) {
             return std::unexpected("Invalid scale for " + monitor.name);
           }
-          display["output.scale"] = std::format("{:g}%", *scale * 100);
+          display["output.scale"] = std::format("{:g}%", scale.get<double>() * 100);
         }
-        if (auto pos = node["position"]; pos) {
-          if (!pos.is_array() || pos.as_array()->size() != 2 || !pos[0].value<int>() || !pos[1].value<int>()) {
+        if (const auto& pos = lookup(node, "position"); !pos.is_null()) {
+          if (!pos.is_array() || pos.size() != 2 || !pos[0].is_number_integer() || !pos[1].is_number_integer()) {
             return std::unexpected("Invalid position for " + monitor.name);
           }
-          displays.positions.emplace_back(pos[0].value_or(0), pos[1].value_or(0));
+          displays.positions.emplace_back(pos[0].get<int>(), pos[1].get<int>());
         } else {
           positioned = false;
         }
@@ -144,8 +139,7 @@ namespace pollen::umbriel {
             continue;
           }
           auto& fields = field.page == "displays" ? display : workspace;
-          if (auto result = readField(*table, std::string_view(field.id).substr(7), field, fields);
-              !result && workspaces) {
+          if (auto result = readField(node, std::string_view(field.id).substr(7), field, fields); !result) {
             return result;
           }
         }
@@ -157,28 +151,28 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  Result readOutputs(Model& model, const toml::table& document, const toml::table& packaged) {
+  Result readOutputs(Model& model, const Json& document, const Json& base) {
     Displays displays, inherited;
     std::vector<Values> workspaces;
     if (auto result = decodeOutputs(model, document, displays, &workspaces); !result) {
       return result;
     }
-    if (auto result = decodeOutputs(model, packaged, inherited, nullptr); !result) {
+    if (auto result = decodeOutputs(model, base, inherited, nullptr); !result) {
       return result;
     }
     model.loadOutputs(std::move(displays), std::move(workspaces), std::move(inherited));
     return {};
   }
 
-  Result writeOutputs(const Model& model, toml::table& document) {
+  Result writeOutputs(const Model& model, Json& document) {
     const auto& displays = model.displays();
     for (std::size_t i = 0; i < model.monitors().size(); ++i) {
       const auto& monitor = model.monitors()[i];
       const auto& workspace = model.workspaceOverrides()[i];
       const auto& display = displays.outputs[i];
-      toml::table table;
-      if (auto* saved = document["output"][monitor.name].as_table()) {
-        table = *saved;
+      auto table = lookup(lookup(document, "output"), monitor.name);
+      if (table.is_null()) {
+        table = Json::object();
       }
       writeWorkspaces(table, workspace);
       writeMode(table, monitor, display);
@@ -188,14 +182,16 @@ namespace pollen::umbriel {
         if (!number) {
           return std::unexpected("Invalid scale for " + monitor.name);
         }
-        const auto previous = table["scale"].value<double>();
-        if (!previous || label != std::format("{:g}%", *previous * 100)) {
-          table.insert_or_assign("scale", *number / 100);
+        const auto& previous = lookup(table, "scale");
+        if (!previous.is_number() || label != std::format("{:g}%", previous.get<double>() * 100)) {
+          table["scale"] = *number / 100;
         }
+      } else {
+        table.erase("scale");
       }
       if (!displays.positions.empty()) {
         auto [x, y] = displays.positions[i];
-        table.insert_or_assign("position", toml::array{x, y});
+        table["position"] = {x, y};
       }
       for (const auto& field : settings()) {
         if (skipOutputField(field)) {
@@ -208,13 +204,11 @@ namespace pollen::umbriel {
         }
       }
       if (table.empty()) {
-        if (auto* outputs = document["output"].as_table();
-            outputs && outputs->erase(monitor.name) && outputs->empty()) {
+        if (document.contains("output") && document["output"].erase(monitor.name) && document["output"].empty()) {
           document.erase("output");
         }
       } else {
-        auto& root = *document.insert("output", toml::table{}).first->second.as_table();
-        root.insert_or_assign(monitor.name, std::move(table));
+        document["output"][monitor.name] = std::move(table);
       }
     }
     return {};

@@ -17,17 +17,6 @@ namespace pollen {
     return defaults;
   }
 
-  void Record::resetField(const std::string& id) {
-    if (defaults && defaults->contains(id)) {
-      fields[id] = defaults->at(id);
-    } else {
-      fields.erase(id);
-    }
-    if (defaults && fields == *defaults) {
-      source.reset();
-    }
-  }
-
   namespace {
     constexpr std::string_view metacharacters = R"(\^$.|?*+()[]{})";
   }
@@ -128,15 +117,15 @@ namespace pollen {
       }
       return std::get<std::string>(value->second);
     }
-    if (entries[index].defaults && labelKey == "window_rule[].match.app_id") {
+    if (labelKey == "window_rule[].match.app_id") {
       return i18n::tr("settings.collections.all-windows");
     }
     return i18n::tr(itemKey) + " " + std::to_string(index + 1);
   }
 
-  StringList Collection::names() const {
+  StringList Collection::names(bool useInherited) const {
     StringList result;
-    for (const auto& entry : entries) {
+    for (const auto& entry : useInherited ? inherited : entries) {
       if (auto it = entry.fields.find(labelKey); it != entry.fields.end()) {
         if (const auto* items = std::get_if<StringList>(&it->second)) {
           result.insert(result.end(), items->begin(), items->end());
@@ -154,12 +143,8 @@ namespace pollen {
   }
 
   bool Collection::remove() {
-    if (entries.empty() || !entries[selected].changed()) {
+    if (entries.empty()) {
       return false;
-    }
-    if (fixedMatch()) {
-      entries[selected].restore();
-      return true;
     }
     entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(selected));
     if (selected && selected == entries.size()) {
@@ -173,7 +158,7 @@ namespace pollen {
     if (next < 0 || static_cast<std::size_t>(next) >= entries.size()) {
       return false;
     }
-    return index < entries.size() && entries[index].changed() && entries[static_cast<std::size_t>(next)].changed();
+    return index < entries.size();
   }
 
   bool Collection::move(int offset) {

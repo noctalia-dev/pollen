@@ -12,6 +12,8 @@ Set the default timing once, then change individual events such as opening a win
 
 ## `[animation]`
 
+Settings lists the curves you define in `[animation.beziers]` and `[animation.springs]` alongside its presets. You can choose a named curve as the default or for a single event.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `curve` | string |  | Default easing curve. |

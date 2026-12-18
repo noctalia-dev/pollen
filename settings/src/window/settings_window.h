@@ -153,7 +153,6 @@ namespace pollen {
     void addBindingEditor(ScrollView& body, float width);
     enum class SubmapField { Active, After, Action };
     void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
-    bool editingDefaultBinding() const { return m_bindingIndex && m_model.bindings.hasDefault(*m_bindingIndex); }
     void saveBinding();
     bool browsingActions() const;
     void addOptionPicker(Box& dialog);

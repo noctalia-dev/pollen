@@ -9,7 +9,12 @@
 namespace pollen::umbriel::ipc {
   std::string socketPath();
 
+  using Reply = std::expected<nlohmann::json, std::string>;
+  using Deadline = std::chrono::steady_clock::time_point;
+
   // An absent config section is a successful query with a null value.
-  std::expected<nlohmann::json, std::string>
-  configGet(std::string_view socket, std::string_view key, std::chrono::steady_clock::time_point deadline);
+  Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);
+  Reply configDump(std::string_view socket, Deadline deadline);
+  Reply
+  configOverrides(std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, Deadline deadline);
 } // namespace pollen::umbriel::ipc

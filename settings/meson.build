@@ -22,7 +22,7 @@ _settings_dependencies = [
   toolkit_dep,
   dependency('gio-2.0', include_type: 'system'),
   dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
-  dependency('tomlplusplus', version: '>=3.4', include_type: 'system'),
+  umbriel_ipc_dep,
 ]
 _settings_model = static_library('settings-model',
   'src/catalog/catalog.cpp', 'src/catalog/navigation.cpp',

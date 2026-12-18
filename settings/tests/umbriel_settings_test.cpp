@@ -1,112 +1,295 @@
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
-#include "model/model.h"
-#include "umbriel/store.h"
+#include "umbriel/document.h"
 
 #include <algorithm>
 #include <cassert>
-#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
-#include <glib/gstdio.h>
-#include <sys/file.h>
-#include <toml++/toml.hpp>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <thread>
+#include <unistd.h>
 
 namespace {
   using namespace pollen;
+  using umbriel::Json;
   namespace fs = std::filesystem;
 
-  std::string read(const fs::path& path) {
-    std::ifstream input(path);
-    assert(input);
-    return {std::istreambuf_iterator<char>(input), {}};
-  }
-
-  void roundTrip(const fs::path& path) {
-    Model model;
-    umbriel::Store store;
-    assert(store.load(model));
-    assert(store.save(model));
-    assert(!fs::exists(path.parent_path()));
-
-    assert(model.set(setting("layout.gap"), 14));
-    assert(model.set(setting("layout.mode"), std::string("Dwindle")));
-    assert(model.set(setting("input.mouse.sensitivity"), -30));
-    assert(model.set(setting("input.mouse.natural_scroll"), false));
-    assert(model.set(setting("animation.duration_ms"), 450));
-    assert(store.save(model));
-    assert(!fs::exists(g_getenv("XDG_CONFIG_HOME")));
-    assert((fs::status(path).permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
-    const auto doc = toml::parse_file(path.string());
-    assert(doc.size() == 3 && !doc.contains("keybinds"));
-    assert(doc["layout"]["mode"] == "dwindle");
-    assert(doc["layout"]["gap"] == 14);
-    assert(doc["input"]["mouse"]["sensitivity"] == -0.3);
-    assert(doc["input"]["mouse"]["natural_scroll"] == false);
-    assert(doc["animation"]["duration_ms"] == 450);
-
-    Model reopened;
-    assert(reopened.registry.load("layout.gap", 73, {}));
-    assert(store.load(reopened));
-    assert(reopened.get("layout.gap") == Value{14});
-    assert(reopened.get("layout.mode") == Value{"Dwindle"});
-    assert(reopened.get("input.mouse.sensitivity") == Value{-30});
-    assert(reopened.changedCount() == 5);
-    assert(reopened.registry.reset("layout.gap"));
-    assert(reopened.get("layout.gap") == setting("layout.gap").initial);
-    assert(store.save(reopened));
-    auto updated = toml::parse_file(path.string());
-    assert(!updated["layout"]["gap"] && updated["layout"]["mode"] == "dwindle");
-    assert(reopened.resetPage("layout"));
-    assert(store.save(reopened));
-    assert(!toml::parse_file(path.string()).contains("layout"));
-    assert(reopened.resetPage("pointer") && reopened.resetPage("effects"));
-    assert(store.save(reopened));
-    assert(toml::parse_file(path.string()).empty());
-  }
-
-  void shortcuts(const fs::path& path) {
-    Model model;
-    umbriel::Store store;
-    assert(store.load(model) && !model.bindings.changed());
-    Binding simple{.trigger = "Ctrl+Alt+F9", .action = "window-close"};
-    Binding advanced{
-        .trigger = "Ctrl+F12",
-        .action = "spawn kitty",
-        .release = "overview-close",
-        .context = "resize",
-        .nextSubmap = "reset",
-        .repeat = false,
-        .allowLocked = true,
-        .allowInhibited = true,
-        .cooldownMs = 150
-    };
-    assert(model.bindings.save(simple) && model.bindings.save(advanced));
-    for (const auto* trigger : {"Mod", "Ctrl+WheelUp"}) {
-      Binding invalid{.trigger = trigger, .release = "window-close"};
-      assert(!model.bindings.save(invalid));
+  // Script one request per connection. Never connect to the user's compositor.
+  class Peer {
+  public:
+    explicit Peer(const fs::path& home) {
+      const auto path = home / "socket";
+      assert(g_setenv("UMBRIEL_SOCKET", path.c_str(), true));
+      sockaddr_un address{.sun_family = AF_UNIX};
+      assert(path.string().size() < sizeof(address.sun_path));
+      g_strlcpy(address.sun_path, path.c_str(), sizeof(address.sun_path));
+      assert(bind(m_fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
+      assert(listen(m_fd, 4) == 0);
     }
+    ~Peer() { close(m_fd); }
+    Peer(const Peer&) = delete;
+    Peer& operator=(const Peer&) = delete;
+
+    Json request(const Json& reply) const {
+      pollfd fd{.fd = m_fd, .events = POLLIN};
+      assert(poll(&fd, 1, 2000) == 1);
+      const int client = accept(m_fd, nullptr, nullptr);
+      assert(client >= 0);
+      std::string input;
+      while (!input.ends_with('\n')) {
+        char buffer[4096];
+        auto n = read(client, buffer, sizeof(buffer));
+        assert(n > 0);
+        input.append(buffer, static_cast<std::size_t>(n));
+      }
+      const auto line = reply.dump() + "\n";
+      assert(write(client, line.data(), line.size()) == static_cast<ssize_t>(line.size()));
+      close(client);
+      return Json::parse(input);
+    }
+
+    void dump() const {
+      const auto query = request({{"ok", layers}});
+      assert(query.at("cmd") == "config-dump");
+    }
+
+    umbriel::Result load(umbriel::Store& store, Model& model) const {
+      std::jthread server([this] { dump(); });
+      return store.load(model);
+    }
+
+    Json save(umbriel::Store& store, Model& model, bool reject = false) const {
+      Json edit;
+      std::jthread server([&] {
+        dump();
+        edit = request(reject ? Json{{"err", "invalid override"}} : Json{{"ok", layers}});
+      });
+      const auto result = store.save(model);
+      server.join();
+      assert(result.has_value() != reject);
+      assert(edit.at("cmd") == "config-overrides" && !edit.contains("unset_all"));
+      return edit;
+    }
+
+    Json layers = {
+        {"base", Json::object()},
+        {"overrides", Json::object()},
+        {"effective", Json::object()},
+        {"runtime_overrides", Json::object()},
+        {"overrides_path", "/session/overrides.toml"}
+    };
+
+  private:
+    int m_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  };
+
+  void disabled(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    peer.layers["overrides_path"] = nullptr;
+    peer.layers["effective"] = {{"layout", {{"gap", 15}}}, {"keybinds", {{"Mod+Q", "spawn private-app"}}}};
+    assert(peer.load(store, model) && !store.writable());
+    assert(model.bindings.items().empty() && model.get("layout.gap") == Value{15});
+    assert(page("shortcuts").umbrielFields() == UmbrielFields::All);
+    for (const auto& [id, group] : model.collections) {
+      assert(page(id).umbrielFields() == UmbrielFields::All);
+    }
+    assert(page("startup").umbrielFields() == UmbrielFields::Some);
+    assert(page("profile").umbrielFields() == UmbrielFields::None);
+    const std::vector<Binding> entries{{.trigger = "Mod+Q", .action = "spawn private-app"}};
+    assert(!search("private-app", entries).empty());
+    assert(search("private-app", entries, store.writable()).empty());
+    assert(!search("shortcuts", model.bindings.items(), store.writable()).empty());
+    assert(model.set(setting("layout.gap"), 12) && !store.save(model));
+    peer.layers["overrides_path"] = "";
+    assert(!peer.load(store, model) && !store.writable());
+    peer.layers.erase("overrides_path");
+    assert(!peer.load(store, model) && !store.writable());
+    assert(model.get("layout.gap") == Value{12});
+    peer.layers["overrides_path"] = "/session/overrides.toml";
+    peer.layers["base"]["keybinds"]["Mod+Q"]["repeat"] = 42;
+    assert(!peer.load(store, model) && !store.writable());
+    peer.layers["base"].clear();
+    peer.layers["effective"].clear();
+  }
+
+  void roundTrip(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    peer.layers["base"]["layout"]["gap"] = 7;
+    peer.layers["base"]["input"]["keyboard"]["layout"] = "us,de";
+    peer.layers["base"]["appearance"]["title_bar"]["button_size"] = -1;
+    peer.layers["overrides"]["layout"]["gap"] = 10;
+    peer.layers["runtime_overrides"]["layout"]["gap"] = 20;
+    peer.layers["effective"]["layout"]["gap"] = 20;
+    assert(peer.load(store, model) && store.writable() && store.hasRuntimeOverrides());
+    assert(model.get("layout.gap") == Value{10});
+    assert(model.get("input.keyboard.layout") == Value{"us,de"});
     assert(store.save(model));
-    const auto doc = toml::parse_file(path.string());
-    assert(doc.size() == 1 && doc["keybinds"].as_table()->size() == 2);
-    assert(doc["keybinds"]["Ctrl+Alt+F9"] == "window-close");
-    assert(doc["keybinds"]["submap[resize],Ctrl+F12"]["cooldown_ms"] == 150);
-    Model reopened;
-    assert(store.load(reopened));
-    assert(std::ranges::contains(reopened.bindings.items(), advanced));
-    const auto index = static_cast<std::size_t>(
-        std::ranges::find(reopened.bindings.items(), simple) - reopened.bindings.items().begin()
-    );
-    simple.trigger = "Ctrl+Alt+F10";
-    assert(reopened.bindings.save(simple, index));
-    assert(store.save(reopened));
-    assert(!toml::parse_file(path.string())["keybinds"]["Ctrl+Alt+F9"]);
-    reopened.bindings.remove(index);
-    assert(store.save(reopened));
-    assert(store.load(model) && model.bindings.local().size() == 1 && model.bindings.local().front() == advanced);
-    assert(model.resetPage("shortcuts") && store.save(model));
-    assert(toml::parse_file(path.string()).empty());
+    assert(model.set(setting("layout.gap"), 14));
+    assert(model.set(setting("input.mouse.sensitivity"), -30));
+    peer.layers["overrides"]["layout"]["mode"] = "dwindle";
+    const auto rejected = peer.save(store, model, true);
+    assert(model.registry.find("layout.gap")->pending());
+    const auto edit = peer.save(store, model);
+    assert(edit == rejected && edit.at("unset").empty());
+    assert((edit.at("set") == Json{{"layout.gap", 14}, {"input.mouse.sensitivity", -0.3}}));
+    assert(!model.registry.find("layout.gap")->pending());
+    peer.layers["overrides"]["layout"]["gap"] = 14;
+    assert(model.registry.reset("layout.gap") && model.get("layout.gap") == Value{7});
+    const auto reset = peer.save(store, model);
+    assert(reset.at("unset") == Json::array({"layout.gap"}) && reset.at("set").empty());
+    assert(model.set(setting("layout.gap"), 11));
+    peer.layers["overrides"]["layout"]["gap"] = 9;
+    std::jthread server([&] { peer.dump(); });
+    assert(!store.save(model) && model.registry.find("layout.gap")->pending());
+    server.join();
+    for (const auto* key : {"base", "overrides", "runtime_overrides", "effective"}) {
+      peer.layers[key].clear();
+    }
+  }
+
+  void animationCurves(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& base = peer.layers["base"];
+    auto& saved = peer.layers["overrides"];
+    base = Json::parse(R"({
+      "animation": {
+        "beziers": {"CustomFlow": [0.2, 0.9, 0.4, 1.0]},
+        "curve": "CustomFlow",
+        "windows_in": {"curve": "easeoutcubic"},
+        "overview": {"workspace_curve": "easeinoutcubic"}
+      },
+      "keybinds": {"Mod+Q": "window-close"}
+    })");
+    saved["animation"]["springs"]["SoftSpring"] = {{"damping", 0.8}, {"stiffness", 125}};
+    saved["animation"]["overview"]["workspace_curve"] = "SoftSpring";
+    assert(peer.load(store, model) && store.writable());
+    assert(model.animationCurves == StringList({"CustomFlow", "SoftSpring"}));
+    assert(model.get("animation.curve") == Value{"CustomFlow"});
+    assert(model.get("animation.windows_in.curve") == Value{"easeoutcubic"});
+    assert(model.get("animation.overview.workspace_curve") == Value{"SoftSpring"});
+    assert(model.bindings.items().size() == 1 && store.save(model));
+    assert(model.bindings.save({.trigger = "Mod+Q", .action = "spawn kitty"}, 0));
+    const auto edit = peer.save(store, model);
+    assert((edit.at("set") == Json{{"keybinds.\"Mod+Q\"", "spawn kitty"}}));
+    assert(edit.at("unset").empty());
+    assert(model.set(setting("animation.curve"), std::string("SoftSpring")));
+    assert(model.registry.reset("animation.overview.workspace_curve"));
+    assert(model.get("animation.overview.workspace_curve") == Value{"easeinoutcubic"});
+    const auto change = peer.save(store, model);
+    assert((change.at("set") == Json{{"animation.curve", "SoftSpring"}}));
+    assert(change.at("unset") == Json::array({"animation.overview.workspace_curve"}));
+    base.clear();
+    saved.clear();
+  }
+
+  void unsupportedField(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& saved = peer.layers["overrides"];
+    saved["layout"]["mode"] = "future-layout";
+    assert(peer.load(store, model) && store.writable());
+    assert(!model.registry.find("layout.mode")->supported);
+    assert(!model.set(setting("layout.mode"), std::string("Dwindle")));
+    assert(model.resetPage("layout"));
+    assert(model.set(setting("layout.gap"), 12));
+    const auto edit = peer.save(store, model);
+    assert((edit.at("set") == Json{{"layout.gap", 12}}));
+    assert(edit.at("unset").empty());
+    saved.clear();
+    assert(peer.load(store, model) && model.registry.find("layout.mode")->supported);
+  }
+
+  void shortcutOptions(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& saved = peer.layers["overrides"];
+    assert(peer.load(store, model));
+    const auto spread = findAction("overview-toggle")->toggle().value();
+    const auto open = findAction("overview-open")->toggle().value();
+    const auto confirm = findAction("session-quit")->toggle().value();
+    assert(model.bindings.save({.trigger = "Mod+O", .action = spread.command(true)}));
+    assert(model.bindings.save({.trigger = "Mod+Shift+O", .action = "window-close", .release = open.command(true)}));
+    assert(model.bindings.save({.trigger = "Mod+Q", .action = confirm.command(false)}));
+    const auto edit = peer.save(store, model);
+    const auto& changes = edit.at("set");
+    assert(changes.at(R"(keybinds."Mod+O")") == "overview-toggle spread");
+    assert(changes.at(R"(keybinds."Mod+Shift+O")").at("release") == "overview-open spread");
+    assert(changes.at(R"(keybinds."Mod+Q")") == "session-quit skip-confirmation");
+    saved["keybinds"]["Mod+O"] = changes.at(R"(keybinds."Mod+O")");
+    saved["keybinds"]["Mod+Shift+O"] = changes.at(R"(keybinds."Mod+Shift+O")");
+    saved["keybinds"]["Mod+Q"] = changes.at(R"(keybinds."Mod+Q")");
+    assert(peer.load(store, model));
+    const auto& items = model.bindings.items();
+    const auto index = [&](std::string_view key) {
+      const auto it = std::ranges::find(items, key, &Binding::trigger);
+      assert(it != items.end());
+      return static_cast<std::size_t>(it - items.begin());
+    };
+    const auto& binding = items.at(index("Mod+O"));
+    assert(bindingLabel(binding) == "Toggle spread overview" && bindingMatches(binding, "spread"));
+    assert(spread.checked(binding.action) == true);
+    assert(confirm.checked(items.at(index("Mod+Q")).action) == false);
+    assert(open.checked(items.at(index("Mod+Shift+O")).release) == true);
+    assert(model.bindings.save({.trigger = "Mod+O", .action = spread.command(false)}, index("Mod+O")));
+    assert(model.bindings.save({.trigger = "Mod+Q", .action = confirm.command(true)}, index("Mod+Q")));
+    const auto reset = peer.save(store, model);
+    assert(reset.at("set").size() == 2);
+    assert(reset.at("set").at(R"(keybinds."Mod+O")") == "overview-toggle");
+    assert(reset.at("set").at(R"(keybinds."Mod+Q")") == "session-quit");
+    saved.clear();
+  }
+
+  void shortcutsAndRules(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& base = peer.layers["base"];
+    auto& saved = peer.layers["overrides"];
+    base["keybinds"]["Mod+Space"] = "spawn launcher";
+    base["keybinds"]["submap[nav],Mod+Space"] = "window-close";
+    base["window_rule"] = Json::array({{{"blur", true}, {"extra", "one"}}, {{"opacity", 0.75}, {"extra", "two"}}});
+    assert(peer.load(store, model));
+    assert(model.bindings.items().size() == 2);
+    assert(model.bindings.save({.trigger = "Mod+Space", .action = "spawn kitty"}, 0));
+    const auto edit = peer.save(store, model);
+    assert((edit.at("set") == Json{{"keybinds.\"Mod+Space\"", "spawn kitty"}}));
+    saved["keybinds"]["Mod+Space"] = "spawn kitty";
+    assert(peer.load(store, model) && model.bindings.items().size() == 2);
+    assert(model.bindings.save({.trigger = "Mod+Return", .action = "spawn kitty"}, 0));
+    const auto move = peer.save(store, model);
+    assert((move.at("set") == Json{{"keybinds.\"Mod+Space\"", "unbind"}, {"keybinds.\"Mod+Return\"", "spawn kitty"}}));
+    saved["keybinds"] = {{"Mod+Return", "spawn kitty"}, {"Mod+Space", "unbind"}};
+    assert(peer.load(store, model) && model.bindings.items().size() == 2);
+    assert(model.bindings.items()[1].context == "nav");
+    assert(model.restoreShortcut(1));
+    auto& rules = model.collections.at("rules");
+    model.editRule(0);
+    assert(model.set(setting("window_rule[].match.app_id"), std::string("^firefox$")));
+    assert(model.applyRule() && rules.move(1));
+    auto batch = peer.save(store, model);
+    assert(batch.at("set").at("keybinds.\"submap[nav],Mod+Space\"") == "unbind");
+    const auto& rows = batch.at("set").at("window_rule");
+    assert(rows.size() == 2 && rows[0]["extra"] == "two" && rows[1]["match"]["app_id"] == "^firefox$");
+    saved["keybinds"]["submap[nav],Mod+Space"] = "unbind";
+    saved["window_rule"] = rows;
+    assert(rules.remove() && rules.remove());
+    auto empty = peer.save(store, model);
+    assert(empty.at("set").at("window_rule") == Json::array());
+    saved["window_rule"] = Json::array();
+    assert(peer.load(store, model) && model.collections.at("rules").entries.empty());
+    assert(model.resetPage("rules") && model.resetPage("shortcuts"));
+    const auto reset = peer.save(store, model);
+    assert(reset.at("set").empty() && reset.at("unset").size() == 4);
+    assert(model.collections.at("rules").entries.size() == 2);
+    assert(model.bindings.items().size() == 2 && !model.bindings.changed());
+    base.clear();
+    saved.clear();
   }
 
   void editCatalog(Model& model) {
@@ -140,14 +323,18 @@ namespace {
     }
   }
 
-  void catalogRoundTrip(const fs::path& path) {
+  void catalogRoundTrip(Peer& peer) {
     Model model;
     umbriel::Store store;
-    assert(store.load(model));
+    assert(peer.load(store, model));
     editCatalog(model);
-    assert(store.save(model));
+    const auto edit = peer.save(store, model);
+    auto& doc = peer.layers["overrides"];
+    for (const auto& [id, value] : edit.at("set").items()) {
+      umbriel::patch(doc, id, value);
+    }
     Model reopened;
-    assert(store.load(reopened));
+    assert(peer.load(store, reopened));
     for (const auto& field : settings()) {
       if (!field.globalOverride()) {
         continue;
@@ -155,10 +342,9 @@ namespace {
       assert(model.get(field) == reopened.get(field));
       assert(reopened.registry.find(field.id)->savedOverride == model.registry.find(field.id)->overrideValue);
     }
-    const auto doc = toml::parse_file(path.string());
     assert(doc["animation"]["windows_drag"]["settle_after_pause_s"] == 0.25);
     assert(doc["input"]["keyboard"]["layout"] == "gb");
-    assert(doc["input"]["tablet"]["calibration_matrix"].as_array()->size() == 6);
+    assert(doc["input"]["tablet"]["calibration_matrix"].size() == 6);
     assert(doc["layout"]["new_exits_fullscreen"][0] == "tiled");
     assert(doc["appearance"]["title_bar"]["buttons"][0] == "minimize");
     for (const auto& field : settings()) {
@@ -166,285 +352,72 @@ namespace {
         assert(reopened.registry.reset(field.id));
       }
     }
-    assert(store.save(reopened));
-    assert(toml::parse_file(path.string()).empty());
+    const auto reset = peer.save(store, reopened);
+    assert(reset.at("unset").size() == edit.at("set").size());
+    doc.clear();
   }
 
-  void addNamedEntries(Model& model) {
-    for (const auto* page : {"devices", "workspace-rules", "scratchpads"}) {
-      auto& group = model.collections.at(page);
-      group.add();
-      assert(model.set(setting(group.labelKey), std::string("Example")));
-    }
-    assert(model.set(setting("input.device[].sensitivity"), std::optional(25)));
-  }
-
-  void writeSample(const fs::path& path, const fs::path& destination) {
-    Model model;
-    model.setMonitors({{.name = "DP-1", .width = 1920}});
-    umbriel::Store store;
-    assert(store.load(model));
-    editCatalog(model);
-
-    const auto& items = model.bindings.items();
-    const auto close = std::ranges::find(items, "Mod+Q", &Binding::trigger);
-    assert(close != items.end());
-    auto edit = *close;
-    edit.action = "overview-open";
-    edit.repeat = true;
-    edit.cooldownMs = 120;
-    assert(model.bindings.save(edit, static_cast<std::size_t>(close - items.begin())));
-    assert(model.bindings.save({.trigger = "Ctrl+F12", .action = "window-close", .context = "resize"}));
-
-    addNamedEntries(model);
-    model.collections.at("rules").selected = 1;
-    assert(model.set(setting("window_rule[].default_floating"), std::string("No")));
-    assert(model.set(setting("layer_rule[].blur"), std::string("No")));
-    assert(model.set(setting("output.scale"), std::string("150%")));
-    assert(model.beginDisplayPreview());
-    model.keepDisplays();
-    assert(store.save(model));
-    fs::copy_file(path, destination);
-  }
-
-  void collections(const fs::path& path) {
-    std::ofstream(path) << "[[window_rule]]\nmatch.app_id='test'\nopacity=0.71234\nextra=true\n";
-    Model model;
-    umbriel::Store store;
-    assert(store.load(model));
-    auto& rules = model.collections.at("rules");
-    assert(model.get("window_rule[].opacity") == Value{71});
-    assert(model.set(setting("window_rule[].default_floating"), std::string("No")));
-    rules.add();
-    assert(model.set(setting("window_rule[].match.title"), std::string("New")));
-    assert(rules.move(-1));
-    addNamedEntries(model);
-    auto& layers = model.collections.at("layers");
-    layers.add();
-    assert(model.set(setting(layers.labelKey), std::string("Example")));
-    assert(store.save(model));
-    const auto doc = toml::parse_file(path.string());
-    assert(doc["window_rule"][1]["extra"] == true && doc["window_rule"][1]["opacity"] == 0.71234);
-    assert(doc["window_rule"][1]["default_floating"] == false);
-    assert(doc["input"]["device"][0]["sensitivity"] == 0.25);
-    assert(store.load(model));
-    assert(model.get("window_rule[].match.title") == Value{"New"});
-    for (auto& [page, group] : model.collections) {
-      assert(!group.entries.empty());
-      assert(model.resetPage(page));
-    }
-    assert(store.save(model) && toml::parse_file(path.string()).empty());
-  }
-
-  void outputs(const fs::path& path) {
+  void outputs(Peer& peer) {
     Model model;
     model.setMonitors({{.name = "DP-4", .width = 1920}, {.name = "HDMI.1", .width = 1200}});
     umbriel::Store store;
-    assert(store.load(model));
+    assert(peer.load(store, model));
     assert(model.set(setting("output.scale"), std::string("150%")));
     assert(model.set(setting("output.mode"), std::string("1920 × 1080")));
     assert(model.set(setting("output.refresh"), std::string("60 Hz")));
     assert(model.swapDisplays() && model.beginDisplayPreview());
     model.selectWorkspaceOutput(1);
     assert(model.set(setting("output.min_workspaces"), 3));
-    assert(store.save(model));
-    assert(toml::parse_file(path.string())["output"]["HDMI.1"]["min_workspaces"] == 3);
-    assert(model.set(setting("output.workspaces"), std::string("Fixed count")));
-    assert(model.set(setting("output.workspaces.count"), 8));
-    assert(store.save(model));
-    auto fixed = toml::parse_file(path.string());
-    assert(fixed["output"]["HDMI.1"]["workspaces"] == 8 && !fixed["output"]["HDMI.1"]["min_workspaces"]);
+    const auto preview = peer.save(store, model);
+    assert((preview.at("set") == Json{{R"(output."HDMI.1".min_workspaces)", 3}}));
+    peer.layers["overrides"]["output"]["HDMI.1"]["min_workspaces"] = 3;
     assert(model.set(setting("output.workspaces"), std::string("Named")));
     assert(!model.set(setting("output.workspaces.names"), StringList{"Files", "Files"}));
     assert(model.set(setting("output.workspaces.names"), StringList{"Files", "Code"}));
-    model.selectWorkspaceOutput(0);
-    assert(model.set(setting("output.workspaces"), std::string("Named")));
-    assert(!model.set(setting("output.workspaces.names"), StringList{"Code"}));
-    model.resetPage("workspaces");
-    model.selectWorkspaceOutput(1);
-    assert(store.save(model));
-    assert(!toml::parse_file(path.string())["output"]["DP-4"]);
     model.keepDisplays();
-    assert(store.save(model));
-    const auto doc = toml::parse_file(path.string());
-    assert(doc["output"]["HDMI.1"]["workspaces"][0] == "Files");
-    assert(doc["output"]["DP-4"]["position"][0] == 1200);
-    assert(doc["output"]["DP-4"]["mode"] == "1920x1080@60");
-    assert(doc["output"]["DP-4"]["scale"] == 1.5);
-    assert(store.load(model));
-    assert(model.get("output.workspaces") == Value{"Named"});
-    assert(model.get("output.scale") == Value{"150%"});
-    assert(model.resetPage("workspaces") && store.save(model));
-    assert(!toml::parse_file(path.string())["output"]["HDMI.1"]["workspaces"]);
-  }
-
-  void preserveOtherSettings(const fs::path& path) {
-    const auto config = fs::path(g_getenv("XDG_CONFIG_HOME")) / "umbriel" / "config.toml";
-    const std::string handWritten = "# Keep this comment\n[layout]\ngap = 22\n";
-    fs::create_directories(config.parent_path());
-    std::ofstream(config) << handWritten;
-    const std::string source = "[layout]\ngap = 16\n[input.mouse]\nsensitivity = 0.1234\n"
-                               "[keybinds]\n'Mod+Q' = 'window-close'\n[[window_rule]]\nopacity = 0.75\n";
-    std::ofstream(path) << source;
-    Model first, second;
-    umbriel::Store store, other;
-    assert(store.load(first) && other.load(second));
-    assert(store.save(first) && read(path) == source);
-    assert(first.set(setting("layout.gap"), 20));
-    assert(store.save(first));
-    assert(second.set(setting("animation.duration_ms"), 150));
-    assert(other.save(second));
-    const auto saved = read(path);
-    const auto doc = toml::parse(saved);
-    assert(doc["layout"]["gap"] == 20 && doc["animation"]["duration_ms"] == 150);
-    assert(doc["input"]["mouse"]["sensitivity"] == 0.1234);
-    assert(doc["keybinds"]["Mod+Q"] == "window-close");
-    assert(doc["window_rule"][0]["opacity"] == 0.75);
-    assert(second.set(setting("layout.gap"), 24));
-    assert(second.set(setting("animation.duration_ms"), 300));
-    assert(!other.save(second));
-    assert(second.registry.find("layout.gap")->pending() && second.registry.find("animation.duration_ms")->pending());
-    assert(read(path) == saved && read(config) == handWritten);
-  }
-
-  void independentChanges(const fs::path& path) {
-    std::ofstream(
-        path
-    ) << "[output.DP-1]\nscale = 1.234567890123\n[output.other]\nscale=2.0\n[keybinds]\n'Mod+Q' = 'window-close'\n";
-    Model first, second;
-    first.setMonitors({{.name = "DP-1", .width = 1920}});
-    umbriel::Store a, b;
-    assert(a.load(first) && b.load(second));
-    const auto untouched = read(path);
-    assert(a.save(first) && read(path) == untouched);
-    assert(first.bindings.save({.trigger = "Ctrl+F", .action = "overview-open"}));
-    assert(a.save(first));
-    assert(second.bindings.save({.trigger = "Ctrl+O", .action = "overview-toggle"}));
-    assert(b.save(second));
-    const auto doc = toml::parse_file(path.string());
-    assert(doc["keybinds"].as_table()->size() == 3);
-    assert(doc["output"]["DP-1"]["scale"] == 1.234567890123 && doc["output"]["other"]["scale"] == 2.0);
-    first.bindings.remove(0);
-    assert(a.save(first));
-    assert(second.bindings.save({.trigger = "Mod+Q", .action = "overview-open"}, 0));
-    assert(!b.save(second));
-    assert(!toml::parse_file(path.string())["keybinds"]["Mod+Q"]);
-  }
-
-  void conflictingChords(const fs::path& path) {
-    std::ofstream(path) << "";
-    Model first, second;
-    umbriel::Store a, b;
-    assert(a.load(first) && b.load(second));
-    assert(first.bindings.save({.trigger = "Ctrl+Alt+1", .action = "window-close"}));
-    assert(second.bindings.save({.trigger = "Alt+Ctrl+1", .action = "overview-open"}));
-    assert(a.save(first));
-    const auto previous = read(path);
-    assert(!b.save(second) && read(path) == previous);
-  }
-
-  void dependentChanges(const fs::path& path) {
-    std::ofstream(path) << "";
-    Model first, second;
-    umbriel::Store a, b;
-    assert(a.load(first) && b.load(second));
-    assert(first.bindings.save({.trigger = "Ctrl+F12", .action = "scratchpad-toggle Missing"}));
-    assert(!a.save(first) && read(path).empty());
-    assert(first.resetPage("shortcuts"));
-    first.collections.at("scratchpads").add();
-    assert(first.set(setting("scratchpad[].name"), std::string("Notes")));
-    assert(a.save(first));
-    const auto saved = read(path);
-    assert(second.bindings.save({.trigger = "Ctrl+F12", .release = "scratchpad-toggle"}));
-    assert(!b.save(second) && read(path) == saved);
-    assert(first.resetPage("shortcuts") && a.save(first));
-    assert(first.bindings.local().size() == 4);
-    assert(first.resetPage("scratchpads") && a.save(first));
-    assert(toml::parse_file(path.string()).empty());
-
-    assert(a.load(first) && b.load(second));
-    assert(first.set(setting("appearance.title_bar.height"), 16));
-    assert(second.set(setting("appearance.title_bar.button_size"), std::optional(20)));
-    assert(a.save(first));
-    const auto before = read(path);
-    assert(!b.save(second) && read(path) == before);
-    assert(second.registry.find("appearance.title_bar.button_size")->pending());
-    assert(first.registry.set("animation.workspaces.style", std::string("Reveal")));
-    assert(!a.save(first) && read(path) == before);
-  }
-
-  void rejectedChanges(const fs::path& path) {
-    for (const std::string bad :
-         {"[layout", "layout = 7", "layout.gap = true", "layout.gap = 501", "layout.gap = 4294967300",
-          "layout.mode = 'invalid'", "layout.gap = 12\ninput.mouse.sensitivity = nan"}) {
-      std::ofstream(path) << bad;
-      Model model;
-      umbriel::Store store;
-      auto& registry = model.registry;
-      assert(registry.load("layout.gap", 30, {}));
-      assert(!store.load(model));
-      assert(registry.find("layout.gap")->displayed == Value{30});
-      assert(registry.set("layout.gap", 10));
-      assert(!store.save(model));
-      assert(registry.find("layout.gap")->pending() && read(path) == bad);
-      std::ofstream(path) << "";
-      assert(store.save(model));
-      assert(!registry.find("layout.gap")->pending());
-    }
-
-    const auto saved = read(path);
-    Model locked;
-    auto& busy = locked.registry;
-    umbriel::Store locker;
-    assert(locker.load(locked) && busy.set("layout.gap", 14));
-    {
-      g_autofd int lock = open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-      assert(lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) == 0);
-      assert(!locker.save(locked));
-      assert(busy.find("layout.gap")->pending() && read(path) == saved);
-    }
-    assert(locker.save(locked));
-    assert(toml::parse_file(path.string())["layout"]["gap"] == 14);
-
-    const auto config = fs::path(g_getenv("XDG_CONFIG_HOME")) / "umbriel" / "config.toml";
-    const auto original = read(config);
-    fs::remove(path);
-    fs::create_symlink(config, path);
-    Model model;
-    umbriel::Store store;
-    auto& registry = model.registry;
-    assert(!store.load(model));
-    assert(registry.set("layout.gap", 10));
-    assert(!store.save(model));
-    assert(fs::is_symlink(path) && read(config) == original);
+    const auto commit = peer.save(store, model);
+    assert(commit.at("unset") == Json::array({R"(output."HDMI.1".min_workspaces)"}));
+    const auto& edits = commit.at("set");
+    assert(edits.at(R"(output."HDMI.1".workspaces)")[0] == "Files");
+    assert(edits.at("output.DP-4.position")[0] == 1200);
+    assert(edits.at("output.DP-4.mode") == "1920x1080@60");
+    assert(edits.at("output.DP-4.scale") == 1.5);
   }
 } // namespace
 
 int main(int argc, char** argv) {
   g_autofree char* home = g_dir_make_tmp("pollen-settings-XXXXXX", nullptr);
-  if (!home
-      || !g_setenv("XDG_CONFIG_HOME", (fs::path(home) / "config").c_str(), true)
-      || !g_setenv("XDG_STATE_HOME", (fs::path(home) / "state").c_str(), true)) {
-    return 1;
-  }
+  assert(home);
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  const auto path = fs::path(home) / "state" / "pollen" / "umbriel.toml";
-  if (argc == 3 && std::string_view(argv[1]) == "--write-sample") {
-    writeSample(path, argv[2]);
-    fs::remove_all(home);
-    return 0;
+  Peer peer(home);
+  if (argc == 2) {
+    Model model;
+    umbriel::Store store;
+    peer.layers = Json::parse(std::ifstream(argv[1]));
+    std::vector<Monitor> monitors;
+    for (const auto& [name, output] : umbriel::atPath(peer.layers, "base.output").items()) {
+      monitors.push_back({.name = name});
+    }
+    model.setMonitors(std::move(monitors));
+    if (auto result = peer.load(store, model); !result) {
+      g_printerr("%s\n", result.error().c_str());
+      return 1;
+    }
+    g_print(
+        "Loaded %zu shortcuts, %zu window rules and %zu displays.\n", model.bindings.items().size(),
+        model.collections.at("rules").entries.size(), model.monitors().size()
+    );
+    assert(!store.writable() || store.save(model));
+  } else {
+    disabled(peer);
+    roundTrip(peer);
+    animationCurves(peer);
+    unsupportedField(peer);
+    shortcutOptions(peer);
+    shortcutsAndRules(peer);
+    catalogRoundTrip(peer);
+    outputs(peer);
   }
-  assert(argc == 1);
-  roundTrip(path);
-  shortcuts(path);
-  catalogRoundTrip(path);
-  collections(path);
-  outputs(path);
-  preserveOtherSettings(path);
-  independentChanges(path);
-  conflictingChords(path);
-  dependentChanges(path);
-  rejectedChanges(path);
   fs::remove_all(home);
 }
