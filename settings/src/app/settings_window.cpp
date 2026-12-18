@@ -85,6 +85,50 @@ namespace pollen {
             .rebuildBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
             .shiftHeld = [this] { return (m_wayland.keyboardModifiers() & KeyMod::Shift) != 0; },
+        }),
+        m_bindings({
+            .model = m_model,
+            .navigate = [this](Location loc) { navigate(std::move(loc)); },
+            .removeShortcut = [this](std::size_t i) { removeShortcut(i); },
+            .scratchpadSelect =
+                [this](const std::string& target, float width, bool empty, std::function<void(const std::string&)> cb) {
+                  return scratchpadSelect(target, width, empty, std::move(cb));
+                },
+            .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
+            .clearFeedback = [this] { clearFeedback(); },
+            .requestBody = [this] { requestBody(true); },
+            .requestLayout = [this] { m_surface.requestLayout(); },
+            .setFocus = [this](InputArea* area) { m_dispatcher.setFocus(area); },
+            .stashTabFocus = [this] { m_dispatcher.stashTabFocus(); },
+            .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
+            .closePicker = [this] { closePicker(); },
+            .saveUmbriel = [this] { return syncUmbriel(UmbrielOperation::Save); },
+            .openShortcutModal =
+                [this](std::string focusKey) {
+                  m_modal = BindingModal{BindingModal::View::Shortcut};
+                  m_pickerFocus = std::move(focusKey);
+                },
+            .setEditorMode =
+                [this](bool manual) {
+                  m_modal = BindingModal{manual ? BindingModal::View::Text : BindingModal::View::Shortcut};
+                },
+            .openActionPicker =
+                [this](bool release) {
+                  m_modal =
+                      BindingModal{release ? BindingModal::View::ReleaseActions : BindingModal::View::PressActions};
+                  m_pickerQuery.clear();
+                  m_pickerDirty = true;
+                  m_surface.requestLayout();
+                },
+            .manualMode = [this] { return activeBinding() && activeBinding()->view == BindingModal::View::Text; },
+            .releasePicker =
+                [this] { return activeBinding() && activeBinding()->view == BindingModal::View::ReleaseActions; },
+            .pickerFocus = [this]() -> std::string& { return m_pickerFocus; },
+            .rebuildPicker =
+                [this] {
+                  m_pickerDirty = true;
+                  m_surface.requestLayout();
+                },
         }) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
@@ -484,8 +528,7 @@ namespace pollen {
               const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
               if (!hits.empty()) {
                 const auto& p = page(hits.front().pageId);
-                m_bindings.filter = hits.front().bindingQuery;
-                m_bindings.group = "All";
+                m_bindings.setFilter(hits.front().bindingQuery);
                 navigate({p.domain, p.id}, hits.front().settingId);
               }
             },

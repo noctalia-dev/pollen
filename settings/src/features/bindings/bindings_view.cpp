@@ -1,8 +1,10 @@
 #include "app/settings_window.h"
 #include "core/input/key_chord.h"
+#include "features/bindings/bindings_editor.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
 #include "ui/controls/keybind_recorder.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
@@ -12,35 +14,35 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
-#include <ranges>
 
 namespace pollen {
   using namespace parts;
 
-  void SettingsWindow::addBindings(Flex& content) {
+  BindingsEditor::BindingsEditor(BindingsHost host) : m_host(std::move(host)) {}
+
+  void BindingsEditor::addList(Flex& content, float contentWidth) {
     auto introduction = card(13, 9);
     auto heading = row(10);
     heading->addChild(copyBlock(
         i18n::tr("settings.bindings.title"),
-        i18n::trp("settings.bindings.count", static_cast<long>(m_model.bindings.items().size())), 16
+        i18n::trp("settings.bindings.count", static_cast<long>(m_host.model.bindings.items().size())), 16
     ));
-    auto add = button(
-        i18n::tr("settings.bindings.add"), "plus", [this] { editBinding(std::nullopt); }, ButtonVariant::Primary, 42
-    );
+    auto add =
+        button(i18n::tr("settings.bindings.add"), "plus", [this] { edit(std::nullopt); }, ButtonVariant::Primary, 42);
     add->inputArea()->setTabFocusKey("add-binding");
     heading->addChild(std::move(add));
     introduction->addChild(std::move(heading));
     auto filter = row(9);
     filter->addChild(
         ui::input({
-            .value = m_bindings.filter,
+            .value = m_filter,
             .placeholder = i18n::tr("settings.bindings.filter"),
             .controlHeight = 38,
             .flexGrow = 1,
             .onChange =
                 [this](const std::string& v) {
-                  m_bindings.filter = v;
-                  requestBody(true);
+                  m_filter = v;
+                  m_host.requestBody();
                 },
             .configure = [](Input& field) { field.inputArea()->setTabFocusKey("binding-filter"); },
         })
@@ -52,27 +54,27 @@ namespace pollen {
         ui::select({
             .options = optionLabels(groups),
             .selectedIndex =
-                static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_bindings.group))),
+                static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_group))),
             .width = 200,
             .height = 38,
             .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
-              m_bindings.group = groups.at(i);
-              requestBody(true);
+              m_group = groups.at(i);
+              m_host.requestBody();
             },
         })
     );
     introduction->addChild(std::move(filter));
     content.addChild(std::move(introduction));
 
-    const auto overlaps = m_model.bindings.overlaps(std::get<std::string>(m_model.get("general.mod_key")));
+    const auto overlaps = m_host.model.bindings.overlaps(std::get<std::string>(m_host.model.get("general.mod_key")));
     auto list = card(5, 0);
     std::size_t matches = 0;
-    for (std::size_t i = 0; i < m_model.bindings.items().size(); ++i) {
-      const auto& binding = m_model.bindings.items()[i];
-      if (m_bindings.group != "All" && bindingGroup(binding) != m_bindings.group) {
+    for (std::size_t i = 0; i < m_host.model.bindings.items().size(); ++i) {
+      const auto& binding = m_host.model.bindings.items()[i];
+      if (m_group != "All" && bindingGroup(binding) != m_group) {
         continue;
       }
-      if (!bindingMatches(binding, m_bindings.filter)) {
+      if (!bindingMatches(binding, m_filter)) {
         continue;
       }
       if (matches++) {
@@ -84,7 +86,7 @@ namespace pollen {
           binding.trigger.contains("Wheel") || binding.trigger.contains("Mouse") ? "mouse" : "keyboard", 18,
           ColorRole::OnSurfaceVariant
       ));
-      const bool isDefault = m_model.bindings.isDefault(i);
+      const bool isDefault = m_host.model.bindings.isDefault(i);
       auto details = optionLabel(bindingGroup(binding));
       if (isDefault) {
         details += " · " + i18n::tr("settings.controls.inherited");
@@ -105,7 +107,8 @@ namespace pollen {
       if (overlaps.contains(i)) {
         copy->addChild(text(
             i18n::tr(
-                "settings.bindings.overlap", "keys", shortcutLabel(m_model.bindings.items().at(overlaps.at(i)).trigger)
+                "settings.bindings.overlap", "keys",
+                shortcutLabel(m_host.model.bindings.items().at(overlaps.at(i)).trigger)
             ),
             13, ColorRole::Primary, FontWeight::Medium, 0
         ));
@@ -115,22 +118,23 @@ namespace pollen {
       key->setRadius(7);
       key->setPadding(8, 10);
       key->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
-      key->setSize(std::min(228.F, m_contentWidth * .36F), 0);
+      key->setSize(std::min(228.F, contentWidth * .36F), 0);
       key->addChild(text(shortcutLabel(binding.trigger), 13, ColorRole::OnSurface, FontWeight::Medium, 0));
       line->addChild(std::move(key));
-      auto edit = button("", "edit", [this, i] { editBinding(i); }, ButtonVariant::Ghost, 34);
-      edit->inputArea()->setTabFocusKey(std::format("edit-binding-{}", i));
-      edit->setTooltip(i18n::tr("settings.bindings.edit"));
-      line->addChild(std::move(edit));
-      const bool reset = !isDefault && m_model.bindings.hasDefault(i);
-      auto remove =
-          button("", reset ? "arrow-back-up" : "trash", [this, i] { removeShortcut(i); }, ButtonVariant::Ghost, 34);
+      auto editButton = button("", "edit", [this, i] { edit(i); }, ButtonVariant::Ghost, 34);
+      editButton->inputArea()->setTabFocusKey(std::format("edit-binding-{}", i));
+      editButton->setTooltip(i18n::tr("settings.bindings.edit"));
+      line->addChild(std::move(editButton));
+      const bool reset = !isDefault && m_host.model.bindings.hasDefault(i);
+      auto remove = button(
+          "", reset ? "arrow-back-up" : "trash", [this, i] { m_host.removeShortcut(i); }, ButtonVariant::Ghost, 34
+      );
       remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.bindings.remove"));
       line->addChild(std::move(remove));
       list->addChild(std::move(line));
     }
     if (matches == 0) {
-      const bool empty = m_model.bindings.items().empty();
+      const bool empty = m_host.model.bindings.items().empty();
       list->setPadding(18);
       list->addChild(text(
           i18n::tr(empty ? "settings.bindings.empty-saved" : "settings.bindings.empty"), 15, ColorRole::OnSurface,
@@ -148,42 +152,40 @@ namespace pollen {
         text(i18n::tr("settings.bindings.app-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
     );
     note->addChild(button(
-        i18n::tr("settings.bindings.navigation"), "keyboard", [this] { navigate({"input", "navigation-keys"}); },
+        i18n::tr("settings.bindings.navigation"), "keyboard", [this] { m_host.navigate({"input", "navigation-keys"}); },
         ButtonVariant::Outline, 36
     ));
     content.addChild(std::move(note));
   }
 
-  void SettingsWindow::editBinding(std::optional<std::size_t> index) {
-    m_bindings.index = index;
-    m_bindings.draft = index ? m_model.bindings.items().at(*index) : Binding{};
-    m_bindings.showAdvanced = m_bindings.draft.usesAdvancedOptions();
-    m_modal = BindingModal{BindingModal::View::Shortcut};
-    m_pickerFocus = "binding-trigger";
-    m_dispatcher.stashTabFocus();
-    m_dispatcher.setFocus(nullptr);
-    clearFeedback();
-    m_pickerDirty = true;
-    m_surface.requestLayout();
+  void BindingsEditor::edit(std::optional<std::size_t> index) {
+    m_index = index;
+    m_draft = index ? m_host.model.bindings.items().at(*index) : Binding{};
+    m_showAdvanced = m_draft.usesAdvancedOptions();
+    m_host.openShortcutModal("binding-trigger");
+    m_host.stashTabFocus();
+    m_host.clearFocus();
+    m_host.clearFeedback();
+    m_host.rebuildPicker();
   }
 
-  void SettingsWindow::saveBinding() {
-    if (const auto error = m_model.bindings.validate(m_bindings.draft, m_bindings.index)) {
-      feedback(*error, Notice::Warning);
+  void BindingsEditor::save() {
+    if (const auto error = m_host.model.bindings.validate(m_draft, m_index)) {
+      m_host.feedback(*error, Notice::Warning);
       return;
     }
-    if (auto error = m_model.scratchpadBindingError(m_bindings.draft)) {
-      feedback(*error, Notice::Warning);
+    if (auto error = m_host.model.scratchpadBindingError(m_draft)) {
+      m_host.feedback(*error, Notice::Warning);
       return;
     }
-    if (!m_model.bindings.save(m_bindings.draft, m_bindings.index)) {
-      feedback(i18n::tr("settings.window.save-failed"), Notice::Error);
+    if (!m_host.model.bindings.save(m_draft, m_index)) {
+      m_host.feedback(i18n::tr("settings.window.save-failed"), Notice::Error);
       return;
     }
-    closePicker();
-    requestBody(true);
-    if (syncUmbriel(UmbrielOperation::Save)) {
-      feedback(i18n::tr("settings.bindings.saved"), Notice::Success);
+    m_host.closePicker();
+    m_host.requestBody();
+    if (m_host.saveUmbriel()) {
+      m_host.feedback(i18n::tr("settings.bindings.saved"), Notice::Success);
     }
   }
 
@@ -288,7 +290,7 @@ namespace pollen {
     }
   } // namespace
 
-  void SettingsWindow::addSubmapChoice(Flex& line, SubmapField field, std::string& value) {
+  void BindingsEditor::addSubmapChoice(Flex& line, SubmapField field, std::string& value) {
     // The submap action stores the whole command. The other fields store only a name.
     const auto encode = [field](const std::string& name) {
       if (field == SubmapField::Action) {
@@ -296,7 +298,7 @@ namespace pollen {
       }
       return name;
     };
-    auto names = m_model.bindings.submaps(m_bindings.draft);
+    auto names = m_host.model.bindings.submaps(m_draft);
     if (field != SubmapField::Active) {
       names.insert(names.begin(), "reset");
     }
@@ -337,40 +339,39 @@ namespace pollen {
         ButtonVariant::Ghost, 36
     );
     clear->setTooltip(i18n::tr("common.cancel"));
-    auto edit = row(8);
-    edit->addChild(std::move(name));
-    edit->addChild(std::move(clear));
-    edit->setVisible(editingName);
+    auto editRow = row(8);
+    editRow->addChild(std::move(name));
+    editRow->addChild(std::move(clear));
+    editRow->setVisible(editingName);
     select->setVisible(!editingName);
     select->setOnSelectionChanged([this, &value, names, picker, input, encode,
-                                   edit = edit.get()](std::size_t i, std::string_view) {
+                                   editRow = editRow.get()](std::size_t i, std::string_view) {
       const bool custom = i == names.size();
       picker->setVisible(!custom);
-      edit->setVisible(custom);
+      editRow->setVisible(custom);
       value = encode(custom ? "" : names.at(i));
       if (custom) {
-        m_dispatcher.setFocus(input->inputArea());
+        m_host.setFocus(input->inputArea());
       }
-      m_surface.requestLayout();
+      m_host.requestLayout();
     });
     line.addChild(std::move(select));
-    line.addChild(std::move(edit));
+    line.addChild(std::move(editRow));
   }
 
-  void SettingsWindow::addBindingEditor(ScrollView& body, float width) {
+  void BindingsEditor::addEditor(ScrollView& body, float width) {
     auto& content = *body.content();
-    addBindingFields(body, width);
+    addFields(body, width);
     auto& behavior = optionGroup(content, i18n::tr("settings.bindings.behavior"));
-    bindingFlag(behavior, i18n::tr("settings.bindings.repeat"), m_bindings.draft.repeat);
+    bindingFlag(behavior, i18n::tr("settings.bindings.repeat"), m_draft.repeat);
 
     auto section = column(6);
     auto expand = button(
-        i18n::tr("settings.bindings.advanced"), m_bindings.showAdvanced ? "chevron-down" : "chevron-right",
+        i18n::tr("settings.bindings.advanced"), m_showAdvanced ? "chevron-down" : "chevron-right",
         [this] {
-          m_bindings.showAdvanced = !m_bindings.showAdvanced;
-          m_pickerFocus = "binding-advanced";
-          m_pickerDirty = true;
-          m_surface.requestLayout();
+          m_showAdvanced = !m_showAdvanced;
+          m_host.pickerFocus() = "binding-advanced";
+          m_host.rebuildPicker();
         },
         ButtonVariant::Ghost, 36
     );
@@ -380,40 +381,39 @@ namespace pollen {
     expand->setFontSize(15);
     expand->label()->setFontWeight(FontWeight::SemiBold);
     section->addChild(std::move(expand));
-    if (m_pickerFocus == "binding-advanced") {
+    if (m_host.pickerFocus() == "binding-advanced") {
       body.requestScrollIntoView(section.get());
     }
-    if (m_bindings.showAdvanced) {
+    if (m_showAdvanced) {
       auto fields = card(3, 0);
       optionRow(*fields, i18n::tr("settings.bindings.manual"), i18n::tr("settings.bindings.manual-hint"))
           ->addChild(
               ui::toggle({
-                  .checkedImmediate = activeBinding() && activeBinding()->view == BindingModal::View::Text,
+                  .checkedImmediate = m_host.manualMode(),
                   .onChange = [this](bool manual) {
-                    m_modal = BindingModal{manual ? BindingModal::View::Text : BindingModal::View::Shortcut};
-                    m_pickerFocus = "binding-trigger";
-                    m_pickerDirty = true;
-                    m_surface.requestLayout();
+                    m_host.setEditorMode(manual);
+                    m_host.pickerFocus() = "binding-trigger";
+                    m_host.rebuildPicker();
                   },
               })
           );
-      advancedBehavior(*fields, m_bindings.draft);
+      advancedBehavior(*fields, m_draft);
       section->addChild(std::move(fields));
     }
     content.addChild(std::move(section));
-    if (m_bindings.showAdvanced) {
+    if (m_showAdvanced) {
       auto& submaps =
           optionGroup(content, i18n::tr("settings.bindings.submaps"), i18n::tr("settings.bindings.submaps-hint"));
       auto* active =
           optionRow(submaps, i18n::tr("settings.bindings.context"), i18n::tr("settings.bindings.context-hint"));
-      addSubmapChoice(*active, SubmapField::Active, m_bindings.draft.context);
+      addSubmapChoice(*active, SubmapField::Active, m_draft.context);
       auto* after = optionRow(submaps, i18n::tr("settings.bindings.switch"), i18n::tr("settings.bindings.switch-hint"));
-      addSubmapChoice(*after, SubmapField::After, m_bindings.draft.nextSubmap);
+      addSubmapChoice(*after, SubmapField::After, m_draft.nextSubmap);
     }
   }
 
-  void SettingsWindow::addBindingFields(ScrollView& body, float width) {
-    const bool manual = activeBinding() && activeBinding()->view == BindingModal::View::Text;
+  void BindingsEditor::addFields(ScrollView& body, float width) {
+    const bool manual = m_host.manualMode();
     auto& group = optionGroup(*body.content(), i18n::tr("settings.bindings.shortcut"));
     auto* trigger = optionRow(
         group, i18n::tr("settings.bindings.trigger"), manual ? i18n::tr("settings.bindings.trigger-hint") : ""
@@ -431,23 +431,20 @@ namespace pollen {
         );
         if (key == "binding-trigger") {
           input->setOnChange([this, triggerInput = input.get()](const std::string& next) {
-            m_bindings.draft.trigger = next;
-            auto conflict = m_model.bindings.conflict(next, m_bindings.draft.context, m_bindings.index);
+            m_draft.trigger = next;
+            auto conflict = m_host.model.bindings.conflict(next, m_draft.context, m_index);
             triggerInput->setInvalid(conflict.has_value());
-            clearFeedback();
-            feedback(conflict.value_or(""), Notice::Warning);
+            m_host.clearFeedback();
+            m_host.feedback(conflict.value_or(""), Notice::Warning);
           });
         }
         input->inputArea()->setTabFocusKey(key);
         line.addChild(std::move(input));
       };
-      field(*trigger, "binding-trigger", m_bindings.draft.trigger, "Mod+Return");
+      field(*trigger, "binding-trigger", m_draft.trigger, "Mod+Return");
+      field(*optionRow(group, i18n::tr("settings.bindings.press")), "binding-press", m_draft.action, "window-close");
       field(
-          *optionRow(group, i18n::tr("settings.bindings.press")), "binding-press", m_bindings.draft.action,
-          "window-close"
-      );
-      field(
-          *optionRow(group, i18n::tr("settings.bindings.release")), "binding-release", m_bindings.draft.release,
+          *optionRow(group, i18n::tr("settings.bindings.release")), "binding-release", m_draft.release,
           i18n::tr("settings.bindings.none")
       );
       return;
@@ -457,8 +454,7 @@ namespace pollen {
     record->setModifierPolicy(ModifierPolicy::Optional);
     record->setTabFocusKey("binding-trigger");
     record->setUnsetPlaceholder(
-        m_bindings.draft.trigger.empty() ? i18n::tr("settings.bindings.record")
-                                         : shortcutLabel(m_bindings.draft.trigger)
+        m_draft.trigger.empty() ? i18n::tr("settings.bindings.record") : shortcutLabel(m_draft.trigger)
     );
     record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
     record->setSize(width, 42);
@@ -466,18 +462,18 @@ namespace pollen {
       auto spec = keyChordToString(chord);
       // The toolkit records the candidate before this callback. Keep our last accepted placeholder on a conflict.
       recorder->setChord(std::nullopt);
-      if (auto conflict = m_model.bindings.conflict(spec, m_bindings.draft.context, m_bindings.index)) {
-        feedback(*conflict, Notice::Warning);
+      if (auto conflict = m_host.model.bindings.conflict(spec, m_draft.context, m_index)) {
+        m_host.feedback(*conflict, Notice::Warning);
         return;
       }
-      clearFeedback();
-      feedback();
-      const auto& modKey = std::get<std::string>(m_model.get("general.mod_key"));
+      m_host.clearFeedback();
+      m_host.feedback("", Notice::Info);
+      const auto& modKey = std::get<std::string>(m_host.model.get("general.mod_key"));
       const std::string modifier = modKey == "Automatic" ? "Super" : modKey;
       if (auto p = spec.find(modifier + "+"); p != std::string::npos) {
         spec.replace(p, modifier.size(), "Mod");
       }
-      m_bindings.draft.trigger = spec;
+      m_draft.trigger = spec;
       recorder->setUnsetPlaceholder(shortcutLabel(spec));
     });
     trigger->addChild(std::move(record));
@@ -495,16 +491,13 @@ namespace pollen {
       auto choose = button(
           title, "list-details",
           [this, release] {
-            m_modal = BindingModal{release ? BindingModal::View::ReleaseActions : BindingModal::View::PressActions};
-            m_bindings.actionCategory = "All";
-            m_pickerQuery.clear();
-            m_pickerDirty = true;
-            m_surface.requestLayout();
+            m_actionCategory = "All";
+            m_host.openActionPicker(release);
           },
           ButtonVariant::Outline, 38
       );
       choose->setContentAlign(ButtonContentAlign::Start);
-      const auto* base = m_bindings.index ? m_model.bindings.defaultFor(*m_bindings.index) : nullptr;
+      const auto* base = m_index ? m_host.model.bindings.defaultFor(*m_index) : nullptr;
       const bool canClear = !command.empty() && (release || !base || !base->requiresPress);
       choose->setSize(canClear ? width - 48 : width, 38);
       choose->inputArea()->setTabFocusKey(key);
@@ -518,9 +511,8 @@ namespace pollen {
             "", "x",
             [this, &command, key] {
               command.clear();
-              m_pickerFocus = key;
-              m_pickerDirty = true;
-              m_surface.requestLayout();
+              m_host.pickerFocus() = key;
+              m_host.rebuildPicker();
             },
             ButtonVariant::Ghost, 34
         );
@@ -540,7 +532,7 @@ namespace pollen {
             );
       } else if (target) {
         optionRow(group, i18n::tr("settings.collections.scratchpad"))
-            ->addChild(scratchpadSelect(*target, width, false, [&command](const auto& name) {
+            ->addChild(m_host.scratchpadSelect(*target, width, false, [&command](const auto& name) {
               command = scratchpadCommand(command, name);
             }));
       } else if (arguments && action->name == "submap") {
@@ -548,27 +540,21 @@ namespace pollen {
       } else if (arguments) {
         addActionArguments(group, *action, command, width, key);
       }
-      if (m_pickerFocus == key) {
+      if (m_host.pickerFocus() == key) {
         body.requestScrollIntoView(group.children().back().get());
       }
     };
-    actionField(false, m_bindings.draft.action);
-    actionField(true, m_bindings.draft.release);
+    actionField(false, m_draft.action);
+    actionField(true, m_draft.release);
   }
 
-  bool SettingsWindow::browsingActions() const {
-    const auto* modal = activeBinding();
-    return modal && modal->browsingActions();
-  }
-
-  void SettingsWindow::returnToBinding(const ActionInfo* action) {
-    const auto* modal = activeBinding();
-    const bool release = modal && modal->view == BindingModal::View::ReleaseActions;
-    auto& command = release ? m_bindings.draft.release : m_bindings.draft.action;
+  void BindingsEditor::returnFromPicker(const ActionInfo* action) {
+    const bool release = m_host.releasePicker();
+    auto& command = release ? m_draft.release : m_draft.action;
     if (action && actionName(command) != action->name) {
       command = action->name;
       if (scratchpadTarget(command)) {
-        const auto targets = m_model.scratchpadTargets();
+        const auto targets = m_host.model.scratchpadTargets();
         if (targets.size() == 1) {
           command = scratchpadCommand(command, targets.front());
         }
@@ -576,10 +562,8 @@ namespace pollen {
         command += " --index 1";
       }
     }
-    m_modal = BindingModal{BindingModal::View::Shortcut};
-    m_pickerFocus = release ? "binding-release" : "binding-press";
-    m_pickerDirty = true;
-    m_surface.requestLayout();
+    m_host.openShortcutModal(release ? "binding-release" : "binding-press");
+    m_host.rebuildPicker();
   }
 
 } // namespace pollen

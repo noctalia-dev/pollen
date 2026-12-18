@@ -94,7 +94,7 @@ namespace pollen {
             if (activeRulePicker()) {
               returnToRule();
             } else {
-              returnToBinding();
+              m_bindings.returnFromPicker();
             }
           },
           ButtonVariant::Ghost, 36
@@ -108,7 +108,7 @@ namespace pollen {
           : i18n::tr("settings.bindings.choose");
     } else if (binding) {
       header->addChild(icon("keyboard", 23));
-      title = i18n::tr(m_bindings.index ? "settings.bindings.edit" : "settings.bindings.add");
+      title = i18n::tr(m_bindings.index() ? "settings.bindings.edit" : "settings.bindings.add");
     } else if (rule) {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
@@ -173,7 +173,7 @@ namespace pollen {
           if (m_model.ruleDraft) {
             saveRule();
           } else {
-            saveBinding();
+            m_bindings.save();
           }
         },
         ButtonVariant::Primary, 38
@@ -191,7 +191,7 @@ namespace pollen {
       addRuleSection(*body, RuleSection::Conditions);
       addRuleSection(*body, RuleSection::Changes);
     } else {
-      addBindingEditor(*body, std::min(380.F, w * .60F));
+      m_bindings.addEditor(*body, std::min(380.F, w * .60F));
     }
     LayoutConstraints constraints;
     constraints.setExactWidth(w + 12);
@@ -236,9 +236,9 @@ namespace pollen {
                 }
                 return;
               }
-              auto matches = matchingActions(m_pickerQuery, m_bindings.actionCategory);
+              auto matches = matchingActions(m_pickerQuery, m_bindings.actionCategory());
               if (!matches.empty()) {
-                returnToBinding(matches.front());
+                m_bindings.returnFromPicker(matches.front());
               }
             },
     });
@@ -278,13 +278,13 @@ namespace pollen {
           ui::select({
               .options = optionLabels(groups),
               .selectedIndex = static_cast<std::size_t>(
-                  std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory))
+                  std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory()))
               ),
               .controlHeight = 38,
               .width = 180,
               .height = 38,
               .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
-                m_bindings.actionCategory = groups.at(i);
+                m_bindings.setActionCategory(groups.at(i));
                 refresh();
               },
           })
@@ -368,12 +368,14 @@ namespace pollen {
     } else {
       Flex* group = nullptr;
       std::string_view category;
-      for (const auto* action : matchingActions(m_pickerQuery, m_bindings.actionCategory)) {
+      for (const auto* action : matchingActions(m_pickerQuery, m_bindings.actionCategory())) {
         if (!group || category != action->group) {
           category = action->group;
-          group = &optionGroup(list, m_bindings.actionCategory == "All" ? optionLabel(category) : "");
+          group = &optionGroup(list, m_bindings.actionCategory() == "All" ? optionLabel(category) : "");
         }
-        group->addChild(option(action->title(), {}, [this, action] { returnToBinding(action); }, action->name));
+        group->addChild(
+            option(action->title(), {}, [this, action] { m_bindings.returnFromPicker(action); }, action->name)
+        );
       }
     }
     if (list.children().empty()) {

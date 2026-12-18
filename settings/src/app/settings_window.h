@@ -3,6 +3,7 @@
 #include "app/notice.h"
 #include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
+#include "features/bindings/bindings_editor.h"
 #include "features/displays/display_controller.h"
 #include "model/model.h"
 #include "platform/shortcut_recorder.h"
@@ -150,18 +151,15 @@ namespace pollen {
     std::unique_ptr<Box> avatar(float size, std::string_view portrait);
     void updateIdentity();
     void changeFont();
-    void addBindings(Flex& content);
-    void editBinding(std::optional<std::size_t> index);
     void addEditor(Box& dialog, Renderer& renderer);
-    void addBindingFields(ScrollView& body, float width);
-    void addBindingEditor(ScrollView& body, float width);
-    enum class SubmapField { Active, After, Action };
-    void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
-    void saveBinding();
-    bool browsingActions() const;
+
+    bool browsingActions() const {
+      const auto* modal = activeBinding();
+      return modal && modal->browsingActions();
+    }
+
     void addOptionPicker(Box& dialog, Renderer& renderer);
     void refreshOptionResults();
-    void returnToBinding(const ActionInfo* action = nullptr);
     void addRelated(Flex& content, const Page& page);
     bool controlEnabled(const Setting& s) const;
 
@@ -252,15 +250,6 @@ namespace pollen {
       float scroll = 0;
     };
 
-    struct BindingState {
-      std::string group = "All";
-      std::string filter;
-      std::optional<std::size_t> index;
-      Binding draft;
-      bool showAdvanced = false;
-      std::string actionCategory;
-    };
-
     struct WidgetState {
       std::string editor;
       std::string selection;
@@ -273,7 +262,7 @@ namespace pollen {
 
     RuleState m_rules;
     DisplayController m_display;
-    BindingState m_bindings;
+    BindingsEditor m_bindings;
     WidgetState m_widgets;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;

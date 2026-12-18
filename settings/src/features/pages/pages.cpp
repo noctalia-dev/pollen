@@ -464,8 +464,7 @@ namespace pollen {
       auto b = button(
           i18n::tr("common.open"), "arrow-up-right",
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.bindingQuery] {
-            m_bindings.filter = query;
-            m_bindings.group = "All";
+            m_bindings.setFilter(query);
             navigate(loc, id);
           },
           ButtonVariant::Ghost, 32
@@ -574,7 +573,7 @@ namespace pollen {
       content.addChild(std::move(hint));
     }
     if (p.id == "shortcuts") {
-      addBindings(content);
+      m_bindings.addList(content, m_contentWidth);
       addRelated(content, p);
       return;
     }

@@ -81,7 +81,7 @@ namespace pollen {
         if (activeRulePicker()) {
           returnToRule();
         } else {
-          returnToBinding();
+          m_bindings.returnFromPicker();
         }
         return;
       }
@@ -126,7 +126,7 @@ namespace pollen {
         return;
       }
       if (editingBinding() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        saveBinding();
+        m_bindings.save();
         return;
       }
     }
