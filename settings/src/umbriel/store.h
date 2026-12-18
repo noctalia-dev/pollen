@@ -2,6 +2,8 @@
 
 #include "model/model.h"
 
+#include <chrono>
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
 namespace pollen::umbriel {
@@ -20,8 +22,8 @@ namespace pollen::umbriel {
     [[nodiscard]] std::expected<bool, std::string> refresh(Model& model, Snapshot snapshot);
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
-    enum class Preview { Live, IncludesResets, RuntimeConflict, Outdated };
-    [[nodiscard]] std::expected<Preview, std::string> previewDisplays(const Model& model);
+    enum class PreviewError { RuntimeConflict, Outdated, Unsupported, Busy, Failed };
+    [[nodiscard]] std::expected<std::chrono::milliseconds, PreviewError> previewDisplays(Model& model);
     [[nodiscard]] Result keepDisplays(Model& model);
     [[nodiscard]] Result endDisplayPreview();
     StringList ruleTargets(std::string_view page) const;
@@ -32,7 +34,7 @@ namespace pollen::umbriel {
     Result apply(Model& model, Snapshot snapshot);
     std::string m_socket, m_path;
     Json m_base, m_saved;
-    Json m_preview;
+    std::optional<std::uint64_t> m_preview;
     std::vector<Monitor> m_inventory;
     bool m_runtime = false;
   };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <expected>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -19,8 +20,14 @@ namespace pollen::umbriel::ipc {
   // An absent config section is a successful query with a null value.
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);
   Reply configDump(std::string_view socket, Deadline deadline);
-  Reply setRuntimeOutputs(std::string_view socket, const nlohmann::json& outputs, Deadline deadline);
-  Reply unsetRuntimeOutputs(std::string_view socket, Deadline deadline);
+  struct OutputPreview {
+    std::uint64_t id;
+    std::chrono::milliseconds timeout;
+  };
+  std::expected<OutputPreview, std::string>
+  previewOutputs(std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, Deadline deadline);
+  Reply confirmOutputs(std::string_view socket, std::uint64_t id, Deadline deadline);
+  Reply revertOutputs(std::string_view socket, std::uint64_t id, Deadline deadline);
   Reply
   configOverrides(std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, Deadline deadline);
 } // namespace pollen::umbriel::ipc

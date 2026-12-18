@@ -245,16 +245,21 @@ namespace pollen::umbriel {
     return {};
   }
 
-  std::expected<Store::Preview, std::string> Store::previewDisplays(const Model& model) {
-    if (!writable() || !model.displayDirty() || model.displayPreviewing() || !m_preview.is_null()) {
-      return std::unexpected("Display preview unavailable");
-    }
-    if (model.displayLayout().empty()) {
-      return std::unexpected("At least one display must remain enabled");
+  std::expected<std::chrono::milliseconds, Store::PreviewError> Store::previewDisplays(Model& model) {
+    const auto fail = [](std::string_view error) {
+      logError("Umbriel display preview: {}", error);
+      return std::unexpected(PreviewError::Failed);
+    };
+    if (!writable()
+        || !model.displayDirty()
+        || model.displayPreviewing()
+        || m_preview
+        || model.displayLayout().empty()) {
+      return fail("Display preview unavailable");
     }
     auto snapshot = read();
     if (!snapshot) {
-      return std::unexpected(snapshot.error());
+      return fail(snapshot.error());
     }
     const auto& layers = snapshot->layers;
     if (snapshot->socket != m_socket
@@ -262,109 +267,78 @@ namespace pollen::umbriel {
         || layers.at("base") != m_base
         || lookup(layers.at("overrides"), "output") != lookup(m_saved, "output")
         || !snapshot->monitors
-        || *snapshot->monitors != m_inventory) {
-      return Preview::Outdated;
+        || !std::ranges::is_permutation(*snapshot->monitors, m_inventory)) {
+      return std::unexpected(PreviewError::Outdated);
     }
     if (layers.at("runtime_overrides").contains("output")) {
-      return Preview::RuntimeConflict;
+      return std::unexpected(PreviewError::RuntimeConflict);
     }
 
-    // Compare just the display draft. Workspace edits also use [output] and must stay out of the preview.
+    // Workspace edits also use [output]. Send only the display draft, including resets to automatic values.
     auto before = m_saved, after = m_saved;
     if (auto result = writeOutputs(model, model.displays(), before); !result) {
-      return std::unexpected(result.error());
+      return fail(result.error());
     }
     if (auto result = writeOutputs(model, model.displayDraft(), after); !result) {
-      return std::unexpected(result.error());
+      return fail(result.error());
     }
-    auto preview = Json::object();
-    auto kind = Preview::Live;
-    for (const auto& monitor : model.monitors()) {
-      const auto& name = monitor.configName;
-      const auto& old = lookup(lookup(before, "output"), name);
-      const auto& next = lookup(lookup(after, "output"), name);
-      for (const auto& [key, value] : next.items()) {
-        if (value != lookup(old, key)) {
-          preview[name][key] = value;
-        }
-      }
-      for (const auto& [key, value] : old.items()) {
-        if (!next.contains(key)) {
-          const auto& inherited = lookup(lookup(lookup(m_base, "output"), name), key);
-          if (inherited.is_null()) {
-            // A runtime overlay cannot express absence (e.g. automatic placement).
-            kind = Preview::IncludesResets;
-          } else {
-            preview[name][key] = inherited;
-          }
-        }
-      }
+    auto set = Json::object(), unset = Json::array();
+    if (auto result = changes(before, after, before, set, unset); !result) {
+      return fail(result.error());
     }
-    if (!preview.empty()) {
-      m_preview = std::move(preview);
-      if (auto result = ipc::setRuntimeOutputs(m_socket, m_preview, deadline()); !result) {
-        // A lost reply can still mean the compositor applied the change.
-        if (auto rollback = endDisplayPreview(); !rollback) {
-          return std::unexpected(rollback.error());
-        }
-        return std::unexpected(result.error());
+    auto preview = ipc::previewOutputs(m_socket, set, unset, deadline());
+    if (!preview) {
+      if (preview.error() == "unknown command: output-preview") {
+        return std::unexpected(PreviewError::Unsupported);
       }
+      if (preview.error() == "an output preview is already active") {
+        return std::unexpected(PreviewError::Busy);
+      }
+      return fail(preview.error());
     }
-    return kind;
+    m_preview = preview->id;
+    model.beginDisplayPreview();
+    return preview->timeout;
   }
 
   Result Store::keepDisplays(Model& model) {
-    if (!model.displayPreviewing()) {
+    if (!model.displayPreviewing() || !m_preview) {
       return std::unexpected("No display preview to keep");
     }
-    // Hotplug can remove the only usable screen between Preview and Keep.
-    auto inventory = ipc::outputs(m_socket, deadline());
-    if (!inventory) {
-      return std::unexpected(inventory.error());
+    if (auto result = ipc::confirmOutputs(m_socket, *m_preview, deadline()); !result) {
+      return std::unexpected(result.error());
     }
-    const auto sameOutput = [](const Monitor& a, const Monitor& b) {
-      return a.name == b.name && a.configName == b.configName;
-    };
-    try {
-      if (!std::ranges::is_permutation(readMonitors(*inventory), m_inventory, sameOutput)) {
-        return std::unexpected("Connected displays changed during preview");
-      }
-    } catch (const Json::exception& e) {
-      return std::unexpected(e.what());
-    }
-    // Don't let an unrelated save retry a rejected layout.
-    auto candidate = model;
-    candidate.keepDisplays();
-    if (auto result = save(candidate); !result) {
-      return result;
-    }
+    m_preview.reset();
     model.keepDisplays();
+
+    // A second drag can start before the next background refresh. Rebase on the actual
+    // positions, modes and overrides, including any automatic choices made by Umbriel.
+    auto snapshot = read();
+    if (!snapshot) {
+      logWarn("Cannot refresh confirmed displays: {}", snapshot.error());
+    } else if (auto updated = refresh(model, std::move(*snapshot)); !updated) {
+      logWarn("Cannot refresh confirmed displays: {}", updated.error());
+    }
     return {};
   }
 
   Result Store::endDisplayPreview() {
-    if (m_preview.is_null()) {
+    if (!m_preview) {
       return {};
     }
-    auto current = ipc::configDump(m_socket, deadline());
-    if (!current) {
-      return std::unexpected(current.error());
+    auto result = ipc::revertOutputs(m_socket, *m_preview, deadline());
+    m_preview.reset();
+    // Timeout, hotplug and reload can all end a preview before the dialog closes.
+    if (!result && result.error() != "unknown output preview") {
+      return std::unexpected(result.error());
     }
-    const auto& outputs = lookup(current->at("runtime_overrides"), "output");
-    if (!outputs.is_null()) {
-      if (outputs != m_preview || current->at("overrides_path") != m_path) {
-        m_preview = nullptr;
-        return std::unexpected("Runtime display settings changed during preview");
-      }
-      if (auto result = ipc::unsetRuntimeOutputs(m_socket, deadline()); !result) {
-        return std::unexpected(result.error());
-      }
-    }
-    m_preview = nullptr;
     return {};
   }
 
   Result Store::save(Model& model) {
+    if (m_preview) {
+      return std::unexpected("Finish the display preview before saving");
+    }
     if (!writable()) {
       return std::unexpected("Umbriel requires --overrides to save settings");
     }
@@ -389,11 +363,6 @@ namespace pollen::umbriel {
           }
           if (current->at("overrides_path") != m_path || current->at("base") != m_base) {
             return std::unexpected("Umbriel configuration changed. Reload before saving.");
-          }
-          if (!model.displayPreviewing()
-              && !m_preview.is_null()
-              && lookup(current->at("runtime_overrides"), "output") != m_preview) {
-            return std::unexpected("Display preview changed before confirmation");
           }
           auto set = Json::object(), unset = Json::array();
           if (auto result = changes(m_saved, next, current->at("overrides"), set, unset); !result) {

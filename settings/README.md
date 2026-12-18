@@ -37,18 +37,14 @@ A failed save keeps **Retry** and **Discard** available in Settings.
 
 ### Display preview
 
-**Preview** applies a temporary `output` override through Umbriel. **Keep
-changes** saves the layout. **Revert**, a 15-second timeout or closing
-Settings normally removes the preview. A reset to automatic placement or
-mode can only take effect when the saved override is removed. Settings
-flags these resets before you confirm. Existing runtime display overrides
-block a preview.
+**Preview** requires Umbriel's `output-preview`, `output-confirm` and
+`output-revert` commands and a session started with `--overrides`. An
+existing runtime display override or another active preview blocks it.
 
-**The countdown runs in Settings.** If Settings crashes or is forcibly
-stopped, the temporary layout can remain active until logout. Check
-`umbriel config dump` first. If `runtime_overrides.output` contains only
-the abandoned preview, run `umbriel config unset output` to clear it.
-This command clears every temporary display override in the session.
+Umbriel applies the draft, including resets to automatic values, for
+15 seconds. **Keep changes** saves it. **Revert**, **Esc** or closing
+Settings cancels it. Umbriel restores the previous layout on timeout
+even if Settings crashes.
 
 ## Run
 

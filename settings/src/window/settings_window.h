@@ -85,6 +85,7 @@ namespace pollen {
     void addUmbrielError(float left, float top);
     void synchronizeTheme();
     void synchronizeLanguage();
+    void addDisplayConfirmation(Box& dialog);
     void previewDisplays();
     void keepDisplays();
     void revertDisplays(bool timeout = false);
@@ -250,7 +251,6 @@ namespace pollen {
     Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
     int m_seconds = 0;
-    bool m_previewIncludesResets = false;
     std::chrono::steady_clock::time_point m_displayDeadline;
     Timer m_displayTimer;
     Timer m_refreshTimer;

@@ -5,6 +5,7 @@
 #include "render/scene/input_area.h"
 
 #include <cassert>
+#include <cmath>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 using namespace pollen;
@@ -26,23 +27,81 @@ namespace {
         {.name = "DP-2", .width = 1200, .height = 900, .position = DisplayPosition{1600, 0}},
     });
     int changes = 0;
-    auto map = parts::displayMap(model, 608, true, [&] { ++changes; });
+    bool precise = false;
+    std::optional<DisplayPosition> position;
+    auto map = parts::displayMap(
+        model, 608, true, [&] { ++changes; },
+        {.precise = [&] { return precise; }, .onPosition = [&](auto value) { position = value; }}
+    );
     auto& left = child<Button>(*map, 1);
     auto& right = child<Button>(*map, 2);
     auto* area = right.inputArea();
     const float dx = left.x() - right.x();
     const float dy = -right.height() - 4;
-    const float start = right.x();
+    const float top = right.y(), h = right.height(), w = right.width();
+    const auto anchor = left.x();
+    auto& guide = child<Box>(*map, 3);
+    auto motion = [&](float x, float y) {
+      area->dispatchMotion(12 + x - right.translateX(), 12 + y - right.translateY());
+      assert(left.x() == anchor && left.y() == top && left.height() == h && left.translateX() == 0);
+      assert(right.width() == w && right.height() == h);
+      const float x2 = right.x() + right.translateX(), y2 = right.y() + right.translateY();
+      assert(
+          x2 + w <= left.x() || x2 >= left.x() + left.width() || y2 + h <= left.y() || y2 >= left.y() + left.height()
+      );
+      const float numberX = x2 + w / 2 + right.label()->translateX();
+      const float numberY = y2 + h / 2 + right.label()->translateY();
+      assert(numberX > 0 && numberX < map->width() && numberY > 0 && numberY < map->height());
+      assert(guide.visible() && position);
+      const float zoom = (h + 4) / 900;
+      assert(std::abs(right.translateX() - static_cast<float>(position->x - 1600) * zoom) < .01F);
+      assert(std::abs(right.translateY() - static_cast<float>(position->y) * zoom) < .01F);
+    };
+    assert(left.height() > map->height() * .65F);
     area->dispatchPress(12, 12, BTN_LEFT, true);
-    area->dispatchMotion(12 + dx, 12 + dy);
-    assert(right.translateX() == dx && right.translateY() == dy && !model.displayDirty());
+    motion(dx * .5F, dy * .2F);
+    motion(dx, 0);
+    assert((position == DisplayPosition{-1200, 0}));
+    assert(guide.height() > guide.width() && guide.x() < left.x());
+    motion(dx, dy);
+    assert((position == DisplayPosition{0, -900}) && !model.displayDirty());
+    assert(guide.width() > guide.height() && guide.y() < left.y());
     area->dispatchCancel();
-    assert(right.x() == start && right.translateX() == 0 && right.translateY() == 0 && changes == 0);
+    assert(!guide.visible() && right.translateX() == 0 && right.translateY() == 0);
+    assert(changes == 0 && !position);
+
+    // Shift bypasses the drag threshold and alignment magnets, even when pressed mid-drag.
+    area->dispatchPress(12, 12, BTN_LEFT, true);
+    motion(0, 5);
+    assert((position == DisplayPosition{1600, 0}) && right.translateY() == 0);
+    motion(0, 9);
+    assert(position->y > 0);
+    motion(0, 3);
+    assert((position == DisplayPosition{1600, 0}));
+    precise = true;
+    motion(0, 4);
+    assert((position == DisplayPosition{1600, 1}));
+    motion(0, 5);
+    assert((position == DisplayPosition{1600, 2}));
+    precise = false;
+    motion(0, 6);
+    assert((position == DisplayPosition{1600, 0}) && right.translateY() == 0);
+    area->dispatchCancel();
+    precise = true;
+    assert(!model.displayDirty());
+    area->dispatchPress(12, 12, BTN_LEFT, true);
+    motion(0, -1);
+    area->dispatchPress(12, 11, BTN_LEFT, false);
+    assert((model.displayLayout()[1].position == DisplayPosition{1600, -1}));
+    model.discardDisplayDraft();
+    precise = false;
+    changes = 0;
 
     area->dispatchPress(12, 12, BTN_LEFT, true);
-    area->dispatchMotion(12 + dx, 12 + dy);
+    area->dispatchMotion(12 + left.x() - right.x(), 12 - right.height() - 4 + left.y() - right.y());
     area->dispatchPress(-5, -5, BTN_LEFT, false);
     assert(changes == 1 && model.selectedDisplay() == 1);
+    assert(right.height() < h && right.height() == left.height() && right.y() + right.height() <= left.y());
     assert((model.displayLayout()[1].position == DisplayPosition{0, -900}));
     assert(model.beginDisplayPreview());
     auto preview = parts::displayMap(model, 608, true, [&] { ++changes; });

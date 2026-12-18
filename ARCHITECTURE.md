@@ -53,7 +53,7 @@ Every package is built from one source release at one version. Programs that are
 
 - Programs talk to Umbriel's control socket through one client in `protocols/umbriel-ipc/`, next to the socket's command and event names, built into each program that uses it. Umbriel's own command-line tool uses it too, and the toolkit stays free of Umbriel.
 - Settings queries `windows` and `layers` when a rule editor opens so users can choose an application ID or layer namespace from the running session.
-- Settings previews displays with a temporary `output` table through `config-set` and `config-unset`. It starts only when no runtime display override exists and persists confirmed edits through `config-overrides`.
+- Settings sends display edits and resets together through `output-preview`. Umbriel owns the rollback timer and returns a preview ID and timeout. Settings uses that ID with `output-confirm` to save or `output-revert` to cancel. Umbriel restores the previous layout on timeout even if Settings exits.
 - Every command and event on Umbriel's socket is public and documented, along with the command-line form where one exists. New ones can be added at any time; a renamed or removed one keeps working for one release, and the versioned feeds change by adding a version.
 - Settings sends desktop notifications through `org.freedesktop.Notifications` on the session bus. The desktop provides this service.
 - A Wayland protocol file used by two programs lives once in `protocols/wayland/`. The portal's copies of Umbriel's protocol files move there.

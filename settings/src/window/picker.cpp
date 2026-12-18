@@ -20,6 +20,7 @@ namespace pollen {
   bool SettingsWindow::pickerOpen() const {
     return !m_pickerTarget.empty()
         || m_files
+        || m_model.displayPreviewing()
         || m_scratchpadPrompt
         || m_model.ruleDraft
         || m_bindingView != BindingView::Closed;
@@ -57,6 +58,7 @@ namespace pollen {
     m_pickerOverlay = nullptr;
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
+    m_countdown = nullptr;
     m_pickerDirty = false;
     m_pickerResultsDirty = false;
     if (!pickerOpen()) {
@@ -68,12 +70,27 @@ namespace pollen {
     overlay->setZIndex(100);
     auto scrim = std::make_unique<InputArea>();
     scrim->setSize(w, h);
-    scrim->setOnClick([this](const auto&) { closePicker(); });
+    const bool preview = m_model.displayPreviewing();
+    scrim->setOnClick([this](const auto&) {
+      if (!m_model.displayPreviewing()) {
+        closePicker();
+      }
+    });
     overlay->addChild(std::move(scrim));
     const bool binding = m_bindingView != BindingView::Closed;
     const bool editor = binding || m_model.ruleDraft;
-    const float dw = std::min(w - 48, binding ? 710.F : m_model.ruleDraft ? 704.F : m_scratchpadPrompt ? 480.F : 620.F);
-    const float pickerHeight = binding ? 850.F : m_model.ruleDraft ? 660.F : m_scratchpadPrompt ? 250.F : 540.F;
+    const float dw = std::min(
+        w - 48,
+        binding                               ? 710.F
+            : m_model.ruleDraft               ? 704.F
+            : (m_scratchpadPrompt || preview) ? 480.F
+                                              : 620.F
+    );
+    const float pickerHeight = binding ? 850.F
+        : m_model.ruleDraft            ? 660.F
+        : preview                      ? 174.F
+        : m_scratchpadPrompt           ? 250.F
+                                       : 540.F;
     const float dh = editingBinding() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
@@ -114,6 +131,9 @@ namespace pollen {
       title = m_model.ruleDraft->page == "layers"
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
+    } else if (preview) {
+      header->addChild(icon("device-desktop", 23));
+      title = i18n::tr("settings.displays.keep-question");
     } else if (m_scratchpadPrompt) {
       header->addChild(icon("layers-subtract", 23));
       title = i18n::tr("settings.scratchpads.choose");
@@ -123,14 +143,18 @@ namespace pollen {
     }
     header->addChild(text(title, 21, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
-    auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, 36);
-    close->setTooltip(i18n::tr("common.close"));
-    header->addChild(std::move(close));
+    if (!preview) {
+      auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, 36);
+      close->setTooltip(i18n::tr("common.close"));
+      header->addChild(std::move(close));
+    }
     place(*dialog, std::move(header), inset, 12);
     if (browsingActions() || m_rulePicker) {
       addOptionPicker(*dialog, renderer);
     } else if (editor) {
       addEditor(*dialog, renderer);
+    } else if (preview) {
+      addDisplayConfirmation(*dialog);
     } else if (m_scratchpadPrompt) {
       addScratchpadPicker(*dialog);
     } else if (m_files) {

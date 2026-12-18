@@ -8,7 +8,12 @@
 #include <utility>
 
 namespace pollen::parts {
-  std::unique_ptr<Box> displayMap(Model& model, float width, bool editable, std::function<void()> onChange);
+  struct DisplayDrag {
+    std::function<bool()> precise;
+    std::function<void(std::optional<DisplayPosition>)> onPosition;
+  };
+  std::unique_ptr<Box>
+  displayMap(Model& model, float width, bool editable, std::function<void()> onChange, DisplayDrag drag = {});
   std::unique_ptr<Flex> sliderControl(
       Model& model, const Setting& field, const Setting* upper, bool active, std::function<void()> onChange,
       std::function<void()> onCommit = {}

@@ -555,103 +555,104 @@ namespace {
   }
 
   void displayPreview(Peer& peer) {
-    using Preview = umbriel::Store::Preview;
+    using Error = umbriel::Store::PreviewError;
     Model model;
     umbriel::Store store;
-    peer.outputs = Json::parse(R"([{"name":"DP-1","enabled":true,"scale":1.0,
-      "position":{"x":0,"y":0},"logical_size":{"width":1920,"height":1080}}])");
+    peer.outputs = Json::parse(R"([
+      {"name":"DP-1","enabled":true,"scale":1.0,"position":{"x":0,"y":0},"logical_size":{"width":3072,"height":1728}},
+      {"name":"HDMI-A-1","enabled":true,"position":{"x":3072,"y":0},"logical_size":{"width":1920,"height":1080}}
+    ])");
     auto& runtime = peer.layers["runtime_overrides"];
     auto& saved = peer.layers["overrides"];
     runtime["layout"]["gap"] = 9;
     peer.layers["base"] = Json::object();
     saved = Json::object();
     assert(peer.load(store, model));
-    const auto preview = [&](Preview expected, bool reject = false) {
+
+    const auto inventory = [&] {
+      peer.dump();
+      assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+    };
+    const auto reject = [&](Error error, Json reply = nullptr) {
       std::jthread server([&] {
-        peer.dump();
-        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
-        if (expected == Preview::Live) {
-          const auto request = peer.request(reject ? Json{{"err", "bad mode"}} : Json{{"ok", nullptr}});
-          assert(request.at("cmd") == "config-set");
-          assert(request.at("args") == Json::array({"output", R"({"DP-1" = {"scale" = 1.25}})"}));
-          if (reject) {
-            peer.dump();
-          } else {
-            runtime["output"]["DP-1"]["scale"] = 1.25;
-          }
+        inventory();
+        if (!reply.is_null()) {
+          assert(peer.request(reply).at("cmd") == "output-preview");
         }
       });
-      auto result = store.previewDisplays(model);
-      assert(reject ? !result : result == expected);
-    };
-    const auto finish = [&] {
-      std::jthread server([&] {
-        peer.dump();
-        const auto request = peer.request({{"ok", nullptr}});
-        assert(request.at("cmd") == "config-unset" && request.at("args") == Json::array({"output"}));
-        runtime.erase("output");
-      });
+      assert(store.previewDisplays(model) == std::unexpected(error));
+      assert(!model.displayPreviewing() && model.displayDirty());
       assert(store.endDisplayPreview());
     };
+    const auto preview = [&](int id, const Json& set, const Json& unset = Json::array()) {
+      std::jthread server([&] {
+        inventory();
+        auto request = peer.request({{"ok", {{"id", id}, {"timeout_ms", 12500}}}});
+        assert((request == Json{{"cmd", "output-preview"}, {"set", set}, {"unset", unset}}));
+      });
+      assert(store.previewDisplays(model) == std::chrono::milliseconds(12500));
+      assert(model.displayPreviewing() && !store.save(model));
+    };
+    const auto confirm = [&](int id) {
+      std::jthread server([&] {
+        assert((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-confirm"}, {"id", id}}));
+        inventory();
+      });
+      assert(store.keepDisplays(model) && !model.displayDirty() && !model.displayPreviewing());
+      assert(store.endDisplayPreview());
+    };
+
     assert(model.set(setting("output.scale"), std::string("125%")));
     runtime["output"]["DP-1"]["scale"] = 1.2;
-    preview(Preview::RuntimeConflict);
+    reject(Error::RuntimeConflict);
     runtime.erase("output");
     peer.outputs[0]["scale"] = 1.5;
-    preview(Preview::Outdated);
+    reject(Error::Outdated);
     peer.outputs[0]["scale"] = 1.0;
-    preview(Preview::Live, true);
-    preview(Preview::Live);
-    assert(model.beginDisplayPreview());
-    model.revertDisplays();
-    finish();
+    reject(Error::Unsupported, {{"err", "unknown command: output-preview"}});
+    reject(Error::Busy, {{"err", "an output preview is already active"}});
+    reject(Error::Failed, {{"err", "bad mode"}});
+    reject(Error::Failed, {{"ok", {{"id", 1}, {"timeout_ms", -1}}}});
+    preview(41, {{"output.DP-1.scale", 1.25}});
+    {
+      std::jthread server([&] {
+        assert((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-revert"}, {"id", 41}}));
+      });
+      model.revertDisplays();
+      assert(store.endDisplayPreview());
+    }
     assert(saved.empty() && runtime.at("layout").at("gap") == 9);
     assert(model.get("output.scale") == Value{"100%"});
 
-    assert(model.set(setting("output.scale"), std::string("125%")));
-    preview(Preview::Live);
-    assert(model.beginDisplayPreview());
-    {
-      std::jthread server([&] { assert(peer.request({{"ok", Json::array()}}).at("cmd") == "outputs"); });
-      assert(!store.keepDisplays(model) && model.displayPreviewing());
-    }
-    Json edit;
-    {
-      std::jthread server([&] {
-        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
-        peer.dump();
-        edit = peer.request({{"ok", peer.layers}});
-      });
-      assert(store.keepDisplays(model) && !model.displayDirty());
-    }
-    assert(edit.at("cmd") == "config-overrides");
-    assert((edit.at("set") == Json{{"output.DP-1.scale", 1.25}}));
-    saved["output"]["DP-1"]["scale"] = 1.25;
-    finish();
-    assert(model.resetPage("displays"));
-    preview(Preview::IncludesResets);
-    assert(store.endDisplayPreview());
+    // Drag the second screen left, keep it, then immediately put it back on the right.
+    model.selectDisplay(1);
+    assert(model.moveDisplay(1, {-1920, 0}));
+    preview(42, {{"output.DP-1.position", {0, 0}}, {"output.HDMI-A-1.position", {-1920, 0}}});
+    saved["output"]["DP-1"]["position"] = {0, 0};
+    saved["output"]["HDMI-A-1"]["position"] = {-1920, 0};
+    peer.outputs[1]["position"]["x"] = -1920;
+    confirm(42);
+    assert(model.selectedDisplay() == 1 && model.monitors()[1].position->x == -1920);
+    assert(model.moveDisplay(1, {3072, 1}));
+    preview(43, {{"output.HDMI-A-1.position", {3072, 1}}});
+    saved["output"]["HDMI-A-1"]["position"] = {3072, 1};
+    peer.outputs[1]["position"] = {{"x", 3072}, {"y", 1}};
+    confirm(43);
 
-    // Another client can take over during the countdown. Neither keep nor clear its layout.
-    model.discardDisplayDraft();
-    saved.clear();
-    assert(peer.load(store, model));
-    assert(model.set(setting("output.scale"), std::string("125%")));
-    preview(Preview::Live);
-    assert(model.beginDisplayPreview());
-    runtime["output"]["DP-1"]["scale"] = 1.4;
+    assert(model.resetPage("displays"));
+    preview(44, Json::object(), {"output.DP-1.position", "output.HDMI-A-1.position"});
+    // An expired or hotplug-cancelled preview must never save or remove a newer one.
     {
       std::jthread server([&] {
-        assert(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
-        peer.dump();
-        peer.dump();
+        const Json expired{{"err", "unknown output preview"}};
+        assert((peer.request(expired) == Json{{"cmd", "output-confirm"}, {"id", 44}}));
+        assert((peer.request(expired) == Json{{"cmd", "output-revert"}, {"id", 44}}));
       });
       assert(!store.keepDisplays(model));
       model.revertDisplays();
-      assert(!store.endDisplayPreview());
+      assert(store.endDisplayPreview());
     }
-    assert(store.endDisplayPreview());
-    assert(saved.empty() && runtime.at("output").at("DP-1").at("scale") == 1.4);
+    assert(model.displayLayout()[1].position.y == 1);
   }
 } // namespace
 

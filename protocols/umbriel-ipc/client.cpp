@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -111,19 +112,6 @@ namespace pollen::umbriel::ipc {
       }
       return reply;
     }
-
-    // config-set takes a single TOML value. An inline table applies all heads together.
-    std::string outputTable(const json& table) {
-      std::string value = "{";
-      for (const auto& [key, field] : table.items()) {
-        if (value.size() > 1) {
-          value += ", ";
-        }
-        value += json(key).dump() + " = ";
-        value += field.is_object() ? outputTable(field) : field.dump();
-      }
-      return value + "}";
-    }
   } // namespace
 
   std::string socketPath() {
@@ -166,14 +154,31 @@ namespace pollen::umbriel::ipc {
     return std::move(reply->at("value"));
   }
 
-  Reply setRuntimeOutputs(std::string_view socket, const json& outputs, Deadline deadline) {
-    return query(
-        socket, {{"cmd", "config-set"}, {"args", {"output", outputTable(outputs)}}}, deadline, json::value_t::null
-    );
+  std::expected<OutputPreview, std::string>
+  previewOutputs(std::string_view socket, const json& set, const json& unset, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", "output-preview"}, {"set", set}, {"unset", unset}}, deadline);
+    if (!reply) {
+      return std::unexpected(reply.error());
+    }
+    const auto id = reply->find("id"), timeout = reply->find("timeout_ms");
+    if (id == reply->end()
+        || !id->is_number_unsigned()
+        || *id == 0
+        || timeout == reply->end()
+        || !timeout->is_number_unsigned()
+        || *timeout == 0
+        || *timeout > std::numeric_limits<int>::max()) {
+      return std::unexpected("Invalid Umbriel output preview");
+    }
+    return OutputPreview{id->get<std::uint64_t>(), std::chrono::milliseconds(timeout->get<int>())};
   }
 
-  Reply unsetRuntimeOutputs(std::string_view socket, Deadline deadline) {
-    return query(socket, {{"cmd", "config-unset"}, {"args", {"output"}}}, deadline, json::value_t::null);
+  Reply confirmOutputs(std::string_view socket, std::uint64_t id, Deadline deadline) {
+    return query(socket, {{"cmd", "output-confirm"}, {"id", id}}, deadline, json::value_t::null);
+  }
+
+  Reply revertOutputs(std::string_view socket, std::uint64_t id, Deadline deadline) {
+    return query(socket, {{"cmd", "output-revert"}, {"id", id}}, deadline, json::value_t::null);
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {

@@ -224,7 +224,7 @@ namespace pollen {
         return;
       }
     }
-    if (e.surface != m_surface.wlSurface()) {
+    if (e.surface != m_surface.wlSurface() || (m_model.displayPreviewing() && !m_pickerOverlay)) {
       return;
     }
     const auto x = static_cast<float>(e.sx), y = static_cast<float>(e.sy);
@@ -245,6 +245,9 @@ namespace pollen {
       m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
       break;
     case PointerEvent::Type::Axis:
+      if (m_model.displayPreviewing()) {
+        return;
+      }
       m_dispatcher.pointerAxis(
           x, y, e.axis, e.axisSource, e.axisValue, e.axisDiscrete, e.axisValue120, e.axisLines, e.axisGestureSerial
       );
@@ -351,6 +354,10 @@ namespace pollen {
         return;
       }
       if (KeySymbol::isEscape(e.sym)) {
+        if (m_model.displayPreviewing()) {
+          revertDisplays();
+          return;
+        }
         closePicker();
         return;
       }
@@ -785,7 +792,6 @@ namespace pollen {
     m_highlightNode = nullptr;
     m_layoutPreviews.clear();
     m_resetButton = nullptr;
-    m_countdown = nullptr;
     m_scroll = nullptr;
     empty(*m_body);
     const float available = m_bodyWidth - 2 * kBodyPad - 10;
@@ -830,17 +836,18 @@ namespace pollen {
       addUmbrielError(left, scrollTop);
       scrollTop += 86;
     }
-    if (m_model.displayDirty() || m_model.displayPreviewing()) {
+    float scrollBottom = m_bodyHeight - 4;
+    if (m_model.displayDirty() && !m_model.displayPreviewing()) {
       auto actions = column(0);
       actions->setSize(m_contentWidth, 0);
       addDisplayActions(*actions);
-      place(*m_body, std::move(actions), left, scrollTop - 6);
-      scrollTop += 112;
+      scrollBottom -= 78;
+      place(*m_body, std::move(actions), left, scrollBottom + 6);
     }
     auto scroll = std::make_unique<ScrollView>();
     scroll->setScrollbarVisible(true);
     scroll->setReserveScrollbarGutter(true);
-    scroll->setSize(m_bodyWidth - 2 * kBodyPad + 10, m_bodyHeight - scrollTop - 4);
+    scroll->setSize(m_bodyWidth - 2 * kBodyPad + 10, scrollBottom - scrollTop);
     scroll->content()->setAlign(FlexAlign::Stretch);
     scroll->content()->setGap(18);
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);

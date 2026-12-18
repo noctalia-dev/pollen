@@ -316,8 +316,21 @@ namespace pollen {
   ) {
     auto best = moving.position;
     auto distance = std::numeric_limits<double>::infinity();
+    // When crossing the other screen, compare distances as fractions of the
+    // combined dimensions. A horizontal drag across a wide monitor should
+    // land on its far side, even when the top edge is closer (dragDisplay).
+    double aspect = 1;
+    if (layout.size() == 2) {
+      const auto& other = layout[0].index == moving.index ? layout[1] : layout[0];
+      if (target.x < other.right()
+          && target.x + moving.width > other.position.x
+          && target.y < other.bottom()
+          && target.y + moving.height > other.position.y) {
+        aspect = static_cast<double>(moving.width + other.width) / (moving.height + other.height);
+      }
+    }
     auto consider = [&](DisplayPosition position) {
-      const auto d = std::hypot(position.x - target.x, position.y - target.y);
+      const auto d = std::hypot(position.x - target.x, (position.y - target.y) * aspect);
       if (d >= distance || std::abs(position.x) > 100000 || std::abs(position.y) > 100000) {
         return;
       }

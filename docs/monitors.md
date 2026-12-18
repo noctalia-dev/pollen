@@ -14,11 +14,11 @@ Use your second display for a call, a browser or a document you want to keep in 
 
 ## Arrange your screens
 
-Open **Settings → Displays & Sound → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. Their edges snap together so the pointer can cross between them.
+Open **Settings → Displays & Sound → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
 
-Choose **Preview** to try the layout on your screens. Choose **Keep changes** within 15 seconds to save. Leave Settings open and wait for the countdown to finish to return to the previous layout, or choose **Revert**.
+Choose **Preview** to try the layout. Choose **Keep changes** within 15 seconds to save it. To go back, choose **Revert**, press **Esc** or let the countdown finish. Umbriel restores the previous layout even if Settings closes.
 
-**Reset page** restores the layout from your Umbriel configuration. If a setting returns to automatic detection, Settings tells you that the change takes effect when you confirm. Clear any temporary display overrides you set through Umbriel before starting a preview.
+**Reset page** restores the layout from your Umbriel configuration. You can preview this layout before saving it. Clear any temporary display overrides you set through Umbriel before starting a preview.
 
 ## Move a window
 
