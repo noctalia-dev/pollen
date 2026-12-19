@@ -5,21 +5,17 @@
 #include "config/schema/ranges.h"
 #include "config/widget_config.h"
 #include "config/widget_setting_overrides.h"
-#include "config/widget_settings_registry.h"
-#include "core/files/resource_paths.h"
 #include "core/input/key_chord.h"
 #include "core/log.h"
 #include "scripting/plugin_id.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/scheme.h"
-#include "util/file_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <exception>
 #include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -1559,52 +1555,17 @@ bool ConfigService::clearOverrides(const std::vector<std::vector<std::string>>& 
   return mutateOverrides({}, paths, changed);
 }
 
-bool ConfigService::hasConfiguredWallpaper() const {
-  if (!m_defaultWallpaperPath.empty() || !m_lastWallpaperPath.empty()) {
-    return true;
-  }
-  return !m_monitorWallpaperPaths.empty();
-}
+bool ConfigService::hasConfiguredWallpaper() const { return m_wallpaperState.hasConfigured(); }
 
-std::string ConfigService::fallbackWallpaperPath() const {
-  if (hasConfiguredWallpaper()) {
-    return {};
-  }
-  const auto path = paths::assetPath("noctalia-wallpaper.png");
-  std::error_code ec;
-  if (!std::filesystem::exists(path, ec)) {
-    return {};
-  }
-  return path.string();
-}
+std::string ConfigService::fallbackWallpaperPath() const { return m_wallpaperState.fallbackPath(); }
 
 std::string ConfigService::getWallpaperPath(const std::string& connectorName) const {
-  if (const std::string bundled = fallbackWallpaperPath(); !bundled.empty()) {
-    return bundled;
-  }
-  auto it = m_monitorWallpaperPaths.find(connectorName);
-  if (it != m_monitorWallpaperPaths.end()) {
-    return it->second;
-  }
-  return m_defaultWallpaperPath;
+  return m_wallpaperState.pathFor(connectorName);
 }
 
-std::string ConfigService::getDefaultWallpaperPath() const {
-  if (const std::string bundled = fallbackWallpaperPath(); !bundled.empty()) {
-    return bundled;
-  }
-  return m_defaultWallpaperPath;
-}
+std::string ConfigService::getDefaultWallpaperPath() const { return m_wallpaperState.defaultPath(); }
 
-std::string ConfigService::getPaletteWallpaperPath() const {
-  if (const std::string bundled = fallbackWallpaperPath(); !bundled.empty()) {
-    return bundled;
-  }
-  if (!m_lastWallpaperPath.empty()) {
-    return m_lastWallpaperPath;
-  }
-  return m_defaultWallpaperPath;
-}
+std::string ConfigService::getPaletteWallpaperPath() const { return m_wallpaperState.palettePath(); }
 
 void ConfigService::setWallpaperChangeCallback(ChangeCallback callback) {
   m_wallpaperChangeCallback = std::move(callback);
@@ -1622,151 +1583,15 @@ void ConfigService::notifyWallpaperChange() {
 }
 
 ThemeConfig ConfigService::themeForWallpaper(std::string_view path) const {
-  ThemeConfig theme = m_config.theme;
-  const auto* favorite = wallpaperFavorite(path);
-  if (favorite == nullptr) {
-    return theme;
-  }
-  if (favorite->themeMode.has_value()) {
-    theme.mode = *favorite->themeMode;
-  }
-  if (!favorite->paletteSource.has_value()) {
-    return theme;
-  }
-
-  theme.source = *favorite->paletteSource;
-  switch (theme.source) {
-  case PaletteSource::Builtin:
-    if (!favorite->builtinPalette.empty()) {
-      theme.builtinPalette = favorite->builtinPalette;
-    }
-    break;
-  case PaletteSource::Wallpaper:
-    if (!favorite->wallpaperScheme.empty()) {
-      theme.wallpaperScheme = favorite->wallpaperScheme;
-    }
-    break;
-  case PaletteSource::Community:
-    if (!favorite->communityPalette.empty()) {
-      theme.communityPalette = favorite->communityPalette;
-    }
-    break;
-  case PaletteSource::Custom:
-    if (!favorite->customPalette.empty()) {
-      theme.customPalette = favorite->customPalette;
-    }
-    break;
-  }
-  return theme;
+  return m_wallpaperState.themeFor(m_config.theme, path);
 }
 
 void ConfigService::extractWallpaperFromOverrides() { extractWallpaperFromTable(m_overridesTable); }
 
-void ConfigService::extractWallpaperFromTable(const toml::table& table) {
-  m_defaultWallpaperPath.clear();
-  m_lastWallpaperPath.clear();
-  m_monitorWallpaperPaths.clear();
-  m_wallpaperFavorites.clear();
-
-  if (const auto* wpDefault = table["wallpaper"]["default"].as_table()) {
-    if (auto v = (*wpDefault)["path"].value<std::string>()) {
-      m_defaultWallpaperPath = FileUtils::expandUserPath(*v).string();
-    }
-  }
-  if (const auto* wpLast = table["wallpaper"]["last"].as_table()) {
-    if (auto v = (*wpLast)["path"].value<std::string>()) {
-      m_lastWallpaperPath = FileUtils::expandUserPath(*v).string();
-    }
-  }
-  if (const auto* monitors = table["wallpaper"]["monitors"].as_table()) {
-    for (const auto& [key, value] : *monitors) {
-      if (const auto* monTbl = value.as_table()) {
-        if (auto v = (*monTbl)["path"].value<std::string>()) {
-          m_monitorWallpaperPaths[std::string(key.str())] = FileUtils::expandUserPath(*v).string();
-        }
-      }
-    }
-  }
-  if (const auto* favorites = table["wallpaper"]["favorite"].as_array()) {
-    for (const auto& node : *favorites) {
-      const auto* favTbl = node.as_table();
-      if (favTbl == nullptr) {
-        continue;
-      }
-      WallpaperFavorite favorite;
-      if (auto path = (*favTbl)["path"].value<std::string>()) {
-        favorite.path = FileUtils::normalizeWallpaperPath(FileUtils::expandEnvVars(*path));
-        favorite.configuredPath = *path;
-      }
-      if (favorite.path.empty()) {
-        continue;
-      }
-      if (auto modeKey = (*favTbl)["theme_mode"].value<std::string>()) {
-        if (auto parsed = enumFromKey(kThemeModes, *modeKey)) {
-          favorite.themeMode = parsed;
-        }
-      }
-      if (auto sourceKey = (*favTbl)["palette_source"].value<std::string>()) {
-        if (auto parsed = enumFromKey(kPaletteSources, *sourceKey)) {
-          favorite.paletteSource = parsed;
-        }
-      }
-      if (auto v = (*favTbl)["builtin_palette"].value<std::string>()) {
-        favorite.builtinPalette = *v;
-      }
-      if (auto v = (*favTbl)["community_palette"].value<std::string>()) {
-        favorite.communityPalette = *v;
-      }
-      if (auto v = (*favTbl)["custom_palette"].value<std::string>()) {
-        favorite.customPalette = *v;
-      }
-      if (auto v = (*favTbl)["wallpaper_scheme"].value<std::string>()) {
-        favorite.wallpaperScheme = *v;
-      }
-      m_wallpaperFavorites.push_back(std::move(favorite));
-    }
-  }
-}
+void ConfigService::extractWallpaperFromTable(const toml::table& table) { m_wallpaperState.loadFromTable(table); }
 
 void ConfigService::saveWallpaperFavorites() {
-  auto* wallpaperTbl = ensureTable(m_overridesTable, "wallpaper");
-  toml::array favoritesArray;
-  favoritesArray.reserve(m_wallpaperFavorites.size());
-  for (const auto& favorite : m_wallpaperFavorites) {
-    toml::table entry;
-    entry.insert("path", favorite.configuredPath.empty() ? favorite.path : favorite.configuredPath);
-    if (favorite.themeMode.has_value()) {
-      entry.insert("theme_mode", std::string(enumToKey(kThemeModes, *favorite.themeMode)));
-    }
-    if (favorite.paletteSource.has_value()) {
-      entry.insert("palette_source", std::string(enumToKey(kPaletteSources, *favorite.paletteSource)));
-      switch (*favorite.paletteSource) {
-      case PaletteSource::Builtin:
-        if (!favorite.builtinPalette.empty()) {
-          entry.insert("builtin_palette", favorite.builtinPalette);
-        }
-        break;
-      case PaletteSource::Wallpaper:
-        if (!favorite.wallpaperScheme.empty()) {
-          entry.insert("wallpaper_scheme", favorite.wallpaperScheme);
-        }
-        break;
-      case PaletteSource::Community:
-        if (!favorite.communityPalette.empty()) {
-          entry.insert("community_palette", favorite.communityPalette);
-        }
-        break;
-      case PaletteSource::Custom:
-        if (!favorite.customPalette.empty()) {
-          entry.insert("custom_palette", favorite.customPalette);
-        }
-        break;
-      }
-    }
-    favoritesArray.push_back(std::move(entry));
-  }
-  // An empty array also clears the last favorite inherited from a config file.
-  wallpaperTbl->insert_or_assign("favorite", std::move(favoritesArray));
+  m_wallpaperState.writeFavoritesToTable(m_overridesTable);
   if (!writeOverridesToFile()) {
     kLog.warn("failed to write {}", m_overridesPath);
     loadAll();
@@ -1779,58 +1604,26 @@ void ConfigService::saveWallpaperFavorites() {
 }
 
 const std::vector<WallpaperFavorite>& ConfigService::wallpaperFavorites() const noexcept {
-  return m_wallpaperFavorites;
+  return m_wallpaperState.favorites();
 }
 
-bool ConfigService::isWallpaperFavorite(std::string_view path) const {
-  const std::string normalized = FileUtils::normalizeWallpaperPath(path);
-  return std::ranges::any_of(m_wallpaperFavorites, [&](const auto& favorite) { return favorite.path == normalized; });
-}
+bool ConfigService::isWallpaperFavorite(std::string_view path) const { return m_wallpaperState.isFavorite(path); }
 
 const WallpaperFavorite* ConfigService::wallpaperFavorite(std::string_view path) const {
-  const std::string normalized = FileUtils::normalizeWallpaperPath(path);
-  for (const auto& favorite : m_wallpaperFavorites) {
-    if (favorite.path == normalized) {
-      return &favorite;
-    }
-  }
-  return nullptr;
+  return m_wallpaperState.favorite(path);
 }
 
 void ConfigService::setWallpaperFavorite(std::string path, const std::optional<WallpaperFavorite>& preset) {
-  if (m_overridesPath.empty()) {
+  if (m_overridesPath.empty() || !m_wallpaperState.upsertFavorite(std::move(path), preset)) {
     return;
-  }
-
-  path = FileUtils::normalizeWallpaperPath(path);
-  if (path.empty()) {
-    return;
-  }
-
-  const auto it = std::ranges::find(m_wallpaperFavorites, path, &WallpaperFavorite::path);
-  WallpaperFavorite favorite = preset.value_or(WallpaperFavorite{});
-  favorite.path = std::move(path);
-  if (it == m_wallpaperFavorites.end()) {
-    m_wallpaperFavorites.push_back(std::move(favorite));
-  } else {
-    favorite.configuredPath = it->configuredPath;
-    *it = std::move(favorite);
   }
   saveWallpaperFavorites();
 }
 
 void ConfigService::removeWallpaperFavorite(std::string_view path) {
-  if (m_overridesPath.empty()) {
+  if (m_overridesPath.empty() || !m_wallpaperState.removeFavorite(path)) {
     return;
   }
-
-  const std::string normalized = FileUtils::normalizeWallpaperPath(path);
-  const auto before = m_wallpaperFavorites.size();
-  std::erase_if(m_wallpaperFavorites, [&](const WallpaperFavorite& favorite) { return favorite.path == normalized; });
-  if (m_wallpaperFavorites.size() == before) {
-    return;
-  }
-
   saveWallpaperFavorites();
 }
 
@@ -1841,57 +1634,14 @@ void ConfigService::setWallpaperPath(
   if (m_overridesPath.empty() || (connectorName.has_value() && connectorName->empty())) {
     return;
   }
-
-  auto* wallpaperTbl = ensureTable(m_overridesTable, "wallpaper");
-  const auto setMonitor = [&](const std::string& connector) {
-    if (connector.empty()) {
-      return false;
-    }
-    const auto it = m_monitorWallpaperPaths.find(connector);
-    if (it != m_monitorWallpaperPaths.end() && it->second == path) {
-      return false;
-    }
-    auto* monitors = ensureTable(*wallpaperTbl, "monitors");
-    ensureTable(*monitors, connector)->insert_or_assign("path", path);
-    return true;
-  };
-
-  bool changed = false;
-  if (connectorName.has_value()) {
-    changed = setMonitor(*connectorName);
-  } else {
-    for (const auto& connector : allConnectors) {
-      changed |= setMonitor(connector);
-    }
-    if (m_defaultWallpaperPath != path) {
-      ensureTable(*wallpaperTbl, "default")->insert_or_assign("path", path);
-      changed = true;
-    }
-  }
-  if (m_lastWallpaperPath != path) {
-    ensureTable(*wallpaperTbl, "last")->insert_or_assign("path", path);
-    changed = true;
-  }
-
-  if (!changed) {
+  if (!m_wallpaperState.writePathToTable(m_overridesTable, connectorName, path, allConnectors)) {
     return;
   }
   if (!writeOverridesToFile()) {
     kLog.warn("failed to write {}", m_overridesPath);
     return;
   }
-
-  if (connectorName.has_value()) {
-    m_monitorWallpaperPaths[*connectorName] = path;
-  } else {
-    for (const auto& connector : allConnectors) {
-      if (!connector.empty()) {
-        m_monitorWallpaperPaths[connector] = path;
-      }
-    }
-    m_defaultWallpaperPath = path;
-  }
-  m_lastWallpaperPath = path;
+  m_wallpaperState.applyPath(connectorName, path, allConnectors);
   notifyWallpaperChange();
 }
 

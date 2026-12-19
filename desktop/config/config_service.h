@@ -5,6 +5,7 @@
 #include "config/schema/diagnostics.h"
 #include "config/state_store.h"
 #include "config/toml.h"
+#include "config/wallpaper_state.h"
 #include "core/inotify/inotify.h"
 #include "core/timer_manager.h"
 
@@ -99,7 +100,9 @@ public:
 
   // Persisted wallpaper paths (written to settings.toml, app-managed).
   std::string getWallpaperPath(const std::string& connectorName) const;
-  const std::unordered_map<std::string, std::string>& monitorWallpaperPaths() const { return m_monitorWallpaperPaths; }
+  const std::unordered_map<std::string, std::string>& monitorWallpaperPaths() const {
+    return m_wallpaperState.monitorPaths();
+  }
   std::string getDefaultWallpaperPath() const;
   // Last applied wallpaper, else default. Drives palette generation and template previews.
   std::string getPaletteWallpaperPath() const;
@@ -246,10 +249,7 @@ private:
   toml::table m_persistedOverridesTable;
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
-  std::string m_defaultWallpaperPath;
-  std::string m_lastWallpaperPath;
-  std::unordered_map<std::string, std::string> m_monitorWallpaperPaths;
-  std::vector<WallpaperFavorite> m_wallpaperFavorites;
+  noctalia::config::WallpaperState m_wallpaperState;
   ThemeConfig m_activeTheme;
   mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 

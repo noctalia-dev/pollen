@@ -596,16 +596,16 @@ void ConfigService::setNotificationManager(NotificationManager* manager) {
 }
 
 void ConfigService::forceReload() {
-  const auto oldDefault = m_defaultWallpaperPath;
-  const auto oldLast = m_lastWallpaperPath;
-  const auto oldMonitors = m_monitorWallpaperPaths;
+  const auto oldDefault = m_wallpaperState.rawDefaultPath();
+  const auto oldLast = m_wallpaperState.rawLastPath();
+  const auto oldMonitors = m_wallpaperState.monitorPaths();
 
   loadAll();
 
   const bool wallpaperChanged =
-      (oldDefault != m_defaultWallpaperPath
-       || oldLast != m_lastWallpaperPath
-       || oldMonitors != m_monitorWallpaperPaths);
+      (oldDefault != m_wallpaperState.rawDefaultPath()
+       || oldLast != m_wallpaperState.rawLastPath()
+       || oldMonitors != m_wallpaperState.monitorPaths());
   if (wallpaperChanged && m_wallpaperChangeCallback) {
     m_wallpaperChangeCallback();
   }
@@ -901,9 +901,9 @@ void ConfigService::applyPendingWatchReload() {
   const bool overridesChanged = std::exchange(m_pendingOverridesReload, false);
   const bool configChanged = std::exchange(m_pendingConfigReload, false) || overridesChanged;
 
-  const auto oldDefault = m_defaultWallpaperPath;
-  const auto oldLast = m_lastWallpaperPath;
-  const auto oldMonitors = m_monitorWallpaperPaths;
+  const auto oldDefault = m_wallpaperState.rawDefaultPath();
+  const auto oldLast = m_wallpaperState.rawLastPath();
+  const auto oldMonitors = m_wallpaperState.monitorPaths();
 
   if (overridesChanged) {
     kLog.info("reloading {}", m_overridesPath);
@@ -917,9 +917,9 @@ void ConfigService::applyPendingWatchReload() {
   kLog.info("config changed, reloading");
   loadAll();
   const bool wallpaperChanged =
-      (oldDefault != m_defaultWallpaperPath
-       || oldLast != m_lastWallpaperPath
-       || oldMonitors != m_monitorWallpaperPaths);
+      (oldDefault != m_wallpaperState.rawDefaultPath()
+       || oldLast != m_wallpaperState.rawLastPath()
+       || oldMonitors != m_wallpaperState.monitorPaths());
   if (wallpaperChanged && m_wallpaperChangeCallback) {
     m_wallpaperChangeCallback();
   }
@@ -1262,9 +1262,7 @@ void ConfigService::refreshIncludeWatches() {
 
 void ConfigService::loadOverridesFromFile() {
   m_overridesTable = toml::table{};
-  m_defaultWallpaperPath.clear();
-  m_lastWallpaperPath.clear();
-  m_monitorWallpaperPaths.clear();
+  m_wallpaperState.clear();
   m_overridesParseError = {};
 
   if (m_overridesPath.empty() || !std::filesystem::exists(m_overridesPath)) {
@@ -1432,10 +1430,7 @@ void ConfigService::loadAll() {
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
-    m_defaultWallpaperPath.clear();
-    m_lastWallpaperPath.clear();
-    m_monitorWallpaperPaths.clear();
-    m_wallpaperFavorites.clear();
+    m_wallpaperState.clear();
     m_activeTheme = m_config.theme;
     setConfigParseError(m_overridesParseError);
     m_configTable = std::make_shared<const toml::table>(config_export::serialize(m_config));
@@ -1500,10 +1495,7 @@ void ConfigService::loadAll() {
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
-    m_defaultWallpaperPath.clear();
-    m_lastWallpaperPath.clear();
-    m_monitorWallpaperPaths.clear();
-    m_wallpaperFavorites.clear();
+    m_wallpaperState.clear();
     m_activeTheme = m_config.theme;
   } else {
     // Parse error with a usable previous config retained: fan out conservatively.
