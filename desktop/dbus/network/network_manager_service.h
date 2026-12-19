@@ -4,6 +4,7 @@
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/nm_active_connections.h"
 #include "dbus/network/nm_saved_connections.h"
+#include "dbus/network/nm_wifi_scanner.h"
 
 #include <chrono>
 #include <cstdint>
@@ -41,7 +42,7 @@ public:
   bool available() const noexcept override { return m_nm != nullptr; }
   const NetworkState& state() const noexcept override { return m_state; }
   bool hasStateSnapshot() const noexcept override { return m_hasStateSnapshot; }
-  const std::vector<AccessPointInfo>& accessPoints() const noexcept override { return m_accessPoints; }
+  const std::vector<AccessPointInfo>& accessPoints() const noexcept override { return m_wifi.accessPoints(); }
   const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept override {
     return m_activeConnections.vpnConnections();
   }
@@ -86,8 +87,6 @@ public:
   void setConnectionPriority(const std::string& ssid, std::int32_t priority) override;
 
 private:
-  void refreshAccessPoints(const std::function<void()>& onComplete);
-  void finishRefreshAccessPoints(std::vector<AccessPointInfo>& aps, const std::function<void()>& onComplete);
   bool addAndActivateAccessPoint(
       const AccessPointInfo& ap, const std::optional<std::string>& psk,
       const std::optional<network_enterprise::EnterpriseCredentials>& credentials = std::nullopt
@@ -110,10 +109,6 @@ private:
   void adoptActiveConnection(const std::string& connectionPath, const std::string& devicePath);
   void rebindActiveDevice(const std::string& devicePath);
   void rebindActiveAccessPoint(const std::string& apPath);
-  void ensureWifiDeviceSubscribed(const std::string& devicePath);
-  void collectWifiDevices(
-      const std::function<void(std::vector<std::string> devicePaths, std::int64_t lastScanBaseline)>& done
-  );
   void tryActivateWiredConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   void tryActivateCellularConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   // Shared deactivate-by-profile-paths machinery used by the VPN and cellular
@@ -126,8 +121,6 @@ private:
   void detach();
   void readStateAsync(const std::function<void(NetworkState)>& onComplete);
   [[nodiscard]] NetworkChangeOrigin consumeWirelessEnabledChangeOrigin(bool enabled);
-  void beginScan(std::int64_t lastScanBaseline);
-  void endScan();
 
   struct PendingAccessPointActivation;
 
@@ -137,14 +130,13 @@ private:
   std::unique_ptr<sdbus::IProxy> m_activeConnection;
   std::unique_ptr<sdbus::IProxy> m_activeDevice;
   std::unique_ptr<sdbus::IProxy> m_activeAp;
-  std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_wifiDevices;
   std::string m_activeConnectionPath;
   std::string m_activeDevicePath;
   std::string m_activeApPath;
   NetworkState m_state;
-  std::vector<AccessPointInfo> m_accessPoints;
   NmSavedConnections m_saved;
   NmActiveConnections m_activeConnections;
+  NmWifiScanner m_wifi;
   std::unordered_map<std::string, std::unique_ptr<PendingAccessPointActivation>> m_pendingApActivations;
   // Finished activations whose proxy may still be executing its own handler;
   // freed at the next refresh completion (an async reply context).
@@ -155,15 +147,8 @@ private:
   bool m_rebindInFlight = false;
   bool m_rebindQueued = false;
   bool m_emitOnNextRefresh = false;
-  bool m_scanning = false;
-  bool m_hotspotActive = false; // a Wi-Fi device is running in access-point mode
-  std::int64_t m_scanBaselineLastScan = 0;
-  Timer m_scanTimeoutTimer;
-  std::uint64_t m_scanGeneration = 0;
   std::optional<bool> m_pendingLocalWirelessEnabled;
   std::vector<std::shared_ptr<WirelessEnabledCompletion>> m_pendingWirelessCompletions;
   bool m_hasStateSnapshot = false;
   ChangeCallback m_changeCallback;
-
-  static constexpr std::chrono::seconds kScanTimeout = std::chrono::seconds(30);
 };

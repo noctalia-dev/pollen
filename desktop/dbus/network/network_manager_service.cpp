@@ -87,16 +87,6 @@ namespace {
     int pendingOps = 0;
   };
 
-  struct DeviceAccessPointsState {
-    std::vector<AccessPointInfo> aps;
-    int pendingDevices = 0;
-  };
-
-  struct AccessPointBatchState {
-    std::vector<AccessPointInfo> aps;
-    int pendingAps = 0;
-  };
-
   // Best physical (ethernet/wifi) device with an active connection found so far.
   struct PhysicalPrimaryScan {
     std::string connectionPath;
@@ -104,13 +94,6 @@ namespace {
     int score = 0;
     int pending = 0;
     std::function<void(std::string, std::string)> done;
-  };
-
-  struct WifiDeviceScan {
-    std::vector<std::string> devicePaths;
-    std::int64_t lastScanBaseline = 0;
-    int pending = 0;
-    std::function<void(std::vector<std::string>, std::int64_t)> done;
   };
 
   struct DeactivateLookup {
@@ -132,7 +115,14 @@ struct NetworkManagerService::PendingAccessPointActivation {
 };
 
 NetworkManagerService::NetworkManagerService(SystemBus& bus)
-    : m_bus(bus), m_saved(bus), m_activeConnections(bus, m_nm, [this] { refresh(); }) {
+    : m_bus(bus), m_saved(bus), m_activeConnections(bus, m_nm, [this] { refresh(); }),
+      m_wifi(
+          bus, m_nm, [this] { refresh(); },
+          [this] {
+            m_emitOnNextRefresh = true;
+            refresh();
+          }
+      ) {
   m_lifetimeToken = std::make_shared<int>(0);
   // NetworkManager can start after the shell or restart mid-session. Follow its bus name instead of
   // fixing availability at construction, or a shell started while it is down never shows a network.
@@ -180,19 +170,15 @@ void NetworkManagerService::attach() {
         if (interfaceName != kNmInterface) {
           return;
         }
-        bool wirelessNowOn = false;
-        bool wirelessNowOff = false;
+        std::optional<bool> wirelessEnabled;
         if (auto it = changedProperties.find("WirelessEnabled"); it != changedProperties.end()) {
           try {
-            const bool enabled = it->second.get<bool>();
-            wirelessNowOn = enabled;
-            wirelessNowOff = !enabled;
-            ++m_scanGeneration;
+            wirelessEnabled = it->second.get<bool>();
           } catch (const sdbus::Error&) {
           }
         }
-        if (wirelessNowOff) {
-          endScan();
+        if (wirelessEnabled == false) {
+          m_wifi.wirelessEnabledChanged(false);
         }
         if (changedProperties.contains("PrimaryConnection")
             || changedProperties.contains("ActiveConnections")
@@ -201,21 +187,8 @@ void NetworkManagerService::attach() {
             || changedProperties.contains("Connectivity")) {
           requestRebind();
         }
-        if (wirelessNowOn) {
-          // NM powered the radio on but the wifi device is still transitioning
-          // out of Unavailable, so calling RequestScan now would be rejected.
-          // NM starts its own scan as soon as the device reaches Disconnected;
-          // just mark ourselves scanning and snapshot LastScan so the device
-          // PropertiesChanged watcher clears the flag when the scan finishes.
-          const std::uint64_t generation = m_scanGeneration;
-          collectWifiDevices([this,
-                              generation](const std::vector<std::string>& devicePaths, std::int64_t lastScanBaseline) {
-            if (devicePaths.empty() || generation != m_scanGeneration) {
-              return;
-            }
-            beginScan(lastScanBaseline);
-            refresh();
-          });
+        if (wirelessEnabled == true) {
+          m_wifi.wirelessEnabledChanged(true);
         }
       });
 
@@ -234,24 +207,19 @@ void NetworkManagerService::detach() {
   m_activeConnection.reset();
   m_activeDevice.reset();
   m_activeAp.reset();
-  m_wifiDevices.clear();
+  m_wifi.clear();
   m_activeConnections.clear();
   m_pendingApActivations.clear();
   m_retiredApActivations.clear();
   m_activeConnectionPath.clear();
   m_activeDevicePath.clear();
   m_activeApPath.clear();
-  m_accessPoints.clear();
   m_saved.clear();
   m_refreshInFlight = false;
   m_refreshQueued = false;
   m_rebindInFlight = false;
   m_rebindQueued = false;
   m_emitOnNextRefresh = false;
-  m_hotspotActive = false;
-  endScan();
-  m_scanBaselineLastScan = 0;
-  ++m_scanGeneration;
   m_pendingLocalWirelessEnabled.reset();
 
   const bool hadSnapshot = m_hasStateSnapshot;
@@ -284,7 +252,7 @@ void NetworkManagerService::refresh() {
   m_refreshInFlight = true;
 
   auto pending = std::make_shared<PendingRefresh>();
-  pending->capturedAps = m_accessPoints;
+  pending->capturedAps = m_wifi.accessPoints();
   pending->capturedVpns = m_activeConnections.vpnConnections();
   pending->capturedSaved = m_saved.snapshot();
   pending->pendingOps = 3;
@@ -299,7 +267,7 @@ void NetworkManagerService::refresh() {
       if (lifetimeToken.expired()) {
         return;
       }
-      const bool apsChanged = pending->capturedAps != m_accessPoints;
+      const bool apsChanged = pending->capturedAps != m_wifi.accessPoints();
       const bool vpnsChanged = pending->capturedVpns != m_activeConnections.vpnConnections();
       const bool savedChanged = pending->capturedSaved.wifi != m_saved.snapshot().wifi;
       const bool wiredChanged = pending->capturedSaved.wired != m_saved.snapshot().wired;
@@ -347,52 +315,15 @@ void NetworkManagerService::refresh() {
     }
   };
 
-  refreshAccessPoints(onOpComplete);
+  m_wifi.refresh(onOpComplete);
   m_activeConnections.refresh(onOpComplete);
   m_saved.refresh(onOpComplete);
 }
 
 void NetworkManagerService::requestScan() {
-  if (!available()) {
-    return;
+  if (available()) {
+    m_wifi.requestScan();
   }
-  const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
-  const std::uint64_t generation = ++m_scanGeneration;
-  collectWifiDevices([this, lifetimeToken,
-                      generation](const std::vector<std::string>& devicePaths, std::int64_t lastScanBaseline) {
-    if (generation != m_scanGeneration) {
-      return;
-    }
-    auto scanStarted = std::make_shared<bool>(false);
-    for (const auto& devicePath : devicePaths) {
-      try {
-        auto device = std::shared_ptr<sdbus::IProxy>(
-            sdbus::createProxy(m_bus.connection(), kNmBusName, sdbus::ObjectPath{devicePath})
-        );
-        const std::map<std::string, sdbus::Variant> options;
-        device->callMethodAsync("RequestScan")
-            .onInterface(kNmDeviceWirelessInterface)
-            .withArguments(options)
-            .uponReplyInvoke([this, lifetimeToken, device, devicePath, lastScanBaseline, generation,
-                              scanStarted](std::optional<sdbus::Error> err) {
-              if (lifetimeToken.expired() || generation != m_scanGeneration) {
-                return;
-              }
-              if (err.has_value()) {
-                kLog.debug("RequestScan failed on {}: {}", devicePath, err->what());
-                return;
-              }
-              if (!*scanStarted) {
-                *scanStarted = true;
-                beginScan(lastScanBaseline);
-                refresh();
-              }
-            });
-      } catch (const sdbus::Error& e) {
-        kLog.debug("RequestScan dispatch failed on {}: {}", devicePath, e.what());
-      }
-    }
-  });
 }
 
 bool NetworkManagerService::activateAccessPoint(const AccessPointInfo& ap) {
@@ -1157,367 +1088,6 @@ std::optional<std::int32_t> NetworkManagerService::connectionPriority(const std:
   return m_saved.snapshot().wifi.at(ssid).priority;
 }
 
-void NetworkManagerService::ensureWifiDeviceSubscribed(const std::string& devicePath) {
-  if (m_wifiDevices.contains(devicePath)) {
-    return;
-  }
-  try {
-    auto proxy = sdbus::createProxy(m_bus.connection(), kNmBusName, sdbus::ObjectPath{devicePath});
-    proxy->uponSignal("PropertiesChanged")
-        .onInterface(kPropertiesInterface)
-        .call([this](
-                  const std::string& interfaceName, const std::map<std::string, sdbus::Variant>& changedProperties,
-                  const std::vector<std::string>& /*invalidatedProperties*/
-              ) {
-          if (interfaceName == kNmDeviceWirelessInterface) {
-            if (auto it = changedProperties.find("LastScan"); it != changedProperties.end()) {
-              try {
-                const auto lastScan = it->second.get<std::int64_t>();
-                // NM resets LastScan to -1 when the device goes unavailable.
-                if (m_scanning && (lastScan < 0 || lastScan > m_scanBaselineLastScan)) {
-                  endScan();
-                }
-              } catch (const sdbus::Error&) {
-              }
-            }
-            if (changedProperties.contains("AccessPoints") || changedProperties.contains("LastScan")) {
-              refresh();
-            }
-          } else if (interfaceName == kNmDeviceInterface && changedProperties.contains("State")) {
-            refresh();
-          }
-        });
-    m_wifiDevices.emplace(devicePath, std::move(proxy));
-  } catch (const sdbus::Error& e) {
-    kLog.debug("wifi device subscribe failed {}: {}", devicePath, e.what());
-  }
-}
-
-void NetworkManagerService::collectWifiDevices(
-    const std::function<void(std::vector<std::string> devicePaths, std::int64_t lastScanBaseline)>& done
-) {
-  const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
-  try {
-    m_nm->callMethodAsync("GetDevices")
-        .onInterface(kNmInterface)
-        .uponReplyInvoke([this, lifetimeToken,
-                          done](
-                             std::optional<sdbus::Error> err, // NOLINT(performance-unnecessary-value-param)
-                             const std::vector<sdbus::ObjectPath>& devices
-                         ) {
-          if (lifetimeToken.expired()) {
-            return;
-          }
-          if (err.has_value() || devices.empty()) {
-            done({}, 0);
-            return;
-          }
-
-          auto scan = std::make_shared<WifiDeviceScan>();
-          scan->pending = static_cast<int>(devices.size());
-          scan->done = done;
-
-          for (const auto& devicePath : devices) {
-            try {
-              auto device =
-                  std::shared_ptr<sdbus::IProxy>(sdbus::createProxy(m_bus.connection(), kNmBusName, devicePath));
-              const std::string& devicePathStr{devicePath};
-              // GetAll on the wireless interface succeeds only for wifi devices.
-              device->callMethodAsync("GetAll")
-                  .onInterface(kPropertiesInterface)
-                  .withArguments(kNmDeviceWirelessInterface)
-                  .uponReplyInvoke(
-                      [lifetimeToken, device, scan, devicePathStr](
-                          std::optional<sdbus::Error> wifiErr, // NOLINT(performance-unnecessary-value-param)
-
-                          std::map<std::string, sdbus::Variant> properties
-                      ) {
-                        if (lifetimeToken.expired()) {
-                          return;
-                        }
-                        std::uint32_t mode = 0U;
-                        if (!wifiErr.has_value()) {
-                          if (auto it = properties.find("Mode"); it != properties.end()) {
-                            try {
-                              mode = it->second.get<std::uint32_t>();
-                            } catch (const sdbus::Error&) {
-                            }
-                          }
-                        }
-                        // A device running a hotspot cannot scan.
-                        if (!wifiErr.has_value() && mode != kNm80211ModeAp) {
-                          scan->devicePaths.push_back(devicePathStr);
-                          if (auto it = properties.find("LastScan"); it != properties.end()) {
-                            try {
-                              scan->lastScanBaseline = std::max(scan->lastScanBaseline, it->second.get<std::int64_t>());
-                            } catch (const sdbus::Error&) {
-                            }
-                          }
-                        }
-                        if (--scan->pending == 0 && scan->done) {
-                          scan->done(std::move(scan->devicePaths), scan->lastScanBaseline);
-                        }
-                      }
-                  );
-            } catch (const sdbus::Error&) {
-              if (--scan->pending == 0 && scan->done) {
-                scan->done(std::move(scan->devicePaths), scan->lastScanBaseline);
-              }
-            }
-          }
-        });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("collectWifiDevices dispatch failed: {}", e.what());
-    done({}, 0);
-  }
-}
-
-void NetworkManagerService::refreshAccessPoints(const std::function<void()>& onComplete) {
-  const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
-  try {
-    m_nm->callMethodAsync("GetDevices")
-        .onInterface(kNmInterface)
-        .uponReplyInvoke([this, lifetimeToken,
-                          onComplete](std::optional<sdbus::Error> err, const std::vector<sdbus::ObjectPath>& devices) {
-          if (lifetimeToken.expired()) {
-            return;
-          }
-          if (err.has_value()) {
-            kLog.debug("refreshAccessPoints GetDevices failed: {}", err->what());
-            onComplete();
-            return;
-          }
-
-          m_hotspotActive = false;
-          if (devices.empty()) {
-            m_accessPoints.clear();
-            onComplete();
-            return;
-          }
-
-          // One slot per device; non-WiFi devices decrement immediately without contributing APs.
-          const int totalDevices = static_cast<int>(devices.size());
-          auto deviceState = std::make_shared<DeviceAccessPointsState>();
-          deviceState->pendingDevices = totalDevices;
-
-          for (const auto& devicePath : devices) {
-            try {
-              auto device =
-                  std::shared_ptr<sdbus::IProxy>(sdbus::createProxy(m_bus.connection(), kNmBusName, devicePath));
-              // GetAll on DBus.Properties with the wireless interface arg: succeeds only for
-              // WiFi devices and also gives us ActiveAccessPoint — no sync reads needed.
-              device->callMethodAsync("GetAll")
-                  .onInterface(kPropertiesInterface)
-                  .withArguments(kNmDeviceWirelessInterface)
-                  .uponReplyInvoke([this, lifetimeToken, device, deviceState, devicePath, onComplete](
-                                       std::optional<sdbus::Error>
-                                           wifiErr, // NOLINT(performance-unnecessary-value-param)
-
-                                       std::map<std::string, sdbus::Variant> wifiProps
-                                   ) {
-                    if (lifetimeToken.expired()) {
-                      return;
-                    }
-                    if (wifiErr.has_value()) {
-                      // Not a WiFi device — just decrement and possibly finish.
-                      if (--deviceState->pendingDevices == 0) {
-                        finishRefreshAccessPoints(deviceState->aps, onComplete);
-                      }
-                      return;
-                    }
-
-                    // WiFi device confirmed. Subscribe for scan/state signals.
-                    ensureWifiDeviceSubscribed(devicePath);
-
-                    std::string activeApPath;
-                    if (auto it = wifiProps.find("ActiveAccessPoint"); it != wifiProps.end()) {
-                      try {
-                        activeApPath = it->second.get<sdbus::ObjectPath>();
-                      } catch (const sdbus::Error&) {
-                      }
-                    }
-
-                    std::uint32_t mode = 0U;
-                    if (auto it = wifiProps.find("Mode"); it != wifiProps.end()) {
-                      try {
-                        mode = it->second.get<std::uint32_t>();
-                      } catch (const sdbus::Error&) {
-                      }
-                    }
-                    if (mode == kNm80211ModeAp) {
-                      // A device running a hotspot lists only its own access point.
-                      m_hotspotActive = true;
-                      if (--deviceState->pendingDevices == 0) {
-                        finishRefreshAccessPoints(deviceState->aps, onComplete);
-                      }
-                      return;
-                    }
-
-                    device->callMethodAsync("GetAccessPoints")
-                        .onInterface(kNmDeviceWirelessInterface)
-                        .uponReplyInvoke(
-                            [this, lifetimeToken, device, deviceState, devicePath, activeApPath, onComplete](
-                                std::optional<sdbus::Error> apErr, // NOLINT(performance-unnecessary-value-param)
-                                const std::vector<sdbus::ObjectPath>& apPaths
-                            ) {
-                              if (lifetimeToken.expired()) {
-                                return;
-                              }
-                              if (apErr.has_value() || apPaths.empty()) {
-                                if (--deviceState->pendingDevices == 0) {
-                                  finishRefreshAccessPoints(deviceState->aps, onComplete);
-                                }
-                                return;
-                              }
-
-                              const int pendingAps = static_cast<int>(apPaths.size());
-                              auto apState = std::make_shared<AccessPointBatchState>();
-                              apState->pendingAps = pendingAps;
-
-                              for (const auto& apPath : apPaths) {
-                                try {
-                                  auto ap = std::shared_ptr<sdbus::IProxy>(
-                                      sdbus::createProxy(m_bus.connection(), kNmBusName, apPath)
-                                  );
-                                  ap->callMethodAsync("GetAll")
-                                      .onInterface(kPropertiesInterface)
-                                      .withArguments(kNmAccessPointInterface)
-                                      .uponReplyInvoke([this, lifetimeToken, ap, deviceState, apState, devicePath,
-                                                        activeApPath, apPath, onComplete](
-                                                           std::optional<sdbus::Error>
-                                                               propErr, // NOLINT(performance-unnecessary-value-param)
-
-                                                           std::map<std::string, sdbus::Variant> properties
-                                                       ) {
-                                        if (lifetimeToken.expired()) {
-                                          return;
-                                        }
-                                        if (!propErr.has_value()) {
-                                          AccessPointInfo info;
-                                          info.path = apPath;
-                                          info.devicePath = devicePath;
-                                          info.active = !activeApPath.empty() && apPath == activeApPath;
-                                          if (auto ssidIt = properties.find("Ssid"); ssidIt != properties.end()) {
-                                            try {
-                                              const auto ssidBytes = ssidIt->second.get<std::vector<std::uint8_t>>();
-                                              info.ssid.assign(ssidBytes.begin(), ssidBytes.end());
-                                            } catch (const sdbus::Error&) {
-                                            }
-                                          }
-                                          if (auto strengthIt = properties.find("Strength");
-                                              strengthIt != properties.end()) {
-                                            try {
-                                              info.strength = strengthIt->second.get<std::uint8_t>();
-                                            } catch (const sdbus::Error&) {
-                                            }
-                                          }
-                                          const auto wpaFlags = [&properties] {
-                                            if (auto wpaFlagsIt = properties.find("WpaFlags");
-                                                wpaFlagsIt != properties.end()) {
-                                              try {
-                                                return wpaFlagsIt->second.get<std::uint32_t>();
-                                              } catch (const sdbus::Error&) {
-                                                return 0U;
-                                              }
-                                            }
-                                            return 0U;
-                                          }();
-                                          const auto rsnFlags = [&properties] {
-                                            if (auto rsnFlagsIt = properties.find("RsnFlags");
-                                                rsnFlagsIt != properties.end()) {
-                                              try {
-                                                return rsnFlagsIt->second.get<std::uint32_t>();
-                                              } catch (const sdbus::Error&) {
-                                                return 0U;
-                                              }
-                                            }
-                                            return 0U;
-                                          }();
-                                          info.secured =
-                                              (wpaFlags != k_nm80211ApSecNone) || (rsnFlags != k_nm80211ApSecNone);
-                                          info.keyManagement = network_manager_security::keyManagementFor(rsnFlags);
-                                          if (!info.ssid.empty()) {
-                                            apState->aps.push_back(std::move(info));
-                                          }
-                                        }
-                                        if (--apState->pendingAps == 0) {
-                                          for (auto& apInfo : apState->aps) {
-                                            deviceState->aps.push_back(std::move(apInfo));
-                                          }
-                                          if (--deviceState->pendingDevices == 0) {
-                                            finishRefreshAccessPoints(deviceState->aps, onComplete);
-                                          }
-                                        }
-                                      });
-                                } catch (const sdbus::Error&) {
-                                  if (--apState->pendingAps == 0) {
-                                    for (auto& apInfo : apState->aps) {
-                                      deviceState->aps.push_back(std::move(apInfo));
-                                    }
-                                    if (--deviceState->pendingDevices == 0) {
-                                      finishRefreshAccessPoints(deviceState->aps, onComplete);
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                        );
-                  });
-            } catch (const sdbus::Error&) {
-              if (--deviceState->pendingDevices == 0) {
-                finishRefreshAccessPoints(deviceState->aps, onComplete);
-              }
-            }
-          }
-        });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("refreshAccessPoints: {}", e.what());
-    onComplete();
-  }
-}
-
-void NetworkManagerService::finishRefreshAccessPoints(
-    std::vector<AccessPointInfo>& aps, const std::function<void()>& onComplete
-) {
-  // Deduplicate by SSID, keeping the strongest (and marking active if any entry is active).
-  std::vector<AccessPointInfo> deduped;
-  deduped.reserve(aps.size());
-  for (auto& ap : aps) {
-    auto it = std::ranges::find(deduped, ap.ssid, &AccessPointInfo::ssid);
-    if (it == deduped.end()) {
-      deduped.push_back(std::move(ap));
-      continue;
-    }
-    if (ap.active) {
-      if (!it->active || ap.strength > it->strength) {
-        *it = std::move(ap);
-      } else {
-        it->active = true;
-      }
-      continue;
-    }
-    if (it->active) {
-      continue;
-    }
-    if (ap.strength > it->strength) {
-      it->strength = ap.strength;
-      it->path = ap.path;
-      it->devicePath = ap.devicePath;
-      it->secured = ap.secured;
-      it->keyManagement = ap.keyManagement;
-    }
-  }
-  std::ranges::sort(deduped, [](const AccessPointInfo& a, const AccessPointInfo& b) {
-    if (a.active != b.active) {
-      return a.active;
-    }
-    return a.strength > b.strength;
-  });
-
-  m_accessPoints = std::move(deduped);
-  onComplete();
-}
-
 void NetworkManagerService::requestRebind() {
   if (!available()) {
     return;
@@ -1881,10 +1451,10 @@ void NetworkManagerService::rebindActiveAccessPoint(const std::string& apPath) {
 void NetworkManagerService::readStateAsync(const std::function<void(NetworkState)>& onComplete) {
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;
   auto next = std::make_shared<NetworkState>();
-  next->scanning = m_scanning;
+  next->scanning = m_wifi.scanning();
   next->vpnConnected = m_activeConnections.anyVpnConnected();
   next->cellularActive = m_activeConnections.anyCellularActive();
-  next->hotspotActive = m_hotspotActive;
+  next->hotspotActive = m_wifi.hotspotActive();
 
   bool vpnFromList = false;
   for (const auto& vpn : m_activeConnections.vpnConnections()) {
@@ -2183,28 +1753,6 @@ void NetworkManagerService::readStateAsync(const std::function<void(NetworkState
   } catch (const sdbus::Error&) {
     readActiveConnectionState();
   }
-}
-
-void NetworkManagerService::beginScan(std::int64_t lastScanBaseline) {
-  m_scanning = true;
-  m_scanBaselineLastScan = lastScanBaseline;
-  m_scanTimeoutTimer.start(kScanTimeout, [this] {
-    if (!m_scanning) {
-      return;
-    }
-    kLog.debug("scan timed out after {}s without a LastScan update", kScanTimeout.count());
-    endScan();
-    m_emitOnNextRefresh = true;
-    refresh();
-  });
-}
-
-void NetworkManagerService::endScan() {
-  if (!m_scanning) {
-    return;
-  }
-  m_scanning = false;
-  m_scanTimeoutTimer.stop();
 }
 
 NetworkChangeOrigin NetworkManagerService::consumeWirelessEnabledChangeOrigin(bool enabled) {
