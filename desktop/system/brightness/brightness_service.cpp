@@ -329,25 +329,12 @@ struct BrightnessService::Impl {
           && (display.backend == RuntimeBackend::Ddcutil || display.backend == RuntimeBackend::Backlight);
       if (!activeConfig.syncBrightnessOfAllMonitors) {
         const WaylandOutput* output = findOutputByConnector(wayland, display.connectorName);
-        for (const auto& monitorOverride : activeConfig.monitorOverrides) {
-          if (monitorOverride.match.empty()) {
-            continue;
-          }
-          const bool matches = output != nullptr ? outputMatchesSelector(monitorOverride.match, *output)
-                                                 : monitorOverride.match == display.connectorName;
-          if (!matches) {
-            continue;
-          }
-          if (!entry.dayOverride.has_value() && monitorOverride.scheduledDayBrightness.has_value()) {
-            entry.dayOverride = monitorOverride.scheduledDayBrightness;
-          }
-          if (!entry.nightOverride.has_value() && monitorOverride.scheduledNightBrightness.has_value()) {
-            entry.nightOverride = monitorOverride.scheduledNightBrightness;
-          }
-          if (entry.dayOverride.has_value() && entry.nightOverride.has_value()) {
-            break;
-          }
-        }
+        const auto resolved =
+            brightness::resolveScheduledOverrides(activeConfig.monitorOverrides, [&](const std::string& match) {
+              return output != nullptr ? outputMatchesSelector(match, *output) : match == display.connectorName;
+            });
+        entry.dayOverride = resolved.day;
+        entry.nightOverride = resolved.night;
       }
       out.push_back(std::move(entry));
     }

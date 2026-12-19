@@ -29,6 +29,28 @@ namespace brightness {
 
   } // namespace
 
+  ScheduledOverrides resolveScheduledOverrides(
+      const std::vector<BrightnessMonitorOverride>& overrides,
+      const std::function<bool(const std::string& match)>& matches
+  ) {
+    ScheduledOverrides out;
+    for (const auto& monitorOverride : overrides) {
+      if (monitorOverride.match.empty() || !matches(monitorOverride.match)) {
+        continue;
+      }
+      if (!out.day.has_value() && monitorOverride.scheduledDayBrightness.has_value()) {
+        out.day = monitorOverride.scheduledDayBrightness;
+      }
+      if (!out.night.has_value() && monitorOverride.scheduledNightBrightness.has_value()) {
+        out.night = monitorOverride.scheduledNightBrightness;
+      }
+      if (out.day.has_value() && out.night.has_value()) {
+        break;
+      }
+    }
+    return out;
+  }
+
   BrightnessScheduler::BrightnessScheduler(BrightnessScheduleTiming timing, BrightnessClockFn clockFn)
       : m_timing(timing), m_clock(clockFn ? std::move(clockFn) : [] { return std::chrono::system_clock::now(); }) {}
 

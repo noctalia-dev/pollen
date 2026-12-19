@@ -145,11 +145,36 @@ namespace {
     TEST_NEAR(writes[0].second, 0.20F, 0.01F);
   }
 
+  void testIndependentMonitorOverrideMerge() {
+    BrightnessMonitorOverride nightOnly;
+    nightOnly.match = "A";
+    nightOnly.scheduledNightBrightness = 0.12F;
+
+    BrightnessMonitorOverride dayOnly;
+    dayOnly.match = "B";
+    dayOnly.scheduledDayBrightness = 0.72F;
+
+    BrightnessMonitorOverride lowerPriorityBoth;
+    lowerPriorityBoth.match = "C";
+    lowerPriorityBoth.scheduledDayBrightness = 0.99F;
+    lowerPriorityBoth.scheduledNightBrightness = 0.99F;
+
+    const auto resolved =
+        brightness::resolveScheduledOverrides({nightOnly, dayOnly, lowerPriorityBoth}, [](const std::string& match) {
+          return match == "A" || match == "B" || match == "C";
+        });
+    TEST_CHECK(resolved.night.has_value());
+    TEST_CHECK(resolved.day.has_value());
+    TEST_NEAR(*resolved.night, 0.12F, 0.001F);
+    TEST_NEAR(*resolved.day, 0.72F, 0.001F);
+  }
+
 } // namespace
 
 int main() {
   testFadeAndReanchor();
   testBaselineRestoreAfterSunrise();
   testPerDisplayOverrides();
+  testIndependentMonitorOverrideMerge();
   return 0;
 }

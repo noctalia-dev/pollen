@@ -11,9 +11,21 @@
 #include <vector>
 
 struct BrightnessConfig;
+struct BrightnessMonitorOverride;
 struct LocationConfig;
 
 namespace brightness {
+
+  struct ScheduledOverrides {
+    std::optional<float> day;
+    std::optional<float> night;
+  };
+
+  // Resolves the first matching day and night override independently across monitor overrides.
+  ScheduledOverrides resolveScheduledOverrides(
+      const std::vector<BrightnessMonitorOverride>& overrides,
+      const std::function<bool(const std::string& match)>& matches
+  );
 
   struct ScheduledDisplay {
     std::string id;
