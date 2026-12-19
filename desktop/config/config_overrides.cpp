@@ -1,6 +1,7 @@
 #include "config/atomic_file.h"
 #include "config/config_compare.h"
 #include "config/config_merge.h"
+#include "config/config_parse.h"
 #include "config/config_service.h"
 #include "config/config_validate.h"
 #include "config/override_table.h"
@@ -512,7 +513,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   }
 
   try {
-    parseConfigTable(merged, parsed, false, false);
+    noctalia::config::parseConfigTable(merged, parsed, false, false);
   } catch (const std::exception& e) {
     kLog.warn("effective override comparison parse failed: {}", e.what());
     return std::nullopt;

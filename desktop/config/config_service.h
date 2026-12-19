@@ -165,8 +165,6 @@ private:
   void loadAll();
   void applyPendingWatchReload();
   static Config makeDefaultConfig();
-  static void
-  parseConfigTable(const toml::table& tbl, Config& config, bool logSummary, bool logSchemaDiagnostics = true);
   std::optional<Config> configForOverrides(const toml::table& overrides) const;
   noctalia::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
   // Rejects a candidate that adds errors compared to the persisted overrides.
