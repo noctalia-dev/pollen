@@ -41,6 +41,12 @@ namespace brightness {
         std::optional<double> longitude
     );
 
+    void apply(
+        const BrightnessConfig& config, const LocationConfig& location, std::optional<double> latitude,
+        std::optional<double> longitude, const std::vector<ScheduledDisplay>& displays,
+        const std::function<void(const std::string& id, float value)>& applyFn
+    );
+
     void
     run(const BrightnessConfig& config, const LocationConfig& location, std::optional<double> latitude,
         std::optional<double> longitude, const std::vector<ScheduledDisplay>& displays,
@@ -51,12 +57,6 @@ namespace brightness {
       float level = 1.0F;
       float progress = 0.0F; // window progress (0..1) at which level was captured
     };
-
-    void apply(
-        const BrightnessConfig& config, const LocationConfig& location, std::optional<double> latitude,
-        std::optional<double> longitude, const std::vector<ScheduledDisplay>& displays,
-        const std::function<void(const std::string& id, float value)>& applyFn
-    );
     void scheduleTimer(
         const BrightnessConfig& config, const LocationConfig& location, std::optional<double> latitude,
         std::optional<double> longitude, const std::function<void()>& onTick

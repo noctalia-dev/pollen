@@ -3,7 +3,6 @@
 #include "config/config_types.h"
 #include "core/inotify/inotify.h"
 #include "core/log.h"
-#include "core/timer_manager.h"
 #include "dbus/system_bus.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
@@ -339,13 +338,15 @@ struct BrightnessService::Impl {
           if (!matches) {
             continue;
           }
-          if (monitorOverride.scheduledDayBrightness.has_value()) {
+          if (!entry.dayOverride.has_value() && monitorOverride.scheduledDayBrightness.has_value()) {
             entry.dayOverride = monitorOverride.scheduledDayBrightness;
           }
-          if (monitorOverride.scheduledNightBrightness.has_value()) {
+          if (!entry.nightOverride.has_value() && monitorOverride.scheduledNightBrightness.has_value()) {
             entry.nightOverride = monitorOverride.scheduledNightBrightness;
           }
-          break;
+          if (entry.dayOverride.has_value() && entry.nightOverride.has_value()) {
+            break;
+          }
         }
       }
       out.push_back(std::move(entry));

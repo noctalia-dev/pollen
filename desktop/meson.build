@@ -607,4 +607,21 @@ if build_tests
     ),
     env: _desktop_env,
   )
+
+  test(
+    'desktop-brightness-scheduler',
+    executable(
+      'desktop-brightness-scheduler-test',
+      files(
+        'tests/brightness_scheduler_test.cpp',
+        'system/brightness/brightness_scheduler.cpp',
+        'system/day_night_schedule.cpp',
+      ),
+      include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
 endif
