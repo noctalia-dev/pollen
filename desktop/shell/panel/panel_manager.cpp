@@ -449,6 +449,14 @@ void PanelManager::setOpenPluginSettingsCallback(std::function<bool(std::string)
   m_openPluginSettings = std::move(callback);
 }
 
+void PanelManager::setCloseSettingsWindowCallback(std::function<void()> callback) {
+  m_closeSettingsWindow = std::move(callback);
+}
+
+void PanelManager::setToggleSettingsWindowCallback(std::function<void(std::string)> callback) {
+  m_toggleSettingsWindow = std::move(callback);
+}
+
 void PanelManager::setCloseDesktopWidgetsEditorCallback(std::function<void()> callback) {
   m_closeDesktopWidgetsEditor = std::move(callback);
 }
@@ -470,6 +478,25 @@ bool PanelManager::openPluginSettings(const std::string& pluginId) {
     closePanel();
   }
   return m_openPluginSettings(pluginId);
+}
+
+void PanelManager::closeSettingsWindow() {
+  if (m_closeSettingsWindow) {
+    m_closeSettingsWindow();
+  }
+}
+
+void PanelManager::toggleSettingsWindow(std::string context) {
+  if (isOpen() && !m_closing) {
+    closePanel();
+  }
+  if (m_toggleSettingsWindow) {
+    m_toggleSettingsWindow(std::move(context));
+    return;
+  }
+  if (m_openSettingsWindow) {
+    m_openSettingsWindow(std::move(context));
+  }
 }
 
 void PanelManager::setAttachedPanelGeometryCallback(
@@ -3207,8 +3234,16 @@ void PanelManager::registerIpc(IpcService& ipc) {
     return "ok\n";
   });
 
+  ipc.bind(noctalia::cli::msg::settingsClose, [this](const std::string& args) -> std::string {
+    if (!StringUtils::trim(args).empty()) {
+      return "error: settings-close accepts no arguments\n";
+    }
+    closeSettingsWindow();
+    return "ok\n";
+  });
+
   ipc.bind(noctalia::cli::msg::settingsToggle, [this](const std::string& args) -> std::string {
-    openSettingsWindow(std::string(StringUtils::trimLeftView(args)));
+    toggleSettingsWindow(std::string(StringUtils::trimLeftView(args)));
     return "ok\n";
   });
 }

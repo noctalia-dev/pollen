@@ -275,24 +275,18 @@ void Application::initPanelManagerAndPanels() {
       m_desktopWidgetsController.exitEdit();
     }
   });
-  auto launchSettings = [](std::string_view page = {}) {
-    std::vector<std::string> args{process::resolveSiblingExecutable("pollen-settings")};
-    if (!page.empty()) {
-      args.emplace_back("--page");
-      args.emplace_back(page);
-    }
-    if (!process::runAsync(args)) {
-      kLog.warn("failed to launch pollen-settings");
-    }
-  };
-  m_panelManager.setOpenSettingsWindowCallback([launchSettings](const std::string& context) {
-    launchSettings(context);
+  m_panelManager.setOpenSettingsWindowCallback([this](const std::string& context) {
+    m_settingsLauncher.open(context);
   });
-  m_panelManager.setOpenWidgetSettingsCallback([launchSettings](const std::string&, const std::string&) {
-    launchSettings("bars");
+  m_panelManager.setCloseSettingsWindowCallback([this] { m_settingsLauncher.close(); });
+  m_panelManager.setToggleSettingsWindowCallback([this](const std::string& context) {
+    m_settingsLauncher.toggle(context);
   });
-  m_panelManager.setOpenPluginSettingsCallback([launchSettings](const std::string&) {
-    launchSettings("plugins");
+  m_panelManager.setOpenWidgetSettingsCallback([this](const std::string&, const std::string&) {
+    m_settingsLauncher.open("bars");
+  });
+  m_panelManager.setOpenPluginSettingsCallback([this](const std::string&) {
+    m_settingsLauncher.open("plugins");
     return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
