@@ -72,8 +72,11 @@ if get_option('toolkit') or build_settings or build_desktop
   generated_headers += toolkit_protocol_headers
 endif
 
-if build_settings
+if build_settings or build_desktop
   subdir('protocols/umbriel-ipc')
+endif
+
+if build_settings
   subdir('settings')
   generated_headers += settings_protocol_headers
 endif
@@ -81,6 +84,7 @@ endif
 if build_desktop
   subdir('protocols/pollen-desktop-ipc')
   subdir('desktop')
+  generated_headers += desktop_protocol_headers
 endif
 
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).

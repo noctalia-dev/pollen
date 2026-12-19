@@ -6,6 +6,70 @@ _desktop_sdbus_dep = dependency('sdbus-c++')
 
 _desktop_include = include_directories('.')
 
+# ── Wayland protocols for pollen-desktop ──────────────────────────────────────
+_desktop_protocol_sources = []
+desktop_protocol_headers = []
+
+foreach _desktop_p : [
+  ['ext-background-effect-v1',
+    wayland_protocols_dir / 'staging/ext-background-effect/ext-background-effect-v1.xml'],
+  ['ext-foreign-toplevel-list-v1',
+    wayland_protocols_dir / 'staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml'],
+  ['ext-data-control-v1',
+    wayland_protocols_dir / 'staging/ext-data-control/ext-data-control-v1.xml'],
+  ['ext-idle-notify-v1',
+    wayland_protocols_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml'],
+  ['ext-image-capture-source-v1',
+    wayland_protocols_dir / 'staging/ext-image-capture-source/ext-image-capture-source-v1.xml'],
+  ['ext-image-copy-capture-v1',
+    wayland_protocols_dir / 'staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml'],
+  ['idle-inhibit-unstable-v1',
+    wayland_protocols_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml'],
+  ['umbriel-screenshot-v1', files('protocols/umbriel-screenshot-v1.xml')],
+  ['umbriel-toplevel-icon-v1', files('protocols/umbriel-toplevel-icon-v1.xml')],
+  ['virtual-keyboard-unstable-v1', files('protocols/virtual-keyboard-unstable-v1.xml')],
+  ['wlr-data-control-unstable-v1', files('protocols/wlr-data-control-unstable-v1.xml')],
+  ['wlr-foreign-toplevel-management-unstable-v1', files('protocols/wlr-foreign-toplevel-management-unstable-v1.xml')],
+  ['wlr-gamma-control-unstable-v1', files('protocols/wlr-gamma-control-unstable-v1.xml')],
+  ['wlr-output-management-unstable-v1', files('protocols/wlr-output-management-unstable-v1.xml')],
+  ['wlr-output-power-management-unstable-v1', files('protocols/wlr-output-power-management-unstable-v1.xml')],
+  ['wlr-screencopy-unstable-v1', files('protocols/wlr-screencopy-unstable-v1.xml')],
+]
+  _desktop_h = custom_target('desktop-' + _desktop_p[0] + '-client-header',
+    input: _desktop_p[1],
+    output: _desktop_p[0] + '-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  _desktop_c = custom_target('desktop-' + _desktop_p[0] + '-client-source',
+    input: _desktop_p[1],
+    output: _desktop_p[0] + '-client-protocol.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+    depends: _desktop_h,
+  )
+  _desktop_protocol_sources += _desktop_c
+  desktop_protocol_headers += _desktop_h
+endforeach
+
+# wlr-layer-shell: 'namespace' is a C++ keyword; rename it in the generated header only.
+_desktop_wlr_ls_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
+_desktop_wlr_ls_h = custom_target('desktop-wlr-layer-shell-unstable-v1-client-header',
+  input: _desktop_wlr_ls_xml,
+  output: 'wlr-layer-shell-unstable-v1-client-protocol.h',
+  command: [
+    'sh', '-c',
+    '"$1" client-header "$2" "$3" && sed -i s/namespace/name_space/g "$3"',
+    '_', wayland_scanner.full_path(), '@INPUT@', '@OUTPUT@',
+  ],
+)
+_desktop_wlr_ls_c = custom_target('desktop-wlr-layer-shell-unstable-v1-client-source',
+  input: _desktop_wlr_ls_xml,
+  output: 'wlr-layer-shell-unstable-v1-client-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  depends: _desktop_wlr_ls_h,
+)
+_desktop_protocol_sources += _desktop_wlr_ls_c
+desktop_protocol_headers += _desktop_wlr_ls_h
+
 _desktop_theme_sources = files(
   'system/process.cpp',
   'theme/atomic_file.cpp',
