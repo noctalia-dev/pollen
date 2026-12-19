@@ -43,6 +43,14 @@
     "category": "Uncategorized",
     "codepoint": "U+F0A7"
   },
+  "acorn": {
+    "category": "Nature",
+    "codepoint": "U+10255"
+  },
+  "acrobatic": {
+    "category": "Sport",
+    "codepoint": "U+10254"
+  },
   "activity": {
     "category": "Uncategorized",
     "codepoint": "U+ED23"
@@ -131,6 +139,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F6EC"
   },
+  "adjustments-flame": {
+    "category": "System",
+    "codepoint": "U+102F6"
+  },
   "adjustments-heart": {
     "category": "System",
     "codepoint": "U+F803"
@@ -138,6 +150,14 @@
   "adjustments-horizontal": {
     "category": "System",
     "codepoint": "U+EC38"
+  },
+  "adjustments-horizontal-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E7"
+  },
+  "adjustments-key": {
+    "category": "System",
+    "codepoint": "U+102F5"
   },
   "adjustments-minus": {
     "category": "System",
@@ -207,6 +227,18 @@
     "category": "Development",
     "codepoint": "U+FEE7"
   },
+  "ai-agent": {
+    "category": "Development",
+    "codepoint": "U+101F9"
+  },
+  "ai-agents": {
+    "category": "Development",
+    "codepoint": "U+101F8"
+  },
+  "ai-gateway": {
+    "category": "Development",
+    "codepoint": "U+101F7"
+  },
   "air-balloon": {
     "category": "Vehicles",
     "codepoint": "U+F4A6"
@@ -223,9 +255,21 @@
     "category": "Uncategorized",
     "codepoint": "U+F542"
   },
+  "air-conditioning-disabled-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10559"
+  },
   "air-traffic-control": {
     "category": "Map",
     "codepoint": "U+FB01"
+  },
+  "airpods-l": {
+    "category": "Devices",
+    "codepoint": "U+102A0"
+  },
+  "airpods-r": {
+    "category": "Devices",
+    "codepoint": "U+1029F"
   },
   "alarm": {
     "category": "System",
@@ -274,6 +318,10 @@
   "album": {
     "category": "Uncategorized",
     "codepoint": "U+F022"
+  },
+  "album-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10558"
   },
   "album-off": {
     "category": "Uncategorized",
@@ -387,6 +435,10 @@
     "category": "Text",
     "codepoint": "U+FACB"
   },
+  "align-box-center-bottom-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10557"
+  },
   "align-box-center-middle": {
     "category": "Text",
     "codepoint": "U+F79F"
@@ -399,9 +451,17 @@
     "category": "Text",
     "codepoint": "U+FACC"
   },
+  "align-box-center-stretch-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10556"
+  },
   "align-box-center-top": {
     "category": "Text",
     "codepoint": "U+FACD"
+  },
+  "align-box-center-top-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10555"
   },
   "align-box-left-bottom": {
     "category": "Text",
@@ -422,6 +482,10 @@
   "align-box-left-stretch": {
     "category": "Text",
     "codepoint": "U+FACE"
+  },
+  "align-box-left-stretch-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10554"
   },
   "align-box-left-top": {
     "category": "Text",
@@ -450,6 +514,10 @@
   "align-box-right-stretch": {
     "category": "Text",
     "codepoint": "U+FACF"
+  },
+  "align-box-right-stretch-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10553"
   },
   "align-box-right-top": {
     "category": "Text",
@@ -487,9 +555,9 @@
     "category": "Text",
     "codepoint": "U+EA07"
   },
-  "align-justified": {
+  "align-center-justified": {
     "category": "Text",
-    "codepoint": "U+EA08"
+    "codepoint": "U+103F8"
   },
   "align-left": {
     "category": "Text",
@@ -499,13 +567,21 @@
     "category": "Text",
     "codepoint": "U+FF00"
   },
+  "align-left-justified": {
+    "category": "Text",
+    "codepoint": "U+EA08"
+  },
   "align-right": {
     "category": "Text",
     "codepoint": "U+EA0A"
   },
   "align-right-2": {
     "category": "Text",
-    "codepoint": "U+FEFF"
+    "codepoint": "U+1028E"
+  },
+  "align-right-justified": {
+    "category": "Text",
+    "codepoint": "U+103F7"
   },
   "alpha": {
     "category": "Letters",
@@ -519,9 +595,25 @@
     "category": "Text",
     "codepoint": "U+FF2E"
   },
+  "alphabet-chinese": {
+    "category": "Text",
+    "codepoint": "U+102C5"
+  },
   "alphabet-cyrillic": {
     "category": "Text",
     "codepoint": "U+F1DF"
+  },
+  "alphabet-devanagari": {
+    "category": "Text",
+    "codepoint": "U+102C4"
+  },
+  "alphabet-ethiopic": {
+    "category": "Text",
+    "codepoint": "U+102C3"
+  },
+  "alphabet-georgian": {
+    "category": "Text",
+    "codepoint": "U+102C2"
   },
   "alphabet-greek": {
     "category": "Text",
@@ -531,6 +623,10 @@
     "category": "Text",
     "codepoint": "U+FF2D"
   },
+  "alphabet-japanese": {
+    "category": "Text",
+    "codepoint": "U+102C1"
+  },
   "alphabet-korean": {
     "category": "Text",
     "codepoint": "U+FF2C"
@@ -538,6 +634,14 @@
   "alphabet-latin": {
     "category": "Text",
     "codepoint": "U+F1E1"
+  },
+  "alphabet-polish": {
+    "category": "Text",
+    "codepoint": "U+101B1"
+  },
+  "alphabet-runes": {
+    "category": "Text",
+    "codepoint": "U+101B0"
   },
   "alphabet-thai": {
     "category": "Text",
@@ -619,6 +723,10 @@
     "category": "Photography",
     "codepoint": "U+EB58"
   },
+  "aperture-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10552"
+  },
   "aperture-off": {
     "category": "Photography",
     "codepoint": "U+F3BC"
@@ -635,6 +743,10 @@
     "category": "Development",
     "codepoint": "U+F0AB"
   },
+  "api-book": {
+    "category": "Development",
+    "codepoint": "U+1020B"
+  },
   "api-off": {
     "category": "Development",
     "codepoint": "U+F0F8"
@@ -642,6 +754,22 @@
   "app-window": {
     "category": "Uncategorized",
     "codepoint": "U+EFE6"
+  },
+  "app-window-bottom": {
+    "category": "System",
+    "codepoint": "U+10278"
+  },
+  "app-window-bottom-left": {
+    "category": "System",
+    "codepoint": "U+1027A"
+  },
+  "app-window-bottom-right": {
+    "category": "System",
+    "codepoint": "U+10279"
+  },
+  "app-window-center": {
+    "category": "System",
+    "codepoint": "U+10277"
   },
   "app-window-filled": {
     "category": "Uncategorized",
@@ -682,6 +810,10 @@
   "archive-off": {
     "category": "Document",
     "codepoint": "U+F0AD"
+  },
+  "archive-restore": {
+    "category": "Document",
+    "codepoint": "U+102D8"
   },
   "armchair": {
     "category": "Uncategorized",
@@ -1055,6 +1187,10 @@
     "category": "Arrows",
     "codepoint": "U+F04A"
   },
+  "arrow-fork-triple": {
+    "category": "Arrows",
+    "codepoint": "U+10276"
+  },
   "arrow-forward": {
     "category": "Arrows",
     "codepoint": "U+EA17"
@@ -1179,6 +1315,10 @@
     "category": "Uncategorized",
     "codepoint": "U+10034"
   },
+  "arrow-move-down-x": {
+    "category": "Arrows",
+    "codepoint": "U+102F4"
+  },
   "arrow-move-left": {
     "category": "Arrows",
     "codepoint": "U+F2BB"
@@ -1186,6 +1326,10 @@
   "arrow-move-left-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10033"
+  },
+  "arrow-move-left-x": {
+    "category": "Arrows",
+    "codepoint": "U+102F3"
   },
   "arrow-move-right": {
     "category": "Arrows",
@@ -1195,6 +1339,10 @@
     "category": "Uncategorized",
     "codepoint": "U+10032"
   },
+  "arrow-move-right-x": {
+    "category": "Arrows",
+    "codepoint": "U+102F2"
+  },
   "arrow-move-up": {
     "category": "Arrows",
     "codepoint": "U+F2BD"
@@ -1202,6 +1350,10 @@
   "arrow-move-up-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10031"
+  },
+  "arrow-move-up-x": {
+    "category": "Arrows",
+    "codepoint": "U+102F1"
   },
   "arrow-narrow-down": {
     "category": "Arrows",
@@ -1723,6 +1875,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD8E"
   },
+  "avocado-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10551"
+  },
   "award": {
     "category": "Uncategorized",
     "codepoint": "U+EA2C"
@@ -1795,6 +1951,10 @@
     "category": "Badges",
     "codepoint": "U+100B5"
   },
+  "badge-2k-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10550"
+  },
   "badge-3d": {
     "category": "Badges",
     "codepoint": "U+F555"
@@ -1818,6 +1978,10 @@
   "badge-5k": {
     "category": "Badges",
     "codepoint": "U+100B3"
+  },
+  "badge-5k-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054F"
   },
   "badge-8k": {
     "category": "Badges",
@@ -1931,6 +2095,10 @@
     "category": "Sport",
     "codepoint": "U+EE04"
   },
+  "ball-american-football-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054E"
+  },
   "ball-american-football-off": {
     "category": "Sport",
     "codepoint": "U+F3C3"
@@ -1943,9 +2111,17 @@
     "category": "Sport",
     "codepoint": "U+EC28"
   },
+  "ball-basketball-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054D"
+  },
   "ball-bowling": {
     "category": "Sport",
     "codepoint": "U+EC29"
+  },
+  "ball-bowling-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C5"
   },
   "ball-football": {
     "category": "Sport",
@@ -1959,9 +2135,17 @@
     "category": "Sport",
     "codepoint": "U+EC2A"
   },
+  "ball-tennis-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054C"
+  },
   "ball-volleyball": {
     "category": "Sport",
     "codepoint": "U+EC2B"
+  },
+  "ball-volleyball-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054B"
   },
   "balloon": {
     "category": "Uncategorized",
@@ -1991,6 +2175,18 @@
     "category": "Uncategorized",
     "codepoint": "U+EA2E"
   },
+  "ban-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1054A"
+  },
+  "banana": {
+    "category": "Food",
+    "codepoint": "U+10253"
+  },
+  "banana-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10549"
+  },
   "bandage": {
     "category": "Health",
     "codepoint": "U+EB7A"
@@ -2018,6 +2214,10 @@
   "barcode": {
     "category": "System",
     "codepoint": "U+EBC6"
+  },
+  "barcode-bars": {
+    "category": "System",
+    "codepoint": "U+105C9"
   },
   "barcode-off": {
     "category": "System",
@@ -2103,9 +2303,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F7DF"
   },
+  "basket-flame": {
+    "category": "E-commerce",
+    "codepoint": "U+103F6"
+  },
   "basket-heart": {
     "category": "E-commerce",
     "codepoint": "U+FB4C"
+  },
+  "basket-key": {
+    "category": "E-commerce",
+    "codepoint": "U+103F5"
   },
   "basket-minus": {
     "category": "E-commerce",
@@ -2139,6 +2347,10 @@
     "category": "E-commerce",
     "codepoint": "U+FB53"
   },
+  "basket-spark": {
+    "category": "E-commerce",
+    "codepoint": "U+103F4"
+  },
   "basket-star": {
     "category": "E-commerce",
     "codepoint": "U+FB54"
@@ -2154,6 +2366,10 @@
   "bat": {
     "category": "Animals",
     "codepoint": "U+F284"
+  },
+  "bat-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10548"
   },
   "bath": {
     "category": "Uncategorized",
@@ -2283,6 +2499,10 @@
     "category": "Devices",
     "codepoint": "U+FF18"
   },
+  "battery-vertical-charging-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10547"
+  },
   "battery-vertical-eco": {
     "category": "Devices",
     "codepoint": "U+FF16"
@@ -2302,6 +2522,10 @@
   "beach": {
     "category": "Map",
     "codepoint": "U+EF3D"
+  },
+  "beach-bag": {
+    "category": "Map",
+    "codepoint": "U+102D7"
   },
   "beach-off": {
     "category": "Map",
@@ -2326,6 +2550,10 @@
   "bed-off": {
     "category": "Map",
     "codepoint": "U+F100"
+  },
+  "bed-pin": {
+    "category": "Map",
+    "codepoint": "U+1040A"
   },
   "beer": {
     "category": "Food",
@@ -2379,9 +2607,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F669"
   },
+  "bell-flame": {
+    "category": "System",
+    "codepoint": "U+103F3"
+  },
   "bell-heart": {
     "category": "System",
     "codepoint": "U+F81A"
+  },
+  "bell-key": {
+    "category": "System",
+    "codepoint": "U+103F2"
   },
   "bell-minus": {
     "category": "System",
@@ -2443,6 +2679,10 @@
     "category": "System",
     "codepoint": "U+F81F"
   },
+  "bell-spark": {
+    "category": "System",
+    "codepoint": "U+103F1"
+  },
   "bell-star": {
     "category": "System",
     "codepoint": "U+F820"
@@ -2486,6 +2726,10 @@
   "bike-off": {
     "category": "Vehicles",
     "codepoint": "U+F0B8"
+  },
+  "bike-pin": {
+    "category": "Vehicles",
+    "codepoint": "U+10409"
   },
   "binary": {
     "category": "Computers",
@@ -2547,6 +2791,10 @@
     "category": "Laundry",
     "codepoint": "U+F2F0"
   },
+  "bleach-chlorine-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10546"
+  },
   "bleach-no-chlorine": {
     "category": "Laundry",
     "codepoint": "U+F2F1"
@@ -2567,9 +2815,17 @@
     "category": "Uncategorized",
     "codepoint": "U+10022"
   },
+  "blind": {
+    "category": "Health",
+    "codepoint": "U+101AF"
+  },
   "blob": {
     "category": "Uncategorized",
     "codepoint": "U+FEAF"
+  },
+  "blob-dashed": {
+    "category": "System",
+    "codepoint": "U+102C0"
   },
   "blob-filled": {
     "category": "Uncategorized",
@@ -2602,6 +2858,10 @@
   "blur": {
     "category": "Design",
     "codepoint": "U+EF8C"
+  },
+  "blur-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10545"
   },
   "blur-off": {
     "category": "Design",
@@ -2675,6 +2935,18 @@
     "category": "Document",
     "codepoint": "U+EFC5"
   },
+  "book-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10544"
+  },
+  "book-ai": {
+    "category": "Document",
+    "codepoint": "U+105C8"
+  },
+  "book-clone": {
+    "category": "Document",
+    "codepoint": "U+102D6"
+  },
   "book-download": {
     "category": "Document",
     "codepoint": "U+F070"
@@ -2699,13 +2971,49 @@
     "category": "Document",
     "codepoint": "U+FC8A"
   },
+  "bookmark-bolt": {
+    "category": "Document",
+    "codepoint": "U+103F0"
+  },
+  "bookmark-cancel": {
+    "category": "Document",
+    "codepoint": "U+103EF"
+  },
+  "bookmark-check": {
+    "category": "Document",
+    "codepoint": "U+103EE"
+  },
+  "bookmark-code": {
+    "category": "Document",
+    "codepoint": "U+103ED"
+  },
+  "bookmark-cog": {
+    "category": "Document",
+    "codepoint": "U+103EC"
+  },
+  "bookmark-dollar": {
+    "category": "Document",
+    "codepoint": "U+103EB"
+  },
+  "bookmark-down": {
+    "category": "Document",
+    "codepoint": "U+103EA"
+  },
   "bookmark-edit": {
     "category": "Document",
     "codepoint": "U+FA5E"
   },
+  "bookmark-exclamation": {
+    "category": "Document",
+    "codepoint": "U+103E9"
+  },
   "bookmark-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FA88"
+  },
+  "bookmark-heart": {
+    "category": "Document",
+    "codepoint": "U+103E8"
   },
   "bookmark-minus": {
     "category": "Document",
@@ -2715,6 +3023,14 @@
     "category": "Document",
     "codepoint": "U+ECED"
   },
+  "bookmark-pause": {
+    "category": "Document",
+    "codepoint": "U+103E7"
+  },
+  "bookmark-pin": {
+    "category": "Document",
+    "codepoint": "U+103E6"
+  },
   "bookmark-plus": {
     "category": "Document",
     "codepoint": "U+FA60"
@@ -2722,6 +3038,26 @@
   "bookmark-question": {
     "category": "Document",
     "codepoint": "U+FA61"
+  },
+  "bookmark-search": {
+    "category": "Document",
+    "codepoint": "U+103E5"
+  },
+  "bookmark-share": {
+    "category": "Document",
+    "codepoint": "U+103E4"
+  },
+  "bookmark-star": {
+    "category": "Document",
+    "codepoint": "U+103E3"
+  },
+  "bookmark-up": {
+    "category": "Document",
+    "codepoint": "U+103E2"
+  },
+  "bookmark-x": {
+    "category": "Document",
+    "codepoint": "U+103E1"
   },
   "bookmarks": {
     "category": "Document",
@@ -2754,6 +3090,30 @@
   "border-all": {
     "category": "Design",
     "codepoint": "U+EA3B"
+  },
+  "border-all-open-bottom": {
+    "category": "Design",
+    "codepoint": "U+1057D"
+  },
+  "border-all-open-left": {
+    "category": "Design",
+    "codepoint": "U+1057C"
+  },
+  "border-all-open-right": {
+    "category": "Design",
+    "codepoint": "U+1057B"
+  },
+  "border-all-open-top": {
+    "category": "Design",
+    "codepoint": "U+1057A"
+  },
+  "border-all-split-horizontal": {
+    "category": "Design",
+    "codepoint": "U+10579"
+  },
+  "border-all-split-vertical": {
+    "category": "Design",
+    "codepoint": "U+10578"
   },
   "border-bottom": {
     "category": "Design",
@@ -2842,6 +3202,10 @@
   "border-vertical": {
     "category": "Design",
     "codepoint": "U+EA44"
+  },
+  "bot-id": {
+    "category": "Development",
+    "codepoint": "U+101F6"
   },
   "bottle": {
     "category": "Food",
@@ -2975,6 +3339,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FA91"
   },
+  "box-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10542"
+  },
   "box-margin": {
     "category": "Design",
     "codepoint": "U+EE0B"
@@ -2986,6 +3354,10 @@
   "box-model-2": {
     "category": "Design",
     "codepoint": "U+EF23"
+  },
+  "box-model-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10543"
   },
   "box-model-2-off": {
     "category": "Design",
@@ -3051,9 +3423,17 @@
     "category": "Design",
     "codepoint": "U+EE18"
   },
+  "box-shapes": {
+    "category": "Design",
+    "codepoint": "U+10577"
+  },
   "braces": {
     "category": "Math",
     "codepoint": "U+EBCC"
+  },
+  "braces-if": {
+    "category": "Development",
+    "codepoint": "U+1056B"
   },
   "braces-off": {
     "category": "Math",
@@ -3095,6 +3475,14 @@
     "category": "Health",
     "codepoint": "U+F59F"
   },
+  "brain-ai": {
+    "category": "Health",
+    "codepoint": "U+1041A"
+  },
+  "brain-circuit": {
+    "category": "Development",
+    "codepoint": "U+10419"
+  },
   "brand-4chan": {
     "category": "Brand",
     "codepoint": "U+F494"
@@ -3107,7 +3495,7 @@
     "category": "Brand",
     "codepoint": "U+F0DC"
   },
-  "brand-adobe-after-effect": {
+  "brand-adobe-after-effects": {
     "category": "Brand",
     "codepoint": "U+FF2A"
   },
@@ -3123,7 +3511,7 @@
     "category": "Brand",
     "codepoint": "U+FF27"
   },
-  "brand-adobe-premier": {
+  "brand-adobe-premiere": {
     "category": "Brand",
     "codepoint": "U+FF26"
   },
@@ -3191,6 +3579,10 @@
     "category": "Brand",
     "codepoint": "U+FA70"
   },
+  "brand-anthropic": {
+    "category": "Brand",
+    "codepoint": "U+1056A"
+  },
   "brand-ao3": {
     "category": "Brand",
     "codepoint": "U+F5E8"
@@ -3227,6 +3619,10 @@
     "category": "Brand",
     "codepoint": "U+FEAE"
   },
+  "brand-arch-linux": {
+    "category": "Brand",
+    "codepoint": "U+1058F"
+  },
   "brand-asana": {
     "category": "Brand",
     "codepoint": "U+EDC5"
@@ -3234,6 +3630,10 @@
   "brand-astro": {
     "category": "Brand",
     "codepoint": "U+FDB9"
+  },
+  "brand-audible": {
+    "category": "Brand",
+    "codepoint": "U+10252"
   },
   "brand-auth0": {
     "category": "Brand",
@@ -3266,6 +3666,10 @@
   "brand-bandlab": {
     "category": "Brand",
     "codepoint": "U+F5FA"
+  },
+  "brand-bash": {
+    "category": "Brand",
+    "codepoint": "U+1058E"
   },
   "brand-beats": {
     "category": "Brand",
@@ -3371,6 +3775,10 @@
     "category": "Brand",
     "codepoint": "U+F5FC"
   },
+  "brand-claude": {
+    "category": "Brand",
+    "codepoint": "U+10569"
+  },
   "brand-cloudflare": {
     "category": "Brand",
     "codepoint": "U+FA4E"
@@ -3386,6 +3794,10 @@
   "brand-codesandbox": {
     "category": "Brand",
     "codepoint": "U+ED6A"
+  },
+  "brand-cohere": {
+    "category": "Brand",
+    "codepoint": "U+10568"
   },
   "brand-cohost": {
     "category": "Brand",
@@ -3462,6 +3874,10 @@
   "brand-debian": {
     "category": "Brand",
     "codepoint": "U+EF57"
+  },
+  "brand-deepseek": {
+    "category": "Brand",
+    "codepoint": "U+10567"
   },
   "brand-deezer": {
     "category": "Brand",
@@ -3583,6 +3999,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F7E6"
   },
+  "brand-fedora": {
+    "category": "Brand",
+    "codepoint": "U+1058D"
+  },
   "brand-feedly": {
     "category": "Brand",
     "codepoint": "U+FA75"
@@ -3703,6 +4123,10 @@
     "category": "Brand",
     "codepoint": "U+F297"
   },
+  "brand-google-gemini": {
+    "category": "Brand",
+    "codepoint": "U+10566"
+  },
   "brand-google-home": {
     "category": "Brand",
     "codepoint": "U+F601"
@@ -3743,6 +4167,10 @@
     "category": "Brand",
     "codepoint": "U+F20D"
   },
+  "brand-grok": {
+    "category": "Brand",
+    "codepoint": "U+10565"
+  },
   "brand-guardian": {
     "category": "Brand",
     "codepoint": "U+F4FB"
@@ -3775,9 +4203,17 @@
     "category": "Brand",
     "codepoint": "U+ED6C"
   },
+  "brand-hugging-face": {
+    "category": "Brand",
+    "codepoint": "U+10564"
+  },
   "brand-inertia": {
     "category": "Brand",
     "codepoint": "U+F34A"
+  },
+  "brand-infakt": {
+    "category": "Brand",
+    "codepoint": "U+1020A"
   },
   "brand-instagram": {
     "category": "Brand",
@@ -3799,13 +4235,21 @@
     "category": "Brand",
     "codepoint": "U+EF0C"
   },
+  "brand-jira": {
+    "category": "Brand",
+    "codepoint": "U+10231"
+  },
   "brand-juejin": {
     "category": "Brand",
     "codepoint": "U+F7B0"
   },
-  "brand-kako-talk": {
+  "brand-kakao-talk": {
     "category": "Brand",
     "codepoint": "U+FD2D"
+  },
+  "brand-kali-linux": {
+    "category": "Brand",
+    "codepoint": "U+1058C"
   },
   "brand-kbin": {
     "category": "Brand",
@@ -3862,6 +4306,14 @@
   "brand-linqpad": {
     "category": "Brand",
     "codepoint": "U+F562"
+  },
+  "brand-linux": {
+    "category": "Brand",
+    "codepoint": "U+1058A"
+  },
+  "brand-linux-mint": {
+    "category": "Brand",
+    "codepoint": "U+1058B"
   },
   "brand-livewire": {
     "category": "Brand",
@@ -3923,6 +4375,10 @@
     "category": "Brand",
     "codepoint": "U+FF12"
   },
+  "brand-midjourney": {
+    "category": "Brand",
+    "codepoint": "U+10563"
+  },
   "brand-minecraft": {
     "category": "Brand",
     "codepoint": "U+FAEF"
@@ -3930,6 +4386,10 @@
   "brand-miniprogram": {
     "category": "Brand",
     "codepoint": "U+F602"
+  },
+  "brand-misskey": {
+    "category": "Brand",
+    "codepoint": "U+102D5"
   },
   "brand-mixpanel": {
     "category": "Brand",
@@ -3982,6 +4442,10 @@
   "brand-nextjs": {
     "category": "Brand",
     "codepoint": "U+F0DD"
+  },
+  "brand-nginx": {
+    "category": "Brand",
+    "codepoint": "U+10589"
   },
   "brand-nodejs": {
     "category": "Brand",
@@ -4151,6 +4615,10 @@
     "category": "Brand",
     "codepoint": "U+F606"
   },
+  "brand-qwen": {
+    "category": "Brand",
+    "codepoint": "U+10562"
+  },
   "brand-radix-ui": {
     "category": "Brand",
     "codepoint": "U+F790"
@@ -4219,6 +4687,14 @@
     "category": "Brand",
     "codepoint": "U+F252"
   },
+  "brand-signal": {
+    "category": "Brand",
+    "codepoint": "U+10275"
+  },
+  "brand-signal-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1027B"
+  },
   "brand-sketch": {
     "category": "Brand",
     "codepoint": "U+EC24"
@@ -4279,6 +4755,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FE86"
   },
+  "brand-stability-ai": {
+    "category": "Brand",
+    "codepoint": "U+10561"
+  },
   "brand-stackoverflow": {
     "category": "Brand",
     "codepoint": "U+EF58"
@@ -4294,6 +4774,10 @@
   "brand-steam-filled": {
     "category": "Uncategorized",
     "codepoint": "U+1008C"
+  },
+  "brand-stellar": {
+    "category": "Brand",
+    "codepoint": "U+10243"
   },
   "brand-stocktwits": {
     "category": "Brand",
@@ -4366,6 +4850,10 @@
   "brand-tabler-filled": {
     "category": "Uncategorized",
     "codepoint": "U+1008A"
+  },
+  "brand-tabnine": {
+    "category": "Brand",
+    "codepoint": "U+101AE"
   },
   "brand-tailwind": {
     "category": "Brand",
@@ -4503,6 +4991,10 @@
     "category": "Brand",
     "codepoint": "U+F39F"
   },
+  "brand-vechain": {
+    "category": "Brand",
+    "codepoint": "U+10242"
+  },
   "brand-vercel": {
     "category": "Brand",
     "codepoint": "U+EF24"
@@ -4510,6 +5002,10 @@
   "brand-vercel-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10087"
+  },
+  "brand-viber": {
+    "category": "Brand",
+    "codepoint": "U+102D4"
   },
   "brand-vimeo": {
     "category": "Brand",
@@ -4739,6 +5235,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F3CC"
   },
+  "briefcase-pin": {
+    "category": "Design",
+    "codepoint": "U+10408"
+  },
   "brightness": {
     "category": "Photography",
     "codepoint": "U+EB7F"
@@ -4746,6 +5246,10 @@
   "brightness-2": {
     "category": "Photography",
     "codepoint": "U+EE19"
+  },
+  "brightness-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10541"
   },
   "brightness-auto": {
     "category": "Uncategorized",
@@ -4770,6 +5274,10 @@
   "brightness-half": {
     "category": "Photography",
     "codepoint": "U+EE1A"
+  },
+  "brightness-half-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10540"
   },
   "brightness-off": {
     "category": "Photography",
@@ -4799,6 +5307,14 @@
     "category": "Devices",
     "codepoint": "U+EFD6"
   },
+  "browser-check-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053F"
+  },
+  "browser-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053D"
+  },
   "browser-maximize": {
     "category": "Devices",
     "codepoint": "U+100B0"
@@ -4822,6 +5338,10 @@
   "browser-x": {
     "category": "Devices",
     "codepoint": "U+EFD8"
+  },
+  "browser-x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053E"
   },
   "brush": {
     "category": "Design",
@@ -4907,6 +5427,10 @@
     "category": "Buildings",
     "codepoint": "U+EBE2"
   },
+  "building-bolt": {
+    "category": "Buildings",
+    "codepoint": "U+103E0"
+  },
   "building-bridge": {
     "category": "Buildings",
     "codepoint": "U+EA4B"
@@ -4931,6 +5455,10 @@
     "category": "Buildings",
     "codepoint": "U+FF50"
   },
+  "building-cancel": {
+    "category": "Buildings",
+    "codepoint": "U+103DF"
+  },
   "building-carousel": {
     "category": "Buildings",
     "codepoint": "U+ED87"
@@ -4939,6 +5467,14 @@
     "category": "Buildings",
     "codepoint": "U+ED88"
   },
+  "building-castle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053C"
+  },
+  "building-check": {
+    "category": "Buildings",
+    "codepoint": "U+103DE"
+  },
   "building-church": {
     "category": "Buildings",
     "codepoint": "U+EA4C"
@@ -4946,6 +5482,10 @@
   "building-circus": {
     "category": "Buildings",
     "codepoint": "U+F4BF"
+  },
+  "building-code": {
+    "category": "Buildings",
+    "codepoint": "U+103DD"
   },
   "building-cog": {
     "category": "Buildings",
@@ -4959,9 +5499,25 @@
     "category": "Buildings",
     "codepoint": "U+EE1B"
   },
+  "building-dollar": {
+    "category": "Buildings",
+    "codepoint": "U+103DC"
+  },
+  "building-down": {
+    "category": "Buildings",
+    "codepoint": "U+103DB"
+  },
+  "building-eiffel-tower": {
+    "category": "Buildings",
+    "codepoint": "U+10251"
+  },
   "building-estate": {
     "category": "Buildings",
     "codepoint": "U+F5A5"
+  },
+  "building-exclamation": {
+    "category": "Buildings",
+    "codepoint": "U+103DA"
   },
   "building-factory": {
     "category": "Buildings",
@@ -4975,9 +5531,21 @@
     "category": "Buildings",
     "codepoint": "U+ED89"
   },
+  "building-garage": {
+    "category": "Buildings",
+    "codepoint": "U+10576"
+  },
+  "building-heart": {
+    "category": "Buildings",
+    "codepoint": "U+103D9"
+  },
   "building-hospital": {
     "category": "Buildings",
     "codepoint": "U+EA4D"
+  },
+  "building-hospital-pin": {
+    "category": "Buildings",
+    "codepoint": "U+10407"
   },
   "building-lighthouse": {
     "category": "Buildings",
@@ -4999,13 +5567,33 @@
     "category": "Buildings",
     "codepoint": "U+FEFD"
   },
+  "building-pause": {
+    "category": "Buildings",
+    "codepoint": "U+103D8"
+  },
   "building-pavilion": {
     "category": "Buildings",
     "codepoint": "U+EBF7"
   },
+  "building-pin": {
+    "category": "Buildings",
+    "codepoint": "U+103D7"
+  },
   "building-plus": {
     "category": "Buildings",
     "codepoint": "U+10060"
+  },
+  "building-question": {
+    "category": "Buildings",
+    "codepoint": "U+103D6"
+  },
+  "building-search": {
+    "category": "Buildings",
+    "codepoint": "U+103D5"
+  },
+  "building-share": {
+    "category": "Buildings",
+    "codepoint": "U+103D4"
   },
   "building-skyscraper": {
     "category": "Buildings",
@@ -5015,13 +5603,25 @@
     "category": "Buildings",
     "codepoint": "U+F641"
   },
+  "building-star": {
+    "category": "Buildings",
+    "codepoint": "U+103D3"
+  },
   "building-store": {
     "category": "Buildings",
     "codepoint": "U+EA4E"
   },
+  "building-store-pin": {
+    "category": "Buildings",
+    "codepoint": "U+10406"
+  },
   "building-tunnel": {
     "category": "Buildings",
     "codepoint": "U+F5A6"
+  },
+  "building-up": {
+    "category": "Buildings",
+    "codepoint": "U+103D2"
   },
   "building-warehouse": {
     "category": "Buildings",
@@ -5030,6 +5630,10 @@
   "building-wind-turbine": {
     "category": "Buildings",
     "codepoint": "U+F4C0"
+  },
+  "building-x": {
+    "category": "Buildings",
+    "codepoint": "U+103D1"
   },
   "buildings": {
     "category": "Buildings",
@@ -5066,6 +5670,10 @@
   "bus-off": {
     "category": "Vehicles",
     "codepoint": "U+F3CE"
+  },
+  "bus-pin": {
+    "category": "Vehicles",
+    "codepoint": "U+10405"
   },
   "bus-stop": {
     "category": "Vehicles",
@@ -5123,6 +5731,10 @@
     "category": "System",
     "codepoint": "U+EA53"
   },
+  "calendar-ai": {
+    "category": "System",
+    "codepoint": "U+105C7"
+  },
   "calendar-bolt": {
     "category": "System",
     "codepoint": "U+F822"
@@ -5179,9 +5791,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FB27"
   },
+  "calendar-flame": {
+    "category": "System",
+    "codepoint": "U+103D0"
+  },
   "calendar-heart": {
     "category": "System",
     "codepoint": "U+F82A"
+  },
+  "calendar-key": {
+    "category": "System",
+    "codepoint": "U+103CF"
   },
   "calendar-minus": {
     "category": "System",
@@ -5234,6 +5854,10 @@
   "calendar-smile": {
     "category": "System",
     "codepoint": "U+FD1E"
+  },
+  "calendar-spark": {
+    "category": "System",
+    "codepoint": "U+103CE"
   },
   "calendar-star": {
     "category": "System",
@@ -5315,9 +5939,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FA37"
   },
+  "camera-flame": {
+    "category": "Media",
+    "codepoint": "U+102F0"
+  },
   "camera-heart": {
     "category": "Media",
     "codepoint": "U+F83B"
+  },
+  "camera-key": {
+    "category": "Media",
+    "codepoint": "U+102EF"
   },
   "camera-minus": {
     "category": "Media",
@@ -5351,6 +5983,10 @@
     "category": "Photography",
     "codepoint": "U+EE22"
   },
+  "camera-rotate-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053B"
+  },
   "camera-search": {
     "category": "Media",
     "codepoint": "U+F83F"
@@ -5358,6 +5994,10 @@
   "camera-selfie": {
     "category": "Photography",
     "codepoint": "U+EE23"
+  },
+  "camera-selfie-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1053A"
   },
   "camera-share": {
     "category": "Media",
@@ -5390,6 +6030,10 @@
   "campfire-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FB28"
+  },
+  "canary": {
+    "category": "Development",
+    "codepoint": "U+101F5"
   },
   "cancel": {
     "category": "Shapes",
@@ -5487,6 +6131,14 @@
     "category": "Vehicles",
     "codepoint": "U+EFA4"
   },
+  "car-door": {
+    "category": "Vehicles",
+    "codepoint": "U+10250"
+  },
+  "car-door-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10539"
+  },
   "car-fan": {
     "category": "Uncategorized",
     "codepoint": "U+FDB3"
@@ -5519,9 +6171,25 @@
     "category": "Buildings",
     "codepoint": "U+FC77"
   },
+  "car-lifter": {
+    "category": "Vehicles",
+    "codepoint": "U+1024F"
+  },
   "car-off": {
     "category": "Vehicles",
     "codepoint": "U+F0C7"
+  },
+  "car-off-road": {
+    "category": "Vehicles",
+    "codepoint": "U+10230"
+  },
+  "car-pin": {
+    "category": "Vehicles",
+    "codepoint": "U+10404"
+  },
+  "car-suspension": {
+    "category": "Vehicles",
+    "codepoint": "U+1022F"
   },
   "car-suv": {
     "category": "Vehicles",
@@ -5651,9 +6319,41 @@
     "category": "E-commerce",
     "codepoint": "U+EE25"
   },
+  "cash-banknote-bolt": {
+    "category": "E-commerce",
+    "codepoint": "U+103CD"
+  },
+  "cash-banknote-cancel": {
+    "category": "E-commerce",
+    "codepoint": "U+103CC"
+  },
+  "cash-banknote-check": {
+    "category": "E-commerce",
+    "codepoint": "U+103CB"
+  },
+  "cash-banknote-code": {
+    "category": "E-commerce",
+    "codepoint": "U+103CA"
+  },
+  "cash-banknote-cog": {
+    "category": "E-commerce",
+    "codepoint": "U+103C9"
+  },
+  "cash-banknote-dollar": {
+    "category": "E-commerce",
+    "codepoint": "U+103C8"
+  },
+  "cash-banknote-down": {
+    "category": "E-commerce",
+    "codepoint": "U+103C7"
+  },
   "cash-banknote-edit": {
     "category": "Uncategorized",
     "codepoint": "U+10149"
+  },
+  "cash-banknote-exclamation": {
+    "category": "E-commerce",
+    "codepoint": "U+103C6"
   },
   "cash-banknote-filled": {
     "category": "Uncategorized",
@@ -5679,13 +6379,81 @@
     "category": "E-commerce",
     "codepoint": "U+EE24"
   },
+  "cash-banknote-pause": {
+    "category": "E-commerce",
+    "codepoint": "U+103C5"
+  },
+  "cash-banknote-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+103C4"
+  },
   "cash-banknote-plus": {
     "category": "Uncategorized",
     "codepoint": "U+10144"
   },
+  "cash-banknote-question": {
+    "category": "E-commerce",
+    "codepoint": "U+103C3"
+  },
+  "cash-banknote-search": {
+    "category": "E-commerce",
+    "codepoint": "U+103C2"
+  },
+  "cash-banknote-share": {
+    "category": "E-commerce",
+    "codepoint": "U+103C1"
+  },
+  "cash-banknote-star": {
+    "category": "E-commerce",
+    "codepoint": "U+103C0"
+  },
+  "cash-banknote-up": {
+    "category": "E-commerce",
+    "codepoint": "U+103BF"
+  },
+  "cash-banknote-x": {
+    "category": "E-commerce",
+    "codepoint": "U+103BE"
+  },
+  "cash-bolt": {
+    "category": "E-commerce",
+    "codepoint": "U+103BD"
+  },
+  "cash-cancel": {
+    "category": "E-commerce",
+    "codepoint": "U+103BC"
+  },
+  "cash-check": {
+    "category": "E-commerce",
+    "codepoint": "U+103BB"
+  },
+  "cash-code": {
+    "category": "E-commerce",
+    "codepoint": "U+103BA"
+  },
+  "cash-cog": {
+    "category": "E-commerce",
+    "codepoint": "U+103B9"
+  },
+  "cash-coin": {
+    "category": "E-commerce",
+    "codepoint": "U+1029E"
+  },
+  "cash-dollar": {
+    "category": "E-commerce",
+    "codepoint": "U+103B8"
+  },
+  "cash-down": {
+    "category": "E-commerce",
+    "codepoint": "U+103B7"
+  },
   "cash-edit": {
     "category": "Uncategorized",
     "codepoint": "U+10143"
+  },
+  "cash-exclamation": {
+    "category": "E-commerce",
+    "codepoint": "U+103B6"
   },
   "cash-heart": {
     "category": "Uncategorized",
@@ -5707,13 +6475,45 @@
     "category": "E-commerce",
     "codepoint": "U+F105"
   },
+  "cash-pause": {
+    "category": "E-commerce",
+    "codepoint": "U+103B5"
+  },
+  "cash-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+103B4"
+  },
   "cash-plus": {
     "category": "Uncategorized",
     "codepoint": "U+1013E"
   },
+  "cash-question": {
+    "category": "E-commerce",
+    "codepoint": "U+103B3"
+  },
   "cash-register": {
     "category": "E-commerce",
     "codepoint": "U+FEE6"
+  },
+  "cash-search": {
+    "category": "E-commerce",
+    "codepoint": "U+103B2"
+  },
+  "cash-share": {
+    "category": "E-commerce",
+    "codepoint": "U+103B1"
+  },
+  "cash-star": {
+    "category": "E-commerce",
+    "codepoint": "U+103B0"
+  },
+  "cash-up": {
+    "category": "E-commerce",
+    "codepoint": "U+103AF"
+  },
+  "cash-x": {
+    "category": "E-commerce",
+    "codepoint": "U+103AE"
   },
   "cast": {
     "category": "Media",
@@ -5734,6 +6534,10 @@
   "category-2": {
     "category": "Shapes",
     "codepoint": "U+F1F5"
+  },
+  "category-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10538"
   },
   "category-filled": {
     "category": "Uncategorized",
@@ -5762,6 +6566,10 @@
   "cell-signal-1": {
     "category": "Devices",
     "codepoint": "U+F083"
+  },
+  "cell-signal-1-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10537"
   },
   "cell-signal-2": {
     "category": "Devices",
@@ -5907,9 +6715,17 @@
     "category": "Charts",
     "codepoint": "U+EE2C"
   },
+  "chart-donut-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10536"
+  },
   "chart-donut-3": {
     "category": "Charts",
     "codepoint": "U+EE2D"
+  },
+  "chart-donut-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10535"
   },
   "chart-donut-4": {
     "category": "Charts",
@@ -5950,6 +6766,10 @@
   "chart-funnel-filled": {
     "category": "Uncategorized",
     "codepoint": "U+100DB"
+  },
+  "chart-gantt": {
+    "category": "Charts",
+    "codepoint": "U+10418"
   },
   "chart-grid-dots": {
     "category": "Charts",
@@ -6031,9 +6851,17 @@
     "category": "Charts",
     "codepoint": "U+F381"
   },
+  "chart-treemap-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10534"
+  },
   "check": {
     "category": "System",
     "codepoint": "U+EA5E"
+  },
+  "check-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E6"
   },
   "checkbox": {
     "category": "System",
@@ -6143,6 +6971,10 @@
     "category": "Arrows",
     "codepoint": "U+EA5F"
   },
+  "chevron-down-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E5"
+  },
   "chevron-down-left": {
     "category": "Arrows",
     "codepoint": "U+ED09"
@@ -6162,6 +6994,10 @@
   "chevron-right": {
     "category": "Arrows",
     "codepoint": "U+EA61"
+  },
+  "chevron-right-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E4"
   },
   "chevron-right-pipe": {
     "category": "Arrows",
@@ -6214,6 +7050,14 @@
   "chisel": {
     "category": "Uncategorized",
     "codepoint": "U+F383"
+  },
+  "chocolate": {
+    "category": "Food",
+    "codepoint": "U+1024E"
+  },
+  "chocolate-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10533"
   },
   "christmas-ball": {
     "category": "Uncategorized",
@@ -6298,6 +7142,14 @@
   "circle-arrow-up-right-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F701"
+  },
+  "circle-asterisk": {
+    "category": "Shapes",
+    "codepoint": "U+101AD"
+  },
+  "circle-asterisk-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10532"
   },
   "circle-caret-down": {
     "category": "Arrows",
@@ -6699,9 +7551,21 @@
     "category": "Shapes",
     "codepoint": "U+EFF3"
   },
+  "circle-half-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10531"
+  },
   "circle-half-vertical": {
     "category": "Shapes",
     "codepoint": "U+EE3E"
+  },
+  "circle-heart": {
+    "category": "Shapes",
+    "codepoint": "U+102BF"
+  },
+  "circle-heart-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10530"
   },
   "circle-key": {
     "category": "Uncategorized",
@@ -6927,6 +7791,10 @@
     "category": "Shapes",
     "codepoint": "U+FC8C"
   },
+  "circle-minus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052F"
+  },
   "circle-number-0": {
     "category": "Numbers",
     "codepoint": "U+EE34"
@@ -7011,6 +7879,30 @@
     "category": "Shapes",
     "codepoint": "U+EE40"
   },
+  "circle-open-arrow-down": {
+    "category": "Arrows",
+    "codepoint": "U+10209"
+  },
+  "circle-open-arrow-left": {
+    "category": "Arrows",
+    "codepoint": "U+10208"
+  },
+  "circle-open-arrow-right": {
+    "category": "Arrows",
+    "codepoint": "U+10207"
+  },
+  "circle-open-arrow-up": {
+    "category": "Arrows",
+    "codepoint": "U+10206"
+  },
+  "circle-pause": {
+    "category": "Media",
+    "codepoint": "U+102BE"
+  },
+  "circle-pause-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052E"
+  },
   "circle-percentage": {
     "category": "Uncategorized",
     "codepoint": "U+FD7B"
@@ -7018,6 +7910,14 @@
   "circle-percentage-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FED5"
+  },
+  "circle-play": {
+    "category": "Media",
+    "codepoint": "U+102BD"
+  },
+  "circle-play-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052D"
   },
   "circle-plus": {
     "category": "Shapes",
@@ -7030,6 +7930,14 @@
   "circle-plus-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FEF9"
+  },
+  "circle-plus-minus": {
+    "category": "Shapes",
+    "codepoint": "U+10205"
+  },
+  "circle-plus-minus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052C"
   },
   "circle-rectangle": {
     "category": "Shapes",
@@ -7047,9 +7955,21 @@
     "category": "Shapes",
     "codepoint": "U+ECE4"
   },
+  "circle-stop": {
+    "category": "Media",
+    "codepoint": "U+102BC"
+  },
+  "circle-stop-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052B"
+  },
   "circle-triangle": {
     "category": "Uncategorized",
     "codepoint": "U+F011"
+  },
+  "circle-triangle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1052A"
   },
   "circle-x": {
     "category": "Shapes",
@@ -7063,6 +7983,10 @@
     "category": "Shapes",
     "codepoint": "U+ECE5"
   },
+  "circles-dots": {
+    "category": "Shapes",
+    "codepoint": "U+10560"
+  },
   "circles-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F672"
@@ -7075,13 +7999,25 @@
     "category": "Electrical",
     "codepoint": "U+F271"
   },
+  "circuit-antenna": {
+    "category": "Electrical",
+    "codepoint": "U+105B7"
+  },
   "circuit-battery": {
     "category": "Electrical",
     "codepoint": "U+F272"
   },
+  "circuit-breaker": {
+    "category": "Electrical",
+    "codepoint": "U+105B6"
+  },
   "circuit-bulb": {
     "category": "Electrical",
     "codepoint": "U+F273"
+  },
+  "circuit-buzzer": {
+    "category": "Electrical",
+    "codepoint": "U+105B5"
   },
   "circuit-capacitor": {
     "category": "Electrical",
@@ -7090,6 +8026,10 @@
   "circuit-capacitor-polarized": {
     "category": "Electrical",
     "codepoint": "U+F274"
+  },
+  "circuit-capacitor-variable": {
+    "category": "Electrical",
+    "codepoint": "U+105B4"
   },
   "circuit-cell": {
     "category": "Electrical",
@@ -7103,49 +8043,197 @@
     "category": "Electrical",
     "codepoint": "U+F278"
   },
+  "circuit-crystal": {
+    "category": "Electrical",
+    "codepoint": "U+105B3"
+  },
   "circuit-diode": {
     "category": "Electrical",
     "codepoint": "U+F27A"
+  },
+  "circuit-diode-schottky": {
+    "category": "Electrical",
+    "codepoint": "U+105B2"
   },
   "circuit-diode-zener": {
     "category": "Electrical",
     "codepoint": "U+F279"
   },
+  "circuit-fuse": {
+    "category": "Electrical",
+    "codepoint": "U+105B1"
+  },
+  "circuit-galvanometer": {
+    "category": "Electrical",
+    "codepoint": "U+105B0"
+  },
+  "circuit-generator": {
+    "category": "Electrical",
+    "codepoint": "U+105AF"
+  },
   "circuit-ground": {
     "category": "Electrical",
     "codepoint": "U+F27C"
+  },
+  "circuit-ground-chassis": {
+    "category": "Electrical",
+    "codepoint": "U+105AE"
   },
   "circuit-ground-digital": {
     "category": "Electrical",
     "codepoint": "U+F27B"
   },
+  "circuit-heater": {
+    "category": "Electrical",
+    "codepoint": "U+105AD"
+  },
   "circuit-inductor": {
     "category": "Electrical",
     "codepoint": "U+F27D"
+  },
+  "circuit-inductor-core": {
+    "category": "Electrical",
+    "codepoint": "U+105AC"
+  },
+  "circuit-junction": {
+    "category": "Electrical",
+    "codepoint": "U+105AB"
+  },
+  "circuit-led": {
+    "category": "Electrical",
+    "codepoint": "U+105AA"
+  },
+  "circuit-microphone": {
+    "category": "Electrical",
+    "codepoint": "U+105A9"
+  },
+  "circuit-mosfet-n": {
+    "category": "Electrical",
+    "codepoint": "U+105A8"
+  },
+  "circuit-mosfet-p": {
+    "category": "Electrical",
+    "codepoint": "U+105A7"
   },
   "circuit-motor": {
     "category": "Electrical",
     "codepoint": "U+F27E"
   },
+  "circuit-ohmmeter": {
+    "category": "Electrical",
+    "codepoint": "U+105A6"
+  },
+  "circuit-opamp": {
+    "category": "Electrical",
+    "codepoint": "U+105A5"
+  },
+  "circuit-oscilloscope": {
+    "category": "Electrical",
+    "codepoint": "U+105A4"
+  },
+  "circuit-photodiode": {
+    "category": "Electrical",
+    "codepoint": "U+105A3"
+  },
+  "circuit-photoresistor": {
+    "category": "Electrical",
+    "codepoint": "U+105A2"
+  },
+  "circuit-potentiometer": {
+    "category": "Electrical",
+    "codepoint": "U+105A1"
+  },
   "circuit-pushbutton": {
     "category": "Electrical",
     "codepoint": "U+F27F"
+  },
+  "circuit-pushbutton-nc": {
+    "category": "Electrical",
+    "codepoint": "U+105A0"
+  },
+  "circuit-relay": {
+    "category": "Electrical",
+    "codepoint": "U+1059F"
   },
   "circuit-resistor": {
     "category": "Electrical",
     "codepoint": "U+F280"
   },
+  "circuit-resistor-iec": {
+    "category": "Electrical",
+    "codepoint": "U+1055F"
+  },
+  "circuit-resistor-variable": {
+    "category": "Electrical",
+    "codepoint": "U+1059E"
+  },
+  "circuit-source-ac": {
+    "category": "Electrical",
+    "codepoint": "U+1059D"
+  },
+  "circuit-source-current": {
+    "category": "Electrical",
+    "codepoint": "U+1059C"
+  },
+  "circuit-source-dc": {
+    "category": "Electrical",
+    "codepoint": "U+1059B"
+  },
+  "circuit-speaker": {
+    "category": "Electrical",
+    "codepoint": "U+1059A"
+  },
   "circuit-switch-closed": {
     "category": "Electrical",
     "codepoint": "U+F281"
+  },
+  "circuit-switch-dpst": {
+    "category": "Electrical",
+    "codepoint": "U+10599"
   },
   "circuit-switch-open": {
     "category": "Electrical",
     "codepoint": "U+F282"
   },
+  "circuit-terminal": {
+    "category": "Electrical",
+    "codepoint": "U+10598"
+  },
+  "circuit-thermistor": {
+    "category": "Electrical",
+    "codepoint": "U+10597"
+  },
+  "circuit-thyristor": {
+    "category": "Electrical",
+    "codepoint": "U+10596"
+  },
+  "circuit-transformer": {
+    "category": "Electrical",
+    "codepoint": "U+10595"
+  },
+  "circuit-transistor-npn": {
+    "category": "Electrical",
+    "codepoint": "U+10594"
+  },
+  "circuit-transistor-pnp": {
+    "category": "Electrical",
+    "codepoint": "U+10593"
+  },
+  "circuit-triac": {
+    "category": "Electrical",
+    "codepoint": "U+10592"
+  },
   "circuit-voltmeter": {
     "category": "Electrical",
     "codepoint": "U+F283"
+  },
+  "circuit-wattmeter": {
+    "category": "Electrical",
+    "codepoint": "U+10591"
+  },
+  "circuit-wire-crossing": {
+    "category": "Electrical",
+    "codepoint": "U+10590"
   },
   "clear-all": {
     "category": "Uncategorized",
@@ -7155,9 +8243,21 @@
     "category": "Text",
     "codepoint": "U+EBE5"
   },
+  "clef": {
+    "category": "Media",
+    "codepoint": "U+10240"
+  },
+  "clef-staff": {
+    "category": "Media",
+    "codepoint": "U+10241"
+  },
   "click": {
     "category": "Uncategorized",
     "codepoint": "U+EBBC"
+  },
+  "click-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E3"
   },
   "cliff-jumping": {
     "category": "Sport",
@@ -7263,6 +8363,10 @@
     "category": "System",
     "codepoint": "U+F099"
   },
+  "clock-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10529"
+  },
   "clock-24": {
     "category": "System",
     "codepoint": "U+FC57"
@@ -7310,6 +8414,10 @@
   "clock-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F73A"
+  },
+  "clock-flame": {
+    "category": "System",
+    "codepoint": "U+103AD"
   },
   "clock-heart": {
     "category": "System",
@@ -7411,6 +8519,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FE5A"
   },
+  "clock-key": {
+    "category": "System",
+    "codepoint": "U+103AC"
+  },
   "clock-minus": {
     "category": "System",
     "codepoint": "U+F848"
@@ -7454,6 +8566,10 @@
   "clock-shield": {
     "category": "System",
     "codepoint": "U+F7C8"
+  },
+  "clock-spark": {
+    "category": "System",
+    "codepoint": "U+103AB"
   },
   "clock-star": {
     "category": "System",
@@ -7543,6 +8659,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F673"
   },
+  "cloud-flame": {
+    "category": "Weather",
+    "codepoint": "U+103AA"
+  },
   "cloud-fog": {
     "category": "Weather",
     "codepoint": "U+ECD9"
@@ -7550,6 +8670,10 @@
   "cloud-heart": {
     "category": "Weather",
     "codepoint": "U+F853"
+  },
+  "cloud-key": {
+    "category": "Weather",
+    "codepoint": "U+103A9"
   },
   "cloud-lock": {
     "category": "System",
@@ -7603,6 +8727,10 @@
     "category": "Weather",
     "codepoint": "U+EA73"
   },
+  "cloud-spark": {
+    "category": "Weather",
+    "codepoint": "U+103A8"
+  },
   "cloud-star": {
     "category": "Weather",
     "codepoint": "U+F85B"
@@ -7650,6 +8778,10 @@
   "code": {
     "category": "Text",
     "codepoint": "U+EA77"
+  },
+  "code-ai": {
+    "category": "Development",
+    "codepoint": "U+10267"
   },
   "code-asterisk": {
     "category": "Text",
@@ -7699,6 +8831,10 @@
     "category": "Uncategorized",
     "codepoint": "U+100AC"
   },
+  "codeblock": {
+    "category": "Development",
+    "codepoint": "U+101F4"
+  },
   "coffee": {
     "category": "Food",
     "codepoint": "U+EF0E"
@@ -7706,6 +8842,10 @@
   "coffee-off": {
     "category": "Food",
     "codepoint": "U+F106"
+  },
+  "coffee-pin": {
+    "category": "Food",
+    "codepoint": "U+10403"
   },
   "coffin": {
     "category": "Uncategorized",
@@ -7851,9 +8991,17 @@
     "category": "Uncategorized",
     "codepoint": "U+10186"
   },
+  "columns-balanced": {
+    "category": "Text",
+    "codepoint": "U+10417"
+  },
   "columns-off": {
     "category": "Text",
     "codepoint": "U+F0D4"
+  },
+  "columns-unbalanced": {
+    "category": "Text",
+    "codepoint": "U+10416"
   },
   "comet": {
     "category": "Weather",
@@ -7882,6 +9030,10 @@
   "components": {
     "category": "Design",
     "codepoint": "U+EFA5"
+  },
+  "components-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10528"
   },
   "components-off": {
     "category": "Design",
@@ -7931,6 +9083,14 @@
     "category": "Uncategorized",
     "codepoint": "U+FFA3"
   },
+  "conjunction": {
+    "category": "Zodiac",
+    "codepoint": "U+10588"
+  },
+  "connection": {
+    "category": "Development",
+    "codepoint": "U+101F3"
+  },
   "container": {
     "category": "Design",
     "codepoint": "U+EE47"
@@ -7975,6 +9135,10 @@
     "category": "Food",
     "codepoint": "U+F57A"
   },
+  "cooker-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10527"
+  },
   "cookie": {
     "category": "Food",
     "codepoint": "U+FDB1"
@@ -8006,6 +9170,10 @@
   "copy-check-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FE53"
+  },
+  "copy-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E2"
   },
   "copy-minus": {
     "category": "Text",
@@ -8151,13 +9319,29 @@
     "category": "System",
     "codepoint": "U+F21F"
   },
+  "creative-commons-by-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10526"
+  },
+  "creative-commons-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10521"
+  },
   "creative-commons-nc": {
     "category": "System",
     "codepoint": "U+F220"
   },
+  "creative-commons-nc-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10525"
+  },
   "creative-commons-nd": {
     "category": "System",
     "codepoint": "U+F221"
+  },
+  "creative-commons-nd-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10524"
   },
   "creative-commons-off": {
     "category": "System",
@@ -8167,9 +9351,17 @@
     "category": "System",
     "codepoint": "U+F222"
   },
+  "creative-commons-sa-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10523"
+  },
   "creative-commons-zero": {
     "category": "System",
     "codepoint": "U+F223"
+  },
+  "creative-commons-zero-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10522"
   },
   "credit-card": {
     "category": "E-commerce",
@@ -8178,6 +9370,10 @@
   "credit-card-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FD11"
+  },
+  "credit-card-hand": {
+    "category": "E-commerce",
+    "codepoint": "U+1022E"
   },
   "credit-card-off": {
     "category": "E-commerce",
@@ -8190,6 +9386,10 @@
   "credit-card-refund": {
     "category": "E-commerce",
     "codepoint": "U+FD33"
+  },
+  "credits": {
+    "category": "System",
+    "codepoint": "U+101F2"
   },
   "cricket": {
     "category": "Sport",
@@ -8275,6 +9475,10 @@
     "category": "Uncategorized",
     "codepoint": "U+ED12"
   },
+  "crown-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C4"
+  },
   "crown-off": {
     "category": "Uncategorized",
     "codepoint": "U+EE50"
@@ -8326,6 +9530,10 @@
   "cube-unfolded": {
     "category": "Uncategorized",
     "codepoint": "U+F61C"
+  },
+  "cube-unfolded-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10520"
   },
   "cup": {
     "category": "Food",
@@ -8451,6 +9659,10 @@
     "category": "Currencies",
     "codepoint": "U+F372"
   },
+  "currency-husd": {
+    "category": "Currencies",
+    "codepoint": "U+1023F"
+  },
   "currency-iranian-rial": {
     "category": "Currencies",
     "codepoint": "U+FA58"
@@ -8547,7 +9759,7 @@
     "category": "Currencies",
     "codepoint": "U+EE66"
   },
-  "currency-rubel": {
+  "currency-ruble": {
     "category": "Currencies",
     "codepoint": "U+EE67"
   },
@@ -8583,6 +9795,10 @@
     "category": "Currencies",
     "codepoint": "U+F37D"
   },
+  "currency-tether": {
+    "category": "Currencies",
+    "codepoint": "U+1023E"
+  },
   "currency-tugrik": {
     "category": "Currencies",
     "codepoint": "U+EE6A"
@@ -8606,6 +9822,10 @@
   "currency-yuan": {
     "category": "Currencies",
     "codepoint": "U+F29A"
+  },
+  "currency-zcash": {
+    "category": "Currencies",
+    "codepoint": "U+1023D"
   },
   "currency-zloty": {
     "category": "Currencies",
@@ -8663,6 +9883,26 @@
     "category": "Database",
     "codepoint": "U+EA88"
   },
+  "database-ai": {
+    "category": "Database",
+    "codepoint": "U+105C6"
+  },
+  "database-bolt": {
+    "category": "Database",
+    "codepoint": "U+103A7"
+  },
+  "database-cancel": {
+    "category": "Database",
+    "codepoint": "U+103A6"
+  },
+  "database-check": {
+    "category": "Database",
+    "codepoint": "U+103A5"
+  },
+  "database-code": {
+    "category": "Database",
+    "codepoint": "U+103A4"
+  },
   "database-cog": {
     "category": "Database",
     "codepoint": "U+FA10"
@@ -8670,6 +9910,10 @@
   "database-dollar": {
     "category": "Database",
     "codepoint": "U+FA11"
+  },
+  "database-down": {
+    "category": "Database",
+    "codepoint": "U+103A3"
   },
   "database-edit": {
     "category": "Database",
@@ -8682,6 +9926,10 @@
   "database-export": {
     "category": "Database",
     "codepoint": "U+EE6E"
+  },
+  "database-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E1"
   },
   "database-heart": {
     "category": "Database",
@@ -8703,9 +9951,21 @@
     "category": "Database",
     "codepoint": "U+EE70"
   },
+  "database-pause": {
+    "category": "Database",
+    "codepoint": "U+103A2"
+  },
+  "database-pin": {
+    "category": "Database",
+    "codepoint": "U+103A1"
+  },
   "database-plus": {
     "category": "Database",
     "codepoint": "U+FA17"
+  },
+  "database-question": {
+    "category": "Database",
+    "codepoint": "U+103A0"
   },
   "database-search": {
     "category": "Database",
@@ -8723,9 +9983,25 @@
     "category": "Database",
     "codepoint": "U+FA1A"
   },
+  "database-up": {
+    "category": "Database",
+    "codepoint": "U+1039F"
+  },
   "database-x": {
     "category": "Database",
     "codepoint": "U+FA1B"
+  },
+  "deaf": {
+    "category": "Health",
+    "codepoint": "U+101AC"
+  },
+  "decagram": {
+    "category": "Design",
+    "codepoint": "U+102D3"
+  },
+  "decagram-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051F"
   },
   "decimal": {
     "category": "Math",
@@ -8747,6 +10023,14 @@
     "category": "Uncategorized",
     "codepoint": "U+F286"
   },
+  "dental-broken-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051E"
+  },
+  "dental-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051D"
+  },
   "dental-off": {
     "category": "Health",
     "codepoint": "U+F110"
@@ -8767,6 +10051,18 @@
     "category": "Uncategorized",
     "codepoint": "U+F3E2"
   },
+  "device-3d-camera": {
+    "category": "Devices",
+    "codepoint": "U+1022D"
+  },
+  "device-3d-camera-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051C"
+  },
+  "device-3d-lens": {
+    "category": "Devices",
+    "codepoint": "U+1022C"
+  },
   "device-airpods": {
     "category": "Devices",
     "codepoint": "U+F5A9"
@@ -8775,9 +10071,21 @@
     "category": "Devices",
     "codepoint": "U+F646"
   },
+  "device-airpods-case-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051B"
+  },
+  "device-airpods-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1051A"
+  },
   "device-airtag": {
     "category": "Devices",
     "codepoint": "U+FAE6"
+  },
+  "device-airtag-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10519"
   },
   "device-analytics": {
     "category": "Devices",
@@ -8806,6 +10114,10 @@
   "device-computer-camera": {
     "category": "Devices",
     "codepoint": "U+EE76"
+  },
+  "device-computer-camera-2": {
+    "category": "Devices",
+    "codepoint": "U+1023C"
   },
   "device-computer-camera-off": {
     "category": "Devices",
@@ -8855,9 +10167,17 @@
     "category": "Uncategorized",
     "codepoint": "U+1004A"
   },
+  "device-desktop-flame": {
+    "category": "Devices",
+    "codepoint": "U+1039E"
+  },
   "device-desktop-heart": {
     "category": "Devices",
     "codepoint": "U+F866"
+  },
+  "device-desktop-key": {
+    "category": "Devices",
+    "codepoint": "U+1039D"
   },
   "device-desktop-minus": {
     "category": "Devices",
@@ -8891,6 +10211,10 @@
     "category": "Devices",
     "codepoint": "U+F86D"
   },
+  "device-desktop-spark": {
+    "category": "Devices",
+    "codepoint": "U+1039C"
+  },
   "device-desktop-star": {
     "category": "Devices",
     "codepoint": "U+F86E"
@@ -8907,6 +10231,10 @@
     "category": "Devices",
     "codepoint": "U+EB62"
   },
+  "device-floppy-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101E0"
+  },
   "device-gamepad": {
     "category": "Devices",
     "codepoint": "U+EB63"
@@ -8915,6 +10243,10 @@
     "category": "Devices",
     "codepoint": "U+F1D2"
   },
+  "device-gamepad-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DF"
+  },
   "device-gamepad-3": {
     "category": "Devices",
     "codepoint": "U+FC58"
@@ -8922,6 +10254,10 @@
   "device-gamepad-3-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10049"
+  },
+  "device-gamepad-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1019C"
   },
   "device-heart-monitor": {
     "category": "Devices",
@@ -8971,9 +10307,17 @@
     "category": "Uncategorized",
     "codepoint": "U+10048"
   },
+  "device-imac-flame": {
+    "category": "Devices",
+    "codepoint": "U+1039B"
+  },
   "device-imac-heart": {
     "category": "Devices",
     "codepoint": "U+F879"
+  },
+  "device-imac-key": {
+    "category": "Devices",
+    "codepoint": "U+1039A"
   },
   "device-imac-minus": {
     "category": "Devices",
@@ -9006,6 +10350,10 @@
   "device-imac-share": {
     "category": "Devices",
     "codepoint": "U+F881"
+  },
+  "device-imac-spark": {
+    "category": "Devices",
+    "codepoint": "U+10399"
   },
   "device-imac-star": {
     "category": "Devices",
@@ -9059,6 +10407,10 @@
     "category": "Uncategorized",
     "codepoint": "U+10047"
   },
+  "device-ipad-flame": {
+    "category": "Devices",
+    "codepoint": "U+10398"
+  },
   "device-ipad-heart": {
     "category": "Devices",
     "codepoint": "U+F88D"
@@ -9099,9 +10451,21 @@
     "category": "Devices",
     "codepoint": "U+F895"
   },
+  "device-ipad-horizontal-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10518"
+  },
+  "device-ipad-horizontal-flame": {
+    "category": "Devices",
+    "codepoint": "U+10397"
+  },
   "device-ipad-horizontal-heart": {
     "category": "Devices",
     "codepoint": "U+F896"
+  },
+  "device-ipad-horizontal-key": {
+    "category": "Devices",
+    "codepoint": "U+10396"
   },
   "device-ipad-horizontal-minus": {
     "category": "Devices",
@@ -9135,6 +10499,10 @@
     "category": "Devices",
     "codepoint": "U+F89E"
   },
+  "device-ipad-horizontal-spark": {
+    "category": "Devices",
+    "codepoint": "U+10395"
+  },
   "device-ipad-horizontal-star": {
     "category": "Devices",
     "codepoint": "U+F89F"
@@ -9146,6 +10514,10 @@
   "device-ipad-horizontal-x": {
     "category": "Devices",
     "codepoint": "U+F8A1"
+  },
+  "device-ipad-key": {
+    "category": "Devices",
+    "codepoint": "U+10394"
   },
   "device-ipad-minus": {
     "category": "Devices",
@@ -9178,6 +10550,10 @@
   "device-ipad-share": {
     "category": "Devices",
     "codepoint": "U+F8A9"
+  },
+  "device-ipad-spark": {
+    "category": "Devices",
+    "codepoint": "U+10393"
   },
   "device-ipad-star": {
     "category": "Devices",
@@ -9219,6 +10595,10 @@
     "category": "Devices",
     "codepoint": "U+F224"
   },
+  "device-mobile-charging-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10517"
+  },
   "device-mobile-check": {
     "category": "Devices",
     "codepoint": "U+F8AF"
@@ -9247,9 +10627,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FA39"
   },
+  "device-mobile-flame": {
+    "category": "Devices",
+    "codepoint": "U+10392"
+  },
   "device-mobile-heart": {
     "category": "Devices",
     "codepoint": "U+F8B5"
+  },
+  "device-mobile-key": {
+    "category": "Devices",
+    "codepoint": "U+10391"
   },
   "device-mobile-message": {
     "category": "Devices",
@@ -9283,6 +10671,10 @@
     "category": "Devices",
     "codepoint": "U+ECDB"
   },
+  "device-mobile-rotated-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10516"
+  },
   "device-mobile-search": {
     "category": "Devices",
     "codepoint": "U+F8BB"
@@ -9290,6 +10682,10 @@
   "device-mobile-share": {
     "category": "Devices",
     "codepoint": "U+F8BC"
+  },
+  "device-mobile-spark": {
+    "category": "Devices",
+    "codepoint": "U+10390"
   },
   "device-mobile-star": {
     "category": "Devices",
@@ -9327,9 +10723,21 @@
     "category": "Uncategorized",
     "codepoint": "U+10046"
   },
+  "device-screen": {
+    "category": "Devices",
+    "codepoint": "U+1022B"
+  },
+  "device-screen-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10515"
+  },
   "device-sd-card": {
     "category": "Devices",
     "codepoint": "U+F384"
+  },
+  "device-sd-card-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10514"
   },
   "device-sim": {
     "category": "Devices",
@@ -9339,13 +10747,29 @@
     "category": "Devices",
     "codepoint": "U+F4AF"
   },
+  "device-sim-1-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10513"
+  },
   "device-sim-2": {
     "category": "Devices",
     "codepoint": "U+F4B0"
   },
+  "device-sim-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10512"
+  },
   "device-sim-3": {
     "category": "Devices",
     "codepoint": "U+F4B1"
+  },
+  "device-sim-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10511"
+  },
+  "device-sim-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10510"
   },
   "device-speaker": {
     "category": "Devices",
@@ -9399,9 +10823,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FA3A"
   },
+  "device-tablet-flame": {
+    "category": "Devices",
+    "codepoint": "U+1038F"
+  },
   "device-tablet-heart": {
     "category": "Devices",
     "codepoint": "U+F8C8"
+  },
+  "device-tablet-key": {
+    "category": "Devices",
+    "codepoint": "U+1038E"
   },
   "device-tablet-minus": {
     "category": "Devices",
@@ -9434,6 +10866,10 @@
   "device-tablet-share": {
     "category": "Devices",
     "codepoint": "U+F8CF"
+  },
+  "device-tablet-spark": {
+    "category": "Devices",
+    "codepoint": "U+1038D"
   },
   "device-tablet-star": {
     "category": "Devices",
@@ -9491,6 +10927,10 @@
     "category": "Uncategorized",
     "codepoint": "U+10041"
   },
+  "device-vision-pro-wifi": {
+    "category": "Devices",
+    "codepoint": "U+10274"
+  },
   "device-watch": {
     "category": "Devices",
     "codepoint": "U+EBF9"
@@ -9531,9 +10971,17 @@
     "category": "Uncategorized",
     "codepoint": "U+10040"
   },
+  "device-watch-flame": {
+    "category": "Devices",
+    "codepoint": "U+1038C"
+  },
   "device-watch-heart": {
     "category": "Devices",
     "codepoint": "U+F8DB"
+  },
+  "device-watch-key": {
+    "category": "Devices",
+    "codepoint": "U+1038B"
   },
   "device-watch-minus": {
     "category": "Devices",
@@ -9567,6 +11015,10 @@
     "category": "Devices",
     "codepoint": "U+F8E2"
   },
+  "device-watch-spark": {
+    "category": "Devices",
+    "codepoint": "U+1038A"
+  },
   "device-watch-star": {
     "category": "Devices",
     "codepoint": "U+F8E3"
@@ -9586,6 +11038,10 @@
   "device-watch-x": {
     "category": "Devices",
     "codepoint": "U+F8E5"
+  },
+  "device-workstation": {
+    "category": "Devices",
+    "codepoint": "U+10273"
   },
   "devices": {
     "category": "Devices",
@@ -9627,9 +11083,17 @@
     "category": "Devices",
     "codepoint": "U+F8ED"
   },
+  "devices-flame": {
+    "category": "Devices",
+    "codepoint": "U+10389"
+  },
   "devices-heart": {
     "category": "Devices",
     "codepoint": "U+F8EE"
+  },
+  "devices-key": {
+    "category": "Devices",
+    "codepoint": "U+10388"
   },
   "devices-minus": {
     "category": "Devices",
@@ -9670,6 +11134,10 @@
   "devices-share": {
     "category": "Devices",
     "codepoint": "U+F8F5"
+  },
+  "devices-spark": {
+    "category": "Devices",
+    "codepoint": "U+10387"
   },
   "devices-star": {
     "category": "Devices",
@@ -9911,6 +11379,14 @@
     "category": "Uncategorized",
     "codepoint": "U+EF4D"
   },
+  "door-hanger": {
+    "category": "Buildings",
+    "codepoint": "U+1023B"
+  },
+  "door-hanger-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050F"
+  },
   "door-off": {
     "category": "Uncategorized",
     "codepoint": "U+F11B"
@@ -9923,6 +11399,10 @@
     "category": "System",
     "codepoint": "U+EA91"
   },
+  "dots-circle-horizontal-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050E"
+  },
   "dots-diagonal": {
     "category": "System",
     "codepoint": "U+EA93"
@@ -9931,13 +11411,25 @@
     "category": "System",
     "codepoint": "U+EA92"
   },
+  "dots-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DD"
+  },
   "dots-vertical": {
     "category": "System",
     "codepoint": "U+EA94"
   },
+  "dots-vertical-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DE"
+  },
   "download": {
     "category": "Arrows",
     "codepoint": "U+EA96"
+  },
+  "download-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DC"
   },
   "download-off": {
     "category": "Arrows",
@@ -9950,6 +11442,14 @@
   "drag-drop-2": {
     "category": "Design",
     "codepoint": "U+EB88"
+  },
+  "dragon": {
+    "category": "Animals",
+    "codepoint": "U+10272"
+  },
+  "drawbar-trailer": {
+    "category": "Vehicles",
+    "codepoint": "U+10415"
   },
   "drone": {
     "category": "Vehicles",
@@ -10007,6 +11507,10 @@
     "category": "Uncategorized",
     "codepoint": "U+EE80"
   },
+  "droplet-flame": {
+    "category": "Design",
+    "codepoint": "U+10386"
+  },
   "droplet-half": {
     "category": "Design",
     "codepoint": "U+EE82"
@@ -10026,6 +11530,10 @@
   "droplet-heart": {
     "category": "Design",
     "codepoint": "U+F901"
+  },
+  "droplet-key": {
+    "category": "Design",
+    "codepoint": "U+10385"
   },
   "droplet-minus": {
     "category": "Design",
@@ -10059,6 +11567,10 @@
     "category": "Design",
     "codepoint": "U+F908"
   },
+  "droplet-spark": {
+    "category": "Design",
+    "codepoint": "U+10384"
+  },
   "droplet-star": {
     "category": "Design",
     "codepoint": "U+F909"
@@ -10087,6 +11599,10 @@
     "category": "Uncategorized",
     "codepoint": "U+10136"
   },
+  "dumbbell": {
+    "category": "Sport",
+    "codepoint": "U+1024D"
+  },
   "dumpling": {
     "category": "Food",
     "codepoint": "U+FEB5"
@@ -10095,9 +11611,17 @@
     "category": "Uncategorized",
     "codepoint": "U+10135"
   },
+  "duplicate": {
+    "category": "Text",
+    "codepoint": "U+102B2"
+  },
   "e-passport": {
     "category": "E-commerce",
     "codepoint": "U+F4DF"
+  },
+  "e-passport-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050D"
   },
   "ear": {
     "category": "Health",
@@ -10110,6 +11634,10 @@
   "ear-scan": {
     "category": "System",
     "codepoint": "U+FD57"
+  },
+  "earphone-bluetooth": {
+    "category": "Devices",
+    "codepoint": "U+1023A"
   },
   "ease-in": {
     "category": "Design",
@@ -10151,6 +11679,10 @@
     "category": "Design",
     "codepoint": "U+EA98"
   },
+  "edit-bulk": {
+    "category": "Design",
+    "codepoint": "U+1029D"
+  },
   "edit-circle": {
     "category": "Design",
     "codepoint": "U+EE85"
@@ -10158,6 +11690,10 @@
   "edit-circle-off": {
     "category": "Design",
     "codepoint": "U+F11D"
+  },
+  "edit-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DB"
   },
   "edit-off": {
     "category": "Design",
@@ -10207,6 +11743,14 @@
     "category": "Uncategorized",
     "codepoint": "U+F3E8"
   },
+  "email-stamp": {
+    "category": "Communication",
+    "codepoint": "U+10266"
+  },
+  "email-stamp-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050C"
+  },
   "emergency-bed": {
     "category": "Health",
     "codepoint": "U+EF5D"
@@ -10214,6 +11758,10 @@
   "empathize": {
     "category": "Health",
     "codepoint": "U+F29B"
+  },
+  "empathize-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050B"
   },
   "empathize-off": {
     "category": "Health",
@@ -10331,6 +11879,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F124"
   },
+  "exercise-ball": {
+    "category": "Sport",
+    "codepoint": "U+1024C"
+  },
   "explicit": {
     "category": "Uncategorized",
     "codepoint": "U+F256"
@@ -10378,6 +11930,10 @@
   "external-link": {
     "category": "System",
     "codepoint": "U+EA99"
+  },
+  "external-link-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101DA"
   },
   "external-link-off": {
     "category": "System",
@@ -10439,13 +11995,25 @@
     "category": "System",
     "codepoint": "U+F7EF"
   },
+  "eye-file": {
+    "category": "System",
+    "codepoint": "U+105C5"
+  },
   "eye-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F679"
   },
+  "eye-flame": {
+    "category": "System",
+    "codepoint": "U+102EE"
+  },
   "eye-heart": {
     "category": "System",
     "codepoint": "U+F7F0"
+  },
+  "eye-key": {
+    "category": "System",
+    "codepoint": "U+102ED"
   },
   "eye-minus": {
     "category": "System",
@@ -10547,6 +12115,10 @@
     "category": "Health",
     "codepoint": "U+ECB9"
   },
+  "faucet": {
+    "category": "Buildings",
+    "codepoint": "U+10587"
+  },
   "favicon": {
     "category": "Design",
     "codepoint": "U+FD65"
@@ -10611,6 +12183,10 @@
     "category": "Document",
     "codepoint": "U+EDE6"
   },
+  "file-alert-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1050A"
+  },
   "file-analytics": {
     "category": "Document",
     "codepoint": "U+EDE7"
@@ -10623,13 +12199,25 @@
     "category": "Document",
     "codepoint": "U+F033"
   },
+  "file-arrow-left-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10509"
+  },
   "file-arrow-right": {
     "category": "Document",
     "codepoint": "U+F034"
   },
+  "file-arrow-right-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10508"
+  },
   "file-barcode": {
     "category": "Document",
     "codepoint": "U+F035"
+  },
+  "file-barcode-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10507"
   },
   "file-bitcoin": {
     "category": "Document",
@@ -10646,6 +12234,10 @@
   "file-chart": {
     "category": "Document",
     "codepoint": "U+F036"
+  },
+  "file-chart-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10506"
   },
   "file-check": {
     "category": "Document",
@@ -10723,6 +12315,10 @@
     "category": "Document",
     "codepoint": "U+EFE0"
   },
+  "file-dollar-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1019B"
+  },
   "file-dots": {
     "category": "Document",
     "codepoint": "U+F038"
@@ -10743,13 +12339,25 @@
     "category": "Document",
     "codepoint": "U+EFE1"
   },
+  "file-euro-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1019A"
+  },
   "file-excel": {
     "category": "Uncategorized",
     "codepoint": "U+FEF3"
   },
+  "file-excel-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10505"
+  },
   "file-export": {
     "category": "Document",
     "codepoint": "U+EDE9"
+  },
+  "file-eye": {
+    "category": "Document",
+    "codepoint": "U+105C4"
   },
   "file-filled": {
     "category": "Uncategorized",
@@ -10811,6 +12419,10 @@
     "category": "Document",
     "codepoint": "U+ED2B"
   },
+  "file-lock": {
+    "category": "Document",
+    "codepoint": "U+102BB"
+  },
   "file-minus": {
     "category": "Document",
     "codepoint": "U+EA9E"
@@ -10822,6 +12434,10 @@
   "file-music": {
     "category": "Document",
     "codepoint": "U+EA9F"
+  },
+  "file-music-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10199"
   },
   "file-neutral": {
     "category": "Uncategorized",
@@ -10843,6 +12459,10 @@
     "category": "Document",
     "codepoint": "U+F039"
   },
+  "file-pencil-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10198"
+  },
   "file-percent": {
     "category": "Document",
     "codepoint": "U+F540"
@@ -10862,6 +12482,10 @@
   "file-plus": {
     "category": "Document",
     "codepoint": "U+EAA0"
+  },
+  "file-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10504"
   },
   "file-power": {
     "category": "Document",
@@ -10895,6 +12519,10 @@
     "category": "Document",
     "codepoint": "U+F03C"
   },
+  "file-scissors-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10197"
+  },
   "file-search": {
     "category": "Document",
     "codepoint": "U+ED5D"
@@ -10903,6 +12531,10 @@
     "category": "Document",
     "codepoint": "U+F029"
   },
+  "file-settings-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10196"
+  },
   "file-shredder": {
     "category": "Document",
     "codepoint": "U+EAA1"
@@ -10910,6 +12542,10 @@
   "file-signal": {
     "category": "Document",
     "codepoint": "U+F03D"
+  },
+  "file-signal-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10195"
   },
   "file-smile": {
     "category": "Uncategorized",
@@ -10926,6 +12562,10 @@
   "file-spreadsheet": {
     "category": "Document",
     "codepoint": "U+F03E"
+  },
+  "file-spreadsheet-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10503"
   },
   "file-stack": {
     "category": "Document",
@@ -10951,9 +12591,73 @@
     "category": "Document",
     "codepoint": "U+FA27"
   },
+  "file-text-bolt": {
+    "category": "Document",
+    "codepoint": "U+10383"
+  },
+  "file-text-cancel": {
+    "category": "Document",
+    "codepoint": "U+10382"
+  },
+  "file-text-check": {
+    "category": "Document",
+    "codepoint": "U+10381"
+  },
+  "file-text-code": {
+    "category": "Document",
+    "codepoint": "U+10380"
+  },
+  "file-text-cog": {
+    "category": "Document",
+    "codepoint": "U+1037F"
+  },
+  "file-text-dollar": {
+    "category": "Document",
+    "codepoint": "U+1037E"
+  },
+  "file-text-down": {
+    "category": "Document",
+    "codepoint": "U+1037D"
+  },
+  "file-text-exclamation": {
+    "category": "Document",
+    "codepoint": "U+1037C"
+  },
   "file-text-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10114"
+  },
+  "file-text-heart": {
+    "category": "Document",
+    "codepoint": "U+1037B"
+  },
+  "file-text-minus": {
+    "category": "Document",
+    "codepoint": "U+1037A"
+  },
+  "file-text-pause": {
+    "category": "Document",
+    "codepoint": "U+10379"
+  },
+  "file-text-pin": {
+    "category": "Document",
+    "codepoint": "U+10378"
+  },
+  "file-text-plus": {
+    "category": "Document",
+    "codepoint": "U+10377"
+  },
+  "file-text-question": {
+    "category": "Document",
+    "codepoint": "U+10376"
+  },
+  "file-text-search": {
+    "category": "Document",
+    "codepoint": "U+10375"
+  },
+  "file-text-share": {
+    "category": "Document",
+    "codepoint": "U+10374"
   },
   "file-text-shield": {
     "category": "Document",
@@ -10963,9 +12667,25 @@
     "category": "Document",
     "codepoint": "U+FFB8"
   },
+  "file-text-star": {
+    "category": "Document",
+    "codepoint": "U+10373"
+  },
+  "file-text-up": {
+    "category": "Document",
+    "codepoint": "U+10372"
+  },
+  "file-text-x": {
+    "category": "Document",
+    "codepoint": "U+10371"
+  },
   "file-time": {
     "category": "Document",
     "codepoint": "U+F040"
+  },
+  "file-time-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10194"
   },
   "file-type-bmp": {
     "category": "Document",
@@ -11071,17 +12791,33 @@
     "category": "Document",
     "codepoint": "U+F042"
   },
+  "file-unknown-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10193"
+  },
   "file-upload": {
     "category": "Document",
     "codepoint": "U+EC91"
+  },
+  "file-upload-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10192"
   },
   "file-vector": {
     "category": "Document",
     "codepoint": "U+F043"
   },
+  "file-vector-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10191"
+  },
   "file-word": {
     "category": "Uncategorized",
     "codepoint": "U+FEF2"
+  },
+  "file-word-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10502"
   },
   "file-x": {
     "category": "Document",
@@ -11098,6 +12834,10 @@
   "files": {
     "category": "Document",
     "codepoint": "U+EDEF"
+  },
+  "files-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10190"
   },
   "files-off": {
     "category": "Document",
@@ -11150,6 +12890,14 @@
   "filter-2-exclamation": {
     "category": "System",
     "codepoint": "U+10156"
+  },
+  "filter-2-flame": {
+    "category": "System",
+    "codepoint": "U+102EC"
+  },
+  "filter-2-key": {
+    "category": "System",
+    "codepoint": "U+102EB"
   },
   "filter-2-minus": {
     "category": "System",
@@ -11235,9 +12983,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FC27"
   },
+  "filter-flame": {
+    "category": "System",
+    "codepoint": "U+102EA"
+  },
   "filter-heart": {
     "category": "System",
     "codepoint": "U+FB83"
+  },
+  "filter-key": {
+    "category": "System",
+    "codepoint": "U+102E9"
   },
   "filter-minus": {
     "category": "System",
@@ -11322,6 +13078,14 @@
   "firetruck": {
     "category": "Vehicles",
     "codepoint": "U+EBE8"
+  },
+  "firewall-check": {
+    "category": "Development",
+    "codepoint": "U+101F1"
+  },
+  "firewall-flame": {
+    "category": "Development",
+    "codepoint": "U+101F0"
   },
   "first-aid-kit": {
     "category": "Health",
@@ -11427,9 +13191,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F67A"
   },
+  "flag-flame": {
+    "category": "Map",
+    "codepoint": "U+102E8"
+  },
   "flag-heart": {
     "category": "Map",
     "codepoint": "U+FB93"
+  },
+  "flag-key": {
+    "category": "Map",
+    "codepoint": "U+102E7"
   },
   "flag-minus": {
     "category": "Map",
@@ -11527,6 +13299,10 @@
     "category": "E-commerce",
     "codepoint": "U+F564"
   },
+  "flip-flops-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10501"
+  },
   "flip-horizontal": {
     "category": "Design",
     "codepoint": "U+EAA7"
@@ -11550,6 +13326,10 @@
   "float-right": {
     "category": "Text",
     "codepoint": "U+EBB3"
+  },
+  "flood": {
+    "category": "Weather",
+    "codepoint": "U+1024B"
   },
   "flower": {
     "category": "Nature",
@@ -11595,6 +13375,14 @@
     "category": "Document",
     "codepoint": "U+EAAD"
   },
+  "folder-ai": {
+    "category": "Document",
+    "codepoint": "U+102B1"
+  },
+  "folder-arrow-right": {
+    "category": "Document",
+    "codepoint": "U+10414"
+  },
   "folder-bolt": {
     "category": "Document",
     "codepoint": "U+F90C"
@@ -11631,9 +13419,21 @@
     "category": "Uncategorized",
     "codepoint": "U+F749"
   },
+  "folder-flame": {
+    "category": "Document",
+    "codepoint": "U+10370"
+  },
   "folder-heart": {
     "category": "Document",
     "codepoint": "U+F914"
+  },
+  "folder-key": {
+    "category": "Document",
+    "codepoint": "U+1036F"
+  },
+  "folder-lock": {
+    "category": "Document",
+    "codepoint": "U+102BA"
   },
   "folder-minus": {
     "category": "Document",
@@ -11646,6 +13446,10 @@
   "folder-open": {
     "category": "Uncategorized",
     "codepoint": "U+FAF7"
+  },
+  "folder-open-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C3"
   },
   "folder-pause": {
     "category": "Document",
@@ -11667,6 +13471,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD43"
   },
+  "folder-root-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10500"
+  },
   "folder-search": {
     "category": "Document",
     "codepoint": "U+F918"
@@ -11675,9 +13483,21 @@
     "category": "Document",
     "codepoint": "U+F919"
   },
+  "folder-spark": {
+    "category": "Document",
+    "codepoint": "U+1036E"
+  },
+  "folder-sparkle": {
+    "category": "Document",
+    "codepoint": "U+102B0"
+  },
   "folder-star": {
     "category": "Document",
     "codepoint": "U+F91A"
+  },
+  "folder-stats": {
+    "category": "Document",
+    "codepoint": "U+1029C"
   },
   "folder-symlink": {
     "category": "Uncategorized",
@@ -11686,6 +13506,10 @@
   "folder-up": {
     "category": "Document",
     "codepoint": "U+F91C"
+  },
+  "folder-user": {
+    "category": "Document",
+    "codepoint": "U+1029B"
   },
   "folder-x": {
     "category": "Document",
@@ -11702,6 +13526,14 @@
   "folders-off": {
     "category": "Document",
     "codepoint": "U+F133"
+  },
+  "footsteps": {
+    "category": "Health",
+    "codepoint": "U+10265"
+  },
+  "footsteps-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FF"
   },
   "forbid": {
     "category": "Uncategorized",
@@ -11751,9 +13583,17 @@
     "category": "Uncategorized",
     "codepoint": "U+EFB6"
   },
+  "free-rights-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FE"
+  },
   "freeze-column": {
     "category": "Design",
     "codepoint": "U+FA63"
+  },
+  "freeze-column-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FD"
   },
   "freeze-row": {
     "category": "Design",
@@ -11763,9 +13603,21 @@
     "category": "Design",
     "codepoint": "U+FA64"
   },
+  "freeze-row-column-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FC"
+  },
+  "freeze-row-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FB"
+  },
   "fridge": {
     "category": "Devices",
     "codepoint": "U+F1FA"
+  },
+  "fridge-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104FA"
   },
   "fridge-off": {
     "category": "Devices",
@@ -11782,6 +13634,10 @@
   "frustum": {
     "category": "Shapes",
     "codepoint": "U+FA9F"
+  },
+  "frustum-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F9"
   },
   "frustum-off": {
     "category": "Shapes",
@@ -11831,6 +13687,10 @@
     "category": "Vehicles",
     "codepoint": "U+F137"
   },
+  "gas-station-pin": {
+    "category": "Vehicles",
+    "codepoint": "U+10402"
+  },
   "gauge": {
     "category": "System",
     "codepoint": "U+EAB1"
@@ -11843,6 +13703,10 @@
     "category": "System",
     "codepoint": "U+F138"
   },
+  "gaussian-distribution": {
+    "category": "Math",
+    "codepoint": "U+10575"
+  },
   "gavel": {
     "category": "Uncategorized",
     "codepoint": "U+EF90"
@@ -11850,6 +13714,10 @@
   "gender-agender": {
     "category": "Gender",
     "codepoint": "U+F0E1"
+  },
+  "gender-agender-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F8"
   },
   "gender-androgyne": {
     "category": "Gender",
@@ -11915,7 +13783,7 @@
     "category": "Gender",
     "codepoint": "U+F0F1"
   },
-  "gender-trasvesti": {
+  "gender-travesti": {
     "category": "Gender",
     "codepoint": "U+F0F2"
   },
@@ -11975,13 +13843,25 @@
     "category": "E-commerce",
     "codepoint": "U+F3F3"
   },
+  "gift-open": {
+    "category": "E-commerce",
+    "codepoint": "U+1055E"
+  },
   "git-branch": {
     "category": "Version control",
     "codepoint": "U+EAB2"
   },
+  "git-branch-check": {
+    "category": "Version control",
+    "codepoint": "U+102AF"
+  },
   "git-branch-deleted": {
     "category": "Version control",
     "codepoint": "U+F57D"
+  },
+  "git-branch-x": {
+    "category": "Version control",
+    "codepoint": "U+102AE"
   },
   "git-cherry-pick": {
     "category": "Version control",
@@ -12003,6 +13883,14 @@
     "category": "Version control",
     "codepoint": "U+EAB5"
   },
+  "git-merge-ai": {
+    "category": "Version control",
+    "codepoint": "U+102D2"
+  },
+  "git-merge-queue": {
+    "category": "Version control",
+    "codepoint": "U+102AD"
+  },
   "git-pull-request": {
     "category": "Version control",
     "codepoint": "U+EAB6"
@@ -12011,9 +13899,33 @@
     "category": "Version control",
     "codepoint": "U+EF7F"
   },
+  "git-pull-request-closed-ai": {
+    "category": "Version control",
+    "codepoint": "U+102D1"
+  },
+  "git-pull-request-conflict": {
+    "category": "Version control",
+    "codepoint": "U+10264"
+  },
   "git-pull-request-draft": {
     "category": "Version control",
     "codepoint": "U+EFB7"
+  },
+  "git-pull-request-draft-ai": {
+    "category": "Version control",
+    "codepoint": "U+102D0"
+  },
+  "git-pull-request-locked": {
+    "category": "Version control",
+    "codepoint": "U+102AC"
+  },
+  "git-pull-request-locked-ai": {
+    "category": "Version control",
+    "codepoint": "U+102CF"
+  },
+  "git-pull-request-unlisted": {
+    "category": "Version control",
+    "codepoint": "U+102AB"
   },
   "gizmo": {
     "category": "Uncategorized",
@@ -12087,6 +13999,14 @@
     "category": "Uncategorized",
     "codepoint": "U+FE48"
   },
+  "gpu": {
+    "category": "Devices",
+    "codepoint": "U+10299"
+  },
+  "gpu-2": {
+    "category": "Devices",
+    "codepoint": "U+1029A"
+  },
   "gradienter": {
     "category": "Uncategorized",
     "codepoint": "U+F3AB"
@@ -12094,6 +14014,10 @@
   "grain": {
     "category": "Uncategorized",
     "codepoint": "U+EE92"
+  },
+  "grape": {
+    "category": "Food",
+    "codepoint": "U+10239"
   },
   "graph": {
     "category": "Uncategorized",
@@ -12210,6 +14134,10 @@
   "hammer": {
     "category": "Uncategorized",
     "codepoint": "U+EF91"
+  },
+  "hammer-drill": {
+    "category": "Devices",
+    "codepoint": "U+10238"
   },
   "hammer-off": {
     "category": "Uncategorized",
@@ -12343,6 +14271,10 @@
     "category": "Media",
     "codepoint": "U+EB90"
   },
+  "headset-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D9"
+  },
   "headset-off": {
     "category": "Media",
     "codepoint": "U+F3F6"
@@ -12407,9 +14339,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F67C"
   },
+  "heart-flame": {
+    "category": "Shapes",
+    "codepoint": "U+102E6"
+  },
   "heart-handshake": {
     "category": "Uncategorized",
     "codepoint": "U+F0F3"
+  },
+  "heart-key": {
+    "category": "Shapes",
+    "codepoint": "U+102E5"
   },
   "heart-minus": {
     "category": "Shapes",
@@ -12511,6 +14451,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FA3D"
   },
+  "help-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D8"
+  },
   "help-hexagon": {
     "category": "System",
     "codepoint": "U+F7A8"
@@ -12578,6 +14522,14 @@
   "hexagon-3d": {
     "category": "Uncategorized",
     "codepoint": "U+F4C7"
+  },
+  "hexagon-asterisk": {
+    "category": "Shapes",
+    "codepoint": "U+101AB"
+  },
+  "hexagon-asterisk-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F7"
   },
   "hexagon-filled": {
     "category": "Uncategorized",
@@ -12915,6 +14867,10 @@
     "category": "Shapes",
     "codepoint": "U+FAA8"
   },
+  "hexagonal-pyramid-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F6"
+  },
   "hexagonal-pyramid-off": {
     "category": "Shapes",
     "codepoint": "U+FAA6"
@@ -12951,6 +14907,10 @@
     "category": "Text",
     "codepoint": "U+EF3F"
   },
+  "highlight-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F5"
+  },
   "highlight-off": {
     "category": "Text",
     "codepoint": "U+F144"
@@ -12974,6 +14934,10 @@
   "home-2": {
     "category": "Buildings",
     "codepoint": "U+EAC0"
+  },
+  "home-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D7"
   },
   "home-bitcoin": {
     "category": "Uncategorized",
@@ -13021,7 +14985,11 @@
   },
   "home-filled": {
     "category": "Uncategorized",
-    "codepoint": "U+FE2B"
+    "codepoint": "U+102B3"
+  },
+  "home-flame": {
+    "category": "Buildings",
+    "codepoint": "U+102E4"
   },
   "home-hand": {
     "category": "Buildings",
@@ -13035,9 +15003,17 @@
     "category": "Buildings",
     "codepoint": "U+F505"
   },
+  "home-key": {
+    "category": "Buildings",
+    "codepoint": "U+102E3"
+  },
   "home-link": {
     "category": "Buildings",
     "codepoint": "U+F354"
+  },
+  "home-lock": {
+    "category": "Buildings",
+    "codepoint": "U+10204"
   },
   "home-minus": {
     "category": "Buildings",
@@ -13050,6 +15026,10 @@
   "home-off": {
     "category": "Buildings",
     "codepoint": "U+F145"
+  },
+  "home-pin": {
+    "category": "Buildings",
+    "codepoint": "U+10401"
   },
   "home-plus": {
     "category": "Buildings",
@@ -13111,6 +15091,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FCB7"
   },
+  "horseshoe-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F4"
+  },
   "hospital": {
     "category": "Uncategorized",
     "codepoint": "U+FD59"
@@ -13123,9 +15107,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FED2"
   },
+  "hospital-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F3"
+  },
   "hotel-service": {
     "category": "Uncategorized",
     "codepoint": "U+EF80"
+  },
+  "hotel-service-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F2"
   },
   "hourglass": {
     "category": "System",
@@ -13135,6 +15127,10 @@
     "category": "System",
     "codepoint": "U+F146"
   },
+  "hourglass-empty-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F1"
+  },
   "hourglass-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F756"
@@ -13143,9 +15139,17 @@
     "category": "System",
     "codepoint": "U+F092"
   },
+  "hourglass-high-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104F0"
+  },
   "hourglass-low": {
     "category": "System",
     "codepoint": "U+F093"
+  },
+  "hourglass-low-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104EF"
   },
   "hourglass-off": {
     "category": "System",
@@ -13243,9 +15247,9 @@
     "category": "Computers",
     "codepoint": "U+100DE"
   },
-  "hyprland": {
-    "category": "Design",
-    "codepoint": "U+EC6A"
+  "hula-hoop": {
+    "category": "Sport",
+    "codepoint": "U+1024A"
   },
   "ice-cream": {
     "category": "Food",
@@ -13263,6 +15267,10 @@
     "category": "Sport",
     "codepoint": "U+EFCB"
   },
+  "iceberg": {
+    "category": "Nature",
+    "codepoint": "U+1022A"
+  },
   "icons": {
     "category": "Shapes",
     "codepoint": "U+F1D4"
@@ -13274,6 +15282,10 @@
   "icons-off": {
     "category": "Shapes",
     "codepoint": "U+F3FC"
+  },
+  "icosahedron": {
+    "category": "Design",
+    "codepoint": "U+FEC6"
   },
   "id": {
     "category": "System",
@@ -13287,17 +15299,25 @@
     "category": "System",
     "codepoint": "U+F076"
   },
+  "id-badge-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104EE"
+  },
   "id-badge-off": {
     "category": "System",
     "codepoint": "U+F3FD"
+  },
+  "id-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D6"
   },
   "id-off": {
     "category": "System",
     "codepoint": "U+F149"
   },
-  "ikosaedr": {
-    "category": "Uncategorized",
-    "codepoint": "U+FEC6"
+  "image-generation": {
+    "category": "Development",
+    "codepoint": "U+101EF"
   },
   "image-in-picture": {
     "category": "Uncategorized",
@@ -13306,6 +15326,10 @@
   "inbox": {
     "category": "Uncategorized",
     "codepoint": "U+EAC4"
+  },
+  "inbox-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104ED"
   },
   "inbox-off": {
     "category": "Uncategorized",
@@ -13322,6 +15346,10 @@
   "infinity": {
     "category": "Math",
     "codepoint": "U+EB69"
+  },
+  "infinity-2": {
+    "category": "Math",
+    "codepoint": "U+10237"
   },
   "infinity-off": {
     "category": "Math",
@@ -13519,6 +15547,10 @@
     "category": "Shapes",
     "codepoint": "U+FAAB"
   },
+  "irregular-polyhedron-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104EC"
+  },
   "irregular-polyhedron-off": {
     "category": "Shapes",
     "codepoint": "U+FAA9"
@@ -13531,6 +15563,10 @@
     "category": "Text",
     "codepoint": "U+EB93"
   },
+  "italic-off": {
+    "category": "Text",
+    "codepoint": "U+10271"
+  },
   "jacket": {
     "category": "E-commerce",
     "codepoint": "U+F661"
@@ -13542,6 +15578,10 @@
   "jetpack-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FE29"
+  },
+  "jetski": {
+    "category": "Vehicles",
+    "codepoint": "U+10229"
   },
   "jewish-star": {
     "category": "Shapes",
@@ -13578,6 +15618,10 @@
   "jump-rope": {
     "category": "Sport",
     "codepoint": "U+ED8F"
+  },
+  "jupiter": {
+    "category": "Zodiac",
+    "codepoint": "U+10586"
   },
   "karate": {
     "category": "Sport",
@@ -13779,9 +15823,17 @@
     "category": "Uncategorized",
     "codepoint": "U+100C0"
   },
+  "lawn-mower": {
+    "category": "Devices",
+    "codepoint": "U+10236"
+  },
   "layers-difference": {
     "category": "Design",
     "codepoint": "U+EAC8"
+  },
+  "layers-difference-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104EB"
   },
   "layers-intersect": {
     "category": "Design",
@@ -13814,6 +15866,10 @@
   "layers-union": {
     "category": "Design",
     "codepoint": "U+EACB"
+  },
+  "layers-union-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104EA"
   },
   "layout": {
     "category": "Design",
@@ -13919,6 +15975,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD45"
   },
+  "layout-bottombar-inactive-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E9"
+  },
   "layout-cards": {
     "category": "Design",
     "codepoint": "U+EC13"
@@ -13931,9 +15991,17 @@
     "category": "Design",
     "codepoint": "U+F389"
   },
+  "layout-collage-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E8"
+  },
   "layout-columns": {
     "category": "Design",
     "codepoint": "U+EAD4"
+  },
+  "layout-columns-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E7"
   },
   "layout-dashboard": {
     "category": "Design",
@@ -14023,6 +16091,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD46"
   },
+  "layout-navbar-inactive-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E6"
+  },
   "layout-off": {
     "category": "Design",
     "codepoint": "U+F151"
@@ -14030,6 +16102,10 @@
   "layout-rows": {
     "category": "Design",
     "codepoint": "U+EAD8"
+  },
+  "layout-rows-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E5"
   },
   "layout-sidebar": {
     "category": "Design",
@@ -14042,6 +16118,10 @@
   "layout-sidebar-inactive": {
     "category": "Uncategorized",
     "codepoint": "U+FD47"
+  },
+  "layout-sidebar-inactive-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E4"
   },
   "layout-sidebar-left-collapse": {
     "category": "Design",
@@ -14087,6 +16167,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD48"
   },
+  "layout-sidebar-right-inactive-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E3"
+  },
   "leaf": {
     "category": "Nature",
     "codepoint": "U+ED4F"
@@ -14094,6 +16178,14 @@
   "leaf-2": {
     "category": "Nature",
     "codepoint": "U+FF44"
+  },
+  "leaf-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C2"
+  },
+  "leaf-maple": {
+    "category": "Nature",
+    "codepoint": "U+10249"
   },
   "leaf-off": {
     "category": "Nature",
@@ -14122,6 +16214,22 @@
   "lemon-2-filled": {
     "category": "Uncategorized",
     "codepoint": "U+100BF"
+  },
+  "lens-concave": {
+    "category": "Photography",
+    "codepoint": "U+102B9"
+  },
+  "lens-concave-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E2"
+  },
+  "lens-convex": {
+    "category": "Photography",
+    "codepoint": "U+102B8"
+  },
+  "lens-convex-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E1"
   },
   "letter-a": {
     "category": "Letters",
@@ -14367,6 +16475,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD4A"
   },
+  "library-photo-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104E0"
+  },
   "library-plus": {
     "category": "Uncategorized",
     "codepoint": "U+FD4B"
@@ -14423,6 +16535,46 @@
     "category": "Text",
     "codepoint": "U+EADE"
   },
+  "link-bolt": {
+    "category": "Text",
+    "codepoint": "U+1036D"
+  },
+  "link-cancel": {
+    "category": "Text",
+    "codepoint": "U+1036C"
+  },
+  "link-check": {
+    "category": "Text",
+    "codepoint": "U+1036B"
+  },
+  "link-code": {
+    "category": "Text",
+    "codepoint": "U+1036A"
+  },
+  "link-cog": {
+    "category": "Text",
+    "codepoint": "U+10369"
+  },
+  "link-dollar": {
+    "category": "Text",
+    "codepoint": "U+10368"
+  },
+  "link-down": {
+    "category": "Text",
+    "codepoint": "U+10367"
+  },
+  "link-exclamation": {
+    "category": "Text",
+    "codepoint": "U+10366"
+  },
+  "link-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D5"
+  },
+  "link-heart": {
+    "category": "Text",
+    "codepoint": "U+10365"
+  },
   "link-minus": {
     "category": "Text",
     "codepoint": "U+FD16"
@@ -14431,21 +16583,69 @@
     "category": "Text",
     "codepoint": "U+F402"
   },
+  "link-pause": {
+    "category": "Text",
+    "codepoint": "U+10364"
+  },
+  "link-pin": {
+    "category": "Text",
+    "codepoint": "U+10363"
+  },
   "link-plus": {
     "category": "Text",
     "codepoint": "U+FD17"
+  },
+  "link-question": {
+    "category": "Text",
+    "codepoint": "U+10362"
+  },
+  "link-search": {
+    "category": "Text",
+    "codepoint": "U+10361"
+  },
+  "link-share": {
+    "category": "Text",
+    "codepoint": "U+10360"
+  },
+  "link-star": {
+    "category": "Text",
+    "codepoint": "U+1035F"
+  },
+  "link-up": {
+    "category": "Text",
+    "codepoint": "U+1035E"
+  },
+  "link-x": {
+    "category": "Text",
+    "codepoint": "U+1035D"
   },
   "list": {
     "category": "Text",
     "codepoint": "U+EB6B"
   },
+  "list-ai": {
+    "category": "Text",
+    "codepoint": "U+105C3"
+  },
   "list-check": {
     "category": "Text",
     "codepoint": "U+EB6A"
   },
+  "list-check-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D4"
+  },
   "list-details": {
     "category": "Text",
     "codepoint": "U+EF40"
+  },
+  "list-details-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D3"
+  },
+  "list-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D2"
   },
   "list-letters": {
     "category": "Uncategorized",
@@ -14499,6 +16699,10 @@
     "category": "System",
     "codepoint": "U+F513"
   },
+  "loader-4": {
+    "category": "System",
+    "codepoint": "U+10235"
+  },
   "loader-quarter": {
     "category": "System",
     "codepoint": "U+ECA2"
@@ -14551,9 +16755,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F67F"
   },
+  "location-flame": {
+    "category": "Map",
+    "codepoint": "U+1035C"
+  },
   "location-heart": {
     "category": "Map",
     "codepoint": "U+FBB8"
+  },
+  "location-key": {
+    "category": "Map",
+    "codepoint": "U+1035B"
   },
   "location-minus": {
     "category": "Map",
@@ -14586,6 +16798,10 @@
   "location-share": {
     "category": "Map",
     "codepoint": "U+FBBF"
+  },
+  "location-spark": {
+    "category": "Map",
+    "codepoint": "U+1035A"
   },
   "location-star": {
     "category": "Map",
@@ -14651,9 +16867,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FE15"
   },
+  "lock-flame": {
+    "category": "System",
+    "codepoint": "U+10359"
+  },
   "lock-heart": {
     "category": "System",
     "codepoint": "U+F92C"
+  },
+  "lock-key": {
+    "category": "System",
+    "codepoint": "U+10358"
   },
   "lock-minus": {
     "category": "System",
@@ -14703,9 +16927,17 @@
     "category": "System",
     "codepoint": "U+F933"
   },
+  "lock-spark": {
+    "category": "System",
+    "codepoint": "U+10357"
+  },
   "lock-square": {
     "category": "System",
     "codepoint": "U+EF51"
+  },
+  "lock-square-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DF"
   },
   "lock-square-rounded": {
     "category": "System",
@@ -14787,6 +17019,10 @@
     "category": "Food",
     "codepoint": "U+F157"
   },
+  "loop": {
+    "category": "Arrows",
+    "codepoint": "U+102CE"
+  },
   "luggage": {
     "category": "Uncategorized",
     "codepoint": "U+EFAD"
@@ -14794,6 +17030,10 @@
   "luggage-off": {
     "category": "Uncategorized",
     "codepoint": "U+F158"
+  },
+  "lunar-node": {
+    "category": "Zodiac",
+    "codepoint": "U+10585"
   },
   "lungs": {
     "category": "Health",
@@ -14887,6 +17127,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FA47"
   },
+  "mail-flame": {
+    "category": "Communication",
+    "codepoint": "U+102E2"
+  },
   "mail-forward": {
     "category": "Communication",
     "codepoint": "U+EEAC"
@@ -14894,6 +17138,10 @@
   "mail-heart": {
     "category": "Communication",
     "codepoint": "U+F93F"
+  },
+  "mail-key": {
+    "category": "Communication",
+    "codepoint": "U+102E1"
   },
   "mail-minus": {
     "category": "Communication",
@@ -15019,13 +17267,33 @@
     "category": "Map",
     "codepoint": "U+FC5D"
   },
+  "map-east-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DE"
+  },
   "map-exclamation": {
     "category": "Map",
     "codepoint": "U+FBCB"
   },
+  "map-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D9"
+  },
+  "map-flame": {
+    "category": "Map",
+    "codepoint": "U+10356"
+  },
   "map-heart": {
     "category": "Map",
     "codepoint": "U+FBCC"
+  },
+  "map-key": {
+    "category": "Map",
+    "codepoint": "U+10355"
+  },
+  "map-lock": {
+    "category": "Map",
+    "codepoint": "U+10203"
   },
   "map-minus": {
     "category": "Map",
@@ -15034,6 +17302,10 @@
   "map-north": {
     "category": "Map",
     "codepoint": "U+FC5E"
+  },
+  "map-north-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DD"
   },
   "map-off": {
     "category": "Map",
@@ -15087,9 +17359,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F680"
   },
+  "map-pin-flame": {
+    "category": "Map",
+    "codepoint": "U+10354"
+  },
   "map-pin-heart": {
     "category": "Map",
     "codepoint": "U+F952"
+  },
+  "map-pin-key": {
+    "category": "Map",
+    "codepoint": "U+10353"
   },
   "map-pin-minus": {
     "category": "Map",
@@ -15123,6 +17403,10 @@
     "category": "Map",
     "codepoint": "U+F795"
   },
+  "map-pin-spark": {
+    "category": "Map",
+    "codepoint": "U+10352"
+  },
   "map-pin-star": {
     "category": "Map",
     "codepoint": "U+F959"
@@ -15135,9 +17419,21 @@
     "category": "Map",
     "codepoint": "U+F95B"
   },
+  "map-pinned": {
+    "category": "Map",
+    "codepoint": "U+10298"
+  },
   "map-pins": {
     "category": "Map",
     "codepoint": "U+ED5E"
+  },
+  "map-pins-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DC"
+  },
+  "map-pins-off": {
+    "category": "Map",
+    "codepoint": "U+102CD"
   },
   "map-plus": {
     "category": "Map",
@@ -15151,6 +17447,10 @@
     "category": "Map",
     "codepoint": "U+FC79"
   },
+  "map-route-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DB"
+  },
   "map-search": {
     "category": "Map",
     "codepoint": "U+EF82"
@@ -15159,9 +17459,17 @@
     "category": "Map",
     "codepoint": "U+FBD1"
   },
+  "map-shield": {
+    "category": "Map",
+    "codepoint": "U+10202"
+  },
   "map-south": {
     "category": "Map",
     "codepoint": "U+FC5F"
+  },
+  "map-spark": {
+    "category": "Map",
+    "codepoint": "U+10351"
   },
   "map-star": {
     "category": "Map",
@@ -15175,6 +17483,10 @@
     "category": "Map",
     "codepoint": "U+FC60"
   },
+  "map-west-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104DA"
+  },
   "map-x": {
     "category": "Map",
     "codepoint": "U+FBD4"
@@ -15182,6 +17494,10 @@
   "markdown": {
     "category": "Text",
     "codepoint": "U+EC41"
+  },
+  "markdown-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D8"
   },
   "markdown-off": {
     "category": "Text",
@@ -15206,6 +17522,10 @@
   "mask": {
     "category": "Design",
     "codepoint": "U+EEB0"
+  },
+  "mask-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D7"
   },
   "mask-off": {
     "category": "Design",
@@ -15391,6 +17711,10 @@
     "category": "Media",
     "codepoint": "U+F15F"
   },
+  "mcp": {
+    "category": "Development",
+    "codepoint": "U+102CC"
+  },
   "meat": {
     "category": "Food",
     "codepoint": "U+EF12"
@@ -15414,6 +17738,10 @@
   "medical-cross-circle": {
     "category": "Map",
     "codepoint": "U+FAE8"
+  },
+  "medical-cross-circle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D6"
   },
   "medical-cross-filled": {
     "category": "Uncategorized",
@@ -15443,6 +17771,10 @@
     "category": "Uncategorized",
     "codepoint": "U+1000E"
   },
+  "memory": {
+    "category": "Devices",
+    "codepoint": "U+102B7"
+  },
   "menorah": {
     "category": "Symbols",
     "codepoint": "U+F58C"
@@ -15454,6 +17786,10 @@
   "menu-2": {
     "category": "System",
     "codepoint": "U+EC42"
+  },
+  "menu-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D1"
   },
   "menu-3": {
     "category": "System",
@@ -15471,6 +17807,18 @@
     "category": "System",
     "codepoint": "U+F5F5"
   },
+  "mercury": {
+    "category": "Zodiac",
+    "codepoint": "U+10584"
+  },
+  "mesh": {
+    "category": "Design",
+    "codepoint": "U+10201"
+  },
+  "mesh-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D5"
+  },
   "message": {
     "category": "Communication",
     "codepoint": "U+EAEF"
@@ -15478,6 +17826,10 @@
   "message-2": {
     "category": "Communication",
     "codepoint": "U+EAEC"
+  },
+  "message-2-ai": {
+    "category": "Communication",
+    "codepoint": "U+102AA"
   },
   "message-2-bolt": {
     "category": "Communication",
@@ -15515,9 +17867,17 @@
     "category": "Uncategorized",
     "codepoint": "U+1009F"
   },
+  "message-2-flame": {
+    "category": "Communication",
+    "codepoint": "U+10350"
+  },
   "message-2-heart": {
     "category": "Communication",
     "codepoint": "U+F963"
+  },
+  "message-2-key": {
+    "category": "Communication",
+    "codepoint": "U+1034F"
   },
   "message-2-minus": {
     "category": "Communication",
@@ -15551,6 +17911,14 @@
     "category": "Communication",
     "codepoint": "U+F077"
   },
+  "message-2-spark": {
+    "category": "Communication",
+    "codepoint": "U+1034E"
+  },
+  "message-2-sparkle": {
+    "category": "Communication",
+    "codepoint": "U+102A9"
+  },
   "message-2-star": {
     "category": "Communication",
     "codepoint": "U+F96A"
@@ -15562,6 +17930,10 @@
   "message-2-x": {
     "category": "Communication",
     "codepoint": "U+F96C"
+  },
+  "message-ai": {
+    "category": "Communication",
+    "codepoint": "U+102A8"
   },
   "message-bolt": {
     "category": "Communication",
@@ -15623,9 +17995,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FECF"
   },
+  "message-circle-flame": {
+    "category": "Communication",
+    "codepoint": "U+1034D"
+  },
   "message-circle-heart": {
     "category": "Communication",
     "codepoint": "U+F978"
+  },
+  "message-circle-key": {
+    "category": "Communication",
+    "codepoint": "U+1034C"
   },
   "message-circle-minus": {
     "category": "Communication",
@@ -15659,6 +18039,10 @@
     "category": "Communication",
     "codepoint": "U+F97F"
   },
+  "message-circle-spark": {
+    "category": "Communication",
+    "codepoint": "U+1034B"
+  },
   "message-circle-star": {
     "category": "Communication",
     "codepoint": "U+F980"
@@ -15691,6 +18075,10 @@
     "category": "Communication",
     "codepoint": "U+EAEE"
   },
+  "message-dots-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D4"
+  },
   "message-down": {
     "category": "Communication",
     "codepoint": "U+F985"
@@ -15703,17 +18091,33 @@
     "category": "Uncategorized",
     "codepoint": "U+FECD"
   },
+  "message-flame": {
+    "category": "Communication",
+    "codepoint": "U+1034A"
+  },
   "message-forward": {
     "category": "Communication",
     "codepoint": "U+F28F"
+  },
+  "message-forward-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D3"
   },
   "message-heart": {
     "category": "Communication",
     "codepoint": "U+F987"
   },
+  "message-key": {
+    "category": "Communication",
+    "codepoint": "U+10349"
+  },
   "message-language": {
     "category": "Communication",
     "codepoint": "U+EFAE"
+  },
+  "message-language-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D2"
   },
   "message-minus": {
     "category": "Communication",
@@ -15743,6 +18147,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD4D"
   },
+  "message-reply-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D1"
+  },
   "message-report": {
     "category": "Communication",
     "codepoint": "U+EC9B"
@@ -15758,6 +18166,14 @@
   "message-share": {
     "category": "Communication",
     "codepoint": "U+F078"
+  },
+  "message-spark": {
+    "category": "Communication",
+    "codepoint": "U+10348"
+  },
+  "message-sparkle": {
+    "category": "Communication",
+    "codepoint": "U+102A7"
   },
   "message-star": {
     "category": "Communication",
@@ -15778,6 +18194,10 @@
   "messages": {
     "category": "Communication",
     "codepoint": "U+EB6C"
+  },
+  "messages-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101D0"
   },
   "messages-off": {
     "category": "Communication",
@@ -15831,6 +18251,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F683"
   },
+  "microfrontends": {
+    "category": "Development",
+    "codepoint": "U+101EE"
+  },
   "microphone": {
     "category": "Media",
     "codepoint": "U+EAF0"
@@ -15874,6 +18298,10 @@
   "microwave-off": {
     "category": "Food",
     "codepoint": "U+F264"
+  },
+  "middleware": {
+    "category": "Development",
+    "codepoint": "U+101ED"
   },
   "military-award": {
     "category": "Uncategorized",
@@ -15931,6 +18359,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F9F4"
   },
+  "model-ai": {
+    "category": "Development",
+    "codepoint": "U+102A6"
+  },
   "moneybag": {
     "category": "Uncategorized",
     "codepoint": "U+F506"
@@ -15979,6 +18411,14 @@
     "category": "Mood",
     "codepoint": "U+F2DF"
   },
+  "mood-annoyed-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104D0"
+  },
+  "mood-annoyed-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CF"
+  },
   "mood-bitcoin": {
     "category": "Mood",
     "codepoint": "U+FF32"
@@ -15995,11 +18435,11 @@
     "category": "Mood",
     "codepoint": "U+F7B4"
   },
-  "mood-confuzed": {
+  "mood-confused": {
     "category": "Mood",
     "codepoint": "U+EAF3"
   },
-  "mood-confuzed-filled": {
+  "mood-confused-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F7F2"
   },
@@ -16055,17 +18495,33 @@
     "category": "Mood",
     "codepoint": "U+FD37"
   },
+  "mood-look-down-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CE"
+  },
   "mood-look-left": {
     "category": "Mood",
     "codepoint": "U+F2C5"
+  },
+  "mood-look-left-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CD"
   },
   "mood-look-right": {
     "category": "Mood",
     "codepoint": "U+F2C6"
   },
+  "mood-look-right-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CC"
+  },
   "mood-look-up": {
     "category": "Mood",
     "codepoint": "U+FD38"
+  },
+  "mood-look-up-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CB"
   },
   "mood-minus": {
     "category": "Mood",
@@ -16078,6 +18534,10 @@
   "mood-nervous": {
     "category": "Mood",
     "codepoint": "U+EF96"
+  },
+  "mood-nervous-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104CA"
   },
   "mood-neutral": {
     "category": "Mood",
@@ -16111,9 +18571,17 @@
     "category": "Mood",
     "codepoint": "U+F2E2"
   },
+  "mood-sad-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C9"
+  },
   "mood-sad-dizzy": {
     "category": "Mood",
     "codepoint": "U+F2E3"
+  },
+  "mood-sad-dizzy-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C8"
   },
   "mood-sad-filled": {
     "category": "Uncategorized",
@@ -16122,6 +18590,10 @@
   "mood-sad-squint": {
     "category": "Mood",
     "codepoint": "U+F2E4"
+  },
+  "mood-sad-squint-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C7"
   },
   "mood-search": {
     "category": "Mood",
@@ -16135,13 +18607,25 @@
     "category": "Mood",
     "codepoint": "U+F2E5"
   },
+  "mood-sick-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C6"
+  },
   "mood-silence": {
     "category": "Mood",
     "codepoint": "U+F2E6"
   },
+  "mood-silence-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C5"
+  },
   "mood-sing": {
     "category": "Mood",
     "codepoint": "U+F2C7"
+  },
+  "mood-sing-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C4"
   },
   "mood-smile": {
     "category": "Mood",
@@ -16151,9 +18635,17 @@
     "category": "Mood",
     "codepoint": "U+F2E7"
   },
+  "mood-smile-beam-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C3"
+  },
   "mood-smile-dizzy": {
     "category": "Mood",
     "codepoint": "U+F2E8"
+  },
+  "mood-smile-dizzy-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C2"
   },
   "mood-smile-filled": {
     "category": "Uncategorized",
@@ -16167,9 +18659,17 @@
     "category": "Mood",
     "codepoint": "U+EC04"
   },
+  "mood-surprised-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C1"
+  },
   "mood-tongue": {
     "category": "Mood",
     "codepoint": "U+EB95"
+  },
+  "mood-tongue-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BE"
   },
   "mood-tongue-wink": {
     "category": "Mood",
@@ -16179,9 +18679,21 @@
     "category": "Mood",
     "codepoint": "U+F2E9"
   },
+  "mood-tongue-wink-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104C0"
+  },
+  "mood-tongue-wink-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BF"
+  },
   "mood-unamused": {
     "category": "Mood",
     "codepoint": "U+F2EB"
+  },
+  "mood-unamused-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BD"
   },
   "mood-up": {
     "category": "Mood",
@@ -16194,6 +18706,14 @@
   "mood-wink-2": {
     "category": "Mood",
     "codepoint": "U+F2EC"
+  },
+  "mood-wink-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BC"
+  },
+  "mood-wink-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BB"
   },
   "mood-wrrr": {
     "category": "Mood",
@@ -16210,6 +18730,10 @@
   "mood-xd": {
     "category": "Mood",
     "codepoint": "U+F2EF"
+  },
+  "mood-xd-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104BA"
   },
   "moon": {
     "category": "Weather",
@@ -16234,6 +18758,10 @@
   "moped": {
     "category": "Vehicles",
     "codepoint": "U+ECBC"
+  },
+  "mosque": {
+    "category": "Buildings",
+    "codepoint": "U+10234"
   },
   "motorbike": {
     "category": "Vehicles",
@@ -16263,6 +18791,10 @@
     "category": "Devices",
     "codepoint": "U+F1D7"
   },
+  "mouse-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B9"
+  },
   "mouse-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FB2F"
@@ -16275,9 +18807,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F4C9"
   },
+  "moustache-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B8"
+  },
   "movie": {
     "category": "Media",
     "codepoint": "U+EAFA"
+  },
+  "movie-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B7"
   },
   "movie-off": {
     "category": "Media",
@@ -16311,6 +18851,10 @@
     "category": "Math",
     "codepoint": "U+EF44"
   },
+  "muscle-bicep": {
+    "category": "Sport",
+    "codepoint": "U+105C2"
+  },
   "mushroom": {
     "category": "Food",
     "codepoint": "U+EF14"
@@ -16326,6 +18870,10 @@
   "music": {
     "category": "Media",
     "codepoint": "U+EAFC"
+  },
+  "music-ai": {
+    "category": "Media",
+    "codepoint": "U+105C1"
   },
   "music-bolt": {
     "category": "Media",
@@ -16363,9 +18911,17 @@
     "category": "Media",
     "codepoint": "U+FBDD"
   },
+  "music-flame": {
+    "category": "Media",
+    "codepoint": "U+10347"
+  },
   "music-heart": {
     "category": "Media",
     "codepoint": "U+FBDE"
+  },
+  "music-key": {
+    "category": "Media",
+    "codepoint": "U+10346"
   },
   "music-minus": {
     "category": "Media",
@@ -16398,6 +18954,10 @@
   "music-share": {
     "category": "Media",
     "codepoint": "U+FBE5"
+  },
+  "music-spark": {
+    "category": "Media",
+    "codepoint": "U+10345"
   },
   "music-star": {
     "category": "Media",
@@ -16459,9 +19019,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F685"
   },
+  "navigation-flame": {
+    "category": "Map",
+    "codepoint": "U+10344"
+  },
   "navigation-heart": {
     "category": "Map",
     "codepoint": "U+FBF2"
+  },
+  "navigation-key": {
+    "category": "Map",
+    "codepoint": "U+10343"
   },
   "navigation-minus": {
     "category": "Map",
@@ -16503,6 +19071,10 @@
     "category": "Map",
     "codepoint": "U+FCBC"
   },
+  "navigation-spark": {
+    "category": "Map",
+    "codepoint": "U+10342"
+  },
   "navigation-star": {
     "category": "Map",
     "codepoint": "U+FBFA"
@@ -16527,9 +19099,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F508"
   },
+  "needle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B6"
+  },
   "needle-thread": {
     "category": "Uncategorized",
     "codepoint": "U+F507"
+  },
+  "neptune": {
+    "category": "Zodiac",
+    "codepoint": "U+10583"
   },
   "network": {
     "category": "Computers",
@@ -16555,33 +19135,57 @@
     "category": "Devices",
     "codepoint": "U+EEB7"
   },
+  "nfc-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B5"
+  },
   "nfc-off": {
     "category": "Devices",
     "codepoint": "U+F168"
-  },
-  "niri": {
-    "category": "Design",
-    "codepoint": "U+EC32"
   },
   "no-copyright": {
     "category": "System",
     "codepoint": "U+EFB9"
   },
+  "no-copyright-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B4"
+  },
   "no-creative-commons": {
     "category": "System",
     "codepoint": "U+EFBA"
+  },
+  "no-creative-commons-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B3"
   },
   "no-derivatives": {
     "category": "System",
     "codepoint": "U+EFBB"
   },
+  "no-derivatives-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B2"
+  },
   "noctalia": {
     "category": "Design",
     "codepoint": "U+EC33"
   },
+  "noise-reduction": {
+    "category": "Design",
+    "codepoint": "U+10263"
+  },
+  "noise-reduction-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B1"
+  },
   "north-star": {
     "category": "Map",
     "codepoint": "U+F014"
+  },
+  "notdef": {
+    "category": "Text",
+    "codepoint": "U+10248"
   },
   "note": {
     "category": "Document",
@@ -16602,6 +19206,14 @@
   "notes": {
     "category": "Document",
     "codepoint": "U+EB6E"
+  },
+  "notes-ai": {
+    "category": "Document",
+    "codepoint": "U+105C0"
+  },
+  "notes-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104B0"
   },
   "notes-off": {
     "category": "Document",
@@ -16642,6 +19254,10 @@
   "number-10-small": {
     "category": "Numbers",
     "codepoint": "U+FCE3"
+  },
+  "number-100-dots": {
+    "category": "Numbers",
+    "codepoint": "U+1055D"
   },
   "number-100-small": {
     "category": "Numbers",
@@ -16769,23 +19385,23 @@
   },
   "number-35-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFF"
+    "codepoint": "U+10210"
   },
   "number-36-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFE"
+    "codepoint": "U+10211"
   },
   "number-37-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFD"
+    "codepoint": "U+10212"
   },
   "number-38-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFC"
+    "codepoint": "U+10213"
   },
   "number-39-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFB"
+    "codepoint": "U+10214"
   },
   "number-4": {
     "category": "Numbers",
@@ -16797,43 +19413,43 @@
   },
   "number-40-small": {
     "category": "Numbers",
-    "codepoint": "U+FFFA"
+    "codepoint": "U+10215"
   },
   "number-41-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF9"
+    "codepoint": "U+10216"
   },
   "number-42-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF8"
+    "codepoint": "U+10217"
   },
   "number-43-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF7"
+    "codepoint": "U+10218"
   },
   "number-44-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF6"
+    "codepoint": "U+10219"
   },
   "number-45-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF5"
+    "codepoint": "U+1021A"
   },
   "number-46-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF4"
+    "codepoint": "U+1021B"
   },
   "number-47-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF3"
+    "codepoint": "U+1021C"
   },
   "number-48-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF2"
+    "codepoint": "U+1021D"
   },
   "number-49-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF1"
+    "codepoint": "U+1021E"
   },
   "number-5": {
     "category": "Numbers",
@@ -16845,7 +19461,7 @@
   },
   "number-50-small": {
     "category": "Numbers",
-    "codepoint": "U+FFF0"
+    "codepoint": "U+1021F"
   },
   "number-51-small": {
     "category": "Numbers",
@@ -17091,6 +19707,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FC61"
   },
+  "nut-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AF"
+  },
   "object-scan": {
     "category": "System",
     "codepoint": "U+FEF1"
@@ -17147,6 +19767,14 @@
     "category": "Health",
     "codepoint": "U+EEB9"
   },
+  "olympic-torch": {
+    "category": "Sport",
+    "codepoint": "U+10228"
+  },
+  "olympic-torch-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AE"
+  },
   "olympics": {
     "category": "Sport",
     "codepoint": "U+EEBA"
@@ -17163,9 +19791,41 @@
     "category": "Math",
     "codepoint": "U+EB97"
   },
+  "opacity": {
+    "category": "Design",
+    "codepoint": "U+102CB"
+  },
+  "opacity-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AD"
+  },
+  "opposition": {
+    "category": "Zodiac",
+    "codepoint": "U+10582"
+  },
+  "option": {
+    "category": "Symbols",
+    "codepoint": "U+1019F"
+  },
+  "orbit": {
+    "category": "Nature",
+    "codepoint": "U+10296"
+  },
+  "orbit-vertical": {
+    "category": "Nature",
+    "codepoint": "U+10297"
+  },
+  "orbits": {
+    "category": "Nature",
+    "codepoint": "U+10295"
+  },
   "outbound": {
     "category": "Uncategorized",
     "codepoint": "U+F249"
+  },
+  "outbound-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AC"
   },
   "outlet": {
     "category": "Uncategorized",
@@ -17199,6 +19859,10 @@
     "category": "Development",
     "codepoint": "U+F07A"
   },
+  "package-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AB"
+  },
   "package-import": {
     "category": "Development",
     "codepoint": "U+F07B"
@@ -17207,6 +19871,10 @@
     "category": "E-commerce",
     "codepoint": "U+F16C"
   },
+  "package-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+10400"
+  },
   "packages": {
     "category": "Development",
     "codepoint": "U+F2C9"
@@ -17214,6 +19882,10 @@
   "pacman": {
     "category": "Games",
     "codepoint": "U+EEBC"
+  },
+  "pacman-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C1"
   },
   "page-break": {
     "category": "Document",
@@ -17307,9 +19979,21 @@
     "category": "Uncategorized",
     "codepoint": "U+FECA"
   },
+  "parking-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1041C"
+  },
+  "parking-meter": {
+    "category": "Map",
+    "codepoint": "U+10227"
+  },
   "parking-off": {
     "category": "Map",
     "codepoint": "U+F172"
+  },
+  "parking-pin": {
+    "category": "Map",
+    "codepoint": "U+103FF"
   },
   "password": {
     "category": "System",
@@ -17351,9 +20035,17 @@
     "category": "Symbols",
     "codepoint": "U+ECBE"
   },
+  "peace-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104AA"
+  },
   "pencil": {
     "category": "Design",
     "codepoint": "U+EB04"
+  },
+  "pencil-ai": {
+    "category": "Design",
+    "codepoint": "U+102A5"
   },
   "pencil-bolt": {
     "category": "Design",
@@ -17362,6 +20054,10 @@
   "pencil-cancel": {
     "category": "Design",
     "codepoint": "U+FBFE"
+  },
+  "pencil-cancel-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A9"
   },
   "pencil-check": {
     "category": "Design",
@@ -17391,9 +20087,21 @@
     "category": "Design",
     "codepoint": "U+FC05"
   },
+  "pencil-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CF"
+  },
+  "pencil-flame": {
+    "category": "Design",
+    "codepoint": "U+10341"
+  },
   "pencil-heart": {
     "category": "Design",
     "codepoint": "U+FC06"
+  },
+  "pencil-key": {
+    "category": "Design",
+    "codepoint": "U+10340"
   },
   "pencil-minus": {
     "category": "Design",
@@ -17411,6 +20119,10 @@
     "category": "Design",
     "codepoint": "U+FC08"
   },
+  "pencil-pin-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A8"
+  },
   "pencil-plus": {
     "category": "Design",
     "codepoint": "U+F1EC"
@@ -17427,6 +20139,14 @@
     "category": "Design",
     "codepoint": "U+FC0B"
   },
+  "pencil-spark": {
+    "category": "Design",
+    "codepoint": "U+1033F"
+  },
+  "pencil-spark-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A7"
+  },
   "pencil-star": {
     "category": "Design",
     "codepoint": "U+FC0C"
@@ -17438,6 +20158,10 @@
   "pencil-x": {
     "category": "Design",
     "codepoint": "U+FC0E"
+  },
+  "pendulum": {
+    "category": "Math",
+    "codepoint": "U+10233"
   },
   "pennant": {
     "category": "Map",
@@ -17475,41 +20199,81 @@
     "category": "Numbers",
     "codepoint": "U+FC7E"
   },
+  "pentagon-number-0-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A6"
+  },
   "pentagon-number-1": {
     "category": "Numbers",
     "codepoint": "U+FC7F"
+  },
+  "pentagon-number-1-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A5"
   },
   "pentagon-number-2": {
     "category": "Numbers",
     "codepoint": "U+FC80"
   },
+  "pentagon-number-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A4"
+  },
   "pentagon-number-3": {
     "category": "Numbers",
     "codepoint": "U+FC81"
+  },
+  "pentagon-number-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A3"
   },
   "pentagon-number-4": {
     "category": "Numbers",
     "codepoint": "U+FC82"
   },
+  "pentagon-number-4-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A2"
+  },
   "pentagon-number-5": {
     "category": "Numbers",
     "codepoint": "U+FC83"
+  },
+  "pentagon-number-5-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A1"
   },
   "pentagon-number-6": {
     "category": "Numbers",
     "codepoint": "U+FC84"
   },
+  "pentagon-number-6-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+104A0"
+  },
   "pentagon-number-7": {
     "category": "Numbers",
     "codepoint": "U+FC85"
+  },
+  "pentagon-number-7-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049F"
   },
   "pentagon-number-8": {
     "category": "Numbers",
     "codepoint": "U+FC86"
   },
+  "pentagon-number-8-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049E"
+  },
   "pentagon-number-9": {
     "category": "Numbers",
     "codepoint": "U+FC87"
+  },
+  "pentagon-number-9-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049D"
   },
   "pentagon-off": {
     "category": "Shapes",
@@ -17522,6 +20286,10 @@
   "pentagon-x": {
     "category": "Shapes",
     "codepoint": "U+FC88"
+  },
+  "pentagon-x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049C"
   },
   "pentagram": {
     "category": "Uncategorized",
@@ -17607,6 +20375,10 @@
     "category": "Shapes",
     "codepoint": "U+EEBD"
   },
+  "perspective-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049B"
+  },
   "perspective-off": {
     "category": "Shapes",
     "codepoint": "U+F176"
@@ -17619,13 +20391,25 @@
     "category": "Devices",
     "codepoint": "U+EB05"
   },
+  "phone-call-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C0"
+  },
   "phone-calling": {
     "category": "Devices",
     "codepoint": "U+EC43"
   },
+  "phone-calling-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BF"
+  },
   "phone-check": {
     "category": "Devices",
     "codepoint": "U+EC05"
+  },
+  "phone-check-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BE"
   },
   "phone-done": {
     "category": "Uncategorized",
@@ -17655,6 +20439,10 @@
     "category": "Devices",
     "codepoint": "U+EB08"
   },
+  "phone-pin": {
+    "category": "Devices",
+    "codepoint": "U+103FE"
+  },
   "phone-plus": {
     "category": "Devices",
     "codepoint": "U+EC06"
@@ -17671,6 +20459,10 @@
     "category": "Devices",
     "codepoint": "U+EC07"
   },
+  "phone-x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BD"
+  },
   "photo": {
     "category": "Media",
     "codepoint": "U+EB0A"
@@ -17678,6 +20470,10 @@
   "photo-ai": {
     "category": "Media",
     "codepoint": "U+FA32"
+  },
+  "photo-alt": {
+    "category": "Media",
+    "codepoint": "U+10262"
   },
   "photo-bitcoin": {
     "category": "Uncategorized",
@@ -17699,6 +20495,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FC4A"
   },
+  "photo-circle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1049A"
+  },
   "photo-circle-minus": {
     "category": "Media",
     "codepoint": "U+FC62"
@@ -17714,6 +20514,14 @@
   "photo-cog": {
     "category": "Media",
     "codepoint": "U+F992"
+  },
+  "photo-compare": {
+    "category": "Media",
+    "codepoint": "U+10413"
+  },
+  "photo-compare-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1041B"
   },
   "photo-dollar": {
     "category": "Media",
@@ -17735,6 +20543,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FA4A"
   },
+  "photo-flame": {
+    "category": "Media",
+    "codepoint": "U+102E0"
+  },
   "photo-heart": {
     "category": "Media",
     "codepoint": "U+F361"
@@ -17742,6 +20554,14 @@
   "photo-hexagon": {
     "category": "Uncategorized",
     "codepoint": "U+FC4B"
+  },
+  "photo-hexagon-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10499"
+  },
+  "photo-key": {
+    "category": "Media",
+    "codepoint": "U+102DF"
   },
   "photo-minus": {
     "category": "Media",
@@ -17758,6 +20578,10 @@
   "photo-pentagon": {
     "category": "Uncategorized",
     "codepoint": "U+FC4C"
+  },
+  "photo-pentagon-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10498"
   },
   "photo-pin": {
     "category": "Media",
@@ -17807,6 +20631,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FC4D"
   },
+  "photo-square-rounded-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10497"
+  },
   "photo-star": {
     "category": "Media",
     "codepoint": "U+F366"
@@ -17823,13 +20651,17 @@
     "category": "Media",
     "codepoint": "U+F367"
   },
-  "physotherapist": {
+  "physiotherapist": {
     "category": "Health",
     "codepoint": "U+EEBE"
   },
   "piano": {
     "category": "Games",
     "codepoint": "U+FAD3"
+  },
+  "piano-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10496"
   },
   "pick": {
     "category": "Games",
@@ -17903,9 +20735,21 @@
     "category": "Health",
     "codepoint": "U+F178"
   },
+  "pillow": {
+    "category": "Buildings",
+    "codepoint": "U+10226"
+  },
+  "pillow-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10495"
+  },
   "pills": {
     "category": "Health",
     "codepoint": "U+EF66"
+  },
+  "pills-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10494"
   },
   "pin": {
     "category": "Map",
@@ -17923,6 +20767,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD5C"
   },
+  "pin-off": {
+    "category": "Map",
+    "codepoint": "U+10574"
+  },
   "ping-pong": {
     "category": "Sport",
     "codepoint": "U+F38D"
@@ -17938,6 +20786,10 @@
   "pinned-off": {
     "category": "Map",
     "codepoint": "U+ED5F"
+  },
+  "pipeline": {
+    "category": "Development",
+    "codepoint": "U+10225"
   },
   "pizza": {
     "category": "Food",
@@ -17963,9 +20815,21 @@
     "category": "Vehicles",
     "codepoint": "U+EB99"
   },
+  "plane-arrival-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BC"
+  },
   "plane-departure": {
     "category": "Vehicles",
     "codepoint": "U+EB9A"
+  },
+  "plane-departure-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BB"
+  },
+  "plane-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B9"
   },
   "plane-inflight": {
     "category": "Vehicles",
@@ -17975,9 +20839,17 @@
     "category": "Vehicles",
     "codepoint": "U+F17A"
   },
+  "plane-pin": {
+    "category": "Vehicles",
+    "codepoint": "U+103FD"
+  },
   "plane-tilt": {
     "category": "Vehicles",
     "codepoint": "U+F1ED"
+  },
+  "plane-tilt-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101BA"
   },
   "planet": {
     "category": "Map",
@@ -18006,6 +20878,14 @@
   "play-basketball": {
     "category": "Sport",
     "codepoint": "U+FA66"
+  },
+  "play-bug": {
+    "category": "Development",
+    "codepoint": "U+1028D"
+  },
+  "play-bugs": {
+    "category": "Development",
+    "codepoint": "U+1028C"
   },
   "play-card": {
     "category": "Games",
@@ -18098,6 +20978,10 @@
   "play-card-a-filled": {
     "category": "Uncategorized",
     "codepoint": "U+10079"
+  },
+  "play-card-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B8"
   },
   "play-card-j": {
     "category": "Games",
@@ -18227,6 +21111,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F008"
   },
+  "playlist-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B7"
+  },
   "playlist-off": {
     "category": "Media",
     "codepoint": "U+F17F"
@@ -18239,17 +21127,33 @@
     "category": "Devices",
     "codepoint": "U+F2AD"
   },
+  "playstation-circle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10493"
+  },
   "playstation-square": {
     "category": "Devices",
     "codepoint": "U+F2AE"
+  },
+  "playstation-square-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10492"
   },
   "playstation-triangle": {
     "category": "Devices",
     "codepoint": "U+F2AF"
   },
+  "playstation-triangle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10491"
+  },
   "playstation-x": {
     "category": "Devices",
     "codepoint": "U+F2B0"
+  },
+  "playstation-x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10490"
   },
   "plug": {
     "category": "Devices",
@@ -18275,6 +21179,10 @@
     "category": "Devices",
     "codepoint": "U+F0A1"
   },
+  "plunger": {
+    "category": "Health",
+    "codepoint": "U+10232"
+  },
   "plus": {
     "category": "Math",
     "codepoint": "U+EB0B"
@@ -18283,9 +21191,17 @@
     "category": "Math",
     "codepoint": "U+F7AD"
   },
+  "plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CE"
+  },
   "plus-minus": {
     "category": "Math",
     "codepoint": "U+F7AE"
+  },
+  "pluto": {
+    "category": "Zodiac",
+    "codepoint": "U+10581"
   },
   "png": {
     "category": "Extensions",
@@ -18315,6 +21231,14 @@
     "category": "System",
     "codepoint": "U+F265"
   },
+  "pointer-2": {
+    "category": "System",
+    "codepoint": "U+10261"
+  },
+  "pointer-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048F"
+  },
   "pointer-bolt": {
     "category": "System",
     "codepoint": "U+F999"
@@ -18335,6 +21259,14 @@
     "category": "System",
     "codepoint": "U+F99D"
   },
+  "pointer-collaboration": {
+    "category": "System",
+    "codepoint": "U+1025F"
+  },
+  "pointer-collaboration-2": {
+    "category": "System",
+    "codepoint": "U+10260"
+  },
   "pointer-dollar": {
     "category": "System",
     "codepoint": "U+F99E"
@@ -18351,9 +21283,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FB30"
   },
+  "pointer-flame": {
+    "category": "System",
+    "codepoint": "U+1033E"
+  },
   "pointer-heart": {
     "category": "System",
     "codepoint": "U+F9A1"
+  },
+  "pointer-key": {
+    "category": "System",
+    "codepoint": "U+1033D"
   },
   "pointer-minus": {
     "category": "System",
@@ -18387,6 +21327,10 @@
     "category": "System",
     "codepoint": "U+F9A9"
   },
+  "pointer-spark": {
+    "category": "System",
+    "codepoint": "U+1033C"
+  },
   "pointer-star": {
     "category": "System",
     "codepoint": "U+F9AA"
@@ -18402,6 +21346,10 @@
   "pokeball": {
     "category": "Map",
     "codepoint": "U+EEC1"
+  },
+  "pokeball-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048E"
   },
   "pokeball-off": {
     "category": "Map",
@@ -18454,6 +21402,10 @@
   "premium-rights": {
     "category": "Uncategorized",
     "codepoint": "U+EFBD"
+  },
+  "premium-rights-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048D"
   },
   "prescription": {
     "category": "Health",
@@ -18567,6 +21519,10 @@
     "category": "Games",
     "codepoint": "U+EF83"
   },
+  "puzzle-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048C"
+  },
   "puzzle-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F699"
@@ -18587,6 +21543,10 @@
     "category": "Shapes",
     "codepoint": "U+FAB2"
   },
+  "qr-code-frame": {
+    "category": "Devices",
+    "codepoint": "U+105BF"
+  },
   "qrcode": {
     "category": "Devices",
     "codepoint": "U+EB11"
@@ -18599,6 +21559,14 @@
     "category": "Uncategorized",
     "codepoint": "U+EC9D"
   },
+  "queue-pop-in": {
+    "category": "Development",
+    "codepoint": "U+10200"
+  },
+  "queue-pop-out": {
+    "category": "Development",
+    "codepoint": "U+101FF"
+  },
   "quote": {
     "category": "Text",
     "codepoint": "U+EFBE"
@@ -18610,6 +21578,10 @@
   "quote-off": {
     "category": "Text",
     "codepoint": "U+F188"
+  },
+  "quote-open": {
+    "category": "Text",
+    "codepoint": "U+10224"
   },
   "quotes": {
     "category": "Text",
@@ -18679,21 +21651,41 @@
     "category": "Symbols",
     "codepoint": "U+F266"
   },
+  "rating-12-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048B"
+  },
   "rating-14-plus": {
     "category": "Symbols",
     "codepoint": "U+F267"
+  },
+  "rating-14-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1048A"
   },
   "rating-16-plus": {
     "category": "Symbols",
     "codepoint": "U+F268"
   },
+  "rating-16-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10489"
+  },
   "rating-18-plus": {
     "category": "Symbols",
     "codepoint": "U+F269"
   },
+  "rating-18-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10488"
+  },
   "rating-21-plus": {
     "category": "Symbols",
     "codepoint": "U+F26A"
+  },
+  "rating-21-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10487"
   },
   "razor": {
     "category": "Health",
@@ -18711,9 +21703,17 @@
     "category": "Document",
     "codepoint": "U+EDFA"
   },
+  "receipt-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10486"
+  },
   "receipt-bitcoin": {
     "category": "E-commerce",
     "codepoint": "U+FD66"
+  },
+  "receipt-bitcoin-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10485"
   },
   "receipt-dollar": {
     "category": "Document",
@@ -18750,6 +21750,10 @@
   "receipt-refund": {
     "category": "Document",
     "codepoint": "U+EDFC"
+  },
+  "receipt-refund-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10484"
   },
   "receipt-rupee": {
     "category": "Uncategorized",
@@ -18803,9 +21807,17 @@
     "category": "Shapes",
     "codepoint": "U+FAED"
   },
+  "rectangle-rounded-bottom-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10483"
+  },
   "rectangle-rounded-top": {
     "category": "Shapes",
     "codepoint": "U+FAEE"
+  },
+  "rectangle-rounded-top-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10482"
   },
   "rectangle-vertical": {
     "category": "Shapes",
@@ -18835,6 +21847,14 @@
     "category": "Symbols",
     "codepoint": "U+F18C"
   },
+  "reduce-motion": {
+    "category": "System",
+    "codepoint": "U+10294"
+  },
+  "reference-image": {
+    "category": "Design",
+    "codepoint": "U+10293"
+  },
   "refresh": {
     "category": "Arrows",
     "codepoint": "U+EB13"
@@ -18863,6 +21883,10 @@
     "category": "Symbols",
     "codepoint": "U+EB14"
   },
+  "registered-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1018F"
+  },
   "relation-many-to-many": {
     "category": "Database",
     "codepoint": "U+ED7F"
@@ -18890,6 +21914,10 @@
   "reload": {
     "category": "Arrows",
     "codepoint": "U+F3AE"
+  },
+  "remote-control": {
+    "category": "Devices",
+    "codepoint": "U+1028B"
   },
   "reorder": {
     "category": "Uncategorized",
@@ -18931,6 +21959,10 @@
     "category": "Document",
     "codepoint": "U+EECB"
   },
+  "report-analytics-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B6"
+  },
   "report-medical": {
     "category": "Document",
     "codepoint": "U+EECC"
@@ -18938,6 +21970,10 @@
   "report-money": {
     "category": "Document",
     "codepoint": "U+EECD"
+  },
+  "report-money-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B5"
   },
   "report-off": {
     "category": "Document",
@@ -19035,9 +22071,17 @@
     "category": "Nature",
     "codepoint": "U+ED82"
   },
+  "ripple-down": {
+    "category": "Arrows",
+    "codepoint": "U+101AA"
+  },
   "ripple-off": {
     "category": "Nature",
     "codepoint": "U+F190"
+  },
+  "ripple-up": {
+    "category": "Arrows",
+    "codepoint": "U+101A9"
   },
   "road": {
     "category": "Map",
@@ -19051,9 +22095,17 @@
     "category": "Map",
     "codepoint": "U+ECDD"
   },
+  "road-sign-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10481"
+  },
   "robot": {
     "category": "Games",
     "codepoint": "U+F00B"
+  },
+  "robot-ai": {
+    "category": "Games",
+    "codepoint": "U+105BE"
   },
   "robot-face": {
     "category": "Uncategorized",
@@ -19063,6 +22115,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F192"
   },
+  "robot-user": {
+    "category": "Development",
+    "codepoint": "U+10573"
+  },
   "rocket": {
     "category": "Map",
     "codepoint": "U+EC45"
@@ -19071,9 +22127,17 @@
     "category": "Map",
     "codepoint": "U+F193"
   },
+  "rocking-chair": {
+    "category": "Buildings",
+    "codepoint": "U+1028A"
+  },
   "roller-skating": {
     "category": "Sport",
     "codepoint": "U+EFD1"
+  },
+  "roller-skating-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10480"
   },
   "rollercoaster": {
     "category": "Vehicles",
@@ -19090,6 +22154,14 @@
   "rosette": {
     "category": "Shapes",
     "codepoint": "U+F599"
+  },
+  "rosette-asterisk": {
+    "category": "Shapes",
+    "codepoint": "U+101A8"
+  },
+  "rosette-asterisk-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047F"
   },
   "rosette-discount": {
     "category": "E-commerce",
@@ -19123,41 +22195,81 @@
     "category": "Numbers",
     "codepoint": "U+F58F"
   },
+  "rosette-number-0-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047E"
+  },
   "rosette-number-1": {
     "category": "Numbers",
     "codepoint": "U+F590"
+  },
+  "rosette-number-1-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047D"
   },
   "rosette-number-2": {
     "category": "Numbers",
     "codepoint": "U+F591"
   },
+  "rosette-number-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047C"
+  },
   "rosette-number-3": {
     "category": "Numbers",
     "codepoint": "U+F592"
+  },
+  "rosette-number-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047B"
   },
   "rosette-number-4": {
     "category": "Numbers",
     "codepoint": "U+F593"
   },
+  "rosette-number-4-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1047A"
+  },
   "rosette-number-5": {
     "category": "Numbers",
     "codepoint": "U+F594"
+  },
+  "rosette-number-5-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10479"
   },
   "rosette-number-6": {
     "category": "Numbers",
     "codepoint": "U+F595"
   },
+  "rosette-number-6-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10478"
+  },
   "rosette-number-7": {
     "category": "Numbers",
     "codepoint": "U+F596"
+  },
+  "rosette-number-7-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10477"
   },
   "rosette-number-8": {
     "category": "Numbers",
     "codepoint": "U+F597"
   },
+  "rosette-number-8-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10476"
+  },
   "rosette-number-9": {
     "category": "Numbers",
     "codepoint": "U+F598"
+  },
+  "rosette-number-9-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10475"
   },
   "rotate": {
     "category": "Arrows",
@@ -19187,9 +22299,17 @@
     "category": "Arrows",
     "codepoint": "U+EFE5"
   },
+  "rotate-key": {
+    "category": "Arrows",
+    "codepoint": "U+1055C"
+  },
   "rotate-rectangle": {
     "category": "Arrows",
     "codepoint": "U+EC15"
+  },
+  "roulette": {
+    "category": "Games",
+    "codepoint": "U+1025E"
   },
   "route": {
     "category": "Map",
@@ -19222,6 +22342,10 @@
   "route-square-2": {
     "category": "Map",
     "codepoint": "U+FCAB"
+  },
+  "route-text": {
+    "category": "Document",
+    "codepoint": "U+10572"
   },
   "route-x": {
     "category": "Map",
@@ -19263,6 +22387,10 @@
     "category": "Document",
     "codepoint": "U+F5AA"
   },
+  "rugby": {
+    "category": "Sport",
+    "codepoint": "U+10247"
+  },
   "ruler": {
     "category": "Design",
     "codepoint": "U+EB1A"
@@ -19271,6 +22399,10 @@
     "category": "Design",
     "codepoint": "U+EED2"
   },
+  "ruler-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10474"
+  },
   "ruler-2-off": {
     "category": "Design",
     "codepoint": "U+F195"
@@ -19278,6 +22410,14 @@
   "ruler-3": {
     "category": "Design",
     "codepoint": "U+F290"
+  },
+  "ruler-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10473"
+  },
+  "ruler-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10472"
   },
   "ruler-measure": {
     "category": "Design",
@@ -19294,6 +22434,10 @@
   "run": {
     "category": "Sport",
     "codepoint": "U+EC82"
+  },
+  "run-sprint": {
+    "category": "Sport",
+    "codepoint": "U+10289"
   },
   "rv-truck": {
     "category": "Uncategorized",
@@ -19347,9 +22491,17 @@
     "category": "Map",
     "codepoint": "U+EED3"
   },
+  "satellite-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B4"
+  },
   "satellite-off": {
     "category": "Map",
     "codepoint": "U+F197"
+  },
+  "saturn": {
+    "category": "Zodiac",
+    "codepoint": "U+10580"
   },
   "sausage": {
     "category": "Food",
@@ -19359,6 +22511,10 @@
     "category": "Uncategorized",
     "codepoint": "U+EBC2"
   },
+  "scale-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CD"
+  },
   "scale-off": {
     "category": "Uncategorized",
     "codepoint": "U+F198"
@@ -19366,6 +22522,10 @@
   "scale-outline": {
     "category": "Uncategorized",
     "codepoint": "U+EF53"
+  },
+  "scale-outline-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10471"
   },
   "scale-outline-off": {
     "category": "Uncategorized",
@@ -19375,13 +22535,29 @@
     "category": "System",
     "codepoint": "U+EBC8"
   },
+  "scan-cube": {
+    "category": "System",
+    "codepoint": "U+1025D"
+  },
   "scan-eye": {
     "category": "System",
     "codepoint": "U+F1FF"
   },
+  "scan-letter-a": {
+    "category": "Letters",
+    "codepoint": "U+10223"
+  },
+  "scan-letter-t": {
+    "category": "Letters",
+    "codepoint": "U+10222"
+  },
   "scan-position": {
     "category": "System",
     "codepoint": "U+FDAC"
+  },
+  "scan-traces": {
+    "category": "Development",
+    "codepoint": "U+101EC"
   },
   "schema": {
     "category": "Database",
@@ -19399,9 +22575,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F64A"
   },
+  "school-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CC"
+  },
   "school-off": {
     "category": "Map",
     "codepoint": "U+F19A"
+  },
+  "school-pin": {
+    "category": "Map",
+    "codepoint": "U+103FC"
   },
   "scissors": {
     "category": "Design",
@@ -19487,9 +22671,21 @@
     "category": "Uncategorized",
     "codepoint": "U+EB1C"
   },
+  "search-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CB"
+  },
   "search-off": {
     "category": "Uncategorized",
     "codepoint": "U+F19C"
+  },
+  "secret-phrases": {
+    "category": "System",
+    "codepoint": "U+10292"
+  },
+  "secret-phrases-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10470"
   },
   "section": {
     "category": "Design",
@@ -19515,6 +22711,10 @@
     "category": "Nature",
     "codepoint": "U+F19D"
   },
+  "segway": {
+    "category": "Vehicles",
+    "codepoint": "U+10221"
+  },
   "select": {
     "category": "Arrows",
     "codepoint": "U+EC9E"
@@ -19523,9 +22723,25 @@
     "category": "Uncategorized",
     "codepoint": "U+F9F7"
   },
+  "select-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046F"
+  },
   "selector": {
     "category": "Arrows",
     "codepoint": "U+EB1D"
+  },
+  "selector-off": {
+    "category": "Arrows",
+    "codepoint": "U+105BD"
+  },
+  "self-hosting": {
+    "category": "Devices",
+    "codepoint": "U+1057F"
+  },
+  "semi-trailer": {
+    "category": "Vehicles",
+    "codepoint": "U+10412"
   },
   "send": {
     "category": "Communication",
@@ -19534,6 +22750,14 @@
   "send-2": {
     "category": "Communication",
     "codepoint": "U+FD5D"
+  },
+  "send-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046E"
+  },
+  "send-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101CA"
   },
   "send-off": {
     "category": "Communication",
@@ -19563,6 +22787,10 @@
     "category": "Devices",
     "codepoint": "U+F07C"
   },
+  "server-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046D"
+  },
   "server-bolt": {
     "category": "Devices",
     "codepoint": "U+F320"
@@ -19571,6 +22799,10 @@
     "category": "Devices",
     "codepoint": "U+F321"
   },
+  "server-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046C"
+  },
   "server-off": {
     "category": "Devices",
     "codepoint": "U+F19E"
@@ -19578,6 +22810,10 @@
   "server-spark": {
     "category": "Devices",
     "codepoint": "U+FFAF"
+  },
+  "serverless": {
+    "category": "Development",
+    "codepoint": "U+101EB"
   },
   "servicemark": {
     "category": "Symbols",
@@ -19591,9 +22827,25 @@
     "category": "System",
     "codepoint": "U+F5AC"
   },
+  "settings-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046B"
+  },
+  "settings-ai": {
+    "category": "System",
+    "codepoint": "U+101A7"
+  },
+  "settings-ai-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1046A"
+  },
   "settings-automation": {
     "category": "System",
     "codepoint": "U+EED6"
+  },
+  "settings-automation-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10469"
   },
   "settings-bolt": {
     "category": "System",
@@ -19631,9 +22883,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F69E"
   },
+  "settings-flame": {
+    "category": "System",
+    "codepoint": "U+102DE"
+  },
   "settings-heart": {
     "category": "System",
     "codepoint": "U+F9B5"
+  },
+  "settings-key": {
+    "category": "System",
+    "codepoint": "U+102DD"
   },
   "settings-minus": {
     "category": "System",
@@ -19687,6 +22947,10 @@
     "category": "Photography",
     "codepoint": "U+EED8"
   },
+  "shadow-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10468"
+  },
   "shadow-off": {
     "category": "Photography",
     "codepoint": "U+EED7"
@@ -19718,6 +22982,10 @@
   "share-3": {
     "category": "Arrows",
     "codepoint": "U+F7BD"
+  },
+  "share-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10467"
   },
   "share-off": {
     "category": "Uncategorized",
@@ -19759,6 +23027,10 @@
     "category": "System",
     "codepoint": "U+EF9B"
   },
+  "shield-chevron-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10466"
+  },
   "shield-code": {
     "category": "System",
     "codepoint": "U+F9C2"
@@ -19783,6 +23055,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F69F"
   },
+  "shield-flame": {
+    "category": "System",
+    "codepoint": "U+1033B"
+  },
   "shield-half": {
     "category": "System",
     "codepoint": "U+F358"
@@ -19794,6 +23070,10 @@
   "shield-heart": {
     "category": "System",
     "codepoint": "U+F9C7"
+  },
+  "shield-key": {
+    "category": "System",
+    "codepoint": "U+1033A"
   },
   "shield-lock": {
     "category": "System",
@@ -19835,6 +23115,10 @@
     "category": "System",
     "codepoint": "U+F9CE"
   },
+  "shield-spark": {
+    "category": "System",
+    "codepoint": "U+10339"
+  },
   "shield-star": {
     "category": "System",
     "codepoint": "U+F9CF"
@@ -19871,6 +23155,10 @@
     "category": "E-commerce",
     "codepoint": "U+F26C"
   },
+  "shirt-sport-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10465"
+  },
   "shoe": {
     "category": "E-commerce",
     "codepoint": "U+EFD2"
@@ -19883,13 +23171,37 @@
     "category": "E-commerce",
     "codepoint": "U+F5F8"
   },
+  "shopping-bag-bolt": {
+    "category": "E-commerce",
+    "codepoint": "U+10338"
+  },
+  "shopping-bag-cancel": {
+    "category": "E-commerce",
+    "codepoint": "U+10337"
+  },
   "shopping-bag-check": {
     "category": "E-commerce",
     "codepoint": "U+FC16"
   },
+  "shopping-bag-code": {
+    "category": "E-commerce",
+    "codepoint": "U+10336"
+  },
+  "shopping-bag-cog": {
+    "category": "E-commerce",
+    "codepoint": "U+10335"
+  },
   "shopping-bag-discount": {
     "category": "E-commerce",
     "codepoint": "U+FC17"
+  },
+  "shopping-bag-dollar": {
+    "category": "E-commerce",
+    "codepoint": "U+10334"
+  },
+  "shopping-bag-down": {
+    "category": "E-commerce",
+    "codepoint": "U+10333"
   },
   "shopping-bag-edit": {
     "category": "E-commerce",
@@ -19907,13 +23219,37 @@
     "category": "E-commerce",
     "codepoint": "U+FC1A"
   },
+  "shopping-bag-pause": {
+    "category": "E-commerce",
+    "codepoint": "U+10332"
+  },
+  "shopping-bag-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+10331"
+  },
   "shopping-bag-plus": {
     "category": "E-commerce",
     "codepoint": "U+FC1B"
   },
+  "shopping-bag-question": {
+    "category": "E-commerce",
+    "codepoint": "U+10330"
+  },
   "shopping-bag-search": {
     "category": "E-commerce",
     "codepoint": "U+FC1C"
+  },
+  "shopping-bag-share": {
+    "category": "E-commerce",
+    "codepoint": "U+1032F"
+  },
+  "shopping-bag-star": {
+    "category": "E-commerce",
+    "codepoint": "U+1032E"
+  },
+  "shopping-bag-up": {
+    "category": "E-commerce",
+    "codepoint": "U+1032D"
   },
   "shopping-bag-x": {
     "category": "E-commerce",
@@ -19967,9 +23303,17 @@
     "category": "Uncategorized",
     "codepoint": "U+FC3F"
   },
+  "shopping-cart-flame": {
+    "category": "E-commerce",
+    "codepoint": "U+1032C"
+  },
   "shopping-cart-heart": {
     "category": "E-commerce",
     "codepoint": "U+FB61"
+  },
+  "shopping-cart-key": {
+    "category": "E-commerce",
+    "codepoint": "U+1032B"
   },
   "shopping-cart-minus": {
     "category": "E-commerce",
@@ -20002,6 +23346,10 @@
   "shopping-cart-share": {
     "category": "E-commerce",
     "codepoint": "U+FB68"
+  },
+  "shopping-cart-spark": {
+    "category": "E-commerce",
+    "codepoint": "U+1032A"
   },
   "shopping-cart-star": {
     "category": "E-commerce",
@@ -20103,9 +23451,17 @@
     "category": "Uncategorized",
     "codepoint": "U+1006B"
   },
+  "sitemap-minus": {
+    "category": "Development",
+    "codepoint": "U+102DC"
+  },
   "sitemap-off": {
     "category": "Development",
     "codepoint": "U+F1A6"
+  },
+  "sitemap-plus": {
+    "category": "Development",
+    "codepoint": "U+102DB"
   },
   "skateboard": {
     "category": "Vehicles",
@@ -20119,13 +23475,25 @@
     "category": "Sport",
     "codepoint": "U+FACA"
   },
+  "sketching": {
+    "category": "Design",
+    "codepoint": "U+1025C"
+  },
   "skew-x": {
     "category": "Uncategorized",
     "codepoint": "U+FD3B"
   },
+  "skew-x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10464"
+  },
   "skew-y": {
     "category": "Uncategorized",
     "codepoint": "U+FD3C"
+  },
+  "skew-y-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10463"
   },
   "ski-jumping": {
     "category": "Sport",
@@ -20134,6 +23502,10 @@
   "skull": {
     "category": "Health",
     "codepoint": "U+F292"
+  },
+  "skull-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10462"
   },
   "slash": {
     "category": "Math",
@@ -20151,6 +23523,10 @@
     "category": "Design",
     "codepoint": "U+EBDB"
   },
+  "slice-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10461"
+  },
   "slideshow": {
     "category": "Text",
     "codepoint": "U+EBC9"
@@ -20158,6 +23534,10 @@
   "smart-home": {
     "category": "Buildings",
     "codepoint": "U+ECDE"
+  },
+  "smart-home-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10460"
   },
   "smart-home-off": {
     "category": "Buildings",
@@ -20171,6 +23551,10 @@
     "category": "Health",
     "codepoint": "U+ECC3"
   },
+  "snail": {
+    "category": "Animals",
+    "codepoint": "U+102C9"
+  },
   "snowboarding": {
     "category": "Uncategorized",
     "codepoint": "U+FD4F"
@@ -20182,6 +23566,10 @@
   "snowflake-off": {
     "category": "Weather",
     "codepoint": "U+F1A8"
+  },
+  "snowflake-sun": {
+    "category": "Weather",
+    "codepoint": "U+10411"
   },
   "snowman": {
     "category": "Uncategorized",
@@ -20255,6 +23643,10 @@
     "category": "Text",
     "codepoint": "U+EF19"
   },
+  "sort-ascending-off": {
+    "category": "Text",
+    "codepoint": "U+10410"
+  },
   "sort-ascending-shapes": {
     "category": "Uncategorized",
     "codepoint": "U+FD94"
@@ -20287,6 +23679,10 @@
     "category": "Text",
     "codepoint": "U+EF1B"
   },
+  "sort-descending-off": {
+    "category": "Text",
+    "codepoint": "U+1040F"
+  },
   "sort-descending-shapes": {
     "category": "Uncategorized",
     "codepoint": "U+FD97"
@@ -20298,6 +23694,10 @@
   "sort-descending-small-big": {
     "category": "Uncategorized",
     "codepoint": "U+FD96"
+  },
+  "sort-off": {
+    "category": "Text",
+    "codepoint": "U+1040E"
   },
   "sort-z-a": {
     "category": "Text",
@@ -20351,9 +23751,45 @@
     "category": "Uncategorized",
     "codepoint": "U+F6A3"
   },
+  "sparkle": {
+    "category": "Design",
+    "codepoint": "U+10259"
+  },
+  "sparkle-2": {
+    "category": "Design",
+    "codepoint": "U+1025B"
+  },
+  "sparkle-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045F"
+  },
+  "sparkle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045E"
+  },
+  "sparkle-highlight": {
+    "category": "Design",
+    "codepoint": "U+1025A"
+  },
   "sparkles": {
     "category": "Uncategorized",
     "codepoint": "U+F6D7"
+  },
+  "sparkles-2": {
+    "category": "Design",
+    "codepoint": "U+101A6"
+  },
+  "sparkles-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B3"
+  },
+  "sparkles-2-off": {
+    "category": "Design",
+    "codepoint": "U+10288"
+  },
+  "sparkles-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101B2"
   },
   "speakerphone": {
     "category": "Media",
@@ -20370,6 +23806,18 @@
   "sphere": {
     "category": "Shapes",
     "codepoint": "U+FAB8"
+  },
+  "sphere-2": {
+    "category": "Shapes",
+    "codepoint": "U+10258"
+  },
+  "sphere-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045D"
+  },
+  "sphere-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045C"
   },
   "sphere-off": {
     "category": "Shapes",
@@ -20395,7 +23843,7 @@
     "category": "Uncategorized",
     "codepoint": "U+F42E"
   },
-  "sport-billard": {
+  "sport-billiard": {
     "category": "Sport",
     "codepoint": "U+EEE4"
   },
@@ -20531,9 +23979,33 @@
     "category": "Uncategorized",
     "codepoint": "U+FB3D"
   },
+  "square-corner-bottom-left": {
+    "category": "Design",
+    "codepoint": "U+10571"
+  },
+  "square-corner-bottom-right": {
+    "category": "Design",
+    "codepoint": "U+10570"
+  },
+  "square-corner-top-left": {
+    "category": "Design",
+    "codepoint": "U+1056F"
+  },
+  "square-corner-top-right": {
+    "category": "Design",
+    "codepoint": "U+1056E"
+  },
   "square-dashed": {
     "category": "Uncategorized",
     "codepoint": "U+100BB"
+  },
+  "square-dashed-top-solid": {
+    "category": "Shapes",
+    "codepoint": "U+102B6"
+  },
+  "square-dashed-x": {
+    "category": "Shapes",
+    "codepoint": "U+102B5"
   },
   "square-dot": {
     "category": "Shapes",
@@ -20635,13 +24107,29 @@
     "category": "Uncategorized",
     "codepoint": "U+ED5A"
   },
+  "square-forbid-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045B"
+  },
+  "square-forbid-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1045A"
+  },
   "square-half": {
     "category": "Design",
     "codepoint": "U+EFFB"
   },
+  "square-half-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10459"
+  },
   "square-key": {
     "category": "Uncategorized",
     "codepoint": "U+F638"
+  },
+  "square-key-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10458"
   },
   "square-letter-a": {
     "category": "Letters",
@@ -20853,6 +24341,10 @@
   },
   "square-minus": {
     "category": "Shapes",
+    "codepoint": "U+1019E"
+  },
+  "square-minus-2": {
+    "category": "Shapes",
     "codepoint": "U+EB29"
   },
   "square-minus-filled": {
@@ -20947,6 +24439,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD83"
   },
+  "square-percentage-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10457"
+  },
   "square-plus": {
     "category": "Shapes",
     "codepoint": "U+EB2A"
@@ -20954,6 +24450,10 @@
   "square-plus-2": {
     "category": "Shapes",
     "codepoint": "U+FC96"
+  },
+  "square-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10456"
   },
   "square-root": {
     "category": "Math",
@@ -20967,6 +24467,14 @@
     "category": "Shapes",
     "codepoint": "U+ECDF"
   },
+  "square-rotated-asterisk": {
+    "category": "Shapes",
+    "codepoint": "U+101A5"
+  },
+  "square-rotated-asterisk-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10455"
+  },
   "square-rotated-filled": {
     "category": "Uncategorized",
     "codepoint": "U+F6A4"
@@ -20978,6 +24486,14 @@
   "square-rotated-forbid-2": {
     "category": "Uncategorized",
     "codepoint": "U+F01B"
+  },
+  "square-rotated-forbid-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10454"
+  },
+  "square-rotated-forbid-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10453"
   },
   "square-rotated-off": {
     "category": "Shapes",
@@ -21399,6 +24915,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD84"
   },
+  "square-rounded-percentage-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10452"
+  },
   "square-rounded-plus": {
     "category": "Shapes",
     "codepoint": "U+F63F"
@@ -21479,6 +24999,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD27"
   },
+  "stack-check": {
+    "category": "Design",
+    "codepoint": "U+102A4"
+  },
   "stack-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FDD1"
@@ -21495,6 +25019,14 @@
     "category": "Uncategorized",
     "codepoint": "U+FD2A"
   },
+  "stack-minus": {
+    "category": "Design",
+    "codepoint": "U+102A3"
+  },
+  "stack-plus": {
+    "category": "Design",
+    "codepoint": "U+102A2"
+  },
   "stack-pop": {
     "category": "Design",
     "codepoint": "U+F234"
@@ -21502,6 +25034,10 @@
   "stack-push": {
     "category": "Design",
     "codepoint": "U+F235"
+  },
+  "stack-x": {
+    "category": "Design",
+    "codepoint": "U+102A1"
   },
   "stairs": {
     "category": "Map",
@@ -21595,6 +25131,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD3D"
   },
+  "sticker-smile": {
+    "category": "Design",
+    "codepoint": "U+10291"
+  },
   "stopwatch": {
     "category": "System",
     "codepoint": "U+FF9B"
@@ -21619,6 +25159,18 @@
     "category": "Text",
     "codepoint": "U+EB9E"
   },
+  "stroke-curved": {
+    "category": "Design",
+    "codepoint": "U+101FE"
+  },
+  "stroke-dynamic": {
+    "category": "Design",
+    "codepoint": "U+101FD"
+  },
+  "stroke-straight": {
+    "category": "Design",
+    "codepoint": "U+101FC"
+  },
   "submarine": {
     "category": "Vehicles",
     "codepoint": "U+ED94"
@@ -21631,6 +25183,26 @@
     "category": "Uncategorized",
     "codepoint": "U+EC9F"
   },
+  "subtitles": {
+    "category": "Media",
+    "codepoint": "U+101A1"
+  },
+  "subtitles-ai": {
+    "category": "Media",
+    "codepoint": "U+101A4"
+  },
+  "subtitles-edit": {
+    "category": "Media",
+    "codepoint": "U+101A3"
+  },
+  "subtitles-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10451"
+  },
+  "subtitles-off": {
+    "category": "Media",
+    "codepoint": "U+101A2"
+  },
   "sum": {
     "category": "Math",
     "codepoint": "U+EB73"
@@ -21642,6 +25214,10 @@
   "sun": {
     "category": "Weather",
     "codepoint": "U+EB30"
+  },
+  "sun-arrow-up": {
+    "category": "Weather",
+    "codepoint": "U+1055B"
   },
   "sun-electricity": {
     "category": "Uncategorized",
@@ -21791,25 +25367,65 @@
     "category": "Games",
     "codepoint": "U+F132"
   },
+  "tab-close": {
+    "category": "System",
+    "codepoint": "U+10270"
+  },
   "table": {
     "category": "Database",
     "codepoint": "U+EBA1"
+  },
+  "table-ai": {
+    "category": "Database",
+    "codepoint": "U+105BC"
   },
   "table-alias": {
     "category": "Database",
     "codepoint": "U+F25B"
   },
+  "table-bolt": {
+    "category": "Database",
+    "codepoint": "U+10329"
+  },
+  "table-cancel": {
+    "category": "Database",
+    "codepoint": "U+10328"
+  },
+  "table-check": {
+    "category": "Database",
+    "codepoint": "U+10327"
+  },
+  "table-code": {
+    "category": "Database",
+    "codepoint": "U+10326"
+  },
+  "table-cog": {
+    "category": "Database",
+    "codepoint": "U+10325"
+  },
   "table-column": {
     "category": "Database",
     "codepoint": "U+FAFF"
+  },
+  "table-column-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10450"
   },
   "table-dashed": {
     "category": "Uncategorized",
     "codepoint": "U+100BA"
   },
+  "table-dollar": {
+    "category": "Database",
+    "codepoint": "U+10324"
+  },
   "table-down": {
     "category": "Database",
     "codepoint": "U+FA1C"
+  },
+  "table-exclamation": {
+    "category": "Database",
+    "codepoint": "U+10323"
   },
   "table-export": {
     "category": "Database",
@@ -21839,13 +25455,33 @@
     "category": "Database",
     "codepoint": "U+F25C"
   },
+  "table-pause": {
+    "category": "Database",
+    "codepoint": "U+10322"
+  },
+  "table-pin": {
+    "category": "Database",
+    "codepoint": "U+10321"
+  },
   "table-plus": {
     "category": "Database",
     "codepoint": "U+FA1F"
   },
+  "table-question": {
+    "category": "Database",
+    "codepoint": "U+10320"
+  },
   "table-row": {
     "category": "Database",
     "codepoint": "U+FB00"
+  },
+  "table-row-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044F"
+  },
+  "table-search": {
+    "category": "Database",
+    "codepoint": "U+1031F"
   },
   "table-share": {
     "category": "Database",
@@ -21859,13 +25495,65 @@
     "category": "Database",
     "codepoint": "U+FFAD"
   },
+  "table-star": {
+    "category": "Database",
+    "codepoint": "U+1031E"
+  },
+  "table-up": {
+    "category": "Database",
+    "codepoint": "U+1031D"
+  },
+  "table-x": {
+    "category": "Database",
+    "codepoint": "U+1031C"
+  },
+  "tabs": {
+    "category": "System",
+    "codepoint": "U+10287"
+  },
   "tag": {
     "category": "E-commerce",
     "codepoint": "U+10096"
   },
+  "tag-bolt": {
+    "category": "E-commerce",
+    "codepoint": "U+1031B"
+  },
+  "tag-cancel": {
+    "category": "E-commerce",
+    "codepoint": "U+1031A"
+  },
+  "tag-check": {
+    "category": "E-commerce",
+    "codepoint": "U+10319"
+  },
+  "tag-code": {
+    "category": "E-commerce",
+    "codepoint": "U+10318"
+  },
+  "tag-cog": {
+    "category": "E-commerce",
+    "codepoint": "U+10317"
+  },
+  "tag-dollar": {
+    "category": "E-commerce",
+    "codepoint": "U+10316"
+  },
+  "tag-down": {
+    "category": "E-commerce",
+    "codepoint": "U+10315"
+  },
+  "tag-exclamation": {
+    "category": "E-commerce",
+    "codepoint": "U+10314"
+  },
   "tag-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FF02"
+  },
+  "tag-heart": {
+    "category": "E-commerce",
+    "codepoint": "U+10313"
   },
   "tag-minus": {
     "category": "E-commerce",
@@ -21875,17 +25563,85 @@
     "category": "E-commerce",
     "codepoint": "U+EFC0"
   },
+  "tag-pause": {
+    "category": "E-commerce",
+    "codepoint": "U+10312"
+  },
+  "tag-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+10311"
+  },
   "tag-plus": {
     "category": "E-commerce",
     "codepoint": "U+10097"
+  },
+  "tag-question": {
+    "category": "E-commerce",
+    "codepoint": "U+10310"
+  },
+  "tag-search": {
+    "category": "E-commerce",
+    "codepoint": "U+1030F"
+  },
+  "tag-share": {
+    "category": "E-commerce",
+    "codepoint": "U+1030E"
+  },
+  "tag-star": {
+    "category": "E-commerce",
+    "codepoint": "U+1030D"
   },
   "tag-starred": {
     "category": "E-commerce",
     "codepoint": "U+FC99"
   },
+  "tag-starred-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044E"
+  },
+  "tag-up": {
+    "category": "E-commerce",
+    "codepoint": "U+1030C"
+  },
+  "tag-x": {
+    "category": "E-commerce",
+    "codepoint": "U+1030B"
+  },
   "tags": {
     "category": "E-commerce",
     "codepoint": "U+EF86"
+  },
+  "tags-chevron-down": {
+    "category": "E-commerce",
+    "codepoint": "U+10286"
+  },
+  "tags-chevron-down-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044D"
+  },
+  "tags-chevron-left": {
+    "category": "E-commerce",
+    "codepoint": "U+10285"
+  },
+  "tags-chevron-left-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044C"
+  },
+  "tags-chevron-right": {
+    "category": "E-commerce",
+    "codepoint": "U+10284"
+  },
+  "tags-chevron-right-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044B"
+  },
+  "tags-chevron-up": {
+    "category": "E-commerce",
+    "codepoint": "U+10283"
+  },
+  "tags-chevron-up-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1044A"
   },
   "tags-filled": {
     "category": "Uncategorized",
@@ -21894,6 +25650,10 @@
   "tags-off": {
     "category": "E-commerce",
     "codepoint": "U+EFC1"
+  },
+  "taiwan-dollar": {
+    "category": "Currencies",
+    "codepoint": "U+10246"
   },
   "tallymark-1": {
     "category": "Math",
@@ -21923,9 +25683,17 @@
     "category": "Map",
     "codepoint": "U+EB35"
   },
+  "target-2": {
+    "category": "Sport",
+    "codepoint": "U+10245"
+  },
   "target-arrow": {
     "category": "Sport",
     "codepoint": "U+F51A"
+  },
+  "target-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10449"
   },
   "target-off": {
     "category": "Map",
@@ -21939,9 +25707,21 @@
     "category": "Uncategorized",
     "codepoint": "U+FEF0"
   },
+  "tax-euro-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10448"
+  },
+  "tax-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10446"
+  },
   "tax-pound": {
     "category": "Uncategorized",
     "codepoint": "U+FEEF"
+  },
+  "tax-pound-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10447"
   },
   "teapot": {
     "category": "Food",
@@ -21966,6 +25746,10 @@
   "temperature-fahrenheit": {
     "category": "Weather",
     "codepoint": "U+EB37"
+  },
+  "temperature-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10445"
   },
   "temperature-minus": {
     "category": "Weather",
@@ -22015,6 +25799,10 @@
     "category": "Map",
     "codepoint": "U+F435"
   },
+  "tent-pin": {
+    "category": "Map",
+    "codepoint": "U+103FB"
+  },
   "terminal": {
     "category": "Uncategorized",
     "codepoint": "U+EBDC"
@@ -22022,6 +25810,14 @@
   "terminal-2": {
     "category": "Development",
     "codepoint": "U+EBEF"
+  },
+  "terminal-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10444"
+  },
+  "terminal-ai": {
+    "category": "Development",
+    "codepoint": "U+105BB"
   },
   "test-pipe": {
     "category": "Uncategorized",
@@ -22067,6 +25863,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD6D"
   },
+  "text-height": {
+    "category": "Text",
+    "codepoint": "U+1040D"
+  },
   "text-increase": {
     "category": "Text",
     "codepoint": "U+F203"
@@ -22074,6 +25874,10 @@
   "text-orientation": {
     "category": "Text",
     "codepoint": "U+F2A4"
+  },
+  "text-outline": {
+    "category": "Text",
+    "codepoint": "U+1026F"
   },
   "text-plus": {
     "category": "Text",
@@ -22083,6 +25887,26 @@
     "category": "Text",
     "codepoint": "U+F204"
   },
+  "text-regex-asterisk": {
+    "category": "Text",
+    "codepoint": "U+1026E"
+  },
+  "text-regex-end": {
+    "category": "Text",
+    "codepoint": "U+1026D"
+  },
+  "text-regex-plus": {
+    "category": "Text",
+    "codepoint": "U+1026C"
+  },
+  "text-regex-question": {
+    "category": "Text",
+    "codepoint": "U+1026B"
+  },
+  "text-regex-start": {
+    "category": "Text",
+    "codepoint": "U+1026A"
+  },
   "text-resize": {
     "category": "Design",
     "codepoint": "U+EF87"
@@ -22091,6 +25915,10 @@
     "category": "System",
     "codepoint": "U+FCC3"
   },
+  "text-scan-ai": {
+    "category": "System",
+    "codepoint": "U+10257"
+  },
   "text-size": {
     "category": "Text",
     "codepoint": "U+F2B1"
@@ -22098,6 +25926,10 @@
   "text-spellcheck": {
     "category": "Text",
     "codepoint": "U+F2A6"
+  },
+  "text-width": {
+    "category": "Text",
+    "codepoint": "U+1040C"
   },
   "text-wrap": {
     "category": "Text",
@@ -22122,6 +25954,18 @@
   "thermometer": {
     "category": "Health",
     "codepoint": "U+EF67"
+  },
+  "thinking-high": {
+    "category": "Development",
+    "codepoint": "U+10282"
+  },
+  "thinking-low": {
+    "category": "Development",
+    "codepoint": "U+10281"
+  },
+  "thinking-medium": {
+    "category": "Development",
+    "codepoint": "U+10280"
   },
   "thumb-down": {
     "category": "System",
@@ -22154,6 +25998,10 @@
   "ticket": {
     "category": "Uncategorized",
     "codepoint": "U+EB3D"
+  },
+  "ticket-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C9"
   },
   "ticket-off": {
     "category": "Uncategorized",
@@ -22206,6 +26054,10 @@
   "time-duration-60": {
     "category": "System",
     "codepoint": "U+FADA"
+  },
+  "time-duration-60-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10443"
   },
   "time-duration-90": {
     "category": "System",
@@ -22299,6 +26151,10 @@
     "category": "System",
     "codepoint": "U+EB40"
   },
+  "tool-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10442"
+  },
   "tools": {
     "category": "Design",
     "codepoint": "U+EBCA"
@@ -22311,9 +26167,17 @@
     "category": "Food",
     "codepoint": "U+EEFF"
   },
+  "tools-kitchen-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C8"
+  },
   "tools-kitchen-2-off": {
     "category": "Map",
     "codepoint": "U+F1B5"
+  },
+  "tools-kitchen-2-pin": {
+    "category": "Food",
+    "codepoint": "U+103FA"
   },
   "tools-kitchen-3": {
     "category": "Food",
@@ -22330,6 +26194,10 @@
   "tooltip": {
     "category": "System",
     "codepoint": "U+F2DD"
+  },
+  "tooltip-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10441"
   },
   "topology-bus": {
     "category": "Computers",
@@ -22399,6 +26267,10 @@
     "category": "Buildings",
     "codepoint": "U+F2CB"
   },
+  "tower-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10440"
+  },
   "tower-off": {
     "category": "Buildings",
     "codepoint": "U+F2CA"
@@ -22426,6 +26298,10 @@
   "traffic-lights": {
     "category": "Map",
     "codepoint": "U+ED39"
+  },
+  "traffic-lights-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043F"
   },
   "traffic-lights-off": {
     "category": "Map",
@@ -22567,6 +26443,14 @@
     "category": "Sport",
     "codepoint": "U+FA6E"
   },
+  "treasure-chest": {
+    "category": "Games",
+    "codepoint": "U+1027F"
+  },
+  "treasure-chest-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043E"
+  },
   "tree": {
     "category": "Map",
     "codepoint": "U+EF01"
@@ -22603,9 +26487,17 @@
     "category": "Arrows",
     "codepoint": "U+EDC4"
   },
+  "trending-up-down": {
+    "category": "Charts",
+    "codepoint": "U+101FB"
+  },
   "triangle": {
     "category": "Shapes",
     "codepoint": "U+EB44"
+  },
+  "triangle-dashed": {
+    "category": "Shapes",
+    "codepoint": "U+102B4"
   },
   "triangle-filled": {
     "category": "Uncategorized",
@@ -22627,6 +26519,10 @@
     "category": "Shapes",
     "codepoint": "U+FC9A"
   },
+  "triangle-minus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043D"
+  },
   "triangle-off": {
     "category": "Shapes",
     "codepoint": "U+EF02"
@@ -22639,6 +26535,10 @@
     "category": "Shapes",
     "codepoint": "U+FC9C"
   },
+  "triangle-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043C"
+  },
   "triangle-square-circle": {
     "category": "Shapes",
     "codepoint": "U+ECE8"
@@ -22650,6 +26550,10 @@
   "triangles": {
     "category": "Shapes",
     "codepoint": "U+F0A5"
+  },
+  "triangular-distribution": {
+    "category": "Math",
+    "codepoint": "U+1056D"
   },
   "trident": {
     "category": "Uncategorized",
@@ -22687,6 +26591,10 @@
     "category": "E-commerce",
     "codepoint": "U+EC4B"
   },
+  "truck-delivery-pin": {
+    "category": "E-commerce",
+    "codepoint": "U+103F9"
+  },
   "truck-filled": {
     "category": "Uncategorized",
     "codepoint": "U+100F3"
@@ -22703,6 +26611,10 @@
     "category": "E-commerce",
     "codepoint": "U+EC4C"
   },
+  "twig": {
+    "category": "Nature",
+    "codepoint": "U+1027E"
+  },
   "txt": {
     "category": "Extensions",
     "codepoint": "U+F3B1"
@@ -22710,6 +26622,10 @@
   "typeface": {
     "category": "Uncategorized",
     "codepoint": "U+FDAB"
+  },
+  "typeface-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043B"
   },
   "typography": {
     "category": "Text",
@@ -22767,13 +26683,21 @@
     "category": "Uncategorized",
     "codepoint": "U+F1BB"
   },
-  "umbriel": {
-    "category": "Design",
-    "codepoint": "U+F066"
-  },
   "underline": {
     "category": "Text",
     "codepoint": "U+EBA2"
+  },
+  "underline-off": {
+    "category": "Text",
+    "codepoint": "U+10269"
+  },
+  "unicycle": {
+    "category": "Vehicles",
+    "codepoint": "U+10244"
+  },
+  "uniform-distribution": {
+    "category": "Math",
+    "codepoint": "U+1056C"
   },
   "universe": {
     "category": "Uncategorized",
@@ -22787,6 +26711,10 @@
     "category": "Arrows",
     "codepoint": "U+EB47"
   },
+  "uranus": {
+    "category": "Zodiac",
+    "codepoint": "U+1057E"
+  },
   "urgent": {
     "category": "Uncategorized",
     "codepoint": "U+EB48"
@@ -22798,6 +26726,10 @@
   "user": {
     "category": "System",
     "codepoint": "U+EB4D"
+  },
+  "user-ai": {
+    "category": "System",
+    "codepoint": "U+105BA"
   },
   "user-bitcoin": {
     "category": "Uncategorized",
@@ -22847,6 +26779,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FD19"
   },
+  "user-flame": {
+    "category": "System",
+    "codepoint": "U+102DA"
+  },
   "user-heart": {
     "category": "System",
     "codepoint": "U+F7CD"
@@ -22854,6 +26790,10 @@
   "user-hexagon": {
     "category": "Uncategorized",
     "codepoint": "U+FC4E"
+  },
+  "user-key": {
+    "category": "Development",
+    "codepoint": "U+101EA"
   },
   "user-minus": {
     "category": "System",
@@ -22870,6 +26810,10 @@
   "user-pentagon": {
     "category": "Uncategorized",
     "codepoint": "U+FC4F"
+  },
+  "user-pentagon-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1043A"
   },
   "user-pin": {
     "category": "System",
@@ -22903,13 +26847,25 @@
     "category": "System",
     "codepoint": "U+F7D0"
   },
+  "user-spark": {
+    "category": "System",
+    "codepoint": "U+102D9"
+  },
   "user-square": {
     "category": "Uncategorized",
     "codepoint": "U+FC51"
   },
+  "user-square-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10438"
+  },
   "user-square-rounded": {
     "category": "Uncategorized",
     "codepoint": "U+FC50"
+  },
+  "user-square-rounded-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10439"
   },
   "user-star": {
     "category": "System",
@@ -22927,17 +26883,93 @@
     "category": "System",
     "codepoint": "U+EBF2"
   },
+  "users-ai": {
+    "category": "System",
+    "codepoint": "U+105B9"
+  },
+  "users-bolt": {
+    "category": "System",
+    "codepoint": "U+1030A"
+  },
+  "users-cancel": {
+    "category": "System",
+    "codepoint": "U+10309"
+  },
+  "users-check": {
+    "category": "System",
+    "codepoint": "U+10308"
+  },
+  "users-code": {
+    "category": "System",
+    "codepoint": "U+10307"
+  },
+  "users-cog": {
+    "category": "System",
+    "codepoint": "U+10306"
+  },
+  "users-dollar": {
+    "category": "System",
+    "codepoint": "U+10305"
+  },
+  "users-down": {
+    "category": "System",
+    "codepoint": "U+10304"
+  },
+  "users-exclamation": {
+    "category": "System",
+    "codepoint": "U+10303"
+  },
   "users-group": {
     "category": "System",
     "codepoint": "U+FA21"
+  },
+  "users-heart": {
+    "category": "System",
+    "codepoint": "U+10302"
   },
   "users-minus": {
     "category": "System",
     "codepoint": "U+FA0E"
   },
+  "users-pause": {
+    "category": "System",
+    "codepoint": "U+10301"
+  },
+  "users-pin": {
+    "category": "System",
+    "codepoint": "U+10300"
+  },
   "users-plus": {
     "category": "System",
     "codepoint": "U+FA0F"
+  },
+  "users-question": {
+    "category": "System",
+    "codepoint": "U+102FF"
+  },
+  "users-search": {
+    "category": "System",
+    "codepoint": "U+102FE"
+  },
+  "users-share": {
+    "category": "System",
+    "codepoint": "U+102FD"
+  },
+  "users-star": {
+    "category": "System",
+    "codepoint": "U+102FC"
+  },
+  "users-up": {
+    "category": "System",
+    "codepoint": "U+102FB"
+  },
+  "users-x": {
+    "category": "System",
+    "codepoint": "U+102FA"
+  },
+  "utility-trailer": {
+    "category": "Vehicles",
+    "codepoint": "U+1040B"
   },
   "uv-index": {
     "category": "Weather",
@@ -22946,6 +26978,10 @@
   "ux-circle": {
     "category": "Design",
     "codepoint": "U+F369"
+  },
+  "ux-circle-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10437"
   },
   "vaccine": {
     "category": "Health",
@@ -22967,6 +27003,10 @@
     "category": "Uncategorized",
     "codepoint": "U+F5E6"
   },
+  "vacuum-cleaner-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10436"
+  },
   "variable": {
     "category": "Math",
     "codepoint": "U+EF05"
@@ -22982,6 +27022,14 @@
   "variable-plus": {
     "category": "Math",
     "codepoint": "U+F36B"
+  },
+  "vault": {
+    "category": "System",
+    "codepoint": "U+1027D"
+  },
+  "vault-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10435"
   },
   "vector": {
     "category": "Design",
@@ -23039,6 +27087,10 @@
     "category": "Media",
     "codepoint": "U+ED22"
   },
+  "video-conference": {
+    "category": "Communication",
+    "codepoint": "U+1055A"
+  },
   "video-filled": {
     "category": "Uncategorized",
     "codepoint": "U+1009B"
@@ -23047,6 +27099,10 @@
     "category": "Media",
     "codepoint": "U+ED1F"
   },
+  "video-minus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1018E"
+  },
   "video-off": {
     "category": "Media",
     "codepoint": "U+ED20"
@@ -23054,6 +27110,10 @@
   "video-plus": {
     "category": "Media",
     "codepoint": "U+ED21"
+  },
+  "video-plus-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1018D"
   },
   "view-360": {
     "category": "Uncategorized",
@@ -23075,6 +27135,10 @@
     "category": "Map",
     "codepoint": "U+EB4E"
   },
+  "viewfinder-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10434"
+  },
   "viewfinder-off": {
     "category": "Map",
     "codepoint": "U+F1C2"
@@ -23095,6 +27159,14 @@
     "category": "Devices",
     "codepoint": "U+EBF4"
   },
+  "vignette": {
+    "category": "Design",
+    "codepoint": "U+10256"
+  },
+  "vignette-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10433"
+  },
   "vinyl": {
     "category": "Devices",
     "codepoint": "U+F00D"
@@ -23103,9 +27175,17 @@
     "category": "Uncategorized",
     "codepoint": "U+F3B3"
   },
+  "vip-2": {
+    "category": "System",
+    "codepoint": "U+101FA"
+  },
   "vip-off": {
     "category": "Uncategorized",
     "codepoint": "U+F43A"
+  },
+  "virtual-space": {
+    "category": "System",
+    "codepoint": "U+10268"
   },
   "virus": {
     "category": "Health",
@@ -23123,9 +27203,21 @@
     "category": "Text",
     "codepoint": "U+EF1E"
   },
+  "vocabulary-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10432"
+  },
   "vocabulary-off": {
     "category": "Text",
     "codepoint": "U+F43B"
+  },
+  "voice": {
+    "category": "Media",
+    "codepoint": "U+1028F"
+  },
+  "voice-2": {
+    "category": "Media",
+    "codepoint": "U+10290"
   },
   "volcano": {
     "category": "Map",
@@ -23143,6 +27235,14 @@
     "category": "Media",
     "codepoint": "U+EB50"
   },
+  "volume-4": {
+    "category": "Media",
+    "codepoint": "U+1019D"
+  },
+  "volume-4-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10431"
+  },
   "volume-off": {
     "category": "Media",
     "codepoint": "U+F1C3"
@@ -23158,6 +27258,10 @@
   "wall": {
     "category": "Buildings",
     "codepoint": "U+EF7A"
+  },
+  "wall-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10430"
   },
   "wall-off": {
     "category": "Buildings",
@@ -23183,6 +27287,10 @@
     "category": "Uncategorized",
     "codepoint": "U+EBCB"
   },
+  "wand-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042F"
+  },
   "wand-off": {
     "category": "Uncategorized",
     "codepoint": "U+F1C6"
@@ -23199,33 +27307,65 @@
     "category": "Laundry",
     "codepoint": "U+F2FA"
   },
+  "wash-dry-1-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042E"
+  },
   "wash-dry-2": {
     "category": "Laundry",
     "codepoint": "U+F2FB"
+  },
+  "wash-dry-2-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042D"
   },
   "wash-dry-3": {
     "category": "Laundry",
     "codepoint": "U+F2FC"
   },
+  "wash-dry-3-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042C"
+  },
   "wash-dry-a": {
     "category": "Laundry",
     "codepoint": "U+F2FD"
+  },
+  "wash-dry-a-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042B"
   },
   "wash-dry-dip": {
     "category": "Laundry",
     "codepoint": "U+F2FE"
   },
+  "wash-dry-dip-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1042A"
+  },
   "wash-dry-f": {
     "category": "Laundry",
     "codepoint": "U+F2FF"
+  },
+  "wash-dry-f-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10429"
   },
   "wash-dry-flat": {
     "category": "Laundry",
     "codepoint": "U+FA7F"
   },
+  "wash-dry-flat-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10428"
+  },
   "wash-dry-hang": {
     "category": "Laundry",
     "codepoint": "U+F300"
+  },
+  "wash-dry-hang-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10427"
   },
   "wash-dry-off": {
     "category": "Laundry",
@@ -23235,13 +27375,25 @@
     "category": "Laundry",
     "codepoint": "U+F302"
   },
+  "wash-dry-p-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10426"
+  },
   "wash-dry-shade": {
     "category": "Laundry",
     "codepoint": "U+F303"
   },
+  "wash-dry-shade-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10425"
+  },
   "wash-dry-w": {
     "category": "Laundry",
     "codepoint": "U+F322"
+  },
+  "wash-dry-w-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10424"
   },
   "wash-dryclean": {
     "category": "Laundry",
@@ -23266,6 +27418,10 @@
   "wash-machine": {
     "category": "Devices",
     "codepoint": "U+F25E"
+  },
+  "wash-machine-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10423"
   },
   "wash-off": {
     "category": "Laundry",
@@ -23303,6 +27459,10 @@
     "category": "Laundry",
     "codepoint": "U+F30F"
   },
+  "wash-tumble-dry-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10422"
+  },
   "wash-tumble-off": {
     "category": "Laundry",
     "codepoint": "U+F310"
@@ -23322,6 +27482,10 @@
   "wave-square": {
     "category": "Uncategorized",
     "codepoint": "U+ECD5"
+  },
+  "waveform": {
+    "category": "Media",
+    "codepoint": "U+102C6"
   },
   "waves-electricity": {
     "category": "Uncategorized",
@@ -23351,6 +27515,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FC64"
   },
+  "wheel-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10421"
+  },
   "wheelchair": {
     "category": "Vehicles",
     "codepoint": "U+F1DB"
@@ -23362,6 +27530,10 @@
   "whirl": {
     "category": "Weather",
     "codepoint": "U+F51D"
+  },
+  "whisk": {
+    "category": "Food",
+    "codepoint": "U+101A0"
   },
   "wifi": {
     "category": "Devices",
@@ -23423,6 +27595,10 @@
     "category": "Buildings",
     "codepoint": "U+EF06"
   },
+  "window-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+10420"
+  },
   "window-maximize": {
     "category": "System",
     "codepoint": "U+F1F1"
@@ -23467,6 +27643,10 @@
     "category": "Map",
     "codepoint": "U+EB54"
   },
+  "world-ai": {
+    "category": "Map",
+    "codepoint": "U+105B8"
+  },
   "world-bolt": {
     "category": "Map",
     "codepoint": "U+F9D9"
@@ -23503,17 +27683,41 @@
     "category": "Map",
     "codepoint": "U+F9E0"
   },
+  "world-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C7"
+  },
+  "world-flame": {
+    "category": "Map",
+    "codepoint": "U+102F9"
+  },
   "world-heart": {
     "category": "Map",
     "codepoint": "U+F9E1"
+  },
+  "world-key": {
+    "category": "Map",
+    "codepoint": "U+102F8"
   },
   "world-latitude": {
     "category": "Map",
     "codepoint": "U+ED2E"
   },
+  "world-latitude-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1041F"
+  },
   "world-longitude": {
     "category": "Map",
     "codepoint": "U+ED2F"
+  },
+  "world-map": {
+    "category": "Map",
+    "codepoint": "U+101E9"
+  },
+  "world-map-off": {
+    "category": "Map",
+    "codepoint": "U+102C8"
   },
   "world-minus": {
     "category": "Map",
@@ -23547,6 +27751,10 @@
     "category": "Map",
     "codepoint": "U+F9E8"
   },
+  "world-spark": {
+    "category": "Map",
+    "codepoint": "U+102F7"
+  },
   "world-star": {
     "category": "Map",
     "codepoint": "U+F9E9"
@@ -23575,6 +27783,10 @@
     "category": "Text",
     "codepoint": "U+EF08"
   },
+  "writing-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1018B"
+  },
   "writing-off": {
     "category": "Text",
     "codepoint": "U+F1CB"
@@ -23583,6 +27795,10 @@
     "category": "Text",
     "codepoint": "U+EF07"
   },
+  "writing-sign-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1018C"
+  },
   "writing-sign-off": {
     "category": "Text",
     "codepoint": "U+F1CC"
@@ -23590,6 +27806,18 @@
   "x": {
     "category": "Uncategorized",
     "codepoint": "U+EB55"
+  },
+  "x-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+101C6"
+  },
+  "x-mark": {
+    "category": "System",
+    "codepoint": "U+10220"
+  },
+  "x-mark-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1041E"
   },
   "x-power-y": {
     "category": "Math",
@@ -23635,6 +27863,10 @@
     "category": "Uncategorized",
     "codepoint": "U+FC20"
   },
+  "yarn": {
+    "category": "Design",
+    "codepoint": "U+1027C"
+  },
   "yin-yang": {
     "category": "Symbols",
     "codepoint": "U+EC35"
@@ -23658,6 +27890,10 @@
   "zeppelin-off": {
     "category": "Vehicles",
     "codepoint": "U+F43F"
+  },
+  "zero-config": {
+    "category": "Development",
+    "codepoint": "U+101E8"
   },
   "zip": {
     "category": "Extensions",
@@ -23822,6 +28058,14 @@
   "zoom-scan-filled": {
     "category": "Uncategorized",
     "codepoint": "U+FDBF"
+  },
+  "zsh": {
+    "category": "Development",
+    "codepoint": "U+102C7"
+  },
+  "zsh-filled": {
+    "category": "Uncategorized",
+    "codepoint": "U+1041D"
   },
   "zzz": {
     "category": "Uncategorized",
