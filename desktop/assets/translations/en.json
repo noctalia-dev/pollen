@@ -1,32 +1,4 @@
 {
-  "auth": {
-    "fingerprint": {
-      "disconnected": "Fingerprint reader disconnected",
-      "error": "Fingerprint authentication error",
-      "no-match": "Fingerprint did not match",
-      "not-centered": "Center your finger and try again",
-      "present": "Reading fingerprint…",
-      "ready": "Place your finger on the reader",
-      "remove-and-retry": "Remove your finger and try again",
-      "retry": "Please scan your fingerprint again",
-      "swipe-too-short": "Swipe was too short, try again",
-      "too-many-attempts": "Fingerprint disabled (too many attempts)"
-    },
-    "pam": {
-      "authentication-failed": "Authentication failed",
-      "start-failed": "PAM start failed",
-      "user-unavailable": "Unable to resolve current user"
-    },
-    "polkit": {
-      "authenticate": "Authenticate",
-      "authenticating": "Authenticating…",
-      "authentication-failed": "Authentication failed",
-      "default-message": "Authentication required",
-      "invalid-password": "Invalid password",
-      "password-placeholder": "Password",
-      "title": "Authentication Required"
-    }
-  },
   "bar": {
     "annotate": {
       "backdrop": "Backdrop",
@@ -795,11 +767,6 @@
     },
     "launcher": "Launcher"
   },
-  "internal-apps": {
-    "settings": {
-      "display-name": "Settings"
-    }
-  },
   "launcher": {
     "browser": {
       "actions": {
@@ -930,16 +897,6 @@
       "auto": "Auto",
       "manual": "Manual"
     }
-  },
-  "lockscreen": {
-    "authenticating": "Authenticating…",
-    "authentication-failed": "Authentication failed",
-    "caps-lock-on": "Caps Lock is on",
-    "password-cleared": "Password cleared",
-    "password-placeholder": "Password",
-    "ready": "Type your password and press Enter.",
-    "unlocked": "Unlocked",
-    "waiting": "Waiting for lock confirmation…"
   },
   "notifications": {
     "actions": {
@@ -1131,62 +1088,6 @@
     }
   },
   "settings": {
-    "actions": {
-      "confirm-reset": "Confirm Reset",
-      "reset": "Reset"
-    },
-    "badges": {
-      "advanced": "Advanced",
-      "community": "Community",
-      "deprecated": "Deprecated",
-      "inherited": "Inherited",
-      "monitor": "Monitor",
-      "official": "Official",
-      "override": "Override"
-    },
-    "calendar-accounts": {
-      "add-title": "Add Calendar Account",
-      "calendars-label": "Calendars",
-      "client-cert-label": "Client Certificate (PEM)",
-      "client-key-label": "Client Key (PEM)",
-      "color-label": "Color",
-      "credential-source-file": "Password file",
-      "credential-source-keyring": "Keyring",
-      "credential-source-label": "Credential Storage",
-      "delete-error": "Could not delete calendar account.",
-      "edit-title": "Edit Calendar Account",
-      "ics-url-label": "ICS URL",
-      "id-label": "Account ID",
-      "invalid": "Check the highlighted calendar account fields.",
-      "name-label": "Display Name",
-      "name-placeholder": "Personal Calendar",
-      "password-file-error": "Could not read the configured password file. Check that it exists, is a readable regular file, and contains a password.",
-      "password-file-label": "Password File",
-      "password-keep-placeholder": "Leave blank to keep current password",
-      "password-label": "App Password",
-      "password-placeholder": "App-specific password",
-      "password-save-error": "Could not save calendar account password.",
-      "provider": {
-        "custom": "CalDAV",
-        "google": "Google",
-        "icloud": "iCloud",
-        "ics": "ICS URL",
-        "vdir": "Local (vdir)"
-      },
-      "provider-label": "Provider",
-      "save": "Save",
-      "save-connect": "Save and Connect",
-      "save-error": "Could not save calendar account.",
-      "secret-cleanup-error": "The account could not be saved, and its keyring credential could not be restored or cleaned up. Retry after unlocking Secret Service.",
-      "secret-service-cancelled": "The Secret Service prompt was cancelled. Retry when you are ready to unlock it.",
-      "secret-service-error": "Could not access calendar credentials in Secret Service. Retry the operation.",
-      "secret-service-locked": "Calendar credentials are locked or access was denied. Unlock Secret Service and retry.",
-      "secret-service-unavailable": "No Secret Service provider is available. Start a compatible provider and retry.",
-      "server-url-label": "Server URL",
-      "username-label": "Username",
-      "username-placeholder": "name@example.com",
-      "vdir-path-label": "Directory Path"
-    },
     "controls": {
       "keybind": {
         "add": "Click to add keybind",
@@ -1204,11 +1105,6 @@
       },
       "select": {
         "unknown-value": "Unknown: {value}"
-      }
-    },
-    "dialogs": {
-      "color-picker": {
-        "title": "Pick a Color"
       }
     },
     "entities": {
@@ -1399,198 +1295,6 @@
         "rename": "Could not rename named widget."
       },
       "write": "Failed to save settings."
-    },
-    "export-config": {
-      "credentials-blank": "Blank",
-      "credentials-blank-description": "Keeps credential keys with empty values, so you can see what to fill in after importing.",
-      "credentials-keep": "Keep",
-      "credentials-keep-description": "Exports credentials as configured. Keep the file private.",
-      "credentials-omit": "Omit",
-      "credentials-omit-description": "Leaves credentials out of the file.",
-      "credentials-title": "Credentials",
-      "export": "Export",
-      "full-effective-description": "Exports every active setting, including built-in defaults. Useful for inspection or sharing a snapshot, but pins current defaults explicitly.",
-      "full-effective-save-title": "Save Full Effective Config",
-      "full-effective-title": "Full Effective Config",
-      "merged-user-description": "Combines config files and GUI overrides into one TOML file. Built-in defaults stay implicit.",
-      "merged-user-save-title": "Save Merged User Config",
-      "merged-user-title": "Merged User Config (Recommended)",
-      "privacy-warning-description": "Credentials are calendar server URLs, git plugin source URLs, and plugin settings the plugin marks as secret. Anything else you typed into your config, such as a token in a command, is always exported. Review the file before sharing it.",
-      "privacy-warning-title": "Exports may contain secrets",
-      "title": "Export Config"
-    },
-    "idle": {
-      "behavior": {
-        "add": "Add Behavior",
-        "command-label": "Idle command",
-        "command-placeholder": "notify-send \"Idle\"",
-        "kind": {
-          "custom": "Custom",
-          "lock": "Lock",
-          "lock-and-suspend": "Lock & Suspend",
-          "screen-off": "Screen Off",
-          "suspend": "Suspend"
-        },
-        "kind-section-label": "Action",
-        "locked-timeout-label": "Timeout while locked (seconds, 0 = off)",
-        "name-label": "Name",
-        "name-placeholder": "idle-behavior",
-        "resume-command-label": "Resume command",
-        "resume-command-placeholder": "notify-send 'Back from idle'",
-        "summary": "{name} · {seconds}s",
-        "summary-disabled-timeout": "{name} · timeout disabled",
-        "timeout-label": "Timeout seconds",
-        "unnamed": "Unnamed behavior"
-      },
-      "live-status": {
-        "active": "Active",
-        "idle-for-one": "Idle for 1 second",
-        "idle-for-seconds": "Idle for {seconds} seconds",
-        "inhibit-reason-caffeine": "Caffeine",
-        "inhibit-reason-external": "external source",
-        "inhibited": "Inhibited: {inhibitors}"
-      }
-    },
-    "navigation": {
-      "groups": {
-        "accessibility": "Accessibility",
-        "audio": "Audio",
-        "authentication": "Authentication",
-        "automation": "Automation",
-        "backdrop": "Backdrop",
-        "background": "Background",
-        "battery": "Battery",
-        "behavior": "Behavior",
-        "bluetooth": "Bluetooth",
-        "borders": "Borders",
-        "brightness": "Brightness",
-        "built-in": "Built-In",
-        "calendar-accounts": "Accounts",
-        "calendar-reminders": "Reminders",
-        "capsules": "Capsules",
-        "clipboard": "Clipboard",
-        "community": "Community",
-        "control-center": "Control Center",
-        "dead-zone": "Dead Zone",
-        "directories": "Directories",
-        "display": "Display",
-        "effects": "Effects",
-        "filtering": "Filtering",
-        "focus-styling": "Focus Styling",
-        "formats": "Formats",
-        "general": "General",
-        "greeter": "Greeter",
-        "grouping": "Grouping",
-        "history": "History",
-        "home": "Home",
-        "hot-corners": "Hot Corners",
-        "idle": "Idle",
-        "interface": "Interface",
-        "keybinds": "Keybinds",
-        "keyboard-layout": "Keyboard Layout",
-        "kinds": "Kinds",
-        "launcher": "Launcher",
-        "layout": "Layout",
-        "lifecycle": "Lifecycle",
-        "location": "Location",
-        "lock-screen": "Lock Screen",
-        "media": "Media",
-        "monitor": "System Monitor",
-        "monitor-polling": "Poll Intervals",
-        "monitor-thresholds": "Highlight Thresholds",
-        "monitors": "Monitors",
-        "motion": "Motion",
-        "navigation": "Navigation",
-        "network": "Network",
-        "night-light": "Night Light",
-        "notifications": "Notifications",
-        "osd": "OSD",
-        "overview": "Overview",
-        "pinned-apps": "Pinned Apps",
-        "polkit": "Polkit",
-        "power": "Power",
-        "privacy": "Privacy",
-        "profile": "Profile",
-        "providers": "Providers",
-        "screen-corners": "Screen Corners",
-        "screen-time": "Screen Time",
-        "screenshot": "Screenshot",
-        "screenshot-annotation": "Annotation",
-        "screenshot-capture": "Capture",
-        "screenshot-output": "Output",
-        "security": "Security",
-        "session-panel": "Session Panel",
-        "shape": "Shape",
-        "system": "System",
-        "theme": "Theme",
-        "toasts": "Toasts",
-        "transition": "Transition",
-        "user": "User",
-        "wallpaper": "Wallpaper",
-        "weather": "Weather",
-        "widget-list": "Widget List",
-        "widgets": "Widgets",
-        "window-switcher": "Window Switcher"
-      },
-      "sections": {
-        "accessibility": "Accessibility",
-        "appearance": "Appearance",
-        "backdrop": "Backdrop",
-        "bar": "Bar",
-        "calendar": "Calendar",
-        "control-center": "Control Center",
-        "desktop": "Desktop",
-        "dock": "Dock",
-        "hooks": "Hooks",
-        "keybinds": "Keybinds",
-        "launcher": "Launcher",
-        "location": "Location",
-        "lock-screen": "Lock Screen",
-        "niri": "Niri",
-        "notifications": "Notifications",
-        "osd": "OSD",
-        "panels": "Panels",
-        "plugins": "Plugins",
-        "popups": "Popups",
-        "power": "Power",
-        "screenshot": "Screenshot",
-        "security": "Privacy & Security",
-        "services": "Services",
-        "shell": "Shell",
-        "system": "System",
-        "templates": "Templates",
-        "umbriel": "Umbriel",
-        "wallpaper": "Wallpaper"
-      }
-    },
-    "notifications": {
-      "filter": {
-        "add": "Add Filter",
-        "add-title": "Add Notification Filter",
-        "allow-permanent": "Allow permanent",
-        "allowed-urgencies-label": "Allowed urgencies",
-        "bypass-dnd": "Bypass Do Not Disturb",
-        "flag": {
-          "dnd-bypass": "DND bypass",
-          "history": "history",
-          "permanent": "permanent",
-          "sound": "sound",
-          "toast": "toast"
-        },
-        "flags-label": "When matched",
-        "match-content-label": "Content Regex",
-        "match-content-placeholder": "Regex pattern to match summary or body…",
-        "match-label": "App",
-        "match-placeholder": "App name, desktop entry, or category…",
-        "override-duration": "Override duration",
-        "play-sound": "Play sound",
-        "save-history": "Save to history",
-        "show-toast": "Show toast",
-        "summary": "{match} · {flags}",
-        "summary-blocked": "{match} · blocked",
-        "summary-disabled": "{match} · disabled",
-        "unnamed": "Unnamed filter"
-      }
     },
     "options": {
       "accordion-direction": {
@@ -1827,21 +1531,6 @@
           "metric": "Metric"
         }
       }
-    },
-    "palette-inspector": {
-      "copied": "Copied {value}",
-      "copy-failed": "Could not copy the color to the clipboard.",
-      "copy-hex": "Copy hex value",
-      "copy-name": "Copy color name",
-      "description": "Template colors in {mode} mode.",
-      "empty": "No matching colors.",
-      "filter-all": "All Colors",
-      "filter-palette": "Palette",
-      "filter-terminal": "Terminal",
-      "missing": "Unavailable",
-      "search-placeholder": "Search color names or hex values...",
-      "terminal-number": "{number} · ANSI {index}",
-      "title": "Palette Inspector"
     },
     "plugins": {
       "browse-store": "Browse Plugins",
@@ -4009,35 +3698,6 @@
       },
       "variant-label": "Button style"
     },
-    "storage-recovery": {
-      "button": "Reset Private Storage",
-      "button-confirm": "Confirm Storage Reset",
-      "description": "Permanently delete saved clipboard and notification history, notification images, and the calendar event cache, then reopen private storage (a configured key file is never modified)",
-      "error-delete": "Some private storage files could not be deleted. The storage key was preserved.",
-      "error-key": "Private storage files were deleted, but secure storage could not be reopened. Fix access and retry.",
-      "label": "Recover Private Storage",
-      "success": "Private storage was reset successfully."
-    },
-    "templates": {
-      "documentation": "Documentation",
-      "readme": "Readme",
-      "store": {
-        "browse": "Browse Templates",
-        "categories": "Categories",
-        "category-all": "All",
-        "empty": "No templates match your filters",
-        "enabled-count": "{count} enabled",
-        "filter-all": "All",
-        "filter-enabled": "Enabled",
-        "results-count": "{count} templates",
-        "search-placeholder": "Search templates…",
-        "sort-category-asc": "Sort by category (A-Z)",
-        "sort-category-desc": "Sort by category (Z-A)",
-        "sort-name-asc": "Sort by name (A-Z)",
-        "sort-name-desc": "Sort by name (Z-A)",
-        "title": "Community Templates"
-      }
-    },
     "widgets": {
       "actions": {
         "command-placeholder": "Shell command",
@@ -5357,51 +5017,7 @@
         "weather": "Weather",
         "workspaces": "Workspaces"
       }
-    },
-    "window": {
-      "export-config": "Export Config…",
-      "export-config-saved": "Config export saved.",
-      "filter-overridden": "Overridden",
-      "legacy-config-warning": "Legacy setting: {issue}. Edit this source entry; Noctalia is applying the replacement only temporarily. Run noctalia config validate to list every required change.",
-      "native-title": "Noctalia Settings",
-      "no-results": "No settings found",
-      "no-results-hint": "Try a different setting name or config key.",
-      "offline-mode-notice": {
-        "appearance": "Community palette downloads will not work.",
-        "calendar": "Calendar account sync will not work.",
-        "calendar-account": "Calendar discovery and sync will not work.",
-        "disable-hint": "Disable Offline Mode in the Security section.",
-        "launcher": "Currency exchange rate fetching will not work.",
-        "location": "Weather and location lookups will not work.",
-        "plugin-store": "Remote plugin catalog and download requests will not work.",
-        "plugins": "Plugin HTTP requests will not work. Git sources can still update.",
-        "security": "External IP lookup and telemetry will not work.",
-        "template-store": "Community template downloads will not work.",
-        "templates": "Community template downloads and updates will not work.",
-        "title": "Offline Mode"
-      },
-      "reset-page": "Reset Page",
-      "reset-page-confirm": "Confirm Reset",
-      "search-placeholder": "Search settings…",
-      "search-truncated": "Showing the first {count} matches. Refine your search to narrow results.",
-      "support-report": "Support Report",
-      "support-report-saved": "Support report saved.",
-      "support-report-title": "Save Support Report",
-      "title": "Settings"
     }
-  },
-  "setup-wizard": {
-    "browse": "Browse",
-    "builtin-palette": "Built-In Palette",
-    "footer-note": "You can change these later in settings.",
-    "get-started": "Get Started",
-    "mode": "Mode",
-    "no-wallpaper-selected": "No wallpaper selected",
-    "select-wallpaper": "Select Wallpaper",
-    "subtitle": "A few quick choices to get you started.",
-    "title": "Welcome to Noctalia",
-    "wallpaper": "Wallpaper",
-    "wallpaper-scheme": "Wallpaper Scheme"
   },
   "system": {
     "hardware": {
