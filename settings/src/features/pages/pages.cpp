@@ -1,4 +1,5 @@
 #include "app/settings_window.h"
+#include "core/log.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
@@ -50,7 +51,14 @@ namespace pollen {
       requestBody(true);
       return;
     }
-    if (!resetUmbriel || syncUmbriel(UmbrielOperation::Save)) {
+    bool ok = !resetUmbriel || syncUmbriel(UmbrielOperation::Save);
+    if (m_desktop.available() && desktop::Store::hasSyncedKeysForPage(m_location.page)) {
+      if (auto reset = m_desktop.resetPage(m_model, m_location.page); !reset) {
+        logError("Desktop settings reset: {}", reset.error());
+        ok = false;
+      }
+    }
+    if (ok) {
       feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
     }
     requestBody(true);

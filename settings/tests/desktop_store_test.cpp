@@ -27,7 +27,11 @@ namespace {
     int listenFd = -1;
     std::atomic<bool> stop{false};
     std::thread worker;
-    json base{{"theme", {{"builtin", "Pollen"}, {"pure_black_dark", false}}}};
+    // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
+    json base{
+        {"theme",
+         {{"builtin", "Pollen"}, {"pure_black_dark", true}, {"templates", {{"enable_builtin_templates", false}}}}}
+    };
     json overrides = json::object();
 
     MockDesktopServer() {
@@ -60,53 +64,83 @@ namespace {
       std::filesystem::remove_all(dir, ec);
     }
 
-    json effective() const {
-      json out = base;
-      if (overrides.contains("theme")) {
-        for (const auto& [k, v] : overrides["theme"].items()) {
-          out["theme"][k] = v;
+    static void setDotted(json& root, std::string_view dotted, const json& value) {
+      json* cur = &root;
+      std::size_t pos = 0;
+      while (true) {
+        const auto dot = dotted.find('.', pos);
+        const auto part = std::string(dotted.substr(pos, dot == std::string_view::npos ? dot : dot - pos));
+        if (dot == std::string_view::npos) {
+          (*cur)[part] = value;
+          return;
+        }
+        if (!cur->contains(part) || !(*cur)[part].is_object()) {
+          (*cur)[part] = json::object();
+        }
+        cur = &(*cur)[part];
+        pos = dot + 1;
+      }
+    }
+
+    static void eraseDotted(json& root, std::string_view dotted) {
+      const auto dot = dotted.find('.');
+      const auto part = std::string(dotted.substr(0, dot == std::string_view::npos ? dot : dot - 0));
+      if (!root.is_object() || !root.contains(part)) {
+        return;
+      }
+      if (dot == std::string_view::npos) {
+        root.erase(part);
+        return;
+      }
+      eraseDotted(root[part], dotted.substr(dot + 1));
+      if (root[part].is_object() && root[part].empty()) {
+        root.erase(part);
+      }
+    }
+
+    static void mergeJson(json& dst, const json& src) {
+      for (const auto& [k, v] : src.items()) {
+        if (v.is_object() && dst.contains(k) && dst[k].is_object()) {
+          mergeJson(dst[k], v);
+        } else {
+          dst[k] = v;
         }
       }
+    }
+
+    json effective() const {
+      json out = base;
+      mergeJson(out, overrides);
       return out;
+    }
+
+    json layers() const {
+      return {
+          {"ok",
+           {{"base", base},
+            {"overrides", overrides},
+            {"effective", effective()},
+            {"overrides_path", (dir / "pollen.toml").string()}}}
+      };
     }
 
     json handle(const json& req) {
       const auto& cmd = req.at("cmd").get_ref<const std::string&>();
       if (cmd == "config-dump") {
-        return {
-            {"ok",
-             {{"base", base},
-              {"overrides", overrides},
-              {"effective", effective()},
-              {"overrides_path", (dir / "pollen.toml").string()}}}
-        };
+        return layers();
       }
       if (cmd == "config-overrides") {
         if (req.contains("set") && req["set"].is_object()) {
           for (const auto& [k, v] : req["set"].items()) {
-            if (k.starts_with("theme.")) {
-              overrides["theme"][k.substr(6)] = v;
-            }
+            setDotted(overrides, k, v);
           }
         }
         if (req.contains("unset") && req["unset"].is_array()) {
           for (const auto& entry : req["unset"]) {
-            const auto k = entry.get<std::string>();
-            if (k.starts_with("theme.") && overrides.contains("theme")) {
-              overrides["theme"].erase(k.substr(6));
-              if (overrides["theme"].empty()) {
-                overrides.erase("theme");
-              }
-            }
+            eraseDotted(overrides, entry.get<std::string>());
           }
         }
-        return {
-            {"ok",
-             {{"base", base},
-              {"overrides", overrides},
-              {"effective", effective()},
-              {"overrides_path", (dir / "pollen.toml").string()}}}
-        };
+        return layers();
       }
       return {{"err", "unknown cmd"}};
     }
@@ -144,30 +178,30 @@ namespace {
 
 int main() {
   MockDesktopServer server;
-  server.overrides["theme"]["pure_black_dark"] = true;
-
   Store store(server.socketPath);
   Model model;
 
-  // 1. Load pulls effective values and tracks existing overrides.
+  // 1. Load hydrates inherited base values that differ from catalog defaults.
   assert(store.load(model).has_value());
-  assert(std::get<std::string>(model.get("theme.builtin")) == "Pollen");
   assert(std::get<bool>(model.get("theme.pure_black_dark")) == true);
+  assert(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
 
-  // 2. Saving a changed value writes an override.
-  assert(model.set(setting("theme.templates.enable_builtin_templates"), false));
-  assert(store.save(model, "theme.templates.enable_builtin_templates").has_value());
-  assert(server.overrides["theme"]["templates.enable_builtin_templates"] == false);
-
-  // 3. Reloading into a fresh model reads back the persisted override.
-  Model reloaded;
-  assert(store.load(reloaded).has_value());
-  assert(std::get<bool>(reloaded.get("theme.pure_black_dark")) == true);
-
-  // 4. Reverting back to default sends unset and clears the override.
+  // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   assert(model.set(setting("theme.pure_black_dark"), false));
   assert(store.save(model, "theme.pure_black_dark").has_value());
-  assert(!server.overrides.contains("theme") || !server.overrides["theme"].contains("pure_black_dark"));
+  assert(server.overrides["theme"]["pure_black_dark"] == false);
+
+  // 3. Reopen into a fresh model/store sees the persisted override.
+  Store reopenedStore(server.socketPath);
+  Model reopened;
+  assert(reopenedStore.load(reopened).has_value());
+  assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
+
+  // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (true, not catalog default).
+  assert(reopenedStore.resetPage(reopened, "appearance").has_value());
+  assert(server.overrides.empty());
+  assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
+  assert(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
 
   return 0;
 }
