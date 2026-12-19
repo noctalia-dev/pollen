@@ -1,8 +1,5 @@
 {
   "name": "pollen-settings-tools",
   "private": true,
-  "type": "module",
-  "dependencies": {
-    "smol-toml": "1.9.1"
-  }
+  "type": "module"
 }
