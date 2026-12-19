@@ -1,6 +1,7 @@
 #include "shell/bar/bar.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/scoped_timer.h"
@@ -1655,7 +1656,7 @@ void Bar::reload() {
     if (outIt == outputs.end()) {
       return true;
     }
-    auto resolved = ConfigService::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return true;
     }
@@ -1699,7 +1700,7 @@ void Bar::reload() {
       return destroy();
     }
 
-    auto resolved = ConfigService::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return destroy();
     }
@@ -2488,7 +2489,7 @@ void Bar::syncInstances() {
         return inst->outputName == output.name && inst->barIndex == barIdx;
       });
       if (!exists) {
-        auto resolved = ConfigService::resolveForOutput(bars[barIdx], output);
+        auto resolved = noctalia::config::resolveForOutput(bars[barIdx], output);
         if (!resolved.enabled) {
           continue;
         }

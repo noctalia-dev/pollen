@@ -1,6 +1,7 @@
 #include "shell/panel/panel_manager.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
 #include "core/input/keybind_matcher.h"
@@ -196,7 +197,7 @@ namespace {
     }
 
     const auto resolve = [wlOutput](const BarConfig& bar) {
-      return wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      return wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
     };
     const auto runtimeConfig = [&](std::string_view name) -> std::optional<BarConfig> {
       if (!barConfigProvider || output == nullptr) {
@@ -251,7 +252,7 @@ namespace {
 
     std::size_t count = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled || resolved.position != position) {
         continue;
       }
@@ -272,7 +273,7 @@ namespace {
         (platform != nullptr && output != nullptr) ? platform->findOutputByWl(output) : nullptr;
     std::int32_t total = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled
           || !resolved.reserveSpace
           || resolved.name == excludedBarName

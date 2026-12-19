@@ -161,9 +161,6 @@ public:
   bool clearOverride(const std::vector<std::string>& path);
   bool clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed);
 
-  static BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output);
-  static DockConfig resolveForOutput(const DockConfig& base, const WaylandOutput& output);
-
   // Recursively overlays `overlay` onto `base` (tables merge, everything else
   // replaces). Public so `config validate` can reproduce loadAll's merge order.
   static void deepMerge(toml::table& base, const toml::table& overlay);

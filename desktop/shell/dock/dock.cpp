@@ -1,6 +1,7 @@
 #include "shell/dock/dock.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "ipc/ipc_service.h"
@@ -596,7 +597,7 @@ void Dock::syncInstances() {
     if (!output.done || !output.hasUsableGeometry()) {
       return false;
     }
-    const DockConfig cfg = ConfigService::resolveForOutput(baseConfig, output);
+    const DockConfig cfg = noctalia::config::resolveForOutput(baseConfig, output);
     if (!cfg.enabled) {
       return false;
     }
@@ -731,7 +732,7 @@ void Dock::createInstance(const WaylandOutput& output) {
   assertDockInitialized(m_platform, m_config, m_renderContext);
 
   const auto& baseConfig = m_config->config().dock;
-  const DockConfig cfg = ConfigService::resolveForOutput(baseConfig, output);
+  const DockConfig cfg = noctalia::config::resolveForOutput(baseConfig, output);
   kLog.info(
       "creating dock on {} ({}) icon_size={} position={}", output.connectorName, output.description, cfg.iconSize,
       enumToKey(kDockEdges, cfg.position)
