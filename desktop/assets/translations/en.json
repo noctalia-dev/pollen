@@ -1351,22 +1351,6 @@
         "overlay": "Overlay",
         "top": "Top"
       },
-      "lockscreen": {
-        "transition": {
-          "crt": "CRT",
-          "diamond": "Diamond",
-          "disc": "Disc",
-          "fade": "Fade",
-          "golden": "Golden",
-          "honeycomb": "Honeycomb",
-          "melt": "Melt",
-          "pixel": "Pixel",
-          "stripes": "Stripes",
-          "vortex": "Vortex",
-          "wipe": "Wipe",
-          "zoom": "Zoom"
-        }
-      },
       "notification-urgency": {
         "critical": "Critical",
         "low": "Low",
@@ -2312,17 +2296,9 @@
         }
       },
       "lockscreen": {
-        "allow-empty-password": {
-          "description": "Let Enter submit an empty password (enable for security-key or other passwordless PAM stacks; keep off to avoid accidental wake-key lockouts)",
-          "label": "Empty Password Submit"
-        },
         "blur-intensity": {
           "description": "How much the lock screen background is blurred",
           "label": "Blur Intensity"
-        },
-        "blurred-desktop": {
-          "description": "Use a snapshot of the desktop as the lock screen background",
-          "label": "Desktop Capture"
         },
         "dnd": {
           "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock",
@@ -2335,10 +2311,6 @@
         "enabled": {
           "description": "Enable session lock, logind integration, and lock actions",
           "label": "Lock Screen"
-        },
-        "fingerprint": {
-          "description": "Unlock with a fingerprint reader via fprintd, alongside password entry",
-          "label": "Fingerprint Unlock"
         },
         "grace-period": {
           "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password",
@@ -3668,7 +3640,6 @@
       "kind-section-label": "Behavior",
       "label-field": "Label",
       "label-placeholder": "Optional button text",
-      "lockscreen-shortcut-label": "Lock screen shortcut",
       "shortcut-label": "Shortcut",
       "variant": {
         "default": "Default",
