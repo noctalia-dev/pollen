@@ -162,10 +162,7 @@ namespace process {
     if (!portal) {
       return false;
     }
-    return cachedProcessMatchesAny(
-        {"xdg-desktop-portal-wlr ", "xdg-desktop-portal-hyprland ", "xdg-desktop-portal-gnome ",
-         "xdg-desktop-portal-kde ", "niri-screenshare "}
-    );
+    return cachedProcessMatchesAny({"xdg-desktop-portal-umbriel "});
   }
 
   bool flatpakAppInstalled(std::string_view appId) {
