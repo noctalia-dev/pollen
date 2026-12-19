@@ -28,7 +28,6 @@
 #include "system/terminal_launch.h"
 #include "time/time_format.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_runtime.h"
 #include "util/file_utils.h"
@@ -2187,7 +2186,7 @@ namespace {
 
   // noctalia.compositor.name() -> string: the session compositor ("umbriel").
   int luau_compositor_name(lua_State* L) {
-    const std::string_view name = compositors::id(compositors::detect());
+    constexpr std::string_view name = "umbriel";
     lua_pushlstring(L, name.data(), name.size());
     return 1;
   }
@@ -2228,15 +2227,7 @@ namespace {
       luaL_checktype(L, 1, LUA_TTABLE);
     }
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const compositors::CompositorKind kind = compositors::detect();
-    if (!compositors::supportsEventSubscriptions(kind)) {
-      lua_pushnil(L);
-      return 1;
-    }
-    std::vector<std::string> events;
-    if (kind == compositors::CompositorKind::Umbriel) {
-      events = compositorSubscribeEventsFromLua(L);
-    }
+    std::vector<std::string> events = compositorSubscribeEventsFromLua(L);
     auto* host = hostForState(L);
     if (host == nullptr) {
       lua_pushnil(L);

@@ -73,7 +73,6 @@
 #include "system/system_monitor_service.h"
 #include "ui/controls/input.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
 
@@ -1431,7 +1430,7 @@ void Application::initBrightnessAndPipewire() {
           return bands;
         });
     auto applyUmbrielAudioConfig = [this] {
-      const bool enabled = compositors::isUmbriel() && m_configService.config().shell.umbrielAudioProviderEnabled;
+      const bool enabled = m_configService.config().shell.umbrielAudioProviderEnabled;
       m_umbrielAudioProvider->setEnabled(enabled);
       if (enabled && m_umbrielAudioListener == 0) {
         m_umbrielAudioListener =

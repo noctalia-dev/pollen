@@ -49,7 +49,6 @@
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/umbriel_runtime.h"
 #include "util/string_utils.h"
 

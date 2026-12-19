@@ -44,10 +44,8 @@ namespace compositors {
 
   } // namespace
 
-  bool supportsEventSubscriptions(CompositorKind kind) noexcept { return kind == CompositorKind::Umbriel; }
-
   CompositorEventSubscriptions::CompositorEventSubscriptions(CompositorRuntimeRegistry& runtimes)
-      : m_runtimes(runtimes), m_kind(detect()) {}
+      : m_runtimes(runtimes) {}
 
   CompositorEventSubscriptions::~CompositorEventSubscriptions() {
     for (const auto& subscription : m_subscriptions) {
@@ -59,7 +57,7 @@ namespace compositors {
       std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, Delivery delivery
   ) {
     unsubscribe(hostId, subscriptionId);
-    if (!delivery || !supportsEventSubscriptions(m_kind)) {
+    if (!delivery) {
       return;
     }
     auto subscription = std::make_unique<Subscription>();
@@ -149,9 +147,7 @@ namespace compositors {
     return it != m_subscriptions.end() ? it->get() : nullptr;
   }
 
-  std::string CompositorEventSubscriptions::socketPath() const {
-    return m_kind == CompositorKind::Umbriel ? umbriel::findSocketPath() : std::string{};
-  }
+  std::string CompositorEventSubscriptions::socketPath() const { return umbriel::findSocketPath(); }
 
   void CompositorEventSubscriptions::connect(Subscription& subscription) {
     if (subscription.resetPending) {
@@ -172,11 +168,7 @@ namespace compositors {
 
     // The handshake requests are a few dozen bytes on a fresh socket, so a short write means the compositor is not
     // reading and the attempt fails like a refused connect.
-    bool sent = true;
-    if (m_kind == CompositorKind::Umbriel) {
-      sent = sendAll(fd, umbrielSubscribeRequest(subscription.events));
-    }
-    if (!sent) {
+    if (!sendAll(fd, umbrielSubscribeRequest(subscription.events))) {
       ::close(fd);
       scheduleReconnect(subscription);
       return;
@@ -200,7 +192,7 @@ namespace compositors {
   }
 
   void CompositorEventSubscriptions::desync(Subscription& subscription) const {
-    kLog.warn("event queue full for plugin host {} on {}; resubscribing", subscription.hostId, compositors::id(m_kind));
+    kLog.warn("event queue full for plugin host {} on umbriel; resubscribing", subscription.hostId);
     closeSocket(subscription);
     subscription.resetPending = true;
     // A slow subscriber is not a compositor failure, so the backoff does not grow.

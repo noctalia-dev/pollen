@@ -165,7 +165,6 @@ _desktop_config_lib = static_library('pollen-desktop-config',
 
 _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
   files(
-    'umbriel/compositor_detect.cpp',
     'umbriel/compositor_event_subscriptions.cpp',
     'umbriel/compositor_platform.cpp',
     'umbriel/compositor_runtime.cpp',

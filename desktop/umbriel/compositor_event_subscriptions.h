@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/poll_source.h"
-#include "umbriel/compositor_detect.h"
 
 #include <chrono>
 #include <cstdint>
@@ -22,9 +21,6 @@ namespace compositors {
   struct CompositorEventPayload {
     std::variant<std::monostate, nlohmann::json, std::string> value;
   };
-
-  // True when noctalia.compositor.subscribe() can open an event stream on `kind`: Umbriel, niri, and Hyprland.
-  [[nodiscard]] bool supportsEventSubscriptions(CompositorKind kind) noexcept;
 
   // Event-stream connections requested by plugin scripts through noctalia.compositor.subscribe(). Each subscription
   // owns its own nonblocking socket to the session compositor, separate from the runtimes' shared stream, performs
@@ -100,7 +96,6 @@ namespace compositors {
     [[nodiscard]] static bool deliverMessage(Subscription& subscription, std::string_view event, Payload data);
 
     CompositorRuntimeRegistry& m_runtimes;
-    CompositorKind m_kind;
     std::vector<std::unique_ptr<Subscription>> m_subscriptions;
     // Serials of the subscriptions whose fds the last doAddPollFds() appended, in order. dispatch() matches them by
     // serial and fd, so a subscription added or removed between poll and dispatch is never misattributed.

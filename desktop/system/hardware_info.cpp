@@ -5,7 +5,6 @@
 #include "system/disk_mounts.h"
 #include "system/format_units.h"
 #include "system/process.h"
-#include "umbriel/compositor_detect.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -337,46 +336,9 @@ namespace {
     return i18n::tr("system.hardware.unknown");
   }
 
-  std::string detectCompositor() {
-    const auto kind = compositors::detect();
-    if (kind != compositors::CompositorKind::Unknown) {
-      return std::string(compositors::name(kind));
-    }
-    // Fall back to whatever the desktop env vars say, which is friendlier than "Unknown"
-    // for compositors we don't have a backend for (KDE, GNOME, etc.).
-    if (const char* desktop = std::getenv("XDG_CURRENT_DESKTOP"); desktop != nullptr && desktop[0] != '\0') {
-      return desktop;
-    }
-    if (const char* sessionDesktop = std::getenv("XDG_SESSION_DESKTOP");
-        sessionDesktop != nullptr && sessionDesktop[0] != '\0') {
-      return sessionDesktop;
-    }
-    return i18n::tr("system.hardware.unknown");
-  }
+  std::string detectCompositor() { return "Umbriel"; }
 
-  std::vector<std::string> compositorVersionCommand(compositors::CompositorKind kind) {
-    switch (kind) {
-    case compositors::CompositorKind::Niri:
-      return {"niri", "--version"};
-    case compositors::CompositorKind::Hyprland:
-      return {"Hyprland", "--version"};
-    case compositors::CompositorKind::Sway:
-      return {"sway", "--version"};
-    case compositors::CompositorKind::Mango:
-      return {"mango", "-v"};
-    case compositors::CompositorKind::Dwl:
-      return {"dwl", "-v"};
-    case compositors::CompositorKind::Labwc:
-      return {"labwc", "--version"};
-    case compositors::CompositorKind::Kde:
-      return {"kwin_wayland", "--version"};
-    case compositors::CompositorKind::Umbriel:
-      return {"umbriel", "-v"};
-    case compositors::CompositorKind::Unknown:
-      break;
-    }
-    return {};
-  }
+  std::vector<std::string> compositorVersionCommand() { return {"umbriel", "-v"}; }
 
   // First non-blank line, verbatim apart from surrounding whitespace and an ASCII-capitalized first letter
   // (e.g. "Umbriel 0.1.0 (350794892e2b)").
@@ -475,7 +437,7 @@ std::optional<std::string> compositorVersionLine(std::function<void()> onResolve
     }
   };
 
-  const std::vector<std::string> command = compositorVersionCommand(compositors::detect());
+  const std::vector<std::string> command = compositorVersionCommand();
   if (command.empty() || !process::commandExists(command.front().c_str())) {
     state = State::Resolved;
     version.clear();

@@ -4,7 +4,6 @@
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "system/process.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
@@ -33,10 +32,9 @@ namespace {
   const char* valueOrUnset(const char* value) { return value != nullptr && value[0] != '\0' ? value : "<unset>"; }
 
   void logActionContext(std::string_view action) {
-    const compositors::CompositorKind compositor = compositors::detect();
     kLog.info(
-        "{} requested: compositor={} env_hint=\"{}\" xdg_session_id={} user={}", action, compositors::name(compositor),
-        compositors::envHint(), valueOrUnset(std::getenv("XDG_SESSION_ID")), valueOrUnset(std::getenv("USER"))
+        "{} requested: compositor=Umbriel xdg_session_id={} user={}", action,
+        valueOrUnset(std::getenv("XDG_SESSION_ID")), valueOrUnset(std::getenv("USER"))
     );
   }
 

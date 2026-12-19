@@ -22,7 +22,6 @@
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "system/distro_info.h"
 #include "system/hardware_info.h"
-#include "umbriel/compositor_detect.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -490,15 +489,9 @@ namespace {
   }
 
   toml::table buildCompositorReport() {
-    const compositors::CompositorKind kind = compositors::detect();
-
     toml::table compositor;
     compositor.insert_or_assign("label", compositorLabel());
-    compositor.insert_or_assign("name", std::string(compositors::name(kind)));
-    const std::string_view hint = compositors::envHint();
-    if (!hint.empty()) {
-      compositor.insert_or_assign("env_hint", std::string(hint));
-    }
+    compositor.insert_or_assign("name", "Umbriel");
     return compositor;
   }
 

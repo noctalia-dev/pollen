@@ -20,7 +20,6 @@
 #include "system/desktop_entry.h"
 #include "system/desktop_entry_launch.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
 #include "wayland/surface.h"
 

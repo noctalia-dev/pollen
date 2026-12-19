@@ -16,7 +16,6 @@
 #include "ui/controls/context_menu.h"
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"

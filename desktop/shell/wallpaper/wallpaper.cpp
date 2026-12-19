@@ -20,7 +20,6 @@
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_detect.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"

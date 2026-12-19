@@ -23,7 +23,6 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/workspace_backend.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_seat.h"
