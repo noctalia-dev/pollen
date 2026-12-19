@@ -45,6 +45,10 @@ namespace noctalia::config {
   //     only the root file(s) that set it (plus their recursive includes).
   // Each file is loaded at most once; cycles are warned and skipped. The caller is
   // responsible for overlaying settings.toml afterwards (it is never include-expanded).
+  // Recursively overlays `overlay` onto `base` (tables merge, everything else replaces;
+  // `[shell.session].actions` merges per action).
+  void deepMerge(toml::table& base, const toml::table& overlay);
+
   MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::string> systemConfigDirs);
 
 } // namespace noctalia::config

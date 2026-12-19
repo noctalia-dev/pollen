@@ -64,7 +64,7 @@ namespace noctalia::config {
         try {
           sidecar = toml::parse_file(settingsTomlPath);
           originsOut.record(settingsFile, sidecar);
-          ConfigService::deepMerge(merged, sidecar);
+          noctalia::config::deepMerge(merged, sidecar);
         } catch (const toml::parse_error& e) {
           sidecar.clear();
           diag.fatalAt(parseErrorOrigin(e, settingsFile), "syntax", std::string(e.description()), "config.syntax");

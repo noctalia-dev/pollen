@@ -1,6 +1,5 @@
 #include "config/config_merge.h"
 
-#include "config/config_service.h"
 #include "core/application_identity.h"
 #include "core/log.h"
 #include "util/file_utils.h"
@@ -18,6 +17,37 @@ namespace noctalia::config {
   namespace {
 
     constexpr Logger kLog("config");
+
+    void mergeSessionActions(toml::table& base, const toml::array& overlay) {
+      const auto* baseActions = base["actions"].as_array();
+      if (baseActions == nullptr) {
+        base.insert_or_assign("actions", overlay);
+        return;
+      }
+
+      toml::array merged;
+      for (std::size_t index = 0; index < overlay.size(); ++index) {
+        const toml::node& overlayNode = overlay[index];
+        const toml::table* overlayAction = overlayNode.as_table();
+        const toml::table* baseAction = index < baseActions->size() ? (*baseActions)[index].as_table() : nullptr;
+        if (overlayAction == nullptr || baseAction == nullptr) {
+          merged.push_back(overlayNode);
+          continue;
+        }
+
+        const auto baseName = (*baseAction)["action"].value<std::string>();
+        const auto overlayName = (*overlayAction)["action"].value<std::string>();
+        if (baseName != overlayName) {
+          merged.push_back(overlayNode);
+          continue;
+        }
+
+        toml::table mergedAction = *baseAction;
+        deepMerge(mergedAction, *overlayAction);
+        merged.push_back(std::move(mergedAction));
+      }
+      base.insert_or_assign("actions", std::move(merged));
+    }
 
     // Sorted *.toml directly in `dir` (non-recursive). Mirrors the root-scan in
     // ConfigService so directory includes load in a stable, predictable order.
@@ -119,10 +149,10 @@ namespace noctalia::config {
         if (std::filesystem::is_directory(target, ec) && !ec) {
           out.watchedDirs.push_back(canonicalKey(target));
           for (const auto& child : sortedTomlInDir(target, out)) {
-            ConfigService::deepMerge(base, loadAndExpand(child, visited, out));
+            deepMerge(base, loadAndExpand(child, visited, out));
           }
         } else if (std::filesystem::is_regular_file(target, ec) && !ec) {
-          ConfigService::deepMerge(base, loadAndExpand(target, visited, out));
+          deepMerge(base, loadAndExpand(target, visited, out));
         } else {
           if (out.firstError.empty()) {
             out.firstError = std::format("include not found: {}", entry.value);
@@ -138,7 +168,7 @@ namespace noctalia::config {
       // Host wins: the file's own body overlays the includes it pulled in.
       toml::table body = parsed;
       body.erase("include");
-      ConfigService::deepMerge(base, body);
+      deepMerge(base, body);
       return base;
     }
 
@@ -191,7 +221,7 @@ namespace noctalia::config {
         if (anyOptOut && !root.optOut) {
           continue;
         }
-        ConfigService::deepMerge(out.merged, expandFile(root.path, root.table, visited, out));
+        deepMerge(out.merged, expandFile(root.path, root.table, visited, out));
       }
     }
 
@@ -237,6 +267,30 @@ namespace noctalia::config {
       mergeRootDir(std::filesystem::path(configDir), visited, out);
     }
     return out;
+  }
+
+  void deepMerge(toml::table& base, const toml::table& overlay) {
+    for (const auto& [k, v] : overlay) {
+      if (const auto* overlayTbl = v.as_table()) {
+        if (auto* baseNode = base.get(k)) {
+          if (auto* baseTbl = baseNode->as_table()) {
+            if (k == "session") {
+              if (const auto* overlayActions = (*overlayTbl)["actions"].as_array()) {
+                mergeSessionActions(*baseTbl, *overlayActions);
+              }
+              toml::table sessionOverlay = *overlayTbl;
+              sessionOverlay.erase("actions");
+              deepMerge(*baseTbl, sessionOverlay);
+              continue;
+            }
+            deepMerge(*baseTbl, *overlayTbl);
+            continue;
+          }
+        }
+      }
+      // Tables-over-non-tables, non-tables, and arrays: overlay replaces base wholesale.
+      base.insert_or_assign(k, v);
+    }
   }
 
 } // namespace noctalia::config

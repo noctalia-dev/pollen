@@ -502,7 +502,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   }
 
   toml::table effectiveOverrides = overrides;
-  deepMerge(merged, effectiveOverrides);
+  noctalia::config::deepMerge(merged, effectiveOverrides);
   if (mergeResult.loadedFiles.empty() && overrides.empty()) {
     parsed.idle.behaviors = defaultIdleBehaviors();
     parsed.bars.push_back(BarConfig{});
@@ -533,7 +533,7 @@ noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(con
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), overrides);
   }
-  deepMerge(merged, effectiveOverrides);
+  noctalia::config::deepMerge(merged, effectiveOverrides);
   origins.annotate(diagnostics);
 
   auto semantic = noctalia::config::validateMergedConfig(merged, origins);

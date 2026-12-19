@@ -10,6 +10,7 @@
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
+#include "config/toml_json.h"
 #include "config/widget_config.h"
 #include "config/widget_settings_registry.h"
 #include "core/deferred_call.h"
@@ -522,7 +523,7 @@ namespace {
       try {
         sidecar = toml::parse_file(settingsPath);
         seedLegacyDockAllowListEnabled(sidecar, merged);
-        ConfigService::deepMerge(merged, sidecar);
+        noctalia::config::deepMerge(merged, sidecar);
       } catch (const toml::parse_error& e) {
         if (error != nullptr) {
           *error = noctalia::config::parseErrorOrigin(e, settingsFile).prefixed(e.description());
@@ -720,7 +721,7 @@ std::string ConfigService::buildSupportReport() const {
     } else {
       try {
         auto table = toml::parse_file(path.string());
-        deepMerge(merged, table);
+        noctalia::config::deepMerge(merged, table);
       } catch (const toml::parse_error& e) {
         source.insert_or_assign("parse_error", e.what());
       }
@@ -745,7 +746,7 @@ std::string ConfigService::buildSupportReport() const {
     } else {
       try {
         auto table = toml::parse_file(m_overridesPath);
-        deepMerge(merged, table);
+        noctalia::config::deepMerge(merged, table);
       } catch (const toml::parse_error& e) {
         state.insert_or_assign("parse_error", e.what());
       }
@@ -1121,65 +1122,6 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
 
 void ConfigService::notifyLegacyConfigIssues() {}
 
-namespace {
-
-  void mergeSessionActions(toml::table& base, const toml::array& overlay) {
-    const auto* baseActions = base["actions"].as_array();
-    if (baseActions == nullptr) {
-      base.insert_or_assign("actions", overlay);
-      return;
-    }
-
-    toml::array merged;
-    for (std::size_t index = 0; index < overlay.size(); ++index) {
-      const toml::node& overlayNode = overlay[index];
-      const toml::table* overlayAction = overlayNode.as_table();
-      const toml::table* baseAction = index < baseActions->size() ? (*baseActions)[index].as_table() : nullptr;
-      if (overlayAction == nullptr || baseAction == nullptr) {
-        merged.push_back(overlayNode);
-        continue;
-      }
-
-      const auto baseName = (*baseAction)["action"].value<std::string>();
-      const auto overlayName = (*overlayAction)["action"].value<std::string>();
-      if (baseName != overlayName) {
-        merged.push_back(overlayNode);
-        continue;
-      }
-
-      toml::table mergedAction = *baseAction;
-      ConfigService::deepMerge(mergedAction, *overlayAction);
-      merged.push_back(std::move(mergedAction));
-    }
-    base.insert_or_assign("actions", std::move(merged));
-  }
-
-} // namespace
-
-void ConfigService::deepMerge(toml::table& base, const toml::table& overlay) {
-  for (const auto& [k, v] : overlay) {
-    if (const auto* overlayTbl = v.as_table()) {
-      if (auto* baseNode = base.get(k)) {
-        if (auto* baseTbl = baseNode->as_table()) {
-          if (k == "session") {
-            if (const auto* overlayActions = (*overlayTbl)["actions"].as_array()) {
-              mergeSessionActions(*baseTbl, *overlayActions);
-            }
-            toml::table sessionOverlay = *overlayTbl;
-            sessionOverlay.erase("actions");
-            deepMerge(*baseTbl, sessionOverlay);
-            continue;
-          }
-          deepMerge(*baseTbl, *overlayTbl);
-          continue;
-        }
-      }
-    }
-    // Tables-over-non-tables, non-tables, and arrays: overlay replaces base wholesale.
-    base.insert_or_assign(k, v);
-  }
-}
-
 void ConfigService::loadAll() {
   m_effectiveOverrideCache.clear();
 
@@ -1229,7 +1171,7 @@ void ConfigService::loadAll() {
   toml::table effectiveOverrides = m_overridesTable;
   schema::Diagnostics migrationDiag;
   ConfigProblem migrationError;
-  deepMerge(merged, effectiveOverrides);
+  noctalia::config::deepMerge(merged, effectiveOverrides);
 
   if (firstError.empty() && m_includeLoadedFiles.empty() && m_overridesTable.empty()) {
     kLog.info("no config files found, using defaults");
@@ -1623,7 +1565,7 @@ void ConfigService::registerIpc(IpcService& ipc) {
     } catch (const toml::parse_error& e) {
       return std::format("error: invalid TOML value: {}: {}\n", deltaString, e.description());
     }
-    deepMerge(candidateOverrides, delta);
+    noctalia::config::deepMerge(candidateOverrides, delta);
 
     if (candidateOverrides == m_overridesTable) {
       return "ok\n";
@@ -1658,199 +1600,13 @@ void ConfigService::registerIpc(IpcService& ipc) {
   });
 }
 
-namespace {
-
-  nlohmann::json tomlNodeToJson(const toml::node& node);
-
-  nlohmann::json tomlTableToJson(const toml::table& table) {
-    nlohmann::json out = nlohmann::json::object();
-    for (const auto& [key, val] : table) {
-      out[std::string(key.str())] = tomlNodeToJson(val);
-    }
-    return out;
-  }
-
-  nlohmann::json tomlNodeToJson(const toml::node& node) {
-    if (const auto* tbl = node.as_table()) {
-      return tomlTableToJson(*tbl);
-    }
-    if (const auto* arr = node.as_array()) {
-      nlohmann::json out = nlohmann::json::array();
-      for (const auto& item : *arr) {
-        out.push_back(tomlNodeToJson(item));
-      }
-      return out;
-    }
-    if (const auto* b = node.as_boolean()) {
-      return b->get();
-    }
-    if (const auto* i = node.as_integer()) {
-      return i->get();
-    }
-    if (const auto* d = node.as_floating_point()) {
-      return d->get();
-    }
-    if (const auto* s = node.as_string()) {
-      return s->get();
-    }
-    return nullptr;
-  }
-
-  std::expected<void, std::string> appendJsonToTomlArray(const nlohmann::json& value, toml::array& target);
-
-  std::expected<void, std::string> assignJsonToTomlTable(const nlohmann::json& obj, toml::table& target) {
-    for (const auto& [key, val] : obj.items()) {
-      if (val.is_object()) {
-        toml::table child;
-        if (auto res = assignJsonToTomlTable(val, child); !res) {
-          return res;
-        }
-        target.insert_or_assign(key, std::move(child));
-      } else if (val.is_array()) {
-        toml::array arr;
-        if (auto res = appendJsonToTomlArray(val, arr); !res) {
-          return res;
-        }
-        target.insert_or_assign(key, std::move(arr));
-      } else if (val.is_boolean()) {
-        target.insert_or_assign(key, val.get<bool>());
-      } else if (val.is_number_integer()) {
-        target.insert_or_assign(key, val.get<std::int64_t>());
-      } else if (val.is_number_unsigned()) {
-        target.insert_or_assign(key, static_cast<std::int64_t>(val.get<std::uint64_t>()));
-      } else if (val.is_number_float()) {
-        target.insert_or_assign(key, val.get<double>());
-      } else if (val.is_string()) {
-        target.insert_or_assign(key, val.get<std::string>());
-      } else {
-        return std::unexpected("unsupported value type for key '" + key + "'");
-      }
-    }
-    return {};
-  }
-
-  std::expected<void, std::string> appendJsonToTomlArray(const nlohmann::json& value, toml::array& target) {
-    for (const auto& item : value) {
-      if (item.is_object()) {
-        toml::table child;
-        if (auto res = assignJsonToTomlTable(item, child); !res) {
-          return res;
-        }
-        target.push_back(std::move(child));
-      } else if (item.is_array()) {
-        toml::array nested;
-        if (auto res = appendJsonToTomlArray(item, nested); !res) {
-          return res;
-        }
-        target.push_back(std::move(nested));
-      } else if (item.is_boolean()) {
-        target.push_back(item.get<bool>());
-      } else if (item.is_number_integer()) {
-        target.push_back(item.get<std::int64_t>());
-      } else if (item.is_number_unsigned()) {
-        target.push_back(static_cast<std::int64_t>(item.get<std::uint64_t>()));
-      } else if (item.is_number_float()) {
-        target.push_back(item.get<double>());
-      } else if (item.is_string()) {
-        target.push_back(item.get<std::string>());
-      } else {
-        return std::unexpected("unsupported array element type");
-      }
-    }
-    return {};
-  }
-
-  std::expected<std::vector<std::string>, std::string> splitConfigPath(std::string_view key) {
-    if (key.empty()) {
-      return std::unexpected("override key must not be empty");
-    }
-    std::vector<std::string> parts;
-    std::size_t start = 0;
-    while (start <= key.size()) {
-      const auto dot = key.find('.', start);
-      const auto part = key.substr(start, dot == std::string_view::npos ? key.size() - start : dot - start);
-      if (part.empty()) {
-        return std::unexpected("invalid override key '" + std::string(key) + "'");
-      }
-      parts.emplace_back(part);
-      if (dot == std::string_view::npos) {
-        break;
-      }
-      start = dot + 1;
-    }
-    return parts;
-  }
-
-  std::expected<void, std::string> setTomlDotted(toml::table& root, std::string_view key, const nlohmann::json& value) {
-    auto parts = splitConfigPath(key);
-    if (!parts) {
-      return std::unexpected(parts.error());
-    }
-    toml::table* cur = &root;
-    for (std::size_t i = 0; i + 1 < parts->size(); ++i) {
-      const auto& part = (*parts)[i];
-      if (auto* existing = (*cur)[part].as_table()) {
-        cur = existing;
-      } else {
-        auto [it, _] = cur->insert_or_assign(part, toml::table{});
-        cur = it->second.as_table();
-      }
-    }
-    const auto& leaf = parts->back();
-    if (value.is_object()) {
-      toml::table delta;
-      if (auto res = assignJsonToTomlTable(value, delta); !res) {
-        return res;
-      }
-      if (auto* existing = (*cur)[leaf].as_table()) {
-        ConfigService::deepMerge(*existing, delta);
-      } else {
-        cur->insert_or_assign(leaf, std::move(delta));
-      }
-    } else if (value.is_array()) {
-      toml::array arr;
-      if (auto res = appendJsonToTomlArray(value, arr); !res) {
-        return res;
-      }
-      cur->insert_or_assign(leaf, std::move(arr));
-    } else if (value.is_boolean()) {
-      cur->insert_or_assign(leaf, value.get<bool>());
-    } else if (value.is_number_integer()) {
-      cur->insert_or_assign(leaf, value.get<std::int64_t>());
-    } else if (value.is_number_unsigned()) {
-      cur->insert_or_assign(leaf, static_cast<std::int64_t>(value.get<std::uint64_t>()));
-    } else if (value.is_number_float()) {
-      cur->insert_or_assign(leaf, value.get<double>());
-    } else if (value.is_string()) {
-      cur->insert_or_assign(leaf, value.get<std::string>());
-    } else {
-      return std::unexpected("unsupported value type for key '" + std::string(key) + "'");
-    }
-    return {};
-  }
-
-  void unsetTomlDotted(toml::table& table, const std::vector<std::string>& parts, std::size_t index) {
-    const auto& part = parts[index];
-    if (index + 1 == parts.size()) {
-      table.erase(part);
-      return;
-    }
-    if (auto* child = table[part].as_table()) {
-      unsetTomlDotted(*child, parts, index + 1);
-      if (child->empty()) {
-        table.erase(part);
-      }
-    }
-  }
-
-} // namespace
-
 nlohmann::json ConfigService::configDumpJson() const {
   auto mergeResult = noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs());
   return nlohmann::json{
-      {"base", tomlTableToJson(mergeResult.merged)},
-      {"overrides", tomlTableToJson(m_overridesTable)},
-      {"effective", m_configTable != nullptr ? tomlTableToJson(*m_configTable) : nlohmann::json::object()},
+      {"base", noctalia::config::tomlTableToJson(mergeResult.merged)},
+      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
+      {"effective",
+       m_configTable != nullptr ? noctalia::config::tomlTableToJson(*m_configTable) : nlohmann::json::object()},
       {"overrides_path", m_overridesPath},
   };
 }
@@ -1866,11 +1622,11 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       if (!item.is_string()) {
         return std::unexpected("'unset' entries must be strings");
       }
-      auto parts = splitConfigPath(item.get_ref<const std::string&>());
+      auto parts = noctalia::config::splitConfigPath(item.get_ref<const std::string&>());
       if (!parts) {
         return std::unexpected(parts.error());
       }
-      unsetTomlDotted(candidateOverrides, *parts, 0);
+      noctalia::config::unsetTomlDotted(candidateOverrides, *parts, 0);
     }
   }
   if (!set.is_null()) {
@@ -1878,7 +1634,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       return std::unexpected("'set' must be an object");
     }
     for (const auto& [key, val] : set.items()) {
-      if (auto res = setTomlDotted(candidateOverrides, key, val); !res) {
+      if (auto res = noctalia::config::setTomlDotted(candidateOverrides, key, val); !res) {
         return std::unexpected(res.error());
       }
     }
@@ -1909,7 +1665,8 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
   }
 
   return nlohmann::json{
-      {"overrides", tomlTableToJson(m_overridesTable)},
-      {"effective", m_configTable != nullptr ? tomlTableToJson(*m_configTable) : nlohmann::json::object()},
+      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
+      {"effective",
+       m_configTable != nullptr ? noctalia::config::tomlTableToJson(*m_configTable) : nlohmann::json::object()},
   };
 }
