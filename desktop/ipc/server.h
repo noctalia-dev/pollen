@@ -13,6 +13,8 @@ namespace pollen::desktop {
   class DesktopIpcServer {
   public:
     using ListProvider = std::function<std::expected<nlohmann::json, std::string>()>;
+    using ActionHandler =
+        std::function<std::expected<std::string, std::string>(const std::string& command, const std::string& cwd)>;
 
     struct ConfigBackend {
       std::function<nlohmann::json()> dump;
@@ -24,7 +26,8 @@ namespace pollen::desktop {
     };
 
     DesktopIpcServer(
-        std::string socketPath, ConfigBackend config, ListProvider palettes = {}, ListProvider templates = {}
+        std::string socketPath, ConfigBackend config, ListProvider palettes = {}, ListProvider templates = {},
+        ActionHandler action = {}
     );
     ~DesktopIpcServer();
 
@@ -59,6 +62,7 @@ namespace pollen::desktop {
     ConfigBackend m_config;
     ListProvider m_palettes;
     ListProvider m_templates;
+    ActionHandler m_action;
     std::vector<Client> m_clients;
     int m_fd = -1;
     bool m_bound = false;

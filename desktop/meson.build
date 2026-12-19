@@ -239,6 +239,7 @@ _desktop_services_lib = static_library('pollen-desktop-services',
   include_directories: _desktop_include,
   dependencies: [
     toolkit_dep,
+    pollen_desktop_ipc_dep,
     _desktop_toml_dep,
     _desktop_json_dep,
     _desktop_sdbus_dep,

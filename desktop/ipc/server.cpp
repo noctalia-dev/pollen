@@ -22,10 +22,10 @@ namespace pollen::desktop {
   } // namespace
 
   DesktopIpcServer::DesktopIpcServer(
-      std::string socketPath, ConfigBackend config, ListProvider palettes, ListProvider templates
+      std::string socketPath, ConfigBackend config, ListProvider palettes, ListProvider templates, ActionHandler action
   )
       : m_socketPath(std::move(socketPath)), m_config(std::move(config)), m_palettes(std::move(palettes)),
-        m_templates(std::move(templates)) {}
+        m_templates(std::move(templates)), m_action(std::move(action)) {}
 
   DesktopIpcServer::~DesktopIpcServer() { stop(); }
 
@@ -296,6 +296,22 @@ namespace pollen::desktop {
         return {{"err", result.error()}};
       }
       return {{"ok", std::move(*result)}};
+    }
+    if (cmd == "action") {
+      if (!m_action) {
+        return {{"err", "action handler unavailable"}};
+      }
+      if (!request.contains("command") || !request["command"].is_string()) {
+        return {{"err", "missing or invalid 'command'"}};
+      }
+      const auto& command = request["command"].get_ref<const std::string&>();
+      const std::string cwd =
+          (request.contains("cwd") && request["cwd"].is_string()) ? request["cwd"].get<std::string>() : std::string{};
+      auto result = m_action(command, cwd);
+      if (!result) {
+        return {{"err", result.error()}};
+      }
+      return {{"ok", {{"output", std::move(*result)}}}};
     }
     return {{"err", "unknown command: " + cmd}};
   }

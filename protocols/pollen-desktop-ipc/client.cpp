@@ -172,4 +172,12 @@ namespace pollen::desktop::ipc {
   Reply templates(std::string_view socket, Deadline deadline) {
     return query(socket, {{"cmd", "templates"}}, deadline, json::value_t::array);
   }
+
+  Reply action(std::string_view socket, std::string_view command, std::string_view cwd, Deadline deadline) {
+    json req{{"cmd", "action"}, {"command", command}};
+    if (!cwd.empty()) {
+      req["cwd"] = cwd;
+    }
+    return query(socket, req, deadline);
+  }
 } // namespace pollen::desktop::ipc

@@ -56,12 +56,6 @@ namespace {
 } // namespace
 
 void Application::initIpc() {
-  if (m_ipcService.start()) {
-    kLog.info("IPC socket at {}", m_ipcService.socketPath());
-  } else {
-    kLog.warn("IPC disabled: could not bind socket");
-  }
-
   m_dmenuIpc.setLauncherPanel(m_launcherPanel);
   m_dmenuIpc.setPanelManager(&m_panelManager);
   m_dmenuIpc.start();
@@ -753,6 +747,12 @@ void Application::initIpc() {
             });
           }
           return out;
+        },
+        [this](const std::string& command, const std::string& cwd) -> std::expected<std::string, std::string> {
+          if (cwd.empty()) {
+            return m_ipcService.execute(command);
+          }
+          return m_ipcService.execute(cwd + '\x1e' + command);
         }
     );
     if (auto started = m_desktopIpcServer->start(); started) {

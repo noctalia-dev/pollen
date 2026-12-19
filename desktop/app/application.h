@@ -21,7 +21,6 @@
 #include "idle/idle_manager.h"
 #include "idle/plugin_idle_watches.h"
 #include "ipc/desktop_ipc_poll_source.h"
-#include "ipc/ipc_poll_source.h"
 #include "ipc/ipc_service.h"
 #include "ipc/pixel_stream_service.h"
 #include "ipc/server.h"
@@ -417,7 +416,6 @@ private:
   std::unique_ptr<PipeWirePollSource> m_pipewirePollSource;
   std::unique_ptr<PipeWireSpectrumPollSource> m_pipewireSpectrumPollSource;
   IpcService m_ipcService;
-  IpcPollSource m_ipcPollSource{m_ipcService};
   std::unique_ptr<pollen::desktop::DesktopIpcServer> m_desktopIpcServer;
   std::unique_ptr<DesktopIpcPollSource> m_desktopIpcPollSource;
   DmenuIpcService m_dmenuIpc;

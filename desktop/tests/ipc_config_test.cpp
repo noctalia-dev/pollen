@@ -100,6 +100,9 @@ int main() {
       },
       []() -> std::expected<json, std::string> {
         return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
+      },
+      [](const std::string& command, const std::string& cwd) -> std::expected<std::string, std::string> {
+        return command + "@" + cwd + "\n";
       }
   );
 
@@ -186,11 +189,13 @@ int main() {
   assert(cleared->at("overrides").empty());
   assert(cleared->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"gtk3", "qt"}));
 
-  // 7. Palettes and templates queries return arrays.
+  // 7. Palettes, templates, and runtime actions share the same single socket.
   auto pal = ipc::palettes(socketPath, soon());
   assert(pal.has_value() && pal->size() == 1 && pal->at(0)["id"] == "Pollen");
   auto tpl = ipc::templates(socketPath, soon());
   assert(tpl.has_value() && tpl->size() == 1 && tpl->at(0)["id"] == "gtk3");
+  auto act = ipc::action(socketPath, "status", "/tmp", soon());
+  assert(act.has_value() && act->at("output") == "status@/tmp\n");
 
   stop.store(true);
   loop.join();
