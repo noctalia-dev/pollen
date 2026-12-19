@@ -93,6 +93,7 @@ _desktop_theme_sources = files(
   'theme/color.cpp',
   'theme/contrast.cpp',
   'theme/custom_palettes.cpp',
+  'theme/custom/palette_extractor.cpp',
   'theme/custom_schemes.cpp',
   'theme/firefox_theme/css.cpp',
   'theme/firefox_theme/firefox_theme.cpp',
