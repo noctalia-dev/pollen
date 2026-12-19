@@ -221,6 +221,11 @@ namespace pollen {
     }
     m_model.setMonitors(std::move(monitors));
     syncUmbriel(UmbrielOperation::Load);
+    if (m_desktop.available()) {
+      if (auto loaded = m_desktop.load(m_model); !loaded) {
+        logWarn("Desktop settings load: {}", loaded.error());
+      }
+    }
     m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshUmbriel(); });
     m_wayland.setOutputChangeCallback([this] { refreshUmbriel(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop

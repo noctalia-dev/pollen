@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
+#include "backends/desktop/store.h"
 #include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
 #include "features/displays/display_controller.h"
@@ -151,6 +152,7 @@ namespace pollen {
     std::function<void(bool)> m_theme;
     Model m_model;
     umbriel::Store m_umbriel;
+    desktop::Store m_desktop;
     std::optional<UmbrielOperation> m_umbrielFailure;
     AnimationManager m_animations;
     DragDropController m_widgetDrag;

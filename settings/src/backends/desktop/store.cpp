@@ -1,10 +1,61 @@
 #include "backends/desktop/store.h"
 
+#include "catalog/catalog.h"
+#include "model/model.h"
+
+#include <algorithm>
+#include <array>
+
 namespace pollen::desktop {
+
+  namespace {
+    constexpr std::array<std::string_view, 3> kSyncedKeys = {
+        "theme.builtin",
+        "theme.pure_black_dark",
+        "theme.templates.enable_builtin_templates",
+    };
+
+    const nlohmann::json* lookupPath(const nlohmann::json& root, std::string_view dotted) {
+      const nlohmann::json* cur = &root;
+      std::size_t pos = 0;
+      while (pos < dotted.size()) {
+        if (!cur->is_object()) {
+          return nullptr;
+        }
+        const auto dot = dotted.find('.', pos);
+        const auto part = std::string(dotted.substr(pos, dot == std::string_view::npos ? dot : dot - pos));
+        const auto it = cur->find(part);
+        if (it == cur->end()) {
+          return nullptr;
+        }
+        cur = &(*it);
+        if (dot == std::string_view::npos) {
+          break;
+        }
+        pos = dot + 1;
+      }
+      return cur;
+    }
+
+    nlohmann::json valueToJson(const Value& value) {
+      if (const auto* b = std::get_if<bool>(&value)) {
+        return *b;
+      }
+      if (const auto* s = std::get_if<std::string>(&value)) {
+        return *s;
+      }
+      if (const auto* n = std::get_if<int>(&value)) {
+        return *n;
+      }
+      return nullptr;
+    }
+  } // namespace
 
   Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
 
   ipc::Deadline Store::deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
+
+  bool Store::isSyncedKey(std::string_view key) { return std::ranges::find(kSyncedKeys, key) != kSyncedKeys.end(); }
 
   std::expected<nlohmann::json, std::string> Store::dump() const {
     if (m_socket.empty()) {
@@ -44,6 +95,61 @@ namespace pollen::desktop {
       return std::unexpected("pollen-desktop is not running");
     }
     return ipc::templates(m_socket, deadline());
+  }
+
+  std::expected<void, std::string> Store::load(Model& model) {
+    auto dumped = dump();
+    if (!dumped) {
+      return std::unexpected(dumped.error());
+    }
+    const auto effectiveIt = dumped->find("effective");
+    const auto overridesIt = dumped->find("overrides");
+    m_overridden.clear();
+    if (effectiveIt == dumped->end() || !effectiveIt->is_object()) {
+      return std::unexpected("config-dump missing 'effective' object");
+    }
+    for (const auto key : kSyncedKeys) {
+      if (overridesIt != dumped->end() && lookupPath(*overridesIt, key) != nullptr) {
+        m_overridden.emplace(key);
+      }
+      const auto* val = lookupPath(*effectiveIt, key);
+      if (val == nullptr) {
+        continue;
+      }
+      const Setting& field = setting(key);
+      if (val->is_string()) {
+        model.set(field, val->get<std::string>());
+      } else if (val->is_boolean()) {
+        model.set(field, val->get<bool>());
+      }
+    }
+    return {};
+  }
+
+  std::expected<void, std::string> Store::save(const Model& model, std::string_view key) {
+    if (!isSyncedKey(key)) {
+      return {};
+    }
+    const Setting& field = setting(key);
+    const Value& current = model.get(field);
+    if (!model.changed(field) && m_overridden.contains(key)) {
+      auto res = applyOverrides(nlohmann::json(), nlohmann::json::array({std::string(key)}), false);
+      if (!res) {
+        return std::unexpected(res.error());
+      }
+      m_overridden.erase(m_overridden.find(key));
+      return {};
+    }
+    const auto encoded = valueToJson(current);
+    if (encoded.is_null()) {
+      return std::unexpected("unsupported setting value type for " + std::string(key));
+    }
+    auto res = applyOverrides(nlohmann::json{{std::string(key), encoded}}, nlohmann::json(), false);
+    if (!res) {
+      return std::unexpected(res.error());
+    }
+    m_overridden.emplace(key);
+    return {};
   }
 
 } // namespace pollen::desktop

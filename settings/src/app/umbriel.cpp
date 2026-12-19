@@ -126,6 +126,10 @@ namespace pollen {
       if (m_model.collections.contains(field.page)) {
         requestBody(true);
       }
+    } else if (desktop::Store::isSyncedKey(field.id) && m_desktop.available()) {
+      if (auto saved = m_desktop.save(m_model, field.id); !saved) {
+        logError("Desktop settings save ({}): {}", field.id, saved.error());
+      }
     }
   }
 

@@ -4,8 +4,14 @@
 
 #include <expected>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
+
+namespace pollen {
+  class Model;
+}
 
 namespace pollen::desktop {
 
@@ -16,15 +22,21 @@ namespace pollen::desktop {
     bool available() const { return !m_socket.empty(); }
     const std::string& socketPath() const { return m_socket; }
 
+    static bool isSyncedKey(std::string_view key);
+
     std::expected<nlohmann::json, std::string> dump() const;
     std::expected<nlohmann::json, std::string>
     applyOverrides(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll = false) const;
     std::expected<std::vector<std::string>, std::string> paletteNames() const;
     std::expected<nlohmann::json, std::string> templates() const;
 
+    std::expected<void, std::string> load(Model& model);
+    std::expected<void, std::string> save(const Model& model, std::string_view key);
+
   private:
     static ipc::Deadline deadline();
     std::string m_socket;
+    std::set<std::string, std::less<>> m_overridden;
   };
 
 } // namespace pollen::desktop
