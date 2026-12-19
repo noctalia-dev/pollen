@@ -354,6 +354,6 @@ bool SessionActionRunner::requestShutdownDetached() const {
 }
 
 bool SessionActionRunner::lockThenSuspendDetached() const {
-  (void)lock();
-  return requestSuspendDetached();
+  kLog.warn("lock_then_suspend: refused because Umbriel does not yet confirm lock readiness over IPC");
+  return false;
 }

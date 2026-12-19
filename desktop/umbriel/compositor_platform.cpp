@@ -382,7 +382,7 @@ void CompositorPlatform::dispatchKeyboardLayoutPoll(const std::vector<pollfd>& f
 }
 
 bool CompositorPlatform::requestSessionExit() const {
-  return m_runtimeRegistry->umbriel().requestCommand("session-quit").has_value();
+  return m_runtimeRegistry->umbriel().requestAction("session-quit");
 }
 bool CompositorPlatform::setOutputPower(bool on) const {
   m_lastRequestedOutputPowerState = on;
@@ -401,9 +401,7 @@ bool CompositorPlatform::hasOverviewState() const noexcept {
 bool CompositorPlatform::isOverviewOpen() const noexcept {
   return m_workspaceMetadataBackend != nullptr && m_workspaceMetadataBackend->isOverviewOpen();
 }
-bool CompositorPlatform::closeOverview() const {
-  return m_runtimeRegistry->umbriel().requestCommand("overview-close").has_value();
-}
+bool CompositorPlatform::closeOverview() const { return m_runtimeRegistry->umbriel().requestAction("overview-close"); }
 
 compositors::umbriel::UmbrielRuntime& CompositorPlatform::umbrielRuntime() noexcept {
   return m_runtimeRegistry->umbriel();
