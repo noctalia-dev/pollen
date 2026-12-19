@@ -42,6 +42,52 @@ namespace noctalia::theme {
       return Color::fromHex("#FD4663");
     }
 
+    struct SelectedColors {
+      Color primary;
+      double primaryH = 0.0;
+      double primaryS = 0.0;
+      Color secondary;
+      Color tertiary;
+      Color error;
+    };
+
+    SelectedColors selectHueSeparatedColors(const std::vector<Color>& palette, const Color& fallbackPrimary) {
+      const Color primary = palette.empty() ? fallbackPrimary : palette[0];
+      const auto [primaryH, primaryS, _pl] = primary.toHsl();
+      (void)_pl;
+
+      constexpr double kMinHueDistance = 30.0;
+      Color secondary = shiftHue(primary, 30.0);
+      if (palette.size() > 1) {
+        const auto [sh, _ss, _sl] = palette[1].toHsl();
+        (void)_ss;
+        (void)_sl;
+        if (hueDistance(primaryH, sh) > kMinHueDistance) {
+          secondary = palette[1];
+        }
+      }
+      Color tertiary = shiftHue(primary, 60.0);
+      if (palette.size() > 2) {
+        const auto [th, _ts, _tl] = palette[2].toHsl();
+        const auto [sh, _ss, _sl] = secondary.toHsl();
+        (void)_ts;
+        (void)_tl;
+        (void)_ss;
+        (void)_sl;
+        if (hueDistance(primaryH, th) > kMinHueDistance && hueDistance(sh, th) > kMinHueDistance) {
+          tertiary = palette[2];
+        }
+      }
+      return SelectedColors{
+          .primary = primary,
+          .primaryH = primaryH,
+          .primaryS = primaryS,
+          .secondary = secondary,
+          .tertiary = tertiary,
+          .error = findErrorColor(palette),
+      };
+    }
+
     // ────────────────────────────────────────────────────────────────────────────
     // HSL-space token map generators (vibrant / faithful / soft / dysfunctional).
     // ────────────────────────────────────────────────────────────────────────────
@@ -49,33 +95,8 @@ namespace noctalia::theme {
     using TokenMap = std::unordered_map<std::string, uint32_t>;
 
     TokenMap generateNormalDark(const std::vector<Color>& palette) {
-      const Color primary = palette.empty() ? Color(255, 245, 155) : palette[0];
-      auto [primary_h, primary_s, primary_l] = primary.toHsl();
-      (void)primary_l;
-
-      constexpr double MIN_HUE_DISTANCE = 30.0;
-      Color secondary = shiftHue(primary, 30.0);
-      if (palette.size() > 1) {
-        const auto [sh, ss, sl] = palette[1].toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, sh) > MIN_HUE_DISTANCE) {
-          secondary = palette[1];
-        }
-      }
-      Color tertiary = shiftHue(primary, 60.0);
-      if (palette.size() > 2) {
-        const auto [th, ts, tl] = palette[2].toHsl();
-        const auto [sh, ss, sl] = secondary.toHsl();
-        (void)ts;
-        (void)tl;
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
-          tertiary = palette[2];
-        }
-      }
-      const Color error = findErrorColor(palette);
+      const auto [primary, primary_h, primary_s, secondary, tertiary, error] =
+          selectHueSeparatedColors(palette, Color(255, 245, 155));
 
       auto [ph, ps, pl] = primary.toHsl();
       const Color primary_adjusted = Color::fromHsl(ph, std::max(ps, 0.7), std::max(pl, 0.65));
@@ -242,33 +263,8 @@ namespace noctalia::theme {
     }
 
     TokenMap generateNormalLight(const std::vector<Color>& palette) {
-      const Color primary = palette.empty() ? Color(93, 101, 245) : palette[0];
-      auto [primary_h, primary_s, _pl] = primary.toHsl();
-      (void)_pl;
-
-      constexpr double MIN_HUE_DISTANCE = 30.0;
-      Color secondary = shiftHue(primary, 30.0);
-      if (palette.size() > 1) {
-        const auto [sh, ss, sl] = palette[1].toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, sh) > MIN_HUE_DISTANCE) {
-          secondary = palette[1];
-        }
-      }
-      Color tertiary = shiftHue(primary, 60.0);
-      if (palette.size() > 2) {
-        const auto [th, ts, tl] = palette[2].toHsl();
-        (void)ts;
-        (void)tl;
-        const auto [sh, ss, sl] = secondary.toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
-          tertiary = palette[2];
-        }
-      }
-      const Color error = findErrorColor(palette);
+      const auto [primary, primary_h, primary_s, secondary, tertiary, error] =
+          selectHueSeparatedColors(palette, Color(93, 101, 245));
 
       auto clamp = [](double v, double lo, double hi) { return std::max(lo, std::min(v, hi)); };
 
@@ -415,33 +411,8 @@ namespace noctalia::theme {
     }
 
     TokenMap generateSoftDark(const std::vector<Color>& palette) {
-      const Color primary = palette.empty() ? Color(255, 245, 155) : palette[0];
-      auto [primary_h, primary_s, primary_l] = primary.toHsl();
-      (void)primary_l;
-
-      constexpr double MIN_HUE_DISTANCE = 30.0;
-      Color secondary = shiftHue(primary, 30.0);
-      if (palette.size() > 1) {
-        const auto [sh, ss, sl] = palette[1].toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, sh) > MIN_HUE_DISTANCE) {
-          secondary = palette[1];
-        }
-      }
-      Color tertiary = shiftHue(primary, 60.0);
-      if (palette.size() > 2) {
-        const auto [th, ts, tl] = palette[2].toHsl();
-        const auto [sh, ss, sl] = secondary.toHsl();
-        (void)ts;
-        (void)tl;
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
-          tertiary = palette[2];
-        }
-      }
-      const Color error = findErrorColor(palette);
+      const auto [primary, primary_h, primary_s, secondary, tertiary, error] =
+          selectHueSeparatedColors(palette, Color(255, 245, 155));
 
       auto clamp = [](double v, double lo, double hi) { return std::clamp(v, lo, hi); };
 
@@ -587,33 +558,8 @@ namespace noctalia::theme {
     }
 
     TokenMap generateSoftLight(const std::vector<Color>& palette) {
-      const Color primary = palette.empty() ? Color(93, 101, 245) : palette[0];
-      auto [primary_h, primary_s, _pl] = primary.toHsl();
-      (void)_pl;
-
-      constexpr double MIN_HUE_DISTANCE = 30.0;
-      Color secondary = shiftHue(primary, 30.0);
-      if (palette.size() > 1) {
-        const auto [sh, ss, sl] = palette[1].toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, sh) > MIN_HUE_DISTANCE) {
-          secondary = palette[1];
-        }
-      }
-      Color tertiary = shiftHue(primary, 60.0);
-      if (palette.size() > 2) {
-        const auto [th, ts, tl] = palette[2].toHsl();
-        (void)ts;
-        (void)tl;
-        const auto [sh, ss, sl] = secondary.toHsl();
-        (void)ss;
-        (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
-          tertiary = palette[2];
-        }
-      }
-      const Color error = findErrorColor(palette);
+      const auto [primary, primary_h, primary_s, secondary, tertiary, error] =
+          selectHueSeparatedColors(palette, Color(93, 101, 245));
 
       auto clamp = [](double v, double lo, double hi) { return std::clamp(v, lo, hi); };
 
