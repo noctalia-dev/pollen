@@ -228,8 +228,6 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
   });
 #endif
 
-  m_polkitInitTimer.start(std::chrono::milliseconds(1000), [this] { syncPolkitAgent(); });
-
   m_mainLoop = std::make_unique<MainLoop>(m_wayland, m_bar, [this] { return currentPollSources(); });
   if (startupReadyCallback) {
     startupReadyCallback();

@@ -1152,7 +1152,6 @@ struct ShellConfig {
     PanelPlacement controlCenterPlacement = PanelPlacement::Attached;
     PanelPlacement wallpaperPlacement = PanelPlacement::Attached;
     PanelPlacement sessionPlacement = PanelPlacement::Attached;
-    PanelPlacement polkitPlacement = PanelPlacement::Floating;
     // Screen position per panel (one of kPanelPositions). Pins a floating panel to that
     // screen position. An attached panel follows it only when the position lies on its
     // bar's edge (e.g. bottom_right on a bottom bar aligns to the bar's right end); any
@@ -1163,7 +1162,6 @@ struct ShellConfig {
     std::string controlCenterPosition = "auto";
     std::string wallpaperPosition = "auto";
     std::string sessionPosition = "auto";
-    std::string polkitPosition = "center";
     std::int32_t floatingOffset = 8; // logical px gap between a floating/detached panel and the bar edge
     bool openNearClickControlCenter = false;
     bool openNearClickLauncher = false;
@@ -1365,8 +1363,6 @@ struct ShellConfig {
   bool umbrielOverviewTypeToLaunchEnabled = false;
   bool umbrielAudioProviderEnabled = false;
   bool umbrielOverviewCloseOnLaunchEnabled = false;
-  bool polkitAgent = false;
-  bool polkitColorizeIcons = false;
   PasswordMaskStyle passwordMaskStyle = PasswordMaskStyle::CircleFilled;
   /// Readline-style editing shortcuts in every text input (Ctrl+A moves to the start instead of selecting all).
   bool readlineShortcuts = false;

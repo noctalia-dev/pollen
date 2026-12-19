@@ -374,10 +374,6 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
   }
 }
 
-bool Application::likelySupportsInSessionPolkit() const noexcept { return false; }
-
-void Application::syncPolkitAgent() {}
-
 void Application::syncScreenTimeService() {
   m_screenTimeService.setEnabled(m_configService.config().shell.screenTimeEnabled);
 }
@@ -1375,8 +1371,6 @@ void Application::initSystemBusServices() {
       kLog.warn("modem manager service disabled: {}", e.what());
       m_modemManagerService.reset();
     }
-
-    m_configService.addReloadCallback([this] { syncPolkitAgent(); });
   }
 }
 
