@@ -238,7 +238,9 @@ std::optional<WindowMinimizeState> CompositorPlatform::windowMinimizeState(const
 bool CompositorPlatform::minimizeToplevelInfo(const ToplevelInfo& window) {
   if (m_workspaceMetadataBackend != nullptr) {
     if (const auto id = compositorWindowIdForToplevelInfo(window)) {
-      return m_workspaceMetadataBackend->minimizeWindowById(*id);
+      if (m_workspaceMetadataBackend->minimizeWindowById(*id)) {
+        return true;
+      }
     }
   }
   return window.handle != nullptr && m_toplevels.minimizeToplevel(window.handle);
