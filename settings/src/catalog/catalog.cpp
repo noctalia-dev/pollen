@@ -1088,7 +1088,6 @@ namespace pollen {
                   .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
               toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
                   .effect(Effect::Chrome | Effect::Rebuild),
-              toggle("shell.settings_window_translucent", "general", "desktop-preferences", O::Shell, false),
               toggle("shell.settings_expand_all_groups", "general", "desktop-preferences", O::Shell, false)
                   .effect(Effect::Rebuild),
               entry("shell.date_format", "general", "desktop-preferences", O::Shell, "%A, %x"),
