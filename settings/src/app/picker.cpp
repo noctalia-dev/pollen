@@ -499,7 +499,7 @@ namespace pollen {
     if (!m_model.set(field, path)) {
       return;
     }
-    if (field.id == "shell.avatar_path") {
+    if (field.effects & Effect::Avatar) {
       m_failedPhoto.clear();
       change(setting("profile.portrait"), std::string(path.empty() ? "Initials" : "Photo"));
     } else {

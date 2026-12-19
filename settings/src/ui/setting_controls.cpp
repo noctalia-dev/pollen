@@ -58,17 +58,7 @@ namespace pollen {
     }
 
     bool affectsControlState(const Model& model, const Setting& s) {
-      if (s.page == "panels"
-          || s.page == "dock"
-          || s.page == "displays"
-          || s.id == "lockscreen.enabled"
-          || s.id == "lockscreen_widgets.enabled"
-          || s.id == "shell.settings_expand_all_groups"
-          || s.id == "shell.circular_avatar"
-          || s.id == "layout.mode") {
-        return true;
-      }
-      return model.hasDependents(s.id);
+      return (s.effects & Effect::Rebuild) || page(s.page).rebuildOnChange || model.hasDependents(s.id);
     }
   } // namespace
 
@@ -236,7 +226,7 @@ namespace pollen {
       }
       copy->addChild(std::move(status));
     }
-    if (s.id == "general.mod_key") {
+    if (s.effects & Effect::KeybindModifier) {
       const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
       if (count) {
         copy->addChild(text(
@@ -313,7 +303,7 @@ namespace pollen {
         }
         commitSetting(s);
         feedback();
-        if (s.page == "profile") {
+        if (s.effects & Effect::Chrome) {
           m_chromeDirty = true;
         }
         m_previewDirty = true;
@@ -342,9 +332,7 @@ namespace pollen {
       if (m_model.editingRule(s) && !s.alwaysInRule && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
-      if (s.id == "animation.workspaces.style" && selected(m_model, "animation.workspaces.effect").empty()) {
-        std::erase(choices, "Reveal");
-      }
+      std::erase_if(choices, [&](const std::string& choice) { return !m_model.allowed(s, Value{choice}); });
       if (s.source == ChoiceSource::Outputs) {
         for (auto& name : m_model.outputNames()) {
           choices.push_back(std::move(name));
@@ -383,7 +371,7 @@ namespace pollen {
       if (s.alwaysInRule && choices.front() == "Inherit") {
         labels.front() = i18n::tr("settings.rules.unchanged");
       }
-      if (s.id == "general.mod_key") {
+      if (s.effects & Effect::KeybindModifier) {
         for (std::size_t i = 0; i < choices.size(); ++i) {
           const auto count = m_model.keybinds.overlaps(choices[i]).size();
           if (count) {
@@ -442,7 +430,7 @@ namespace pollen {
           .onValueCommitted =
               [this, &s](int) {
                 commitSetting(s);
-                if (s.page == "panels" || s.page == "dock" || s.page == "displays") {
+                if (page(s.page).rebuildOnChange) {
                   requestBody(true);
                 }
               },
@@ -515,9 +503,7 @@ namespace pollen {
         controls->addChild(
             ui::stepper({
                 .minValue = s.minimum,
-                .maxValue = s.id == "appearance.title_bar.button_size"
-                    ? std::get<int>(m_model.get("appearance.title_bar.height"))
-                    : s.maximum,
+                .maxValue = s.maxFrom.empty() ? s.maximum : std::get<int>(m_model.get(s.maxFrom)),
                 .step = 1,
                 .value = *n,
                 .enabled = active,
@@ -541,7 +527,7 @@ namespace pollen {
       if (s.owner == Owner::Compositor) {
         onCommit = [this, &s] {
           commitSetting(s);
-          if (s.id == "appearance.title_bar.height") {
+          if (m_model.hasDependents(s.id)) {
             requestBody(true);
           }
         };
@@ -689,7 +675,7 @@ namespace pollen {
       }
       input->setOnChange([this, &s](const std::string& v) {
         m_model.set(s, v);
-        if (s.id == "profile.display_name") {
+        if (s.effects & Effect::Preview) {
           m_previewDirty = true;
         }
         feedback();
@@ -734,23 +720,23 @@ namespace pollen {
     }
     commitSetting(s);
     feedback();
-    if (s.id == "general.mod_key") {
+    if (s.effects & Effect::KeybindModifier) {
       const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
       if (count && !m_umbrielFailure) {
         feedback(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
       }
       requestBody(true);
-    } else if (s.id == "theme.mode" || s.id == "theme.builtin" || s.id == "theme.source") {
+    } else if (s.effects & Effect::Theme) {
       synchronizeTheme();
       m_chromeDirty = true;
       requestBody(true);
-    } else if (s.id == "shell.lang") {
+    } else if (s.effects & Effect::Language) {
       synchronizeLanguage();
-    } else if (s.id == "shell.font_family") {
+    } else if (s.effects & Effect::Font) {
       changeFont();
     } else if (s.control == Control::FontFamily) {
       requestBody(true);
-    } else if (s.page == "profile") {
+    } else if (s.effects & Effect::Chrome) {
       m_chromeDirty = true;
       requestBody(true);
     } else if (affectsControlState(m_model, s)) {

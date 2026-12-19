@@ -3,6 +3,7 @@
 #include "features/keybinds/keybinds.h"
 #include "model/registry.h"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -57,6 +58,22 @@ namespace pollen {
     bool scalarParent = false;           // The parent table may hold one number for both.
     std::optional<int> readMin, readMax; // Accepted on read; defaults to the control range.
   };
+
+  // What else must happen after a setting changes; flags combine with |.
+  struct Effect {
+    enum : std::uint16_t {
+      Rebuild = 1,          // Redraw the page body.
+      Theme = 2,            // Reapply the window theme.
+      Language = 4,         // Reload translations.
+      Font = 8,             // Reload the UI font.
+      Chrome = 16,          // Redraw the sidebar and title.
+      Preview = 32,         // Redraw live previews.
+      KeybindModifier = 64, // Rewrites keybinds that use the Mod key.
+      Motion = 128,         // Part of the reduce-motion group.
+      Avatar = 256,         // Picks the profile picture.
+    };
+  };
+
   // Where the model keeps a setting's value.
   enum class Storage { Local, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
 
@@ -72,6 +89,7 @@ namespace pollen {
     UmbrielFields umbrielFields() const;
     std::string id, domain, icon;
     std::vector<std::string> related;
+    bool rebuildOnChange = false; // Any change redraws the page body.
     std::string title() const;
     std::string summary() const;
   };
@@ -91,6 +109,12 @@ namespace pollen {
     static Condition notEqual(std::string key, Value value) {
       return {.key = std::move(key), .op = Op::NotEqual, .value = std::move(value)};
     }
+  };
+
+  // A choice that is only allowed while a condition holds.
+  struct ChoiceRule {
+    std::string choice;
+    Condition when;
   };
 
   struct Setting {
@@ -126,6 +150,24 @@ namespace pollen {
     std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
     std::string widgetType, widgetKey;
     UmbrielCodec umbriel;
+    std::uint16_t effects = 0;
+    std::string maxFrom; // The value may not exceed this setting's value.
+    std::vector<ChoiceRule> choiceWhen;
+
+    template <class Self> Self&& effect(this Self&& self, std::uint16_t flags) {
+      self.effects |= flags;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& capAt(this Self&& self, std::string other) {
+      self.maxFrom = std::move(other);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& allowChoiceWhen(this Self&& self, std::string choice, Condition when) {
+      self.choiceWhen.push_back({std::move(choice), std::move(when)});
+      return std::forward<Self>(self);
+    }
 
     template <class Self> Self&& scale(this Self&& self, int divisor) {
       self.umbriel.scale = divisor;

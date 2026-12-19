@@ -67,14 +67,22 @@ namespace pollen {
       );
       return;
     }
-    if (m_location.page == "appearance") {
+    std::uint16_t effects = 0;
+    for (const auto& s : settings()) {
+      if (s.page == m_location.page) {
+        effects |= s.effects;
+      }
+    }
+    if (effects & Effect::Theme) {
       synchronizeTheme();
+    }
+    if (effects & Effect::Font) {
       changeFont();
     }
-    if (m_location.page == "general") {
+    if (effects & Effect::Language) {
       synchronizeLanguage();
     }
-    if (m_location.page == "profile") {
+    if (effects & Effect::Chrome) {
       m_chromeDirty = true;
     }
     if (m_location.page == "displays") {

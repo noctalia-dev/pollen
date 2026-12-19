@@ -45,8 +45,8 @@ namespace pollen {
     void appearance(std::vector<Setting>& out) {
       // The account supplies the initial values. Only the local preview is editable.
       Section profile{out, Owner::Service, "profile", "personal-details", "profile."};
-      profile.text("display_name");
-      profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"});
+      profile.text("display_name").effect(Effect::Chrome | Effect::Preview);
+      profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"}).effect(Effect::Chrome);
       Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
       theme.text("community_palette", "Oxocarbon").showWhen("theme.source", std::string("Community"));

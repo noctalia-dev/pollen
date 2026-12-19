@@ -55,16 +55,20 @@ namespace pollen {
         palettes.emplace_back(scheme.name);
       }
       std::vector<Setting> result{
-          segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"}),
+          segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"})
+              .effect(Effect::Theme),
           segmented(
               "theme.source", "appearance", "color-style", O::Shell,
               {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
-          ),
+          )
+              .effect(Effect::Theme),
           choice("theme.builtin", "appearance", "color-style", O::Shell, std::move(palettes))
+              .effect(Effect::Theme)
               .showWhen("theme.source", std::string("Built-in"))
               .labels(ChoiceSource::Verbatim),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%"),
           fontFamily("shell.font_family", "appearance", "typography", O::Shell, "Inter")
+              .effect(Effect::Font)
               .emptyLabel("settings.options.system-default"),
           range("accessibility.font_scale", "appearance", "typography", O::Shell, 100, 75, 175, 5, "%"),
           choice(
@@ -254,6 +258,7 @@ namespace pollen {
               toggle("appearance.hide_logo", "login", "sign-in-screen", O::Greeter, false),
               choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
               toggle("lockscreen_widgets.enabled", "login", "widgets", O::Shell, false, "edit widgets widget editor")
+                  .effect(Effect::Rebuild)
                   .editsWidgets("settings.controls.lock-widgets-unavailable")
                   .showWhen("lockscreen.enabled"),
 
@@ -261,6 +266,7 @@ namespace pollen {
                   "layout.mode", "layout", "default-layout", O::Compositor,
                   {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"
               )
+                  .effect(Effect::Rebuild)
                   .unlisted(),
               range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px").readRange(0, 500),
               range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px"),
@@ -311,8 +317,8 @@ namespace pollen {
               )
                   .storeIn(Storage::Output),
 
-              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
-              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
+              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true).effect(Effect::Motion),
+              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true).effect(Effect::Motion),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%"),
               toggle("appearance.blur.client_requests", "effects", "visual-effects", O::Compositor, true),
               range("appearance.blur.radius", "effects", "visual-effects", O::Compositor, 5, 0, 12, 1, " px")
@@ -502,10 +508,14 @@ namespace pollen {
 
               range("accessibility.ui_scale", "accessibility", "readability", O::Shell, 100, 75, 175, 5, "%"),
               toggle("accessibility.high_contrast", "accessibility", "readability", O::Shell, false),
-              toggle("accessibility.reduce_motion", "accessibility", "motion", O::Shell, false).writesCompositor(),
+              toggle("accessibility.reduce_motion", "accessibility", "motion", O::Shell, false)
+                  .writesCompositor()
+                  .effect(Effect::Motion),
               toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false),
 
-              choice("shell.lang", "general", "language-region", O::Shell, {"", "en"}).labels(ChoiceSource::Languages),
+              choice("shell.lang", "general", "language-region", O::Shell, {"", "en"})
+                  .labels(ChoiceSource::Languages)
+                  .effect(Effect::Language),
               entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}"),
               toggle("control_center.calendar.show_week_numbers", "general", "date-time", O::Shell, false),
               segmented("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"}),
@@ -594,7 +604,8 @@ namespace pollen {
               choice(
                   "animation.workspaces.style", "animations", "switching-workspaces", O::Compositor,
                   {"Slide", "Reveal"}, 0
-              ),
+              )
+                  .allowChoiceWhen("Reveal", Condition::notEqual("animation.workspaces.effect", std::string{})),
               range("appearance.blur.brightness", "effects", "blur", O::Compositor, 90, 0, 200, 1, "%"),
               range("appearance.blur.contrast", "effects", "blur", O::Compositor, 90, 0, 200, 1, "%"),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true),
@@ -654,7 +665,8 @@ namespace pollen {
               ),
               optionalStepper(
                   "appearance.title_bar.button_size", "decorations", "title-bar", O::Compositor, 1, 128, "px"
-              ),
+              )
+                  .capAt("appearance.title_bar.height"),
               entry("appearance.title_bar.font", "decorations", "title-bar", O::Compositor, "sans 10"),
               range("appearance.title_bar.height", "decorations", "title-bar", O::Compositor, 28, 16, 128, 1, " px"),
               choice(
@@ -1040,10 +1052,13 @@ namespace pollen {
               toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),
               list("shell.mpris.blacklist", "general", "media", O::Shell, {}),
               entry("shell.avatar_path", "profile", "picture", O::Shell, "")
+                  .effect(Effect::Chrome | Effect::Avatar)
                   .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
-              toggle("shell.circular_avatar", "profile", "picture", O::Shell, true),
+              toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
+                  .effect(Effect::Chrome | Effect::Rebuild),
               toggle("shell.settings_window_translucent", "general", "desktop-preferences", O::Shell, false),
-              toggle("shell.settings_expand_all_groups", "general", "desktop-preferences", O::Shell, false),
+              toggle("shell.settings_expand_all_groups", "general", "desktop-preferences", O::Shell, false)
+                  .effect(Effect::Rebuild),
               entry("shell.date_format", "general", "desktop-preferences", O::Shell, "%A, %x"),
               entry("shell.launch_apps_custom_command", "general", "desktop-preferences", O::Shell, ""),
               toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", O::Shell, true),

@@ -197,6 +197,19 @@ namespace {
     }
   }
 
+  void declaredConstraints() {
+    Model m;
+    const auto& height = setting("appearance.title_bar.height");
+    const auto& size = setting("appearance.title_bar.button_size");
+    TEST_CHECK(m.set(height, 30) && m.set(size, std::optional<int>{28}));
+    TEST_CHECK(m.set(height, 20));
+    TEST_CHECK(m.get(size) == Value{std::optional<int>{20}});
+    TEST_CHECK(!m.set(size, std::optional<int>{25}));
+    const auto& style = setting("animation.workspaces.style");
+    TEST_CHECK(m.set(setting("animation.workspaces.effect"), std::string{}));
+    TEST_CHECK(!m.set(style, std::string("Reveal")));
+  }
+
   void declaredVisibility() {
     Model m;
     TEST_CHECK(m.isVisible(setting("theme.builtin")) && !m.isVisible(setting("theme.custom_palette")));
@@ -214,6 +227,7 @@ int main() {
   registryEdits();
   storageDeclarations();
   declaredVisibility();
+  declaredConstraints();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {

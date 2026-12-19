@@ -15,7 +15,7 @@ namespace pollen {
 
     void inputSettings(std::vector<Setting>& out) {
       Section keys{out, compositor, "keyboard", "layout", "general."};
-      keys.select("mod_key", {"Automatic", "Super", "Alt", "Ctrl", "Shift"}).raw();
+      keys.select("mod_key", {"Automatic", "Super", "Alt", "Ctrl", "Shift"}).raw().effect(Effect::KeybindModifier);
       Section mouse{out, compositor, "pointer", "button-scrolling", "input.mouse."};
       mouse.select("scroll_button", {"Device default", "Left", "Right", "Middle", "Back", "Forward"})
           .token("Left", std::string("MouseLeft"))

@@ -3,6 +3,7 @@
 #include "backends/umbriel/values.h"
 
 #include <algorithm>
+#include <map>
 #include <ranges>
 #include <set>
 #include <unordered_set>
@@ -124,41 +125,88 @@ namespace pollen {
       };
       collect(settings());
       collect(widgetSettings());
+      for (const auto& s : settings()) {
+        if (!s.maxFrom.empty()) {
+          keys.insert(s.maxFrom);
+        }
+        for (const auto& rule : s.choiceWhen) {
+          keys.insert(rule.when.key);
+        }
+      }
       return keys;
     }();
     return controllers.contains(id);
   }
 
-  bool Model::set(const Setting& s, Value value) {
-    if (s.globalOverride()) {
-      if (s.id == "appearance.title_bar.button_size"
-          && std::holds_alternative<std::optional<int>>(value)
-          && std::get<std::optional<int>>(value).value_or(0) > std::get<int>(get("appearance.title_bar.height"))) {
-        return false;
-      }
-      if (s.id == "animation.workspaces.style"
-          && value == Value{"Reveal"}
-          && std::get<std::string>(get("animation.workspaces.effect")).empty()) {
-        return false;
-      }
-      if (!registry.set(s.id, value)) {
-        return false;
-      }
-      if (s.id == "general.mod_key") {
-        keybinds.setModifier(std::get<std::string>(get(s)));
-      }
-      if (s.id == "appearance.title_bar.height") {
-        const auto size = std::get<std::optional<int>>(get("appearance.title_bar.button_size"));
-        if (size && *size > std::get<int>(value)) {
-          registry.set("appearance.title_bar.button_size", std::optional(std::get<int>(value)));
+  namespace {
+    // Settings whose allowed values depend on the given setting's value.
+    const std::vector<const Setting*>& constrainedBy(std::string_view id) {
+      static const auto index = [] {
+        std::map<std::string, std::vector<const Setting*>, std::less<>> found;
+        for (const auto& s : settings()) {
+          if (!s.maxFrom.empty()) {
+            found[s.maxFrom].push_back(&s);
+          }
+          for (const auto& rule : s.choiceWhen) {
+            found[rule.when.key].push_back(&s);
+          }
         }
+        return found;
+      }();
+      static const std::vector<const Setting*> none;
+      const auto it = index.find(id);
+      return it == index.end() ? none : it->second;
+    }
+  } // namespace
+
+  bool Model::allowed(const Setting& s, const Value& value) const {
+    if (!s.maxFrom.empty()) {
+      const int cap = std::get<int>(get(s.maxFrom));
+      if (const auto* n = std::get_if<std::optional<int>>(&value); n && n->value_or(0) > cap) {
+        return false;
       }
-      if (s.id == "animation.workspaces.effect" && std::get<std::string>(value).empty()) {
-        registry.reset("animation.workspaces.style");
+      if (const auto* n = std::get_if<int>(&value); n && *n > cap) {
+        return false;
       }
-      if (s.id == "animation.enabled") {
+    }
+    return std::ranges::none_of(s.choiceWhen, [&](const ChoiceRule& rule) {
+      return value == Value{rule.choice} && !matchesConditions({rule.when});
+    });
+  }
+
+  void Model::applyEffects(const Setting& s) {
+    if (s.effects & Effect::KeybindModifier) {
+      keybinds.setModifier(std::get<std::string>(get(s)));
+    }
+    if (s.effects & Effect::Motion) {
+      if (s.affectsCompositor) {
+        // Reduce motion drives both motion switches.
+        const bool enabled = !std::get<bool>(get(s));
+        m_values["shell.animation.enabled"] = enabled;
+        registry.set("animation.enabled", enabled);
+      } else {
         updateMotion();
       }
+    }
+  }
+
+  bool Model::set(const Setting& s, Value value) {
+    if (s.globalOverride()) {
+      if (!allowed(s, value) || !registry.set(s.id, value)) {
+        return false;
+      }
+      for (const auto* dependent : constrainedBy(s.id)) {
+        const auto& current = get(*dependent);
+        if (allowed(*dependent, current)) {
+          continue;
+        }
+        if (dependent->maxFrom == s.id && std::holds_alternative<std::optional<int>>(current)) {
+          registry.set(dependent->id, std::optional(std::get<int>(get(s))));
+        } else {
+          registry.reset(dependent->id);
+        }
+      }
+      applyEffects(s);
       return true;
     }
     if (value.index() != s.initial.index() && !(s.rulePattern() && std::holds_alternative<StringList>(value))) {
@@ -253,14 +301,7 @@ namespace pollen {
       return true;
     }
     m_values[s.id] = std::move(value);
-    if (s.id == "accessibility.reduce_motion") {
-      const bool enabled = !std::get<bool>(m_values.at(s.id));
-      m_values["shell.animation.enabled"] = enabled;
-      registry.set("animation.enabled", enabled);
-    }
-    if (s.id == "shell.animation.enabled") {
-      updateMotion();
-    }
+    applyEffects(s);
     return true;
   }
 
@@ -330,15 +371,11 @@ namespace pollen {
         }
         if (s.globalOverride()) {
           registry.reset(s.id);
-          if (s.id == "general.mod_key") {
-            keybinds.setModifier(std::get<std::string>(get(s)));
-          }
-          if (s.id == "animation.enabled") {
-            updateMotion();
-          }
+          applyEffects(s);
           continue;
         }
-        if (s.id == "accessibility.reduce_motion") {
+        if ((s.effects & Effect::Motion) && s.affectsCompositor) {
+          // Reduce motion is derived; resetting it turns both motion switches back on.
           if (std::get<bool>(get(s))) {
             registry.reset("animation.enabled");
             set(setting("shell.animation.enabled"), true);
