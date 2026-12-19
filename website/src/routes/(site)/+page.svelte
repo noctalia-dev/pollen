@@ -69,7 +69,7 @@
       <h2 id="custom-title">Customization</h2>
       <p>Choose from built-in and community <strong>palettes</strong> or create your own. Pollen can also match your panels, launcher, and apps to your wallpaper.</p>
       {#each modes as mode (mode)}
-        {@const swatches = { Primary: 'primary', Secondary: 'secondary', Tertiary: 'tertiary', Surface: 'surface', 'On surface': 'on-surface', Hover: 'hover', Error: 'error' }}
+        {@const swatches = { Primary: 'primary', Secondary: 'secondary', Tertiary: 'tertiary', Surface: 'surface', 'On surface': 'on-surface', Error: 'error' }}
         {@const name = mode === 'dark' ? 'Pollen Dark' : 'Pollen Light'}
         <figure class="palette" class:light={mode === 'light'}>
           <figcaption>{name}</figcaption>
