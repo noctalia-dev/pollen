@@ -221,9 +221,6 @@ namespace {
       platform.focusCompositorWindow(entry.windowId);
       return;
     }
-    // Prefer wlr-foreign-toplevel activate (same path as the taskbar). On Hyprland this
-    // raises floating windows and respects cursor:no_warps / scrolling follow_focus;
-    // dispatch focuswindow alone does not.
     if (entry.closeHandle != 0) {
       auto* handle = reinterpret_cast<zwlr_foreign_toplevel_handle_v1*>(entry.closeHandle);
       if (platform.containsWlrToplevelHandle(handle)) {
@@ -232,11 +229,6 @@ namespace {
       }
     }
     if (entry.windowId.empty()) {
-      return;
-    }
-    if (zwlr_foreign_toplevel_handle_v1* handle = platform.toplevelHandleForCompositorWindowId(entry.windowId);
-        handle != nullptr && platform.containsWlrToplevelHandle(handle)) {
-      platform.activateToplevel(handle);
       return;
     }
     platform.focusCompositorWindow(entry.windowId, true);
@@ -254,22 +246,12 @@ namespace {
     if (!active.has_value() || active->handle == nullptr) {
       return {};
     }
-    if (const auto mappedId = platform.compositorWindowIdForToplevel(active->handle); mappedId.has_value()) {
-      return canonicalWindowId(*mappedId);
-    }
     return toplevel_identity::wlr(reinterpret_cast<std::uintptr_t>(active->handle));
   }
 
   std::uintptr_t resolveCloseHandle(
       const CompositorPlatform& platform, std::string_view windowId, std::string_view appId, std::string_view title
   ) {
-    if (!windowId.empty()) {
-      if (zwlr_foreign_toplevel_handle_v1* handle = platform.toplevelHandleForCompositorWindowId(windowId);
-          handle != nullptr) {
-        return reinterpret_cast<std::uintptr_t>(handle);
-      }
-    }
-
     const std::string idLower = StringUtils::toLower(appId);
     for (const auto& info : platform.windowsForApp(idLower, idLower)) {
       if (!windowId.empty()) {
@@ -1196,9 +1178,6 @@ void WindowSwitcher::closeWindowAt(std::size_t index) {
     if (!m_platform->containsWlrToplevelHandle(handle)) {
       handle = nullptr;
     }
-  }
-  if (handle == nullptr && !entry.windowId.empty()) {
-    handle = m_platform->toplevelHandleForCompositorWindowId(entry.windowId);
   }
   if (handle == nullptr) {
     const std::uintptr_t resolved = resolveCloseHandle(*m_platform, entry.windowId, entry.appId, entry.title);

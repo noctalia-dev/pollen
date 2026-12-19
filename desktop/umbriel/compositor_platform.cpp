@@ -263,17 +263,8 @@ void CompositorPlatform::setToplevelChangeCallback(ChangeCallback callback) {
   m_toplevelChangeCallback = std::move(callback);
   m_toplevels.setChangeCallback([this] { notifyToplevelsChanged(); });
 }
-std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1*) const {
+std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo(const ToplevelInfo&) const {
   return std::nullopt;
-}
-std::optional<std::string> CompositorPlatform::compositorWindowIdForExtToplevel(ext_foreign_toplevel_handle_v1*) const {
-  return std::nullopt;
-}
-std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const {
-  return info.extHandle != nullptr ? compositorWindowIdForExtToplevel(info.extHandle) : std::nullopt;
-}
-zwlr_foreign_toplevel_handle_v1* CompositorPlatform::toplevelHandleForCompositorWindowId(std::string_view) const {
-  return nullptr;
 }
 std::optional<std::string> CompositorPlatform::focusedCompositorWindowId() const {
   return m_workspaceMetadataBackend != nullptr ? m_workspaceMetadataBackend->focusedWindowId() : std::nullopt;

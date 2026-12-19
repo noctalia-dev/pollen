@@ -141,10 +141,7 @@ public:
   void activateKdeWindow(const std::string& title, const std::string& appId, const std::string& uuid = {});
 
   void setToplevelChangeCallback(ChangeCallback callback);
-  std::optional<std::string> compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1* handle) const;
-  std::optional<std::string> compositorWindowIdForExtToplevel(ext_foreign_toplevel_handle_v1* handle) const;
   std::optional<std::string> compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const;
-  zwlr_foreign_toplevel_handle_v1* toplevelHandleForCompositorWindowId(std::string_view windowId) const;
   std::optional<std::string> focusedCompositorWindowId() const;
   // Live ext handle for a compositor window id (Hyprland mapping, or the committed ext identifier
   // on compositors that publish one), nullptr when unknown.
