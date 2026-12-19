@@ -9,6 +9,7 @@
 #include "theme/color.h"
 #include "theme/contrast.h"
 #include "theme/fixed_palette.h"
+#include "theme/material/color_utils.h"
 #include "theme/material/hct.h"
 #include "theme/palette.h"
 #include "theme/palette_generator.h"
@@ -27,89 +28,6 @@
 namespace noctalia::theme {
 
   namespace {
-
-    // ────────────────────────────────────────────────────────────────────────────
-    // Lab (D65) colour-space conversion.
-    // ────────────────────────────────────────────────────────────────────────────
-
-    constexpr double kWhiteX = 95.047;
-    constexpr double kWhiteY = 100.0;
-    constexpr double kWhiteZ = 108.883;
-
-    struct Lab {
-      double L, a, b;
-    };
-
-    double linearize(int c) {
-      const double n = c / 255.0;
-      if (n <= 0.04045) {
-        return n / 12.92;
-      }
-      return std::pow((n + 0.055) / 1.055, 2.4);
-    }
-
-    int delinearize(double v) {
-      double n;
-      if (v <= 0.0031308) {
-        n = v * 12.92;
-      } else {
-        n = 1.055 * std::pow(v, 1.0 / 2.4) - 0.055;
-      }
-      long r = std::lround(n * 255.0);
-      r = std::max<long>(r, 0);
-      r = std::min<long>(r, 255);
-      return static_cast<int>(r);
-    }
-
-    double labF(double t) {
-      if (t > 0.008856) {
-        return std::cbrt(t);
-      }
-      return (903.3 * t + 16.0) / 116.0;
-    }
-
-    double labFInv(double t) {
-      if (t > 0.206893) {
-        return t * t * t;
-      }
-      return (116.0 * t - 16.0) / 903.3;
-    }
-
-    Lab rgbToLab(const Color& c) {
-      const double lr = linearize(c.r);
-      const double lg = linearize(c.g);
-      const double lb = linearize(c.b);
-      double x = (0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb) * 100.0;
-      double y = (0.2126729 * lr + 0.7151522 * lg + 0.0721750 * lb) * 100.0;
-      double z = (0.0193339 * lr + 0.1191920 * lg + 0.9503041 * lb) * 100.0;
-      const double fx = labF(x / kWhiteX);
-      const double fy = labF(y / kWhiteY);
-      const double fz = labF(z / kWhiteZ);
-      return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
-    }
-
-    Color labToRgb(const Lab& lab) {
-      const double fy = (lab.L + 16.0) / 116.0;
-      const double fx = lab.a / 500.0 + fy;
-      const double fz = fy - lab.b / 200.0;
-      double x = kWhiteX * labFInv(fx) / 100.0;
-      double y = kWhiteY * labFInv(fy) / 100.0;
-      double z = kWhiteZ * labFInv(fz) / 100.0;
-      double lr = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z;
-      double lg = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z;
-      double lb = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z;
-      lr = std::clamp(lr, 0.0, 1.0);
-      lg = std::clamp(lg, 0.0, 1.0);
-      lb = std::clamp(lb, 0.0, 1.0);
-      return Color(delinearize(lr), delinearize(lg), delinearize(lb));
-    }
-
-    double labDistance(const Lab& a, const Lab& b) {
-      const double dL = a.L - b.L;
-      const double da = a.a - b.a;
-      const double db = a.b - b.b;
-      return std::sqrt(dL * dL + da * da + db * db);
-    }
 
     // ────────────────────────────────────────────────────────────────────────────
     // HCT lookup
@@ -167,9 +85,9 @@ namespace noctalia::theme {
         return out;
       }
 
-      std::vector<Lab> labs(static_cast<size_t>(n));
+      std::vector<material::Lab> labs(static_cast<size_t>(n));
       for (int i = 0; i < n; ++i) {
-        labs[static_cast<size_t>(i)] = rgbToLab(colors[static_cast<size_t>(i)]);
+        labs[static_cast<size_t>(i)] = material::labFromArgb(colors[static_cast<size_t>(i)].toArgb());
       }
 
       // Deterministic init: sort indices by L, pick evenly spaced.
@@ -179,10 +97,10 @@ namespace noctalia::theme {
       }
       // Stable sort so tied L values preserve their original order.
       std::ranges::stable_sort(sortedIdx, [&](int a, int b) {
-        return labs[static_cast<size_t>(a)].L < labs[static_cast<size_t>(b)].L;
+        return labs[static_cast<size_t>(a)].l < labs[static_cast<size_t>(b)].l;
       });
 
-      std::vector<Lab> centroids(static_cast<size_t>(k));
+      std::vector<material::Lab> centroids(static_cast<size_t>(k));
       const int step = n / k;
       for (int i = 0; i < k; ++i) {
         centroids[static_cast<size_t>(i)] = labs[static_cast<size_t>(sortedIdx[static_cast<size_t>(i * step)])];
@@ -195,7 +113,7 @@ namespace noctalia::theme {
           double minDist = std::numeric_limits<double>::infinity();
           int minCluster = 0;
           for (int ci = 0; ci < k; ++ci) {
-            const double d = labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
+            const double d = labs[static_cast<size_t>(idx)].deltaE(centroids[static_cast<size_t>(ci)]);
             if (d < minDist) {
               minDist = d;
               minCluster = ci;
@@ -205,11 +123,11 @@ namespace noctalia::theme {
         }
 
         // Recompute centroids as mean of assigned Lab points.
-        std::vector<Lab> acc(static_cast<size_t>(k), {0.0, 0.0, 0.0});
+        std::vector<material::Lab> acc(static_cast<size_t>(k), {0.0, 0.0, 0.0});
         std::vector<int> cnt(static_cast<size_t>(k), 0);
         for (int idx = 0; idx < n; ++idx) {
           const int ci = assignments[static_cast<size_t>(idx)];
-          acc[static_cast<size_t>(ci)].L += labs[static_cast<size_t>(idx)].L;
+          acc[static_cast<size_t>(ci)].l += labs[static_cast<size_t>(idx)].l;
           acc[static_cast<size_t>(ci)].a += labs[static_cast<size_t>(idx)].a;
           acc[static_cast<size_t>(ci)].b += labs[static_cast<size_t>(idx)].b;
           cnt[static_cast<size_t>(ci)]++;
@@ -218,7 +136,7 @@ namespace noctalia::theme {
           if (cnt[static_cast<size_t>(ci)] > 0) {
             const auto nd = static_cast<double>(cnt[static_cast<size_t>(ci)]);
             centroids[static_cast<size_t>(ci)] = {
-                acc[static_cast<size_t>(ci)].L / nd, acc[static_cast<size_t>(ci)].a / nd,
+                acc[static_cast<size_t>(ci)].l / nd, acc[static_cast<size_t>(ci)].a / nd,
                 acc[static_cast<size_t>(ci)].b / nd
             };
           }
@@ -233,7 +151,7 @@ namespace noctalia::theme {
       for (int idx = 0; idx < n; ++idx) {
         const int ci = assignments[static_cast<size_t>(idx)];
         clusterCounts[static_cast<size_t>(ci)]++;
-        const double d = labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
+        const double d = labs[static_cast<size_t>(idx)].deltaE(centroids[static_cast<size_t>(ci)]);
         if (d < reps[static_cast<size_t>(ci)].second) {
           reps[static_cast<size_t>(ci)] = {colors[static_cast<size_t>(idx)], d};
         }
@@ -243,8 +161,8 @@ namespace noctalia::theme {
       for (int ci = 0; ci < k; ++ci) {
         if (clusterCounts[static_cast<size_t>(ci)] > 0) {
           results.push_back(
-              {labToRgb(centroids[static_cast<size_t>(ci)]), reps[static_cast<size_t>(ci)].first,
-               clusterCounts[static_cast<size_t>(ci)]}
+              {Color::fromArgb(material::argbFromLab(centroids[static_cast<size_t>(ci)])),
+               reps[static_cast<size_t>(ci)].first, clusterCounts[static_cast<size_t>(ci)]}
           );
         }
       }
