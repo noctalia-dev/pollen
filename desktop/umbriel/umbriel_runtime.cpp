@@ -1,6 +1,7 @@
 #include "umbriel/umbriel_runtime.h"
 
 #include "core/log.h"
+#include "umbriel-ipc/client.h"
 #include "umbriel/umbriel_event_handler.h"
 #include "umbriel/unix_socket.h"
 
@@ -8,12 +9,10 @@
 #include <array>
 #include <cerrno>
 #include <chrono>
-#include <cstdlib>
 #include <fcntl.h>
 #include <iterator>
 #include <optional>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 namespace compositors::umbriel {
@@ -26,11 +25,6 @@ namespace compositors::umbriel {
     constexpr std::size_t kReadBufferMaxBytes = 1024U * 1024U;
     constexpr std::string_view kEventStreamRequest =
         R"({"cmd":"subscribe","events":["windows","overview","keyboard_layout","workspaces","outputs"]})";
-
-    bool isSocketPath(const std::string& path) {
-      struct stat st{};
-      return !path.empty() && ::stat(path.c_str(), &st) == 0 && S_ISSOCK(st.st_mode);
-    }
 
   } // namespace
 
@@ -71,89 +65,24 @@ namespace compositors::umbriel {
     return send(fields).has_value();
   }
 
-  std::string findSocketPath() {
-    if (const char* socketPath = std::getenv("UMBRIEL_SOCKET"); socketPath != nullptr && socketPath[0] != '\0') {
-      return socketPath;
-    }
-
-    const char* runtimeDir = std::getenv("XDG_RUNTIME_DIR");
-    const char* waylandDisplay = std::getenv("WAYLAND_DISPLAY");
-    if (runtimeDir == nullptr || runtimeDir[0] == '\0' || waylandDisplay == nullptr || waylandDisplay[0] == '\0') {
-      return {};
-    }
-
-    std::string fallback = std::string(runtimeDir) + "/umbriel-" + waylandDisplay + ".sock";
-    return isSocketPath(fallback) ? fallback : std::string();
-  }
+  std::string findSocketPath() { return pollen::umbriel::ipc::socketPath(); }
 
   IpcReply exchange(const std::string& socketPath, std::string_view payload, std::chrono::milliseconds timeout) {
     if (socketPath.empty() || payload.empty()) {
       return {IpcReply::Status::Unavailable, std::nullopt};
     }
-
-    const int fd = connectUnixSocket(socketPath, SOCK_NONBLOCK);
-    if (fd < 0) {
-      return {IpcReply::Status::Unavailable, std::nullopt};
-    }
-
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
-    std::size_t offset = 0;
-    while (offset < payload.size()) {
-      if (!waitForSocket(fd, POLLOUT, deadline)) {
-        ::close(fd);
-        return {IpcReply::Status::WriteFailed, std::nullopt};
-      }
-      const ssize_t written = ::send(fd, payload.data() + offset, payload.size() - offset, MSG_NOSIGNAL);
-      if (written <= 0) {
-        if (written < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
-          continue;
-        }
-        ::close(fd);
-        return {IpcReply::Status::WriteFailed, std::nullopt};
-      }
-      offset += static_cast<std::size_t>(written);
-    }
-
-    std::string response;
-    char buffer[4096];
-    while (true) {
-      if (!waitForSocket(fd, POLLIN, deadline)) {
-        ::close(fd);
-        return {IpcReply::Status::ReadFailed, std::nullopt};
-      }
-      const ssize_t count = ::read(fd, buffer, sizeof(buffer));
-      if (count > 0) {
-        response.append(buffer, static_cast<std::size_t>(count));
-        if (response.contains('\n')) {
-          break;
-        }
-        continue;
-      }
-      if (count == 0) {
-        break;
-      }
-      if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-        continue;
-      }
-      ::close(fd);
+    const auto reply = pollen::umbriel::ipc::exchange(socketPath, payload, std::chrono::steady_clock::now() + timeout);
+    if (!reply) {
       return {IpcReply::Status::ReadFailed, std::nullopt};
     }
-
-    ::close(fd);
-
-    const std::size_t newline = response.find('\n');
-    if (newline != std::string::npos) {
-      response.resize(newline);
-    }
-    if (response.empty()) {
+    if (reply->empty()) {
       return {IpcReply::Status::NoResponse, std::nullopt};
     }
-
-    try {
-      return {IpcReply::Status::Replied, std::make_optional(nlohmann::json::parse(response))};
-    } catch (const nlohmann::json::exception&) {
+    nlohmann::json parsed = nlohmann::json::parse(*reply, nullptr, false);
+    if (parsed.is_discarded()) {
       return {IpcReply::Status::InvalidJson, std::nullopt};
     }
+    return {IpcReply::Status::Replied, std::move(parsed)};
   }
 
   void UmbrielRuntime::refresh() {

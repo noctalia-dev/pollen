@@ -39,50 +39,53 @@ namespace pollen::umbriel::ipc {
       }
     }
 
-    std::expected<std::string, std::string>
-    exchange(std::string_view path, std::string_view request, Clock::time_point deadline) {
-      sockaddr_un address{.sun_family = AF_UNIX};
-      if (path.empty() || path.size() >= sizeof(address.sun_path)) {
-        return std::unexpected("Invalid Umbriel socket path");
-      }
-      std::memcpy(address.sun_path, path.data(), path.size());
-      Socket stream;
-      if (stream.fd < 0 || connect(stream.fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
-        return std::unexpected("Cannot connect to Umbriel");
-      }
-      while (!request.empty()) {
-        if (!ready(stream.fd, POLLOUT, deadline)) {
-          return std::unexpected("Umbriel socket is not writable");
-        }
-        const auto count = send(stream.fd, request.data(), request.size(), MSG_NOSIGNAL);
-        if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
-          continue;
-        }
-        if (count <= 0) {
-          return std::unexpected("Failed to send Umbriel request");
-        }
-        request.remove_prefix(static_cast<std::size_t>(count));
-      }
-      std::string reply;
-      std::array<char, 8192> buffer;
-      while (reply.size() < maxReply && ready(stream.fd, POLLIN, deadline)) {
-        const auto count = recv(stream.fd, buffer.data(), buffer.size(), 0);
-        if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
-          continue;
-        }
-        if (count <= 0) {
-          break;
-        }
-        const std::string_view part(buffer.data(), static_cast<std::size_t>(count));
-        const auto end = part.find('\n');
-        reply.append(part.substr(0, end));
-        if (end != part.npos && reply.size() <= maxReply) {
-          return reply;
-        }
-      }
-      return std::unexpected("Incomplete or oversized Umbriel reply");
-    }
+  } // namespace
 
+  std::expected<std::string, std::string>
+  exchange(std::string_view path, std::string_view request, Clock::time_point deadline) {
+    sockaddr_un address{.sun_family = AF_UNIX};
+    if (path.empty() || path.size() >= sizeof(address.sun_path)) {
+      return std::unexpected("Invalid Umbriel socket path");
+    }
+    std::memcpy(address.sun_path, path.data(), path.size());
+    Socket stream;
+    if (stream.fd < 0 || connect(stream.fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
+      return std::unexpected("Cannot connect to Umbriel");
+    }
+    while (!request.empty()) {
+      if (!ready(stream.fd, POLLOUT, deadline)) {
+        return std::unexpected("Umbriel socket is not writable");
+      }
+      const auto count = send(stream.fd, request.data(), request.size(), MSG_NOSIGNAL);
+      if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
+        continue;
+      }
+      if (count <= 0) {
+        return std::unexpected("Failed to send Umbriel request");
+      }
+      request.remove_prefix(static_cast<std::size_t>(count));
+    }
+    std::string reply;
+    std::array<char, 8192> buffer;
+    while (reply.size() < maxReply && ready(stream.fd, POLLIN, deadline)) {
+      const auto count = recv(stream.fd, buffer.data(), buffer.size(), 0);
+      if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
+        continue;
+      }
+      if (count <= 0) {
+        break;
+      }
+      const std::string_view part(buffer.data(), static_cast<std::size_t>(count));
+      const auto end = part.find('\n');
+      reply.append(part.substr(0, end));
+      if (end != part.npos && reply.size() <= maxReply) {
+        return reply;
+      }
+    }
+    return std::unexpected("Incomplete or oversized Umbriel reply");
+  }
+
+  namespace {
     using nlohmann::json;
     Reply
     query(std::string_view socket, const json& request, Deadline deadline, json::value_t type = json::value_t::object) {

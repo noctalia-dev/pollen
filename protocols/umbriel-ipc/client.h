@@ -13,6 +13,10 @@ namespace pollen::umbriel::ipc {
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
 
+  // Sends one newline-terminated request frame and returns the raw reply line without the trailing newline.
+  std::expected<std::string, std::string>
+  exchange(std::string_view socket, std::string_view request, Deadline deadline);
+
   Reply windows(std::string_view socket, Deadline deadline);
   Reply layers(std::string_view socket, Deadline deadline);
   Reply outputs(std::string_view socket, Deadline deadline);
