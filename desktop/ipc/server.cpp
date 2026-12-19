@@ -50,13 +50,14 @@ namespace pollen::desktop {
         return std::unexpected("refusing to overwrite non-socket IPC path");
       }
       const int probe = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-      if (probe >= 0) {
-        const int rc = ::connect(probe, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
-        const int connErr = errno;
-        ::close(probe);
-        if (rc == 0 || connErr != ECONNREFUSED) {
-          return std::unexpected("IPC socket is already in use");
-        }
+      if (probe < 0) {
+        return std::unexpected(std::string("failed to probe existing IPC socket: ") + std::strerror(errno));
+      }
+      const int rc = ::connect(probe, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+      const int connErr = errno;
+      ::close(probe);
+      if (rc == 0 || connErr != ECONNREFUSED) {
+        return std::unexpected("IPC socket is already in use");
       }
       if (::unlink(m_socketPath.c_str()) < 0) {
         return std::unexpected(std::string("failed to remove stale IPC socket: ") + std::strerror(errno));
