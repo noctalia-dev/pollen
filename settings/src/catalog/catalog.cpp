@@ -1038,8 +1038,6 @@ namespace pollen {
               toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
               stepper("idle.pre_action_fade_seconds", "power", "idle", O::Shell, 2, 0, 30, 1, "s"),
               toggle("shell.external_ip_enabled", "privacy", "network", O::Shell, false),
-              toggle("shell.polkit_agent", "privacy", "authentication", O::Shell, false),
-              toggle("shell.polkit_colorize_icons", "privacy", "authentication", O::Shell, false),
               entry("shell.privacy.mic_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),
               entry("shell.privacy.cam_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),
               entry("shell.privacy.screen_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),

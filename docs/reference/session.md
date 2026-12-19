@@ -99,10 +99,3 @@ These keys apply to the login box. Other widgets use their [desktop widget setti
 | `show_session_buttons` | bool | `true` | Show session actions except Lock. |
 | `show_unlock_hint` | bool | `true` | Show a hint and sign-in prompts while the lock screen is idle. |
 | `show_weather` | bool | `true` | Show weather beside media. |
-
-## `[shell.greeter_sync]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `auto_sync` | bool | `false` | Sync whenever wallpaper, colors, theme mode or desktop font change. |
-| `privilege_command` | string | `""` | Wraps or replaces the privilege tool for Sync Now. |
