@@ -19,26 +19,16 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <filesystem>
 #include <format>
-#include <fstream>
 #include <map>
 #include <memory>
 #include <optional>
-#include <queue>
-#include <sdbus-c++/IProxy.h>
-#include <sdbus-c++/Types.h>
 #include <set>
 #include <string>
 #include <string_view>
 #include <sys/epoll.h>
-#include <sys/eventfd.h>
 #include <unistd.h>
 #include <unordered_map>
 #include <utility>
@@ -75,38 +65,6 @@ namespace {
     bool quarantined = false;
     std::chrono::steady_clock::time_point cooldownUntil;
   };
-
-  const WaylandOutput* findOutputByConnector(const WaylandConnection& wayland, std::string_view connectorName) {
-    if (connectorName.empty()) {
-      return nullptr;
-    }
-    for (const auto& output : wayland.outputs()) {
-      if (output.connectorName == connectorName) {
-        return &output;
-      }
-    }
-    return nullptr;
-  }
-
-  void applyOutputMetadata(BrightnessDisplay& display, const WaylandOutput& output) {
-    display.label = output.description.empty() ? output.connectorName : output.description;
-    display.physicalWidth = output.width;
-    display.physicalHeight = output.height;
-    display.logicalWidth = output.logicalWidth;
-    display.logicalHeight = output.logicalHeight;
-    display.scaleNumerator = output.configuredScaleNumerator;
-  }
-
-  BrightnessDisplay disabledDisplayForOutput(const WaylandOutput& output) {
-    BrightnessDisplay display;
-    display.id = output.connectorName;
-    display.controllable = false;
-    applyOutputMetadata(display, output);
-    if (display.label.empty()) {
-      display.label = output.connectorName;
-    }
-    return display;
-  }
 
   struct BacklightCandidate {
     DisplayInternal display;
@@ -200,7 +158,7 @@ struct BrightnessService::Impl {
       entry.controllable = display.pub.controllable
           && (display.backend == RuntimeBackend::Ddcutil || display.backend == RuntimeBackend::Backlight);
       if (!activeConfig.syncBrightnessOfAllMonitors) {
-        const WaylandOutput* output = findOutputByConnector(wayland, display.connectorName);
+        const WaylandOutput* output = brightness::findOutputByConnector(wayland, display.connectorName);
         const auto resolved =
             brightness::resolveScheduledOverrides(activeConfig.monitorOverrides, [&](const std::string& match) {
               return output != nullptr ? outputMatchesSelector(match, *output) : match == display.connectorName;
@@ -319,7 +277,7 @@ struct BrightnessService::Impl {
 
       sysfs::ConnectorResolution resolution = sysfs::resolveConnector(path, wayland);
       std::string connectorName = resolution.connectorName;
-      const WaylandOutput* output = findOutputByConnector(wayland, connectorName);
+      const WaylandOutput* output = brightness::findOutputByConnector(wayland, connectorName);
 
       // Honor an explicit output-to-backlight mapping when automatic DRM/sysfs connector discovery fails.
       if (!resolution.exactDrmMatch || connectorName.empty() || output == nullptr) {
@@ -379,7 +337,7 @@ struct BrightnessService::Impl {
       display.pub.brightness = sysfs::readBrightness(path, maxBrightness);
 
       if (output != nullptr) {
-        applyOutputMetadata(display.pub, *output);
+        brightness::applyOutputMetadata(display.pub, *output);
       }
       if (display.pub.label.empty()) {
         display.pub.label = !connectorName.empty() ? connectorName : name;
@@ -565,7 +523,7 @@ struct BrightnessService::Impl {
         continue;
       }
 
-      publicDisplays.push_back(disabledDisplayForOutput(output));
+      publicDisplays.push_back(brightness::disabledDisplayForOutput(output));
     }
   }
 
@@ -782,7 +740,7 @@ struct BrightnessService::Impl {
         continue;
       }
 
-      const WaylandOutput* output = findOutputByConnector(wayland, candidate.connectorName);
+      const WaylandOutput* output = brightness::findOutputByConnector(wayland, candidate.connectorName);
       if (output == nullptr) {
         kLog.debug(
             "ddcutil: skipping bus {} because connector '{}' is not active", candidate.bus, candidate.connectorName
@@ -841,7 +799,7 @@ struct BrightnessService::Impl {
       display.maxRaw = candidate.maxRaw;
       display.pub.id = candidate.connectorName;
       display.pub.brightness = sysfs::normalize(candidate.currentRaw, candidate.maxRaw);
-      applyOutputMetadata(display.pub, *output);
+      brightness::applyOutputMetadata(display.pub, *output);
       internals.push_back(std::move(display));
 
       kLog.info(

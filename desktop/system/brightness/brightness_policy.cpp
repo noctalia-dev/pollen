@@ -2,6 +2,7 @@
 
 #include "config/config_types.h"
 #include "core/log.h"
+#include "system/brightness/brightness_service.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -86,6 +87,38 @@ namespace brightness {
       pins.erase(contestedBus);
     }
     return pins;
+  }
+
+  const WaylandOutput* findOutputByConnector(const WaylandConnection& wayland, std::string_view connectorName) {
+    if (connectorName.empty()) {
+      return nullptr;
+    }
+    for (const auto& output : wayland.outputs()) {
+      if (output.connectorName == connectorName) {
+        return &output;
+      }
+    }
+    return nullptr;
+  }
+
+  void applyOutputMetadata(BrightnessDisplay& display, const WaylandOutput& output) {
+    display.label = output.description.empty() ? output.connectorName : output.description;
+    display.physicalWidth = output.width;
+    display.physicalHeight = output.height;
+    display.logicalWidth = output.logicalWidth;
+    display.logicalHeight = output.logicalHeight;
+    display.scaleNumerator = output.configuredScaleNumerator;
+  }
+
+  BrightnessDisplay disabledDisplayForOutput(const WaylandOutput& output) {
+    BrightnessDisplay display;
+    display.id = output.connectorName;
+    display.controllable = false;
+    applyOutputMetadata(display, output);
+    if (display.label.empty()) {
+      display.label = output.connectorName;
+    }
+    return display;
   }
 
 } // namespace brightness
