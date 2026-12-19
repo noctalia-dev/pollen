@@ -4,6 +4,7 @@
 #include "core/files/resource_paths.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
+#include "core/log.h"
 #include "core/timer_manager.h"
 #include "core/ui_strings.h"
 #include "i18n/i18n.h"
@@ -194,8 +195,11 @@ int main(int argc, char** argv) {
     });
     pollen::Location initial{"personal", {}};
     if (!initialPage.empty()) {
-      const auto& page = pollen::page(initialPage);
-      initial = {page.domain, page.id};
+      if (const auto* page = pollen::findPage(initialPage)) {
+        initial = {page->domain, page->id};
+      } else {
+        logWarn("settings", "Unknown --page '{}'; opening default page", initialPage);
+      }
     }
     std::ifstream paletteFile(paths::assetPath("pollen.json"));
     if (!paletteFile) {

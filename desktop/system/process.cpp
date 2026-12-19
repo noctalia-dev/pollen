@@ -842,6 +842,18 @@ namespace process {
     return std::nullopt;
   }
 
+  std::string resolveSiblingExecutable(std::string_view name) {
+    std::error_code ec;
+    const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+    if (!ec) {
+      const auto sibling = self.parent_path() / name;
+      if (std::filesystem::exists(sibling, ec)) {
+        return sibling.string();
+      }
+    }
+    return std::string(name);
+  }
+
   bool commandExists(const char* name) {
     if (name == nullptr || name[0] == '\0') {
       return false;

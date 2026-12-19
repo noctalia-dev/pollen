@@ -46,6 +46,7 @@
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness_service.h"
 #include "system/easyeffects_service.h"
+#include "system/process.h"
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
@@ -274,6 +275,29 @@ void Application::initPanelManagerAndPanels() {
     if (m_desktopWidgetsController.isEditing()) {
       m_desktopWidgetsController.exitEdit();
     }
+  });
+  auto launchSettings = [](std::string_view page = {}) {
+    std::vector<std::string> args{process::resolveSiblingExecutable("pollen-settings")};
+    if (!page.empty()) {
+      args.emplace_back("--page");
+      args.emplace_back(page);
+    }
+    if (!process::runAsync(args)) {
+      kLog.warn("failed to launch pollen-settings");
+    }
+  };
+  m_panelManager.setOpenSettingsWindowCallback([launchSettings](const std::string& context) {
+    launchSettings(context);
+  });
+  m_panelManager.setToggleSettingsWindowCallback([launchSettings](const std::string& context) {
+    launchSettings(context);
+  });
+  m_panelManager.setOpenWidgetSettingsCallback([launchSettings](const std::string&, const std::string&) {
+    launchSettings("bars");
+  });
+  m_panelManager.setOpenPluginSettingsCallback([launchSettings](const std::string&) {
+    launchSettings("plugins");
+    return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
   auto clipboardPanel = std::make_unique<ClipboardPanel>(&m_clipboardService, &m_configService, &m_asyncTextureCache);

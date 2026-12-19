@@ -44,17 +44,7 @@ namespace noctalia::theme {
       std::string shellMode;
     };
 
-    std::string resolvePollenThemeExe() {
-      std::error_code ec;
-      const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
-      if (!ec) {
-        const auto sibling = self.parent_path() / "pollen-theme";
-        if (std::filesystem::exists(sibling, ec)) {
-          return sibling.string();
-        }
-      }
-      return "pollen-theme";
-    }
+    std::string resolvePollenThemeExe() { return process::resolveSiblingExecutable("pollen-theme"); }
 
     std::optional<uint32_t> parseHexArgb(std::string_view hex) {
       if (hex.size() != 7 || hex.front() != '#') {

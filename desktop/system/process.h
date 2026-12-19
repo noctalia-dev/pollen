@@ -55,6 +55,7 @@ namespace process {
   };
 
   bool commandExists(const char* name);
+  std::string resolveSiblingExecutable(std::string_view name);
 
   // Prefer run0 over pkexec: pkexec often stays on PATH without the setuid wrapper (e.g. NixOS).
   std::optional<std::string> resolvePrivilegeEscalator();

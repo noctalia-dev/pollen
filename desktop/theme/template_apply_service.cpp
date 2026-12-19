@@ -45,17 +45,7 @@ namespace noctalia::theme {
 
     std::filesystem::path builtinTemplateConfigPath() { return paths::assetPath("templates/builtin.toml"); }
 
-    std::string pollenThemeExecutable() {
-      std::error_code ec;
-      const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
-      if (!ec) {
-        const auto sibling = self.parent_path() / "pollen-theme";
-        if (std::filesystem::exists(sibling, ec)) {
-          return sibling.string();
-        }
-      }
-      return "pollen-theme";
-    }
+    std::string pollenThemeExecutable() { return process::resolveSiblingExecutable("pollen-theme"); }
 
     struct ScopedTempDir {
       std::filesystem::path path;
