@@ -37,7 +37,7 @@ namespace pollen::parts {
     return ui::glyph({.glyph = std::string(name), .glyphSize = size, .color = colorSpecFromRole(role)});
   }
   inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
-  inline auto row(float gap = 10) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
+  inline auto row(float gap = Style::spaceSm) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
   inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
     auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
     // The Control Center stores hidden tabs, but a check marks a visible tab.
@@ -65,23 +65,23 @@ namespace pollen::parts {
     }
     return group;
   }
-  inline auto card(float padding = Style::spaceLg, float gap = 10) {
+  inline auto card(float padding = Style::spaceLg, float gap = Style::spaceSm) {
     return ui::column({
         .align = FlexAlign::Stretch,
         .gap = gap,
         .padding = padding,
         .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
-        .styleRadius = 10,
+        .styleRadius = Style::radiusLg,
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
     });
   }
   inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
-    auto section = column(6);
+    auto section = column(Style::spaceXs);
     if (!title.empty()) {
-      section->addChild(text(title, 15, ColorRole::Primary, FontWeight::SemiBold));
+      section->addChild(text(title, Style::fontSizeTitle, ColorRole::Primary, FontWeight::SemiBold));
     }
     if (!hint.empty()) {
-      section->addChild(text(hint, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+      section->addChild(text(hint, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
     }
     auto group = card(3, 0);
     auto& result = *group;
@@ -93,7 +93,9 @@ namespace pollen::parts {
       std::string_view title, std::string_view glyph, std::function<void()> fn,
       ButtonVariant variant = ButtonVariant::Ghost, float height = Style::controlHeight
   ) {
-    ui::ButtonProps props{.controlHeight = height, .variant = variant, .styleRadius = 7, .onClick = std::move(fn)};
+    ui::ButtonProps props{
+        .controlHeight = height, .variant = variant, .styleRadius = Style::radiusMd, .onClick = std::move(fn)
+    };
     if (!title.empty()) {
       props.text = title;
       props.fontSize = Style::fontSizeBody;
@@ -131,11 +133,12 @@ namespace pollen::parts {
   }
   inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }
   inline bool enabled(const Model& m, std::string_view id) { return std::get<bool>(m.get(id)); }
-  inline std::unique_ptr<Flex> copyBlock(std::string_view title, std::string_view subtitle, float titleSize = 15) {
-    auto copy = column(5);
+  inline std::unique_ptr<Flex>
+  copyBlock(std::string_view title, std::string_view subtitle, float titleSize = Style::fontSizeTitle) {
+    auto copy = column(Style::spaceXs);
     copy->addChild(text(title, titleSize, ColorRole::OnSurface, FontWeight::SemiBold, 0));
     if (!subtitle.empty()) {
-      copy->addChild(text(subtitle, 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+      copy->addChild(text(subtitle, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
     }
     copy->setFlexGrow(1);
     return copy;

@@ -58,12 +58,12 @@ namespace pollen {
 
   void
   SettingsWindow::addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle) {
-    auto heading = column(7);
+    auto heading = column(Style::spaceSm);
     if (!eyebrow.empty()) {
-      heading->addChild(text(eyebrow, 11, ColorRole::Primary, FontWeight::SemiBold));
+      heading->addChild(text(eyebrow, Style::fontSizeMini, ColorRole::Primary, FontWeight::SemiBold));
     }
-    auto titleRow = row(12);
-    auto titleLabel = text(title, 29, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+    auto titleRow = row(Style::spaceMd);
+    auto titleLabel = text(title, Style::fontSizeHeader * 1.45F, ColorRole::OnSurface, FontWeight::SemiBold, 0);
     titleLabel->setFlexGrow(1);
     titleRow->addChild(std::move(titleLabel));
     if (!m_location.page.empty()
@@ -73,7 +73,8 @@ namespace pollen {
         && m_appPicker.empty()
         && !m_widgets.editing()) {
       auto reset = button(
-          i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost, 34
+          i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
       reset->setEnabled(m_model.changedCount(m_location.page) > 0);
       m_resetButton = reset.get();
@@ -81,7 +82,7 @@ namespace pollen {
     }
     heading->addChild(std::move(titleRow));
     if (!subtitle.empty()) {
-      heading->addChild(text(subtitle, 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
+      heading->addChild(text(subtitle, Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
     }
     content.addChild(std::move(heading));
   }
@@ -179,11 +180,11 @@ namespace pollen {
     auto slot = ui::node({.width = 38, .height = 38});
     slot->addChild(avatar(38, selected(m_model, "profile.portrait")));
     m_sidebarAvatar = place(*tile, std::move(slot), 20, 19);
-    auto name = text(displayName(m_model), 14, ColorRole::OnSurface, FontWeight::SemiBold);
+    auto name = text(displayName(m_model), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
     name->setMaxWidth(width - 108);
     m_sidebarName = place(*tile, std::move(name), 70, 18);
-    place(*tile, text(i18n::tr("settings.profile.edit"), 12, ColorRole::OnSurfaceVariant), 70, 40);
-    place(*tile, icon("chevron-right", 15, ColorRole::OnSurfaceVariant), width - 32, 31);
+    place(*tile, text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant), 70, 40);
+    place(*tile, icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant), width - 32, 31);
     addActionOverlay(
         *tile, [this] { navigate({"personal", "profile"}); },
         {.selected = isProfilePage(m_location.page), .borderAtRest = false}
@@ -212,19 +213,19 @@ namespace pollen {
   }
 
   void SettingsWindow::addProfile(Flex& content) {
-    auto panel = card(19, 15);
-    auto identity = row(18);
+    auto panel = card(Style::spaceLg, Style::spaceLg);
+    auto identity = row(Style::spaceLg);
     auto slot = ui::node({.width = 74, .height = 74});
     m_profileAvatar = slot.get();
     slot->addChild(avatar(74, selected(m_model, "profile.portrait")));
     identity->addChild(std::move(slot));
-    auto details = column(5);
+    auto details = column(Style::spaceXs);
     details->setFlexGrow(1);
-    auto name = text(displayName(m_model), 24, ColorRole::OnSurface, FontWeight::SemiBold);
+    auto name = text(displayName(m_model), Style::fontSizeHeader * 1.2F, ColorRole::OnSurface, FontWeight::SemiBold);
     name->setMaxWidth(m_contentWidth - 160);
     m_profileName = name.get();
     details->addChild(std::move(name));
-    details->addChild(text(i18n::tr("settings.profile.session"), 13, ColorRole::OnSurfaceVariant));
+    details->addChild(text(i18n::tr("settings.profile.session"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     identity->addChild(std::move(details));
     panel->addChild(std::move(identity));
     panel->addChild(dividerLine(1));
@@ -232,23 +233,26 @@ namespace pollen {
     content.addChild(std::move(panel));
 
     const auto& portrait = setting("profile.portrait");
-    auto choices = card(18, 12);
+    auto choices = card(Style::spaceLg, Style::spaceMd);
     if (m_highlight == portrait.id) {
       m_highlightNode = choices.get();
     }
-    choices->addChild(text(i18n::tr("settings.profile.picture"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
-    auto options = row(10);
+    choices->addChild(
+        text(i18n::tr("settings.profile.picture"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+    );
+    auto options = row(Style::spaceSm);
     options->setWrap(true);
     for (const auto& item : portrait.choices) {
       const bool active = item == selected(m_model, portrait.id);
-      auto tile = box(ColorRole::Surface, 83, 91, 9);
+      auto tile = box(ColorRole::Surface, 83, 91, Style::radiusLg);
       auto portraitSlot = ui::node({.width = 46, .height = 46});
       if (item == "Initials") {
         m_initialsAvatar = portraitSlot.get();
       }
       portraitSlot->addChild(avatar(46, item));
       place(*tile, std::move(portraitSlot), 18.5F, 10);
-      auto caption = text(optionLabel(item), 12, active ? ColorRole::Primary : ColorRole::OnSurface);
+      auto caption =
+          text(optionLabel(item), Style::fontSizeCaption, active ? ColorRole::Primary : ColorRole::OnSurface);
       caption->setMinWidth(83);
       caption->setTextAlign(TextAlign::Center);
       place(*tile, std::move(caption), 0, 65);
@@ -276,24 +280,24 @@ namespace pollen {
 
   void SettingsWindow::addPageCard(Flex& parent, const Page& p) {
     const float w = m_contentWidth >= 705 ? (m_contentWidth - 14) / 2 : m_contentWidth - 2;
-    auto tile = box(ColorRole::SurfaceContainerLow, w, 94, 10);
+    auto tile = box(ColorRole::SurfaceContainerLow, w, 94, Style::radiusLg);
     // A centered row keeps one- and two-line summaries vertically balanced.
-    auto line = row(14);
+    auto line = row(Style::spaceMd);
     line->setSize(w, 94);
-    line->setPadding(0, 16);
-    auto mark = box(ColorRole::PrimaryContainer, 40, 40, 10);
-    place(*mark, icon(p.icon, 22), 9, 9);
+    line->setPadding(0, Style::spaceLg);
+    auto mark = box(ColorRole::PrimaryContainer, 40, 40, Style::radiusLg);
+    place(*mark, icon(p.icon, Style::fontSizeHeader * 1.1F), 9, 9);
     line->addChild(std::move(mark));
-    auto copy = column(6);
+    auto copy = column(Style::spaceXs);
     copy->setFlexGrow(1);
-    auto title = text(p.title(), 16, ColorRole::OnSurface, FontWeight::SemiBold);
+    auto title = text(p.title(), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold);
     title->setMaxWidth(w - 114);
     copy->addChild(std::move(title));
-    auto desc = text(p.summary(), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+    auto desc = text(p.summary(), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     desc->setMaxWidth(w - 114);
     copy->addChild(std::move(desc));
     line->addChild(std::move(copy));
-    line->addChild(icon("chevron-right", 16, ColorRole::OnSurfaceVariant));
+    line->addChild(icon("chevron-right", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
     place(*tile, std::move(line), 0, 0);
     addActionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); });
     parent.addChild(std::move(tile));
@@ -302,8 +306,8 @@ namespace pollen {
   void SettingsWindow::domainHub(Flex& content) {
     const auto& d = domain(m_location.domain);
     content.addChild(categoryBanner(m_surface.renderTarget().renderer(), d, m_contentWidth - 2));
-    auto grid = column(12);
-    auto band = row(12);
+    auto grid = column(Style::spaceMd);
+    auto band = row(Style::spaceMd);
     for (const auto& p : pages()) {
       if (p.domain != d.id) {
         continue;
@@ -311,7 +315,7 @@ namespace pollen {
       addPageCard(*band, p);
       if (m_contentWidth < 705 || band->children().size() == 2) {
         grid->addChild(std::move(band));
-        band = row(12);
+        band = row(Style::spaceMd);
       }
     }
     if (!band->children().empty()) {
@@ -334,7 +338,7 @@ namespace pollen {
                 requestBody(true);
               }
             },
-            ButtonVariant::Ghost, 34
+            ButtonVariant::Ghost, Style::controlHeightSm
         );
         move->setEnabled(collection.canMove(index, delta));
         move->setTooltip(
@@ -349,15 +353,15 @@ namespace pollen {
           collection.selected = index;
           removeEntry(collection);
         },
-        ButtonVariant::Ghost, 34
+        ButtonVariant::Ghost, Style::controlHeightSm
     );
     del->setTooltip(i18n::tr("settings.collections.remove"));
     line.addChild(std::move(del));
   }
 
   void SettingsWindow::addCollection(Flex& content, Collection& collection) {
-    auto panel = card(13, 10);
-    auto line = row(8);
+    auto panel = card(Style::cardPadding, Style::spaceSm);
+    auto line = row(Style::spaceSm);
     if (!collection.entries.empty()) {
       StringList labels;
       for (std::size_t i = 0; i < collection.entries.size(); ++i) {
@@ -372,7 +376,7 @@ namespace pollen {
               .options = std::move(labels),
               .selectedIndex = collection.selected,
               .width = std::min(330.F, m_contentWidth - 300),
-              .height = 38,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this, &collection](std::size_t index, std::string_view) {
                 collection.selected = index;
                 m_listPicker.clear();
@@ -387,7 +391,7 @@ namespace pollen {
               collectionKind(m_location.page) == CollectionKind::Scratchpads ? "settings.scratchpads.implicit"
                                                                              : "settings.collections.empty"
           ),
-          14, ColorRole::OnSurfaceVariant
+          Style::fontSizeBody, ColorRole::OnSurfaceVariant
       ));
     }
     line->addChild(ui::spacer());
@@ -400,13 +404,14 @@ namespace pollen {
           m_highlight.clear();
           requestBody(true);
         },
-        ButtonVariant::Primary, 36
+        ButtonVariant::Primary, Style::controlHeight
     ));
     panel->addChild(std::move(line));
     if (collection.kind == CollectionKind::Scratchpads && collection.names().empty()) {
-      panel->addChild(
-          text(i18n::tr("settings.scratchpads.first"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-      );
+      panel->addChild(text(
+          i18n::tr("settings.scratchpads.first"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant,
+          FontWeight::Normal, 0
+      ));
     }
     content.addChild(std::move(panel));
   }
@@ -418,13 +423,17 @@ namespace pollen {
         i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
     );
     if (hits.empty()) {
-      auto no = card(24);
-      no->addChild(text(i18n::tr("settings.search.empty"), 19, ColorRole::OnSurface, FontWeight::SemiBold));
-      no->addChild(text(i18n::tr("settings.search.hint"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3));
+      auto no = card(Style::spaceLg * 1.5F);
+      no->addChild(
+          text(i18n::tr("settings.search.empty"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold)
+      );
+      no->addChild(text(
+          i18n::tr("settings.search.hint"), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 3
+      ));
       content.addChild(std::move(no));
       return;
     }
-    auto list = card(5, 0);
+    auto list = card(Style::spaceXs, 0);
     // Keep broad queries responsive while the user is still typing.
     const std::size_t count = std::min(hits.size(), 24 * m_searchBatches);
     const float w = std::max(0.F, m_contentWidth - 12);
@@ -437,15 +446,15 @@ namespace pollen {
           + " / "
           + p.title()
           + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
-      auto line = box(ColorRole::SurfaceContainerLow, w, 58, 7);
-      place(*line, icon(p.icon, 20), 12, 19);
-      auto label = text(title, 14, ColorRole::OnSurface, FontWeight::SemiBold);
+      auto line = box(ColorRole::SurfaceContainerLow, w, 58, Style::radiusMd);
+      place(*line, icon(p.icon, Style::fontSizeHeader), 12, 19);
+      auto label = text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
       label->setMaxWidth(std::max(0.F, w - 76));
       place(*line, std::move(label), 44, 10);
-      auto sub = text(caption, 13, ColorRole::OnSurfaceVariant);
+      auto sub = text(caption, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
       sub->setMaxWidth(std::max(0.F, w - 76));
       place(*line, std::move(sub), 44, 31);
-      place(*line, icon("chevron-right", 16, ColorRole::OnSurfaceVariant), w - 28, 21);
+      place(*line, icon("chevron-right", Style::fontSizeTitle, ColorRole::OnSurfaceVariant), w - 28, 21);
       addActionOverlay(
           *line,
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
@@ -482,9 +491,10 @@ namespace pollen {
       return;
     }
     if (fields != UmbrielFields::None && m_umbriel.hasRuntimeOverrides() && m_umbriel.writable()) {
-      content.addChild(
-          text(i18n::tr("settings.window.runtime-overrides"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-      );
+      content.addChild(text(
+          i18n::tr("settings.window.runtime-overrides"), Style::fontSizeBody, ColorRole::OnSurfaceVariant,
+          FontWeight::Normal, 0
+      ));
     }
     switch (p.view) {
     case PageView::Profile:
@@ -514,17 +524,17 @@ namespace pollen {
       break;
     case PageExtra::WorkspaceOutput:
       if (!m_model.monitors().empty()) {
-        auto panel = card(14, 10);
-        auto scope = row(12);
-        scope->addChild(
-            copyBlock(i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), 15)
-        );
+        auto panel = card(Style::cardPadding, Style::spaceSm);
+        auto scope = row(Style::spaceMd);
+        scope->addChild(copyBlock(
+            i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), Style::fontSizeTitle
+        ));
         scope->addChild(
             ui::select({
                 .options = m_model.outputNames(),
                 .selectedIndex = m_model.workspaceOutput(),
                 .width = 280,
-                .height = 38,
+                .height = Style::controlHeight,
                 .onSelectionChanged = [this](std::size_t i, std::string_view) {
                   m_model.selectWorkspaceOutput(i);
                   requestBody(true);
@@ -536,10 +546,10 @@ namespace pollen {
       }
       break;
     case PageExtra::AppsHint: {
-      auto hint = card(12, 6);
-      auto r = row(10);
-      r->addChild(icon("apps", 23));
-      r->addChild(copyBlock(i18n::tr("settings.apps.choose"), i18n::tr("settings.apps.hint"), 15));
+      auto hint = card(Style::spaceMd, Style::spaceXs);
+      auto r = row(Style::spaceSm);
+      r->addChild(icon("apps", Style::fontSizeHeader * 1.15F));
+      r->addChild(copyBlock(i18n::tr("settings.apps.choose"), i18n::tr("settings.apps.hint"), Style::fontSizeTitle));
       hint->addChild(std::move(r));
       content.addChild(std::move(hint));
       break;
@@ -596,7 +606,7 @@ namespace pollen {
       content.addChild(settingRow(def));
       return;
     }
-    auto section = column(9);
+    auto section = column(Style::spaceSm);
     const auto current = selected(m_model, def.id);
     const auto layoutDescription = [](std::string_view mode) {
       return i18n::tr("settings.layout." + StringUtils::toLower(mode));
@@ -604,24 +614,29 @@ namespace pollen {
     const std::size_t cols = m_contentWidth >= 760 ? 4 : 2;
     const float tileW = (m_contentWidth - static_cast<float>(cols - 1) * 10 - 6) / static_cast<float>(cols);
     for (std::size_t start = 0; start < def.choices.size(); start += cols) {
-      auto band = row(10);
+      auto band = row(Style::spaceSm);
       for (std::size_t i = start; i < std::min(start + cols, def.choices.size()); ++i) {
         const auto& mode = def.choices[i];
         const bool active = mode == current;
-        auto tile = box(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow, tileW, 161, 10);
-        auto slot = ui::box({.styleRadius = 8, .width = tileW - 20, .height = 89});
+        auto tile =
+            box(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow, tileW, 161, Style::radiusLg);
+        auto slot = ui::box({.styleRadius = Style::radiusLg, .width = tileW - 20, .height = 89});
         slot->addChild(layoutPreview(m_model, mode, slot->width(), slot->height()));
         m_layoutPreviews.emplace_back(slot.get(), mode);
         place(*tile, std::move(slot), 10, 10);
         place(
             *tile,
-            text(optionLabel(mode), 15, active ? ColorRole::Primary : ColorRole::OnSurface, FontWeight::SemiBold), 11,
-            108
+            text(
+                optionLabel(mode), Style::fontSizeTitle, active ? ColorRole::Primary : ColorRole::OnSurface,
+                FontWeight::SemiBold
+            ),
+            11, 108
         );
         if (active) {
-          place(*tile, icon("circle-check-filled", 18), tileW - 28, 108);
+          place(*tile, icon("circle-check-filled", Style::fontSizeTitle * 1.125F), tileW - 28, 108);
         }
-        auto desc = text(layoutDescription(mode), 12, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
+        auto desc =
+            text(layoutDescription(mode), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
         desc->setMaxWidth(tileW - 22);
         place(*tile, std::move(desc), 11, 132);
         if (controlEnabled(def)) {
@@ -671,31 +686,33 @@ namespace pollen {
         content, i18n::tr("settings.apps.title"), i18n::tr("settings.apps.choose-one"),
         s.title() + " · " + s.description()
     );
-    auto current = card(14, 9);
-    auto r = row(12);
+    auto current = card(Style::cardPadding, Style::spaceSm);
+    auto r = row(Style::spaceMd);
     const auto& old = application(selected(m_model, s.id));
-    r->addChild(icon(old.icon, 25));
-    r->addChild(copyBlock(i18n::tr("settings.apps.current"), old.name, 15));
+    r->addChild(icon(old.icon, Style::fontSizeHeader * 1.25F));
+    r->addChild(copyBlock(i18n::tr("settings.apps.current"), old.name, Style::fontSizeTitle));
     current->addChild(std::move(r));
     content.addChild(std::move(current));
-    auto heading = row(8);
-    heading->addChild(text(i18n::tr("settings.apps.compatible"), 16, ColorRole::OnSurface, FontWeight::SemiBold, 0));
+    auto heading = row(Style::spaceSm);
+    heading->addChild(
+        text(i18n::tr("settings.apps.compatible"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0)
+    );
     heading->addChild(ui::spacer());
-    heading->addChild(text(std::to_string(s.choices.size()), 13, ColorRole::OnSurfaceVariant));
+    heading->addChild(text(std::to_string(s.choices.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     content.addChild(std::move(heading));
     for (const auto& id : s.choices) {
       const auto& app = application(id);
       const float w = m_contentWidth - 2;
-      auto tile = box(ColorRole::SurfaceContainerLow, w, 76, 12);
-      auto mark = box(ColorRole::PrimaryContainer, 42, 42, 10);
-      place(*mark, icon(app.icon, 24), 9, 9);
+      auto tile = box(ColorRole::SurfaceContainerLow, w, 76, Style::radiusXl);
+      auto mark = box(ColorRole::PrimaryContainer, 42, 42, Style::radiusLg);
+      place(*mark, icon(app.icon, Style::fontSizeHeader * 1.2F), 9, 9);
       place(*tile, std::move(mark), 14, 17);
-      auto name = text(app.name, 16, ColorRole::OnSurface, FontWeight::SemiBold, 0);
+      auto name = text(app.name, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0);
       name->setMaxWidth(w - 124);
       place(*tile, std::move(name), 70, 12);
       auto desc = text(
-          i18n::tr(app.descriptionKey) + (id == old.id ? " · " + i18n::tr("settings.apps.current") : ""), 13,
-          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+          i18n::tr(app.descriptionKey) + (id == old.id ? " · " + i18n::tr("settings.apps.current") : ""),
+          Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       );
       desc->setMaxWidth(w - 124);
       place(*tile, std::move(desc), 70, 39);
@@ -703,7 +720,7 @@ namespace pollen {
       place(
           *tile,
           icon(
-              selected ? "circle-check-filled" : "circle", 22,
+              selected ? "circle-check-filled" : "circle", Style::fontSizeHeader * 1.1F,
               selected ? ColorRole::Primary : ColorRole::OnSurfaceVariant
           ),
           w - 40, 27
@@ -718,11 +735,11 @@ namespace pollen {
       );
       content.addChild(std::move(tile));
     }
-    auto actions = row(8);
+    auto actions = row(Style::spaceSm);
     actions->addChild(ui::spacer());
-    actions->addChild(
-        button(i18n::tr("common.cancel"), "x", [this] { cancelAppPicker(); }, ButtonVariant::Outline, 40)
-    );
+    actions->addChild(button(
+        i18n::tr("common.cancel"), "x", [this] { cancelAppPicker(); }, ButtonVariant::Outline, Style::controlHeight
+    ));
     auto confirm = button(
         i18n::tr("settings.apps.set-default"), "check",
         [this] {
@@ -732,7 +749,7 @@ namespace pollen {
           cancelAppPicker();
           feedback(i18n::tr("settings.apps.preview-default", "name", name));
         },
-        ButtonVariant::Primary, 40
+        ButtonVariant::Primary, Style::controlHeight
     );
     confirm->setEnabled(m_appCandidate != old.id);
     actions->addChild(std::move(confirm));
@@ -740,17 +757,19 @@ namespace pollen {
   }
 
   void SettingsWindow::addRelated(Flex& content, const Page& p) {
-    auto related = column(8);
-    related->addChild(text(i18n::tr("settings.window.related"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
-    auto options = row(8);
+    auto related = column(Style::spaceSm);
+    related->addChild(
+        text(i18n::tr("settings.window.related"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+    );
+    auto options = row(Style::spaceSm);
     options->setWrap(true);
     for (const auto& id : p.related) {
       const auto& target = page(id);
       auto b = button(
           target.title(), target.icon, [this, loc = Location{target.domain, target.id}] { navigate(loc); },
-          ButtonVariant::Outline, 36
+          ButtonVariant::Outline, Style::controlHeight
       );
-      b->setFontSize(13);
+      b->setFontSize(Style::fontSizeCaption);
       options->addChild(std::move(b));
     }
     related->addChild(std::move(options));

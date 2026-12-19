@@ -62,7 +62,7 @@ namespace pollen {
   } // namespace
 
   std::unique_ptr<Box> layoutPreview(const Model& model, std::string_view mode, float w, float h) {
-    auto diagram = box(ColorRole::Surface, w, h, 7);
+    auto diagram = box(ColorRole::Surface, w, h, Style::radiusMd);
     diagram->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
     diagram->setClipChildren(true);
     windows(*diagram, model, mode, 7, 7, w - 14, h - 14);

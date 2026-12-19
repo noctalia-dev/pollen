@@ -21,23 +21,25 @@ namespace pollen {
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
   void KeybindsEditor::addList(Flex& content, float contentWidth) {
-    auto introduction = card(13, 9);
-    auto heading = row(10);
+    auto introduction = card(Style::cardPadding, Style::spaceSm);
+    auto heading = row(Style::spaceSm);
     heading->addChild(copyBlock(
         i18n::tr("settings.keybinds.title"),
         i18n::trp("settings.keybinds.count", static_cast<long>(m_host.model.keybinds.items().size())), 16
     ));
-    auto add =
-        button(i18n::tr("settings.keybinds.add"), "plus", [this] { edit(std::nullopt); }, ButtonVariant::Primary, 42);
+    auto add = button(
+        i18n::tr("settings.keybinds.add"), "plus", [this] { edit(std::nullopt); }, ButtonVariant::Primary,
+        Style::controlHeightLg
+    );
     add->inputArea()->setTabFocusKey("add-keybind");
     heading->addChild(std::move(add));
     introduction->addChild(std::move(heading));
-    auto filter = row(9);
+    auto filter = row(Style::spaceSm);
     filter->addChild(
         ui::input({
             .value = m_filter,
             .placeholder = i18n::tr("settings.keybinds.filter"),
-            .controlHeight = 38,
+            .controlHeight = Style::controlHeight,
             .flexGrow = 1,
             .onChange =
                 [this](const std::string& v) {
@@ -56,7 +58,7 @@ namespace pollen {
             .selectedIndex =
                 static_cast<std::size_t>(std::distance(groups.begin(), std::ranges::find(groups, m_group))),
             .width = 200,
-            .height = 38,
+            .height = Style::controlHeight,
             .onSelectionChanged = [this, groups](std::size_t i, std::string_view) {
               m_group = groups.at(i);
               m_host.requestBody();
@@ -67,7 +69,7 @@ namespace pollen {
     content.addChild(std::move(introduction));
 
     const auto overlaps = m_host.model.keybinds.overlaps(std::get<std::string>(m_host.model.get("general.mod_key")));
-    auto list = card(5, 0);
+    auto list = card(Style::spaceXs, 0);
     std::size_t matches = 0;
     for (std::size_t i = 0; i < m_host.model.keybinds.items().size(); ++i) {
       const auto& keybind = m_host.model.keybinds.items()[i];
@@ -80,11 +82,11 @@ namespace pollen {
       if (matches++) {
         list->addChild(dividerLine(1));
       }
-      auto line = row(10);
-      line->setPadding(10, 11);
+      auto line = row(Style::spaceSm);
+      line->setPadding(Style::spaceSm, Style::spaceMd);
       line->addChild(icon(
-          keybind.trigger.contains("Wheel") || keybind.trigger.contains("Mouse") ? "mouse" : "keyboard", 18,
-          ColorRole::OnSurfaceVariant
+          keybind.trigger.contains("Wheel") || keybind.trigger.contains("Mouse") ? "mouse" : "keyboard",
+          Style::fontSizeTitle * 1.125F, ColorRole::OnSurfaceVariant
       ));
       const bool isDefault = m_host.model.keybinds.isDefault(i);
       auto details = optionLabel(keybindGroup(keybind));
@@ -103,31 +105,34 @@ namespace pollen {
           details += " · " + actionLabel(keybind.release);
         }
       }
-      auto copy = copyBlock(keybindActionLabel(keybind), details, 14);
+      auto copy = copyBlock(keybindActionLabel(keybind), details, Style::fontSizeBody);
       if (overlaps.contains(i)) {
         copy->addChild(text(
             i18n::tr(
                 "settings.keybinds.overlap", "keys",
                 keybindLabel(m_host.model.keybinds.items().at(overlaps.at(i)).trigger)
             ),
-            13, ColorRole::Primary, FontWeight::Medium, 0
+            Style::fontSizeCaption, ColorRole::Primary, FontWeight::Medium, 0
         ));
       }
       line->addChild(std::move(copy));
       auto key = column(3);
-      key->setRadius(7);
-      key->setPadding(8, 10);
+      key->setRadius(Style::radiusMd);
+      key->setPadding(Style::spaceSm, Style::spaceSm);
       key->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
       key->setSize(std::min(228.F, contentWidth * .36F), 0);
-      key->addChild(text(keybindLabel(keybind.trigger), 13, ColorRole::OnSurface, FontWeight::Medium, 0));
+      key->addChild(
+          text(keybindLabel(keybind.trigger), Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0)
+      );
       line->addChild(std::move(key));
-      auto editButton = button("", "edit", [this, i] { edit(i); }, ButtonVariant::Ghost, 34);
+      auto editButton = button("", "edit", [this, i] { edit(i); }, ButtonVariant::Ghost, Style::controlHeightSm);
       editButton->inputArea()->setTabFocusKey(std::format("edit-keybind-{}", i));
       editButton->setTooltip(i18n::tr("settings.keybinds.edit"));
       line->addChild(std::move(editButton));
       const bool reset = !isDefault && m_host.model.keybinds.hasDefault(i);
       auto remove = button(
-          "", reset ? "arrow-back-up" : "trash", [this, i] { m_host.removeKeybind(i); }, ButtonVariant::Ghost, 34
+          "", reset ? "arrow-back-up" : "trash", [this, i] { m_host.removeKeybind(i); }, ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
       remove->setTooltip(i18n::tr(reset ? "settings.window.restore-default" : "settings.keybinds.remove"));
       line->addChild(std::move(remove));
@@ -135,25 +140,28 @@ namespace pollen {
     }
     if (matches == 0) {
       const bool empty = m_host.model.keybinds.items().empty();
-      list->setPadding(18);
+      list->setPadding(Style::spaceLg);
       list->addChild(text(
-          i18n::tr(empty ? "settings.keybinds.empty-saved" : "settings.keybinds.empty"), 15, ColorRole::OnSurface,
-          FontWeight::SemiBold
+          i18n::tr(empty ? "settings.keybinds.empty-saved" : "settings.keybinds.empty"), Style::fontSizeTitle,
+          ColorRole::OnSurface, FontWeight::SemiBold
       ));
       list->addChild(text(
-          i18n::tr(empty ? "settings.keybinds.scope" : "settings.keybinds.empty-hint"), 13, ColorRole::OnSurfaceVariant,
-          FontWeight::Normal, 0
+          i18n::tr(empty ? "settings.keybinds.scope" : "settings.keybinds.empty-hint"), Style::fontSizeCaption,
+          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       ));
     }
     content.addChild(std::move(list));
-    auto note = card(12, 6);
-    note->addChild(text(i18n::tr("settings.keybinds.app-shortcuts"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
-    note->addChild(
-        text(i18n::tr("settings.keybinds.app-hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
-    );
+    auto note = card(Style::spaceMd, Style::spaceXs);
+    note->addChild(text(
+        i18n::tr("settings.keybinds.app-shortcuts"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
+    ));
+    note->addChild(text(
+        i18n::tr("settings.keybinds.app-hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal,
+        0
+    ));
     note->addChild(button(
         i18n::tr("settings.keybinds.navigation"), "keyboard", [this] { m_host.navigate({"input", "navigation-keys"}); },
-        ButtonVariant::Outline, 36
+        ButtonVariant::Outline, Style::controlHeight
     ));
     content.addChild(std::move(note));
   }
@@ -194,9 +202,9 @@ namespace pollen {
       if (group.children().size() > 1) {
         group.addChild(dividerLine(1));
       }
-      auto line = row(14);
-      line->setPadding(8, 14);
-      line->addChild(copyBlock(title, detail, 14));
+      auto line = row(Style::spaceMd);
+      line->setPadding(Style::spaceSm, Style::spaceMd);
+      line->addChild(copyBlock(title, detail, Style::fontSizeBody));
       auto* result = line.get();
       group.addChild(std::move(line));
       return result;
@@ -241,7 +249,7 @@ namespace pollen {
             {.options = std::move(labels),
              .placeholder = i18n::tr("settings.keybinds.choose-value"),
              .width = width,
-             .height = 38,
+             .height = Style::controlHeight,
              .onSelectionChanged = [&command, &action, values](std::size_t i, std::string_view) {
                command = action.name + " " + values.at(i);
              }}
@@ -258,9 +266,9 @@ namespace pollen {
       auto input = ui::input({
           .value = std::string(args),
           .placeholder = app ? i18n::tr("settings.keybinds.command-hint") : action.arguments,
-          .controlHeight = 38,
+          .controlHeight = Style::controlHeight,
           .width = width,
-          .height = 38,
+          .height = Style::controlHeight,
           .onChange = [&command, &action](const std::string& value) {
             command = value.empty() ? action.name : action.name + " " + value;
           },
@@ -312,7 +320,12 @@ namespace pollen {
       labels[1] = i18n::tr("settings.keybinds.previous-submap");
     }
     labels.push_back(i18n::tr("settings.keybinds.new-submap"));
-    auto select = ui::select({.options = std::move(labels), .controlHeight = 38, .width = 244, .height = 38});
+    auto select = ui::select(
+        {.options = std::move(labels),
+         .controlHeight = Style::controlHeight,
+         .width = 244,
+         .height = Style::controlHeight}
+    );
     auto current = std::string_view(value);
     if (field == SubmapField::Action) {
       current = StringUtils::trimView(current.substr(std::string_view("submap").size()));
@@ -323,9 +336,9 @@ namespace pollen {
     auto name = ui::input(
         {.value = editingName ? std::string(current) : "",
          .placeholder = i18n::tr("settings.keybinds.submap-name"),
-         .controlHeight = 38,
+         .controlHeight = Style::controlHeight,
          .width = 200,
-         .height = 38,
+         .height = Style::controlHeight,
          .onChange = [&value, encode](const auto& text) { value = encode(StringUtils::trim(text)); }}
     );
     auto* input = name.get();
@@ -336,10 +349,10 @@ namespace pollen {
           input->setValue("");
           picker->setSelectedIndex(0);
         },
-        ButtonVariant::Ghost, 36
+        ButtonVariant::Ghost, Style::controlHeight
     );
     clear->setTooltip(i18n::tr("common.cancel"));
-    auto editRow = row(8);
+    auto editRow = row(Style::spaceSm);
     editRow->addChild(std::move(name));
     editRow->addChild(std::move(clear));
     editRow->setVisible(editingName);
@@ -365,7 +378,7 @@ namespace pollen {
     auto& behavior = optionGroup(content, i18n::tr("settings.keybinds.behavior"));
     keybindFlag(behavior, i18n::tr("settings.keybinds.repeat"), m_draft.repeat);
 
-    auto section = column(6);
+    auto section = column(Style::spaceXs);
     auto expand = button(
         i18n::tr("settings.keybinds.advanced"), m_showAdvanced ? "chevron-down" : "chevron-right",
         [this] {
@@ -373,12 +386,12 @@ namespace pollen {
           m_host.pickerFocus() = "keybind-advanced";
           m_host.rebuildPicker();
         },
-        ButtonVariant::Ghost, 36
+        ButtonVariant::Ghost, Style::controlHeight
     );
     expand->inputArea()->setTabFocusKey("keybind-advanced");
     expand->setContentAlign(ButtonContentAlign::Start);
-    expand->setPadding(4, 0);
-    expand->setFontSize(15);
+    expand->setPadding(Style::spaceXs, 0);
+    expand->setFontSize(Style::fontSizeBody);
     expand->label()->setFontWeight(FontWeight::SemiBold);
     section->addChild(std::move(expand));
     if (m_host.pickerFocus() == "keybind-advanced") {
@@ -423,10 +436,10 @@ namespace pollen {
         auto input = ui::input(
             {.value = value,
              .placeholder = std::move(placeholder),
-             .controlHeight = 38,
+             .controlHeight = Style::controlHeight,
              .clearButtonEnabled = true,
              .width = width,
-             .height = 38,
+             .height = Style::controlHeight,
              .onChange = [&value](const auto& next) { value = next; }}
         );
         if (key == "keybind-trigger") {
@@ -457,7 +470,7 @@ namespace pollen {
         m_draft.trigger.empty() ? i18n::tr("settings.keybinds.record") : keybindLabel(m_draft.trigger)
     );
     record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
-    record->setSize(width, 42);
+    record->setSize(width, Style::controlHeightLg);
     record->setOnCommit([this, recorder = record.get()](KeyChord chord) {
       auto spec = keyChordToString(chord);
       // The toolkit records the candidate before this callback. Keep our last accepted placeholder on a conflict.
@@ -494,12 +507,12 @@ namespace pollen {
             m_actionCategory = "All";
             m_host.openActionPicker(release);
           },
-          ButtonVariant::Outline, 38
+          ButtonVariant::Outline, Style::controlHeight
       );
       choose->setContentAlign(ButtonContentAlign::Start);
       const auto* base = m_index ? m_host.model.keybinds.defaultFor(*m_index) : nullptr;
       const bool canClear = !command.empty() && (release || !base || !base->requiresPress);
-      choose->setSize(canClear ? width - 48 : width, 38);
+      choose->setSize(canClear ? width - 48 : width, Style::controlHeight);
       choose->inputArea()->setTabFocusKey(key);
       if (!command.empty()) {
         choose->setTooltip(command);
@@ -514,7 +527,7 @@ namespace pollen {
               m_host.pickerFocus() = key;
               m_host.rebuildPicker();
             },
-            ButtonVariant::Ghost, 34
+            ButtonVariant::Ghost, Style::controlHeightSm
         );
         clear->setTooltip(i18n::tr("settings.keybinds.clear-action"));
         line->addChild(std::move(clear));

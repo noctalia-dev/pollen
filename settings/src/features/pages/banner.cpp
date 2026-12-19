@@ -29,12 +29,12 @@ namespace pollen {
   std::unique_ptr<Box> categoryBanner(Renderer& renderer, const Domain& domain, float width) {
     using namespace parts;
     constexpr float height = 116;
-    auto header = box(ColorRole::SurfaceContainerLow, width, height, 12);
+    auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
     const float w = std::min(460.F, width * .54F);
     const auto path = paths::assetPath("banners/" + domain.id + ".svg");
     const auto art = codecs::rasterizeSvg(FileUtils::readBinaryFile(path.string()), 920, bannerStyles());
     if (art) {
-      auto image = ui::image({.fit = ImageFit::Cover, .radius = 12, .width = w, .height = height});
+      auto image = ui::image({.fit = ImageFit::Cover, .radius = Style::radiusXl, .width = w, .height = height});
       image->setSourceRaw(
           renderer, art->rgba.data(), art->rgba.size(), art->width, art->height, art->width * 4, PixmapFormat::RGBA
       );
@@ -42,8 +42,10 @@ namespace pollen {
     } else {
       logWarn("Unable to load {}: {}", path.string(), art.error());
     }
-    place(*header, text(domain.title(), 27, ColorRole::OnSurface, FontWeight::SemiBold), 24, 23);
-    auto description = text(domain.summary(), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+    place(
+        *header, text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold), 24, 23
+    );
+    auto description = text(domain.summary(), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     description->setMaxWidth(width - w * .87F - 36);
     place(*header, std::move(description), 24, 65);
     return header;

@@ -41,10 +41,10 @@ namespace pollen {
 
     std::unique_ptr<Button>
     navButton(std::string_view title, std::string_view glyph, bool active, std::function<void()> callback) {
-      auto b = button(title, glyph, std::move(callback), ButtonVariant::Ghost, 40);
+      auto b = button(title, glyph, std::move(callback), ButtonVariant::Ghost, Style::controlHeight);
       b->setContentAlign(ButtonContentAlign::Start);
-      b->setPadding(7, 11);
-      b->setGlyphSize(18);
+      b->setPadding(Style::spaceSm, Style::spaceMd);
+      b->setGlyphSize(Style::fontSizeTitle * 1.125F);
       b->setSelected(active);
       return b;
     }
@@ -559,8 +559,12 @@ namespace pollen {
     auto logo = ui::image({.width = 34, .height = 34});
     logo->setSourceFile(m_surface.renderTarget().renderer(), paths::assetPath("pollen-mark.svg").string());
     place(*header, std::move(logo), 18, 16);
-    place(*header, text(i18n::tr("settings.window.title"), 21, ColorRole::OnSurface, FontWeight::SemiBold), 60, 19);
-    auto arrows = row(4);
+    place(
+        *header,
+        text(i18n::tr("settings.window.title"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold), 60,
+        19
+    );
+    auto arrows = row(Style::spaceXs);
     auto prev = button("", "chevron-left", [this] { back(); });
     m_backButton = prev.get();
     auto next = button("", "chevron-right", [this] { forward(); });
@@ -576,18 +580,19 @@ namespace pollen {
     const float searchX = rail + 104;
     const float modeX = w - (m_serverDecorated ? 54 : 165);
     const float searchW = std::min(460.F, modeX - searchX - 18);
-    auto searchFrame = box(ColorRole::SurfaceContainerLow, searchW, 40, 8);
+    auto searchFrame =
+        box(ColorRole::SurfaceContainerLow, searchW, Style::controlHeight + 2 * Style::borderWidth, Style::radiusLg);
     searchFrame->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
-    place(*searchFrame, icon("search", 17, ColorRole::OnSurfaceVariant), 12, 12);
+    place(*searchFrame, icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant), 12, 12);
     auto input = ui::input({
         .value = m_query,
         .placeholder = i18n::tr("settings.window.search-placeholder"),
-        .fontSize = 14,
-        .controlHeight = 38,
+        .fontSize = Style::fontSizeBody,
+        .controlHeight = Style::controlHeight,
         .clearButtonEnabled = true,
         .frameVisible = false,
         .width = searchW - 42,
-        .height = 38,
+        .height = Style::controlHeight,
         .onSubmit =
             [this](const std::string& value) {
               const auto hits = search(value, m_model.keybinds.items(), m_umbriel.writable());
@@ -606,9 +611,9 @@ namespace pollen {
     m_search = place(*searchFrame, std::move(input), 35, 1);
     Box* keybind = nullptr;
     if (searchW >= 315) {
-      auto hint = ui::box({.styleRadius = 5, .width = 51, .height = 22});
+      auto hint = ui::box({.styleRadius = Style::radiusMd, .width = 51, .height = 22});
       hint->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
-      place(*hint, text("Ctrl + F", 11, ColorRole::OnSurfaceVariant), 6, 4);
+      place(*hint, text("Ctrl + F", Style::fontSizeMini, ColorRole::OnSurfaceVariant), 6, 4);
       hint->setHitTestVisible(false);
       hint->setVisible(m_query.empty());
       keybind = place(*searchFrame, std::move(hint), searchW - 61, 9);
@@ -624,7 +629,7 @@ namespace pollen {
     auto mode = button(
         "", light ? "moon" : "sun",
         [this, light] { change(setting("theme.mode"), std::string(light ? "Dark" : "Light")); }, ButtonVariant::Outline,
-        36
+        Style::controlHeight
     );
     mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
     place(*header, std::move(mode), modeX, 15);
@@ -637,8 +642,8 @@ namespace pollen {
       maximize->setTooltip(i18n::tr("settings.window.maximize"));
       close->setTooltip(i18n::tr("common.close"));
       for (auto* b : {minimize.get(), maximize.get(), close.get()}) {
-        b->setControlHeight(32);
-        b->setSize(32, 32);
+        b->setControlHeight(Style::controlHeightSm);
+        b->setSize(Style::controlHeightSm, Style::controlHeightSm);
       }
       place(*header, std::move(minimize), w - 116, 17);
       place(*header, std::move(maximize), w - 80, 17);
@@ -658,7 +663,7 @@ namespace pollen {
 
     auto railBox = box(ColorRole::Surface, rail, h - kHeader - 1);
     addAccount(*railBox, rail);
-    auto nav = column(4);
+    auto nav = column(Style::spaceXs);
     nav->setSize(rail - 24, 0);
     for (const auto& d : domains()) {
       auto b =
@@ -666,7 +671,7 @@ namespace pollen {
             navigate({id, {}});
           });
       if (rail < 200) {
-        b->setFontSize(13);
+        b->setFontSize(Style::fontSizeCaption);
       }
       nav->addChild(std::move(b));
     }
@@ -706,29 +711,34 @@ namespace pollen {
     const float left = kBodyPad + inset;
     float scrollTop = 22;
     if (!m_query.empty() || !m_location.page.empty()) {
-      auto crumb = row(5);
+      auto crumb = row(Style::spaceXs);
       crumb->setSize(m_contentWidth + 10, 0);
       if (!m_query.empty()) {
-        crumb->addChild(icon("search", 16, ColorRole::OnSurfaceVariant));
-        crumb->addChild(text(i18n::tr("settings.window.search"), 13, ColorRole::OnSurfaceVariant));
+        crumb->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+        crumb->addChild(text(i18n::tr("settings.window.search"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
         crumb->addChild(ui::spacer());
-        crumb->addChild(
-            button(i18n::tr("settings.window.clear-search"), "x", [this] { clearSearch(); }, ButtonVariant::Ghost, 30)
-        );
+        crumb->addChild(button(
+            i18n::tr("settings.window.clear-search"), "x", [this] { clearSearch(); }, ButtonVariant::Ghost,
+            Style::controlHeightSm
+        ));
       } else {
         const auto& category = domain(m_location.domain);
         crumb->addChild(button(
-            category.title(), category.icon, [this] { navigate({m_location.domain, {}}); }, ButtonVariant::Ghost, 30
+            category.title(), category.icon, [this] { navigate({m_location.domain, {}}); }, ButtonVariant::Ghost,
+            Style::controlHeightSm
         ));
-        crumb->addChild(icon("chevron-right", 14, ColorRole::OnSurfaceVariant));
+        crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
         if (!m_appPicker.empty()) {
+          crumb->addChild(button(
+              page("apps").title(), page("apps").icon, [this] { cancelAppPicker(); }, ButtonVariant::Ghost,
+              Style::controlHeightSm
+          ));
+          crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
           crumb->addChild(
-              button(page("apps").title(), page("apps").icon, [this] { cancelAppPicker(); }, ButtonVariant::Ghost, 30)
+              text(i18n::tr("settings.window.choose-app"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
           );
-          crumb->addChild(icon("chevron-right", 14, ColorRole::OnSurfaceVariant));
-          crumb->addChild(text(i18n::tr("settings.window.choose-app"), 13, ColorRole::OnSurfaceVariant));
         } else {
-          crumb->addChild(text(page(m_location.page).title(), 13, ColorRole::Primary));
+          crumb->addChild(text(page(m_location.page).title(), Style::fontSizeCaption, ColorRole::Primary));
         }
       }
       place(*m_body, std::move(crumb), left, 9);
@@ -752,12 +762,12 @@ namespace pollen {
         .configure = [](ScrollView& view) {
           view.setReserveScrollbarGutter(true);
           view.content()->setAlign(FlexAlign::Stretch);
-          view.content()->setGap(18);
+          view.content()->setGap(Style::spaceLg);
         },
     });
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
     auto& content = *m_scroll->content();
-    content.setPadding(4, 1 + inset, 26, 1 + inset);
+    content.setPadding(Style::spaceXs, 1 + inset, Style::spaceLg * 1.5F, 1 + inset);
     if (!m_query.empty()) {
       results(content);
     } else if (!m_appPicker.empty()) {
@@ -810,10 +820,14 @@ namespace pollen {
       copy->addChild(std::move(message));
       line->addChild(std::move(copy));
       if (problem.discard) {
-        line->addChild(button(i18n::tr("settings.window.discard"), "", problem.discard, ButtonVariant::Outline, 30));
+        line->addChild(button(
+            i18n::tr("settings.window.discard"), "", problem.discard, ButtonVariant::Outline, Style::controlHeightSm
+        ));
       }
       if (problem.retry) {
-        line->addChild(button(i18n::tr("settings.window.retry"), "refresh", problem.retry, ButtonVariant::Primary, 30));
+        line->addChild(button(
+            i18n::tr("settings.window.retry"), "refresh", problem.retry, ButtonVariant::Primary, Style::controlHeightSm
+        ));
       }
       panel->addChild(std::move(line));
     }
@@ -845,26 +859,26 @@ namespace pollen {
       if (editing) {
         anchor->setZIndex(101);
       }
-      auto toast = row(10);
-      toast->setPadding(11, 15);
+      auto toast = row(Style::spaceSm);
+      toast->setPadding(Style::spaceMd, Style::spaceLg);
       toast->setStyleRadius(10);
       toast->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
       toast->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
       switch (m_notice) {
       case Notice::Info:
-        toast->addChild(icon("info-circle", 20));
+        toast->addChild(icon("info-circle", Style::fontSizeHeader));
         break;
       case Notice::Success:
-        toast->addChild(icon("toast-notice", 20));
+        toast->addChild(icon("toast-notice", Style::fontSizeHeader));
         break;
       case Notice::Warning:
-        toast->addChild(icon("toast-warning", 20, ColorRole::Error));
+        toast->addChild(icon("toast-warning", Style::fontSizeHeader, ColorRole::Error));
         break;
       case Notice::Error:
-        toast->addChild(icon("toast-error", 20, ColorRole::Error));
+        toast->addChild(icon("toast-error", Style::fontSizeHeader, ColorRole::Error));
         break;
       }
-      auto label = text(m_message, 14, ColorRole::OnSurface, FontWeight::Medium, 3);
+      auto label = text(m_message, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 3);
       label->setMaxWidth(w - 60);
       toast->addChild(std::move(label));
       anchor->addChild(std::move(toast));

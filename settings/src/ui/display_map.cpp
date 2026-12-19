@@ -40,7 +40,7 @@ namespace pollen::parts {
               .customPalette = palette,
               .tooltip = std::format("{}  ·  {} × {}", name, rect.width, rect.height),
               .padding = 0,
-              .styleRadius = 7,
+              .styleRadius = Style::radiusMd,
               .onClick = [this, index = rect.index] {
                 if (index != m_model.selectedDisplay()) {
                   m_model.selectDisplay(index);

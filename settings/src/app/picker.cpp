@@ -74,15 +74,15 @@ namespace pollen {
     const float dw = std::min(w - 48, keybind ? 710.F : rule ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
     const float pickerHeight = keybind ? 850.F : rule ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
     const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
-    auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
+    auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, Style::radiusXl);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
     auto* backdrop = shield.get();
     shield->setOnClick([](const auto&) {});
     dialog->addChild(std::move(shield));
-    auto header = row(9);
+    auto header = row(Style::spaceSm);
     const float inset = editor ? 22 : 16;
-    header->setSize(dw - 2 * inset, 42);
+    header->setSize(dw - 2 * inset, Style::controlHeightLg);
     std::string title;
     if (optionPicker) {
       auto back = button(
@@ -94,7 +94,7 @@ namespace pollen {
               m_keybinds.returnFromPicker();
             }
           },
-          ButtonVariant::Ghost, 36
+          ButtonVariant::Ghost, Style::controlHeight
       );
       back->setTooltip(i18n::tr("settings.window.back"));
       header->addChild(std::move(back));
@@ -104,31 +104,31 @@ namespace pollen {
             )
           : i18n::tr("settings.keybinds.choose");
     } else if (keybind) {
-      header->addChild(icon("keyboard", 23));
+      header->addChild(icon("keyboard", Style::fontSizeHeader * 1.15F));
       title = i18n::tr(m_keybinds.index() ? "settings.keybinds.edit" : "settings.keybinds.add");
     } else if (rule) {
-      header->addChild(icon("list-details", 23));
+      header->addChild(icon("list-details", Style::fontSizeHeader * 1.15F));
       const bool edit = m_model.ruleDraft->index.has_value();
       title = collectionKind(m_model.ruleDraft->page) == CollectionKind::LayerRules
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
     } else if (preview) {
-      header->addChild(icon("device-desktop", 23));
+      header->addChild(icon("device-desktop", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.displays.keep-question");
     } else if (scratchpad) {
-      header->addChild(icon("layers-subtract", 23));
+      header->addChild(icon("layers-subtract", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.scratchpads.choose");
     } else if (const auto* files = activeFiles()) {
-      header->addChild(icon("folder", 23));
+      header->addChild(icon("folder", Style::fontSizeHeader * 1.15F));
       title = files->field->title();
     } else {
-      header->addChild(icon("apps", 23));
+      header->addChild(icon("apps", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.widgets.add");
     }
-    header->addChild(text(title, 21, ColorRole::OnSurface, FontWeight::SemiBold));
+    header->addChild(text(title, Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
     if (!preview) {
-      auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, 36);
+      auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, Style::controlHeight);
       close->setTooltip(i18n::tr("common.close"));
       header->addChild(std::move(close));
     }
@@ -160,10 +160,12 @@ namespace pollen {
   void SettingsWindow::addEditor(Box& dialog, Renderer& renderer) {
     const float w = dialog.width() - 44;
     float h = dialog.height();
-    auto footer = row(9);
-    footer->setSize(w, 44);
+    auto footer = row(Style::spaceSm);
+    footer->setSize(w, Style::controlHeightLg);
     footer->addChild(ui::spacer());
-    footer->addChild(button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38));
+    footer->addChild(
+        button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, Style::controlHeight)
+    );
     auto save = button(
         i18n::tr(m_model.ruleDraft ? "settings.rules.save" : "settings.keybinds.save"), "check",
         [this] {
@@ -173,7 +175,7 @@ namespace pollen {
             m_keybinds.save();
           }
         },
-        ButtonVariant::Primary, 38
+        ButtonVariant::Primary, Style::controlHeight
     );
     save->setTooltip(i18n::tr(m_model.ruleDraft ? "settings.rules.save-hint" : "settings.keybinds.save-hint"));
     footer->addChild(std::move(save));
@@ -181,7 +183,7 @@ namespace pollen {
     auto body = ui::scrollView({.scrollbarVisible = true, .viewportPaddingH = 0, .viewportPaddingV = 0});
     auto& content = *body->content();
     content.setAlign(FlexAlign::Stretch);
-    content.setPadding(8, 10, m_model.ruleDraft ? 14 : 8, 2);
+    content.setPadding(Style::spaceSm, Style::spaceSm, m_model.ruleDraft ? Style::spaceMd : Style::spaceSm, 2);
     content.setGap(m_model.ruleDraft ? 18 : 14);
     if (m_model.ruleDraft) {
       body->requestScrollToOffset(m_rules.scroll());
@@ -202,8 +204,8 @@ namespace pollen {
 
   void SettingsWindow::addOptionPicker(Box& dialog, Renderer& renderer) {
     const float w = dialog.width() - 32;
-    auto filter = row(8);
-    filter->setSize(w, 40);
+    auto filter = row(Style::spaceSm);
+    filter->setSize(w, Style::controlHeight);
     auto refresh = [this] {
       m_pickerResultsDirty = true;
       m_surface.requestLayout();
@@ -212,7 +214,7 @@ namespace pollen {
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
         .placeholder = i18n::tr(activeRulePicker() ? "settings.window.search" : "settings.keybinds.search-actions"),
-        .controlHeight = 38,
+        .controlHeight = Style::controlHeight,
         .clearButtonEnabled = true,
         .flexGrow = 1,
         .onChange =
@@ -255,9 +257,9 @@ namespace pollen {
                 .options = std::move(names),
                 .selectedIndex =
                     static_cast<std::size_t>(std::ranges::find(groups, m_rules.category()) - groups.begin()),
-                .controlHeight = 38,
+                .controlHeight = Style::controlHeight,
                 .width = 210,
-                .height = 38,
+                .height = Style::controlHeight,
                 .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
                   m_rules.setCategory(groups.at(i));
                   refresh();
@@ -278,9 +280,9 @@ namespace pollen {
               .selectedIndex = static_cast<std::size_t>(
                   std::distance(groups.begin(), std::ranges::find(groups, m_keybinds.actionCategory()))
               ),
-              .controlHeight = 38,
+              .controlHeight = Style::controlHeight,
               .width = 180,
-              .height = 38,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
                 m_keybinds.setActionCategory(groups.at(i));
                 refresh();
@@ -327,20 +329,21 @@ namespace pollen {
           .contentAlign = ButtonContentAlign::Start,
           .variant = ButtonVariant::Ghost,
           .customPalette = colors,
-          .paddingV = 9,
-          .paddingH = 10,
-          .gap = 4,
+          .paddingV = Style::spaceSm,
+          .paddingH = Style::spaceSm,
+          .gap = Style::spaceXs,
           .onClick = std::move(choose),
       });
       item->setTabStop(true);
       // Button animates the foreground of its direct label children with the fill.
       item->setDirection(FlexDirection::Vertical);
       item->setAlign(FlexAlign::Stretch);
-      item->addChild(
-          text(title, 14, ColorRole::OnSurface, subtitle.empty() ? FontWeight::Medium : FontWeight::SemiBold, 0)
-      );
+      item->addChild(text(
+          title, Style::fontSizeBody, ColorRole::OnSurface,
+          subtitle.empty() ? FontWeight::Medium : FontWeight::SemiBold, 0
+      ));
       if (!subtitle.empty()) {
-        item->addChild(text(subtitle, 13));
+        item->addChild(text(subtitle, Style::fontSizeCaption));
       }
       if (!tooltip.empty()) {
         item->setTooltip(tooltip);
@@ -355,9 +358,10 @@ namespace pollen {
         if (grouped && category != field->group) {
           auto heading = column(0);
           heading->setPadding(category.empty() ? 0 : 14, 10, 4, 10);
-          heading->addChild(
-              text(i18n::tr("settings.navigation.groups." + field->group), 15, ColorRole::Primary, FontWeight::SemiBold)
-          );
+          heading->addChild(text(
+              i18n::tr("settings.navigation.groups." + field->group), Style::fontSizeTitle, ColorRole::Primary,
+              FontWeight::SemiBold
+          ));
           list.addChild(std::move(heading));
           category = field->group;
         }
@@ -378,7 +382,7 @@ namespace pollen {
     }
     if (list.children().empty()) {
       list.addChild(text(
-          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.keybinds.no-actions"), 14,
+          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.keybinds.no-actions"), Style::fontSizeBody,
           ColorRole::OnSurfaceVariant
       ));
     }
@@ -408,10 +412,10 @@ namespace pollen {
       fs::path loaded;
 
       FileTile() {
-        setRadius(8);
-        glyph = place(*this, icon("folder", 32), 0, 17);
-        thumbnail = place(*this, ui::image({.radius = 6, .width = 78, .height = 56}), 0, 5);
-        auto label = text("", 13);
+        setRadius(Style::radiusLg);
+        glyph = place(*this, icon("folder", Style::fontSizeHeader * 1.6F), 0, 17);
+        thumbnail = place(*this, ui::image({.radius = Style::radiusMd, .width = 78, .height = 56}), 0, 5);
+        auto label = text("", Style::fontSizeCaption);
         label->setTextAlign(TextAlign::Center);
         caption = place(*this, std::move(label), 5, 69);
       }
@@ -508,16 +512,16 @@ namespace pollen {
   }
 
   std::unique_ptr<Node> SettingsWindow::pathControl(const Setting& field, float width, bool active) {
-    auto controls = row(7);
+    auto controls = row(Style::spaceSm);
     controls->addChild(
         ui::input({
             .value = std::get<std::string>(m_model.get(field)),
             .placeholder = field.path == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
                                                              : i18n::tr("settings.picker.file-path"),
-            .fontSize = 13,
+            .fontSize = Style::fontSizeCaption,
             .enabled = active,
             .width = width - 105,
-            .height = 38,
+            .height = Style::controlHeight,
             .onSubmit =
                 [this, &field](const std::string& path) {
                   if (std::get<std::string>(m_model.get(field)) != path || (!path.empty() && path == m_failedPhoto)) {
@@ -592,7 +596,7 @@ namespace pollen {
     const auto& browser = *activeFiles();
     const auto kind = browser.field->path;
     const float w = dialog.width(), h = dialog.height();
-    auto toolbar = row(6);
+    auto toolbar = row(Style::spaceXs);
     auto up = button("", "arrow-up", [this] {
       if (const auto* files = activeFiles()) {
         browseTo(files->directory.parent_path());
@@ -614,9 +618,9 @@ namespace pollen {
         ui::input({
             .out = &m_pickerSearch,
             .value = browser.directory.string(),
-            .fontSize = 13,
+            .fontSize = Style::fontSizeCaption,
             .width = w - 208,
-            .height = 38,
+            .height = Style::controlHeight,
             .onSubmit = [this](const std::string& value) { browseTo(value); },
             .configure = [](Input& control) { control.setSubmitOnEnter(true); },
         })
@@ -656,7 +660,7 @@ namespace pollen {
           ec ? i18n::tr("settings.picker.read-error")
               : kind == PathKind::Directory ? i18n::tr("settings.picker.no-folders")
                                             : i18n::tr("settings.picker.no-files"),
-          15, ColorRole::OnSurfaceVariant
+          Style::fontSizeBody, ColorRole::OnSurfaceVariant
       );
       message->setMinWidth(w);
       message->setTextAlign(TextAlign::Center);
@@ -669,13 +673,13 @@ namespace pollen {
       grid->setSize(w - 32, h - 175);
       place(dialog, std::move(grid), 16, 110);
     }
-    auto footer = row(8);
-    footer->setSize(w - 32, 38);
+    auto footer = row(Style::spaceSm);
+    footer->setSize(w - 32, Style::controlHeight);
     const auto hint = kind == PathKind::Image ? i18n::tr("settings.picker.image")
         : kind == PathKind::Palette           ? i18n::tr("settings.picker.palette")
                                               : i18n::tr("settings.picker.current");
     footer->addChild(text(
-        browser.error.empty() ? hint : browser.error, 13,
+        browser.error.empty() ? hint : browser.error, Style::fontSizeCaption,
         browser.error.empty() ? ColorRole::OnSurfaceVariant : ColorRole::Error
     ));
     footer->addChild(ui::spacer());

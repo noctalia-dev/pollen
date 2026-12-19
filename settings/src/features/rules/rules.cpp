@@ -113,39 +113,43 @@ namespace pollen {
 
   void RulesEditor::addList(Flex& content, const std::string& page) {
     auto& rules = m_host.model.collections.at(page);
-    auto section = column(10);
+    auto section = column(Style::spaceSm);
     auto heading = row();
     heading->addChild(text(
-        i18n::trp("settings.rules.count", static_cast<long>(rules.entries.size())), 16, ColorRole::OnSurface,
-        FontWeight::SemiBold
+        i18n::trp("settings.rules.count", static_cast<long>(rules.entries.size())), Style::fontSizeTitle,
+        ColorRole::OnSurface, FontWeight::SemiBold
     ));
     heading->addChild(ui::spacer());
-    auto add =
-        button(i18n::tr("settings.rules.add"), "plus", [this, page] { edit(page, {}); }, ButtonVariant::Primary, 38);
+    auto add = button(
+        i18n::tr("settings.rules.add"), "plus", [this, page] { edit(page, {}); }, ButtonVariant::Primary,
+        Style::controlHeight
+    );
     add->inputArea()->setTabFocusKey("add-rule");
     heading->addChild(std::move(add));
     section->addChild(std::move(heading));
-    auto list = card(5, 0);
+    auto list = card(Style::spaceXs, 0);
     for (std::size_t i = 0; i < rules.entries.size(); ++i) {
       const auto& rule = rules.entries[i];
       if (i) {
         list->addChild(dividerLine(1));
       }
-      auto line = row(9);
-      line->setPadding(11, 10);
+      auto line = row(Style::spaceSm);
+      line->setPadding(Style::spaceMd, Style::spaceSm);
       line->addChild(icon(
           collectionKind(page) == CollectionKind::LayerRules ? "layers-subtract"
               : rule.fields.contains(rules.labelKey)         ? "apps"
                                                              : "app-window",
-          20
+          Style::fontSizeHeader
       ));
       line->addChild(copyBlock(summary(rule, page, true), summary(rule, page, false)));
       if (!rules.changed()) {
-        line->addChild(
-            text(i18n::tr("settings.controls.inherited"), 12, ColorRole::OnSurfaceVariant, FontWeight::Medium)
-        );
+        line->addChild(text(
+            i18n::tr("settings.controls.inherited"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant,
+            FontWeight::Medium
+        ));
       }
-      auto editButton = button("", "edit", [this, page, i] { edit(page, i); }, ButtonVariant::Ghost, 34);
+      auto editButton =
+          button("", "edit", [this, page, i] { edit(page, i); }, ButtonVariant::Ghost, Style::controlHeightSm);
       editButton->inputArea()->setTabFocusKey("edit-rule-" + std::to_string(i));
       editButton->setTooltip(i18n::tr("settings.rules.edit"));
       line->addChild(std::move(editButton));
@@ -153,13 +157,13 @@ namespace pollen {
       list->addChild(std::move(line));
     }
     if (rules.entries.empty()) {
-      list->setPadding(16);
+      list->setPadding(Style::spaceLg);
       list->addChild(text(
           i18n::tr(
               collectionKind(page) == CollectionKind::LayerRules ? "settings.rules.no-layers"
                                                                  : "settings.rules.no-windows"
           ),
-          14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+          Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       ));
     }
     section->addChild(std::move(list));
@@ -385,17 +389,17 @@ namespace pollen {
     const auto placeholder =
         field.placeholderKey.empty() ? std::string("settings.rules.example-tag") : field.placeholderKey;
     for (std::size_t i = 0; i < patterns.size(); ++i) {
-      auto line = row(8);
+      auto line = row(Style::spaceSm);
       if (i) {
-        line->addChild(text(i18n::tr("settings.rules.or"), 14, ColorRole::OnSurfaceVariant));
+        line->addChild(text(i18n::tr("settings.rules.or"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
       }
       line->addChild(
           ui::select({
               .options = optionLabels({"Is", "Contains", "Starts with", "Ends with", "Matches regex"}),
               .selectedIndex = static_cast<std::size_t>(patterns[i].mode),
-              .fontSize = 13,
+              .fontSize = Style::fontSizeCaption,
               .width = 146,
-              .height = 38,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this, &field, i](std::size_t index, std::string_view) {
                 m_patterns.at(field.id).at(i).mode = static_cast<RulePattern::Mode>(index);
               },
@@ -404,8 +408,8 @@ namespace pollen {
       auto input = ui::input({
           .value = patterns[i].text,
           .placeholder = i18n::tr(placeholder),
-          .fontSize = 14,
-          .controlHeight = 38,
+          .fontSize = Style::fontSizeBody,
+          .controlHeight = Style::controlHeight,
           .flexGrow = 1,
           .onChange = [this, &field, i](const auto& value) { m_patterns.at(field.id).at(i).text = value; },
       });
@@ -419,7 +423,7 @@ namespace pollen {
               values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
               refresh(field.id);
             },
-            ButtonVariant::Ghost, 30
+            ButtonVariant::Ghost, Style::controlHeightSm
         );
         remove->setTooltip(i18n::tr("settings.rules.remove-alternative"));
         line->addChild(std::move(remove));
@@ -454,9 +458,9 @@ namespace pollen {
             collectionKind(field.page) == CollectionKind::LayerRules ? "settings.rules.choose-layer"
                                                                      : "settings.rules.choose-app"
         ),
-        .fontSize = 14,
+        .fontSize = Style::fontSizeBody,
         .width = 310,
-        .height = 38,
+        .height = Style::controlHeight,
         .onSelectionChanged = [this, &field](std::size_t index, std::string_view) {
           if (index < m_targets.size()) {
             m_patterns.at(field.id).front().text = m_targets[index];
@@ -471,14 +475,15 @@ namespace pollen {
   }
 
   std::unique_ptr<Flex> RulesEditor::fieldRow(const Setting& field, bool canReplace, bool onlyCondition) {
-    auto block = column(6);
-    block->setPadding(8, 12);
-    auto line = row(8);
+    auto block = column(Style::spaceXs);
+    block->setPadding(Style::spaceSm, Style::spaceMd);
+    auto line = row(Style::spaceSm);
     if (canReplace) {
       auto choose = button(
-          field.title(), "", [this, &field] { openPicker(RuleSection::Conditions, &field); }, ButtonVariant::Ghost, 34
+          field.title(), "", [this, &field] { openPicker(RuleSection::Conditions, &field); }, ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
-      choose->addChild(icon("chevron-down", 14, ColorRole::OnSurface));
+      choose->addChild(icon("chevron-down", Style::fontSizeBody, ColorRole::OnSurface));
       choose->inputArea()->setTabFocusKey("choose-" + field.id);
       choose->setTooltip(field.description().empty() ? field.title() : field.description());
       line->addChild(std::move(choose));
@@ -503,14 +508,15 @@ namespace pollen {
               values.push_back({values.back().mode, {}});
               refresh(field.id + "-" + std::to_string(values.size() - 1));
             },
-            ButtonVariant::Ghost, 32
+            ButtonVariant::Ghost, Style::controlHeightSm
         ));
       }
     } else if (!full) {
       line->addChild(m_host.makeControl(field));
     }
     if (removable) {
-      auto remove = button("", "x", [this, &field] { removeField(field); }, ButtonVariant::Ghost, 30);
+      auto remove =
+          button("", "x", [this, &field] { removeField(field); }, ButtonVariant::Ghost, Style::controlHeightSm);
       remove->inputArea()->setTabFocusKey("remove-" + field.id);
       remove->setTooltip(i18n::tr("settings.rules.remove-field", "field", field.title()));
       line->addChild(std::move(remove));
@@ -532,27 +538,29 @@ namespace pollen {
       return field->ruleCondition == conditions;
     });
     const auto* title = conditions ? "settings.rules.conditions" : "settings.rules.settings";
-    auto section = column(6);
-    auto heading = row(9);
-    heading->addChild(text(i18n::tr(title), 15, ColorRole::Primary, FontWeight::SemiBold));
+    auto section = column(Style::spaceXs);
+    auto heading = row(Style::spaceSm);
+    heading->addChild(text(i18n::tr(title), Style::fontSizeTitle, ColorRole::Primary, FontWeight::SemiBold));
     heading->addChild(ui::spacer());
     const bool available = !options(kind).empty();
     if (available) {
       auto add = button(
           i18n::tr(conditions ? "settings.rules.condition" : "settings.rules.effect"), "plus",
-          [this, kind] { openPicker(kind); }, ButtonVariant::Ghost, 32
+          [this, kind] { openPicker(kind); }, ButtonVariant::Ghost, Style::controlHeightSm
       );
       add->inputArea()->setTabFocusKey(conditions ? "add-condition" : "add-action");
       heading->addChild(std::move(add));
     }
     section->addChild(std::move(heading));
     if (conditions && count > 1) {
-      section->addChild(text(i18n::tr("settings.rules.all"), 13, ColorRole::OnSurfaceVariant));
+      section->addChild(text(i18n::tr("settings.rules.all"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     }
     auto group = card(3, 0);
     if (!count) {
-      group->setPadding(16);
-      group->addChild(text(allTargets(m_host.model.ruleDraft->page), 14, ColorRole::OnSurface, FontWeight::Medium));
+      group->setPadding(Style::spaceLg);
+      group->addChild(
+          text(allTargets(m_host.model.ruleDraft->page), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium)
+      );
     }
     bool first = true;
     for (const auto* field : m_fields) {

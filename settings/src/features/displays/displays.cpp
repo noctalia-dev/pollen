@@ -18,13 +18,15 @@ namespace pollen {
   DisplayController::DisplayController(DisplayHost host) : m_host(std::move(host)) {}
 
   void DisplayController::addActions(Flex& content, float width) {
-    auto panel = row(10);
+    auto panel = row(Style::spaceSm);
     panel->setSize(width, 60);
-    panel->setPadding(10, 12);
-    panel->setRadius(10);
+    panel->setPadding(Style::spaceSm, Style::spaceMd);
+    panel->setRadius(Style::radiusLg);
     panel->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
-    panel->addChild(icon("device-desktop", 22));
-    panel->addChild(text(i18n::tr("settings.displays.ready"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+    panel->addChild(icon("device-desktop", Style::fontSizeHeader * 1.1F));
+    panel->addChild(
+        text(i18n::tr("settings.displays.ready"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+    );
     panel->addChild(ui::spacer());
     panel->addChild(button(
         i18n::tr("settings.displays.discard"), "x",
@@ -33,35 +35,41 @@ namespace pollen {
           m_host.feedback(i18n::tr("settings.displays.discarded"), Notice::Success);
           m_host.rebuildBody();
         },
-        ButtonVariant::Ghost, 34
+        ButtonVariant::Ghost, Style::controlHeightSm
     ));
     panel->addChild(button(
-        i18n::tr("settings.displays.preview"), "device-desktop", [this] { preview(); }, ButtonVariant::Primary, 34
+        i18n::tr("settings.displays.preview"), "device-desktop", [this] { preview(); }, ButtonVariant::Primary,
+        Style::controlHeightSm
     ));
     content.addChild(std::move(panel));
   }
 
   void DisplayController::addConfirmation(Box& dialog) {
-    auto message = text(displayCountdownText(m_seconds), 15, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
+    auto message =
+        text(displayCountdownText(m_seconds), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     message->setMaxWidth(dialog.width() - 40);
     m_countdown = place(dialog, std::move(message), 20, 64);
-    auto actions = row(10);
+    auto actions = row(Style::spaceSm);
     actions->setSize(dialog.width() - 40, 38);
     actions->addChild(ui::spacer());
-    auto revertButton =
-        button(i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revert(); }, ButtonVariant::Outline, 38);
+    auto revertButton = button(
+        i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revert(); }, ButtonVariant::Outline,
+        Style::controlHeight
+    );
     revertButton->inputArea()->setTabFocusKey("display-revert");
     actions->addChild(std::move(revertButton));
-    actions->addChild(
-        button(i18n::tr("settings.displays.keep"), "check", [this] { keep(); }, ButtonVariant::Primary, 38)
-    );
+    actions->addChild(button(
+        i18n::tr("settings.displays.keep"), "check", [this] { keep(); }, ButtonVariant::Primary, Style::controlHeight
+    ));
     place(dialog, std::move(actions), 20, dialog.height() - 58);
   }
 
   void DisplayController::addMap(Flex& content, float width) {
-    auto map = card(16, 12);
-    auto header = row(8);
-    header->addChild(text(i18n::tr("settings.displays.arrangement"), 16, ColorRole::OnSurface, FontWeight::SemiBold));
+    auto map = card(Style::spaceLg, Style::spaceMd);
+    auto header = row(Style::spaceSm);
+    header->addChild(text(
+        i18n::tr("settings.displays.arrangement"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
+    ));
     header->addChild(ui::spacer());
     const auto selected = m_host.model.selectedDisplay();
     const auto layout = m_host.model.displayLayout();
@@ -74,9 +82,9 @@ namespace pollen {
         ui::select({
             .options = std::move(names),
             .selectedIndex = selected,
-            .controlHeight = 34,
+            .controlHeight = Style::controlHeightSm,
             .width = 180,
-            .height = 34,
+            .height = Style::controlHeightSm,
             .onSelectionChanged = [this](std::size_t index, std::string_view) {
               m_host.model.selectDisplay(index);
               m_host.rebuildBody();
@@ -84,11 +92,11 @@ namespace pollen {
         })
     );
     map->addChild(std::move(header));
-    auto details = row(10);
+    auto details = row(Style::spaceSm);
     if (editable && layout.size() > 1) {
       const bool connected = displaysConnected(layout);
       auto hint = text(
-          i18n::tr(connected ? "settings.displays.instructions" : "settings.displays.gap"), 13,
+          i18n::tr(connected ? "settings.displays.instructions" : "settings.displays.gap"), Style::fontSizeCaption,
           connected ? ColorRole::OnSurfaceVariant : ColorRole::Error, FontWeight::Normal, 0
       );
       hint->setFlexGrow(1);
@@ -99,7 +107,7 @@ namespace pollen {
     if (!layout.empty()) {
       const auto current = std::ranges::find(layout, selected, &DisplayRect::index);
       const auto initial = current != layout.end() ? std::optional(current->position) : std::nullopt;
-      auto position = text("", 13, ColorRole::OnSurfaceVariant);
+      auto position = text("", Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
       auto showPosition = [label = position.get(), initial](std::optional<DisplayPosition> target) {
         const auto point = target ? target : initial;
         label->setText(point ? i18n::tr("settings.displays.position", "x", point->x, "y", point->y) : "");

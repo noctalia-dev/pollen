@@ -30,11 +30,13 @@ namespace pollen {
   }
 
   void WidgetsEditor::addSurfaceManagement(Flex& content, bool dock, float contentWidth) {
-    auto manager = card(14, 10);
+    auto manager = card(Style::cardPadding, Style::spaceSm);
     if (!dock) {
-      auto header = row(7);
+      auto header = row(Style::spaceSm);
       header->setWrap(true);
-      header->addChild(text(i18n::tr("settings.widgets.bar"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+      header->addChild(
+          text(i18n::tr("settings.widgets.bar"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+      );
       header->addChild(ui::spacer());
       std::vector<std::string> names;
       for (const auto& b : m_host.model.bars()) {
@@ -45,7 +47,7 @@ namespace pollen {
               .options = std::move(names),
               .selectedIndex = m_host.model.selectedBar(),
               .width = std::min(210.F, contentWidth * .29F),
-              .height = 36,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this](std::size_t i, std::string_view) {
                 m_host.model.selectBar(i);
                 m_renameBar = false;
@@ -62,9 +64,9 @@ namespace pollen {
             m_surfaceNameDraft.clear();
             m_host.requestBody();
           },
-          ButtonVariant::Primary, 36
+          ButtonVariant::Primary, Style::controlHeight
       ));
-      auto commands = row(4);
+      auto commands = row(Style::spaceXs);
       commands->setWrap(true);
       auto rename = button(
           "", "edit",
@@ -74,7 +76,7 @@ namespace pollen {
             m_surfaceNameDraft = m_host.model.surfaceProfile(false).name;
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 32
+          ButtonVariant::Ghost, Style::controlHeightSm
       );
       rename->setTooltip(i18n::tr("settings.widgets.rename-bar"));
       commands->addChild(std::move(rename));
@@ -84,7 +86,7 @@ namespace pollen {
             m_host.model.moveBar(-1);
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 32
+          ButtonVariant::Ghost, Style::controlHeightSm
       );
       up->setTooltip(i18n::tr("settings.widgets.move-up"));
       up->setEnabled(m_host.model.selectedBar() > 0);
@@ -95,7 +97,7 @@ namespace pollen {
             m_host.model.moveBar(1);
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 32
+          ButtonVariant::Ghost, Style::controlHeightSm
       );
       down->setTooltip(i18n::tr("settings.widgets.move-down"));
       down->setEnabled(m_host.model.selectedBar() + 1 < m_host.model.bars().size());
@@ -106,7 +108,7 @@ namespace pollen {
             m_confirmRemoveBar = true;
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 32
+          ButtonVariant::Ghost, Style::controlHeightSm
       );
       remove->setTooltip(i18n::tr("settings.widgets.remove-bar"));
       remove->setEnabled(m_host.model.bars().size() > 1);
@@ -114,12 +116,12 @@ namespace pollen {
       header->addChild(std::move(commands));
       manager->addChild(std::move(header));
       if (m_addBar || m_renameBar) {
-        auto field = row(10);
+        auto field = row(Style::spaceSm);
         field->addChild(
             ui::input({
                 .value = m_surfaceNameDraft,
                 .placeholder = i18n::tr("settings.widgets.bar-name"),
-                .controlHeight = 36,
+                .controlHeight = Style::controlHeight,
                 .flexGrow = 1,
                 .onChange = [this](const std::string& v) { m_surfaceNameDraft = v; },
             })
@@ -135,7 +137,7 @@ namespace pollen {
                 m_host.feedback(i18n::tr("settings.widgets.invalid-name"), Notice::Warning);
               }
             },
-            ButtonVariant::Primary, 36
+            ButtonVariant::Primary, Style::controlHeight
         ));
         field->addChild(button(
             i18n::tr("common.cancel"), "x",
@@ -144,17 +146,17 @@ namespace pollen {
               m_renameBar = false;
               m_host.requestBody();
             },
-            ButtonVariant::Ghost, 36
+            ButtonVariant::Ghost, Style::controlHeight
         ));
         manager->addChild(std::move(field));
       }
       if (m_confirmRemoveBar) {
-        auto confirm = column(6);
+        auto confirm = column(Style::spaceXs);
         confirm->addChild(text(
-            i18n::tr("settings.widgets.confirm-remove", "name", m_host.model.surfaceProfile(false).name), 14,
-            ColorRole::Error, FontWeight::Medium, 0
+            i18n::tr("settings.widgets.confirm-remove", "name", m_host.model.surfaceProfile(false).name),
+            Style::fontSizeBody, ColorRole::Error, FontWeight::Medium, 0
         ));
-        auto actions = row(8);
+        auto actions = row(Style::spaceSm);
         actions->addChild(button(
             i18n::tr("settings.widgets.remove-bar"), "trash",
             [this] {
@@ -162,7 +164,7 @@ namespace pollen {
               m_confirmRemoveBar = false;
               m_host.requestBody();
             },
-            ButtonVariant::Destructive, 36
+            ButtonVariant::Destructive, Style::controlHeight
         ));
         actions->addChild(button(
             i18n::tr("common.cancel"), "x",
@@ -170,15 +172,17 @@ namespace pollen {
               m_confirmRemoveBar = false;
               m_host.requestBody();
             },
-            ButtonVariant::Ghost, 36
+            ButtonVariant::Ghost, Style::controlHeight
         ));
         confirm->addChild(std::move(actions));
         manager->addChild(std::move(confirm));
       }
       manager->addChild(dividerLine(1));
     }
-    auto scope = row(10);
-    scope->addChild(text(i18n::tr("settings.widgets.monitor-scope"), 15, ColorRole::OnSurface, FontWeight::SemiBold));
+    auto scope = row(Style::spaceSm);
+    scope->addChild(text(
+        i18n::tr("settings.widgets.monitor-scope"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
+    ));
     scope->addChild(ui::spacer());
     std::vector<std::string> scopes{i18n::tr("settings.widgets.all-displays")};
     for (const auto& [name, _] : m_host.model.surfaceProfile(dock).overrides) {
@@ -191,7 +195,7 @@ namespace pollen {
             .options = scopes,
             .selectedIndex = static_cast<std::size_t>(idx),
             .width = std::min(260.F, contentWidth * .35F),
-            .height = 36,
+            .height = Style::controlHeight,
             .onSelectionChanged = [this, dock, scopes](std::size_t i, std::string_view) {
               m_host.model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
               m_host.requestBody();
@@ -204,11 +208,11 @@ namespace pollen {
           m_addMonitor = true;
           m_host.requestBody();
         },
-        ButtonVariant::Outline, 36
+        ButtonVariant::Outline, Style::controlHeight
     ));
     manager->addChild(std::move(scope));
     if (m_addMonitor) {
-      auto add = row(8);
+      auto add = row(Style::spaceSm);
       for (const auto& monitor : m_host.model.outputNames()) {
         auto b = button(
             monitor, "device-desktop",
@@ -217,7 +221,7 @@ namespace pollen {
               m_addMonitor = false;
               m_host.requestBody();
             },
-            ButtonVariant::Outline, 34
+            ButtonVariant::Outline, Style::controlHeightSm
         );
         b->setEnabled(!m_host.model.surfaceProfile(dock).overrides.contains(monitor));
         add->addChild(std::move(b));
@@ -228,22 +232,23 @@ namespace pollen {
             m_addMonitor = false;
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 34
+          ButtonVariant::Ghost, Style::controlHeightSm
       ));
       manager->addChild(std::move(add));
     }
     if (!current.empty()) {
-      auto inherited = row(10);
-      inherited->addChild(
-          copyBlock(i18n::tr("settings.widgets.editing", "name", current), i18n::tr("settings.widgets.inheritance"), 14)
-      );
+      auto inherited = row(Style::spaceSm);
+      inherited->addChild(copyBlock(
+          i18n::tr("settings.widgets.editing", "name", current), i18n::tr("settings.widgets.inheritance"),
+          Style::fontSizeBody
+      ));
       inherited->addChild(button(
           i18n::tr("settings.widgets.remove-override"), "trash",
           [this, dock] {
             m_host.model.removeMonitorOverride(dock);
             m_host.requestBody();
           },
-          ButtonVariant::Ghost, 36
+          ButtonVariant::Ghost, Style::controlHeight
       ));
       manager->addChild(std::move(inherited));
     }
@@ -303,29 +308,34 @@ namespace pollen {
 
   void WidgetsEditor::addWidgetSections(Flex& content, float contentWidth) {
     const auto types = barWidgetTypes();
-    content.setGap(10);
-    content.setPadding(0, 12, 12, 12);
-    content.addChild(text(i18n::tr("settings.widgets.hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
+    content.setGap(Style::spaceSm);
+    content.setPadding(0, Style::spaceMd, Style::spaceMd, Style::spaceMd);
+    content.addChild(text(
+        i18n::tr("settings.widgets.hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+    ));
     const float sectionW = contentWidth - 34;
     const float chipW = std::clamp((sectionW - 48) / 3, 166.F, 238.F);
     for (const auto& slot : barSlots) {
       const std::string key(slot.id);
       const auto& def = setting(key);
       const auto items = std::get<StringList>(m_host.model.get(def));
-      auto section = card(12, 12);
+      auto section = card(Style::spaceMd, Style::spaceMd);
       if (key == m_host.highlight()) {
         m_host.setHighlightNode(section.get());
       }
-      auto title = row(9);
-      title->addChild(icon(std::string(slot.icon), 20));
-      title->addChild(text(i18n::tr(std::string(slot.titleKey)), 16, ColorRole::OnSurface, FontWeight::SemiBold));
-      title->addChild(text(std::to_string(items.size()), 13, ColorRole::OnSurfaceVariant));
-      title->addChild(ui::spacer());
+      auto title = row(Style::spaceSm);
+      title->addChild(icon(std::string(slot.icon), Style::fontSizeHeader));
       title->addChild(
-          button(i18n::tr("settings.widgets.add"), "plus", [this, key] { openPicker(key); }, ButtonVariant::Outline, 34)
+          text(i18n::tr(std::string(slot.titleKey)), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
       );
+      title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
+      title->addChild(ui::spacer());
+      title->addChild(button(
+          i18n::tr("settings.widgets.add"), "plus", [this, key] { openPicker(key); }, ButtonVariant::Outline,
+          Style::controlHeightSm
+      ));
       section->addChild(std::move(title));
-      auto itemsFlow = row(4);
+      auto itemsFlow = row(Style::spaceXs);
       itemsFlow->setWrap(true);
       itemsFlow->setAlign(FlexAlign::Center);
       auto zone = [&](std::size_t i, float w, float h) {
@@ -350,28 +360,29 @@ namespace pollen {
         auto chunk = row(2);
         chunk->addChild(zone(i, 6, 38));
         auto cell = row(3);
-        cell->setPadding(3, 5);
-        cell->setRadius(8);
+        cell->setPadding(3, Style::spaceXs);
+        cell->setRadius(Style::radiusLg);
         cell->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
-        cell->setSize(chipW, 42);
+        cell->setSize(chipW, Style::controlHeightLg);
         auto drag = std::make_unique<DragSource>(&m_host.dragController);
         drag->setDirection(FlexDirection::Horizontal);
         drag->setAlign(FlexAlign::Center);
-        drag->setGap(5);
+        drag->setGap(Style::spaceXs);
         drag->setFlexGrow(1);
         drag->setDragType("bar-widget");
         drag->setPayload(key + "|" + std::to_string(i));
         drag->setPreviewAncestor(1);
         drag->setTooltip(i18n::tr("settings.widgets.drag"));
         drag->setOnClick([this, name] { beginEditor(name); });
-        drag->addChild(icon("grip-vertical", 15, ColorRole::OnSurfaceVariant));
-        drag->addChild(icon(glyph, 17, ColorRole::Primary));
-        auto label = text(widgetTitle, 13, ColorRole::OnSurface, FontWeight::Medium, 0);
+        drag->addChild(icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+        drag->addChild(icon(glyph, Style::fontSizeTitle, ColorRole::Primary));
+        auto label = text(widgetTitle, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
         label->setFlexGrow(1);
         drag->addChild(std::move(label));
         cell->addChild(std::move(drag));
-        auto config = button("", "settings", [this, name] { beginEditor(name); }, ButtonVariant::Ghost, 30);
-        config->setSize(27, 30);
+        auto config =
+            button("", "settings", [this, name] { beginEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm);
+        config->setSize(27, Style::controlHeightSm);
         config->setTooltip(i18n::tr("settings.widgets.configure", "name", name));
         cell->addChild(std::move(config));
         auto remove = button(
@@ -384,9 +395,9 @@ namespace pollen {
                 m_host.requestBody();
               }
             },
-            ButtonVariant::Ghost, 30
+            ButtonVariant::Ghost, Style::controlHeightSm
         );
-        remove->setSize(27, 30);
+        remove->setSize(27, Style::controlHeightSm);
         remove->setTooltip(i18n::tr("settings.widgets.remove", "name", name));
         cell->addChild(std::move(remove));
         chunk->addChild(std::move(cell));
@@ -395,8 +406,10 @@ namespace pollen {
       if (items.empty()) {
         auto emptySection = zone(0, sectionW - 24, 40);
         emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
-        emptySection->setPadding(10, 12);
-        emptySection->addChild(text(i18n::tr("settings.widgets.drop"), 13, ColorRole::OnSurfaceVariant));
+        emptySection->setPadding(Style::spaceSm, Style::spaceMd);
+        emptySection->addChild(
+            text(i18n::tr("settings.widgets.drop"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+        );
         itemsFlow->addChild(std::move(emptySection));
       } else {
         itemsFlow->addChild(zone(items.size(), 25, 38));
@@ -430,7 +443,7 @@ namespace pollen {
         .placeholder = i18n::tr("settings.widgets.search"),
         .clearButtonEnabled = true,
         .width = dw - 32,
-        .height = 40,
+        .height = Style::controlHeight,
         .onChange =
             [this](const std::string& value) {
               m_host.pickerQuery() = value;
@@ -453,7 +466,7 @@ namespace pollen {
         .height = dh - 122,
         .configure = [](ScrollView& view) {
           view.content()->setAlign(FlexAlign::Stretch);
-          view.content()->setGap(5);
+          view.content()->setGap(Style::spaceXs);
           view.content()->setPadding(2);
         },
     });
@@ -472,19 +485,20 @@ namespace pollen {
       content.removeChild(content.children().back().get());
     }
     for (const auto& opt : matchingWidgetTypes(m_host.pickerQuery())) {
-      auto tile = row(10);
-      tile->setPadding(4, 8);
-      tile->addChild(icon(opt.icon, 22));
-      auto caption = text(opt.label, 15, ColorRole::OnSurface, FontWeight::Medium, 0);
+      auto tile = row(Style::spaceSm);
+      tile->setPadding(Style::spaceXs, Style::spaceSm);
+      tile->addChild(icon(opt.icon, Style::fontSizeHeader * 1.1F));
+      auto caption = text(opt.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
       caption->setFlexGrow(1);
       tile->addChild(std::move(caption));
-      tile->addChild(
-          button(i18n::tr("common.add"), "plus", [this, id = opt.value] { selectType(id); }, ButtonVariant::Outline, 32)
-      );
+      tile->addChild(button(
+          i18n::tr("common.add"), "plus", [this, id = opt.value] { selectType(id); }, ButtonVariant::Outline,
+          Style::controlHeightSm
+      ));
       content.addChild(std::move(tile));
     }
     if (content.children().empty()) {
-      content.addChild(text(i18n::tr("settings.widgets.empty"), 14, ColorRole::OnSurfaceVariant));
+      content.addChild(text(i18n::tr("settings.widgets.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
     }
     results->requestScrollToOffset(0);
   }
@@ -494,12 +508,12 @@ namespace pollen {
     auto& listPicker = m_host.listPicker();
     if (s.control == Control::ChordList) {
       for (std::size_t i = 0; i < current.size() + (listPicker == s.id && current.size() < 4 ? 1 : 0); ++i) {
-        auto line = parts::row(8);
+        auto line = parts::row(Style::spaceSm);
         auto record = std::make_unique<KeybindRecorder>();
         record->setModifierPolicy(ModifierPolicy::Optional);
         record->setUnsetPlaceholder(i18n::tr("settings.controls.record"));
         record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
-        record->setSize(220, 38);
+        record->setSize(220, Style::controlHeight);
         if (i < current.size()) {
           record->setChord(parseKeyChordSpec(current[i], false));
         }
@@ -527,7 +541,7 @@ namespace pollen {
               m_host.listPicker().clear();
               m_host.requestBody();
             },
-            ButtonVariant::Ghost, 32
+            ButtonVariant::Ghost, Style::controlHeightSm
         );
         remove->setTooltip(i18n::tr("settings.controls.remove-key"));
         line->addChild(std::move(remove));
@@ -539,7 +553,7 @@ namespace pollen {
             m_host.listPicker() = id;
             m_host.requestBody();
           },
-          ButtonVariant::Outline, 36
+          ButtonVariant::Outline, Style::controlHeight
       );
       add->setEnabled(current.size() < 4 && listPicker != s.id);
       content.addChild(std::move(add));
@@ -587,7 +601,7 @@ namespace pollen {
     });
     content.addChild(std::move(editor));
     if (listPicker == s.id && !options.empty()) {
-      auto picker = row(8);
+      auto picker = row(Style::spaceSm);
       std::vector<std::string> names, ids;
       for (const auto& opt : options) {
         if (!std::ranges::contains(current, opt.value)) {
@@ -608,7 +622,7 @@ namespace pollen {
               .selectedIndex =
                   static_cast<std::size_t>(std::distance(ids.begin(), std::ranges::find(ids, newListItem))),
               .width = 280,
-              .height = 38,
+              .height = Style::controlHeight,
               .flexGrow = 1,
               .onSelectionChanged = [this, ids](std::size_t i, std::string_view) { m_host.newListItem() = ids.at(i); },
           })
@@ -626,7 +640,7 @@ namespace pollen {
             m_host.listPicker().clear();
             refresh();
           },
-          ButtonVariant::Primary, 38
+          ButtonVariant::Primary, Style::controlHeight
       ));
       picker->addChild(button(
           i18n::tr("common.cancel"), "x",
@@ -634,7 +648,7 @@ namespace pollen {
             m_host.listPicker().clear();
             refresh();
           },
-          ButtonVariant::Ghost, 38
+          ButtonVariant::Ghost, Style::controlHeight
       ));
       content.addChild(std::move(picker));
     }
@@ -659,10 +673,11 @@ namespace pollen {
     m_host.addTitle(
         content, i18n::tr("settings.widgets.title"), m_editor, i18n::tr("settings.widgets.instance", "type", type)
     );
-    auto actions = row(8);
-    actions->addChild(
-        button(i18n::tr("settings.widgets.back"), "chevron-left", [this] { closeEditor(); }, ButtonVariant::Outline, 38)
-    );
+    auto actions = row(Style::spaceSm);
+    actions->addChild(button(
+        i18n::tr("settings.widgets.back"), "chevron-left", [this] { closeEditor(); }, ButtonVariant::Outline,
+        Style::controlHeight
+    ));
     actions->addChild(ui::spacer());
     actions->addChild(button(
         i18n::tr("settings.widgets.reset"), "refresh",
@@ -671,7 +686,7 @@ namespace pollen {
           m_host.requestBody();
           m_host.feedback(i18n::tr("settings.widgets.reset-done"), Notice::Success);
         },
-        ButtonVariant::Ghost, 38
+        ButtonVariant::Ghost, Style::controlHeight
     ));
     content.addChild(std::move(actions));
     std::vector<const Setting*> defs;

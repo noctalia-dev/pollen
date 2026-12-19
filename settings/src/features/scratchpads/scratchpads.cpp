@@ -24,9 +24,9 @@ namespace pollen {
     auto select = ui::select(
         {.options = std::move(labels),
          .placeholder = i18n::tr("settings.scratchpads.choose"),
-         .controlHeight = 38,
+         .controlHeight = Style::controlHeight,
          .width = width,
-         .height = 38,
+         .height = Style::controlHeight,
          .onSelectionChanged = [names, onChange = std::move(onChange)](std::size_t i, std::string_view) {
            onChange(names.at(i));
          }}
@@ -85,15 +85,15 @@ namespace pollen {
   void SettingsWindow::addScratchpadPicker(Box& dialog) {
     auto& prompt = *activeScratchpadPrompt();
     const float width = dialog.width() - 40;
-    auto body = column(14);
+    auto body = column(Style::spaceMd);
     body->setSize(width, 0);
-    body->addChild(text(prompt.message, 14, ColorRole::OnSurface, FontWeight::Normal, 3));
+    body->addChild(text(prompt.message, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Normal, 3));
     auto choice = ui::select(
         {.options = prompt.targets,
          .selectedIndex = prompt.selected,
-         .controlHeight = 38,
+         .controlHeight = Style::controlHeight,
          .width = width,
-         .height = 38,
+         .height = Style::controlHeight,
          .onSelectionChanged = [this](std::size_t i, std::string_view) {
            if (auto* active = activeScratchpadPrompt()) {
              active->selected = i;
@@ -103,10 +103,11 @@ namespace pollen {
     body->addChild(std::move(choice));
     place(dialog, std::move(body), 20, 66);
 
-    auto buttons = row(10);
-    buttons->setSize(width, 38);
+    auto buttons = row(Style::spaceSm);
+    buttons->setSize(width, Style::controlHeight);
     buttons->addChild(ui::spacer());
-    auto cancel = button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38);
+    auto cancel =
+        button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, Style::controlHeight);
     cancel->inputArea()->setTabFocusKey("scratchpad-cancel");
     buttons->addChild(std::move(cancel));
     buttons->addChild(button(
@@ -118,7 +119,7 @@ namespace pollen {
             selection.accept(selection.targets.at(selection.selected));
           }
         },
-        ButtonVariant::Primary, 38
+        ButtonVariant::Primary, Style::controlHeight
     ));
     place(dialog, std::move(buttons), 20, dialog.height() - 58);
   }

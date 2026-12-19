@@ -83,7 +83,7 @@ namespace pollen {
     auto stack = column(0);
     stack->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
     stack->setStyleRadius(10);
-    stack->setPadding(4);
+    stack->setPadding(Style::spaceXs);
     if (groups.size() == 1) {
       addSettingRows(*stack, fields);
       content.addChild(std::move(stack));
@@ -107,7 +107,7 @@ namespace pollen {
       // Group headers outrank row titles by size and spacing; rows use inset dividers, groups full-width ones.
       section->setHeaderPadding(6, 12);
       section->headerInput()->setTabFocusKey("section-" + group.id);
-      auto heading = row(12);
+      auto heading = row(Style::spaceMd);
       heading->setMinHeight(48);
       auto title = text(group.title, Style::fontSizeTitle + 1, ColorRole::OnSurface, FontWeight::Bold, 0);
       title->setFlexGrow(1);
@@ -162,7 +162,7 @@ namespace pollen {
     for (const auto* field : fields) {
       if (field != fields.front()) {
         auto inset = column(0);
-        inset->setPadding(0, 12);
+        inset->setPadding(0, Style::spaceMd);
         inset->addChild(dividerLine(1));
         rows.addChild(std::move(inset));
       }
@@ -172,15 +172,15 @@ namespace pollen {
 
   std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s, const Setting* upper) {
     if (s.globalOverride() && !m_model.registry.find(s.id)->supported) {
-      auto line = row(10);
-      line->setPadding(12);
-      line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), 14));
+      auto line = row(Style::spaceSm);
+      line->setPadding(Style::spaceMd);
+      line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
       return line;
     }
     if (s.control == Control::List || s.control == Control::ChordList || s.control == Control::MultiSelect) {
-      auto block = column(10);
-      block->setPadding(12);
-      block->addChild(copyBlock(s.title(), s.description(), 14));
+      auto block = column(Style::spaceSm);
+      block->setPadding(Style::spaceMd);
+      block->addChild(copyBlock(s.title(), s.description(), Style::fontSizeBody));
       if (!s.inheritsFrom.empty() && s.storage == Storage::Entry) {
         const auto& group = m_model.collections.at(s.page);
         if (!group.entries.empty() && group.entries.at(group.selected).fields.contains(s.id)) {
@@ -194,11 +194,15 @@ namespace pollen {
               ButtonVariant::Ghost, 28
           ));
         } else {
-          block->addChild(text(i18n::tr("settings.controls.inherited"), 13, ColorRole::OnSurfaceVariant));
+          block->addChild(
+              text(i18n::tr("settings.controls.inherited"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+          );
         }
       }
       if (!controlEnabled(s)) {
-        block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
+        block->addChild(
+            text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+        );
       } else if (s.control == Control::List || s.control == Control::ChordList) {
         m_widgets.addListEditor(*block, s);
       } else {
@@ -209,21 +213,25 @@ namespace pollen {
       }
       return block;
     }
-    auto line = m_contentWidth < 650 ? column(10) : row(16);
-    line->setPadding(12, 12);
+    auto line = m_contentWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
+    line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
-    auto copy = upper
-        ? copyBlock(i18n::tr("settings.controls.thresholds"), i18n::tr("settings.controls.thresholds-hint"), 14)
-        : copyBlock(s.title(), s.description(), 14);
+    auto copy = upper ? copyBlock(
+                            i18n::tr("settings.controls.thresholds"), i18n::tr("settings.controls.thresholds-hint"),
+                            Style::fontSizeBody
+                        )
+                      : copyBlock(s.title(), s.description(), Style::fontSizeBody);
     if (m_contentWidth < 650) {
       copy->setFlexGrow(0);
     }
     if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
-      auto status = row(6);
-      status->addChild(icon(m_model.inherited(s) ? "link" : "edit", 13, ColorRole::OnSurfaceVariant));
+      auto status = row(Style::spaceXs);
+      status->addChild(
+          icon(m_model.inherited(s) ? "link" : "edit", Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+      );
       status->addChild(text(
-          m_model.inherited(s) ? i18n::tr("settings.controls.inherited") : i18n::tr("settings.controls.overridden"), 12,
-          ColorRole::OnSurfaceVariant
+          m_model.inherited(s) ? i18n::tr("settings.controls.inherited") : i18n::tr("settings.controls.overridden"),
+          Style::fontSizeCaption, ColorRole::OnSurfaceVariant
       ));
       if (!m_model.inherited(s)) {
         status->addChild(button(
@@ -241,8 +249,8 @@ namespace pollen {
       const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
       if (count) {
         copy->addChild(text(
-            i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), 13, ColorRole::Primary,
-            FontWeight::Medium, 0
+            i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Style::fontSizeCaption,
+            ColorRole::Primary, FontWeight::Medium, 0
         ));
       }
     }
@@ -250,12 +258,12 @@ namespace pollen {
     if (m_highlight == s.id || (upper && m_highlight == upper->id)) {
       line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
       line->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
-      line->setRadius(9);
+      line->setRadius(Style::radiusLg);
       m_highlightNode = line.get();
     }
     const bool editWidgets = !s.widgetsNotice.empty() && enabled(m_model, s.id);
     if (editWidgets || m_contentWidth < 650) {
-      auto controls = row(10);
+      auto controls = row(Style::spaceSm);
       controls->setJustify(FlexJustify::End);
       if (editWidgets) {
         controls->addChild(button(
@@ -431,7 +439,7 @@ namespace pollen {
           .enabled = active,
           .valueSuffix = s.unit,
           .width = std::min(186.F, width),
-          .height = 38,
+          .height = Style::controlHeight,
           .onValueChanged =
               [this, &s](int n) {
                 m_model.set(s, n);
@@ -447,7 +455,7 @@ namespace pollen {
               },
       });
     case Control::Length: {
-      auto controls = row(7);
+      auto controls = row(Style::spaceSm);
       const auto spec = std::get<std::string>(value);
       const bool percent = spec.ends_with('%');
       const int n = parseLengthValue(spec);
@@ -459,7 +467,7 @@ namespace pollen {
               .value = n,
               .enabled = active,
               .width = 160,
-              .height = 38,
+              .height = Style::controlHeight,
               .onValueChanged =
                   [this, &s, percent](int v) {
                     m_model.set(s, std::to_string(v) + (percent ? "%" : "px"));
@@ -475,7 +483,7 @@ namespace pollen {
               .selectedIndex = percent ? 1U : 0U,
               .enabled = active,
               .width = 82,
-              .height = 38,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
                 const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
                 m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
@@ -486,7 +494,7 @@ namespace pollen {
       return controls;
     }
     case Control::OptionalStepper: {
-      auto controls = row(7);
+      auto controls = row(Style::spaceSm);
       const auto n = std::get<std::optional<int>>(value);
       if (!m_model.ruleDraft || !n) {
         controls->addChild(
@@ -495,7 +503,7 @@ namespace pollen {
                 .selectedIndex = n ? 1U : 0U,
                 .enabled = active,
                 .width = 132,
-                .height = 38,
+                .height = Style::controlHeight,
                 .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
                   m_model.set(s, i ? std::optional<int>(std::clamp(12, s.minimum, s.maximum)) : std::optional<int>{});
                   if (m_model.ruleDraft) {
@@ -520,7 +528,7 @@ namespace pollen {
                 .enabled = active,
                 .valueSuffix = s.unit,
                 .width = 148,
-                .height = 38,
+                .height = Style::controlHeight,
                 .onValueChanged =
                     [this, &s](int v) {
                       m_model.set(s, std::optional<int>{v});
@@ -556,7 +564,7 @@ namespace pollen {
     }
     case Control::Color: {
       const auto& current = std::get<std::string>(value);
-      auto controls = column(7);
+      auto controls = column(Style::spaceSm);
       controls->setSize(width, 0);
       std::vector<std::string> labels{i18n::tr("settings.controls.default-color")}, tokens{""};
       std::vector<ColorSpec> indicators{clearColorSpec()};
@@ -585,7 +593,7 @@ namespace pollen {
               .optionIndicators = std::move(indicators),
               .enabled = active,
               .width = width,
-              .height = 38,
+              .height = Style::controlHeight,
               .onSelectionChanged = [this, &s, tokens](std::size_t i, std::string_view) {
                 const auto& token = tokens.at(i);
                 m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
@@ -604,7 +612,7 @@ namespace pollen {
             .placeholder = "#RRGGBB",
             .enabled = active,
             .width = width,
-            .height = 38,
+            .height = Style::controlHeight,
             .submitOnFocusLoss = true,
         });
         auto* ptr = input.get();
@@ -646,10 +654,10 @@ namespace pollen {
       }
       auto input = ui::input({
           .value = std::get<std::string>(value),
-          .fontSize = 13,
+          .fontSize = Style::fontSizeCaption,
           .enabled = active,
           .width = width,
-          .height = 38,
+          .height = Style::controlHeight,
           .configure = [&s](Input& field) { field.inputArea()->setTabFocusKey(s.id); },
       });
       if (m_model.editingRule(s)) {
@@ -695,15 +703,15 @@ namespace pollen {
     }
     case Control::Application: {
       const auto& app = application(std::get<std::string>(value));
-      auto b = row(8);
+      auto b = row(Style::spaceSm);
       b->setSize(width, 0);
-      b->addChild(icon(app.icon, 22, ColorRole::OnSurfaceVariant));
-      auto name = text(app.name, 14, ColorRole::OnSurface, FontWeight::Medium, 0);
+      b->addChild(icon(app.icon, Style::fontSizeHeader * 1.1F, ColorRole::OnSurfaceVariant));
+      auto name = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
       name->setFlexGrow(1);
       b->addChild(std::move(name));
       b->addChild(button(
           i18n::tr("settings.controls.change"), "chevron-right", [this, &s] { beginAppPicker(s); },
-          ButtonVariant::Outline, 36
+          ButtonVariant::Outline, Style::controlHeight
       ));
       return b;
     }
