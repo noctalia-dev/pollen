@@ -276,63 +276,6 @@ namespace {
     return tryParseHexColor(path.substr(kPrefix.size()), out);
   }
 
-  void
-  notifyKdePlasmaWallpaper(const std::string& imagePath, const std::string& connector, const WaylandOutput* output) {
-    if (!compositors::isKde()) {
-      return;
-    }
-    if (imagePath.starts_with("color:")) {
-      return;
-    }
-
-    kLog.info("syncing wallpaper to KDE Plasma: {} (connector: {})", imagePath, connector);
-
-    // An ASCII-only JSON string is a valid JS literal: quotes cannot end it, and U+2028/U+2029 (raw line
-    // terminators to Plasma's JS engine) are escaped.
-    const std::string imageUrl =
-        nlohmann::json("file://" + imagePath).dump(-1, ' ', true, nlohmann::json::error_handler_t::replace);
-    std::string script;
-    if (output == nullptr) {
-      script = "var d = desktops();"
-               "for (var i = 0; i < d.length; i++) {"
-               "  d[i].wallpaperPlugin = 'org.kde.image';"
-               "  d[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-               "  d[i].writeConfig('Image', "
-          + imageUrl
-          + ");"
-            "}";
-    } else {
-      script = "var d = desktops();"
-               "for (var i = 0; i < d.length; i++) {"
-               "  var g = screenGeometry(d[i].screen);"
-               "  if (g.x == "
-          + std::to_string(output->logicalX)
-          + " && g.y == "
-          + std::to_string(output->logicalY)
-          + " && g.width == "
-          + std::to_string(output->logicalWidth)
-          + " && g.height == "
-          + std::to_string(output->logicalHeight)
-          + ") {"
-            "    d[i].wallpaperPlugin = 'org.kde.image';"
-            "    d[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-            "    d[i].writeConfig('Image', "
-          + imageUrl
-          + ");"
-            "  }"
-            "}";
-    }
-
-    const bool launched = process::runAsync(
-        {"dbus-send", "--session", "--dest=org.kde.plasmashell", "--type=method_call", "/PlasmaShell",
-         "org.kde.PlasmaShell.evaluateScript", "string:" + script}
-    );
-
-    if (!launched) {
-      kLog.warn("failed to launch dbus-send to sync plasma wallpaper");
-    }
-  }
-
 } // namespace
 
 Wallpaper::Wallpaper() {
@@ -602,17 +545,6 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
     kLog.info("changing {} → {}", inst->connectorName, newPath);
     loadWallpaper(*inst, newPath);
     changes.push_back({.path = newPath, .connector = inst->connectorName});
-
-    const WaylandOutput* output = nullptr;
-    if (m_wayland != nullptr) {
-      for (const auto& out : m_wayland->outputs()) {
-        if (out.name == inst->outputName) {
-          output = &out;
-          break;
-        }
-      }
-    }
-    notifyKdePlasmaWallpaper(newPath, inst->connectorName, output);
   }
 
   // Any wallpaper change (manual selection, IPC, or automation) restarts the
@@ -667,17 +599,6 @@ bool Wallpaper::isConnectorKnown(std::string_view connector) const {
 }
 
 void Wallpaper::applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath) {
-  const WaylandOutput* output = nullptr;
-  if (connector.has_value() && m_wayland != nullptr) {
-    for (const auto& out : m_wayland->outputs()) {
-      if (out.connectorName == *connector) {
-        output = &out;
-        break;
-      }
-    }
-  }
-  notifyKdePlasmaWallpaper(resolvedPath, connector.value_or(""), output);
-
   // Per-output paths take precedence over the default, so an all-output switch must update both.
   std::vector<std::string> connectors;
   if (!connector.has_value() && m_wayland != nullptr) {
@@ -1237,8 +1158,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
 
   auto surfaceConfig = LayerSurfaceConfig{
       .nameSpace = "noctalia-wallpaper",
-      // KWin stacks background surfaces with Plasma desktops; bottom stays above them and below applications.
-      .layer = compositors::isKde() ? LayerShellLayer::Bottom : LayerShellLayer::Background,
+      .layer = LayerShellLayer::Background,
       .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
       .width = 0,
       .height = 0,

@@ -63,14 +63,7 @@ namespace {
   constexpr Logger kLog("app");
 
   bool overviewCloseOnLaunchEnabled(const ConfigService& configService) {
-    if (compositors::isUmbriel()) {
-      return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
-    }
-
-    if (compositors::isNiri()) {
-      return configService.config().shell.niriOverviewCloseOnLaunchEnabled;
-    }
-    return false;
+    return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
   }
 } // namespace
 

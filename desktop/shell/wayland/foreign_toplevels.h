@@ -58,9 +58,6 @@ public:
   template <typename Fn> void visitWlrToplevels(Fn&& fn) const { m_wlr.visitWlrToplevels(std::forward<Fn>(fn)); }
 
 private:
-  // On KDE without a wlr manager, app queries read the ext list.
-  bool usesExtForAppQueries() const;
-
   WaylandConnection& m_connection;
   WaylandToplevels m_wlr;
   WaylandExtForeignToplevels m_ext;

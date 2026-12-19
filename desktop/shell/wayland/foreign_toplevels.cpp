@@ -77,30 +77,17 @@ wl_output* ForeignToplevels::activeToplevelOutput() const { return m_wlr.current
 
 bool ForeignToplevels::hasFullscreenToplevel() const { return m_wlr.anyFullscreen(); }
 
-bool ForeignToplevels::usesExtForAppQueries() const {
-  return compositors::isKde() && m_ext.isBound() && !m_hasWlrManagerGlobal;
-}
-
 std::vector<std::string> ForeignToplevels::runningAppIds(wl_output* outputFilter) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.allAppIds();
-  }
   return m_wlr.allAppIds(outputFilter);
 }
 
 std::vector<ToplevelInfo> ForeignToplevels::windowsForApp(
     const std::string& idLower, const std::string& wmClassLower, wl_output* outputFilter
 ) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.windowsForApp(idLower, wmClassLower);
-  }
   return m_wlr.windowsForApp(idLower, wmClassLower, outputFilter);
 }
 
 std::vector<ToplevelInfo> ForeignToplevels::windowsWithoutAppId(wl_output* outputFilter) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.windowsWithoutAppId();
-  }
   return m_wlr.windowsWithoutAppId(outputFilter);
 }
 
