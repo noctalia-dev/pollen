@@ -284,8 +284,6 @@ struct SessionPanelActionConfig {
   std::optional<std::string> glyph = std::nullopt;
   SessionActionButtonVariant variant = SessionActionButtonVariant::Default;
   std::optional<KeyChord> shortcut = std::nullopt;
-  // Lock-screen trigger. Never a text-producing key: the password field owns those.
-  std::optional<KeyChord> lockscreenShortcut = std::nullopt;
   /// When > 0, the action arms a countdown (seconds) before running; activate again to confirm immediately.
   double countdownSeconds = 0.0;
 
@@ -522,21 +520,6 @@ enum class WallpaperTransition : std::uint8_t {
   Crt = 11,
 };
 
-enum class LockscreenTransition : std::uint8_t {
-  Fade = 0,
-  Wipe = 1,
-  Disc = 2,
-  Stripes = 3,
-  Zoom = 4,
-  Honeycomb = 5,
-  Vortex = 6,
-  Pixel = 7,
-  Diamond = 8,
-  Golden = 9,
-  Melt = 10,
-  Crt = 11,
-};
-
 struct WallpaperMonitorOverride {
   std::string match;
   std::optional<bool> enabled;
@@ -596,6 +579,8 @@ struct BackdropConfig {
 };
 
 struct LockscreenConfig {
+  // TODO: decide final ownership (pollen-desktop [session] vs pollen-greeter) once pollen-greeter lands;
+  // visual fields below (transitionDurationMs..monitors) are deferred with it.
   bool enabled = true;
   // Lock on PrepareForSleep (lid close / systemctl suspend) via logind sleep-delay inhibit.
   // Distinct from idle/session lock_and_suspend actions.
@@ -607,15 +592,6 @@ struct LockscreenConfig {
   // additionally revoked on sleep transitions (PrepareForSleep, Lock & Suspend)
   // and on logind resume as a defense in depth.
   int gracePeriodSeconds = 0;
-  bool fingerprint = true;
-  bool allowEmptyPassword = false;
-  bool blurredDesktop = false;
-  std::vector<LockscreenTransition> transitions = {LockscreenTransition::Fade,    LockscreenTransition::Wipe,
-                                                   LockscreenTransition::Disc,    LockscreenTransition::Stripes,
-                                                   LockscreenTransition::Zoom,    LockscreenTransition::Honeycomb,
-                                                   LockscreenTransition::Vortex,  LockscreenTransition::Pixel,
-                                                   LockscreenTransition::Diamond, LockscreenTransition::Golden,
-                                                   LockscreenTransition::Melt,    LockscreenTransition::Crt};
   float transitionDurationMs = 1500.0F;
   float edgeSmoothness = 0.3F;
   float blurIntensity = 0.5F;
@@ -1025,21 +1001,6 @@ constexpr EnumOption<WallpaperTransition> kWallpaperTransitions[] = {
     {WallpaperTransition::Vortex, "vortex", "settings.options.wallpaper.transition.vortex"},
     {WallpaperTransition::Wipe, "wipe", "settings.options.wallpaper.transition.wipe"},
     {WallpaperTransition::Zoom, "zoom", "settings.options.wallpaper.transition.zoom"},
-};
-
-constexpr EnumOption<LockscreenTransition> kLockscreenTransitions[] = {
-    {LockscreenTransition::Crt, "crt", "settings.options.lockscreen.transition.crt"},
-    {LockscreenTransition::Diamond, "diamond", "settings.options.lockscreen.transition.diamond"},
-    {LockscreenTransition::Disc, "disc", "settings.options.lockscreen.transition.disc"},
-    {LockscreenTransition::Fade, "fade", "settings.options.lockscreen.transition.fade"},
-    {LockscreenTransition::Golden, "golden", "settings.options.lockscreen.transition.golden"},
-    {LockscreenTransition::Honeycomb, "honeycomb", "settings.options.lockscreen.transition.honeycomb"},
-    {LockscreenTransition::Melt, "melt", "settings.options.lockscreen.transition.melt"},
-    {LockscreenTransition::Pixel, "pixel", "settings.options.lockscreen.transition.pixel"},
-    {LockscreenTransition::Stripes, "stripes", "settings.options.lockscreen.transition.stripes"},
-    {LockscreenTransition::Vortex, "vortex", "settings.options.lockscreen.transition.vortex"},
-    {LockscreenTransition::Wipe, "wipe", "settings.options.lockscreen.transition.wipe"},
-    {LockscreenTransition::Zoom, "zoom", "settings.options.lockscreen.transition.zoom"},
 };
 
 // One config-driven dmenu-style launcher entry. The provider runs `command`, splits

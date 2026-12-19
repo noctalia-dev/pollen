@@ -278,7 +278,6 @@ namespace pollen {
               toggle("osd.kinds.brightness", "notifications", "on-screen-feedback", O::Shell, true),
               stepper("osd.hide_delay_ms", "notifications", "on-screen-feedback", O::Shell, 1400, 250, 10000, 50, "ms"),
 
-              toggle("lockscreen.blurred_desktop", "login", "lock-screen", O::Shell, false),
               toggle("greeter.sync_appearance", "login", "sign-in-screen", O::Greeter, true),
               toggle("appearance.hide_logo", "login", "sign-in-screen", O::Greeter, false),
               choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
@@ -1045,8 +1044,6 @@ namespace pollen {
               toggle("lockscreen.dnd", "login", "lock-screen-details", O::Shell, false),
               stepper("lockscreen.grace_period_seconds", "login", "lock-screen-details", O::Shell, 0, 0, 60, 1, "s"),
               list("lockscreen.monitors", "login", "lock-screen-details", O::Shell, {}),
-              toggle("lockscreen.fingerprint", "login", "lock-screen-details", O::Shell, true),
-              toggle("lockscreen.allow_empty_password", "login", "lock-screen-details", O::Shell, false),
               entry("lockscreen.wallpaper", "login", "lock-screen-details", O::Shell, "").withPath(PathKind::Image),
               range("lockscreen.blur_intensity", "login", "lock-screen-details", O::Shell, 50, 0, 100, 1, "%"),
               range("lockscreen.tint_intensity", "login", "lock-screen-details", O::Shell, 30, 0, 100, 1, "%"),
