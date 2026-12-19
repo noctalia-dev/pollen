@@ -30,7 +30,12 @@ namespace {
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
     json base{
         {"theme",
-         {{"builtin", "Pollen"}, {"pure_black_dark", true}, {"templates", {{"enable_builtin_templates", false}}}}},
+         {{"mode", "auto"},
+          {"source", "wallpaper"},
+          {"shell_mode", "follow"},
+          {"builtin", "Pollen"},
+          {"pure_black_dark", true},
+          {"templates", {{"enable_builtin_templates", false}}}}},
         {"shell", {{"corner_radius_scale", 1.25}, {"font_family", "Inter"}}},
         {"accessibility", {{"font_scale", 1.1}}},
         {"wallpaper", {{"enabled", true}, {"transition_duration", 1500}}}
@@ -186,6 +191,9 @@ int main() {
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
   assert(store.load(model).has_value());
+  assert(std::get<std::string>(model.get("theme.mode")) == "Automatic");
+  assert(std::get<std::string>(model.get("theme.source")) == "From wallpaper");
+  assert(std::get<std::string>(model.get("theme.shell_mode")) == "Follow apps");
   assert(std::get<bool>(model.get("theme.pure_black_dark")) == true);
   assert(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
   assert(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
@@ -197,6 +205,14 @@ int main() {
   assert(store.save(model, "theme.pure_black_dark").has_value());
   assert(server.overrides["theme"]["pure_black_dark"] == false);
 
+  // Enum keys translate UI labels <-> wire values bidirectionally.
+  assert(model.set(setting("theme.mode"), std::string("Light")));
+  assert(store.save(model, "theme.mode").has_value());
+  assert(server.overrides["theme"]["mode"] == "light");
+  assert(model.set(setting("theme.source"), std::string("Built-in")));
+  assert(store.save(model, "theme.source").has_value());
+  assert(server.overrides["theme"]["source"] == "builtin");
+
   // Percent key scales 150 -> 1.5 over IPC.
   assert(model.set(setting("shell.corner_radius_scale"), 150));
   assert(store.save(model, "shell.corner_radius_scale").has_value());
@@ -206,12 +222,17 @@ int main() {
   Store reopenedStore(server.socketPath);
   Model reopened;
   assert(reopenedStore.load(reopened).has_value());
+  assert(std::get<std::string>(reopened.get("theme.mode")) == "Light");
+  assert(std::get<std::string>(reopened.get("theme.source")) == "Built-in");
   assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
   assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
-  // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (true, 125%, not defaults).
+  // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
   assert(reopenedStore.resetPage(reopened, "appearance").has_value());
   assert(server.overrides.empty());
+  assert(std::get<std::string>(reopened.get("theme.mode")) == "Automatic");
+  assert(std::get<std::string>(reopened.get("theme.source")) == "From wallpaper");
+  assert(std::get<std::string>(reopened.get("theme.shell_mode")) == "Follow apps");
   assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
   assert(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
   assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);

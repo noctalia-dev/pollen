@@ -6,16 +6,47 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <span>
 
 namespace pollen::desktop {
 
   namespace {
+    struct EnumPair {
+      std::string_view ui;
+      std::string_view wire;
+    };
+
+    constexpr std::array<EnumPair, 3> kThemeModes = {{
+        {"Dark", "dark"},
+        {"Light", "light"},
+        {"Automatic", "auto"},
+    }};
+
+    constexpr std::array<EnumPair, 4> kThemeSources = {{
+        {"Built-in", "builtin"},
+        {"From wallpaper", "wallpaper"},
+        {"Community", "community"},
+        {"Custom", "custom"},
+    }};
+
+    constexpr std::array<EnumPair, 4> kShellThemeModes = {{
+        {"Follow apps", "follow"},
+        {"Dark", "dark"},
+        {"Light", "light"},
+        {"Automatic", "auto"},
+    }};
+
     struct SyncedKey {
       std::string_view key;
       bool percent = false;
+      std::span<const EnumPair> enumMap = {};
     };
 
-    constexpr std::array<SyncedKey, 10> kSyncedKeys = {{
+    constexpr std::array<SyncedKey, 13> kSyncedKeys = {{
+        {"theme.mode", false, kThemeModes},
+        {"theme.source", false, kThemeSources},
+        {"theme.shell_mode", false, kShellThemeModes},
         {"theme.builtin", false},
         {"theme.pure_black_dark", false},
         {"theme.templates.enable_builtin_templates", false},
@@ -27,6 +58,24 @@ namespace pollen::desktop {
         {"wallpaper.automation.interval_seconds", false},
         {"wallpaper.transition_duration", false},
     }};
+
+    std::optional<std::string_view> toWireEnum(std::string_view ui, std::span<const EnumPair> map) {
+      for (const auto& pair : map) {
+        if (pair.ui == ui) {
+          return pair.wire;
+        }
+      }
+      return std::nullopt;
+    }
+
+    std::optional<std::string_view> fromWireEnum(std::string_view wire, std::span<const EnumPair> map) {
+      for (const auto& pair : map) {
+        if (pair.wire == wire) {
+          return pair.ui;
+        }
+      }
+      return std::nullopt;
+    }
 
     const SyncedKey* findSyncedKey(std::string_view key) {
       const auto it = std::ranges::find(kSyncedKeys, key, &SyncedKey::key);
@@ -60,6 +109,12 @@ namespace pollen::desktop {
         return *b;
       }
       if (const auto* s = std::get_if<std::string>(&value)) {
+        if (!spec.enumMap.empty()) {
+          if (const auto wire = toWireEnum(*s, spec.enumMap)) {
+            return std::string(*wire);
+          }
+          return nullptr;
+        }
         return *s;
       }
       if (const auto* n = std::get_if<int>(&value)) {
@@ -148,7 +203,14 @@ namespace pollen::desktop {
       }
       const Setting& field = setting(spec.key);
       if (val->is_string()) {
-        model.set(field, val->get<std::string>());
+        const auto s = val->get<std::string>();
+        if (!spec.enumMap.empty()) {
+          if (const auto ui = fromWireEnum(s, spec.enumMap)) {
+            model.set(field, std::string(*ui));
+          }
+        } else {
+          model.set(field, s);
+        }
       } else if (val->is_boolean()) {
         model.set(field, val->get<bool>());
       } else if (spec.percent && val->is_number()) {
