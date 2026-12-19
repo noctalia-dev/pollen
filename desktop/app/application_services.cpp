@@ -958,7 +958,6 @@ void Application::initAuxServicesAndHooks() {
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
     }
-    scheduleGreeterAutoSync();
     const auto fireWallpaperChangedHook = [this](const std::string& path, const std::string& connector) {
       m_hookManager.fire(
           HookKind::WallpaperChanged, {{"NOCTALIA_WALLPAPER_PATH", path}, {"NOCTALIA_WALLPAPER_CONNECTOR", connector}}
@@ -977,7 +976,6 @@ void Application::initAuxServicesAndHooks() {
     requestAllSurfacesRedraw();
     m_bar.refresh();
     m_trayMenu.onThemeChanged();
-    scheduleGreeterAutoSync();
     // Icons that follow the color scheme re-render once the palette settles, not on every fade frame.
     if (!m_themeService.transitioning() && updateIconColorScheme()) {
       refreshIconConsumers();

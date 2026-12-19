@@ -104,8 +104,6 @@ public:
   std::string getDefaultWallpaperPath() const;
   // Last applied wallpaper, else default. Drives palette generation and template previews.
   std::string getPaletteWallpaperPath() const;
-  // Greeter sync fallback when no monitor-specific path is chosen.
-  std::string getGreeterSyncWallpaperPath() const;
   void setWallpaperPath(
       const std::optional<std::string>& connectorName, const std::string& path,
       const std::vector<std::string>& allConnectors = {}

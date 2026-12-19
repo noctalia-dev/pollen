@@ -94,10 +94,6 @@ void Application::initUiRenderSurfacesAndSettings() {
   m_wallpaper.initialize(m_wayland, &m_configService, &m_renderContext, &m_sharedTextureCache, &m_themeService);
 }
 
-void Application::performGreeterSync(bool /*quiet*/) {}
-
-void Application::scheduleGreeterAutoSync() {}
-
 bool Application::syncShellFont() {
   text::refreshSystemFont();
   std::string family = text::resolveFontFamily(m_configService.config().shell.fontFamily);
@@ -127,7 +123,6 @@ void Application::refreshFontConsumers() {
   m_glyphPickerDialogPopup.requestLayout();
   m_fileDialogPopup.requestLayout();
   m_searchPickerDialogPopup.requestLayout();
-  scheduleGreeterAutoSync();
 }
 
 void Application::initLockScreenAndSession() {
@@ -719,7 +714,6 @@ void Application::initWidgetControllersAndCallbacks() {
         m_glyphPickerDialogPopup.requestLayout();
         m_fileDialogPopup.requestLayout();
         m_searchPickerDialogPopup.requestLayout();
-        scheduleGreeterAutoSync();
       },
       "shell-language-direction"
   );
