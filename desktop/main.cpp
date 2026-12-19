@@ -1,12 +1,11 @@
 #include "app/application.h"
-#include "core/application_identity.h"
+#include "app/shell_library.h"
 
 #include <clocale>
-#include <print>
 
 int main(int argc, char* argv[]) {
   std::setlocale(LC_ALL, "");
-  setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
+  configureSharedLibrary();
 
   (void)argc;
   (void)argv;

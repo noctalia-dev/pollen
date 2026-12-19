@@ -2,5 +2,7 @@
 
 #include "core/application_identity.h"
 
-// The shell's library identity: ~/.config/noctalia, noctalia.log, NOCTALIA_* environment variables.
-inline ApplicationIdentity shellApplicationIdentity() { return {.name = "noctalia", .envPrefix = "NOCTALIA"}; }
+// The desktop's library identity: ~/.config/pollen, pollen-desktop.log, POLLEN_DESKTOP_* environment variables.
+inline ApplicationIdentity shellApplicationIdentity() {
+  return {.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"};
+}

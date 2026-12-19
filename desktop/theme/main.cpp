@@ -1,5 +1,6 @@
 #include "core/application_identity.h"
 #include "core/files/resource_paths.h"
+#include "render/codecs/codecs.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
@@ -95,6 +96,7 @@ namespace {
 
 int main(int argc, char* argv[]) {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
+  codecs::installImageDecoder();
   if (isFirefoxNativeMessagingLaunch(argc, argv)) {
     return runFirefoxNativeMessagingHost();
   }
