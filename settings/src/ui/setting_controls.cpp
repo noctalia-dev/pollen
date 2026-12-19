@@ -19,6 +19,13 @@ namespace pollen {
   using parts::text;
 
   namespace {
+    // Widget editors use pseudo-pages with no navigation entry; they get default page metadata.
+    const Page& pageOf(const Setting& s) {
+      static const Page none{};
+      const auto* found = findPage(s.page);
+      return found ? *found : none;
+    }
+
     struct SettingGroup {
       std::string id, title;
       std::vector<const Setting*> rows;
@@ -36,7 +43,7 @@ namespace pollen {
           group->rows.push_back(field);
         }
       }
-      if (groups.size() < 2 || page(fields.front()->page).extra != PageExtra::GroupedToggles) {
+      if (groups.size() < 2 || pageOf(*fields.front()).extra != PageExtra::GroupedToggles) {
         return groups;
       }
       std::ranges::sort(groups, {}, &SettingGroup::title);
@@ -58,7 +65,7 @@ namespace pollen {
     }
 
     bool affectsControlState(const Model& model, const Setting& s) {
-      return (s.effects & Effect::Rebuild) || page(s.page).rebuildOnChange || model.hasDependents(s.id);
+      return (s.effects & Effect::Rebuild) || pageOf(s).rebuildOnChange || model.hasDependents(s.id);
     }
   } // namespace
 
@@ -273,7 +280,7 @@ namespace pollen {
     if (s.source == ChoiceSource::DisplayModes && m_model.displayChoices(s).empty()) {
       return false;
     }
-    if (page(s.page).extra == PageExtra::DisplayMap && m_model.displayPreviewing()) {
+    if (pageOf(s).extra == PageExtra::DisplayMap && m_model.displayPreviewing()) {
       return false;
     }
     return m_model.isEnabled(s);
@@ -430,7 +437,7 @@ namespace pollen {
           .onValueCommitted =
               [this, &s](int) {
                 commitSetting(s);
-                if (page(s.page).rebuildOnChange) {
+                if (pageOf(s).rebuildOnChange) {
                   requestBody(true);
                 }
               },
