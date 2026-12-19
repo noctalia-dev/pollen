@@ -3,6 +3,16 @@
 _desktop_toml_dep = dependency('tomlplusplus')
 _desktop_json_dep = dependency('nlohmann_json')
 _desktop_sdbus_dep = dependency('sdbus-c++')
+_desktop_curl_dep = dependency('libcurl')
+_desktop_ical_dep = dependency('libical')
+_desktop_secret_dep = dependency('libsecret-1', include_type: 'system')
+_desktop_sodium_dep = dependency('libsodium')
+_desktop_pipewire_dep = dependency('libpipewire-0.3', include_type: 'system')
+_desktop_wireplumber_dep = dependency('wireplumber-0.5', include_type: 'system')
+_desktop_sndfile_dep = dependency('sndfile')
+_desktop_qalculate_dep = dependency('libqalculate')
+_desktop_xml_dep = dependency('libxml-2.0', include_type: 'system')
+_desktop_md4c_dep = dependency('md4c')
 
 _desktop_include = include_directories('.')
 
@@ -159,6 +169,71 @@ _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
   include_directories: _desktop_include,
   dependencies: [toolkit_dep, umbriel_ipc_dep, _desktop_json_dep],
   cpp_args: pollen_cpp_args,
+)
+
+_desktop_services_lib = static_library('pollen-desktop-services',
+  files(
+    'calendar/caldav_client.cpp',
+    'calendar/caldav_discovery.cpp',
+    'calendar/calendar_cache.cpp',
+    'calendar/calendar_credential_store.cpp',
+    'calendar/calendar_discovery_state.cpp',
+    'calendar/calendar_reminder_monitor.cpp',
+    'calendar/calendar_reminders.cpp',
+    'calendar/calendar_service.cpp',
+    'calendar/event_link.cpp',
+    'calendar/event_merge.cpp',
+    'calendar/google_client.cpp',
+    'calendar/google_oauth.cpp',
+    'calendar/ical_parser.cpp',
+    'calendar/sync_failure.cpp',
+    'calendar/vdir_reader.cpp',
+    'dbus/accounts/accounts_service.cpp',
+    'dbus/bluetooth/bluetooth_agent.cpp',
+    'dbus/bluetooth/bluetooth_service.cpp',
+    'dbus/bluetooth/bluetooth_uuid_names.cpp',
+    'dbus/idle/screensaver_service.cpp',
+    'dbus/logind/logind_service.cpp',
+    'dbus/modem/modem_manager_service.cpp',
+    'dbus/power/power_profiles_service.cpp',
+    'dbus/secret/secret_collection_probe.cpp',
+    'dbus/session_bus.cpp',
+    'dbus/system_bus.cpp',
+    'dbus/upower/upower_charge_limit_support.cpp',
+    'dbus/upower/upower_service.cpp',
+    'debug/debug_service.cpp',
+    'hooks/battery_hook_state.cpp',
+    'hooks/hook_manager.cpp',
+    'ipc/ipc_client.cpp',
+    'ipc/ipc_service.cpp',
+    'ipc/pixel_stream_client.cpp',
+    'ipc/pixel_stream_service.cpp',
+    'net/http_client.cpp',
+    'net/uri.cpp',
+    'net/url_open.cpp',
+    'security/encrypted_file_store.cpp',
+    'security/secret_store.cpp',
+    'security/secure_buffer.cpp',
+    'security/storage_key_provider.cpp',
+    'time/time_format.cpp',
+    'time/time_service.cpp',
+    'cli/completions.cpp',
+    'cli/help.cpp',
+    'cli/parse.cpp',
+  ),
+  include_directories: _desktop_include,
+  dependencies: [
+    toolkit_dep,
+    _desktop_toml_dep,
+    _desktop_json_dep,
+    _desktop_sdbus_dep,
+    _desktop_curl_dep,
+    _desktop_ical_dep,
+    _desktop_secret_dep,
+    _desktop_sodium_dep,
+    _desktop_xml_dep,
+  ],
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 
 if build_tests

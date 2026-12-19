@@ -1,7 +1,6 @@
 #pragma once
 
 #include "config/config_credentials.h"
-#include "config/config_migrations.h"
 #include "config/config_types.h"
 #include "config/schema/diagnostics.h"
 #include "config/state_store.h"
@@ -84,7 +83,6 @@ public:
   std::optional<std::vector<std::string>> stateStringArray(std::string_view owner, std::string_view key) const;
   bool setStateStringArray(std::string_view owner, std::string_view key, const std::vector<std::string>& value);
   std::optional<std::string> stateString(std::string_view owner, std::string_view key) const;
-  const noctalia::config::LegacyConfigIssues& legacyConfigIssues() const noexcept { return m_legacyConfigIssues; }
 
   // The optional label is used only for opt-in reload profiling (NOCTALIA_PROFILE);
   // unlabeled subscribers are reported by registration index.
@@ -240,7 +238,6 @@ private:
   };
 
   void setConfigParseError(ConfigProblem problem);
-  void updateLegacyConfigIssues(noctalia::config::LegacyConfigIssues issues);
   void notifyLegacyConfigIssues();
   // Validates m_overridesTable against the persisted table and writes it; restores the persisted
   // table on failure.
@@ -285,7 +282,6 @@ private:
   ConfigProblem m_overridesParseError;
   ConfigProblem m_pendingError;             // parse error from initial load, notified once the manager is wired up
   uint32_t m_configErrorNotificationId = 0; // ID of the active config-error notification, 0 if none
-  noctalia::config::LegacyConfigIssues m_legacyConfigIssues;
   std::string m_loggedLegacyIssueFingerprint;
   bool m_legacyReminderPending = false;
   Timer m_legacyReminderTimer;
