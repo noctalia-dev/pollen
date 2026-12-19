@@ -146,32 +146,10 @@ public:
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);
   bool clearStateOwner(std::string_view owner);
-  bool markSetupWizardCompleted();
   bool hasOverride(const std::vector<std::string>& path) const;
   bool hasEffectiveOverride(const std::vector<std::string>& path) const;
-  // Lane content as the settings GUI presents it: the widget list plus the capsule groups it
-  // references, so moving a widget into a lane's group still reports the lane as overridden.
-  bool hasEffectiveBarLaneOverride(const std::vector<std::string>& lanePath) const;
-  // Reverts a lane to the config file: drops the lane-list override and restores the capsule groups
-  // that lane references, leaving groups owned by other lanes alone.
-  bool resetBarLaneOverride(const std::vector<std::string>& lanePath, bool* changed = nullptr);
   bool isOverrideOnlyBar(std::string_view name) const;
-  bool isOverrideOnlyCalendarAccount(std::string_view id) const;
-  bool canMoveBarOverride(std::string_view name, int direction) const;
-  bool canDeleteBarOverride(std::string_view name) const;
   bool isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
-  bool isOverrideOnlyDockMonitorOverride(std::string_view tableName) const;
-  bool createBarOverride(std::string_view name);
-  bool moveBarOverride(std::string_view name, int direction);
-  bool renameBarOverride(std::string_view oldName, std::string_view newName);
-  bool deleteBarOverride(std::string_view name);
-  bool createMonitorOverride(std::string_view barName, std::string_view match);
-  bool renameMonitorOverride(std::string_view barName, std::string_view oldMatch, std::string_view newMatch);
-  bool deleteMonitorOverride(std::string_view barName, std::string_view match);
-  bool createDockMonitorOverride(std::string_view match);
-  bool renameDockMonitorOverride(std::string_view oldTableName, std::string_view newMatch);
-  bool deleteDockMonitorOverride(std::string_view tableName);
-  bool deleteCalendarAccountOverride(std::string_view id);
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value);
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value, bool* changed);
   bool validateOverride(
@@ -189,7 +167,6 @@ public:
   );
   bool clearOverride(const std::vector<std::string>& path);
   bool clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed);
-  bool renameOverrideTable(const std::vector<std::string>& oldPath, const std::vector<std::string>& newPath);
 
   static BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output);
   static DockConfig resolveForOutput(const DockConfig& base, const WaylandOutput& output);
