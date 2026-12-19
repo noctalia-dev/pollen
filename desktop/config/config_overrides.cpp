@@ -4,6 +4,7 @@
 #include "config/config_validate.h"
 #include "config/schema/ranges.h"
 #include "config/widget_config.h"
+#include "config/widget_setting_overrides.h"
 #include "config/widget_settings_registry.h"
 #include "core/files/resource_paths.h"
 #include "core/input/key_chord.h"
