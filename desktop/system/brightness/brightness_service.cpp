@@ -6,9 +6,11 @@
 #include "dbus/system_bus.h"
 #include "system/brightness/backlight_sysfs.h"
 #include "system/brightness/brightness_ipc.h"
+#include "system/brightness/brightness_policy.h"
 #include "system/brightness/brightness_scheduler.h"
 #include "system/brightness/ddc_client.h"
 #include "system/brightness/ddc_worker.h"
+#include "system/brightness/logind_backlight.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
 #include "umbriel/compositor_platform.h"
@@ -75,10 +77,6 @@ namespace {
     std::chrono::steady_clock::time_point cooldownUntil;
   };
 
-  const sdbus::ServiceName kLogindBusName{"org.freedesktop.login1"};
-  constexpr auto kLogindManagerInterface = "org.freedesktop.login1.Manager";
-  constexpr auto kLogindSessionInterface = "org.freedesktop.login1.Session";
-
   const WaylandOutput* findOutputByConnector(const WaylandConnection& wayland, std::string_view connectorName) {
     if (connectorName.empty()) {
       return nullptr;
@@ -89,44 +87,6 @@ namespace {
       }
     }
     return nullptr;
-  }
-
-  BrightnessBackendPreference backendPreferenceForOutput(const BrightnessConfig& config, const WaylandOutput* output) {
-    if (output == nullptr) {
-      return BrightnessBackendPreference::Auto;
-    }
-
-    for (const auto& override : config.monitorOverrides) {
-      const std::string match = !override.match.empty() ? override.match : std::string{};
-      if (match.empty() || !outputMatchesSelector(match, *output)) {
-        continue;
-      }
-      if (override.backend.has_value()) {
-        return *override.backend;
-      }
-      break;
-    }
-
-    return BrightnessBackendPreference::Auto;
-  }
-
-  // Returns the explicit backlight device name/path configured for this output, if any.
-  std::optional<std::string> backlightDeviceForOutput(const BrightnessConfig& config, const WaylandOutput* output) {
-    if (output == nullptr) {
-      return std::nullopt;
-    }
-
-    for (const auto& override : config.monitorOverrides) {
-      if (override.match.empty() || !outputMatchesSelector(override.match, *output)) {
-        continue;
-      }
-      if (override.backlightDevice.has_value()) {
-        return override.backlightDevice;
-      }
-      break;
-    }
-
-    return std::nullopt;
   }
 
   void applyOutputMetadata(BrightnessDisplay& display, const WaylandOutput& output) {
@@ -155,76 +115,6 @@ namespace {
     std::string type;
   };
 
-  sdbus::ObjectPath resolveSessionPath(sdbus::IConnection& connection) {
-    try {
-      auto managerProxy = sdbus::createProxy(connection, kLogindBusName, sdbus::ObjectPath{"/org/freedesktop/login1"});
-
-      if (const char* sessionId = std::getenv("XDG_SESSION_ID"); sessionId != nullptr && sessionId[0] != '\0') {
-        try {
-          sdbus::ObjectPath sessionPath;
-          managerProxy->callMethod("GetSession")
-              .onInterface(kLogindManagerInterface)
-              .withArguments(std::string(sessionId))
-              .storeResultsTo(sessionPath);
-          return sessionPath;
-        } catch (const sdbus::Error& e) {
-          kLog.debug("failed to resolve logind session via XDG_SESSION_ID={}: {}", sessionId, e.what());
-        }
-      }
-
-      sdbus::ObjectPath sessionPath;
-      managerProxy->callMethod("GetSessionByPID")
-          .onInterface(kLogindManagerInterface)
-          .withArguments(static_cast<std::uint32_t>(::getpid()))
-          .storeResultsTo(sessionPath);
-      return sessionPath;
-    } catch (const sdbus::Error& e) {
-      kLog.warn("failed to resolve logind session: {}", e.what());
-      return sdbus::ObjectPath{"/org/freedesktop/login1/session/auto"};
-    }
-  }
-
-  std::map<int, std::string> pinnedConnectorByBus(const BrightnessConfig& config, const WaylandConnection& wayland) {
-    std::map<int, std::string> pins;
-    std::set<int> contestedBuses;
-
-    for (const auto& output : wayland.outputs()) {
-      if (output.connectorName.empty()) {
-        continue;
-      }
-
-      const auto override = std::ranges::find_if(config.monitorOverrides, [&output](const auto& entry) {
-        return !entry.match.empty() && outputMatchesSelector(entry.match, output);
-      });
-      if (override == config.monitorOverrides.end() || !override->ddcBus.has_value()) {
-        continue;
-      }
-
-      const BrightnessBackendPreference preference = backendPreferenceForOutput(config, &output);
-      if (preference == BrightnessBackendPreference::None || preference == BrightnessBackendPreference::Backlight) {
-        kLog.debug(
-            "ignoring ddc_bus {} for connector '{}' because backend is not set to 'ddcutil'", *override->ddcBus,
-            output.connectorName
-        );
-        continue;
-      }
-
-      if (const auto [it, inserted] = pins.try_emplace(*override->ddcBus, output.connectorName); !inserted) {
-        kLog.warn(
-            "ignoring ddc_bus {} because both '{}' and '{}' pin it; only one connector can own a bus",
-            *override->ddcBus, it->second, output.connectorName
-        );
-        contestedBuses.insert(*override->ddcBus);
-      }
-    }
-
-    for (const int contestedBus : contestedBuses) {
-      pins.erase(contestedBus);
-    }
-
-    return pins;
-  }
-
 } // namespace
 
 struct BrightnessService::Impl {
@@ -242,8 +132,7 @@ struct BrightnessService::Impl {
   std::optional<double> resolvedLongitude;
   brightness::BrightnessScheduler scheduler;
 
-  std::unique_ptr<sdbus::IProxy> sessionProxy;
-  sdbus::ObjectPath sessionPath;
+  std::unique_ptr<brightness::LogindBacklight> logindBacklight;
 
   Inotify m_inotify;
 
@@ -394,13 +283,7 @@ struct BrightnessService::Impl {
   }
 
   void updateSessionProxy() {
-    sessionProxy.reset();
-    if (bus == nullptr) {
-      return;
-    }
-
-    sessionPath = resolveSessionPath(bus->connection());
-    sessionProxy = sdbus::createProxy(bus->connection(), kLogindBusName, sessionPath);
+    logindBacklight = bus != nullptr ? std::make_unique<brightness::LogindBacklight>(bus) : nullptr;
   }
 
   void clearBacklightWatches() {
@@ -454,13 +337,13 @@ struct BrightnessService::Impl {
             continue;
           }
 
-          const auto explicitDevice = backlightDeviceForOutput(activeConfig, &candidateOutput);
+          const auto explicitDevice = brightness::backlightDeviceForOutput(activeConfig, &candidateOutput);
           if (!explicitDevice.has_value() || sysfs::extractDeviceName(*explicitDevice) != name) {
             continue;
           }
 
           const BrightnessBackendPreference explicitPreference =
-              backendPreferenceForOutput(activeConfig, &candidateOutput);
+              brightness::backendPreferenceForOutput(activeConfig, &candidateOutput);
           if (explicitPreference == BrightnessBackendPreference::None
               || explicitPreference == BrightnessBackendPreference::Ddcutil) {
             continue;
@@ -479,12 +362,13 @@ struct BrightnessService::Impl {
         continue;
       }
 
-      const BrightnessBackendPreference preference = backendPreferenceForOutput(activeConfig, output);
+      const BrightnessBackendPreference preference = brightness::backendPreferenceForOutput(activeConfig, output);
       if (preference == BrightnessBackendPreference::None || preference == BrightnessBackendPreference::Ddcutil) {
         continue;
       }
 
-      if (const auto explicitDevice = backlightDeviceForOutput(activeConfig, output); explicitDevice.has_value()) {
+      if (const auto explicitDevice = brightness::backlightDeviceForOutput(activeConfig, output);
+          explicitDevice.has_value()) {
         if (sysfs::extractDeviceName(*explicitDevice) != name) {
           kLog.debug(
               "skipping backlight '{}' for connector {} (explicit device '{}' configured)", name, connectorName,
@@ -574,7 +458,7 @@ struct BrightnessService::Impl {
       if (!output.done || output.connectorName.empty()) {
         continue;
       }
-      const auto preference = backendPreferenceForOutput(activeConfig, &output);
+      const auto preference = brightness::backendPreferenceForOutput(activeConfig, &output);
       if (preference == BrightnessBackendPreference::None || preference == BrightnessBackendPreference::Backlight) {
         continue;
       }
@@ -618,7 +502,7 @@ struct BrightnessService::Impl {
         .dueAt = std::chrono::steady_clock::now() + delay,
         .ignoreMmids = activeConfig.ddcutilIgnoreMmids,
         .connectors = connectors,
-        .pinnedConnectors = pinnedConnectorByBus(activeConfig, wayland),
+        .pinnedConnectors = brightness::pinnedConnectorByBus(activeConfig, wayland),
         .cancel = std::move(cancel),
     };
     for (const auto& display : internals) {
@@ -758,44 +642,17 @@ struct BrightnessService::Impl {
 
   void setBacklightBrightness(DisplayInternal& display, float value) {
     const auto rawValue = static_cast<std::uint32_t>(std::round(value * static_cast<float>(display.maxRaw)));
-    const std::string& backlightName = display.backlightName.empty() ? display.pub.id : display.backlightName;
-    if (sessionProxy != nullptr) {
-      try {
-        sessionProxy->callMethod("SetBrightness")
-            .onInterface(kLogindSessionInterface)
-            .withArguments(std::string("backlight"), backlightName, rawValue);
-        display.pub.brightness = static_cast<float>(rawValue) / static_cast<float>(display.maxRaw);
-        syncPublicDisplay(display);
-        if (changeCallback) {
-          changeCallback();
-        }
-        return;
-      } catch (const sdbus::Error& e) {
-        kLog.warn("SetBrightness failed for '{}' via '{}': {}", display.pub.id, backlightName, e.what());
-      }
+    if (logindBacklight == nullptr) {
+      logindBacklight = std::make_unique<brightness::LogindBacklight>(nullptr);
     }
-    writeSysfsBacklight(display, rawValue);
-  }
-
-  bool writeSysfsBacklight(DisplayInternal& display, std::uint32_t rawValue) {
-    const std::string brightnessPath = display.sysfsPath + "/brightness";
-    std::ofstream file(brightnessPath);
-    if (!file.is_open()) {
-      kLog.warn("cannot open sysfs brightness file '{}'", brightnessPath);
-      return false;
-    }
-    file << rawValue;
-    file.close();
-    if (file.fail()) {
-      kLog.warn("failed to write brightness to '{}'", brightnessPath);
-      return false;
+    if (!logindBacklight->setBrightness(display.pub.id, display.backlightName, display.sysfsPath, rawValue)) {
+      return;
     }
     display.pub.brightness = static_cast<float>(rawValue) / static_cast<float>(display.maxRaw);
     syncPublicDisplay(display);
     if (changeCallback) {
       changeCallback();
     }
-    return true;
   }
 
   void setDdcBrightness(DisplayInternal& display, float value) {
@@ -910,7 +767,7 @@ struct BrightnessService::Impl {
   bool applyDetectCompletion(const brightness::WorkerCompletion& completion) {
     const auto oldPublic = publicDisplays;
 
-    const std::map<int, std::string> pins = pinnedConnectorByBus(activeConfig, wayland);
+    const std::map<int, std::string> pins = brightness::pinnedConnectorByBus(activeConfig, wayland);
     const auto connectors = ddcConnectors();
 
     if (!completion.reportedDisplays.empty()) {
@@ -947,7 +804,7 @@ struct BrightnessService::Impl {
         continue;
       }
 
-      const BrightnessBackendPreference preference = backendPreferenceForOutput(activeConfig, output);
+      const BrightnessBackendPreference preference = brightness::backendPreferenceForOutput(activeConfig, output);
       if (preference == BrightnessBackendPreference::None || preference == BrightnessBackendPreference::Backlight) {
         continue;
       }
