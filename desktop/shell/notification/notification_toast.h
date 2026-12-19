@@ -4,7 +4,7 @@
 #include "notification/notification.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 
 #include <memory>

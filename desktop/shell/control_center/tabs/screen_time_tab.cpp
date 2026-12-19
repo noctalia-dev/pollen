@@ -12,7 +12,7 @@
 #include "shell/panel/panel_manager.h"
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "system/screen_time_service.h"
 #include "time/time_format.h"

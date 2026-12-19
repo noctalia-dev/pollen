@@ -1,6 +1,6 @@
 #pragma once
 
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 
 #include <string>
 #include <utility>

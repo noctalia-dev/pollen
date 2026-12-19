@@ -2,7 +2,7 @@
 
 #include "dbus/tray/tray_service.h"
 #include "shell/bar/widget.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "ui/style.h"

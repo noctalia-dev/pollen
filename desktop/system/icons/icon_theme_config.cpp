@@ -1,4 +1,4 @@
-#include "system/icon_theme_config.h"
+#include "system/icons/icon_theme_config.h"
 
 #include "core/log.h"
 #include "system/freedesktop_key_file.h"

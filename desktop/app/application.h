@@ -72,7 +72,7 @@
 #include "system/dependency_service.h"
 #include "system/desktop_entry_poll_source.h"
 #include "system/gamma_service.h"
-#include "system/icon_theme_poll_source.h"
+#include "system/icons/icon_theme_poll_source.h"
 #include "system/location_poll_source.h"
 #include "system/location_service.h"
 #include "system/lock_keys_poll_source.h"

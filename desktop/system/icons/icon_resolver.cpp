@@ -1,8 +1,8 @@
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 
 #include "core/log.h"
-#include "system/icon_theme_cache.h"
-#include "system/icon_theme_config.h"
+#include "system/icons/icon_theme_cache.h"
+#include "system/icons/icon_theme_config.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

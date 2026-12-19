@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shell/bar/widget.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 #include "ui/style.h"
 

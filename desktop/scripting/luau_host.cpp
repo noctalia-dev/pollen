@@ -22,7 +22,7 @@
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
 #include "system/disk_mounts.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "system/process.h"
 #include "system/system_monitor_service.h"
 #include "system/terminal_launch.h"

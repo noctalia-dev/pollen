@@ -1,7 +1,7 @@
-#include "system/icon_theme_poll_source.h"
+#include "system/icons/icon_theme_poll_source.h"
 
 #include "core/inotify/inotify.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 
 #include <algorithm>
 #include <chrono>
