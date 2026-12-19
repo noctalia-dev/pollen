@@ -81,7 +81,7 @@
 #include "system/telemetry_service.h"
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
-#include "theme/template_apply_service.h"
+#include "theme/template/template_apply_service.h"
 #include "theme/theme_service.h"
 #include "time/time_poll_source.h"
 #include "time/time_service.h"

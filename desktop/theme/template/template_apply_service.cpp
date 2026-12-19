@@ -1,4 +1,4 @@
-#include "theme/template_apply_service.h"
+#include "theme/template/template_apply_service.h"
 
 #include "config/config_export.h"
 #include "config/config_service.h"

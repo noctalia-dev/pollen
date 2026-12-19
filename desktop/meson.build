@@ -480,7 +480,7 @@ subdir('shell')
 _desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
   files(
     'theme/theme_service.cpp',
-    'theme/template_apply_service.cpp',
+    'theme/template/template_apply_service.cpp',
   ),
   include_directories: _desktop_include,
   dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
