@@ -35,7 +35,7 @@ namespace pollen {
           return;
         }
         refresh->ready = std::move(*snapshot);
-        m_surface.requestLayout();
+        m_surface.requestUpdateOnly();
       });
     });
   }
