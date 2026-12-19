@@ -854,8 +854,6 @@ namespace settings {
     return typeWidgetSettingSpecs(type, config, shellFontFamily, populateFontCatalogs);
   }
 
-  namespace {} // namespace
-
   std::optional<WidgetSettingSpec> findWidgetSettingSpec(std::string_view widgetType, std::string_view settingKey) {
     return findWidgetSettingSpec(widgetType, settingKey, nullptr);
   }
