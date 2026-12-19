@@ -45,9 +45,11 @@ static void testMaterialPaletteGeneration() {
 }
 
 static void testNoctaliaTemplateSyntax() {
-  const auto* builtin = findBuiltinPalette(builtinPalettes().front().name);
+  const auto* builtin = findBuiltinPalette("Pollen");
   assert(builtin != nullptr);
+  assert(findBuiltinPalette("Noctalia") == nullptr);
   const auto generatedPalette = expandBuiltinPalette(*builtin);
+  assert(generatedPalette.dark.at("primary") == 0xFFFD9900U);
 
   TemplateEngine::Options opts;
   opts.defaultMode = "dark";
