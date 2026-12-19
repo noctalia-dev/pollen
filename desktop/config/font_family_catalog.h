@@ -1,6 +1,6 @@
 #pragma once
 
-#include "shell/settings/widget_settings_registry.h"
+#include "config/widget_settings_registry.h"
 
 #include <string>
 #include <string_view>

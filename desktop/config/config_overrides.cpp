@@ -1419,21 +1419,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   }
 
   toml::table effectiveOverrides = overrides;
-  noctalia::config::schema::Diagnostics migrationDiag;
-  if (!effectiveOverrides.empty()) {
-    const auto storedVersion = noctalia::config::storedConfigVersion(effectiveOverrides, migrationDiag);
-    if (storedVersion.has_value()) {
-      (void)noctalia::config::applyPendingConfigMigrations(effectiveOverrides, merged, *storedVersion, migrationDiag);
-    }
-  }
-  if (migrationDiag.hasErrors()) {
-    kLog.warn("effective override comparison rejected invalid config_version");
-    return std::nullopt;
-  }
   deepMerge(merged, effectiveOverrides);
-  merged.erase(noctalia::config::kConfigVersionKey);
-  noctalia::config::LegacyConfigIssues issues;
-  noctalia::config::normalizeLegacyConfig(merged, issues, &effectiveOverrides);
   if (mergeResult.loadedFiles.empty() && overrides.empty()) {
     parsed.idle.behaviors = defaultIdleBehaviors();
     parsed.bars.push_back(BarConfig{});
@@ -1464,19 +1450,7 @@ noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(con
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), overrides);
   }
-  if (!effectiveOverrides.empty()) {
-    const auto storedVersion = noctalia::config::storedConfigVersion(effectiveOverrides, diagnostics);
-    if (storedVersion.has_value()) {
-      (void)noctalia::config::applyPendingConfigMigrations(effectiveOverrides, merged, *storedVersion, diagnostics);
-    }
-  }
   deepMerge(merged, effectiveOverrides);
-  merged.erase(noctalia::config::kConfigVersionKey);
-  noctalia::config::LegacyConfigIssues issues;
-  noctalia::config::normalizeLegacyConfig(merged, issues, &effectiveOverrides);
-  for (const auto& issue : issues) {
-    diagnostics.warn(issue.path, issue.message, "config.legacy");
-  }
   origins.annotate(diagnostics);
 
   auto semantic = noctalia::config::validateMergedConfig(merged, origins);

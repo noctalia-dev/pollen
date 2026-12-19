@@ -1,7 +1,6 @@
 #include "config/config_validate.h"
 
 #include "config/config_merge.h"
-#include "config/config_migrations.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "config/schema/config_schema.h"
@@ -17,7 +16,6 @@
 #include "shell/bar/widget_action.h"
 #include "shell/bar/widget_gesture.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
-#include "shell/lockscreen/lockscreen_login_box.h"
 #include "system/day_night_schedule.h"
 #include "time/time_format.h"
 
@@ -65,21 +63,11 @@ namespace noctalia::config {
         try {
           sidecar = toml::parse_file(settingsTomlPath);
           originsOut.record(settingsFile, sidecar);
-          if (const auto version = storedConfigVersion(sidecar, diag); version.has_value()) {
-            const int appliedVersion = applyPendingConfigMigrations(sidecar, merged, *version, diag);
-            sidecar.insert_or_assign(kConfigVersionKey, static_cast<std::int64_t>(appliedVersion));
-          }
           ConfigService::deepMerge(merged, sidecar);
         } catch (const toml::parse_error& e) {
           sidecar.clear();
           diag.fatalAt(parseErrorOrigin(e, settingsFile), "syntax", std::string(e.description()), "config.syntax");
         }
-      }
-      merged.erase(kConfigVersionKey);
-      LegacyConfigIssues issues;
-      normalizeLegacyConfig(merged, issues, &sidecar);
-      for (const LegacyConfigIssue& issue : issues) {
-        diag.warn(issue.path, issue.message);
       }
       return merged;
     }
@@ -738,7 +726,7 @@ namespace noctalia::config {
         const auto pluginEntry = pluginRegistry.resolve(type);
         const bool isPluginWidget =
             pluginEntry.has_value() && pluginEntry->entry->kind == scripting::PluginEntryKind::DesktopWidget;
-        if (type != lockscreen_login_box::kWidgetType && !isBuiltIn && !isPluginWidget) {
+        if (type != "login_box" && !isBuiltIn && !isPluginWidget) {
           diag.warn(base, "unrecognized lockscreen widget type \"" + type + "\"");
           continue;
         }
@@ -885,16 +873,8 @@ namespace noctalia::config {
       return diag;
     }
 
-    // Indexed before normalizeLegacyConfig rewrites keys, so legacy warnings still
-    // resolve to the spelling the file actually uses.
     ConfigOriginIndex origins;
     origins.record(file, parsed);
-
-    LegacyConfigIssues issues;
-    normalizeLegacyConfig(parsed, issues);
-    for (const LegacyConfigIssue& issue : issues) {
-      diag.warn(issue.path, issue.message);
-    }
     appendMergedConfigDiagnostics(parsed, diag);
     origins.annotate(diag);
     return diag;

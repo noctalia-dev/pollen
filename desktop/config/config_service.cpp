@@ -4,7 +4,6 @@
 #include "config/atomic_file.h"
 #include "config/config_export.h"
 #include "config/config_merge.h"
-#include "config/config_migrations.h"
 #include "config/config_validate.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
@@ -109,37 +108,6 @@ namespace {
       diagnostics.error(std::string(path), e.what());
       kLog.warn("{}: {}", path, e.what());
     }
-  }
-
-  constexpr std::string_view kMigrationReminderOwner = "config_migration_reminders";
-  constexpr std::string_view kMigrationReminderKey = "last_notification";
-  struct MigrationReminderState {
-    std::int64_t epochSeconds = 0;
-    std::string issueFingerprint;
-  };
-
-  std::optional<MigrationReminderState> parseMigrationReminderState(std::string_view value) {
-    const std::size_t separator = value.find('\n');
-    if (separator == std::string_view::npos) {
-      return std::nullopt;
-    }
-
-    std::int64_t epochSeconds = 0;
-    const std::string_view encodedEpoch = value.substr(0, separator);
-    const auto [end, error] =
-        std::from_chars(encodedEpoch.data(), encodedEpoch.data() + encodedEpoch.size(), epochSeconds);
-    if (error != std::errc{} || end != encodedEpoch.data() + encodedEpoch.size() || epochSeconds < 0) {
-      return std::nullopt;
-    }
-    return MigrationReminderState{
-        .epochSeconds = epochSeconds,
-        .issueFingerprint = std::string(value.substr(separator + 1)),
-    };
-  }
-
-  std::int64_t currentEpochSeconds() {
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
-        .count();
   }
 
   std::optional<double> finiteDouble(const toml::node_view<const toml::node>& node) {
@@ -560,23 +528,6 @@ namespace {
       try {
         sidecar = toml::parse_file(settingsPath);
         seedLegacyDockAllowListEnabled(sidecar, merged);
-        noctalia::config::ConfigOriginIndex origins;
-        origins.record(settingsFile, sidecar);
-        schema::Diagnostics migrationDiag;
-        const auto storedVersion = noctalia::config::storedConfigVersion(sidecar, migrationDiag);
-        if (storedVersion.has_value()) {
-          (void)noctalia::config::applyPendingConfigMigrations(sidecar, merged, *storedVersion, migrationDiag);
-        }
-        origins.annotate(migrationDiag);
-        for (const auto& entry : migrationDiag.entries) {
-          if (entry.severity == schema::Diagnostics::Severity::Error) {
-            if (error != nullptr) {
-              *error = entry.describe();
-            }
-            return std::nullopt;
-          }
-          kLog.warn("{}", entry.describe());
-        }
         ConfigService::deepMerge(merged, sidecar);
       } catch (const toml::parse_error& e) {
         if (error != nullptr) {
@@ -649,7 +600,6 @@ void ConfigService::setNotificationManager(NotificationManager* manager) {
     });
   }
   if (m_notificationManager != nullptr && m_legacyReminderPending) {
-    DeferredCall::callLater([this] { notifyLegacyConfigIssues(); });
   }
 }
 
@@ -671,62 +621,9 @@ void ConfigService::forceReload() {
 }
 
 void ConfigService::fireReloadCallbacks() {
-  if (!noctalia::profiling::enabled()) {
-    for (const auto& sub : m_reloadCallbacks) {
-      sub.callback();
-    }
-    return;
-  }
-
-  {
-    std::string changed;
-    const auto add = [&](bool on, const char* name) {
-      if (on) {
-        changed += changed.empty() ? name : std::string(", ") + name;
-      }
-    };
-    add(m_lastChange.bars, "bars");
-    add(m_lastChange.widgets, "widgets");
-    add(m_lastChange.desktopWidgets, "desktopWidgets");
-    add(m_lastChange.hotCorners, "hotCorners");
-    add(m_lastChange.lockscreenWidgets, "lockscreenWidgets");
-    add(m_lastChange.wallpaper, "wallpaper");
-    add(m_lastChange.backdrop, "backdrop");
-    add(m_lastChange.lockscreen, "lockscreen");
-    add(m_lastChange.dock, "dock");
-    add(m_lastChange.shell, "shell");
-    add(m_lastChange.osd, "osd");
-    add(m_lastChange.notification, "notification");
-    add(m_lastChange.weather, "weather");
-    add(m_lastChange.calendar, "calendar");
-    add(m_lastChange.system, "system");
-    add(m_lastChange.audio, "audio");
-    add(m_lastChange.brightness, "brightness");
-    add(m_lastChange.battery, "battery");
-    add(m_lastChange.bluetooth, "bluetooth");
-    add(m_lastChange.keybinds, "keybinds");
-    add(m_lastChange.nightlight, "nightlight");
-    add(m_lastChange.location, "location");
-    add(m_lastChange.idle, "idle");
-    add(m_lastChange.hooks, "hooks");
-    add(m_lastChange.theme, "theme");
-    add(m_lastChange.controlCenter, "controlCenter");
-    add(m_lastChange.plugins, "plugins");
-    add(m_lastChange.accessibility, "accessibility");
-    kLog.info("reload: changed sections = [{}]", changed.empty() ? "none" : changed);
-  }
-
-  noctalia::profiling::StopWatch total;
-  for (std::size_t i = 0; i < m_reloadCallbacks.size(); ++i) {
-    const auto& sub = m_reloadCallbacks[i];
-    noctalia::profiling::StopWatch one;
+  for (const auto& sub : m_reloadCallbacks) {
     sub.callback();
-    const double ms = one.elapsedMs();
-    if (ms >= 0.5) {
-      kLog.info("reload[{}]: {:.1F} ms", sub.label.empty() ? std::format("#{}", i) : sub.label, ms);
-    }
   }
-  kLog.info("reload: all subscribers {:.1F} ms", total.elapsedMs());
 }
 
 bool ConfigService::shouldRunSetupWizard() const {
@@ -903,9 +800,6 @@ std::string ConfigService::buildMergedUserConfigFromSources(
     return {};
   }
   toml::table normalized = sources->merged;
-  normalized.erase(noctalia::config::kConfigVersionKey);
-  noctalia::config::LegacyConfigIssues issues;
-  noctalia::config::normalizeLegacyConfig(normalized, issues, &sources->sidecar);
   noctalia::config::applyCredentialExportMode(normalized, credentials);
   return formatToml(normalized) + "\n";
 }
@@ -920,9 +814,6 @@ std::string ConfigService::buildEffectiveConfigFromSources(
   }
 
   toml::table normalized = sources->merged;
-  normalized.erase(noctalia::config::kConfigVersionKey);
-  noctalia::config::LegacyConfigIssues issues;
-  noctalia::config::normalizeLegacyConfig(normalized, issues, &sources->sidecar);
 
   Config config;
   noctalia::config::seedBuiltinWidgets(config);
@@ -1440,82 +1331,7 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
       m_notificationManager->addInternal("Noctalia", std::move(title), std::move(body), Urgency::Critical, 0);
 }
 
-void ConfigService::updateLegacyConfigIssues(noctalia::config::LegacyConfigIssues issues) {
-  std::ranges::sort(issues, [](const auto& lhs, const auto& rhs) {
-    return std::tie(lhs.migrationVersion, lhs.path) < std::tie(rhs.migrationVersion, rhs.path);
-  });
-  issues.erase(
-      std::ranges::unique(
-          issues, {}, [](const auto& issue) { return std::tie(issue.migrationVersion, issue.path); }
-      ).begin(),
-      issues.end()
-  );
-
-  const std::string fingerprint = noctalia::config::legacyConfigIssueFingerprint(issues);
-  if (fingerprint != m_loggedLegacyIssueFingerprint) {
-    for (const auto& issue : issues) {
-      kLog.warn(
-          "{}", issue.origin.prefixed(issue.path + ": " + issue.message + " (source configuration needs updating)")
-      );
-    }
-    m_loggedLegacyIssueFingerprint = fingerprint;
-  }
-  m_legacyConfigIssues = std::move(issues);
-
-  if (m_legacyConfigIssues.empty()) {
-    m_legacyReminderPending = false;
-    m_legacyReminderTimer.stop();
-    if (m_stateStore.stringValue(kMigrationReminderOwner, kMigrationReminderKey).has_value()) {
-      m_stateStore.clearOwner(kMigrationReminderOwner);
-    }
-    return;
-  }
-
-  const std::int64_t now = currentEpochSeconds();
-  const auto encodedState = m_stateStore.stringValue(kMigrationReminderOwner, kMigrationReminderKey);
-  const auto reminderState = encodedState.has_value() ? parseMigrationReminderState(*encodedState) : std::nullopt;
-  const bool hasNewIssues = !reminderState.has_value()
-      || noctalia::config::legacyConfigFingerprintHasNewIssues(fingerprint, reminderState->issueFingerprint);
-  const bool intervalElapsed = !reminderState.has_value()
-      || noctalia::config::legacyConfigReminderIntervalElapsed(now, reminderState->epochSeconds);
-  m_legacyReminderPending = hasNewIssues || intervalElapsed;
-  if (m_legacyReminderPending) {
-    notifyLegacyConfigIssues();
-    return;
-  }
-
-  const auto elapsed = std::chrono::seconds(now - reminderState->epochSeconds);
-  const auto remaining = std::chrono::seconds(noctalia::config::kLegacyConfigReminderIntervalSeconds) - elapsed;
-  m_legacyReminderTimer.start(std::chrono::duration_cast<std::chrono::milliseconds>(remaining), [this] {
-    m_legacyReminderPending = true;
-    notifyLegacyConfigIssues();
-  });
-}
-
-void ConfigService::notifyLegacyConfigIssues() {
-  if (!m_legacyReminderPending || m_notificationManager == nullptr || m_legacyConfigIssues.empty()) {
-    return;
-  }
-
-  const auto& issue = m_legacyConfigIssues.front();
-  const std::string fingerprint = noctalia::config::legacyConfigIssueFingerprint(m_legacyConfigIssues);
-  const std::int64_t now = currentEpochSeconds();
-  std::string title = issue.origin.valid() ? issue.origin.shortFormat(m_configDir)
-                                           : i18n::tr("notifications.internal.config-migration-title");
-  m_notificationManager->addInternal(
-      "Noctalia", std::move(title),
-      i18n::tr("notifications.internal.config-migration-body", "path", issue.path + ": " + issue.message),
-      Urgency::Normal
-  );
-  m_stateStore.setString(kMigrationReminderOwner, kMigrationReminderKey, std::format("{}\n{}", now, fingerprint));
-  m_legacyReminderPending = false;
-  m_legacyReminderTimer.start(
-      std::chrono::milliseconds(noctalia::config::kLegacyConfigReminderIntervalSeconds * 1000), [this] {
-        m_legacyReminderPending = true;
-        notifyLegacyConfigIssues();
-      }
-  );
-}
+void ConfigService::notifyLegacyConfigIssues() {}
 
 namespace {
 
@@ -1577,7 +1393,6 @@ void ConfigService::deepMerge(toml::table& base, const toml::table& overlay) {
 }
 
 void ConfigService::loadAll() {
-  noctalia::profiling::ScopedTimer parseTimer(kLog, "reload: parse (loadAll)");
   m_effectiveOverrideCache.clear();
 
   Config nextConfig;
@@ -1653,44 +1468,7 @@ void ConfigService::loadAll() {
   toml::table effectiveOverrides = m_overridesTable;
   schema::Diagnostics migrationDiag;
   ConfigProblem migrationError;
-  int storedVersion = noctalia::config::currentConfigVersion();
-  int appliedVersion = storedVersion;
-  bool sidecarNeedsPersist = false;
-  if (!m_overridesTable.empty()) {
-    seedLegacyDockAllowListEnabled(effectiveOverrides, merged);
-    const auto parsedVersion = noctalia::config::storedConfigVersion(effectiveOverrides, migrationDiag);
-    if (parsedVersion.has_value()) {
-      storedVersion = *parsedVersion;
-      appliedVersion =
-          noctalia::config::applyPendingConfigMigrations(effectiveOverrides, merged, storedVersion, migrationDiag);
-      sidecarNeedsPersist = appliedVersion != storedVersion;
-      effectiveOverrides.insert_or_assign(
-          noctalia::config::kConfigVersionKey, static_cast<std::int64_t>(appliedVersion)
-      );
-    }
-  }
-  origins.annotate(migrationDiag);
-  for (const auto& entry : migrationDiag.entries) {
-    if (entry.severity == schema::Diagnostics::Severity::Error) {
-      if (migrationError.empty()) {
-        migrationError = ConfigProblem::from(entry);
-      }
-    } else {
-      kLog.warn("{}", entry.describe());
-    }
-  }
-
-  // Apply the app-writable overrides overlay last; sidecar wins. Compatibility
-  // normalization must see the final effective values to preserve overlay intent.
   deepMerge(merged, effectiveOverrides);
-  merged.erase(noctalia::config::kConfigVersionKey);
-  noctalia::config::LegacyConfigIssues legacyIssues;
-  noctalia::config::normalizeLegacyConfig(merged, legacyIssues, &effectiveOverrides);
-  for (auto& issue : legacyIssues) {
-    if (const auto* origin = origins.find(issue.path)) {
-      issue.origin = *origin;
-    }
-  }
 
   if (firstError.empty() && m_includeLoadedFiles.empty() && m_overridesTable.empty()) {
     kLog.info("no config files found, using defaults");
@@ -1705,7 +1483,6 @@ void ConfigService::loadAll() {
     m_monitorWallpaperPaths.clear();
     m_wallpaperFavorites.clear();
     m_activeTheme = m_config.theme;
-    updateLegacyConfigIssues({});
     setConfigParseError(m_overridesParseError);
     m_configTable = std::make_shared<const toml::table>(config_export::serialize(m_config));
     refreshIncludeWatches();
@@ -1766,16 +1543,6 @@ void ConfigService::loadAll() {
     ThemeConfig activeTheme = themeForWallpaper(getPaletteWallpaperPath());
     m_lastChange.theme = m_lastChange.theme || m_activeTheme != activeTheme;
     m_activeTheme = std::move(activeTheme);
-    updateLegacyConfigIssues(std::move(legacyIssues));
-
-    if (sidecarNeedsPersist) {
-      toml::table previousOverrides = m_overridesTable;
-      m_overridesTable = std::move(effectiveOverrides);
-      if (!writeOverridesToFile()) {
-        kLog.warn("failed to persist migrated config overrides to {}", m_overridesPath);
-        m_overridesTable = std::move(previousOverrides);
-      }
-    }
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
