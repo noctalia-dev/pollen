@@ -2,6 +2,7 @@
 
 #include "app/build_info.h"
 #include "config/atomic_file.h"
+#include "config/config_compare.h"
 #include "config/config_export.h"
 #include "config/config_merge.h"
 #include "config/config_validate.h"
@@ -1482,7 +1483,7 @@ void ConfigService::loadAll() {
   }
 
   if (semanticError.empty()) {
-    m_lastChange = computeConfigChangeSet(m_config, nextConfig);
+    m_lastChange = noctalia::config::computeConfigChangeSet(m_config, nextConfig);
     m_config = std::move(nextConfig);
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);

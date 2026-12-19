@@ -451,6 +451,7 @@ _desktop_scripting_lib = static_library('pollen-desktop-scripting',
 
 _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
   files(
+    'config/config_compare.cpp',
     'config/config_credentials.cpp',
     'config/config_export.cpp',
     'config/config_merge.cpp',
