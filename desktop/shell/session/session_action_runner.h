@@ -7,20 +7,20 @@
 #include <string_view>
 
 class CompositorPlatform;
-class LockScreen;
 
 struct SessionActionHooks {
+  std::function<bool()> onLock;
   std::function<bool()> onLogout;
   std::function<bool()> onReboot;
   std::function<bool()> onShutdown;
-  // Armed before Noctalia-initiated suspend so PrepareForSleep can skip lock-before-sleep.
+  // Armed before suspend so PrepareForSleep can skip lock-before-sleep.
   std::function<void()> onBeforePlainSuspend;
   std::function<void()> onPlainSuspendAborted;
 };
 
 class SessionActionRunner {
 public:
-  explicit SessionActionRunner(CompositorPlatform& platform, LockScreen& lockScreen, SessionActionHooks hooks = {});
+  explicit SessionActionRunner(CompositorPlatform& platform, SessionActionHooks hooks = {});
 
   void setHooks(SessionActionHooks hooks);
   void setPowerConfig(const ShellSessionConfig::ShellSessionPowerConfig& power);
@@ -36,7 +36,6 @@ private:
   std::function<bool()> hookFor(std::string_view action) const;
 
   CompositorPlatform& m_platform;
-  LockScreen& m_lockScreen;
   SessionActionHooks m_hooks;
 
   // Session power command resolution is used from UI threads and worker threads

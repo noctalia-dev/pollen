@@ -24,7 +24,6 @@ class ContextMenuPopup;
 class SelectDropdownPopup;
 class Box;
 class IpcService;
-class FocusGrab;
 class LayerSurface;
 class Node;
 class Panel;
@@ -198,8 +197,6 @@ private:
   // available for the whitelist. No-op when focus-grab is unavailable.
   void activateFocusGrab();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
-  void addFocusGrabWhitelistSurfaces(FocusGrab& grab, wl_surface* excludedSurface);
-  bool isFocusGrabWhitelistSurface(wl_surface* surface) const;
   void deactivateOutsideClickHandlers();
   void applyAttachedReveal(float progress);
   void applyDetachedReveal(float progress);
@@ -244,7 +241,6 @@ private:
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
-  std::unique_ptr<FocusGrab> m_focusGrab;
   std::unordered_set<wl_surface*> m_focusGrabPopupSurfaces;
 
   std::unique_ptr<Surface> m_surface;

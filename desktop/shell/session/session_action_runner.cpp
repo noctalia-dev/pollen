@@ -3,7 +3,6 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
-#include "shell/lockscreen/lock_screen.h"
 #include "system/process.h"
 #include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
@@ -198,16 +197,6 @@ namespace {
     return std::filesystem::is_directory("/sys/firmware/efi", ec) && process::commandExists("systemctl");
   }
 
-  [[nodiscard]] bool requestLock(LockScreen& lockScreen) {
-    logActionContext("lock");
-    if (!lockScreen.lock()) {
-      kLog.warn("lock: lock screen request failed");
-      return false;
-    }
-    kLog.info("lock: lock screen requested");
-    return true;
-  }
-
   void runPowerAction(std::function<bool()> hook, std::function<bool()> action, std::string_view actionName) {
     std::thread([hook = std::move(hook), action = std::move(action), actionName = std::string(actionName)] mutable {
       // A failing hook (e.g. killing an app that isn't running) must not block the action.
@@ -233,8 +222,8 @@ namespace {
 
 } // namespace
 
-SessionActionRunner::SessionActionRunner(CompositorPlatform& platform, LockScreen& lockScreen, SessionActionHooks hooks)
-    : m_platform(platform), m_lockScreen(lockScreen), m_hooks(std::move(hooks)) {}
+SessionActionRunner::SessionActionRunner(CompositorPlatform& platform, SessionActionHooks hooks)
+    : m_platform(platform), m_hooks(std::move(hooks)) {}
 
 void SessionActionRunner::setHooks(SessionActionHooks hooks) { m_hooks = std::move(hooks); }
 
@@ -312,7 +301,15 @@ std::function<bool()> SessionActionRunner::hookFor(std::string_view action) cons
   return {};
 }
 
-bool SessionActionRunner::lock() const { return requestLock(m_lockScreen); }
+bool SessionActionRunner::lock() const {
+  logActionContext("lock");
+  if (!m_hooks.onLock || !m_hooks.onLock()) {
+    kLog.warn("lock: lock request failed");
+    return false;
+  }
+  kLog.info("lock: lock requested");
+  return true;
+}
 
 bool SessionActionRunner::requestSuspendDetached() const {
   logActionContext("suspend");
@@ -357,7 +354,6 @@ bool SessionActionRunner::requestShutdownDetached() const {
 }
 
 bool SessionActionRunner::lockThenSuspendDetached() const {
-  m_lockScreen.runAfterSessionLocked([this] { (void)requestSuspendDetached(); });
-  m_lockScreen.prepareForSleep();
-  return true;
+  (void)lock();
+  return requestSuspendDetached();
 }
