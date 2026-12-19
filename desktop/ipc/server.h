@@ -1,9 +1,12 @@
 #pragma once
 
+#include <chrono>
 #include <expected>
 #include <functional>
 #include <nlohmann/json.hpp>
+#include <poll.h>
 #include <string>
+#include <vector>
 
 namespace pollen::desktop {
 
@@ -33,15 +36,30 @@ namespace pollen::desktop {
     int fd() const { return m_fd; }
     const std::string& socketPath() const { return m_socketPath; }
 
-    // Accepts and handles one pending connection if readable; returns false when none is waiting.
-    bool acceptOnce();
+    void addPollFds(std::vector<pollfd>& fds) const;
+    int pollTimeoutMs() const;
+    void dispatchPoll(const std::vector<pollfd>& fds, std::size_t startIdx);
     nlohmann::json dispatch(const nlohmann::json& request);
 
   private:
+    struct Client {
+      int fd = -1;
+      std::string readBuf;
+      std::string writeBuf;
+      std::size_t writeOffset = 0;
+      std::chrono::steady_clock::time_point deadline;
+      bool writing = false;
+    };
+
+    void acceptPending();
+    void handleClientRead(Client& client, bool& closeClient);
+    void handleClientWrite(Client& client, bool& closeClient);
+
     std::string m_socketPath;
     ConfigBackend m_config;
     ListProvider m_palettes;
     ListProvider m_templates;
+    std::vector<Client> m_clients;
     int m_fd = -1;
   };
 

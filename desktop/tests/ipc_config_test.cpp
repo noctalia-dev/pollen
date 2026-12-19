@@ -2,15 +2,21 @@
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <string>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <thread>
+#include <unistd.h>
+#include <vector>
 
 using nlohmann::json;
 using pollen::desktop::DesktopIpcServer;
@@ -92,17 +98,32 @@ int main() {
 
   std::atomic<bool> stop{false};
   std::thread loop([&] {
-    pollfd pfd{server.fd(), POLLIN, 0};
+    std::vector<pollfd> pfds;
     while (!stop.load()) {
-      if (poll(&pfd, 1, 20) > 0 && (pfd.revents & POLLIN)) {
-        server.acceptOnce();
+      pfds.clear();
+      server.addPollFds(pfds);
+      const int timeout = server.pollTimeoutMs();
+      const int waitMs = timeout < 0 ? 20 : std::min(timeout, 20);
+      if (poll(pfds.data(), pfds.size(), waitMs) >= 0) {
+        server.dispatchPoll(pfds, 0);
       }
     }
   });
 
+  // 0. A stalled client that never sends a newline must not stall a normal query.
+  const int stalledFd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  assert(stalledFd >= 0);
+  sockaddr_un stalledAddr{.sun_family = AF_UNIX};
+  std::memcpy(stalledAddr.sun_path, socketPath.data(), socketPath.size());
+  assert(::connect(stalledFd, reinterpret_cast<sockaddr*>(&stalledAddr), sizeof(stalledAddr)) == 0);
+  const auto fastStart = std::chrono::steady_clock::now();
+
   // 1. Dump returns base, empty overrides, effective, and overrides_path.
   auto dump = ipc::configDump(socketPath, soon());
   assert(dump.has_value());
+  const auto fastElapsed = std::chrono::steady_clock::now() - fastStart;
+  assert(fastElapsed < std::chrono::milliseconds(250));
+  ::close(stalledFd);
   assert(dump->at("overrides_path") == overridesPath.string());
   assert(dump->at("effective")["theme"]["mode"] == "dark");
   assert(dump->at("overrides").empty());
