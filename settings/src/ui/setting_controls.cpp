@@ -104,11 +104,12 @@ namespace pollen {
         stack->addChild(dividerLine(1));
       }
       auto section = std::make_unique<Collapsible>();
-      section->setHeaderPadding(0, 12);
+      // Group headers outrank row titles by size and spacing; rows use inset dividers, groups full-width ones.
+      section->setHeaderPadding(6, 12);
       section->headerInput()->setTabFocusKey("section-" + group.id);
       auto heading = row(12);
-      heading->setMinHeight(44);
-      auto title = text(group.title, Style::fontSizeTitle, ColorRole::Secondary, FontWeight::Bold, 0);
+      heading->setMinHeight(48);
+      auto title = text(group.title, Style::fontSizeTitle + 1, ColorRole::OnSurface, FontWeight::Bold, 0);
       title->setFlexGrow(1);
       heading->addChild(std::move(title));
       if (group.toggle) {
@@ -160,7 +161,10 @@ namespace pollen {
     }
     for (const auto* field : fields) {
       if (field != fields.front()) {
-        rows.addChild(dividerLine(1));
+        auto inset = column(0);
+        inset->setPadding(0, 12);
+        inset->addChild(dividerLine(1));
+        rows.addChild(std::move(inset));
       }
       rows.addChild(settingRow(*field));
     }
