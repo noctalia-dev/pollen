@@ -1,7 +1,6 @@
 #include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
-#include "compositors/compositor_detect.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -55,6 +54,7 @@
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
+#include "umbriel/compositor_detect.h"
 #include "util/string_utils.h"
 
 #include <chrono>

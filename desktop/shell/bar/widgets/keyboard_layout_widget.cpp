@@ -1,6 +1,5 @@
 #include "shell/bar/widgets/keyboard_layout_widget.h"
 
-#include "compositors/compositor_platform.h"
 #include "dbus/tray/fcitx_status.h"
 #include "dbus/tray/tray_service.h"
 #include "render/core/renderer.h"
@@ -10,6 +9,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

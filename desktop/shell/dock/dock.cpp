@@ -1,7 +1,5 @@
 #include "shell/dock/dock.h"
 
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -22,6 +20,8 @@
 #include "system/desktop_entry.h"
 #include "system/desktop_entry_launch.h"
 #include "ui/style.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/surface.h"
 
 #include <algorithm>

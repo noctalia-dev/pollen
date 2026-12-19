@@ -1,6 +1,5 @@
 #include "shell/bar/widgets/workspaces_widget.h"
 
-#include "compositors/workspace_backend.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/ui_phase.h"
@@ -17,6 +16,7 @@
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
+#include "umbriel/workspace_backend.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

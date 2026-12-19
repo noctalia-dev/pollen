@@ -1,6 +1,5 @@
 #include "shell/dock/dock_instance.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/ui_phase.h"
 #include "render/core/render_styles.h"
@@ -16,6 +15,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/surface.h"
 
 #include <algorithm>

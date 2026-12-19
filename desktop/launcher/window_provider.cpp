@@ -1,11 +1,11 @@
 #include "launcher/window_provider.h"
 
-#include "compositors/compositor_platform.h"
 #include "i18n/i18n.h"
 #include "launcher/fuzzy_match.h"
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

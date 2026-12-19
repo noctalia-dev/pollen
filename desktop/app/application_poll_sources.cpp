@@ -1,7 +1,5 @@
 #include "application.h"
 #include "application_internal.h"
-#include "compositors/compositor_event_subscriptions.h"
-#include "compositors/umbriel/umbriel_audio_provider.h"
 #include "dbus/idle/screensaver_poll_source.h"
 #include "dbus/idle/screensaver_service.h"
 #include "dbus/polkit/polkit_poll_source.h"
@@ -11,6 +9,8 @@
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
 #include "system/brightness_poll_source.h"
+#include "umbriel/compositor_event_subscriptions.h"
+#include "umbriel/umbriel_audio_provider.h"
 
 std::vector<PollSource*> Application::currentPollSources() {
   std::vector<PollSource*> sources;

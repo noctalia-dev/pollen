@@ -1,12 +1,12 @@
 #include "shell/control_center/plugin_shortcut.h"
 
-#include "compositors/compositor_platform.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "scripting/plugin_runtime_context.h"
 #include "scripting/script_api_context.h"
 #include "shell/panel/panel_manager.h"
+#include "umbriel/compositor_platform.h"
 
 #include <algorithm>
 #include <chrono>

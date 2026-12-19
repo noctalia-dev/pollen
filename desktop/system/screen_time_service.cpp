@@ -1,12 +1,12 @@
 #include "system/screen_time_service.h"
 
-#include "compositors/compositor_platform.h"
 #include "core/log.h"
 #include "shell/wayland/wayland_toplevels.h"
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
 #include "time/time_format.h"
+#include "umbriel/compositor_platform.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

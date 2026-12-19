@@ -1,6 +1,5 @@
 #include "shell/panel/persistent_panel_host.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -17,6 +16,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
+#include "umbriel/compositor_platform.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,6 +1,5 @@
 #include "shell/bar/widget_factory.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/log.h"
 #include "shell/bar/widgets/active_window_widget.h"
@@ -23,6 +22,7 @@
 #include "shell/bar/widgets/control_center_widget_definition.h"
 #include "shell/bar/widgets/custom_button_widget.h"
 #include "shell/bar/widgets/custom_button_widget_definition.h"
+#include "umbriel/compositor_platform.h"
 #ifndef NDEBUG
 #include "shell/bar/widgets/debug_indicator_widget.h"
 #endif

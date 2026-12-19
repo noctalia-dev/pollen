@@ -1,9 +1,9 @@
 #include "shell/wayland/foreign_toplevels.h"
 
-#include "compositors/compositor_detect.h"
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
 #include "shell/wayland/wayland_protocol_policy.h"
 #include "umbriel-toplevel-icon-v1-client-protocol.h"
+#include "umbriel/compositor_detect.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 

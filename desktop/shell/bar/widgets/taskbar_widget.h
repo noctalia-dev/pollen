@@ -1,6 +1,5 @@
 #pragma once
 
-#include "compositors/compositor_platform.h"
 #include "core/timer_manager.h"
 #include "shell/bar/widget.h"
 #include "system/desktop_entry.h"
@@ -8,6 +7,7 @@
 #include "system/window_state.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
+#include "umbriel/compositor_platform.h"
 
 #include <cstdint>
 #include <limits>

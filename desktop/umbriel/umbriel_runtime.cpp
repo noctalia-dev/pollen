@@ -1,8 +1,8 @@
-#include "compositors/umbriel/umbriel_runtime.h"
+#include "umbriel/umbriel_runtime.h"
 
-#include "compositors/umbriel/umbriel_event_handler.h"
-#include "compositors/unix_socket.h"
 #include "core/log.h"
+#include "umbriel/umbriel_event_handler.h"
+#include "umbriel/unix_socket.h"
 
 #include <algorithm>
 #include <array>

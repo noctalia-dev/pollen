@@ -1,10 +1,10 @@
 #include "shell/desktop/desktop_widget_settings_registry.h"
 
+#include "config/font_family_catalog.h"
+#include "config/widget_settings_registry.h"
 #include "i18n/i18n.h"
 #include "scripting/plugin_i18n.h"
 #include "scripting/plugin_registry.h"
-#include "shell/settings/font_family_catalog.h"
-#include "shell/settings/widget_settings_registry.h"
 #include "system/format_units.h"
 #include "util/string_utils.h"
 

@@ -1,9 +1,6 @@
 #include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_event_subscriptions.h"
-#include "compositors/umbriel/umbriel_audio_provider.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
@@ -85,6 +82,9 @@
 #include "system/system_monitor_service.h"
 #include "ui/controls/input.h"
 #include "ui/style.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_event_subscriptions.h"
+#include "umbriel/umbriel_audio_provider.h"
 
 #include <algorithm>
 #include <chrono>

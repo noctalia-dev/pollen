@@ -1,7 +1,6 @@
 #include "shell/notification/notification_toast.h"
 
 #include "app/xdg_paths.h"
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
@@ -25,6 +24,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/surface.h"
 #include "wayland/wayland_connection.h"

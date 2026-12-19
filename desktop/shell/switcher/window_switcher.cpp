@@ -1,9 +1,6 @@
 #include "shell/switcher/window_switcher.h"
 
 #include "capture/toplevel_thumbnail_capture.h"
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_platform.h"
-#include "compositors/hyprland/hyprland_window_id.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/key_modifiers.h"
@@ -37,6 +34,9 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_platform.h"
+#include "umbriel/hyprland/hyprland_window_id.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "compositors/umbriel/umbriel_event_handler.h"
+#include "umbriel/umbriel_event_handler.h"
 
 #include <functional>
 #include <optional>

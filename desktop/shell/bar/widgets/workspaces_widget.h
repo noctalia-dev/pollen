@@ -1,11 +1,11 @@
 #pragma once
 
-#include "compositors/compositor_platform.h"
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
 #include "system/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
+#include "umbriel/compositor_platform.h"
 
 #include <cstdint>
 #include <optional>

@@ -1,6 +1,5 @@
 #include "launcher/app_provider.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
@@ -8,6 +7,7 @@
 #include "launcher/launcher_provider.h"
 #include "shell/panel/panel_manager.h"
 #include "system/desktop_entry_launch.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

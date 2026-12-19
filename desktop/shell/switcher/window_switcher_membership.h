@@ -1,6 +1,6 @@
 #pragma once
 
-#include "compositors/workspace_backend.h"
+#include "umbriel/workspace_backend.h"
 
 #include <algorithm>
 #include <cctype>

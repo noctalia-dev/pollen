@@ -1,6 +1,6 @@
 #pragma once
 
-#include "compositors/compositor_detect.h"
+#include "umbriel/compositor_detect.h"
 
 namespace wayland_protocol_policy {
 

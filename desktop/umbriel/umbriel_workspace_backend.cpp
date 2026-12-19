@@ -1,7 +1,7 @@
-#include "compositors/umbriel/umbriel_workspace_backend.h"
+#include "umbriel/umbriel_workspace_backend.h"
 
-#include "compositors/umbriel/umbriel_runtime.h"
 #include "core/log.h"
+#include "umbriel/umbriel_runtime.h"
 
 #include <algorithm>
 #include <unordered_set>

@@ -1,6 +1,5 @@
 #include "system/brightness_service.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_types.h"
 #include "core/inotify/inotify.h"
 #include "core/log.h"
@@ -10,6 +9,7 @@
 #include "ipc/ipc_service.h"
 #include "system/day_night_schedule.h"
 #include "system/process.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 

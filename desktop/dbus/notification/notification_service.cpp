@@ -1,12 +1,12 @@
 #include "notification_service.h"
 
-#include "compositors/compositor_detect.h"
 #include "core/log.h"
 #include "dbus/session_bus.h"
 #include "i18n/i18n.h"
 #include "net/uri.h"
 #include "notification/notification_manager.h"
 #include "render/core/image_decoder.h"
+#include "umbriel/compositor_detect.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "compositors/keyboard_backend.h"
-#include "compositors/umbriel/umbriel_event_handler.h"
+#include "umbriel/keyboard_backend.h"
+#include "umbriel/umbriel_event_handler.h"
 
 #include <functional>
 #include <nlohmann/json.hpp>

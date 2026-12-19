@@ -1,6 +1,5 @@
 #include "shell/bar/widgets/plugin_widget.h"
 
-#include "compositors/compositor_platform.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "dbus/mpris/mpris_service.h"
@@ -14,6 +13,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 
 #include <algorithm>
 #include <atomic>

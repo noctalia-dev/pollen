@@ -1,7 +1,6 @@
 #include "shell/control_center/tabs/notifications_tab.h"
 
 #include "app/xdg_paths.h"
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
@@ -25,6 +24,7 @@
 #include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

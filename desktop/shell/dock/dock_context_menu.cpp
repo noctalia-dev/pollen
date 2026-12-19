@@ -1,7 +1,5 @@
 #include "shell/dock/dock_context_menu.h"
 
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -18,6 +16,8 @@
 #include "ui/controls/context_menu.h"
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-shell-client-protocol.h"

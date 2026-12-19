@@ -1,6 +1,6 @@
-#include "compositors/umbriel/umbriel_output_backend.h"
+#include "umbriel/umbriel_output_backend.h"
 
-#include "compositors/umbriel/umbriel_runtime.h"
+#include "umbriel/umbriel_runtime.h"
 #include "util/string_utils.h"
 
 #include <nlohmann/json.hpp>

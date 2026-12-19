@@ -1,11 +1,11 @@
 #include "system/hardware_info.h"
 
-#include "compositors/compositor_detect.h"
 #include "core/deferred_call.h"
 #include "i18n/i18n.h"
 #include "system/disk_mounts.h"
 #include "system/format_units.h"
 #include "system/process.h"
+#include "umbriel/compositor_detect.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

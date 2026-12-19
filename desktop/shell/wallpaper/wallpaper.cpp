@@ -1,6 +1,5 @@
 #include "shell/wallpaper/wallpaper.h"
 
-#include "compositors/compositor_detect.h"
 #include "config/config_service.h"
 #include "core/log.h"
 #include "core/random.h"
@@ -21,6 +20,7 @@
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/palette.h"
+#include "umbriel/compositor_detect.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"

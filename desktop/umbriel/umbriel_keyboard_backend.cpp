@@ -1,6 +1,6 @@
-#include "compositors/umbriel/umbriel_keyboard_backend.h"
+#include "umbriel/umbriel_keyboard_backend.h"
 
-#include "compositors/umbriel/umbriel_runtime.h"
+#include "umbriel/umbriel_runtime.h"
 
 #include <utility>
 

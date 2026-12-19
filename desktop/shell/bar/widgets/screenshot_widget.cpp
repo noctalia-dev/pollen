@@ -1,7 +1,6 @@
 #include "shell/bar/widgets/screenshot_widget.h"
 
 #include "capture/screenshot_service.h"
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
@@ -13,6 +12,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"
 

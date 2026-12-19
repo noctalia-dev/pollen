@@ -1,6 +1,5 @@
 #include "shell/bar/bar.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -30,6 +29,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 

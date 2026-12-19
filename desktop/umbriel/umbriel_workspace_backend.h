@@ -1,7 +1,7 @@
 #pragma once
 
-#include "compositors/umbriel/umbriel_event_handler.h"
-#include "compositors/workspace_backend.h"
+#include "umbriel/umbriel_event_handler.h"
+#include "umbriel/workspace_backend.h"
 
 #include <cstdint>
 #include <nlohmann/json.hpp>

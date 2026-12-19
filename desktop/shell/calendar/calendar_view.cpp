@@ -1,7 +1,6 @@
 #include "shell/calendar/calendar_view.h"
 
 #include "calendar/calendar_types.h"
-#include "compositors/compositor_platform.h"
 #include "core/deferred_call.h"
 #include "core/ui_phase.h"
 #include "cursor-shape-v1-client-protocol.h"
@@ -22,6 +21,7 @@
 #include "ui/controls/separator.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 
 #include <algorithm>
 #include <array>

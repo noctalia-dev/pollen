@@ -1,9 +1,9 @@
 #include "shell/panel/panel_click_shield.h"
 
-#include "compositors/compositor_detect.h"
 #include "core/log.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
+#include "umbriel/compositor_detect.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"

@@ -1,9 +1,9 @@
 #include "shell/plugin_layer/plugin_layer_host.h"
 
-#include "compositors/compositor_platform.h"
 #include "core/log.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_runtime_context.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

@@ -1,6 +1,5 @@
 #include "shell/control_center/shortcut_registry.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "dbus/bluetooth/bluetooth_service.h"
 #include "dbus/mpris/mpris_service.h"
@@ -21,6 +20,7 @@
 #include "system/gamma_service.h"
 #include "system/weather_service.h"
 #include "theme/theme_service.h"
+#include "umbriel/compositor_platform.h"
 
 #include <array>
 #include <cmath>

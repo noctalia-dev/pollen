@@ -1,6 +1,5 @@
 #include "shell/panel/panel_manager.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
@@ -30,6 +29,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "util/sys_utils.h"
 #include "wayland/wayland_connection.h"

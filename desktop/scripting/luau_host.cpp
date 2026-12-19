@@ -1,8 +1,5 @@
 #include "scripting/luau_host.h"
 
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_event_subscriptions.h"
-#include "compositors/umbriel/umbriel_runtime.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "launcher/fuzzy_match.h"
@@ -31,6 +28,9 @@
 #include "system/terminal_launch.h"
 #include "time/time_format.h"
 #include "ui/palette.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_event_subscriptions.h"
+#include "umbriel/umbriel_runtime.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

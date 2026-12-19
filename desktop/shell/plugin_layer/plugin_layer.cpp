@@ -1,6 +1,5 @@
 #include "shell/plugin_layer/plugin_layer.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -12,6 +11,7 @@
 #include "scripting/plugin_runtime_context.h"
 #include "ui/builders.h"
 #include "ui/controls/flex.h"
+#include "umbriel/compositor_platform.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 

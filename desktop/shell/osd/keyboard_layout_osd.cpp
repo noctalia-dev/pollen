@@ -1,10 +1,10 @@
 #include "shell/osd/keyboard_layout_osd.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_types.h"
 #include "dbus/tray/tray_service.h"
 #include "shell/keyboard_layout_label.h"
 #include "shell/osd/osd_overlay.h"
+#include "umbriel/compositor_platform.h"
 
 #include <string>
 #include <utility>

@@ -1,8 +1,5 @@
 #include "shell/bar/widgets/taskbar_widget.h"
 
-#include "compositors/compositor_detect.h"
-#include "compositors/hyprland/hyprland_window_id.h"
-#include "compositors/workspace_backend.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "i18n/i18n.h"
@@ -26,6 +23,9 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/hyprland/hyprland_window_id.h"
+#include "umbriel/workspace_backend.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_seat.h"
 #include "xdg-shell-client-protocol.h"

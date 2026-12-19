@@ -1,3 +1,4 @@
+#include "config/widget_settings_registry.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "render/core/render_styles.h"
@@ -11,7 +12,6 @@
 #include "shell/settings/color_spec_picker.h"
 #include "shell/settings/path_browse.h"
 #include "shell/settings/settings_content_common.h"
-#include "shell/settings/widget_settings_registry.h"
 #include "shell/wayland/layer_surface.h"
 #include "system/directory_scanner.h"
 #include "ui/builders.h"

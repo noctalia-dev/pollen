@@ -1,6 +1,5 @@
 #include "shell/bar/widgets/active_window_widget.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
@@ -13,6 +12,7 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

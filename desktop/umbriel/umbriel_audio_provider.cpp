@@ -1,7 +1,7 @@
-#include "compositors/umbriel/umbriel_audio_provider.h"
+#include "umbriel/umbriel_audio_provider.h"
 
-#include "compositors/umbriel/umbriel_runtime.h"
-#include "compositors/unix_socket.h"
+#include "umbriel/umbriel_runtime.h"
+#include "umbriel/unix_socket.h"
 
 #include <algorithm>
 #include <cerrno>

@@ -1,6 +1,5 @@
 #include "shell/control_center/control_center_panel.h"
 
-#include "compositors/compositor_platform.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
@@ -22,6 +21,7 @@
 #include "ui/scroll_into_view.h"
 #include "ui/split_pane_focus.h"
 #include "ui/style.h"
+#include "umbriel/compositor_platform.h"
 
 #include <algorithm>
 #include <chrono>

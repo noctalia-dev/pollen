@@ -143,6 +143,24 @@ _desktop_config_lib = static_library('pollen-desktop-config',
   cpp_args: pollen_cpp_args,
 )
 
+_desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
+  files(
+    'umbriel/compositor_detect.cpp',
+    'umbriel/compositor_event_subscriptions.cpp',
+    'umbriel/compositor_runtime.cpp',
+    'umbriel/umbriel_audio_provider.cpp',
+    'umbriel/umbriel_event_handler.cpp',
+    'umbriel/umbriel_keyboard_backend.cpp',
+    'umbriel/umbriel_output_backend.cpp',
+    'umbriel/umbriel_runtime.cpp',
+    'umbriel/umbriel_workspace_backend.cpp',
+    'umbriel/unix_socket.cpp',
+  ),
+  include_directories: _desktop_include,
+  dependencies: [toolkit_dep, umbriel_ipc_dep, _desktop_json_dep],
+  cpp_args: pollen_cpp_args,
+)
+
 if build_tests
   test('desktop-theme',
     executable('desktop-theme-test', 'tests/theme_test.cpp',

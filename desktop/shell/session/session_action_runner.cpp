@@ -1,12 +1,12 @@
 #include "shell/session/session_action_runner.h"
 
-#include "compositors/compositor_detect.h"
-#include "compositors/compositor_platform.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
 #include "shell/lockscreen/lock_screen.h"
 #include "system/process.h"
+#include "umbriel/compositor_detect.h"
+#include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
 #include <chrono>

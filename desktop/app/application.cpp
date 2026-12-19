@@ -2,7 +2,6 @@
 
 #include "app/build_info.h"
 #include "app/main_loop.h"
-#include "compositors/umbriel/umbriel_audio_provider.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -60,6 +59,7 @@
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/system_monitor_service.h"
+#include "umbriel/umbriel_audio_provider.h"
 
 #include <chrono>
 #include <cstring>

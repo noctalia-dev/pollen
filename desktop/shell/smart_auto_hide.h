@@ -1,8 +1,8 @@
 #pragma once
 
-#include "compositors/compositor_platform.h"
-#include "compositors/workspace_backend.h"
 #include "shell/switcher/window_switcher_membership.h"
+#include "umbriel/compositor_platform.h"
+#include "umbriel/workspace_backend.h"
 
 #include <algorithm>
 #include <optional>
