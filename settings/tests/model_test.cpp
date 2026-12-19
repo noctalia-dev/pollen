@@ -197,6 +197,11 @@ namespace {
     }
   }
 
+  // Descriptions and summaries are sentences; an empty description is allowed.
+  bool endsSentence(std::string_view text) {
+    return text.empty() || text.ends_with('.') || text.ends_with('?') || text.ends_with('!');
+  }
+
   // Every reference a declaration makes must point at a real setting.
   void declarationInvariants() {
     const auto exists = [](std::string_view id) {
@@ -222,6 +227,10 @@ namespace {
     }
     for (const auto& p : pages()) {
       TEST_CHECK(p.view != PageView::Rules || collectionKind(p.id) != CollectionKind::Generic);
+      TEST_CHECK(!p.summary().empty() && endsSentence(p.summary()));
+    }
+    for (const auto& d : domains()) {
+      TEST_CHECK(!d.summary().empty() && endsSentence(d.summary()));
     }
   }
 
@@ -268,6 +277,7 @@ int main() {
   for (const auto* catalog : {&settings(), &widgetSettings(), &desktopWidgetSettings()}) {
     for (const auto& field : *catalog) {
       TEST_CHECK(!field.title().empty() && !field.title().starts_with("!!"));
+      TEST_CHECK(endsSentence(field.description()));
       TEST_CHECK(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
     }
   }
