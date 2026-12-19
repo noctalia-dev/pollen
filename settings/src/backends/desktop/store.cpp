@@ -62,7 +62,7 @@ namespace pollen::desktop {
       std::span<const EnumPair> enumMap = {};
     };
 
-    constexpr std::array<SyncedKey, 16> kSyncedKeys = {{
+    constexpr std::array<SyncedKey, 46> kSyncedKeys = {{
         {"theme.mode", false, kThemeModes},
         {"theme.source", false, kThemeSources},
         {"theme.shell_mode", false, kShellThemeModes},
@@ -79,6 +79,36 @@ namespace pollen::desktop {
         {"wallpaper.automation.interval_seconds", false},
         {"wallpaper.automation.order", false, kWallpaperOrders},
         {"wallpaper.transition_duration", false},
+        {"control_center.width", false},
+        {"control_center.calendar.show_events_card", false},
+        {"control_center.media.show_visualizer", false},
+        {"shell.launcher.width", false},
+        {"notification.width", false},
+        {"audio.sound_theme", false},
+        {"system.monitor.cpu_poll_seconds", false},
+        {"system.monitor.gpu_poll_seconds", false},
+        {"system.monitor.disk_poll_seconds", false},
+        {"system.monitor.memory_poll_seconds", false},
+        {"system.monitor.network_poll_seconds", false},
+        {"system.monitor.cpu_temp_sensor_path", false},
+        {"system.monitor.cpu_usage_activity_threshold", false},
+        {"system.monitor.cpu_usage_critical_threshold", false},
+        {"system.monitor.gpu_usage_activity_threshold", false},
+        {"system.monitor.gpu_usage_critical_threshold", false},
+        {"system.monitor.gpu_vram_activity_threshold", false},
+        {"system.monitor.gpu_vram_critical_threshold", false},
+        {"system.monitor.ram_pct_activity_threshold", false},
+        {"system.monitor.ram_pct_critical_threshold", false},
+        {"system.monitor.swap_pct_activity_threshold", false},
+        {"system.monitor.swap_pct_critical_threshold", false},
+        {"system.monitor.disk_used_pct_activity_threshold", false},
+        {"system.monitor.disk_used_pct_critical_threshold", false},
+        {"system.monitor.disk_free_pct_activity_threshold", false},
+        {"system.monitor.disk_free_pct_critical_threshold", false},
+        {"system.monitor.cpu_temp_activity_threshold", false},
+        {"system.monitor.cpu_temp_critical_threshold", false},
+        {"system.monitor.gpu_temp_activity_threshold", false},
+        {"system.monitor.gpu_temp_critical_threshold", false},
     }};
 
     std::optional<std::string_view> toWireEnum(std::string_view ui, std::span<const EnumPair> map) {
