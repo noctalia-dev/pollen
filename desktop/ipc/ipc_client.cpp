@@ -25,7 +25,7 @@ namespace {
     if (display == nullptr || display[0] == '\0') {
       display = "wayland-0";
     }
-    return std::string(runtime) + "/noctalia-" + display + ".sock";
+    return std::string(runtime) + "/pollen-desktop-actions-" + display + ".sock";
   }
 
 } // namespace
