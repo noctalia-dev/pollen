@@ -20,15 +20,6 @@ namespace noctalia::theme::custom {
     // HCT lookup
     // ────────────────────────────────────────────────────────────────────────────
 
-    struct Hct {
-      double hue, chroma, tone;
-    };
-
-    Hct colorToHct(const Color& c) {
-      const material::Hct h(c.toArgb());
-      return {h.hue(), h.chroma(), h.tone()};
-    }
-
     // ────────────────────────────────────────────────────────────────────────────
     // Downsample + k-means in Lab space
     // ────────────────────────────────────────────────────────────────────────────
@@ -204,20 +195,20 @@ namespace noctalia::theme::custom {
       std::vector<Scored> out;
       out.reserve(in.size());
       for (const auto& [color, count] : in) {
-        const auto hct = colorToHct(color);
-        const double chromaScore = hct.chroma;
+        const auto hct = material::Hct(color.toArgb());
+        const double chromaScore = hct.chroma();
         double tonePenalty = 0.0;
-        if (hct.tone < 20.0) {
-          tonePenalty = (20.0 - hct.tone) * 2.0;
-        } else if (hct.tone > 80.0) {
-          tonePenalty = (hct.tone - 80.0) * 1.5;
-        } else if (hct.tone < 40.0) {
-          tonePenalty = (40.0 - hct.tone) * 0.5;
-        } else if (hct.tone > 60.0) {
-          tonePenalty = (hct.tone - 60.0) * 0.3;
+        if (hct.tone() < 20.0) {
+          tonePenalty = (20.0 - hct.tone()) * 2.0;
+        } else if (hct.tone() > 80.0) {
+          tonePenalty = (hct.tone() - 80.0) * 1.5;
+        } else if (hct.tone() < 40.0) {
+          tonePenalty = (40.0 - hct.tone()) * 0.5;
+        } else if (hct.tone() > 60.0) {
+          tonePenalty = (hct.tone() - 60.0) * 0.3;
         }
         double huePenalty = 0.0;
-        if (hct.hue > 80.0 && hct.hue < 110.0) {
+        if (hct.hue() > 80.0 && hct.hue() < 110.0) {
           huePenalty = 5.0;
         }
         const double score = (chromaScore - tonePenalty - huePenalty) * std::pow(static_cast<double>(count), 0.3);
@@ -239,9 +230,9 @@ namespace noctalia::theme::custom {
       std::unordered_map<int, std::vector<Entry>> families;
 
       for (const auto& [color, count] : in) {
-        const auto hct = colorToHct(color);
-        if (hct.chroma >= MIN_CHROMA) {
-          families[hueToFamily(hct.hue)].push_back({color, hct.hue, hct.chroma, count});
+        const auto hct = material::Hct(color.toArgb());
+        if (hct.chroma() >= MIN_CHROMA) {
+          families[hueToFamily(hct.hue())].push_back({color, hct.hue(), hct.chroma(), count});
         }
       }
 
@@ -301,9 +292,9 @@ namespace noctalia::theme::custom {
       std::unordered_map<int, std::vector<Entry>> families;
 
       for (const auto& [color, count] : in) {
-        const auto hct = colorToHct(color);
-        if (hct.chroma >= MIN_CHROMA) {
-          families[hueToFamily(hct.hue)].push_back({color, hct.hue, hct.chroma, count});
+        const auto hct = material::Hct(color.toArgb());
+        if (hct.chroma() >= MIN_CHROMA) {
+          families[hueToFamily(hct.hue())].push_back({color, hct.hue(), hct.chroma(), count});
         }
       }
 
@@ -423,8 +414,8 @@ namespace noctalia::theme::custom {
         // Pre-filter to chroma >= 5.0 in Cam16; fall back to sampled if too sparse.
         std::vector<Color> kept;
         for (const auto& c : sampled) {
-          const auto hct = colorToHct(c);
-          if (hct.chroma >= 5.0) {
+          const auto hct = material::Hct(c.toArgb());
+          if (hct.chroma() >= 5.0) {
             kept.push_back(c);
           }
         }
