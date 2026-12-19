@@ -521,25 +521,29 @@
           "summary": "Monitors, night light and audio devices.",
           "title": "Displays & Sound"
         },
+        "extensions": {
+          "summary": "Turn plugins on or off and choose where they come from.",
+          "title": "Plugins"
+        },
         "input": {
           "summary": "Keyboard, mouse, touchpad and gestures.",
           "title": "Input & Shortcuts"
         },
         "personal": {
-          "summary": "Profile, colors, wallpaper and window style.",
+          "summary": "Profile, colors, window style, effects and animations.",
           "title": "Look & Feel"
         },
         "surfaces": {
-          "summary": "Bars, widgets, the launcher and plugins.",
-          "title": "Desktop & Panels"
+          "summary": "Bars, dock, widgets, launcher and panels.",
+          "title": "Desktop"
         },
         "system": {
-          "summary": "Startup, privacy, power and accessibility.",
-          "title": "System & Apps"
+          "summary": "Notifications, startup, power, privacy and accessibility.",
+          "title": "System"
         },
         "workflow": {
-          "summary": "Layouts, workspaces, rules and effects.",
-          "title": "Windows & Spaces"
+          "summary": "Layouts, workspaces, overview and rules.",
+          "title": "Windows & Workspaces"
         }
       },
       "groups": {
@@ -644,7 +648,7 @@
         "open-on": "Open on",
         "opening-behavior": "Opening behavior",
         "opening-windows": "Opening windows",
-        "osd": "Osd",
+        "osd": "On-screen display",
         "overview": "Overview",
         "panel-navigation": "Panel navigation",
         "panels": "Panels",
@@ -748,6 +752,10 @@
           "summary": "Choose how to open files and browse folders.",
           "title": "Default Apps & Files"
         },
+        "bars": {
+          "summary": "Arrange widgets and customize the bar on each display.",
+          "title": "Bars & Widgets"
+        },
         "bluetooth": {
           "summary": "Manage device reconnection and notifications.",
           "title": "Bluetooth"
@@ -756,25 +764,13 @@
           "summary": "Control copy history and pasting.",
           "title": "Clipboard"
         },
-        "control-center": {
-          "summary": "Choose shortcuts, tabs and the control center presentation.",
-          "title": "Control center"
-        },
         "decorations": {
           "summary": "Title bars, window buttons, tabs and borders.",
           "title": "Window style"
         },
-        "desktop": {
-          "summary": "Configure the application launcher and window switcher.",
-          "title": "Launcher & Switcher"
-        },
         "desktop-widgets": {
           "summary": "Show desktop widgets and adjust the placement grid.",
           "title": "Desktop widgets"
-        },
-        "devices": {
-          "summary": "Customize a specific mouse, keyboard or touchpad.",
-          "title": "Device overrides"
         },
         "displays": {
           "summary": "Arrange monitors and choose a mode, scale and orientation.",
@@ -788,21 +784,29 @@
           "summary": "Control transitions, blur, shadows and compositor effects.",
           "title": "Motion & Effects"
         },
-        "floating-panels": {
-          "summary": "Control the appearance and placement of desktop panels.",
-          "title": "Floating panels"
-        },
         "general": {
-          "summary": "Language, calendar, clock and units.",
-          "title": "General preferences"
+          "summary": "Language, clock, location, weather and calendar.",
+          "title": "Region & Time"
         },
         "gestures": {
           "summary": "Navigate the desktop using swipes and hot corners.",
           "title": "Gestures & Corners"
         },
+        "input-devices": {
+          "summary": "Customize a specific mouse, keyboard or touchpad.",
+          "title": "Per-device settings"
+        },
+        "keybinds": {
+          "summary": "Choose shortcuts for apps, windows and workspaces.",
+          "title": "Keyboard shortcuts"
+        },
         "keyboard": {
           "summary": "Language, key repeat and keyboard behavior.",
           "title": "Keyboard"
+        },
+        "launcher": {
+          "summary": "Configure the application launcher.",
+          "title": "Launcher"
         },
         "layers": {
           "summary": "Adjust blur, dimming and screen capture for bars, launchers and overlays.",
@@ -818,7 +822,7 @@
         },
         "monitor": {
           "summary": "Set refresh rates and resource warning levels.",
-          "title": "System monitor"
+          "title": "Resource monitor"
         },
         "navigation-keys": {
           "summary": "Change keys that navigate and activate controls in desktop panels.",
@@ -838,15 +842,23 @@
         },
         "overview": {
           "summary": "Choose which windows appear and how to move between them.",
-          "title": "Window overview"
+          "title": "Overview & Switcher"
         },
         "panels": {
-          "summary": "Arrange widgets and customize the bar on each display.",
-          "title": "Bars & Widgets"
+          "summary": "Control center, floating panels and their backdrop.",
+          "title": "Panels"
+        },
+        "plugin-sources": {
+          "summary": "Choose where plugins come from and when they update.",
+          "title": "Sources & Updates"
+        },
+        "plugin-store": {
+          "summary": "Not available yet. Plugins will be listed here once the Pollen desktop provides a plugin catalog.",
+          "title": "Get plugins"
         },
         "plugins": {
-          "summary": "Manage extensions and their update sources.",
-          "title": "Plugins"
+          "summary": "Turn installed plugins on or off.",
+          "title": "Installed"
         },
         "pointer": {
           "summary": "Pointer speed, buttons, scrolling and focus.",
@@ -875,10 +887,6 @@
         "screenshots": {
           "summary": "Capture, edit, copy and save screenshots.",
           "title": "Screenshots"
-        },
-        "keybinds": {
-          "summary": "Choose shortcuts for apps, windows and workspaces.",
-          "title": "Keyboard shortcuts"
         },
         "sound": {
           "summary": "Choose playback and recording devices and desktop sounds.",

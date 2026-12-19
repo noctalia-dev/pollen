@@ -21,7 +21,7 @@ namespace pollen {
          {.itemKey = "settings.collections.scratchpad",
           .labelKey = "scratchpad[].name",
           .kind = CollectionKind::Scratchpads}},
-        {"devices", {"settings.collections.device", "input.device[].name", {}}},
+        {"input-devices", {"settings.collections.device", "input.device[].name", {}}},
     };
     return defaults;
   }

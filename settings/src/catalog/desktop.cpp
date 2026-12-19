@@ -46,6 +46,7 @@ namespace pollen {
       // The account supplies the initial values. Only the local preview is editable.
       Section profile{out, Owner::Service, "profile", "personal-details", "profile."};
       profile.text("display_name").effect(Effect::Chrome | Effect::Preview);
+      // TODO: fake data. Sample portrait names; decide which pictures ship with Pollen.
       profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"}).effect(Effect::Chrome);
       Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
@@ -77,7 +78,7 @@ namespace pollen {
     }
 
     void panels(std::vector<Setting>& out) {
-      Section backdrop{out, desktop, "floating-panels", "backdrop", "backdrop."};
+      Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
       backdrop.flag("enabled");
       backdrop.percent("tint_intensity", 30).showWhen("backdrop.enabled");
       backdrop.percent("blur_intensity", 50).showWhen("backdrop.enabled");
@@ -89,7 +90,7 @@ namespace pollen {
                {"wallpaper", "wallpaper-picker"},
                {"polkit", "authentication"}
            }) {
-        Section panel{out, desktop, "floating-panels", label, "shell.panel."};
+        Section panel{out, desktop, "panels", label, "shell.panel."};
         const bool attached = key == "control_center" || key == "session";
         panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0);
         panel.select(
@@ -102,7 +103,7 @@ namespace pollen {
           panel.flag("open_near_click_" + key);
         }
       }
-      Section center{out, desktop, "control-center", "control-center", "control_center."};
+      Section center{out, desktop, "panels", "control-center", "control_center."};
       center.slider("width", 700, 600, 1200, 10, " px");
       center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"});
       center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"});
@@ -111,7 +112,7 @@ namespace pollen {
       center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"}).invert();
       center.flag("calendar.show_events_card", true);
       center.flag("media.show_visualizer", true);
-      Section launcher{out, desktop, "desktop", "launcher", "shell.launcher."};
+      Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
       launcher.slider("width", 760, 560, 1100, 10, " px");
       launcher.segments("search_position", {"Bottom", "Top"});
       launcher.items("panels.ignored", {"polkit", "setup-wizard", "test", "launcher"}, {});
@@ -137,9 +138,11 @@ namespace pollen {
       audio.items("application_volume_sinks", {}, {});
       Section brightness{out, desktop, "nightlight", "brightness", "brightness."};
       brightness.items("ignore_mmids", {}, {});
-      Section plugins{out, desktop, "plugins", "sources-updates", "plugins."};
+      // TODO: fake data. Sample plugin sources and plugins; read them from pollen-desktop's plugin runtime.
+      Section plugins{out, desktop, "plugin-sources", "sources-updates", "plugins."};
       plugins.select("auto_update", {"All sources", "Official only", "Off"});
       plugins.items("source", {"Official", "Community"});
+      plugins.page = "plugins";
       plugins.group = "enabled-plugins";
       plugins.checks("enabled", {}, {"Timer", "Notes", "World Clock", "Kaomoji", "Lyrics"});
     }

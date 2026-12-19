@@ -78,6 +78,7 @@ namespace pollen {
   const Collections& defaultCollections();
 
   struct DesktopWidget {
+    // TODO: fake data. "DP-1" is a sample output; default to a connected monitor.
     std::string id, type, output = "DP-1";
     int x = 640, y = 360, width = 280, height = 150, rotation = 0;
     bool enabled = true, flipX = false, flipY = false;

@@ -74,6 +74,7 @@ namespace pollen {
           toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false),
 
           toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
+          // TODO: fake data. Sample wallpaper names; list the user's wallpapers instead.
           choice(
               "wallpaper.default.path", "wallpaper", "background", O::Shell,
               {"Amber dunes", "Verdant hills", "Blue hour", "Solid color"}
@@ -93,65 +94,65 @@ namespace pollen {
       result.append_range(inStorage(
           Storage::Bar,
           {
-              toggle("bar.enabled", "panels", "behavior", O::Shell, true),
-              segmented("bar.position", "panels", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0),
-              segmented("bar.auto_hide_mode", "panels", "behavior", O::Shell, {"Off", "On", "Smart"}, 0),
-              stepper("bar.auto_hide_delay_ms", "panels", "behavior", O::Shell, 0, 0, 600000, 1000, "ms")
+              toggle("bar.enabled", "bars", "behavior", O::Shell, true),
+              segmented("bar.position", "bars", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0),
+              segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0),
+              stepper("bar.auto_hide_delay_ms", "bars", "behavior", O::Shell, 0, 0, 600000, 1000, "ms")
                   .showWhen("bar.auto_hide_mode", std::string("On")),
-              toggle("bar.show_on_workspace_switch", "panels", "behavior", O::Shell, true)
+              toggle("bar.show_on_workspace_switch", "bars", "behavior", O::Shell, true)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
-              toggle("bar.reserve_space", "panels", "behavior", O::Shell, true),
-              toggle("bar.auto_hide_reserve_space", "panels", "behavior", O::Shell, false)
+              toggle("bar.reserve_space", "bars", "behavior", O::Shell, true),
+              toggle("bar.auto_hide_reserve_space", "bars", "behavior", O::Shell, false)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
-              segmented("bar.layer", "panels", "behavior", O::Shell, {"Top", "Overlay", "Auto"}, 0),
-              toggle("bar.dead_zone.click_through", "panels", "behavior", O::Shell, false),
-              range("bar.thickness", "panels", "layout-spacing", O::Shell, 34, 10, 120, 1, " px"),
-              range("bar.scale", "panels", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
-              length("bar.margin_ends", "panels", "layout-spacing", O::Shell, 100),
-              stepper("bar.margin_edge", "panels", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
-              stepper("bar.margin_opposite_edge", "panels", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
-              range("bar.padding", "panels", "layout-spacing", O::Shell, 14, 0, 80, 1, " px"),
-              range("bar.widget_spacing", "panels", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
-              range("bar.radius", "panels", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_top_left", "panels", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_top_right", "panels", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_bottom_left", "panels", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_bottom_right", "panels", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              toggle("bar.concave_edge_corners", "panels", "shape", O::Shell, true),
-              colorPicker("bar.border", "panels", "shape", O::Shell, "outline_variant"),
-              range("bar.border_width", "panels", "shape", O::Shell, 0, 0, 200, 5, " × 0.1 px"),
-              range("bar.background_opacity", "panels", "effects", O::Shell, 100, 0, 100, 1, "%"),
-              toggle("bar.compositor_blur", "panels", "effects", O::Shell, true),
-              toggle("bar.shadow", "panels", "effects", O::Shell, true),
-              toggle("bar.contact_shadow", "panels", "effects", O::Shell, false),
-              stepper("bar.panel_overlap", "panels", "effects", O::Shell, 1, -2, 3, 1, "px"),
-              fontFamily("bar.font_family", "panels", "widget-defaults", O::Shell, "").inherit("shell.font_family"),
-              fontWeight("bar.font_weight", "panels", "widget-defaults", O::Shell, 500).weightOf("bar.font_family"),
-              range("bar.font_scale", "panels", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),
-              colorPicker("bar.color", "panels", "widget-defaults", O::Shell, "on_surface"),
-              colorPicker("bar.icon_color", "panels", "widget-defaults", O::Shell, "on_surface"),
-              toggle("bar.hover_highlight", "panels", "widget-defaults", O::Shell, true),
-              toggle("bar.show_tooltip", "panels", "widget-defaults", O::Shell, true),
-              toggle("bar.capsule", "panels", "widget-defaults", O::Shell, false),
-              range("bar.capsule_thickness", "panels", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
+              segmented("bar.layer", "bars", "behavior", O::Shell, {"Top", "Overlay", "Auto"}, 0),
+              toggle("bar.dead_zone.click_through", "bars", "behavior", O::Shell, false),
+              range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px"),
+              range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
+              length("bar.margin_ends", "bars", "layout-spacing", O::Shell, 100),
+              stepper("bar.margin_edge", "bars", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
+              stepper("bar.margin_opposite_edge", "bars", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
+              range("bar.padding", "bars", "layout-spacing", O::Shell, 14, 0, 80, 1, " px"),
+              range("bar.widget_spacing", "bars", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
+              range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              range("bar.radius_top_left", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              range("bar.radius_top_right", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              range("bar.radius_bottom_left", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              range("bar.radius_bottom_right", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              toggle("bar.concave_edge_corners", "bars", "shape", O::Shell, true),
+              colorPicker("bar.border", "bars", "shape", O::Shell, "outline_variant"),
+              range("bar.border_width", "bars", "shape", O::Shell, 0, 0, 200, 5, " × 0.1 px"),
+              range("bar.background_opacity", "bars", "effects", O::Shell, 100, 0, 100, 1, "%"),
+              toggle("bar.compositor_blur", "bars", "effects", O::Shell, true),
+              toggle("bar.shadow", "bars", "effects", O::Shell, true),
+              toggle("bar.contact_shadow", "bars", "effects", O::Shell, false),
+              stepper("bar.panel_overlap", "bars", "effects", O::Shell, 1, -2, 3, 1, "px"),
+              fontFamily("bar.font_family", "bars", "widget-defaults", O::Shell, "").inherit("shell.font_family"),
+              fontWeight("bar.font_weight", "bars", "widget-defaults", O::Shell, 500).weightOf("bar.font_family"),
+              range("bar.font_scale", "bars", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),
+              colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
+              colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
+              toggle("bar.hover_highlight", "bars", "widget-defaults", O::Shell, true),
+              toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
+              toggle("bar.capsule", "bars", "widget-defaults", O::Shell, false),
+              range("bar.capsule_thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
                   .showWhen("bar.capsule"),
-              optionalStepper("bar.capsule_radius", "panels", "widget-defaults", O::Shell, 0, 80, "px")
+              optionalStepper("bar.capsule_radius", "bars", "widget-defaults", O::Shell, 0, 80, "px")
                   .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_fill", "panels", "widget-defaults", O::Shell, "surface_container")
+              colorPicker("bar.capsule_fill", "bars", "widget-defaults", O::Shell, "surface_container")
                   .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_foreground", "panels", "widget-defaults", O::Shell, "on_surface")
+              colorPicker("bar.capsule_foreground", "bars", "widget-defaults", O::Shell, "on_surface")
                   .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_border", "panels", "widget-defaults", O::Shell, "").showWhen("bar.capsule"),
-              range("bar.capsule_border_width", "panels", "widget-defaults", O::Shell, 10, 0, 80, 5, " × 0.1 px")
+              colorPicker("bar.capsule_border", "bars", "widget-defaults", O::Shell, "").showWhen("bar.capsule"),
+              range("bar.capsule_border_width", "bars", "widget-defaults", O::Shell, 10, 0, 80, 5, " × 0.1 px")
                   .showWhen("bar.capsule"),
-              range("bar.capsule_padding", "panels", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
+              range("bar.capsule_padding", "bars", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
                   .showWhen("bar.capsule"),
-              range("bar.capsule_opacity", "panels", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
+              range("bar.capsule_opacity", "bars", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
                   .showWhen("bar.capsule"),
-              list("bar.start", "panels", "widget-sections", O::Shell, {"launcher", "wallpaper", "workspaces"}),
-              list("bar.center", "panels", "widget-sections", O::Shell, {"clock"}),
+              list("bar.start", "bars", "widget-sections", O::Shell, {"launcher", "wallpaper", "workspaces"}),
+              list("bar.center", "bars", "widget-sections", O::Shell, {"clock"}),
               list(
-                  "bar.end", "panels", "widget-sections", O::Shell,
+                  "bar.end", "bars", "widget-sections", O::Shell,
                   {"media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness",
                    "battery", "control-center", "session"}
               ),
@@ -221,20 +222,19 @@ namespace pollen {
               )
                   .editsWidgets("settings.controls.desktop-widgets-unavailable")
                   .effect(Effect::Rebuild),
-              segmented("shell.launcher.layout", "desktop", "launcher", O::Shell, {"Full", "Simple"}),
+              segmented("shell.launcher.layout", "launcher", "launcher", O::Shell, {"Full", "Simple"}),
               choice(
-                  "shell.launcher.default_view", "desktop", "launcher", O::Shell,
+                  "shell.launcher.default_view", "launcher", "launcher", O::Shell,
                   {"Recent", "Pinned", "All", "Categories"}
               ),
-              toggle("shell.launcher.categories", "desktop", "launcher", O::Shell, true),
+              toggle("shell.launcher.categories", "launcher", "launcher", O::Shell, true),
               choice(
-                  "shell.window_switcher.style", "desktop", "window-switcher", O::Shell,
+                  "shell.window_switcher.style", "overview", "window-switcher", O::Shell,
                   {"Carousel", "Compact", "Grid", "Icons"}
               ),
-              toggle("shell.window_switcher.mru", "desktop", "window-switcher", O::Shell, false),
+              toggle("shell.window_switcher.mru", "overview", "window-switcher", O::Shell, false),
               segmented(
-                  "shell.panel.transparency_mode", "floating-panels", "appearance", O::Shell,
-                  {"Solid", "Soft", "Glass"}, 0
+                  "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
               ),
 
               toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
@@ -427,9 +427,11 @@ namespace pollen {
               range("nightlight.temperature_day", "nightlight", "night-light", O::Shell, 6500, 4000, 7500, 100, " K")
                   .showWhen("nightlight.enabled"),
               toggle("nightlight.force", "nightlight", "night-light", O::Shell, false).showWhen("nightlight.enabled"),
+              // TODO: fake data. Constant brightness; read and set it through the brightness service.
               range("brightness.level", "nightlight", "brightness", O::Service, 80, 10, 100, 5, "%"),
               toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, false),
 
+              // TODO: fake data. Invented audio devices and volumes; list real sinks and sources.
               choice("sound.output", "sound", "playback", O::Service, {"Built-in speakers", "USB audio", "Headphones"}),
               range("sound.volume", "sound", "playback", O::Service, 60, 0, 100, 1, "%"),
               choice("sound.input", "sound", "recording", O::Service, {"Built-in microphone", "USB microphone"}),
@@ -439,13 +441,16 @@ namespace pollen {
                   .showWhen("audio.enable_sounds"),
               toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
 
+              // TODO: fake data. Invented Wi-Fi state and networks; read them from the network service.
               toggle("network.wifi", "network", "wi-fi", O::Service, true),
               choice("network.active", "network", "wi-fi", O::Service, {"Home", "Studio", "Guest"})
                   .showWhen("network.wifi"),
+              // TODO: fake data. Constant Bluetooth state; read it from the Bluetooth service.
               toggle("bluetooth.enabled", "bluetooth", "general", O::Service, true),
               toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
               toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
 
+              // TODO: fake data. Constant power profile; read it from the power profiles service.
               choice("power.profile", "power", "power-profile", O::Service, {"Balanced", "Power saver", "Performance"}),
               toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false),
               stepper("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min")
@@ -455,6 +460,7 @@ namespace pollen {
                   .showWhen("idle.behavior.screen-off.enabled"),
               toggle("lockscreen.lock_before_suspend", "power", "suspend", O::Shell, true),
 
+              // TODO: fake data. Default app candidates come from the sample applications() list.
               appDefault(
                   "defaults.browser", "preferred-applications",
                   {"firefox.desktop", "chromium.desktop", "org.gnome.Epiphany.desktop"}, "http https web link"
@@ -901,22 +907,22 @@ namespace pollen {
               toggle("shell.umbriel_overview_close_on_launch_enabled", "overview", "launcher", O::Shell, false),
               toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell, false),
               range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 32, 1, 100, 1, ""),
-              toggle("shell.launcher.category_icons_only", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.show_navigation_labels", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.show_settings_button", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.show_session_button", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.show_icons", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.colorize_icons", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.show_app_origin_indicator", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.app_grid", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.compact", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.show_app_actions", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.ignore_mouse", "desktop", "launcher-details", O::Shell, false),
-              toggle("shell.launcher.fetch_exchange_rates", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.track_usage", "desktop", "launcher-details", O::Shell, true),
-              toggle("shell.launcher.sort_by_usage", "desktop", "launcher-details", O::Shell, true),
-              list("shell.launcher.pinned", "desktop", "launcher-details", O::Shell, {}),
-              entry("shell.launcher.provider_prefix", "desktop", "launcher-details", O::Shell, "/"),
+              toggle("shell.launcher.category_icons_only", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.show_navigation_labels", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.show_settings_button", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.show_session_button", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.show_icons", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.colorize_icons", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.show_app_origin_indicator", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.app_grid", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.compact", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.show_app_actions", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.ignore_mouse", "launcher", "launcher-details", O::Shell, false),
+              toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.track_usage", "launcher", "launcher-details", O::Shell, true),
+              toggle("shell.launcher.sort_by_usage", "launcher", "launcher-details", O::Shell, true),
+              list("shell.launcher.pinned", "launcher", "launcher-details", O::Shell, {}),
+              entry("shell.launcher.provider_prefix", "launcher", "launcher-details", O::Shell, "/"),
               toggle("location.auto_locate", "general", "location", O::Shell, false),
               entry("location.address", "general", "location", O::Shell, ""),
               toggle("location.custom_schedule", "general", "location", O::Shell, false),
@@ -985,17 +991,17 @@ namespace pollen {
               toggle("notification.follow_focused_output", "notifications", "toasts", O::Shell, false),
               list("notification.monitors", "notifications", "toasts", O::Shell, {}),
               stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
-              segmented("shell.panel.floating_layer", "floating-panels", "general", O::Shell, {"Top", "Overlay"}, 1),
-              toggle("shell.panel.borders", "floating-panels", "effects", O::Shell, true),
-              colorPicker("shell.panel.border_color", "floating-panels", "effects", O::Shell, "outline_variant"),
-              range("shell.panel.border_width", "floating-panels", "effects", O::Shell, 100, 0, 2000, 50, " × 0.01 px"),
-              toggle("shell.panel.shadow", "floating-panels", "effects", O::Shell, true),
-              toggle("shell.panel.list_item_background", "floating-panels", "effects", O::Shell, false),
-              stepper("shell.panel.floating_offset", "floating-panels", "effects", O::Shell, 8, 0, 100, 1, "px"),
+              segmented("shell.panel.floating_layer", "panels", "general", O::Shell, {"Top", "Overlay"}, 1),
+              toggle("shell.panel.borders", "panels", "effects", O::Shell, true),
+              colorPicker("shell.panel.border_color", "panels", "effects", O::Shell, "outline_variant"),
+              range("shell.panel.border_width", "panels", "effects", O::Shell, 100, 0, 2000, 50, " × 0.01 px"),
+              toggle("shell.panel.shadow", "panels", "effects", O::Shell, true),
+              toggle("shell.panel.list_item_background", "panels", "effects", O::Shell, false),
+              stepper("shell.panel.floating_offset", "panels", "effects", O::Shell, 8, 0, 100, 1, "px"),
               toggle("shell.panel.wallpaper_show_names", "wallpaper", "wallpaper-picker", O::Shell, true),
-              toggle("control_center.show_shortcut_labels", "control-center", "home", O::Shell, true),
-              toggle("control_center.show_session_button", "control-center", "home", O::Shell, true),
-              toggle("control_center.show_avatar_border", "control-center", "home", O::Shell, true),
+              toggle("control_center.show_shortcut_labels", "panels", "home", O::Shell, true),
+              toggle("control_center.show_session_button", "panels", "home", O::Shell, true),
+              toggle("control_center.show_avatar_border", "panels", "home", O::Shell, true),
               toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
               stepper("shell.session.grid_columns", "power", "session-panel", O::Shell, 3, 1, 5, 1, "")
                   .showWhen("shell.session.grid"),
@@ -1027,10 +1033,10 @@ namespace pollen {
               entry("calendar.event_time_format", "general", "general", O::Shell, "%H:%M"),
               toggle("calendar.dedupe_events", "general", "general", O::Shell, false),
               list("calendar.dedupe_ignore_patterns", "general", "general", O::Shell, {}),
-              toggle("control_center.calendar.show_events_location", "control-center", "general", O::Shell, false),
-              toggle("control_center.calendar.hide_past_events", "control-center", "general", O::Shell, false),
+              toggle("control_center.calendar.show_events_location", "panels", "control-center", O::Shell, false),
+              toggle("control_center.calendar.hide_past_events", "panels", "control-center", O::Shell, false),
               range(
-                  "control_center.calendar.past_events_threshold_minutes", "control-center", "general", O::Shell, 30, 0,
+                  "control_center.calendar.past_events_threshold_minutes", "panels", "control-center", O::Shell, 30, 0,
                   1440, 5, " min"
               ),
               toggle("calendar.reminders.enabled", "general", "calendar-reminders", O::Shell, true),
@@ -1083,12 +1089,12 @@ namespace pollen {
               range("shell.screenshot.quality", "screenshots", "capture", O::Shell, 90, 1, 100, 1, ""),
               toggle("shell.screenshot.pipe_to_command", "screenshots", "capture", O::Shell, false),
               entry("shell.screenshot.pipe_command", "screenshots", "capture", O::Shell, ""),
-              toggle("shell.window_switcher.show_caption", "desktop", "window-switcher", O::Shell, true),
-              toggle("shell.window_switcher.show_count", "desktop", "window-switcher", O::Shell, true),
-              toggle("shell.window_switcher.show_app_icon", "desktop", "window-switcher", O::Shell, true),
-              toggle("shell.window_switcher.colorize_icons", "desktop", "window-switcher", O::Shell, false),
-              toggle("shell.window_switcher.show_all_outputs", "desktop", "window-switcher", O::Shell, true),
-              toggle("shell.window_switcher.current_workspace_only", "desktop", "window-switcher", O::Shell, false),
+              toggle("shell.window_switcher.show_caption", "overview", "window-switcher", O::Shell, true),
+              toggle("shell.window_switcher.show_count", "overview", "window-switcher", O::Shell, true),
+              toggle("shell.window_switcher.show_app_icon", "overview", "window-switcher", O::Shell, true),
+              toggle("shell.window_switcher.colorize_icons", "overview", "window-switcher", O::Shell, false),
+              toggle("shell.window_switcher.show_all_outputs", "overview", "window-switcher", O::Shell, true),
+              toggle("shell.window_switcher.current_workspace_only", "overview", "window-switcher", O::Shell, false),
               range("battery.warning_threshold", "general", "battery", O::Shell, 10, 0, 100, 1, ""),
               toggle("shell.screen_time_enabled", "general", "screen-time", O::Shell, false),
               toggle("shell.screen_time_colorize_icons", "general", "screen-time", O::Shell, false),

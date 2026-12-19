@@ -66,7 +66,7 @@ namespace pollen {
             .showWhen("hot_corners." + edge + ".enabled");
         corner.number("delay_ms", 500, 0, 10000, " ms");
       }
-      Section device{out, compositor, "devices", "device", "input.device[].", Storage::Entry};
+      Section device{out, compositor, "input-devices", "device", "input.device[].", Storage::Entry};
       device.text("name");
       device.select("enabled", inherit);
       device.group = "pointer";

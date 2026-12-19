@@ -179,7 +179,7 @@ namespace {
         expected = Storage::Entry;
       } else if (s.id.starts_with("output.")) {
         expected = Storage::Output;
-      } else if (s.page == "panels") {
+      } else if (s.page == "bars") {
         expected = Storage::Bar;
       } else if (s.page == "dock") {
         expected = Storage::Dock;

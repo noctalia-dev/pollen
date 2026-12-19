@@ -108,10 +108,10 @@ a compositor.
   open as many groups as you need. **Expand All Settings Groups** opens
   every group by default.
 - Type an exact value beside a slider and press **Enter**. Settings snaps
-  the value to the nearest step. On **System monitor**, the two handles
+  the value to the nearest step. On **Resource monitor**, the two handles
   set the activity and critical thresholds.
 - Try **Window layout** to compare Stacking, Scrolling, Dwindle and Master.
-  Use **Windows & Spaces** to set workspace rules, group windows into
+  Use **Windows & Workspaces** to set workspace rules, group windows into
   scratchpads or customize animations. Choose a scratchpad in a shortcut
   or window rule. Settings updates both when you rename a scratchpad and
   asks where to move references when you remove one while others remain.
