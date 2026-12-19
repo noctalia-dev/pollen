@@ -63,7 +63,6 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `screen_time_colorize_icons` | bool | `false` | Tint application icons in Screen Time. |
 | `screen_time_enabled` | bool | `false` | Track per-app usage for the Control Center screen-time view and its shortcut. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |
-| `settings_show_advanced` | bool | `true` | Open Settings with advanced entries visible. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_close_buttons` | bool | `true` | Show close buttons on panels, toasts, popups, dialogs, sheets and the Settings window. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |

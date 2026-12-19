@@ -318,7 +318,6 @@ struct ShellConfig {
   /// Resolve and show the connection's external (WAN) IP in the Control Center network tab.
   bool externalIpEnabled = false;
   bool telemetryEnabled = false;
-  bool niriOverviewTypeToLaunchEnabled = false;
   bool umbrielOverviewTypeToLaunchEnabled = false;
   bool umbrielAudioProviderEnabled = false;
   bool umbrielOverviewCloseOnLaunchEnabled = false;
@@ -328,7 +327,6 @@ struct ShellConfig {
   AnimationConfig animation;
   std::string avatarPath;
   bool circularAvatar = true;
-  bool settingsShowAdvanced = true;
   bool settingsExpandAllGroups = false;
   bool showLocation = true;
   AppIconSource appIconSource = AppIconSource::DESKTOP;
