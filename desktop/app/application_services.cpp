@@ -18,12 +18,8 @@
 #include "dbus/network/network_manager_service.h"
 #include "dbus/network/network_secret_agent.h"
 #include "dbus/network/wpa_supplicant_service.h"
-#include "dbus/notification/kde_notification_client.h"
 #include "dbus/notification/notification_dbus_host.h"
 #include "dbus/notification/notification_service.h"
-#include "dbus/polkit/polkit_agent.h"
-#include "dbus/polkit/polkit_poll_source.h"
-#include "dbus/polkit/polkit_session_support.h"
 #include "dbus/power/power_profiles_service.h"
 #include "dbus/secret/secret_collection_probe.h"
 #include "dbus/session_bus.h"
@@ -55,14 +51,10 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
-#include "shell/greeter/greeter_appearance_sync.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
-#include "shell/polkit/polkit_panel.h"
 #include "shell/session/session_ipc.h"
 #include "shell/session/session_panel.h"
-#include "shell/setup_wizard/setup_wizard_panel.h"
-#include "shell/test/test_panel.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
@@ -168,7 +160,7 @@ void Application::holdTemplatesForWallpaperChange() {
 }
 
 void Application::syncLockScreenDoNotDisturb() {
-  const bool shouldEnable = m_lockScreen.isActive() && m_configService.config().lockscreen.dnd;
+  const bool shouldEnable = false;
   if (shouldEnable) {
     if (!m_notificationManager.doNotDisturb()) {
       m_lockScreenAutoDnd = true;
@@ -227,7 +219,6 @@ void Application::syncNotificationDaemon() {
   } catch (const std::exception& ownerError) {
     if (compositors::isKde()) {
       try {
-        m_notificationDbus = std::make_unique<KdeNotificationClient>(*m_bus, m_notificationManager);
         m_notificationPollSource.setDbusService(m_notificationDbus.get());
         m_notificationDaemonInitFailed = false;
         kLog.info("listening on KDE Plasma notifications via NotificationWatcher");
@@ -402,96 +393,9 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
   }
 }
 
-bool Application::likelySupportsInSessionPolkit() const noexcept {
-  return polkit_session::likelySupportsInSessionPolkitAgent(m_logindService != nullptr);
-}
+bool Application::likelySupportsInSessionPolkit() const noexcept { return false; }
 
-void Application::syncPolkitAgent() {
-  m_polkitIdleCloseTimer.stop();
-  if (m_systemBus == nullptr) {
-    m_polkitPollSource.reset();
-    m_polkitAgent.reset();
-    return;
-  }
-
-  if (!m_configService.config().shell.polkitAgent) {
-    if (m_polkitAgent != nullptr) {
-      kLog.info("polkit agent disabled by config");
-    }
-    m_polkitPollSource.reset();
-    m_polkitAgent.reset();
-    return;
-  }
-
-  if (m_polkitAgent != nullptr) {
-    return;
-  }
-
-  try {
-    if (!m_systemBus->nameHasOwner(kPolkitAuthorityBusName)) {
-      kLog.warn("polkit agent disabled: {} is not running", kPolkitAuthorityBusName);
-      m_polkitPollSource.reset();
-      m_polkitAgent.reset();
-      return;
-    }
-  } catch (const std::exception& e) {
-    kLog.warn("polkit agent disabled: failed to query {} owner: {}", kPolkitAuthorityBusName, e.what());
-    m_polkitPollSource.reset();
-    m_polkitAgent.reset();
-    return;
-  }
-
-  m_polkitAgent = std::make_unique<PolkitAgent>(*m_systemBus);
-  m_polkitAgent->setReadyCallback([this](bool ok, const std::string& error) {
-    if (!ok) {
-      kLog.warn("polkit agent disabled: {}", error);
-      DeferredCall::callLater([this, error] {
-        if (polkit_session::isNoSessionForPidError(error)) {
-          notify::error(
-              "Noctalia", i18n::tr("notifications.internal.polkit-agent"),
-              i18n::tr("notifications.internal.polkit-no-session")
-          );
-        }
-        m_polkitPollSource.reset();
-        m_polkitAgent.reset();
-      });
-      return;
-    }
-    kLog.info("polkit authentication agent active");
-  });
-  m_polkitAgent->setStateCallback([this] {
-    if (m_polkitAgent == nullptr) {
-      return;
-    }
-    if (!m_polkitAgent->hasPendingRequest()) {
-      // Defer close so a follow-up BeginAuthentication in the same burst
-      // (pkexec → systemd-enable, etc.) can reuse the panel instead of racing
-      // teardown.
-      if (m_panelManager.isOpenPanel("polkit")) {
-        m_polkitIdleCloseTimer.start(std::chrono::milliseconds(150), [this] {
-          if (m_polkitAgent != nullptr && !m_polkitAgent->hasPendingRequest() && m_panelManager.isOpenPanel("polkit")) {
-            m_panelManager.close();
-          }
-        });
-      }
-      return;
-    }
-    m_polkitIdleCloseTimer.stop();
-    // BeginAuthentication alone has no prompt yet; show-info and request both do.
-    const bool hasContent = m_polkitAgent->isResponseRequired() || !m_polkitAgent->supplementaryMessage().empty();
-    if (!hasContent && !m_panelManager.isOpenPanel("polkit")) {
-      return;
-    }
-    if (!m_panelManager.isOpenPanel("polkit")) {
-      wl_output* output = m_compositorPlatform.preferredInteractiveOutput(std::chrono::milliseconds(1200));
-      m_panelManager.openPanel("polkit", PanelOpenRequest{.output = output});
-    } else {
-      m_panelManager.refresh();
-    }
-  });
-  m_polkitPollSource = std::make_unique<PolkitPollSource>(*m_polkitAgent);
-  m_polkitAgent->start();
-}
+void Application::syncPolkitAgent() {}
 
 void Application::syncScreenTimeService() {
   m_screenTimeService.setEnabled(m_configService.config().shell.screenTimeEnabled);
@@ -544,7 +448,6 @@ void Application::initServices() {
     m_clipboardService.syncPersistence();
     m_calendarService.syncCachePersistence();
     m_notificationManager.syncHistoryPersistence(m_storageKeyProvider);
-    m_settingsWindow.onExternalOptionsChanged();
     retrySecretServiceConsumers();
   });
   syncStorageKeyProvider();
@@ -626,36 +529,6 @@ void Application::initStyleThemeAndWayland() {
   });
   m_configService.addReloadCallback([this] { syncClipboardService(); });
   m_configService.addReloadCallback([this] { syncScreenTimeService(); });
-  m_communityPaletteService.setReadyCallback([this] {
-    // A refreshed catalog may carry a new md5 for the selected palette; re-resolve
-    // so a stale cached palette gets re-downloaded and faded in.
-    m_themeService.onConfigReload();
-    m_settingsWindow.onExternalOptionsChanged();
-  });
-  m_communityPaletteService.sync();
-  m_configService.addReloadCallback(
-      [this] {
-        if (m_configService.lastChange().theme) {
-          m_communityPaletteService.sync();
-        }
-      },
-      "community-palette-sync"
-  );
-  m_communityTemplateService.setReadyCallback([this] {
-    if (m_configService.config().theme.templates.enableCommunityTemplates) {
-      m_themeService.onConfigReload();
-      m_settingsWindow.onExternalOptionsChanged();
-    }
-  });
-  m_communityTemplateService.sync(m_configService.config().theme.templates);
-  m_configService.addReloadCallback(
-      [this] {
-        if (m_configService.lastChange().theme) {
-          m_communityTemplateService.sync(m_configService.config().theme.templates);
-        }
-      },
-      "community-template-sync"
-  );
 
   // i18n has no dependencies on other services and must be ready before any
   // UI construction reads a translated string.
@@ -787,9 +660,7 @@ void Application::initStyleThemeAndWayland() {
       m_hookManager.fire(HookKind::ColorsChanged);
     }
   });
-  m_templateApplyService.setWarningCallback([this](std::string_view warning) {
-    m_settingsWindow.showTransientStatus(std::string(warning), true);
-  });
+  m_templateApplyService.setWarningCallback([](std::string_view /*warning*/) {});
 
   m_themeService.setResolvedCallback([this, lastResolvedThemeMode = std::optional<std::string>{},
                                       lastGeneratedPalette = std::optional<noctalia::theme::GeneratedPalette>{},
@@ -804,7 +675,6 @@ void Application::initStyleThemeAndWayland() {
     lastResolvedThemeMode = resolvedMode;
     const bool colorsChanged = !lastGeneratedPalette.has_value() || *lastGeneratedPalette != generated;
     lastGeneratedPalette = generated;
-    m_settingsWindow.setResolvedPalette(generated, mode);
     m_templateApplyService.apply(generated, mode, /*force=*/false, /*paletteChanged=*/colorsChanged);
     if (previousMode.has_value() && *previousMode != resolvedMode) {
       m_hookManager.fire(
@@ -932,18 +802,13 @@ void Application::reconcileOutputSurfaces() {
   // stacking (e.g. screen corners above the dock) is identical in both cases.
   // Each owner's onOutputChange() reconciles idempotently against the current
   // output set, so re-running it is safe. initialize() only wires dependencies.
-  m_backdrop.onOutputChange();
   m_wallpaper.onOutputChange();
   m_bar.onOutputChange();
   m_dock.onOutputChange();
   m_desktopWidgetsController.onOutputChange();
-  m_lockScreen.onOutputChange();
-  m_lockscreenWidgetsController.onOutputChange();
   m_screenCorners.onOutputChange();
-  m_hotCorners.onOutputChange();
   m_idleGraceOverlay.onOutputChange();
   m_idleInhibitor.onOutputChange();
-  m_overviewLauncherCapture.onOutputChange();
   m_screenshotService.onOutputChange();
   m_notificationToast.onOutputChange();
   m_osdOverlay.onOutputChange();
@@ -995,9 +860,6 @@ void Application::initWaylandCallbacks() {
     m_bar.refresh();
     if (m_configService.config().osd.kinds.keyboardLayout) {
       m_keyboardLayoutOsd.onLayoutChanged(m_compositorPlatform, m_configService.config());
-    }
-    if (m_lockScreen.isActive()) {
-      m_lockScreen.onKeyboardLayoutChanged();
     }
   });
   m_compositorPlatform.setToplevelChangeCallback([this] {
@@ -1117,8 +979,6 @@ void Application::initAuxServicesAndHooks() {
     if (m_syncScriptApiOutputs) {
       m_syncScriptApiOutputs();
     }
-    m_backdrop.onStateChange();
-    m_lockScreen.onWallpaperChanged();
     m_themeService.onWallpaperChange();
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
@@ -1161,10 +1021,7 @@ void Application::initAuxServicesAndHooks() {
   m_themeService.setChangeCallback([this] {
     requestAllSurfacesRedraw();
     m_bar.refresh();
-    m_lockScreen.onThemeChanged();
     m_trayMenu.onThemeChanged();
-    m_backdrop.onThemeChanged();
-    m_settingsWindow.onThemeChanged();
     scheduleGreeterAutoSync();
     // Icons that follow the color scheme re-render once the palette settles, not on every fade frame.
     if (!m_themeService.transitioning() && updateIconColorScheme()) {
@@ -1252,7 +1109,6 @@ void Application::initSystemBusServices() {
             // Sleep-related locks must never offer passwordless unlock: revoke
             // before handling the transition so locks already pending or engaged
             // lose the window, and idempotently again after the lock armed below.
-            m_lockScreen.resetGracePeriod();
             // Screen time must not accumulate across suspend even when lock-before-suspend is off.
             m_screenTimeService.setSuspendPaused(true);
             m_pluginServiceHost.onSleepChanged(true);
@@ -1273,33 +1129,10 @@ void Application::initSystemBusServices() {
               }
               return;
             }
-            if (m_lockScreen.isReadyForSleep()) {
-              m_releaseSleepDelayWhenLocked = false;
-              if (m_logindService != nullptr) {
-                m_logindService->releaseSleepDelayInhibit();
-              }
-              return;
-            }
-            m_releaseSleepDelayWhenLocked = true;
-            if (m_lockScreen.isActive()) {
-              m_lockScreen.prepareForSleep();
-              return;
-            }
-            if (!m_lockScreen.lock()) {
-              m_releaseSleepDelayWhenLocked = false;
-              if (m_logindService != nullptr) {
-                m_logindService->releaseSleepDelayInhibit();
-              }
-              return;
-            }
-            // Deferred lock (no outputs yet) never reaches SessionLocked; do not block sleep.
-            // lock() re-armed grace above; a sleep-bound lock must never offer it.
-            m_lockScreen.prepareForSleep();
-            if (!m_lockScreen.isActive()) {
-              m_releaseSleepDelayWhenLocked = false;
-              if (m_logindService != nullptr) {
-                m_logindService->releaseSleepDelayInhibit();
-              }
+            (void)m_sessionActionRunner.lock();
+            m_releaseSleepDelayWhenLocked = false;
+            if (m_logindService != nullptr) {
+              m_logindService->releaseSleepDelayInhibit();
             }
             return;
           }
@@ -1318,10 +1151,6 @@ void Application::initSystemBusServices() {
           // registered before the stall never fires). That leaves kickFrameLoop()
           // blocked forever and the password field never repaints. Drop the stale
           // callback and force an immediate repaint of the lock surfaces.
-          if (m_lockScreen.isActive()) {
-            m_lockScreen.forceRepaintAfterResume();
-            m_lockScreen.onSystemResumed();
-          }
           m_weatherService.requestRefresh();
           m_pluginServiceHost.onSleepChanged(false);
           m_gammaService.reevaluateSchedule();
@@ -1355,10 +1184,7 @@ void Application::initSystemBusServices() {
 
     try {
       m_accountsService = std::make_unique<AccountsService>(*m_systemBus);
-      m_accountsService->setChangeCallback([this] {
-        m_panelManager.refresh();
-        m_settingsWindow.onExternalOptionsChanged();
-      });
+      m_accountsService->setChangeCallback([this] { m_panelManager.refresh(); });
       kLog.info("accounts service active for uid {}", m_accountsService->sessionUid());
     } catch (const std::exception& e) {
       kLog.info("accounts service disabled: {}", e.what());
@@ -1415,7 +1241,6 @@ void Application::initSystemBusServices() {
         }
         m_bar.refresh();
         if (change.deviceCatalogChanged) {
-          m_settingsWindow.onExternalOptionsChanged();
         }
         if (shouldRefreshControlCenter()) {
           m_panelManager.refresh();
@@ -1878,20 +1703,15 @@ void Application::initSessionBusServices() {
         m_bar.refresh();
         m_desktopWidgetsController.requestUpdate();
         m_mediaOsd.onMprisChanged(*m_mprisService);
-        if (m_lockScreen.isActive()) {
-          m_lockScreen.requestUpdate();
-        }
         if (shouldRefreshControlCenter()) {
           m_panelManager.refresh();
         }
       });
-      m_lockScreen.setLoginBoxServices(&m_sessionActionRunner, m_mprisService.get(), &m_weatherService, &m_httpClient);
       kLog.info("mpris discovery active");
     } catch (const std::exception& e) {
       kLog.warn("mpris disabled: {}", e.what());
       m_mprisService.reset();
       m_scriptApi.setMediaPlayer(nullptr);
-      m_lockScreen.setLoginBoxServices(&m_sessionActionRunner, nullptr, &m_weatherService, &m_httpClient);
       m_notificationManager.addInternal(
           "Noctalia", i18n::tr("notifications.internal.mpris-disabled"), e.what(), Urgency::Low
       );
@@ -2002,9 +1822,6 @@ void Application::initSessionBusServices() {
   m_weatherService.addChangeCallback([this, shouldRefreshControlCenter] {
     m_bar.refresh();
     m_desktopWidgetsController.requestLayout();
-    if (m_lockScreen.isActive()) {
-      m_lockScreen.requestUpdate();
-    }
     if (shouldRefreshControlCenter()) {
       m_panelManager.refresh();
     }

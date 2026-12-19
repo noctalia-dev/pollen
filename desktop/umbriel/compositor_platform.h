@@ -26,7 +26,6 @@ struct zwlr_foreign_toplevel_handle_v1;
 struct ext_foreign_toplevel_handle_v1;
 struct zwlr_layer_surface_v1;
 class CompositorGlobals;
-class FocusGrabService;
 class ForeignToplevels;
 class LayerShell;
 class OutputProbe;
@@ -82,7 +81,6 @@ public:
   const std::vector<WaylandOutput>& outputs() const noexcept;
   const WaylandOutput* findOutputByWl(wl_output* output) const;
   wl_output* outputForSurface(wl_surface* surface) const noexcept;
-  FocusGrabService& focusGrabService() const noexcept { return m_focusGrab; }
   ForeignToplevels& foreignToplevels() const noexcept { return m_toplevels; }
   LayerShell& layerShell() const noexcept { return m_layerShell; }
   bool hasPointerPosition() const noexcept;
@@ -260,7 +258,6 @@ private:
 
   WaylandConnection& m_wayland;
   ShellGlobals& m_shellGlobals;
-  FocusGrabService& m_focusGrab;
   ForeignToplevels& m_toplevels;
   CompositorGlobals& m_compositorGlobals;
   LayerShell& m_layerShell;
@@ -281,8 +278,6 @@ private:
   ChangeCallback m_toplevelChangeCallback;
   bool m_toplevelNotifyPending = false;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
-  std::unique_ptr<compositors::hyprland::HyprlandToplevelMapping> m_hyprlandToplevelMapping;
-  std::unique_ptr<compositors::kde::KwinActiveWindow> m_kwinActiveWindow;
   std::unique_ptr<OutputProbe> m_outputProbe;
   std::vector<WorkspaceModelSnapshot> m_lastWorkspaceModelSnapshot;
   std::optional<std::string> m_lastFocusedCompositorWindowId;

@@ -1,10 +1,12 @@
 #include "app/build_info.h"
 
-#include "noctalia_git_revision.h"
+#ifndef NOCTALIA_GIT_REVISION
+#define NOCTALIA_GIT_REVISION "pollen"
+#endif
 
 namespace noctalia::build_info {
 
-  std::string_view version() noexcept { return NOCTALIA_VERSION; }
+  std::string_view version() noexcept { return POLLEN_VERSION; }
 
   std::string_view revision() noexcept { return NOCTALIA_GIT_REVISION; }
 

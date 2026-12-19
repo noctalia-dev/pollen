@@ -7,7 +7,6 @@
 #include "dbus/bluetooth/bluetooth_service.h"
 #include "dbus/mpris/mpris_service.h"
 #include "dbus/network/inetwork_service.h"
-#include "dbus/notification/kde_notification_client.h"
 #include "dbus/notification/notification_service.h"
 #include "dbus/power/power_profiles_service.h"
 #include "debug/debug_service.h"
@@ -26,13 +25,10 @@
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
-#include "shell/greeter/greeter_appearance_sync.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
-#include "shell/polkit/polkit_panel.h"
 #include "shell/session/session_ipc.h"
 #include "shell/session/session_panel.h"
-#include "shell/setup_wizard/setup_wizard_panel.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
@@ -78,7 +74,7 @@ void Application::initIpc() {
         json += ",\n  \"activePanelId\": ";
         json += panelOpen ? ("\"" + m_panelManager.activePanelId() + "\"") : "null";
         json += ",\n  \"locked\": ";
-        json += m_lockScreen.isActive() ? "true" : "false";
+        json += "false";
         json += "\n}\n";
         return json;
       },
@@ -492,7 +488,7 @@ void Application::initIpc() {
       IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
   );
 
-  registerSessionIpc(m_ipcService, m_sessionActionRunner, m_lockScreen, m_configService);
+  registerSessionIpc(m_ipcService, m_sessionActionRunner, m_configService);
 
   if (m_powerProfilesService != nullptr) {
     m_powerProfilesService->registerIpc(m_ipcService, [this](std::string_view profile) {
@@ -698,7 +694,6 @@ void Application::initIpc() {
   );
   m_bar.registerIpc(m_ipcService);
   m_desktopWidgetsController.registerIpc(m_ipcService);
-  m_lockscreenWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
   m_idleInhibitor.registerIpc(m_ipcService);
   m_gammaService.registerIpc(m_ipcService);
@@ -706,10 +701,6 @@ void Application::initIpc() {
   m_templateApplyService.registerIpc(m_ipcService);
   m_dock.registerIpc(m_ipcService);
   m_wallpaper.registerIpc(m_ipcService);
-  greeter::registerIpc(
-      m_ipcService, m_configService, [this] { return m_themeService.resolvedShellMode(); }, &m_compositorPlatform,
-      [this] { return m_logindService != nullptr; }
-  );
   if (m_mprisService) {
     m_mprisService->registerIpc(m_ipcService);
   }
@@ -751,26 +742,11 @@ bool Application::runShellCommandBlocking(const std::string& command) {
 }
 
 bool Application::setOutputPower(bool on) {
-  const auto generation = ++m_outputPowerRequestGeneration;
-  m_lockScreen.cancelOutputPowerOff();
+  ++m_outputPowerRequestGeneration;
   m_compositorPlatform.setOutputPowerOffPending(!on);
-  if (on) {
-    m_lockScreen.markOutputsWoke();
-    return m_compositorPlatform.setOutputPower(true);
-  }
-  const auto result = std::make_shared<std::optional<bool>>();
-  m_lockScreen.prepareForOutputPowerOff([this, generation, result](bool ready) {
-    if (generation != m_outputPowerRequestGeneration) {
-      return;
-    }
-    const bool success = ready && m_compositorPlatform.setOutputPower(false);
-    if (ready && !success) {
-      kLog.warn("failed to turn outputs off after preparing the lock frame");
-    }
-    m_compositorPlatform.setOutputPowerOffPending(false);
-    *result = success;
-  });
-  return result->has_value() ? **result : true;
+  const bool success = m_compositorPlatform.setOutputPower(on);
+  m_compositorPlatform.setOutputPowerOffPending(false);
+  return success;
 }
 
 bool Application::runIdleAction(const IdleActionRequest& action) {

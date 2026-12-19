@@ -9,8 +9,6 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
 #include "theme/builtin_palettes.h"
-#include "theme/checksum.h"
-#include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
@@ -47,20 +45,12 @@ namespace noctalia::theme {
 
     // Pure and thread-safe: runs on the wallpaper palette worker as well as the main thread.
     std::optional<GeneratedPalette> decodeWallpaperPalette(const std::string& path, Scheme scheme) {
-      profiling::StopWatch loadWatch;
       auto image = loadAndResize(path, scheme);
-      if (profiling::enabled()) {
-        kLog.info("theme: wallpaper load+resize: {:.1F} ms", loadWatch.elapsedMs());
-      }
       if (!image) {
         kLog.warn("failed to load wallpaper '{}': {}", path, image.error());
         return std::nullopt;
       }
-      profiling::StopWatch genWatch;
       auto generated = generate(image->rgb, scheme);
-      if (profiling::enabled()) {
-        kLog.info("theme: wallpaper palette generate: {:.1F} ms", genWatch.elapsedMs());
-      }
       if (!generated) {
         kLog.warn("failed to generate palette from wallpaper: {}", generated.error());
         return std::nullopt;
@@ -277,34 +267,7 @@ namespace noctalia::theme {
     m_resolvedCallback(generated, mode);
   }
 
-  void ThemeService::startCommunityDownload(const std::string& name) {
-    if (m_inflightCommunityName == name) {
-      return;
-    }
-    m_inflightCommunityName = name;
-    const auto cachePath = communityPaletteCachePath(name);
-    std::error_code ec;
-    std::filesystem::create_directories(cachePath.parent_path(), ec);
-    const std::string url = communityPaletteDownloadUrl(name);
-    kLog.info("fetching community palette '{}' from {}", name, url);
-    m_httpClient.download(url, cachePath, [this, name, cachePath](bool success) {
-      if (m_inflightCommunityName == name) {
-        m_inflightCommunityName.clear();
-      }
-      if (!success) {
-        kLog.warn("community palette download failed for '{}'", name);
-        return;
-      }
-      // Validate the just-downloaded file. If it parses, trigger a re-resolve.
-      if (!parsePaletteFile(cachePath).has_value()) {
-        kLog.warn("community palette '{}' downloaded but failed to parse; removing cache", name);
-        std::error_code rmEc;
-        std::filesystem::remove(cachePath, rmEc);
-        return;
-      }
-      resolveAndSet(/*animate=*/true);
-    });
-  }
+  void ThemeService::startCommunityDownload(const std::string& /*name*/) {}
 
   std::optional<ThemeService::WallpaperPaletteKey>
   ThemeService::wallpaperPaletteKey(const ThemeConfig& cfg, const std::string& wallpaperPath) const {
@@ -431,7 +394,6 @@ namespace noctalia::theme {
   }
 
   void ThemeService::resolveAndSet(bool animate) {
-    profiling::ScopedTimer t(kLog, "theme: resolveAndSet");
     const auto& cfg = m_config.activeTheme();
     // [theme].mode is the app-facing mode; the shell either follows it or runs its own.
     // Both resolve `auto` against one schedule evaluation.
@@ -482,27 +444,6 @@ namespace noctalia::theme {
             .mode = mode,
             .shellMode = shellMode,
         };
-      }
-    } else if (cfg.source == PaletteSource::Community && !cfg.communityPalette.empty()) {
-      const auto cachePath = communityPaletteCachePath(cfg.communityPalette);
-      bool stale = true;
-      if (std::filesystem::exists(cachePath)) {
-        if (auto parsed = parsePaletteFile(cachePath)) {
-          resolved = makeResolvedFromParsed(*parsed, mode, shellMode);
-          // Re-fetch when the catalog advertises a different checksum than the
-          // cached copy. An empty catalog md5 means "freshness unknown": keep
-          // the cached palette rather than re-downloading on every resolve.
-          const std::string expectedMd5 = communityPaletteCatalogMd5(cfg.communityPalette);
-          stale = !expectedMd5.empty() && util::fileMd5Hex(cachePath) != StringUtils::toLower(expectedMd5);
-        } else {
-          std::error_code rmEc;
-          std::filesystem::remove(cachePath, rmEc);
-        }
-      }
-      // A stale-but-valid cache still resolves above, so the fresh copy fades in
-      // via the download callback instead of flashing the builtin palette.
-      if (stale) {
-        startCommunityDownload(cfg.communityPalette);
       }
     }
     if (!resolved.has_value()) {

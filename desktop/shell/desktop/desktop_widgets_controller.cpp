@@ -7,7 +7,6 @@
 #include "shell/desktop/desktop_widgets_host.h"
 #include "shell/desktop/editor/desktop_widgets_editor.h"
 #include "shell/desktop/editor/desktop_widgets_editor_types.h"
-#include "shell/lockscreen/lockscreen_widgets_controller.h"
 
 #include <algorithm>
 #include <charconv>
@@ -97,9 +96,6 @@ void DesktopWidgetsController::initialize(const DesktopWidgetsControllerServices
   m_renderContext = services.widgets.renderContext;
   m_host = std::make_unique<DesktopWidgetsHost>();
   m_host->initialize(services.widgets);
-  m_editor = std::make_unique<DesktopWidgetsEditor>(DesktopWidgetsEditorProfile::desktop());
-  m_editor->initialize(services.widgets);
-  m_editor->setExitRequestedCallback([this] { exitEdit(); });
   loadSnapshotFromConfig();
   const bool placementChanged = m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
   m_initialized = true;
@@ -267,7 +263,6 @@ void DesktopWidgetsController::onOutputChange() {
   }
   pruneWallpaperMasks();
   if (isEditing()) {
-    m_editor->onOutputChange();
   } else if (m_host != nullptr) {
     m_host->onOutputChange();
   }
@@ -278,7 +273,6 @@ void DesktopWidgetsController::onSecondTick() {
     return;
   }
   if (isEditing()) {
-    m_editor->onSecondTick();
   } else if (m_host != nullptr) {
     m_host->onSecondTick();
   }
@@ -301,7 +295,6 @@ void DesktopWidgetsController::requestUpdate() {
     return;
   }
   if (isEditing()) {
-    m_editor->requestUpdate();
   } else if (m_host != nullptr) {
     m_host->requestUpdate();
   }
@@ -312,7 +305,6 @@ void DesktopWidgetsController::requestLayout() {
     return;
   }
   if (isEditing()) {
-    m_editor->requestLayout();
   } else if (m_host != nullptr) {
     m_host->requestLayout();
   }
@@ -323,19 +315,13 @@ void DesktopWidgetsController::requestRedraw() {
     return;
   }
   if (isEditing()) {
-    m_editor->requestRedraw();
   } else if (m_host != nullptr) {
     m_host->requestRedraw();
   }
 }
 
 void DesktopWidgetsController::enterEdit() {
-  if (!m_initialized || m_editor == nullptr || m_host == nullptr || isEditing()) {
-    return;
-  }
-  if (m_lockscreenWidgets != nullptr && m_lockscreenWidgets->isEditing()) {
-    m_lockscreenWidgets->exitEdit();
-  }
+  return;
   if (m_config != nullptr && !m_config->config().desktopWidgets.enabled) {
     return;
   }
@@ -345,20 +331,15 @@ void DesktopWidgetsController::enterEdit() {
   // Open the editor before tearing down host widgets so the PipeWire spectrum
   // listener hand-off does not briefly drop to zero listeners (which resets the
   // stream and leaves a new editor instance with empty spectrum values).
-  m_editor->open(m_snapshot);
   m_host->hide();
 }
 
 void DesktopWidgetsController::exitEdit() {
-  if (!isEditing() || m_editor == nullptr) {
-    return;
-  }
+  return;
 
-  m_snapshot = m_editor->snapshot();
   normalizeSnapshot();
   m_placementMapper.rebaseForCurrentOutputs(m_wayland->outputs(), m_snapshot.widgets);
   m_host->show(m_snapshot);
-  (void)m_editor->close();
   saveSnapshotToConfig();
   applyVisibility();
   if (m_onExitEdit) {
@@ -396,44 +377,31 @@ void DesktopWidgetsController::unsuppressDisplay() {
   applyVisibility();
 }
 
-bool DesktopWidgetsController::isEditing() const noexcept { return m_editor != nullptr && m_editor->isOpen(); }
+bool DesktopWidgetsController::isEditing() const noexcept { return false; }
 
 std::optional<LayerPopupParentContext>
 DesktopWidgetsController::popupParentContextForSurface(wl_surface* surface) const {
-  if (!isEditing() || m_editor == nullptr) {
-    return std::nullopt;
-  }
-  return m_editor->popupParentContextForSurface(surface);
+  (void)surface;
+  return std::nullopt;
 }
 
 std::optional<LayerPopupParentContext> DesktopWidgetsController::fallbackPopupParentContext() const {
-  if (!isEditing() || m_editor == nullptr) {
-    return std::nullopt;
-  }
-  return m_editor->fallbackPopupParentContext();
+  return std::nullopt;
 }
 
 bool DesktopWidgetsController::onPointerEvent(const PointerEvent& event) {
-  if (isEditing() && m_editor != nullptr) {
-    return m_editor->onPointerEvent(event);
-  }
+  (void)event;
   if (m_host != nullptr) {
     return m_host->onPointerEvent(event);
   }
   return false;
 }
 
-void DesktopWidgetsController::onKeyboardModifiers(std::uint32_t modifiers) {
-  if (isEditing() && m_editor != nullptr) {
-    m_editor->onKeyboardModifiers(modifiers);
-  }
-}
+void DesktopWidgetsController::onKeyboardModifiers(std::uint32_t modifiers) { (void)modifiers; }
 
 bool DesktopWidgetsController::onKeyboardEvent(const KeyboardEvent& event) {
-  if (!isEditing() || m_editor == nullptr) {
-    return false;
-  }
-  return m_editor->onKeyboardEvent(event);
+  (void)event;
+  return false;
 }
 
 void DesktopWidgetsController::loadSnapshotFromConfig() {
@@ -460,10 +428,6 @@ void DesktopWidgetsController::applyVisibility() {
   // The runtime override resolves against the saved setting: ForceShown reveals widgets even when the
   // setting is disabled, ForceHidden suppresses them even when enabled, FollowConfig honors it.
   if (!runtimeWantsVisible()) {
-    if (isEditing() && m_editor != nullptr) {
-      m_snapshot = m_editor->close();
-      saveSnapshotToConfig();
-    }
     m_host->hide();
     return;
   }
@@ -507,7 +471,6 @@ void DesktopWidgetsController::handleConfigReload() {
       }
     }
   } else if (calendarChanged && m_editor != nullptr) {
-    m_editor->requestLayout();
   }
   applyVisibility();
 }

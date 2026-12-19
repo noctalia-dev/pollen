@@ -13,6 +13,7 @@ _desktop_sndfile_dep = dependency('sndfile')
 _desktop_qalculate_dep = dependency('libqalculate')
 _desktop_xml_dep = dependency('libxml-2.0', include_type: 'system')
 _desktop_md4c_dep = dependency('md4c')
+_desktop_webp_dep = dependency('libwebp')
 
 _desktop_include = include_directories('.')
 
@@ -157,6 +158,7 @@ _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
   files(
     'umbriel/compositor_detect.cpp',
     'umbriel/compositor_event_subscriptions.cpp',
+    'umbriel/compositor_platform.cpp',
     'umbriel/compositor_runtime.cpp',
     'umbriel/umbriel_audio_provider.cpp',
     'umbriel/umbriel_event_handler.cpp',
@@ -165,7 +167,10 @@ _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
     'umbriel/umbriel_runtime.cpp',
     'umbriel/umbriel_workspace_backend.cpp',
     'umbriel/unix_socket.cpp',
+    'umbriel/wayland_workspaces.cpp',
+    'umbriel/workspace_alert_service.cpp',
   ),
+  desktop_protocol_headers,
   include_directories: _desktop_include,
   dependencies: [toolkit_dep, umbriel_ipc_dep, _desktop_json_dep],
   cpp_args: pollen_cpp_args,
@@ -454,6 +459,73 @@ _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
 )
 
 subdir('shell')
+
+_desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
+  files(
+    'theme/theme_service.cpp',
+    'theme/template_apply_service.cpp',
+  ),
+  include_directories: _desktop_include,
+  dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
+)
+
+pollen_desktop_exe = executable('pollen-desktop',
+  files(
+    'main.cpp',
+    'app/application.cpp',
+    'app/application_events.cpp',
+    'app/application_ipc.cpp',
+    'app/application_plugins.cpp',
+    'app/application_poll_sources.cpp',
+    'app/application_services.cpp',
+    'app/application_ui.cpp',
+    'app/build_info.cpp',
+    'app/main_loop.cpp',
+    'app/shell_library.cpp',
+    'app/single_instance_lock.cpp',
+    'app/xdg_paths.cpp',
+  ),
+  desktop_protocol_headers,
+  _desktop_protocol_sources,
+  include_directories: _desktop_include,
+  link_with: [
+    _desktop_shell_lib,
+    _desktop_scripting_lib,
+    _desktop_capture_idle_launcher_lib,
+    _desktop_media_system_lib,
+    _desktop_services_lib,
+    _desktop_config_schema_lib,
+    _desktop_config_lib,
+    _desktop_umbriel_lib,
+    _desktop_theme_service_lib,
+    _desktop_theme_lib,
+  ],
+  dependencies: [
+    toolkit_dep,
+    luau_dep,
+    umbriel_ipc_dep,
+    pollen_desktop_ipc_dep,
+    _desktop_toml_dep,
+    _desktop_json_dep,
+    _desktop_sdbus_dep,
+    _desktop_curl_dep,
+    _desktop_ical_dep,
+    _desktop_pipewire_dep,
+    _desktop_wireplumber_dep,
+    _desktop_sndfile_dep,
+    _desktop_qalculate_dep,
+    _desktop_secret_dep,
+    _desktop_sodium_dep,
+    _desktop_xml_dep,
+    _desktop_md4c_dep,
+    _desktop_webp_dep,
+  ],
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DNOCTALIA_GIT_REVISION="pollen"'],
+  install: true,
+  install_rpath: toolkit_install_dir,
+  install_tag: 'pollen-desktop',
+)
 
 if build_tests
   test('desktop-theme',

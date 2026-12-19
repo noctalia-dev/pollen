@@ -13,10 +13,7 @@
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/iwd_secret_agent.h"
-#include "dbus/notification/kde_notification_client.h"
 #include "dbus/notification/notification_service.h"
-#include "dbus/polkit/polkit_agent.h"
-#include "dbus/polkit/polkit_poll_source.h"
 #include "dbus/power/power_profiles_service.h"
 #include "dbus/session_bus.h"
 #include "dbus/session_bus_poll_source.h"
@@ -43,13 +40,10 @@
 #include "shell/dialogs/file_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/dialogs/search_picker_popup.h"
-#include "shell/greeter/greeter_appearance_sync.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
-#include "shell/polkit/polkit_panel.h"
 #include "shell/session/session_ipc.h"
 #include "shell/session/session_panel.h"
-#include "shell/setup_wizard/setup_wizard_panel.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
@@ -59,6 +53,7 @@
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/system_monitor_service.h"
+#include "ui/controls/select_dropdown_popup.h"
 #include "umbriel/umbriel_audio_provider.h"
 
 #include <chrono>
@@ -137,12 +132,10 @@ Application::Application()
 Application::~Application() {
   m_compositorPlatform.setOutputPowerChangeCallback({});
   ++m_outputPowerRequestGeneration;
-  m_lockScreen.cancelOutputPowerOff();
   ColorPickerDialog::setPresenter(nullptr);
   GlyphPickerDialog::setPresenter(nullptr);
   FileDialog::setPresenter(nullptr);
   SearchPickerDialog::setPopup(nullptr);
-  m_settingsWindow.shutdownDialogPresenter();
   // m_systemMonitor is declared after the plugin hosts, so it is destroyed first; drop the script
   // API's pointer to it here, while both are still alive, or a plugin that used noctalia.cpuCores
   // releases its reference through a dangling pointer as its host is torn down.
@@ -192,7 +185,6 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
         reloadPluginLauncherProviders();
         reloadPluginPanels();
         reloadPluginLayers();
-        m_settingsWindow.onPluginsChanged();
       }
     });
     // Plugins materialized after the bar was built (first-run clone/export) or a git
@@ -205,14 +197,10 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
       reloadPluginLauncherProviders();
       reloadPluginPanels();
       reloadPluginLayers();
-      m_settingsWindow.onPluginsChanged();
     });
     // A git-source enable exports on a worker thread; redraw the plugins list so the
     // row swaps between its spinner and toggle as the export starts and finishes.
-    m_pluginManager.setOnEnablingChanged([this] { m_settingsWindow.onPluginsChanged(); });
-    m_pluginManager.setOnSourceUpdated([this](const std::string& sourceName) {
-      m_settingsWindow.invalidatePluginSourceCache(sourceName);
-    });
+    m_pluginManager.setOnSourceUpdated([](const std::string& /*sourceName*/) {});
     m_pluginManager.setOnEnabled([this](std::string_view pluginId) { m_pluginServiceHost.enablePlugin(pluginId); });
   });
   runStartupPhase("initIpc", [this] { initIpc(); });

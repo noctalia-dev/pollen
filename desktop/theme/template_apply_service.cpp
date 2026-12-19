@@ -7,8 +7,6 @@
 #include "core/log.h"
 #include "ipc/ipc_service.h"
 #include "system/process.h"
-#include "theme/community_templates.h"
-#include "theme/gtk_extensions.h"
 #include "theme/hook_runner.h"
 #include "theme/template_engine.h"
 #include "util/file_utils.h"
@@ -345,11 +343,7 @@ namespace noctalia::theme {
     const Config& config = m_config.config();
     const ThemeConfig& theme = m_config.activeTheme();
     std::vector<std::string> communityCacheStates;
-    if (theme.templates.enableCommunityTemplates) {
-      for (const auto& id : theme.templates.communityIds) {
-        communityCacheStates.push_back(isSafeCommunityTemplateId(id) ? communityTemplateCacheState(id) : std::string{});
-      }
-    }
+    communityCacheStates.resize(theme.templates.enableCommunityTemplates ? theme.templates.communityIds.size() : 0U);
     return ApplyRequest{
         .palette = palette,
         .templates = theme.templates,
@@ -400,23 +394,6 @@ namespace noctalia::theme {
       });
     }
 
-    // GTK extensions of community templates load through the built-in GTK templates, so they
-    // follow those toggles.
-    GtkToolkits gtkToolkits;
-    if (request.templates.enableBuiltinTemplates) {
-      gtkToolkits.gtk3 = std::ranges::contains(request.templates.builtinIds, "gtk3");
-      gtkToolkits.gtk4 = std::ranges::contains(request.templates.builtinIds, "gtk4");
-    }
-    const std::filesystem::path gtk3Dir = gtkConfigDir(GtkToolkit::Gtk3);
-    const std::filesystem::path gtk4Dir = gtkConfigDir(GtkToolkit::Gtk4);
-    // noctalia.css imports the extension index; it has to exist before that import is written.
-    if (gtkToolkits.gtk3) {
-      ensureGtkExtensionIndex(gtk3Dir);
-    }
-    if (gtkToolkits.gtk4) {
-      ensureGtkExtensionIndex(gtk4Dir);
-    }
-
     if (request.templates.enableBuiltinTemplates
         && !request.templates.builtinIds.empty()
         && !requestSuperseded(request.generation)) {
@@ -426,52 +403,6 @@ namespace noctalia::theme {
       const std::filesystem::path builtinConfig = builtinTemplateConfigPath();
       if (!builtinEngine.processConfigFile(builtinConfig)) {
         kLog.warn("failed to apply built-in templates from {}", builtinConfig.string());
-      }
-    }
-
-    std::vector<std::string> gtk3Extensions;
-    std::vector<std::string> gtk4Extensions;
-    if (request.templates.enableCommunityTemplates
-        && !request.templates.communityIds.empty()
-        && !requestSuperseded(request.generation)) {
-      for (const auto& id : request.templates.communityIds) {
-        if (requestSuperseded(request.generation)) {
-          return;
-        }
-        if (!isSafeCommunityTemplateId(id)) {
-          kLog.warn("skipping unsafe community template id '{}'", id);
-          continue;
-        }
-
-        const std::filesystem::path communityConfig = communityTemplateConfigPath(id);
-        if (!std::filesystem::exists(communityConfig)) {
-          kLog.warn("community template '{}' is not cached yet", id);
-          continue;
-        }
-        toml::table communityRoot;
-        try {
-          communityRoot = toml::parse_file(communityConfig.string());
-        } catch (const toml::parse_error&) {
-          kLog.warn("failed to parse community template '{}' from {}", id, communityConfig.string());
-          continue;
-        }
-        for (GtkExtensionFile& file : prepareGtkExtensions(communityRoot, id, gtkToolkits, gtk3Dir, gtk4Dir)) {
-          (file.toolkit == GtkToolkit::Gtk3 ? gtk3Extensions : gtk4Extensions).push_back(std::move(file.fileName));
-        }
-        TemplateEngine communityEngine(TemplateEngine::makeThemeData(request.palette), options);
-        if (!communityEngine.processConfigTable(communityRoot, communityConfig)) {
-          kLog.warn("failed to apply community template '{}' from {}", id, communityConfig.string());
-        }
-      }
-    }
-
-    // Rewrite the index from what is enabled now, then drop extension files nothing imports.
-    if (!requestSuperseded(request.generation)) {
-      if (gtkToolkits.gtk3) {
-        syncGtkExtensions(gtk3Dir, std::move(gtk3Extensions));
-      }
-      if (gtkToolkits.gtk4) {
-        syncGtkExtensions(gtk4Dir, std::move(gtk4Extensions));
       }
     }
 
@@ -625,55 +556,7 @@ namespace noctalia::theme {
   }
 
   std::vector<std::string> TemplateApplyService::undoCommunityTemplates(const ApplyRequest& request) const {
-    std::vector<std::string> resolved;
-    for (const auto& id : request.undoCommunityIds) {
-      if (requestSuperseded(request.generation)) {
-        return resolved;
-      }
-      if (!isSafeCommunityTemplateId(id)) {
-        resolved.push_back(id);
-        continue;
-      }
-
-      // The cache keeps a disabled template's files, so its undo hook is still on disk.
-      const std::filesystem::path configPath = communityTemplateConfigPath(id);
-      if (!std::filesystem::exists(configPath)) {
-        kLog.warn("cannot undo community template '{}': {} is not cached", id, configPath.string());
-        resolved.push_back(id);
-        continue;
-      }
-      toml::table root;
-      try {
-        root = toml::parse_file(configPath.string());
-      } catch (const toml::parse_error&) {
-        kLog.warn("failed to parse community template '{}' for undo hooks from {}", id, configPath.string());
-        resolved.push_back(id);
-        continue;
-      }
-      const toml::table* templates = root["templates"].as_table();
-      if (templates == nullptr) {
-        resolved.push_back(id);
-        continue;
-      }
-
-      // One community template can define several entries; it stays owed until every undo
-      // hook succeeds, so those hooks must be safe to run again.
-      bool done = true;
-      for (const auto& [entryId, node] : *templates) {
-        const toml::table* entry = node.as_table();
-        const auto* hook = entry != nullptr ? entry->get_as<std::string>("undo_hook") : nullptr;
-        if (hook != nullptr
-            && !runUndoHook(
-                request, configPath, hook->get(), std::format("community template '{}.{}'", id, entryId.str())
-            )) {
-          done = false;
-        }
-      }
-      if (done) {
-        resolved.push_back(id);
-      }
-    }
-    return resolved;
+    return request.undoCommunityIds;
   }
 
   void TemplateApplyService::workerLoop() {

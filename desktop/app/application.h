@@ -38,7 +38,6 @@
 #include "scripting/script_api_context.h"
 #include "security/secret_store.h"
 #include "security/storage_key_provider.h"
-#include "shell/backdrop/backdrop.h"
 #include "shell/bar/bar.h"
 #include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/dialogs/color_picker_dialog_popup.h"
@@ -47,9 +46,6 @@
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/dialogs/search_picker_popup.h"
 #include "shell/dock/dock.h"
-#include "shell/hot_corners/hot_corners.h"
-#include "shell/lockscreen/lock_screen.h"
-#include "shell/lockscreen/lockscreen_widgets_controller.h"
 #include "shell/notification/notification_toast.h"
 #include "shell/osd/audio_osd.h"
 #include "shell/osd/brightness_osd.h"
@@ -59,12 +55,10 @@
 #include "shell/osd/media_osd.h"
 #include "shell/osd/osd_overlay.h"
 #include "shell/osd/privacy_osd.h"
-#include "shell/overview/overview_launcher_capture.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/plugin_layer/plugin_layer_host.h"
 #include "shell/screen_corners/screen_corners.h"
 #include "shell/session/session_action_runner.h"
-#include "shell/settings/settings_window.h"
 #include "shell/switcher/window_switcher.h"
 #include "shell/tray/tray_menu.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
@@ -85,8 +79,6 @@
 #include "system/telemetry_service.h"
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
-#include "theme/community_palettes.h"
-#include "theme/community_templates.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
 #include "time/time_poll_source.h"
@@ -136,8 +128,6 @@ namespace compositors::umbriel {
 }
 class PipeWireSpectrum;
 class PipeWireSpectrumPollSource;
-class PolkitAgent;
-class PolkitPollSource;
 class PowerProfilesService;
 class ScreenSaverPollSource;
 class ScreenSaverService;
@@ -270,8 +260,6 @@ private:
   ConfigService m_configService;
   HttpClient m_httpClient;
   FileWatcher m_fileWatcher;
-  noctalia::theme::CommunityPaletteService m_communityPaletteService{m_httpClient};
-  noctalia::theme::CommunityTemplateService m_communityTemplateService{m_httpClient};
   noctalia::theme::ThemeService m_themeService{m_configService, m_httpClient};
   noctalia::theme::TemplateApplyService m_templateApplyService{m_configService};
   scripting::ScriptApiContext m_scriptApi;
@@ -323,7 +311,6 @@ private:
   std::unique_ptr<BluetoothAgent> m_bluetoothAgent;
   std::unique_ptr<ModemManagerService> m_modemManagerService;
   Timer m_bluetoothResumeTimer;
-  std::unique_ptr<PolkitAgent> m_polkitAgent;
   std::optional<bool> m_notificationDaemonEnabled;
   bool m_notificationDaemonInitFailed = false;
   bool m_notificationShellRefreshScheduled = false;
@@ -377,9 +364,7 @@ private:
   Bar m_bar;
   Dock m_dock;
   DesktopWidgetsController m_desktopWidgetsController;
-  LockScreen m_lockScreen;
-  LockscreenWidgetsController m_lockscreenWidgetsController;
-  SessionActionRunner m_sessionActionRunner{m_compositorPlatform, m_lockScreen};
+  SessionActionRunner m_sessionActionRunner{m_compositorPlatform};
   PanelManager m_panelManager;
   // Owned by m_panelManager; kept raw so plugin launcher providers can be re-applied.
   LauncherPanel* m_launcherPanel = nullptr;
@@ -393,7 +378,6 @@ private:
       m_scriptApi, &m_fileWatcher, &m_httpClient, &m_clipboardService
   };
   WindowSwitcher m_windowSwitcher;
-  OverviewLauncherCapture m_overviewLauncherCapture;
   NotificationToast m_notificationToast;
   AudioOsd m_audioOsd;
   BrightnessOsd m_brightnessOsd;
@@ -403,12 +387,9 @@ private:
   KeyboardLayoutOsd m_keyboardLayoutOsd;
   PrivacyOsd m_privacyOsd;
   OsdOverlay m_osdOverlay;
-  HotCorners m_hotCorners{this};
   ScreenCorners m_screenCorners;
   TrayMenu m_trayMenu;
   Wallpaper m_wallpaper;
-  Backdrop m_backdrop;
-  SettingsWindow m_settingsWindow;
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;
@@ -433,7 +414,6 @@ private:
   std::unique_ptr<BrightnessPollSource> m_brightnessPollSource;
   std::unique_ptr<PipeWirePollSource> m_pipewirePollSource;
   std::unique_ptr<PipeWireSpectrumPollSource> m_pipewireSpectrumPollSource;
-  std::unique_ptr<PolkitPollSource> m_polkitPollSource;
   IpcService m_ipcService;
   IpcPollSource m_ipcPollSource{m_ipcService};
   DmenuIpcService m_dmenuIpc;

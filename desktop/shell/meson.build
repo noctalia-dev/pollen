@@ -104,6 +104,7 @@ _desktop_shell_sources = files(
   'desktop/desktop_widget.cpp',
   'desktop/desktop_widget_factory.cpp',
   'desktop/desktop_widget_settings_registry.cpp',
+  'desktop/desktop_widgets_controller.cpp',
   'desktop/desktop_widgets_host.cpp',
   'desktop/editor/desktop_widgets_editor_types.cpp',
   'desktop/widgets/desktop_audio_visualizer_widget.cpp',

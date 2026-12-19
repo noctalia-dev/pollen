@@ -2,7 +2,6 @@
 #include "application_internal.h"
 #include "dbus/idle/screensaver_poll_source.h"
 #include "dbus/idle/screensaver_service.h"
-#include "dbus/polkit/polkit_poll_source.h"
 #include "dbus/session_bus_poll_source.h"
 #include "dbus/system_bus_poll_source.h"
 #include "pipewire/pipewire_poll_source.h"
@@ -54,9 +53,6 @@ std::vector<PollSource*> Application::currentPollSources() {
   }
   if (m_wirePlumberMixer != nullptr) {
     sources.push_back(m_wirePlumberMixer.get());
-  }
-  if (m_polkitPollSource != nullptr) {
-    sources.push_back(m_polkitPollSource.get());
   }
   if (m_brightnessPollSource != nullptr) {
     sources.push_back(m_brightnessPollSource.get());
