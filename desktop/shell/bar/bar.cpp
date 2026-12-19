@@ -2189,19 +2189,6 @@ std::vector<InputRect> Bar::surfaceRectsForOutput(wl_output* output) const {
   return rects;
 }
 
-std::vector<wl_surface*> Bar::allBarSurfaces() const {
-  std::vector<wl_surface*> surfaces;
-  surfaces.reserve(m_instances.size());
-  for (const auto& instance : m_instances) {
-    if (instance != nullptr && instance->surface != nullptr && instanceAcceptsPointerInput(*instance)) {
-      if (wl_surface* s = instance->surface->wlSurface(); s != nullptr) {
-        surfaces.push_back(s);
-      }
-    }
-  }
-  return surfaces;
-}
-
 std::vector<wl_surface*> Bar::caffeineAnchorSurfaces() const {
   std::vector<wl_surface*> surfaces;
   surfaces.reserve(m_instances.size());

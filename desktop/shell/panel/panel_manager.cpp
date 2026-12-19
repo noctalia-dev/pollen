@@ -509,10 +509,6 @@ void PanelManager::setClickShieldExcludeRectsProvider(std::function<std::vector<
   m_clickShieldExcludeRectsProvider = std::move(provider);
 }
 
-void PanelManager::setFocusGrabBarSurfacesProvider(std::function<std::vector<wl_surface*>()> provider) {
-  m_focusGrabBarSurfacesProvider = std::move(provider);
-}
-
 void PanelManager::setPanelClosedCallback(std::function<void()> callback) {
   m_panelClosedCallback = std::move(callback);
   m_persistentHost.setPanelClosedCallback([this] {

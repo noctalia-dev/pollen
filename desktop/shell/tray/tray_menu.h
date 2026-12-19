@@ -114,10 +114,6 @@ private:
   };
   std::vector<SubmenuLevel> m_submenuLevels;
 
-  // Hyprland-only: keeps the popup surfaces in the focus whitelist so motion
-  // events (hover) reach the popup eagerly instead of waiting for a click to
-  // transfer focus from the bar's OnDemand layer surface.
-
   Timer m_retryTimer;
   std::function<void()> m_closedCallback;
 };
