@@ -263,7 +263,11 @@ void CompositorPlatform::setToplevelChangeCallback(ChangeCallback callback) {
   m_toplevelChangeCallback = std::move(callback);
   m_toplevels.setChangeCallback([this] { notifyToplevelsChanged(); });
 }
-std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo(const ToplevelInfo&) const {
+std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const {
+  // ext-foreign-toplevel-list carries Umbriel's exact IPC window identifier.
+  if (info.extHandle != nullptr && !info.identifier.empty()) {
+    return info.identifier;
+  }
   return std::nullopt;
 }
 std::optional<std::string> CompositorPlatform::focusedCompositorWindowId() const {

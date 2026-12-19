@@ -227,10 +227,6 @@ namespace {
         return;
       }
     }
-    if (entry.windowId.empty()) {
-      return;
-    }
-    platform.focusCompositorWindow(entry.windowId, true);
   }
 
   std::string identityKeyForEntry(const WindowSwitcherEntry& entry) { return entry.identityKey; }
