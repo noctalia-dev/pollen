@@ -13,6 +13,7 @@
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
 #include "ui/ui_parts.h"
+#include "util/string_utils.h"
 #include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
@@ -733,21 +734,8 @@ namespace pollen {
       place(*m_body, std::move(crumb), left, 9);
       scrollTop = 52;
     }
-    if (m_umbrielFailure == UmbrielOperation::Save
-        || (m_umbrielFailure == UmbrielOperation::Load
-            && m_query.empty()
-            && !m_location.page.empty()
-            && page(m_location.page).umbrielFields() != UmbrielFields::None)) {
-      const auto operation = *m_umbrielFailure;
-      std::function<void()> discard;
-      if (operation == UmbrielOperation::Save) {
-        discard = [this] { syncUmbriel(UmbrielOperation::Load); };
-      }
-      addSyncError(
-          left, scrollTop, umbrielErrorText(operation), [this, operation] { syncUmbriel(operation); },
-          std::move(discard)
-      );
-      scrollTop += 86;
+    if (const float height = addProblems(left, scrollTop, problems()); height > 0) {
+      scrollTop += height + 10;
     }
     float scrollBottom = m_bodyHeight - 4;
     if (m_model.displayDirty() && !m_model.displayPreviewing()) {
@@ -792,23 +780,49 @@ namespace pollen {
     m_actionsDirty = true;
   }
 
-  void SettingsWindow::addSyncError(
-      float left, float top, std::string_view message, std::function<void()> retry, std::function<void()> discard
-  ) {
-    auto panel = row(10);
-    panel->setSize(m_contentWidth, 74);
-    panel->setPadding(8, 12);
-    panel->setRadius(10);
-    panel->setFill(colorSpecFromRole(ColorRole::ErrorContainer));
-    panel->addChild(icon("alert-circle", 20, ColorRole::OnErrorContainer));
-    auto label = text(message, 13, ColorRole::OnErrorContainer, FontWeight::Medium, 3);
-    label->setFlexGrow(1);
-    panel->addChild(std::move(label));
-    if (discard) {
-      panel->addChild(button(i18n::tr("settings.window.discard"), "", std::move(discard), ButtonVariant::Outline, 34));
+  float SettingsWindow::addProblems(float left, float top, const std::vector<Problem>& problems) {
+    if (problems.empty()) {
+      return 0;
     }
-    panel->addChild(button(i18n::tr("settings.window.retry"), "refresh", std::move(retry), ButtonVariant::Primary, 34));
+    const auto ink = colorSpecFromRole(ColorRole::OnErrorContainer);
+    auto panel = ui::column({
+        .align = FlexAlign::Stretch,
+        .paddingV = Style::spaceXs,
+        .paddingH = Style::spaceMd,
+        .fill = colorSpecFromRole(ColorRole::ErrorContainer),
+        .radius = Style::radiusLg,
+        .width = m_contentWidth,
+    });
+    for (const auto& problem : problems) {
+      // Rows grow with wrapped text instead of truncating it; 40 px keeps one-line rows aligned with the buttons.
+      auto line =
+          ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm, .paddingV = Style::spaceXs, .minHeight = 40});
+      line->addChild(ui::glyph({.glyph = "alert-circle", .glyphSize = Style::fontSizeTitle, .color = ink}));
+      auto copy = ui::column({.align = FlexAlign::Stretch, .flexGrow = 1});
+      auto message = ui::label({
+          .text = StringUtils::inlineCodeMarkup(problem.message),
+          .fontSize = Style::fontSizeCaption,
+          .fontWeight = FontWeight::Medium,
+          .color = ink,
+          .maxLines = 3,
+      });
+      message->setUseMarkup(true);
+      copy->addChild(std::move(message));
+      line->addChild(std::move(copy));
+      if (problem.discard) {
+        line->addChild(button(i18n::tr("settings.window.discard"), "", problem.discard, ButtonVariant::Outline, 30));
+      }
+      if (problem.retry) {
+        line->addChild(button(i18n::tr("settings.window.retry"), "refresh", problem.retry, ButtonVariant::Primary, 30));
+      }
+      panel->addChild(std::move(line));
+    }
+    LayoutConstraints width;
+    width.setMaxWidth(m_contentWidth);
+    const float height = panel->measure(m_surface.renderTarget().renderer(), width).height;
+    panel->setSize(m_contentWidth, height);
     place(*m_body, std::move(panel), left, top);
+    return height;
   }
 
   void SettingsWindow::updateActions() {

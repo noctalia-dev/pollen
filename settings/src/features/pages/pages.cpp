@@ -478,17 +478,6 @@ namespace pollen {
     const bool unavailable = !m_umbriel.writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
     addTitle(content, "", p.title(), explanationOnly ? "" : p.summary());
-    if (unavailable && m_umbrielFailure != UmbrielOperation::Load) {
-      auto help = card(16, 8);
-      help->addChild(
-          text(i18n::tr("settings.window.enable-overrides"), 15, ColorRole::OnSurface, FontWeight::Medium, 0)
-      );
-      help->addChild(text(
-          "umbriel --overrides ~/.local/state/pollen/umbriel.toml", 14, ColorRole::OnSurfaceVariant, FontWeight::Normal,
-          0
-      ));
-      content.addChild(std::move(help));
-    }
     if (explanationOnly) {
       return;
     }

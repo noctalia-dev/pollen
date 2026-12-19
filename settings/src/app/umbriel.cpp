@@ -69,6 +69,28 @@ namespace pollen {
     return i18n::tr("settings.window.save-failed");
   }
 
+  // Each backend appends its own entries; Umbriel reports at most one.
+  std::vector<SettingsWindow::Problem> SettingsWindow::problems() {
+    std::vector<Problem> result;
+    if (m_umbrielFailure == UmbrielOperation::Save) {
+      result.push_back(
+          {umbrielErrorText(UmbrielOperation::Save), [this] { syncUmbriel(UmbrielOperation::Save); },
+           [this] { syncUmbriel(UmbrielOperation::Load); }}
+      );
+    } else if (m_umbrielFailure == UmbrielOperation::Load) {
+      result.push_back({umbrielErrorText(UmbrielOperation::Load), [this] { syncUmbriel(UmbrielOperation::Load); }, {}});
+    } else if (!m_umbriel.writable()) {
+      result.push_back(
+          {i18n::tr(
+               "settings.window.enable-overrides", "command", "umbriel --overrides ~/.local/state/pollen/umbriel.toml"
+           ),
+           {},
+           {}}
+      );
+    }
+    return result;
+  }
+
   bool SettingsWindow::syncUmbriel(UmbrielOperation operation) {
     if (operation == UmbrielOperation::Save && !m_umbriel.writable()) {
       return false;

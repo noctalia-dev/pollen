@@ -20,8 +20,10 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <thread>
 #include <variant>
+#include <vector>
 
 class Box;
 class Button;
@@ -81,9 +83,15 @@ namespace pollen {
     bool syncUmbriel(UmbrielOperation operation);
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
-    void addSyncError(
-        float left, float top, std::string_view message, std::function<void()> retry, std::function<void()> discard = {}
-    );
+    // A backend problem shown at the top of every view.
+    struct Problem {
+      std::string message;           // Plain text; `backticked` runs show as inline code.
+      std::function<void()> retry;   // Shows a Retry button when set.
+      std::function<void()> discard; // Shows a Discard button when set.
+    };
+    std::vector<Problem> problems();
+    // Places one error panel listing `problems` and returns its height, 0 when there are none.
+    float addProblems(float left, float top, const std::vector<Problem>& problems);
     void synchronizeTheme();
     void synchronizeLanguage();
     void domainHub(Flex& content);
