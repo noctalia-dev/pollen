@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/poll_source.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 
 class BrightnessPollSource final : public PollSource {
 public:

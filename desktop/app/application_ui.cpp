@@ -43,7 +43,7 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/shell_globals.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/process.h"
 #include "ui/app_icon_colorization.h"

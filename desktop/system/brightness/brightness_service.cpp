@@ -1,4 +1,4 @@
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 
 #include "config/config_types.h"
 #include "core/inotify/inotify.h"

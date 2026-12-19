@@ -65,7 +65,7 @@
 #include "shell/wayland/output_management_globals.h"
 #include "shell/wayland/output_power_globals.h"
 #include "shell/wayland/shell_globals.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "system/distro_info.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"

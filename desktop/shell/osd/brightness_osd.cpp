@@ -1,7 +1,7 @@
 #include "shell/osd/brightness_osd.h"
 
 #include "shell/osd/osd_overlay.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 
 #include <algorithm>
 #include <cmath>
