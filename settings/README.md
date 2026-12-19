@@ -1,11 +1,11 @@
 # Pollen Settings
 
 A native C++23 settings app for Wayland. Settings talks to Umbriel over
-[its control socket](../protocols/umbriel-ipc/) and queries `pollen-desktop`
-for built-in palettes over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/)
-(falls back to `Pollen` when `pollen-desktop` is not running). Desktop edits
-still use `Storage::Local` and are not persisted over IPC yet; other
-components are previews and their changes last until the window closes.
+[its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
+over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/) for built-in
+palette queries (`Pollen` fallback when offline) and saving `theme.builtin`,
+`theme.pure_black_dark`, and `theme.templates.enable_builtin_templates`.
+Other desktop fields and other components remain local previews until wired.
 
 ## Enable Umbriel editing
 
