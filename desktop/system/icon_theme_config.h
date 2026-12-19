@@ -3,14 +3,11 @@
 #include "system/icon_resolver.h"
 
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 // Icon theme discovery and index.theme parsing (shared by IconResolver).
 namespace icon_theme {
-
-  std::vector<std::string> splitList(std::string_view value, char separator);
 
   // Returns theme name candidates in priority order: GSettings, GTK3 settings.ini, GTK4 settings.ini.
   std::vector<std::string> readGtkThemeCandidates();

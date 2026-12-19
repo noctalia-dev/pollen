@@ -74,24 +74,6 @@ namespace {
 
 namespace icon_theme {
 
-  std::vector<std::string> splitList(std::string_view value, char separator) {
-    std::vector<std::string> result;
-    std::size_t start = 0;
-    while (start < value.size()) {
-      const std::size_t end = value.find(separator, start);
-      const std::size_t len = (end == std::string_view::npos) ? (value.size() - start) : (end - start);
-      std::string token(StringUtils::trim(value.substr(start, len)));
-      if (!token.empty()) {
-        result.push_back(std::move(token));
-      }
-      if (end == std::string_view::npos) {
-        break;
-      }
-      start = end + 1;
-    }
-    return result;
-  }
-
   std::vector<std::string> readGtkThemeCandidates() {
     std::vector<std::string> candidates;
 
@@ -166,14 +148,20 @@ namespace icon_theme {
     std::unordered_map<std::string, DirEntry> dirMap;
 
     if (const auto directories = parsed->file.value("Icon Theme", "Directories"); directories.has_value()) {
-      for (auto name : splitList(*directories, ',')) {
-        dirNames.emplace_back(name);
-        dirMap[std::move(name)].path = dirNames.back();
+      for (const std::string_view raw : StringUtils::split(*directories, ',')) {
+        std::string name(StringUtils::trim(raw));
+        if (!name.empty()) {
+          dirNames.emplace_back(name);
+          dirMap[std::move(name)].path = dirNames.back();
+        }
       }
     }
     if (const auto inherited = parsed->file.value("Icon Theme", "Inherits"); inherited.has_value()) {
-      for (auto name : splitList(*inherited, ',')) {
-        inherits.emplace_back(std::move(name));
+      for (const std::string_view raw : StringUtils::split(*inherited, ',')) {
+        std::string name(StringUtils::trim(raw));
+        if (!name.empty()) {
+          inherits.emplace_back(std::move(name));
+        }
       }
     }
 

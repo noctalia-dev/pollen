@@ -163,8 +163,11 @@ namespace {
 
     const char* dataDirs = std::getenv("XDG_DATA_DIRS");
     if (dataDirs != nullptr && dataDirs[0] != '\0') {
-      for (auto dir : icon_theme::splitList(dataDirs, ':')) {
-        pushUnique(dirs, std::move(dir));
+      for (const std::string_view raw : StringUtils::split(dataDirs, ':')) {
+        std::string dir(StringUtils::trim(raw));
+        if (!dir.empty()) {
+          pushUnique(dirs, std::move(dir));
+        }
       }
     } else {
       pushUnique(dirs, "/usr/local/share");
