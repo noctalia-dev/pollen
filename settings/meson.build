@@ -89,7 +89,7 @@ meson.add_devenv(_settings_env)
 
 if build_tests
   # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
-  foreach name, file : {'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
+  foreach name, file : {'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src', '../toolkit/tests'),
