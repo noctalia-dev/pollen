@@ -8,6 +8,8 @@
 #include "ipc/ipc_service.h"
 #include "system/process.h"
 #include "theme/hook_runner.h"
+#include "theme/json_output.h"
+#include "theme/scheme.h"
 #include "theme/template_engine.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -15,12 +17,15 @@
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <ranges>
 #include <set>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -40,19 +45,39 @@ namespace noctalia::theme {
 
     std::filesystem::path builtinTemplateConfigPath() { return paths::assetPath("templates/builtin.toml"); }
 
+    std::string pollenThemeExecutable() {
+      std::error_code ec;
+      const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+      if (!ec) {
+        const auto sibling = self.parent_path() / "pollen-theme";
+        if (std::filesystem::exists(sibling, ec)) {
+          return sibling.string();
+        }
+      }
+      return "pollen-theme";
+    }
+
+    struct ScopedTempDir {
+      std::filesystem::path path;
+      ScopedTempDir() {
+        std::string tmpl = (std::filesystem::temp_directory_path() / "pollen-templates-XXXXXX").string();
+        if (char* created = ::mkdtemp(tmpl.data()); created != nullptr) {
+          path = created;
+        }
+      }
+      ~ScopedTempDir() {
+        if (!path.empty()) {
+          std::error_code ec;
+          std::filesystem::remove_all(path, ec);
+        }
+      }
+    };
+
     std::string schemeTypeFromConfig(const ThemeConfig& theme) {
       if (theme.wallpaperScheme.starts_with("m3-")) {
         return theme.wallpaperScheme.substr(3);
       }
       return theme.wallpaperScheme;
-    }
-
-    std::filesystem::path userTemplateConfigPath() {
-      const std::string configDir = FileUtils::configDir();
-      if (configDir.empty()) {
-        return "noctalia.toml";
-      }
-      return std::filesystem::path(configDir) / "config.toml";
     }
 
     toml::array stringArray(const std::vector<std::string>& values) {
@@ -394,27 +419,66 @@ namespace noctalia::theme {
       });
     }
 
-    if (request.templates.enableBuiltinTemplates
-        && !request.templates.builtinIds.empty()
-        && !requestSuperseded(request.generation)) {
-      TemplateEngine::Options builtinOptions = options;
-      builtinOptions.enabledTemplates.insert(request.templates.builtinIds.begin(), request.templates.builtinIds.end());
-      TemplateEngine builtinEngine(TemplateEngine::makeThemeData(request.palette), std::move(builtinOptions));
-      const std::filesystem::path builtinConfig = builtinTemplateConfigPath();
-      if (!builtinEngine.processConfigFile(builtinConfig)) {
-        kLog.warn("failed to apply built-in templates from {}", builtinConfig.string());
-      }
-    }
-
-    if ((request.templates.userTemplates.empty() && request.templates.customColors.empty())
-        || requestSuperseded(request.generation)) {
+    const bool wantBuiltin = request.templates.enableBuiltinTemplates && !request.templates.builtinIds.empty();
+    const bool wantUser = !request.templates.userTemplates.empty() || !request.templates.customColors.empty();
+    if ((!wantBuiltin && !wantUser) || requestSuperseded(request.generation)) {
       return;
     }
 
-    const toml::table userTemplateRoot = buildUserTemplateRoot(request.templates);
-    const std::filesystem::path configPath = userTemplateConfigPath();
-    if (!engine.processConfigTable(userTemplateRoot, configPath)) {
-      kLog.warn("failed to apply user templates from main config");
+    ScopedTempDir tmp;
+    if (tmp.path.empty()) {
+      kLog.warn("failed to create temp directory for pollen-theme");
+      return;
+    }
+
+    const auto scheme = schemeFromString(request.schemeType).value_or(Scheme::Content);
+    const auto palettePath = tmp.path / "palette.json";
+    {
+      std::ofstream out(palettePath);
+      out << toJson(request.palette, scheme, Variant::Both);
+    }
+
+    std::vector<std::string> args = {
+        pollenThemeExecutable(),
+        "--palette-json",
+        palettePath.string(),
+        "--scheme",
+        request.schemeType.empty() ? "m3-content" : request.schemeType,
+        "--default-mode",
+        request.defaultMode.empty() ? "dark" : request.defaultMode,
+    };
+    if (!request.imagePath.empty()) {
+      args.push_back("--image-path");
+      args.push_back(request.imagePath);
+    }
+    if (!request.force) {
+      args.push_back("--skip-hooks-when-unchanged");
+    }
+    if (wantBuiltin) {
+      args.push_back("--apply-templates");
+      for (const auto& id : request.templates.builtinIds) {
+        args.push_back("--builtin-id");
+        args.push_back(id);
+      }
+    }
+    if (wantUser) {
+      const auto userTomlPath = tmp.path / "user-templates.toml";
+      std::ostringstream tomlBuf;
+      tomlBuf << buildUserTemplateRoot(request.templates);
+      std::ofstream out(userTomlPath);
+      out << tomlBuf.str();
+      args.push_back("--config");
+      args.push_back(userTomlPath.string());
+    }
+
+    constexpr std::size_t kMaxOutputBytes = 256U * 1024U;
+    const auto res = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(30), kMaxOutputBytes);
+    if (!res) {
+      const std::string msg = res.err.empty() ? std::format("pollen-theme exited with code {}", res.exitCode) : res.err;
+      kLog.warn("template apply failed: {}", msg);
+      recordHookWarning(request.generation, msg);
+    } else if (!res.err.empty()) {
+      kLog.warn("pollen-theme stderr: {}", res.err);
     }
   }
 

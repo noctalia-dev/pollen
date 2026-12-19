@@ -15,6 +15,7 @@
 #include "theme/template_engine.h"
 
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <print>
@@ -46,8 +47,12 @@ namespace {
         "  --high-contrast                 Boost contrast against surfaces\n"
         "  --terminal-colors <mode>        palette or standard (default: palette)\n"
         "  --icon-theme <name>             Icon theme name for templates\n"
+        "  --palette-json <path>           Load precomputed dark/light palette JSON\n"
+        "  --image-path <path>             Wallpaper path metadata for templates\n"
         "  --render <in>:<out>             Render a single template file (repeatable)\n"
         "  --apply-templates               Render built-in templates to pollen-theme.<ext>\n"
+        "  --builtin-id <id>               Filter built-in templates (repeatable)\n"
+        "  --skip-hooks-when-unchanged     Skip template hooks whose output did not change\n"
         "  --config <path>                 Render templates declared in a user TOML file"
     );
   }
@@ -105,8 +110,10 @@ int main(int argc, char* argv[]) {
   }
 
   std::optional<std::string> imagePath;
+  std::optional<std::string> imagePathMeta;
   std::optional<std::string> builtinName;
   std::optional<std::string> customName;
+  std::optional<std::filesystem::path> paletteJsonPath;
   std::string schemeName = "m3-content";
   Variant variant = Variant::Both;
   std::string defaultMode = "dark";
@@ -114,6 +121,8 @@ int main(int argc, char* argv[]) {
   bool highContrast = false;
   bool standardTerminalColors = false;
   bool applyBuiltinTemplates = false;
+  bool skipHooksWhenUnchanged = false;
+  std::vector<std::string> builtinIds;
   std::string iconTheme;
   std::optional<std::filesystem::path> configPath;
   std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
@@ -150,6 +159,26 @@ int main(int argc, char* argv[]) {
       highContrast = true;
     } else if (arg == "--apply-templates") {
       applyBuiltinTemplates = true;
+    } else if (arg == "--skip-hooks-when-unchanged") {
+      skipHooksWhenUnchanged = true;
+    } else if (arg == "--palette-json") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      paletteJsonPath = std::filesystem::path(*v);
+    } else if (arg == "--image-path") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      imagePathMeta = std::string(*v);
+    } else if (arg == "--builtin-id") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      builtinIds.emplace_back(*v);
     } else if (arg == "--builtin") {
       auto v = nextValue(arg);
       if (!v) {
@@ -225,9 +254,13 @@ int main(int argc, char* argv[]) {
     }
   }
 
-  const int sourceCount = (imagePath ? 1 : 0) + (builtinName ? 1 : 0) + (customName ? 1 : 0);
+  const int sourceCount =
+      (imagePath ? 1 : 0) + (builtinName ? 1 : 0) + (customName ? 1 : 0) + (paletteJsonPath ? 1 : 0);
   if (sourceCount != 1) {
-    std::println(stderr, "pollen-theme: provide exactly one of <image>, --builtin <name>, or --custom <name>");
+    std::println(
+        stderr,
+        "pollen-theme: provide exactly one of <image>, --builtin <name>, --custom <name>, or --palette-json <path>"
+    );
     return 1;
   }
 
@@ -237,8 +270,43 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
+  auto parseTokenMap = [](const json& obj, std::unordered_map<std::string, std::uint32_t>& out) -> bool {
+    if (!obj.is_object()) {
+      return false;
+    }
+    for (const auto& [key, val] : obj.items()) {
+      if (!val.is_string()) {
+        continue;
+      }
+      const auto& hex = val.get_ref<const std::string&>();
+      if (hex.size() != 7 || hex[0] != '#') {
+        continue;
+      }
+      unsigned int rgb = 0;
+      if (std::sscanf(hex.c_str() + 1, "%6x", &rgb) == 1) {
+        out[key] = 0xff000000U | static_cast<std::uint32_t>(rgb);
+      }
+    }
+    return !out.empty();
+  };
+
   GeneratedPalette outPalette;
-  if (builtinName) {
+  if (paletteJsonPath) {
+    std::ifstream in(*paletteJsonPath);
+    if (!in) {
+      std::println(stderr, "pollen-theme: failed to open palette JSON '{}'", paletteJsonPath->string());
+      return 1;
+    }
+    const auto doc = json::parse(in, nullptr, false);
+    if (doc.is_discarded()
+        || !doc.contains("dark")
+        || !doc.contains("light")
+        || !parseTokenMap(doc["dark"], outPalette.dark)
+        || !parseTokenMap(doc["light"], outPalette.light)) {
+      std::println(stderr, "pollen-theme: invalid palette JSON '{}'", paletteJsonPath->string());
+      return 1;
+    }
+  } else if (builtinName) {
     const auto* builtin = findBuiltinPalette(*builtinName);
     if (builtin == nullptr) {
       std::println(stderr, "pollen-theme: unknown built-in palette '{}'", *builtinName);
@@ -283,9 +351,10 @@ int main(int argc, char* argv[]) {
   if (applyBuiltinTemplates || configPath || !renders.empty()) {
     TemplateEngine::Options options;
     options.defaultMode = defaultMode;
-    options.imagePath = imagePath.value_or("");
+    options.imagePath = imagePathMeta.value_or(imagePath.value_or(""));
     options.schemeType = std::string(schemeToString(*scheme));
     options.iconTheme = iconTheme;
+    options.skipHooksWhenUnchanged = skipHooksWhenUnchanged;
     options.configTable = std::make_shared<const toml::table>();
 
     TemplateEngine engine(TemplateEngine::makeThemeData(outPalette), options);
@@ -298,8 +367,11 @@ int main(int argc, char* argv[]) {
       }
     }
     if (applyBuiltinTemplates) {
+      TemplateEngine::Options builtinOptions = options;
+      builtinOptions.enabledTemplates.insert(builtinIds.begin(), builtinIds.end());
+      TemplateEngine builtinEngine(TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions));
       const auto builtinPath = paths::assetPath("templates/builtin.toml");
-      if (!engine.processConfigFile(builtinPath)) {
+      if (!builtinEngine.processConfigFile(builtinPath)) {
         std::println(stderr, "pollen-theme: failed to apply built-in templates from '{}'", builtinPath.string());
         return 1;
       }
