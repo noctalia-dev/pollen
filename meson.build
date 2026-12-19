@@ -74,6 +74,7 @@ endif
 
 if build_settings or build_desktop
   subdir('protocols/umbriel-ipc')
+  subdir('protocols/pollen-desktop-ipc')
 endif
 
 if build_settings
@@ -82,7 +83,6 @@ if build_settings
 endif
 
 if build_desktop
-  subdir('protocols/pollen-desktop-ipc')
   subdir('desktop')
   generated_headers += desktop_protocol_headers
 endif

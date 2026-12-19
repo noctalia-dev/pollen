@@ -1,3 +1,4 @@
+#include "backends/desktop/store.h"
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
 #include "util/string_utils.h"
@@ -56,8 +57,15 @@ namespace pollen {
               "theme.source", "appearance", "color-style", O::Shell,
               {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
           ),
-          // shortcut: pollen-desktop owns the built-in palettes; list them from its IPC once it exists.
-          choice("theme.builtin", "appearance", "color-style", O::Shell, {"Pollen"})
+          choice(
+              "theme.builtin", "appearance", "color-style", O::Shell,
+              [] {
+                if (auto names = desktop::Store().paletteNames(); names && !names->empty()) {
+                  return *names;
+                }
+                return StringList{"Pollen"};
+              }()
+          )
               .showWhen("theme.source", std::string("Built-in"))
               .labels(ChoiceSource::Verbatim),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%"),
