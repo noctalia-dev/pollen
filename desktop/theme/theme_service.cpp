@@ -8,19 +8,20 @@
 #include "net/http_client.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
+#include "system/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
-#include "theme/image_loader.h"
-#include "theme/palette_generator.h"
 #include "theme/palette_transform.h"
 #include "theme/scheme.h"
 #include "util/string_utils.h"
 
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -43,19 +44,75 @@ namespace noctalia::theme {
       std::string shellMode;
     };
 
-    // Pure and thread-safe: runs on the wallpaper palette worker as well as the main thread.
+    std::string resolvePollenThemeExe() {
+      std::error_code ec;
+      const auto self = std::filesystem::read_symlink("/proc/self/exe", ec);
+      if (!ec) {
+        const auto sibling = self.parent_path() / "pollen-theme";
+        if (std::filesystem::exists(sibling, ec)) {
+          return sibling.string();
+        }
+      }
+      return "pollen-theme";
+    }
+
+    std::optional<uint32_t> parseHexArgb(std::string_view hex) {
+      if (hex.size() != 7 || hex.front() != '#') {
+        return std::nullopt;
+      }
+      uint32_t rgb = 0;
+      const auto [ptr, ec] = std::from_chars(hex.data() + 1, hex.data() + hex.size(), rgb, 16);
+      if (ec != std::errc{} || ptr != hex.data() + hex.size()) {
+        return std::nullopt;
+      }
+      return 0xff000000U | rgb;
+    }
+
+    bool parseTokenMap(const nlohmann::json& obj, std::unordered_map<std::string, uint32_t>& out) {
+      if (!obj.is_object()) {
+        return false;
+      }
+      for (const auto& [key, val] : obj.items()) {
+        if (val.is_null()) {
+          continue;
+        }
+        if (!val.is_string()) {
+          return false;
+        }
+        const auto parsed = parseHexArgb(val.get_ref<const std::string&>());
+        if (!parsed) {
+          return false;
+        }
+        out.insert_or_assign(key, *parsed);
+      }
+      return !out.empty();
+    }
+
+    // Pure and thread-safe: runs on the wallpaper palette worker via pollen-theme.
+    // Requests raw colors only (no transform flags) so callers never apply transforms twice.
     std::optional<GeneratedPalette> decodeWallpaperPalette(const std::string& path, Scheme scheme) {
-      auto image = loadAndResize(path, scheme);
-      if (!image) {
-        kLog.warn("failed to load wallpaper '{}': {}", path, image.error());
+      constexpr std::size_t kMaxOutputBytes = 256 * 1024;
+      const std::vector<std::string> args{
+          resolvePollenThemeExe(), path, "--scheme", std::string(schemeToString(scheme)), "--both",
+      };
+      const auto res = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(10), kMaxOutputBytes);
+      if (!res || res.outTruncated) {
+        kLog.warn(
+            "pollen-theme failed for '{}' (exit={}, truncated={}): {}", path, res.exitCode, res.outTruncated, res.err
+        );
         return std::nullopt;
       }
-      auto generated = generate(image->rgb, scheme);
-      if (!generated) {
-        kLog.warn("failed to generate palette from wallpaper: {}", generated.error());
+      const auto doc = nlohmann::json::parse(res.out, nullptr, false);
+      if (doc.is_discarded() || !doc.is_object() || !doc.contains("dark") || !doc.contains("light")) {
+        kLog.warn("pollen-theme returned invalid JSON for '{}'", path);
         return std::nullopt;
       }
-      return std::move(*generated);
+      GeneratedPalette generated;
+      if (!parseTokenMap(doc["dark"], generated.dark) || !parseTokenMap(doc["light"], generated.light)) {
+        kLog.warn("pollen-theme returned incomplete token map for '{}'", path);
+        return std::nullopt;
+      }
+      return generated;
     }
 
     ResolvedTheme resolveBuiltin(const ThemeConfig& cfg, std::string_view mode, std::string_view shellMode) {
@@ -327,10 +384,9 @@ namespace noctalia::theme {
     if (wallpaperCacheMatches(*key)) {
       return {.generated = m_wallpaperCacheGenerated};
     }
-    // An unstat-able file cannot be cached, so a background result could never be served;
-    // reading it fails fast anyway.
+    // An unstat-able file cannot be cached or decoded safely on the UI thread.
     if (key->mtimeNs == 0) {
-      return {.generated = decodeWallpaperPalette(key->path, key->scheme)};
+      return {};
     }
     if (m_wallpaperFailed == key) {
       return {};
@@ -422,11 +478,8 @@ namespace noctalia::theme {
         kLog.warn("custom palette '{}' not found or invalid; falling back to builtin", cfg.customPalette);
       }
     } else if (cfg.source == PaletteSource::Wallpaper) {
-      // Startup snaps synchronously so the first frame never shows a different palette.
-      // Afterwards a multi-second decode of a huge image must not block the event loop.
       const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
-      WallpaperLookup lookup = animate ? lookupWallpaperGenerated(cfg, wallpaperPath)
-                                       : WallpaperLookup{.generated = resolveWallpaperGenerated(cfg, wallpaperPath)};
+      WallpaperLookup lookup = lookupWallpaperGenerated(cfg, wallpaperPath);
       if (lookup.pending) {
         rescheduleAutoTimer();
         return;
