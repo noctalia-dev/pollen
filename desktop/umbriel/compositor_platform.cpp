@@ -282,9 +282,6 @@ std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo
 zwlr_foreign_toplevel_handle_v1* CompositorPlatform::toplevelHandleForCompositorWindowId(std::string_view) const {
   return nullptr;
 }
-bool CompositorPlatform::isCompositorWindowIdKnown(std::string_view windowId) const {
-  return !windowId.empty() && extHandleForCompositorWindowId(windowId) != nullptr;
-}
 std::optional<std::string> CompositorPlatform::focusedCompositorWindowId() const {
   return m_workspaceMetadataBackend != nullptr ? m_workspaceMetadataBackend->focusedWindowId() : std::nullopt;
 }
