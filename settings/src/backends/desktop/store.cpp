@@ -62,7 +62,7 @@ namespace pollen::desktop {
       std::span<const EnumPair> enumMap = {};
     };
 
-    constexpr std::array<SyncedKey, 46> kSyncedKeys = {{
+    constexpr auto kSyncedKeys = std::to_array<SyncedKey>({
         {"theme.mode", false, kThemeModes},
         {"theme.source", false, kThemeSources},
         {"theme.shell_mode", false, kShellThemeModes},
@@ -109,7 +109,7 @@ namespace pollen::desktop {
         {"system.monitor.cpu_temp_critical_threshold", false},
         {"system.monitor.gpu_temp_activity_threshold", false},
         {"system.monitor.gpu_temp_critical_threshold", false},
-    }};
+    });
 
     std::optional<std::string_view> toWireEnum(std::string_view ui, std::span<const EnumPair> map) {
       for (const auto& pair : map) {
@@ -175,11 +175,20 @@ namespace pollen::desktop {
       return nullptr;
     }
 
-    bool matchesJson(const nlohmann::json& lhs, const nlohmann::json& rhs, const SyncedKey& spec) {
-      if (spec.percent && lhs.is_number() && rhs.is_number()) {
+    bool matchesJson(const nlohmann::json& lhs, const nlohmann::json& rhs) {
+      if (lhs.is_number() && rhs.is_number()) {
         return std::abs(lhs.get<double>() - rhs.get<double>()) < 1e-6;
       }
       return lhs == rhs;
+    }
+
+    std::optional<int> boundedInt(double value, const Setting& field) {
+      if (!std::isfinite(value)) {
+        return std::nullopt;
+      }
+      const double clamped =
+          std::clamp(std::round(value), static_cast<double>(field.minimum), static_cast<double>(field.maximum));
+      return static_cast<int>(clamped);
     }
   } // namespace
 
@@ -266,9 +275,13 @@ namespace pollen::desktop {
       } else if (val->is_boolean()) {
         model.set(field, val->get<bool>());
       } else if (spec.percent && val->is_number()) {
-        model.set(field, static_cast<int>(std::lround(val->get<double>() * 100.0)));
-      } else if (val->is_number_integer()) {
-        model.set(field, val->get<int>());
+        if (const auto rounded = boundedInt(val->get<double>() * 100.0, field)) {
+          model.set(field, *rounded);
+        }
+      } else if (val->is_number()) {
+        if (const auto rounded = boundedInt(val->get<double>(), field)) {
+          model.set(field, *rounded);
+        }
       }
     }
     return {};
@@ -293,7 +306,7 @@ namespace pollen::desktop {
       return std::unexpected("unsupported setting value type for " + std::string(key));
     }
     const auto* baseVal = lookupPath(m_base, key);
-    const bool matchesBase = baseVal != nullptr && matchesJson(*baseVal, encoded, *spec);
+    const bool matchesBase = baseVal != nullptr && matchesJson(*baseVal, encoded);
     if (matchesBase) {
       if (!m_overridden.contains(key)) {
         return {};

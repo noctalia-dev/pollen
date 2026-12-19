@@ -46,7 +46,12 @@ namespace {
         {"control_center", {{"width", 800}, {"calendar", {{"show_events_card", false}}}}},
         {"notification", {{"width", 400}}},
         {"audio", {{"sound_theme", "freedesktop"}}},
-        {"system", {{"monitor", {{"cpu_poll_seconds", 5}, {"cpu_usage_critical_threshold", 95}}}}}
+        {"system",
+         {{"monitor",
+           {{"cpu_poll_seconds", 5.0},
+            {"gpu_poll_seconds", 9.6},
+            {"disk_poll_seconds", 999.0},
+            {"cpu_usage_critical_threshold", 95}}}}}
     };
     json overrides = json::object();
 
@@ -214,6 +219,8 @@ int main() {
   assert(std::get<int>(model.get("notification.width")) == 400);
   assert(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
   assert(std::get<int>(model.get("system.monitor.cpu_poll_seconds")) == 5);
+  assert(std::get<int>(model.get("system.monitor.gpu_poll_seconds")) == 10);
+  assert(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
   assert(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
