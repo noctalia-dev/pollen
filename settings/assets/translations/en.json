@@ -1008,6 +1008,7 @@
       "follow-apps": "Follow apps",
       "forced": "Forced",
       "forward": "Forward",
+      "framed": "Framed",
       "french": "French",
       "from-wallpaper": "From wallpaper",
       "fruit-salad": "Fruit salad",
@@ -1042,12 +1043,12 @@
       "icons": "Icons",
       "icons-and-labels": "Icons and labels",
       "icons-only": "Icons only",
-      "indicator": "Indicator",
       "inherit": "Inherit",
       "inherit-default": "Inherit default",
       "initials": "Initials",
       "input": "Input",
       "inside-pill": "Inside Pill",
+      "joined": "Joined",
       "kaomoji": "Kaomoji",
       "landscape": "Landscape",
       "launcher": "Launcher",
@@ -1150,7 +1151,6 @@
       "tiled": "Tiled",
       "time": "Time",
       "timer": "Timer",
-      "titles": "Titles",
       "tonal-spot": "Tonal spot",
       "top": "Top",
       "top-center": "Top Center",
@@ -1562,6 +1562,9 @@
           }
         },
         "tab-bar": {
+          "attach": {
+            "label": "Attach"
+          },
           "corner-radius": {
             "label": "Corner radius"
           },
@@ -1588,9 +1591,6 @@
           },
           "position": {
             "label": "Position"
-          },
-          "style": {
-            "label": "Style"
           },
           "tab-gap": {
             "label": "Tab gap"
@@ -2066,6 +2066,9 @@
           },
           "background": {
             "label": "Background"
+          },
+          "tab-gap": {
+            "label": "Tab gap"
           },
           "text": {
             "label": "Text"

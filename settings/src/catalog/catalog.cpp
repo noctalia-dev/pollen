@@ -617,6 +617,9 @@ namespace pollen {
               range("appearance.shadow.offset_x", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
               range("appearance.shadow.offset_y", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 0, 200, 1, " px"),
+              choice(
+                  "appearance.tab_bar.attach", "decorations", "tab-bar", O::Compositor, {"None", "Joined", "Framed"}, 0
+              ),
               optionalStepper(
                   "appearance.tab_bar.corner_radius", "decorations", "tab-bar", O::Compositor, 0, 100, "px"
               ),
@@ -631,7 +634,6 @@ namespace pollen {
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,
                   {"Top", "Bottom", "Left", "Right"}, 0
               ),
-              choice("appearance.tab_bar.style", "decorations", "tab-bar", O::Compositor, {"Titles", "Indicator"}, 0),
               range("appearance.tab_bar.tab_gap", "decorations", "tab-bar", O::Compositor, 2, 0, 64, 1, " px"),
               choice(
                   "appearance.tab_bar.title_align", "decorations", "tab-bar", O::Compositor,
@@ -698,6 +700,7 @@ namespace pollen {
                   "colors.tab_bar.active_unfocused_text", "decorations", "tab-bar-colors", O::Compositor, "#e8e8eaff"
               ),
               colorPicker("colors.tab_bar.background", "decorations", "tab-bar-colors", O::Compositor, "#1a1a1fff"),
+              colorPicker("colors.tab_bar.tab_gap", "decorations", "tab-bar-colors", O::Compositor, "#0d0d10ff"),
               colorPicker("colors.tab_bar.text", "decorations", "tab-bar-colors", O::Compositor, "#8a8a92ff"),
               colorPicker("colors.tab_bar.urgent", "decorations", "tab-bar-colors", O::Compositor, "#ff6b6bff"),
               colorPicker("colors.tab_bar.urgent_text", "decorations", "tab-bar-colors", O::Compositor, "#141419ff"),
