@@ -94,6 +94,75 @@ namespace noctalia::theme {
 
     using TokenMap = std::unordered_map<std::string, uint32_t>;
 
+    TokenMap assembleTokenMap(
+        const Color& primary, const Color& onPrimary, const Color& primaryContainer, const Color& onPrimaryContainer,
+        const Color& primaryFixed, const Color& primaryFixedDim, const Color& onPrimaryFixed,
+        const Color& onPrimaryFixedVariant, const Color& secondary, const Color& onSecondary,
+        const Color& secondaryContainer, const Color& onSecondaryContainer, const Color& secondaryFixed,
+        const Color& secondaryFixedDim, const Color& onSecondaryFixed, const Color& onSecondaryFixedVariant,
+        const Color& tertiary, const Color& onTertiary, const Color& tertiaryContainer,
+        const Color& onTertiaryContainer, const Color& tertiaryFixed, const Color& tertiaryFixedDim,
+        const Color& onTertiaryFixed, const Color& onTertiaryFixedVariant, const Color& error, const Color& onError,
+        const Color& errorContainer, const Color& onErrorContainer, const Color& background, const Color& onBackground,
+        const Color& surface, const Color& onSurface, const Color& surfaceVariant, const Color& onSurfaceVariant,
+        const Color& surfaceDim, const Color& surfaceBright, const Color& surfaceContainerLowest,
+        const Color& surfaceContainerLow, const Color& surfaceContainer, const Color& surfaceContainerHigh,
+        const Color& surfaceContainerHighest, const Color& outline, const Color& outlineVariant,
+        const Color& inverseSurface, const Color& inverseOnSurface, const Color& inversePrimary, const Color& scrim
+    ) {
+      return {
+          {"primary", primary.toArgb()},
+          {"on_primary", onPrimary.toArgb()},
+          {"primary_container", primaryContainer.toArgb()},
+          {"on_primary_container", onPrimaryContainer.toArgb()},
+          {"primary_fixed", primaryFixed.toArgb()},
+          {"primary_fixed_dim", primaryFixedDim.toArgb()},
+          {"on_primary_fixed", onPrimaryFixed.toArgb()},
+          {"on_primary_fixed_variant", onPrimaryFixedVariant.toArgb()},
+          {"surface_tint", primary.toArgb()},
+          {"secondary", secondary.toArgb()},
+          {"on_secondary", onSecondary.toArgb()},
+          {"secondary_container", secondaryContainer.toArgb()},
+          {"on_secondary_container", onSecondaryContainer.toArgb()},
+          {"secondary_fixed", secondaryFixed.toArgb()},
+          {"secondary_fixed_dim", secondaryFixedDim.toArgb()},
+          {"on_secondary_fixed", onSecondaryFixed.toArgb()},
+          {"on_secondary_fixed_variant", onSecondaryFixedVariant.toArgb()},
+          {"tertiary", tertiary.toArgb()},
+          {"on_tertiary", onTertiary.toArgb()},
+          {"tertiary_container", tertiaryContainer.toArgb()},
+          {"on_tertiary_container", onTertiaryContainer.toArgb()},
+          {"tertiary_fixed", tertiaryFixed.toArgb()},
+          {"tertiary_fixed_dim", tertiaryFixedDim.toArgb()},
+          {"on_tertiary_fixed", onTertiaryFixed.toArgb()},
+          {"on_tertiary_fixed_variant", onTertiaryFixedVariant.toArgb()},
+          {"error", error.toArgb()},
+          {"on_error", onError.toArgb()},
+          {"error_container", errorContainer.toArgb()},
+          {"on_error_container", onErrorContainer.toArgb()},
+          {"background", background.toArgb()},
+          {"on_background", onBackground.toArgb()},
+          {"surface", surface.toArgb()},
+          {"on_surface", onSurface.toArgb()},
+          {"surface_variant", surfaceVariant.toArgb()},
+          {"on_surface_variant", onSurfaceVariant.toArgb()},
+          {"surface_dim", surfaceDim.toArgb()},
+          {"surface_bright", surfaceBright.toArgb()},
+          {"surface_container_lowest", surfaceContainerLowest.toArgb()},
+          {"surface_container_low", surfaceContainerLow.toArgb()},
+          {"surface_container", surfaceContainer.toArgb()},
+          {"surface_container_high", surfaceContainerHigh.toArgb()},
+          {"surface_container_highest", surfaceContainerHighest.toArgb()},
+          {"outline", outline.toArgb()},
+          {"outline_variant", outlineVariant.toArgb()},
+          {"inverse_surface", inverseSurface.toArgb()},
+          {"inverse_on_surface", inverseOnSurface.toArgb()},
+          {"inverse_primary", inversePrimary.toArgb()},
+          {"shadow", Color(0, 0, 0).toArgb()},
+          {"scrim", scrim.toArgb()},
+      };
+    }
+
     TokenMap generateNormalDark(const std::vector<Color>& palette) {
       const auto [primary, primary_h, primary_s, secondary, tertiary, error] =
           selectHueSeparatedColors(palette, Color(255, 245, 155));
@@ -209,57 +278,17 @@ namespace noctalia::theme {
       const Color surface_dim = adjustSurface(base_surface, 0.85, 0.08);
       const Color surface_bright = adjustSurface(base_surface, 0.75, 0.24);
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
     TokenMap generateNormalLight(const std::vector<Color>& palette) {
@@ -357,57 +386,17 @@ namespace noctalia::theme {
       const Color background = surface;
       const Color on_background = on_surface;
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
     TokenMap generateSoftDark(const std::vector<Color>& palette) {
@@ -504,57 +493,17 @@ namespace noctalia::theme {
       const Color surface_dim = adjustSurface(base_surface, 0.14, 0.08);
       const Color surface_bright = adjustSurface(base_surface, 0.20, 0.24);
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
     TokenMap generateSoftLight(const std::vector<Color>& palette) {
@@ -650,57 +599,17 @@ namespace noctalia::theme {
       const Color background = surface;
       const Color on_background = on_surface;
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
     TokenMap generateMutedDark(const std::vector<Color>& palette) {
@@ -807,57 +716,17 @@ namespace noctalia::theme {
       const Color surface_dim = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.08);
       const Color surface_bright = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.24);
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
     TokenMap generateMutedLight(const std::vector<Color>& palette) {
@@ -964,57 +833,17 @@ namespace noctalia::theme {
       const Color background = surface;
       const Color on_background = on_surface;
 
-      TokenMap m;
-      m["primary"] = primary_adjusted.toArgb();
-      m["on_primary"] = on_primary.toArgb();
-      m["primary_container"] = primary_container.toArgb();
-      m["on_primary_container"] = on_primary_container.toArgb();
-      m["primary_fixed"] = primary_fixed.toArgb();
-      m["primary_fixed_dim"] = primary_fixed_dim.toArgb();
-      m["on_primary_fixed"] = on_primary_fixed.toArgb();
-      m["on_primary_fixed_variant"] = on_primary_fixed_variant.toArgb();
-      m["surface_tint"] = primary_adjusted.toArgb();
-      m["secondary"] = secondary_adjusted.toArgb();
-      m["on_secondary"] = on_secondary.toArgb();
-      m["secondary_container"] = secondary_container.toArgb();
-      m["on_secondary_container"] = on_secondary_container.toArgb();
-      m["secondary_fixed"] = secondary_fixed.toArgb();
-      m["secondary_fixed_dim"] = secondary_fixed_dim.toArgb();
-      m["on_secondary_fixed"] = on_secondary_fixed.toArgb();
-      m["on_secondary_fixed_variant"] = on_secondary_fixed_variant.toArgb();
-      m["tertiary"] = tertiary_adjusted.toArgb();
-      m["on_tertiary"] = on_tertiary.toArgb();
-      m["tertiary_container"] = tertiary_container.toArgb();
-      m["on_tertiary_container"] = on_tertiary_container.toArgb();
-      m["tertiary_fixed"] = tertiary_fixed.toArgb();
-      m["tertiary_fixed_dim"] = tertiary_fixed_dim.toArgb();
-      m["on_tertiary_fixed"] = on_tertiary_fixed.toArgb();
-      m["on_tertiary_fixed_variant"] = on_tertiary_fixed_variant.toArgb();
-      m["error"] = error.toArgb();
-      m["on_error"] = on_error.toArgb();
-      m["error_container"] = error_container.toArgb();
-      m["on_error_container"] = on_error_container.toArgb();
-      m["surface"] = surface.toArgb();
-      m["on_surface"] = on_surface.toArgb();
-      m["surface_variant"] = surface_variant.toArgb();
-      m["on_surface_variant"] = on_surface_variant.toArgb();
-      m["surface_dim"] = surface_dim.toArgb();
-      m["surface_bright"] = surface_bright.toArgb();
-      m["surface_container_lowest"] = surface_container_lowest.toArgb();
-      m["surface_container_low"] = surface_container_low.toArgb();
-      m["surface_container"] = surface_container.toArgb();
-      m["surface_container_high"] = surface_container_high.toArgb();
-      m["surface_container_highest"] = surface_container_highest.toArgb();
-      m["outline"] = outline.toArgb();
-      m["outline_variant"] = outline_variant.toArgb();
-      m["shadow"] = scrim.toArgb();
-      m["scrim"] = scrim.toArgb();
-      m["inverse_surface"] = inverse_surface.toArgb();
-      m["inverse_on_surface"] = inverse_on_surface.toArgb();
-      m["inverse_primary"] = inverse_primary.toArgb();
-      m["background"] = background.toArgb();
-      m["on_background"] = on_background.toArgb();
-      return m;
+      return assembleTokenMap(
+          primary_adjusted, on_primary, primary_container, on_primary_container, primary_fixed, primary_fixed_dim,
+          on_primary_fixed, on_primary_fixed_variant, secondary_adjusted, on_secondary, secondary_container,
+          on_secondary_container, secondary_fixed, secondary_fixed_dim, on_secondary_fixed, on_secondary_fixed_variant,
+          tertiary_adjusted, on_tertiary, tertiary_container, on_tertiary_container, tertiary_fixed, tertiary_fixed_dim,
+          on_tertiary_fixed, on_tertiary_fixed_variant, error, on_error, error_container, on_error_container,
+          background, on_background, surface, on_surface, surface_variant, on_surface_variant, surface_dim,
+          surface_bright, surface_container_lowest, surface_container_low, surface_container, surface_container_high,
+          surface_container_highest, outline, outline_variant, inverse_surface, inverse_on_surface, inverse_primary,
+          scrim
+      );
     }
 
   } // namespace
