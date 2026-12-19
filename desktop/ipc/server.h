@@ -61,6 +61,7 @@ namespace pollen::desktop {
     ListProvider m_templates;
     std::vector<Client> m_clients;
     int m_fd = -1;
+    bool m_bound = false;
   };
 
 } // namespace pollen::desktop

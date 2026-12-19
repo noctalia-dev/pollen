@@ -6,6 +6,7 @@
 #include <cstring>
 #include <filesystem>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -41,18 +42,39 @@ namespace pollen::desktop {
     if (path.has_parent_path()) {
       std::filesystem::create_directories(path.parent_path(), ec);
     }
-    ::unlink(m_socketPath.c_str());
+    std::memcpy(addr.sun_path, m_socketPath.data(), m_socketPath.size());
+
+    struct stat existing{};
+    if (::lstat(m_socketPath.c_str(), &existing) == 0) {
+      if (!S_ISSOCK(existing.st_mode)) {
+        return std::unexpected("refusing to overwrite non-socket IPC path");
+      }
+      const int probe = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+      if (probe >= 0) {
+        const int rc = ::connect(probe, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        const int connErr = errno;
+        ::close(probe);
+        if (rc == 0 || connErr != ECONNREFUSED) {
+          return std::unexpected("IPC socket is already in use");
+        }
+      }
+      if (::unlink(m_socketPath.c_str()) < 0) {
+        return std::unexpected(std::string("failed to remove stale IPC socket: ") + std::strerror(errno));
+      }
+    } else if (errno != ENOENT) {
+      return std::unexpected(std::string("failed to stat IPC socket path: ") + std::strerror(errno));
+    }
 
     m_fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (m_fd < 0) {
       return std::unexpected("failed to create IPC socket");
     }
-    std::memcpy(addr.sun_path, m_socketPath.data(), m_socketPath.size());
     if (::bind(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
       const int err = errno;
       stop();
       return std::unexpected(std::string("failed to bind IPC socket: ") + std::strerror(err));
     }
+    m_bound = true;
     if (::listen(m_fd, 16) < 0) {
       const int err = errno;
       stop();
@@ -71,7 +93,10 @@ namespace pollen::desktop {
     if (m_fd >= 0) {
       ::close(m_fd);
       m_fd = -1;
+    }
+    if (m_bound) {
       ::unlink(m_socketPath.c_str());
+      m_bound = false;
     }
   }
 

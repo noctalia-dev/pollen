@@ -93,8 +93,21 @@ int main() {
         return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
       }
   );
+  // Refuse to overwrite an existing regular file (sentinel must survive).
+  const auto sentinelPath = tmp.path / "sentinel.txt";
+  writeFile(sentinelPath, "keep-me\n");
+  DesktopIpcServer sentinelServer(sentinelPath.string(), DesktopIpcServer::ConfigBackend{});
+  assert(!sentinelServer.start().has_value());
+  assert(std::filesystem::exists(sentinelPath));
+  assert(readFile(sentinelPath) == "keep-me\n");
+
   auto started = server.start();
   assert(started.has_value());
+
+  // Refuse to steal or unlink a live socket owned by another server instance.
+  DesktopIpcServer duplicateServer(socketPath, DesktopIpcServer::ConfigBackend{});
+  assert(!duplicateServer.start().has_value());
+  assert(std::filesystem::exists(socketPath));
 
   std::atomic<bool> stop{false};
   std::thread loop([&] {
