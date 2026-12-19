@@ -59,9 +59,7 @@ namespace pollen {
     }
 
     std::optional<std::size_t> index() const { return m_index; }
-
     const std::string& actionCategory() const { return m_actionCategory; }
-
     void setActionCategory(std::string category) { m_actionCategory = std::move(category); }
 
   private:

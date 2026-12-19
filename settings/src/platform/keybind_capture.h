@@ -27,7 +27,6 @@ namespace pollen {
     ~KeybindCapture();
 
     bool finishing() const { return m_finishing; }
-
     bool hasSession() const { return m_session; }
 
     void sync();
@@ -35,7 +34,6 @@ namespace pollen {
     void finish();
 
     void keyPressed(std::uint32_t key) { m_recordedKeys.insert(key); }
-
     void keyReleased(std::uint32_t key) { m_recordedKeys.erase(key); }
 
   private:

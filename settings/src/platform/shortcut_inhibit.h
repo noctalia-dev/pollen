@@ -12,7 +12,6 @@ namespace pollen {
   class ShortcutInhibitManager final : public WaylandExtension {
   public:
     explicit ShortcutInhibitManager(WaylandConnection&) {}
-
     void
     onGlobal(wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version) override;
     void onGlobalRemove(std::uint32_t name) override;

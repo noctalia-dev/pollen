@@ -12,7 +12,6 @@ namespace pollen::parts {
     std::function<bool()> precise;
     std::function<void(std::optional<DisplayPosition>)> onPosition;
   };
-
   std::unique_ptr<Box>
   displayMap(Model& model, float width, bool editable, std::function<void()> onChange, DisplayDrag drag = {});
   std::unique_ptr<Flex> sliderControl(
@@ -34,15 +33,11 @@ namespace pollen::parts {
          .maxLines = lines}
     );
   }
-
   inline auto icon(std::string_view name, float size = Style::fontSizeHeader, ColorRole role = ColorRole::Primary) {
     return ui::glyph({.glyph = std::string(name), .glyphSize = size, .color = colorSpecFromRole(role)});
   }
-
   inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
-
   inline auto row(float gap = 10) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
-
   inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
     auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
     // The Control Center stores hidden tabs, but a check marks a visible tab.
@@ -70,7 +65,6 @@ namespace pollen::parts {
     }
     return group;
   }
-
   inline auto card(float padding = Style::spaceLg, float gap = 10) {
     return ui::column({
         .align = FlexAlign::Stretch,
@@ -81,7 +75,6 @@ namespace pollen::parts {
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
     });
   }
-
   inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
     auto section = column(6);
     if (!title.empty()) {
@@ -96,7 +89,6 @@ namespace pollen::parts {
     content.addChild(std::move(section));
     return result;
   }
-
   inline auto button(
       std::string_view title, std::string_view glyph, std::function<void()> fn,
       ButtonVariant variant = ButtonVariant::Ghost, float height = Style::controlHeight
@@ -119,18 +111,15 @@ namespace pollen::parts {
     control->setTabStop(true);
     return control;
   }
-
   inline auto box(ColorRole role, float w, float h, float radius = 0) {
     return ui::box({.fill = colorSpecFromRole(role), .styleRadius = radius, .width = w, .height = h});
   }
-
   template <class T> T* place(Node& parent, std::unique_ptr<T> child, float x, float y) {
     child->setPosition(x, y);
     auto* ptr = child.get();
     parent.addChild(std::move(child));
     return ptr;
   }
-
   inline auto dividerLine(float width, float height = 1) {
     return ui::separator({
         .color = colorSpecFromRole(ColorRole::OutlineVariant),
@@ -140,11 +129,8 @@ namespace pollen::parts {
         .height = height,
     });
   }
-
   inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }
-
   inline bool enabled(const Model& m, std::string_view id) { return std::get<bool>(m.get(id)); }
-
   inline std::unique_ptr<Flex> copyBlock(std::string_view title, std::string_view subtitle, float titleSize = 15) {
     auto copy = column(5);
     copy->addChild(text(title, titleSize, ColorRole::OnSurface, FontWeight::SemiBold, 0));

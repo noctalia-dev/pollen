@@ -10,7 +10,6 @@ namespace pollen {
       std::uint32_t primary, onPrimary, secondary, onSecondary, tertiary, onTertiary, surface, onSurface,
           surfaceContainer, onSurfaceVariant, outlineVariant;
     };
-
     std::string_view name;
     Colors dark, light;
   };

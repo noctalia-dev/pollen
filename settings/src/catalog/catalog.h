@@ -339,11 +339,8 @@ namespace pollen {
     }
 
     bool usesUmbriel() const { return owner == Owner::Compositor || affectsCompositor; }
-
     bool globalOverride() const { return storage == Storage::Compositor; }
-
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
-
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 
     std::string title() const;
@@ -359,7 +356,6 @@ namespace pollen {
   struct MockApplication {
     std::string id, name, icon, descriptionKey;
   };
-
   const std::vector<MockApplication>& applications();
   const MockApplication& application(std::string_view id);
 
@@ -382,7 +378,6 @@ namespace pollen {
     std::string settingId;
     std::string keybindQuery;
   };
-
   std::vector<SearchHit>
   search(std::string_view query, const std::vector<Keybind>& keybinds = {}, bool umbrielEditable = true);
 

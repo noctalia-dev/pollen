@@ -58,7 +58,6 @@ namespace pollen {
     void resetSurfaceState();
 
     const std::string& editor() const { return m_editor; }
-
     bool editing() const { return !m_editor.empty(); }
 
   private:

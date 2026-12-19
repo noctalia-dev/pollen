@@ -18,7 +18,6 @@ namespace pollen::fields {
     s.keywords = std::move(keywords);
     return s;
   }
-
   inline Setting choice(
       std::string id, std::string page, std::string group, O owner, StringList choices, int initial = 0,
       std::string keywords = {}
@@ -29,7 +28,6 @@ namespace pollen::fields {
     s.keywords = std::move(keywords);
     return s;
   }
-
   inline Setting segmented(
       std::string id, std::string page, std::string group, O owner, StringList choices, int initial = 0,
       std::string keywords = {}
@@ -40,13 +38,11 @@ namespace pollen::fields {
     s.control = Control::Segmented;
     return s;
   }
-
   inline Setting appDefault(std::string id, std::string group, StringList candidates, std::string keywords = {}) {
     auto s = choice(std::move(id), "apps", std::move(group), O::Service, std::move(candidates), 0, std::move(keywords));
     s.control = Control::Application;
     return s;
   }
-
   inline Setting range(
       std::string id, std::string page, std::string group, O owner, int initial, int min, int max, int step,
       std::string unit = {}
@@ -59,7 +55,6 @@ namespace pollen::fields {
     s.unit = std::move(unit);
     return s;
   }
-
   inline Setting stepper(
       std::string id, std::string page, std::string group, O owner, int initial, int min, int max, int step,
       std::string unit = {}
@@ -68,13 +63,11 @@ namespace pollen::fields {
     s.control = Control::Stepper;
     return s;
   }
-
   inline Setting length(std::string id, std::string page, std::string group, O owner, int initial) {
     Setting s{std::move(id), std::move(page), std::move(group), owner, Control::Length, std::to_string(initial) + "px"};
     s.maximum = 4096;
     return s;
   }
-
   inline Setting optionalStepper(
       std::string id, std::string page, std::string group, O owner, int min, int max, std::string unit = {}
   ) {
@@ -85,15 +78,12 @@ namespace pollen::fields {
     s.unit = std::move(unit);
     return s;
   }
-
   inline Setting entry(std::string id, std::string page, std::string group, O owner, std::string initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::Text, std::move(initial)};
   }
-
   inline Setting colorPicker(std::string id, std::string page, std::string group, O owner, std::string initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::Color, std::move(initial)};
   }
-
   inline Setting list(std::string id, std::string page, std::string group, O owner, StringList initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
   }

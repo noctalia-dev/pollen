@@ -40,7 +40,6 @@ namespace pollen {
     void revert(bool timeout = false);
 
     void stopTimer() { m_timer.stop(); }
-
     void clearCountdown() { m_countdown = nullptr; }
 
   private:

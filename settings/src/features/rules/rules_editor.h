@@ -62,13 +62,9 @@ namespace pollen {
     void clear();
 
     bool hasFields() const { return !m_fields.empty(); }
-
     float scroll() const { return m_scroll; }
-
     void setScroll(float offset) { m_scroll = offset; }
-
     const std::string& category() const { return m_category; }
-
     void setCategory(std::string category) { m_category = std::move(category); }
 
   private:

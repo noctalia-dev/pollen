@@ -5,7 +5,6 @@
 
 class Box;
 class Renderer;
-
 namespace pollen {
   class Model;
   struct Domain;
