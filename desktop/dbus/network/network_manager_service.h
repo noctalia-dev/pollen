@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/nm_active_connections.h"
+#include "dbus/network/nm_ap_activator.h"
 #include "dbus/network/nm_saved_connections.h"
 #include "dbus/network/nm_wifi_scanner.h"
 
@@ -87,15 +88,6 @@ public:
   void setConnectionPriority(const std::string& ssid, std::int32_t priority) override;
 
 private:
-  bool addAndActivateAccessPoint(
-      const AccessPointInfo& ap, const std::optional<std::string>& psk,
-      const std::optional<network_enterprise::EnterpriseCredentials>& credentials = std::nullopt
-  );
-  void watchPendingAccessPointActivation(
-      const std::string& ssid, const std::string& devicePath, const std::string& connectionPath,
-      const std::string& activePath
-  );
-  void handlePendingAccessPointActivationState(const std::string& activePath, std::uint32_t state);
   // Async rebind pipeline. All proxy destruction happens in async reply
   // context, never inside a proxy's own signal handler.
   void requestRebind();
@@ -122,8 +114,6 @@ private:
   void readStateAsync(const std::function<void(NetworkState)>& onComplete);
   [[nodiscard]] NetworkChangeOrigin consumeWirelessEnabledChangeOrigin(bool enabled);
 
-  struct PendingAccessPointActivation;
-
   SystemBus& m_bus;
   std::unique_ptr<sdbus::IProxy> m_busDaemon; // NameOwnerChanged watch for NetworkManager.
   std::unique_ptr<sdbus::IProxy> m_nm;
@@ -137,10 +127,7 @@ private:
   NmSavedConnections m_saved;
   NmActiveConnections m_activeConnections;
   NmWifiScanner m_wifi;
-  std::unordered_map<std::string, std::unique_ptr<PendingAccessPointActivation>> m_pendingApActivations;
-  // Finished activations whose proxy may still be executing its own handler;
-  // freed at the next refresh completion (an async reply context).
-  std::vector<std::unique_ptr<PendingAccessPointActivation>> m_retiredApActivations;
+  NmApActivator m_apActivator;
   std::shared_ptr<int> m_lifetimeToken;
   bool m_refreshInFlight = false;
   bool m_refreshQueued = false;
