@@ -2,6 +2,7 @@
 #include "catalog/catalog.h"
 #include "model/model.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <sys/un.h>
 #include <thread>
 #include <unistd.h>
+#include <unordered_set>
 
 using nlohmann::json;
 using pollen::Model;
@@ -274,6 +276,30 @@ int main() {
   assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
   assert(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
   assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
+
+  // 5. Catalog-wide invariant: every desktop-synced setting's token table is a bijection with its choices.
+  std::size_t syncedCount = 0;
+  for (const pollen::Setting& field : pollen::settings()) {
+    if (!field.desktop.synced) {
+      continue;
+    }
+    ++syncedCount;
+    if (!field.desktop.tokens.empty()) {
+      assert(field.desktop.tokens.size() == field.choices.size());
+      std::unordered_set<std::string_view> wireSeen;
+      std::unordered_set<std::string_view> labelSeen;
+      for (const auto& [label, wire] : field.desktop.tokens) {
+        assert(std::ranges::find(field.choices, label) != field.choices.end());
+        assert(labelSeen.insert(label).second);
+        assert(!wire.empty());
+        assert(wireSeen.insert(wire).second);
+      }
+      for (const auto& choice : field.choices) {
+        assert(labelSeen.contains(choice));
+      }
+    }
+  }
+  assert(syncedCount == 58);
 
   return 0;
 }
