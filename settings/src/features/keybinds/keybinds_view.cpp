@@ -298,7 +298,7 @@ namespace pollen {
     }
   } // namespace
 
-  void KeybindsEditor::addSubmapChoice(Flex& line, SubmapField field, std::string& value) {
+  void KeybindsEditor::addSubmapChoice(Flex& line, SubmapField field, std::string& value, float width) {
     // The submap action stores the whole command. The other fields store only a name.
     const auto encode = [field](const std::string& name) {
       if (field == SubmapField::Action) {
@@ -323,7 +323,7 @@ namespace pollen {
     auto select = ui::select(
         {.options = std::move(labels),
          .controlHeight = Style::controlHeight,
-         .width = 244,
+         .width = width,
          .height = Style::controlHeight}
     );
     auto current = std::string_view(value);
@@ -337,8 +337,8 @@ namespace pollen {
         {.value = editingName ? std::string(current) : "",
          .placeholder = i18n::tr("settings.keybinds.submap-name"),
          .controlHeight = Style::controlHeight,
-         .width = 200,
          .height = Style::controlHeight,
+         .flexGrow = 1,
          .onChange = [&value, encode](const auto& text) { value = encode(StringUtils::trim(text)); }}
     );
     auto* input = name.get();
@@ -352,7 +352,7 @@ namespace pollen {
         ButtonVariant::Ghost, Style::controlHeight
     );
     clear->setTooltip(i18n::tr("common.cancel"));
-    auto editRow = row(Style::spaceSm);
+    auto editRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm, .width = width});
     editRow->addChild(std::move(name));
     editRow->addChild(std::move(clear));
     editRow->setVisible(editingName);
@@ -419,9 +419,9 @@ namespace pollen {
           optionGroup(content, i18n::tr("settings.keybinds.submaps"), i18n::tr("settings.keybinds.submaps-hint"));
       auto* active =
           optionRow(submaps, i18n::tr("settings.keybinds.context"), i18n::tr("settings.keybinds.context-hint"));
-      addSubmapChoice(*active, SubmapField::Active, m_draft.context);
+      addSubmapChoice(*active, SubmapField::Active, m_draft.context, width);
       auto* after = optionRow(submaps, i18n::tr("settings.keybinds.switch"), i18n::tr("settings.keybinds.switch-hint"));
-      addSubmapChoice(*after, SubmapField::After, m_draft.nextSubmap);
+      addSubmapChoice(*after, SubmapField::After, m_draft.nextSubmap, width);
     }
   }
 
@@ -512,7 +512,7 @@ namespace pollen {
       choose->setContentAlign(ButtonContentAlign::Start);
       const auto* base = m_index ? m_host.model.keybinds.defaultFor(*m_index) : nullptr;
       const bool canClear = !command.empty() && (release || !base || !base->requiresPress);
-      choose->setSize(canClear ? width - 48 : width, Style::controlHeight);
+      choose->setSize(canClear ? width - Style::controlHeightSm - line->gap() : width, Style::controlHeight);
       choose->inputArea()->setTabFocusKey(key);
       if (!command.empty()) {
         choose->setTooltip(command);
@@ -549,7 +549,9 @@ namespace pollen {
               command = scratchpadCommand(command, name);
             }));
       } else if (arguments && action->name == "submap") {
-        addSubmapChoice(*optionRow(group, i18n::tr("settings.keybinds.target-submap")), SubmapField::Action, command);
+        addSubmapChoice(
+            *optionRow(group, i18n::tr("settings.keybinds.target-submap")), SubmapField::Action, command, width
+        );
       } else if (arguments) {
         addActionArguments(group, *action, command, width, key);
       }

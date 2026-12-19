@@ -64,7 +64,7 @@ namespace pollen {
 
   private:
     void addFields(ScrollView& body, float width);
-    void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
+    void addSubmapChoice(Flex& line, SubmapField field, std::string& value, float width);
 
     KeybindsHost m_host;
     std::string m_group = "All";

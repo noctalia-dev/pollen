@@ -190,7 +190,7 @@ namespace pollen {
       m_rules.addSection(*body, RuleSection::Conditions);
       m_rules.addSection(*body, RuleSection::Changes);
     } else {
-      m_keybinds.addEditor(*body, std::min(380.F, w * .60F));
+      m_keybinds.addEditor(*body, std::min(310.F, w * .5F));
     }
     LayoutConstraints constraints;
     constraints.setExactWidth(w + 12);
