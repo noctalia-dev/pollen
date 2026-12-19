@@ -2,11 +2,11 @@
 
 #include "config/config_credentials.h"
 #include "config/config_types.h"
+#include "config/config_watcher.h"
 #include "config/schema/diagnostics.h"
 #include "config/state_store.h"
 #include "config/toml.h"
 #include "config/wallpaper_state.h"
-#include "core/inotify/inotify.h"
 #include "core/timer_manager.h"
 
 #include <cstdint>
@@ -66,7 +66,7 @@ public:
   const ConfigChangeSet& lastChange() const noexcept { return m_lastChange; }
   const std::string& lastMutationError() const noexcept { return m_lastMutationError; }
   bool matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
-  int watchFd() const noexcept { return m_inotify.fd(); }
+  int watchFd() const noexcept { return m_watcher.fd(); }
   std::string buildSupportReport() const;
   std::string buildMergedUserConfig(noctalia::config::CredentialExportMode credentials) const;
   std::string buildEffectiveConfig(noctalia::config::CredentialExportMode credentials) const;
@@ -179,11 +179,6 @@ private:
   void reconcileCapsuleGroupOverrides(toml::table& candidate) const;
   // Validates `next`, persists it, and reloads. `changed` reports whether anything moved.
   bool commitOverrideTable(toml::table next, bool* changed, const OverrideDiagnostics& known = {});
-  void setupWatch();
-  // Reconciles inotify watches for [include]d files: watches the parent dir of
-  // every loaded file plus every directory named in an [include].files list, and
-  // drops watches no longer needed. Safe no-op when hot reload is disabled.
-  void refreshIncludeWatches();
   void fireReloadCallbacks();
   void loadOverridesFromFile();
   // A config problem kept as location + text rather than one pre-joined string:
@@ -202,7 +197,6 @@ private:
   };
 
   void setConfigParseError(ConfigProblem problem);
-  void notifyLegacyConfigIssues();
   // Validates m_overridesTable against the persisted table and writes it; restores the persisted
   // table on failure.
   bool writeOverridesToFile(const OverrideDiagnostics& known = {});
@@ -236,34 +230,15 @@ private:
   ConfigProblem m_overridesParseError;
   ConfigProblem m_pendingError;             // parse error from initial load, notified once the manager is wired up
   uint32_t m_configErrorNotificationId = 0; // ID of the active config-error notification, 0 if none
-  std::string m_loggedLegacyIssueFingerprint;
-  bool m_legacyReminderPending = false;
-  Timer m_legacyReminderTimer;
   NotificationManager* m_notificationManager = nullptr;
 
-  // Single inotify fd, two watch descriptors (config dir + state dir).
-  Inotify m_inotify;
-  int m_configWatchWd = -1;
-  int m_overridesWatchWd = -1;
+  noctalia::config::ConfigWatcher m_watcher;
   // Watch events are coalesced into one reload after a short quiet period.
   Timer m_watchReloadTimer;
   bool m_pendingConfigReload = false;
   bool m_pendingOverridesReload = false;
-  struct SymlinkTargetWatch {
-    std::string filename;
-    bool overrides = false;
-  };
-  // Extra watches on symlink-target directories: wd -> list of filenames to match.
-  std::unordered_map<int, std::vector<SymlinkTargetWatch>> m_symlinkDirWds;
-
-  // Watches on directories that hold [include]d files (subdirs / absolute paths
-  // outside the config dir). Any *.toml change in one of these is a config change.
-  // Kept separate from m_symlinkDirWds because matching is dir-wide, not per-file.
-  std::unordered_set<int> m_includeDirWds;
-  // Canonical directory path -> inotify watch descriptor, for diffing on reload.
-  std::unordered_map<std::string, int> m_includeDirWatches;
   // Set by the last loadAll(): every file pulled in (root + included) and every
-  // directory named in an [include].files list. Drives refreshIncludeWatches().
+  // directory named in an [include].files list. Drives the watcher's include watches.
   std::vector<std::filesystem::path> m_includeLoadedFiles;
   std::vector<std::filesystem::path> m_includeDirs;
 
