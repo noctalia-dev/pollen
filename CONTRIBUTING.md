@@ -6,7 +6,7 @@ Read [SCOPE.md](SCOPE.md) for what Pollen takes on and [ARCHITECTURE.md](ARCHITE
 
 One Meson project builds the whole repository. Each component is a directory added to the root `meson.build`. Each program gets a feature option in `meson.options`. To build one program, use `-Dauto_features=disabled` and enable that program. The toolkit builds when an enabled program needs it or when explicitly requested with `-Dtoolkit=true`. Distribution packages build from the same source with `-Dtests=disabled`. Every installed file is tagged with the package that ships it, so a split package installs its part of one build with `meson install --tags <package>`.
 
-`just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory.
+`just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory. Use `TEST_CHECK()` and `TEST_NEAR()` from `toolkit/tests/test_check.h` instead of `<cassert>`/`assert()`, and keep `override_options: ['b_ndebug=false']` on test targets (`test_check.h` refuses to compile under `NDEBUG`).
 
 On Nix, `nix develop` provides the full development shell. Use
 `nix develop .#pollen-toolkit` or `nix develop .#pollen-settings` to work on
