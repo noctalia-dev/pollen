@@ -58,6 +58,12 @@ struct DiskStats {
   std::uint64_t availableBytes{0};
 };
 
+namespace sysmon {
+  class NvidiaNvmlReader;
+  class AmdRsmiReader;
+  class IntelGpuReader;
+} // namespace sysmon
+
 class SystemMonitorService {
 public:
   explicit SystemMonitorService(const SystemConfig::MonitorConfig& config = {});
@@ -103,10 +109,6 @@ private:
   friend class SystemMonitorServiceTestAccess;
   void releaseGpuRef(std::atomic<int>& refs);
 
-  struct NvidiaNvmlReader;
-  struct AmdRsmiReader;
-  struct IntelGpuReader;
-
   struct DiskHistory {
     int refs = 0;
     float latestPercent = 0.0F;
@@ -150,9 +152,9 @@ private:
   static std::optional<MemData> readMemoryKb();
   static std::optional<double> readCpuTempCelsius(const SystemConfig::MonitorConfig& config);
   static NvidiaDisplayDeviceState detectNvidiaPciDisplayDeviceState();
-  NvidiaNvmlReader& ensureNvmlReader();
-  AmdRsmiReader& ensureAmdRsmiReader();
-  IntelGpuReader& ensureIntelGpuReader();
+  sysmon::NvidiaNvmlReader& ensureNvmlReader();
+  sysmon::AmdRsmiReader& ensureAmdRsmiReader();
+  sysmon::IntelGpuReader& ensureIntelGpuReader();
   GpuTempData readGpuTempData(NvidiaDisplayDeviceState nvidiaDisplayState);
   GpuUsageData readGpuUsageData(NvidiaDisplayDeviceState nvidiaDisplayState);
   GpuUsageData readIntelGpuUsageData();
@@ -193,7 +195,7 @@ private:
   std::unordered_map<std::string, NetIfaceBytes> m_prevNetBytes;
   // Sampling thread only.
   bool m_gpuSourcesLogged = false;
-  std::unique_ptr<NvidiaNvmlReader> m_nvidiaNvmlReader;
-  std::unique_ptr<AmdRsmiReader> m_amdRsmiReader;
-  std::unique_ptr<IntelGpuReader> m_intelGpuReader;
+  std::unique_ptr<sysmon::NvidiaNvmlReader> m_nvidiaNvmlReader;
+  std::unique_ptr<sysmon::AmdRsmiReader> m_amdRsmiReader;
+  std::unique_ptr<sysmon::IntelGpuReader> m_intelGpuReader;
 };
