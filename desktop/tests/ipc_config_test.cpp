@@ -151,8 +151,11 @@ int main() {
   assert(dump->at("effective")["theme"]["mode"] == "dark");
   assert(dump->at("overrides").empty());
 
-  // 2. Table keys merge and persist to $XDG_STATE_HOME/pollen/pollen.toml.
-  auto updated = ipc::configOverrides(socketPath, json{{"theme.mode", "light"}}, json(), false, soon());
+  // 2. Table keys merge; arrays replace as a unit; persisted to $XDG_STATE_HOME/pollen/pollen.toml.
+  auto updated = ipc::configOverrides(
+      socketPath, json{{"theme.mode", "light"}, {"theme.templates.builtin_ids", json::array({"umbriel"})}}, json(),
+      false, soon()
+  );
   assert(updated.has_value());
   assert(updated->at("effective")["theme"]["mode"] == "light");
   assert(updated->at("effective")["theme"]["builtin"] == "Pollen");
