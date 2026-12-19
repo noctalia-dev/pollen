@@ -5,7 +5,7 @@ component := env("POLLEN_COMPONENT", "")
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit protocols settings/src settings/tests"
+sources := "toolkit protocols settings/src settings/tests desktop/config desktop/ipc desktop/theme desktop/system desktop/tests"
 
 default:
     @just --list

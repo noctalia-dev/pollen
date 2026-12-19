@@ -1,0 +1,50 @@
+[config]
+
+[catalog.gtk3]
+name = "GTK 3"
+category = "system"
+
+[catalog.gtk4]
+name = "GTK 4"
+category = "system"
+
+[catalog.kcolorscheme]
+name = "KColorScheme"
+category = "system"
+
+[catalog.luciole]
+name = "Luciole"
+category = "system"
+
+[catalog.qt]
+name = "Qt"
+category = "system"
+
+[catalog.umbriel]
+name = "Umbriel"
+category = "system"
+
+[templates.gtk3]
+input_path = "./gtk/gtk3.css"
+output_path = "$XDG_CONFIG_HOME/gtk-3.0/pollen-theme.css"
+
+[templates.gtk4]
+input_path = "./gtk/gtk4.css"
+output_path = "$XDG_CONFIG_HOME/gtk-4.0/pollen-theme.css"
+
+[templates.kcolorscheme]
+input_path = "./kde/kcolorscheme.colors"
+output_path = "$XDG_DATA_HOME/color-schemes/pollen-theme.colors"
+post_action = "kde-color-scheme"
+
+[templates.luciole]
+input_path = "./luciole/colors.toml"
+output_path = "$XDG_CONFIG_HOME/luciole/pollen-theme.toml"
+
+[templates.qt]
+input_path = "./qt/qtct.conf"
+output_path = ["$XDG_CONFIG_HOME/qt5ct/colors/pollen-theme.conf", "$XDG_CONFIG_HOME/qt6ct/colors/pollen-theme.conf"]
+
+[templates.umbriel]
+input_path = "./umbriel/umbriel.toml"
+output_path = "$XDG_CONFIG_HOME/umbriel/pollen-theme.toml"

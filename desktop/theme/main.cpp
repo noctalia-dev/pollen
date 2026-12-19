@@ -1,0 +1,313 @@
+#include "core/application_identity.h"
+#include "core/files/resource_paths.h"
+#include "theme/builtin_palettes.h"
+#include "theme/builtin_templates.h"
+#include "theme/custom_palettes.h"
+#include "theme/firefox_theme/firefox_theme.h"
+#include "theme/fixed_palette.h"
+#include "theme/fixed_palette_json.h"
+#include "theme/image_loader.h"
+#include "theme/json_output.h"
+#include "theme/palette_generator.h"
+#include "theme/palette_transform.h"
+#include "theme/scheme.h"
+#include "theme/template_engine.h"
+
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <print>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+  using namespace noctalia::theme;
+  using json = nlohmann::json;
+
+  void printUsage() {
+    std::println(
+        "Usage:\n"
+        "  pollen-theme <image> [options]\n"
+        "  pollen-theme --builtin <name> [options]\n"
+        "  pollen-theme --custom <name> [options]\n"
+        "  pollen-theme --list-palettes\n"
+        "  pollen-theme --list-templates\n"
+        "  pollen-theme firefox-theme <install|uninstall|update|dark|light|auto|host>\n"
+        "\n"
+        "Options:\n"
+        "  --scheme <name>                 Color scheme (default: m3-content)\n"
+        "  --dark | --light | --both       JSON output variant (default: both)\n"
+        "  --default-mode <dark|light>     Default mode for templates (default: dark)\n"
+        "  --pure-black                    Anchor dark surfaces to pure black\n"
+        "  --high-contrast                 Boost contrast against surfaces\n"
+        "  --terminal-colors <mode>        palette or standard (default: palette)\n"
+        "  --icon-theme <name>             Icon theme name for templates\n"
+        "  --render <in>:<out>             Render a single template file (repeatable)\n"
+        "  --apply-templates               Render built-in templates to pollen-theme.<ext>\n"
+        "  --config <path>                 Render templates declared in a user TOML file"
+    );
+  }
+
+  int listPalettes() {
+    json out = json::array();
+    for (const auto& palette : builtinPalettes()) {
+      out.push_back({{"id", palette.name}, {"name", palette.name}, {"source", "builtin"}});
+    }
+    for (const auto& palette : availableCustomPalettes()) {
+      out.push_back({{"id", palette.name}, {"name", palette.name}, {"source", "custom"}});
+    }
+    std::println("{}", out.dump(2));
+    return 0;
+  }
+
+  int listTemplates() {
+    std::string err;
+    const auto entries = loadBuiltinTemplateInfo(&err);
+    if (!err.empty()) {
+      std::println(stderr, "pollen-theme: {}", err);
+      return 1;
+    }
+    json out = json::array();
+    for (const auto& entry : entries) {
+      out.push_back({
+          {"id", entry.id},
+          {"name", entry.name},
+          {"category", entry.category},
+          {"outputs", entry.outputPaths},
+      });
+    }
+    std::println("{}", out.dump(2));
+    return 0;
+  }
+
+  std::optional<std::pair<std::filesystem::path, std::filesystem::path>> parseRenderPair(std::string_view value) {
+    const auto sep = value.find(':');
+    if (sep == std::string_view::npos || sep == 0 || sep + 1 >= value.size()) {
+      return std::nullopt;
+    }
+    return std::pair<std::filesystem::path, std::filesystem::path>{value.substr(0, sep), value.substr(sep + 1)};
+  }
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+  setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
+  if (isFirefoxNativeMessagingLaunch(argc, argv)) {
+    return runFirefoxNativeMessagingHost();
+  }
+  if (argc >= 2 && std::string_view(argv[1]) == "firefox-theme") {
+    return runFirefoxThemeCli(argc, argv);
+  }
+
+  std::optional<std::string> imagePath;
+  std::optional<std::string> builtinName;
+  std::optional<std::string> customName;
+  std::string schemeName = "m3-content";
+  Variant variant = Variant::Both;
+  std::string defaultMode = "dark";
+  bool pureBlack = false;
+  bool highContrast = false;
+  bool standardTerminalColors = false;
+  bool applyBuiltinTemplates = false;
+  std::string iconTheme;
+  std::optional<std::filesystem::path> configPath;
+  std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
+
+  for (int i = 1; i < argc; ++i) {
+    const std::string_view arg = argv[i];
+    auto nextValue = [&](std::string_view flag) -> std::optional<std::string_view> {
+      if (i + 1 >= argc) {
+        std::println(stderr, "pollen-theme: missing value for {}", flag);
+        return std::nullopt;
+      }
+      return std::string_view(argv[++i]);
+    };
+
+    if (arg == "-h" || arg == "--help") {
+      printUsage();
+      return 0;
+    }
+    if (arg == "--list-palettes") {
+      return listPalettes();
+    }
+    if (arg == "--list-templates") {
+      return listTemplates();
+    }
+    if (arg == "--dark") {
+      variant = Variant::Dark;
+    } else if (arg == "--light") {
+      variant = Variant::Light;
+    } else if (arg == "--both") {
+      variant = Variant::Both;
+    } else if (arg == "--pure-black") {
+      pureBlack = true;
+    } else if (arg == "--high-contrast") {
+      highContrast = true;
+    } else if (arg == "--apply-templates") {
+      applyBuiltinTemplates = true;
+    } else if (arg == "--builtin") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      builtinName = std::string(*v);
+    } else if (arg == "--custom") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      customName = std::string(*v);
+    } else if (arg == "--scheme") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      schemeName = std::string(*v);
+    } else if (arg == "--default-mode") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      if (*v != "dark" && *v != "light") {
+        std::println(stderr, "pollen-theme: invalid --default-mode '{}' (expected dark or light)", *v);
+        return 1;
+      }
+      defaultMode = std::string(*v);
+    } else if (arg == "--terminal-colors") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      if (*v == "standard") {
+        standardTerminalColors = true;
+      } else if (*v == "palette") {
+        standardTerminalColors = false;
+      } else {
+        std::println(stderr, "pollen-theme: invalid --terminal-colors '{}' (expected palette or standard)", *v);
+        return 1;
+      }
+    } else if (arg == "--icon-theme") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      iconTheme = std::string(*v);
+    } else if (arg == "--config" || arg == "-c") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      configPath = std::filesystem::path(*v);
+    } else if (arg == "--render" || arg == "-r") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      auto pair = parseRenderPair(*v);
+      if (!pair) {
+        std::println(stderr, "pollen-theme: invalid --render value '{}' (expected in:out)", *v);
+        return 1;
+      }
+      renders.push_back(std::move(*pair));
+    } else if (arg.starts_with("-")) {
+      std::println(stderr, "pollen-theme: unknown option '{}'", arg);
+      return 1;
+    } else if (!imagePath) {
+      imagePath = std::string(arg);
+    } else {
+      std::println(stderr, "pollen-theme: unexpected argument '{}'", arg);
+      return 1;
+    }
+  }
+
+  const int sourceCount = (imagePath ? 1 : 0) + (builtinName ? 1 : 0) + (customName ? 1 : 0);
+  if (sourceCount != 1) {
+    std::println(stderr, "pollen-theme: provide exactly one of <image>, --builtin <name>, or --custom <name>");
+    return 1;
+  }
+
+  const auto scheme = schemeFromString(schemeName);
+  if (!scheme) {
+    std::println(stderr, "pollen-theme: unknown scheme '{}'", schemeName);
+    return 1;
+  }
+
+  GeneratedPalette outPalette;
+  if (builtinName) {
+    const auto* builtin = findBuiltinPalette(*builtinName);
+    if (builtin == nullptr) {
+      std::println(stderr, "pollen-theme: unknown built-in palette '{}'", *builtinName);
+      return 1;
+    }
+    outPalette = expandBuiltinPalette(*builtin);
+  } else if (customName) {
+    const auto path = customPalettePath(*customName);
+    const auto parsed = parsePaletteFile(path);
+    if (!parsed) {
+      std::println(stderr, "pollen-theme: failed to load custom palette '{}'", *customName);
+      return 1;
+    }
+    outPalette = expandFixedPalettes(parsed->dark.palette, parsed->light.palette);
+    applyTerminalPalette(outPalette.dark, parsed->dark.terminal);
+    applyTerminalPalette(outPalette.light, parsed->light.terminal);
+    synthesizeTerminalPaletteTokens(outPalette);
+  } else {
+    auto loaded = loadAndResize(*imagePath, *scheme);
+    if (!loaded) {
+      std::println(stderr, "pollen-theme: {}", loaded.error());
+      return 1;
+    }
+    auto generated = generate(loaded->rgb, *scheme);
+    if (!generated) {
+      std::println(stderr, "pollen-theme: {}", generated.error());
+      return 1;
+    }
+    outPalette = std::move(*generated);
+  }
+
+  if (standardTerminalColors) {
+    applyStandardTerminalColors(outPalette);
+  }
+  if (pureBlack) {
+    applyPureBlackDark(outPalette);
+  }
+  if (highContrast) {
+    applyHighContrast(outPalette);
+  }
+
+  if (applyBuiltinTemplates || configPath || !renders.empty()) {
+    TemplateEngine::Options options;
+    options.defaultMode = defaultMode;
+    options.imagePath = imagePath.value_or("");
+    options.schemeType = std::string(schemeToString(*scheme));
+    options.iconTheme = iconTheme;
+    options.configTable = std::make_shared<const toml::table>();
+
+    TemplateEngine engine(TemplateEngine::makeThemeData(outPalette), options);
+
+    for (const auto& [in, out] : renders) {
+      const auto res = engine.renderFile(in, out);
+      if (!res.success || res.errorCount > 0) {
+        std::println(stderr, "pollen-theme: failed to render '{}' -> '{}'", in.string(), out.string());
+        return 1;
+      }
+    }
+    if (applyBuiltinTemplates) {
+      const auto builtinPath = paths::assetPath("templates/builtin.toml");
+      if (!engine.processConfigFile(builtinPath)) {
+        std::println(stderr, "pollen-theme: failed to apply built-in templates from '{}'", builtinPath.string());
+        return 1;
+      }
+    }
+    if (configPath && !engine.processConfigFile(*configPath)) {
+      std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
+      return 1;
+    }
+  }
+
+  std::println("{}", toJson(outPalette, *scheme, variant));
+  return 0;
+}

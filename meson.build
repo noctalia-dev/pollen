@@ -60,8 +60,9 @@ sanitize = get_option('b_sanitize') != 'none'
 build_tests = get_option('tests').allowed()
 
 build_settings = get_option('settings').allowed()
+build_desktop = get_option('desktop').allowed()
 generated_headers = []
-if get_option('toolkit') or build_settings
+if get_option('toolkit') or build_settings or build_desktop
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
   if get_option('toolkit_libdir') == ''
@@ -75,6 +76,11 @@ if build_settings
   subdir('protocols/umbriel-ipc')
   subdir('settings')
   generated_headers += settings_protocol_headers
+endif
+
+if build_desktop
+  subdir('protocols/pollen-desktop-ipc')
+  subdir('desktop')
 endif
 
 # Generated headers clang-tidy needs before it can parse the sources (`just lint`).
