@@ -1,10 +1,10 @@
 #include "backends/desktop/store.h"
 #include "catalog/catalog.h"
 #include "model/model.h"
+#include "test_check.h"
 
 #include <algorithm>
 #include <atomic>
-#include <cassert>
 #include <cstring>
 #include <filesystem>
 #include <nlohmann/json.hpp>
@@ -66,17 +66,17 @@ namespace {
     MockDesktopServer() {
       std::string tmpl = (std::filesystem::temp_directory_path() / "pollen-ds-XXXXXX").string();
       char* created = ::mkdtemp(tmpl.data());
-      assert(created != nullptr);
+      TEST_CHECK(created != nullptr);
       dir = created;
       socketPath = (dir / "pollen-desktop.sock").string();
 
       listenFd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-      assert(listenFd >= 0);
+      TEST_CHECK(listenFd >= 0);
       sockaddr_un addr{.sun_family = AF_UNIX};
-      assert(socketPath.size() < sizeof(addr.sun_path));
+      TEST_CHECK(socketPath.size() < sizeof(addr.sun_path));
       std::memcpy(addr.sun_path, socketPath.data(), socketPath.size());
-      assert(::bind(listenFd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
-      assert(::listen(listenFd, 8) == 0);
+      TEST_CHECK(::bind(listenFd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+      TEST_CHECK(::listen(listenFd, 8) == 0);
 
       worker = std::thread([this] { run(); });
     }
@@ -211,71 +211,71 @@ int main() {
   Model model;
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
-  assert(store.load(model).has_value());
-  assert(std::get<std::string>(model.get("theme.mode")) == "Automatic");
-  assert(std::get<std::string>(model.get("theme.source")) == "From wallpaper");
-  assert(std::get<std::string>(model.get("theme.shell_mode")) == "Follow apps");
-  assert(std::get<bool>(model.get("theme.pure_black_dark")) == true);
-  assert(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
-  assert(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
-  assert(std::get<int>(model.get("accessibility.font_scale")) == 110);
-  assert(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
-  assert(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
-  assert(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
-  assert(std::get<int>(model.get("control_center.width")) == 800);
-  assert(!std::get<bool>(model.get("control_center.calendar.show_events_card")));
-  assert(std::get<int>(model.get("notification.width")) == 400);
-  assert(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "Rainbow");
-  assert(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
-  assert(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
-  assert(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
-  assert(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "Alt");
-  assert(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
-  assert(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
-  assert(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
-  assert(!std::get<bool>(model.get("desktop_widgets.grid.visible")));
-  assert(std::get<int>(model.get("desktop_widgets.grid.cell_size")) == 32);
-  assert(std::get<int>(model.get("system.monitor.cpu_poll_seconds")) == 5);
-  assert(std::get<int>(model.get("system.monitor.gpu_poll_seconds")) == 10);
-  assert(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
-  assert(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
+  TEST_CHECK(store.load(model).has_value());
+  TEST_CHECK(std::get<std::string>(model.get("theme.mode")) == "Automatic");
+  TEST_CHECK(std::get<std::string>(model.get("theme.source")) == "From wallpaper");
+  TEST_CHECK(std::get<std::string>(model.get("theme.shell_mode")) == "Follow apps");
+  TEST_CHECK(std::get<bool>(model.get("theme.pure_black_dark")) == true);
+  TEST_CHECK(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
+  TEST_CHECK(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
+  TEST_CHECK(std::get<int>(model.get("accessibility.font_scale")) == 110);
+  TEST_CHECK(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
+  TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
+  TEST_CHECK(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
+  TEST_CHECK(std::get<int>(model.get("control_center.width")) == 800);
+  TEST_CHECK(!std::get<bool>(model.get("control_center.calendar.show_events_card")));
+  TEST_CHECK(std::get<int>(model.get("notification.width")) == 400);
+  TEST_CHECK(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "Rainbow");
+  TEST_CHECK(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
+  TEST_CHECK(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
+  TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
+  TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "Alt");
+  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
+  TEST_CHECK(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
+  TEST_CHECK(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
+  TEST_CHECK(!std::get<bool>(model.get("desktop_widgets.grid.visible")));
+  TEST_CHECK(std::get<int>(model.get("desktop_widgets.grid.cell_size")) == 32);
+  TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_poll_seconds")) == 5);
+  TEST_CHECK(std::get<int>(model.get("system.monitor.gpu_poll_seconds")) == 10);
+  TEST_CHECK(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
+  TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
-  assert(model.set(setting("theme.pure_black_dark"), false));
-  assert(store.save(model, "theme.pure_black_dark").has_value());
-  assert(server.overrides["theme"]["pure_black_dark"] == false);
+  TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
+  TEST_CHECK(store.save(model, "theme.pure_black_dark").has_value());
+  TEST_CHECK(server.overrides["theme"]["pure_black_dark"] == false);
 
   // Enum keys translate UI labels <-> wire values bidirectionally.
-  assert(model.set(setting("theme.mode"), std::string("Light")));
-  assert(store.save(model, "theme.mode").has_value());
-  assert(server.overrides["theme"]["mode"] == "light");
-  assert(model.set(setting("theme.source"), std::string("Built-in")));
-  assert(store.save(model, "theme.source").has_value());
-  assert(server.overrides["theme"]["source"] == "builtin");
+  TEST_CHECK(model.set(setting("theme.mode"), std::string("Light")));
+  TEST_CHECK(store.save(model, "theme.mode").has_value());
+  TEST_CHECK(server.overrides["theme"]["mode"] == "light");
+  TEST_CHECK(model.set(setting("theme.source"), std::string("Built-in")));
+  TEST_CHECK(store.save(model, "theme.source").has_value());
+  TEST_CHECK(server.overrides["theme"]["source"] == "builtin");
 
   // Percent key scales 150 -> 1.5 over IPC.
-  assert(model.set(setting("shell.corner_radius_scale"), 150));
-  assert(store.save(model, "shell.corner_radius_scale").has_value());
-  assert(server.overrides["shell"]["corner_radius_scale"] == 1.5);
+  TEST_CHECK(model.set(setting("shell.corner_radius_scale"), 150));
+  TEST_CHECK(store.save(model, "shell.corner_radius_scale").has_value());
+  TEST_CHECK(server.overrides["shell"]["corner_radius_scale"] == 1.5);
 
   // 3. Reopen into a fresh model/store sees the persisted overrides.
   Store reopenedStore(server.socketPath);
   Model reopened;
-  assert(reopenedStore.load(reopened).has_value());
-  assert(std::get<std::string>(reopened.get("theme.mode")) == "Light");
-  assert(std::get<std::string>(reopened.get("theme.source")) == "Built-in");
-  assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
-  assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
+  TEST_CHECK(reopenedStore.load(reopened).has_value());
+  TEST_CHECK(std::get<std::string>(reopened.get("theme.mode")) == "Light");
+  TEST_CHECK(std::get<std::string>(reopened.get("theme.source")) == "Built-in");
+  TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
+  TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
-  assert(reopenedStore.resetPage(reopened, "appearance").has_value());
-  assert(server.overrides.empty());
-  assert(std::get<std::string>(reopened.get("theme.mode")) == "Automatic");
-  assert(std::get<std::string>(reopened.get("theme.source")) == "From wallpaper");
-  assert(std::get<std::string>(reopened.get("theme.shell_mode")) == "Follow apps");
-  assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
-  assert(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
-  assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
+  TEST_CHECK(reopenedStore.resetPage(reopened, "appearance").has_value());
+  TEST_CHECK(server.overrides.empty());
+  TEST_CHECK(std::get<std::string>(reopened.get("theme.mode")) == "Automatic");
+  TEST_CHECK(std::get<std::string>(reopened.get("theme.source")) == "From wallpaper");
+  TEST_CHECK(std::get<std::string>(reopened.get("theme.shell_mode")) == "Follow apps");
+  TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
+  TEST_CHECK(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
+  TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
 
   // 5. Catalog-wide invariant: every desktop-synced setting's token table is a bijection with its choices.
   std::size_t syncedCount = 0;
@@ -285,21 +285,21 @@ int main() {
     }
     ++syncedCount;
     if (!field.desktop.tokens.empty()) {
-      assert(field.desktop.tokens.size() == field.choices.size());
+      TEST_CHECK(field.desktop.tokens.size() == field.choices.size());
       std::unordered_set<std::string_view> wireSeen;
       std::unordered_set<std::string_view> labelSeen;
       for (const auto& [label, wire] : field.desktop.tokens) {
-        assert(std::ranges::find(field.choices, label) != field.choices.end());
-        assert(labelSeen.insert(label).second);
-        assert(!wire.empty());
-        assert(wireSeen.insert(wire).second);
+        TEST_CHECK(std::ranges::find(field.choices, label) != field.choices.end());
+        TEST_CHECK(labelSeen.insert(label).second);
+        TEST_CHECK(!wire.empty());
+        TEST_CHECK(wireSeen.insert(wire).second);
       }
       for (const auto& choice : field.choices) {
-        assert(labelSeen.contains(choice));
+        TEST_CHECK(labelSeen.contains(choice));
       }
     }
   }
-  assert(syncedCount == 58);
+  TEST_CHECK(syncedCount == 58);
 
   return 0;
 }

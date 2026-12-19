@@ -3,10 +3,10 @@
 #include "core/application_identity.h"
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
+#include "test_check.h"
 
 #include <algorithm>
 #include <atomic>
-#include <cassert>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -33,7 +33,7 @@ namespace {
     TempDir() {
       std::string tmpl = (std::filesystem::temp_directory_path() / "pollen-ipc-XXXXXX").string();
       char* created = ::mkdtemp(tmpl.data());
-      assert(created != nullptr);
+      TEST_CHECK(created != nullptr);
       path = created;
     }
     ~TempDir() {
@@ -110,17 +110,17 @@ int main() {
   const auto sentinelPath = tmp.path / "sentinel.txt";
   writeFile(sentinelPath, "keep-me\n");
   DesktopIpcServer sentinelServer(sentinelPath.string(), DesktopIpcServer::ConfigBackend{});
-  assert(!sentinelServer.start().has_value());
-  assert(std::filesystem::exists(sentinelPath));
-  assert(readFile(sentinelPath) == "keep-me\n");
+  TEST_CHECK(!sentinelServer.start().has_value());
+  TEST_CHECK(std::filesystem::exists(sentinelPath));
+  TEST_CHECK(readFile(sentinelPath) == "keep-me\n");
 
   auto started = server.start();
-  assert(started.has_value());
+  TEST_CHECK(started.has_value());
 
   // Refuse to steal or unlink a live socket owned by another server instance.
   DesktopIpcServer duplicateServer(socketPath, DesktopIpcServer::ConfigBackend{});
-  assert(!duplicateServer.start().has_value());
-  assert(std::filesystem::exists(socketPath));
+  TEST_CHECK(!duplicateServer.start().has_value());
+  TEST_CHECK(std::filesystem::exists(socketPath));
 
   std::atomic<bool> stop{false};
   std::thread loop([&] {
@@ -138,64 +138,64 @@ int main() {
 
   // 0. A stalled client that never sends a newline must not stall a normal query.
   const int stalledFd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-  assert(stalledFd >= 0);
+  TEST_CHECK(stalledFd >= 0);
   sockaddr_un stalledAddr{.sun_family = AF_UNIX};
   std::memcpy(stalledAddr.sun_path, socketPath.data(), socketPath.size());
-  assert(::connect(stalledFd, reinterpret_cast<sockaddr*>(&stalledAddr), sizeof(stalledAddr)) == 0);
+  TEST_CHECK(::connect(stalledFd, reinterpret_cast<sockaddr*>(&stalledAddr), sizeof(stalledAddr)) == 0);
   const auto fastStart = std::chrono::steady_clock::now();
 
   // 1. Dump returns base, empty overrides, effective, and overrides_path.
   auto dump = ipc::configDump(socketPath, soon());
-  assert(dump.has_value());
+  TEST_CHECK(dump.has_value());
   const auto fastElapsed = std::chrono::steady_clock::now() - fastStart;
-  assert(fastElapsed < std::chrono::milliseconds(250));
+  TEST_CHECK(fastElapsed < std::chrono::milliseconds(250));
   ::close(stalledFd);
-  assert(dump->at("overrides_path") == overridesPath.string());
-  assert(dump->at("effective")["theme"]["mode"] == "dark");
-  assert(dump->at("overrides").empty());
+  TEST_CHECK(dump->at("overrides_path") == overridesPath.string());
+  TEST_CHECK(dump->at("effective")["theme"]["mode"] == "dark");
+  TEST_CHECK(dump->at("overrides").empty());
 
   // 2. Table keys merge; arrays replace as a unit; persisted to $XDG_STATE_HOME/pollen/pollen.toml.
   auto updated = ipc::configOverrides(
       socketPath, json{{"theme.mode", "light"}, {"theme.templates.builtin_ids", json::array({"umbriel"})}}, json(),
       false, soon()
   );
-  assert(updated.has_value());
-  assert(updated->at("effective")["theme"]["mode"] == "light");
-  assert(updated->at("effective")["theme"]["builtin"] == "Pollen");
-  assert(updated->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
-  assert(std::filesystem::exists(overridesPath));
+  TEST_CHECK(updated.has_value());
+  TEST_CHECK(updated->at("effective")["theme"]["mode"] == "light");
+  TEST_CHECK(updated->at("effective")["theme"]["builtin"] == "Pollen");
+  TEST_CHECK(updated->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
+  TEST_CHECK(std::filesystem::exists(overridesPath));
   const auto savedBeforeInvalid = readFile(overridesPath);
 
   // 3. Invalid batch is rejected and leaves pollen.toml byte-identical.
   auto invalid = ipc::configOverrides(socketPath, json{{"theme.mode", "purple"}}, json(), false, soon());
-  assert(!invalid.has_value());
-  assert(readFile(overridesPath) == savedBeforeInvalid);
+  TEST_CHECK(!invalid.has_value());
+  TEST_CHECK(readFile(overridesPath) == savedBeforeInvalid);
 
   // 4. Reload re-reads from disk and keeps valid override.
   auto reloaded = ipc::configReload(socketPath, soon());
-  assert(reloaded.has_value());
-  assert(reloaded->at("effective")["theme"]["mode"] == "light");
+  TEST_CHECK(reloaded.has_value());
+  TEST_CHECK(reloaded->at("effective")["theme"]["mode"] == "light");
 
   // 5. Unset restores base value while preserving sibling overrides.
   auto unset = ipc::configOverrides(socketPath, json(), json::array({"theme.mode"}), false, soon());
-  assert(unset.has_value());
-  assert(unset->at("effective")["theme"]["mode"] == "dark");
-  assert(!unset->at("overrides")["theme"].contains("mode"));
-  assert(unset->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
+  TEST_CHECK(unset.has_value());
+  TEST_CHECK(unset->at("effective")["theme"]["mode"] == "dark");
+  TEST_CHECK(!unset->at("overrides")["theme"].contains("mode"));
+  TEST_CHECK(unset->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
 
   // 6. unset_all clears remaining array override and restores base array.
   auto cleared = ipc::configOverrides(socketPath, json(), json(), true, soon());
-  assert(cleared.has_value());
-  assert(cleared->at("overrides").empty());
-  assert(cleared->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"gtk3", "qt"}));
+  TEST_CHECK(cleared.has_value());
+  TEST_CHECK(cleared->at("overrides").empty());
+  TEST_CHECK(cleared->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"gtk3", "qt"}));
 
   // 7. Palettes, templates, and runtime actions share the same single socket.
   auto pal = ipc::palettes(socketPath, soon());
-  assert(pal.has_value() && pal->size() == 1 && pal->at(0)["id"] == "Pollen");
+  TEST_CHECK(pal.has_value() && pal->size() == 1 && pal->at(0)["id"] == "Pollen");
   auto tpl = ipc::templates(socketPath, soon());
-  assert(tpl.has_value() && tpl->size() == 1 && tpl->at(0)["id"] == "gtk3");
+  TEST_CHECK(tpl.has_value() && tpl->size() == 1 && tpl->at(0)["id"] == "gtk3");
   auto act = ipc::action(socketPath, "status", "/tmp", soon());
-  assert(act.has_value() && act->at("output") == "status@/tmp\n");
+  TEST_CHECK(act.has_value() && act->at("output") == "status@/tmp\n");
 
   stop.store(true);
   loop.join();

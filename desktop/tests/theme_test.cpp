@@ -1,4 +1,5 @@
 #include "core/application_identity.h"
+#include "test_check.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/palette_generator.h"
@@ -6,7 +7,6 @@
 #include "theme/scheme.h"
 #include "theme/template_engine.h"
 
-#include <cassert>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -16,13 +16,13 @@ using namespace noctalia::theme;
 static void testBuiltinTemplatesMinimalAndHookFree() {
   std::string err;
   const auto templates = loadBuiltinTemplateInfo(&err);
-  assert(err.empty());
-  assert(templates.size() == 6);
+  TEST_CHECK(err.empty());
+  TEST_CHECK(templates.size() == 6);
   for (const auto& t : templates) {
-    assert(!t.outputDynamic);
-    assert(!t.outputPaths.empty());
+    TEST_CHECK(!t.outputDynamic);
+    TEST_CHECK(!t.outputPaths.empty());
     for (const auto& out : t.outputPaths) {
-      assert(out.contains("pollen-theme."));
+      TEST_CHECK(out.contains("pollen-theme."));
     }
   }
 }
@@ -35,21 +35,21 @@ static void testMaterialPaletteGeneration() {
     rgb[i + 2U] = 0U;
   }
   const auto scheme = schemeFromString("m3-content");
-  assert(scheme.has_value());
+  TEST_CHECK(scheme.has_value());
   auto generated = generate(rgb, *scheme);
-  assert(generated.has_value());
-  assert(!generated->dark.empty());
-  assert(!generated->light.empty());
+  TEST_CHECK(generated.has_value());
+  TEST_CHECK(!generated->dark.empty());
+  TEST_CHECK(!generated->light.empty());
   applyPureBlackDark(*generated);
-  assert(generated->dark.at("surface") == 0xFF000000U);
+  TEST_CHECK(generated->dark.at("surface") == 0xFF000000U);
 }
 
 static void testNoctaliaTemplateSyntax() {
   const auto* builtin = findBuiltinPalette("Pollen");
-  assert(builtin != nullptr);
-  assert(findBuiltinPalette("Noctalia") == nullptr);
+  TEST_CHECK(builtin != nullptr);
+  TEST_CHECK(findBuiltinPalette("Noctalia") == nullptr);
   const auto generatedPalette = expandBuiltinPalette(*builtin);
-  assert(generatedPalette.dark.at("primary") == 0xFFFD9900U);
+  TEST_CHECK(generatedPalette.dark.at("primary") == 0xFFFD9900U);
 
   TemplateEngine::Options opts;
   opts.defaultMode = "dark";
@@ -57,9 +57,9 @@ static void testNoctaliaTemplateSyntax() {
   TemplateEngine engine(TemplateEngine::makeThemeData(generatedPalette), opts);
 
   const auto rendered = engine.render("primary={{colors.primary.default.hex}}");
-  assert(rendered.errorCount == 0);
-  assert(rendered.text.starts_with("primary=#"));
-  assert(rendered.text.size() == 15);
+  TEST_CHECK(rendered.errorCount == 0);
+  TEST_CHECK(rendered.text.starts_with("primary=#"));
+  TEST_CHECK(rendered.text.size() == 15);
 }
 
 int main() {

@@ -556,7 +556,7 @@ if build_tests
       files('tests/ipc_config_test.cpp', 'app/build_info.cpp'),
       desktop_protocol_headers,
       _desktop_protocol_sources,
-      include_directories: _desktop_include,
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       link_with: [
         _desktop_shell_lib,
         _desktop_scripting_lib,
