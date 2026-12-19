@@ -38,14 +38,6 @@ namespace {
     return key;
   }
 
-  toml::table* ensureTable(toml::table& parent, std::string_view key) {
-    if (auto* existing = parent.get_as<toml::table>(key)) {
-      return existing;
-    }
-    auto [it, _] = parent.insert_or_assign(key, toml::table{});
-    return it->second.as_table();
-  }
-
   void insertWidgetSetting(toml::table& table, const std::string& key, const WidgetSettingValue& value) {
     std::visit(
         [&](const auto& concrete) {
@@ -413,7 +405,7 @@ void ConfigService::setPluginEnabled(std::string_view pluginId, bool enabled) {
   for (const auto& plugin : next) {
     enabledArray.push_back(plugin);
   }
-  auto* pluginsTbl = ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
   pluginsTbl->insert_or_assign("enabled", std::move(enabledArray));
 
   if (!writeOverridesToFile()) {
@@ -441,7 +433,7 @@ void ConfigService::addPluginSource(const PluginSourceConfig& source) {
     return entry;
   };
 
-  auto* pluginsTbl = ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
   auto* arr = pluginsTbl->get_as<toml::array>("source");
   bool sourceWritten = false;
   if (arr == nullptr) {
@@ -525,7 +517,7 @@ void ConfigService::setThemeMode(ThemeMode mode) {
     return;
   }
 
-  auto* themeTbl = ensureTable(m_overridesTable, "theme");
+  auto* themeTbl = noctalia::config::ensureTable(m_overridesTable, "theme");
   themeTbl->insert_or_assign("mode", std::string(enumToKey(kThemeModes, mode)));
 
   if (!writeOverridesToFile()) {
@@ -568,7 +560,7 @@ bool ConfigService::setThemeColorScheme(PaletteSource source, std::string_view v
     break;
   }
 
-  auto* themeTbl = ensureTable(m_overridesTable, "theme");
+  auto* themeTbl = noctalia::config::ensureTable(m_overridesTable, "theme");
   themeTbl->insert_or_assign("source", std::string(enumToKey(kPaletteSources, source)));
 
   switch (source) {
@@ -601,7 +593,7 @@ void ConfigService::setDockEnabled(bool enabled) {
     return;
   }
 
-  auto* dockTbl = ensureTable(m_overridesTable, "dock");
+  auto* dockTbl = noctalia::config::ensureTable(m_overridesTable, "dock");
   const auto existing = (*dockTbl)["enabled"].value<bool>();
   if (existing.has_value() && *existing == enabled && m_config.dock.enabled == enabled) {
     return;
@@ -623,7 +615,7 @@ void ConfigService::setPluginsAutoUpdate(PluginAutoUpdateMode mode) {
     return;
   }
 
-  auto* pluginsTbl = ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
   const auto existingKey = (*pluginsTbl)["auto_update"].value<std::string>();
   const auto existingMode = existingKey.has_value() ? enumFromKey(kPluginAutoUpdateModes, *existingKey) : std::nullopt;
   if (existingMode.has_value() && *existingMode == mode && m_config.plugins.autoUpdate == mode) {
@@ -673,7 +665,7 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWi
   }
 
   toml::table next = m_overridesTable;
-  auto* desktopWidgetsTbl = ensureTable(next, "desktop_widgets");
+  auto* desktopWidgetsTbl = noctalia::config::ensureTable(next, "desktop_widgets");
   if (desktopWidgetsTbl == nullptr) {
     return false;
   }
@@ -690,7 +682,7 @@ bool ConfigService::setLockscreenWidgetsState(const LockscreenWidgetsConfig& loc
   }
 
   toml::table next = m_overridesTable;
-  auto* sectionTbl = ensureTable(next, "lockscreen_widgets");
+  auto* sectionTbl = noctalia::config::ensureTable(next, "lockscreen_widgets");
   if (sectionTbl == nullptr) {
     return false;
   }
@@ -981,7 +973,7 @@ bool ConfigService::validateOverride(
   toml::table candidate = m_overridesTable;
   toml::table* table = &candidate;
   for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-    table = ensureTable(*table, path[i]);
+    table = noctalia::config::ensureTable(*table, path[i]);
     if (table == nullptr) {
       if (error != nullptr) {
         *error = "setting path conflicts with a non-table value";
@@ -1070,7 +1062,7 @@ bool ConfigService::mutateOverrides(
 
     toml::table* table = &next;
     for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-      table = ensureTable(*table, path[i]);
+      table = noctalia::config::ensureTable(*table, path[i]);
       if (table == nullptr) {
         return false;
       }

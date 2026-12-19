@@ -9,18 +9,6 @@
 
 namespace noctalia::config {
 
-  namespace {
-
-    toml::table* ensureTable(toml::table& parent, std::string_view key) {
-      if (auto* existing = parent[key].as_table()) {
-        return existing;
-      }
-      parent.insert_or_assign(std::string(key), toml::table{});
-      return parent[key].as_table();
-    }
-
-  } // namespace
-
   void WallpaperState::clear() {
     m_defaultPath.clear();
     m_lastPath.clear();

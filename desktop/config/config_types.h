@@ -740,7 +740,3 @@ struct ConfigChangeSet {
         || accessibility;
   }
 };
-
-// Per-section diff using the same comparison semantics as configEqual()
-// (bars/widgets/desktop widgets get their specialized comparators). Implemented
-// in config_overrides.cpp alongside those comparators.

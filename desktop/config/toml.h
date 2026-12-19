@@ -6,3 +6,17 @@
 #pragma GCC diagnostic ignored "-Wsign-conversion"
 #include <toml++/toml.hpp>
 #pragma GCC diagnostic pop
+
+#include <string_view>
+
+namespace noctalia::config {
+
+  inline toml::table* ensureTable(toml::table& parent, std::string_view key) {
+    if (auto* existing = parent.get_as<toml::table>(key)) {
+      return existing;
+    }
+    auto [it, _] = parent.insert_or_assign(key, toml::table{});
+    return it->second.as_table();
+  }
+
+} // namespace noctalia::config
