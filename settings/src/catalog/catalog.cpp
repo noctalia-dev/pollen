@@ -225,7 +225,8 @@ namespace pollen {
                   "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,
                   "edit widgets widget editor"
               )
-                  .editsWidgets("settings.controls.desktop-widgets-unavailable"),
+                  .editsWidgets("settings.controls.desktop-widgets-unavailable")
+                  .effect(Effect::Rebuild),
               segmented("shell.launcher.layout", "desktop", "launcher", O::Shell, {"Full", "Simple"}),
               choice(
                   "shell.launcher.default_view", "desktop", "launcher", O::Shell,
