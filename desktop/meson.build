@@ -86,6 +86,8 @@ desktop_protocol_headers += _desktop_wlr_ls_h
 _desktop_theme_sources = files(
   'config/atomic_file.cpp',
   'system/process.cpp',
+  'system/process_discovery.cpp',
+  'system/process_systemd.cpp',
   'theme/builtin_palettes.cpp',
   'theme/builtin_templates.cpp',
   'theme/color.cpp',
