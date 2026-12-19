@@ -13,7 +13,7 @@ class ToplevelSurface;
 class WaylandConnection;
 
 namespace pollen {
-  struct ShortcutRecorderHost {
+  struct KeybindCaptureHost {
     WaylandConnection& wayland;
     ToplevelSurface& surface;
     std::function<bool()> recordingChord;
@@ -21,10 +21,10 @@ namespace pollen {
     std::function<void(const std::string&, Notice)> feedback;
   };
 
-  class ShortcutRecorder {
+  class KeybindCapture {
   public:
-    explicit ShortcutRecorder(ShortcutRecorderHost host);
-    ~ShortcutRecorder();
+    explicit KeybindCapture(KeybindCaptureHost host);
+    ~KeybindCapture();
 
     bool finishing() const { return m_finishing; }
 
@@ -41,7 +41,7 @@ namespace pollen {
   private:
     void unavailable();
 
-    ShortcutRecorderHost m_host;
+    KeybindCaptureHost m_host;
     zwp_keyboard_shortcuts_inhibitor_v1* m_inhibitor = nullptr;
     bool m_session = false;
     bool m_finishing = false;

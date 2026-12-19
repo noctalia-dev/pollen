@@ -44,12 +44,12 @@ namespace pollen::umbriel {
       }
       model.updateMotion();
       if (!editable) {
-        model.bindings = {};
+        model.keybinds = {};
         model.collections = defaultCollections();
         return {};
       }
       const auto modifier = std::get<std::string>(model.get("general.mod_key"));
-      if (auto result = readBindings(model.bindings, saved, base, modifier); !result) {
+      if (auto result = readKeybinds(model.keybinds, saved, base, modifier); !result) {
         return result;
       }
       if (auto result = readCollections(model.collections, saved, base); !result) {
@@ -86,7 +86,7 @@ namespace pollen::umbriel {
           : Json(key).dump();
     }
 
-    // Only touch edited paths. Bindings and ordered lists are indivisible (shortcutsAndRules).
+    // Only touch edited paths. Keybinds and ordered lists are indivisible (keybindsAndRules).
     Result changes(
         const Json& before, const Json& after, const Json& current, Json& set, Json& unset, const std::string& path = {}
     ) {
@@ -116,7 +116,7 @@ namespace pollen::umbriel {
         if (live != from) {
           return std::unexpected("Another change was saved for " + id);
         }
-        // Umbriel merges tables recursively. Clear stale options before replacing a shortcut table.
+        // Umbriel merges tables recursively. Clear stale options before replacing a keybind table.
         if (to.is_null() || (from.is_object() && to.is_object())) {
           unset.push_back(id);
         }
@@ -342,11 +342,11 @@ namespace pollen::umbriel {
     if (!writable()) {
       return std::unexpected("Umbriel requires --overrides to save settings");
     }
-    if (auto result = model.registry.validate(model.bindings, model.collections); !result) {
+    if (auto result = model.registry.validate(model.keybinds, model.collections); !result) {
       return result;
     }
     auto next = m_saved;
-    writeBindings(model.bindings, next, m_base);
+    writeKeybinds(model.keybinds, next, m_base);
     if (auto result = writeCollections(model.collections, next, m_base); !result) {
       return result;
     }

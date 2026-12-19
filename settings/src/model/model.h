@@ -125,10 +125,10 @@ namespace pollen {
     void updateMotion();
     StringList scratchpadTargets(bool inherited = false) const;
     std::optional<std::string> scratchpadNameError(std::string_view name) const;
-    std::optional<std::string> scratchpadBindingError(const Binding& binding) const;
+    std::optional<std::string> scratchpadKeybindError(const Keybind& keybind) const;
     bool scratchpadReferenced(std::string_view name) const;
     bool removeScratchpad(std::string_view replacement = {});
-    bool restoreShortcut(std::size_t index, std::string_view target = {});
+    bool restoreKeybind(std::size_t index, std::string_view target = {});
     bool changed(const Setting& s) const;
     bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
     std::size_t changedCount(std::string_view pageId = {}) const;
@@ -203,7 +203,7 @@ namespace pollen {
 
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
 
-    BindingStore bindings;
+    KeybindStore keybinds;
     StringList animationCurves;
     SettingsRegistry registry;
     Collections collections = defaultCollections();

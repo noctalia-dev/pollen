@@ -1,6 +1,6 @@
 #pragma once
 
-#include "features/shortcuts/shortcuts.h"
+#include "features/keybinds/keybinds.h"
 #include "model/registry.h"
 
 #include <map>
@@ -138,10 +138,10 @@ namespace pollen {
   struct SearchHit {
     std::string pageId;
     std::string settingId;
-    std::string bindingQuery;
+    std::string keybindQuery;
   };
 
   std::vector<SearchHit>
-  search(std::string_view query, const std::vector<Binding>& bindings = {}, bool umbrielEditable = true);
+  search(std::string_view query, const std::vector<Keybind>& keybinds = {}, bool umbrielEditable = true);
 
 } // namespace pollen

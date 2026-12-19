@@ -22,7 +22,7 @@ namespace pollen {
 
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (activeBinding() || activeRuleModal() || m_model.ruleDraft) {
+    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft) {
       clearFeedback();
     }
     m_modal = std::monostate{};
@@ -66,14 +66,14 @@ namespace pollen {
       }
     });
     overlay->addChild(std::move(scrim));
-    const bool binding = activeBinding() != nullptr;
+    const bool keybind = activeKeybind() != nullptr;
     const bool rule = activeRuleModal() != nullptr;
     const bool optionPicker = browsingActions() || activeRulePicker().has_value();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
-    const bool editor = binding || rule;
-    const float dw = std::min(w - 48, binding ? 710.F : rule ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
-    const float pickerHeight = binding ? 850.F : rule ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
-    const float dh = editingBinding() ? h - 48 : std::min(h - 48, pickerHeight);
+    const bool editor = keybind || rule;
+    const float dw = std::min(w - 48, keybind ? 710.F : rule ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
+    const float pickerHeight = keybind ? 850.F : rule ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
+    const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, 16);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
     auto shield = std::make_unique<InputArea>();
@@ -91,7 +91,7 @@ namespace pollen {
             if (activeRulePicker()) {
               m_rules.returnFromPicker();
             } else {
-              m_bindings.returnFromPicker();
+              m_keybinds.returnFromPicker();
             }
           },
           ButtonVariant::Ghost, 36
@@ -102,10 +102,10 @@ namespace pollen {
           ? i18n::tr(
                 *activeRulePicker() == RuleSection::Conditions ? "settings.rules.condition" : "settings.rules.effect"
             )
-          : i18n::tr("settings.bindings.choose");
-    } else if (binding) {
+          : i18n::tr("settings.keybinds.choose");
+    } else if (keybind) {
       header->addChild(icon("keyboard", 23));
-      title = i18n::tr(m_bindings.index() ? "settings.bindings.edit" : "settings.bindings.add");
+      title = i18n::tr(m_keybinds.index() ? "settings.keybinds.edit" : "settings.keybinds.add");
     } else if (rule) {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
@@ -165,17 +165,17 @@ namespace pollen {
     footer->addChild(ui::spacer());
     footer->addChild(button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline, 38));
     auto save = button(
-        i18n::tr(m_model.ruleDraft ? "settings.rules.save" : "settings.bindings.save"), "check",
+        i18n::tr(m_model.ruleDraft ? "settings.rules.save" : "settings.keybinds.save"), "check",
         [this] {
           if (m_model.ruleDraft) {
             m_rules.save();
           } else {
-            m_bindings.save();
+            m_keybinds.save();
           }
         },
         ButtonVariant::Primary, 38
     );
-    save->setTooltip(i18n::tr(m_model.ruleDraft ? "settings.rules.save-hint" : "settings.bindings.save-hint"));
+    save->setTooltip(i18n::tr(m_model.ruleDraft ? "settings.rules.save-hint" : "settings.keybinds.save-hint"));
     footer->addChild(std::move(save));
 
     auto body = ui::scrollView({.scrollbarVisible = true, .viewportPaddingH = 0, .viewportPaddingV = 0});
@@ -188,7 +188,7 @@ namespace pollen {
       m_rules.addSection(*body, RuleSection::Conditions);
       m_rules.addSection(*body, RuleSection::Changes);
     } else {
-      m_bindings.addEditor(*body, std::min(380.F, w * .60F));
+      m_keybinds.addEditor(*body, std::min(380.F, w * .60F));
     }
     LayoutConstraints constraints;
     constraints.setExactWidth(w + 12);
@@ -211,7 +211,7 @@ namespace pollen {
     auto search = ui::input({
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
-        .placeholder = i18n::tr(activeRulePicker() ? "settings.window.search" : "settings.bindings.search-actions"),
+        .placeholder = i18n::tr(activeRulePicker() ? "settings.window.search" : "settings.keybinds.search-actions"),
         .controlHeight = 38,
         .clearButtonEnabled = true,
         .flexGrow = 1,
@@ -233,9 +233,9 @@ namespace pollen {
                 }
                 return;
               }
-              auto matches = matchingActions(m_pickerQuery, m_bindings.actionCategory());
+              auto matches = matchingActions(m_pickerQuery, m_keybinds.actionCategory());
               if (!matches.empty()) {
-                m_bindings.returnFromPicker(matches.front());
+                m_keybinds.returnFromPicker(matches.front());
               }
             },
     });
@@ -276,13 +276,13 @@ namespace pollen {
           ui::select({
               .options = optionLabels(groups),
               .selectedIndex = static_cast<std::size_t>(
-                  std::distance(groups.begin(), std::ranges::find(groups, m_bindings.actionCategory()))
+                  std::distance(groups.begin(), std::ranges::find(groups, m_keybinds.actionCategory()))
               ),
               .controlHeight = 38,
               .width = 180,
               .height = 38,
               .onSelectionChanged = [this, groups, refresh](std::size_t i, std::string_view) {
-                m_bindings.setActionCategory(groups.at(i));
+                m_keybinds.setActionCategory(groups.at(i));
                 refresh();
               },
           })
@@ -366,19 +366,19 @@ namespace pollen {
     } else {
       Flex* group = nullptr;
       std::string_view category;
-      for (const auto* action : matchingActions(m_pickerQuery, m_bindings.actionCategory())) {
+      for (const auto* action : matchingActions(m_pickerQuery, m_keybinds.actionCategory())) {
         if (!group || category != action->group) {
           category = action->group;
-          group = &optionGroup(list, m_bindings.actionCategory() == "All" ? optionLabel(category) : "");
+          group = &optionGroup(list, m_keybinds.actionCategory() == "All" ? optionLabel(category) : "");
         }
         group->addChild(
-            option(action->title(), {}, [this, action] { m_bindings.returnFromPicker(action); }, action->name)
+            option(action->title(), {}, [this, action] { m_keybinds.returnFromPicker(action); }, action->name)
         );
       }
     }
     if (list.children().empty()) {
       list.addChild(text(
-          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.bindings.no-actions"), 14,
+          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.keybinds.no-actions"), 14,
           ColorRole::OnSurfaceVariant
       ));
     }

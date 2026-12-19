@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
-#include "features/shortcuts/shortcuts.h"
+#include "features/keybinds/keybinds.h"
 #include "model/model.h"
 
 #include <functional>
@@ -17,10 +17,10 @@ class ScrollView;
 namespace pollen {
   struct Location;
 
-  struct BindingsHost {
+  struct KeybindsHost {
     Model& model;
     std::function<void(Location)> navigate;
-    std::function<void(std::size_t)> removeShortcut;
+    std::function<void(std::size_t)> removeKeybind;
     std::function<std::unique_ptr<Node>(const std::string&, float, bool, std::function<void(const std::string&)>)>
         scratchpadSelect;
     std::function<void(const std::string&, Notice)> feedback;
@@ -32,7 +32,7 @@ namespace pollen {
     std::function<void()> clearFocus;
     std::function<void()> closePicker;
     std::function<bool()> saveUmbriel;
-    std::function<void(std::string focusKey)> openShortcutModal;
+    std::function<void(std::string focusKey)> openKeybindModal;
     std::function<void(bool manual)> setEditorMode;
     std::function<void(bool release)> openActionPicker;
     std::function<bool()> manualMode;
@@ -41,11 +41,11 @@ namespace pollen {
     std::function<void()> rebuildPicker;
   };
 
-  class BindingsEditor {
+  class KeybindsEditor {
   public:
     enum class SubmapField { Active, After, Action };
 
-    explicit BindingsEditor(BindingsHost host);
+    explicit KeybindsEditor(KeybindsHost host);
 
     void addList(Flex& content, float contentWidth);
     void edit(std::optional<std::size_t> index);
@@ -68,11 +68,11 @@ namespace pollen {
     void addFields(ScrollView& body, float width);
     void addSubmapChoice(Flex& line, SubmapField field, std::string& value);
 
-    BindingsHost m_host;
+    KeybindsHost m_host;
     std::string m_group = "All";
     std::string m_filter;
     std::optional<std::size_t> m_index;
-    Binding m_draft;
+    Keybind m_draft;
     bool m_showAdvanced = false;
     std::string m_actionCategory;
   };

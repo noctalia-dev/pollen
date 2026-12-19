@@ -429,7 +429,7 @@ namespace pollen {
   }
 
   void SettingsWindow::results(Flex& content) {
-    auto hits = search(m_query, m_model.bindings.items(), m_umbriel.writable());
+    auto hits = search(m_query, m_model.keybinds.items(), m_umbriel.writable());
     addTitle(
         content, "", i18n::tr("settings.search.title"),
         i18n::trp("settings.search.matches", static_cast<long>(hits.size()), "query", m_query)
@@ -457,14 +457,14 @@ namespace pollen {
           + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
       line->addChild(copyBlock(
           s ? s->title()
-              : hit.bindingQuery.empty() ? p.title()
-                                         : actionLabel(hit.bindingQuery),
+              : hit.keybindQuery.empty() ? p.title()
+                                         : actionLabel(hit.keybindQuery),
           caption, 14
       ));
       auto b = button(
           i18n::tr("common.open"), "arrow-up-right",
-          [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.bindingQuery] {
-            m_bindings.setFilter(query);
+          [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
+            m_keybinds.setFilter(query);
             navigate(loc, id);
           },
           ButtonVariant::Ghost, 32
@@ -572,8 +572,8 @@ namespace pollen {
       hint->addChild(std::move(r));
       content.addChild(std::move(hint));
     }
-    if (p.id == "shortcuts") {
-      m_bindings.addList(content, m_contentWidth);
+    if (p.id == "keybinds") {
+      m_keybinds.addList(content, m_contentWidth);
       addRelated(content, p);
       return;
     }

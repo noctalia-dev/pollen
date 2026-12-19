@@ -26,9 +26,9 @@ It defers refreshes while you edit a field, use an editor or have unsaved
 display changes. If another client changed the same setting, discard your
 pending edit to reload the latest values.
 
-Editing a shortcut saves only that binding. Moving or removing an inherited
+Editing a shortcut saves only that keybind. Moving or removing an inherited
 shortcut disables the original keys with `"unbind"`. **Restore inherited
-shortcut** removes a binding override. Editing an ordered list such as window
+shortcut** removes a keybind override. Editing an ordered list such as window
 rules saves the entire list. **Reset page** restores the inherited settings.
 
 Settings sends confirmations, warnings and errors to the desktop notification
@@ -61,7 +61,7 @@ and its [shared toolkit](../toolkit/) and starts the app. You can also run
 links both asset directories into the build tree. Run `just configure`
 again after changing build dependencies.
 
-Use `just run --page panels` or `just run --page shortcuts` to open a page
+Use `just run --page panels` or `just run --page keybinds` to open a page
 directly. `just run --help` lists the page IDs. For an optimized build,
 use `just mode=release run`.
 
@@ -126,7 +126,7 @@ a compositor.
 - In **Keyboard shortcuts**, edit an inherited shortcut to change its
   keys or action. The recorder keeps your previous choice if the keys
   are taken in the current submap. Changing the **Mod** key keeps all
-  bindings and flags shortcuts that now use the same physical keys.
+  keybinds and flags shortcuts that now use the same physical keys.
   Expand **Advanced** to set a cooldown, choose a submap or control when
   a shortcut can run. Turn on **Enter manually** there to type a modifier
   tap, mouse button or wheel trigger and edit commands directly.
@@ -148,5 +148,5 @@ Under `src/`, `catalog/` defines settings, pages, and shortcut actions directly 
 `platform/` wraps Wayland extensions, `ui/` holds shared controls, `app/` hosts the
 window shell, and `features/` contains the editors and page views.
 
-For each new action added to `src/features/shortcuts/shortcuts.cpp`, add a short
-title under `settings.bindings.actions` in `assets/translations/en.json`.
+For each new action added to `src/features/keybinds/keybinds.cpp`, add a short
+title under `settings.keybinds.actions` in `assets/translations/en.json`.

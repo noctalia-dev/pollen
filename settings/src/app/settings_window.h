@@ -4,11 +4,11 @@
 #include "backends/umbriel/store.h"
 #include "core/timer_manager.h"
 #include "features/displays/display_controller.h"
+#include "features/keybinds/keybinds_editor.h"
 #include "features/rules/rules_editor.h"
-#include "features/shortcuts/shortcuts_editor.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
-#include "platform/shortcut_recorder.h"
+#include "platform/keybind_capture.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
@@ -109,7 +109,7 @@ namespace pollen {
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
     void resetCurrentPage(std::string_view target = {});
-    void removeShortcut(std::size_t index, std::string_view target = {});
+    void removeKeybind(std::size_t index, std::string_view target = {});
     void removeEntry(Collection& collection, std::string_view target = {});
     std::unique_ptr<Node> scratchpadSelect(
         std::string_view current, float width, bool optional, std::function<void(const std::string&)> onChange
@@ -132,7 +132,7 @@ namespace pollen {
     void addEditor(Box& dialog, Renderer& renderer);
 
     bool browsingActions() const {
-      const auto* modal = activeBinding();
+      const auto* modal = activeKeybind();
       return modal && modal->browsingActions();
     }
 
@@ -152,7 +152,7 @@ namespace pollen {
     DragDropController m_widgetDrag;
     InputDispatcher m_dispatcher;
     zxdg_toplevel_decoration_v1* m_decoration = nullptr;
-    ShortcutRecorder m_shortcutRecorder;
+    KeybindCapture m_keybindCapture;
     bool m_serverDecorated = false;
     ToplevelSurface m_surface;
     SelectDropdownPopup m_dropdown;
@@ -180,17 +180,17 @@ namespace pollen {
       std::optional<RuleSection> picker;
     };
 
-    struct BindingModal {
-      enum class View { Shortcut, Text, PressActions, ReleaseActions };
-      View view = View::Shortcut;
+    struct KeybindModal {
+      enum class View { Keybind, Text, PressActions, ReleaseActions };
+      View view = View::Keybind;
 
       bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
 
-      bool editing() const { return view == View::Shortcut || view == View::Text; }
+      bool editing() const { return view == View::Keybind || view == View::Text; }
     };
 
     using Modal = std::variant<
-        std::monostate, WidgetPicker, FilePicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, BindingModal>;
+        std::monostate, WidgetPicker, FilePicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal>;
     Modal m_modal;
 
     FilePicker* activeFiles() { return std::get_if<FilePicker>(&m_modal); }
@@ -214,13 +214,13 @@ namespace pollen {
       return modal ? modal->picker : std::nullopt;
     }
 
-    BindingModal* activeBinding() { return std::get_if<BindingModal>(&m_modal); }
+    KeybindModal* activeKeybind() { return std::get_if<KeybindModal>(&m_modal); }
 
-    const BindingModal* activeBinding() const { return std::get_if<BindingModal>(&m_modal); }
+    const KeybindModal* activeKeybind() const { return std::get_if<KeybindModal>(&m_modal); }
 
     RulesEditor m_rules;
     DisplayController m_display;
-    BindingsEditor m_bindings;
+    KeybindsEditor m_keybinds;
     WidgetsEditor m_widgets;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
@@ -240,8 +240,8 @@ namespace pollen {
     std::string m_listPicker, m_newListItem;
     std::string m_pickerFocus;
 
-    bool editingBinding() const {
-      const auto* modal = activeBinding();
+    bool editingKeybind() const {
+      const auto* modal = activeKeybind();
       return modal && modal->editing();
     }
 

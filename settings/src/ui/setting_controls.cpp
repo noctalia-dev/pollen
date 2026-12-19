@@ -244,10 +244,10 @@ namespace pollen {
       copy->addChild(std::move(status));
     }
     if (s.id == "general.mod_key") {
-      const auto count = m_model.bindings.overlaps(std::get<std::string>(m_model.get(s))).size();
+      const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
       if (count) {
         copy->addChild(text(
-            i18n::trp("settings.bindings.overlap-count", static_cast<long>(count)), 13, ColorRole::Primary,
+            i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), 13, ColorRole::Primary,
             FontWeight::Medium, 0
         ));
       }
@@ -396,9 +396,9 @@ namespace pollen {
       }
       if (s.id == "general.mod_key") {
         for (std::size_t i = 0; i < choices.size(); ++i) {
-          const auto count = m_model.bindings.overlaps(choices[i]).size();
+          const auto count = m_model.keybinds.overlaps(choices[i]).size();
           if (count) {
-            labels[i] += " · " + i18n::trp("settings.bindings.overlap-option", static_cast<long>(count));
+            labels[i] += " · " + i18n::trp("settings.keybinds.overlap-option", static_cast<long>(count));
           }
         }
       }
@@ -747,9 +747,9 @@ namespace pollen {
     commitSetting(s);
     feedback();
     if (s.id == "general.mod_key") {
-      const auto count = m_model.bindings.overlaps(std::get<std::string>(m_model.get(s))).size();
+      const auto count = m_model.keybinds.overlaps(std::get<std::string>(m_model.get(s))).size();
       if (count && !m_umbrielFailure) {
-        feedback(i18n::trp("settings.bindings.overlap-count", static_cast<long>(count)), Notice::Warning);
+        feedback(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
       }
       requestBody(true);
     } else if (s.id == "theme.mode" || s.id == "theme.builtin" || s.id == "theme.source") {

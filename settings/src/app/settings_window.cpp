@@ -55,7 +55,7 @@ namespace pollen {
       std::function<void(bool, std::string_view)> theme
   )
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)), m_model(readProfile()),
-        m_shortcutRecorder({
+        m_keybindCapture({
             .wayland = m_wayland,
             .surface = m_surface,
             .recordingChord = [this] { return recordingChord(); },
@@ -117,10 +117,10 @@ namespace pollen {
             .requestLayout = [this] { m_surface.requestLayout(); },
             .shiftHeld = [this] { return (m_wayland.keyboardModifiers() & KeyMod::Shift) != 0; },
         }),
-        m_bindings({
+        m_keybinds({
             .model = m_model,
             .navigate = [this](Location loc) { navigate(std::move(loc)); },
-            .removeShortcut = [this](std::size_t i) { removeShortcut(i); },
+            .removeKeybind = [this](std::size_t i) { removeKeybind(i); },
             .scratchpadSelect =
                 [this](const std::string& target, float width, bool empty, std::function<void(const std::string&)> cb) {
                   return scratchpadSelect(target, width, empty, std::move(cb));
@@ -134,26 +134,26 @@ namespace pollen {
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .closePicker = [this] { closePicker(); },
             .saveUmbriel = [this] { return syncUmbriel(UmbrielOperation::Save); },
-            .openShortcutModal =
+            .openKeybindModal =
                 [this](std::string focusKey) {
-                  m_modal = BindingModal{BindingModal::View::Shortcut};
+                  m_modal = KeybindModal{KeybindModal::View::Keybind};
                   m_pickerFocus = std::move(focusKey);
                 },
             .setEditorMode =
                 [this](bool manual) {
-                  m_modal = BindingModal{manual ? BindingModal::View::Text : BindingModal::View::Shortcut};
+                  m_modal = KeybindModal{manual ? KeybindModal::View::Text : KeybindModal::View::Keybind};
                 },
             .openActionPicker =
                 [this](bool release) {
                   m_modal =
-                      BindingModal{release ? BindingModal::View::ReleaseActions : BindingModal::View::PressActions};
+                      KeybindModal{release ? KeybindModal::View::ReleaseActions : KeybindModal::View::PressActions};
                   m_pickerQuery.clear();
                   m_pickerDirty = true;
                   m_surface.requestLayout();
                 },
-            .manualMode = [this] { return activeBinding() && activeBinding()->view == BindingModal::View::Text; },
+            .manualMode = [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::Text; },
             .releasePicker =
-                [this] { return activeBinding() && activeBinding()->view == BindingModal::View::ReleaseActions; },
+                [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::ReleaseActions; },
             .pickerFocus = [this]() -> std::string& { return m_pickerFocus; },
             .rebuildPicker =
                 [this] {
@@ -242,7 +242,7 @@ namespace pollen {
           }
         },
         [this] {
-          m_shortcutRecorder.stop();
+          m_keybindCapture.stop();
           if (m_decoration) {
             zxdg_toplevel_decoration_v1_destroy(m_decoration);
           }
@@ -283,8 +283,8 @@ namespace pollen {
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
     m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* focused) {
-      if (m_shortcutRecorder.hasSession() && !recordingChord()) {
-        m_shortcutRecorder.stop();
+      if (m_keybindCapture.hasSession() && !recordingChord()) {
+        m_keybindCapture.stop();
       }
       if (focused && InputDispatcher::keyboardModality()) {
         if (auto* scroll = findEnclosingScrollView(focused)) {
@@ -301,20 +301,20 @@ namespace pollen {
       }
       if (entered) {
         refreshUmbriel();
-        m_shortcutRecorder.sync();
+        m_keybindCapture.sync();
       } else {
         if (recordingChord()) {
           m_dispatcher.setFocus(nullptr);
         }
-        m_shortcutRecorder.stop();
+        m_keybindCapture.stop();
         if (!m_dropdown.isSelectDropdownOpen()) {
           m_dispatcher.cancelPointerCapture();
         }
       }
     });
     m_wayland.setKeyboardModifiersCallback([this](std::uint32_t) {
-      if (m_shortcutRecorder.finishing()) {
-        m_shortcutRecorder.finish();
+      if (m_keybindCapture.finishing()) {
+        m_keybindCapture.finish();
       }
     });
   }
@@ -326,7 +326,7 @@ namespace pollen {
     if (auto result = m_umbriel.endDisplayPreview(); !result) {
       logError("Cannot restore display layout on exit: {}", result.error());
     }
-    m_shortcutRecorder.stop();
+    m_keybindCapture.stop();
     m_wayland.setKeyboardModifiersCallback({});
     m_wayland.setKeyboardFocusCallback({});
     m_wayland.setKeyboardEventCallback({});
@@ -531,7 +531,7 @@ namespace pollen {
   }
 
   void SettingsWindow::rebuildChrome() {
-    m_shortcutRecorder.stop();
+    m_keybindCapture.stop();
     m_widgetDrag.cancel();
     m_widgetDrag.setOverlayRoot(nullptr);
     m_dropdown.closeSelectDropdown();
@@ -590,10 +590,10 @@ namespace pollen {
         .height = 38,
         .onSubmit =
             [this](const std::string& value) {
-              const auto hits = search(value, m_model.bindings.items(), m_umbriel.writable());
+              const auto hits = search(value, m_model.keybinds.items(), m_umbriel.writable());
               if (!hits.empty()) {
                 const auto& p = page(hits.front().pageId);
-                m_bindings.setFilter(hits.front().bindingQuery);
+                m_keybinds.setFilter(hits.front().keybindQuery);
                 navigate({p.domain, p.id}, hits.front().settingId);
               }
             },
@@ -604,18 +604,18 @@ namespace pollen {
             },
     });
     m_search = place(*searchFrame, std::move(input), 35, 1);
-    Box* shortcut = nullptr;
+    Box* keybind = nullptr;
     if (searchW >= 315) {
       auto hint = ui::box({.styleRadius = 5, .width = 51, .height = 22});
       hint->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
       place(*hint, text("Ctrl + F", 11, ColorRole::OnSurfaceVariant), 6, 4);
       hint->setHitTestVisible(false);
       hint->setVisible(m_query.empty());
-      shortcut = place(*searchFrame, std::move(hint), searchW - 61, 9);
+      keybind = place(*searchFrame, std::move(hint), searchW - 61, 9);
     }
-    m_search->setOnChange([this, shortcut](const std::string& value) {
-      if (shortcut) {
-        shortcut->setVisible(value.empty());
+    m_search->setOnChange([this, keybind](const std::string& value) {
+      if (keybind) {
+        keybind->setVisible(value.empty());
       }
       changeQuery(value);
     });
@@ -687,8 +687,8 @@ namespace pollen {
   }
 
   void SettingsWindow::rebuildBody() {
-    if (!m_shortcutRecorder.finishing()) {
-      m_shortcutRecorder.stop();
+    if (!m_keybindCapture.finishing()) {
+      m_keybindCapture.stop();
     }
     m_widgetDrag.cancel();
     m_dropdown.closeSelectDropdown();
@@ -822,7 +822,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingBinding() || m_model.ruleDraft;
+      const bool editing = editingKeybind() || m_model.ruleDraft;
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto anchor = column();
       anchor->setSize(w, 100);

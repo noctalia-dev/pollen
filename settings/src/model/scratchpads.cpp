@@ -16,19 +16,19 @@ namespace pollen {
       return names;
     }
 
-    std::optional<std::string> bindingError(const Binding& binding, const StringList& names) {
-      for (const auto& command : {std::string_view(binding.action), std::string_view(binding.release)}) {
+    std::optional<std::string> keybindError(const Keybind& keybind, const StringList& names) {
+      for (const auto& command : {std::string_view(keybind.action), std::string_view(keybind.release)}) {
         if (auto target = scratchpadTarget(command); target && !std::ranges::contains(names, *target)) {
-          return i18n::tr("settings.scratchpads.invalid-binding", "keys", shortcutLabel(binding.trigger));
+          return i18n::tr("settings.scratchpads.invalid-keybind", "keys", keybindLabel(keybind.trigger));
         }
       }
       return {};
     }
 
-    bool referenced(std::string_view name, const std::vector<Binding>& bindings, const std::vector<Record>& rules) {
+    bool referenced(std::string_view name, const std::vector<Keybind>& keybinds, const std::vector<Record>& rules) {
       return std::ranges::any_of(
-                 bindings,
-                 [&](const Binding& b) {
+                 keybinds,
+                 [&](const Keybind& b) {
                    return scratchpadTarget(b.action) == name || scratchpadTarget(b.release) == name;
                  }
              )
@@ -48,9 +48,9 @@ namespace pollen {
     if (names.size() == 1) {
       target = names.front();
     }
-    BindingStore restored;
-    if (page == "shortcuts") {
-      restored = bindings;
+    KeybindStore restored;
+    if (page == "keybinds") {
+      restored = keybinds;
       restored.reset();
     }
     const auto& rules = collections.at("rules");
@@ -60,15 +60,15 @@ namespace pollen {
       if (std::ranges::contains(names, name)) {
         continue;
       }
-      if (referenced(name, page == "shortcuts" ? restored.items() : bindings.items(), entries)) {
+      if (referenced(name, page == "keybinds" ? restored.items() : keybinds.items(), entries)) {
         if (!std::ranges::contains(names, target)) {
           return false;
         }
         missing.push_back(name);
       }
     }
-    if (page == "shortcuts") {
-      bindings = std::move(restored);
+    if (page == "keybinds") {
+      keybinds = std::move(restored);
     } else {
       collections.at(std::string(page)).reset();
     }
@@ -78,8 +78,8 @@ namespace pollen {
     return true;
   }
 
-  std::optional<std::string> Model::scratchpadBindingError(const Binding& binding) const {
-    return bindingError(binding, scratchpadTargets());
+  std::optional<std::string> Model::scratchpadKeybindError(const Keybind& keybind) const {
+    return keybindError(keybind, scratchpadTargets());
   }
 
   std::optional<std::string> Model::scratchpadNameError(std::string_view name) const {
@@ -99,11 +99,11 @@ namespace pollen {
   }
 
   bool Model::scratchpadReferenced(std::string_view name) const {
-    return referenced(name, bindings.items(), collections.at("rules").entries);
+    return referenced(name, keybinds.items(), collections.at("rules").entries);
   }
 
   void Model::retargetScratchpad(std::string_view from, std::string_view to) {
-    bindings.retargetScratchpad(from, to);
+    keybinds.retargetScratchpad(from, to);
     for (auto& rule : collections.at("rules").entries) {
       auto field = rule.fields.find(ruleTarget);
       if (field != rule.fields.end() && std::get<std::string>(field->second) == from) {
@@ -133,39 +133,39 @@ namespace pollen {
     return pads.remove();
   }
 
-  bool Model::restoreShortcut(std::size_t index, std::string_view target) {
-    if (index >= bindings.items().size()) {
+  bool Model::restoreKeybind(std::size_t index, std::string_view target) {
+    if (index >= keybinds.items().size()) {
       return false;
     }
-    if (bindings.isDefault(index)) {
-      bindings.remove(index);
+    if (keybinds.isDefault(index)) {
+      keybinds.remove(index);
       return true;
     }
-    const auto* base = bindings.defaultFor(index);
+    const auto* base = keybinds.defaultFor(index);
     const auto names = scratchpadTargets();
-    if (base && bindingError(base->binding, names)) {
+    if (base && keybindError(base->keybind, names)) {
       if (names.size() == 1) {
         target = names.front();
       } else if (!std::ranges::contains(names, target)) {
         return false;
       }
-      auto restored = base->binding;
+      auto restored = base->keybind;
       for (auto* command : {&restored.action, &restored.release}) {
         if (auto name = scratchpadTarget(*command); name && !std::ranges::contains(names, *name)) {
           *command = scratchpadCommand(*command, target);
         }
       }
-      return bindings.save(std::move(restored), index);
+      return keybinds.save(std::move(restored), index);
     }
-    bindings.remove(index);
+    keybinds.remove(index);
     return true;
   }
 
   SettingsRegistry::SaveResult
-  SettingsRegistry::validateScratchpads(const BindingStore& bindings, const Collections& collections) {
+  SettingsRegistry::validateScratchpads(const KeybindStore& keybinds, const Collections& collections) {
     const auto names = targets(collections);
-    for (const auto& binding : bindings.items()) {
-      if (auto error = bindingError(binding, names)) {
+    for (const auto& keybind : keybinds.items()) {
+      if (auto error = keybindError(keybind, names)) {
         return std::unexpected(*error);
       }
     }

@@ -9,9 +9,9 @@ namespace {
   using namespace pollen;
   using umbriel::Json;
 
-  std::size_t bindingIndex(const BindingStore& store, std::string_view keys) {
+  std::size_t keybindIndex(const KeybindStore& store, std::string_view keys) {
     const auto& items = store.items();
-    const auto it = std::ranges::find(items, keys, &Binding::trigger);
+    const auto it = std::ranges::find(items, keys, &Keybind::trigger);
     TEST_CHECK(it != items.end());
     return static_cast<std::size_t>(it - items.begin());
   }
@@ -22,13 +22,13 @@ namespace {
     const auto base = Json::parse(R"({"keybinds": {
       "Mod+Space":"scratchpad-toggle", "Mod+Shift+Space":"scratchpad-toggle",
       "Mod+Ctrl+Space":"scratchpad-toggle", "Mod+Tab":"scratchpad-toggle"}})");
-    TEST_CHECK(umbriel::readBindings(model.bindings, doc, base, "Super"));
+    TEST_CHECK(umbriel::readKeybinds(model.keybinds, doc, base, "Super"));
     const auto& field = setting("scratchpad[].name");
     const auto& target = setting("window_rule[].default_scratchpad");
     auto& pads = model.collections.at("scratchpads");
     auto& rules = model.collections.at("rules");
-    auto& bindings = model.bindings;
-    const auto& items = bindings.items();
+    auto& keybinds = model.keybinds;
+    const auto& items = model.keybinds.items();
     const auto initial = items.size();
     TEST_CHECK(model.scratchpadTargets() == StringList{"default"});
     TEST_CHECK(!model.set(target, std::string("Missing")));
@@ -36,20 +36,20 @@ namespace {
     TEST_CHECK(model.set(setting(rules.labelKey), std::string("app")));
     TEST_CHECK(model.set(target, std::string("default")));
     TEST_CHECK(
-        bindings.save({.trigger = "Ctrl+F10", .action = "spawn scratchpad-toggle", .release = "scratchpad-toggle"})
+        keybinds.save({.trigger = "Ctrl+F10", .action = "spawn scratchpad-toggle", .release = "scratchpad-toggle"})
     );
     pads.add();
     TEST_CHECK(!model.set(field, std::string("default")));
     TEST_CHECK(!model.set(field, std::string(" ")));
     TEST_CHECK(model.set(field, std::string("My Notes")));
     TEST_CHECK(model.get(target) == Value{"My Notes"});
-    TEST_CHECK(bindings.local().size() == 5 && items.size() == initial + 1);
+    TEST_CHECK(keybinds.local().size() == 5 && items.size() == initial + 1);
     for (const auto* keys : {"Mod+Space", "Mod+Shift+Space", "Mod+Ctrl+Space", "Mod+Tab"}) {
-      TEST_CHECK(scratchpadTarget(items[bindingIndex(bindings, keys)].action) == "My Notes");
+      TEST_CHECK(scratchpadTarget(items[keybindIndex(keybinds, keys)].action) == "My Notes");
     }
     TEST_CHECK(items.front().action == "spawn scratchpad-toggle");
     TEST_CHECK(items.front().release == R"(scratchpad-toggle "My Notes")");
-    umbriel::writeBindings(bindings, doc, base);
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(umbriel::writeCollections(model.collections, doc, base));
     TEST_CHECK(doc["keybinds"].size() == 5);
     TEST_CHECK(doc["window_rule"][0]["default_scratchpad"] == "My Notes");
@@ -59,26 +59,26 @@ namespace {
     TEST_CHECK(!model.set(field, std::string("Work")));
     TEST_CHECK(model.set(field, std::string("Music")));
     TEST_CHECK(model.get(target) == Value{"Work"});
-    TEST_CHECK(!model.resetPage("shortcuts"));
-    TEST_CHECK(!model.restoreShortcut(bindingIndex(bindings, "Mod+Space")));
-    TEST_CHECK(model.restoreShortcut(bindingIndex(bindings, "Mod+Space"), "Music"));
+    TEST_CHECK(!model.resetPage("keybinds"));
+    TEST_CHECK(!model.restoreKeybind(keybindIndex(keybinds, "Mod+Space")));
+    TEST_CHECK(model.restoreKeybind(keybindIndex(keybinds, "Mod+Space"), "Music"));
     TEST_CHECK(model.scratchpadReferenced("Music"));
     pads.selected = 0;
     TEST_CHECK(!model.removeScratchpad() && !model.removeScratchpad("Work") && !model.removeScratchpad("Missing"));
     TEST_CHECK(model.get(target) == Value{"Work"} && pads.entries.size() == 2);
     TEST_CHECK(model.removeScratchpad("Music") && model.get(target) == Value{"Music"});
     TEST_CHECK(!model.scratchpadReferenced("Work"));
-    umbriel::writeBindings(bindings, doc, base);
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(umbriel::writeCollections(model.collections, doc, base));
     TEST_CHECK(umbriel::readCollections(model.collections, doc, base));
-    TEST_CHECK(umbriel::readBindings(model.bindings, doc, base, "Super"));
+    TEST_CHECK(umbriel::readKeybinds(model.keybinds, doc, base, "Super"));
     TEST_CHECK(model.get(target) == Value{"Music"});
     TEST_CHECK(model.removeScratchpad() && model.get(target) == Value{"default"});
-    TEST_CHECK(bindings.local().size() == 1 && bindings.local().front().release == "scratchpad-toggle");
+    TEST_CHECK(keybinds.local().size() == 1 && keybinds.local().front().release == "scratchpad-toggle");
     TEST_CHECK(umbriel::writeCollections(model.collections, doc, base));
     TEST_CHECK(!doc.contains("scratchpad"));
-    TEST_CHECK(model.resetPage("shortcuts") && model.resetPage("rules"));
-    umbriel::writeBindings(bindings, doc, base);
+    TEST_CHECK(model.resetPage("keybinds") && model.resetPage("rules"));
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(umbriel::writeCollections(model.collections, doc, base) && doc.empty());
   }
 
@@ -90,17 +90,17 @@ namespace {
       "keybinds":{"Mod+N":"scratchpad-toggle Notes"}
     })");
     TEST_CHECK(umbriel::readCollections(model.collections, {}, base));
-    TEST_CHECK(umbriel::readBindings(model.bindings, {}, base, "Super"));
+    TEST_CHECK(umbriel::readKeybinds(model.keybinds, {}, base, "Super"));
     TEST_CHECK(model.set(setting("scratchpad[].name"), std::string("Tasks")));
     TEST_CHECK(model.scratchpadReferenced("Tasks") && !model.scratchpadReferenced("Notes"));
     TEST_CHECK(!model.resetPage("scratchpads"));
     TEST_CHECK(model.resetPage("scratchpads", "Notes"));
     TEST_CHECK(model.scratchpadTargets() == StringList({"Notes", "Music"}));
-    TEST_CHECK(!model.bindings.changed() && !model.collections.at("rules").changed());
-    TEST_CHECK(model.resetPage("shortcuts"));
-    TEST_CHECK(model.removeScratchpad("Music") && model.resetPage("rules") && model.resetPage("shortcuts"));
+    TEST_CHECK(!model.keybinds.changed() && !model.collections.at("rules").changed());
+    TEST_CHECK(model.resetPage("keybinds"));
+    TEST_CHECK(model.removeScratchpad("Music") && model.resetPage("rules") && model.resetPage("keybinds"));
     TEST_CHECK(!model.scratchpadReferenced("Notes") && model.scratchpadReferenced("Music"));
-    TEST_CHECK(model.registry.validate(model.bindings, model.collections));
+    TEST_CHECK(model.registry.validate(model.keybinds, model.collections));
   }
 
   void checkRulePatterns() {
@@ -143,38 +143,38 @@ namespace {
     TEST_CHECK(model.resetPage("rules") && umbriel::writeCollections(model.collections, doc, {}) && doc.empty());
   }
 
-  void checkBindings() {
-    BindingStore bindings;
+  void checkKeybinds() {
+    KeybindStore keybinds;
     const auto base = Json::parse(R"({"keybinds":{
       "Mod+Q":{"action":"window-close","repeat":false},
       "Mod+Tab":"scratchpad-toggle",
       "submap[nav], Mod+Q":"window-close"
     }})");
     auto doc = Json::parse(R"({"keybinds":{"Super+Tab":"unbind"}})");
-    TEST_CHECK(umbriel::readBindings(bindings, doc, base, "Super"));
-    TEST_CHECK(bindings.items().size() == 2 && bindings.conflict("Super+Q", {}));
-    TEST_CHECK(bindings.conflict("Mod+Q", "nav") && !bindings.conflict("Mod+Q", "other"));
-    TEST_CHECK(!bindings.conflict("Mod+Tab", {}));
-    auto edit = bindings.items().front();
+    TEST_CHECK(umbriel::readKeybinds(keybinds, doc, base, "Super"));
+    TEST_CHECK(keybinds.items().size() == 2 && keybinds.conflict("Super+Q", {}));
+    TEST_CHECK(keybinds.conflict("Mod+Q", "nav") && !keybinds.conflict("Mod+Q", "other"));
+    TEST_CHECK(!keybinds.conflict("Mod+Tab", {}));
+    auto edit = keybinds.items().front();
     TEST_CHECK(!edit.repeat);
     edit.repeat = true;
     edit.cooldownMs = 80;
     edit.action = "overview-open";
-    TEST_CHECK(bindings.save(edit, 0) && bindings.items().size() == 2);
-    umbriel::writeBindings(bindings, doc, base);
+    TEST_CHECK(keybinds.save(edit, 0) && keybinds.items().size() == 2);
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(doc["keybinds"]["Mod+Q"]["repeat"] == true);
-    TEST_CHECK(umbriel::readBindings(bindings, doc, base, "Super") && bindings.items().front() == edit);
-    bindings.remove(0);
-    TEST_CHECK(bindings.save({.trigger = "Mod+Tab", .action = "scratchpad-toggle"}));
-    TEST_CHECK(!bindings.changed());
-    umbriel::writeBindings(bindings, doc, base);
+    TEST_CHECK(umbriel::readKeybinds(keybinds, doc, base, "Super") && keybinds.items().front() == edit);
+    keybinds.remove(0);
+    TEST_CHECK(keybinds.save({.trigger = "Mod+Tab", .action = "scratchpad-toggle"}));
+    TEST_CHECK(!keybinds.changed());
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(doc.empty());
-    TEST_CHECK(bindings.save({.trigger = "Mod+Q", .action = "window-close", .context = "new"}, 0));
-    umbriel::writeBindings(bindings, doc, base);
+    TEST_CHECK(keybinds.save({.trigger = "Mod+Q", .action = "window-close", .context = "new"}, 0));
+    umbriel::writeKeybinds(keybinds, doc, base);
     TEST_CHECK(doc["keybinds"]["Mod+Q"] == "unbind");
     TEST_CHECK(doc["keybinds"]["submap[new],Mod+Q"] == "window-close");
-    TEST_CHECK(bindings.save({.trigger = "Ctrl+Tab", .action = "window-close"}));
-    TEST_CHECK(!bindings.overlaps("Ctrl").empty());
+    TEST_CHECK(keybinds.save({.trigger = "Ctrl+Tab", .action = "window-close"}));
+    TEST_CHECK(!keybinds.overlaps("Ctrl").empty());
   }
 
   void checkRuleDrafts() {
@@ -278,7 +278,7 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  checkBindings();
+  checkKeybinds();
   checkScratchpads();
   checkNamedScratchpads();
   checkRuleDrafts();

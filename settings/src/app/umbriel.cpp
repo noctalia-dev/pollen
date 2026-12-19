@@ -63,7 +63,7 @@ namespace pollen {
       return i18n::tr("settings.window.load-failed");
     }
     // Only show translated validation messages. Keep raw IPC errors in the log.
-    if (auto result = m_model.registry.validate(m_model.bindings, m_model.collections); !result) {
+    if (auto result = m_model.registry.validate(m_model.keybinds, m_model.collections); !result) {
       return result.error();
     }
     return i18n::tr("settings.window.save-failed");

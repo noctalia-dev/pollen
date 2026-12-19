@@ -77,7 +77,7 @@ namespace pollen {
         {"desktop-widgets", "surfaces", "layout-dashboard", {"panels", "wallpaper"}},
         {"floating-panels", "surfaces", "layout-sidebar", {"panels", "appearance"}},
         {"control-center", "surfaces", "adjustments-horizontal", {"floating-panels", "notifications"}},
-        {"desktop", "surfaces", "apps", {"panels", "shortcuts"}},
+        {"desktop", "surfaces", "apps", {"panels", "keybinds"}},
         {"notifications", "surfaces", "bell", {"sound", "privacy"}},
         {"login", "personal", "lock", {"power", "appearance"}},
         {"decorations", "personal", "app-window", {"appearance", "layout"}},
@@ -85,31 +85,31 @@ namespace pollen {
         {"layout", "workflow", "layout-grid", {"workspaces", "decorations", "rules"}},
         {"workspaces", "workflow", "layers-subtract", {"workspace-rules", "overview", "gestures"}},
         {"workspace-rules", "workflow", "layout-grid", {"workspaces", "layout"}},
-        {"scratchpads", "workflow", "layers-subtract", {"rules", "shortcuts"}},
+        {"scratchpads", "workflow", "layers-subtract", {"rules", "keybinds"}},
         {"overview", "workflow", "layout-dashboard", {"workspaces", "gestures"}},
         {"rules", "workflow", "list-details", {"layout", "privacy"}},
         {"layers", "workflow", "layout-navbar", {"rules", "floating-panels"}},
         {"effects", "workflow", "sparkles", {"animations", "appearance", "accessibility"}},
         {"animations", "workflow", "sparkles", {"effects", "accessibility"}},
-        {"keyboard", "input", "keyboard", {"shortcuts", "gestures"}},
+        {"keyboard", "input", "keyboard", {"keybinds", "gestures"}},
         {"pointer", "input", "mouse", {"gestures", "layout"}},
         {"touchpad", "input", "hand-move", {"pointer", "gestures"}},
         {"tablet", "input", "device-tablet", {"pointer", "displays"}},
         {"devices", "input", "adjustments-horizontal", {"keyboard", "touchpad"}},
-        {"shortcuts", "input", "command", {"navigation-keys", "gestures"}},
-        {"navigation-keys", "input", "arrow-autofit-width", {"shortcuts", "keyboard"}},
-        {"gestures", "input", "hand-move", {"shortcuts", "workspaces"}},
+        {"keybinds", "input", "command", {"navigation-keys", "gestures"}},
+        {"navigation-keys", "input", "arrow-autofit-width", {"keybinds", "keyboard"}},
+        {"gestures", "input", "hand-move", {"keybinds", "workspaces"}},
         {"displays", "devices", "device-desktop", {"nightlight", "accessibility"}},
         {"nightlight", "devices", "sun-moon", {"displays", "appearance"}},
         {"sound", "devices", "volume", {"notifications", "bluetooth"}},
         {"network", "connections", "wifi", {"bluetooth", "privacy"}},
         {"bluetooth", "connections", "bluetooth", {"network", "sound"}},
         {"startup", "system", "power", {"power", "apps"}},
-        {"clipboard", "system", "clipboard", {"privacy", "shortcuts"}},
-        {"screenshots", "system", "camera", {"privacy", "shortcuts"}},
+        {"clipboard", "system", "clipboard", {"privacy", "keybinds"}},
+        {"screenshots", "system", "camera", {"privacy", "keybinds"}},
         {"monitor", "system", "activity", {"panels", "notifications"}},
         {"power", "system", "battery-charging", {"login", "nightlight"}},
-        {"apps", "system", "folder", {"desktop", "shortcuts"}},
+        {"apps", "system", "folder", {"desktop", "keybinds"}},
         {"privacy", "system", "shield-lock", {"rules", "notifications"}},
         {"accessibility", "system", "accessible", {"appearance", "effects"}},
         {"general", "system", "settings", {"keyboard", "desktop"}},
@@ -143,7 +143,7 @@ namespace pollen {
   }
 
   UmbrielFields Page::umbrielFields() const {
-    bool compositor = id == "shortcuts", other = false;
+    bool compositor = id == "keybinds", other = false;
     for (const auto& field : settings()) {
       if (field.page == id) {
         if (field.usesUmbriel()) {
@@ -156,7 +156,7 @@ namespace pollen {
     return !compositor ? UmbrielFields::None : other ? UmbrielFields::Some : UmbrielFields::All;
   }
 
-  std::vector<SearchHit> search(std::string_view query, const std::vector<Binding>& bindings, bool umbrielEditable) {
+  std::vector<SearchHit> search(std::string_view query, const std::vector<Keybind>& keybinds, bool umbrielEditable) {
     const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     if (terms.empty()) {
       return {};
@@ -212,11 +212,11 @@ namespace pollen {
     }
     if (umbrielEditable) {
       std::set<std::string> seenActions;
-      for (const auto& b : bindings) {
-        const auto label = bindingLabel(b);
-        const auto n = score(label, b.action + " " + b.trigger + " " + bindingGroup(b) + " keyboard shortcut");
+      for (const auto& b : keybinds) {
+        const auto label = keybindActionLabel(b);
+        const auto n = score(label, b.action + " " + b.trigger + " " + keybindGroup(b) + " keyboard shortcut");
         if (n > 0 && seenActions.insert(b.action).second) {
-          hits.push_back({n, {"shortcuts", "", b.action}});
+          hits.push_back({n, {"keybinds", "", b.action}});
         }
       }
     }

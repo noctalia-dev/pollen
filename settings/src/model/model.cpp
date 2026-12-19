@@ -148,7 +148,7 @@ namespace pollen {
         return false;
       }
       if (s.id == "general.mod_key") {
-        bindings.setModifier(std::get<std::string>(get(s)));
+        keybinds.setModifier(std::get<std::string>(get(s)));
       }
       if (s.id == "appearance.title_bar.height") {
         const auto size = std::get<std::optional<int>>(get("appearance.title_bar.button_size"));
@@ -294,7 +294,7 @@ namespace pollen {
   }
 
   bool Model::resetPage(std::string_view id, std::string_view scratchpad, bool umbrielEditable) {
-    if (id == "scratchpads" || id == "shortcuts" || id == "rules") {
+    if (id == "scratchpads" || id == "keybinds" || id == "rules") {
       return resetWithScratchpads(id, scratchpad);
     }
     if (auto group = collections.find(id); group != collections.end()) {
@@ -332,7 +332,7 @@ namespace pollen {
         if (s.globalOverride()) {
           registry.reset(s.id);
           if (s.id == "general.mod_key") {
-            bindings.setModifier(std::get<std::string>(get(s)));
+            keybinds.setModifier(std::get<std::string>(get(s)));
           }
           if (s.id == "animation.enabled") {
             updateMotion();
@@ -370,7 +370,7 @@ namespace pollen {
             || std::ranges::any_of(m_draft.outputs, [](const auto& fields) { return !fields.empty(); }))) {
       ++count;
     }
-    if ((id.empty() || id == "shortcuts") && bindings.changed()) {
+    if ((id.empty() || id == "keybinds") && keybinds.changed()) {
       ++count;
     }
     if ((id.empty() || id == "desktop-widgets") && !desktopWidgets.empty()) {

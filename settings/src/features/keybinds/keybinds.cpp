@@ -1,4 +1,4 @@
-#include "features/shortcuts/shortcuts.h"
+#include "features/keybinds/keybinds.h"
 
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
@@ -295,7 +295,7 @@ namespace pollen {
   }
 
   std::string ActionToggle::title(bool checked) const {
-    auto key = std::format("settings.bindings.actions.{}", name);
+    auto key = std::format("settings.keybinds.actions.{}", name);
     if (checked != defaultChecked) {
       key += std::format("-{}", flag);
     } else if (flag == "spread") {
@@ -306,17 +306,17 @@ namespace pollen {
 
   std::optional<ActionToggle> ActionInfo::toggle() const {
     if (arguments == "[spread]") {
-      return ActionToggle{name, "spread", "settings.bindings.spread", "settings.bindings.spread-hint"};
+      return ActionToggle{name, "spread", "settings.keybinds.spread", "settings.keybinds.spread-hint"};
     }
     if (arguments == "[skip-confirmation]") {
       return ActionToggle{
-          name, "skip-confirmation", "settings.bindings.confirm-logout", "settings.bindings.confirm-logout-hint", true
+          name, "skip-confirmation", "settings.keybinds.confirm-logout", "settings.keybinds.confirm-logout-hint", true
       };
     }
     return {};
   }
 
-  std::string ActionInfo::title() const { return i18n::tr("settings.bindings.actions." + name); }
+  std::string ActionInfo::title() const { return i18n::tr("settings.keybinds.actions." + name); }
 
   const std::vector<ActionInfo>& actions() { return kActions; }
 
@@ -362,7 +362,7 @@ namespace pollen {
     return std::string(action.substr(0, action.find_first_of(" \t\n\r")));
   }
 
-  bool Binding::usesAdvancedOptions() const {
+  bool Keybind::usesAdvancedOptions() const {
     return allowLocked
         || allowInhibited
         || cooldownMs != 0
@@ -397,13 +397,13 @@ namespace pollen {
   std::string actionLabel(std::string_view action) {
     const auto name = actionName(action);
     if (action == "spawn kitty") {
-      return i18n::tr("settings.bindings.terminal");
+      return i18n::tr("settings.keybinds.terminal");
     }
     constexpr std::string_view desktop = "spawn noctalia msg ";
     if (action.starts_with(desktop)) {
       const auto command = action.substr(desktop.size());
       const auto label = i18n::Service::instance().lookup(
-          "settings.bindings.desktop-actions." + StringUtils::replaceAll(command, " ", "-")
+          "settings.keybinds.desktop-actions." + StringUtils::replaceAll(command, " ", "-")
       );
       if (!label.empty()) {
         return std::string(label);
@@ -413,20 +413,20 @@ namespace pollen {
       }
     }
     if (action.starts_with("workspace-switch --index ")) {
-      return i18n::tr("settings.bindings.workspace", "index", action.substr(25));
+      return i18n::tr("settings.keybinds.workspace", "index", action.substr(25));
     }
     if (action.starts_with("window-move-to-workspace --index ")) {
       return i18n::tr(
-          "settings.bindings.move", "index", action.substr(std::string_view("window-move-to-workspace --index ").size())
+          "settings.keybinds.move", "index", action.substr(std::string_view("window-move-to-workspace --index ").size())
       );
     }
     if (action.starts_with("spawn ")) {
-      return i18n::tr("settings.bindings.launch", "name", action.substr(6));
+      return i18n::tr("settings.keybinds.launch", "name", action.substr(6));
     }
     if (action.starts_with("submap ")) {
       const auto target = StringUtils::trimView(action.substr(7));
-      return target == "reset" ? i18n::tr("settings.bindings.previous-submap")
-                               : i18n::tr("settings.bindings.switch-named", "name", target);
+      return target == "reset" ? i18n::tr("settings.keybinds.previous-submap")
+                               : i18n::tr("settings.keybinds.switch-named", "name", target);
     }
     if (const auto* info = findAction(name)) {
       if (const auto option = info->toggle()) {
@@ -442,11 +442,11 @@ namespace pollen {
     return human(name);
   }
 
-  std::string shortcutLabel(std::string_view trigger) { return StringUtils::replaceAll(trigger, "+", " + "); }
+  std::string keybindLabel(std::string_view trigger) { return StringUtils::replaceAll(trigger, "+", " + "); }
 
-  std::string bindingLabel(const Binding& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
+  std::string keybindActionLabel(const Keybind& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
 
-  std::string bindingGroup(const Binding& b) {
+  std::string keybindGroup(const Keybind& b) {
     if (b.action.starts_with("spawn noctalia msg volume-")
         || b.action.starts_with("spawn noctalia msg media ")
         || b.action.starts_with("spawn noctalia msg brightness-")) {
@@ -531,10 +531,10 @@ namespace pollen {
     return parseTrigger(trigger, modKey);
   }
 
-  bool bindingMatches(const Binding& b, std::string_view query) {
+  bool keybindMatches(const Keybind& b, std::string_view query) {
     const auto terms = StringUtils::splitWhitespace(StringUtils::normalizeForSearch(query));
     const std::string searchable = StringUtils::normalizeForSearch(
-        bindingLabel(b)
+        keybindActionLabel(b)
         + " "
         + b.trigger
         + " "
@@ -548,19 +548,19 @@ namespace pollen {
         + " "
         + b.nextSubmap
         + " "
-        + bindingGroup(b)
+        + keybindGroup(b)
     );
     return std::ranges::all_of(terms, [&](const auto& term) { return searchable.contains(term); });
   }
 
-  std::vector<std::string> BindingStore::submaps(const Binding& draft) const {
+  std::vector<std::string> KeybindStore::submaps(const Keybind& draft) const {
     std::vector<std::string> names;
     const auto add = [&](std::string_view name) {
       if (validSubmapName(name) && !std::ranges::contains(names, name)) {
         names.emplace_back(name);
       }
     };
-    const auto collect = [&](const Binding& b) {
+    const auto collect = [&](const Keybind& b) {
       add(b.context);
       add(b.nextSubmap);
       for (std::string_view command : {std::string_view(b.action), std::string_view(b.release)}) {
@@ -569,8 +569,8 @@ namespace pollen {
         }
       }
     };
-    for (const auto& binding : m_items) {
-      collect(binding);
+    for (const auto& keybind : m_items) {
+      collect(keybind);
     }
     collect(draft);
     std::ranges::sort(names);
@@ -578,7 +578,7 @@ namespace pollen {
   }
 
   std::optional<std::string>
-  BindingStore::conflict(std::string_view keys, std::string_view context, std::optional<std::size_t> editing) const {
+  KeybindStore::conflict(std::string_view keys, std::string_view context, std::optional<std::size_t> editing) const {
     if (editing
         && *editing < m_items.size()
         && m_items[*editing].trigger == keys
@@ -594,18 +594,18 @@ namespace pollen {
           && m_items[i].context == context
           && canonicalTrigger(m_items[i].trigger, m_modKey) == trigger) {
         return i18n::tr(
-            isDefault(i) ? "settings.bindings.conflict-inherited" : "settings.bindings.conflict", "keys",
-            shortcutLabel(keys)
+            isDefault(i) ? "settings.keybinds.conflict-inherited" : "settings.keybinds.conflict", "keys",
+            keybindLabel(keys)
         );
       }
     }
     return {};
   }
 
-  std::optional<std::string> BindingStore::validate(const Binding& b, std::optional<std::size_t> editing) const {
+  std::optional<std::string> KeybindStore::validate(const Keybind& b, std::optional<std::size_t> editing) const {
     const auto trigger = canonicalTrigger(b.trigger, m_modKey);
     if (!trigger) {
-      return i18n::tr("settings.bindings.invalid-trigger");
+      return i18n::tr("settings.keybinds.invalid-trigger");
     }
     if (auto issue = conflict(b.trigger, b.context, editing)) {
       return issue;
@@ -614,34 +614,34 @@ namespace pollen {
         && (trigger->starts_with("tap:")
             || trigger->contains("+wheel")
             || actionName(b.release) == "layout-scroll-drag")) {
-      return i18n::tr("settings.bindings.invalid-release");
+      return i18n::tr("settings.keybinds.invalid-release");
     }
     if (b.action.empty() && b.release.empty()) {
-      return i18n::tr("settings.bindings.missing-action");
+      return i18n::tr("settings.keybinds.missing-action");
     }
     if (!actionValid(b.action) || !actionValid(b.release)) {
-      return i18n::tr("settings.bindings.invalid-action");
+      return i18n::tr("settings.keybinds.invalid-action");
     }
     if ((!b.context.empty() && !validSubmapName(b.context))
         || (!b.nextSubmap.empty() && b.nextSubmap != "reset" && !validSubmapName(b.nextSubmap))) {
-      return i18n::tr("settings.bindings.invalid-submap");
+      return i18n::tr("settings.keybinds.invalid-submap");
     }
     if (b.cooldownMs < 0 || b.cooldownMs > 3600000) {
-      return i18n::tr("settings.bindings.invalid-cooldown");
+      return i18n::tr("settings.keybinds.invalid-cooldown");
     }
     if (editing) {
       if (*editing >= m_items.size()) {
-        return i18n::tr("settings.bindings.missing-binding");
+        return i18n::tr("settings.keybinds.missing-keybind");
       }
       if (const auto* base = defaultFor(*editing);
-          base && sameChord(b, base->binding) && base->requiresPress && b.action.empty()) {
-        return i18n::tr("settings.bindings.default-press");
+          base && sameChord(b, base->keybind) && base->requiresPress && b.action.empty()) {
+        return i18n::tr("settings.keybinds.default-press");
       }
     }
     return {};
   }
 
-  bool BindingStore::save(Binding b, std::optional<std::size_t> editing) {
+  bool KeybindStore::save(Keybind b, std::optional<std::size_t> editing) {
     if (validate(b, editing)) {
       return false;
     }
@@ -655,8 +655,8 @@ namespace pollen {
         --m_localCount;
       }
     }
-    std::erase_if(m_unbound, [&](const Binding& old) { return sameChord(old, b); });
-    if (!std::ranges::contains(m_defaults, b, &DefaultBinding::binding)) {
+    std::erase_if(m_unbound, [&](const Keybind& old) { return sameChord(old, b); });
+    if (!std::ranges::contains(m_defaults, b, &DefaultKeybind::keybind)) {
       m_items.insert(m_items.begin() + static_cast<std::ptrdiff_t>(m_localCount), std::move(b));
       ++m_localCount;
     }
@@ -664,7 +664,7 @@ namespace pollen {
     return true;
   }
 
-  void BindingStore::remove(std::size_t index) {
+  void KeybindStore::remove(std::size_t index) {
     if (index >= m_items.size()) {
       return;
     }
@@ -678,13 +678,13 @@ namespace pollen {
     refresh();
   }
 
-  void BindingStore::reset() {
+  void KeybindStore::reset() {
     m_localCount = 0;
     m_unbound.clear();
     refresh();
   }
 
-  bool BindingStore::sameChord(const Binding& a, const Binding& b) const {
+  bool KeybindStore::sameChord(const Keybind& a, const Keybind& b) const {
     if (a.context != b.context) {
       return false;
     }
@@ -695,13 +695,13 @@ namespace pollen {
     return key && key == canonicalTrigger(b.trigger, m_modKey);
   }
 
-  const DefaultBinding* BindingStore::defaultFor(std::size_t index) const {
+  const DefaultKeybind* KeybindStore::defaultFor(std::size_t index) const {
     const auto& item = m_items.at(index);
-    const auto it = std::ranges::find_if(m_defaults, [&](const auto& entry) { return sameChord(entry.binding, item); });
+    const auto it = std::ranges::find_if(m_defaults, [&](const auto& entry) { return sameChord(entry.keybind, item); });
     return it == m_defaults.end() ? nullptr : &*it;
   }
 
-  void BindingStore::load(std::vector<Binding> local, std::vector<DefaultBinding> defaults, std::string_view modifier) {
+  void KeybindStore::load(std::vector<Keybind> local, std::vector<DefaultKeybind> defaults, std::string_view modifier) {
     m_modKey = modifier;
     m_unbound.clear();
     m_items.clear();
@@ -713,7 +713,7 @@ namespace pollen {
     refresh();
   }
 
-  std::map<std::size_t, std::size_t> BindingStore::overlaps(std::string_view modifier) const {
+  std::map<std::size_t, std::size_t> KeybindStore::overlaps(std::string_view modifier) const {
     std::map<std::tuple<std::string, std::string, bool>, std::size_t> seen;
     std::map<std::size_t, std::size_t> matches;
     for (std::size_t i = 0; i < m_items.size(); ++i) {
@@ -736,9 +736,9 @@ namespace pollen {
     return matches;
   }
 
-  void BindingStore::retargetScratchpad(std::string_view from, std::string_view to) {
+  void KeybindStore::retargetScratchpad(std::string_view from, std::string_view to) {
     // Rebuild the override list once. Saving each edit separately would change the remaining row indices.
-    std::vector<Binding> edits;
+    std::vector<Keybind> edits;
     for (std::size_t i = 0; i < m_items.size(); ++i) {
       auto& item = m_items[i];
       bool changed = false;
@@ -748,7 +748,7 @@ namespace pollen {
           changed = true;
         }
       }
-      if (changed ? !std::ranges::contains(m_defaults, item, &DefaultBinding::binding) : !isDefault(i)) {
+      if (changed ? !std::ranges::contains(m_defaults, item, &DefaultKeybind::keybind) : !isDefault(i)) {
         edits.push_back(std::move(item));
       }
     }
@@ -757,14 +757,14 @@ namespace pollen {
     refresh();
   }
 
-  void BindingStore::refresh() {
+  void KeybindStore::refresh() {
     m_items.resize(m_localCount);
     for (const auto& entry : m_defaults) {
-      const auto matches = [&](const Binding& b) { return sameChord(b, entry.binding); };
-      if (entry.binding.action != "unbind"
+      const auto matches = [&](const Keybind& b) { return sameChord(b, entry.keybind); };
+      if (entry.keybind.action != "unbind"
           && !std::ranges::any_of(local(), matches)
           && !std::ranges::any_of(m_unbound, matches)) {
-        m_items.push_back(entry.binding);
+        m_items.push_back(entry.keybind);
       }
     }
   }

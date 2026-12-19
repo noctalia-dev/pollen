@@ -93,7 +93,7 @@ namespace pollen {
   }
 
   SettingsRegistry::SaveResult
-  SettingsRegistry::validate(const BindingStore& bindings, const Collections& collections) const {
+  SettingsRegistry::validate(const KeybindStore& keybinds, const Collections& collections) const {
     // Check related fields together before asking Umbriel to apply the batch.
     const auto& size = std::get<std::optional<int>>(find("appearance.title_bar.button_size")->displayed);
     if (size && *size > std::get<int>(find("appearance.title_bar.height")->displayed)) {
@@ -103,7 +103,7 @@ namespace pollen {
         && std::get<std::string>(find("animation.workspaces.effect")->displayed).empty()) {
       return std::unexpected(i18n::tr("settings.validation.workspace-effect"));
     }
-    return validateScratchpads(bindings, collections);
+    return validateScratchpads(keybinds, collections);
   }
 
   SettingsRegistry::SaveResult SettingsRegistry::save(Owner owner, const Writer& write, bool additionalEdits) {

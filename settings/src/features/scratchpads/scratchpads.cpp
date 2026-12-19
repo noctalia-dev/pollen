@@ -14,11 +14,11 @@ namespace pollen {
     auto names = m_model.scratchpadTargets();
     StringList labels = names;
     if (names.front() == "default") {
-      labels.front() = i18n::tr("settings.bindings.default");
+      labels.front() = i18n::tr("settings.keybinds.default");
     }
     if (optional) {
       names.insert(names.begin(), "");
-      labels.insert(labels.begin(), i18n::tr("settings.bindings.none"));
+      labels.insert(labels.begin(), i18n::tr("settings.keybinds.none"));
     }
     const auto it = std::ranges::find(names, current);
     auto select = ui::select(
@@ -58,18 +58,18 @@ namespace pollen {
     requestBody(true);
   }
 
-  void SettingsWindow::removeShortcut(std::size_t index, std::string_view target) {
-    const bool reset = !m_model.bindings.isDefault(index) && m_model.bindings.hasDefault(index);
-    if (!m_model.restoreShortcut(index, target)) {
+  void SettingsWindow::removeKeybind(std::size_t index, std::string_view target) {
+    const bool reset = !m_model.keybinds.isDefault(index) && m_model.keybinds.hasDefault(index);
+    if (!m_model.restoreKeybind(index, target)) {
       chooseScratchpad(
           {i18n::tr("settings.scratchpads.restore"), i18n::tr("settings.window.restore-default"),
-           m_model.scratchpadTargets(), [this, index](std::string_view next) { removeShortcut(index, next); }}
+           m_model.scratchpadTargets(), [this, index](std::string_view next) { removeKeybind(index, next); }}
       );
       return;
     }
     requestBody(true);
     if (syncUmbriel(UmbrielOperation::Save)) {
-      feedback(i18n::tr(reset ? "settings.bindings.restored" : "settings.bindings.removed"), Notice::Success);
+      feedback(i18n::tr(reset ? "settings.keybinds.restored" : "settings.keybinds.removed"), Notice::Success);
     }
   }
 

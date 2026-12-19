@@ -5,12 +5,12 @@
 
 namespace pollen::umbriel {
   namespace {
-    std::string chordKey(const Binding& binding) {
-      return binding.context.empty() ? binding.trigger : "submap[" + binding.context + "]," + binding.trigger;
+    std::string chordKey(const Keybind& keybind) {
+      return keybind.context.empty() ? keybind.trigger : "submap[" + keybind.context + "]," + keybind.trigger;
     }
 
-    std::optional<Binding> decode(std::string_view chord, const Json& node, const Json& base) {
-      Binding b;
+    std::optional<Keybind> decode(std::string_view chord, const Json& node, const Json& base) {
+      Keybind b;
       if (chord.starts_with("submap[")) {
         const auto end = chord.find(']');
         if (end == chord.npos || end == 7) {
@@ -47,35 +47,35 @@ namespace pollen::umbriel {
     }
   } // namespace
 
-  Result readBindings(BindingStore& bindings, const Json& document, const Json& base, std::string_view modifier) {
-    std::vector<Binding> saved;
-    std::vector<DefaultBinding> inherited;
+  Result readKeybinds(KeybindStore& keybinds, const Json& document, const Json& base, std::string_view modifier) {
+    std::vector<Keybind> saved;
+    std::vector<DefaultKeybind> inherited;
     const auto& local = lookup(document, "keybinds");
     const auto& defaults = lookup(base, "keybinds");
     if ((!local.is_null() && !local.is_object()) || (!defaults.is_null() && !defaults.is_object())) {
       return std::unexpected("Expected a keybind table");
     }
     for (const auto& [key, node] : defaults.items()) {
-      auto binding = decode(key, node, nullptr);
-      if (!binding) {
-        return std::unexpected("Invalid Umbriel shortcut: " + key);
+      auto keybind = decode(key, node, nullptr);
+      if (!keybind) {
+        return std::unexpected("Invalid Umbriel keybind: " + key);
       }
-      if (binding->action != "unbind") {
-        inherited.push_back({std::move(*binding), node.contains("action")});
+      if (keybind->action != "unbind") {
+        inherited.push_back({std::move(*keybind), node.contains("action")});
       }
     }
     for (const auto& [key, node] : local.items()) {
-      auto binding = decode(key, node, lookup(defaults, key));
-      if (!binding) {
-        return std::unexpected("Invalid shortcut: " + key);
+      auto keybind = decode(key, node, lookup(defaults, key));
+      if (!keybind) {
+        return std::unexpected("Invalid keybind: " + key);
       }
-      saved.push_back(std::move(*binding));
+      saved.push_back(std::move(*keybind));
     }
-    bindings.load(std::move(saved), std::move(inherited), modifier);
+    keybinds.load(std::move(saved), std::move(inherited), modifier);
     return {};
   }
 
-  void writeBindings(const BindingStore& bindings, Json& document, const Json& base) {
+  void writeKeybinds(const KeybindStore& keybinds, Json& document, const Json& base) {
     auto result = Json::object();
     const auto& saved = lookup(document, "keybinds");
     const auto& defaults = lookup(base, "keybinds");
@@ -88,14 +88,14 @@ namespace pollen::umbriel {
         }
       }
     }
-    const auto name = [&](const Binding& b) {
+    const auto name = [&](const Keybind& b) {
       const auto key = chordKey(b);
       return keys.contains(key) ? keys.at(key) : key;
     };
-    for (const auto& b : bindings.unbound()) {
+    for (const auto& b : keybinds.unbound()) {
       result[name(b)] = "unbind";
     }
-    for (const auto& b : bindings.local()) {
+    for (const auto& b : keybinds.local()) {
       const auto key = name(b);
       const auto& previous = lookup(saved, key);
       const auto& inherited = lookup(defaults, key);

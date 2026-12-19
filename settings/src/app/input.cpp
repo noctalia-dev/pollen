@@ -37,8 +37,8 @@ namespace pollen {
       m_dispatcher.pointerMotion(x, y, e.serial);
       break;
     case PointerEvent::Type::Button:
-      if (e.pressed && m_shortcutRecorder.finishing()) {
-        m_shortcutRecorder.stop();
+      if (e.pressed && m_keybindCapture.finishing()) {
+        m_keybindCapture.stop();
       }
       m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
       break;
@@ -51,7 +51,7 @@ namespace pollen {
       );
       break;
     }
-    m_shortcutRecorder.sync();
+    m_keybindCapture.sync();
   }
 
   bool SettingsWindow::recordingChord() const {
@@ -67,10 +67,10 @@ namespace pollen {
     if (m_wayland.lastKeyboardSurface() != m_surface.wlSurface()) {
       return;
     }
-    if (m_shortcutRecorder.finishing()) {
+    if (m_keybindCapture.finishing()) {
       if (!e.pressed) {
-        m_shortcutRecorder.keyReleased(e.key);
-        m_shortcutRecorder.finish();
+        m_keybindCapture.keyReleased(e.key);
+        m_keybindCapture.finish();
       }
       return;
     }
@@ -81,7 +81,7 @@ namespace pollen {
         if (activeRulePicker()) {
           m_rules.returnFromPicker();
         } else {
-          m_bindings.returnFromPicker();
+          m_keybinds.returnFromPicker();
         }
         return;
       }
@@ -125,8 +125,8 @@ namespace pollen {
         m_rules.save();
         return;
       }
-      if (editingBinding() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
-        m_bindings.save();
+      if (editingKeybind() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
+        m_keybinds.save();
         return;
       }
     }
@@ -135,9 +135,9 @@ namespace pollen {
         return;
       }
       if (e.pressed) {
-        m_shortcutRecorder.keyPressed(e.key);
+        m_keybindCapture.keyPressed(e.key);
       } else {
-        m_shortcutRecorder.keyReleased(e.key);
+        m_keybindCapture.keyReleased(e.key);
       }
     }
     if (e.pressed && !wasRecording && !pickerOpen()) {
@@ -175,11 +175,11 @@ namespace pollen {
     }
     m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
     if (wasRecording && !recordingChord()) {
-      m_shortcutRecorder.finish();
+      m_keybindCapture.finish();
     } else {
-      m_shortcutRecorder.sync();
+      m_keybindCapture.sync();
       if (!wasRecording && recordingChord() && e.pressed) {
-        m_shortcutRecorder.keyPressed(e.key);
+        m_keybindCapture.keyPressed(e.key);
       }
     }
   }

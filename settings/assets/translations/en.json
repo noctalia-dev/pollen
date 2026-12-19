@@ -29,7 +29,7 @@
         "web-browser": "Web browser"
       }
     },
-    "bindings": {
+    "keybinds": {
       "actions": {
         "cheatsheet-close": "Hide shortcut list",
         "cheatsheet-open": "Show shortcut list",
@@ -290,7 +290,7 @@
       "manual": "Enter manually",
       "manual-hint": "Type shortcuts and commands, including mouse and wheel bindings.",
       "missing-action": "Choose what happens when you press or release the shortcut.",
-      "missing-binding": "This shortcut no longer exists.",
+      "missing-keybind": "This shortcut no longer exists.",
       "move": "Move window to workspace {index}",
       "navigation": "Desktop navigation keys",
       "new-submap": "New submap…",
@@ -337,7 +337,7 @@
       "duplicate": "A scratchpad named “{name}” already exists.",
       "first": "Your first named scratchpad takes over the default scratchpad’s shortcuts and window rules.",
       "implicit": "Using the default scratchpad",
-      "invalid-binding": "Choose an existing scratchpad for {keys}.",
+      "invalid-keybind": "Choose an existing scratchpad for {keys}.",
       "invalid-name": "Enter a unique name. The name “default” and names starting with two hyphens are reserved.",
       "invalid-rule": "A window rule points to a missing scratchpad, “{name}”. Choose an existing scratchpad.",
       "move-remove": "Move and remove",
@@ -876,7 +876,7 @@
           "summary": "Capture, edit, copy and save screenshots.",
           "title": "Screenshots"
         },
-        "shortcuts": {
+        "keybinds": {
           "summary": "Choose shortcuts for apps, windows and workspaces.",
           "title": "Keyboard shortcuts"
         },

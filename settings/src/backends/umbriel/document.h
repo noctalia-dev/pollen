@@ -13,8 +13,8 @@ namespace pollen::umbriel {
   Result readField(const Json& row, std::string_view key, const Setting& field, Values& fields);
   Result writeField(Json& row, std::string_view key, const Setting& field, const Values& fields);
 
-  Result readBindings(BindingStore& bindings, const Json& document, const Json& base, std::string_view modifier);
-  void writeBindings(const BindingStore& bindings, Json& document, const Json& base);
+  Result readKeybinds(KeybindStore& keybinds, const Json& document, const Json& base, std::string_view modifier);
+  void writeKeybinds(const KeybindStore& keybinds, Json& document, const Json& base);
   Result readCollections(Collections& collections, const Json& document, const Json& base);
   Result writeCollections(const Collections& collections, Json& document, const Json& base);
   std::vector<Monitor> readMonitors(const Json& outputs);

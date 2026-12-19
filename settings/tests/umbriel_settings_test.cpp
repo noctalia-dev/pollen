@@ -104,17 +104,17 @@ namespace {
     peer.layers["effective"] = {{"layout", {{"gap", 15}}}, {"keybinds", {{"Mod+Q", "spawn private-app"}}}};
     TEST_CHECK(peer.load(store, model) && !store.writable());
     TEST_CHECK(store.ruleTargets("rules").empty() && store.ruleTargets("layers").empty());
-    TEST_CHECK(model.bindings.items().empty() && model.get("layout.gap") == Value{15});
-    TEST_CHECK(page("shortcuts").umbrielFields() == UmbrielFields::All);
+    TEST_CHECK(model.keybinds.items().empty() && model.get("layout.gap") == Value{15});
+    TEST_CHECK(page("keybinds").umbrielFields() == UmbrielFields::All);
     for (const auto& [id, group] : model.collections) {
       TEST_CHECK(page(id).umbrielFields() == UmbrielFields::All);
     }
     TEST_CHECK(page("startup").umbrielFields() == UmbrielFields::Some);
     TEST_CHECK(page("profile").umbrielFields() == UmbrielFields::None);
-    const std::vector<Binding> entries{{.trigger = "Mod+Q", .action = "spawn private-app"}};
+    const std::vector<Keybind> entries{{.trigger = "Mod+Q", .action = "spawn private-app"}};
     TEST_CHECK(!search("private-app", entries).empty());
     TEST_CHECK(search("private-app", entries, store.writable()).empty());
-    TEST_CHECK(!search("shortcuts", model.bindings.items(), store.writable()).empty());
+    TEST_CHECK(!search("shortcuts", model.keybinds.items(), store.writable()).empty());
     TEST_CHECK(model.set(setting("layout.gap"), 12) && !store.save(model));
     peer.layers["overrides_path"] = "";
     TEST_CHECK(!peer.load(store, model) && !store.writable());
@@ -270,8 +270,8 @@ namespace {
     TEST_CHECK(model.get("animation.curve") == Value{"CustomFlow"});
     TEST_CHECK(model.get("animation.windows_in.curve") == Value{"easeoutcubic"});
     TEST_CHECK(model.get("animation.overview.workspace_curve") == Value{"SoftSpring"});
-    TEST_CHECK(model.bindings.items().size() == 1 && store.save(model));
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+Q", .action = "spawn kitty"}, 0));
+    TEST_CHECK(model.keybinds.items().size() == 1 && store.save(model));
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+Q", .action = "spawn kitty"}, 0));
     const auto edit = peer.save(store, model);
     TEST_CHECK((edit.at("set") == Json{{"keybinds.\"Mod+Q\"", "spawn kitty"}}));
     TEST_CHECK(edit.at("unset").empty());
@@ -302,7 +302,7 @@ namespace {
     TEST_CHECK(peer.load(store, model) && model.registry.find("layout.mode")->supported);
   }
 
-  void shortcutOptions(Peer& peer) {
+  void keybindOptions(Peer& peer) {
     Model model;
     umbriel::Store store;
     auto& saved = peer.layers["overrides"];
@@ -310,11 +310,11 @@ namespace {
     const auto spread = findAction("overview-toggle")->toggle().value();
     const auto open = findAction("overview-open")->toggle().value();
     const auto confirm = findAction("session-quit")->toggle().value();
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+O", .action = spread.command(true)}));
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+O", .action = spread.command(true)}));
     TEST_CHECK(
-        model.bindings.save({.trigger = "Mod+Shift+O", .action = "window-close", .release = open.command(true)})
+        model.keybinds.save({.trigger = "Mod+Shift+O", .action = "window-close", .release = open.command(true)})
     );
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+Q", .action = confirm.command(false)}));
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+Q", .action = confirm.command(false)}));
     const auto edit = peer.save(store, model);
     const auto& changes = edit.at("set");
     TEST_CHECK(changes.at(R"(keybinds."Mod+O")") == "overview-toggle spread");
@@ -324,19 +324,19 @@ namespace {
     saved["keybinds"]["Mod+Shift+O"] = changes.at(R"(keybinds."Mod+Shift+O")");
     saved["keybinds"]["Mod+Q"] = changes.at(R"(keybinds."Mod+Q")");
     TEST_CHECK(peer.load(store, model));
-    const auto& items = model.bindings.items();
+    const auto& items = model.keybinds.items();
     const auto index = [&](std::string_view key) {
-      const auto it = std::ranges::find(items, key, &Binding::trigger);
+      const auto it = std::ranges::find(items, key, &Keybind::trigger);
       TEST_CHECK(it != items.end());
       return static_cast<std::size_t>(it - items.begin());
     };
-    const auto& binding = items.at(index("Mod+O"));
-    TEST_CHECK(bindingLabel(binding) == "Toggle spread overview" && bindingMatches(binding, "spread"));
-    TEST_CHECK(spread.checked(binding.action) == true);
+    const auto& keybind = items.at(index("Mod+O"));
+    TEST_CHECK(keybindActionLabel(keybind) == "Toggle spread overview" && keybindMatches(keybind, "spread"));
+    TEST_CHECK(spread.checked(keybind.action) == true);
     TEST_CHECK(confirm.checked(items.at(index("Mod+Q")).action) == false);
     TEST_CHECK(open.checked(items.at(index("Mod+Shift+O")).release) == true);
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+O", .action = spread.command(false)}, index("Mod+O")));
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+Q", .action = confirm.command(true)}, index("Mod+Q")));
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+O", .action = spread.command(false)}, index("Mod+O")));
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+Q", .action = confirm.command(true)}, index("Mod+Q")));
     const auto reset = peer.save(store, model);
     TEST_CHECK(reset.at("set").size() == 2);
     TEST_CHECK(reset.at("set").at(R"(keybinds."Mod+O")") == "overview-toggle");
@@ -344,7 +344,7 @@ namespace {
     saved.clear();
   }
 
-  void shortcutsAndRules(Peer& peer) {
+  void keybindsAndRules(Peer& peer) {
     Model model;
     umbriel::Store store;
     auto& base = peer.layers["base"];
@@ -353,21 +353,21 @@ namespace {
     base["keybinds"]["submap[nav],Mod+Space"] = "window-close";
     base["window_rule"] = Json::array({{{"blur", true}, {"extra", "one"}}, {{"opacity", 0.75}, {"extra", "two"}}});
     TEST_CHECK(peer.load(store, model));
-    TEST_CHECK(model.bindings.items().size() == 2);
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+Space", .action = "spawn kitty"}, 0));
+    TEST_CHECK(model.keybinds.items().size() == 2);
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+Space", .action = "spawn kitty"}, 0));
     const auto edit = peer.save(store, model);
     TEST_CHECK((edit.at("set") == Json{{"keybinds.\"Mod+Space\"", "spawn kitty"}}));
     saved["keybinds"]["Mod+Space"] = "spawn kitty";
-    TEST_CHECK(peer.load(store, model) && model.bindings.items().size() == 2);
-    TEST_CHECK(model.bindings.save({.trigger = "Mod+Return", .action = "spawn kitty"}, 0));
+    TEST_CHECK(peer.load(store, model) && model.keybinds.items().size() == 2);
+    TEST_CHECK(model.keybinds.save({.trigger = "Mod+Return", .action = "spawn kitty"}, 0));
     const auto move = peer.save(store, model);
     TEST_CHECK(
         (move.at("set") == Json{{"keybinds.\"Mod+Space\"", "unbind"}, {"keybinds.\"Mod+Return\"", "spawn kitty"}})
     );
     saved["keybinds"] = {{"Mod+Return", "spawn kitty"}, {"Mod+Space", "unbind"}};
-    TEST_CHECK(peer.load(store, model) && model.bindings.items().size() == 2);
-    TEST_CHECK(model.bindings.items()[1].context == "nav");
-    TEST_CHECK(model.restoreShortcut(1));
+    TEST_CHECK(peer.load(store, model) && model.keybinds.items().size() == 2);
+    TEST_CHECK(model.keybinds.items()[1].context == "nav");
+    TEST_CHECK(model.restoreKeybind(1));
     auto& rules = model.collections.at("rules");
     model.editRule("rules", 0);
     TEST_CHECK(model.set(setting("window_rule[].match.app_id"), std::string("^firefox$")));
@@ -383,11 +383,11 @@ namespace {
     TEST_CHECK(empty.at("set").at("window_rule") == Json::array());
     saved["window_rule"] = Json::array();
     TEST_CHECK(peer.load(store, model) && model.collections.at("rules").entries.empty());
-    TEST_CHECK(model.resetPage("rules") && model.resetPage("shortcuts"));
+    TEST_CHECK(model.resetPage("rules") && model.resetPage("keybinds"));
     const auto reset = peer.save(store, model);
     TEST_CHECK(reset.at("set").empty() && reset.at("unset").size() == 4);
     TEST_CHECK(model.collections.at("rules").entries.size() == 2);
-    TEST_CHECK(model.bindings.items().size() == 2 && !model.bindings.changed());
+    TEST_CHECK(model.keybinds.items().size() == 2 && !model.keybinds.changed());
     base.clear();
     saved.clear();
   }
@@ -682,7 +682,7 @@ int main(int argc, char** argv) {
       return 1;
     }
     g_print(
-        "Loaded %zu shortcuts, %zu window rules and %zu displays.\n", model.bindings.items().size(),
+        "Loaded %zu shortcuts, %zu window rules and %zu displays.\n", model.keybinds.items().size(),
         model.collections.at("rules").entries.size(), model.monitors().size()
     );
     TEST_CHECK(!store.writable() || store.save(model));
@@ -694,8 +694,8 @@ int main(int argc, char** argv) {
     scrollFactors(peer);
     animationCurves(peer);
     unsupportedField(peer);
-    shortcutOptions(peer);
-    shortcutsAndRules(peer);
+    keybindOptions(peer);
+    keybindsAndRules(peer);
     catalogRoundTrip(peer);
     outputs(peer);
     liveDisplays(peer);
