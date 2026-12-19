@@ -9,8 +9,10 @@
 #include "core/timer_manager.h"
 
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <functional>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -92,6 +94,9 @@ public:
   void forceReload();
 
   void registerIpc(IpcService& ipc);
+  nlohmann::json configDumpJson() const;
+  std::expected<nlohmann::json, std::string>
+  applyOverridesJson(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll);
 
   // Persisted wallpaper paths (written to settings.toml, app-managed).
   std::string getWallpaperPath(const std::string& connectorName) const;

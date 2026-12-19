@@ -7,14 +7,21 @@
 
 namespace pollen::desktop {
 
-  class OverrideStore;
-
   class DesktopIpcServer {
   public:
     using ListProvider = std::function<std::expected<nlohmann::json, std::string>()>;
 
+    struct ConfigBackend {
+      std::function<nlohmann::json()> dump;
+      std::function<std::expected<nlohmann::json, std::string>(
+          const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll
+      )>
+          applyOverrides;
+      std::function<std::expected<nlohmann::json, std::string>()> reload;
+    };
+
     DesktopIpcServer(
-        std::string socketPath, OverrideStore& store, ListProvider palettes = {}, ListProvider templates = {}
+        std::string socketPath, ConfigBackend config, ListProvider palettes = {}, ListProvider templates = {}
     );
     ~DesktopIpcServer();
 
@@ -32,7 +39,7 @@ namespace pollen::desktop {
 
   private:
     std::string m_socketPath;
-    OverrideStore& m_store;
+    ConfigBackend m_config;
     ListProvider m_palettes;
     ListProvider m_templates;
     int m_fd = -1;

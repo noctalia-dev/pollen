@@ -72,7 +72,14 @@ int main() {
   assert(loaded.has_value());
 
   DesktopIpcServer server(
-      socketPath, store,
+      socketPath,
+      DesktopIpcServer::ConfigBackend{
+          .dump = [&store] { return store.dump(); },
+          .applyOverrides = [&store](
+                                const json& set, const json& unset, bool unsetAll
+                            ) { return store.applyBatch(set, unset, unsetAll); },
+          .reload = [&store] { return store.reload(); },
+      },
       []() -> std::expected<json, std::string> {
         return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
       },

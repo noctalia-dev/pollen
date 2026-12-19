@@ -11,6 +11,7 @@
 #include "dbus/power/power_profiles_service.h"
 #include "debug/debug_service.h"
 #include "ipc/ipc_arg_parse.h"
+#include "ipc/server.h"
 #include "launcher/app_provider.h"
 #include "launcher/dmenu_provider.h"
 #include "launcher/emoji_provider.h"
@@ -36,6 +37,9 @@
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/process.h"
+#include "theme/builtin_palettes.h"
+#include "theme/builtin_templates.h"
+#include "theme/custom_palettes.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -701,6 +705,64 @@ void Application::initIpc() {
   m_templateApplyService.registerIpc(m_ipcService);
   m_dock.registerIpc(m_ipcService);
   m_wallpaper.registerIpc(m_ipcService);
+
+  std::string desktopSocket;
+  if (const char* overrideSocket = std::getenv("POLLEN_DESKTOP_SOCKET"); overrideSocket && *overrideSocket) {
+    desktopSocket = overrideSocket;
+  } else if (const char* runtime = std::getenv("XDG_RUNTIME_DIR"); runtime && *runtime) {
+    const char* display = std::getenv("WAYLAND_DISPLAY");
+    const std::string_view wayland = (display && *display) ? display : "wayland-0";
+    desktopSocket = std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
+  }
+  if (!desktopSocket.empty()) {
+    m_desktopIpcServer = std::make_unique<pollen::desktop::DesktopIpcServer>(
+        std::move(desktopSocket),
+        pollen::desktop::DesktopIpcServer::ConfigBackend{
+            .dump = [this] { return m_configService.configDumpJson(); },
+            .applyOverrides = [this](
+                                  const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll
+                              ) { return m_configService.applyOverridesJson(set, unset, unsetAll); },
+            .reload = [this]() -> std::expected<nlohmann::json, std::string> {
+              m_configService.forceReload();
+              return nlohmann::json{{"effective", m_configService.configDumpJson()["effective"]}};
+            },
+        },
+        []() -> std::expected<nlohmann::json, std::string> {
+          nlohmann::json out = nlohmann::json::array();
+          for (const auto& entry : noctalia::theme::builtinPalettes()) {
+            out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "builtin"}});
+          }
+          for (const auto& entry : noctalia::theme::availableCustomPalettes()) {
+            out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "custom"}});
+          }
+          return out;
+        },
+        []() -> std::expected<nlohmann::json, std::string> {
+          std::string err;
+          const auto entries = noctalia::theme::loadBuiltinTemplateInfo(&err);
+          if (!err.empty()) {
+            return std::unexpected(err);
+          }
+          nlohmann::json out = nlohmann::json::array();
+          for (const auto& entry : entries) {
+            out.push_back({
+                {"id", entry.id},
+                {"name", entry.name},
+                {"category", entry.category},
+                {"outputs", entry.outputPaths},
+            });
+          }
+          return out;
+        }
+    );
+    if (auto started = m_desktopIpcServer->start(); started) {
+      m_desktopIpcPollSource = std::make_unique<DesktopIpcPollSource>(*m_desktopIpcServer);
+      kLog.info("pollen-desktop IPC listening on {}", m_desktopIpcServer->socketPath());
+    } else {
+      kLog.warn("failed to start pollen-desktop IPC: {}", started.error());
+      m_desktopIpcServer.reset();
+    }
+  }
   if (m_mprisService) {
     m_mprisService->registerIpc(m_ipcService);
   }

@@ -1,7 +1,5 @@
 #include "ipc/server.h"
 
-#include "config/override_store.h"
-
 #include <array>
 #include <cerrno>
 #include <cstring>
@@ -60,9 +58,9 @@ namespace pollen::desktop {
   } // namespace
 
   DesktopIpcServer::DesktopIpcServer(
-      std::string socketPath, OverrideStore& store, ListProvider palettes, ListProvider templates
+      std::string socketPath, ConfigBackend config, ListProvider palettes, ListProvider templates
   )
-      : m_socketPath(std::move(socketPath)), m_store(store), m_palettes(std::move(palettes)),
+      : m_socketPath(std::move(socketPath)), m_config(std::move(config)), m_palettes(std::move(palettes)),
         m_templates(std::move(templates)) {}
 
   DesktopIpcServer::~DesktopIpcServer() { stop(); }
@@ -114,21 +112,30 @@ namespace pollen::desktop {
     }
     const auto& cmd = request["cmd"].get_ref<const std::string&>();
     if (cmd == "config-dump") {
-      return {{"ok", m_store.dump()}};
+      if (!m_config.dump) {
+        return {{"err", "config-dump unavailable"}};
+      }
+      return {{"ok", m_config.dump()}};
     }
     if (cmd == "config-overrides") {
+      if (!m_config.applyOverrides) {
+        return {{"err", "config-overrides unavailable"}};
+      }
       const json set = request.contains("set") ? request["set"] : json(nullptr);
       const json unset = request.contains("unset") ? request["unset"] : json(nullptr);
       const bool unsetAll =
           request.contains("unset_all") && request["unset_all"].is_boolean() && request["unset_all"].get<bool>();
-      auto result = m_store.applyBatch(set, unset, unsetAll);
+      auto result = m_config.applyOverrides(set, unset, unsetAll);
       if (!result) {
         return {{"err", result.error()}};
       }
       return {{"ok", std::move(*result)}};
     }
     if (cmd == "config-reload") {
-      auto result = m_store.reload();
+      if (!m_config.reload) {
+        return {{"err", "config-reload unavailable"}};
+      }
+      auto result = m_config.reload();
       if (!result) {
         return {{"err", result.error()}};
       }

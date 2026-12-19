@@ -59,6 +59,9 @@ std::vector<PollSource*> Application::currentPollSources() {
   }
   sources.push_back(&m_fileWatchPollSource);
   sources.push_back(&m_ipcPollSource);
+  if (m_desktopIpcPollSource != nullptr) {
+    sources.push_back(m_desktopIpcPollSource.get());
+  }
   sources.push_back(&m_dmenuIpc);
   sources.push_back(&m_httpClientPollSource);
   sources.push_back(&m_locationPollSource);
