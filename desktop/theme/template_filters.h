@@ -16,19 +16,11 @@ namespace noctalia::theme::filters {
     double alpha = 1.0;
   };
 
-  struct Lab {
-    double l = 0.0;
-    double a = 0.0;
-    double b = 0.0;
-  };
-
   struct CompareColorEntry {
     std::string name;
     std::string color;
   };
 
-  Lab rgbToLab(const Color& c);
-  double labDistance(const Lab& a, const Lab& b);
   std::string formatColor(const RichColor& color, std::string_view formatType);
   std::vector<std::string> splitPipes(std::string_view expr);
   std::pair<std::string, std::optional<std::string>> parseFilter(std::string filterStr);

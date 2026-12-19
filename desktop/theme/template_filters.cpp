@@ -1,5 +1,6 @@
 #include "theme/template_filters.h"
 
+#include "theme/material/color_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -10,21 +11,6 @@
 #include <stdexcept>
 
 namespace {
-
-  double linearize(int c) {
-    const double n = static_cast<double>(c) / 255.0;
-    if (n <= 0.04045) {
-      return n / 12.92;
-    }
-    return std::pow((n + 0.055) / 1.055, 2.4);
-  }
-
-  double labF(double t) {
-    if (t > 0.008856) {
-      return std::cbrt(t);
-    }
-    return (903.3 * t + 16.0) / 116.0;
-  }
 
   std::vector<std::string> splitWords(std::string s) {
     s = std::regex_replace(s, std::regex(R"(([a-z])([A-Z]))"), "$1_$2");
@@ -47,29 +33,6 @@ namespace {
 } // namespace
 
 namespace noctalia::theme::filters {
-
-  Lab rgbToLab(const Color& c) {
-    constexpr double kWhiteX = 95.047;
-    constexpr double kWhiteY = 100.0;
-    constexpr double kWhiteZ = 108.883;
-    const double lr = linearize(c.r);
-    const double lg = linearize(c.g);
-    const double lb = linearize(c.b);
-    const double x = (0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb) * 100.0;
-    const double y = (0.2126729 * lr + 0.7151522 * lg + 0.0721750 * lb) * 100.0;
-    const double z = (0.0193339 * lr + 0.1191920 * lg + 0.9503041 * lb) * 100.0;
-    const double fx = labF(x / kWhiteX);
-    const double fy = labF(y / kWhiteY);
-    const double fz = labF(z / kWhiteZ);
-    return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
-  }
-
-  double labDistance(const Lab& a, const Lab& b) {
-    const double dl = a.l - b.l;
-    const double da = a.a - b.a;
-    const double db = a.b - b.b;
-    return std::sqrt(dl * dl + da * da + db * db);
-  }
 
   std::string formatColor(const RichColor& color, std::string_view formatType) {
     if (formatType == "hex") {
@@ -262,12 +225,12 @@ namespace noctalia::theme::filters {
     if (colors.empty()) {
       return {};
     }
-    const Lab target = rgbToLab(Color::fromHex(compareTo));
+    const material::Lab target = material::labFromArgb(Color::fromHex(compareTo).toArgb());
     std::string closestName;
     double closestDist = std::numeric_limits<double>::infinity();
     for (const auto& entry : colors) {
       try {
-        const double dist = labDistance(target, rgbToLab(Color::fromHex(entry.color)));
+        const double dist = target.deltaE(material::labFromArgb(Color::fromHex(entry.color).toArgb()));
         if (dist < closestDist) {
           closestDist = dist;
           closestName = entry.name;
