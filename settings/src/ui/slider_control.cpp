@@ -130,9 +130,7 @@ namespace pollen::parts {
       controls->addChild(std::move(input));
     }
     if (!unit.suffix.empty()) {
-      auto label = text(unit.suffix, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
-      label->setMinWidth(36);
-      controls->addChild(std::move(label));
+      controls->addChild(text(unit.suffix, Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     }
     return controls;
   }
