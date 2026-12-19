@@ -23,7 +23,6 @@ namespace compositors {
     constexpr std::size_t kReadBufferMaxBytes = 1024U * 1024U;
     constexpr std::string_view kResetEvent = "reset";
     constexpr std::string_view kErrorEvent = "error";
-    constexpr std::string_view kHyprlandSeparator = ">>";
 
     // Umbriel streams only the requested families: {"cmd":"subscribe","events":[...]}.
     [[nodiscard]] std::string umbrielSubscribeRequest(const std::vector<std::string>& events) {
@@ -273,20 +272,6 @@ namespace compositors {
   }
 
   bool CompositorEventSubscriptions::handleLine(Subscription& subscription, std::string_view line) {
-    if (m_kind == CompositorKind::Hyprland) {
-      // name>>data, with data passed through as text.
-      const auto split = line.find(kHyprlandSeparator);
-      if (split != std::string_view::npos
-          && !deliverMessage(
-              subscription, line.substr(0, split),
-              makePayload(std::string(line.substr(split + kHyprlandSeparator.size())))
-          )) {
-        desync(subscription);
-        return false;
-      }
-      return true;
-    }
-
     nlohmann::json json = nlohmann::json::parse(line, nullptr, false);
     if (json.is_discarded()) {
       kLog.warn("failed to parse compositor event stream message");

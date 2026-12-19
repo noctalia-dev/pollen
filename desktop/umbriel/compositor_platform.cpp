@@ -82,18 +82,15 @@ CompositorPlatform::CompositorPlatform(WaylandConnection& wayland)
       m_outputPowerBackend(std::make_unique<UmbrielOutputPowerBackend>(m_runtimeRegistry->umbriel())),
       m_keyboardLayoutBackend(std::make_unique<UmbrielKeyboardAdapter>(m_runtimeRegistry->umbriel())) {
   m_focusedOutputBackends.push_back(std::make_unique<UmbrielFocusedOutputAdapter>(m_runtimeRegistry->umbriel()));
-  m_compositorGlobals.setWorkspaceManagerCallbacks(
-      [this](ext_workspace_manager_v1* manager) {
-        if (auto* ext = dynamic_cast<ExtWorkspaceBackend*>(m_extWorkspaceBackend.get())) {
-          ext->bindExtWorkspace(manager);
-        }
-      },
-      {}
-  );
+  m_compositorGlobals.setWorkspaceManagerCallback([this](ext_workspace_manager_v1* manager) {
+    if (auto* ext = dynamic_cast<ExtWorkspaceBackend*>(m_extWorkspaceBackend.get())) {
+      ext->bindExtWorkspace(manager);
+    }
+  });
 }
 
 CompositorPlatform::~CompositorPlatform() {
-  m_compositorGlobals.setWorkspaceManagerCallbacks({}, {});
+  m_compositorGlobals.setWorkspaceManagerCallback({});
   m_workspaceChangeCallback = {};
   m_overviewChangeCallback = {};
   if (m_workspaceMetadataBackend != nullptr) {
@@ -114,8 +111,6 @@ void CompositorPlatform::initialize() {
   }
   m_initialized = true;
 }
-
-void CompositorPlatform::startKdeActiveWindow(SessionBus& /*bus*/) {}
 
 void CompositorPlatform::cleanup() {
   if (m_workspaceMetadataBackend != nullptr) {
@@ -268,7 +263,6 @@ void CompositorPlatform::setToplevelChangeCallback(ChangeCallback callback) {
   m_toplevelChangeCallback = std::move(callback);
   m_toplevels.setChangeCallback([this] { notifyToplevelsChanged(); });
 }
-void CompositorPlatform::syncHyprlandToplevelMappings() {}
 std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1*) const {
   return std::nullopt;
 }

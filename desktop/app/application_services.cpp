@@ -1675,8 +1675,6 @@ void Application::initSessionBusServices() {
     m_configService.addReloadCallback([this] { syncNotificationDaemon(); });
     installSecretServiceNameWatch();
     installSecretServiceCollectionWatch();
-
-    m_compositorPlatform.startKdeActiveWindow(*m_bus);
   }
 
   m_locationService.initialize();

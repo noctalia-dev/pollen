@@ -19,8 +19,6 @@
 struct wl_output;
 struct wl_surface;
 struct ext_workspace_manager_v1;
-struct org_kde_plasma_virtual_desktop_management;
-struct zdwl_ipc_manager_v2;
 struct zwlr_foreign_toplevel_handle_v1;
 struct ext_foreign_toplevel_handle_v1;
 struct zwlr_layer_surface_v1;
@@ -65,7 +63,6 @@ public:
   CompositorPlatform& operator=(const CompositorPlatform&) = delete;
 
   void initialize();
-  void startKdeActiveWindow(SessionBus& bus);
   void cleanup();
 
   WaylandConnection& wayland() noexcept { return m_wayland; }
@@ -144,7 +141,6 @@ public:
   void activateKdeWindow(const std::string& title, const std::string& appId, const std::string& uuid = {});
 
   void setToplevelChangeCallback(ChangeCallback callback);
-  void syncHyprlandToplevelMappings();
   std::optional<std::string> compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1* handle) const;
   std::optional<std::string> compositorWindowIdForExtToplevel(ext_foreign_toplevel_handle_v1* handle) const;
   std::optional<std::string> compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const;
