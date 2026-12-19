@@ -3,11 +3,11 @@
 #include "config/config_types.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
+#include "system/brightness/backlight_sysfs.h"
 #include "umbriel/compositor_platform.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
-#include <dirent.h>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -223,21 +223,15 @@ namespace brightness {
     ipc.bind(
         noctalia::cli::msg::brightnessListBacklightDevices,
         [](const std::string& /*args*/) -> std::string {
-          const std::string backlightDir = "/sys/class/backlight";
-          DIR* dir = ::opendir(backlightDir.c_str());
-          if (dir == nullptr) {
+          const auto names = sysfs::listDeviceNames();
+          if (names.empty()) {
             return "error: no backlight devices available\n";
           }
           std::string result;
-          while (auto* entry = ::readdir(dir)) {
-            const std::string name = entry->d_name;
-            if (name == "." || name == "..") {
-              continue;
-            }
+          for (const auto& name : names) {
             result += name + "\n";
           }
-          ::closedir(dir);
-          return result.empty() ? "error: no backlight devices available\n" : result;
+          return result;
         },
         IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
     );

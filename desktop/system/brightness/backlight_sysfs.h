@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 class WaylandConnection;
 
@@ -27,5 +28,6 @@ namespace brightness::sysfs {
   std::string_view extractDeviceName(std::string_view deviceSpec);
   ConnectorResolution resolveConnector(const std::string& sysfsPath, const WaylandConnection& wayland);
   bool isBetterCandidate(const CandidateRank& current, const CandidateRank& next);
+  std::vector<std::string> listDeviceNames();
 
 } // namespace brightness::sysfs

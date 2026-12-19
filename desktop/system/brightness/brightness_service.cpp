@@ -25,7 +25,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <dirent.h>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -304,21 +303,15 @@ struct BrightnessService::Impl {
   }
 
   void enumerateBacklights() {
-    const std::string backlightDir = "/sys/class/backlight";
-    DIR* dir = ::opendir(backlightDir.c_str());
-    if (dir == nullptr) {
-      kLog.debug("no /sys/class/backlight directory");
+    const auto names = sysfs::listDeviceNames();
+    if (names.empty()) {
+      kLog.debug("no /sys/class/backlight devices");
       return;
     }
 
     std::unordered_map<std::string, BacklightCandidate> bestByConnector;
-    while (auto* entry = ::readdir(dir)) {
-      const std::string name = entry->d_name;
-      if (name == "." || name == "..") {
-        continue;
-      }
-
-      const std::string path = std::format("{}/{}", backlightDir, name);
+    for (const auto& name : names) {
+      const std::string path = std::format("/sys/class/backlight/{}", name);
       const int maxBrightness = sysfs::readInt(path + "/max_brightness");
       if (maxBrightness <= 0) {
         continue;
@@ -429,8 +422,6 @@ struct BrightnessService::Impl {
         it->second = std::move(candidate);
       }
     }
-
-    ::closedir(dir);
 
     for (auto& [connector, candidate] : bestByConnector) {
       if (m_inotify.fd() >= 0) {

@@ -161,4 +161,21 @@ namespace brightness::sysfs {
     return next.backlightName < current.backlightName;
   }
 
+  std::vector<std::string> listDeviceNames() {
+    std::vector<std::string> names;
+    DIR* dir = ::opendir("/sys/class/backlight");
+    if (dir == nullptr) {
+      return names;
+    }
+    while (auto* entry = ::readdir(dir)) {
+      std::string name = entry->d_name;
+      if (name == "." || name == "..") {
+        continue;
+      }
+      names.push_back(std::move(name));
+    }
+    ::closedir(dir);
+    return names;
+  }
+
 } // namespace brightness::sysfs
