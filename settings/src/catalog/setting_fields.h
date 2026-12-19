@@ -2,6 +2,7 @@
 
 #include "catalog/catalog.h"
 
+#include <stdexcept>
 #include <utility>
 
 namespace pollen::fields {
@@ -90,6 +91,24 @@ namespace pollen::fields {
 
   inline Setting list(std::string id, std::string page, std::string group, O owner, StringList initial) {
     return {std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
+  }
+
+  inline Setting chordList(std::string id, std::string page, std::string group, O owner, StringList initial) {
+    return {std::move(id), std::move(page), std::move(group), owner, Control::ChordList, std::move(initial)};
+  }
+
+  // Declares the settings of one widget type; ids must live under "widget.<type>.".
+  inline void forWidget(std::vector<Setting>& out, std::string_view type, std::initializer_list<Setting> list) {
+    const auto prefix = "widget." + std::string(type) + ".";
+    for (auto s : list) {
+      if (!s.id.starts_with(prefix)) {
+        throw std::logic_error("widget id " + s.id);
+      }
+      s.widgetType = type;
+      s.widgetKey = s.id.substr(prefix.size());
+      s.storage = Storage::Widget;
+      out.push_back(std::move(s));
+    }
   }
 
   inline std::vector<Setting> inStorage(Storage where, std::vector<Setting> list) {

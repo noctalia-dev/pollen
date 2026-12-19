@@ -49,10 +49,12 @@ namespace pollen {
       profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"});
       Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
-      theme.text("community_palette", "Oxocarbon");
-      theme.text("custom_palette");
-      theme.select("wallpaper_scheme", {"Content", "Tonal spot", "Fruit salad", "Rainbow", "Monochrome"});
-      theme.segments("terminal_colors", {"Palette", "Standard"}, 0);
+      theme.text("community_palette", "Oxocarbon").showWhen("theme.source", std::string("Community"));
+      theme.text("custom_palette").withPath(PathKind::Palette).showWhen("theme.source", std::string("Custom"));
+      theme.select("wallpaper_scheme", {"Content", "Tonal spot", "Fruit salad", "Rainbow", "Monochrome"})
+          .showWhen("theme.source", std::string("From wallpaper"));
+      theme.segments("terminal_colors", {"Palette", "Standard"}, 0)
+          .showWhen("theme.source", std::string("From wallpaper"));
       theme.group = "app-integration";
       theme.items("templates.builtin_ids", {}, {});
       theme.items("templates.community_ids", {}, {});
@@ -77,8 +79,8 @@ namespace pollen {
     void panels(std::vector<Setting>& out) {
       Section backdrop{out, desktop, "floating-panels", "backdrop", "backdrop."};
       backdrop.flag("enabled");
-      backdrop.percent("tint_intensity", 30);
-      backdrop.percent("blur_intensity", 50);
+      backdrop.percent("tint_intensity", 30).showWhen("backdrop.enabled");
+      backdrop.percent("blur_intensity", 50).showWhen("backdrop.enabled");
       for (const auto& [key, label] : std::initializer_list<std::pair<std::string, std::string>>{
                {"control_center", "control-center"},
                {"launcher", "launcher"},
@@ -106,7 +108,7 @@ namespace pollen {
       center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"});
       const StringList tabs{"Wi-Fi", "Bluetooth", "Keep awake", "Night light", "Notifications", "Power profile"};
       center.items("shortcuts", tabs, tabs);
-      center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"});
+      center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"}).invert();
       center.flag("calendar.show_events_card", true);
       center.flag("media.show_visualizer", true);
       Section launcher{out, desktop, "desktop", "launcher", "shell.launcher."};
@@ -116,7 +118,7 @@ namespace pollen {
       const StringList paste{"Automatic", "Off", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"};
       launcher.select("auto_paste", paste);
       Section clipboard{out, desktop, "clipboard", "clipboard", "shell."};
-      clipboard.select("clipboard_auto_paste", paste);
+      clipboard.select("clipboard_auto_paste", paste).showWhen("shell.clipboard_enabled");
       Section notification{out, desktop, "notifications", "toasts", "notification."};
       notification.slider("width", 360, 240, 500, 10, " px");
       Section shot{out, desktop, "screenshots", "save-images", "shell.screenshot."};
@@ -129,8 +131,9 @@ namespace pollen {
           themes.push_back(id);
         }
       }
-      audio.select("sound_theme", std::move(themes));
-      audio.select("spectrum_frame_rate", {"30", "60", "100", "120", "144", "165", "240"}, 1);
+      audio.select("sound_theme", std::move(themes)).labels(ChoiceSource::SoundThemes).showWhen("audio.enable_sounds");
+      audio.select("spectrum_frame_rate", {"30", "60", "100", "120", "144", "165", "240"}, 1)
+          .labels(ChoiceSource::FrameRates);
       audio.items("application_volume_sinks", {}, {});
       Section brightness{out, desktop, "nightlight", "brightness", "brightness."};
       brightness.items("ignore_mmids", {}, {});
@@ -154,7 +157,7 @@ namespace pollen {
       );
       Section idle{out, desktop, "power", "when-idle", "idle.behavior."};
       idle.flag("lock-and-suspend.enabled");
-      idle.number("lock-and-suspend.timeout", 15, 1, 120, " min");
+      idle.number("lock-and-suspend.timeout", 15, 1, 120, " min").showWhen("idle.behavior.lock-and-suspend.enabled");
       for (const auto& [name, title] : std::initializer_list<std::pair<std::string, std::string>>{
                {"lock", "lock-screen"}, {"screen-off", "screen-off"}, {"lock-and-suspend", "lock-and-suspend"}
            }) {
@@ -171,7 +174,16 @@ namespace pollen {
             "bluetooth_disabled", "wifi_enabled", "wifi_disabled"}) {
         hooks.text(event);
       }
-      Section monitor{out, desktop, "monitor", "refresh-intervals", "system.monitor."};
+      Section monitor{
+          out,
+          desktop,
+          "monitor",
+          "refresh-intervals",
+          "system.monitor.",
+          Storage::Local,
+          false,
+          {Condition::whenTrue("system.monitor.enabled")}
+      };
       for (const auto& [key, seconds] : std::initializer_list<std::pair<std::string, int>>{
                {"cpu", 2}, {"gpu", 5}, {"disk", 10}, {"memory", 2}, {"network", 3}
            }) {
@@ -191,7 +203,8 @@ namespace pollen {
            }) {
         monitor.group = label;
         const bool temp = key.ends_with("_temp");
-        monitor.slider(key + "_activity_threshold", active, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
+        monitor.slider(key + "_activity_threshold", active, 0, temp ? 150 : 100, 1, temp ? " °C" : "%")
+            .pair("system.monitor." + key + "_critical_threshold");
         monitor.slider(key + "_critical_threshold", critical, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
       }
       monitor.group = "monitoring";

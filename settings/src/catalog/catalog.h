@@ -25,7 +25,21 @@ namespace pollen {
     Text,
     Application,
     MultiSelect,
-    List
+    List,
+    ChordList,
+    Scratchpad
+  };
+  // Where a choice control gets its options and labels.
+  enum class ChoiceSource {
+    Fixed,
+    Verbatim,
+    Languages,
+    SoundThemes,
+    FrameRates,
+    AnimationCurves,
+    Outputs,
+    DisplayModes,
+    Applications
   };
   enum class PathKind { None, Image, Directory, Palette };
   // Where the model keeps a setting's value.
@@ -65,7 +79,7 @@ namespace pollen {
   };
 
   struct Setting {
-    Setting(std::string key, std::string pageId, std::string groupId, Owner source, Control kind, Value value);
+    Setting(std::string key, std::string pageId, std::string groupId, Owner ownedBy, Control kind, Value value);
     std::string id, page, group, keywords;
     Owner owner;
     Control control;
@@ -77,42 +91,141 @@ namespace pollen {
     std::vector<Condition> enabledWhen;
     Storage storage;
     bool ruleCondition = false;
+    PathKind path = PathKind::None;
+    std::string avoidDir; // A file picker never opens here.
+    ChoiceSource source = ChoiceSource::Fixed;
+    bool acceptsCustom = false;     // Unknown config strings round-trip as raw text.
+    bool workspaceTarget = false;   // Text that names a workspace by index or name.
+    bool alwaysInRule = false;      // Shown on every rule; cannot be removed from it.
+    bool groupToggle = false;       // Becomes its group's header switch.
+    bool inverted = false;          // The stored list holds the unchecked options.
+    bool listed = true;             // False when a page draws it with a custom view.
+    bool scratchpadName = false;    // Renaming retargets scratchpad references.
+    bool affectsCompositor = false; // Shell setting that also writes compositor config.
+    std::string widgetsNotice;      // Shows an "edit widgets" action with this notice while on.
+    bool bareSummary = false;       // Rule summaries show the value without the title.
+    std::string emptyLabelKey;      // Label for the empty choice; default "inherit".
+    std::string placeholderKey;
+    std::string pairedWith, pairLabelKey; // Shown as one row or summary with this setting.
+    std::string inheritsFrom;             // Falls back to this setting while unset.
+    std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
+    std::string widgetType, widgetKey;
 
     template <class Self> Self&& storeIn(this Self&& self, Storage where) {
       self.storage = where;
       return std::forward<Self>(self);
     }
 
-    bool usesUmbriel() const { return owner == Owner::Compositor || id == "accessibility.reduce_motion"; }
+    template <class Self> Self&& withPath(this Self&& self, PathKind kind, std::string avoid = {}) {
+      self.path = kind;
+      self.avoidDir = std::move(avoid);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& labels(this Self&& self, ChoiceSource from) {
+      self.source = from;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& custom(this Self&& self) {
+      self.acceptsCustom = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& targetsWorkspace(this Self&& self) {
+      self.workspaceTarget = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& inEveryRule(this Self&& self) {
+      self.alwaysInRule = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& headerToggle(this Self&& self) {
+      self.groupToggle = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& invert(this Self&& self) {
+      self.inverted = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& unlisted(this Self&& self) {
+      self.listed = false;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& namesScratchpad(this Self&& self) {
+      self.scratchpadName = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& writesCompositor(this Self&& self) {
+      self.affectsCompositor = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& editsWidgets(this Self&& self, std::string noticeKey) {
+      self.widgetsNotice = std::move(noticeKey);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& bareInSummary(this Self&& self) {
+      self.bareSummary = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& emptyLabel(this Self&& self, std::string key) {
+      self.emptyLabelKey = std::move(key);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& placeholder(this Self&& self, std::string key) {
+      self.placeholderKey = std::move(key);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& pair(this Self&& self, std::string other, std::string labelKey = {}) {
+      self.pairedWith = std::move(other);
+      self.pairLabelKey = std::move(labelKey);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& inherit(this Self&& self, std::string parent) {
+      self.inheritsFrom = std::move(parent);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& weightOf(this Self&& self, std::string family) {
+      self.fontFamilyFrom = std::move(family);
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& showWhen(this Self&& self, std::string key) {
+      self.visibleWhen.push_back(Condition::whenTrue(std::move(key)));
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& showWhen(this Self&& self, std::string key, Value value) {
+      self.visibleWhen.push_back(Condition::equal(std::move(key), std::move(value)));
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& showUnless(this Self&& self, std::string key, Value value) {
+      self.visibleWhen.push_back(Condition::notEqual(std::move(key), std::move(value)));
+      return std::forward<Self>(self);
+    }
+
+    bool usesUmbriel() const { return owner == Owner::Compositor || affectsCompositor; }
 
     bool globalOverride() const { return storage == Storage::Compositor; }
 
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
 
-    bool workspaceReference() const {
-      return id == "window_rule[].default_workspace" || id == "window_rule[].match.workspace";
-    }
+    bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 
-    bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceReference(); }
-
-    bool commonRuleSetting() const {
-      return id == "window_rule[].default_workspace"
-          || id == "window_rule[].default_floating"
-          || id == "layer_rule[].blur"
-          || id == "layer_rule[].block_capture";
-    }
-
-    bool animationCurve() const {
-      return id.starts_with("animation.") && (id.ends_with(".curve") || id.ends_with(".workspace_curve"));
-    }
-
-    bool outputSelector() const {
-      return owner == Owner::Compositor
-          && control == Control::Choice
-          && (id.ends_with(".output") || id.ends_with("_output"));
-    }
-
-    PathKind pathKind() const;
     std::string title() const;
     std::string description() const;
 

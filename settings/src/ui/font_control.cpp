@@ -25,15 +25,13 @@ namespace pollen::parts {
       return families;
     }
 
-    std::string effectiveFamily(const Model& model, bool widget) {
-      if (widget) {
-        auto family = selected(model, "widget.common.font_family");
-        if (!family.empty()) {
-          return family;
-        }
+    // Follows the family's fallback chain; the root resolves an empty value to the system font.
+    std::string effectiveFamily(const Model& model, const Setting& family) {
+      const auto value = selected(model, family.id);
+      if (family.inheritsFrom.empty()) {
+        return ::text::resolveFontFamily(value);
       }
-      auto family = selected(model, "bar.font_family");
-      return family.empty() ? ::text::resolveFontFamily(selected(model, "shell.font_family")) : family;
+      return value.empty() ? effectiveFamily(model, setting(family.inheritsFrom)) : value;
     }
   } // namespace
 
@@ -43,9 +41,7 @@ namespace pollen::parts {
     StringList labels;
     std::vector<Value> values;
     if (field.control == Control::FontFamily) {
-      labels.push_back(
-          i18n::tr(field.id == "shell.font_family" ? "settings.options.system-default" : "settings.controls.inherit")
-      );
+      labels.push_back(i18n::tr(field.emptyLabelKey.empty() ? "settings.controls.inherit" : field.emptyLabelKey));
       values.emplace_back(std::string{});
       const auto& family = std::get<std::string>(current);
       if (!family.empty() && !std::ranges::contains(fontFamilies(), family)) {
@@ -62,7 +58,7 @@ namespace pollen::parts {
         labels.push_back(i18n::tr("settings.controls.inherit"));
         values.emplace_back(std::string{});
       }
-      auto weights = ::text::availableLabelFontWeights(effectiveFamily(model, widget));
+      auto weights = ::text::availableLabelFontWeights(effectiveFamily(model, setting(field.fontFamilyFrom)));
       const auto currentWeight = widget ? std::get<std::string>(current) : std::to_string(std::get<int>(current));
       for (const auto weight : weights) {
         const auto n = static_cast<int>(weight);

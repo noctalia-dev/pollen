@@ -19,7 +19,7 @@ namespace pollen {
   }
 
   bool Model::moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion) {
-    auto valid = [](std::string_view id) { return id == "bar.start" || id == "bar.center" || id == "bar.end"; };
+    auto valid = [](std::string_view id) { return std::ranges::contains(barSlots, id, &BarSlot::id); };
     if (!valid(source) || !valid(target)) {
       return false;
     }
@@ -66,7 +66,8 @@ namespace pollen {
         return true;
       }
       for (const auto& bar : m_bars) {
-        for (const auto& key : {"bar.start", "bar.center", "bar.end"}) {
+        for (const auto& slot : barSlots) {
+          const std::string key(slot.id);
           if (std::ranges::contains(std::get<StringList>(bar.base.at(key)), candidate)) {
             return true;
           }

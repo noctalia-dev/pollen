@@ -60,7 +60,7 @@ namespace pollen::umbriel {
     if (node.is_number_integer()
         && node >= std::numeric_limits<int>::min()
         && node <= std::numeric_limits<int>::max()) {
-      if (field.workspaceReference()) {
+      if (field.workspaceTarget) {
         return std::to_string(node.get<int>());
       }
       return node.get<int>();

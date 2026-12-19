@@ -416,7 +416,7 @@ namespace {
       if (field.id == "layout.new_exits_fullscreen") {
         value = StringList{"Tiled", "Pinned"};
       }
-      if (field.outputSelector()) {
+      if (field.source == ChoiceSource::Outputs) {
         value = "HDMI-A-1";
       }
       TEST_CHECK(model.set(field, value));

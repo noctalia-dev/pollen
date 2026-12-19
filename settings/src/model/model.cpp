@@ -165,8 +165,10 @@ namespace pollen {
       return false;
     }
     if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
-        && !s.outputSelector()
-        && !std::ranges::contains(s.page == "displays" ? displayChoices(s) : s.choices, std::get<std::string>(value))) {
+        && s.source != ChoiceSource::Outputs
+        && !std::ranges::contains(
+            s.source == ChoiceSource::DisplayModes ? displayChoices(s) : s.choices, std::get<std::string>(value)
+        )) {
       return false;
     }
     if (s.control == Control::OptionalStepper) {
@@ -196,7 +198,7 @@ namespace pollen {
         return false;
       }
       auto& record = draft ? ruleDraft->entry : group.entries.at(group.selected);
-      if (s.id == "scratchpad[].name") {
+      if (s.scratchpadName) {
         const auto& name = std::get<std::string>(value);
         if (scratchpadNameError(name)) {
           return false;
@@ -209,7 +211,7 @@ namespace pollen {
       } else if (s.page == "scratchpads" && !record.fields.contains(group.labelKey)) {
         return false;
       } else if (
-          s.id == "window_rule[].default_scratchpad"
+          s.control == Control::Scratchpad
           && !umbriel::inherits(s, value)
           && !std::ranges::contains(scratchpadTargets(), std::get<std::string>(value))
       ) {

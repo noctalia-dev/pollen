@@ -8,6 +8,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 namespace pollen {
@@ -57,26 +58,23 @@ namespace pollen {
 
     std::string summary(const Record& rule, std::string_view page, bool conditions) {
       StringList parts;
-      constexpr auto x = "window_rule[].default_position.x";
-      constexpr auto y = "window_rule[].default_position.y";
-      constexpr auto width = "window_rule[].default_floating_size_px.width";
-      constexpr auto height = "window_rule[].default_floating_size_px.height";
+      std::set<std::string_view> shownInPair;
       for (const auto& field : settings()) {
-        if (field.page != page || field.ruleCondition != conditions || !rule.fields.contains(field.id)) {
+        if (field.page != page
+            || field.ruleCondition != conditions
+            || !rule.fields.contains(field.id)
+            || shownInPair.contains(field.id)) {
           continue;
         }
-        const bool position = field.id == x || field.id == y;
-        const auto* first = position ? x : width;
-        const auto* second = position ? y : height;
-        if ((field.id == first || field.id == second) && rule.fields.contains(first) && rule.fields.contains(second)) {
-          if (field.id == first) {
-            parts.push_back(
-                i18n::tr(
-                    position ? "settings.rules.offset" : "settings.rules.size", "x",
-                    ruleValue(field, rule.fields.at(first)), "y", ruleValue(field, rule.fields.at(second))
-                )
-            );
-          }
+        if (!field.pairLabelKey.empty() && rule.fields.contains(field.pairedWith)) {
+          const auto& second = setting(field.pairedWith);
+          parts.push_back(
+              i18n::tr(
+                  field.pairLabelKey, "x", ruleValue(field, rule.fields.at(field.id)), "y",
+                  ruleValue(second, rule.fields.at(second.id))
+              )
+          );
+          shownInPair.insert(second.id);
           continue;
         }
         const auto value = ruleValue(field, rule.fields.at(field.id));
@@ -84,7 +82,7 @@ namespace pollen {
           if (!value.empty()) {
             parts.push_back(field.title() + " · " + value);
           }
-        } else if (field.id == "window_rule[].default_position.anchor") {
+        } else if (field.bareSummary) {
           parts.push_back(value);
         } else if (field.control == Control::Choice && rule.fields.at(field.id) == Value{"Yes"}) {
           parts.push_back(field.title());
@@ -186,7 +184,7 @@ namespace pollen {
       if (item.page != page) {
         continue;
       }
-      if (item.commonRuleSetting()) {
+      if (item.alwaysInRule) {
         m_fields.push_back(&item);
         continue;
       }
@@ -214,7 +212,7 @@ namespace pollen {
     if (!index && (!field || !field->ruleCondition)) {
       returnFromPicker(&setting(m_host.model.collections.at(page).labelKey));
     }
-    if (field && field->commonRuleSetting()) {
+    if (field && field->alwaysInRule) {
       refresh(field->id);
     } else if (field) {
       returnFromPicker(field);
@@ -226,7 +224,7 @@ namespace pollen {
   void RulesEditor::save() {
     m_host.clearFocus();
     for (const auto* field : m_fields) {
-      if (field->commonRuleSetting()) {
+      if (field->alwaysInRule) {
         continue;
       }
       if (auto it = m_patterns.find(field->id); it != m_patterns.end()) {
@@ -351,7 +349,7 @@ namespace pollen {
         m_manualTarget = false;
       }
       m_patterns[field->id].emplace_back();
-    } else if (field->control == Control::Choice && !field->outputSelector()) {
+    } else if (field->control == Control::Choice && field->source != ChoiceSource::Outputs) {
       const auto& first = field->choices.front();
       m_host.model.set(*field, field->choices.at(first == "Inherit" || first == "Any" ? 1 : 0));
     } else if (field->control == Control::Range || field->control == Control::List) {
@@ -378,11 +376,8 @@ namespace pollen {
 
   void RulesEditor::addPatternRows(Flex& rows, const Setting& field) {
     const auto& patterns = m_patterns.at(field.id);
-    const auto* placeholder = field.id.ends_with("app_id") ? "settings.rules.example-app"
-        : field.id.ends_with("namespace")                  ? "settings.rules.example-layer"
-        : field.id.ends_with("title")                      ? "settings.rules.example-title"
-        : field.id.ends_with("output")                     ? "settings.rules.example-output"
-                                                           : "settings.rules.example-tag";
+    const auto placeholder =
+        field.placeholderKey.empty() ? std::string("settings.rules.example-tag") : field.placeholderKey;
     for (std::size_t i = 0; i < patterns.size(); ++i) {
       auto line = row(8);
       if (i) {
@@ -480,11 +475,11 @@ namespace pollen {
       line->addChild(std::move(choose));
       line->addChild(ui::spacer());
     } else {
-      line->addChild(copyBlock(field.title(), field.commonRuleSetting() ? field.description() : ""));
+      line->addChild(copyBlock(field.title(), field.alwaysInRule ? field.description() : ""));
     }
     const bool full = field.control == Control::List || field.control == Control::MultiSelect;
     bool manual = false;
-    bool removable = !field.commonRuleSetting();
+    bool removable = !field.alwaysInRule;
     if (field.rulePattern()) {
       if (auto target = targetSelect(field, onlyCondition)) {
         // A single target already offers All windows or All layers in the list.

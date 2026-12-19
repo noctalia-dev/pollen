@@ -3,7 +3,21 @@
 #include "catalog/catalog.h"
 #include "model/profile.h"
 
+#include <array>
+#include <string_view>
+
 namespace pollen {
+  // The bar's widget sections, in layout order.
+  struct BarSlot {
+    std::string_view id, icon, titleKey;
+  };
+
+  inline constexpr std::array<BarSlot, 3> barSlots{{
+      {"bar.start", "layout-align-left", "settings.widgets.start"},
+      {"bar.center", "layout-align-center", "settings.widgets.center"},
+      {"bar.end", "layout-align-right", "settings.widgets.end"},
+  }};
+
   struct SurfaceProfile {
     std::string name;
     Values base;

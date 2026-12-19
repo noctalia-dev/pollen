@@ -22,7 +22,7 @@ namespace pollen::umbriel {
       if (label == "Yes" || label == "No") {
         return label == "Yes";
       }
-      if (id == "general.mod_key" || field.outputSelector()) {
+      if (id == "general.mod_key" || field.source == ChoiceSource::Outputs) {
         return label;
       }
       if (id.ends_with(".scroll_button")) {
@@ -179,8 +179,8 @@ namespace pollen::umbriel {
     }
     if (const auto* text = std::get_if<std::string>(&value)) {
       if (field.control == Control::Choice) {
-        if (!field.outputSelector() && !std::ranges::contains(field.choices, *text)) {
-          if (field.animationCurve() && !text->empty()) {
+        if (field.source != ChoiceSource::Outputs && !std::ranges::contains(field.choices, *text)) {
+          if (field.source == ChoiceSource::AnimationCurves && !text->empty()) {
             return *text;
           }
           return {};
@@ -202,7 +202,7 @@ namespace pollen::umbriel {
         return numbers;
       }
       // Umbriel treats a quoted number as a workspace name. See checkRuleDrafts.
-      if (field.workspaceReference()) {
+      if (field.workspaceTarget) {
         int index = 0;
         const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), index);
         if (error == std::errc{} && end == text->data() + text->size() && index >= 1 && index <= 64) {
@@ -248,7 +248,7 @@ namespace pollen::umbriel {
 
   std::optional<Value> displayValue(const Setting& field, const ConfigValue& value) {
     if (field.control == Control::Choice) {
-      if (field.outputSelector() && std::holds_alternative<std::string>(value)) {
+      if (field.source == ChoiceSource::Outputs && std::holds_alternative<std::string>(value)) {
         return std::get<std::string>(value);
       }
       for (const auto& label : field.choices) {
@@ -259,7 +259,9 @@ namespace pollen::umbriel {
       // Umbriel also accepts named Beziers, springs and easings beyond the picker presets.
       if (const auto* text = std::get_if<std::string>(&value); text
           && !text->empty()
-          && (field.animationCurve() || field.id == "input.keyboard.layout" || field.id.starts_with("hot_corners."))) {
+          && (field.source == ChoiceSource::AnimationCurves
+              || field.id == "input.keyboard.layout"
+              || field.id.starts_with("hot_corners."))) {
         return *text;
       }
       return {};
@@ -292,14 +294,16 @@ namespace pollen::umbriel {
     if (field.id == "window_rule[].match.layout" && std::holds_alternative<std::string>(value)) {
       return displayValue(field, StringList{std::get<std::string>(value)});
     }
-    if (field.control == Control::Text || field.control == Control::Color) {
+    if (field.control == Control::Text || field.control == Control::Scratchpad || field.control == Control::Color) {
       const auto* text = std::get_if<std::string>(&value);
       if (text && field.id != "input.tablet.calibration_matrix" && validText(field, *text)) {
         return *text;
       }
       return {};
     }
-    if (field.control == Control::MultiSelect || field.control == Control::List) {
+    if (field.control == Control::MultiSelect
+        || field.control == Control::List
+        || field.control == Control::ChordList) {
       const auto* items = std::get_if<StringList>(&value);
       if (!items) {
         return {};

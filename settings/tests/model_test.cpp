@@ -196,6 +196,14 @@ namespace {
       TEST_CHECK(s.storage == Storage::DesktopWidget);
     }
   }
+
+  void declaredVisibility() {
+    Model m;
+    TEST_CHECK(m.isVisible(setting("theme.builtin")) && !m.isVisible(setting("theme.custom_palette")));
+    TEST_CHECK(m.set(setting("theme.source"), std::string("Custom")));
+    TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));
+    TEST_CHECK(m.hasDependents("theme.source"));
+  }
 } // namespace
 
 int main() {
@@ -205,6 +213,7 @@ int main() {
   displayLayout();
   registryEdits();
   storageDeclarations();
+  declaredVisibility();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {
@@ -372,6 +381,7 @@ int main() {
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(m.set(setting("layout.mode"), std::string("Master")));
   TEST_CHECK(std::get<std::string>(m.get("layout.mode")) == "Master");
+  TEST_CHECK(m.isVisible(setting("layout.master.position")) && !m.isVisible(setting("layout.stacking.drop_zones")));
   TEST_CHECK(m.changedCount("layout") == 1);
   TEST_CHECK(!m.set(setting("layout.mode"), std::string("Bogus")));
   TEST_CHECK(!m.set(setting("layout.gap"), -1));

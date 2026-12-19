@@ -584,7 +584,7 @@ namespace pollen {
     const auto layoutGroup = StringUtils::toLower(selected(m_model, "layout.mode")) + "-layout";
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
-      if (field.page != p.id || field.id == "layout.mode") {
+      if (field.page != p.id || !field.listed) {
         continue;
       }
       if (field.id == m_highlight) {
@@ -594,19 +594,6 @@ namespace pollen {
       const bool workspaceOutput = p.id == "workspaces" && field.storage == Storage::Output;
       if ((surface || workspaceOutput || field.ruleCondition) && !controlEnabled(field)) {
         continue;
-      }
-      if (p.id == "layout" && field.group.ends_with("-layout") && field.group != layoutGroup) {
-        continue;
-      }
-      if (p.id == "appearance") {
-        const auto source = selected(m_model, "theme.source");
-        if ((field.id == "theme.builtin" && source != "Built-in")
-            || (field.id == "theme.community_palette" && source != "Community")
-            || (field.id == "theme.custom_palette" && source != "Custom")
-            || ((field.id == "theme.wallpaper_scheme" || field.id == "theme.terminal_colors")
-                && source != "From wallpaper")) {
-          continue;
-        }
       }
       fieldsToShow.push_back(&field);
     }

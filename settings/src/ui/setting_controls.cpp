@@ -41,9 +41,7 @@ namespace pollen {
       }
       std::ranges::sort(groups, {}, &SettingGroup::title);
       for (auto& group : groups) {
-        auto toggle = std::ranges::find_if(group.rows, [](const Setting* field) {
-          return field->id.ends_with(".enabled") || field->id == "animation.windows_drag.physics";
-        });
+        auto toggle = std::ranges::find_if(group.rows, &Setting::groupToggle);
         if (group.rows.size() > 1 && toggle != group.rows.end() && registry.find((*toggle)->id)->supported) {
           group.toggle = *toggle;
           group.rows.erase(toggle);
@@ -74,7 +72,13 @@ namespace pollen {
     }
   } // namespace
 
-  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& fields) {
+  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all) {
+    std::vector<const Setting*> fields;
+    for (const auto* field : all) {
+      if (field->id == m_highlight || m_model.isVisible(*field)) {
+        fields.push_back(field);
+      }
+    }
     auto groups = settingGroups(fields, m_model.registry);
     if (groups.empty()) {
       return;
@@ -123,16 +127,7 @@ namespace pollen {
         expanded.insert(group.id);
       }
       auto body = column(0);
-      std::vector<const Setting*> visible;
-      for (const auto* field : group.rows) {
-        if (m_model.isVisible(*field)) {
-          visible.push_back(field);
-        }
-      }
-      if (visible.empty() && !group.toggle) {
-        continue;
-      }
-      auto update = [this, rows = body.get(), fields = std::move(visible)](bool open) {
+      auto update = [this, rows = body.get(), fields = std::move(group.rows)](bool open) {
         // Build expensive controls such as font lists only on first expansion.
         if (open && rows->children().empty() && !fields.empty()) {
           addSettingRows(*rows, fields);
@@ -158,13 +153,11 @@ namespace pollen {
   }
 
   void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
-    if (fields.front()->page == "panels" && fields.front()->group == "widget-sections") {
+    if (std::ranges::contains(barSlots, std::string_view(fields.front()->id), &BarSlot::id)) {
       m_widgets.addWidgetSections(rows, m_contentWidth);
       return;
     }
-    if (fields.size() == 2
-        && fields.front()->id.ends_with("_activity_threshold")
-        && fields.back()->id.ends_with("_critical_threshold")) {
+    if (fields.size() == 2 && fields.front()->pairedWith == fields.back()->id) {
       rows.addChild(settingRow(*fields.front(), fields.back()));
       return;
     }
@@ -183,11 +176,11 @@ namespace pollen {
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), 14));
       return line;
     }
-    if (s.control == Control::List || s.control == Control::MultiSelect) {
+    if (s.control == Control::List || s.control == Control::ChordList || s.control == Control::MultiSelect) {
       auto block = column(10);
       block->setPadding(12);
       block->addChild(copyBlock(s.title(), s.description(), 14));
-      if (s.id.contains("[].layout.")) {
+      if (!s.inheritsFrom.empty() && s.storage == Storage::Entry) {
         const auto& group = m_model.collections.at(s.page);
         if (!group.entries.empty() && group.entries.at(group.selected).fields.contains(s.id)) {
           block->addChild(button(
@@ -205,7 +198,7 @@ namespace pollen {
       }
       if (!controlEnabled(s)) {
         block->addChild(text(i18n::tr("settings.controls.unused"), 13, ColorRole::OnSurfaceVariant));
-      } else if (s.control == Control::List) {
+      } else if (s.control == Control::List || s.control == Control::ChordList) {
         m_widgets.addListEditor(*block, s);
       } else {
         block->addChild(control(s, nullptr));
@@ -259,23 +252,14 @@ namespace pollen {
       line->setRadius(9);
       m_highlightNode = line.get();
     }
-    const bool desktop = s.id == "desktop_widgets.enabled";
-    const bool lock =
-        s.id == "lockscreen_widgets.enabled" && enabled(m_model, "lockscreen.enabled") && enabled(m_model, s.id);
-    if (desktop || lock || m_contentWidth < 650) {
+    const bool editWidgets = !s.widgetsNotice.empty() && enabled(m_model, s.id);
+    if (editWidgets || m_contentWidth < 650) {
       auto controls = row(10);
       controls->setJustify(FlexJustify::End);
-      if (desktop || lock) {
+      if (editWidgets) {
         controls->addChild(button(
             i18n::tr("settings.controls.edit-widgets"), "external-link",
-            [this, desktop] {
-              feedback(
-                  desktop ? i18n::tr("settings.controls.desktop-widgets-unavailable")
-                          : i18n::tr("settings.controls.lock-widgets-unavailable"),
-                  Notice::Warning
-              );
-            },
-            ButtonVariant::Outline
+            [this, &s] { feedback(i18n::tr(s.widgetsNotice), Notice::Warning); }, ButtonVariant::Outline
         ));
       }
       controls->addChild(control(s, upper));
@@ -296,7 +280,7 @@ namespace pollen {
     if (s.storage == Storage::Output && m_model.monitors().empty()) {
       return false;
     }
-    if ((s.id == "output.mode" || s.id == "output.refresh") && m_model.displayChoices(s).empty()) {
+    if (s.source == ChoiceSource::DisplayModes && m_model.displayChoices(s).empty()) {
       return false;
     }
     if (s.page == "displays" && m_model.displayPreviewing()) {
@@ -311,6 +295,7 @@ namespace pollen {
     const auto width = m_model.editingRule(s) ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
+    case Control::ChordList:
       return column(0);
     case Control::MultiSelect:
       return checkChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
@@ -346,23 +331,21 @@ namespace pollen {
       return fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
     case Control::Segmented:
     case Control::Choice: {
-      auto choices = s.page == "displays" ? m_model.displayChoices(s) : s.choices;
-      if (s.animationCurve()) {
+      auto choices = s.source == ChoiceSource::DisplayModes ? m_model.displayChoices(s) : s.choices;
+      if (s.source == ChoiceSource::AnimationCurves) {
         for (const auto& name : m_model.animationCurves) {
           if (!std::ranges::contains(choices, name)) {
             choices.push_back(name);
           }
         }
       }
-      if (m_model.editingRule(s)
-          && !s.commonRuleSetting()
-          && (choices.front() == "Any" || choices.front() == "Inherit")) {
+      if (m_model.editingRule(s) && !s.alwaysInRule && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
       if (s.id == "animation.workspaces.style" && selected(m_model, "animation.workspaces.effect").empty()) {
         std::erase(choices, "Reveal");
       }
-      if (s.outputSelector()) {
+      if (s.source == ChoiceSource::Outputs) {
         for (auto& name : m_model.outputNames()) {
           choices.push_back(std::move(name));
         }
@@ -373,25 +356,31 @@ namespace pollen {
       }
       const auto index = static_cast<std::size_t>(std::ranges::find(choices, current) - choices.begin());
       StringList labels;
-      if (s.id == "shell.lang") {
-        labels.reserve(s.choices.size());
+      switch (s.source) {
+      case ChoiceSource::Languages:
         for (const auto& lang : s.choices) {
           labels.push_back(
               lang.empty() ? i18n::tr("settings.options.system-language") : i18n::tr("settings.languages." + lang)
           );
         }
-      } else if (s.id == "audio.sound_theme") {
+        break;
+      case ChoiceSource::SoundThemes:
         for (const auto& id : s.choices) {
           labels.push_back(soundThemes().at(id));
         }
-      } else if (s.id == "audio.spectrum_frame_rate") {
+        break;
+      case ChoiceSource::FrameRates:
         for (const auto& fps : s.choices) {
           labels.push_back(i18n::tr("settings.schema.audio.spectrum-frame-rate.option", "fps", fps));
         }
-      } else {
-        labels = s.id == "theme.builtin" ? choices : optionLabels(choices);
+        break;
+      case ChoiceSource::Verbatim:
+        labels = choices;
+        break;
+      default:
+        labels = optionLabels(choices);
       }
-      if (s.commonRuleSetting() && choices.front() == "Inherit") {
+      if (s.alwaysInRule && choices.front() == "Inherit") {
         labels.front() = i18n::tr("settings.rules.unchanged");
       }
       if (s.id == "general.mod_key") {
@@ -650,13 +639,12 @@ namespace pollen {
       }
       return controls;
     }
+    case Control::Scratchpad:
+      return scratchpadSelect(std::get<std::string>(value), width, true, [this, &s](const auto& name) {
+        change(s, name);
+      });
     case Control::Text: {
-      if (s.id == "window_rule[].default_scratchpad") {
-        return scratchpadSelect(std::get<std::string>(value), width, true, [this, &s](const auto& name) {
-          change(s, name);
-        });
-      }
-      if (s.pathKind() != PathKind::None) {
+      if (s.path != PathKind::None) {
         return pathControl(s, width, active);
       }
       auto input = ui::input({
@@ -668,7 +656,7 @@ namespace pollen {
           .configure = [&s](Input& field) { field.inputArea()->setTabFocusKey(s.id); },
       });
       if (m_model.editingRule(s)) {
-        input->setPlaceholder(s.commonRuleSetting() ? i18n::tr("settings.rules.unchanged") : s.description());
+        input->setPlaceholder(s.alwaysInRule ? i18n::tr("settings.rules.unchanged") : s.description());
         input->setClearButtonEnabled(true);
         input->setOnChange([this, &s](const std::string& text) { m_model.set(s, text); });
         return input;
@@ -681,7 +669,7 @@ namespace pollen {
           if (text == std::get<std::string>(m_model.get(s))) {
             return;
           }
-          if (s.id == "scratchpad[].name") {
+          if (s.scratchpadName) {
             if (const auto error = m_model.scratchpadNameError(text)) {
               box->setInvalid(true);
               feedback(*error, Notice::Warning);

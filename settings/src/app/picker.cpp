@@ -512,8 +512,8 @@ namespace pollen {
     controls->addChild(
         ui::input({
             .value = std::get<std::string>(m_model.get(field)),
-            .placeholder = field.pathKind() == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
-                                                                   : i18n::tr("settings.picker.file-path"),
+            .placeholder = field.path == PathKind::Directory ? i18n::tr("settings.picker.folder-path")
+                                                             : i18n::tr("settings.picker.file-path"),
             .fontSize = 13,
             .enabled = active,
             .width = width - 105,
@@ -544,17 +544,16 @@ namespace pollen {
     m_dropdown.closeSelectDropdown();
     m_dispatcher.setFocus(nullptr);
     fs::path path = std::get<std::string>(m_model.get(field));
-    if (field.pathKind() != PathKind::Directory) {
+    if (field.path != PathKind::Directory) {
       path = path.parent_path();
     }
     std::error_code ec;
     if (!path.is_absolute()
         || !fs::is_directory(path, ec)
         || access(path.c_str(), R_OK | X_OK) != 0
-        || (field.id == "shell.avatar_path" && path == "/var/lib/AccountsService/icons")) {
+        || (!field.avoidDir.empty() && path == field.avoidDir)) {
       const auto pictures = FileUtils::defaultPicturesDirectory();
-      path =
-          field.pathKind() == PathKind::Image && fs::is_directory(pictures, ec) ? pictures : fs::path(g_get_home_dir());
+      path = field.path == PathKind::Image && fs::is_directory(pictures, ec) ? pictures : fs::path(g_get_home_dir());
     }
     m_modal = FilePicker{&field, path, false, {}};
     m_pickerDirty = true;
@@ -578,9 +577,7 @@ namespace pollen {
       if (ec) {
         browser.directory = std::move(path);
       }
-    } else if (
-        accepts(browser.field->pathKind(), path) && fs::is_regular_file(path, ec) && access(path.c_str(), R_OK) == 0
-    ) {
+    } else if (accepts(browser.field->path, path) && fs::is_regular_file(path, ec) && access(path.c_str(), R_OK) == 0) {
       applyPath(*browser.field, path.string());
       closePicker();
       return;
@@ -593,7 +590,7 @@ namespace pollen {
 
   void SettingsWindow::addFilePicker(Box& dialog) {
     const auto& browser = *activeFiles();
-    const auto kind = browser.field->pathKind();
+    const auto kind = browser.field->path;
     const float w = dialog.width(), h = dialog.height();
     auto toolbar = row(6);
     auto up = button("", "arrow-up", [this] {

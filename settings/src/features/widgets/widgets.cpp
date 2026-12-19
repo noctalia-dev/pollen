@@ -308,7 +308,8 @@ namespace pollen {
     content.addChild(text(i18n::tr("settings.widgets.hint"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
     const float sectionW = contentWidth - 34;
     const float chipW = std::clamp((sectionW - 48) / 3, 166.F, 238.F);
-    for (std::string key : {"bar.start", "bar.center", "bar.end"}) {
+    for (const auto& slot : barSlots) {
+      const std::string key(slot.id);
       const auto& def = setting(key);
       const auto items = std::get<StringList>(m_host.model.get(def));
       auto section = card(12, 12);
@@ -316,18 +317,8 @@ namespace pollen {
         m_host.setHighlightNode(section.get());
       }
       auto title = row(9);
-      title->addChild(icon(
-          key == "bar.start"        ? "layout-align-left"
-              : key == "bar.center" ? "layout-align-center"
-                                    : "layout-align-right",
-          20
-      ));
-      title->addChild(text(
-          key == "bar.start"        ? i18n::tr("settings.widgets.start")
-              : key == "bar.center" ? i18n::tr("settings.widgets.center")
-                                    : i18n::tr("settings.widgets.end"),
-          16, ColorRole::OnSurface, FontWeight::SemiBold
-      ));
+      title->addChild(icon(std::string(slot.icon), 20));
+      title->addChild(text(i18n::tr(std::string(slot.titleKey)), 16, ColorRole::OnSurface, FontWeight::SemiBold));
       title->addChild(text(std::to_string(items.size()), 13, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
       title->addChild(
@@ -501,7 +492,7 @@ namespace pollen {
   void WidgetsEditor::addListEditor(Flex& content, const Setting& s) {
     auto current = std::get<StringList>(m_host.model.get(s));
     auto& listPicker = m_host.listPicker();
-    if (s.page == "navigation-keys") {
+    if (s.control == Control::ChordList) {
       for (std::size_t i = 0; i < current.size() + (listPicker == s.id && current.size() < 4 ? 1 : 0); ++i) {
         auto line = parts::row(8);
         auto record = std::make_unique<KeybindRecorder>();
@@ -555,7 +546,7 @@ namespace pollen {
       return;
     }
     std::vector<ListEditorOption> options;
-    if (s.id == "dock.pinned") {
+    if (s.source == ChoiceSource::Applications) {
       for (const auto& app : applications()) {
         options.push_back({app.id, app.name, app.icon});
       }
@@ -572,7 +563,8 @@ namespace pollen {
     };
     auto editor = std::make_unique<ListEditor>();
     editor->setAddLabel(
-        s.id == "dock.pinned" ? i18n::tr("settings.controls.add-app") : i18n::tr("settings.controls.add-item")
+        s.source == ChoiceSource::Applications ? i18n::tr("settings.controls.add-app")
+                                               : i18n::tr("settings.controls.add-item")
     );
     editor->setAddPlaceholder(i18n::tr("settings.controls.add-item"));
     if (!s.choices.empty()) {
@@ -682,17 +674,17 @@ namespace pollen {
         ButtonVariant::Ghost, 38
     ));
     content.addChild(std::move(actions));
-    const auto prefix = "widget." + type + ".";
     std::vector<const Setting*> defs;
-    std::set<std::string> keys;
+    std::set<std::string_view> keys;
     for (const auto& s : widgetSettings()) {
-      if (s.id.starts_with(prefix)) {
+      if (s.widgetType == type) {
         defs.push_back(&s);
-        keys.insert(s.id.substr(prefix.size()));
+        keys.insert(s.widgetKey);
       }
     }
+    // Shared settings fill in what the type does not define itself.
     for (const auto& s : widgetSettings()) {
-      if (s.id.starts_with("widget.common.") && !keys.contains(s.id.substr(14))) {
+      if (s.widgetType == "common" && !keys.contains(s.widgetKey)) {
         defs.push_back(&s);
       }
     }

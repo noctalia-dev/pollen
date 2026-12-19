@@ -46,7 +46,7 @@ namespace pollen::parts {
   inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
     auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
     // The Control Center stores hidden tabs, but a check marks a visible tab.
-    const bool inverted = field.id == "control_center.hidden_tabs";
+    const bool inverted = field.inverted;
     const auto& stored = std::get<StringList>(model.get(field));
     for (const auto& option : field.choices) {
       auto item = row(Style::spaceXs);
