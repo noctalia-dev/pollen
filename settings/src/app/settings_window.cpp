@@ -662,7 +662,7 @@ namespace pollen {
     nav->setSize(rail - 24, 0);
     for (const auto& d : domains()) {
       auto b =
-          navButton(d.title(), d.icon, d.id == m_location.domain && m_location.page != "profile", [this, id = d.id] {
+          navButton(d.title(), d.icon, d.id == m_location.domain && !isProfilePage(m_location.page), [this, id = d.id] {
             navigate({id, {}});
           });
       if (rail < 200) {

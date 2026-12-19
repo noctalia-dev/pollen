@@ -8,13 +8,28 @@
 namespace pollen {
   const Collections& defaultCollections() {
     static const Collections defaults{
-        {"rules", {"settings.collections.rule", "window_rule[].match.app_id", {}}},
-        {"layers", {"settings.collections.layer", "layer_rule[].match.namespace", {}}},
+        {"rules",
+         {.itemKey = "settings.collections.rule",
+          .labelKey = "window_rule[].match.app_id",
+          .kind = CollectionKind::WindowRules}},
+        {"layers",
+         {.itemKey = "settings.collections.layer",
+          .labelKey = "layer_rule[].match.namespace",
+          .kind = CollectionKind::LayerRules}},
         {"workspace-rules", {"settings.collections.workspace", "workspace[].name", {}}},
-        {"scratchpads", {"settings.collections.scratchpad", "scratchpad[].name", {}}},
+        {"scratchpads",
+         {.itemKey = "settings.collections.scratchpad",
+          .labelKey = "scratchpad[].name",
+          .kind = CollectionKind::Scratchpads}},
         {"devices", {"settings.collections.device", "input.device[].name", {}}},
     };
     return defaults;
+  }
+
+  CollectionKind collectionKind(std::string_view page) {
+    const auto& all = defaultCollections();
+    const auto it = all.find(std::string(page));
+    return it == all.end() ? CollectionKind::Generic : it->second.kind;
   }
 
   namespace {
@@ -108,7 +123,7 @@ namespace pollen {
   std::string Collection::label(std::size_t index) const {
     const auto& fields = entries.at(index).fields;
     auto value = fields.find(labelKey);
-    if (value == fields.end() && labelKey == "window_rule[].match.app_id") {
+    if (value == fields.end() && kind == CollectionKind::WindowRules) {
       value = fields.find("window_rule[].match.title");
     }
     if (value != fields.end()) {
@@ -117,7 +132,7 @@ namespace pollen {
       }
       return std::get<std::string>(value->second);
     }
-    if (labelKey == "window_rule[].match.app_id") {
+    if (kind == CollectionKind::WindowRules) {
       return i18n::tr("settings.collections.all-windows");
     }
     return i18n::tr(itemKey) + " " + std::to_string(index + 1);

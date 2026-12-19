@@ -134,13 +134,14 @@ namespace pollen::umbriel {
       return {};
     }
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
-    const auto entries = page == "layers" ? ipc::layers(m_socket, until) : ipc::windows(m_socket, until);
+    const bool layers = collectionKind(page) == CollectionKind::LayerRules;
+    const auto entries = layers ? ipc::layers(m_socket, until) : ipc::windows(m_socket, until);
     if (!entries) {
       return {};
     }
     std::set<std::string> names;
     for (const auto& entry : *entries) {
-      const auto& id = lookup(entry, page == "layers" ? "namespace" : "app_id");
+      const auto& id = lookup(entry, layers ? "namespace" : "app_id");
       if (id.is_string() && !id.get_ref<const std::string&>().empty()) {
         names.insert(id.get<std::string>());
       }

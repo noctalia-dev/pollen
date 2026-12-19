@@ -69,12 +69,30 @@ namespace pollen {
 
   const std::vector<Page>& pages() {
     static const std::vector<Page> all{
-        {"profile", "personal", "user-circle", {"login", "control-center"}},
+        {.id = "profile",
+         .domain = "personal",
+         .icon = "user-circle",
+         .related = {"login", "control-center"},
+         .view = PageView::Profile},
         {"appearance", "personal", "palette", {"wallpaper", "effects"}},
         {"wallpaper", "personal", "photo", {"appearance", "panels"}},
-        {"panels", "surfaces", "layout-navbar", {"dock", "desktop"}, true},
-        {"dock", "surfaces", "layout-bottombar", {"panels", "desktop"}, true},
-        {"desktop-widgets", "surfaces", "layout-dashboard", {"panels", "wallpaper"}},
+        {.id = "panels",
+         .domain = "surfaces",
+         .icon = "layout-navbar",
+         .related = {"dock", "desktop"},
+         .rebuildOnChange = true,
+         .extra = PageExtra::BarManager},
+        {.id = "dock",
+         .domain = "surfaces",
+         .icon = "layout-bottombar",
+         .related = {"panels", "desktop"},
+         .rebuildOnChange = true,
+         .extra = PageExtra::DockManager},
+        {.id = "desktop-widgets",
+         .domain = "surfaces",
+         .icon = "layout-dashboard",
+         .related = {"panels", "wallpaper"},
+         .extra = PageExtra::DesktopWidgets},
         {"floating-panels", "surfaces", "layout-sidebar", {"panels", "appearance"}},
         {"control-center", "surfaces", "adjustments-horizontal", {"floating-panels", "notifications"}},
         {"desktop", "surfaces", "apps", {"panels", "keybinds"}},
@@ -82,24 +100,53 @@ namespace pollen {
         {"login", "personal", "lock", {"power", "appearance"}},
         {"decorations", "personal", "app-window", {"appearance", "layout"}},
         {"plugins", "surfaces", "puzzle", {"panels", "desktop-widgets"}},
-        {"layout", "workflow", "layout-grid", {"workspaces", "decorations", "rules"}},
-        {"workspaces", "workflow", "layers-subtract", {"workspace-rules", "overview", "gestures"}},
+        {.id = "layout",
+         .domain = "workflow",
+         .icon = "layout-grid",
+         .related = {"workspaces", "decorations", "rules"},
+         .extra = PageExtra::LayoutPicker},
+        {.id = "workspaces",
+         .domain = "workflow",
+         .icon = "layers-subtract",
+         .related = {"workspace-rules", "overview", "gestures"},
+         .extra = PageExtra::WorkspaceOutput},
         {"workspace-rules", "workflow", "layout-grid", {"workspaces", "layout"}},
         {"scratchpads", "workflow", "layers-subtract", {"rules", "keybinds"}},
         {"overview", "workflow", "layout-dashboard", {"workspaces", "gestures"}},
-        {"rules", "workflow", "list-details", {"layout", "privacy"}},
-        {"layers", "workflow", "layout-navbar", {"rules", "floating-panels"}},
+        {.id = "rules",
+         .domain = "workflow",
+         .icon = "list-details",
+         .related = {"layout", "privacy"},
+         .view = PageView::Rules},
+        {.id = "layers",
+         .domain = "workflow",
+         .icon = "layout-navbar",
+         .related = {"rules", "floating-panels"},
+         .view = PageView::Rules},
         {"effects", "workflow", "sparkles", {"animations", "appearance", "accessibility"}},
-        {"animations", "workflow", "sparkles", {"effects", "accessibility"}},
+        {.id = "animations",
+         .domain = "workflow",
+         .icon = "sparkles",
+         .related = {"effects", "accessibility"},
+         .extra = PageExtra::GroupedToggles},
         {"keyboard", "input", "keyboard", {"keybinds", "gestures"}},
         {"pointer", "input", "mouse", {"gestures", "layout"}},
         {"touchpad", "input", "hand-move", {"pointer", "gestures"}},
         {"tablet", "input", "device-tablet", {"pointer", "displays"}},
         {"devices", "input", "adjustments-horizontal", {"keyboard", "touchpad"}},
-        {"keybinds", "input", "command", {"navigation-keys", "gestures"}},
+        {.id = "keybinds",
+         .domain = "input",
+         .icon = "command",
+         .related = {"navigation-keys", "gestures"},
+         .view = PageView::Keybinds},
         {"navigation-keys", "input", "arrow-autofit-width", {"keybinds", "keyboard"}},
         {"gestures", "input", "hand-move", {"keybinds", "workspaces"}},
-        {"displays", "devices", "device-desktop", {"nightlight", "accessibility"}, true},
+        {.id = "displays",
+         .domain = "devices",
+         .icon = "device-desktop",
+         .related = {"nightlight", "accessibility"},
+         .rebuildOnChange = true,
+         .extra = PageExtra::DisplayMap},
         {"nightlight", "devices", "sun-moon", {"displays", "appearance"}},
         {"sound", "devices", "volume", {"notifications", "bluetooth"}},
         {"network", "connections", "wifi", {"bluetooth", "privacy"}},
@@ -109,12 +156,26 @@ namespace pollen {
         {"screenshots", "system", "camera", {"privacy", "keybinds"}},
         {"monitor", "system", "activity", {"panels", "notifications"}},
         {"power", "system", "battery-charging", {"login", "nightlight"}},
-        {"apps", "system", "folder", {"desktop", "keybinds"}},
+        {.id = "apps",
+         .domain = "system",
+         .icon = "folder",
+         .related = {"desktop", "keybinds"},
+         .extra = PageExtra::AppsHint},
         {"privacy", "system", "shield-lock", {"rules", "notifications"}},
         {"accessibility", "system", "accessible", {"appearance", "effects"}},
         {"general", "system", "settings", {"keyboard", "desktop"}},
     };
     return all;
+  }
+
+  const Page* findPage(std::string_view id) {
+    auto it = std::ranges::find(pages(), id, &Page::id);
+    return it == pages().end() ? nullptr : &*it;
+  }
+
+  bool isProfilePage(std::string_view id) {
+    const auto* found = findPage(id);
+    return found && found->view == PageView::Profile;
   }
 
   const Page& page(std::string_view id) {
@@ -134,16 +195,16 @@ namespace pollen {
   }
 
   const Setting& setting(std::string_view id) {
-    const auto& catalog = id.starts_with("widget.") ? widgetSettings() : settings();
-    auto it = std::ranges::find(catalog, id, &Setting::id);
-    if (it == catalog.end()) {
-      throw std::out_of_range("Unknown setting");
+    for (const auto* catalog : {&settings(), &widgetSettings()}) {
+      if (auto it = std::ranges::find(*catalog, id, &Setting::id); it != catalog->end()) {
+        return *it;
+      }
     }
-    return *it;
+    throw std::out_of_range("Unknown setting");
   }
 
   UmbrielFields Page::umbrielFields() const {
-    bool compositor = id == "keybinds", other = false;
+    bool compositor = view == PageView::Keybinds, other = false;
     for (const auto& field : settings()) {
       if (field.page == id) {
         if (field.usesUmbriel()) {

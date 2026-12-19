@@ -109,7 +109,7 @@ namespace pollen {
     } else if (rule) {
       header->addChild(icon("list-details", 23));
       const bool edit = m_model.ruleDraft->index.has_value();
-      title = m_model.ruleDraft->page == "layers"
+      title = collectionKind(m_model.ruleDraft->page) == CollectionKind::LayerRules
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
     } else if (preview) {

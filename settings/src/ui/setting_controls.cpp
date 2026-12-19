@@ -36,7 +36,7 @@ namespace pollen {
           group->rows.push_back(field);
         }
       }
-      if (groups.size() < 2 || fields.front()->page != "animations") {
+      if (groups.size() < 2 || page(fields.front()->page).extra != PageExtra::GroupedToggles) {
         return groups;
       }
       std::ranges::sort(groups, {}, &SettingGroup::title);
@@ -273,7 +273,7 @@ namespace pollen {
     if (s.source == ChoiceSource::DisplayModes && m_model.displayChoices(s).empty()) {
       return false;
     }
-    if (s.page == "displays" && m_model.displayPreviewing()) {
+    if (page(s.page).extra == PageExtra::DisplayMap && m_model.displayPreviewing()) {
       return false;
     }
     return m_model.isEnabled(s);

@@ -51,6 +51,10 @@ namespace pollen {
     Record entry;
   };
 
+  enum class CollectionKind { Generic, WindowRules, LayerRules, Scratchpads };
+  // The kind of collection a page edits; Generic when the page has none.
+  CollectionKind collectionKind(std::string_view page);
+
   struct Collection {
     std::string itemKey, labelKey;
     std::vector<Record> entries;
@@ -60,6 +64,7 @@ namespace pollen {
 
     std::vector<Record> inherited;
     bool overridden = false;
+    CollectionKind kind = CollectionKind::Generic;
 
     bool changed() const { return overridden || entries != inherited; }
 

@@ -84,12 +84,28 @@ namespace pollen {
   };
 
   enum class UmbrielFields { None, Some, All };
+  // A page that replaces the settings list with its own view.
+  enum class PageView { Settings, Profile, Rules, Keybinds };
+  // A custom block a settings page shows above its settings.
+  enum class PageExtra {
+    None,
+    LayoutPicker,
+    DisplayMap,
+    WorkspaceOutput,
+    AppsHint,
+    BarManager,
+    DockManager,
+    DesktopWidgets,
+    GroupedToggles
+  };
 
   struct Page {
     UmbrielFields umbrielFields() const;
     std::string id, domain, icon;
     std::vector<std::string> related;
     bool rebuildOnChange = false; // Any change redraws the page body.
+    PageView view = PageView::Settings;
+    PageExtra extra = PageExtra::None;
     std::string title() const;
     std::string summary() const;
   };
@@ -356,6 +372,8 @@ namespace pollen {
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();
   const Page& page(std::string_view id);
+  const Page* findPage(std::string_view id); // nullptr for the hub and search views.
+  bool isProfilePage(std::string_view id);
   const Domain& domain(std::string_view id);
   const Setting& setting(std::string_view id);
 

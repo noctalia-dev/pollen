@@ -22,7 +22,10 @@ namespace pollen {
     }
 
     std::string allTargets(std::string_view page) {
-      return i18n::tr(page == "layers" ? "settings.rules.all-layers" : "settings.collections.all-windows");
+      return i18n::tr(
+          collectionKind(page) == CollectionKind::LayerRules ? "settings.rules.all-layers"
+                                                             : "settings.collections.all-windows"
+      );
     }
 
     std::string ruleValue(const Setting& field, const Value& value) {
@@ -131,9 +134,9 @@ namespace pollen {
       auto line = row(9);
       line->setPadding(11, 10);
       line->addChild(icon(
-          page == "layers"                           ? "layers-subtract"
-              : rule.fields.contains(rules.labelKey) ? "apps"
-                                                     : "app-window",
+          collectionKind(page) == CollectionKind::LayerRules ? "layers-subtract"
+              : rule.fields.contains(rules.labelKey)         ? "apps"
+                                                             : "app-window",
           20
       ));
       line->addChild(copyBlock(summary(rule, page, true), summary(rule, page, false)));
@@ -152,8 +155,11 @@ namespace pollen {
     if (rules.entries.empty()) {
       list->setPadding(16);
       list->addChild(text(
-          i18n::tr(page == "layers" ? "settings.rules.no-layers" : "settings.rules.no-windows"), 14,
-          ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
+          i18n::tr(
+              collectionKind(page) == CollectionKind::LayerRules ? "settings.rules.no-layers"
+                                                                 : "settings.rules.no-windows"
+          ),
+          14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       ));
     }
     section->addChild(std::move(list));
@@ -444,7 +450,10 @@ namespace pollen {
         .options = std::move(options),
         .selectedIndex = static_cast<std::size_t>(match - m_targets.begin()),
         .clearSelection = value.empty(),
-        .placeholder = i18n::tr(field.page == "layers" ? "settings.rules.choose-layer" : "settings.rules.choose-app"),
+        .placeholder = i18n::tr(
+            collectionKind(field.page) == CollectionKind::LayerRules ? "settings.rules.choose-layer"
+                                                                     : "settings.rules.choose-app"
+        ),
         .fontSize = 14,
         .width = 310,
         .height = 38,

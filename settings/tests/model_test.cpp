@@ -197,6 +197,34 @@ namespace {
     }
   }
 
+  // Every reference a declaration makes must point at a real setting.
+  void declarationInvariants() {
+    const auto exists = [](std::string_view id) {
+      return std::ranges::contains(settings(), id, &Setting::id)
+          || std::ranges::contains(widgetSettings(), id, &Setting::id);
+    };
+    for (const auto* catalog : {&settings(), &widgetSettings()}) {
+      for (const auto& s : *catalog) {
+        for (const auto* conditions : {&s.visibleWhen, &s.enabledWhen}) {
+          for (const auto& c : *conditions) {
+            TEST_CHECK(exists(c.key));
+          }
+        }
+        for (const auto* ref : {&s.maxFrom, &s.inheritsFrom, &s.pairedWith, &s.fontFamilyFrom}) {
+          TEST_CHECK(ref->empty() || exists(*ref));
+        }
+        for (const auto& rule : s.choiceWhen) {
+          TEST_CHECK(exists(rule.when.key) && std::ranges::contains(s.choices, rule.choice));
+        }
+        TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
+        TEST_CHECK((s.storage == Storage::Widget) == !s.widgetType.empty());
+      }
+    }
+    for (const auto& p : pages()) {
+      TEST_CHECK(p.view != PageView::Rules || collectionKind(p.id) != CollectionKind::Generic);
+    }
+  }
+
   void declaredConstraints() {
     Model m;
     const auto& height = setting("appearance.title_bar.height");
@@ -228,6 +256,7 @@ int main() {
   storageDeclarations();
   declaredVisibility();
   declaredConstraints();
+  declarationInvariants();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {
@@ -271,19 +300,6 @@ int main() {
     TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
-  // Every visibility/enabled condition must reference a known setting key.
-  auto checkConditions = [](const std::vector<Setting>& list) {
-    for (const auto& s : list) {
-      for (const auto& c : s.visibleWhen) {
-        TEST_CHECK(std::ranges::contains(list, c.key, &Setting::id));
-      }
-      for (const auto& c : s.enabledWhen) {
-        TEST_CHECK(std::ranges::contains(list, c.key, &Setting::id));
-      }
-    }
-  };
-  checkConditions(settings());
-  checkConditions(widgetSettings());
 
   Model connections;
   TEST_CHECK(connections.hasDependents("network.wifi"));

@@ -43,31 +43,34 @@ namespace pollen {
 
   bool Model::resetWithScratchpads(std::string_view page, std::string_view target) {
     // Resetting one layer can leave references to pads that only exist in the other (checkScratchpads).
-    const auto names = scratchpadTargets(page == "scratchpads");
-    const auto previous = scratchpadTargets(page != "scratchpads");
+    const auto kind = collectionKind(page);
+    const bool pads = kind == CollectionKind::Scratchpads;
+    const bool keybindsPage = pollen::page(page).view == PageView::Keybinds;
+    const auto names = scratchpadTargets(pads);
+    const auto previous = scratchpadTargets(!pads);
     if (names.size() == 1) {
       target = names.front();
     }
     KeybindStore restored;
-    if (page == "keybinds") {
+    if (keybindsPage) {
       restored = keybinds;
       restored.reset();
     }
     const auto& rules = collections.at("rules");
-    const auto& entries = page == "rules" ? rules.inherited : rules.entries;
+    const auto& entries = kind == CollectionKind::WindowRules ? rules.inherited : rules.entries;
     StringList missing;
     for (const auto& name : previous) {
       if (std::ranges::contains(names, name)) {
         continue;
       }
-      if (referenced(name, page == "keybinds" ? restored.items() : keybinds.items(), entries)) {
+      if (referenced(name, keybindsPage ? restored.items() : keybinds.items(), entries)) {
         if (!std::ranges::contains(names, target)) {
           return false;
         }
         missing.push_back(name);
       }
     }
-    if (page == "keybinds") {
+    if (keybindsPage) {
       keybinds = std::move(restored);
     } else {
       collections.at(std::string(page)).reset();

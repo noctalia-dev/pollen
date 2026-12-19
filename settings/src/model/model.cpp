@@ -256,7 +256,7 @@ namespace pollen {
         } else if (group.names().empty()) {
           retargetScratchpad("default", name);
         }
-      } else if (s.page == "scratchpads" && !record.fields.contains(group.labelKey)) {
+      } else if (group.kind == CollectionKind::Scratchpads && !record.fields.contains(group.labelKey)) {
         return false;
       } else if (
           s.control == Control::Scratchpad
@@ -325,7 +325,7 @@ namespace pollen {
       return monitorScope(dock).empty() ? get(s) != s.initial : !inherited(s);
     }
     if (s.storage == Storage::Output) {
-      if (s.page == "displays") {
+      if (page(s.page).extra == PageExtra::DisplayMap) {
         return displayDirty();
       }
       return !m_workspaceOutputs.empty() && m_workspaceOutputs[m_workspaceOutput].contains(s.id);
@@ -334,21 +334,26 @@ namespace pollen {
   }
 
   bool Model::resetPage(std::string_view id, std::string_view scratchpad, bool umbrielEditable) {
-    if (id == "scratchpads" || id == "keybinds" || id == "rules") {
+    const auto& target = page(id);
+    const auto kind = collectionKind(id);
+    // Scratchpad references cross these pages, so resetting one may need a replacement pad.
+    if (target.view == PageView::Keybinds
+        || kind == CollectionKind::WindowRules
+        || kind == CollectionKind::Scratchpads) {
       return resetWithScratchpads(id, scratchpad);
     }
     if (auto group = collections.find(id); group != collections.end()) {
       group->second.reset();
       return true;
     }
-    if (id == "displays") {
+    if (target.extra == PageExtra::DisplayMap) {
       if (umbrielEditable && !displayPreviewing()) {
         m_draft = {.outputs = std::vector<Values>(m_monitors.size())};
       }
       return true;
     }
-    if (id == "panels" || id == "dock") {
-      const bool dock = id == "dock";
+    if (target.extra == PageExtra::BarManager || target.extra == PageExtra::DockManager) {
+      const bool dock = target.extra == PageExtra::DockManager;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
       if (scope.empty()) {
@@ -358,7 +363,7 @@ namespace pollen {
       }
       return true;
     }
-    if (id == "desktop-widgets") {
+    if (target.extra == PageExtra::DesktopWidgets) {
       desktopWidgets.clear();
     }
     for (const auto& s : settings()) {
@@ -392,7 +397,10 @@ namespace pollen {
   std::size_t Model::changedCount(std::string_view id) const {
     std::size_t count = 0;
     for (const auto& s : settings()) {
-      if (!collections.contains(s.page) && s.page != "displays" && (id.empty() || s.page == id) && changed(s)) {
+      if (!collections.contains(s.page)
+          && page(s.page).extra != PageExtra::DisplayMap
+          && (id.empty() || s.page == id)
+          && changed(s)) {
         ++count;
       }
     }
@@ -401,15 +409,17 @@ namespace pollen {
         ++count;
       }
     }
-    if ((id.empty() || id == "displays")
+    const auto* target = id.empty() ? nullptr : &page(id);
+    const auto all = [&](auto test) { return !target || test(*target); };
+    if (all([](const Page& p) { return p.extra == PageExtra::DisplayMap; })
         && (!m_draft.positions.empty()
             || std::ranges::any_of(m_draft.outputs, [](const auto& fields) { return !fields.empty(); }))) {
       ++count;
     }
-    if ((id.empty() || id == "keybinds") && keybinds.changed()) {
+    if (all([](const Page& p) { return p.view == PageView::Keybinds; }) && keybinds.changed()) {
       ++count;
     }
-    if ((id.empty() || id == "desktop-widgets") && !desktopWidgets.empty()) {
+    if (all([](const Page& p) { return p.extra == PageExtra::DesktopWidgets; }) && !desktopWidgets.empty()) {
       ++count;
     }
     return count;

@@ -62,7 +62,7 @@ namespace pollen {
     if (!m_model.resetPage(m_location.page, target, m_umbriel.writable())) {
       chooseScratchpad(
           {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
-           m_model.scratchpadTargets(m_location.page == "scratchpads"),
+           m_model.scratchpadTargets(collectionKind(m_location.page) == CollectionKind::Scratchpads),
            [this](std::string_view name) { resetCurrentPage(name); }}
       );
       return;
@@ -85,7 +85,7 @@ namespace pollen {
     if (effects & Effect::Chrome) {
       m_chromeDirty = true;
     }
-    if (m_location.page == "displays") {
+    if (page(m_location.page).extra == PageExtra::DisplayMap) {
       requestBody(true);
       return;
     }
@@ -106,7 +106,7 @@ namespace pollen {
     titleLabel->setFlexGrow(1);
     titleRow->addChild(std::move(titleLabel));
     if (!m_location.page.empty()
-        && (m_location.page != "displays" || !m_model.displayPreviewing())
+        && (page(m_location.page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()
@@ -223,7 +223,7 @@ namespace pollen {
     m_sidebarName = place(*tile, std::move(name), 70, 18);
     place(*tile, text(i18n::tr("settings.profile.edit"), 12, ColorRole::OnSurfaceVariant), 70, 40);
     place(*tile, icon("chevron-right", 15, ColorRole::OnSurfaceVariant), width - 32, 31);
-    actionOverlay(*tile, [this] { navigate({"personal", "profile"}); }, m_location.page == "profile", true);
+    actionOverlay(*tile, [this] { navigate({"personal", "profile"}); }, isProfilePage(m_location.page), true);
     place(sidebar, std::move(tile), 0, top);
   }
 
@@ -349,7 +349,7 @@ namespace pollen {
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
-    if ((m_location.page != "rules" && m_location.page != "layers")
+    if (page(m_location.page).view != PageView::Rules
         || collection.canMove(index, -1)
         || collection.canMove(index, 1)) {
       for (int delta : {-1, 1}) {
@@ -411,7 +411,10 @@ namespace pollen {
       addEntryActions(*line, collection, collection.selected);
     } else {
       line->addChild(text(
-          i18n::tr(m_location.page == "scratchpads" ? "settings.scratchpads.implicit" : "settings.collections.empty"),
+          i18n::tr(
+              collectionKind(m_location.page) == CollectionKind::Scratchpads ? "settings.scratchpads.implicit"
+                                                                             : "settings.collections.empty"
+          ),
           14, ColorRole::OnSurfaceVariant
       ));
     }
@@ -428,7 +431,7 @@ namespace pollen {
         ButtonVariant::Primary, 36
     ));
     panel->addChild(std::move(line));
-    if (m_location.page == "scratchpads" && collection.names().empty()) {
+    if (collection.kind == CollectionKind::Scratchpads && collection.names().empty()) {
       panel->addChild(
           text(i18n::tr("settings.scratchpads.first"), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
       );
@@ -521,75 +524,85 @@ namespace pollen {
           text(i18n::tr("settings.window.runtime-overrides"), 14, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0)
       );
     }
-    if (p.id == "profile") {
+    switch (p.view) {
+    case PageView::Profile:
       addProfile(content);
       addRelated(content, p);
       return;
+    case PageView::Rules:
+      m_rules.addList(content, m_location.page);
+      addRelated(content, p);
+      return;
+    case PageView::Keybinds:
+      m_keybinds.addList(content, m_contentWidth);
+      addRelated(content, p);
+      return;
+    case PageView::Settings:
+      break;
     }
-    if (p.id == "layout") {
+    switch (p.extra) {
+    case PageExtra::LayoutPicker:
       addLayoutPicker(content);
-    }
-    if (p.id == "displays") {
+      break;
+    case PageExtra::DisplayMap:
       if (m_model.monitors().empty()) {
         return;
       }
       m_display.addMap(content, m_contentWidth);
-    }
-    if (p.id == "workspaces" && !m_model.monitors().empty()) {
-      auto panel = card(14, 10);
-      auto scope = row(12);
-      scope->addChild(
-          copyBlock(i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), 15)
-      );
-      scope->addChild(
-          ui::select({
-              .options = m_model.outputNames(),
-              .selectedIndex = m_model.workspaceOutput(),
-              .width = 280,
-              .height = 38,
-              .onSelectionChanged = [this](std::size_t i, std::string_view) {
-                m_model.selectWorkspaceOutput(i);
-                requestBody(true);
-              },
-          })
-      );
-      panel->addChild(std::move(scope));
-      content.addChild(std::move(panel));
-    }
-    if (p.id == "rules" || p.id == "layers") {
-      m_rules.addList(content, m_location.page);
-      addRelated(content, p);
-      return;
-    }
-    if (auto group = m_model.collections.find(p.id); group != m_model.collections.end()) {
-      addCollection(content, group->second);
-      if (group->second.entries.empty()) {
-        return;
+      break;
+    case PageExtra::WorkspaceOutput:
+      if (!m_model.monitors().empty()) {
+        auto panel = card(14, 10);
+        auto scope = row(12);
+        scope->addChild(
+            copyBlock(i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), 15)
+        );
+        scope->addChild(
+            ui::select({
+                .options = m_model.outputNames(),
+                .selectedIndex = m_model.workspaceOutput(),
+                .width = 280,
+                .height = 38,
+                .onSelectionChanged = [this](std::size_t i, std::string_view) {
+                  m_model.selectWorkspaceOutput(i);
+                  requestBody(true);
+                },
+            })
+        );
+        panel->addChild(std::move(scope));
+        content.addChild(std::move(panel));
       }
-      if (p.id == "scratchpads"
-          && !group->second.entries[group->second.selected].fields.contains(group->second.labelKey)) {
-        addSections(content, {&setting(group->second.labelKey)});
-        return;
-      }
-    }
-    if (p.id == "apps") {
+      break;
+    case PageExtra::AppsHint: {
       auto hint = card(12, 6);
       auto r = row(10);
       r->addChild(icon("apps", 23));
       r->addChild(copyBlock(i18n::tr("settings.apps.choose"), i18n::tr("settings.apps.hint"), 15));
       hint->addChild(std::move(r));
       content.addChild(std::move(hint));
+      break;
     }
-    if (p.id == "keybinds") {
-      m_keybinds.addList(content, m_contentWidth);
-      addRelated(content, p);
-      return;
+    case PageExtra::BarManager:
+    case PageExtra::DockManager:
+      m_widgets.addSurfaceManagement(content, p.extra == PageExtra::DockManager, m_contentWidth);
+      break;
+    default:
+      break;
     }
-    const bool surface = p.id == "panels" || p.id == "dock";
-    if (surface) {
-      m_widgets.addSurfaceManagement(content, p.id == "dock", m_contentWidth);
+    if (auto group = m_model.collections.find(p.id); group != m_model.collections.end()) {
+      auto& collection = group->second;
+      addCollection(content, collection);
+      if (collection.entries.empty()) {
+        return;
+      }
+      // A scratchpad needs a name before its other settings apply.
+      if (collection.kind == CollectionKind::Scratchpads
+          && !collection.entries[collection.selected].fields.contains(collection.labelKey)) {
+        addSections(content, {&setting(collection.labelKey)});
+        return;
+      }
     }
-    const auto layoutGroup = StringUtils::toLower(selected(m_model, "layout.mode")) + "-layout";
+    const bool surface = p.extra == PageExtra::BarManager || p.extra == PageExtra::DockManager;
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
       if (field.page != p.id || !field.listed) {
@@ -599,14 +612,17 @@ namespace pollen {
         fieldsToShow.push_back(&field);
         continue;
       }
-      const bool workspaceOutput = p.id == "workspaces" && field.storage == Storage::Output;
+      const bool workspaceOutput = p.extra == PageExtra::WorkspaceOutput && field.storage == Storage::Output;
       if ((surface || workspaceOutput || field.ruleCondition) && !controlEnabled(field)) {
         continue;
       }
       fieldsToShow.push_back(&field);
     }
-    if (p.id == "layout") {
-      std::ranges::stable_partition(fieldsToShow, [&](const Setting* field) { return field->group == layoutGroup; });
+    if (p.extra == PageExtra::LayoutPicker) {
+      // Settings of the selected layout come first.
+      std::ranges::stable_partition(fieldsToShow, [](const Setting* field) {
+        return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
+      });
     }
     addSections(content, fieldsToShow);
     addRelated(content, p);

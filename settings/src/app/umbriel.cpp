@@ -99,7 +99,7 @@ namespace pollen {
     if (m_model.editingRule(field)) {
       return;
     }
-    if (field.usesUmbriel() && field.page != "displays") {
+    if (field.usesUmbriel() && page(field.page).extra != PageExtra::DisplayMap) {
       syncUmbriel(UmbrielOperation::Save);
       if (m_model.collections.contains(field.page)) {
         requestBody(true);
