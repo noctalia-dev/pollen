@@ -49,10 +49,12 @@ namespace {
         "  --icon-theme <name>             Icon theme name for templates\n"
         "  --palette-json <path>           Load precomputed dark/light palette JSON\n"
         "  --image-path <path>             Wallpaper path metadata for templates\n"
+        "  --scheme-type <name>            Template scheme_type metadata (defaults to --scheme)\n"
         "  --render <in>:<out>             Render a single template file (repeatable)\n"
         "  --apply-templates               Render built-in templates to pollen-theme.<ext>\n"
         "  --builtin-id <id>               Filter built-in templates (repeatable)\n"
         "  --skip-hooks-when-unchanged     Skip template hooks whose output did not change\n"
+        "  --base-dir <path>               Base directory for resolving relative paths in --config\n"
         "  --config <path>                 Render templates declared in a user TOML file"
     );
   }
@@ -111,6 +113,7 @@ int main(int argc, char* argv[]) {
 
   std::optional<std::string> imagePath;
   std::optional<std::string> imagePathMeta;
+  std::optional<std::string> schemeTypeMeta;
   std::optional<std::string> builtinName;
   std::optional<std::string> customName;
   std::optional<std::filesystem::path> paletteJsonPath;
@@ -124,6 +127,7 @@ int main(int argc, char* argv[]) {
   bool skipHooksWhenUnchanged = false;
   std::vector<std::string> builtinIds;
   std::string iconTheme;
+  std::optional<std::filesystem::path> baseDir;
   std::optional<std::filesystem::path> configPath;
   std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
 
@@ -173,6 +177,18 @@ int main(int argc, char* argv[]) {
         return 1;
       }
       imagePathMeta = std::string(*v);
+    } else if (arg == "--scheme-type") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      schemeTypeMeta = std::string(*v);
+    } else if (arg == "--base-dir") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      baseDir = std::filesystem::path(*v);
     } else if (arg == "--builtin-id") {
       auto v = nextValue(arg);
       if (!v) {
@@ -352,7 +368,7 @@ int main(int argc, char* argv[]) {
     TemplateEngine::Options options;
     options.defaultMode = defaultMode;
     options.imagePath = imagePathMeta.value_or(imagePath.value_or(""));
-    options.schemeType = std::string(schemeToString(*scheme));
+    options.schemeType = schemeTypeMeta.value_or(std::string(schemeToString(*scheme)));
     options.iconTheme = iconTheme;
     options.skipHooksWhenUnchanged = skipHooksWhenUnchanged;
     options.configTable = std::make_shared<const toml::table>();
@@ -376,9 +392,22 @@ int main(int argc, char* argv[]) {
         return 1;
       }
     }
-    if (configPath && !engine.processConfigFile(*configPath)) {
-      std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
-      return 1;
+    if (configPath) {
+      if (baseDir) {
+        try {
+          const toml::table parsed = toml::parse_file(configPath->string());
+          if (!engine.processConfigTable(parsed, *baseDir / "config.toml")) {
+            std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
+            return 1;
+          }
+        } catch (const toml::parse_error& err) {
+          std::println(stderr, "pollen-theme: failed to parse '{}': {}", configPath->string(), err.what());
+          return 1;
+        }
+      } else if (!engine.processConfigFile(*configPath)) {
+        std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
+        return 1;
+      }
     }
   }
 

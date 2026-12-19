@@ -431,7 +431,13 @@ namespace noctalia::theme {
       return;
     }
 
-    const auto scheme = schemeFromString(request.schemeType).value_or(Scheme::Content);
+    std::optional<Scheme> parsedScheme = schemeFromString(request.schemeType);
+    if (!parsedScheme && !request.schemeType.empty() && !request.schemeType.starts_with("m3-")) {
+      parsedScheme = schemeFromString("m3-" + request.schemeType);
+    }
+    const Scheme scheme = parsedScheme.value_or(Scheme::Content);
+    const std::string cliScheme(schemeToString(scheme));
+
     const auto palettePath = tmp.path / "palette.json";
     {
       std::ofstream out(palettePath);
@@ -443,10 +449,14 @@ namespace noctalia::theme {
         "--palette-json",
         palettePath.string(),
         "--scheme",
-        request.schemeType.empty() ? "m3-content" : request.schemeType,
+        cliScheme,
         "--default-mode",
         request.defaultMode.empty() ? "dark" : request.defaultMode,
     };
+    if (!request.schemeType.empty()) {
+      args.push_back("--scheme-type");
+      args.push_back(request.schemeType);
+    }
     if (!request.imagePath.empty()) {
       args.push_back("--image-path");
       args.push_back(request.imagePath);
@@ -467,6 +477,10 @@ namespace noctalia::theme {
       tomlBuf << buildUserTemplateRoot(request.templates);
       std::ofstream out(userTomlPath);
       out << tomlBuf.str();
+      if (const std::string configDir = FileUtils::configDir(); !configDir.empty()) {
+        args.push_back("--base-dir");
+        args.push_back(configDir);
+      }
       args.push_back("--config");
       args.push_back(userTomlPath.string());
     }
