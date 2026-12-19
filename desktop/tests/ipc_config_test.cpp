@@ -75,7 +75,10 @@ int main() {
 
   setApplicationIdentity(shellApplicationIdentity());
 
-  writeFile(configHome / "pollen" / "00-base.toml", "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n");
+  writeFile(
+      configHome / "pollen" / "00-base.toml",
+      "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n\n[theme.templates]\nbuiltin_ids = [\"gtk3\", \"qt\"]\n"
+  );
 
   ConfigService config;
   config.forceReload();
@@ -153,6 +156,7 @@ int main() {
   assert(updated.has_value());
   assert(updated->at("effective")["theme"]["mode"] == "light");
   assert(updated->at("effective")["theme"]["builtin"] == "Pollen");
+  assert(updated->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
   assert(std::filesystem::exists(overridesPath));
   const auto savedBeforeInvalid = readFile(overridesPath);
 
@@ -166,16 +170,18 @@ int main() {
   assert(reloaded.has_value());
   assert(reloaded->at("effective")["theme"]["mode"] == "light");
 
-  // 5. Unset restores base value and prunes empty table.
+  // 5. Unset restores base value while preserving sibling overrides.
   auto unset = ipc::configOverrides(socketPath, json(), json::array({"theme.mode"}), false, soon());
   assert(unset.has_value());
   assert(unset->at("effective")["theme"]["mode"] == "dark");
-  assert(!unset->at("overrides").contains("theme"));
+  assert(!unset->at("overrides")["theme"].contains("mode"));
+  assert(unset->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"umbriel"}));
 
-  // 6. unset_all clears remaining overrides.
+  // 6. unset_all clears remaining array override and restores base array.
   auto cleared = ipc::configOverrides(socketPath, json(), json(), true, soon());
   assert(cleared.has_value());
   assert(cleared->at("overrides").empty());
+  assert(cleared->at("effective")["theme"]["templates"]["builtin_ids"] == json::array({"gtk3", "qt"}));
 
   // 7. Palettes and templates queries return arrays.
   auto pal = ipc::palettes(socketPath, soon());
