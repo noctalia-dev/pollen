@@ -200,7 +200,7 @@ namespace noctalia::config {
   std::vector<std::string> systemConfigDirs() {
     const char* raw = std::getenv("XDG_CONFIG_DIRS");
     const std::string_view searchPath = (raw != nullptr && raw[0] != '\0') ? std::string_view(raw) : "/etc/xdg";
-    const std::string& appName = applicationIdentity().name;
+    const std::string& appName = applicationConfigName();
 
     // Canonical and deduplicated: a repeated entry keeps its first, most important position, so it
     // neither reorders precedence nor trips the duplicate-include skip in the merge.

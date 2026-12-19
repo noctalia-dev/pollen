@@ -383,19 +383,19 @@ namespace FileUtils {
   // <override>/<name>, else $<xdgVar>/<name>, else $HOME/<homeFallback>/<name>, where <override> is
   // the identity's <envPrefix>_<overrideSuffix> environment variable.
   inline std::string applicationXdgDir(std::string_view overrideSuffix, const char* xdgVar, const char* homeFallback) {
-    const ApplicationIdentity& identity = applicationIdentity();
+    const std::string& dirName = applicationConfigName();
     const std::string overrideVar = applicationEnvVar(overrideSuffix);
     const char* overrideHome = std::getenv(overrideVar.c_str());
     if (overrideHome != nullptr && overrideHome[0] != '\0') {
-      return std::string(overrideHome) + "/" + identity.name;
+      return std::string(overrideHome) + "/" + dirName;
     }
     const char* xdg = std::getenv(xdgVar);
     if (xdg != nullptr && xdg[0] != '\0') {
-      return std::string(xdg) + "/" + identity.name;
+      return std::string(xdg) + "/" + dirName;
     }
     const char* home = std::getenv("HOME");
     if (home != nullptr && home[0] != '\0') {
-      return std::string(home) + "/" + homeFallback + "/" + identity.name;
+      return std::string(home) + "/" + homeFallback + "/" + dirName;
     }
     return {};
   }
