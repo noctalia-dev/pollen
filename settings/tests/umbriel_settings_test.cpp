@@ -1,4 +1,5 @@
 #include "backends/umbriel/document.h"
+#include "backends/umbriel/values.h"
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
 #include "test_check.h"
@@ -423,6 +424,17 @@ namespace {
     }
   }
 
+  void declaredCodecs() {
+    const auto& layout = setting("input.keyboard.layout");
+    TEST_CHECK(umbriel::configValue(layout, std::string("dvorak")) == ConfigValue{std::string("dvorak")});
+    TEST_CHECK(umbriel::displayValue(layout, std::string("dvorak")) == Value{std::string("dvorak")});
+    TEST_CHECK(
+        umbriel::configValue(setting("hot_corners.top_left.action"), std::string("Window overview"))
+        == ConfigValue{std::string("overview-open spread")}
+    );
+    TEST_CHECK(umbriel::configValue(setting("layout.gap"), 30) == ConfigValue{30});
+  }
+
   void catalogRoundTrip(Peer& peer) {
     Model model;
     umbriel::Store store;
@@ -696,6 +708,7 @@ int main(int argc, char** argv) {
     unsupportedField(peer);
     keybindOptions(peer);
     keybindsAndRules(peer);
+    declaredCodecs();
     catalogRoundTrip(peer);
     outputs(peer);
     liveDisplays(peer);

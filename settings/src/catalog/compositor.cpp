@@ -15,9 +15,14 @@ namespace pollen {
 
     void inputSettings(std::vector<Setting>& out) {
       Section keys{out, compositor, "keyboard", "layout", "general."};
-      keys.select("mod_key", {"Automatic", "Super", "Alt", "Ctrl", "Shift"});
+      keys.select("mod_key", {"Automatic", "Super", "Alt", "Ctrl", "Shift"}).raw();
       Section mouse{out, compositor, "pointer", "button-scrolling", "input.mouse."};
-      mouse.select("scroll_button", {"Device default", "Left", "Right", "Middle", "Back", "Forward"});
+      mouse.select("scroll_button", {"Device default", "Left", "Right", "Middle", "Back", "Forward"})
+          .token("Left", std::string("MouseLeft"))
+          .token("Right", std::string("MouseRight"))
+          .token("Middle", std::string("MouseMiddle"))
+          .token("Back", std::string("MouseBack"))
+          .token("Forward", std::string("MouseForward"));
       mouse.flag("scroll_button_lock");
       const std::vector touchpadOn{Condition::whenTrue("input.touchpad.enabled")};
       Section pad{out, compositor, "touchpad", "touchpad", "input.touchpad.", Storage::Local, false, touchpadOn};
@@ -31,7 +36,7 @@ namespace pollen {
       pad.flag("tap_and_drag", true);
       pad.select("drag_lock", {"Device default", "Off", "Briefly", "Until the next tap"});
       pad.group = "scrolling";
-      pad.select("scroll_method", {"Device default", "Two fingers", "Edge", "Off"});
+      pad.select("scroll_method", {"Device default", "Two fingers", "Edge", "Off"}).token("Off", std::string("none"));
       for (const std::string page : {"pointer", "touchpad"}) {
         Section scroll{
             out, compositor, page, "scrolling",
@@ -40,20 +45,24 @@ namespace pollen {
         if (page == "touchpad") {
           scroll.visibleWhen = touchpadOn;
         }
-        scroll.percent("vertical", 100, 10, 1000);
-        scroll.percent("horizontal", 100, 10, 1000);
+        scroll.percent("vertical", 100, 10, 1000).scalarParent();
+        scroll.percent("horizontal", 100, 10, 1000).scalarParent();
       }
       Section pointer{out, compositor, "pointer", "drag-edge-scroll", "input."};
-      pointer.number("drag_edge_scroll.max_speed", 1500, 1, 100000, " px/s");
+      pointer.number("drag_edge_scroll.max_speed", 1500, 1, 100000, " px/s").scale(1);
       pointer.group = "focus";
-      pointer.optional("focus.follows_mouse_max_scroll", 0, 100);
+      pointer.optional("focus.follows_mouse_max_scroll", 0, 100).scale(1);
       Section tablet{out, compositor, "tablet", "tablet", "input.tablet."};
-      tablet.text("calibration_matrix");
+      tablet.text("calibration_matrix").shape(WireShape::Numbers6).emptyInherits();
       for (const std::string edge : {"top_left", "top_right", "bottom_left", "bottom_right"}) {
         Section corner{out, compositor, "gestures", i18n::keySegment(edge) + "-corner", "hot_corners." + edge + "."};
         corner.flag("enabled");
         corner.select("action", {"None", "Workspace overview", "Window overview", "Launcher"})
             .custom()
+            .token("Workspace overview", std::string("overview-open"))
+            .token("Window overview", std::string("overview-open spread"))
+            .token("Launcher", std::string("spawn noctalia msg panel-toggle launcher"))
+            .inheritLabel("None")
             .showWhen("hot_corners." + edge + ".enabled");
         corner.number("delay_ms", 500, 0, 10000, " ms");
       }
@@ -61,18 +70,23 @@ namespace pollen {
       device.text("name");
       device.select("enabled", inherit);
       device.group = "pointer";
-      device.optional("sensitivity", -100, 100);
+      device.optional("sensitivity", -100, 100).scale(100);
       device.select("accel_profile", {"Inherit", "Adaptive", "Flat"});
       device.select("left_handed", inherit);
       device.select("natural_scroll", inherit);
-      device.select("scroll_button", {"Inherit", "Left", "Right", "Middle", "Back", "Forward"}, 0);
+      device.select("scroll_button", {"Inherit", "Left", "Right", "Middle", "Back", "Forward"}, 0)
+          .token("Left", std::string("MouseLeft"))
+          .token("Right", std::string("MouseRight"))
+          .token("Middle", std::string("MouseMiddle"))
+          .token("Back", std::string("MouseBack"))
+          .token("Forward", std::string("MouseForward"));
       device.select("scroll_button_lock", inherit, 0);
       device.group = "touchpad";
       device.select("tap", inherit);
       device.select("tap_and_drag", inherit);
       device.select("drag_lock", {"Inherit", "Off", "Briefly", "Until the next tap"});
       device.select("click_method", {"Inherit", "Button areas", "Finger count"});
-      device.select("scroll_method", {"Inherit", "Two fingers", "Edge", "Off"});
+      device.select("scroll_method", {"Inherit", "Two fingers", "Edge", "Off"}).token("Off", std::string("none"));
       device.select("tap_button_map", {"Inherit", "Right button", "Middle button"});
       device.select("disable_while_typing", inherit);
       device.group = "keyboard";
@@ -100,12 +114,12 @@ namespace pollen {
         stacking.select(edge, {edge.contains('_') ? "Snap to quarter" : "Snap to half", "Maximize", "Do nothing"});
       }
       Section layout{out, compositor, "layout", "window-behavior", "layout."};
-      layout.checks("new_exits_fullscreen", {}, {"Tiled", "Floating", "Pinned"});
-      layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {});
+      layout.checks("new_exits_fullscreen", {}, {"Tiled", "Floating", "Pinned"}).shape(WireShape::AllOrList);
+      layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {}).shape(WireShape::ExtentPresets);
       Section decor{out, compositor, "decorations", "title-bar", "appearance.title_bar."};
       decor.items("buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
       Section output{out, compositor, "workspaces", "per-monitor-setup", "output.", Storage::Output};
-      output.optional("layout.scrolling.default_extent_fraction", 10, 400);
+      output.optional("layout.scrolling.default_extent_fraction", 10, 400).scale(100);
       Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[].", Storage::Entry};
       workspace.text("name");
       workspace.select("output", outputChoices).labels(ChoiceSource::Outputs);
@@ -127,9 +141,9 @@ namespace pollen {
         custom.select("mode", layouts);
         custom.optional("gap", 0, 500);
         custom.select("stacking.drop_zones", inherit);
-        custom.optional("master.default_width_fraction", 10, 90);
+        custom.optional("master.default_width_fraction", 10, 90).scale(100);
         custom.select("master.position", {"Inherit", "Left", "Center", "Right"}, 0);
-        custom.optional("scrolling.default_extent_fraction", 10, 400);
+        custom.optional("scrolling.default_extent_fraction", 10, 400).scale(100);
         custom.select("dwindle.preserve_split", inherit, 0);
 
         // Share the global labels, groups and choices. Scrolling step is desktop-wide.
@@ -169,7 +183,7 @@ namespace pollen {
       Section match{out, compositor, "rules", "match-windows", "window_rule[].match.", Storage::Entry, true};
       match.text("app_id").placeholder("settings.rules.example-app");
       match.text("title").placeholder("settings.rules.example-title");
-      match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"});
+      match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"}).shape(WireShape::StringOrList);
       match.text("output").placeholder("settings.rules.example-output");
       match.text("workspace").targetsWorkspace();
       match.select("content_type", {"Any", "None", "Photo", "Video", "Game"}, 0);
@@ -281,8 +295,8 @@ namespace pollen {
       Section display{out,       compositor,      "displays", "color",
                       "output.", Storage::Output, false,      {Condition::whenTrue("output.enabled")}};
       display.select("color_profile", {"None", "From display (EDID)"});
-      display.select("bit_depth", {"8 bit", "10 bit"});
-      display.number("sdr_white", 203, 80, 1000, " nits");
+      display.select("bit_depth", {"8 bit", "10 bit"}).token("8 bit", 8).token("10 bit", 10);
+      display.number("sdr_white", 203, 80, 1000, " nits").scale(1);
       display.select("sdr_transfer", {"Gamma 2.2", "sRGB"}, 0);
       display.group = "display-features";
       display.flag("focus_at_startup");

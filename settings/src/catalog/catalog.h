@@ -42,6 +42,21 @@ namespace pollen {
     Applications
   };
   enum class PathKind { None, Image, Directory, Palette };
+  // How a value is laid out in Umbriel's config when it is not a plain scalar.
+  enum class WireShape { Scalar, Numbers6, ExtentPresets, AllOrList, StringOrList };
+
+  // How a setting's value maps to Umbriel's config.
+  struct UmbrielCodec {
+    int scale = 0;                                           // 0: integer; N: config holds value / N as a number.
+    std::vector<std::pair<std::string, ConfigValue>> tokens; // Label to config value, before the shared table.
+    StringList inheritLabels;                                // Extra labels that remove the key.
+    bool raw = false;                                        // Labels are written verbatim.
+    WireShape shape = WireShape::Scalar;
+    bool emptyInherits = false;          // Empty text removes the key.
+    bool emptyAbsent = false;            // An empty config string reads as unset.
+    bool scalarParent = false;           // The parent table may hold one number for both.
+    std::optional<int> readMin, readMax; // Accepted on read; defaults to the control range.
+  };
   // Where the model keeps a setting's value.
   enum class Storage { Local, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
 
@@ -110,6 +125,53 @@ namespace pollen {
     std::string inheritsFrom;             // Falls back to this setting while unset.
     std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
     std::string widgetType, widgetKey;
+    UmbrielCodec umbriel;
+
+    template <class Self> Self&& scale(this Self&& self, int divisor) {
+      self.umbriel.scale = divisor;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& token(this Self&& self, std::string label, ConfigValue value) {
+      self.umbriel.tokens.emplace_back(std::move(label), std::move(value));
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& inheritLabel(this Self&& self, std::string label) {
+      self.umbriel.inheritLabels.push_back(std::move(label));
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& raw(this Self&& self) {
+      self.umbriel.raw = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& shape(this Self&& self, WireShape layout) {
+      self.umbriel.shape = layout;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& emptyInherits(this Self&& self) {
+      self.umbriel.emptyInherits = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& emptyAbsent(this Self&& self) {
+      self.umbriel.emptyAbsent = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& scalarParent(this Self&& self) {
+      self.umbriel.scalarParent = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& readRange(this Self&& self, int lo, int hi) {
+      self.umbriel.readMin = lo;
+      self.umbriel.readMax = hi;
+      return std::forward<Self>(self);
+    }
 
     template <class Self> Self&& storeIn(this Self&& self, Storage where) {
       self.storage = where;

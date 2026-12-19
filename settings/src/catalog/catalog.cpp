@@ -262,7 +262,7 @@ namespace pollen {
                   {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"
               )
                   .unlisted(),
-              range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px"),
+              range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px").readRange(0, 500),
               range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px"),
               choice("appearance.corner_shape", "layout", "spacing", O::Compositor, {"Smooth", "Circular"}),
               toggle("input.tiled_edge_resize", "layout", "interaction", O::Compositor, false),
@@ -275,6 +275,7 @@ namespace pollen {
                   "layout.scrolling.default_extent_fraction", "layout", "scrolling-layout", O::Compositor, 50, 10, 400,
                   5, "%"
               )
+                  .scale(100)
                   .showWhen("layout.mode", std::string("Scrolling")),
               choice(
                   "layout.tabs.new_tab_position", "decorations", "tabbed-windows", O::Compositor,
@@ -314,7 +315,8 @@ namespace pollen {
               toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%"),
               toggle("appearance.blur.client_requests", "effects", "visual-effects", O::Compositor, true),
-              range("appearance.blur.radius", "effects", "visual-effects", O::Compositor, 5, 0, 12, 1, " px"),
+              range("appearance.blur.radius", "effects", "visual-effects", O::Compositor, 5, 0, 12, 1, " px")
+                  .readRange(0, 100),
               entry("effects.border", "effects", "visual-effects", O::Compositor, ""),
               entry("effects.cursor", "effects", "visual-effects", O::Compositor, ""),
               toggle("effects.border_unfocused", "effects", "visual-effects", O::Compositor, false),
@@ -323,12 +325,13 @@ namespace pollen {
                   "input.keyboard.layout", "keyboard", "layout", O::Compositor,
                   {"English (US)", "German", "French", "English (UK)"}
               )
+                  .emptyAbsent()
                   .custom(),
               toggle("input.keyboard.numlock_toggle", "keyboard", "layout", O::Compositor, false),
-              stepper(
-                  "input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms"
-              ),
-              stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s"),
+              stepper("input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms")
+                  .readRange(0, 10000),
+              stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s")
+                  .readRange(0, 1000),
               entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
 
               range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%"),
@@ -345,6 +348,7 @@ namespace pollen {
               toggle("input.focus.hover_raises", "pointer", "focus", O::Compositor, true)
                   .showUnless("input.focus.follows_mouse", std::string("Off")),
               stepper("input.focus.hover_raise_delay_ms", "pointer", "focus", O::Compositor, 0, 0, 1500, 50, " ms")
+                  .readRange(0, 10000)
                   .showUnless("input.focus.follows_mouse", std::string("Off"))
                   .showWhen("input.focus.hover_raises"),
               choice("input.tablet.map_to_output", "tablet", "tablet", O::Compositor, outputChoices)
@@ -389,6 +393,7 @@ namespace pollen {
                   "output.scale", "displays", "selected-display", O::Compositor,
                   {"100%", "125%", "150%", "175%", "200%"}
               )
+                  .scale(100)
                   .showWhen("output.enabled")
                   .storeIn(Storage::Output),
               choice(
@@ -402,6 +407,7 @@ namespace pollen {
                   "output.vrr", "displays", "display-features", O::Compositor,
                   {"Off", "Fullscreen", "Always", "Any fullscreen"}, 0
               )
+                  .token("Off", std::string("disabled"))
                   .showWhen("output.enabled")
                   .storeIn(Storage::Output),
               choice(
@@ -547,7 +553,8 @@ namespace pollen {
               stepper(
                   "animation.windows_drag.settle_after_pause_s", "animations", "window-drag-physics", O::Compositor,
                   250, 100, 5000, 10, "ms"
-              ),
+              )
+                  .scale(1000),
               range(
                   "animation.windows_drag.stiffness", "animations", "window-drag-physics", O::Compositor, 3600, 100,
                   1000000, 1, " × 0.01"
@@ -810,6 +817,7 @@ namespace pollen {
               range(
                   "layout.master.default_width_fraction", "layout", "master-layout", O::Compositor, 55, 10, 90, 1, "%"
               )
+                  .scale(100)
                   .showWhen("layout.mode", std::string("Master")),
               toggle("layout.master.new_becomes_master", "layout", "master-layout", O::Compositor, false)
                   .showWhen("layout.mode", std::string("Master")),

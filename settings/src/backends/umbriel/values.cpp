@@ -18,36 +18,16 @@ namespace pollen::umbriel {
     }
 
     ConfigValue choice(const Setting& field, const std::string& label) {
-      const auto& id = field.id;
       if (label == "Yes" || label == "No") {
         return label == "Yes";
       }
-      if (id == "general.mod_key" || field.source == ChoiceSource::Outputs) {
+      for (const auto& [name, value] : field.umbriel.tokens) {
+        if (name == label) {
+          return value;
+        }
+      }
+      if (field.umbriel.raw || field.source == ChoiceSource::Outputs) {
         return label;
-      }
-      if (id.ends_with(".scroll_button")) {
-        return "Mouse" + label;
-      }
-      if (id.starts_with("hot_corners.")) {
-        if (label == "Workspace overview") {
-          return "overview-open";
-        }
-        if (label == "Window overview") {
-          return "overview-open spread";
-        }
-        return "spawn noctalia msg panel-toggle launcher";
-      }
-      if (id == "output.bit_depth") {
-        return label == "10 bit" ? 10 : 8;
-      }
-      if (id == "output.scale") {
-        return outputScale(label).value_or(1);
-      }
-      if (id == "output.vrr" && label == "Off") {
-        return "disabled";
-      }
-      if (id.ends_with(".scroll_method") && label == "Off") {
-        return "none";
       }
       static const std::map<std::string_view, std::string_view> names{
           {"English (US)", "us"},
@@ -102,19 +82,7 @@ namespace pollen::umbriel {
     }
 
     bool validInteger(const Setting& field, int n) {
-      if (field.id == "layout.gap") {
-        return n >= 0 && n <= 500;
-      }
-      if (field.id == "appearance.blur.radius") {
-        return n >= 0 && n <= 100;
-      }
-      if (field.id == "input.keyboard.repeat_rate") {
-        return n >= 0 && n <= 1000;
-      }
-      if (field.id == "input.keyboard.repeat_delay" || field.id == "input.focus.hover_raise_delay_ms") {
-        return n >= 0 && n <= 10000;
-      }
-      return n >= field.minimum && n <= field.maximum;
+      return n >= field.umbriel.readMin.value_or(field.minimum) && n <= field.umbriel.readMax.value_or(field.maximum);
     }
   } // namespace
 
@@ -143,32 +111,13 @@ namespace pollen::umbriel {
           || *label == "Device default"
           || *label == "Default"
           || *label == "Any"
-          || (field.id.starts_with("hot_corners.") && *label == "None");
+          || std::ranges::contains(field.umbriel.inheritLabels, *label);
     }
     return label->empty()
-        && (field.control == Control::Color
-            || field.id == "input.tablet.calibration_matrix"
-            || field.storage == Storage::Entry);
+        && (field.control == Control::Color || field.umbriel.emptyInherits || field.storage == Storage::Entry);
   }
 
-  int numberScale(const Setting& field) {
-    if (field.id == "animation.windows_drag.settle_after_pause_s") {
-      return 1000;
-    }
-    if (field.id == "input.drag_edge_scroll.max_speed"
-        || field.id == "input.focus.follows_mouse_max_scroll"
-        || field.id == "output.sdr_white") {
-      return 1;
-    }
-    if (field.unit == "%"
-        || field.unit.starts_with(" × 0.01")
-        || field.id.ends_with("_fraction")
-        || field.id == "input.device[].sensitivity"
-        || field.id == "output.scale") {
-      return 100;
-    }
-    return 0;
-  }
+  int numberScale(const Setting& field) { return field.umbriel.scale; }
 
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
     if (value.index() != field.initial.index() && !(field.rulePattern() && std::holds_alternative<StringList>(value))) {
@@ -180,14 +129,14 @@ namespace pollen::umbriel {
     if (const auto* text = std::get_if<std::string>(&value)) {
       if (field.control == Control::Choice) {
         if (field.source != ChoiceSource::Outputs && !std::ranges::contains(field.choices, *text)) {
-          if (field.source == ChoiceSource::AnimationCurves && !text->empty()) {
+          if (field.acceptsCustom && !text->empty()) {
             return *text;
           }
           return {};
         }
         return choice(field, *text);
       }
-      if (field.id == "input.tablet.calibration_matrix") {
+      if (field.umbriel.shape == WireShape::Numbers6) {
         NumberList numbers;
         for (auto part : StringUtils::splitWhitespace(StringUtils::replaceAll(*text, ",", " "))) {
           auto n = StringUtils::parseDotDecimal<double>(part);
@@ -218,7 +167,7 @@ namespace pollen::umbriel {
       if (!validList(field, *items)) {
         return {};
       }
-      if (field.id.ends_with("layout.extent_presets")) {
+      if (field.umbriel.shape == WireShape::ExtentPresets) {
         NumberList numbers;
         for (const auto& item : *items) {
           const auto n = StringUtils::parseDotDecimal<double>(item);
@@ -257,11 +206,7 @@ namespace pollen::umbriel {
         }
       }
       // Umbriel also accepts named Beziers, springs and easings beyond the picker presets.
-      if (const auto* text = std::get_if<std::string>(&value); text
-          && !text->empty()
-          && (field.source == ChoiceSource::AnimationCurves
-              || field.id == "input.keyboard.layout"
-              || field.id.starts_with("hot_corners."))) {
+      if (const auto* text = std::get_if<std::string>(&value); text && !text->empty() && field.acceptsCustom) {
         return *text;
       }
       return {};
@@ -280,10 +225,10 @@ namespace pollen::umbriel {
         }
         parts.push_back(std::format("{}", n));
       }
-      if (field.id.ends_with("layout.extent_presets") && configValue(field, parts)) {
+      if (field.umbriel.shape == WireShape::ExtentPresets && configValue(field, parts)) {
         return parts;
       }
-      if (field.id == "input.tablet.calibration_matrix" && parts.size() == 6) {
+      if (field.umbriel.shape == WireShape::Numbers6 && parts.size() == 6) {
         return StringUtils::join(parts, " ");
       }
       return {};
@@ -291,12 +236,12 @@ namespace pollen::umbriel {
     if (field.rulePattern() && std::holds_alternative<StringList>(value)) {
       return std::get<StringList>(value);
     }
-    if (field.id == "window_rule[].match.layout" && std::holds_alternative<std::string>(value)) {
+    if (field.umbriel.shape == WireShape::StringOrList && std::holds_alternative<std::string>(value)) {
       return displayValue(field, StringList{std::get<std::string>(value)});
     }
     if (field.control == Control::Text || field.control == Control::Scratchpad || field.control == Control::Color) {
       const auto* text = std::get_if<std::string>(&value);
-      if (text && field.id != "input.tablet.calibration_matrix" && validText(field, *text)) {
+      if (text && field.umbriel.shape != WireShape::Numbers6 && validText(field, *text)) {
         return *text;
       }
       return {};

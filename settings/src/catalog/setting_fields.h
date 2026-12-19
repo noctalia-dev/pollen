@@ -9,6 +9,9 @@ namespace pollen::fields {
   using O = Owner;
   inline const StringList outputChoices{"Automatic"};
 
+  // Controls show hundredths as whole numbers; the config stores the fraction.
+  inline bool percentUnit(std::string_view unit) { return unit == "%" || unit.starts_with(" × 0.01"); }
+
   inline Setting
   toggle(std::string id, std::string page, std::string group, O owner, bool initial, std::string keywords = {}) {
     Setting s{std::move(id), std::move(page), std::move(group), owner, Control::Toggle, initial};
@@ -52,6 +55,7 @@ namespace pollen::fields {
     s.minimum = min;
     s.maximum = max;
     s.step = step;
+    s.umbriel.scale = percentUnit(unit) ? 100 : 0;
     s.unit = std::move(unit);
     return s;
   }
@@ -77,6 +81,7 @@ namespace pollen::fields {
     Setting s{std::move(id), std::move(page), std::move(group), owner, Control::OptionalStepper, std::optional<int>{}};
     s.minimum = min;
     s.maximum = max;
+    s.umbriel.scale = percentUnit(unit) ? 100 : 0;
     s.unit = std::move(unit);
     return s;
   }

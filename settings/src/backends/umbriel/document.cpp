@@ -22,7 +22,7 @@ namespace pollen::umbriel {
   }
 
   ReadValue readValue(const Json& document, std::string_view path, const Setting& field) {
-    if (path.ends_with(".scroll_factor.horizontal") || path.ends_with(".scroll_factor.vertical")) {
+    if (field.umbriel.scalarParent) {
       const auto& factor = atPath(document, path.substr(0, path.rfind('.')));
       if (factor.is_number()) {
         return factor.get<double>();
@@ -32,7 +32,7 @@ namespace pollen::umbriel {
     // Umbriel reports unset decoration sizes as -1 and an unspecified XKB layout as an empty string.
     if (node.is_null()
         || (field.globalOverride() && field.control == Control::OptionalStepper && node == -1)
-        || (field.id == "input.keyboard.layout" && node.is_string() && node.get_ref<const std::string&>().empty())) {
+        || (field.umbriel.emptyAbsent && node.is_string() && node.get_ref<const std::string&>().empty())) {
       return std::nullopt;
     }
     if (node.is_boolean()) {
@@ -40,13 +40,13 @@ namespace pollen::umbriel {
     }
     if (node.is_string()) {
       auto text = node.get<std::string>();
-      if (field.id.ends_with("layout.new_exits_fullscreen")) {
+      if (field.umbriel.shape == WireShape::AllOrList) {
         return text == "all" ? StringList{"tiled", "floating", "pinned"} : StringList{text};
       }
       return text;
     }
     if (node.is_array()) {
-      if (field.id.ends_with("layout.extent_presets") || field.id == "input.tablet.calibration_matrix") {
+      if (field.umbriel.shape == WireShape::ExtentPresets || field.umbriel.shape == WireShape::Numbers6) {
         if (std::ranges::all_of(node, &Json::is_number)) {
           return node.get<NumberList>();
         }

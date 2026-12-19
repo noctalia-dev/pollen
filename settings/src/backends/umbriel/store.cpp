@@ -30,7 +30,7 @@ namespace pollen::umbriel {
         auto inherited = readValue(base, field.id, field);
         auto local = readValue(saved, field.id, field);
         // A per-axis table replaces a scalar, so an omitted axis then uses Umbriel's 1.0.
-        if (field.id.contains(".scroll_factor.") && local && !*local) {
+        if (field.umbriel.scalarParent && local && !*local) {
           const auto parent = field.id.substr(0, field.id.rfind('.'));
           if (atPath(base, parent).is_number() && atPath(saved, parent).is_object()) {
             local = 1.0;
@@ -61,7 +61,7 @@ namespace pollen::umbriel {
     void
     applyEdits(Json& next, const Json& base, const SettingsRegistry& registry, const SettingsRegistry::Edits& edits) {
       for (const auto& [id, value] : edits) {
-        if (!id.contains(".scroll_factor.")) {
+        if (!setting(id).umbriel.scalarParent) {
           patch(next, id, value ? encode(*value) : Json(nullptr));
           continue;
         }
