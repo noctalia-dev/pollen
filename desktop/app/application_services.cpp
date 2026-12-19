@@ -721,12 +721,10 @@ void Application::initStyleThemeAndWayland() {
     const auto& compositorGlobals = m_wayland.extension<CompositorGlobals>();
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();
     kLog.info(
-        "shell globals layer-shell={} ext-workspace={} kde-vd={} dwl-ipc={} session-lock={} gamma-control={} "
+        "shell globals layer-shell={} ext-workspace={} session-lock={} gamma-control={} "
         "output-management={} output-power={}",
         m_wayland.extension<LayerShell>().manager() != nullptr ? "yes" : "no",
         compositorGlobals.hasExtWorkspaceManager() ? "yes" : "no",
-        compositorGlobals.hasKdeVirtualDesktopManager() ? "yes" : "no",
-        compositorGlobals.hasDwlIpcManager() ? "yes" : "no",
         shellGlobals.sessionLockManager() != nullptr ? "yes" : "no",
         shellGlobals.gammaControlManager() != nullptr ? "yes" : "no",
         m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no",
