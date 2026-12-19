@@ -2,6 +2,7 @@
 
 #include "core/timer_manager.h"
 #include "dbus/network/inetwork_service.h"
+#include "dbus/network/nm_saved_connections.h"
 
 #include <chrono>
 #include <cstdint>
@@ -24,12 +25,6 @@ namespace sdbus {
 class NetworkManagerService : public INetworkService {
 public:
   using ChangeCallback = std::function<void(const NetworkState&, NetworkChangeOrigin)>;
-
-  struct SavedWifi {
-    std::int32_t priority = 0;      // highest connection.autoconnect-priority among this SSID's profiles
-    std::vector<std::string> paths; // settings connection object paths, sorted
-    bool operator==(const SavedWifi&) const = default;
-  };
 
   explicit NetworkManagerService(SystemBus& bus);
   ~NetworkManagerService() override;
@@ -89,16 +84,11 @@ public:
 
 private:
   void refreshAccessPoints(const std::function<void()>& onComplete);
-  void refreshSavedConnections(const std::function<void()>& onComplete);
   // Rebuilds the VPN profile list and, from one pass over NM's active
   // connections, the derived flags those profiles share with cellular
   // (m_anyVpnConnected, m_anyCellularActive).
   void refreshVpnAndActiveConnections(const std::function<void()>& onComplete);
   void reconcileVpnActiveWatchers(const std::set<std::string>& activePaths);
-  void finishSavedConnections(
-      std::map<std::string, SavedWifi>& wifi, std::vector<std::string>& wiredConnectionPaths,
-      std::vector<std::string>& cellularConnectionPaths, const std::function<void()>& onComplete
-  );
   void finishRefreshAccessPoints(std::vector<AccessPointInfo>& aps, const std::function<void()>& onComplete);
   bool addAndActivateAccessPoint(
       const AccessPointInfo& ap, const std::optional<std::string>& psk,
@@ -109,8 +99,6 @@ private:
       const std::string& activePath
   );
   void handlePendingAccessPointActivationState(const std::string& activePath, std::uint32_t state);
-  void persistConnectionToDisk(const std::string& connectionPath, const std::string& ssid);
-  void deleteUnsavedConnection(const std::string& connectionPath, const std::string& ssid);
   // Async rebind pipeline. All proxy destruction happens in async reply
   // context, never inside a proxy's own signal handler.
   void requestRebind();
@@ -159,9 +147,7 @@ private:
   NetworkState m_state;
   std::vector<AccessPointInfo> m_accessPoints;
   std::vector<VpnConnectionInfo> m_vpnConnections;
-  std::map<std::string, SavedWifi> m_savedWifi; // keyed by SSID
-  std::vector<std::string> m_savedWiredConnectionPaths;
-  std::vector<std::string> m_savedCellularConnectionPaths;
+  NmSavedConnections m_saved;
   std::unordered_map<std::string, std::unique_ptr<PendingAccessPointActivation>> m_pendingApActivations;
   // Finished activations whose proxy may still be executing its own handler;
   // freed at the next refresh completion (an async reply context).
