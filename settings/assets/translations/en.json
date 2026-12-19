@@ -3661,10 +3661,6 @@
           "description": "Strength of the tint over the lock screen background.",
           "label": "Tint intensity"
         },
-        "transition": {
-          "description": "Choose the effects to cycle through.",
-          "label": "Transition effects"
-        },
         "transition-duration": {
           "description": "Length of the lock and unlock animations in milliseconds.",
           "label": "Transition duration"
