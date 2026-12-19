@@ -65,7 +65,7 @@ generated_headers = []
 if get_option('toolkit') or build_settings or build_desktop
   wayland_scanner = find_program('wayland-scanner')
   wayland_protocols_dir = dependency('wayland-protocols').get_variable('pkgdatadir')
-  if get_option('toolkit_libdir') == ''
+  if get_option('toolkit_libdir') == '' or build_desktop
     subdir('third_party')
   endif
   subdir('toolkit')
