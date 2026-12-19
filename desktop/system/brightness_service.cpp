@@ -54,22 +54,7 @@ namespace {
 
   namespace fs = std::filesystem;
 
-  using brightness::ddc::kDetectTimeout;
-  using brightness::ddc::kQueryTimeout;
-  using brightness::ddc::kSetTimeout;
-  using DdcCandidate = brightness::ddc::Candidate;
-  using DdcDetectJob = brightness::ddc::DetectJob;
-  using DdcDetectResult = brightness::ddc::DetectResult;
-  using CommandResult = brightness::ddc::CommandResult;
-  using brightness::ddc::baseArgs;
-  using brightness::ddc::detectDisplays;
-  using brightness::ddc::parseI2cBus;
-  using brightness::ddc::queryBrightness;
-  using brightness::ddc::runCommandCapture;
-
-  constexpr auto kDdcDetectTimeout = kDetectTimeout;
-  constexpr auto kDdcQueryTimeout = kQueryTimeout;
-  constexpr auto kDdcSetTimeout = kSetTimeout;
+  namespace ddc = brightness::ddc;
   constexpr std::chrono::seconds kDdcFailureCooldown{30};
   constexpr int kDdcFailureThreshold = 3;
   enum class RuntimeBackend : std::uint8_t {
@@ -121,7 +106,7 @@ namespace {
     int currentRaw = -1;
     int maxRaw = 100;
     std::string detail;
-    std::vector<DdcCandidate> candidates;
+    std::vector<ddc::Candidate> candidates;
     std::set<std::pair<std::string, int>> reportedDisplays;
   };
 
@@ -495,7 +480,7 @@ struct BrightnessService::Impl {
   std::thread workerThread;
   std::shared_ptr<std::atomic<bool>> workerCancel = std::make_shared<std::atomic<bool>>(false);
   bool workerStop = false;
-  std::optional<DdcDetectJob> pendingDetect;
+  std::optional<ddc::DetectJob> pendingDetect;
   std::shared_ptr<std::atomic<bool>> discoveryCancel;
   std::unordered_map<std::string, DdcJob> pendingWrites;
   std::unordered_map<std::string, DdcJob> pendingRefreshes;
@@ -890,7 +875,7 @@ struct BrightnessService::Impl {
     }
 
     warnedMissingDdcutil = false;
-    DdcDetectJob job{
+    ddc::DetectJob job{
         .generation = generation,
         .discoveryEpoch = discoveryEpoch,
         .dueAt = std::chrono::steady_clock::now() + delay,
@@ -1309,7 +1294,7 @@ struct BrightnessService::Impl {
 
   void workerLoop() {
     while (true) {
-      std::optional<DdcDetectJob> detectJob;
+      std::optional<ddc::DetectJob> detectJob;
       std::optional<DdcJob> writeJob;
       std::optional<DdcJob> refreshJob;
 
@@ -1352,7 +1337,7 @@ struct BrightnessService::Impl {
         completion.generation = detectJob->generation;
         completion.discoveryEpoch = detectJob->discoveryEpoch;
         std::string detail;
-        auto result = detectDisplays(kDdcDetectTimeout, *detectJob, &detail);
+        auto result = ddc::detectDisplays(ddc::kDetectTimeout, *detectJob, &detail);
         completion.candidates = std::move(result.candidates);
         completion.reportedDisplays = std::move(result.reportedDisplays);
         completion.detail = std::move(detail);
@@ -1368,13 +1353,13 @@ struct BrightnessService::Impl {
         completion.displayId = writeJob->displayId;
         completion.bus = writeJob->bus;
 
-        auto args = baseArgs(writeJob->bus);
+        auto args = ddc::baseArgs(writeJob->bus);
         args.emplace_back("--noverify");
         args.emplace_back("setvcp");
         args.emplace_back("10");
         args.push_back(std::to_string(std::clamp(writeJob->targetRaw, 0, std::max(1, writeJob->maxRaw))));
 
-        const CommandResult result = runCommandCapture(args, kDdcSetTimeout, workerCancel);
+        const ddc::CommandResult result = ddc::runCommandCapture(args, ddc::kSetTimeout, workerCancel);
         completion.timedOut = result.timedOut;
         completion.detail = result.output;
         completion.success = result.launched && !result.timedOut && !result.cancelled && result.exitCode == 0;
@@ -1394,7 +1379,7 @@ struct BrightnessService::Impl {
         completion.bus = refreshJob->bus;
 
         std::string detail;
-        const auto brightness = queryBrightness(refreshJob->bus, kDdcQueryTimeout, &detail, workerCancel);
+        const auto brightness = ddc::queryBrightness(refreshJob->bus, ddc::kQueryTimeout, &detail, workerCancel);
         completion.detail = std::move(detail);
         completion.success = brightness.has_value();
         if (brightness.has_value()) {

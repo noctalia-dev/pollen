@@ -149,7 +149,7 @@ namespace icon_theme {
 
     if (const auto directories = parsed->file.value("Icon Theme", "Directories"); directories.has_value()) {
       for (const std::string_view raw : StringUtils::split(*directories, ',')) {
-        std::string name(StringUtils::trim(raw));
+        std::string name = StringUtils::unquote(StringUtils::trim(raw));
         if (!name.empty()) {
           dirNames.emplace_back(name);
           dirMap[std::move(name)].path = dirNames.back();
@@ -158,7 +158,7 @@ namespace icon_theme {
     }
     if (const auto inherited = parsed->file.value("Icon Theme", "Inherits"); inherited.has_value()) {
       for (const std::string_view raw : StringUtils::split(*inherited, ',')) {
-        std::string name(StringUtils::trim(raw));
+        std::string name = StringUtils::unquote(StringUtils::trim(raw));
         if (!name.empty()) {
           inherits.emplace_back(std::move(name));
         }

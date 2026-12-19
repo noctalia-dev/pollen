@@ -164,7 +164,7 @@ namespace {
     const char* dataDirs = std::getenv("XDG_DATA_DIRS");
     if (dataDirs != nullptr && dataDirs[0] != '\0') {
       for (const std::string_view raw : StringUtils::split(dataDirs, ':')) {
-        std::string dir(StringUtils::trim(raw));
+        std::string dir = StringUtils::unquote(StringUtils::trim(raw));
         if (!dir.empty()) {
           pushUnique(dirs, std::move(dir));
         }
