@@ -564,7 +564,6 @@ ConfigService::ConfigService() {
     std::filesystem::create_directories(dir, ec);
     m_overridesPath = dir + "/pollen.toml";
     m_stateStore.setPath(dir + "/state.toml");
-    m_setupMarkerPath = dir + "/.setup-complete";
   }
 
   loadOverridesFromFile();
@@ -617,15 +616,6 @@ void ConfigService::fireReloadCallbacks() {
   for (const auto& sub : m_reloadCallbacks) {
     sub.callback();
   }
-}
-
-bool ConfigService::shouldRunSetupWizard() const {
-  if (!m_config.shell.setupWizardEnabled) {
-    return false;
-  }
-  // Single canonical signal: the marker file. If we have no state dir we cannot
-  // persist completion, so never show the wizard (it would loop forever).
-  return !m_setupMarkerPath.empty() && !std::filesystem::exists(m_setupMarkerPath);
 }
 
 std::optional<bool> ConfigService::stateBool(std::string_view owner, std::string_view key) const {
@@ -1406,8 +1396,6 @@ void ConfigService::loadAll() {
 
   decltype(m_configFileBarNames) configFileBarNames;
   decltype(m_configFileMonitorOverrideNames) configFileMonitorOverrideNames;
-  decltype(m_configFileDockMonitorOverrideNames) configFileDockMonitorOverrideNames;
-  decltype(m_configFileCalendarAccountNames) configFileCalendarAccountNames;
   if (auto* barTblMap = merged["bar"].as_table()) {
     for (const auto& [barName, barNode] : *barTblMap) {
       auto* barTbl = barNode.as_table();
@@ -1432,31 +1420,6 @@ void ConfigService::loadAll() {
       }
     }
   }
-  if (auto* dockTbl = merged["dock"].as_table()) {
-    if (auto* monTblMap = (*dockTbl)["monitor"].as_table()) {
-      for (const auto& [monName, monNode] : *monTblMap) {
-        if (monNode.is_table()) {
-          configFileDockMonitorOverrideNames.insert(std::string(monName.str()));
-        }
-      }
-    }
-    if (auto* legacyMonitors = (*dockTbl)["monitors"].as_array()) {
-      for (const auto& node : *legacyMonitors) {
-        if (const auto selector = node.value<std::string>(); selector.has_value() && !selector->empty()) {
-          configFileDockMonitorOverrideNames.insert(*selector);
-        }
-      }
-    }
-  }
-  if (auto* calendarTbl = merged["calendar"].as_table()) {
-    if (auto* accountTblMap = (*calendarTbl)["account"].as_table()) {
-      for (const auto& [accountName, accountNode] : *accountTblMap) {
-        if (accountNode.as_table() != nullptr) {
-          configFileCalendarAccountNames.insert(std::string(accountName.str()));
-        }
-      }
-    }
-  }
 
   toml::table effectiveOverrides = m_overridesTable;
   schema::Diagnostics migrationDiag;
@@ -1469,8 +1432,6 @@ void ConfigService::loadAll() {
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
-    m_configFileDockMonitorOverrideNames.clear();
-    m_configFileCalendarAccountNames.clear();
     m_defaultWallpaperPath.clear();
     m_lastWallpaperPath.clear();
     m_monitorWallpaperPaths.clear();
@@ -1530,8 +1491,6 @@ void ConfigService::loadAll() {
     m_config = std::move(nextConfig);
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
-    m_configFileDockMonitorOverrideNames = std::move(configFileDockMonitorOverrideNames);
-    m_configFileCalendarAccountNames = std::move(configFileCalendarAccountNames);
     extractWallpaperFromTable(merged);
     ThemeConfig activeTheme = themeForWallpaper(getPaletteWallpaperPath());
     m_lastChange.theme = m_lastChange.theme || m_activeTheme != activeTheme;
@@ -1541,8 +1500,6 @@ void ConfigService::loadAll() {
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
-    m_configFileDockMonitorOverrideNames.clear();
-    m_configFileCalendarAccountNames.clear();
     m_defaultWallpaperPath.clear();
     m_lastWallpaperPath.clear();
     m_monitorWallpaperPaths.clear();

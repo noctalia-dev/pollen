@@ -77,7 +77,6 @@ public:
       std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
       noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
   );
-  bool shouldRunSetupWizard() const;
   std::optional<bool> stateBool(std::string_view owner, std::string_view key) const;
   bool stateOwnerValid(std::string_view owner) const;
   bool stateContains(std::string_view owner, std::string_view key) const;
@@ -243,15 +242,10 @@ private:
   // App-owned UI/runtime state. This is not a config layer and is never
   // deep-merged into Config.
   StateStore m_stateStore;
-  // Marker file (state dir): its existence means onboarding has been completed
-  // or dismissed. Single canonical signal for the setup wizard.
-  std::string m_setupMarkerPath;
   toml::table m_overridesTable;
   toml::table m_persistedOverridesTable;
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
-  std::unordered_set<std::string> m_configFileDockMonitorOverrideNames;
-  std::unordered_set<std::string> m_configFileCalendarAccountNames;
   std::string m_defaultWallpaperPath;
   std::string m_lastWallpaperPath;
   std::unordered_map<std::string, std::string> m_monitorWallpaperPaths;
