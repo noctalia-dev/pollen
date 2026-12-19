@@ -20,7 +20,6 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/layer_shell.h"
 #include "theme/builtin_palettes.h"
-#include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/theme_service.h"
 #include "ui/builders.h"
@@ -644,9 +643,6 @@ void WallpaperPanel::create() {
   };
   addPaletteSource(PaletteSource::Builtin, "settings.options.theme.source.built-in");
   addPaletteSource(PaletteSource::Wallpaper, "settings.options.theme.source.wallpaper");
-  if (!noctalia::theme::availableCommunityPalettes().empty()) {
-    addPaletteSource(PaletteSource::Community, "settings.options.theme.source.community");
-  }
   if (!noctalia::theme::availableCustomPalettes().empty()) {
     addPaletteSource(PaletteSource::Custom, "settings.options.theme.source.custom");
   }
@@ -1295,16 +1291,6 @@ void WallpaperPanel::rebuildPalettePicker(const WallpaperFavorite* theme) {
       selectedValue = theme->wallpaperScheme;
       break;
     case PaletteSource::Community:
-      for (const auto& community : noctalia::theme::availableCommunityPalettes()) {
-        m_paletteOptions.push_back(
-            SearchPickerOption{
-                .value = community.name,
-                .label = community.name,
-                .group = community.base,
-                .preview = availablePaletteSwatchPreview(community, previewMode),
-            }
-        );
-      }
       selectedValue = theme->communityPalette;
       break;
     case PaletteSource::Custom:

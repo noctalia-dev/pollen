@@ -1,7 +1,6 @@
 #include "shell/wayland/shell_globals.h"
 
 #include "ext-idle-notify-v1-client-protocol.h"
-#include "ext-session-lock-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-gamma-control-unstable-v1-client-protocol.h"
@@ -11,7 +10,6 @@
 
 namespace {
 
-  constexpr std::uint32_t kExtSessionLockManagerVersion = 1;
   constexpr std::uint32_t kExtIdleNotifierVersion = 2;
   constexpr std::uint32_t kIdleInhibitManagerVersion = 1;
   constexpr std::uint32_t kGammaControlManagerVersion = 1;
@@ -25,14 +23,6 @@ void ShellGlobals::onGlobal(
 ) {
   if (interface == wl_seat_interface.name) {
     notifyIdleCapabilitiesReady();
-    return;
-  }
-
-  if (interface == ext_session_lock_manager_v1_interface.name) {
-    const auto bindVersion = std::min(version, kExtSessionLockManagerVersion);
-    m_sessionLockManager = static_cast<ext_session_lock_manager_v1*>(
-        wl_registry_bind(registry, name, &ext_session_lock_manager_v1_interface, bindVersion)
-    );
     return;
   }
 
@@ -62,10 +52,6 @@ void ShellGlobals::onGlobal(
 }
 
 void ShellGlobals::releaseGlobals() {
-  if (m_sessionLockManager != nullptr) {
-    ext_session_lock_manager_v1_destroy(m_sessionLockManager);
-    m_sessionLockManager = nullptr;
-  }
   if (m_idleNotifier != nullptr) {
     ext_idle_notifier_v1_destroy(m_idleNotifier);
     m_idleNotifier = nullptr;

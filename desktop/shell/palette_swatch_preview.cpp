@@ -2,7 +2,7 @@
 
 #include "render/core/color.h"
 #include "theme/builtin_palettes.h"
-#include "theme/community_palettes.h"
+#include "theme/custom_palettes.h"
 
 namespace {
 

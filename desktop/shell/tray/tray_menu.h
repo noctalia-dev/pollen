@@ -4,7 +4,6 @@
 #include "dbus/tray/tray_service.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "shell/wayland/hyprland/focus_grab_service.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/popup_chrome.h"
@@ -118,7 +117,6 @@ private:
   // Hyprland-only: keeps the popup surfaces in the focus whitelist so motion
   // events (hover) reach the popup eagerly instead of waiting for a click to
   // transfer focus from the bar's OnDemand layer surface.
-  std::unique_ptr<FocusGrab> m_focusGrab;
 
   Timer m_retryTimer;
   std::function<void()> m_closedCallback;

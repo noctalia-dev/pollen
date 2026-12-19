@@ -36,7 +36,6 @@
 #include "ui/surface_shadow.h"
 #include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
-#include "umbriel/hyprland/hyprland_window_id.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
@@ -196,11 +195,6 @@ namespace {
     if (windowId.empty()) {
       return {};
     }
-    if (compositors::isHyprland()) {
-      if (const std::string normalized = compositors::hyprland::normalizeWindowId(windowId); !normalized.empty()) {
-        return normalized;
-      }
-    }
     return std::string(windowId);
   }
 
@@ -218,7 +212,7 @@ namespace {
     if (toplevel_identity::isWlr(lhs) || toplevel_identity::isWlr(rhs)) {
       return false;
     }
-    return compositors::isHyprland() && compositors::hyprland::windowIdsEqual(lhs, rhs);
+    return false;
   }
 
   void activateWindowSwitcherEntry(CompositorPlatform& platform, const WindowSwitcherEntry& entry) {
@@ -280,9 +274,8 @@ namespace {
     const std::string idLower = StringUtils::toLower(appId);
     for (const auto& info : platform.windowsForApp(idLower, idLower)) {
       if (!windowId.empty()) {
-        if (const auto mapped = platform.compositorWindowIdForToplevelInfo(info); mapped.has_value()
-            && (compositors::isHyprland() ? compositors::hyprland::windowIdsEqual(*mapped, windowId)
-                                          : *mapped == windowId)) {
+        if (const auto mapped = platform.compositorWindowIdForToplevelInfo(info);
+            mapped.has_value() && *mapped == windowId) {
           return wlrHandleForToplevel(info);
         }
       }

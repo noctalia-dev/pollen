@@ -24,7 +24,6 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "umbriel/compositor_detect.h"
-#include "umbriel/hyprland/hyprland_window_id.h"
 #include "umbriel/workspace_backend.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_seat.h"
@@ -2320,7 +2319,7 @@ void TaskbarWidget::updateModels() {
         if (lhs == rhs) {
           return true;
         }
-        return compositors::isHyprland() && compositors::hyprland::windowIdsEqual(lhs, rhs);
+        return false;
       };
       auto assignmentIndexForWindowId = [&](std::string_view windowId) -> std::optional<std::size_t> {
         if (windowId.empty()) {

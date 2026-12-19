@@ -1607,7 +1607,6 @@ void Bar::reload() {
   if (m_config == nullptr) {
     return;
   }
-  noctalia::profiling::ScopedTimer t(kLog, "bar: reload (all instances)");
   kLog.info("reloading config");
   const auto previousBars = m_lastBars;
   const auto previousShadow = m_lastShadow;
@@ -3223,7 +3222,6 @@ void Bar::updateWidgetPeek(BarInstance& instance, InputArea* hoveredArea) {
 }
 
 void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig) {
-  noctalia::profiling::ScopedTimer t(kLog, std::format("bar: rebuild contents [{}]", newConfig.name));
 
   const bool restartHideDelay =
       instance.autoHideDelayTimer.active() && instance.barConfig.autoHideDelayMs != newConfig.autoHideDelayMs;

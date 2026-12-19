@@ -734,12 +734,6 @@ void TrayMenu::ensureSurface() {
     anchorX = placement.anchorX;
     anchorY = placement.anchorY;
   }
-  // On Hyprland, hyprland_focus_grab_v1 conflicts with xdg_popup_grab: the
-  // compositor sends popup_done shortly after we commit our focus grab,
-  // tearing the popup down. Skip xdg_popup_grab when we'll be using
-  // focus_grab; outside-click dismissal is handled by the focus grab's
-  // `cleared` event instead.
-  const bool useFocusGrab = m_wayland->extension<FocusGrabService>().available();
   inst->submenuDirection = placement.submenuDirection;
   inst->chrome = chrome;
   auto popupConfig = PopupSurfaceConfig{
@@ -755,17 +749,16 @@ void TrayMenu::ensureSurface() {
       .offsetX = placement.offsetX,
       .offsetY = placement.offsetY,
       .serial = serial,
-      .grab = !useFocusGrab,
+      .grab = true,
   };
   popup_chrome::applyToConfig(popupConfig, chrome, placement.chromeAttachment);
 
   // Layer-shell popups inherit their parent's keyboard interactivity. A bar is
   // None, so without this the grabbing popup would get no keyboard focus and ESC
   // could not reach it. Flip a None parent to OnDemand before the popup maps; a
-  // parent that already takes keyboard (the tray drawer panel) is left alone. The
-  // focus-grab path carries keyboard itself, so only the plain grab path needs it.
+  // parent that already takes keyboard (the tray drawer panel) is left alone.
   const LayerSurface* parentOwner = m_wayland->extension<LayerShell>().layerSurfaceOwnerFor(parentWlSurface);
-  if (!useFocusGrab && parentOwner != nullptr && parentOwner->keyboardInteractivity() == LayerShellKeyboard::None) {
+  if (parentOwner != nullptr && parentOwner->keyboardInteractivity() == LayerShellKeyboard::None) {
     m_keyboardBarLayerSurface = parentLayerSurface;
     m_keyboardBarWlSurface = parentWlSurface;
     zwlr_layer_surface_v1_set_keyboard_interactivity(
@@ -784,45 +777,6 @@ void TrayMenu::ensureSurface() {
   inst->wlSurface = inst->surface->wlSurface();
   m_parentWlSurface = parentWlSurface;
   m_instance = std::move(inst);
-
-  // Hyprland: without an active focus grab covering the popup, the compositor
-  // only delivers pointer events after a click transfers focus from the bar's
-  // OnDemand layer surface, so hover never reaches the popup. Whitelisting the
-  // popup (and the parent bar so re-clicking other tray icons keeps working)
-  // eagerly routes motion to the popup. Defer to the next tick: Hyprland's
-  // focus_grab needs the whitelisted surfaces to be mapped, which only happens
-  // after the configure round-trip completes; committing the grab synchronously
-  // here makes the compositor fire `cleared` immediately and the menu never
-  // appears.
-  DeferredCall::callLater([this] {
-    if (!m_visible || m_instance == nullptr || m_wayland == nullptr) {
-      return;
-    }
-    auto& grabService = m_wayland->extension<FocusGrabService>();
-    if (!grabService.available()) {
-      return;
-    }
-
-    // When the menu is opened from an attached panel (e.g. the tray drawer),
-    // this popup is already enrolled into the panel's existing focus grab.
-    // Creating another grab here would clear the panel grab, dismissing the
-    // parent panel.
-    if (m_wayland->popupGrabHost() != nullptr) {
-      return;
-    }
-
-    m_focusGrab = grabService.createGrab();
-    if (m_focusGrab == nullptr) {
-      return;
-    }
-    m_focusGrab->setOnCleared([this] {
-      if (m_visible) {
-        close();
-      }
-    });
-    m_focusGrab->addSurface(m_instance->wlSurface);
-    m_focusGrab->commit();
-  });
 }
 
 void TrayMenu::resizeMainSurfaceToEntries() {
@@ -853,7 +807,6 @@ void TrayMenu::destroySurface() {
   }
   m_instance.reset();
   m_parentWlSurface = nullptr;
-  m_focusGrab.reset();
   restoreBarKeyboardInteractivity();
 }
 
@@ -1080,10 +1033,6 @@ void TrayMenu::closeSubmenusFrom(std::size_t levelIndex) {
     auto& level = m_submenuLevels[idx - 1];
     if (level.instance != nullptr) {
       level.instance->inputDispatcher.setSceneRoot(nullptr);
-      if (m_focusGrab != nullptr && level.instance->wlSurface != nullptr) {
-        m_focusGrab->removeSurface(level.instance->wlSurface);
-        m_focusGrab->commit();
-      }
     }
     if (m_tray != nullptr && !m_activeItemId.empty() && level.parentEntryId != 0) {
       m_tray->notifyMenuClosed(m_activeItemId, level.parentEntryId);
@@ -1201,7 +1150,7 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
       .offsetX = 0,
       .offsetY = popup_chrome::adjustedOffsetY(0, chrome, popup_chrome::VerticalAttachment::Top),
       .serial = m_wayland->lastInputSerial(),
-      .grab = (m_focusGrab == nullptr),
+      .grab = true,
   };
 
   xdg_surface* parentXdg = parentMenu->surface->xdgSurface();
@@ -1215,11 +1164,6 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
   popup_chrome::setContentInputRegion(*inst->surface, inst->chrome);
   inst->wlSurface = inst->surface->wlSurface();
   level.instance = std::move(inst);
-
-  if (m_focusGrab != nullptr && level.instance->wlSurface != nullptr) {
-    m_focusGrab->addSurface(level.instance->wlSurface);
-    m_focusGrab->commit();
-  }
 }
 
 void TrayMenu::prepareSubmenuFrame(std::size_t levelIndex, MenuInstance& inst, bool /*needsUpdate*/, bool needsLayout) {

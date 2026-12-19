@@ -453,6 +453,8 @@ _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 
+subdir('shell')
+
 if build_tests
   test('desktop-theme',
     executable('desktop-theme-test', 'tests/theme_test.cpp',
