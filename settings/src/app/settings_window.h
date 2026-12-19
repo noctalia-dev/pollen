@@ -47,8 +47,7 @@ namespace pollen {
   class SettingsWindow {
   public:
     SettingsWindow(
-        WaylandConnection& wayland, RenderContext& render, TextInputService& textInput,
-        std::function<void(bool, std::string_view)> theme
+        WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, std::function<void(bool)> theme
     );
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
@@ -141,7 +140,7 @@ namespace pollen {
     WaylandConnection& m_wayland;
     RenderContext& m_render;
     TextInputService& m_textInput;
-    std::function<void(bool, std::string_view)> m_theme;
+    std::function<void(bool)> m_theme;
     Model m_model;
     umbriel::Store m_umbriel;
     std::optional<UmbrielOperation> m_umbrielFailure;

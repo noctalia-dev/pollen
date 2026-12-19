@@ -1,4 +1,3 @@
-#include "catalog/palettes.h"
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
 #include "util/string_utils.h"
@@ -50,20 +49,15 @@ namespace pollen {
 
   const std::vector<Setting>& settings() {
     static const auto all = [] {
-      StringList palettes{"Pollen"};
-      for (const auto& scheme : schemes) {
-        palettes.emplace_back(scheme.name);
-      }
       std::vector<Setting> result{
           segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"})
               .effect(Effect::Theme),
           segmented(
               "theme.source", "appearance", "color-style", O::Shell,
               {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
-          )
-              .effect(Effect::Theme),
-          choice("theme.builtin", "appearance", "color-style", O::Shell, std::move(palettes))
-              .effect(Effect::Theme)
+          ),
+          // shortcut: pollen-desktop owns the built-in palettes; list them from its IPC once it exists.
+          choice("theme.builtin", "appearance", "color-style", O::Shell, {"Pollen"})
               .showWhen("theme.source", std::string("Built-in"))
               .labels(ChoiceSource::Verbatim),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%"),

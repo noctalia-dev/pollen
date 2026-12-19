@@ -1,5 +1,4 @@
 #include "app/settings_window.h"
-#include "catalog/palettes.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
 #include "core/files/resource_paths.h"
@@ -61,7 +60,7 @@ namespace {
     return i18n::tr("ui.controls.key-names." + std::string(it->second));
   }
 
-  Palette loadPalette(const json& data, bool light, std::string_view name) {
+  Palette loadPalette(const json& data, bool light) {
     const auto& j = data.at(light ? "light" : "dark");
     auto color = [&](ColorRole role) { return hex(j.at(colorRoleToken(role)).get<std::string>()); };
     Palette p;
@@ -81,26 +80,6 @@ namespace {
     p.shadow = color(ColorRole::Shadow);
     p.hover = color(ColorRole::Hover);
     p.onHover = color(ColorRole::OnHover);
-    for (const auto& scheme : pollen::schemes) {
-      if (scheme.name != name) {
-        continue;
-      }
-      const auto& preset = light ? scheme.light : scheme.dark;
-      p.primary = rgbHex(preset.primary);
-      p.onPrimary = rgbHex(preset.onPrimary);
-      p.secondary = rgbHex(preset.secondary);
-      p.onSecondary = rgbHex(preset.onSecondary);
-      p.tertiary = rgbHex(preset.tertiary);
-      p.onTertiary = rgbHex(preset.onTertiary);
-      p.surface = rgbHex(preset.surface);
-      p.onSurface = rgbHex(preset.onSurface);
-      p.surfaceContainer = rgbHex(preset.surfaceContainer);
-      p.onSurfaceVariant = rgbHex(preset.onSurfaceVariant);
-      p.outlineVariant = rgbHex(preset.outlineVariant);
-      p.hover = lerpColor(p.primary, p.onSurface, .12F);
-      p.onHover = p.onPrimary;
-      break;
-    }
     p.surfaceContainerLow = lerpColor(p.surface, p.surfaceContainer, .50F);
     p.surfaceContainerHigh = lerpColor(p.surfaceContainer, p.onSurface, .08F);
     p.surfaceContainerHighest = lerpColor(p.surfaceContainer, p.onSurface, .15F);
@@ -223,11 +202,11 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Cannot open pollen.json");
     }
     const json colors = json::parse(paletteFile);
-    auto theme = [&](bool light, std::string_view name) {
+    auto theme = [&](bool light) {
       setResolvedThemeLight(light);
-      setPalette(loadPalette(colors, light, name));
+      setPalette(loadPalette(colors, light));
     };
-    theme(false, "Pollen");
+    theme(false);
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });

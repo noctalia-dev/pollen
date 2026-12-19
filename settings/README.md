@@ -95,7 +95,7 @@ a compositor.
 ## Explore the prototype
 
 - Settings opens on **Look & Feel**. Choose a category in the sidebar.
-  The illustrations follow the built-in palette and light or dark mode.
+  The illustrations follow light or dark mode.
 - In **Connections**, open **Network** or **Bluetooth** to try the sample
   controls. They leave the computer’s connections unchanged.
 - Open **Profile** at the bottom of the sidebar. Settings reads the display

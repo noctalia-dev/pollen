@@ -772,8 +772,7 @@ namespace pollen {
   }
 
   void SettingsWindow::synchronizeTheme() {
-    const auto light = selected(m_model, "theme.mode") == "Light";
-    m_theme(light, selected(m_model, "theme.source") == "Built-in" ? selected(m_model, "theme.builtin") : "Pollen");
+    m_theme(selected(m_model, "theme.mode") == "Light");
     m_chromeDirty = true;
     m_surface.requestLayout();
   }

@@ -4814,7 +4814,7 @@
       },
       "theme": {
         "builtin": {
-          "description": "Choose the built-in color scheme.",
+          "description": "Choose the built-in palette.",
           "label": "Built-in palette"
         },
         "community-palette": {

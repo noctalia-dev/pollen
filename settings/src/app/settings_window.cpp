@@ -51,8 +51,7 @@ namespace pollen {
   } // namespace
 
   SettingsWindow::SettingsWindow(
-      WaylandConnection& wayland, RenderContext& render, TextInputService& textInput,
-      std::function<void(bool, std::string_view)> theme
+      WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, std::function<void(bool)> theme
   )
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)), m_model(readProfile()),
         m_keybindCapture({

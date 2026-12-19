@@ -4,6 +4,8 @@ The only copy of Pollen's brand assets. The website and the desktop read them fr
 
 - `logo/pollen-logo.svg`: the full logo
 - `logo/pollen-mark.svg`: the compact 64 px mark
-- `colors/pollen.json`: the color scheme
+- `colors/pollen.json`: the Pollen palette
+
+`settings/assets/` links to these files so development builds find them; `meson install` copies the originals.
 
 Wallpapers live in the separate `pollen-wallpapers` repository, so this repository's history stays small.
