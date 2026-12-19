@@ -5,15 +5,33 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace pollen::desktop {
 
   namespace {
-    constexpr std::array<std::string_view, 3> kSyncedKeys = {
-        "theme.builtin",
-        "theme.pure_black_dark",
-        "theme.templates.enable_builtin_templates",
+    struct SyncedKey {
+      std::string_view key;
+      bool percent = false;
     };
+
+    constexpr std::array<SyncedKey, 10> kSyncedKeys = {{
+        {"theme.builtin", false},
+        {"theme.pure_black_dark", false},
+        {"theme.templates.enable_builtin_templates", false},
+        {"shell.font_family", false},
+        {"shell.corner_radius_scale", true},
+        {"accessibility.font_scale", true},
+        {"wallpaper.enabled", false},
+        {"wallpaper.automation.enabled", false},
+        {"wallpaper.automation.interval_seconds", false},
+        {"wallpaper.transition_duration", false},
+    }};
+
+    const SyncedKey* findSyncedKey(std::string_view key) {
+      const auto it = std::ranges::find(kSyncedKeys, key, &SyncedKey::key);
+      return it == kSyncedKeys.end() ? nullptr : &(*it);
+    }
 
     const nlohmann::json* lookupPath(const nlohmann::json& root, std::string_view dotted) {
       const nlohmann::json* cur = &root;
@@ -37,7 +55,7 @@ namespace pollen::desktop {
       return cur;
     }
 
-    nlohmann::json valueToJson(const Value& value) {
+    nlohmann::json valueToJson(const Value& value, const SyncedKey& spec) {
       if (const auto* b = std::get_if<bool>(&value)) {
         return *b;
       }
@@ -45,9 +63,16 @@ namespace pollen::desktop {
         return *s;
       }
       if (const auto* n = std::get_if<int>(&value)) {
-        return *n;
+        return spec.percent ? nlohmann::json(static_cast<double>(*n) / 100.0) : nlohmann::json(*n);
       }
       return nullptr;
+    }
+
+    bool matchesJson(const nlohmann::json& lhs, const nlohmann::json& rhs, const SyncedKey& spec) {
+      if (spec.percent && lhs.is_number() && rhs.is_number()) {
+        return std::abs(lhs.get<double>() - rhs.get<double>()) < 1e-6;
+      }
+      return lhs == rhs;
     }
   } // namespace
 
@@ -55,10 +80,12 @@ namespace pollen::desktop {
 
   ipc::Deadline Store::deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
 
-  bool Store::isSyncedKey(std::string_view key) { return std::ranges::find(kSyncedKeys, key) != kSyncedKeys.end(); }
+  bool Store::isSyncedKey(std::string_view key) { return findSyncedKey(key) != nullptr; }
 
   bool Store::hasSyncedKeysForPage(std::string_view pageId) {
-    return std::ranges::any_of(kSyncedKeys, [pageId](std::string_view key) { return setting(key).page == pageId; });
+    return std::ranges::any_of(kSyncedKeys, [pageId](const SyncedKey& spec) {
+      return setting(spec.key).page == pageId;
+    });
   }
 
   std::expected<nlohmann::json, std::string> Store::dump() const {
@@ -111,19 +138,23 @@ namespace pollen::desktop {
     }
     m_overridden.clear();
     const auto overridesIt = reply.find("overrides");
-    for (const auto key : kSyncedKeys) {
-      if (overridesIt != reply.end() && lookupPath(*overridesIt, key) != nullptr) {
-        m_overridden.emplace(key);
+    for (const auto& spec : kSyncedKeys) {
+      if (overridesIt != reply.end() && lookupPath(*overridesIt, spec.key) != nullptr) {
+        m_overridden.emplace(spec.key);
       }
-      const auto* val = lookupPath(*effectiveIt, key);
+      const auto* val = lookupPath(*effectiveIt, spec.key);
       if (val == nullptr) {
         continue;
       }
-      const Setting& field = setting(key);
+      const Setting& field = setting(spec.key);
       if (val->is_string()) {
         model.set(field, val->get<std::string>());
       } else if (val->is_boolean()) {
         model.set(field, val->get<bool>());
+      } else if (spec.percent && val->is_number()) {
+        model.set(field, static_cast<int>(std::lround(val->get<double>() * 100.0)));
+      } else if (val->is_number_integer()) {
+        model.set(field, val->get<int>());
       }
     }
     return {};
@@ -138,16 +169,17 @@ namespace pollen::desktop {
   }
 
   std::expected<void, std::string> Store::save(const Model& model, std::string_view key) {
-    if (!isSyncedKey(key)) {
+    const SyncedKey* spec = findSyncedKey(key);
+    if (spec == nullptr) {
       return {};
     }
     const Setting& field = setting(key);
-    const auto encoded = valueToJson(model.get(field));
+    const auto encoded = valueToJson(model.get(field), *spec);
     if (encoded.is_null()) {
       return std::unexpected("unsupported setting value type for " + std::string(key));
     }
     const auto* baseVal = lookupPath(m_base, key);
-    const bool matchesBase = baseVal != nullptr && *baseVal == encoded;
+    const bool matchesBase = baseVal != nullptr && matchesJson(*baseVal, encoded, *spec);
     if (matchesBase) {
       if (!m_overridden.contains(key)) {
         return {};
@@ -169,9 +201,9 @@ namespace pollen::desktop {
 
   std::expected<void, std::string> Store::resetPage(Model& model, std::string_view pageId) {
     nlohmann::json unset = nlohmann::json::array();
-    for (const auto key : kSyncedKeys) {
-      if (setting(key).page == pageId) {
-        unset.push_back(std::string(key));
+    for (const auto& spec : kSyncedKeys) {
+      if (setting(spec.key).page == pageId) {
+        unset.push_back(std::string(spec.key));
       }
     }
     if (unset.empty()) {

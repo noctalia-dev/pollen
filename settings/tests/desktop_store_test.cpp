@@ -30,7 +30,10 @@ namespace {
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
     json base{
         {"theme",
-         {{"builtin", "Pollen"}, {"pure_black_dark", true}, {"templates", {{"enable_builtin_templates", false}}}}}
+         {{"builtin", "Pollen"}, {"pure_black_dark", true}, {"templates", {{"enable_builtin_templates", false}}}}},
+        {"shell", {{"corner_radius_scale", 1.25}, {"font_family", "Inter"}}},
+        {"accessibility", {{"font_scale", 1.1}}},
+        {"wallpaper", {{"enabled", true}, {"transition_duration", 1500}}}
     };
     json overrides = json::object();
 
@@ -185,23 +188,33 @@ int main() {
   assert(store.load(model).has_value());
   assert(std::get<bool>(model.get("theme.pure_black_dark")) == true);
   assert(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
+  assert(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
+  assert(std::get<int>(model.get("accessibility.font_scale")) == 110);
+  assert(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   assert(model.set(setting("theme.pure_black_dark"), false));
   assert(store.save(model, "theme.pure_black_dark").has_value());
   assert(server.overrides["theme"]["pure_black_dark"] == false);
 
-  // 3. Reopen into a fresh model/store sees the persisted override.
+  // Percent key scales 150 -> 1.5 over IPC.
+  assert(model.set(setting("shell.corner_radius_scale"), 150));
+  assert(store.save(model, "shell.corner_radius_scale").has_value());
+  assert(server.overrides["shell"]["corner_radius_scale"] == 1.5);
+
+  // 3. Reopen into a fresh model/store sees the persisted overrides.
   Store reopenedStore(server.socketPath);
   Model reopened;
   assert(reopenedStore.load(reopened).has_value());
   assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
+  assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
-  // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (true, not catalog default).
+  // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (true, 125%, not defaults).
   assert(reopenedStore.resetPage(reopened, "appearance").has_value());
   assert(server.overrides.empty());
   assert(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
   assert(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
+  assert(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
 
   return 0;
 }
