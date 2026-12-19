@@ -59,6 +59,14 @@ namespace pollen {
     std::optional<int> readMin, readMax; // Accepted on read; defaults to the control range.
   };
 
+  // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
+  struct DesktopCodec {
+    bool synced = false;
+    bool percent = false;
+    bool stringInt = false;
+    std::vector<std::pair<std::string, std::string>> tokens;
+  };
+
   // What else must happen after a setting changes; flags combine with |.
   struct Effect {
     enum : std::uint16_t {
@@ -166,6 +174,7 @@ namespace pollen {
     std::string fontFamilyFrom;           // Font weight: the family setting it applies to.
     std::string widgetType, widgetKey;
     UmbrielCodec umbriel;
+    DesktopCodec desktop;
     std::uint16_t effects = 0;
     std::string maxFrom; // The value may not exceed this setting's value.
     std::vector<ChoiceRule> choiceWhen;
@@ -228,6 +237,29 @@ namespace pollen {
     template <class Self> Self&& readRange(this Self&& self, int lo, int hi) {
       self.umbriel.readMin = lo;
       self.umbriel.readMax = hi;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopSync(this Self&& self) {
+      self.desktop.synced = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopPercent(this Self&& self) {
+      self.desktop.synced = true;
+      self.desktop.percent = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopStringInt(this Self&& self) {
+      self.desktop.synced = true;
+      self.desktop.stringInt = true;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopToken(this Self&& self, std::string label, std::string wire) {
+      self.desktop.synced = true;
+      self.desktop.tokens.emplace_back(std::move(label), std::move(wire));
       return std::forward<Self>(self);
     }
 

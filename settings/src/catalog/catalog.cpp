@@ -52,11 +52,18 @@ namespace pollen {
     static const auto all = [] {
       std::vector<Setting> result{
           segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"})
-              .effect(Effect::Theme),
+              .effect(Effect::Theme)
+              .desktopToken("Dark", "dark")
+              .desktopToken("Light", "light")
+              .desktopToken("Automatic", "auto"),
           segmented(
               "theme.source", "appearance", "color-style", O::Shell,
               {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
-          ),
+          )
+              .desktopToken("Built-in", "builtin")
+              .desktopToken("From wallpaper", "wallpaper")
+              .desktopToken("Community", "community")
+              .desktopToken("Custom", "custom"),
           choice(
               "theme.builtin", "appearance", "color-style", O::Shell,
               [] {
@@ -67,21 +74,26 @@ namespace pollen {
               }()
           )
               .showWhen("theme.source", std::string("Built-in"))
-              .labels(ChoiceSource::Verbatim),
-          range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%"),
+              .labels(ChoiceSource::Verbatim)
+              .desktopSync(),
+          range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
+              .desktopPercent(),
           fontFamily("shell.font_family", "appearance", "typography", O::Shell, "Inter")
               .effect(Effect::Font)
-              .emptyLabel("settings.options.system-default"),
-          range("accessibility.font_scale", "appearance", "typography", O::Shell, 100, 75, 175, 5, "%"),
+              .emptyLabel("settings.options.system-default")
+              .desktopSync(),
+          range("accessibility.font_scale", "appearance", "typography", O::Shell, 100, 75, 175, 5, "%")
+              .desktopPercent(),
           choice(
               "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
               {"On", "Negotiated", "Forced", "Off"}, 1
           ),
           choice("appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}),
-          toggle("theme.templates.enable_builtin_templates", "appearance", "app-integration", O::Shell, true),
-          toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false),
+          toggle("theme.templates.enable_builtin_templates", "appearance", "app-integration", O::Shell, true)
+              .desktopSync(),
+          toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).desktopSync(),
 
-          toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
+          toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true).desktopSync(),
           // TODO: fake data. Sample wallpaper names; list the user's wallpapers instead.
           choice(
               "wallpaper.default.path", "wallpaper", "background", O::Shell,
@@ -90,13 +102,23 @@ namespace pollen {
           segmented(
               "wallpaper.fill_mode", "wallpaper", "background", O::Shell,
               {"Crop", "Fit", "Center", "Stretch", "Repeat", "Span"}
-          ),
-          toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false),
+          )
+              .desktopToken("Crop", "crop")
+              .desktopToken("Fit", "fit")
+              .desktopToken("Center", "center")
+              .desktopToken("Stretch", "stretch")
+              .desktopToken("Repeat", "repeat")
+              .desktopToken("Span", "span"),
+          toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false).desktopSync(),
           stepper("wallpaper.automation.interval_seconds", "wallpaper", "slideshow", O::Shell, 1800, 1, 86400, 1, "s")
-              .showWhen("wallpaper.automation.enabled"),
+              .showWhen("wallpaper.automation.enabled")
+              .desktopSync(),
           segmented("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"})
-              .showWhen("wallpaper.automation.enabled"),
-          range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 0, 3000, 100, " ms"),
+              .showWhen("wallpaper.automation.enabled")
+              .desktopToken("Random", "random")
+              .desktopToken("Alphabetical", "alphabetical"),
+          range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 0, 3000, 100, " ms")
+              .desktopSync(),
 
       };
       result.append_range(inStorage(

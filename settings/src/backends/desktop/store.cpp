@@ -4,190 +4,28 @@
 #include "model/model.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <optional>
-#include <span>
 
 namespace pollen::desktop {
 
   namespace {
-    struct EnumPair {
-      std::string_view ui;
-      std::string_view wire;
-    };
-
-    constexpr std::array<EnumPair, 3> kThemeModes = {{
-        {"Dark", "dark"},
-        {"Light", "light"},
-        {"Automatic", "auto"},
-    }};
-
-    constexpr std::array<EnumPair, 4> kThemeSources = {{
-        {"Built-in", "builtin"},
-        {"From wallpaper", "wallpaper"},
-        {"Community", "community"},
-        {"Custom", "custom"},
-    }};
-
-    constexpr std::array<EnumPair, 4> kShellThemeModes = {{
-        {"Follow apps", "follow"},
-        {"Dark", "dark"},
-        {"Light", "light"},
-        {"Automatic", "auto"},
-    }};
-
-    constexpr std::array<EnumPair, 2> kTerminalColors = {{
-        {"Palette", "palette"},
-        {"Standard", "standard"},
-    }};
-
-    constexpr std::array<EnumPair, 6> kWallpaperFillModes = {{
-        {"Crop", "crop"},
-        {"Fit", "fit"},
-        {"Center", "center"},
-        {"Stretch", "stretch"},
-        {"Repeat", "repeat"},
-        {"Span", "span"},
-    }};
-
-    constexpr std::array<EnumPair, 2> kWallpaperOrders = {{
-        {"Random", "random"},
-        {"Alphabetical", "alphabetical"},
-    }};
-
-    constexpr std::array<EnumPair, 5> kWallpaperSchemes = {{
-        {"Content", "m3-content"},
-        {"Tonal spot", "m3-tonal-spot"},
-        {"Fruit salad", "m3-fruit-salad"},
-        {"Rainbow", "m3-rainbow"},
-        {"Monochrome", "m3-monochrome"},
-    }};
-
-    constexpr std::array<EnumPair, 4> kScreenshotFormats = {{
-        {"PNG", "png"},
-        {"JPEG", "jpeg"},
-        {"WebP", "webp"},
-        {"JPEG XL", "jxl"},
-    }};
-
-    constexpr std::array<EnumPair, 6> kRegionModifiers = {{
-        {"None", "none"},
-        {"Super", "super"},
-        {"Ctrl", "ctrl"},
-        {"Alt", "alt"},
-        {"Shift", "shift"},
-        {"Space", "space"},
-    }};
-
-    constexpr std::array<EnumPair, 3> kSidebarModes = {{
-        {"Icons only", "compact"},
-        {"Icons and labels", "full"},
-        {"Hidden", "none"},
-    }};
-
-    constexpr std::array<EnumPair, 2> kSearchPositions = {{
-        {"Bottom", "bottom"},
-        {"Top", "top"},
-    }};
-
-    constexpr std::array<EnumPair, 5> kAutoPasteModes = {{
-        {"Automatic", "auto"},
-        {"Off", "off"},
-        {"Ctrl+V", "ctrl_v"},
-        {"Ctrl+Shift+V", "ctrl_shift_v"},
-        {"Shift+Insert", "shift_insert"},
-    }};
-
-    struct SyncedKey {
-      std::string_view key;
-      bool percent = false;
-      std::span<const EnumPair> enumMap = {};
-      bool stringInt = false;
-    };
-
-    constexpr auto kSyncedKeys = std::to_array<SyncedKey>({
-        {"theme.mode", false, kThemeModes},
-        {"theme.source", false, kThemeSources},
-        {"theme.shell_mode", false, kShellThemeModes},
-        {"theme.wallpaper_scheme", false, kWallpaperSchemes},
-        {"theme.terminal_colors", false, kTerminalColors},
-        {"theme.builtin", false},
-        {"theme.pure_black_dark", false},
-        {"theme.templates.enable_builtin_templates", false},
-        {"shell.font_family", false},
-        {"shell.corner_radius_scale", true},
-        {"accessibility.font_scale", true},
-        {"wallpaper.enabled", false},
-        {"wallpaper.fill_mode", false, kWallpaperFillModes},
-        {"wallpaper.automation.enabled", false},
-        {"wallpaper.automation.interval_seconds", false},
-        {"wallpaper.automation.order", false, kWallpaperOrders},
-        {"wallpaper.transition_duration", false},
-        {"desktop_widgets.grid.visible", false},
-        {"desktop_widgets.grid.cell_size", false},
-        {"desktop_widgets.grid.major_interval", false},
-        {"control_center.width", false},
-        {"control_center.sidebar", false, kSidebarModes},
-        {"control_center.sidebar_section", false, kSidebarModes},
-        {"control_center.calendar.show_events_card", false},
-        {"control_center.media.show_visualizer", false},
-        {"shell.launcher.width", false},
-        {"shell.launcher.search_position", false, kSearchPositions},
-        {"shell.launcher.auto_paste", false, kAutoPasteModes},
-        {"shell.clipboard_auto_paste", false, kAutoPasteModes},
-        {"shell.screenshot.format", false, kScreenshotFormats},
-        {"shell.screenshot.region_modifier", false, kRegionModifiers},
-        {"notification.width", false},
-        {"audio.sound_theme", false},
-        {"audio.spectrum_frame_rate", false, {}, true},
-        {"system.monitor.cpu_poll_seconds", false},
-        {"system.monitor.gpu_poll_seconds", false},
-        {"system.monitor.disk_poll_seconds", false},
-        {"system.monitor.memory_poll_seconds", false},
-        {"system.monitor.network_poll_seconds", false},
-        {"system.monitor.cpu_temp_sensor_path", false},
-        {"system.monitor.cpu_usage_activity_threshold", false},
-        {"system.monitor.cpu_usage_critical_threshold", false},
-        {"system.monitor.gpu_usage_activity_threshold", false},
-        {"system.monitor.gpu_usage_critical_threshold", false},
-        {"system.monitor.gpu_vram_activity_threshold", false},
-        {"system.monitor.gpu_vram_critical_threshold", false},
-        {"system.monitor.ram_pct_activity_threshold", false},
-        {"system.monitor.ram_pct_critical_threshold", false},
-        {"system.monitor.swap_pct_activity_threshold", false},
-        {"system.monitor.swap_pct_critical_threshold", false},
-        {"system.monitor.disk_used_pct_activity_threshold", false},
-        {"system.monitor.disk_used_pct_critical_threshold", false},
-        {"system.monitor.disk_free_pct_activity_threshold", false},
-        {"system.monitor.disk_free_pct_critical_threshold", false},
-        {"system.monitor.cpu_temp_activity_threshold", false},
-        {"system.monitor.cpu_temp_critical_threshold", false},
-        {"system.monitor.gpu_temp_activity_threshold", false},
-        {"system.monitor.gpu_temp_critical_threshold", false},
-    });
-
-    std::optional<std::string_view> toWireEnum(std::string_view ui, std::span<const EnumPair> map) {
-      for (const auto& pair : map) {
-        if (pair.ui == ui) {
-          return pair.wire;
+    std::optional<std::string_view> toWireToken(std::string_view ui, const DesktopCodec& codec) {
+      for (const auto& [label, wire] : codec.tokens) {
+        if (label == ui) {
+          return wire;
         }
       }
       return std::nullopt;
     }
 
-    std::optional<std::string_view> fromWireEnum(std::string_view wire, std::span<const EnumPair> map) {
-      for (const auto& pair : map) {
-        if (pair.wire == wire) {
-          return pair.ui;
+    std::optional<std::string_view> fromWireToken(std::string_view wire, const DesktopCodec& codec) {
+      for (const auto& [label, w] : codec.tokens) {
+        if (w == wire) {
+          return label;
         }
       }
       return std::nullopt;
-    }
-
-    const SyncedKey* findSyncedKey(std::string_view key) {
-      const auto it = std::ranges::find(kSyncedKeys, key, &SyncedKey::key);
-      return it == kSyncedKeys.end() ? nullptr : &(*it);
     }
 
     const nlohmann::json* lookupPath(const nlohmann::json& root, std::string_view dotted) {
@@ -212,12 +50,12 @@ namespace pollen::desktop {
       return cur;
     }
 
-    nlohmann::json valueToJson(const Value& value, const SyncedKey& spec) {
+    nlohmann::json valueToJson(const Value& value, const DesktopCodec& codec) {
       if (const auto* b = std::get_if<bool>(&value)) {
         return *b;
       }
       if (const auto* s = std::get_if<std::string>(&value)) {
-        if (spec.stringInt) {
+        if (codec.stringInt) {
           try {
             std::size_t idx = 0;
             const int parsed = std::stoi(*s, &idx);
@@ -228,8 +66,8 @@ namespace pollen::desktop {
           }
           return nullptr;
         }
-        if (!spec.enumMap.empty()) {
-          if (const auto wire = toWireEnum(*s, spec.enumMap)) {
+        if (!codec.tokens.empty()) {
+          if (const auto wire = toWireToken(*s, codec)) {
             return std::string(*wire);
           }
           return nullptr;
@@ -237,7 +75,7 @@ namespace pollen::desktop {
         return *s;
       }
       if (const auto* n = std::get_if<int>(&value)) {
-        return spec.percent ? nlohmann::json(static_cast<double>(*n) / 100.0) : nlohmann::json(*n);
+        return codec.percent ? nlohmann::json(static_cast<double>(*n) / 100.0) : nlohmann::json(*n);
       }
       return nullptr;
     }
@@ -263,11 +101,11 @@ namespace pollen::desktop {
 
   ipc::Deadline Store::deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
 
-  bool Store::isSyncedKey(std::string_view key) { return findSyncedKey(key) != nullptr; }
+  bool Store::isSyncedKey(std::string_view key) { return setting(key).desktop.synced; }
 
   bool Store::hasSyncedKeysForPage(std::string_view pageId) {
-    return std::ranges::any_of(kSyncedKeys, [pageId](const SyncedKey& spec) {
-      return setting(spec.key).page == pageId;
+    return std::ranges::any_of(settings(), [pageId](const Setting& field) {
+      return field.page == pageId && field.desktop.synced;
     });
   }
 
@@ -297,43 +135,37 @@ namespace pollen::desktop {
     std::vector<std::string> names;
     names.reserve(reply->size());
     for (const auto& entry : *reply) {
-      if (entry.is_object() && entry.contains("name") && entry["name"].is_string()) {
-        names.push_back(entry["name"].get<std::string>());
+      if (const auto it = entry.find("name"); it != entry.end() && it->is_string()) {
+        names.push_back(it->get<std::string>());
       }
     }
     return names;
   }
 
-  std::expected<nlohmann::json, std::string> Store::templates() const {
-    if (m_socket.empty()) {
-      return std::unexpected("pollen-desktop is not running");
-    }
-    return ipc::templates(m_socket, deadline());
-  }
-
   std::expected<void, std::string> Store::hydrate(Model& model, const nlohmann::json& reply) {
+    const auto baseIt = reply.find("base");
+    const auto overridesIt = reply.find("overrides");
     const auto effectiveIt = reply.find("effective");
     if (effectiveIt == reply.end() || !effectiveIt->is_object()) {
-      return std::unexpected("config reply missing 'effective' object");
+      return std::unexpected("pollen-desktop config-dump missing effective object");
     }
-    if (const auto baseIt = reply.find("base"); baseIt != reply.end() && baseIt->is_object()) {
-      m_base = *baseIt;
-    }
+    m_base = (baseIt != reply.end() && baseIt->is_object()) ? *baseIt : nlohmann::json::object();
     m_overridden.clear();
-    const auto overridesIt = reply.find("overrides");
-    for (const auto& spec : kSyncedKeys) {
-      if (overridesIt != reply.end() && lookupPath(*overridesIt, spec.key) != nullptr) {
-        m_overridden.emplace(spec.key);
+    for (const Setting& field : settings()) {
+      if (!field.desktop.synced) {
+        continue;
       }
-      const auto* val = lookupPath(*effectiveIt, spec.key);
+      if (overridesIt != reply.end() && lookupPath(*overridesIt, field.id) != nullptr) {
+        m_overridden.emplace(field.id);
+      }
+      const auto* val = lookupPath(*effectiveIt, field.id);
       if (val == nullptr) {
         continue;
       }
-      const Setting& field = setting(spec.key);
       if (val->is_string()) {
         const auto s = val->get<std::string>();
-        if (!spec.enumMap.empty()) {
-          if (const auto ui = fromWireEnum(s, spec.enumMap)) {
+        if (!field.desktop.tokens.empty()) {
+          if (const auto ui = fromWireToken(s, field.desktop)) {
             model.set(field, std::string(*ui));
           }
         } else {
@@ -341,11 +173,11 @@ namespace pollen::desktop {
         }
       } else if (val->is_boolean()) {
         model.set(field, val->get<bool>());
-      } else if (spec.percent && val->is_number()) {
+      } else if (field.desktop.percent && val->is_number()) {
         if (const auto rounded = boundedInt(val->get<double>() * 100.0, field)) {
           model.set(field, *rounded);
         }
-      } else if (spec.stringInt && val->is_number_integer()) {
+      } else if (field.desktop.stringInt && val->is_number_integer()) {
         model.set(field, std::to_string(val->get<int>()));
       } else if (val->is_number()) {
         if (const auto rounded = boundedInt(val->get<double>(), field)) {
@@ -365,12 +197,11 @@ namespace pollen::desktop {
   }
 
   std::expected<void, std::string> Store::save(const Model& model, std::string_view key) {
-    const SyncedKey* spec = findSyncedKey(key);
-    if (spec == nullptr) {
+    const Setting& field = setting(key);
+    if (!field.desktop.synced) {
       return {};
     }
-    const Setting& field = setting(key);
-    const auto encoded = valueToJson(model.get(field), *spec);
+    const auto encoded = valueToJson(model.get(field), field.desktop);
     if (encoded.is_null()) {
       return std::unexpected("unsupported setting value type for " + std::string(key));
     }
@@ -397,9 +228,9 @@ namespace pollen::desktop {
 
   std::expected<void, std::string> Store::resetPage(Model& model, std::string_view pageId) {
     nlohmann::json unset = nlohmann::json::array();
-    for (const auto& spec : kSyncedKeys) {
-      if (setting(spec.key).page == pageId) {
-        unset.push_back(std::string(spec.key));
+    for (const Setting& field : settings()) {
+      if (field.page == pageId && field.desktop.synced) {
+        unset.push_back(field.id);
       }
     }
     if (unset.empty()) {

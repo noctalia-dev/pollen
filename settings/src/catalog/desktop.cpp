@@ -49,13 +49,24 @@ namespace pollen {
       // TODO: fake data. Sample portrait names; decide which pictures ship with Pollen.
       profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"}).effect(Effect::Chrome);
       Section theme{out, desktop, "appearance", "color-style", "theme."};
-      theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"});
+      theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"})
+          .desktopToken("Follow apps", "follow")
+          .desktopToken("Dark", "dark")
+          .desktopToken("Light", "light")
+          .desktopToken("Automatic", "auto");
       theme.text("community_palette", "Oxocarbon").showWhen("theme.source", std::string("Community"));
       theme.text("custom_palette").withPath(PathKind::Palette).showWhen("theme.source", std::string("Custom"));
       theme.select("wallpaper_scheme", {"Content", "Tonal spot", "Fruit salad", "Rainbow", "Monochrome"})
-          .showWhen("theme.source", std::string("From wallpaper"));
+          .showWhen("theme.source", std::string("From wallpaper"))
+          .desktopToken("Content", "m3-content")
+          .desktopToken("Tonal spot", "m3-tonal-spot")
+          .desktopToken("Fruit salad", "m3-fruit-salad")
+          .desktopToken("Rainbow", "m3-rainbow")
+          .desktopToken("Monochrome", "m3-monochrome");
       theme.segments("terminal_colors", {"Palette", "Standard"}, 0)
-          .showWhen("theme.source", std::string("From wallpaper"));
+          .showWhen("theme.source", std::string("From wallpaper"))
+          .desktopToken("Palette", "palette")
+          .desktopToken("Standard", "standard");
       theme.group = "app-integration";
       theme.items("templates.builtin_ids", {}, {});
       theme.items("templates.community_ids", {}, {});
@@ -71,9 +82,15 @@ namespace pollen {
             out, lock ? Owner::Greeter : desktop, lock ? "login" : "desktop-widgets", "widget-grid",
             lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid."
         };
-        grid.flag("visible", true);
-        grid.number("cell_size", 16, 1, 128, " px");
-        grid.number("major_interval", 4, 1, 32, {});
+        if (!lock) {
+          grid.flag("visible", true).desktopSync();
+          grid.number("cell_size", 16, 1, 128, " px").desktopSync();
+          grid.number("major_interval", 4, 1, 32, {}).desktopSync();
+        } else {
+          grid.flag("visible", true);
+          grid.number("cell_size", 16, 1, 128, " px");
+          grid.number("major_interval", 4, 1, 32, {});
+        }
       }
     }
 
@@ -104,27 +121,56 @@ namespace pollen {
         }
       }
       Section center{out, desktop, "panels", "control-center", "control_center."};
-      center.slider("width", 700, 600, 1200, 10, " px");
-      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"});
-      center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"});
+      center.slider("width", 700, 600, 1200, 10, " px").desktopSync();
+      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"})
+          .desktopToken("Icons only", "compact")
+          .desktopToken("Icons and labels", "full")
+          .desktopToken("Hidden", "none");
+      center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"})
+          .desktopToken("Icons only", "compact")
+          .desktopToken("Icons and labels", "full")
+          .desktopToken("Hidden", "none");
       const StringList tabs{"Wi-Fi", "Bluetooth", "Keep awake", "Night light", "Notifications", "Power profile"};
       center.items("shortcuts", tabs, tabs);
       center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"}).invert();
-      center.flag("calendar.show_events_card", true);
-      center.flag("media.show_visualizer", true);
+      center.flag("calendar.show_events_card", true).desktopSync();
+      center.flag("media.show_visualizer", true).desktopSync();
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
-      launcher.slider("width", 760, 560, 1100, 10, " px");
-      launcher.segments("search_position", {"Bottom", "Top"});
+      launcher.slider("width", 760, 560, 1100, 10, " px").desktopSync();
+      launcher.segments("search_position", {"Bottom", "Top"})
+          .desktopToken("Bottom", "bottom")
+          .desktopToken("Top", "top");
       launcher.items("panels.ignored", {"polkit", "setup-wizard", "test", "launcher"}, {});
       const StringList paste{"Automatic", "Off", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"};
-      launcher.select("auto_paste", paste);
+      launcher.select("auto_paste", paste)
+          .desktopToken("Automatic", "auto")
+          .desktopToken("Off", "off")
+          .desktopToken("Ctrl+V", "ctrl_v")
+          .desktopToken("Ctrl+Shift+V", "ctrl_shift_v")
+          .desktopToken("Shift+Insert", "shift_insert");
       Section clipboard{out, desktop, "clipboard", "clipboard", "shell."};
-      clipboard.select("clipboard_auto_paste", paste).showWhen("shell.clipboard_enabled");
+      clipboard.select("clipboard_auto_paste", paste)
+          .showWhen("shell.clipboard_enabled")
+          .desktopToken("Automatic", "auto")
+          .desktopToken("Off", "off")
+          .desktopToken("Ctrl+V", "ctrl_v")
+          .desktopToken("Ctrl+Shift+V", "ctrl_shift_v")
+          .desktopToken("Shift+Insert", "shift_insert");
       Section notification{out, desktop, "notifications", "toasts", "notification."};
-      notification.slider("width", 360, 240, 500, 10, " px");
+      notification.slider("width", 360, 240, 500, 10, " px").desktopSync();
       Section shot{out, desktop, "screenshots", "save-images", "shell.screenshot."};
-      shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"});
-      shot.select("region_modifier", {"None", "Super", "Ctrl", "Alt", "Shift", "Space"});
+      shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"})
+          .desktopToken("PNG", "png")
+          .desktopToken("JPEG", "jpeg")
+          .desktopToken("WebP", "webp")
+          .desktopToken("JPEG XL", "jxl");
+      shot.select("region_modifier", {"None", "Super", "Ctrl", "Alt", "Shift", "Space"})
+          .desktopToken("None", "none")
+          .desktopToken("Super", "super")
+          .desktopToken("Ctrl", "ctrl")
+          .desktopToken("Alt", "alt")
+          .desktopToken("Shift", "shift")
+          .desktopToken("Space", "space");
       Section audio{out, desktop, "sound", "desktop-sounds", "audio."};
       StringList themes{"freedesktop"};
       for (const auto& [id, name] : soundThemes()) {
@@ -132,9 +178,13 @@ namespace pollen {
           themes.push_back(id);
         }
       }
-      audio.select("sound_theme", std::move(themes)).labels(ChoiceSource::SoundThemes).showWhen("audio.enable_sounds");
+      audio.select("sound_theme", std::move(themes))
+          .labels(ChoiceSource::SoundThemes)
+          .showWhen("audio.enable_sounds")
+          .desktopSync();
       audio.select("spectrum_frame_rate", {"30", "60", "100", "120", "144", "165", "240"}, 1)
-          .labels(ChoiceSource::FrameRates);
+          .labels(ChoiceSource::FrameRates)
+          .desktopStringInt();
       audio.items("application_volume_sinks", {}, {});
       Section brightness{out, desktop, "nightlight", "brightness", "brightness."};
       brightness.items("ignore_mmids", {}, {});
@@ -190,7 +240,7 @@ namespace pollen {
       for (const auto& [key, seconds] : std::initializer_list<std::pair<std::string, int>>{
                {"cpu", 2}, {"gpu", 5}, {"disk", 10}, {"memory", 2}, {"network", 3}
            }) {
-        monitor.slider(key + "_poll_seconds", seconds, 0, 120, 1, " s");
+        monitor.slider(key + "_poll_seconds", seconds, 0, 120, 1, " s").desktopSync();
       }
       for (const auto& [key, label, active, critical] :
            std::initializer_list<std::tuple<std::string, std::string, int, int>>{
@@ -207,11 +257,12 @@ namespace pollen {
         monitor.group = label;
         const bool temp = key.ends_with("_temp");
         monitor.slider(key + "_activity_threshold", active, 0, temp ? 150 : 100, 1, temp ? " °C" : "%")
-            .pair("system.monitor." + key + "_critical_threshold");
-        monitor.slider(key + "_critical_threshold", critical, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
+            .pair("system.monitor." + key + "_critical_threshold")
+            .desktopSync();
+        monitor.slider(key + "_critical_threshold", critical, 0, temp ? 150 : 100, 1, temp ? " °C" : "%").desktopSync();
       }
       monitor.group = "monitoring";
-      monitor.text("cpu_temp_sensor_path");
+      monitor.text("cpu_temp_sensor_path").desktopSync();
     }
   } // namespace
 
