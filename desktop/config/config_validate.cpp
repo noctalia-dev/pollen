@@ -3,6 +3,7 @@
 #include "config/config_merge.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
+#include "config/plugin_widget_settings.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"

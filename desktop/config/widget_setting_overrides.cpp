@@ -1,5 +1,6 @@
 #include "config/widget_setting_overrides.h"
 
+#include "config/plugin_widget_settings.h"
 #include "config/widget_settings_registry.h"
 #include "scripting/plugin_registry.h"
 

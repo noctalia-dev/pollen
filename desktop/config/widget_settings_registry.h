@@ -162,13 +162,6 @@ namespace settings {
       const Config& config, std::string_view widgetName, const WidgetSettingSpec& spec,
       const std::vector<WidgetSettingSpec>& allSpecs, const WidgetSettingCapabilities& capabilities
   );
-  // Build settings specs from a plugin entry's declared setting schema.
-  std::vector<WidgetSettingSpec> manifestSettingSpecs(
-      const std::vector<scripting::ManifestField>& fields,
-      const scripting::PluginTranslationCatalog* translations = nullptr
-  );
-  std::vector<WidgetSettingSpec> pluginPanelShellSettingSpecs(const scripting::PluginEntry& entry);
-
   // Schema projection (the validity half of the specs), consumed by the config
   // layer (e.g. `config validate`). For plugin widgets the type alone resolves the
   // manifest, so the config arg is no longer required for them.
