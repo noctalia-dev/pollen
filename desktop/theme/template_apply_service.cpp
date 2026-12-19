@@ -10,7 +10,7 @@
 #include "theme/hook_runner.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
-#include "theme/template_engine.h"
+#include "theme/template/template_engine.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

@@ -12,7 +12,7 @@
 #include "theme/palette_generator.h"
 #include "theme/palette_transform.h"
 #include "theme/scheme.h"
-#include "theme/template_engine.h"
+#include "theme/template/template_engine.h"
 
 #include <filesystem>
 #include <fstream>

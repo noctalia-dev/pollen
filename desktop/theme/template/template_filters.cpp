@@ -1,4 +1,4 @@
-#include "theme/template_filters.h"
+#include "theme/template/template_filters.h"
 
 #include "theme/material/color_utils.h"
 #include "util/string_utils.h"

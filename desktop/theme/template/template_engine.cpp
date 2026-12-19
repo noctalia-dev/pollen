@@ -1,4 +1,4 @@
-#include "theme/template_engine.h"
+#include "theme/template/template_engine.h"
 
 #include "config/atomic_file.h"
 #include "config/toml.h" // IWYU pragma: keep
@@ -10,7 +10,7 @@
 #include "theme/kde_color_scheme.h"
 #include "theme/material/dynamic_scheme.h"
 #include "theme/palette.h"
-#include "theme/template_filters.h"
+#include "theme/template/template_filters.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
