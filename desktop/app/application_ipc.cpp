@@ -35,7 +35,7 @@
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"

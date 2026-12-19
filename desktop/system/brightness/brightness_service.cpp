@@ -10,7 +10,7 @@
 #include "system/brightness/backlight_sysfs.h"
 #include "system/brightness/ddc_client.h"
 #include "system/day_night_schedule.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"

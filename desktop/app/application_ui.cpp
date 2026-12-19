@@ -45,7 +45,7 @@
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"

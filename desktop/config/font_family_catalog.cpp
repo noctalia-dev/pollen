@@ -1,7 +1,7 @@
 #include "config/font_family_catalog.h"
 
 #include "i18n/i18n.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

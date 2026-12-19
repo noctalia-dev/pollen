@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "scripting/plugin_source_paths.h"
-#include "system/process.h"
+#include "system/process/process.h"
 
 #include <chrono>
 #include <cstdlib>

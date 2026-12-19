@@ -8,7 +8,7 @@
 #include "net/http_client.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"

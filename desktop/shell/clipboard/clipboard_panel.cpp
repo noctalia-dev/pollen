@@ -16,7 +16,7 @@
 #include "shell/control_center/tab.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wayland/clipboard_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"

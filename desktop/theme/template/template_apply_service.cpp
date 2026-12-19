@@ -6,7 +6,7 @@
 #include "core/files/resource_paths.h"
 #include "core/log.h"
 #include "ipc/ipc_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/hook_runner.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"

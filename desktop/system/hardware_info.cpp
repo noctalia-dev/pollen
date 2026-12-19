@@ -4,7 +4,7 @@
 #include "i18n/i18n.h"
 #include "system/disk_mounts.h"
 #include "system/format_units.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

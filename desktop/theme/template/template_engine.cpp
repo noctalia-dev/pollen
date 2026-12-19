@@ -3,7 +3,7 @@
 #include "config/atomic_file.h"
 #include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/color.h"
 #include "theme/firefox_theme/firefox_theme.h"
 #include "theme/hook_runner.h"

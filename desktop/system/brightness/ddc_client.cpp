@@ -1,7 +1,7 @@
 #include "system/brightness/ddc_client.h"
 
 #include "core/log.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

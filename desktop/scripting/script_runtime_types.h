@@ -4,7 +4,7 @@
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
 #include "scripting/ui/ui_tree.h"
-#include "system/process.h"
+#include "system/process/process.h"
 
 #include <chrono>
 #include <cstdint>

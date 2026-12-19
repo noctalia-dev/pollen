@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "ipc/ipc_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

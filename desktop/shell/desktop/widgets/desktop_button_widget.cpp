@@ -4,7 +4,7 @@
 #include "core/ui_phase.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"

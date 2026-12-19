@@ -1,7 +1,7 @@
 #include "app/settings_launcher.h"
 
 #include "core/log.h"
-#include "system/process.h"
+#include "system/process/process.h"
 
 #include <cerrno>
 #include <csignal>
