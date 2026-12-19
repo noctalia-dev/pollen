@@ -288,9 +288,6 @@ void Application::initPanelManagerAndPanels() {
   m_panelManager.setOpenSettingsWindowCallback([launchSettings](const std::string& context) {
     launchSettings(context);
   });
-  m_panelManager.setToggleSettingsWindowCallback([launchSettings](const std::string& context) {
-    launchSettings(context);
-  });
   m_panelManager.setOpenWidgetSettingsCallback([launchSettings](const std::string&, const std::string&) {
     launchSettings("bars");
   });

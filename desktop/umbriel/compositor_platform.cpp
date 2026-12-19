@@ -14,7 +14,6 @@
 #include "umbriel/umbriel_output_backend.h"
 #include "umbriel/umbriel_runtime.h"
 #include "umbriel/umbriel_workspace_backend.h"
-#include "umbriel/wayland_workspaces.h"
 #include "umbriel/workspace_alert_service.h"
 
 #include <utility>
@@ -78,7 +77,6 @@ CompositorPlatform::CompositorPlatform(WaylandConnection& wayland)
       m_layerShell(wayland.extension<LayerShell>()),
       m_runtimeRegistry(std::make_unique<compositors::CompositorRuntimeRegistry>()),
       m_eventSubscriptions(std::make_unique<compositors::CompositorEventSubscriptions>(*m_runtimeRegistry)),
-      m_workspaces(std::make_unique<WaylandWorkspaces>(*m_runtimeRegistry)),
       m_extWorkspaceBackend(std::make_unique<ExtWorkspaceBackend>()),
       m_workspaceMetadataBackend(std::make_unique<UmbrielWorkspaceBackend>(m_runtimeRegistry->umbriel())),
       m_outputPowerBackend(std::make_unique<UmbrielOutputPowerBackend>(m_runtimeRegistry->umbriel())),
@@ -115,7 +113,6 @@ void CompositorPlatform::initialize() {
     return;
   }
   m_initialized = true;
-  m_workspaces->initialize();
 }
 
 void CompositorPlatform::startKdeActiveWindow(SessionBus& /*bus*/) {}
@@ -129,9 +126,6 @@ void CompositorPlatform::cleanup() {
   }
   if (m_extWorkspaceBackend != nullptr) {
     m_extWorkspaceBackend->cleanup();
-  }
-  if (m_workspaces != nullptr) {
-    m_workspaces->cleanup();
   }
   m_outputProbe.reset();
 }

@@ -31,7 +31,6 @@ class LayerShell;
 class OutputProbe;
 class SessionBus;
 class ShellGlobals;
-class WaylandWorkspaces;
 
 namespace compositors::kde {
   class KwinActiveWindow;
@@ -265,7 +264,6 @@ private:
   std::unique_ptr<compositors::CompositorRuntimeRegistry> m_runtimeRegistry;
   // Declared after the registry it reads socket paths from, so it is destroyed first.
   std::unique_ptr<compositors::CompositorEventSubscriptions> m_eventSubscriptions;
-  std::unique_ptr<WaylandWorkspaces> m_workspaces;
   std::unique_ptr<WorkspaceBackend> m_extWorkspaceBackend;
   std::unique_ptr<compositors::WorkspaceMetadataBackend> m_workspaceMetadataBackend;
   std::vector<std::unique_ptr<compositors::FocusedOutputBackend>> m_focusedOutputBackends;

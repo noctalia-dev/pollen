@@ -1376,7 +1376,6 @@ struct ShellConfig {
   bool circularAvatar = true;
   bool settingsShowAdvanced = true;
   bool settingsExpandAllGroups = false;
-  bool settingsWindowTranslucent = false;
   bool showLocation = true;
   AppIconSource appIconSource = AppIconSource::DESKTOP;
   std::optional<ColorSpec> appIconColor;
