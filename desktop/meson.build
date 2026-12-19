@@ -626,4 +626,20 @@ if build_tests
     ),
     env: _desktop_env,
   )
+
+  test(
+    'desktop-wallpaper-state',
+    executable(
+      'desktop-wallpaper-state-test',
+      files(
+        'tests/wallpaper_state_test.cpp',
+        'config/wallpaper_state.cpp',
+      ),
+      include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
 endif
