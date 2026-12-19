@@ -227,9 +227,16 @@ namespace noctalia::theme::material {
       for (std::size_t i = 0; i < count; ++i) {
         order[i] = i;
       }
-      std::sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(count), [&](std::size_t a, std::size_t b) {
-        return hues[a] < hues[b];
-      });
+      // Insertion sort: count <= 12, and std::sort triggers a GCC 16 -O3 array-bounds false positive in __adjust_heap.
+      for (std::size_t i = 1; i < count; ++i) {
+        const std::size_t key = order[i];
+        std::size_t j = i;
+        while (j > 0 && hues[key] < hues[order[j - 1]]) {
+          order[j] = order[j - 1];
+          --j;
+        }
+        order[j] = key;
+      }
 
       Vec3 left = verts[order[0]];
       Vec3 right = left;
