@@ -47,9 +47,6 @@ namespace shell::dock {
       if (window.exactIdentity && !window.identifier.empty()) {
         return true;
       }
-      if (compositors::isKde()) {
-        return !window.identifier.empty() || (!window.title.empty() && !window.appId.empty());
-      }
       return false;
     }
 
@@ -182,9 +179,7 @@ namespace shell::dock {
           ContextMenuControlEntry{
               .id = kMenuWindowBaseId - static_cast<std::int32_t>(i) * 2,
               .label = title,
-              .enabled = window.handle != nullptr
-                  || !window.identifier.empty()
-                  || (compositors::isKde() && (!window.title.empty() || !window.appId.empty())),
+              .enabled = window.handle != nullptr || !window.identifier.empty(),
               .separator = false,
               .hasSubmenu = false,
           }

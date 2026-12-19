@@ -105,11 +105,7 @@ namespace {
     return signature;
   }
 
-  bool canActivateWindow(const ToplevelInfo& window) {
-    return window.handle != nullptr
-        || !window.identifier.empty()
-        || (compositors::isKde() && (!window.title.empty() || !window.appId.empty()));
-  }
+  bool canActivateWindow(const ToplevelInfo& window) { return window.handle != nullptr || !window.identifier.empty(); }
 
   const ToplevelInfo* newestActivatableWindow(const std::vector<ToplevelInfo>& windows) {
     const ToplevelInfo* best = nullptr;
