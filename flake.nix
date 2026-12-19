@@ -14,6 +14,7 @@
       packages = eachSystem (pkgs: rec {
         pollen-toolkit = pkgs.callPackage ./packaging/nix/pollen-toolkit.nix { };
         pollen-settings = pkgs.callPackage ./packaging/nix/pollen-settings.nix { inherit pollen-toolkit; };
+        pollen-desktop = pkgs.callPackage ./packaging/nix/pollen-desktop.nix { inherit pollen-toolkit; };
         default = pollen-settings;
       });
 

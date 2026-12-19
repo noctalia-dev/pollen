@@ -1,0 +1,68 @@
+{
+  lib,
+  stdenv,
+  pollen-toolkit,
+  tomlplusplus,
+  nlohmann_json,
+  sdbus-cpp,
+  curl,
+  libical,
+  libsecret,
+  libsodium,
+  pipewire,
+  wireplumber,
+  libsndfile,
+  libqalculate,
+  libxml2,
+  md4c,
+  libwebp,
+}:
+stdenv.mkDerivation {
+  pname = "pollen-desktop";
+  inherit (pollen-toolkit) version nativeBuildInputs;
+  src = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.unions [
+      ../../VERSION
+      ../../meson.build
+      ../../meson.options
+      ../../toolkit
+      ../../protocols/umbriel-ipc
+      ../../protocols/pollen-desktop-ipc
+      ../../third_party/meson.build
+      ../../third_party/luau
+      ../../desktop
+    ];
+  };
+  buildInputs = [
+    pollen-toolkit
+    tomlplusplus
+    nlohmann_json
+    sdbus-cpp
+    curl
+    libical
+    libsecret
+    libsodium
+    pipewire
+    wireplumber
+    libsndfile
+    libqalculate
+    libxml2
+    md4c
+    libwebp
+  ]
+  ++ pollen-toolkit.uiDependencies;
+  mesonFlags = [
+    "-Dauto_features=disabled"
+    "-Ddesktop=enabled"
+    "-Dtoolkit_libdir=${pollen-toolkit}/lib/pollen"
+    "-Dtests=disabled"
+  ];
+  mesonInstallTags = [ "pollen-desktop" ];
+  meta = {
+    description = "Pollen Desktop";
+    mainProgram = "pollen-desktop";
+    license = lib.licenses.mit;
+    platforms = lib.platforms.linux;
+  };
+}
