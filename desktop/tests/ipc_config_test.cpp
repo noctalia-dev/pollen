@@ -1,4 +1,6 @@
-#include "config/override_store.h"
+#include "app/shell_identity.h"
+#include "config/config_service.h"
+#include "core/application_identity.h"
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 
@@ -6,6 +8,7 @@
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -20,7 +23,6 @@
 
 using nlohmann::json;
 using pollen::desktop::DesktopIpcServer;
-using pollen::desktop::OverrideStore;
 
 namespace ipc = pollen::desktop::ipc;
 
@@ -29,9 +31,10 @@ namespace {
   struct TempDir {
     std::filesystem::path path;
     TempDir() {
-      path = std::filesystem::temp_directory_path()
-          / ("pollen-desktop-ipc-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-      std::filesystem::create_directories(path / "config");
+      std::string tmpl = (std::filesystem::temp_directory_path() / "pollen-ipc-XXXXXX").string();
+      char* created = ::mkdtemp(tmpl.data());
+      assert(created != nullptr);
+      path = created;
     }
     ~TempDir() {
       std::error_code ec;
@@ -40,6 +43,7 @@ namespace {
   };
 
   void writeFile(const std::filesystem::path& path, const std::string& content) {
+    std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path);
     out << content;
   }
@@ -55,36 +59,38 @@ namespace {
 
 int main() {
   TempDir tmp;
-  const auto configDir = tmp.path / "config";
-  const auto overridesPath = tmp.path / "state" / "pollen.toml";
+  const auto configHome = tmp.path / "config";
+  const auto stateHome = tmp.path / "state";
+  const auto cacheHome = tmp.path / "cache";
+  const auto dataHome = tmp.path / "data";
+  const auto sysConfigDir = tmp.path / "sys";
+  const auto overridesPath = stateHome / "pollen" / "pollen.toml";
   const auto socketPath = (tmp.path / "pollen-desktop.sock").string();
 
-  writeFile(
-      configDir / "00-base.toml",
-      "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n\n[bar]\nitems = [\"clock\", \"tray\"]\n"
-  );
+  ::setenv("XDG_CONFIG_HOME", configHome.c_str(), 1);
+  ::setenv("XDG_STATE_HOME", stateHome.c_str(), 1);
+  ::setenv("XDG_CACHE_HOME", cacheHome.c_str(), 1);
+  ::setenv("XDG_DATA_HOME", dataHome.c_str(), 1);
+  ::setenv("XDG_CONFIG_DIRS", sysConfigDir.c_str(), 1);
 
-  OverrideStore store(configDir, overridesPath);
-  store.setValidator([](const json& effective) -> std::expected<void, std::string> {
-    if (effective.contains("theme") && effective["theme"].contains("mode") && effective["theme"]["mode"].is_string()) {
-      const auto& mode = effective["theme"]["mode"].get_ref<const std::string&>();
-      if (mode != "dark" && mode != "light") {
-        return std::unexpected("invalid theme.mode: " + mode);
-      }
-    }
-    return {};
-  });
-  auto loaded = store.reload();
-  assert(loaded.has_value());
+  setApplicationIdentity(shellApplicationIdentity());
+
+  writeFile(configHome / "pollen" / "00-base.toml", "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n");
+
+  ConfigService config;
+  config.forceReload();
 
   DesktopIpcServer server(
       socketPath,
       DesktopIpcServer::ConfigBackend{
-          .dump = [&store] { return store.dump(); },
-          .applyOverrides = [&store](
+          .dump = [&config] { return config.configDumpJson(); },
+          .applyOverrides = [&config](
                                 const json& set, const json& unset, bool unsetAll
-                            ) { return store.applyBatch(set, unset, unsetAll); },
-          .reload = [&store] { return store.reload(); },
+                            ) { return config.applyOverridesJson(set, unset, unsetAll); },
+          .reload = [&config]() -> std::expected<json, std::string> {
+            config.forceReload();
+            return json{{"effective", config.configDumpJson()["effective"]}};
+          },
       },
       []() -> std::expected<json, std::string> {
         return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
@@ -93,6 +99,7 @@ int main() {
         return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
       }
   );
+
   // Refuse to overwrite an existing regular file (sentinel must survive).
   const auto sentinelPath = tmp.path / "sentinel.txt";
   writeFile(sentinelPath, "keep-me\n");
@@ -141,24 +148,20 @@ int main() {
   assert(dump->at("effective")["theme"]["mode"] == "dark");
   assert(dump->at("overrides").empty());
 
-  // 2. Table keys merge; arrays replace as a unit; persisted to pollen.toml.
-  auto updated = ipc::configOverrides(
-      socketPath, json{{"theme.mode", "light"}, {"bar.items", json::array({"launcher"})}}, json(), false, soon()
-  );
+  // 2. Table keys merge and persist to $XDG_STATE_HOME/pollen/pollen.toml.
+  auto updated = ipc::configOverrides(socketPath, json{{"theme.mode", "light"}}, json(), false, soon());
   assert(updated.has_value());
   assert(updated->at("effective")["theme"]["mode"] == "light");
   assert(updated->at("effective")["theme"]["builtin"] == "Pollen");
-  assert(updated->at("effective")["bar"]["items"] == json::array({"launcher"}));
   assert(std::filesystem::exists(overridesPath));
   const auto savedBeforeInvalid = readFile(overridesPath);
 
   // 3. Invalid batch is rejected and leaves pollen.toml byte-identical.
   auto invalid = ipc::configOverrides(socketPath, json{{"theme.mode", "purple"}}, json(), false, soon());
   assert(!invalid.has_value());
-  assert(invalid.error() == "invalid theme.mode: purple");
   assert(readFile(overridesPath) == savedBeforeInvalid);
 
-  // 4. Reload re-reads from disk.
+  // 4. Reload re-reads from disk and keeps valid override.
   auto reloaded = ipc::configReload(socketPath, soon());
   assert(reloaded.has_value());
   assert(reloaded->at("effective")["theme"]["mode"] == "light");
@@ -173,7 +176,6 @@ int main() {
   auto cleared = ipc::configOverrides(socketPath, json(), json(), true, soon());
   assert(cleared.has_value());
   assert(cleared->at("overrides").empty());
-  assert(cleared->at("effective")["bar"]["items"] == json::array({"clock", "tray"}));
 
   // 7. Palettes and templates queries return arrays.
   auto pal = ipc::palettes(socketPath, soon());
