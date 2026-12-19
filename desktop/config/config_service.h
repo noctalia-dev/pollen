@@ -1,6 +1,5 @@
 #pragma once
 
-#include "config/config_credentials.h"
 #include "config/config_types.h"
 #include "config/config_watcher.h"
 #include "config/schema/diagnostics.h"
@@ -67,17 +66,6 @@ public:
   const std::string& lastMutationError() const noexcept { return m_lastMutationError; }
   bool matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
   int watchFd() const noexcept { return m_watcher.fd(); }
-  std::string buildSupportReport() const;
-  std::string buildMergedUserConfig(noctalia::config::CredentialExportMode credentials) const;
-  std::string buildEffectiveConfig(noctalia::config::CredentialExportMode credentials) const;
-  static std::string buildMergedUserConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
-  );
-  static std::string buildEffectiveConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
-  );
   std::optional<bool> stateBool(std::string_view owner, std::string_view key) const;
   bool stateOwnerValid(std::string_view owner) const;
   bool stateContains(std::string_view owner, std::string_view key) const;
