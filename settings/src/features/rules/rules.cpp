@@ -62,7 +62,7 @@ namespace pollen {
       constexpr auto width = "window_rule[].default_floating_size_px.width";
       constexpr auto height = "window_rule[].default_floating_size_px.height";
       for (const auto& field : settings()) {
-        if (field.page != page || field.ruleCondition() != conditions || !rule.fields.contains(field.id)) {
+        if (field.page != page || field.ruleCondition != conditions || !rule.fields.contains(field.id)) {
           continue;
         }
         const bool position = field.id == x || field.id == y;
@@ -194,7 +194,7 @@ namespace pollen {
         continue;
       }
       const auto& value = rule.fields.at(item.id);
-      if (item.ruleCondition() && std::holds_alternative<StringList>(value) && std::get<StringList>(value).empty()) {
+      if (item.ruleCondition && std::holds_alternative<StringList>(value) && std::get<StringList>(value).empty()) {
         continue;
       }
       m_fields.push_back(&item);
@@ -211,7 +211,7 @@ namespace pollen {
     }
     sortRuleFields(m_fields);
     m_scroll = 0;
-    if (!index && (!field || !field->ruleCondition())) {
+    if (!index && (!field || !field->ruleCondition)) {
       returnFromPicker(&setting(m_host.model.collections.at(page).labelKey));
     }
     if (field && field->commonRuleSetting()) {
@@ -274,7 +274,7 @@ namespace pollen {
     const auto terms = StringUtils::splitWhitespace(normalized);
     for (const auto& field : settings()) {
       if (!m_host.model.editingRule(field)
-          || field.ruleCondition() != (section == RuleSection::Conditions)
+          || field.ruleCondition != (section == RuleSection::Conditions)
           || (!category.empty() && field.group != category)
           || std::ranges::contains(m_fields, &field)) {
         continue;
@@ -330,7 +330,7 @@ namespace pollen {
       return;
     }
     // A new rule starts with an empty target. Reuse that row for a title-only or layer-only match.
-    if (!replace && field->ruleCondition() && !m_host.model.ruleDraft->index) {
+    if (!replace && field->ruleCondition && !m_host.model.ruleDraft->index) {
       const auto& key = m_host.model.collections.at(field->page).labelKey;
       const auto target = m_patterns.find(key);
       if (target != m_patterns.end() && target->second.size() == 1 && target->second.front().text.empty()) {
@@ -373,7 +373,7 @@ namespace pollen {
       std::erase(m_fields, &field);
       m_patterns.erase(field.id);
     }
-    refresh(field.ruleCondition() ? "add-condition" : "add-action");
+    refresh(field.ruleCondition ? "add-condition" : "add-action");
   }
 
   void RulesEditor::addPatternRows(Flex& rows, const Setting& field) {
@@ -525,7 +525,7 @@ namespace pollen {
   void RulesEditor::addSection(ScrollView& body, RuleSection kind) {
     const bool conditions = kind == RuleSection::Conditions;
     const auto count = std::ranges::count_if(m_fields, [conditions](const Setting* field) {
-      return field->ruleCondition() == conditions;
+      return field->ruleCondition == conditions;
     });
     const auto* title = conditions ? "settings.rules.conditions" : "settings.rules.settings";
     auto section = column(6);
@@ -552,7 +552,7 @@ namespace pollen {
     }
     bool first = true;
     for (const auto* field : m_fields) {
-      if (field->ruleCondition() != conditions) {
+      if (field->ruleCondition != conditions) {
         continue;
       }
       if (!first) {

@@ -91,7 +91,7 @@ namespace pollen {
   SurfaceProfile Model::defaultSurface(bool dock, std::string name) {
     SurfaceProfile p{.name = std::move(name), .base = {}, .overrides = {}};
     for (const auto& s : settings()) {
-      if (s.page == (dock ? "dock" : "panels")) {
+      if (s.storage == (dock ? Storage::Dock : Storage::Bar)) {
         p.base.emplace(s.id, s.initial);
       }
     }
@@ -128,16 +128,16 @@ namespace pollen {
   }
 
   bool Model::inherited(const Setting& s) const {
-    bool dock = s.page == "dock";
-    if (s.page != "panels" && !dock) {
+    if (!s.surface()) {
       return false;
     }
+    const bool dock = s.storage == Storage::Dock;
     const auto scope = monitorScope(dock);
     return !scope.empty() && !surfaceProfile(dock).overrides.at(scope).contains(s.id);
   }
 
   void Model::resetInherited(const Setting& s) {
-    const bool dock = s.page == "dock";
+    const bool dock = s.storage == Storage::Dock;
     const auto scope = monitorScope(dock);
     if (!scope.empty()) {
       mutableSurfaceProfile(dock).overrides.at(scope).erase(s.id);

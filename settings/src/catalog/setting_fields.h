@@ -92,53 +92,74 @@ namespace pollen::fields {
     return {std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
   }
 
+  inline std::vector<Setting> inStorage(Storage where, std::vector<Setting> list) {
+    for (auto& s : list) {
+      s.storage = where;
+    }
+    return list;
+  }
+
   // A page can group fields from different config tables under the same heading.
+  // Each method returns the added setting so the caller can chain declarations on it.
   struct Section {
     std::vector<Setting>& out;
     Owner owner;
     std::string page, group, prefix;
+    Storage storage = Storage::Local; // Local keeps the owner-derived default.
+    bool ruleCondition = false;
+    std::vector<Condition> visibleWhen;
 
-    void flag(const std::string& key, bool value = false) const {
-      out.push_back(toggle(prefix + key, page, group, owner, value));
+    Setting& add(Setting s) const {
+      if (storage != Storage::Local) {
+        s.storage = storage;
+      }
+      s.ruleCondition = ruleCondition;
+      s.visibleWhen = visibleWhen;
+      return out.emplace_back(std::move(s));
     }
 
-    void select(const std::string& key, StringList choices, int index = 0) const {
-      out.push_back(choice(prefix + key, page, group, owner, std::move(choices), index));
+    Setting& flag(const std::string& key, bool value = false) const {
+      return add(toggle(prefix + key, page, group, owner, value));
     }
 
-    void segments(const std::string& key, StringList choices, int index = 0) const {
-      out.push_back(segmented(prefix + key, page, group, owner, std::move(choices), index));
+    Setting& select(const std::string& key, StringList choices, int index = 0) const {
+      return add(choice(prefix + key, page, group, owner, std::move(choices), index));
     }
 
-    void text(const std::string& key, std::string initial = {}) const {
-      out.push_back(entry(prefix + key, page, group, owner, std::move(initial)));
+    Setting& segments(const std::string& key, StringList choices, int index = 0) const {
+      return add(segmented(prefix + key, page, group, owner, std::move(choices), index));
     }
 
-    void number(const std::string& key, int value, int lo, int hi, std::string unit = {}) const {
-      out.push_back(stepper(prefix + key, page, group, owner, value, lo, hi, 1, std::move(unit)));
+    Setting& text(const std::string& key, std::string initial = {}) const {
+      return add(entry(prefix + key, page, group, owner, std::move(initial)));
     }
 
-    void optional(const std::string& key, int lo, int hi) const {
-      out.push_back(optionalStepper(prefix + key, page, group, owner, lo, hi));
+    Setting& number(const std::string& key, int value, int lo, int hi, std::string unit = {}) const {
+      return add(stepper(prefix + key, page, group, owner, value, lo, hi, 1, std::move(unit)));
     }
 
-    void slider(const std::string& key, int value, int lo, int hi, int step, std::string unit) const {
-      out.push_back(range(prefix + key, page, group, owner, value, lo, hi, step, std::move(unit)));
+    Setting& optional(const std::string& key, int lo, int hi) const {
+      return add(optionalStepper(prefix + key, page, group, owner, lo, hi));
     }
 
-    void percent(const std::string& key, int value, int lo = 0, int hi = 100) const {
-      out.push_back(range(prefix + key, page, group, owner, value, lo, hi, 1, "%"));
+    Setting& slider(const std::string& key, int value, int lo, int hi, int step, std::string unit) const {
+      return add(range(prefix + key, page, group, owner, value, lo, hi, step, std::move(unit)));
     }
 
-    void items(const std::string& key, StringList values, StringList options = {}) const {
+    Setting& percent(const std::string& key, int value, int lo = 0, int hi = 100) const {
+      return add(range(prefix + key, page, group, owner, value, lo, hi, 1, "%"));
+    }
+
+    Setting& items(const std::string& key, StringList values, StringList options = {}) const {
       auto field = list(prefix + key, page, group, owner, std::move(values));
       field.choices = std::move(options);
-      out.push_back(std::move(field));
+      return add(std::move(field));
     }
 
-    void checks(const std::string& key, StringList values, StringList options) const {
-      items(key, std::move(values), std::move(options));
-      out.back().control = Control::MultiSelect;
+    Setting& checks(const std::string& key, StringList values, StringList options) const {
+      auto& field = items(key, std::move(values), std::move(options));
+      field.control = Control::MultiSelect;
+      return field;
     }
   };
 } // namespace pollen::fields

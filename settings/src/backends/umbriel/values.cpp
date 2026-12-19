@@ -148,7 +148,7 @@ namespace pollen::umbriel {
     return label->empty()
         && (field.control == Control::Color
             || field.id == "input.tablet.calibration_matrix"
-            || field.id.contains("[]"));
+            || field.storage == Storage::Entry);
   }
 
   int numberScale(const Setting& field) {

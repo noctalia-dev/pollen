@@ -28,6 +28,8 @@ namespace pollen {
     List
   };
   enum class PathKind { None, Image, Directory, Palette };
+  // Where the model keeps a setting's value.
+  enum class Storage { Local, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
 
   struct Domain {
     std::string id, icon;
@@ -73,20 +75,25 @@ namespace pollen {
     std::string unit;
     std::vector<Condition> visibleWhen;
     std::vector<Condition> enabledWhen;
+    Storage storage;
+    bool ruleCondition = false;
+
+    template <class Self> Self&& storeIn(this Self&& self, Storage where) {
+      self.storage = where;
+      return std::forward<Self>(self);
+    }
 
     bool usesUmbriel() const { return owner == Owner::Compositor || id == "accessibility.reduce_motion"; }
 
-    bool globalOverride() const {
-      return owner == Owner::Compositor && !id.contains("[]") && !id.starts_with("output.");
-    }
+    bool globalOverride() const { return storage == Storage::Compositor; }
 
-    bool ruleCondition() const { return id.contains("[].match."); }
+    bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
 
     bool workspaceReference() const {
       return id == "window_rule[].default_workspace" || id == "window_rule[].match.workspace";
     }
 
-    bool rulePattern() const { return ruleCondition() && control == Control::Text && !workspaceReference(); }
+    bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceReference(); }
 
     bool commonRuleSetting() const {
       return id == "window_rule[].default_workspace"

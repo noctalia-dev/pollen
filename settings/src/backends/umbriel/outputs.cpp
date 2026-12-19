@@ -139,7 +139,7 @@ namespace pollen::umbriel {
     }
 
     bool skipOutputField(const Setting& field) {
-      return !field.id.starts_with("output.")
+      return field.storage != Storage::Output
           || field.id.starts_with("output.workspaces")
           || field.id == "output.mode"
           || field.id == "output.refresh"

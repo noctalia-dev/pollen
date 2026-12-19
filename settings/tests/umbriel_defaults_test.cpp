@@ -203,7 +203,7 @@ namespace {
     TEST_CHECK(umbriel::writeCollections(model.collections, doc, base));
     TEST_CHECK(!doc["window_rule"][2].contains("match") && doc["window_rule"][2]["default_workspace"] == "Work");
     const auto& current = setting("window_rule[].match.workspace");
-    TEST_CHECK(current.ruleCondition() && !current.rulePattern());
+    TEST_CHECK(current.ruleCondition && !current.rulePattern());
     for (const auto& value : {Json("Chat"), Json(3), Json("3")}) {
       doc["window_rule"][2]["match"]["workspace"] = value;
       TEST_CHECK(umbriel::readCollections(model.collections, doc, base));

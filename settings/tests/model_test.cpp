@@ -6,6 +6,7 @@
 #include "test_check.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <limits>
 #include <set>
@@ -165,6 +166,36 @@ namespace {
     TEST_CHECK(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == ConfigValue{0.1234});
     TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1);
   }
+
+  // Storage is declared in the catalog. This pins it to the config-path grammar the
+  // model used to read from ids, and is the only place allowed to read that grammar.
+  void storageDeclarations() {
+    const Model model;
+    for (const auto& s : settings()) {
+      Storage expected = Storage::Local;
+      if (s.owner == Owner::Compositor && !s.id.contains("[]") && !s.id.starts_with("output.")) {
+        expected = Storage::Compositor;
+      } else if (model.collections.contains(s.page)) {
+        expected = Storage::Entry;
+      } else if (s.id.starts_with("output.")) {
+        expected = Storage::Output;
+      } else if (s.page == "panels") {
+        expected = Storage::Bar;
+      } else if (s.page == "dock") {
+        expected = Storage::Dock;
+      }
+      if (s.storage != expected || s.ruleCondition != s.id.contains("[].match.")) {
+        std::fprintf(stderr, "storage mismatch: %s\n", s.id.c_str());
+      }
+      TEST_CHECK(s.storage == expected && s.ruleCondition == s.id.contains("[].match."));
+    }
+    for (const auto& s : widgetSettings()) {
+      TEST_CHECK(s.storage == Storage::Widget);
+    }
+    for (const auto& s : desktopWidgetSettings()) {
+      TEST_CHECK(s.storage == Storage::DesktopWidget);
+    }
+  }
 } // namespace
 
 int main() {
@@ -173,6 +204,7 @@ int main() {
   registryValues();
   displayLayout();
   registryEdits();
+  storageDeclarations();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
   for (const auto& language : setting("shell.lang").choices) {

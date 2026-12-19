@@ -18,10 +18,7 @@ namespace pollen {
     m_widgetValues["output_volume"]["widget.volume.device"] = std::string("Output");
     m_dock = defaultSurface(true, "dock");
     for (const auto& s : settings()) {
-      if (s.globalOverride() || collections.contains(s.page) || s.page == "panels" || s.page == "dock") {
-        continue;
-      }
-      if (!s.id.starts_with("output.")) {
+      if (s.storage == Storage::Local) {
         m_values.emplace(s.id, s.initial);
       }
     }
@@ -45,10 +42,10 @@ namespace pollen {
       auto value = fields.find(s.id);
       return value == fields.end() ? s.initial : value->second;
     }
-    if (s.id.starts_with("output.")) {
+    if (s.storage == Storage::Output) {
       return outputValue(s);
     }
-    if (s.page == "desktop-widget") {
+    if (s.storage == Storage::DesktopWidget) {
       if (m_selectedDesktopWidget >= desktopWidgets.size()) {
         return s.initial;
       }
@@ -56,7 +53,7 @@ namespace pollen {
       auto it = values.find(s.id);
       return it == values.end() ? s.initial : it->second;
     }
-    if (s.page == "widget") {
+    if (s.storage == Storage::Widget) {
       auto it = m_widgetValues.find(m_selectedWidget);
       if (it != m_widgetValues.end()) {
         auto value = it->second.find(s.id);
@@ -66,8 +63,8 @@ namespace pollen {
       }
       return s.initial;
     }
-    if (s.page == "panels" || s.page == "dock") {
-      const bool dock = s.page == "dock";
+    if (s.surface()) {
+      const bool dock = s.storage == Storage::Dock;
       const auto& profile = surfaceProfile(dock);
       auto it = profile.overrides.find(monitorScope(dock));
       if (it != profile.overrides.end()) {
@@ -225,25 +222,25 @@ namespace pollen {
       record.fields[s.id] = std::move(value);
       return true;
     }
-    if (s.id.starts_with("output.")) {
+    if (s.storage == Storage::Output) {
       return setOutput(s, std::move(value));
     }
-    if (s.page == "desktop-widget") {
+    if (s.storage == Storage::DesktopWidget) {
       if (m_selectedDesktopWidget >= desktopWidgets.size()) {
         return false;
       }
       desktopWidgets[m_selectedDesktopWidget].settings[s.id] = std::move(value);
       return true;
     }
-    if (s.page == "widget") {
+    if (s.storage == Storage::Widget) {
       if (m_selectedWidget.empty()) {
         return false;
       }
       m_widgetValues[m_selectedWidget][s.id] = std::move(value);
       return true;
     }
-    if (s.page == "panels" || s.page == "dock") {
-      const bool dock = s.page == "dock";
+    if (s.surface()) {
+      const bool dock = s.storage == Storage::Dock;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
       if (scope.empty()) {
@@ -280,11 +277,11 @@ namespace pollen {
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
     }
-    if (s.page == "panels" || s.page == "dock") {
-      const bool dock = s.page == "dock";
+    if (s.surface()) {
+      const bool dock = s.storage == Storage::Dock;
       return monitorScope(dock).empty() ? get(s) != s.initial : !inherited(s);
     }
-    if (s.id.starts_with("output.")) {
+    if (s.storage == Storage::Output) {
       if (s.page == "displays") {
         return displayDirty();
       }
@@ -323,7 +320,7 @@ namespace pollen {
     }
     for (const auto& s : settings()) {
       if (s.page == id && (umbrielEditable || !s.usesUmbriel())) {
-        if (s.id.starts_with("output.")) {
+        if (s.storage == Storage::Output) {
           if (!m_workspaceOutputs.empty()) {
             m_workspaceOutputs[m_workspaceOutput].erase(s.id);
           }

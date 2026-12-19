@@ -57,7 +57,7 @@ namespace pollen::parts {
         values.emplace_back(name);
       }
     } else {
-      const bool widget = field.page == "widget";
+      const bool widget = field.storage == Storage::Widget;
       if (widget) {
         labels.push_back(i18n::tr("settings.controls.inherit"));
         values.emplace_back(std::string{});

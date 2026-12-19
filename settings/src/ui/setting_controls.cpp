@@ -224,7 +224,7 @@ namespace pollen {
     if (m_contentWidth < 650) {
       copy->setFlexGrow(0);
     }
-    if ((s.page == "panels" || s.page == "dock") && !m_model.monitorScope(s.page == "dock").empty()) {
+    if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
       auto status = row(6);
       status->addChild(icon(m_model.inherited(s) ? "link" : "edit", 13, ColorRole::OnSurfaceVariant));
       status->addChild(text(
@@ -293,7 +293,7 @@ namespace pollen {
     if (m_model.editingRule(s)) {
       return true;
     }
-    if (s.id.starts_with("output.") && m_model.monitors().empty()) {
+    if (s.storage == Storage::Output && m_model.monitors().empty()) {
       return false;
     }
     if ((s.id == "output.mode" || s.id == "output.refresh") && m_model.displayChoices(s).empty()) {
@@ -556,7 +556,7 @@ namespace pollen {
             requestBody(true);
           }
         };
-      } else if ((s.page == "panels" || s.page == "dock") && !m_model.monitorScope(s.page == "dock").empty()) {
+      } else if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
         onCommit = [this] { requestBody(true); };
       }
       return sliderControl(

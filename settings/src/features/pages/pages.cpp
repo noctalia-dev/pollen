@@ -591,8 +591,8 @@ namespace pollen {
         fieldsToShow.push_back(&field);
         continue;
       }
-      const bool workspaceOutput = p.id == "workspaces" && field.id.starts_with("output.");
-      if ((surface || workspaceOutput || field.ruleCondition()) && !controlEnabled(field)) {
+      const bool workspaceOutput = p.id == "workspaces" && field.storage == Storage::Output;
+      if ((surface || workspaceOutput || field.ruleCondition) && !controlEnabled(field)) {
         continue;
       }
       if (p.id == "layout" && field.group.ends_with("-layout") && field.group != layoutGroup) {

@@ -51,7 +51,7 @@ namespace pollen {
         corner.select("action", {"None", "Workspace overview", "Window overview", "Launcher"});
         corner.number("delay_ms", 500, 0, 10000, " ms");
       }
-      Section device{out, compositor, "devices", "device", "input.device[]."};
+      Section device{out, compositor, "devices", "device", "input.device[].", Storage::Entry};
       device.text("name");
       device.select("enabled", inherit);
       device.group = "pointer";
@@ -89,16 +89,16 @@ namespace pollen {
       layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {});
       Section decor{out, compositor, "decorations", "title-bar", "appearance.title_bar."};
       decor.items("buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
-      Section output{out, compositor, "workspaces", "per-monitor-setup", "output."};
+      Section output{out, compositor, "workspaces", "per-monitor-setup", "output.", Storage::Output};
       output.optional("layout.scrolling.default_extent_fraction", 10, 400);
-      Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[]."};
+      Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[].", Storage::Entry};
       workspace.text("name");
       workspace.select("output", outputChoices);
       workspace.optional("index", 1, 64);
       workspace.select("home_output", outputChoices);
       workspace.select("persistent", inherit);
       workspace.optional("order", -100000, 100000);
-      Section pad{out, compositor, "scratchpads", "scratchpad", "scratchpad[]."};
+      Section pad{out, compositor, "scratchpads", "scratchpad", "scratchpad[].", Storage::Entry};
       pad.text("name");
       pad.text("spawn_when_empty");
       pad.flag("hide_when_empty");
@@ -108,7 +108,7 @@ namespace pollen {
       pad.flag("proportional_size", false);
       const auto globalCount = out.size();
       for (const auto* section : {&workspace, &pad}) {
-        Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout."};
+        Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout.", Storage::Entry};
         custom.select("mode", layouts);
         custom.optional("gap", 0, 500);
         custom.select("stacking.drop_zones", inherit);
@@ -128,6 +128,7 @@ namespace pollen {
           auto field = out[i];
           field.id = section->prefix + id;
           field.page = section->page;
+          field.storage = Storage::Entry;
           if (field.control == Control::Toggle || field.control == Control::Choice) {
             if (field.control == Control::Toggle) {
               field.choices = inherit;
@@ -148,7 +149,7 @@ namespace pollen {
     }
 
     void windowRules(std::vector<Setting>& out) {
-      Section match{out, compositor, "rules", "match-windows", "window_rule[].match."};
+      Section match{out, compositor, "rules", "match-windows", "window_rule[].match.", Storage::Entry, true};
       match.text("app_id");
       match.text("title");
       match.checks("layout", {}, {"Stacking", "Scrolling", "Dwindle", "Master"});
@@ -161,7 +162,7 @@ namespace pollen {
             "is_scratchpad", "is_cast_target", "is_only_window", "is_alone", "is_maximized_to_edges"}) {
         match.select(key, {"Any", "Yes", "No"}, 0);
       }
-      Section rule{out, compositor, "rules", "open-on", "window_rule[]."};
+      Section rule{out, compositor, "rules", "open-on", "window_rule[].", Storage::Entry};
       rule.text("default_workspace");
       rule.select("default_output", outputChoices);
       rule.text("default_scratchpad");
@@ -203,7 +204,7 @@ namespace pollen {
       rule.text("window_effect");
       rule.group = "border-colors";
       for (const auto* key : {"border_color_focused", "border_color_unfocused", "border_color_outer"}) {
-        out.push_back(colorPicker(rule.prefix + key, rule.page, rule.group, compositor, ""));
+        rule.add(colorPicker(rule.prefix + key, rule.page, rule.group, compositor, ""));
       }
       rule.group = "title-bar";
       rule.optional("title_bar_height", 16, 128);
@@ -224,7 +225,7 @@ namespace pollen {
            {"background", "background_unfocused", "text", "text_unfocused", "close", "close_glyph", "close_glyph_hover",
             "maximize", "maximize_glyph", "maximize_glyph_hover", "minimize", "minimize_glyph",
             "minimize_glyph_hover"}) {
-        out.push_back(colorPicker(rule.prefix + "title_bar_" + key, rule.page, rule.group, compositor, ""));
+        rule.add(colorPicker(rule.prefix + "title_bar_" + key, rule.page, rule.group, compositor, ""));
       }
       rule.group = "behavior";
       rule.select("background_render", inherit);
@@ -238,10 +239,10 @@ namespace pollen {
       rule.percent("touchpad_scroll_factor", 100, 10, 1000);
       rule.group = "privacy-blur";
       rule.select("blur_client_requests", inherit);
-      Section layer{out, compositor, "layers", "match-layers", "layer_rule[]."};
-      layer.text("match.namespace");
-      layer.select("match.layer", {"Any", "Background", "Bottom", "Top", "Overlay"});
-      layer.select("match.at_startup", {"Any", "Yes", "No"});
+      Section layer{out, compositor, "layers", "match-layers", "layer_rule[].", Storage::Entry};
+      layer.text("match.namespace").ruleCondition = true;
+      layer.select("match.layer", {"Any", "Background", "Bottom", "Top", "Overlay"}).ruleCondition = true;
+      layer.select("match.at_startup", {"Any", "Yes", "No"}).ruleCondition = true;
       for (auto* target : {&rule, &layer}) {
         target->group = "privacy-blur";
         target->select("block_capture", inherit);
@@ -254,7 +255,7 @@ namespace pollen {
     }
 
     void displaySettings(std::vector<Setting>& out) {
-      Section display{out, compositor, "displays", "color", "output."};
+      Section display{out, compositor, "displays", "color", "output.", Storage::Output};
       display.select("color_profile", {"None", "From display (EDID)"});
       display.select("bit_depth", {"8 bit", "10 bit"});
       display.number("sdr_white", 203, 80, 1000, " nits");
