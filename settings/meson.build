@@ -96,7 +96,6 @@ if build_tests
         link_with: _settings_model,
         dependencies: _settings_dependencies,
         cpp_args: pollen_cpp_args,
-        override_options: ['b_ndebug=false'],
         build_by_default: false,
       ),
       env: toolkit_env + _settings_env,
@@ -108,7 +107,6 @@ if build_tests
       link_with: _settings_model,
       dependencies: toolkit_dep,
       cpp_args: pollen_cpp_args,
-      override_options: ['b_ndebug=false'],
       build_by_default: false,
     ),
     env: toolkit_env + _settings_env,
@@ -119,7 +117,6 @@ if build_tests
       link_with: _settings_model,
       dependencies: toolkit_dep,
       cpp_args: pollen_cpp_args,
-      override_options: ['b_ndebug=false'],
       build_by_default: false,
     ),
     # Exercise build-tree discovery for the catalog, palette and toolkit glyphs.

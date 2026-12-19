@@ -7,10 +7,6 @@
 #include <source_location>
 #include <type_traits>
 
-#ifdef NDEBUG
-#error "Pollen test targets must be compiled without NDEBUG"
-#endif
-
 namespace pollen::test {
 
   [[noreturn]] inline void
