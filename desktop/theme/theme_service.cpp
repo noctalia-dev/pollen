@@ -242,7 +242,7 @@ namespace noctalia::theme {
   }
 
   void ThemeService::setActiveMode(ThemeMode mode) {
-    const auto* favorite = m_config.wallpaperFavorite(m_config.getPaletteWallpaperPath());
+    const auto* favorite = m_config.wallpaper().favorite(m_config.wallpaper().palettePath());
     if (favorite != nullptr && favorite->themeMode.has_value()) {
       WallpaperFavorite preset = *favorite;
       preset.themeMode = mode;
@@ -468,7 +468,7 @@ namespace noctalia::theme {
         kLog.warn("custom palette '{}' not found or invalid; falling back to builtin", cfg.customPalette);
       }
     } else if (cfg.source == PaletteSource::Wallpaper) {
-      const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
+      const std::string wallpaperPath = m_config.wallpaper().palettePath();
       WallpaperLookup lookup = lookupWallpaperGenerated(cfg, wallpaperPath);
       if (lookup.pending) {
         rescheduleAutoTimer();
@@ -630,7 +630,7 @@ namespace noctalia::theme {
       return fail("palette source is not wallpaper");
     }
 
-    const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
+    const std::string wallpaperPath = m_config.wallpaper().palettePath();
     auto generated = resolveWallpaperGenerated(cfg, wallpaperPath);
     if (!generated) {
       return fail("failed to generate palette from wallpaper");

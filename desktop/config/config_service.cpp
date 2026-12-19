@@ -1487,7 +1487,7 @@ void ConfigService::loadAll() {
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
     extractWallpaperFromTable(merged);
-    ThemeConfig activeTheme = themeForWallpaper(getPaletteWallpaperPath());
+    ThemeConfig activeTheme = themeForWallpaper(m_wallpaperState.palettePath());
     m_lastChange.theme = m_lastChange.theme || m_activeTheme != activeTheme;
     m_activeTheme = std::move(activeTheme);
   } else if (m_config.bars.empty()) {

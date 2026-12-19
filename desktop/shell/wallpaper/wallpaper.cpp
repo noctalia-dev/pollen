@@ -319,7 +319,7 @@ std::string Wallpaper::currentPath() const {
   // No instance shows an image (e.g. every output is owned by an external source such
   // as mpvpaper): report the wallpaper the palette is built from.
   if (m_wallpaperEnabled && m_config != nullptr) {
-    return m_config->getPaletteWallpaperPath();
+    return m_config->wallpaper().palettePath();
   }
   return {};
 }
@@ -485,7 +485,7 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
 
   std::vector<WallpaperChange> changes = std::exchange(m_pendingStartupChanges, {});
   for (auto& inst : m_instances) {
-    auto newPath = m_config->getWallpaperPath(inst->connectorName);
+    auto newPath = m_config->wallpaper().pathFor(inst->connectorName);
     if (inst->surface == nullptr || inst->wallpaperNode == nullptr) {
       continue;
     }
@@ -690,7 +690,7 @@ void Wallpaper::registerIpc(IpcService& ipc) {
         }
         const auto tokens = StringUtils::splitWhitespace(StringUtils::trim(args));
         if (tokens.empty()) {
-          std::string out = m_config->getDefaultWallpaperPath();
+          std::string out = m_config->wallpaper().defaultPath();
           out.push_back('\n');
           return out;
         }
@@ -700,7 +700,7 @@ void Wallpaper::registerIpc(IpcService& ipc) {
         if (const std::string error = validateOutputConnector(tokens[0]); !error.empty()) {
           return error;
         }
-        std::string out = m_config->getWallpaperPath(tokens[0]);
+        std::string out = m_config->wallpaper().pathFor(tokens[0]);
         out.push_back('\n');
         return out;
       },
@@ -891,7 +891,7 @@ void Wallpaper::applyStartupAutomation(std::int64_t secondStamp) {
         continue;
       }
 
-      const std::string currentPath = m_config->getWallpaperPath(output.connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(output.connectorName);
       const std::string picked = pickAutomationWallpaperPath(
           automation, std::move(candidates), currentPath, outputShuffleScope(output.connectorName), dir
       );
@@ -919,7 +919,7 @@ void Wallpaper::applyStartupAutomation(std::int64_t secondStamp) {
       std::vector<std::string> candidates;
       collectWallpaperCandidates(dir, automation.recursive, candidates);
       if (!candidates.empty()) {
-        const std::string currentDefault = m_config->getDefaultWallpaperPath();
+        const std::string currentDefault = m_config->wallpaper().defaultPath();
         const std::string picked =
             pickAutomationWallpaperPath(automation, std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
         if (!picked.empty()) {
@@ -989,7 +989,7 @@ void Wallpaper::runAutomation(std::int64_t secondStamp) {
       if (candidates.empty()) {
         continue;
       }
-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(inst->connectorName);
       const std::string picked = pickAutomationWallpaperPath(
           automation, std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir
       );
@@ -1004,7 +1004,7 @@ void Wallpaper::runAutomation(std::int64_t secondStamp) {
     const std::string dir = wallpaper::resolveGlobalWallpaperDirectory(wallpaper, mode);
     collectWallpaperCandidates(dir, automation.recursive, candidates);
     if (!candidates.empty()) {
-      const std::string currentDefault = m_config->getDefaultWallpaperPath();
+      const std::string currentDefault = m_config->wallpaper().defaultPath();
       const std::string picked =
           pickAutomationWallpaperPath(automation, std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
       if (!picked.empty()) {
@@ -1077,7 +1077,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
     if (candidates.empty()) {
       return SwitchOutcome::Unavailable;
     }
-    const std::string currentPath = m_config->getWallpaperPath(std::string(*connector));
+    const std::string currentPath = m_config->wallpaper().pathFor(std::string(*connector));
     const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(*connector), dir);
     if (picked.empty() || picked == currentPath) {
       return SwitchOutcome::NoChange;
@@ -1113,7 +1113,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
         continue;
       }
       sawCandidates = true;
-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(inst->connectorName);
       const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir);
       if (picked.empty() || picked == currentPath) {
         continue;
@@ -1128,7 +1128,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
     collectWallpaperCandidates(dir, wallpaper.automation.recursive, candidates);
     if (!candidates.empty()) {
       sawCandidates = true;
-      const std::string currentDefault = m_config->getDefaultWallpaperPath();
+      const std::string currentDefault = m_config->wallpaper().defaultPath();
       const std::string picked = pick(std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
       if (!picked.empty() && picked != currentDefault) {
         m_config->setWallpaperPath(std::nullopt, picked, instanceConnectors(m_instances));
@@ -1145,7 +1145,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
 }
 
 void Wallpaper::createInstance(const WaylandOutput& output) {
-  auto wallpaperPath = m_config->getWallpaperPath(output.connectorName);
+  auto wallpaperPath = m_config->wallpaper().pathFor(output.connectorName);
   kLog.info("creating on {} ({}), path={}", output.connectorName, output.description, wallpaperPath);
 
   auto instance = std::make_unique<WallpaperInstance>();
@@ -1187,7 +1187,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
     inst->wallpaperNode->setSize(sw, sh);
 
     refreshTextureCoverage(*inst);
-    const std::string path = m_config->getWallpaperPath(inst->connectorName);
+    const std::string path = m_config->wallpaper().pathFor(inst->connectorName);
     if (inst->currentPath.empty() && !path.empty()) {
       loadWallpaper(*inst, path);
     } else {

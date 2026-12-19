@@ -210,7 +210,7 @@ void DesktopWidgetsController::setWallpaperMask(
     kLog.warn("rejected wallpaper mask for unknown output {}", outputName);
     return;
   }
-  if (m_config == nullptr || m_config->getWallpaperPath(outputName) != mask->wallpaperPath) {
+  if (m_config == nullptr || m_config->wallpaper().pathFor(outputName) != mask->wallpaperPath) {
     kLog.warn("rejected wallpaper mask for stale wallpaper on {}", outputName);
     return;
   }
@@ -244,7 +244,7 @@ void DesktopWidgetsController::pruneWallpaperMasks() {
     return;
   }
   const auto removed = std::erase_if(m_wallpaperMasks, [this](const auto& item) {
-    return m_config->getWallpaperPath(item.first) != item.second.wallpaperPath;
+    return m_config->wallpaper().pathFor(item.first) != item.second.wallpaperPath;
   });
   if (removed != 0) {
     syncWallpaperMasks();

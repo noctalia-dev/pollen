@@ -364,7 +364,7 @@ namespace noctalia::theme {
         .templates = theme.templates,
         .configTable = std::make_shared<const toml::table>(config_export::serialize(config)),
         .defaultMode = std::string(defaultMode),
-        .imagePath = m_config.getPaletteWallpaperPath(),
+        .imagePath = m_config.wallpaper().palettePath(),
         .schemeType = schemeTypeFromConfig(theme),
         .communityCacheStates = std::move(communityCacheStates),
     };

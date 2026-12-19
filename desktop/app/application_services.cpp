@@ -552,7 +552,7 @@ void Application::initStyleThemeAndWayland() {
           .scaleFactor = out.configuredScale(),
           .focused = out.output == focused,
       });
-      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.getWallpaperPath(out.connectorName));
+      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.wallpaper().pathFor(out.connectorName));
     }
     const auto* focusedInfo = m_compositorPlatform.findOutputByWl(focused);
     m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
@@ -963,7 +963,7 @@ void Application::initAuxServicesAndHooks() {
       );
     };
     if (wallpaperChanges.empty()) {
-      fireWallpaperChangedHook(m_configService.getPaletteWallpaperPath(), {});
+      fireWallpaperChangedHook(m_configService.wallpaper().palettePath(), {});
     } else {
       for (const auto& change : wallpaperChanges) {
         fireWallpaperChangedHook(change.path, change.connector);

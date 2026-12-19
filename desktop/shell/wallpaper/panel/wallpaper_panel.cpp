@@ -297,7 +297,7 @@ public:
       if (m_config != nullptr && !entry.isDir) {
         const std::string path = entry.absPath.string();
         wt->setFavoriteState(
-            m_config->isWallpaperFavorite(path), favoriteThemeBadge(m_config->wallpaperFavorite(path))
+            m_config->wallpaper().isFavorite(path), favoriteThemeBadge(m_config->wallpaper().favorite(path))
         );
       } else {
         wt->setFavoriteState(false, std::nullopt);
@@ -352,8 +352,8 @@ public:
       return {};
     }
     return i18n::tr(
-        m_config->isWallpaperFavorite((*m_entries)[index].absPath.string()) ? "wallpaper.panel.favorite-remove"
-                                                                            : "wallpaper.panel.favorite-add"
+        m_config->wallpaper().isFavorite((*m_entries)[index].absPath.string()) ? "wallpaper.panel.favorite-remove"
+                                                                               : "wallpaper.panel.favorite-add"
     );
   }
 
@@ -1141,7 +1141,8 @@ std::string WallpaperPanel::currentWallpaperPathForSelection() const {
   }
 
   const auto& choice = m_monitorChoices[m_selectedMonitorIndex];
-  return choice.connector.empty() ? m_config->getDefaultWallpaperPath() : m_config->getWallpaperPath(choice.connector);
+  return choice.connector.empty() ? m_config->wallpaper().defaultPath()
+                                  : m_config->wallpaper().pathFor(choice.connector);
 }
 
 std::optional<Color> WallpaperPanel::selectedFillColor() const {
@@ -1153,7 +1154,7 @@ std::optional<Color> WallpaperPanel::selectedFillColor() const {
   const auto& choice = m_monitorChoices[m_selectedMonitorIndex];
   Color sourceColor;
   const std::string currentPath =
-      choice.connector.empty() ? m_config->getDefaultWallpaperPath() : m_config->getWallpaperPath(choice.connector);
+      choice.connector.empty() ? m_config->wallpaper().defaultPath() : m_config->wallpaper().pathFor(choice.connector);
   if (parseColorWallpaperPath(currentPath, sourceColor)) {
     return sourceColor;
   }
@@ -1202,7 +1203,7 @@ void WallpaperPanel::syncBrowseChrome() {
   }
   if (m_favoriteCurrentButton != nullptr && m_config != nullptr) {
     const std::string current = currentWallpaperPathForSelection();
-    const bool favorite = !current.empty() && m_config->isWallpaperFavorite(current);
+    const bool favorite = !current.empty() && m_config->wallpaper().isFavorite(current);
     m_favoriteCurrentButton->setEnabled(!current.empty());
     m_favoriteCurrentButton->setGlyph(favorite ? "star-filled" : "star");
     m_favoriteCurrentButton->setTooltip(
@@ -1232,7 +1233,7 @@ void WallpaperPanel::appendFilteredFavoriteEntries(
   }
 
   const std::string filterNeedle = StringUtils::toLower(m_filterQuery);
-  for (const auto& favorite : m_config->wallpaperFavorites()) {
+  for (const auto& favorite : m_config->wallpaper().favorites()) {
     if (!favoriteVisibleInBrowseContext(favorite.path, activeDir, rootDir, m_flatten)) {
       continue;
     }
@@ -1397,7 +1398,7 @@ WallpaperFavorite WallpaperPanel::activeThemeSettings() const {
 
 void WallpaperPanel::applyThemeMode(ThemeMode mode) {
   const std::string path = selectedWallpaperPath();
-  if (const auto* favorite = m_config->wallpaperFavorite(path)) {
+  if (const auto* favorite = m_config->wallpaper().favorite(path)) {
     WallpaperFavorite preset = *favorite;
     preset.themeMode = mode;
     m_config->setWallpaperFavorite(path, preset);
@@ -1417,7 +1418,7 @@ void WallpaperPanel::applyPaletteFromControls() {
   }
   const std::string path = selectedWallpaperPath();
   const auto& value = m_paletteOptions[m_paletteIndex].value;
-  const auto* favorite = m_config->wallpaperFavorite(path);
+  const auto* favorite = m_config->wallpaper().favorite(path);
   if (favorite == nullptr) {
     (void)m_config->setThemeColorScheme(*source, value);
     return;
@@ -1601,7 +1602,7 @@ void WallpaperPanel::toggleFavoriteForPath(const std::string& path) {
     return;
   }
 
-  if (m_config->isWallpaperFavorite(path)) {
+  if (m_config->wallpaper().isFavorite(path)) {
     m_config->removeWallpaperFavorite(path);
   } else {
     std::optional<WallpaperFavorite> preset;

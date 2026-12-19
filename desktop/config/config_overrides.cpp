@@ -1555,18 +1555,6 @@ bool ConfigService::clearOverrides(const std::vector<std::vector<std::string>>& 
   return mutateOverrides({}, paths, changed);
 }
 
-bool ConfigService::hasConfiguredWallpaper() const { return m_wallpaperState.hasConfigured(); }
-
-std::string ConfigService::fallbackWallpaperPath() const { return m_wallpaperState.fallbackPath(); }
-
-std::string ConfigService::getWallpaperPath(const std::string& connectorName) const {
-  return m_wallpaperState.pathFor(connectorName);
-}
-
-std::string ConfigService::getDefaultWallpaperPath() const { return m_wallpaperState.defaultPath(); }
-
-std::string ConfigService::getPaletteWallpaperPath() const { return m_wallpaperState.palettePath(); }
-
 void ConfigService::setWallpaperChangeCallback(ChangeCallback callback) {
   m_wallpaperChangeCallback = std::move(callback);
 }
@@ -1576,7 +1564,7 @@ void ConfigService::notifyWallpaperChange() {
     m_wallpaperBatchDirty = true;
     return;
   }
-  m_activeTheme = themeForWallpaper(getPaletteWallpaperPath());
+  m_activeTheme = themeForWallpaper(m_wallpaperState.palettePath());
   if (m_wallpaperChangeCallback) {
     m_wallpaperChangeCallback();
   }
@@ -1597,20 +1585,10 @@ void ConfigService::saveWallpaperFavorites() {
     loadAll();
     return;
   }
-  if (m_activeTheme != themeForWallpaper(getPaletteWallpaperPath())) {
+  if (m_activeTheme != themeForWallpaper(m_wallpaperState.palettePath())) {
     loadAll();
     fireReloadCallbacks();
   }
-}
-
-const std::vector<WallpaperFavorite>& ConfigService::wallpaperFavorites() const noexcept {
-  return m_wallpaperState.favorites();
-}
-
-bool ConfigService::isWallpaperFavorite(std::string_view path) const { return m_wallpaperState.isFavorite(path); }
-
-const WallpaperFavorite* ConfigService::wallpaperFavorite(std::string_view path) const {
-  return m_wallpaperState.favorite(path);
 }
 
 void ConfigService::setWallpaperFavorite(std::string path, const std::optional<WallpaperFavorite>& preset) {

@@ -456,7 +456,7 @@ void DesktopWidgetsHost::updateWallpaperMask(DesktopWidgetInstance& instance) {
   if (maskIt == m_wallpaperMasks.end()
       || !maskIt->second.validated
       || output == nullptr
-      || m_config->getWallpaperPath(instance.effectiveOutputName) != maskIt->second.descriptor.wallpaperPath) {
+      || m_config->wallpaper().pathFor(instance.effectiveOutputName) != maskIt->second.descriptor.wallpaperPath) {
     applyWallpaperMask(instance, std::nullopt);
     return;
   }
