@@ -114,8 +114,9 @@ _desktop_theme_sources = files(
   'theme/palette_generator.cpp',
   'theme/palette_transform.cpp',
   'theme/scheme.cpp',
-  'theme/template/template_engine.cpp',
-  'theme/template/template_filters.cpp',
+    'theme/template/template_engine.cpp',
+    'theme/template/template_filters.cpp',
+    'theme/template/template_config_runner.cpp',
 )
 
 _desktop_theme_lib = static_library('pollen-theme-core',

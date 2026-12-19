@@ -12,6 +12,7 @@
 #include "theme/palette_generator.h"
 #include "theme/palette_transform.h"
 #include "theme/scheme.h"
+#include "theme/template/template_config_runner.h"
 #include "theme/template/template_engine.h"
 
 #include <filesystem>
@@ -402,18 +403,19 @@ int main(int argc, char* argv[]) {
     if (applyBuiltinTemplates) {
       TemplateEngine::Options builtinOptions = options;
       builtinOptions.enabledTemplates.insert(builtinIds.begin(), builtinIds.end());
-      TemplateEngine builtinEngine(TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions));
+      TemplateConfigRunner builtinRunner(TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions));
       const auto builtinPath = paths::assetPath("templates/builtin.toml");
-      if (!builtinEngine.processConfigFile(builtinPath)) {
+      if (!builtinRunner.processConfigFile(builtinPath)) {
         std::println(stderr, "pollen-theme: failed to apply built-in templates from '{}'", builtinPath.string());
         return 1;
       }
     }
     if (configPath) {
+      TemplateConfigRunner runner(TemplateEngine::makeThemeData(outPalette), options);
       if (baseDir) {
         try {
           const toml::table parsed = toml::parse_file(configPath->string());
-          if (!engine.processConfigTable(parsed, *baseDir / "config.toml")) {
+          if (!runner.processConfigTable(parsed, *baseDir / "config.toml")) {
             std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
             return 1;
           }
@@ -421,7 +423,7 @@ int main(int argc, char* argv[]) {
           std::println(stderr, "pollen-theme: failed to parse '{}': {}", configPath->string(), err.what());
           return 1;
         }
-      } else if (!engine.processConfigFile(*configPath)) {
+      } else if (!runner.processConfigFile(*configPath)) {
         std::println(stderr, "pollen-theme: failed to process template config '{}'", configPath->string());
         return 1;
       }
