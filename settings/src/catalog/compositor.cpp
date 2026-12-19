@@ -279,11 +279,8 @@ namespace pollen {
       layer.select("match.at_startup", {"Any", "Yes", "No"}).ruleCondition = true;
       for (auto* target : {&rule, &layer}) {
         target->group = "privacy-blur";
-        auto& capture = target->select("block_capture", inherit);
-        auto& blur = target->select("blur", inherit);
-        if (target == &layer) {
-          capture.alwaysInRule = blur.alwaysInRule = true;
-        }
+        target->select("block_capture", inherit).alwaysInRule = target == &layer;
+        target->select("blur", inherit).alwaysInRule = target == &layer;
         target->select("blur_popups", inherit, 0);
         target->select("blur_optimized", inherit, 0);
         target->percent("blur_ignore_alpha", 0, 0, 100);
