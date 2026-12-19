@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <type_traits>
 #include <typeindex>
 #include <typeinfo>
@@ -96,6 +97,13 @@ struct RenderScissor {
   std::int32_t height = 0;
 };
 
+struct FrameBeginInfo {
+  std::uint32_t drawableWidth = 0;
+  std::uint32_t drawableHeight = 0;
+  // Back-buffer age in frames (EGL_BUFFER_AGE_EXT). 0 means unknown/fresh (full repaint required).
+  std::int32_t bufferAge = 0;
+};
+
 class RenderSurfaceTarget {
 public:
   virtual ~RenderSurfaceTarget() = default;
@@ -120,8 +128,14 @@ public:
   // best-effort callers may ignore it, GPU paths must skip the work, not treat it as fatal.
   virtual bool makeCurrentNoSurface() = 0;
   // Returns false if the frame could not begin; callers must skip drawing and endFrame.
-  virtual bool beginFrame(RenderTarget& target) = 0;
-  virtual void endFrame(RenderTarget& target) = 0;
+  virtual bool beginFrame(RenderTarget& target, FrameBeginInfo* outInfo = nullptr) = 0;
+  // Declares the back-buffer regions that will be modified this frame (EGL_KHR_partial_update).
+  // Must be called after beginFrame() and before any GL clear/draw commands.
+  virtual void setDamageRegion(RenderTarget& target, std::span<const RenderScissor> rects) = 0;
+  // Presents the frame, optionally passing compositor damage rects (GL bottom-left coordinates).
+  // Returns true if the swap succeeded.
+  virtual bool endFrame(RenderTarget& target, std::span<const RenderScissor> damageRects = {}) = 0;
+
   virtual RenderGraphicsResetStatus graphicsResetStatus() = 0;
   virtual void invalidateGpuResources() = 0;
   // Tear down a lost context without attempting to preserve its invalid GL objects.

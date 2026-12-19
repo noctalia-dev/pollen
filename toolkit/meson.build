@@ -155,6 +155,8 @@ _toolkit_sources = files(
   'render/codecs/thumbnail_service.cpp',
   'render/core/async_texture_cache.cpp',
   'render/core/color.cpp',
+  'render/core/damage_region.cpp',
+
   'render/core/image_decoder.cpp',
   'render/core/image_effects.cpp',
   'render/core/image_orientation.cpp',

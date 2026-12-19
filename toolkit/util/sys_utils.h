@@ -15,6 +15,15 @@ namespace SysUtils {
     return !sv.empty() && sv != "0" && sv != "false" && sv != "no" && sv != "off";
   }
 
+  inline bool isEnvFlagOff(const char* name) {
+    const char* s = std::getenv(name);
+    if (s == nullptr) {
+      return false;
+    }
+    std::string_view sv(s);
+    return sv == "0" || sv == "false" || sv == "no" || sv == "off";
+  }
+
   // True for "cpuN" names (cpu0, cpu10, ...); rejects the aggregate "cpu" and anything else.
   inline bool isCpuN(std::string_view name) {
     return name.size() > 3

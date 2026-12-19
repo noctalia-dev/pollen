@@ -14,6 +14,7 @@ class RenderBackend;
 class RenderContext;
 class RenderSurfaceTarget;
 class RenderTarget;
+class TargetDamageState;
 
 // A Renderer view whose scale is not ambient process-wide state.
 //
@@ -99,6 +100,8 @@ public:
   bool isReady() const noexcept;
   RenderSurfaceTarget* surfaceTarget() noexcept { return m_surfaceTarget.get(); }
   const RenderSurfaceTarget* surfaceTarget() const noexcept { return m_surfaceTarget.get(); }
+  TargetDamageState& damageState() noexcept { return *m_damageState; }
+  const TargetDamageState& damageState() const noexcept { return *m_damageState; }
 
   // This target's stable Renderer view. Retained callbacks and components keep
   // this reference for the target's lifetime; destroying the GPU surface target
@@ -142,6 +145,8 @@ public:
 
 private:
   std::unique_ptr<RenderSurfaceTarget> m_surfaceTarget;
+  std::unique_ptr<TargetDamageState> m_damageState;
+
   std::function<void(std::uint32_t, std::uint32_t)> m_beforePresent;
   std::function<void()> m_presentFailed;
   ScaledRenderer m_renderer;

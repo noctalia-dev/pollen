@@ -19,6 +19,10 @@
 #include <utility>
 #include <wayland-egl.h>
 
+#ifndef EGL_BUFFER_AGE_EXT
+#define EGL_BUFFER_AGE_EXT 0x313D
+#endif
+
 namespace {
 
   constexpr Logger kLog("render");
@@ -71,8 +75,7 @@ void main() {
     return std::format("EGL error 0x{:04x}", static_cast<unsigned>(error));
   }
 
-  bool hasGlExtension(std::string_view name) {
-    const char* extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+  bool hasExtensionToken(const char* extensions, std::string_view name) {
     if (extensions == nullptr || name.empty()) {
       return false;
     }
@@ -94,6 +97,10 @@ void main() {
       pos = end + 1;
     }
     return false;
+  }
+
+  bool hasGlExtension(std::string_view name) {
+    return hasExtensionToken(reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS)), name);
   }
 
   // Major version from a GLES GL_VERSION string ("OpenGL ES 3.2 Mesa 26.1.6"); 0 when unparseable.
@@ -312,6 +319,25 @@ void GlesRenderBackend::initialize(GlSharedContext& shared) {
 
   verifyRequiredGlCapabilities();
 
+  const char* eglExtensions = eglQueryString(m_display, EGL_EXTENSIONS);
+  m_hasBufferAge = hasExtensionToken(eglExtensions, "EGL_EXT_buffer_age");
+  m_swapBuffersWithDamage = nullptr;
+  if (hasExtensionToken(eglExtensions, "EGL_KHR_swap_buffers_with_damage")) {
+    m_swapBuffersWithDamage =
+        reinterpret_cast<SwapBuffersWithDamageProc>(eglGetProcAddress("eglSwapBuffersWithDamageKHR"));
+  } else if (hasExtensionToken(eglExtensions, "EGL_EXT_swap_buffers_with_damage")) {
+    m_swapBuffersWithDamage =
+        reinterpret_cast<SwapBuffersWithDamageProc>(eglGetProcAddress("eglSwapBuffersWithDamageEXT"));
+  }
+  m_setDamageRegion = nullptr;
+  if (hasExtensionToken(eglExtensions, "EGL_KHR_partial_update")) {
+    m_setDamageRegion = reinterpret_cast<SetDamageRegionProc>(eglGetProcAddress("eglSetDamageRegionKHR"));
+  }
+  kLog.info(
+      "damage tracking capabilities: buffer_age={} swap_with_damage={} partial_update={}", m_hasBufferAge,
+      m_swapBuffersWithDamage != nullptr, m_setDamageRegion != nullptr
+  );
+
   m_viewportValid = false;
   m_blendMode.reset();
   m_scissorEnabled = false;
@@ -371,19 +397,60 @@ bool GlesRenderBackend::makeCurrent(RenderTarget& target) {
   return true;
 }
 
-bool GlesRenderBackend::beginFrame(RenderTarget& target) {
+bool GlesRenderBackend::beginFrame(RenderTarget& target, FrameBeginInfo* outInfo) {
   if (!makeCurrent(target)) {
     return false;
   }
 
-  setViewport(target.bufferWidth(), target.bufferHeight());
+  auto& surface = glesSurfaceTarget(target);
+  EGLint drawableWidth = 0;
+  EGLint drawableHeight = 0;
+  if (eglQuerySurface(m_display, surface.eglSurface(), EGL_WIDTH, &drawableWidth) != EGL_TRUE
+      || eglQuerySurface(m_display, surface.eglSurface(), EGL_HEIGHT, &drawableHeight) != EGL_TRUE
+      || drawableWidth <= 0
+      || drawableHeight <= 0) {
+    kLog.warn("eglQuerySurface failed in beginFrame ({}); skipping frame", eglErrorDetail(eglGetError()));
+    return false;
+  }
+
+  EGLint bufferAge = 0;
+  if (m_hasBufferAge) {
+    if (eglQuerySurface(m_display, surface.eglSurface(), EGL_BUFFER_AGE_EXT, &bufferAge) != EGL_TRUE || bufferAge < 0) {
+      bufferAge = 0;
+    }
+  }
+
+  const auto dw = static_cast<std::uint32_t>(drawableWidth);
+  const auto dh = static_cast<std::uint32_t>(drawableHeight);
+  if (outInfo != nullptr) {
+    outInfo->drawableWidth = dw;
+    outInfo->drawableHeight = dh;
+    outInfo->bufferAge = static_cast<std::int32_t>(bufferAge);
+  }
+
+  setViewport(dw, dh);
   setBlendMode(RenderBlendMode::PremultipliedAlpha);
   disableScissor();
-  clear(rgba(0.0F, 0.0F, 0.0F, 0.0F));
   return true;
 }
 
-void GlesRenderBackend::endFrame(RenderTarget& target) {
+void GlesRenderBackend::setDamageRegion(RenderTarget& target, std::span<const RenderScissor> rects) {
+  if (m_setDamageRegion == nullptr || rects.empty()) {
+    return;
+  }
+  auto& surface = glesSurfaceTarget(target);
+  std::vector<EGLint> eglRects;
+  eglRects.reserve(rects.size() * 4);
+  for (const RenderScissor& r : rects) {
+    eglRects.push_back(static_cast<EGLint>(r.x));
+    eglRects.push_back(static_cast<EGLint>(r.y));
+    eglRects.push_back(static_cast<EGLint>(r.width));
+    eglRects.push_back(static_cast<EGLint>(r.height));
+  }
+  m_setDamageRegion(m_display, surface.eglSurface(), eglRects.data(), static_cast<EGLint>(rects.size()));
+}
+
+bool GlesRenderBackend::endFrame(RenderTarget& target, std::span<const RenderScissor> damageRects) {
   auto& surface = glesSurfaceTarget(target);
   // The drawable's size is the buffer this swap attaches, which can still be the pre-resize one when a
   // wl_egl_window resize lands after the back buffer was taken; the requested size cannot vouch for it.
@@ -395,11 +462,27 @@ void GlesRenderBackend::endFrame(RenderTarget& target) {
       || drawableHeight <= 0) {
     // Without the buffer's size the crop cannot be matched to it, and the previous crop may exceed a smaller buffer.
     kLog.warn("eglQuerySurface failed ({}); skipping frame", eglErrorDetail(eglGetError()));
-    return;
+    return false;
   }
   target.beforePresent(static_cast<std::uint32_t>(drawableWidth), static_cast<std::uint32_t>(drawableHeight));
   const auto swapStart = std::chrono::steady_clock::now();
-  if (eglSwapBuffers(m_display, surface.eglSurface()) != EGL_TRUE) {
+  EGLBoolean swapped = EGL_FALSE;
+  if (m_swapBuffersWithDamage != nullptr && !damageRects.empty()) {
+    std::vector<EGLint> eglRects;
+    eglRects.reserve(damageRects.size() * 4);
+    for (const RenderScissor& r : damageRects) {
+      eglRects.push_back(static_cast<EGLint>(r.x));
+      eglRects.push_back(static_cast<EGLint>(r.y));
+      eglRects.push_back(static_cast<EGLint>(r.width));
+      eglRects.push_back(static_cast<EGLint>(r.height));
+    }
+    swapped = m_swapBuffersWithDamage(
+        m_display, surface.eglSurface(), eglRects.data(), static_cast<EGLint>(damageRects.size())
+    );
+  } else {
+    swapped = eglSwapBuffers(m_display, surface.eglSurface());
+  }
+  if (swapped != EGL_TRUE) {
     // A failed swap is not fatal: during compositor teardown (session logout,
     // output removal) the wl_egl_window backing buffer can be invalidated and
     // eglSwapBuffers returns EGL_FALSE, sometimes with EGL_SUCCESS. Genuine GPU
@@ -408,13 +491,14 @@ void GlesRenderBackend::endFrame(RenderTarget& target) {
     // commit does not apply it to the old buffer.
     target.presentFailed();
     kLog.warn("eglSwapBuffers failed ({}); skipping frame", eglErrorDetail(eglGetError()));
-    return;
+    return false;
   }
   const float ms = elapsedSince(swapStart);
   logSlowOperation(
       kLog, ms, "eglSwapBuffers took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, target.logicalWidth(),
       target.logicalHeight(), target.bufferWidth(), target.bufferHeight()
   );
+  return true;
 }
 
 RenderGraphicsResetStatus GlesRenderBackend::graphicsResetStatus() { return currentGlContextResetStatus(); }
@@ -448,6 +532,9 @@ void GlesRenderBackend::abandonAfterGraphicsReset() noexcept {
   m_display = EGL_NO_DISPLAY;
   m_config = nullptr;
   m_context = EGL_NO_CONTEXT;
+  m_hasBufferAge = false;
+  m_swapBuffersWithDamage = nullptr;
+  m_setDamageRegion = nullptr;
   m_maxTextureSize = 0;
 }
 
@@ -699,5 +786,8 @@ void GlesRenderBackend::cleanup() {
   m_display = EGL_NO_DISPLAY;
   m_config = nullptr;
   m_context = EGL_NO_CONTEXT;
+  m_hasBufferAge = false;
+  m_swapBuffersWithDamage = nullptr;
+  m_setDamageRegion = nullptr;
   m_maxTextureSize = 0;
 }

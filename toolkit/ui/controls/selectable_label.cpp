@@ -24,6 +24,27 @@ public:
     markPaintDirty();
   }
 
+  bool paintBounds(LayoutRect& out) const noexcept override {
+    if (m_ranges.empty()) {
+      out = {};
+      return true;
+    }
+    float left = m_ranges.front().x + m_x;
+    float top = m_ranges.front().y + m_y;
+    float right = left + m_ranges.front().width;
+    float bottom = top + m_ranges.front().height;
+    for (std::size_t i = 1; i < m_ranges.size(); ++i) {
+      const float rx = m_ranges[i].x + m_x;
+      const float ry = m_ranges[i].y + m_y;
+      left = std::min(left, rx);
+      top = std::min(top, ry);
+      right = std::max(right, rx + m_ranges[i].width);
+      bottom = std::max(bottom, ry + m_ranges[i].height);
+    }
+    out = LayoutRect{.x = left, .y = top, .width = right - left, .height = bottom - top};
+    return true;
+  }
+
   void draw(RenderBackend& backend, const CustomDrawContext& context) const override {
     const RoundedRectStyle style{.fill = colorForRole(ColorRole::PrimaryContainer, context.opacity)};
     for (const auto& range : m_ranges) {

@@ -26,8 +26,9 @@ public:
 
   bool makeCurrent(RenderTarget& target) override;
   bool makeCurrentNoSurface() override;
-  bool beginFrame(RenderTarget& target) override;
-  void endFrame(RenderTarget& target) override;
+  bool beginFrame(RenderTarget& target, FrameBeginInfo* outInfo = nullptr) override;
+  void setDamageRegion(RenderTarget& target, std::span<const RenderScissor> rects) override;
+  bool endFrame(RenderTarget& target, std::span<const RenderScissor> damageRects = {}) override;
   RenderGraphicsResetStatus graphicsResetStatus() override;
   void invalidateGpuResources() override;
   void abandonAfterGraphicsReset() noexcept override;
@@ -69,10 +70,17 @@ private:
   void destroyGpuObjects();
   void abandonGpuObjects() noexcept;
 
+  using SwapBuffersWithDamageProc = EGLBoolean(EGLAPIENTRY*)(EGLDisplay, EGLSurface, const EGLint*, EGLint);
+  using SetDamageRegionProc = EGLBoolean(EGLAPIENTRY*)(EGLDisplay, EGLSurface, EGLint*, EGLint);
+
   EGLDisplay m_display = EGL_NO_DISPLAY;
   EGLConfig m_config = nullptr;
   EGLContext m_context = EGL_NO_CONTEXT;
+  bool m_hasBufferAge = false;
+  SwapBuffersWithDamageProc m_swapBuffersWithDamage = nullptr;
+  SetDamageRegionProc m_setDamageRegion = nullptr;
   int m_maxTextureSize = 0;
+
   bool m_viewportValid = false;
   std::uint32_t m_viewportWidth = 0;
   std::uint32_t m_viewportHeight = 0;

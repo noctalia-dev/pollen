@@ -1,6 +1,7 @@
 #include "render/render_target.h"
 
 #include "render/backend/render_backend.h"
+#include "render/core/damage_region.h"
 #include "render/render_context.h"
 
 #include <cassert>
@@ -109,7 +110,7 @@ void ScaledRenderer::notifyFontConfigChanged() {
 
 // ── RenderTarget ────────────────────────────────────────────────────────────
 
-RenderTarget::RenderTarget() { m_renderer.attachTarget(*this); }
+RenderTarget::RenderTarget() : m_damageState(std::make_unique<TargetDamageState>()) { m_renderer.attachTarget(*this); }
 
 RenderTarget::~RenderTarget() { destroy(); }
 
@@ -127,7 +128,12 @@ void RenderTarget::create(wl_surface* surface, RenderBackend& backend) {
 }
 
 void RenderTarget::setContentScale(float scale) noexcept {
-  m_contentScale = scale > 0.0F && std::isfinite(scale) ? scale : 1.0F;
+  const float resolved = scale > 0.0F && std::isfinite(scale) ? scale : 1.0F;
+  if (m_contentScale == resolved) {
+    return;
+  }
+  m_contentScale = resolved;
+  m_damageState->invalidateAll();
 }
 
 void RenderTarget::setTextScale(std::optional<float> scale) noexcept {
@@ -137,6 +143,7 @@ void RenderTarget::setTextScale(std::optional<float> scale) noexcept {
   }
   m_textScale = scale;
   ++m_textScaleGeneration;
+  m_damageState->invalidateAll();
 }
 
 void RenderTarget::resize(std::uint32_t bufferWidth, std::uint32_t bufferHeight) {
@@ -144,6 +151,9 @@ void RenderTarget::resize(std::uint32_t bufferWidth, std::uint32_t bufferHeight)
     return;
   }
 
+  if (m_bufferWidth != bufferWidth || m_bufferHeight != bufferHeight) {
+    m_damageState->invalidateAll();
+  }
   m_bufferWidth = bufferWidth;
   m_bufferHeight = bufferHeight;
 
@@ -159,6 +169,7 @@ void RenderTarget::destroy() {
     m_surfaceTarget->destroy();
     m_surfaceTarget.reset();
   }
+  m_damageState->invalidateAll();
   m_bufferWidth = 0;
   m_bufferHeight = 0;
   m_logicalWidth = 0;

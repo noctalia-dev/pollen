@@ -17,6 +17,11 @@ class RenderTarget;
 enum class RenderGraphicsResetStatus;
 struct Mat3;
 
+struct RenderFrameResult {
+  bool presented = false;
+  bool needsFollowUpFrame = false;
+};
+
 class RenderContext {
 public:
   RenderContext();
@@ -32,7 +37,11 @@ public:
   void finishGraphicsResetRecovery() noexcept { m_graphicsResetPending = false; }
 
   // overlay renders after sceneRoot in surface coordinates, for content that must cover the whole scene.
-  void renderScene(RenderTarget& target, Node* sceneRoot, Node* overlay = nullptr);
+  RenderFrameResult renderScene(RenderTarget& target, Node* sceneRoot, Node* overlay = nullptr);
+  void setDamageTrackingEnabled(bool enabled) noexcept { m_damageTrackingEnabled = enabled; }
+  bool damageTrackingEnabled() const noexcept { return m_damageTrackingEnabled; }
+  void setDamageVisualizerEnabled(bool enabled) noexcept { m_damageVisualizerEnabled = enabled; }
+  bool damageVisualizerEnabled() const noexcept { return m_damageVisualizerEnabled; }
   // Returns false if the surface could not be made current (e.g. teardown);
   // best-effort callers may ignore it, render paths must skip the frame.
   bool makeCurrent(RenderTarget& target);
@@ -92,11 +101,6 @@ private:
 
   bool makeCurrentNoSurface();
   void handleGraphicsReset(RenderGraphicsResetStatus status);
-  void renderNode(
-      float renderScale, const Node* node, const Mat3& parentTransform, float parentOpacity, float sw, float sh,
-      float bw, float bh, float clipLeft, float clipTop, float clipRight, float clipBottom, bool hasClip,
-      bool ignoreNodeOpacity, bool parentPaintContained
-  );
 
   std::unique_ptr<RenderBackend> m_backend;
   CairoTextRenderer m_textRenderer;
@@ -110,6 +114,8 @@ private:
   std::uint64_t m_gpuResourceGeneration = 0;
   bool m_glyphTexturesDirty = false;
   bool m_graphicsResetPending = false;
+  bool m_damageTrackingEnabled = true;
+  bool m_damageVisualizerEnabled = false;
   GlSharedContext* m_shared = nullptr;
   AsyncTextureCache* m_asyncTextureCache = nullptr;
 };

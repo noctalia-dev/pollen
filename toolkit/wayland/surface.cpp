@@ -1273,8 +1273,13 @@ void Surface::render() {
 
   requestFrame();
   traceSurfaceEvent(*this, "render-begin");
+  RenderFrameResult frameResult{};
   const float renderMs =
-      elapsedMs([this] { m_renderContext->renderScene(m_renderTarget, m_sceneRoot, m_overlayNode); });
+      elapsedMs([&] { frameResult = m_renderContext->renderScene(m_renderTarget, m_sceneRoot, m_overlayNode); });
+  if (!frameResult.presented && m_surface != nullptr) {
+    // No buffer was swapped, so commit explicitly to release the armed frame callback and any pending surface state.
+    wl_surface_commit(m_surface);
+  }
   traceSurfaceEvent(*this, "render-end");
   recordSurfaceProfileEvent(*this, SurfaceProfileEvent::Render, renderMs);
   logSlowSurfaceOperation(
@@ -1285,7 +1290,10 @@ void Surface::render() {
   if (m_sceneRoot != nullptr) {
     m_sceneRoot->clearDirty();
   }
-  m_redrawRequested = false;
+  if (m_overlayNode != nullptr) {
+    m_overlayNode->clearDirty();
+  }
+  m_redrawRequested = frameResult.needsFollowUpFrame;
 }
 
 namespace {

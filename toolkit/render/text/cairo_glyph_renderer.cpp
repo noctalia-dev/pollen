@@ -169,7 +169,16 @@ CairoGlyphRenderer::measureGlyph(float contentScale, char32_t codepoint, float f
     return {};
   }
 
+  CacheKey key;
+  key.codepoint = codepoint;
+  key.sizeQ = quantizeSize(fontSize);
+  key.scaleQ = quantizeScale(contentScale);
+  if (const auto it = m_cache.find(key); it != m_cache.end()) {
+    return it->second.metrics;
+  }
+
   const float rasterSize = std::max(1.0F, fontSize * contentScale);
+
   const float invScale = 1.0F / contentScale;
 
   const FT_UInt glyphIndex = FT_Get_Char_Index(m_face, codepoint);

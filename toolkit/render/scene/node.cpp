@@ -5,6 +5,7 @@
 #include "render/core/mat3.h"
 
 #include <algorithm>
+#include <atomic>
 #include <ranges>
 #include <utility>
 
@@ -90,7 +91,10 @@ LayoutSize LayoutConstraints::constrain(LayoutSize size) const noexcept {
   return LayoutSize{.width = constrainWidth(size.width), .height = constrainHeight(size.height)};
 }
 
-Node::Node(NodeType type) : m_type(type) {}
+Node::Node(NodeType type) : m_type(type) {
+  static std::atomic<std::uint64_t> nextNodeId{1};
+  m_nodeId = nextNodeId.fetch_add(1, std::memory_order_relaxed);
+}
 
 Node::~Node() {
   // Ensure any animation still targeting this node is cancelled before the node goes away.
@@ -195,7 +199,8 @@ void Node::setPosition(float x, float y) {
   }
   m_x = x;
   m_y = y;
-  markPaintDirty();
+  // Geometry is compared directly in PaintSnapshotEntry; avoid bumping m_paintVersion on transient layout shifts.
+  propagatePaintDirty();
 }
 
 void Node::setSize(float width, float height) {
@@ -207,7 +212,8 @@ void Node::setSize(float width, float height) {
   }
   m_width = width;
   m_height = height;
-  markLayoutDirty();
+  propagateLayoutDirty();
+  propagatePaintDirty();
 }
 
 void Node::setFrameSize(float width, float height) {
@@ -219,7 +225,7 @@ void Node::setFrameSize(float width, float height) {
   }
   m_width = width;
   m_height = height;
-  markPaintDirty();
+  propagatePaintDirty();
 }
 
 void Node::setRotation(float radians) {
@@ -360,6 +366,7 @@ Node* Node::addChild(std::unique_ptr<Node> child) {
   }
   auto* raw = child.get();
   m_children.push_back(std::move(child));
+  raw->markPaintDirty();
   markLayoutDirty();
   return raw;
 }
@@ -379,6 +386,7 @@ Node* Node::insertChildAt(std::size_t index, std::unique_ptr<Node> child) {
   } else {
     m_children.insert(m_children.begin() + static_cast<std::ptrdiff_t>(index), std::move(child));
   }
+  raw->markPaintDirty();
   markLayoutDirty();
   return raw;
 }
@@ -398,9 +406,13 @@ std::unique_ptr<Node> Node::removeChild(Node* child) {
   return removed;
 }
 
-void Node::markPaintDirty() { propagatePaintDirty(); }
+void Node::markPaintDirty() {
+  ++m_paintVersion;
+  propagatePaintDirty();
+}
 
 void Node::markLayoutDirty() {
+  ++m_paintVersion;
   propagateLayoutDirty();
   propagatePaintDirty();
 }

@@ -78,6 +78,8 @@ public:
   Node& operator=(const Node&) = delete;
 
   NodeType type() const noexcept { return m_type; }
+  std::uint64_t nodeId() const noexcept { return m_nodeId; }
+  std::uint64_t paintVersion() const noexcept { return m_paintVersion; }
 
   float x() const noexcept { return m_x; }
   float y() const noexcept { return m_y; }
@@ -190,7 +192,10 @@ private:
   pointInsideNode(const Node* node, float sceneX, float sceneY, float& localX, float& localY, bool includeHitOutset);
   static Node* hitTestImpl(Node* node, float px, float py, bool allowOverflow, const Mat3& parentTransform);
   NodeType m_type;
+  std::uint64_t m_nodeId = 0;
+  std::uint64_t m_paintVersion = 1;
   float m_x = 0.0F;
+
   float m_y = 0.0F;
   float m_width = 0.0F;
   float m_height = 0.0F;

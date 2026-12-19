@@ -26,5 +26,15 @@ class CustomDrawNode : public Node {
 public:
   CustomDrawNode() : Node(NodeType::CustomDraw) {}
 
+  // Local-space bounds of what draw() paints. Return false when bounds are unknown; the renderer
+  // then damages the full active clip (or surface) conservatively so no stale pixels remain.
+  virtual bool paintBounds(LayoutRect& out) const noexcept {
+    if (width() > 0.0F && height() > 0.0F) {
+      out = LayoutRect{.x = 0.0F, .y = 0.0F, .width = width(), .height = height()};
+      return true;
+    }
+    return false;
+  }
+
   virtual void draw(RenderBackend& backend, const CustomDrawContext& context) const = 0;
 };
