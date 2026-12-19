@@ -1,8 +1,8 @@
 #include "system/icon_resolver.h"
 
 #include "core/log.h"
-#include "system/freedesktop_key_file.h"
 #include "system/icon_theme_cache.h"
+#include "system/icon_theme_config.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -111,8 +111,6 @@ namespace {
     return state;
   }
 
-  std::string trimAndUnquote(std::string_view value) { return StringUtils::unquote(StringUtils::trim(value)); }
-
   void pushUnique(std::vector<std::string>& values, std::string value) {
     if (value.empty()) {
       return;
@@ -153,24 +151,6 @@ namespace {
     return isDirectory;
   }
 
-  std::vector<std::string> splitList(std::string_view value, char separator) {
-    std::vector<std::string> parts;
-    std::size_t start = 0;
-    while (start <= value.size()) {
-      const auto next = value.find(separator, start);
-      const auto part = next == std::string_view::npos ? value.substr(start) : value.substr(start, next - start);
-      const std::string trimmed = trimAndUnquote(part);
-      if (!trimmed.empty()) {
-        parts.push_back(trimmed);
-      }
-      if (next == std::string_view::npos) {
-        break;
-      }
-      start = next + 1;
-    }
-    return parts;
-  }
-
   std::vector<std::string> xdgDataDirs() {
     std::vector<std::string> dirs;
 
@@ -183,7 +163,7 @@ namespace {
 
     const char* dataDirs = std::getenv("XDG_DATA_DIRS");
     if (dataDirs != nullptr && dataDirs[0] != '\0') {
-      for (auto dir : splitList(dataDirs, ':')) {
+      for (auto dir : icon_theme::splitList(dataDirs, ':')) {
         pushUnique(dirs, std::move(dir));
       }
     } else {
@@ -280,227 +260,6 @@ namespace {
     return signature;
   }
 
-  struct GSettingsDeleter {
-    void operator()(GSettings* settings) const {
-      if (settings != nullptr) {
-        g_object_unref(settings);
-      }
-    }
-  };
-
-  GSettings* iconSettings() {
-    static std::unique_ptr<GSettings, GSettingsDeleter> settings = [] {
-      GSettingsSchemaSource* source = g_settings_schema_source_get_default();
-      if (source == nullptr) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      GSettingsSchema* schema = g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", TRUE);
-      if (schema == nullptr) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      const bool hasIconThemeKey = g_settings_schema_has_key(schema, "icon-theme") != FALSE;
-      g_settings_schema_unref(schema);
-      if (!hasIconThemeKey) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      return std::unique_ptr<GSettings, GSettingsDeleter>{g_settings_new("org.gnome.desktop.interface")};
-    }();
-    return settings.get();
-  }
-
-  std::optional<std::string> readGSettingsIconTheme() {
-    GSettings* settings = iconSettings();
-    if (settings == nullptr) {
-      return std::nullopt;
-    }
-
-    gchar* raw = g_settings_get_string(settings, "icon-theme");
-    if (raw == nullptr) {
-      return std::nullopt;
-    }
-
-    std::string value = trimAndUnquote(raw);
-    g_free(raw);
-    if (value.empty()) {
-      return std::nullopt;
-    }
-    return value;
-  }
-
-  // Returns theme name candidates in priority order:
-  //   1. GSettings (the canonical source used by compositors and other launchers)
-  //   2. GTK3 ini file (reliable fallback)
-  //   3. GTK4 ini file (may be stale)
-  std::vector<std::string> readGtkThemeCandidates() {
-    std::vector<std::string> candidates;
-
-    if (auto value = readGSettingsIconTheme(); value.has_value()) {
-      candidates.emplace_back(std::move(*value));
-    }
-
-    // 2. GTK ini files
-    const char* home = std::getenv("HOME");
-    if (home != nullptr) {
-      for (const char* cfg : {"/.config/gtk-3.0/settings.ini", "/.config/gtk-4.0/settings.ini"}) {
-        const fs::path path = std::string(home) + cfg;
-        const auto parsed = freedesktop::parseKeyFile(path);
-        if (!parsed) {
-          if (parsed.error().reason != freedesktop::ParseFailure::NotFound) {
-            kLog.warn("failed to parse GTK settings '{}': {}", path.string(), parsed.error().message);
-          }
-          continue;
-        }
-        for (const auto& diagnostic : parsed->diagnostics) {
-          kLog.debug(
-              "ignoring malformed GTK settings entry '{}:{}: {}'", path.string(), diagnostic.line, diagnostic.message
-          );
-        }
-        if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name"); value.has_value()) {
-          const std::string theme = trimAndUnquote(*value);
-          if (!theme.empty()) {
-            candidates.emplace_back(theme);
-          }
-        }
-      }
-    }
-
-    return candidates;
-  }
-
-  // KDE's FollowsColorScheme key in the first index.theme of `themeName`: its SVGs take the desktop color scheme.
-  bool themeFollowsColorScheme(const std::vector<std::string>& baseDirs, const std::string& themeName) {
-    for (const auto& base : baseDirs) {
-      if (const auto parsed = freedesktop::parseKeyFile(fs::path(base) / themeName / "index.theme")) {
-        return parsed->file.value("Icon Theme", "FollowsColorScheme") == "true";
-      }
-    }
-    return false;
-  }
-
-  // Parse index.theme and return (subdir paths sorted by preference, parent theme names).
-  // Preference: scalable/large dirs first so we get crisp icons at any size.
-  std::pair<std::vector<IconSearchDir>, std::vector<std::string>> parseIndexTheme(const std::string& themeRoot) {
-    const fs::path indexPath = fs::path(themeRoot) / "index.theme";
-    const auto parsed = freedesktop::parseKeyFile(indexPath);
-    if (!parsed) {
-      if (parsed.error().reason != freedesktop::ParseFailure::NotFound) {
-        kLog.warn("failed to parse icon theme metadata '{}': {}", indexPath.string(), parsed.error().message);
-      }
-      return {};
-    }
-    for (const auto& diagnostic : parsed->diagnostics) {
-      kLog.debug(
-          "ignoring malformed index.theme entry '{}:{}: {}'", indexPath.string(), diagnostic.line, diagnostic.message
-      );
-    }
-
-    struct DirEntry {
-      std::string path;
-      int size = 0;
-      int maxSize = 0;
-      int minSize = 0;
-      int threshold = 2;
-      std::string type = "Threshold";
-      bool scalable = false;
-    };
-
-    std::vector<std::string> dirNames;
-    std::vector<std::string> inherits;
-    std::unordered_map<std::string, DirEntry> dirMap;
-
-    if (const auto directories = parsed->file.value("Icon Theme", "Directories"); directories.has_value()) {
-      for (auto name : splitList(*directories, ',')) {
-        dirNames.emplace_back(name);
-        dirMap[std::move(name)].path = dirNames.back();
-      }
-    }
-    if (const auto inherited = parsed->file.value("Icon Theme", "Inherits"); inherited.has_value()) {
-      for (auto name : splitList(*inherited, ',')) {
-        inherits.emplace_back(std::move(name));
-      }
-    }
-
-    for (const auto& name : dirNames) {
-      const auto* section = parsed->file.section(name);
-      if (section == nullptr) {
-        continue;
-      }
-      auto& entry = dirMap[name];
-      if (const auto it = section->find("Size"); it != section->end()) {
-        try {
-          entry.size = std::stoi(it->second);
-        } catch (...) {
-        }
-      }
-      if (const auto it = section->find("Type"); it != section->end()) {
-        entry.type = it->second;
-        entry.scalable = (entry.type == "Scalable" || entry.type == "Threshold");
-      }
-      if (const auto it = section->find("MaxSize"); it != section->end()) {
-        try {
-          entry.maxSize = std::stoi(it->second);
-        } catch (...) {
-        }
-      }
-      entry.minSize = entry.size;
-      if (const auto it = section->find("MinSize"); it != section->end()) {
-        try {
-          entry.minSize = std::stoi(it->second);
-        } catch (...) {
-        }
-      }
-      if (const auto it = section->find("Threshold"); it != section->end()) {
-        try {
-          entry.threshold = std::max(0, std::stoi(it->second));
-        } catch (...) {
-        }
-      }
-    }
-
-    // Sort dirs: scalable first, then by size descending (MaxSize first, then use Size as a tiebreaker)
-    std::ranges::stable_sort(dirNames, [&](const std::string& a, const std::string& b) {
-      const auto& da = dirMap[a];
-      const auto& db = dirMap[b];
-      if (da.scalable != db.scalable) {
-        return da.scalable > db.scalable;
-      }
-      if (da.maxSize != db.maxSize) {
-        return da.maxSize > db.maxSize;
-      }
-      return da.size > db.size;
-    });
-
-    std::vector<IconSearchDir> sortedPaths;
-    sortedPaths.reserve(dirNames.size());
-    for (const auto& name : dirNames) {
-      const auto& entry = dirMap[name];
-      int minSize = entry.size;
-      int maxSize = entry.size;
-      if (entry.type == "Threshold") {
-        minSize = std::max(1, entry.size - entry.threshold);
-        maxSize = entry.size + entry.threshold;
-      } else if (entry.type == "Scalable") {
-        minSize = entry.minSize;
-        maxSize = entry.maxSize > 0 ? entry.maxSize : entry.size;
-      }
-      sortedPaths.push_back(
-          IconSearchDir{
-              .path = name,
-              .size = entry.size,
-              .scalable = entry.scalable,
-              .theme = {},
-              .minSize = minSize,
-              .maxSize = std::max(minSize, maxSize)
-          }
-      );
-    }
-
-    return {sortedPaths, inherits};
-  }
-
   void buildThemeSearchPaths(
       const std::string& themeName, const std::vector<std::string>& baseDirs, std::set<std::string>& visited,
       std::vector<std::string>& themeRoots, std::vector<IconSearchDir>& searchDirs
@@ -521,7 +280,7 @@ namespace {
       pushUnique(themeRoots, themeRoot);
       roots.push_back(themeRoot);
       if (dirs.empty()) {
-        auto [parsedDirs, inherits] = parseIndexTheme(themeRoot);
+        auto [parsedDirs, inherits] = icon_theme::parseIndexTheme(themeRoot);
         if (!parsedDirs.empty()) {
           dirs = std::move(parsedDirs);
           parents = std::move(inherits);
@@ -583,7 +342,7 @@ namespace {
     std::set<std::string> visited;
 
     // Use the first candidate theme that actually exists on disk
-    for (const auto& candidate : readGtkThemeCandidates()) {
+    for (const auto& candidate : icon_theme::readGtkThemeCandidates()) {
       bool exists = false;
       for (const auto& base : plan.baseDirs) {
         if (pathIsDirectory(std::format("{}/{}", base, candidate))) {
@@ -593,7 +352,7 @@ namespace {
       }
       if (exists) {
         plan.activeTheme = candidate;
-        plan.followsColorScheme = themeFollowsColorScheme(plan.baseDirs, candidate);
+        plan.followsColorScheme = icon_theme::themeFollowsColorScheme(plan.baseDirs, candidate);
         buildThemeSearchPaths(candidate, plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
         break;
       }
