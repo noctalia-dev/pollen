@@ -38,7 +38,11 @@ namespace {
           {"templates", {{"enable_builtin_templates", false}}}}},
         {"shell", {{"corner_radius_scale", 1.25}, {"font_family", "Inter"}}},
         {"accessibility", {{"font_scale", 1.1}}},
-        {"wallpaper", {{"enabled", true}, {"transition_duration", 1500}}}
+        {"wallpaper",
+         {{"enabled", true},
+          {"fill_mode", "fit"},
+          {"automation", {{"order", "alphabetical"}}},
+          {"transition_duration", 1500}}}
     };
     json overrides = json::object();
 
@@ -198,6 +202,8 @@ int main() {
   assert(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
   assert(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
   assert(std::get<int>(model.get("accessibility.font_scale")) == 110);
+  assert(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
+  assert(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
   assert(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.

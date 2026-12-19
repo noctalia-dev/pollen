@@ -37,16 +37,36 @@ namespace pollen::desktop {
         {"Automatic", "auto"},
     }};
 
+    constexpr std::array<EnumPair, 2> kTerminalColors = {{
+        {"Palette", "palette"},
+        {"Standard", "standard"},
+    }};
+
+    constexpr std::array<EnumPair, 6> kWallpaperFillModes = {{
+        {"Crop", "crop"},
+        {"Fit", "fit"},
+        {"Center", "center"},
+        {"Stretch", "stretch"},
+        {"Repeat", "repeat"},
+        {"Span", "span"},
+    }};
+
+    constexpr std::array<EnumPair, 2> kWallpaperOrders = {{
+        {"Random", "random"},
+        {"Alphabetical", "alphabetical"},
+    }};
+
     struct SyncedKey {
       std::string_view key;
       bool percent = false;
       std::span<const EnumPair> enumMap = {};
     };
 
-    constexpr std::array<SyncedKey, 13> kSyncedKeys = {{
+    constexpr std::array<SyncedKey, 16> kSyncedKeys = {{
         {"theme.mode", false, kThemeModes},
         {"theme.source", false, kThemeSources},
         {"theme.shell_mode", false, kShellThemeModes},
+        {"theme.terminal_colors", false, kTerminalColors},
         {"theme.builtin", false},
         {"theme.pure_black_dark", false},
         {"theme.templates.enable_builtin_templates", false},
@@ -54,8 +74,10 @@ namespace pollen::desktop {
         {"shell.corner_radius_scale", true},
         {"accessibility.font_scale", true},
         {"wallpaper.enabled", false},
+        {"wallpaper.fill_mode", false, kWallpaperFillModes},
         {"wallpaper.automation.enabled", false},
         {"wallpaper.automation.interval_seconds", false},
+        {"wallpaper.automation.order", false, kWallpaperOrders},
         {"wallpaper.transition_duration", false},
     }};
 

@@ -3,12 +3,13 @@
 A native C++23 settings app for Wayland. Settings talks to Umbriel over
 [its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
 over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/) for built-in
-palette queries (`Pollen` fallback when offline) and saving 13 appearance and
+palette queries (`Pollen` fallback when offline) and saving 16 appearance and
 wallpaper keys (`theme.mode`, `theme.source`, `theme.shell_mode`,
-`theme.builtin`, `theme.pure_black_dark`,
+`theme.terminal_colors`, `theme.builtin`, `theme.pure_black_dark`,
 `theme.templates.enable_builtin_templates`, `shell.font_family`,
 `shell.corner_radius_scale`, `accessibility.font_scale`, `wallpaper.enabled`,
-`wallpaper.automation.enabled`, `wallpaper.automation.interval_seconds`,
+`wallpaper.fill_mode`, `wallpaper.automation.enabled`,
+`wallpaper.automation.interval_seconds`, `wallpaper.automation.order`,
 `wallpaper.transition_duration`). Other desktop fields and other components
 remain local previews until wired.
 
