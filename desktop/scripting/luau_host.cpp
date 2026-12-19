@@ -2185,7 +2185,7 @@ namespace {
       {nullptr, nullptr},
   };
 
-  // noctalia.compositor.name() -> string: the detected session compositor ("umbriel", "niri", "hyprland", ...).
+  // noctalia.compositor.name() -> string: the session compositor ("umbriel").
   int luau_compositor_name(lua_State* L) {
     const std::string_view name = compositors::id(compositors::detect());
     lua_pushlstring(L, name.data(), name.size());
