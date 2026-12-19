@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config/config_types.h"
+#include "system/sysmon/proc_readers.h"
 
 #include <array>
 #include <atomic>
@@ -142,13 +143,6 @@ private:
   void logDetectedSources();
   void releaseGpuReaders();
 
-  struct MemData {
-    std::uint64_t totalKb{0};
-    std::uint64_t usedKb{0};
-    std::uint64_t swapTotalKb{0};
-    std::uint64_t swapUsedKb{0};
-  };
-  static std::optional<MemData> readMemoryKb();
   static std::optional<double> readCpuTempCelsius(const SystemConfig::MonitorConfig& config);
   static NvidiaDisplayDeviceState detectNvidiaPciDisplayDeviceState();
   sysmon::NvidiaNvmlReader& ensureNvmlReader();
@@ -159,13 +153,6 @@ private:
   GpuUsageData readIntelGpuUsageData();
   std::optional<GpuVramData> readIntelGpuVram();
   std::optional<GpuVramData> readGpuVramData(NvidiaDisplayDeviceState nvidiaDisplayState);
-
-  struct NetIfaceBytes {
-    std::uint64_t rx{0};
-    std::uint64_t tx{0};
-  };
-  static std::optional<std::unordered_map<std::string, NetIfaceBytes>> readNetBytes();
-  static std::optional<std::array<double, 3>> readLoadAvg();
 
   SystemConfig::MonitorConfig pollConfig() const;
 
@@ -191,7 +178,7 @@ private:
   std::array<SystemStats, kHistorySize> m_history{};
   int m_historyHead = 0;
   std::unordered_map<std::string, DiskHistory> m_diskHistories;
-  std::unordered_map<std::string, NetIfaceBytes> m_prevNetBytes;
+  std::unordered_map<std::string, sysmon::NetIfaceBytes> m_prevNetBytes;
   // Sampling thread only.
   bool m_gpuSourcesLogged = false;
   std::unique_ptr<sysmon::NvidiaNvmlReader> m_nvidiaNvmlReader;
