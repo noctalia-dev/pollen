@@ -9,6 +9,7 @@
 #include "ipc/ipc_service.h"
 #include "system/brightness/backlight_sysfs.h"
 #include "system/brightness/ddc_client.h"
+#include "system/brightness/ddc_worker.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
 #include "umbriel/compositor_platform.h"
@@ -18,11 +19,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cctype>
-#include <charconv>
 #include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -32,7 +30,6 @@
 #include <fstream>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <queue>
 #include <sdbus-c++/IProxy.h>
@@ -42,7 +39,6 @@
 #include <string_view>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
-#include <thread>
 #include <unistd.h>
 #include <unordered_map>
 #include <utility>
@@ -79,37 +75,6 @@ namespace {
     int failureCount = 0;
     bool quarantined = false;
     std::chrono::steady_clock::time_point cooldownUntil;
-  };
-
-  struct DdcJob {
-    std::uint64_t generation = 0;
-    std::uint64_t writeEpoch = 0;
-    std::string displayId;
-    int bus = -1;
-    int targetRaw = -1;
-    int maxRaw = 100;
-  };
-
-  struct WorkerCompletion {
-    enum class Type : std::uint8_t {
-      Detect,
-      Refresh,
-      Set,
-    };
-
-    Type type = Type::Detect;
-    std::uint64_t generation = 0;
-    std::uint64_t discoveryEpoch = 0;
-    std::uint64_t writeEpoch = 0;
-    std::string displayId;
-    int bus = -1;
-    bool success = false;
-    bool timedOut = false;
-    int currentRaw = -1;
-    int maxRaw = 100;
-    std::string detail;
-    std::vector<ddc::Candidate> candidates;
-    std::set<std::pair<std::string, int>> reportedDisplays;
   };
 
   const sdbus::ServiceName kLogindBusName{"org.freedesktop.login1"};
@@ -313,7 +278,6 @@ struct BrightnessService::Impl {
 
   Inotify m_inotify;
 
-  int eventFd = -1;
   int epollFd = -1;
   std::uint64_t generation = 0;
   std::uint64_t discoveryEpoch = 0;
@@ -324,16 +288,7 @@ struct BrightnessService::Impl {
   bool discoveryExhausted = false;
   bool warnedMissingDdcutil = false;
 
-  std::mutex workerMutex;
-  std::condition_variable workerCv;
-  std::thread workerThread;
-  std::shared_ptr<std::atomic<bool>> workerCancel = std::make_shared<std::atomic<bool>>(false);
-  bool workerStop = false;
-  std::optional<ddc::DetectJob> pendingDetect;
-  std::shared_ptr<std::atomic<bool>> discoveryCancel;
-  std::unordered_map<std::string, DdcJob> pendingWrites;
-  std::unordered_map<std::string, DdcJob> pendingRefreshes;
-  std::queue<WorkerCompletion> completions;
+  brightness::DdcWorker ddcWorker;
 
   Impl(
       SystemBus* systemBus, CompositorPlatform& compositorPlatform, BrightnessConfig config, LocationConfig location,
@@ -343,47 +298,18 @@ struct BrightnessService::Impl {
         activeConfig(std::move(config)), locationConfig(std::move(location)), retryDelays(ddcRetryDelays),
         timing(scheduleTiming), clock(clockFn ? std::move(clockFn) : [] { return std::chrono::system_clock::now(); }) {
     setupPollFds();
-    workerThread = std::thread([this] { workerLoop(); });
   }
 
   ~Impl() {
-    requestStop();
-    if (workerThread.joinable()) {
-      workerThread.join();
-    }
+    ddcWorker.stop();
     clearBacklightWatches();
     if (epollFd >= 0) {
       ::close(epollFd);
     }
-    if (eventFd >= 0) {
-      ::close(eventFd);
-    }
-  }
-
-  void requestStop() {
-    workerCancel->store(true, std::memory_order_relaxed);
-    {
-      std::scoped_lock lock(workerMutex);
-      workerStop = true;
-      if (discoveryCancel != nullptr) {
-        discoveryCancel->store(true, std::memory_order_relaxed);
-      }
-      pendingDetect.reset();
-      pendingWrites.clear();
-      pendingRefreshes.clear();
-      workerCv.notify_all();
-    }
   }
 
   void setupPollFds() {
-    if (eventFd < 0) {
-      eventFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-      if (eventFd < 0) {
-        kLog.warn("eventfd failed, asynchronous DDC brightness updates will be disabled");
-      }
-    }
-
-    if (epollFd < 0 && (m_inotify.fd() >= 0 || eventFd >= 0)) {
+    if (epollFd < 0 && (m_inotify.fd() >= 0 || ddcWorker.fd() >= 0)) {
       epollFd = epoll_create1(EPOLL_CLOEXEC);
       if (epollFd < 0) {
         kLog.warn("epoll_create1 failed, brightness watcher integration degraded");
@@ -403,7 +329,7 @@ struct BrightnessService::Impl {
       };
 
       addFd(m_inotify.fd());
-      addFd(eventFd);
+      addFd(ddcWorker.fd());
     }
   }
 
@@ -526,16 +452,7 @@ struct BrightnessService::Impl {
 
   void removeDdcDisplays() {
     std::erase_if(internals, [](const DisplayInternal& display) { return display.backend == RuntimeBackend::Ddcutil; });
-    {
-      std::scoped_lock lock(workerMutex);
-      pendingWrites.clear();
-      pendingRefreshes.clear();
-      if (discoveryCancel != nullptr) {
-        discoveryCancel->store(true, std::memory_order_relaxed);
-      }
-      pendingDetect.reset();
-      workerCv.notify_all();
-    }
+    ddcWorker.cancelAll();
   }
 
   void enumerateBacklights() {
@@ -705,17 +622,12 @@ struct BrightnessService::Impl {
   }
 
   void scheduleDdcDetect(std::chrono::milliseconds delay = {}, bool restartDiscovery = true) {
+    std::shared_ptr<std::atomic<bool>> cancel;
     if (restartDiscovery) {
       ++discoveryEpoch;
       discoveryRetryCount = 0;
       discoveryExhausted = false;
-      std::scoped_lock lock(workerMutex);
-      if (discoveryCancel != nullptr) {
-        discoveryCancel->store(true, std::memory_order_relaxed);
-      }
-      discoveryCancel = std::make_shared<std::atomic<bool>>(false);
-      pendingDetect.reset();
-      workerCv.notify_all();
+      cancel = ddcWorker.restartDiscovery();
     }
     if (!activeConfig.enableDdcutil) {
       return;
@@ -740,7 +652,7 @@ struct BrightnessService::Impl {
         .ignoreMmids = activeConfig.ddcutilIgnoreMmids,
         .connectors = connectors,
         .pinnedConnectors = pinnedConnectorByBus(activeConfig, wayland),
-        .cancel = discoveryCancel,
+        .cancel = std::move(cancel),
     };
     for (const auto& display : internals) {
       if (display.backend == RuntimeBackend::Ddcutil) {
@@ -750,9 +662,7 @@ struct BrightnessService::Impl {
         job.writeEpochs.emplace(std::pair{display.connectorName, display.ddcBus}, display.ddcWriteEpoch);
       }
     }
-    std::scoped_lock lock(workerMutex);
-    pendingDetect = std::move(job);
-    workerCv.notify_all();
+    ddcWorker.scheduleDetect(std::move(job));
   }
 
   std::set<std::string> missingDdcConnectors() const {
@@ -1108,7 +1018,7 @@ struct BrightnessService::Impl {
       changeCallback();
     }
 
-    DdcJob job{
+    brightness::DdcJob job{
         .generation = generation,
         .writeEpoch = display.ddcWriteEpoch,
         .displayId = display.pub.id,
@@ -1117,15 +1027,13 @@ struct BrightnessService::Impl {
         .maxRaw = display.maxRaw,
     };
 
-    std::scoped_lock lock(workerMutex);
-    pendingWrites[display.pub.id] = job;
-    pendingRefreshes.erase(display.pub.id);
-    workerCv.notify_all();
+    ddcWorker.enqueueWrite(std::move(job));
   }
 
   void queueDdcRefreshes() {
     const auto now = std::chrono::steady_clock::now();
-    std::scoped_lock lock(workerMutex);
+    std::vector<brightness::DdcJob> jobs;
+    jobs.reserve(internals.size());
 
     for (const auto& display : internals) {
       if (display.backend != RuntimeBackend::Ddcutil) {
@@ -1134,133 +1042,19 @@ struct BrightnessService::Impl {
       if (display.quarantined && now < display.cooldownUntil) {
         continue;
       }
-      if (pendingWrites.contains(display.pub.id)) {
-        continue;
-      }
 
-      pendingRefreshes[display.pub.id] = DdcJob{
-          .generation = generation,
-          .writeEpoch = display.ddcWriteEpoch,
-          .displayId = display.pub.id,
-          .bus = display.ddcBus,
-          .targetRaw = -1,
-      };
+      jobs.push_back(
+          brightness::DdcJob{
+              .generation = generation,
+              .writeEpoch = display.ddcWriteEpoch,
+              .displayId = display.pub.id,
+              .bus = display.ddcBus,
+              .targetRaw = -1,
+          }
+      );
     }
 
-    workerCv.notify_all();
-  }
-
-  void workerLoop() {
-    while (true) {
-      std::optional<ddc::DetectJob> detectJob;
-      std::optional<DdcJob> writeJob;
-      std::optional<DdcJob> refreshJob;
-
-      {
-        std::unique_lock lock(workerMutex);
-        while (true) {
-          if (workerStop) {
-            return;
-          }
-          if (!pendingWrites.empty()) {
-            auto it = pendingWrites.begin();
-            writeJob = it->second;
-            pendingWrites.erase(it);
-            pendingRefreshes.erase(writeJob->displayId);
-            break;
-          }
-          if (pendingDetect.has_value() && pendingDetect->dueAt <= std::chrono::steady_clock::now()) {
-            detectJob = std::move(pendingDetect);
-            pendingDetect.reset();
-            break;
-          }
-          if (!pendingRefreshes.empty()) {
-            auto it = pendingRefreshes.begin();
-            refreshJob = it->second;
-            pendingRefreshes.erase(it);
-            break;
-          }
-          if (pendingDetect.has_value()) {
-            const auto dueAt = pendingDetect->dueAt;
-            workerCv.wait_until(lock, dueAt);
-          } else {
-            workerCv.wait(lock);
-          }
-        }
-      }
-
-      if (detectJob.has_value()) {
-        WorkerCompletion completion;
-        completion.type = WorkerCompletion::Type::Detect;
-        completion.generation = detectJob->generation;
-        completion.discoveryEpoch = detectJob->discoveryEpoch;
-        std::string detail;
-        auto result = ddc::detectDisplays(ddc::kDetectTimeout, *detectJob, &detail);
-        completion.candidates = std::move(result.candidates);
-        completion.reportedDisplays = std::move(result.reportedDisplays);
-        completion.detail = std::move(detail);
-        enqueueCompletion(std::move(completion));
-        continue;
-      }
-
-      if (writeJob.has_value()) {
-        WorkerCompletion completion;
-        completion.type = WorkerCompletion::Type::Set;
-        completion.generation = writeJob->generation;
-        completion.writeEpoch = writeJob->writeEpoch;
-        completion.displayId = writeJob->displayId;
-        completion.bus = writeJob->bus;
-
-        auto args = ddc::baseArgs(writeJob->bus);
-        args.emplace_back("--noverify");
-        args.emplace_back("setvcp");
-        args.emplace_back("10");
-        args.push_back(std::to_string(std::clamp(writeJob->targetRaw, 0, std::max(1, writeJob->maxRaw))));
-
-        const ddc::CommandResult result = ddc::runCommandCapture(args, ddc::kSetTimeout, workerCancel);
-        completion.timedOut = result.timedOut;
-        completion.detail = result.output;
-        completion.success = result.launched && !result.timedOut && !result.cancelled && result.exitCode == 0;
-        completion.currentRaw = writeJob->targetRaw;
-        completion.maxRaw = writeJob->maxRaw;
-
-        enqueueCompletion(std::move(completion));
-        continue;
-      }
-
-      if (refreshJob.has_value()) {
-        WorkerCompletion completion;
-        completion.type = WorkerCompletion::Type::Refresh;
-        completion.generation = refreshJob->generation;
-        completion.writeEpoch = refreshJob->writeEpoch;
-        completion.displayId = refreshJob->displayId;
-        completion.bus = refreshJob->bus;
-
-        std::string detail;
-        const auto brightness = ddc::queryBrightness(refreshJob->bus, ddc::kQueryTimeout, &detail, workerCancel);
-        completion.detail = std::move(detail);
-        completion.success = brightness.has_value();
-        if (brightness.has_value()) {
-          completion.currentRaw = brightness->first;
-          completion.maxRaw = brightness->second;
-        }
-
-        enqueueCompletion(std::move(completion));
-      }
-    }
-  }
-
-  void enqueueCompletion(WorkerCompletion completion) {
-    {
-      std::scoped_lock lock(workerMutex);
-      completions.push(std::move(completion));
-    }
-
-    if (eventFd >= 0) {
-      const std::uint64_t one = 1;
-      const ssize_t ignored = ::write(eventFd, &one, sizeof(one));
-      (void)ignored;
-    }
+    ddcWorker.enqueueRefreshes(jobs);
   }
 
   void handlePollEvents() {
@@ -1270,8 +1064,7 @@ struct BrightnessService::Impl {
       for (int i = 0; i < count; ++i) {
         if (events[i].data.fd == m_inotify.fd()) {
           handleInotify();
-        } else if (events[i].data.fd == eventFd) {
-          drainWorkerEvent();
+        } else if (events[i].data.fd == ddcWorker.fd()) {
           processCompletions();
         }
       }
@@ -1283,22 +1076,8 @@ struct BrightnessService::Impl {
     }
   }
 
-  void drainWorkerEvent() {
-    if (eventFd < 0) {
-      return;
-    }
-
-    std::uint64_t value = 0;
-    while (::read(eventFd, &value, sizeof(value)) > 0) {
-    }
-  }
-
   void processCompletions() {
-    std::queue<WorkerCompletion> ready;
-    {
-      std::scoped_lock lock(workerMutex);
-      std::swap(ready, completions);
-    }
+    std::queue<brightness::WorkerCompletion> ready = ddcWorker.drain();
 
     bool changed = false;
     while (!ready.empty()) {
@@ -1314,25 +1093,25 @@ struct BrightnessService::Impl {
     }
   }
 
-  bool applyCompletion(const WorkerCompletion& completion) {
+  bool applyCompletion(const brightness::WorkerCompletion& completion) {
     if (completion.generation != generation) {
       return false;
     }
 
     switch (completion.type) {
-    case WorkerCompletion::Type::Detect:
+    case brightness::WorkerCompletion::Type::Detect:
       if (completion.discoveryEpoch != discoveryEpoch) {
         return false;
       }
       return applyDetectCompletion(completion);
-    case WorkerCompletion::Type::Refresh:
-    case WorkerCompletion::Type::Set:
+    case brightness::WorkerCompletion::Type::Refresh:
+    case brightness::WorkerCompletion::Type::Set:
       return applyDdcUpdateCompletion(completion);
     }
     return false;
   }
 
-  bool applyDetectCompletion(const WorkerCompletion& completion) {
+  bool applyDetectCompletion(const brightness::WorkerCompletion& completion) {
     const auto oldPublic = publicDisplays;
 
     const std::map<int, std::string> pins = pinnedConnectorByBus(activeConfig, wayland);
@@ -1400,9 +1179,7 @@ struct BrightnessService::Impl {
         if (controlled->ddcBus != candidate.bus) {
           // A replacement bus invalidates jobs for the old device while retaining the connector identity.
           {
-            std::scoped_lock lock(workerMutex);
-            pendingWrites.erase(controlled->pub.id);
-            pendingRefreshes.erase(controlled->pub.id);
+            ddcWorker.cancelDisplay(controlled->pub.id);
           }
           controlled->ddcBus = candidate.bus;
           ++controlled->ddcWriteEpoch;
@@ -1440,7 +1217,7 @@ struct BrightnessService::Impl {
     return oldPublic != publicDisplays;
   }
 
-  bool applyDdcUpdateCompletion(const WorkerCompletion& completion) {
+  bool applyDdcUpdateCompletion(const brightness::WorkerCompletion& completion) {
     DisplayInternal* display = findInternal(completion.displayId);
     if (display == nullptr || display->backend != RuntimeBackend::Ddcutil || display->ddcBus != completion.bus) {
       return false;
@@ -1449,7 +1226,7 @@ struct BrightnessService::Impl {
     if (completion.writeEpoch != display->ddcWriteEpoch) {
       kLog.debug(
           "ddcutil {} completion for '{}' ignored (stale epoch {} vs {})",
-          completion.type == WorkerCompletion::Type::Set ? "write" : "refresh", completion.displayId,
+          completion.type == brightness::WorkerCompletion::Type::Set ? "write" : "refresh", completion.displayId,
           completion.writeEpoch, display->ddcWriteEpoch
       );
       return false;
@@ -1474,13 +1251,14 @@ struct BrightnessService::Impl {
       display->cooldownUntil = std::chrono::steady_clock::now() + kDdcFailureCooldown;
       kLog.warn(
           "ddcutil {} failed for '{}' {} times; cooling down for {}s",
-          completion.type == WorkerCompletion::Type::Set ? "write" : "refresh", display->pub.id, display->failureCount,
-          kDdcFailureCooldown.count()
+          completion.type == brightness::WorkerCompletion::Type::Set ? "write" : "refresh", display->pub.id,
+          display->failureCount, kDdcFailureCooldown.count()
       );
     } else {
       kLog.warn(
-          "ddcutil {} failed for '{}': {}", completion.type == WorkerCompletion::Type::Set ? "write" : "refresh",
-          display->pub.id, StringUtils::trim(completion.detail)
+          "ddcutil {} failed for '{}': {}",
+          completion.type == brightness::WorkerCompletion::Type::Set ? "write" : "refresh", display->pub.id,
+          StringUtils::trim(completion.detail)
       );
     }
 
