@@ -2,7 +2,6 @@
   import PollenLogo from '#lib/PollenLogo.svelte';
   import PluginPreview from '#lib/PluginPreview.svelte';
   import Icon from '#lib/Icon.svelte';
-  import { palette } from '#lib/brand.js';
 
   const modes = ['dark', 'light'] as const;
   const projectUrl = 'https://github.com/noctalia-dev';
@@ -70,15 +69,13 @@
       <h2 id="custom-title">Customization</h2>
       <p>Choose from built-in and community <strong>palettes</strong> or create your own. Pollen can also match your panels, launcher, and apps to your wallpaper.</p>
       {#each modes as mode (mode)}
-        {@const colors = palette[mode]}
-        {@const swatches = { Primary: colors.primary, Secondary: colors.secondary, Tertiary: colors.tertiary, Surface: colors.surface, "On surface": colors.on_surface, Hover: colors.hover }}
+        {@const swatches = { Primary: 'primary', Secondary: 'secondary', Tertiary: 'tertiary', Surface: 'surface', 'On surface': 'on-surface', Hover: 'hover' }}
         {@const name = mode === 'dark' ? 'Pollen Dark' : 'Pollen Light'}
         <figure class="palette" class:light={mode === 'light'}>
           <figcaption>{name}</figcaption>
           <div class="dots">
-            {#each Object.entries(swatches) as [label, hex] (label)}
-              {@const description = `${label} ${hex.toUpperCase()}`}
-              <span role="img" aria-label={description} title={description} style:background={hex}></span>
+            {#each Object.entries(swatches) as [label, token] (label)}
+              <span role="img" aria-label={label} title={label} style:background="var(--pollen-{mode}-{token})"></span>
             {/each}
           </div>
         </figure>

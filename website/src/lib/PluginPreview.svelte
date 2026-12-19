@@ -54,7 +54,7 @@
   button:focus-visible { outline-offset: 1px; }
   .demo { display: grid; grid-template-columns: 1.4fr 1fr; }
   pre { margin: 0; padding: 1.5rem; font-size: min(2.45cqi, .875rem); line-height: 1.6; white-space: pre-wrap; }
-  code .format { color: var(--supporting-text); }
+  code .format { color: var(--muted); }
   .clock {
     display: grid;
     place-content: center;

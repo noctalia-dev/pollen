@@ -1,12 +1,40 @@
-/* Shared branding and colors used in both themes. */
+/* Every color comes from brand/colors/pollen.json as --pollen-* (see vite.config.ts).
+   --pollen-<role> follows the active theme; --pollen-dark-<role> and --pollen-light-<role> are fixed.
+   Site shades are mixes of palette roles: a percentage of text or accent into the background. */
+
+/* Colors shared by both themes; mixes adapt because their inputs switch with the theme. */
 :root {
-  --brand-orange: #fd9900;
-  --brand-charcoal: #2e2e2e;
-  --accent-hover: #ffaf32;
-  --on-accent: #241b10;
-  --selection-text: #1b1b1b;
-  --logo-default-frame: #656565;
+  --brand-orange: var(--pollen-dark-primary);
+  --brand-charcoal: var(--pollen-light-on-surface);
+  --accent: var(--brand-orange);
+  --accent-hover: var(--pollen-hover);
+  --on-accent: var(--pollen-on-hover);
+  --selection-text: var(--pollen-terminal-selection-fg);
+  --logo-default-frame: var(--pollen-dark-outline-variant);
   --logo-petals: var(--brand-orange);
+
+  --background: var(--pollen-surface);
+  --text: var(--pollen-on-surface);
+  --muted: var(--pollen-on-surface-variant);
+  --accent-text: var(--pollen-primary);
+  --nav-text: var(--pollen-secondary);
+  --link-text: color-mix(in srgb, var(--pollen-on-surface) 91%, var(--pollen-surface));
+  --visual-heading: color-mix(in srgb, var(--pollen-on-surface) 96%, var(--pollen-surface));
+
+  --section-background: color-mix(in srgb, var(--pollen-on-surface) 3%, var(--pollen-surface));
+  --control-hover: color-mix(in srgb, var(--pollen-on-surface) 10%, var(--pollen-surface));
+  --section-line: color-mix(in srgb, var(--pollen-on-surface) 15%, var(--pollen-surface));
+  --line: color-mix(in srgb, var(--pollen-on-surface) 16%, var(--pollen-surface));
+  --grid-line: color-mix(in srgb, var(--pollen-on-surface) 21%, var(--pollen-surface));
+  --project-background: color-mix(in srgb, var(--pollen-primary) 6%, var(--pollen-surface));
+  --icon-border: color-mix(in srgb, var(--pollen-primary) 42%, var(--pollen-surface));
+
+  /* Diagrams: a sunken frame holding windows. */
+  --diagram-background: color-mix(in srgb, black 6%, var(--pollen-surface));
+  --diagram-window: color-mix(in srgb, var(--pollen-on-surface) 17%, var(--pollen-surface));
+  --diagram-border: color-mix(in srgb, var(--pollen-on-surface) 26%, var(--pollen-surface));
+  --diagram-window-border: color-mix(in srgb, var(--pollen-on-surface) 34%, var(--pollen-surface));
+  --diagram-focus-border: var(--pollen-primary);
 
   /* Project section */
   --project-text: var(--text);
@@ -20,65 +48,24 @@
   --floating-shadow: #0002;
 }
 
-/* Dark theme (default). */
+/* Dark theme (default): raised surfaces are lighter than the background. */
 :root {
   color-scheme: dark;
   --wallpaper: url('/images/drift-dark.webp');
-  --background: #1b1b1b;
-  --surface: #242424;
-  --text: #f0f0f0;
-  --muted: #ababab;
-  --accent: var(--brand-orange);
-  --accent-text: var(--brand-orange);
-  --line: #383838;
-  --section-background: #222222;
-  --project-background: #27231f;
-  --section-line: #333333;
-  --grid-line: #424242;
-  --nav-text: #c2c2c2;
-  --link-text: #d1d1d1;
-  --supporting-text: #aeaeae;
-  --brand-frame: #8a8a8a;
-  --hero-frame: #676767;
-  --icon-border: #765521;
-  --visual-background: #202020;
-  --visual-heading: #e0e0e0;
-  --diagram-background: #181818;
-  --diagram-border: #494949;
-  --diagram-window: #343434;
-  --diagram-window-border: #565656;
-  --diagram-focus: #80521d;
-  --diagram-focus-border: #e9a542;
-  --control-hover: #292929;
+  --surface: color-mix(in srgb, var(--pollen-on-surface) 4%, var(--pollen-surface));
+  --visual-background: color-mix(in srgb, var(--pollen-on-surface) 2%, var(--pollen-surface));
+  --brand-frame: color-mix(in srgb, var(--pollen-on-surface) 52%, var(--pollen-surface));
+  --hero-frame: color-mix(in srgb, var(--pollen-on-surface) 36%, var(--pollen-surface));
+  --diagram-focus: var(--pollen-light-tertiary);
 }
 
-/* Light theme. Shared brand colors are inherited from above. */
+/* Light theme: raised surfaces move toward white. */
 :root[data-theme='light'] {
   color-scheme: light;
   --wallpaper: url('/images/drift-light.webp');
-  --background: #faf8f4;
-  --surface: #ffffff;
-  --text: var(--brand-charcoal);
-  --muted: #65615b;
-  --accent-text: #935900;
-  --line: #ddd7ce;
-  --section-background: #f0ece6;
-  --project-background: #f2ebe2;
-  --section-line: #e0d9ce;
-  --grid-line: #d5cfc5;
-  --nav-text: #4e4a44;
-  --link-text: #3d3934;
-  --supporting-text: #67615a;
+  --surface: white;
+  --visual-background: color-mix(in srgb, white 70%, var(--pollen-surface));
   --brand-frame: var(--brand-charcoal);
   --hero-frame: var(--brand-charcoal);
-  --icon-border: #d9b67e;
-  --visual-background: #fefdfa;
-  --visual-heading: #38342e;
-  --diagram-background: #eee9e1;
-  --diagram-border: #ccc3b6;
-  --diagram-window: #d9d2c7;
-  --diagram-window-border: #bcb2a4;
-  --diagram-focus: #f3cb8e;
-  --diagram-focus-border: #b67924;
-  --control-hover: #e9e3d9;
+  --diagram-focus: var(--pollen-dark-tertiary);
 }

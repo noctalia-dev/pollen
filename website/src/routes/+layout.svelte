@@ -1,5 +1,6 @@
 <script lang="ts">
   import '@fontsource-variable/inter/wght.css';
+  import 'virtual:pollen-palette.css';
   import '../app.css';
 
   let { children } = $props();

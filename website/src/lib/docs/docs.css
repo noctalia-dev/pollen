@@ -124,12 +124,12 @@
   .code .token {
     &.comment, &.punctuation { color: var(--muted); }
     &.class-name, &.selector, &.function { color: var(--accent-text); }
-    &.key, &.property, &.attr-name { color: var(--code-blue); }
-    &.string, &.attr-value, &.char { color: var(--code-green); }
-    &.boolean, &.keyword { color: var(--code-magenta); }
-    &.variable, &.builtin { color: var(--code-cyan); }
-    &.number, &.constant { color: var(--code-yellow); }
-    &.operator, &.tag { color: var(--code-red); }
+    &.key, &.property, &.attr-name { color: var(--pollen-terminal-normal-blue); }
+    &.string, &.attr-value, &.char { color: var(--pollen-terminal-normal-green); }
+    &.boolean, &.keyword { color: var(--pollen-terminal-normal-magenta); }
+    &.variable, &.builtin { color: var(--pollen-terminal-normal-cyan); }
+    &.number, &.constant { color: var(--pollen-terminal-normal-yellow); }
+    &.operator, &.tag { color: var(--pollen-terminal-normal-red); }
   }
   .table-scroll { overflow-x: auto; margin-block: 1.3rem; border: 1px solid var(--line); border-radius: var(--radius-panel); }
   .prose table { border-spacing: 0; width: 100%; overflow-wrap: normal; font-size: .94rem; line-height: 1.65; }
