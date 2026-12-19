@@ -12,6 +12,7 @@ meson setup build-release --prefix=/usr --buildtype=release -Dtests=disabled
 meson compile -C build-release
 meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PWD/build-release/pkg/toolkit"
 meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$PWD/build-release/pkg/settings"
+meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
 ```
 
 Use the root `VERSION` for both packages. Settings depends on that exact

@@ -1,15 +1,15 @@
 #include "theme/template_engine.h"
 
+#include "config/atomic_file.h"
+#include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
 #include "system/process.h"
-#include "theme/atomic_file.h"
 #include "theme/color.h"
 #include "theme/firefox_theme/firefox_theme.h"
 #include "theme/hook_runner.h"
 #include "theme/kde_color_scheme.h"
 #include "theme/material/dynamic_scheme.h"
 #include "theme/palette.h"
-#include "theme/toml.h" // IWYU pragma: keep
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

@@ -1,6 +1,6 @@
 #include "theme/kde_color_scheme.h"
 
-#include "theme/atomic_file.h"
+#include "config/atomic_file.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

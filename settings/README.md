@@ -1,8 +1,10 @@
 # Pollen Settings
 
 A native C++23 settings app for Wayland. Settings talks to Umbriel over
-[its control socket](../protocols/umbriel-ipc/). Other components are
-previews and their changes last until the window closes.
+[its control socket](../protocols/umbriel-ipc/). It also builds the
+[pollen-desktop-ipc](../protocols/pollen-desktop-ipc/) client for built-in
+palette queries (falls back to `Pollen` until `pollen-desktop` starts that
+socket). Other components are previews and their changes last until the window closes.
 
 ## Enable Umbriel editing
 

@@ -82,8 +82,8 @@ _desktop_protocol_sources += _desktop_wlr_ls_c
 desktop_protocol_headers += _desktop_wlr_ls_h
 
 _desktop_theme_sources = files(
+  'config/atomic_file.cpp',
   'system/process.cpp',
-  'theme/atomic_file.cpp',
   'theme/builtin_palettes.cpp',
   'theme/builtin_templates.cpp',
   'theme/color.cpp',
@@ -138,6 +138,14 @@ install_subdir('assets/firefox_theme',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
   install_tag: 'pollen-desktop',
 )
+install_subdir('assets/translations',
+  install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
+  install_tag: 'pollen-desktop',
+)
+install_data('assets/unicode.json', 'assets/emoji.json',
+  install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
+  install_tag: 'pollen-desktop',
+)
 
 run_command('ln', '-sfnT', meson.current_source_dir() / 'assets', meson.current_build_dir() / 'assets', check: true)
 _desktop_env = {'POLLEN_DESKTOP_APP_ASSETS_DIR': meson.current_source_dir() / 'assets'}
@@ -147,7 +155,7 @@ _desktop_config_lib = static_library('pollen-desktop-config',
   files(
     'config/override_store.cpp',
     'ipc/server.cpp',
-    'theme/atomic_file.cpp',
+    'config/atomic_file.cpp',
   ),
   include_directories: _desktop_include,
   dependencies: [pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep],

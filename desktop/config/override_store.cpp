@@ -1,7 +1,7 @@
 #include "config/override_store.h"
 
-#include "theme/atomic_file.h"
-#include "theme/toml.h"
+#include "config/atomic_file.h"
+#include "config/toml.h"
 
 #include <algorithm>
 #include <cstdlib>
