@@ -55,6 +55,7 @@ namespace {
         "  --builtin-id <id>               Filter built-in templates (repeatable)\n"
         "  --skip-hooks-when-unchanged     Skip template hooks whose output did not change\n"
         "  --base-dir <path>               Base directory for resolving relative paths in --config\n"
+        "  --config-table <path>           Effective config TOML snapshot for {{ config.* }}\n"
         "  --config <path>                 Render templates declared in a user TOML file"
     );
   }
@@ -128,6 +129,7 @@ int main(int argc, char* argv[]) {
   std::vector<std::string> builtinIds;
   std::string iconTheme;
   std::optional<std::filesystem::path> baseDir;
+  std::optional<std::filesystem::path> configTablePath;
   std::optional<std::filesystem::path> configPath;
   std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
 
@@ -189,6 +191,12 @@ int main(int argc, char* argv[]) {
         return 1;
       }
       baseDir = std::filesystem::path(*v);
+    } else if (arg == "--config-table") {
+      auto v = nextValue(arg);
+      if (!v) {
+        return 1;
+      }
+      configTablePath = std::filesystem::path(*v);
     } else if (arg == "--builtin-id") {
       auto v = nextValue(arg);
       if (!v) {
@@ -371,7 +379,16 @@ int main(int argc, char* argv[]) {
     options.schemeType = schemeTypeMeta.value_or(std::string(schemeToString(*scheme)));
     options.iconTheme = iconTheme;
     options.skipHooksWhenUnchanged = skipHooksWhenUnchanged;
-    options.configTable = std::make_shared<const toml::table>();
+    if (configTablePath) {
+      try {
+        options.configTable = std::make_shared<const toml::table>(toml::parse_file(configTablePath->string()));
+      } catch (const toml::parse_error& err) {
+        std::println(stderr, "pollen-theme: failed to parse '{}': {}", configTablePath->string(), err.what());
+        return 1;
+      }
+    } else {
+      options.configTable = std::make_shared<const toml::table>();
+    }
 
     TemplateEngine engine(TemplateEngine::makeThemeData(outPalette), options);
 

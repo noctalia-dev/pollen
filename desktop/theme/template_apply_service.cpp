@@ -464,6 +464,15 @@ namespace noctalia::theme {
     if (!request.force) {
       args.push_back("--skip-hooks-when-unchanged");
     }
+    if (request.configTable != nullptr) {
+      const auto configTablePath = tmp.path / "config-table.toml";
+      std::ostringstream cfgBuf;
+      cfgBuf << *request.configTable;
+      std::ofstream out(configTablePath);
+      out << cfgBuf.str();
+      args.push_back("--config-table");
+      args.push_back(configTablePath.string());
+    }
     if (wantBuiltin) {
       args.push_back("--apply-templates");
       for (const auto& id : request.templates.builtinIds) {
