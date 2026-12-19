@@ -282,9 +282,7 @@ struct BrightnessService::Impl {
     }
   }
 
-  void updateSessionProxy() {
-    logindBacklight = bus != nullptr ? std::make_unique<brightness::LogindBacklight>(bus) : nullptr;
-  }
+  void updateSessionProxy() { logindBacklight = std::make_unique<brightness::LogindBacklight>(bus); }
 
   void clearBacklightWatches() {
     if (m_inotify.fd() >= 0) {
@@ -642,9 +640,6 @@ struct BrightnessService::Impl {
 
   void setBacklightBrightness(DisplayInternal& display, float value) {
     const auto rawValue = static_cast<std::uint32_t>(std::round(value * static_cast<float>(display.maxRaw)));
-    if (logindBacklight == nullptr) {
-      logindBacklight = std::make_unique<brightness::LogindBacklight>(nullptr);
-    }
     if (!logindBacklight->setBrightness(display.pub.id, display.backlightName, display.sysfsPath, rawValue)) {
       return;
     }
