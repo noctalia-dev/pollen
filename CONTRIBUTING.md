@@ -60,6 +60,15 @@ Reviews hold every change to these rules. New code follows them, and a change ne
   - A crash in the compositor ends the whole session, so nothing a client, plugin or config file controls may abort or trip an assertion.
   - An ignored error needs a reason it is harmless, such as best-effort cleanup. Otherwise it is returned, logged, or shown to the user.
 
+### State colors
+
+Never invent custom hover, selection or focus colors in an app. Use the shared helpers in `toolkit/ui/palette.h`:
+
+- Rows and tiles: `itemStateColors(chosen, hovered, rest)` (`PrimaryContainer`/`OnPrimaryContainer` when chosen, `Hover`/`OnHover` when hovered).
+- Highlighted list row (where Enter activates the item): `highlightedItemColors()` (`SecondaryContainer`/`OnSecondaryContainer`).
+- Keyboard focus: `focusRingColorSpec()` (`Secondary`) border at `Style::focusRingWidth`, drawn on top so it stays visible on every fill.
+- Cards and thumbnails: `itemStateBorder(chosen, focused, hovered)`. For clickable `Box` cards and rows, use `addActionOverlay` in `toolkit/ui/action_overlay.h` rather than wiring an `InputArea` by hand.
+
 ## Decisions
 
 - One repository for everything Pollen ships. The toolkit, the docs and every component exist once, and a change across components lands in one commit.

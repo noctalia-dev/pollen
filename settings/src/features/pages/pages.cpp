@@ -1,8 +1,8 @@
 #include "app/settings_window.h"
-#include "core/input/key_symbols.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
+#include "ui/action_overlay.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
@@ -13,49 +13,10 @@
 #include <cmath>
 #include <format>
 #include <glib.h>
-#include <linux/input-event-codes.h>
 #include <ranges>
 
 namespace pollen {
   using namespace parts;
-
-  namespace {
-    void actionOverlay(Box& card, const std::function<void()>& callback, bool selected = false, bool footer = false) {
-      auto area = std::make_unique<InputArea>();
-      area->setSize(card.width(), card.height());
-      area->setFocusable(true);
-      area->setTabStop(true);
-      area->setAcceptedButtons(InputArea::buttonMask(BTN_LEFT));
-      area->setCursorShape(4);
-      auto* ptr = area.get();
-      auto* bg = &card;
-      auto visual = [ptr, bg, selected, footer] {
-        const bool focused = ptr->focused() && InputDispatcher::keyboardModality();
-        bg->setFill(colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow));
-        if (footer && !focused) {
-          bg->clearBorder();
-          return;
-        }
-        bg->setBorder(
-            itemStateBorder(selected, focused, ptr->hovered()), focused ? Style::focusRingWidth : Style::borderWidth
-        );
-      };
-      area->setOnEnter([visual](const auto&) { visual(); });
-      area->setOnLeave(visual);
-      area->setOnFocusGain(visual);
-      area->setOnFocusLoss(visual);
-      area->setOnKeyboardModalityChange(visual);
-      area->setOnClick([callback](const auto&) { callback(); });
-      area->setOnKeyDown([callback](const auto& key) {
-        if (key.pressed && KeySymbol::isEnterOrSpace(key.sym)) {
-          callback();
-        }
-      });
-      card.addChild(std::move(area));
-      visual();
-    }
-
-  } // namespace
 
   void SettingsWindow::resetCurrentPage(std::string_view target) {
     const bool resetUmbriel = m_umbriel.writable() && page(m_location.page).umbrielFields() != UmbrielFields::None;
@@ -223,7 +184,10 @@ namespace pollen {
     m_sidebarName = place(*tile, std::move(name), 70, 18);
     place(*tile, text(i18n::tr("settings.profile.edit"), 12, ColorRole::OnSurfaceVariant), 70, 40);
     place(*tile, icon("chevron-right", 15, ColorRole::OnSurfaceVariant), width - 32, 31);
-    actionOverlay(*tile, [this] { navigate({"personal", "profile"}); }, isProfilePage(m_location.page), true);
+    addActionOverlay(
+        *tile, [this] { navigate({"personal", "profile"}); },
+        {.selected = isProfilePage(m_location.page), .borderAtRest = false}
+    );
     place(sidebar, std::move(tile), 0, top);
   }
 
@@ -288,7 +252,7 @@ namespace pollen {
       caption->setMinWidth(83);
       caption->setTextAlign(TextAlign::Center);
       place(*tile, std::move(caption), 0, 65);
-      actionOverlay(
+      addActionOverlay(
           *tile,
           [this, item] {
             if (item == "Photo" && selected(m_model, "shell.avatar_path").empty()) {
@@ -297,7 +261,7 @@ namespace pollen {
               change(setting("profile.portrait"), item);
             }
           },
-          active
+          {.selected = active}
       );
       options->addChild(std::move(tile));
     }
@@ -323,7 +287,7 @@ namespace pollen {
     desc->setMaxWidth(w - 114);
     place(*tile, std::move(desc), 70, 43);
     place(*tile, icon("chevron-right", 16, ColorRole::OnSurfaceVariant), w - 32, 39);
-    actionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); });
+    addActionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); });
     parent.addChild(std::move(tile));
   }
 
@@ -455,32 +419,33 @@ namespace pollen {
     auto list = card(5, 0);
     // Keep broad queries responsive while the user is still typing.
     const std::size_t count = std::min(hits.size(), 24 * m_searchBatches);
+    const float w = std::max(0.F, m_contentWidth - 12);
     for (std::size_t i = 0; i < count; ++i) {
       const auto& hit = hits[i];
       const auto& p = page(hit.pageId);
       const Setting* s = hit.settingId.empty() ? nullptr : &setting(hit.settingId);
-      auto line = row(11);
-      line->setPadding(8, 10);
-      line->addChild(icon(p.icon, 20));
+      const auto title = s ? s->title() : hit.keybindQuery.empty() ? p.title() : actionLabel(hit.keybindQuery);
       const auto caption = domain(p.domain).title()
           + " / "
           + p.title()
           + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
-      line->addChild(copyBlock(
-          s ? s->title()
-              : hit.keybindQuery.empty() ? p.title()
-                                         : actionLabel(hit.keybindQuery),
-          caption, 14
-      ));
-      auto b = button(
-          i18n::tr("common.open"), "arrow-up-right",
+      auto line = box(ColorRole::SurfaceContainerLow, w, 58, 7);
+      place(*line, icon(p.icon, 20), 12, 19);
+      auto label = text(title, 14, ColorRole::OnSurface, FontWeight::SemiBold);
+      label->setMaxWidth(std::max(0.F, w - 76));
+      place(*line, std::move(label), 44, 10);
+      auto sub = text(caption, 13, ColorRole::OnSurfaceVariant);
+      sub->setMaxWidth(std::max(0.F, w - 76));
+      place(*line, std::move(sub), 44, 31);
+      place(*line, icon("chevron-right", 16, ColorRole::OnSurfaceVariant), w - 28, 21);
+      addActionOverlay(
+          *line,
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
             m_keybinds.setFilter(query);
             navigate(loc, id);
           },
-          ButtonVariant::Ghost, 32
+          {.borderAtRest = false}
       );
-      line->addChild(std::move(b));
       list->addChild(std::move(line));
       if (i + 1 < count) {
         list->addChild(dividerLine(1));
@@ -663,14 +628,14 @@ namespace pollen {
         desc->setMaxWidth(tileW - 22);
         place(*tile, std::move(desc), 11, 132);
         if (controlEnabled(def)) {
-          actionOverlay(
+          addActionOverlay(
               *tile,
               [this, mode] {
                 m_highlight.clear();
                 m_expandedGroups["layout"].insert(StringUtils::toLower(mode) + "-layout");
                 change(setting("layout.mode"), mode);
               },
-              active
+              {.selected = active}
           );
         } else {
           tile->setOpacity(Style::disabledAlpha);
@@ -746,13 +711,13 @@ namespace pollen {
           ),
           w - 40, 27
       );
-      actionOverlay(
+      addActionOverlay(
           *tile,
           [this, id] {
             m_appCandidate = id;
             requestBody(true);
           },
-          selected
+          {.selected = selected}
       );
       content.addChild(std::move(tile));
     }
