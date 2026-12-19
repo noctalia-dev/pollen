@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <ranges>
 #include <set>
+#include <unordered_set>
 
 namespace pollen {
   Model::Model(Profile profile) {
@@ -81,6 +82,55 @@ namespace pollen {
   }
 
   const Value& Model::get(std::string_view id) const { return get(setting(id)); }
+
+  bool Model::matchesConditions(const std::vector<Condition>& conditions) const {
+    return std::ranges::all_of(conditions, [this](const Condition& c) {
+      const Value& current = get(c.key);
+      switch (c.op) {
+      case Condition::Op::True:
+        return std::holds_alternative<bool>(current) && std::get<bool>(current);
+      case Condition::Op::Equal:
+        return current == c.value;
+      case Condition::Op::NotEqual:
+        return current != c.value;
+      }
+      return true;
+    });
+  }
+
+  bool Model::isVisible(const Setting& s) const {
+    if (editingRule(s)) {
+      return true;
+    }
+    return matchesConditions(s.visibleWhen);
+  }
+
+  bool Model::isEnabled(const Setting& s) const {
+    if (editingRule(s)) {
+      return true;
+    }
+    return matchesConditions(s.enabledWhen);
+  }
+
+  bool Model::hasDependents(std::string_view id) const {
+    static const auto controllers = [] {
+      std::unordered_set<std::string_view> keys;
+      auto collect = [&](const std::vector<Setting>& list) {
+        for (const auto& s : list) {
+          for (const auto& c : s.visibleWhen) {
+            keys.insert(c.key);
+          }
+          for (const auto& c : s.enabledWhen) {
+            keys.insert(c.key);
+          }
+        }
+      };
+      collect(settings());
+      collect(widgetSettings());
+      return keys;
+    }();
+    return controllers.contains(id);
+  }
 
   bool Model::set(const Setting& s, Value value) {
     if (s.globalOverride()) {

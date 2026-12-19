@@ -1,4 +1,4 @@
-#include "features/bindings/bindings.h"
+#include "features/shortcuts/shortcuts.h"
 
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"

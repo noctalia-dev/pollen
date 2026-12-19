@@ -59,95 +59,7 @@ namespace pollen {
       return n;
     }
 
-    enum class DepKind { Enabled, Equal, NotEqual };
-    enum class TargetMatch { Exact, Prefix, AudioSoundToggle, HotCornerChild };
-
-    struct DependencyRule {
-      std::string_view controller;
-      std::string_view target;
-      TargetMatch match = TargetMatch::Exact;
-      DepKind kind = DepKind::Enabled;
-      std::string_view value = {};
-      std::string_view page = {};
-
-      bool matchesTarget(const Setting& s) const {
-        if (!page.empty() && s.page != page) {
-          return false;
-        }
-        switch (match) {
-        case TargetMatch::Exact:
-          return s.id == target;
-        case TargetMatch::Prefix:
-          return s.id.starts_with(target) && s.id != controller;
-        case TargetMatch::AudioSoundToggle:
-          return s.id.starts_with("audio.enable_") && s.id.ends_with("_sounds") && s.id != "audio.enable_sounds";
-        case TargetMatch::HotCornerChild:
-          return s.id.starts_with("hot_corners.") && !s.id.ends_with(".enabled");
-        }
-        return false;
-      }
-
-      bool satisfied(const Model& model, const Setting& s) const {
-        const auto source = match == TargetMatch::HotCornerChild ? s.id.substr(0, s.id.rfind('.')) + ".enabled"
-                                                                 : std::string(controller);
-        switch (kind) {
-        case DepKind::Enabled:
-          return enabled(model, source);
-        case DepKind::Equal:
-          return selected(model, source) == value;
-        case DepKind::NotEqual:
-          return selected(model, source) != value;
-        }
-        return true;
-      }
-    };
-
-    // Single source of truth for both controlEnabled() and body rebuild triggers.
-    constexpr auto kDependencyRules = std::to_array<DependencyRule>({
-        {"layout.stacking.drop_zones", "layout.stacking.drop_zone_actions.", TargetMatch::Prefix},
-        {"", "", TargetMatch::HotCornerChild},
-        {"input.touchpad.enabled", "input.touchpad.", TargetMatch::Prefix, DepKind::Enabled, {}, "touchpad"},
-        {"idle.behavior.lock-and-suspend.enabled", "idle.behavior.lock-and-suspend.timeout"},
-        {"backdrop.enabled", "backdrop.blur_intensity"},
-        {"backdrop.enabled", "backdrop.tint_intensity"},
-        {"audio.enable_sounds", "audio.sound_theme"},
-        {"audio.enable_sounds", "audio.sound_volume"},
-        {"audio.enable_sounds", "", TargetMatch::AudioSoundToggle},
-        {"system.monitor.enabled", "system.monitor.", TargetMatch::Prefix},
-        {"widget.common.capsule", "widget.common.capsule_", TargetMatch::Prefix},
-        {"shell.session.grid", "shell.session.grid_columns"},
-        {"shell.clipboard_enabled", "shell.clipboard_auto_paste"},
-        {"shell.clipboard_enabled", "shell.clipboard_history_max_entries"},
-        {"shell.clipboard_enabled", "shell.clipboard_keep_from_closed_apps"},
-        {"output.enabled", "output.", TargetMatch::Prefix, DepKind::Enabled, {}, "displays"},
-        {"bar.auto_hide_mode", "bar.auto_hide_delay_ms", TargetMatch::Exact, DepKind::Equal, "On"},
-        {"bar.auto_hide_mode", "bar.show_on_workspace_switch", TargetMatch::Exact, DepKind::NotEqual, "Off"},
-        {"bar.auto_hide_mode", "bar.auto_hide_reserve_space", TargetMatch::Exact, DepKind::NotEqual, "Off"},
-        {"dock.auto_hide_mode", "dock.auto_hide_reveal_delay_ms", TargetMatch::Exact, DepKind::NotEqual, "Off"},
-        {"bar.capsule", "bar.capsule_", TargetMatch::Prefix},
-        {"dock.magnification", "dock.magnification_scale"},
-        {"dock.launcher_position", "dock.launcher_", TargetMatch::Prefix, DepKind::NotEqual, "None"},
-        {"output.workspaces", "output.workspaces.names", TargetMatch::Exact, DepKind::Equal, "Named"},
-        {"output.workspaces", "output.min_workspaces", TargetMatch::Exact, DepKind::Equal, "Dynamic"},
-        {"output.workspaces", "output.workspaces.count", TargetMatch::Exact, DepKind::Equal, "Fixed count"},
-        {"wallpaper.automation.enabled", "wallpaper.automation.interval_seconds"},
-        {"wallpaper.automation.enabled", "wallpaper.automation.order"},
-        {"dock.enabled", "dock.position"},
-        {"dock.enabled", "dock.icon_size"},
-        {"dock.enabled", "dock.auto_hide_mode"},
-        {"dock.enabled", "dock.magnification"},
-        {"input.focus.follows_mouse", "input.focus.hover_raises", TargetMatch::Exact, DepKind::NotEqual, "Off"},
-        {"input.focus.hover_raises", "input.focus.hover_raise_delay_ms"},
-        {"input.focus.follows_mouse", "input.focus.hover_raise_delay_ms", TargetMatch::Exact, DepKind::NotEqual, "Off"},
-        {"idle.behavior.lock.enabled", "idle.behavior.lock.timeout"},
-        {"idle.behavior.screen-off.enabled", "idle.behavior.screen-off.timeout"},
-        {"nightlight.enabled", "nightlight.temperature_night"},
-        {"nightlight.enabled", "nightlight.temperature_day"},
-        {"nightlight.enabled", "nightlight.force"},
-        {"network.wifi", "network.active"},
-    });
-
-    bool affectsControlState(const Setting& s) {
+    bool affectsControlState(const Model& model, const Setting& s) {
       if (s.page == "panels"
           || s.page == "dock"
           || s.page == "displays"
@@ -155,11 +67,10 @@ namespace pollen {
           || s.id == "lockscreen_widgets.enabled"
           || s.id == "shell.settings_expand_all_groups"
           || s.id == "shell.circular_avatar"
-          || s.id == "layout.mode"
-          || (s.id.starts_with("hot_corners.") && s.id.ends_with(".enabled"))) {
+          || s.id == "layout.mode") {
         return true;
       }
-      return std::ranges::any_of(kDependencyRules, [&](const auto& r) { return r.controller == s.id; });
+      return model.hasDependents(s.id);
     }
   } // namespace
 
@@ -212,9 +123,18 @@ namespace pollen {
         expanded.insert(group.id);
       }
       auto body = column(0);
-      auto update = [this, rows = body.get(), fields = std::move(group.rows)](bool open) {
+      std::vector<const Setting*> visible;
+      for (const auto* field : group.rows) {
+        if (m_model.isVisible(*field)) {
+          visible.push_back(field);
+        }
+      }
+      if (visible.empty() && !group.toggle) {
+        continue;
+      }
+      auto update = [this, rows = body.get(), fields = std::move(visible)](bool open) {
         // Build expensive controls such as font lists only on first expansion.
-        if (open && rows->children().empty()) {
+        if (open && rows->children().empty() && !fields.empty()) {
           addSettingRows(*rows, fields);
         }
       };
@@ -382,9 +302,7 @@ namespace pollen {
     if (s.page == "displays" && m_model.displayPreviewing()) {
       return false;
     }
-    return std::ranges::all_of(kDependencyRules, [&](const auto& rule) {
-      return !rule.matchesTarget(s) || rule.satisfied(m_model, s);
-    });
+    return m_model.isEnabled(s);
   }
 
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
@@ -414,8 +332,8 @@ namespace pollen {
           m_chromeDirty = true;
         }
         m_previewDirty = true;
-        // Dependent controls need their enabled states recomputed.
-        if (affectsControlState(s)) {
+        // Dependent controls need their visibility/enabled states recomputed.
+        if (affectsControlState(m_model, s)) {
           requestBody(true);
         } else {
           m_surface.requestLayout();
@@ -847,7 +765,7 @@ namespace pollen {
     } else if (s.page == "profile") {
       m_chromeDirty = true;
       requestBody(true);
-    } else if (affectsControlState(s)) {
+    } else if (affectsControlState(m_model, s)) {
       requestBody(true);
     } else {
       m_previewDirty = true;

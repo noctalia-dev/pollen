@@ -118,6 +118,9 @@ namespace pollen {
     explicit Model(Profile profile = {});
     const Value& get(const Setting& s) const;
     const Value& get(std::string_view id) const;
+    bool isVisible(const Setting& s) const;
+    bool isEnabled(const Setting& s) const;
+    bool hasDependents(std::string_view id) const;
     bool set(const Setting& s, Value value);
     void updateMotion();
     StringList scratchpadTargets(bool inherited = false) const;
@@ -212,6 +215,7 @@ namespace pollen {
     bool applyRule();
 
   private:
+    bool matchesConditions(const std::vector<Condition>& conditions) const;
     bool resetWithScratchpads(std::string_view page, std::string_view target);
     void retargetScratchpad(std::string_view from, std::string_view to);
     std::vector<Monitor> m_monitors;

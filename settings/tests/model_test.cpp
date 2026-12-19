@@ -216,7 +216,27 @@ int main() {
     TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
+  // Every visibility/enabled condition must reference a known setting key.
+  auto checkConditions = [](const std::vector<Setting>& list) {
+    for (const auto& s : list) {
+      for (const auto& c : s.visibleWhen) {
+        TEST_CHECK(std::ranges::contains(list, c.key, &Setting::id));
+      }
+      for (const auto& c : s.enabledWhen) {
+        TEST_CHECK(std::ranges::contains(list, c.key, &Setting::id));
+      }
+    }
+  };
+  checkConditions(settings());
+  checkConditions(widgetSettings());
+
   Model connections;
+  TEST_CHECK(connections.hasDependents("network.wifi"));
+  TEST_CHECK(connections.isVisible(setting("network.active")));
+  TEST_CHECK(connections.set(setting("network.wifi"), false));
+  TEST_CHECK(!connections.isVisible(setting("network.active")));
+  TEST_CHECK(connections.set(setting("network.wifi"), true));
+  TEST_CHECK(connections.isVisible(setting("network.active")));
   TEST_CHECK(connections.set(setting("network.wifi"), false));
   TEST_CHECK(connections.set(setting("bluetooth.enabled"), false));
   TEST_CHECK(connections.resetPage("network"));

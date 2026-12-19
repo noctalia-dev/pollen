@@ -334,34 +334,117 @@ namespace pollen {
       };
       addCompositorSettings(result);
       addDesktopSettings(result);
+      for (auto& s : result) {
+        auto addVisible = [&](Condition c) { s.visibleWhen.push_back(std::move(c)); };
+        if (s.id.starts_with("layout.stacking.drop_zone_actions.")) {
+          addVisible(Condition::whenTrue("layout.stacking.drop_zones"));
+        } else if (s.id.starts_with("hot_corners.") && s.id.ends_with(".action")) {
+          const auto prefix = s.id.substr(0, s.id.size() - std::string_view(".action").size());
+          addVisible(Condition::whenTrue(prefix + ".enabled"));
+        } else if (s.page == "touchpad" && s.id.starts_with("input.touchpad.") && s.id != "input.touchpad.enabled") {
+          addVisible(Condition::whenTrue("input.touchpad.enabled"));
+        } else if (s.id == "idle.behavior.lock-and-suspend.timeout") {
+          addVisible(Condition::whenTrue("idle.behavior.lock-and-suspend.enabled"));
+        } else if (s.id == "backdrop.blur_intensity" || s.id == "backdrop.tint_intensity") {
+          addVisible(Condition::whenTrue("backdrop.enabled"));
+        } else if (
+            s.id == "audio.sound_theme"
+            || s.id == "audio.sound_volume"
+            || (s.id.starts_with("audio.sound_") && s.control == Control::Toggle)
+        ) {
+          addVisible(Condition::whenTrue("audio.enable_sounds"));
+        } else if (s.id.starts_with("system.monitor.") && s.id != "system.monitor.enabled") {
+          addVisible(Condition::whenTrue("system.monitor.enabled"));
+        } else if (s.id == "shell.session.grid_columns") {
+          addVisible(Condition::whenTrue("shell.session.grid"));
+        } else if (
+            s.id == "shell.clipboard_auto_paste"
+            || s.id == "shell.clipboard_history_max_entries"
+            || s.id == "shell.clipboard_keep_from_closed_apps"
+        ) {
+          addVisible(Condition::whenTrue("shell.clipboard_enabled"));
+        } else if (s.page == "displays" && s.id.starts_with("output.") && s.id != "output.enabled") {
+          addVisible(Condition::whenTrue("output.enabled"));
+        } else if (s.id == "bar.auto_hide_delay_ms") {
+          addVisible(Condition::equal("bar.auto_hide_mode", std::string("On")));
+        } else if (s.id == "bar.show_on_workspace_switch" || s.id == "bar.auto_hide_reserve_space") {
+          addVisible(Condition::notEqual("bar.auto_hide_mode", std::string("Off")));
+        } else if (s.id == "dock.auto_hide_reveal_delay_ms") {
+          addVisible(Condition::notEqual("dock.auto_hide_mode", std::string("Off")));
+        } else if (s.id.starts_with("bar.capsule_")) {
+          addVisible(Condition::whenTrue("bar.capsule"));
+        } else if (s.id == "dock.magnification_scale") {
+          addVisible(Condition::whenTrue("dock.magnification"));
+        } else if (s.id.starts_with("dock.launcher_") && s.id != "dock.launcher_position") {
+          addVisible(Condition::notEqual("dock.launcher_position", std::string("None")));
+        } else if (s.id == "output.workspaces.names") {
+          addVisible(Condition::equal("output.workspaces", std::string("Named")));
+        } else if (s.id == "output.min_workspaces") {
+          addVisible(Condition::equal("output.workspaces", std::string("Dynamic")));
+        } else if (s.id == "output.workspaces.count") {
+          addVisible(Condition::equal("output.workspaces", std::string("Fixed count")));
+        } else if (s.id == "wallpaper.automation.interval_seconds" || s.id == "wallpaper.automation.order") {
+          addVisible(Condition::whenTrue("wallpaper.automation.enabled"));
+        } else if (
+            s.id == "dock.position"
+            || s.id == "dock.icon_size"
+            || s.id == "dock.auto_hide_mode"
+            || s.id == "dock.magnification"
+        ) {
+          addVisible(Condition::whenTrue("dock.enabled"));
+        } else if (s.id == "input.focus.hover_raises") {
+          addVisible(Condition::notEqual("input.focus.follows_mouse", std::string("Off")));
+        } else if (s.id == "input.focus.hover_raise_delay_ms") {
+          addVisible(Condition::notEqual("input.focus.follows_mouse", std::string("Off")));
+          addVisible(Condition::whenTrue("input.focus.hover_raises"));
+        } else if (s.id == "idle.behavior.lock.timeout") {
+          addVisible(Condition::whenTrue("idle.behavior.lock.enabled"));
+        } else if (s.id == "idle.behavior.screen-off.timeout") {
+          addVisible(Condition::whenTrue("idle.behavior.screen-off.enabled"));
+        } else if (
+            s.id == "nightlight.temperature_night" || s.id == "nightlight.temperature_day" || s.id == "nightlight.force"
+        ) {
+          addVisible(Condition::whenTrue("nightlight.enabled"));
+        } else if (s.id == "network.active") {
+          addVisible(Condition::whenTrue("network.wifi"));
+        }
+      }
       return result;
     }();
     return all;
   }
 
   const std::vector<Setting>& widgetSettings() {
-    static const std::vector<Setting> all{
-        toggle("widget.common.enabled", "widget", "behavior", O::Shell, true),
-        toggle("widget.common.interactive", "widget", "behavior", O::Shell, true),
-        toggle("widget.common.anchor", "widget", "behavior", O::Shell, false),
-        toggle("widget.common.show_tooltip", "widget", "behavior", O::Shell, true),
-        entry("widget.common.custom_label", "widget", "content", O::Shell, ""),
-        toggle("widget.common.show_glyph", "widget", "content", O::Shell, true),
-        range("widget.common.scale", "widget", "size-text", O::Shell, 100, 20, 250, 5, "%"),
-        range("widget.common.font_scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
-        fontFamily("widget.common.font_family", "widget", "size-text", O::Shell, ""),
-        fontWeight("widget.common.font_weight", "widget", "size-text", O::Shell, ""),
-        colorPicker("widget.common.color", "widget", "colors", O::Shell, ""),
-        colorPicker("widget.common.icon_color", "widget", "colors", O::Shell, ""),
-        toggle("widget.common.capsule", "widget", "capsule", O::Shell, false),
-        colorPicker("widget.common.capsule_fill", "widget", "capsule", O::Shell, ""),
-        colorPicker("widget.common.capsule_border", "widget", "capsule", O::Shell, ""),
-        colorPicker("widget.common.capsule_foreground", "widget", "capsule", O::Shell, ""),
-        range("widget.common.capsule_padding", "widget", "capsule", O::Shell, 6, 0, 48, 1, " px"),
-        range("widget.common.capsule_opacity", "widget", "capsule", O::Shell, 100, 0, 100, 1, "%"),
-        choice("widget.common.scroll_repeat", "widget", "behavior", O::Shell, {"Auto", "Gesture", "Steps"}),
+    static const std::vector<Setting> all = [] {
+      std::vector<Setting> result{
+          toggle("widget.common.enabled", "widget", "behavior", O::Shell, true),
+          toggle("widget.common.interactive", "widget", "behavior", O::Shell, true),
+          toggle("widget.common.anchor", "widget", "behavior", O::Shell, false),
+          toggle("widget.common.show_tooltip", "widget", "behavior", O::Shell, true),
+          entry("widget.common.custom_label", "widget", "content", O::Shell, ""),
+          toggle("widget.common.show_glyph", "widget", "content", O::Shell, true),
+          range("widget.common.scale", "widget", "size-text", O::Shell, 100, 20, 250, 5, "%"),
+          range("widget.common.font_scale", "widget", "size-text", O::Shell, 100, 20, 250, 1, "%"),
+          fontFamily("widget.common.font_family", "widget", "size-text", O::Shell, ""),
+          fontWeight("widget.common.font_weight", "widget", "size-text", O::Shell, ""),
+          colorPicker("widget.common.color", "widget", "colors", O::Shell, ""),
+          colorPicker("widget.common.icon_color", "widget", "colors", O::Shell, ""),
+          toggle("widget.common.capsule", "widget", "capsule", O::Shell, false),
+          colorPicker("widget.common.capsule_fill", "widget", "capsule", O::Shell, ""),
+          colorPicker("widget.common.capsule_border", "widget", "capsule", O::Shell, ""),
+          colorPicker("widget.common.capsule_foreground", "widget", "capsule", O::Shell, ""),
+          range("widget.common.capsule_padding", "widget", "capsule", O::Shell, 6, 0, 48, 1, " px"),
+          range("widget.common.capsule_opacity", "widget", "capsule", O::Shell, 100, 0, 100, 1, "%"),
+          choice("widget.common.scroll_repeat", "widget", "behavior", O::Shell, {"Auto", "Gesture", "Steps"}),
 #include "generated/widget_settings.inc"
-    };
+      };
+      for (auto& s : result) {
+        if (s.id.starts_with("widget.common.capsule_")) {
+          s.visibleWhen.push_back(Condition::whenTrue("widget.common.capsule"));
+        }
+      }
+      return result;
+    }();
     return all;
   }
 

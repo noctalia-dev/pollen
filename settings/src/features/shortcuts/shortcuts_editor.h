@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/notice.h"
-#include "features/bindings/bindings.h"
+#include "features/shortcuts/shortcuts.h"
 #include "model/model.h"
 
 #include <functional>

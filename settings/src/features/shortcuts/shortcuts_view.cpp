@@ -1,6 +1,6 @@
 #include "app/settings_window.h"
 #include "core/input/key_chord.h"
-#include "features/bindings/bindings_editor.h"
+#include "features/shortcuts/shortcuts_editor.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
 #include "ui/controls/keybind_recorder.h"

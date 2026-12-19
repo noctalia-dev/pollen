@@ -1,6 +1,6 @@
 #pragma once
 
-#include "features/bindings/bindings.h"
+#include "features/shortcuts/shortcuts.h"
 #include "model/registry.h"
 
 #include <map>
@@ -45,6 +45,23 @@ namespace pollen {
     std::string summary() const;
   };
 
+  struct Condition {
+    enum class Op { True, Equal, NotEqual };
+    std::string key;
+    Op op = Op::True;
+    Value value = true;
+
+    static Condition whenTrue(std::string key) { return {.key = std::move(key)}; }
+
+    static Condition equal(std::string key, Value value) {
+      return {.key = std::move(key), .op = Op::Equal, .value = std::move(value)};
+    }
+
+    static Condition notEqual(std::string key, Value value) {
+      return {.key = std::move(key), .op = Op::NotEqual, .value = std::move(value)};
+    }
+  };
+
   struct Setting {
     Setting(std::string key, std::string pageId, std::string groupId, Owner source, Control kind, Value value);
     std::string id, page, group, keywords;
@@ -54,6 +71,8 @@ namespace pollen {
     std::vector<std::string> choices;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
+    std::vector<Condition> visibleWhen;
+    std::vector<Condition> enabledWhen;
 
     bool usesUmbriel() const { return owner == Owner::Compositor || id == "accessibility.reduce_motion"; }
 
