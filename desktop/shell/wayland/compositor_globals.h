@@ -6,7 +6,6 @@
 
 class WaylandConnection;
 struct ext_workspace_manager_v1;
-struct hyprland_toplevel_mapping_manager_v1;
 struct org_kde_plasma_virtual_desktop_management;
 struct zdwl_ipc_manager_v2;
 
@@ -24,7 +23,6 @@ public:
       std::function<void(ext_workspace_manager_v1*)> extWorkspace, std::function<void(zdwl_ipc_manager_v2*)> dwlIpc
   );
   void setKdeVirtualDesktopManagerCallback(std::function<void(org_kde_plasma_virtual_desktop_management*)> callback);
-  void setHyprlandToplevelMappingManagerCallback(std::function<void(hyprland_toplevel_mapping_manager_v1*)> callback);
 
   bool hasExtWorkspaceManager() const noexcept { return m_hasExtWorkspaceGlobal; }
   bool hasKdeVirtualDesktopManager() const noexcept { return m_hasKdeVirtualDesktopGlobal; }
@@ -37,5 +35,4 @@ private:
   std::function<void(ext_workspace_manager_v1*)> m_extWorkspaceManagerCallback;
   std::function<void(org_kde_plasma_virtual_desktop_management*)> m_kdeVirtualDesktopManagerCallback;
   std::function<void(zdwl_ipc_manager_v2*)> m_dwlIpcManagerCallback;
-  std::function<void(hyprland_toplevel_mapping_manager_v1*)> m_hyprlandToplevelMappingManagerCallback;
 };

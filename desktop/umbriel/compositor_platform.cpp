@@ -268,7 +268,6 @@ void CompositorPlatform::setToplevelChangeCallback(ChangeCallback callback) {
   m_toplevelChangeCallback = std::move(callback);
   m_toplevels.setChangeCallback([this] { notifyToplevelsChanged(); });
 }
-void CompositorPlatform::bindHyprlandToplevelMappingManager(hyprland_toplevel_mapping_manager_v1*) {}
 void CompositorPlatform::syncHyprlandToplevelMappings() {}
 std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1*) const {
   return std::nullopt;

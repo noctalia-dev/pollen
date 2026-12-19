@@ -33,7 +33,6 @@ void CompositorGlobals::releaseGlobals() {
   }
   m_dwlIpcManagerCallback = {};
   m_kdeVirtualDesktopManagerCallback = {};
-  m_hyprlandToplevelMappingManagerCallback = {};
 }
 
 void CompositorGlobals::setWorkspaceManagerCallbacks(
@@ -47,10 +46,4 @@ void CompositorGlobals::setKdeVirtualDesktopManagerCallback(
     std::function<void(org_kde_plasma_virtual_desktop_management*)> callback
 ) {
   m_kdeVirtualDesktopManagerCallback = std::move(callback);
-}
-
-void CompositorGlobals::setHyprlandToplevelMappingManagerCallback(
-    std::function<void(hyprland_toplevel_mapping_manager_v1*)> callback
-) {
-  m_hyprlandToplevelMappingManagerCallback = std::move(callback);
 }

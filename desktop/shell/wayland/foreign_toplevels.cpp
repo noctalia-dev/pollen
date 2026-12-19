@@ -1,7 +1,6 @@
 #include "shell/wayland/foreign_toplevels.h"
 
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
-#include "shell/wayland/wayland_protocol_policy.h"
 #include "umbriel-toplevel-icon-v1-client-protocol.h"
 #include "umbriel/compositor_detect.h"
 #include "wayland/wayland_connection.h"
@@ -33,9 +32,6 @@ void ForeignToplevels::onGlobal(
   }
 
   if (interface == ext_foreign_toplevel_list_v1_interface.name) {
-    if (!wayland_protocol_policy::shouldBindExtForeignToplevelList(compositors::detect())) {
-      return;
-    }
     m_hasExtListGlobal = true;
     const auto bindVersion = std::min(version, kExtForeignToplevelListVersion);
     auto* list = static_cast<ext_foreign_toplevel_list_v1*>(
