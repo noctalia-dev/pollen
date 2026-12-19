@@ -277,16 +277,24 @@ namespace pollen {
   void SettingsWindow::addPageCard(Flex& parent, const Page& p) {
     const float w = m_contentWidth >= 705 ? (m_contentWidth - 14) / 2 : m_contentWidth - 2;
     auto tile = box(ColorRole::SurfaceContainerLow, w, 94, 10);
+    // A centered row keeps one- and two-line summaries vertically balanced.
+    auto line = row(14);
+    line->setSize(w, 94);
+    line->setPadding(0, 16);
     auto mark = box(ColorRole::PrimaryContainer, 40, 40, 10);
     place(*mark, icon(p.icon, 22), 9, 9);
-    place(*tile, std::move(mark), 16, 27);
+    line->addChild(std::move(mark));
+    auto copy = column(6);
+    copy->setFlexGrow(1);
     auto title = text(p.title(), 16, ColorRole::OnSurface, FontWeight::SemiBold);
     title->setMaxWidth(w - 114);
-    place(*tile, std::move(title), 70, 17);
+    copy->addChild(std::move(title));
     auto desc = text(p.summary(), 13, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     desc->setMaxWidth(w - 114);
-    place(*tile, std::move(desc), 70, 43);
-    place(*tile, icon("chevron-right", 16, ColorRole::OnSurfaceVariant), w - 32, 39);
+    copy->addChild(std::move(desc));
+    line->addChild(std::move(copy));
+    line->addChild(icon("chevron-right", 16, ColorRole::OnSurfaceVariant));
+    place(*tile, std::move(line), 0, 0);
     addActionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); });
     parent.addChild(std::move(tile));
   }
