@@ -26,7 +26,6 @@
 #include "dbus/system_bus.h"
 #include "dbus/tray/tray_service.h"
 #include "dbus/upower/upower_service.h"
-#include "debug/debug_service.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
 #include "launcher/app_provider.h"
@@ -1651,14 +1650,6 @@ void Application::initSessionBusServices() {
   auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
 
   if (m_bus != nullptr) {
-    try {
-      m_debugService = std::make_unique<DebugService>(*m_bus, m_notificationManager);
-      kLog.info("debug service active on dev.noctalia.Debug");
-    } catch (const std::exception& e) {
-      kLog.warn("debug service disabled: {}", e.what());
-      m_debugService.reset();
-    }
-
     try {
       m_mprisService = std::make_unique<MprisService>(*m_bus);
       auto applyMprisConfig = [this] {

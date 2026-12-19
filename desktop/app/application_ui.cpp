@@ -7,7 +7,6 @@
 #include "dbus/idle/screensaver_service.h"
 #include "dbus/logind/logind_service.h"
 #include "dbus/notification/notification_service.h"
-#include "debug/debug_service.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
 #include "launcher/app_provider.h"

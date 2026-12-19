@@ -111,7 +111,6 @@ class BluetoothService;
 class BrightnessPollSource;
 class BrightnessService;
 class KeyboardBacklightService;
-class DebugService;
 class EasyEffectsService;
 class INetworkService;
 class IwdSecretAgent;
@@ -288,7 +287,6 @@ private:
   std::unique_ptr<ScreenSaverService> m_screenSaverService;
   std::unique_ptr<ScreenSaverPollSource> m_screenSaverPollSource;
   std::unique_ptr<SystemMonitorService> m_systemMonitor;
-  std::unique_ptr<DebugService> m_debugService;
   IdleInhibitor m_idleInhibitor;
   IdleManager m_idleManager;
   PluginIdleWatches m_pluginIdleWatches;

@@ -19,7 +19,6 @@
 #include "dbus/session_bus_poll_source.h"
 #include "dbus/system_bus.h"
 #include "dbus/system_bus_poll_source.h"
-#include "debug/debug_service.h"
 #include "launcher/app_provider.h"
 #include "launcher/math_provider.h"
 #include "launcher/plugin_launcher_provider.h"

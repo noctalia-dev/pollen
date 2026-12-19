@@ -9,7 +9,6 @@
 #include "dbus/network/inetwork_service.h"
 #include "dbus/notification/notification_service.h"
 #include "dbus/power/power_profiles_service.h"
-#include "debug/debug_service.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/server.h"
 #include "launcher/app_provider.h"
