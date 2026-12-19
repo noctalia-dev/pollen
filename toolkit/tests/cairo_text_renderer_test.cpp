@@ -154,6 +154,20 @@ namespace {
     }
   }
 
+  // Inline code reserves its padding in the layout: wider than the same text in the monospace font, by both pads.
+  void inlineCodePaddingCase(CairoTextRenderer& renderer) {
+    constexpr float fontSize = 20.0F;
+    const float code =
+        renderer.measure(1.0F, "<tt>x</tt>", fontSize, {}, 0.0F, 0, TextAlign::Start, TextEllipsize::End, true).width;
+    const float mono = renderer.measure(1.0F, "x", fontSize, {FontWeight::Normal, "monospace"}).width;
+    TEST_NEAR(code - mono, 2 * 0.3F * fontSize, 1.0F);
+    // Wrapped code keeps measuring: the layout stays valid with several runs on several lines.
+    const auto wrapped = renderer.measure(
+        1.0F, "a <tt>one</tt> b <tt>two three four</tt>", fontSize, {}, 80.0F, 0, TextAlign::Start, TextEllipsize::End,
+        true
+    );
+    TEST_CHECK(wrapped.lineCount > 1);
+  }
 } // namespace
 
 int main() {
@@ -164,6 +178,7 @@ int main() {
   wrappingBoundaryCase(renderer);
   cursorStopsCase(renderer);
   middleEllipsisSpacingCase(renderer);
+  inlineCodePaddingCase(renderer);
   fractionalScaleResizeStabilityCase();
   return 0;
 }

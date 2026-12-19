@@ -109,6 +109,10 @@ namespace StringUtils {
   // and "epaisseur" match. Turkish İ/ı become "i". Invalid UTF-8 falls back to toLower().
   std::string normalizeForSearch(std::string_view s);
 
+  // Pango markup for plain text where `backticked` runs are code: the text is escaped and each pair of backticks
+  // becomes `<tt>`, which labels draw as inline code. An unpaired backtick stays literal.
+  std::string inlineCodeMarkup(std::string_view text);
+
   // Case-insensitive natural (alphanumeric) order: "image(2)" < "image(10)".
   // Returns <0, 0, or >0 like strcmp.
   inline int naturalCaseInsensitiveCompare(std::string_view a, std::string_view b) {

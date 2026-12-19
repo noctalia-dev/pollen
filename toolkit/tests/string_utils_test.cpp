@@ -18,6 +18,10 @@ int main() {
   TEST_CHECK(StringUtils::naturalCaseInsensitiveCompare("a2", "a10") < 0);
   TEST_CHECK(StringUtils::naturalCaseInsensitiveCompare("file", "file1") < 0);
 
+  TEST_CHECK(StringUtils::inlineCodeMarkup("run `a<b` & go") == "run <tt>a&lt;b</tt> &amp; go");
+  TEST_CHECK(StringUtils::inlineCodeMarkup("`x` and `y`") == "<tt>x</tt> and <tt>y</tt>");
+  TEST_CHECK(StringUtils::inlineCodeMarkup("odd ` tick") == "odd ` tick");
+
   TEST_CHECK(StringUtils::sanitizeMarkup("<b>bold</b><br>next") == "bold\nnext");
   // preserves angle-bracket text that is not notification markup
   TEST_CHECK(StringUtils::sanitizeMarkup("<.< wawd :>") == "<.< wawd :>");

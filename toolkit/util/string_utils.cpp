@@ -43,4 +43,24 @@ namespace StringUtils {
     return composed.get();
   }
 
+  std::string inlineCodeMarkup(std::string_view text) {
+    const auto escape = [](std::string_view part) {
+      const OwnedGStr escaped(g_markup_escape_text(part.data(), static_cast<gssize>(part.size())));
+      return std::string(escaped.get());
+    };
+    std::string markup;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+      const auto open = text.find('`', pos);
+      const auto close = open == std::string_view::npos ? open : text.find('`', open + 1);
+      if (close == std::string_view::npos) {
+        break;
+      }
+      markup += escape(text.substr(pos, open - pos));
+      markup += "<tt>" + escape(text.substr(open + 1, close - open - 1)) + "</tt>";
+      pos = close + 1;
+    }
+    return markup + escape(text.substr(pos));
+  }
+
 } // namespace StringUtils
