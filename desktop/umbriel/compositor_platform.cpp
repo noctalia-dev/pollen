@@ -9,6 +9,7 @@
 #include "shell/wayland/shell_globals.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/compositor_runtime.h"
+#include "umbriel/ext_workspace_backend.h"
 #include "umbriel/umbriel_keyboard_backend.h"
 #include "umbriel/umbriel_output_backend.h"
 #include "umbriel/umbriel_runtime.h"
@@ -78,13 +79,36 @@ CompositorPlatform::CompositorPlatform(WaylandConnection& wayland)
       m_runtimeRegistry(std::make_unique<compositors::CompositorRuntimeRegistry>()),
       m_eventSubscriptions(std::make_unique<compositors::CompositorEventSubscriptions>(*m_runtimeRegistry)),
       m_workspaces(std::make_unique<WaylandWorkspaces>(*m_runtimeRegistry)),
+      m_extWorkspaceBackend(std::make_unique<ExtWorkspaceBackend>()),
       m_workspaceMetadataBackend(std::make_unique<UmbrielWorkspaceBackend>(m_runtimeRegistry->umbriel())),
       m_outputPowerBackend(std::make_unique<UmbrielOutputPowerBackend>(m_runtimeRegistry->umbriel())),
       m_keyboardLayoutBackend(std::make_unique<UmbrielKeyboardAdapter>(m_runtimeRegistry->umbriel())) {
   m_focusedOutputBackends.push_back(std::make_unique<UmbrielFocusedOutputAdapter>(m_runtimeRegistry->umbriel()));
+  m_compositorGlobals.setWorkspaceManagerCallbacks(
+      [this](ext_workspace_manager_v1* manager) {
+        if (auto* ext = dynamic_cast<ExtWorkspaceBackend*>(m_extWorkspaceBackend.get())) {
+          ext->bindExtWorkspace(manager);
+        }
+      },
+      {}
+  );
 }
 
-CompositorPlatform::~CompositorPlatform() = default;
+CompositorPlatform::~CompositorPlatform() {
+  m_compositorGlobals.setWorkspaceManagerCallbacks({}, {});
+  m_workspaceChangeCallback = {};
+  m_overviewChangeCallback = {};
+  if (m_workspaceMetadataBackend != nullptr) {
+    m_workspaceMetadataBackend->setChangeCallback({});
+    m_workspaceMetadataBackend->setWindowChangeCallback({});
+    m_workspaceMetadataBackend->setOverviewChangeCallback({});
+    m_workspaceMetadataBackend->cleanup();
+  }
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->setChangeCallback({});
+    m_extWorkspaceBackend->cleanup();
+  }
+}
 
 void CompositorPlatform::initialize() {
   if (m_initialized) {
@@ -102,6 +126,9 @@ void CompositorPlatform::cleanup() {
   }
   if (m_keyboardLayoutBackend != nullptr) {
     m_keyboardLayoutBackend->cleanup();
+  }
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->cleanup();
   }
   if (m_workspaces != nullptr) {
     m_workspaces->cleanup();
@@ -275,6 +302,9 @@ bool CompositorPlatform::hasExactExtToplevelIdentity() const noexcept { return t
 
 void CompositorPlatform::setWorkspaceChangeCallback(ChangeCallback callback) {
   m_workspaceChangeCallback = std::move(callback);
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->setChangeCallback(m_workspaceChangeCallback);
+  }
   if (m_workspaceMetadataBackend != nullptr) {
     m_workspaceMetadataBackend->setChangeCallback(m_workspaceChangeCallback);
   }
@@ -285,12 +315,20 @@ void CompositorPlatform::setOverviewChangeCallback(ChangeCallback callback) {
     m_workspaceMetadataBackend->setOverviewChangeCallback(m_overviewChangeCallback);
   }
 }
-void CompositorPlatform::activateWorkspace(const std::string& id) { m_workspaces->activate(id); }
+void CompositorPlatform::activateWorkspace(const std::string& id) {
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->activate(id);
+  }
+}
 void CompositorPlatform::activateWorkspace(wl_output* output, const std::string& id) {
-  m_workspaces->activateForOutput(output, id);
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->activateForOutput(output, id);
+  }
 }
 void CompositorPlatform::activateWorkspace(wl_output* output, const Workspace& workspace) {
-  m_workspaces->activateForOutput(output, workspace);
+  if (m_extWorkspaceBackend != nullptr) {
+    m_extWorkspaceBackend->activateForOutput(output, workspace);
+  }
 }
 std::size_t CompositorPlatform::addWorkspacePollFds(std::vector<pollfd>& fds) const {
   if (m_workspaceMetadataBackend != nullptr && m_workspaceMetadataBackend->pollFd() >= 0) {
@@ -303,12 +341,34 @@ int CompositorPlatform::workspacePollTimeoutMs() const noexcept {
   return m_workspaceMetadataBackend != nullptr ? m_workspaceMetadataBackend->pollTimeoutMs() : -1;
 }
 void CompositorPlatform::dispatchWorkspacePoll(const std::vector<pollfd>& fds, std::size_t startIdx) {
-  if (m_workspaceMetadataBackend != nullptr && m_workspaceMetadataBackend->pollFd() >= 0 && startIdx < fds.size()) {
+  if (m_workspaceMetadataBackend == nullptr) {
+    return;
+  }
+  if (m_workspaceMetadataBackend->pollFd() < 0) {
+    // No fd was added; still drive the reconnect timer without reading another source's pollfd.
+    m_workspaceMetadataBackend->dispatchPoll(0);
+    return;
+  }
+  if (startIdx < fds.size()) {
     m_workspaceMetadataBackend->dispatchPoll(fds[startIdx].revents);
   }
 }
-std::vector<Workspace> CompositorPlatform::workspaces() const { return {}; }
-std::vector<Workspace> CompositorPlatform::workspaces(wl_output*) const { return {}; }
+std::vector<Workspace> CompositorPlatform::workspaces() const {
+  std::vector<Workspace> list =
+      m_extWorkspaceBackend != nullptr ? m_extWorkspaceBackend->all() : std::vector<Workspace>{};
+  if (m_workspaceMetadataBackend != nullptr) {
+    m_workspaceMetadataBackend->apply(list);
+  }
+  return list;
+}
+std::vector<Workspace> CompositorPlatform::workspaces(wl_output* output) const {
+  std::vector<Workspace> list =
+      m_extWorkspaceBackend != nullptr ? m_extWorkspaceBackend->forOutput(output) : std::vector<Workspace>{};
+  if (m_workspaceMetadataBackend != nullptr) {
+    m_workspaceMetadataBackend->apply(list, connectorNameForOutput(output));
+  }
+  return list;
+}
 std::unordered_map<std::string, std::vector<std::string>>
 CompositorPlatform::appIdsByWorkspace(wl_output* outputFilter) const {
   return m_workspaceMetadataBackend != nullptr
