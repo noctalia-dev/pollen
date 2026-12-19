@@ -1,4 +1,5 @@
-#include "config/config_types.h"
+#include "config/types/brightness.h"
+#include "config/types/location.h"
 #include "system/brightness/brightness_scheduler.h"
 #include "test_check.h"
 

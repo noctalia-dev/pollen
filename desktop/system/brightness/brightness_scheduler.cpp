@@ -1,6 +1,7 @@
 #include "system/brightness/brightness_scheduler.h"
 
-#include "config/config_types.h"
+#include "config/types/brightness.h"
+#include "config/types/location.h"
 #include "core/log.h"
 #include "system/day_night_schedule.h"
 

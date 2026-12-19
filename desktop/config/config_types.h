@@ -2,6 +2,9 @@
 
 #include "config/color_spec.h"
 #include "config/config_limits.h"
+#include "config/types/brightness.h"
+#include "config/types/enum_option.h"
+#include "config/types/location.h"
 #include "config/widget_setting_value.h"
 #include "core/input/key_chord.h"
 #include "core/input/keybind_action.h"
@@ -607,31 +610,6 @@ inline bool isLockScreenEnabled(const LockscreenConfig& lockscreen) noexcept { r
 
 inline bool shouldLockBeforeSuspend(const LockscreenConfig& lockscreen) noexcept {
   return lockscreen.enabled && lockscreen.lockBeforeSuspend;
-}
-
-template <typename T> struct EnumOption {
-  T value;
-  std::string_view key;
-  std::string_view labelKey;
-};
-
-template <typename T, std::size_t N>
-constexpr std::optional<T> enumFromKey(const EnumOption<T> (&options)[N], std::string_view key) {
-  for (const auto& opt : options) {
-    if (opt.key == key) {
-      return opt.value;
-    }
-  }
-  return std::nullopt;
-}
-
-template <typename T, std::size_t N> constexpr std::string_view enumToKey(const EnumOption<T> (&options)[N], T value) {
-  for (const auto& opt : options) {
-    if (opt.value == value) {
-      return opt.key;
-    }
-  }
-  return {};
 }
 
 constexpr EnumOption<BarAccordionDirection> kBarAccordionDirections[] = {
@@ -1519,44 +1497,6 @@ struct AudioConfig {
 // Normalized volume ceiling: overdrive raises it to 150%.
 inline float maxAudioVolume(const AudioConfig& audio) noexcept { return audio.enableOverdrive ? 1.5F : 1.0F; }
 
-enum class BrightnessBackendPreference : std::uint8_t {
-  Auto = 0,
-  None = 1,
-  Backlight = 2,
-  Ddcutil = 3,
-};
-
-constexpr EnumOption<BrightnessBackendPreference> kBrightnessBackendPreferences[] = {
-    {BrightnessBackendPreference::Auto, "auto", ""},
-    {BrightnessBackendPreference::None, "none", ""},
-    {BrightnessBackendPreference::Backlight, "backlight", ""},
-    {BrightnessBackendPreference::Ddcutil, "ddcutil", ""},
-};
-
-struct BrightnessMonitorOverride {
-  std::string match;
-  std::optional<BrightnessBackendPreference> backend;
-  std::optional<std::string> backlightDevice;    // sysfs device name or path, e.g. "intel_backlight"
-  std::optional<std::int32_t> ddcBus;            // DDC bus number, e.g. 6 for i2c-6
-  std::optional<float> scheduledDayBrightness;   // overrides the global day target (0.0 to 1.0)
-  std::optional<float> scheduledNightBrightness; // overrides the global night target (0.0 to 1.0)
-  bool operator==(const BrightnessMonitorOverride&) const = default;
-};
-
-struct BrightnessConfig {
-  bool enableDdcutil = false;
-  bool syncBrightnessOfAllMonitors = false;
-  std::vector<std::string> ddcutilIgnoreMmids;
-  std::vector<BrightnessMonitorOverride> monitorOverrides;
-  float minimumBrightness = 0.0F;
-
-  bool enableScheduledBrightness = false;
-  float scheduledNightBrightness = 0.5F;
-  float scheduledDayBrightness = 1.0F;
-
-  bool operator==(const BrightnessConfig&) const = default;
-};
-
 struct BatteryDeviceWarningThreshold {
   std::string selector;
   // 0 disables the low-battery warning notification and widget warning state for this device.
@@ -1613,22 +1553,6 @@ struct NightLightConfig {
   std::int32_t nightTemperature = 4000;
 
   bool operator==(const NightLightConfig&) const = default;
-};
-
-struct LocationConfig {
-  // Single source of truth for "where am I". Resolution priority:
-  //   auto_locate (IP) -> address (geocoded) -> manual latitude/longitude.
-  // When customSchedule is true, explicit sunset/sunrise times override coordinates.
-  // Consumed by the weather service, night light, and theme auto mode.
-  bool autoLocate = false;     // resolve coordinates from IP geolocation
-  std::string address;         // geocoded when auto_locate is off and this is non-empty
-  bool customSchedule = false; // when true, use sunset/sunrise times instead of coordinates
-  std::string sunset;          // HH:MM night start, used only when customSchedule is true
-  std::string sunrise;         // HH:MM day start, used only when customSchedule is true
-  std::optional<double> latitude;
-  std::optional<double> longitude;
-
-  bool operator==(const LocationConfig&) const = default;
 };
 
 enum class HookKind : std::uint8_t {
