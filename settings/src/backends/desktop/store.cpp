@@ -56,16 +56,61 @@ namespace pollen::desktop {
         {"Alphabetical", "alphabetical"},
     }};
 
+    constexpr std::array<EnumPair, 5> kWallpaperSchemes = {{
+        {"Content", "m3-content"},
+        {"Tonal spot", "m3-tonal-spot"},
+        {"Fruit salad", "m3-fruit-salad"},
+        {"Rainbow", "m3-rainbow"},
+        {"Monochrome", "m3-monochrome"},
+    }};
+
+    constexpr std::array<EnumPair, 4> kScreenshotFormats = {{
+        {"PNG", "png"},
+        {"JPEG", "jpeg"},
+        {"WebP", "webp"},
+        {"JPEG XL", "jxl"},
+    }};
+
+    constexpr std::array<EnumPair, 6> kRegionModifiers = {{
+        {"None", "none"},
+        {"Super", "super"},
+        {"Ctrl", "ctrl"},
+        {"Alt", "alt"},
+        {"Shift", "shift"},
+        {"Space", "space"},
+    }};
+
+    constexpr std::array<EnumPair, 3> kSidebarModes = {{
+        {"Icons only", "compact"},
+        {"Icons and labels", "full"},
+        {"Hidden", "none"},
+    }};
+
+    constexpr std::array<EnumPair, 2> kSearchPositions = {{
+        {"Bottom", "bottom"},
+        {"Top", "top"},
+    }};
+
+    constexpr std::array<EnumPair, 5> kAutoPasteModes = {{
+        {"Automatic", "auto"},
+        {"Off", "off"},
+        {"Ctrl+V", "ctrl_v"},
+        {"Ctrl+Shift+V", "ctrl_shift_v"},
+        {"Shift+Insert", "shift_insert"},
+    }};
+
     struct SyncedKey {
       std::string_view key;
       bool percent = false;
       std::span<const EnumPair> enumMap = {};
+      bool stringInt = false;
     };
 
     constexpr auto kSyncedKeys = std::to_array<SyncedKey>({
         {"theme.mode", false, kThemeModes},
         {"theme.source", false, kThemeSources},
         {"theme.shell_mode", false, kShellThemeModes},
+        {"theme.wallpaper_scheme", false, kWallpaperSchemes},
         {"theme.terminal_colors", false, kTerminalColors},
         {"theme.builtin", false},
         {"theme.pure_black_dark", false},
@@ -79,12 +124,23 @@ namespace pollen::desktop {
         {"wallpaper.automation.interval_seconds", false},
         {"wallpaper.automation.order", false, kWallpaperOrders},
         {"wallpaper.transition_duration", false},
+        {"desktop_widgets.grid.visible", false},
+        {"desktop_widgets.grid.cell_size", false},
+        {"desktop_widgets.grid.major_interval", false},
         {"control_center.width", false},
+        {"control_center.sidebar", false, kSidebarModes},
+        {"control_center.sidebar_section", false, kSidebarModes},
         {"control_center.calendar.show_events_card", false},
         {"control_center.media.show_visualizer", false},
         {"shell.launcher.width", false},
+        {"shell.launcher.search_position", false, kSearchPositions},
+        {"shell.launcher.auto_paste", false, kAutoPasteModes},
+        {"shell.clipboard_auto_paste", false, kAutoPasteModes},
+        {"shell.screenshot.format", false, kScreenshotFormats},
+        {"shell.screenshot.region_modifier", false, kRegionModifiers},
         {"notification.width", false},
         {"audio.sound_theme", false},
+        {"audio.spectrum_frame_rate", false, {}, true},
         {"system.monitor.cpu_poll_seconds", false},
         {"system.monitor.gpu_poll_seconds", false},
         {"system.monitor.disk_poll_seconds", false},
@@ -161,6 +217,17 @@ namespace pollen::desktop {
         return *b;
       }
       if (const auto* s = std::get_if<std::string>(&value)) {
+        if (spec.stringInt) {
+          try {
+            std::size_t idx = 0;
+            const int parsed = std::stoi(*s, &idx);
+            if (idx == s->size()) {
+              return parsed;
+            }
+          } catch (...) {
+          }
+          return nullptr;
+        }
         if (!spec.enumMap.empty()) {
           if (const auto wire = toWireEnum(*s, spec.enumMap)) {
             return std::string(*wire);
@@ -278,6 +345,8 @@ namespace pollen::desktop {
         if (const auto rounded = boundedInt(val->get<double>() * 100.0, field)) {
           model.set(field, *rounded);
         }
+      } else if (spec.stringInt && val->is_number_integer()) {
+        model.set(field, std::to_string(val->get<int>()));
       } else if (val->is_number()) {
         if (const auto rounded = boundedInt(val->get<double>(), field)) {
           model.set(field, *rounded);

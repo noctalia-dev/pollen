@@ -33,19 +33,25 @@ namespace {
          {{"mode", "auto"},
           {"source", "wallpaper"},
           {"shell_mode", "follow"},
+          {"wallpaper_scheme", "m3-rainbow"},
           {"builtin", "Pollen"},
           {"pure_black_dark", true},
           {"templates", {{"enable_builtin_templates", false}}}}},
-        {"shell", {{"corner_radius_scale", 1.25}, {"font_family", "Inter"}}},
         {"accessibility", {{"font_scale", 1.1}}},
         {"wallpaper",
          {{"enabled", true},
           {"fill_mode", "fit"},
           {"automation", {{"order", "alphabetical"}}},
           {"transition_duration", 1500}}},
-        {"control_center", {{"width", 800}, {"calendar", {{"show_events_card", false}}}}},
         {"notification", {{"width", 400}}},
-        {"audio", {{"sound_theme", "freedesktop"}}},
+        {"audio", {{"sound_theme", "freedesktop"}, {"spectrum_frame_rate", 120}}},
+        {"desktop_widgets", {{"grid", {{"visible", false}, {"cell_size", 32}}}}},
+        {"control_center", {{"width", 800}, {"sidebar", "full"}, {"calendar", {{"show_events_card", false}}}}},
+        {"shell",
+         {{"corner_radius_scale", 1.25},
+          {"font_family", "Inter"},
+          {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
+          {"screenshot", {{"format", "webp"}, {"region_modifier", "alt"}}}}},
         {"system",
          {{"monitor",
            {{"cpu_poll_seconds", 5.0},
@@ -217,7 +223,16 @@ int main() {
   assert(std::get<int>(model.get("control_center.width")) == 800);
   assert(!std::get<bool>(model.get("control_center.calendar.show_events_card")));
   assert(std::get<int>(model.get("notification.width")) == 400);
+  assert(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "Rainbow");
   assert(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
+  assert(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
+  assert(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
+  assert(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "Alt");
+  assert(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
+  assert(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
+  assert(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
+  assert(!std::get<bool>(model.get("desktop_widgets.grid.visible")));
+  assert(std::get<int>(model.get("desktop_widgets.grid.cell_size")) == 32);
   assert(std::get<int>(model.get("system.monitor.cpu_poll_seconds")) == 5);
   assert(std::get<int>(model.get("system.monitor.gpu_poll_seconds")) == 10);
   assert(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
