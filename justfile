@@ -29,10 +29,10 @@ configure m=mode:
 build m=mode: (_configured m)
     meson compile -C "{{build_prefix}}{{m}}"
 
-# Build and launch Settings against the source assets.
-run *args: (_configured mode)
-    meson compile -C "{{build_prefix}}{{mode}}" pollen-settings
-    meson devenv -C "{{build_prefix}}{{mode}}" pollen-settings "$@"
+# Build and launch a Pollen app against the source assets (e.g. just run desktop, just run settings).
+run app *args: (_configured mode)
+    meson compile -C "{{build_prefix}}{{mode}}" "pollen-$1"
+    target="pollen-$1"; shift; meson devenv -C "{{build_prefix}}{{mode}}" "$target" "$@"
 
 # Regenerate the Settings category illustrations.
 banners:

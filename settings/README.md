@@ -52,18 +52,18 @@ Run these commands from the repository root on NixOS.
 
 ```sh
 nix develop
-just run
+just run settings
 ```
 
-The first run configures the Meson debug build. `just run` builds Settings
+The first run configures the Meson debug build. `just run settings` builds Settings
 and its [shared toolkit](../toolkit/) and starts the app. You can also run
 `./build-debug/settings/pollen-settings` directly after building. Meson
 links both asset directories into the build tree. Run `just configure`
 again after changing build dependencies.
 
-Use `just run --page panels` or `just run --page keybinds` to open a page
-directly. `just run --help` lists the page IDs. For an optimized build,
-use `just mode=release run`.
+Use `just run settings --page panels` or `just run settings --page keybinds` to open a page
+directly. `just run settings --help` lists the page IDs. For an optimized build,
+use `just mode=release run settings`.
 
 See [Nix packaging](../packaging/nix/README.md) to build the packages or
 install Settings on NixOS.
@@ -78,7 +78,7 @@ for a toolkit-only build.
 | ---------------- | --------------------------------------------- |
 | `just configure` | Configure the Meson debug build               |
 | `just build`     | Compile all enabled components                |
-| `just run`       | Build and open Settings in a Wayland session  |
+| `just run settings` | Build and open Settings in a Wayland session |
 | `just test`      | Run the toolkit and Settings tests            |
 | `just banners`   | Regenerate the category SVGs with Node.js     |
 | `just format`    | Format the project C++ sources                |
