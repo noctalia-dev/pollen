@@ -463,6 +463,7 @@ _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
     'config/config_types.cpp',
     'config/config_validate.cpp',
     'config/font_family_catalog.cpp',
+    'config/override_table.cpp',
     'config/font_weight_catalog.cpp',
     'config/schema/config_schema.cpp',
     'config/schema/config_schema_bar.cpp',
@@ -623,6 +624,20 @@ if build_tests
         'system/day_night_schedule.cpp',
       ),
       include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-override-table',
+    executable(
+      'desktop-override-table-test',
+      files('tests/override_table_test.cpp'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      link_with: [_desktop_config_lib, _desktop_config_schema_lib],
       dependencies: [toolkit_dep, _desktop_toml_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
