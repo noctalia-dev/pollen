@@ -75,7 +75,10 @@ namespace {
 
 NmSavedConnections::NmSavedConnections(SystemBus& bus) : m_bus(bus) {}
 
-void NmSavedConnections::clear() { m_snapshot = {}; }
+void NmSavedConnections::clear() {
+  m_lifetimeToken = std::make_shared<int>(0);
+  m_snapshot = {};
+}
 
 void NmSavedConnections::forget(const std::string& ssid, std::function<void()> onComplete) {
   auto op = std::make_shared<ForgetOp>();

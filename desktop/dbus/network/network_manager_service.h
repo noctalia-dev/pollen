@@ -2,6 +2,7 @@
 
 #include "core/timer_manager.h"
 #include "dbus/network/inetwork_service.h"
+#include "dbus/network/nm_active_connections.h"
 #include "dbus/network/nm_saved_connections.h"
 
 #include <chrono>
@@ -41,7 +42,9 @@ public:
   const NetworkState& state() const noexcept override { return m_state; }
   bool hasStateSnapshot() const noexcept override { return m_hasStateSnapshot; }
   const std::vector<AccessPointInfo>& accessPoints() const noexcept override { return m_accessPoints; }
-  const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept override { return m_vpnConnections; }
+  const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept override {
+    return m_activeConnections.vpnConnections();
+  }
 
   // Trigger a Wi-Fi scan on every wifi device. Results arrive via PropertiesChanged.
   void requestScan() override;
@@ -84,11 +87,6 @@ public:
 
 private:
   void refreshAccessPoints(const std::function<void()>& onComplete);
-  // Rebuilds the VPN profile list and, from one pass over NM's active
-  // connections, the derived flags those profiles share with cellular
-  // (m_anyVpnConnected, m_anyCellularActive).
-  void refreshVpnAndActiveConnections(const std::function<void()>& onComplete);
-  void reconcileVpnActiveWatchers(const std::set<std::string>& activePaths);
   void finishRefreshAccessPoints(std::vector<AccessPointInfo>& aps, const std::function<void()>& onComplete);
   bool addAndActivateAccessPoint(
       const AccessPointInfo& ap, const std::optional<std::string>& psk,
@@ -140,14 +138,13 @@ private:
   std::unique_ptr<sdbus::IProxy> m_activeDevice;
   std::unique_ptr<sdbus::IProxy> m_activeAp;
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_wifiDevices;
-  std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_vpnActiveWatchers;
   std::string m_activeConnectionPath;
   std::string m_activeDevicePath;
   std::string m_activeApPath;
   NetworkState m_state;
   std::vector<AccessPointInfo> m_accessPoints;
-  std::vector<VpnConnectionInfo> m_vpnConnections;
   NmSavedConnections m_saved;
+  NmActiveConnections m_activeConnections;
   std::unordered_map<std::string, std::unique_ptr<PendingAccessPointActivation>> m_pendingApActivations;
   // Finished activations whose proxy may still be executing its own handler;
   // freed at the next refresh completion (an async reply context).
@@ -159,8 +156,6 @@ private:
   bool m_rebindQueued = false;
   bool m_emitOnNextRefresh = false;
   bool m_scanning = false;
-  bool m_anyVpnConnected = false;
-  bool m_anyCellularActive = false;
   bool m_hotspotActive = false; // a Wi-Fi device is running in access-point mode
   std::int64_t m_scanBaselineLastScan = 0;
   Timer m_scanTimeoutTimer;
