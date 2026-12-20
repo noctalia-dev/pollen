@@ -70,7 +70,7 @@ public:
   // Seat modifier change; refreshes the gesture cursor without pointer motion.
   void onModifiersChanged();
 
-  // Hooks the compositor's native screenshot shortcuts (freeze preference, completions) to this service.
+  // Register the completion handler before dispatching screenshot requests.
   void bindNativeScreenshots();
   // screenshot-fullscreen targets: "all"/"*", "pick", a monitor selector, or empty for the focused output.
   [[nodiscard]] std::expected<void, std::string>
@@ -108,7 +108,7 @@ private:
       UmbrielScreenshots::Kind kind, const capture::ScreenshotOutputOptions& options, const std::string& connector = {}
   );
   void finishNativeCapture(
-      UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, bool requested, UmbrielScreenshots::Frame frame
+      UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, UmbrielScreenshots::Frame frame
   );
   void scheduleFreezeCapture();
   void beginFreezeCapture();
@@ -127,8 +127,8 @@ private:
       LogicalRect region, const capture::ScreenshotOutputOptions& options,
       std::optional<std::vector<capture::FrozenScreenshot>> frozen
   );
-  void captureRegionFromAnnotation(capture::ScreenshotOutputOptions options);
-  void captureWindowFromAnnotation(capture::ScreenshotOutputOptions options);
+  void captureRegionFromAnnotation(const capture::ScreenshotOutputOptions& options);
+  void captureWindowFromAnnotation(const capture::ScreenshotOutputOptions& options);
   void ensureColorPickerOverlay();
   void beginImageAnnotation(
       capture::ScreenshotImage image, const capture::ScreenshotOutputOptions& options,
@@ -161,9 +161,7 @@ private:
 
   WaylandConnection& m_wayland;
   CompositorPlatform& m_platform;
-  NotificationManager& m_notifications;
   ConfigService& m_configService;
-  ClipboardService* m_clipboard = nullptr;
   ScreenshotCapture m_capture;
   ToplevelThumbnailCapture m_toplevelCapture;
   std::vector<PendingCapture> m_captureQueue;

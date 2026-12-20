@@ -63,6 +63,7 @@ Every package is built from one source release at one version. Programs that are
 - Every command and event on Umbriel's socket is public and documented, along with the command-line form where one exists. New ones can be added at any time; a renamed or removed one keeps working for one release, and the versioned feeds change by adding a version.
 - Settings and the desktop share the toolkit client for `org.freedesktop.portal.FileChooser` on the session bus so the session chooses the file and folder picker.
 - Settings sends desktop notifications through `org.freedesktop.Notifications` on the session bus. The desktop provides this service.
+- `pollen-desktop` requests captures over `umbriel-screenshot-v1`. Umbriel draws the selector and returns the image, pointer and final logical region only to the requester. The desktop remembers the region and handles annotation and delivery. Umbriel's own screenshot actions use its standalone settings.
 - `pollen-desktop` sends no startup usage reports. Plugin votes use a separate token for each plugin so they need no shared installation identifier.
 - A Wayland protocol file used by two programs lives once in `protocols/wayland/`. The portal's copies of Umbriel's protocol files move there.
 - `protocols/` is used only at build time. Nothing from it is installed, so moving files there changes nothing for people running Umbriel outside Pollen.

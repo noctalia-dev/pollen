@@ -77,20 +77,19 @@ ScreenshotService::ScreenshotService(
     WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& configService,
     NotificationManager& notifications, ClipboardService* clipboard
 )
-    : m_wayland(wayland), m_platform(platform), m_notifications(notifications), m_configService(configService),
-      m_clipboard(clipboard), m_capture(wayland), m_toplevelCapture(wayland),
-      m_delivery(
-          notifications, configService, clipboard,
-          [this](const std::filesystem::path& path) { annotateSavedScreenshot(path); }
-      ),
+    : m_wayland(wayland), m_platform(platform), m_configService(configService), m_capture(wayland),
+      m_toplevelCapture(wayland), m_delivery(
+                                      notifications, configService, clipboard,
+                                      [this](const std::filesystem::path& path) { annotateSavedScreenshot(path); }
+                                  ),
       m_annotation(
           wayland, configService, m_delivery,
           {
               .freeze = [this] { freezeForAnnotation(); },
               .captureRegion =
-                  [this](capture::ScreenshotOutputOptions options) { captureRegionFromAnnotation(std::move(options)); },
+                  [this](const capture::ScreenshotOutputOptions& options) { captureRegionFromAnnotation(options); },
               .captureWindow =
-                  [this](capture::ScreenshotOutputOptions options) { captureWindowFromAnnotation(std::move(options)); },
+                  [this](const capture::ScreenshotOutputOptions& options) { captureWindowFromAnnotation(options); },
               .defaultOptions = [this] { return m_regionOutputOptions; },
           }
       ),
@@ -116,7 +115,9 @@ ScreenshotService::ScreenshotService(
 
 ScreenshotService::~ScreenshotService() = default;
 
-bool ScreenshotService::available() const noexcept { return m_capture.available(); }
+bool ScreenshotService::available() const noexcept {
+  return m_capture.available() || m_wayland.extension<UmbrielScreenshots>().enabled();
+}
 
 void ScreenshotService::onOutputChange() {
   if (m_regionSelection.overlay() != nullptr) {
@@ -207,8 +208,11 @@ bool ScreenshotService::requestNativeCapture(
     UmbrielScreenshots::Kind kind, const capture::ScreenshotOutputOptions& options, const std::string& connector
 ) {
   auto& native = m_wayland.extension<UmbrielScreenshots>();
-  if ((kind == UmbrielScreenshots::Kind::Region && options.rememberLastRegion)
-      || !native.request(kind, connector, options.confirmRegion, options.freezeScreen)) {
+  LogicalRect initial{};
+  if (kind == UmbrielScreenshots::Kind::Region && options.rememberLastRegion) {
+    initial = capture::loadRememberedRegion(m_configService).value_or(LogicalRect{});
+  }
+  if (!native.request(kind, connector, options.confirmRegion, options.freezeScreen, initial)) {
     return false;
   }
   m_nativeCapture = options;
@@ -216,24 +220,15 @@ bool ScreenshotService::requestNativeCapture(
 }
 
 void ScreenshotService::bindNativeScreenshots() {
-  // IPC overrides apply to a single request. Only the saved preference
-  // should affect later compositor shortcuts.
-  auto syncFreezeScreen = [this, alive = std::weak_ptr(m_lifetime)] {
-    if (!alive.expired()) {
-      m_wayland.extension<UmbrielScreenshots>().setFreezeScreen(m_configService.config().shell.screenshot.freezeScreen);
-    }
-  };
-  syncFreezeScreen();
-  m_configService.addReloadCallback(syncFreezeScreen, "screenshot");
-  m_wayland.extension<UmbrielScreenshots>().setCompletion([this, alive = std::weak_ptr(m_lifetime)](
-                                                              UmbrielScreenshots::Result result,
-                                                              UmbrielScreenshots::Kind kind, bool requested,
-                                                              UmbrielScreenshots::Frame frame
-                                                          ) {
-    if (!alive.expired()) {
-      finishNativeCapture(result, kind, requested, std::move(frame));
-    }
-  });
+  m_wayland.extension<UmbrielScreenshots>().setCompletion(
+      [this, alive = std::weak_ptr(m_lifetime)](
+          UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, UmbrielScreenshots::Frame frame
+      ) {
+        if (!alive.expired()) {
+          finishNativeCapture(result, kind, std::move(frame));
+        }
+      }
+  );
 }
 
 std::expected<void, std::string>
@@ -295,23 +290,21 @@ ScreenshotService::captureFocusedWindow(const capture::ScreenshotOutputOptions& 
 }
 
 void ScreenshotService::finishNativeCapture(
-    UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, bool requested, UmbrielScreenshots::Frame frame
+    UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, UmbrielScreenshots::Frame frame
 ) {
-  auto options = requested ? std::exchange(m_nativeCapture, std::nullopt)
-                           : std::optional(capture::screenshotOutputOptions(m_configService.config()));
-  if (!options || result == UmbrielScreenshots::Result::Cancelled) {
+  auto options = std::exchange(m_nativeCapture, std::nullopt);
+  if (!options) {
+    return;
+  }
+  if (options->rememberLastRegion && frame.region) {
+    capture::rememberRegion(m_configService, *frame.region);
+  }
+  if (result == UmbrielScreenshots::Result::Cancelled) {
     return;
   }
   if (result == UmbrielScreenshots::Result::Failed) {
     notifyError("Screenshot failed");
     return;
-  }
-  if (!requested) {
-    if (overlayBusy()) {
-      notifyError("A screenshot overlay is already active");
-      return;
-    }
-    rememberAnnotationCaptureTarget();
   }
   if (!options->annotate && !capture::hasAnyOutput(*options)) {
     notifyError("No screenshot output enabled");
@@ -911,7 +904,7 @@ void ScreenshotService::freezeForAnnotation() {
   beginFreezeCapture();
 }
 
-void ScreenshotService::captureRegionFromAnnotation(capture::ScreenshotOutputOptions options) {
+void ScreenshotService::captureRegionFromAnnotation(const capture::ScreenshotOutputOptions& options) {
   if (!available()) {
     notifyError("Screen capture is not available on this compositor");
     return;
@@ -921,7 +914,7 @@ void ScreenshotService::captureRegionFromAnnotation(capture::ScreenshotOutputOpt
   beginRegionCapture(*m_regionRenderContext, options, false);
 }
 
-void ScreenshotService::captureWindowFromAnnotation(capture::ScreenshotOutputOptions options) {
+void ScreenshotService::captureWindowFromAnnotation(const capture::ScreenshotOutputOptions& options) {
   if (!m_toplevelCapture.available()) {
     notifyError("Window capture is not available on this compositor");
     return;

@@ -18,6 +18,12 @@ Capture just the part you want to share, a single display or the entire desktop.
 3. If the box stays on screen, drag its edges to adjust it and press **Enter**. Press **Esc** to cancel.
 4. Click the notification to open the saved picture, or paste it into a message.
 
+For a keyboard shortcut that opens the editor, bind `spawn pollen-msg screenshot-region --annotate` in Umbriel. Umbriel draws the selector and Pollen handles the picture. The direct `screenshot-region` action uses Umbriel’s own save and clipboard settings.
+
+Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. Drag inside the box to move it or drag an edge to resize it.
+
+On compositors without native region capture, Pollen draws the selector. The region modifier, border and dimming settings apply to Pollen’s selector.
+
 ## Choose a screen
 
 Right-click **Screenshot** and choose **Fullscreen**. If you have more than one display, click anywhere on the screen you want to capture.
