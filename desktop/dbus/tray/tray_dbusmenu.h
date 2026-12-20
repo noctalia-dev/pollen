@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dbus/tray/tray_service.h"
+#include "dbus/tray/tray_menus.h"
 
 #include <cstdint>
 #include <map>

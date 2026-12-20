@@ -29,7 +29,6 @@ namespace {
   const sdbus::ObjectPath kDbusPath{"/org/freedesktop/DBus"};
   constexpr auto kDbusInterface = "org.freedesktop.DBus";
   constexpr auto kItemInterface = "org.kde.StatusNotifierItem";
-  constexpr auto kMenuInterface = "com.canonical.dbusmenu";
   const sdbus::ServiceName kWarpBusName{"com.cloudflare.WarpTaskbar"};
   const sdbus::ObjectPath kWarpAppPath{"/com/cloudflare/WarpTaskbar"};
   constexpr auto kDefaultItemPath = "/StatusNotifierItem";
@@ -75,7 +74,7 @@ namespace {
 
 } // namespace
 
-TrayService::TrayService(SessionBus& bus) : m_bus(bus) {}
+TrayService::TrayService(SessionBus& bus) : m_bus(bus), m_menus(bus, [this] { emitChanged(); }) {}
 
 void TrayService::start() {
   if (m_started) {
@@ -362,7 +361,7 @@ void TrayService::removeItemById(const std::string& itemId) {
   m_items.erase(itemId);
   m_itemProxies.erase(itemId);
   m_itemOwners.erase(itemId);
-  m_menuCache.erase(itemId);
+  m_menus.drop(itemId);
   kLog.debug("item unregistered: {}", itemId);
   notifyWatcherItemUnregistered(itemId);
   emitChanged();
@@ -405,300 +404,6 @@ bool TrayService::itemUsesDBusMenu(const std::string& itemId) const {
   return !menuPath.empty() && menuPath != "/NO_DBUSMENU";
 }
 
-namespace {
-
-  // Recursively decode a tray::DbusMenuLayout into retained item + child-id maps.
-  // Visibility is applied when entries are read for display, not while storing,
-  // so later ItemsPropertiesUpdated patches can reveal previously hidden rows.
-  void ingestLayoutNode(
-      const tray::DbusMenuLayout& node, std::unordered_map<std::int32_t, TrayMenuEntry>& entriesById,
-      std::unordered_map<std::int32_t, std::vector<std::int32_t>>& childrenByParent
-  ) {
-    const auto nodeId = std::get<0>(node);
-    const auto& children = std::get<2>(node);
-
-    std::vector<std::int32_t> childIds;
-    childIds.reserve(children.size());
-    for (const auto& childValue : children) {
-      try {
-        const auto child = childValue.get<tray::DbusMenuLayout>();
-        auto entry = tray::decodeMenuEntry(child);
-        const auto entryId = entry.id;
-        if (entryId > 0) {
-          entriesById[entryId] = std::move(entry);
-          childIds.push_back(entryId);
-        }
-        ingestLayoutNode(child, entriesById, childrenByParent);
-      } catch (const sdbus::Error&) {
-      }
-    }
-    childrenByParent[nodeId] = std::move(childIds);
-  }
-
-  std::vector<TrayMenuEntry> entriesForParent(
-      const std::unordered_map<std::int32_t, TrayMenuEntry>& entriesById,
-      const std::unordered_map<std::int32_t, std::vector<std::int32_t>>& childrenByParent, std::int32_t parentId
-  ) {
-    std::vector<TrayMenuEntry> out;
-    const auto childrenIt = childrenByParent.find(parentId);
-    if (childrenIt == childrenByParent.end()) {
-      return out;
-    }
-
-    out.reserve(childrenIt->second.size());
-    for (const auto childId : childrenIt->second) {
-      const auto entryIt = entriesById.find(childId);
-      if (entryIt == entriesById.end() || !tray::displayableMenuEntry(entryIt->second)) {
-        continue;
-      }
-      out.push_back(entryIt->second);
-    }
-    return out;
-  }
-
-} // namespace
-
-void TrayService::fetchMenuProperties(
-    const std::string& itemId, const std::vector<std::int32_t>& entryIds, std::function<void(bool)> callback
-) {
-  if (entryIds.empty()) {
-    callback(false);
-    return;
-  }
-
-  auto cacheIt = m_menuCache.find(itemId);
-  if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-    callback(false);
-    return;
-  }
-  auto& cache = cacheIt->second;
-
-  try {
-    cache.proxy->callMethodAsync("GetGroupProperties")
-        .onInterface(kMenuInterface)
-        .withTimeout(std::chrono::milliseconds(1000))
-        .withArguments(entryIds, tray::requestedMenuProperties())
-        .uponReplyInvoke([this, itemId, entryIds, callback = std::move(callback)](
-                             std::optional<sdbus::Error> error,
-                             const std::vector<tray::DbusMenuItemProperties>& properties
-                         ) {
-          auto replyCacheIt = m_menuCache.find(itemId);
-          if (replyCacheIt == m_menuCache.end() || replyCacheIt->second.proxy == nullptr) {
-            callback(false);
-            return;
-          }
-          auto& replyCache = replyCacheIt->second;
-
-          if (error.has_value()) {
-            kLog.debug("GetGroupProperties failed id={} entries={} err={}", itemId, entryIds.size(), error->what());
-            callback(false);
-            return;
-          }
-
-          std::unordered_map<std::int32_t, std::map<std::string, sdbus::Variant>> propertiesById;
-          propertiesById.reserve(properties.size());
-          for (const auto& itemProperties : properties) {
-            propertiesById.emplace(std::get<0>(itemProperties), std::get<1>(itemProperties));
-          }
-
-          bool hasDisplayable = false;
-          for (const auto entryId : entryIds) {
-            TrayMenuEntry entry;
-            entry.id = entryId;
-            if (const auto propsIt = propertiesById.find(entryId); propsIt != propertiesById.end()) {
-              tray::applyMenuEntryProperties(entry, propsIt->second, true);
-            }
-            // Note: This write is intentionally generation-agnostic. If the cache's generation has changed,
-            // a new layout fetch will soon clear or overwrite entriesById. The caller checks generation before acting.
-            replyCache.entriesById[entryId] = entry;
-            hasDisplayable = hasDisplayable || tray::displayableMenuEntry(entry);
-          }
-
-          callback(hasDisplayable);
-        });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("GetGroupProperties failed id={} entries={} err={}", itemId, entryIds.size(), e.what());
-    callback(false);
-  }
-}
-
-void TrayService::requestMenuSubtree(const std::string& itemId, std::int32_t parentId, bool force) {
-  auto cacheIt = m_menuCache.find(itemId);
-  if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-    return;
-  }
-  auto& cache = cacheIt->second;
-
-  if (!force && cache.loadedParents.contains(parentId)) {
-    return;
-  }
-  if (cache.loadingParents.contains(parentId)) {
-    return;
-  }
-
-  const auto now = std::chrono::steady_clock::now();
-  if (const auto retryIt = cache.nextRetryAt.find(parentId);
-      retryIt != cache.nextRetryAt.end() && now < retryIt->second) {
-    return;
-  }
-
-  cache.loadingParents.insert(parentId);
-  const auto generation = cache.generation;
-
-  // Root menus for some indicators never reply to AboutToShow but still serve GetLayout.
-  // Skip AboutToShow at root to avoid NoReply stalls and request storms.
-  if (parentId == 0) {
-    requestMenuLayoutAfterAboutToShow(itemId, parentId, generation);
-
-    // Run root AboutToShow only once per cache lifetime. Some providers emit
-    // repeated LayoutUpdated storms when this is called every open.
-    if (!cache.rootAboutToShowPrimed) {
-      cache.rootAboutToShowPrimed = true;
-      try {
-        cache.proxy->callMethodAsync("AboutToShow")
-            .onInterface(kMenuInterface)
-            .withTimeout(std::chrono::milliseconds(500))
-            .withArguments(parentId)
-            .uponReplyInvoke([this, itemId, parentId,
-                              generation](std::optional<sdbus::Error> error, bool /*needsUpdate*/) {
-              if (error.has_value()) {
-                kLog.debug("root AboutToShow failed id={} parent={} err={}", itemId, parentId, error->what());
-              } else {
-                requestMenuLayoutAfterAboutToShow(itemId, parentId, generation);
-              }
-            });
-      } catch (const sdbus::Error& e) {
-        kLog.debug("root AboutToShow async setup failed id={} parentId={} err={}", itemId, parentId, e.what());
-      }
-    }
-    return;
-  }
-
-  try {
-    cache.proxy->callMethodAsync("AboutToShow")
-        .onInterface(kMenuInterface)
-        .withTimeout(std::chrono::milliseconds(500))
-        .withArguments(parentId)
-        .uponReplyInvoke([this, itemId, parentId, generation](std::optional<sdbus::Error> error, bool /*needsUpdate*/) {
-          if (error.has_value()) {
-            kLog.debug("AboutToShow failed id={} parent={} err={}", itemId, parentId, error->what());
-          }
-          requestMenuLayoutAfterAboutToShow(itemId, parentId, generation);
-        });
-  } catch (const sdbus::Error& e) {
-    cache.loadingParents.erase(parentId);
-    kLog.debug("AboutToShow async setup failed id={} parentId={} err={}", itemId, parentId, e.what());
-  }
-}
-
-void TrayService::requestMenuLayoutAfterAboutToShow(
-    const std::string& itemId, std::int32_t parentId, std::uint64_t generation
-) {
-  auto cacheIt = m_menuCache.find(itemId);
-  if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-    return;
-  }
-  auto& cache = cacheIt->second;
-  if (cache.generation != generation) {
-    return;
-  }
-
-  try {
-    cache.proxy->callMethodAsync("GetLayout")
-        .onInterface(kMenuInterface)
-        .withTimeout(std::chrono::milliseconds(2000))
-        .withArguments(parentId, static_cast<std::int32_t>(-1), tray::requestedMenuProperties())
-        .uponReplyInvoke([this, itemId, parentId, generation](
-                             std::optional<sdbus::Error> error, std::uint32_t revision, tray::DbusMenuLayout layout
-                         ) {
-          auto replyCacheIt = m_menuCache.find(itemId);
-          if (replyCacheIt == m_menuCache.end() || replyCacheIt->second.proxy == nullptr) {
-            return;
-          }
-          auto& replyCache = replyCacheIt->second;
-          if (replyCache.generation != generation) {
-            return;
-          }
-
-          const auto before = entriesForParent(replyCache.entriesById, replyCache.childrenByParent, parentId);
-          replyCache.loadingParents.erase(parentId);
-
-          if (error.has_value()) {
-            std::uint8_t& streak = replyCache.failureStreak[parentId];
-            streak = static_cast<std::uint8_t>(std::min<int>(4, static_cast<int>(streak) + 1));
-            const int exponent = std::min<int>(4, static_cast<int>(streak));
-            const auto backoff = std::chrono::milliseconds(250 * (1 << exponent));
-            replyCache.nextRetryAt[parentId] = std::chrono::steady_clock::now() + backoff;
-            kLog.debug(
-                "GetLayout failed id={} parent={} err={} streak={} backoffMs={}", itemId, parentId, error->what(),
-                streak, backoff.count()
-            );
-            return;
-          }
-
-          replyCache.failureStreak.erase(parentId);
-          replyCache.nextRetryAt.erase(parentId);
-
-          replyCache.revision = revision;
-          ingestLayoutNode(layout, replyCache.entriesById, replyCache.childrenByParent);
-
-          const auto layoutRootId = std::get<0>(layout);
-          if (layoutRootId != parentId) {
-            if (const auto rootChildrenIt = replyCache.childrenByParent.find(layoutRootId);
-                rootChildrenIt != replyCache.childrenByParent.end()) {
-              replyCache.childrenByParent[parentId] = rootChildrenIt->second;
-            }
-          }
-
-          auto after = entriesForParent(replyCache.entriesById, replyCache.childrenByParent, parentId);
-          const bool needsPropertyFallback = after.empty();
-          std::vector<std::int32_t> layoutChildIds;
-          if (needsPropertyFallback) {
-            layoutChildIds = tray::childIdsFromLayoutProperties(layout);
-          }
-
-          replyCache.loadedParents.insert(parentId);
-          if (parentId == 0) {
-            replyCache.rootLoaded = true;
-          }
-
-          if (needsPropertyFallback && !layoutChildIds.empty()) {
-            replyCache.childrenByParent[parentId] = layoutChildIds;
-            fetchMenuProperties(itemId, layoutChildIds, [this, itemId, parentId, generation, before](bool fetched) {
-              auto postFetchCacheIt = m_menuCache.find(itemId);
-              if (postFetchCacheIt == m_menuCache.end() || postFetchCacheIt->second.proxy == nullptr) {
-                return;
-              }
-              auto& postFetchCache = postFetchCacheIt->second;
-              if (postFetchCache.generation != generation) {
-                return;
-              }
-
-              const auto afterFallback =
-                  entriesForParent(postFetchCache.entriesById, postFetchCache.childrenByParent, parentId);
-              if (fetched) {
-                kLog.debug(
-                    "dbusmenu children-property fallback id={} parentId={} children={} entries={}", itemId, parentId,
-                    postFetchCache.childrenByParent[parentId].size(), afterFallback.size()
-                );
-              }
-              if (before != afterFallback) {
-                emitChanged();
-              }
-            });
-            return;
-          }
-
-          if (before != after) {
-            emitChanged();
-          }
-        });
-  } catch (const sdbus::Error& e) {
-    cache.loadingParents.erase(parentId);
-    kLog.debug("GetLayout async setup failed id={} parentId={} err={}", itemId, parentId, e.what());
-  }
-}
-
 std::vector<TrayMenuEntry> TrayService::menuEntries(const std::string& itemId) {
   if (!ensureItemProxy(itemId)) {
     kLog.debug("menuEntries: no proxy for id={}", itemId);
@@ -717,231 +422,29 @@ std::vector<TrayMenuEntry> TrayService::menuEntries(const std::string& itemId) {
     return {};
   }
 
-  ensureMenuCache(itemId, itemIt->second.busName, itemIt->second.menuObjectPath);
-  auto cacheIt = m_menuCache.find(itemId);
-  if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-    return {};
-  }
-
-  auto entries = entriesForParent(cacheIt->second.entriesById, cacheIt->second.childrenByParent, 0);
-
-  // If we already have root entries, keep showing them even when a provider
-  // emits noisy root invalidations.
-  if (!cacheIt->second.rootLoaded && entries.empty()) {
-    requestMenuSubtree(itemId, 0);
-  }
-
-  if (entries.empty() && !cacheIt->second.loadingParents.contains(0)) {
-    requestMenuSubtree(itemId, 0, true);
-  }
-  return entries;
+  m_menus.ensure(itemId, itemIt->second.busName, itemIt->second.menuObjectPath);
+  return m_menus.rootEntries(itemId);
 }
 
 std::vector<TrayMenuEntry> TrayService::menuEntriesForParent(const std::string& itemId, std::int32_t parentId) {
-  auto cacheIt = m_menuCache.find(itemId);
-  if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-    // Fall back to opening the root cache path — if a caller asks for a submenu
+  if (!m_menus.hasMenu(itemId)) {
+    // Fall back to opening the root cache path: if a caller asks for a submenu
     // before the root was fetched we have no idea if the parent is valid.
     menuEntries(itemId);
-    cacheIt = m_menuCache.find(itemId);
-    if (cacheIt == m_menuCache.end() || cacheIt->second.proxy == nullptr) {
-      return {};
-    }
   }
-
-  auto& cache = cacheIt->second;
-  auto entries = entriesForParent(cache.entriesById, cache.childrenByParent, parentId);
-  if (!entries.empty()) {
-    return entries;
-  }
-
-  // Parent's children weren't populated by the recursive root fetch (some apps
-  // populate submenus lazily on AboutToShow). Request the subtree and let the
-  // tray menu refresh when the async reply arrives.
-  if (!cache.loadingParents.contains(parentId)) {
-    requestMenuSubtree(itemId, parentId, true);
-  }
-  return entries;
-}
-
-void TrayService::ensureMenuCache(const std::string& itemId, const std::string& busName, const std::string& menuPath) {
-  if (busName.empty() || menuPath.empty()) {
-    return;
-  }
-  const auto existing = m_menuCache.find(itemId);
-  if (existing != m_menuCache.end() && existing->second.proxy != nullptr) {
-    return;
-  }
-
-  try {
-    auto proxy = sdbus::createProxy(m_bus.connection(), sdbus::ServiceName{busName}, sdbus::ObjectPath{menuPath});
-
-    // LayoutUpdated(rev, parent): server is telling us the subtree rooted at
-    // `parent` changed. Invalidate incrementally to avoid feedback loops where
-    // providers emit many LayoutUpdated signals while we're already loading.
-    proxy->uponSignal("LayoutUpdated")
-        .onInterface(kMenuInterface)
-        .call([this, itemId](std::uint32_t revision, std::int32_t parent) {
-          if (auto it = m_menuCache.find(itemId); it != m_menuCache.end()) {
-            auto& cache = it->second;
-
-            if (parent <= 0 && cache.rootLoaded && cache.revision == revision) {
-              return;
-            }
-
-            if (const auto revIt = cache.lastLayoutUpdatedRevisionByParent.find(parent);
-                revIt != cache.lastLayoutUpdatedRevisionByParent.end() && revIt->second == revision) {
-              return;
-            }
-            cache.lastLayoutUpdatedRevisionByParent[parent] = revision;
-            cache.revision = revision;
-
-            // While root is loading or not yet established, suppress all
-            // layout-updated churn. The in-flight root fetch will converge us.
-            if (cache.loadingParents.contains(0) || !cache.rootLoaded) {
-              return;
-            }
-
-            if (parent <= 0) {
-              const bool hadVisibleRootEntries =
-                  !entriesForParent(cache.entriesById, cache.childrenByParent, 0).empty();
-
-              // Soft-invalidate root: keep current snapshot visible and let the
-              // next normal menu pull refresh it. Avoid force-refresh here,
-              // which can cause redraw loops on noisy providers.
-              cache.loadedParents.erase(0);
-              cache.loadingParents.erase(0);
-              cache.nextRetryAt.erase(0);
-              cache.failureStreak.erase(0);
-              cache.rootLoaded = false;
-              // Allow a fresh root AboutToShow after provider-side resets.
-              cache.rootAboutToShowPrimed = false;
-
-              if (hadVisibleRootEntries) {
-                return;
-              }
-            } else {
-              // Invalidate only the changed subtree parent so we don't discard
-              // an otherwise usable root snapshot.
-              cache.loadedParents.erase(parent);
-              cache.loadingParents.erase(parent);
-              cache.nextRetryAt.erase(parent);
-              cache.failureStreak.erase(parent);
-            }
-          }
-          emitChanged();
-        });
-
-    // ItemsPropertiesUpdated(updated, removed): fine-grained property changes.
-    // Patch retained rows in place. This keeps checked/radio/visible state in
-    // sync without forcing another GetLayout round-trip for every state change.
-    // Signature matches the dbusmenu spec (a(ia{sv}) + a(ias)).
-    using PropertiesUpdate = std::vector<sdbus::Struct<std::int32_t, std::map<std::string, sdbus::Variant>>>;
-    using PropertiesRemoved = std::vector<sdbus::Struct<std::int32_t, std::vector<std::string>>>;
-    proxy->uponSignal("ItemsPropertiesUpdated")
-        .onInterface(kMenuInterface)
-        .call([this, itemId](const PropertiesUpdate& updated, const PropertiesRemoved& removed) {
-          auto it = m_menuCache.find(itemId);
-          if (it == m_menuCache.end()) {
-            return;
-          }
-
-          bool changed = false;
-          for (const auto& itemProperties : updated) {
-            const auto entryId = std::get<0>(itemProperties);
-            if (entryId <= 0) {
-              continue;
-            }
-            auto& entry = it->second.entriesById[entryId];
-            if (entry.id == 0) {
-              entry.id = entryId;
-            }
-            const auto before = entry;
-            tray::applyMenuEntryProperties(entry, std::get<1>(itemProperties), false);
-            changed = changed || before != entry;
-          }
-
-          for (const auto& removedProperties : removed) {
-            const auto entryId = std::get<0>(removedProperties);
-            auto entryIt = it->second.entriesById.find(entryId);
-            if (entryIt == it->second.entriesById.end()) {
-              continue;
-            }
-            const auto before = entryIt->second;
-            tray::applyMenuEntryProperties(entryIt->second, {}, false, std::get<1>(removedProperties));
-            changed = changed || before != entryIt->second;
-          }
-
-          if (changed) {
-            if (it->second.loadingParents.contains(0) && !it->second.rootLoaded) {
-              // During initial root hydration, providers can emit many partial
-              // property updates; emitting here causes redraw storms.
-              return;
-            }
-            emitChanged();
-          }
-        });
-
-    MenuCache cache;
-    cache.proxy = std::move(proxy);
-    cache.generation = 1;
-    m_menuCache[itemId] = std::move(cache);
-  } catch (const sdbus::Error& e) {
-    kLog.debug("menuCache: failed to create proxy for id={} err={}", itemId, e.what());
-  }
-}
-
-void TrayService::dropMenuCache(const std::string& itemId) { m_menuCache.erase(itemId); }
-
-void TrayService::sendMenuEvent(const std::string& itemId, std::int32_t entryId, const std::string& eventName) {
-  auto it = m_menuCache.find(itemId);
-  if (it == m_menuCache.end() || it->second.proxy == nullptr) {
-    return;
-  }
-  const auto timestamp = static_cast<std::uint32_t>(
-      std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()
-  );
-  try {
-    it->second.proxy->callMethodAsync("Event")
-        .onInterface(kMenuInterface)
-        .withTimeout(std::chrono::milliseconds(500))
-        .withArguments(entryId, eventName, sdbus::Variant{std::int32_t{0}}, timestamp)
-        .uponReplyInvoke([itemId, entryId, eventName](std::optional<sdbus::Error> error) {
-          if (error.has_value()) {
-            kLog.debug(
-                "dbusmenu Event failed id={} entryId={} event={} err={}", itemId, entryId, eventName, error->what()
-            );
-          }
-        });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("dbusmenu Event dispatch failed id={} entryId={} event={} err={}", itemId, entryId, eventName, e.what());
-  }
+  return m_menus.entriesFor(itemId, parentId);
 }
 
 void TrayService::notifyMenuOpened(const std::string& itemId, std::int32_t entryId) {
-  sendMenuEvent(itemId, entryId, "opened");
-
-  // Some dbusmenu providers populate rows only after they observe "opened".
-  // Refresh conditionally so right-click on already-hydrated roots does not
-  // trigger repeated redraw loops.
+  m_menus.sendEvent(itemId, entryId, "opened");
   if (const auto itemIt = m_items.find(itemId); itemIt != m_items.end()) {
-    ensureMenuCache(itemId, itemIt->second.busName, itemIt->second.menuObjectPath);
-    if (entryId == 0) {
-      const auto cacheIt = m_menuCache.find(itemId);
-      if (cacheIt == m_menuCache.end()
-          || cacheIt->second.proxy == nullptr
-          || !cacheIt->second.rootLoaded
-          || !cacheIt->second.loadedParents.contains(0)) {
-        requestMenuSubtree(itemId, 0, false);
-      }
-    } else {
-      requestMenuSubtree(itemId, entryId, true);
-    }
+    m_menus.ensure(itemId, itemIt->second.busName, itemIt->second.menuObjectPath);
+    m_menus.refreshOnOpen(itemId, entryId);
   }
 }
 
 void TrayService::notifyMenuClosed(const std::string& itemId, std::int32_t entryId) {
-  sendMenuEvent(itemId, entryId, "closed");
+  m_menus.sendEvent(itemId, entryId, "closed");
 }
 
 void TrayService::provideActivationToken(const std::string& itemId, std::uint32_t activationSerial) {
@@ -972,38 +475,14 @@ void TrayService::provideActivationToken(const std::string& itemId, std::uint32_
 }
 
 bool TrayService::activateMenuEntry(const std::string& itemId, std::int32_t entryId, std::uint32_t activationSerial) {
-  if (const auto it = m_menuCache.find(itemId); it == m_menuCache.end() || it->second.proxy == nullptr) {
+  if (!m_menus.hasMenu(itemId)) {
     return false;
   }
-
   // Forward a fresh activation token on org.kde.StatusNotifierItem before
   // dispatching com.canonical.dbusmenu.Event("clicked") on the same D-Bus
   // connection so strict compositors honour focus requests from menu actions.
   provideActivationToken(itemId, activationSerial);
-
-  const auto it = m_menuCache.find(itemId);
-  if (it == m_menuCache.end() || it->second.proxy == nullptr) {
-    return false;
-  }
-  const auto timestamp = static_cast<std::uint32_t>(
-      std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()
-  );
-  try {
-    it->second.proxy->callMethodAsync("Event")
-        .onInterface(kMenuInterface)
-        .withTimeout(std::chrono::milliseconds(1000))
-        .withArguments(entryId, std::string("clicked"), sdbus::Variant{std::int32_t{0}}, timestamp)
-        .uponReplyInvoke([itemId, entryId](std::optional<sdbus::Error> error) {
-          if (error.has_value()) {
-            kLog.debug("dbusmenu clicked failed id={} entryId={} err={}", itemId, entryId, error->what());
-          }
-        });
-    // Async call: true means dispatch succeeded locally, not remote activation completion.
-    return true;
-  } catch (const sdbus::Error& e) {
-    kLog.debug("dbusmenu clicked dispatch failed id={} entryId={} err={}", itemId, entryId, e.what());
-    return false;
-  }
+  return m_menus.click(itemId, entryId);
 }
 
 std::vector<std::string> TrayService::registeredItems() const {
@@ -1733,7 +1212,7 @@ void TrayService::refreshItemMetadata(const std::string& itemId) {
 
               if (error.has_value()) {
                 kLog.debug("metadata GetAll failed id={} err={}", itemId, error->what());
-                ensureMenuCache(itemId, currentItemIt->second.busName, currentItemIt->second.menuObjectPath);
+                m_menus.ensure(itemId, currentItemIt->second.busName, currentItemIt->second.menuObjectPath);
                 emitChanged();
                 return;
               }
@@ -1771,17 +1250,17 @@ void TrayService::refreshItemMetadata(const std::string& itemId) {
               if (next == currentItemIt->second) {
                 // Menu path unchanged — make sure the cache/subscription exists (may not have
                 // been set up yet if the Menu property was empty on first registration).
-                ensureMenuCache(itemId, next.busName, next.menuObjectPath);
+                m_menus.ensure(itemId, next.busName, next.menuObjectPath);
                 return;
               }
 
               // If the menu path changed, drop the cache so it gets recreated against the new endpoint.
               if (next.menuObjectPath != currentItemIt->second.menuObjectPath) {
-                dropMenuCache(itemId);
+                m_menus.drop(itemId);
               }
 
               currentItemIt->second = std::move(next);
-              ensureMenuCache(itemId, currentItemIt->second.busName, currentItemIt->second.menuObjectPath);
+              m_menus.ensure(itemId, currentItemIt->second.busName, currentItemIt->second.menuObjectPath);
               emitChanged();
             }
         );
@@ -1806,7 +1285,7 @@ void TrayService::removeItemsForBusName(const std::string& busName) {
     m_items.erase(itemId);
     m_itemProxies.erase(itemId);
     m_itemOwners.erase(itemId);
-    m_menuCache.erase(itemId);
+    m_menus.drop(itemId);
     kLog.debug("item unregistered: {}", itemId);
     notifyWatcherItemUnregistered(itemId);
   }

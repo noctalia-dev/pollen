@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dbus/tray/tray_menus.h"
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -38,22 +40,6 @@ struct TrayItemInfo {
   bool needsAttention = false;
 
   bool operator==(const TrayItemInfo&) const = default;
-};
-
-struct TrayMenuEntry {
-  std::int32_t id = 0;
-  std::string label;
-  std::string iconName;
-  std::vector<std::uint8_t> iconData;
-  bool enabled = true;
-  bool visible = true;
-  bool separator = false;
-  bool hasSubmenu = false;
-  bool checkmark = false;
-  bool radio = false;
-  std::int32_t toggleState = -1;
-
-  bool operator==(const TrayMenuEntry&) const = default;
 };
 
 class TrayService {
@@ -107,22 +93,6 @@ public:
   [[nodiscard]] bool openContextMenu(const std::string& itemId, std::int32_t x = 0, std::int32_t y = 0);
 
 private:
-  struct MenuCache {
-    std::unique_ptr<sdbus::IProxy> proxy;
-    std::unordered_map<std::int32_t, TrayMenuEntry> entriesById;
-    // Decoded child ids per parent-id. parentId=0 is the root menu.
-    std::unordered_map<std::int32_t, std::vector<std::int32_t>> childrenByParent;
-    std::unordered_map<std::int32_t, std::chrono::steady_clock::time_point> nextRetryAt;
-    std::unordered_map<std::int32_t, std::uint8_t> failureStreak;
-    std::unordered_map<std::int32_t, std::uint32_t> lastLayoutUpdatedRevisionByParent;
-    std::unordered_set<std::int32_t> loadedParents;
-    std::unordered_set<std::int32_t> loadingParents;
-    std::uint32_t revision = 0;
-    std::uint64_t generation = 0;
-    bool rootLoaded = false;
-    bool rootAboutToShowPrimed = false;
-  };
-
   void onRegisterStatusNotifierItem(const std::string& serviceOrPath, const std::string& senderBusName);
   void onRegisterStatusNotifierHost(const std::string& host);
   void startWithWatcherDetection();
@@ -149,14 +119,6 @@ private:
   void requestProcessNameForItem(const std::string& itemId, const std::string& busName);
   std::uint32_t connectionPidForBusName(const std::string& busName) const;
   void refreshItemMetadata(const std::string& itemId);
-  void ensureMenuCache(const std::string& itemId, const std::string& busName, const std::string& menuPath);
-  void dropMenuCache(const std::string& itemId);
-  void fetchMenuProperties(
-      const std::string& itemId, const std::vector<std::int32_t>& entryIds, std::function<void(bool)> callback
-  );
-  void requestMenuSubtree(const std::string& itemId, std::int32_t parentId, bool force = false);
-  void requestMenuLayoutAfterAboutToShow(const std::string& itemId, std::int32_t parentId, std::uint64_t generation);
-  void sendMenuEvent(const std::string& itemId, std::int32_t entryId, const std::string& eventName);
   void provideActivationToken(const std::string& itemId, std::uint32_t activationSerial);
   [[nodiscard]] bool ensureItemProxy(const std::string& itemId);
   [[nodiscard]] bool activateWarpWindow(const std::string& itemId, const ActivateReplyCallback& onReply);
@@ -179,7 +141,7 @@ private:
   // Unique bus name of each item's owner. sd-bus cannot match a well-known sender locally, so item
   // proxies on a shared object path also receive other items' signals.
   std::unordered_map<std::string, std::string> m_itemOwners;
-  std::unordered_map<std::string, MenuCache> m_menuCache;
+  TrayMenus m_menus;
   std::unordered_set<std::string> m_pathOnlyResolutionsInFlight;
   bool m_hostRegistered = true;
   bool m_externalWatcherConnected = false;
