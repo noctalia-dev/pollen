@@ -196,18 +196,41 @@ std::unique_ptr<Flex> HomeTab::glance() {
   link(*agenda, "calendar");
   column->addChild(std::move(agenda));
 
+  auto bell = ui::glyph({.glyph = "bell", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)});
+  const float badgeSize = scaled(18);
+  bell->addChild(
+      ui::row(
+          {.out = &m_view.unreadBadge,
+           .align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .paddingH = scaled(4),
+           .fill = colorSpecFromRole(ColorRole::Primary),
+           .radius = badgeSize * 0.5F,
+           .border = colorSpecFromRole(ColorRole::Surface),
+           .borderWidth = scaled(1.5F),
+           .minWidth = badgeSize,
+           .minHeight = badgeSize,
+           .visible = false,
+           .participatesInLayout = false},
+          ui::label(
+              {.out = &m_view.unreadCount,
+               .fontSize = scaled(10),
+               .fontWeight = FontWeight::Bold,
+               .color = colorSpecFromRole(ColorRole::OnPrimary)}
+          )
+      )
+  );
   auto notices = ui::row(
       {.align = FlexAlign::Center,
        .gap = scaled(12),
        .paddingH = scaled(5),
        .minHeight = scaled(44),
        .visible = visible("notifications")},
-      ui::glyph({.glyph = "bell", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)}),
+      std::move(bell),
       ui::column(
           {.align = FlexAlign::Stretch, .gap = scaled(5), .flexGrow = 1.0F},
           ui::row(
               {.align = FlexAlign::Center, .gap = scaled(6)}, line(&m_view.summary, scaled(15), FontWeight::SemiBold),
-              ui::label({.out = &m_view.count, .fontSize = scaled(13), .color = colorSpecFromRole(ColorRole::Primary)}),
               ui::label(
                   {.out = &m_view.age, .fontSize = scaled(13), .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
               )
@@ -299,7 +322,8 @@ void HomeTab::syncGlance() {
     const auto& history = m_services.notifications->history();
     const auto& latest = history.back().notification;
     const auto unread = std::ranges::count(history, false, &NotificationHistoryEntry::seen);
-    m_view.count->setText(unread > 1 ? std::to_string(unread) : "");
+    m_view.unreadBadge->setVisible(unread > 0);
+    m_view.unreadCount->setText(std::to_string(unread));
     m_view.summary->setText(latest.summary.empty() ? latest.appName : latest.summary);
     const auto& detail = latest.body.empty() ? latest.appName : latest.body;
     m_view.detail->setText(detail);
@@ -308,7 +332,7 @@ void HomeTab::syncGlance() {
         latest.receivedWallClock ? formatTimeAgo(*latest.receivedWallClock) : formatElapsedSince(latest.receivedTime)
     );
   } else {
-    m_view.count->setText("");
+    m_view.unreadBadge->setVisible(false);
     m_view.summary->setText(i18n::tr("control-center.home.no-notifications"));
     m_view.detail->setVisible(false);
     m_view.age->setText("");
@@ -660,6 +684,12 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   auto& view = m_view;
   view.root->setSize(width, height);
   view.root->layout(renderer);
+  if (auto* badge = view.unreadBadge; badge->visible()) {
+    badge->layout(renderer);
+    const float overhang = scaled(8);
+    const float x = Style::rtl() ? -overhang : badge->parent()->width() + overhang - badge->width();
+    badge->setPosition(x, scaled(7) - badge->height());
+  }
   for (auto [row, button] : view.links) {
     button->setSize(row->width(), row->height());
     button->layout(renderer);

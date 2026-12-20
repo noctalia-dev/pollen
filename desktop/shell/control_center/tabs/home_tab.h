@@ -65,7 +65,8 @@ private:
     Label* event = nullptr;
     Label* eventTime = nullptr;
     Flex* eventRow = nullptr;
-    Label* count = nullptr;
+    Flex* unreadBadge = nullptr;
+    Label* unreadCount = nullptr;
     Label* summary = nullptr;
     Label* detail = nullptr;
     Label* age = nullptr;
