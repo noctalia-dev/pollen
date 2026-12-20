@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/annotation_document.h"
+#include "capture/annotation_gesture.h"
 #include "capture/annotation_text_edit.h"
 #include "capture/annotation_toolbar.h"
 #include "capture/annotation_tools.h"
@@ -166,15 +167,7 @@ namespace capture {
     bool m_active = false;
     bool m_cursorVisible = false;
 
-    // One gesture at a time, owned by the instance the press landed on.
-    AnnotationSurface* m_gestureInstance = nullptr;
-    bool m_gestureActive = false;
-    AnnotationPoint m_gestureStart{};
-    AnnotationPoint m_gestureLast{};
-    std::optional<std::size_t> m_moveIndex;
-    bool m_moved = false;
-    bool m_cropDragging = false;
-    AnnotationPoint m_cropStart{};
+    AnnotationGesture m_gesture;
 
     // Ctrl+drag pans the view transform, anchored at the press in surface coordinates.
     AnnotationSurface* m_panInstance = nullptr;

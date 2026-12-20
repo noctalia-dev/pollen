@@ -61,10 +61,6 @@ namespace capture {
     constexpr float kCropDimOpacity = 0.65F;
     constexpr float kCropFrameWidth = 2.0F;
     constexpr float kImageSurroundAlpha = 0.85F;
-    constexpr float kSemiFillAlpha = 0.3F;
-    constexpr double kMoveHitTolerance = 8.0;
-    constexpr double kFreehandMinDistance = 2.5;
-    constexpr double kFreehandSimplifyTolerance = 0.75;
     constexpr double kDirtyPadding = 2.0;
     // Zoom multiplier applied per Ctrl+wheel notch.
     constexpr double kWheelZoomStep = 1.25;
@@ -74,9 +70,8 @@ namespace capture {
   } // namespace
 
   AnnotationOverlay::AnnotationOverlay()
-      : m_text([this](AnnotationSurface& inst) {
-          m_gestureActive = false;
-          m_gestureInstance = nullptr;
+      : m_gesture([this](AnnotationSurface& inst) { redrawActive(inst); }), m_text([this](AnnotationSurface& inst) {
+          m_gesture.reset();
           redrawActive(inst);
           inst.layer().requestUpdateOnly();
         }) {}
@@ -221,10 +216,7 @@ namespace capture {
   void AnnotationOverlay::cancel() {
     const bool wasActive = m_active;
     m_active = false;
-    m_gestureActive = false;
-    m_gestureInstance = nullptr;
-    m_moveIndex.reset();
-    m_cropDragging = false;
+    m_gesture.reset();
     closePopovers();
     destroySurfaces();
     m_documents.clear();
@@ -321,20 +313,17 @@ namespace capture {
     // A gesture cut short by the teardown (Freeze mid-drag, an output going away) has a
     // snapshot pushed and a half-drawn annotation appended; roll it back rather than leave the
     // document with an interaction nobody can close.
-    if (m_gestureActive && m_gestureInstance != nullptr) {
-      documentFor(*m_gestureInstance).discardInteraction();
+    if (m_gesture.active()) {
+      documentFor(*m_gesture.surface()).discardInteraction();
     }
     if (!m_instances.empty()) {
       // A tooltip is an xdg_popup on one of these layer surfaces and must not outlive it.
       TooltipManager::instance().forceDestroy();
     }
     m_instances.clear();
-    m_gestureInstance = nullptr;
-    m_gestureActive = false;
+    m_gesture.reset();
     m_panInstance = nullptr;
-    m_moveIndex.reset();
     m_toolbarDragInstance = nullptr;
-    m_cropDragging = false;
     clearBlurCache();
   }
 
@@ -572,7 +561,7 @@ namespace capture {
     if (m_text.surface() == &inst) {
       m_text.syncInputState();
     }
-    if (m_gestureActive && m_gestureInstance == &inst) {
+    if (m_gesture.activeOn(inst)) {
       redrawActive(inst);
     }
   }
@@ -612,9 +601,9 @@ namespace capture {
     // Toggling the cursor swaps the whole backdrop, and Blur samples it, so both re-upload.
     inst.swapBackground(renderer, background(inst));
 
-    const bool gestureHere = m_gestureActive && m_gestureInstance == &inst;
+    const bool gestureHere = m_gesture.activeOn(inst);
     if (inst.committedStale(doc.generation(), gestureHere)) {
-      inst.redrawCommitted(doc, m_gestureInstance == &inst ? m_moveIndex : std::nullopt);
+      inst.redrawCommitted(doc, m_gesture.movingIndex(inst));
     }
     if (inst.activeRedrawPending()) {
       redrawActive(inst, inst.pendingActiveBounds());
@@ -766,13 +755,8 @@ namespace capture {
     const Annotation* target = nullptr;
     std::optional<Annotation> preview;
     std::optional<AnnotationRect> caret;
-    if (m_gestureActive && m_gestureInstance == &inst) {
-      AnnotationDocument& doc = documentFor(inst);
-      if (m_moveIndex.has_value() && *m_moveIndex < doc.annotations().size()) {
-        target = &doc.annotations()[*m_moveIndex];
-      } else {
-        target = doc.active();
-      }
+    if (m_gesture.activeOn(inst)) {
+      target = m_gesture.target(documentFor(inst));
       if (target != nullptr && m_text.surface() == &inst) {
         AnnotationTextEdit::Display display = m_text.display(*target);
         if (display.preview.has_value()) {
@@ -907,121 +891,10 @@ namespace capture {
     }
 
     AnnotationDocument& doc = documentFor(inst);
-    const AnnotationTool tool = m_tools.tool;
-    const std::size_t index = annotationToolIndex(tool);
-    const double width = m_tools.width[index];
-    const AnnotationColor color = m_tools.color[index];
-
-    m_gestureInstance = &inst;
-    m_gestureStart = point;
-    m_gestureLast = point;
-    m_moved = false;
-    m_moveIndex.reset();
-    m_cropDragging = false;
-
-    switch (tool) {
-    case AnnotationTool::Move: {
-      // Screen-space hit tolerance stays constant regardless of zoom.
-      const auto hit = doc.hitTest(point, kMoveHitTolerance / inst.view().zoom);
-      if (!hit.has_value()) {
-        m_gestureInstance = nullptr;
-        return;
-      }
-      doc.beginInteraction();
-      m_moveIndex = hit;
-      m_gestureActive = true;
-      inst.invalidateCommitted();
+    if (const auto textIndex = m_gesture.press(inst, doc, m_tools, point); textIndex.has_value()) {
+      m_text.begin(inst, doc, *textIndex, m_wayland->textInputService());
       redrawActive(inst);
-      break;
     }
-    case AnnotationTool::Eraser:
-      doc.beginInteraction();
-      m_gestureActive = true;
-      if (doc.eraseAlong(point, point, width / 2.0) > 0) {
-        inst.invalidateCommitted();
-      }
-      break;
-    case AnnotationTool::Crop:
-      m_gestureActive = true;
-      m_cropDragging = true;
-      m_cropStart = point;
-      doc.setCrop(std::nullopt);
-      inst.markCommittedCurrent(doc.generation());
-      updateCropVisuals(inst);
-      break;
-    case AnnotationTool::Text: {
-      doc.beginInteraction();
-      m_gestureActive = true;
-      doc.push(
-          Annotation{
-              .tool = AnnotationTool::Text,
-              .width = width,
-              .stroke = color,
-              .fill = AnnotationColor{.r = 0.0F, .g = 0.0F, .b = 0.0F, .a = 0.0F},
-              .points = {point},
-              .text = {},
-          }
-      );
-      m_text.begin(inst, doc, doc.annotations().size() - 1, m_wayland->textInputService());
-      redrawActive(inst);
-      break;
-    }
-    case AnnotationTool::Numbering: {
-      doc.beginInteraction();
-      int count = 0;
-      for (const auto& annotation : doc.annotations()) {
-        if (annotation.tool == AnnotationTool::Numbering) {
-          ++count;
-        }
-      }
-      const Annotation& added = doc.push(
-          Annotation{
-              .tool = AnnotationTool::Numbering,
-              .width = width,
-              .stroke = color,
-              .fill = AnnotationColor{.r = 0.0F, .g = 0.0F, .b = 0.0F, .a = 0.0F},
-              .points = {point},
-              .text = std::to_string(count + 1),
-          }
-      );
-      inst.foldIntoCommitted(added);
-      doc.endInteraction();
-      inst.markCommittedCurrent(doc.generation());
-      m_gestureActive = false;
-      m_gestureInstance = nullptr;
-      break;
-    }
-    default: {
-      doc.beginInteraction();
-      m_gestureActive = true;
-      AnnotationColor fill{.r = 0.0F, .g = 0.0F, .b = 0.0F, .a = 0.0F};
-      const bool shape = tool == AnnotationTool::Rectangle || tool == AnnotationTool::Circle;
-      if (shape && m_tools.fill != AnnotationFillMode::Off) {
-        fill = color;
-        if (m_tools.fill == AnnotationFillMode::Semi) {
-          fill.a = kSemiFillAlpha;
-        }
-      }
-      std::vector<AnnotationPoint> points{point};
-      if (annotationToolIsShape(tool)) {
-        points.push_back(point);
-      }
-      doc.push(
-          Annotation{
-              .tool = tool,
-              .width = width,
-              .stroke = color,
-              .fill = fill,
-              .points = std::move(points),
-              .text = {},
-          }
-      );
-      redrawActive(inst);
-      break;
-    }
-    }
-
-    inst.layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::onCanvasMotion(AnnotationSurface& inst, double localX, double localY) {
@@ -1037,126 +910,20 @@ namespace capture {
       applyCanvasView(inst);
       return;
     }
-    if (!m_gestureActive || m_gestureInstance != &inst) {
+    if (!m_gesture.activeOn(inst)) {
       return;
     }
-    AnnotationDocument& doc = documentFor(inst);
-    const AnnotationPoint point = inst.toCanvas(localX, localY);
-
-    if (m_moveIndex.has_value()) {
-      doc.offset(*m_moveIndex, point.x - m_gestureLast.x, point.y - m_gestureLast.y);
-      m_gestureLast = point;
-      m_moved = true;
-      inst.invalidateCommitted();
-      inst.queueActiveRedraw(std::nullopt);
-    } else if (m_tools.tool == AnnotationTool::Eraser) {
-      if (doc.eraseAlong(m_gestureLast, point, m_tools.width[annotationToolIndex(AnnotationTool::Eraser)] / 2.0) > 0) {
-        inst.invalidateCommitted();
-      }
-      m_gestureLast = point;
-    } else if (m_cropDragging) {
-      doc.setCrop(
-          AnnotationRect{
-              .x = std::min(m_cropStart.x, point.x),
-              .y = std::min(m_cropStart.y, point.y),
-              .width = std::abs(point.x - m_cropStart.x),
-              .height = std::abs(point.y - m_cropStart.y),
-          }
-      );
-      inst.markCommittedCurrent(doc.generation());
-      m_gestureLast = point;
-      updateCropVisuals(inst);
-    } else {
-      Annotation* active = doc.active();
-      if (active == nullptr) {
-        return;
-      }
-      std::optional<AnnotationRect> changedBounds;
-      if (annotationToolIsShape(active->tool)) {
-        AnnotationPoint end = point;
-        // A held Shift never produces a key event, so the constraint reads the seat's live state.
-        const std::uint32_t modifiers = m_wayland != nullptr ? m_wayland->keyboardModifiers() : 0;
-        if ((modifiers & KeyMod::Shift) != 0 && !active->points.empty()) {
-          const AnnotationPoint start = active->points.front();
-          end = (active->tool == AnnotationTool::Line || active->tool == AnnotationTool::Arrow)
-              ? snapAngle45(start, point)
-              : snapSquare(start, point);
-        }
-        if (active->points.size() < 2) {
-          active->points.push_back(end);
-        } else {
-          active->points.back() = end;
-        }
-      } else if (active->points.empty()) {
-        active->points.push_back(point);
-      } else {
-        const AnnotationPoint last = active->points.back();
-        if (std::hypot(point.x - last.x, point.y - last.y) < kFreehandMinDistance) {
-          return;
-        }
-        active->points.push_back(point);
-        changedBounds = freehandTailBounds(active->points, active->width);
-      }
-      doc.touch();
-      m_gestureLast = point;
-      inst.queueActiveRedraw(changedBounds);
-    }
-
-    inst.layer().requestUpdateOnly();
+    // A held Shift never produces a key event, so the constraint reads the seat's live state.
+    const std::uint32_t modifiers = m_wayland != nullptr ? m_wayland->keyboardModifiers() : 0;
+    m_gesture.motion(inst, documentFor(inst), m_tools, inst.toCanvas(localX, localY), (modifiers & KeyMod::Shift) != 0);
   }
 
   void AnnotationOverlay::finishGesture() {
-    if (!m_gestureActive || m_gestureInstance == nullptr) {
+    // Releasing the button keeps the caret; Return or Escape ends the edit.
+    if (!m_gesture.active() || m_text.active()) {
       return;
     }
-    AnnotationSurface& inst = *m_gestureInstance;
-    AnnotationDocument& doc = documentFor(inst);
-
-    if (m_text.active()) {
-      // Releasing the button keeps the caret; Return or Escape ends the edit.
-      return;
-    }
-
-    if (m_moveIndex.has_value()) {
-      if (m_moved) {
-        doc.endInteraction();
-      } else {
-        doc.discardInteraction();
-      }
-      m_moveIndex.reset();
-      m_gestureActive = false;
-      m_gestureInstance = nullptr;
-      inst.invalidateCommitted();
-      redrawActive(inst);
-    } else if (m_cropDragging) {
-      m_cropDragging = false;
-      m_gestureActive = false;
-      m_gestureInstance = nullptr;
-      if (const auto crop = doc.crop(); crop.has_value() && (crop->width < 2.0 || crop->height < 2.0)) {
-        doc.setCrop(std::nullopt);
-      }
-      inst.markCommittedCurrent(doc.generation());
-      updateCropVisuals(inst);
-    } else if (m_tools.tool == AnnotationTool::Eraser) {
-      doc.endInteraction();
-      m_gestureActive = false;
-      m_gestureInstance = nullptr;
-    } else {
-      if (Annotation* active = doc.active(); active != nullptr) {
-        if (annotationToolIsFreehand(active->tool)
-            && simplifyFreehandPoints(active->points, kFreehandSimplifyTolerance)) {
-          doc.touch();
-        }
-        inst.foldIntoCommitted(*active);
-      }
-      doc.endInteraction();
-      m_gestureActive = false;
-      m_gestureInstance = nullptr;
-      inst.markCommittedCurrent(doc.generation());
-      redrawActive(inst);
-    }
-
-    inst.layer().requestUpdateOnly();
+    m_gesture.release(documentFor(*m_gesture.surface()), m_tools);
   }
 
   bool AnnotationOverlay::handleToolKey(std::uint32_t sym) {
@@ -1287,13 +1054,10 @@ namespace capture {
         requestRedrawAll();
         return true;
       }
-      if (m_gestureActive && m_gestureInstance != nullptr) {
-        AnnotationSurface* inst = m_gestureInstance;
+      if (m_gesture.active()) {
+        AnnotationSurface* inst = m_gesture.surface();
         AnnotationDocument& doc = documentFor(*inst);
-        m_gestureActive = false;
-        m_gestureInstance = nullptr;
-        m_moveIndex.reset();
-        m_cropDragging = false;
+        m_gesture.reset();
         doc.discardInteraction();
         inst->invalidateCommitted();
         redrawActive(*inst);
@@ -1370,7 +1134,7 @@ namespace capture {
 
   void AnnotationOverlay::selectTool(AnnotationTool tool) {
     m_text.commit();
-    if (m_gestureActive) {
+    if (m_gesture.active()) {
       return;
     }
     if (!annotationToolAvailable(tool, m_mode)) {
@@ -1411,7 +1175,7 @@ namespace capture {
 
   void AnnotationOverlay::undo() {
     m_text.commit();
-    if (m_gestureActive) {
+    if (m_gesture.active()) {
       return;
     }
     AnnotationSurface* inst = exportTarget();
@@ -1425,7 +1189,7 @@ namespace capture {
 
   void AnnotationOverlay::redo() {
     m_text.commit();
-    if (m_gestureActive) {
+    if (m_gesture.active()) {
       return;
     }
     AnnotationSurface* inst = exportTarget();
