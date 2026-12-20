@@ -383,6 +383,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     'capture/annotation_backdrop_preview.cpp',
     'capture/annotation_document.cpp',
     'capture/annotation_gesture.cpp',
+    'capture/annotation_keymap.cpp',
     'capture/annotation_overlay.cpp',
     'capture/annotation_popovers.cpp',
     'capture/annotation_raster.cpp',
@@ -722,6 +723,19 @@ if build_tests
       ),
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_pipewire_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-annotation-keymap',
+    executable(
+      'desktop-annotation-keymap-test',
+      files('tests/annotation_keymap_test.cpp', 'capture/annotation_keymap.cpp'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),

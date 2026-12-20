@@ -126,7 +126,6 @@ namespace capture {
     void onCanvasPress(AnnotationSurface& instance, double x, double y, bool pressed);
     void onCanvasMotion(AnnotationSurface& instance, double x, double y);
     void finishGesture();
-    bool handleToolKey(std::uint32_t sym);
 
     void selectTool(AnnotationTool tool);
     void setToolColor(AnnotationColor color);

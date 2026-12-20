@@ -2,6 +2,7 @@
 
 #include "capture/annotation_backdrop_panel.h"
 #include "capture/annotation_backdrop_preview.h"
+#include "capture/annotation_keymap.h"
 #include "capture/annotation_popovers.h"
 #include "capture/annotation_raster.h"
 #include "capture/annotation_surface.h"
@@ -926,85 +927,6 @@ namespace capture {
     m_gesture.release(documentFor(*m_gesture.surface()), m_tools);
   }
 
-  bool AnnotationOverlay::handleToolKey(std::uint32_t sym) {
-    const auto pick = [&](AnnotationTool tool) {
-      selectTool(tool);
-      return true;
-    };
-    switch (sym) {
-    case XKB_KEY_m:
-    case XKB_KEY_M:
-      return pick(AnnotationTool::Move);
-    case XKB_KEY_b:
-    case XKB_KEY_B:
-      return pick(AnnotationTool::Brush);
-    case XKB_KEY_h:
-    case XKB_KEY_H:
-      return pick(AnnotationTool::Highlighter);
-    case XKB_KEY_l:
-    case XKB_KEY_L:
-      return pick(AnnotationTool::Line);
-    case XKB_KEY_a:
-    case XKB_KEY_A:
-      return pick(AnnotationTool::Arrow);
-    case XKB_KEY_s:
-    case XKB_KEY_S:
-      return pick(AnnotationTool::Rectangle);
-    case XKB_KEY_o:
-    case XKB_KEY_O:
-      return pick(AnnotationTool::Circle);
-    case XKB_KEY_t:
-    case XKB_KEY_T:
-      return pick(AnnotationTool::Text);
-    case XKB_KEY_n:
-    case XKB_KEY_N:
-      return pick(AnnotationTool::Numbering);
-    case XKB_KEY_u:
-    case XKB_KEY_U:
-      return pick(AnnotationTool::Blur);
-    case XKB_KEY_e:
-    case XKB_KEY_E:
-      return pick(AnnotationTool::Eraser);
-    case XKB_KEY_c:
-    case XKB_KEY_C:
-      return pick(AnnotationTool::Crop);
-    case XKB_KEY_f:
-    case XKB_KEY_F:
-      cycleFill();
-      return true;
-    case XKB_KEY_z:
-    case XKB_KEY_Z:
-      requestFreeze();
-      return true;
-    case XKB_KEY_p:
-    case XKB_KEY_P:
-      toggleCursor();
-      return true;
-    case XKB_KEY_1:
-    case XKB_KEY_2:
-    case XKB_KEY_3:
-    case XKB_KEY_4:
-    case XKB_KEY_5:
-    case XKB_KEY_6:
-    case XKB_KEY_7:
-    case XKB_KEY_8:
-      // Same as clicking swatch 1 to 8; tools that ignore color leave the key unhandled.
-      if (!annotationToolUsesColor(m_tools.tool)) {
-        return false;
-      }
-      setToolColor(kAnnotationSwatches[sym - XKB_KEY_1].color);
-      return true;
-    case XKB_KEY_bracketleft:
-      adjustToolWidth(-1.0);
-      return true;
-    case XKB_KEY_bracketright:
-      adjustToolWidth(1.0);
-      return true;
-    default:
-      return false;
-    }
-  }
-
   bool AnnotationOverlay::onKeyboardEvent(const KeyboardEvent& event) {
     if (!m_active || m_wayland == nullptr) {
       return false;
@@ -1046,9 +968,6 @@ namespace capture {
       return m_text.handleKey(event);
     }
 
-    const bool ctrl = (event.modifiers & KeyMod::Ctrl) != 0;
-    const bool shift = (event.modifiers & KeyMod::Shift) != 0;
-
     if (KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
       if (closePopovers()) {
         requestRedrawAll();
@@ -1077,59 +996,70 @@ namespace capture {
       return true;
     }
 
-    if (ctrl) {
-      if (event.sym == XKB_KEY_0 || event.sym == XKB_KEY_KP_0) {
-        resetView(*keyboardInst);
-        return true;
-      }
-      if (event.sym == XKB_KEY_minus || event.sym == XKB_KEY_KP_Subtract) {
-        zoomViewByButton(*keyboardInst, 1.0 / kToolbarZoomStep);
-        return true;
-      }
-      if (event.sym == XKB_KEY_plus || event.sym == XKB_KEY_equal || event.sym == XKB_KEY_KP_Add) {
-        zoomViewByButton(*keyboardInst, kToolbarZoomStep);
-        return true;
-      }
-      if (event.sym == XKB_KEY_r || event.sym == XKB_KEY_R) {
-        requestCaptureRegion();
-        return true;
-      }
-      if (event.sym == XKB_KEY_w || event.sym == XKB_KEY_W) {
-        requestCaptureWindow();
-        return true;
-      }
+    const auto command = annotationKeyCommand(event.sym, event.modifiers);
+    if (!command.has_value()) {
+      return false;
     }
-    if (ctrl && (event.sym == XKB_KEY_z || event.sym == XKB_KEY_Z)) {
-      if (shift) {
-        redo();
-      } else {
-        undo();
-      }
+    switch (command->action) {
+    case AnnotationKeyAction::SelectTool:
+      selectTool(command->tool);
       return true;
-    }
-    if (ctrl && (event.sym == XKB_KEY_y || event.sym == XKB_KEY_Y)) {
+    case AnnotationKeyAction::CycleFill:
+      cycleFill();
+      return true;
+    case AnnotationKeyAction::Freeze:
+      requestFreeze();
+      return true;
+    case AnnotationKeyAction::ToggleCursor:
+      toggleCursor();
+      return true;
+    case AnnotationKeyAction::Color:
+      if (!annotationToolUsesColor(m_tools.tool)) {
+        return false;
+      }
+      setToolColor(kAnnotationSwatches[command->swatch].color);
+      return true;
+    case AnnotationKeyAction::Thinner:
+      adjustToolWidth(-1.0);
+      return true;
+    case AnnotationKeyAction::Thicker:
+      adjustToolWidth(1.0);
+      return true;
+    case AnnotationKeyAction::ResetView:
+      resetView(*keyboardInst);
+      return true;
+    case AnnotationKeyAction::ZoomOut:
+      zoomViewByButton(*keyboardInst, 1.0 / kToolbarZoomStep);
+      return true;
+    case AnnotationKeyAction::ZoomIn:
+      zoomViewByButton(*keyboardInst, kToolbarZoomStep);
+      return true;
+    case AnnotationKeyAction::CaptureRegion:
+      requestCaptureRegion();
+      return true;
+    case AnnotationKeyAction::CaptureWindow:
+      requestCaptureWindow();
+      return true;
+    case AnnotationKeyAction::Undo:
+      undo();
+      return true;
+    case AnnotationKeyAction::Redo:
       redo();
       return true;
-    }
-    if (KeybindMatcher::matches(KeybindAction::Copy, event.sym, event.modifiers)) {
+    case AnnotationKeyAction::Copy:
       requestExport(AnnotationExport::Copy);
       return true;
-    }
-    if (KeybindMatcher::matches(KeybindAction::Save, event.sym, event.modifiers)) {
+    case AnnotationKeyAction::Save:
       requestExport(AnnotationExport::Save);
       return true;
-    }
-    if (KeySymbol::isEnter(event.sym)) {
-      if (m_mode == AnnotationMode::Image) {
-        requestExport(AnnotationExport::Done);
-        return true;
+    case AnnotationKeyAction::Done:
+      if (m_mode != AnnotationMode::Image) {
+        return false;
       }
-      return false;
+      requestExport(AnnotationExport::Done);
+      return true;
     }
-    if (ctrl || (event.modifiers & (KeyMod::Alt | KeyMod::Super)) != 0) {
-      return false;
-    }
-    return handleToolKey(event.sym);
+    return false;
   }
 
   void AnnotationOverlay::selectTool(AnnotationTool tool) {
