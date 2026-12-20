@@ -213,7 +213,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::label(
           {.out = &m_trackTitle,
            .text = i18n::tr("control-center.media.nothing-playing"),
-           .fontSize = Style::fontSizeHeader * 1.35F * scale,
+           .fontSize = Style::fontSizeHeader * scale,
            .fontWeight = FontWeight::Bold,
            .maxLines = 1}
       )
@@ -235,31 +235,22 @@ std::unique_ptr<Flex> MediaTab::create() {
            .visible = false}
       )
   );
-  auto visualizerColumn = ui::column(
-      {.out = &m_visualizerColumn, .align = FlexAlign::Stretch, .height = Style::controlHeight * 1.5F * scale}
-  );
-  auto visualizerBody = ui::row({
-      .out = &m_visualizerBody,
-      .align = FlexAlign::Stretch,
-      .justify = FlexJustify::Start,
-      .fillWidth = true,
-      .flexGrow = 1.0F,
-  });
-
   auto visualizerSpectrum = std::make_unique<AudioVisualizer>();
+  visualizerSpectrum->setStyle({.spaceBetween = true});
   visualizerSpectrum->setGradient(colorSpecFromRole(ColorRole::Primary), colorSpecFromRole(ColorRole::Primary));
-  visualizerSpectrum->setOrientation(AudioSpectrumOrientation::Horizontal);
-  visualizerSpectrum->setMirrored(false);
-  visualizerSpectrum->setCentered(false);
   visualizerSpectrum->setValues(std::vector<float>(kVisualizerBandCount, 0.0F));
   visualizerSpectrum->tick(0.0F);
-  visualizerSpectrum->setFlexGrow(1.0F);
   m_visualizerSpectrum = visualizerSpectrum.get();
-  visualizerBody->addChild(std::move(visualizerSpectrum));
-  visualizerColumn->addChild(std::move(visualizerBody));
-  visualizerColumn->setVisible(m_showVisualizer);
-  info->addChild(std::move(visualizerColumn));
-  top->addChild(std::move(info));
+  top->addChild(
+      ui::column(
+          {.out = &m_trackColumn, .align = FlexAlign::Stretch, .gap = Style::spaceSm * scale, .flexGrow = 1.0F},
+          std::move(info),
+          ui::node(
+              {.out = &m_visualizerSlot, .height = Style::controlHeight * 1.5F * scale, .visible = m_showVisualizer},
+              std::move(visualizerSpectrum)
+          )
+      )
+  );
   tab->addChild(std::move(top));
   tab->addChild(
       ui::slider({
@@ -512,21 +503,12 @@ void MediaTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight
   const auto side = std::clamp(bodyHeight - controlsHeight, scaled(2 * Style::controlHeight), scaled(kArtworkSize));
   m_artworkRow->setSize(side, side);
   m_artwork->setSize(side, side);
+  m_trackColumn->setSize(m_trackColumn->width(), side);
   m_rootLayout->setSize(contentWidth, bodyHeight);
   m_rootLayout->layout(renderer);
   m_artwork->layout(renderer);
-  if (m_showVisualizer && m_visualizerBody != nullptr && m_visualizerSpectrum != nullptr) {
-    const float bodyWidth = std::max(
-        0.0F, m_visualizerBody->width() - (m_visualizerBody->paddingLeft() + m_visualizerBody->paddingRight())
-    );
-    const float bodyHeightAvail = std::max(
-        0.0F, m_visualizerBody->height() - (m_visualizerBody->paddingTop() + m_visualizerBody->paddingBottom())
-    );
-    const float spectrumWidth = std::max(1.0F, bodyWidth);
-    const float spectrumHeight = std::max(1.0F, bodyHeightAvail);
-    m_visualizerSpectrum->setSize(spectrumWidth, spectrumHeight);
-    m_visualizerBody->layout(renderer);
-  }
+  // The slot's origin is pixel-snapped. Use the remaining height so the bars end at the artwork edge.
+  m_visualizerSpectrum->setSize(m_visualizerSlot->width(), std::max(0.0F, side - m_visualizerSlot->y()));
 }
 
 void MediaTab::doUpdate(Renderer& renderer) {
@@ -609,8 +591,8 @@ void MediaTab::onClose() {
   }
   m_active = false;
   m_rootLayout = nullptr;
-  m_visualizerColumn = nullptr;
-  m_visualizerBody = nullptr;
+  m_trackColumn = nullptr;
+  m_visualizerSlot = nullptr;
   m_visualizerSpectrum = nullptr;
   m_toggleVisualizerButton = nullptr;
   m_artwork = nullptr;
@@ -964,8 +946,8 @@ void MediaTab::toggleVisualizer() {
     m_toggleVisualizerButton->setGlyph(m_showVisualizer ? "chart-bar" : "chart-bar-off");
     m_toggleVisualizerButton->setSelected(m_showVisualizer);
   }
-  if (m_visualizerColumn != nullptr) {
-    m_visualizerColumn->setVisible(m_showVisualizer);
+  if (m_visualizerSlot != nullptr) {
+    m_visualizerSlot->setVisible(m_showVisualizer);
   }
   updateSpectrumSubscription();
 }

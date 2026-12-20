@@ -66,8 +66,8 @@ private:
   bool m_active = false;
 
   Flex* m_rootLayout = nullptr;
-  Flex* m_visualizerColumn = nullptr;
-  Flex* m_visualizerBody = nullptr;
+  Flex* m_trackColumn = nullptr;
+  Node* m_visualizerSlot = nullptr;
   AudioVisualizer* m_visualizerSpectrum = nullptr;
   Button* m_toggleVisualizerButton = nullptr;
   bool m_showVisualizer = true;

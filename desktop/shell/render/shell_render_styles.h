@@ -44,6 +44,7 @@ struct AudioSpectrumStyle {
   bool reversed = false;
   bool centered = false;
   bool wave = false;
+  bool spaceBetween = false;
 };
 
 constexpr bool operator==(const AudioSpectrumStyle& lhs, const AudioSpectrumStyle& rhs) noexcept {
@@ -53,7 +54,8 @@ constexpr bool operator==(const AudioSpectrumStyle& lhs, const AudioSpectrumStyl
       && lhs.mirrored == rhs.mirrored
       && lhs.reversed == rhs.reversed
       && lhs.centered == rhs.centered
-      && lhs.wave == rhs.wave;
+      && lhs.wave == rhs.wave
+      && lhs.spaceBetween == rhs.spaceBetween;
 }
 
 enum class FancyAudioVisualizerMode : std::uint8_t {
