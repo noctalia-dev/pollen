@@ -3,22 +3,15 @@
 #include "capture/screenshot_compose.h"
 #include "capture/screenshot_geometry.h"
 #include "capture/screenshot_region_overlay.h"
-#include "cli/help.h"
-#include "cli/parse.h"
-#include "cli/schema.h"
-#include "cli/schema_msg.h"
 #include "config/color_spec.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
-#include "config/schema/ranges.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
-#include "ipc/ipc_arg_parse.h"
-#include "ipc/ipc_service.h"
 #include "net/url_open.h"
 #include "notification/notification.h"
 #include "notification/notification_manager.h"
@@ -122,17 +115,6 @@ namespace {
       return encodeJxl(image.rgba.data(), image.width, image.height, quality, errorOut);
     }
     return {};
-  }
-
-  std::optional<std::int32_t> parseScreenshotQuality(std::string_view text) {
-    std::int32_t value = 0;
-    const auto* end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, value);
-    const auto& range = noctalia::config::schema::kScreenshotQualityRange;
-    if (result.ec != std::errc{} || result.ptr != end || value < *range.min || value > *range.max) {
-      return std::nullopt;
-    }
-    return value;
   }
 
   std::optional<capture::AnnotationColor> parseAnnotationColor(std::string_view text) {
@@ -453,102 +435,7 @@ namespace {
     return image;
   }
 
-  std::optional<std::string_view> callerCwdOf(const IpcService& ipc) {
-    const auto& cwd = ipc.callerCwd();
-    return cwd.has_value() ? std::optional<std::string_view>{*cwd} : std::nullopt;
-  }
-
-  struct ScreenshotBoolFlag {
-    std::string_view on;
-    std::string_view off;
-    bool ScreenshotService::OutputOptions::* field;
-  };
-
-  constexpr std::array kScreenshotBoolFlags{
-      ScreenshotBoolFlag{"--save-to-file", "--no-save-to-file", &ScreenshotService::OutputOptions::saveToFile},
-      ScreenshotBoolFlag{
-          "--copy-to-clipboard", "--no-copy-to-clipboard", &ScreenshotService::OutputOptions::copyToClipboard
-      },
-      ScreenshotBoolFlag{"--pipe-to-command", "--no-pipe-to-command", &ScreenshotService::OutputOptions::pipeToCommand},
-      ScreenshotBoolFlag{"--freeze-screen", "--no-freeze-screen", &ScreenshotService::OutputOptions::freezeScreen},
-      ScreenshotBoolFlag{"--confirm-region", "--no-confirm-region", &ScreenshotService::OutputOptions::confirmRegion},
-      ScreenshotBoolFlag{
-          "--remember-last-region", "--no-remember-last-region", &ScreenshotService::OutputOptions::rememberLastRegion
-      },
-      ScreenshotBoolFlag{"--show-cursor", "--no-show-cursor", &ScreenshotService::OutputOptions::showCursor},
-      ScreenshotBoolFlag{"--annotate", "--no-annotate", &ScreenshotService::OutputOptions::annotate},
-      ScreenshotBoolFlag{
-          "--skip-annotate-on-copy-save", "--no-skip-annotate-on-copy-save",
-          &ScreenshotService::OutputOptions::skipAnnotateOnCopySave
-      },
-      ScreenshotBoolFlag{
-          "--append-mode-suffix", "--no-append-mode-suffix", &ScreenshotService::OutputOptions::appendModeSuffix
-      },
-  };
-
 } // namespace
-
-std::expected<ScreenshotIpcRequest, std::string> parseScreenshotIpcRequest(
-    const noctalia::cli::Command& command, std::string_view args, ScreenshotService::OutputOptions base,
-    std::optional<std::string_view> callerCwd
-) {
-  auto tokens = StringUtils::splitShellWords(args);
-  if (!tokens) {
-    return std::unexpected("error: unterminated quote in arguments\n");
-  }
-  // ParsedArgs holds views into `tokens`, which therefore outlives it.
-  std::vector<char*> pointers;
-  pointers.reserve(tokens->size());
-  for (std::string& token : *tokens) {
-    pointers.push_back(token.data());
-  }
-  const auto parsed = noctalia::cli::parseArgs(command, pointers);
-  if (!parsed) {
-    return std::unexpected(parsed.error() + "\n");
-  }
-  if (parsed->helpRequested) {
-    return std::unexpected(noctalia::cli::renderHelp(command, "noctalia msg " + std::string(command.name)));
-  }
-
-  for (const ScreenshotBoolFlag& flag : kScreenshotBoolFlags) {
-    const bool on = parsed->has(flag.on);
-    const bool off = parsed->has(flag.off);
-    if (on && off) {
-      return std::unexpected(std::format("error: {} and {} cannot be combined\n", flag.on, flag.off));
-    }
-    if (on || off) {
-      base.*flag.field = on;
-    }
-  }
-  if (parsed->has("--pipe-command")) {
-    base.pipeCommand = parsed->value("--pipe-command");
-  }
-  if (parsed->has("--filename-pattern")) {
-    base.filenamePattern = parsed->value("--filename-pattern");
-  }
-  if (parsed->has("--directory")) {
-    const std::string_view directory = parsed->value("--directory");
-    base.directory = directory.empty() ? std::string() : FileUtils::resolvePath(directory, callerCwd).string();
-  }
-  if (parsed->has("--format")) {
-    const std::string_view format = parsed->value("--format");
-    const auto value = enumFromKey(kScreenshotFormats, format);
-    if (!value) {
-      return std::unexpected(std::format("error: invalid value '{}' for --format\n", format));
-    }
-    base.format = *value;
-  }
-  if (parsed->has("--quality")) {
-    const std::string_view quality = parsed->value("--quality");
-    const auto value = parseScreenshotQuality(quality);
-    if (!value) {
-      return std::unexpected(std::format("error: invalid value '{}' for --quality (expected 1 to 100)\n", quality));
-    }
-    base.quality = *value;
-  }
-
-  return ScreenshotIpcRequest{.options = std::move(base), .target = parsed->joinedRemaining};
-}
 
 struct ScreenshotService::CaptureBatch {
   enum class Kind : std::uint8_t { Freeze, Desktop, Region };
@@ -751,6 +638,83 @@ bool ScreenshotService::requestNativeCapture(
   return true;
 }
 
+void ScreenshotService::bindNativeScreenshots() {
+  // IPC overrides apply to a single request. Only the saved preference
+  // should affect later compositor shortcuts.
+  auto syncFreezeScreen = [this, alive = std::weak_ptr(m_lifetime)] {
+    if (!alive.expired()) {
+      m_wayland.extension<UmbrielScreenshots>().setFreezeScreen(m_configService.config().shell.screenshot.freezeScreen);
+    }
+  };
+  syncFreezeScreen();
+  m_configService.addReloadCallback(syncFreezeScreen, "screenshot");
+  m_wayland.extension<UmbrielScreenshots>().setCompletion([this, alive = std::weak_ptr(m_lifetime)](
+                                                              UmbrielScreenshots::Result result,
+                                                              UmbrielScreenshots::Kind kind, bool requested,
+                                                              UmbrielScreenshots::Frame frame
+                                                          ) {
+    if (!alive.expired()) {
+      finishNativeCapture(result, kind, requested, std::move(frame));
+    }
+  });
+}
+
+std::string ScreenshotService::captureFullscreenTarget(const std::string& token, const OutputOptions& options) {
+  if (token == "all" || token == "*") {
+    captureAllOutputs(options);
+    return {};
+  }
+  if (token == "pick") {
+    const auto outputs = validOutputs(m_wayland);
+    if (outputs.size() <= 1) {
+      captureFullscreen(options, outputs.empty() ? nullptr : outputs.front());
+      return {};
+    }
+    auto* renderContext = PanelManager::instance().renderContext();
+    if (renderContext == nullptr) {
+      return "error: render context unavailable\n";
+    }
+    beginFullscreenCapture(*renderContext, options);
+    return {};
+  }
+  if (!token.empty()) {
+    auto output = resolveOutputSelector(m_wayland, token);
+    if (!output) {
+      return output.error();
+    }
+    captureFullscreen(options, *output);
+    return {};
+  }
+  captureFullscreen(options);
+  return {};
+}
+
+std::string ScreenshotService::captureFocusedWindow(const OutputOptions& options) {
+  if (!m_toplevelCapture.available() && !m_wayland.extension<UmbrielScreenshots>().enabled()) {
+    return "error: window capture is not available on this compositor\n";
+  }
+  if (overlayBusy()) {
+    return "error: a screenshot overlay is already active\n";
+  }
+  if (m_toplevelCapture.busy()) {
+    return "error: a window capture is already in progress\n";
+  }
+  if (!options.annotate && !hasAnyOutput(options)) {
+    return "error: no screenshot output enabled\n";
+  }
+  if (requestNativeCapture(UmbrielScreenshots::Kind::Window, options)) {
+    rememberAnnotationCaptureTarget();
+    return {};
+  }
+  const auto target = resolveFocusedCaptureTarget();
+  if (!target.has_value()) {
+    return "error: " + target.error() + "\n";
+  }
+  rememberAnnotationCaptureTarget();
+  captureWindow(*target, options);
+  return {};
+}
+
 void ScreenshotService::finishNativeCapture(
     UmbrielScreenshots::Result result, UmbrielScreenshots::Kind kind, bool requested, UmbrielScreenshots::Frame frame
 ) {
@@ -799,199 +763,6 @@ void ScreenshotService::finishNativeCapture(
     image.cursorVisible = options->showCursor;
   }
   deliverCaptureResult(std::move(image), *options, path);
-}
-
-void ScreenshotService::registerIpc(IpcService& ipc, const ConfigService& configService) {
-  // IPC overrides apply to a single request. Only the saved preference
-  // should affect later compositor shortcuts.
-  auto syncFreezeScreen = [this, alive = std::weak_ptr(m_lifetime)] {
-    if (!alive.expired()) {
-      m_wayland.extension<UmbrielScreenshots>().setFreezeScreen(m_configService.config().shell.screenshot.freezeScreen);
-    }
-  };
-  syncFreezeScreen();
-  m_configService.addReloadCallback(syncFreezeScreen, "screenshot");
-  m_wayland.extension<UmbrielScreenshots>().setCompletion([this, alive = std::weak_ptr(m_lifetime)](
-                                                              UmbrielScreenshots::Result result,
-                                                              UmbrielScreenshots::Kind kind, bool requested,
-                                                              UmbrielScreenshots::Frame frame
-                                                          ) {
-    if (!alive.expired()) {
-      finishNativeCapture(result, kind, requested, std::move(frame));
-    }
-  });
-  ipc.bind(noctalia::cli::msg::screenshotRegion, [this, &ipc, &configService](const std::string& args) -> std::string {
-    auto request = parseScreenshotIpcRequest(
-        noctalia::cli::msg::screenshotRegion, args, outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
-    );
-    if (!request) {
-      return request.error();
-    }
-    if (!available()) {
-      return "error: screen capture is not available on this compositor\n";
-    }
-    if (overlayBusy()) {
-      return "error: a screenshot overlay is already active\n";
-    }
-    auto* renderContext = PanelManager::instance().renderContext();
-    if (renderContext == nullptr) {
-      return "error: render context unavailable\n";
-    }
-    beginRegionCapture(*renderContext, request->options);
-    return "ok\n";
-  });
-
-  ipc.bind(
-      noctalia::cli::msg::screenshotFullscreen, [this, &ipc, &configService](const std::string& args) -> std::string {
-        auto request = parseScreenshotIpcRequest(
-            noctalia::cli::msg::screenshotFullscreen, args, outputOptionsFromConfig(configService.config()),
-            callerCwdOf(ipc)
-        );
-        if (!request) {
-          return request.error();
-        }
-        if (!available()) {
-          return "error: screen capture is not available on this compositor\n";
-        }
-        if (overlayBusy()) {
-          return "error: a screenshot overlay is already active\n";
-        }
-        const std::string& token = request->target;
-        const auto& options = request->options;
-        if (token == "all" || token == "*") {
-          captureAllOutputs(options);
-          return "ok\n";
-        }
-        if (token == "pick") {
-          const auto outputs = validOutputs(m_wayland);
-          if (outputs.size() <= 1) {
-            captureFullscreen(options, outputs.empty() ? nullptr : outputs.front());
-            return "ok\n";
-          }
-          auto* renderContext = PanelManager::instance().renderContext();
-          if (renderContext == nullptr) {
-            return "error: render context unavailable\n";
-          }
-          beginFullscreenCapture(*renderContext, options);
-          return "ok\n";
-        }
-        if (!token.empty() && token != "pick") {
-          auto output = resolveOutputSelector(m_wayland, token);
-          if (!output) {
-            return output.error();
-          }
-          captureFullscreen(options, *output);
-          return "ok\n";
-        }
-
-        captureFullscreen(options);
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(
-      noctalia::cli::msg::screenshotAnnotate, [this, &ipc, &configService](const std::string& args) -> std::string {
-        auto request = parseScreenshotIpcRequest(
-            noctalia::cli::msg::screenshotAnnotate, args, outputOptionsFromConfig(configService.config()),
-            callerCwdOf(ipc)
-        );
-        if (!request) {
-          return request.error();
-        }
-        if (!available()) {
-          return "error: screen capture is not available on this compositor\n";
-        }
-        if (overlayBusy()) {
-          return "error: a screenshot overlay is already active\n";
-        }
-        auto* renderContext = PanelManager::instance().renderContext();
-        if (renderContext == nullptr) {
-          return "error: render context unavailable\n";
-        }
-        beginAnnotation(*renderContext, request->options, true);
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(noctalia::cli::msg::screenshotWindow, [this, &ipc, &configService](const std::string& args) -> std::string {
-    auto request = parseScreenshotIpcRequest(
-        noctalia::cli::msg::screenshotWindow, args, outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
-    );
-    if (!request) {
-      return request.error();
-    }
-    if (!m_toplevelCapture.available() && !m_wayland.extension<UmbrielScreenshots>().enabled()) {
-      return "error: window capture is not available on this compositor\n";
-    }
-    if (overlayBusy()) {
-      return "error: a screenshot overlay is already active\n";
-    }
-    if (m_toplevelCapture.busy()) {
-      return "error: a window capture is already in progress\n";
-    }
-    const auto& options = request->options;
-    if (!options.annotate && !hasAnyOutput(options)) {
-      return "error: no screenshot output enabled\n";
-    }
-    if (requestNativeCapture(UmbrielScreenshots::Kind::Window, options)) {
-      rememberAnnotationCaptureTarget();
-      return "ok\n";
-    }
-    const auto target = resolveFocusedCaptureTarget();
-    if (!target.has_value()) {
-      return "error: " + target.error() + "\n";
-    }
-    rememberAnnotationCaptureTarget();
-    captureWindow(*target, options);
-    return "ok\n";
-  });
-
-  // The live annotator draws over running apps, so it opens without screencopy;
-  // only its Freeze action needs capture support. With a path it edits that image instead.
-  ipc.bind(noctalia::cli::msg::annotate, [this, &ipc, &configService](const std::string& args) -> std::string {
-    auto request = parseScreenshotIpcRequest(
-        noctalia::cli::msg::annotate, args, outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
-    );
-    if (!request) {
-      return request.error();
-    }
-    if (overlayBusy()) {
-      return "error: a screenshot overlay is already active\n";
-    }
-    auto* renderContext = PanelManager::instance().renderContext();
-    if (renderContext == nullptr) {
-      return "error: render context unavailable\n";
-    }
-    const auto& options = request->options;
-    const std::string& path = request->target;
-    if (path.empty()) {
-      beginAnnotation(*renderContext, options, false);
-      return "ok\n";
-    }
-    const std::string resolved = FileUtils::resolvePath(path, callerCwdOf(ipc)).string();
-    if (const auto started = beginImageFileAnnotation(*renderContext, resolved, options); !started) {
-      return "error: " + started.error() + " (" + resolved + ")\n";
-    }
-    return "ok\n";
-  });
-
-  ipc.bind(noctalia::cli::msg::colorPick, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: color-pick takes no arguments\n";
-    }
-    if (!available()) {
-      return "error: screen capture is not available on this compositor\n";
-    }
-    if (overlayBusy()) {
-      return "error: a screenshot overlay is already active\n";
-    }
-    auto* renderContext = PanelManager::instance().renderContext();
-    if (renderContext == nullptr) {
-      return "error: render context unavailable\n";
-    }
-    beginColorPick(*renderContext);
-    return "ok\n";
-  });
 }
 
 std::expected<ext_foreign_toplevel_handle_v1*, std::string> ScreenshotService::resolveFocusedCaptureTarget() const {

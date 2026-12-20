@@ -1,6 +1,7 @@
 #include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
+#include "capture/screenshot_ipc.h"
 #include "cli/schema_msg.h"
 #include "config/config_types.h"
 #include "core/log.h"
@@ -777,7 +778,8 @@ void Application::initIpc() {
         }
     );
   }
-  m_screenshotService.registerIpc(m_ipcService, m_configService);
+  m_screenshotService.bindNativeScreenshots();
+  screenshot_ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   m_windowSwitcher.registerIpc(m_ipcService);
   for (const noctalia::cli::Command& command : noctalia::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {

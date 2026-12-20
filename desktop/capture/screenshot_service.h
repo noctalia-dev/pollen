@@ -97,7 +97,13 @@ public:
 
   static OutputOptions outputOptionsFromConfig(const Config& config);
 
-  void registerIpc(IpcService& ipc, const ConfigService& configService);
+  // Hooks the compositor's native screenshot shortcuts (freeze preference, completions) to this service.
+  void bindNativeScreenshots();
+  // screenshot-fullscreen targets: "all"/"*", "pick", a monitor selector, or empty for the focused output.
+  // Empty on success, else the complete "error: ...\n" IPC response.
+  [[nodiscard]] std::string captureFullscreenTarget(const std::string& token, const OutputOptions& options);
+  // Captures the focused window. Empty on success, else the complete "error: ...\n" IPC response.
+  [[nodiscard]] std::string captureFocusedWindow(const OutputOptions& options);
 
   void setSoundPlayer(SoundPlayer* soundPlayer);
 
@@ -248,15 +254,3 @@ private:
   bool m_deliveryShutdown = false;
   std::thread m_deliveryWorker;
 };
-
-struct ScreenshotIpcRequest {
-  ScreenshotService::OutputOptions options;
-  std::string target; // screenshot-fullscreen target / annotate path; empty when omitted
-};
-
-// Applies `noctalia msg <command>` flags on top of `base` (the [shell.screenshot] snapshot).
-// The error string is the complete IPC response: an "error: ...\n" line, or the help text.
-std::expected<ScreenshotIpcRequest, std::string> parseScreenshotIpcRequest(
-    const noctalia::cli::Command& command, std::string_view args, ScreenshotService::OutputOptions base,
-    std::optional<std::string_view> callerCwd
-);
