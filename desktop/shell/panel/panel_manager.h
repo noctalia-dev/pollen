@@ -9,6 +9,8 @@
 #include "shell/panel/persistent_panel_host.h"
 #include "wayland/popup_grab_host.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -27,6 +29,9 @@ class IpcService;
 class LayerSurface;
 class Node;
 class Panel;
+namespace panel_resize {
+  class Collapse;
+}
 class RenderContext;
 class Surface;
 class WaylandConnection;
@@ -103,6 +108,7 @@ public:
 
   void openPanel(const std::string& panelId, PanelOpenRequest request = {});
   void closePanel(bool animateClose = true);
+  void setExternalDialogActive(bool active);
   // Call outside input dispatch to clear the displayed buffer before closing and running the action.
   void closePanelForCapture(std::function<void()> afterClose);
   void togglePanel(const std::string& panelId, PanelOpenRequest request);
@@ -192,7 +198,6 @@ private:
   void activateClickShield(LayerShellLayer layer);
   // Called AFTER the panel surface is mapped so the panel wl_surface is
   // available for the whitelist. No-op when focus-grab is unavailable.
-  void activateFocusGrab();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
   void deactivateOutsideClickHandlers();
   void applyAttachedReveal(float progress);
@@ -209,13 +214,10 @@ private:
   // Positions the background, shadows, and content node around the current card and sets
   // the content size the panel lays out at.
   void placePanelChrome();
-  // Lays out the active panel; a content-fitted panel is then measured, its card animated
-  // toward the fitted height, and its content laid out again at that height.
-  void layoutActivePanel(Renderer& renderer);
-  // Moves and resizes the visible card inside the fixed content-fit slot, along with the
-  // input region, click-shield rect, attached-bar geometry, and blur. Returns false when
-  // the height is unchanged.
-  bool setCardHeight(std::uint32_t height);
+  void layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous);
+  void finishCollapse();
+  // Move the card and its input, shadow, bar cutout and blur together.
+  void setCardSize(int width, int height);
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
@@ -273,23 +275,40 @@ private:
   std::uint32_t m_panelVisualWidth = 0;
   std::uint32_t m_panelVisualHeight = 0;
   std::optional<InputRect> m_panelOutputInputRect;
-  // Content-fitted panels (Panel::fitsContentHeight): the surface is sized once at open for
-  // the panel's maximum height (the slot), and the visible card moves within it as the
-  // content changes. The card keeps the slot edge the panel is anchored to: top-anchored
-  // panels grow down, bottom-anchored ones up, centered ones both ways.
-  enum class CardAlign : std::uint8_t { Start, Center, End };
+  // Reserve one surface at the maximum size. Each axis keeps its edge or
+  // click anchor as the visible card grows and shrinks inside that surface.
+  struct CardAxis {
+    int inset = 0;
+    int origin = 0;
+    int extent = 0;
+    int target = 0;
+    enum class Align : std::uint8_t { Start, Center, End };
+    Align align = Align::Center;
+    std::optional<double> anchor;
+
+    static Align alignment(bool start, bool end) {
+      return start == end ? Align::Center : (start ? Align::Start : Align::End);
+    }
+
+    int offset(int size) const {
+      const int slack = std::max(0, extent - size);
+      if (anchor) {
+        return std::clamp(static_cast<int>(std::lround(*anchor - origin - size * 0.5)), 0, slack);
+      }
+      return align == Align::Center ? slack / 2 : (align == Align::End ? slack : 0);
+    }
+  };
+  using CardAlign = CardAxis::Align;
   struct ContentFit {
     bool enabled = false;
-    CardAlign align = CardAlign::Start;
-    std::int32_t slotInsetY = 0;
-    std::uint32_t slotHeight = 0;
-    std::int32_t slotOutputY = 0;
+    CardAxis x;
+    CardAxis y;
     std::optional<AttachedPanelGeometry> attachedSlotGeometry;
-    // Height the content asked for; the card animates toward it. 0 until first measured.
-    std::uint32_t targetHeight = 0;
     AnimationManager::Id animation = 0;
+    panel_resize::Collapse* collapse = nullptr;
   };
   ContentFit m_contentFit;
+  bool m_externalDialogActive = false;
   // Fill axes derive their visual size from the compositor-configured surface
   // size in buildScene; that math also needs the trailing shadow bleed.
   bool m_panelFillWidth = false;

@@ -17,7 +17,6 @@
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "shell/desktop/widgets/desktop_login_box_widget.h"
-#include "shell/dialogs/file_dialog.h"
 #include "shell/lockscreen/lockscreen_login_box.h"
 #include "shell/render/wallpaper_node.h"
 #include "shell/render/wallpaper_types.h"
@@ -271,6 +270,7 @@ void DesktopWidgetsEditor::open(const DesktopWidgetsEditorSnapshot& snapshot) {
 }
 
 DesktopWidgetsEditorSnapshot DesktopWidgetsEditor::close() {
+  m_fileChooser.cancel();
   if (m_drag.mode != DragMode::None) {
     finishDrag();
   }
@@ -1579,18 +1579,13 @@ void DesktopWidgetsEditor::addWidget(const std::string& outputName, const std::s
     auto widgetId = widget.id;
     m_snapshot.widgets.push_back(std::move(widget));
 
-    FileDialogOptions options;
-    options.mode = FileDialogMode::Open;
-    options.title = i18n::tr("desktop-widgets.editor.dialogs.select-sticker-image");
-    options.extensions = DirectoryScanner::imageExtensionFilter(true);
-    if (!FileDialog::open(std::move(options), [this, widgetId](std::optional<std::filesystem::path> result) {
-          deferEditorMutation([this, widgetId, result = std::move(result)] {
-            auto* state = findWidgetState(widgetId);
-            if (state == nullptr) {
-              return;
-            }
-            if (result) {
-              state->settings["image_path"] = result->string();
+    m_fileChooser.open(
+        {.title = i18n::tr("desktop-widgets.editor.dialogs.select-sticker-image"),
+         .extensions = DirectoryScanner::imageExtensionFilter(true)},
+        [this, widgetId](FileChooser::Result result) {
+          if (auto* state = findWidgetState(widgetId)) {
+            if (result.status == FileChooser::Status::Selected) {
+              state->settings["image_path"] = result.path.string();
             } else {
               std::erase_if(m_snapshot.widgets, [&](const auto& w) { return w.id == widgetId; });
               m_selectedWidgetIds.erase(widgetId);
@@ -1599,12 +1594,9 @@ void DesktopWidgetsEditor::addWidget(const std::string& outputName, const std::s
               }
             }
             requestLayout();
-          });
-        })) {
-      std::erase_if(m_snapshot.widgets, [&](const auto& w) { return w.id == widgetId; });
-      requestLayout();
-      return;
-    }
+          }
+        }
+    );
 
     setSingleSelection(m_snapshot.widgets.back().id);
     requestLayout();

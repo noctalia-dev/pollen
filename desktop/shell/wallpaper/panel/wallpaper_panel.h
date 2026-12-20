@@ -1,192 +1,116 @@
 #pragma once
 
-#include "core/timer_manager.h"
+#include "config/types/control_center.h"
+#include "core/files/file_chooser.h"
 #include "render/codecs/thumbnail_service.h"
-#include "render/core/color.h"
-#include "shell/controls/search_picker.h"
+#include "shell/control_center/tab.h"
 #include "shell/panel/panel.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
-#include "ui/controls/color_swatch_preview.h"
-
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <string>
-#include <unordered_set>
-#include <vector>
+#include "ui/controls/virtual_grid_view.h"
 
 class Button;
 class ConfigService;
 class Flex;
 class Input;
 class Label;
-class Segmented;
-class Select;
-class Spinner;
-class Toggle;
-class VirtualGridView;
-class WallpaperGridAdapter;
 class WaylandConnection;
 
 namespace noctalia::theme {
   class ThemeService;
 }
 
-class WallpaperPanel : public Panel {
+// The bar and Control Center host the same gallery. Scans and thumbnail
+// decoding belong to the desktop, while the active gallery owns its bindings.
+class WallpaperPicker final : public Tab, private VirtualGridAdapter {
 public:
-  enum class SortMode : std::uint8_t {
-    NameAsc,
-    NameDesc,
-    DateAsc,
-    DateDesc,
-    Random,
-  };
+  static constexpr float kExtraWidth = 5 * Style::controlHeightSm;
+  static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
 
-  WallpaperPanel(
+  WallpaperPicker(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
-      noctalia::theme::ThemeService* themeService = nullptr
+      noctalia::theme::ThemeService* themeService
   );
-  ~WallpaperPanel() override;
-
-  void create() override;
-  void onOpen(std::string_view context) override;
+  std::unique_ptr<Flex> createHeaderActions() override;
+  std::unique_ptr<Flex> create() override;
+  const ScrollView* sizingScroll() const noexcept override { return m_grid ? &m_grid->scrollView() : nullptr; }
+  float scrollContentHeight() const noexcept override { return m_grid ? m_grid->virtualHeight() : 0.0F; }
+  void setActive(bool active) override;
   void onClose() override;
-  bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
-
-  float preferredWidth() const override { return scaled(980.0F); }
-  float preferredHeight() const override { return scaled(700.0F); }
-  PanelPlacement panelPlacement() const noexcept override;
-  LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
-  InputArea* initialFocusArea() const override;
+  bool handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) override;
+  InputArea* initialFocusArea() const;
 
 private:
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;
-  void onPanelCardOpacityChanged(float opacity) override;
-  // "ALL" is represented by an empty connector string.
-  struct MonitorChoice {
-    std::string connector; // empty = ALL
-    std::string label;
-  };
-
-  void populateMonitorChoices();
-  void refreshVisibleEntries();
-  void refreshScan();
-  void onScanComplete();
-  void syncLoadingState();
-  void applyFilter();
-  void syncBrowseChrome();
-  void syncBackButton();
-  void navigateInto(const std::filesystem::path& dir);
-  void navigateUp();
-  void applyWallpaperFromEntry(const WallpaperEntry& entry);
-  void applyWallpaperPath(const std::string& path);
-  WallpaperFavorite activeThemeSettings() const;
-  void applyThemeMode(ThemeMode mode);
-  void applyPaletteFromControls();
-  void toggleFavoriteForPath(const std::string& path);
-  void syncThemeControls();
-  void syncFillModeControl();
-  void rebuildPalettePicker(const WallpaperFavorite* theme);
-  void openPalettePicker();
-  std::optional<PaletteSource> paletteSourceForSegment(std::size_t index) const;
-  std::size_t segmentForPaletteSource(PaletteSource source) const;
-  std::string selectedWallpaperPath() const;
-  void appendFilteredFavoriteEntries(
-      std::vector<WallpaperEntry>& out, std::unordered_set<std::string>& favoritePaths,
-      const std::filesystem::path& activeDir, const std::filesystem::path& rootDir
-  ) const;
-  void sortVisibleEntries();
-  void reseedRandomSort();
-  void syncSortButtonGlyph();
-  void cycleSortMode();
-  void setSortMode(SortMode mode);
-  static SortMode sortModeFromState(std::string_view value);
-  static std::string_view sortModeStateValue(SortMode mode);
-  static std::string_view sortModeGlyph(SortMode mode);
-  static const char* sortModeTooltipKey(SortMode mode);
+  std::size_t itemCount() const override { return m_visibleEntries.size(); }
+  std::unique_ptr<Node> createTile() override;
+  void bindTile(Node& node, std::size_t index, bool selected, bool hovered) override;
+  void onActivate(std::size_t index) override;
+  std::unique_ptr<Flex> createOptions();
+  void openFolder();
+  void restoreFolder();
+  void scan();
+  void updateEntries();
   void applyColorWallpaper();
-  void rebindGrid(bool resetScroll = false);
-  void resetSelection();
-  bool hasVisibleSelection() const;
-  std::string selectedEntryPath() const;
-  void restoreSelection(std::string_view path);
-  void selectVisibleIndex(std::size_t index);
-  void activateSelectedEntry();
-  bool handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers);
-  std::filesystem::path activeDirectoryForSelection() const;
+  void applyWallpaperPath(const std::string& path);
   std::filesystem::path rootDirectoryForSelection() const;
+  std::filesystem::path activeDirectoryForSelection() const;
   std::string currentWallpaperPathForSelection() const;
   std::vector<std::string> allMonitorConnectors() const;
   std::optional<Color> selectedFillColor() const;
-  static std::string displayNameForWallpaperPath(std::string_view path);
 
-  WaylandConnection* m_wayland = nullptr;
-  ConfigService* m_config = nullptr;
-  ThumbnailService* m_thumbnails = nullptr;
-  WallpaperScanner* m_scanner = nullptr;
-  noctalia::theme::ThemeService* m_themeService = nullptr;
-
-  // UI nodes (owned by the root flex tree).
-  Flex* m_rootLayout = nullptr;
-  Flex* m_toolbar = nullptr;
-  Flex* m_themeRow = nullptr;
-  Label* m_title = nullptr;
-  Button* m_backButton = nullptr;
-  Segmented* m_themeModeSegmented = nullptr;
-  Segmented* m_paletteSourceSegmented = nullptr;
-  Button* m_paletteButton = nullptr;
-  Select* m_monitorSelect = nullptr;
-  Input* m_filterInput = nullptr;
-  Button* m_favoriteCurrentButton = nullptr;
-  Select* m_fillModeSelect = nullptr;
-  Toggle* m_flattenToggle = nullptr;
-  Label* m_flattenLabel = nullptr;
-  Button* m_sortButton = nullptr;
-  Button* m_refreshButton = nullptr;
-  Button* m_colorButton = nullptr;
-  Button* m_closeButton = nullptr;
+  WaylandConnection* m_wayland;
+  ConfigService* m_config;
+  ThumbnailService* m_thumbnails;
+  WallpaperScanner* m_scanner;
+  noctalia::theme::ThemeService* m_themeService;
+  Renderer* m_renderer = nullptr;
+  Flex* m_root = nullptr;
+  Flex* m_options = nullptr;
+  Button* m_folder = nullptr;
+  Button* m_up = nullptr;
+  Input* m_filter = nullptr;
   VirtualGridView* m_grid = nullptr;
-  Flex* m_loadingBox = nullptr;
-  Spinner* m_spinner = nullptr;
-  std::unique_ptr<WallpaperGridAdapter> m_adapter;
-
-  std::vector<MonitorChoice> m_monitorChoices;
-  std::size_t m_selectedMonitorIndex = 0;
-
-  // Navigation state for the current selected monitor.
+  Label* m_status = nullptr;
+  FileChooser m_chooser;
+  std::string m_connector;
+  std::string m_current;
   std::vector<std::filesystem::path> m_navStack;
-
-  // Filtered view of the scanner's entries for the currently active
-  // directory. The grid reads a page-sized slice of this vector via a
-  // raw pointer; any mutation of the vector must be followed by applyPage().
   std::vector<WallpaperEntry> m_visibleEntries;
-
-  std::string m_filterQuery;
-  std::string m_pendingFilterQuery;
-  Timer m_filterDebounceTimer;
-
+  std::size_t m_sort = 0;
   bool m_flatten = false;
   bool m_showNames = true;
-  bool m_scanPending = false;
-  SortMode m_sortMode = SortMode::NameAsc;
-  std::uint64_t m_randomSeed = 0;
-  std::size_t m_pinnedFavoriteCount = 0;
-  bool m_syncingThemeControls = false;
-  bool m_syncingGridSelectionVisual = false;
-  bool m_gridKeyboardActive = false;
-  // Options of the palette picker for the active palette source.
-  std::vector<SearchPickerOption> m_paletteOptions;
-  std::size_t m_paletteIndex = 0;
-  std::vector<PaletteSource> m_paletteSourceOrder;
-  static constexpr std::size_t kNoVisibleSelection = std::numeric_limits<std::size_t>::max();
-  std::size_t m_selectedVisibleIndex = kNoVisibleSelection;
-  float m_lastWidth = 0.0F;
-  float m_lastHeight = 0.0F;
-  bool m_dirty = false;
-  bool m_thumbnailRefreshPending = false;
+  bool m_pendingUpload = false;
   ThumbnailService::Subscription m_thumbnailPendingSub;
+};
+
+class WallpaperPanel final : public Panel {
+public:
+  WallpaperPanel(
+      WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
+      noctalia::theme::ThemeService* themeService
+  )
+      : m_config(config), m_picker(wayland, config, thumbnails, scanner, themeService) {}
+  void create() override;
+  void onOpen(std::string_view) override { m_picker.setActive(true); }
+  void onClose() override;
+  bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) override {
+    return m_picker.handleKey(sym, modifiers, pressed, preedit);
+  }
+  float preferredWidth() const override {
+    return scaled(ControlCenterConfig::kDefaultWidth + WallpaperPicker::kExtraWidth);
+  }
+  float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
+  bool fitsContentHeight() const noexcept override { return true; }
+  float measureContentHeight(Renderer&, float) override;
+  PanelPlacement panelPlacement() const noexcept override;
+  LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
+  InputArea* initialFocusArea() const override { return m_picker.initialFocusArea(); }
+
+private:
+  void doLayout(Renderer& renderer, float width, float height) override;
+  void doUpdate(Renderer& renderer) override { m_picker.update(renderer); }
+  ConfigService* m_config;
+  WallpaperPicker m_picker;
+  Flex* m_host = nullptr;
 };

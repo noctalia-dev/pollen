@@ -772,11 +772,6 @@ void ClipboardPanel::create() {
         requestDeleteSelectedEntry();
       })
   );
-  if (Style::closeButtonsEnabled()) {
-    previewActions->addChild(makeCompactIconButton(&m_closeButton, "close", ButtonVariant::Default, scale, [] {
-      PanelManager::instance().close();
-    }));
-  }
 
   auto previewHeader = ui::row(
       {
@@ -990,7 +985,6 @@ void ClipboardPanel::onClose() {
   m_clearKeepPinnedButton = nullptr;
   m_clearConfirmPanel = nullptr;
   m_clearConfirmDesc = nullptr;
-  m_closeButton = nullptr;
   m_filterInput = nullptr;
   m_listGrid = nullptr;
   m_listEmptyLabel = nullptr;

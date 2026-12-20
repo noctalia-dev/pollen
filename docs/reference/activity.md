@@ -23,7 +23,7 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `enable_daemon` | bool | `true` | Handle app notifications. |
 | `filter_order` | string array |  | Apply the first matching filter in this list. |
 | `follow_focused_output` | bool | `false` | Send pop-ups to the active display. |
-| `group_by_app` | bool | `true` | Group history by sender. |
+| `group_by_app` | bool | `true` | Group history by app and app icon. Sender avatars stay on individual messages. |
 | `history_retention_hours` | int | `0` | Hours to keep a message. |
 | `keep_dismissed_in_history` | bool | `true` | Keep dismissed messages in history. |
 | `layer` | string | `"overlay"` | Drawing layer for pop-ups. |

@@ -41,6 +41,7 @@ public:
   ~AudioTab() override;
 
   std::unique_ptr<Flex> create() override;
+  const ScrollView* sizingScroll() const noexcept override { return m_programScroll; }
   void onClose() override;
   bool dismissTransientUi() override;
   bool dragging() const noexcept;
@@ -49,8 +50,7 @@ public:
   matchDesktopEntryByTerm(std::string_view term, std::span<const DesktopEntry> entries);
 
 private:
-  struct DeviceVolumeCardState {
-    Flex* menuAnchor = nullptr;
+  struct DeviceVolumeRowState {
     Button* menuButton = nullptr;
     Label* deviceLabel = nullptr;
     Slider* slider = nullptr;
@@ -68,11 +68,10 @@ private:
     std::function<void(std::uint32_t)> activate;
   };
 
-  struct DeviceVolumeCardSpec {
-    DeviceVolumeCardState& state;
+  struct DeviceVolumeRowSpec {
+    DeviceVolumeRowState& state;
     DeviceMenuModel deviceMenu;
     std::string_view devicePrefixKey;
-    std::string_view noDeviceKey;
     std::string_view muteGlyph;
     std::function<void(float)> queueVolume;
     std::function<void()> toggleMute;
@@ -80,16 +79,15 @@ private:
 
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
-  std::unique_ptr<Flex> createDeviceVolumeCard(DeviceVolumeCardSpec card);
+  std::unique_ptr<Flex> createDeviceVolumeRow(DeviceVolumeRowSpec row);
   void rebuildProgramVolumes(Renderer& renderer);
-  void syncValueLabelWidths(Renderer& renderer);
   void syncProgramVolumeRows();
   void queueProgramSinkVolume(std::uint32_t id, float value);
   void flushPendingProgramVolumes(bool force = false);
-  float sliderMaxPercent() const;
+  float sliderMaximum() const;
   void flushPendingVolumes(bool force = false);
 
-  void openDeviceMenu(DeviceVolumeCardState& card, const DeviceMenuModel& menu);
+  void openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& menu);
   void openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamId);
   void syncEffectsProfileControls(Renderer& renderer);
 
@@ -102,34 +100,16 @@ private:
   RenderContext* m_renderContext = nullptr;
 
   Flex* m_rootLayout = nullptr;
-  Flex* m_deviceColumn = nullptr;
-  Flex* m_outputCard = nullptr;
-  Flex* m_inputCard = nullptr;
-  ScrollView* m_outputScroll = nullptr;
-  ScrollView* m_inputScroll = nullptr;
-  Flex* m_outputList = nullptr;
-  Flex* m_inputList = nullptr;
-  Flex* m_programCard = nullptr;
   ScrollView* m_programScroll = nullptr;
   Flex* m_programList = nullptr;
   std::vector<Flex*> m_programRows;
   std::string m_lastProgramListKey;
   float m_lastProgramSliderMax = -1.0F;
   std::string m_lastEffectsProfileListKey;
-  float m_syncedPercentLabelMinWidth = -1.0F;
-  float m_lastSyncedPercentLabelSliderMax = -1.0F;
-  DeviceVolumeCardState m_outputDeviceVolume;
-  DeviceVolumeCardState m_inputDeviceVolume;
+  DeviceVolumeRowState m_outputDeviceVolume;
+  DeviceVolumeRowState m_inputDeviceVolume;
   std::unique_ptr<ContextMenuPopup> m_deviceMenuPopup;
-  DeviceVolumeCardState* m_openDeviceMenuCard = nullptr;
-  std::uint32_t m_openProgramRoutingMenuStreamId = 0;
 
-  float m_lastOutputWidth = -1.0F;
-  float m_lastInputWidth = -1.0F;
-  std::string m_lastOutputListKey;
-  std::string m_lastInputListKey;
-  float m_lastSinkVolume = -1.0F;
-  float m_lastSourceVolume = -1.0F;
   std::uint32_t m_pendingSinkId = 0;
   std::uint32_t m_pendingSourceId = 0;
   float m_pendingSinkVolume = -1.0F;

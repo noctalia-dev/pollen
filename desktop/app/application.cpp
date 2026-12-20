@@ -36,7 +36,6 @@
 #include "shell/clipboard/clipboard_panel.h"
 #include "shell/control_center/control_center_panel.h"
 #include "shell/dialogs/color_picker_dialog.h"
-#include "shell/dialogs/file_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/dialogs/search_picker_popup.h"
 #include "shell/launcher/launcher_panel.h"
@@ -133,7 +132,6 @@ Application::~Application() {
   ++m_outputPowerRequestGeneration;
   ColorPickerDialog::setPresenter(nullptr);
   GlyphPickerDialog::setPresenter(nullptr);
-  FileDialog::setPresenter(nullptr);
   SearchPickerDialog::setPopup(nullptr);
   // m_systemMonitor is declared after the plugin hosts, so it is destroyed first; drop the script
   // API's pointer to it here, while both are still alive, or a plugin that used noctalia.cpuCores

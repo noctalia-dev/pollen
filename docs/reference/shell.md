@@ -65,7 +65,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `screen_time_enabled` | bool | `false` | Track per-app usage for the Control Center screen-time view and its shortcut. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
-| `show_close_buttons` | bool | `true` | Show close buttons on panels, toasts, popups, dialogs, sheets and the Settings window. |
+| `show_close_buttons` | bool | `true` | Show close buttons on toasts, popups, dialogs, sheets and the Settings window. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
 | `time_format` | string | `"{:%H:%M}"` | Time format for the calendar, Home tab and lock screen. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |

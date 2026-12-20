@@ -492,8 +492,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
     );
   }
 
-  toml::table effectiveOverrides = overrides;
-  noctalia::config::deepMerge(merged, effectiveOverrides);
+  noctalia::config::deepMerge(merged, overrides);
   if (mergeResult.loadedFiles.empty() && overrides.empty()) {
     parsed.idle.behaviors = defaultIdleBehaviors();
     parsed.bars.push_back(BarConfig{});
@@ -520,11 +519,10 @@ noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(con
     diagnostics.fatalAt(std::move(mergeResult.firstErrorOrigin), "syntax", mergeResult.firstError, "config.syntax");
   }
 
-  toml::table effectiveOverrides = overrides;
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), overrides);
   }
-  noctalia::config::deepMerge(merged, effectiveOverrides);
+  noctalia::config::deepMerge(merged, overrides);
   origins.annotate(diagnostics);
 
   auto semantic = noctalia::config::validateMergedConfig(merged, origins);
@@ -807,45 +805,9 @@ void ConfigService::notifyWallpaperChange() {
     m_wallpaperBatchDirty = true;
     return;
   }
-  m_activeTheme = themeForWallpaper(m_wallpaperState.palettePath());
   if (m_wallpaperChangeCallback) {
     m_wallpaperChangeCallback();
   }
-}
-
-ThemeConfig ConfigService::themeForWallpaper(std::string_view path) const {
-  return m_wallpaperState.themeFor(m_config.theme, path);
-}
-
-void ConfigService::extractWallpaperFromOverrides() { extractWallpaperFromTable(m_overridesTable); }
-
-void ConfigService::extractWallpaperFromTable(const toml::table& table) { m_wallpaperState.loadFromTable(table); }
-
-void ConfigService::saveWallpaperFavorites() {
-  m_wallpaperState.writeFavoritesToTable(m_overridesTable);
-  if (!writeOverridesToFile()) {
-    kLog.warn("failed to write {}", m_overridesPath);
-    loadAll();
-    return;
-  }
-  if (m_activeTheme != themeForWallpaper(m_wallpaperState.palettePath())) {
-    loadAll();
-    fireReloadCallbacks();
-  }
-}
-
-void ConfigService::setWallpaperFavorite(std::string path, const std::optional<WallpaperFavorite>& preset) {
-  if (m_overridesPath.empty() || !m_wallpaperState.upsertFavorite(std::move(path), preset)) {
-    return;
-  }
-  saveWallpaperFavorites();
-}
-
-void ConfigService::removeWallpaperFavorite(std::string_view path) {
-  if (m_overridesPath.empty() || !m_wallpaperState.removeFavorite(path)) {
-    return;
-  }
-  saveWallpaperFavorites();
 }
 
 void ConfigService::setWallpaperPath(

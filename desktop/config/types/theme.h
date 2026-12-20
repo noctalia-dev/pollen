@@ -62,21 +62,6 @@ constexpr EnumOption<TerminalColors> kTerminalColorsOptions[] = {
     {TerminalColors::Standard, "standard", "settings.options.theme.terminal-colors.standard"},
 };
 
-struct WallpaperFavorite {
-  std::string path; // Expanded and normalized; the identity used for matching.
-  // Path as written in config (may contain ~ or $VAR), written back on save so favorites stay portable.
-  // Empty for favorites added at runtime.
-  std::string configuredPath;
-  std::optional<ThemeMode> themeMode;
-  std::optional<PaletteSource> paletteSource;
-  std::string builtinPalette;
-  std::string communityPalette;
-  std::string customPalette;
-  std::string wallpaperScheme;
-
-  bool operator==(const WallpaperFavorite&) const = default;
-};
-
 struct ThemeConfig {
   struct TemplateColorConfig {
     std::string name;

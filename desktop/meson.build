@@ -626,6 +626,16 @@ if build_tests
     ),
     env: toolkit_env + _desktop_env,
   )
+  test('desktop-notification-history',
+    executable('desktop-notification-history-test', 'tests/notification_history_test.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      link_with: [_desktop_media_system_lib, _desktop_services_lib, _desktop_config_lib],
+      dependencies: [toolkit_dep, _desktop_webp_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
   test('desktop-ipc-config',
     executable('desktop-ipc-config-test',
       files('tests/ipc_config_test.cpp', 'app/build_info.cpp'),

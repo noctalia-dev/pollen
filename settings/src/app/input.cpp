@@ -117,10 +117,6 @@ namespace pollen {
         m_pickerSearch->selectAll();
         return;
       }
-      if (const auto* files = activeFiles(); files && (e.modifiers & KeyMod::Alt) && KeySymbol::isUp(e.sym)) {
-        browseTo(files->directory.parent_path());
-        return;
-      }
       if (m_model.ruleDraft && !activeRulePicker() && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
         m_rules.save();
         return;

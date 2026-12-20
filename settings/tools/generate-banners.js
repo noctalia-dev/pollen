@@ -31,12 +31,6 @@ function personal() {
     dot(180, 41, 8),
     dot(140, 62, 8, 'shade'),
     '<circle cx="140" cy="62" r="8" class="stroke-ink"/>',
-    '<g transform="translate(201 73) rotate(39)">',
-    '<path class="ink stroke-glow" d="M-7 -13 Q-6 -44 -3 -68 A3 3 0 0 1 3 -68 Q6 -44 7 -13Z"/>',
-    panel(-8, -14, 16, 14, 3, 'base', 'glow'),
-    line(-7, -7, 7, -7, 2, 'glow'),
-    '<path class="ink stroke-glow" d="M-6 0 C-22 13 -7 22 -6 33 C9 24 16 11 6 0Z"/>',
-    '</g>',
     spark(75, 38, 6),
     spark(252, 76, 7),
   ];

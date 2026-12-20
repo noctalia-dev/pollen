@@ -39,52 +39,17 @@ namespace {
     TEST_CHECK(reloaded.pathFor("eDP-1") == "/wall/a.png");
     TEST_CHECK(reloaded.defaultPath() == "/wall/a.png");
     TEST_CHECK(reloaded.palettePath() == "/wall/b.png");
-  }
 
-  void testFavoritesAndTheme() {
-    noctalia::config::WallpaperState state;
-    WallpaperFavorite preset;
-    preset.themeMode = ThemeMode::Light;
-    preset.paletteSource = PaletteSource::Builtin;
-    preset.builtinPalette = "Pollen";
-
-    TEST_CHECK(state.upsertFavorite("/wall/fav.png", preset));
-    TEST_CHECK(state.isFavorite("/wall/fav.png"));
-    TEST_CHECK(!state.isFavorite("/wall/other.png"));
-
-    ThemeConfig base;
-    base.mode = ThemeMode::Dark;
-    base.source = PaletteSource::Wallpaper;
-    const ThemeConfig resolved = state.themeFor(base, "/wall/fav.png");
-    TEST_CHECK(resolved.mode == ThemeMode::Light);
-    TEST_CHECK(resolved.source == PaletteSource::Builtin);
-    TEST_CHECK(resolved.builtinPalette == "Pollen");
-
-    // Round-trip through TOML.
-    toml::table table;
-    state.writeFavoritesToTable(table);
-    noctalia::config::WallpaperState reloaded;
+    // Reloading after a monitor override is removed must restore the default.
+    table["wallpaper"]["monitors"].as_table()->erase("DP-1");
     reloaded.loadFromTable(table);
-    TEST_CHECK(reloaded.favorites().size() == 1);
-    const auto* fav = reloaded.favorite("/wall/fav.png");
-    TEST_CHECK(fav != nullptr);
-    TEST_CHECK(fav->themeMode == ThemeMode::Light);
-    TEST_CHECK(fav->paletteSource == PaletteSource::Builtin);
-    TEST_CHECK(fav->builtinPalette == "Pollen");
-
-    // Removing a favorite clears it and writes an empty array.
-    TEST_CHECK(reloaded.removeFavorite("/wall/fav.png"));
-    TEST_CHECK(!reloaded.removeFavorite("/wall/fav.png"));
-    TEST_CHECK(reloaded.favorites().empty());
-    reloaded.writeFavoritesToTable(table);
-    const auto* arr = table["wallpaper"]["favorite"].as_array();
-    TEST_CHECK(arr != nullptr && arr->empty());
+    TEST_CHECK(reloaded.pathFor("DP-1") == "/wall/a.png");
+    TEST_CHECK(reloaded.palettePath() == "/wall/b.png");
   }
 
 } // namespace
 
 int main() {
   testPathsAndPersistence();
-  testFavoritesAndTheme();
   return 0;
 }

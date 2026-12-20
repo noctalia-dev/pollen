@@ -43,10 +43,10 @@ struct ControlCenterConfig {
 
   std::vector<ShortcutConfig> shortcuts;
   std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
-  ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::Compact;
-  ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::Compact;
-  std::int32_t width = kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
-  bool showShortcutLabels = true;
+  ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::None;
+  ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::None;
+  std::int32_t width = kDefaultWidth; // reference width for the control center views
+  bool showShortcutLabels = false;
   bool showSessionButton = true;
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;

@@ -38,6 +38,8 @@ public:
 
   // overlay renders after sceneRoot in surface coordinates, for content that must cover the whole scene.
   RenderFrameResult renderScene(RenderTarget& target, Node* sceneRoot, Node* overlay = nullptr);
+  // Capture a non-interactive copy before a layout replaces the visible nodes. The target must be current.
+  std::unique_ptr<Node> snapshot(const RenderTarget& target, const Node& root);
   void setDamageTrackingEnabled(bool enabled) noexcept { m_damageTrackingEnabled = enabled; }
   bool damageTrackingEnabled() const noexcept { return m_damageTrackingEnabled; }
   void setDamageVisualizerEnabled(bool enabled) noexcept { m_damageVisualizerEnabled = enabled; }

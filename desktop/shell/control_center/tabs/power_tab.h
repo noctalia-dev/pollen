@@ -23,6 +23,7 @@ public:
   PowerTab(UPowerService* upower, PowerProfilesService* powerProfiles);
 
   std::unique_ptr<Flex> create() override;
+  const ScrollView* sizingScroll() const noexcept override { return m_scroll; }
   void onClose() override;
 
 private:
@@ -68,6 +69,7 @@ private:
   PowerProfilesService* m_powerProfiles = nullptr;
 
   Flex* m_root = nullptr;
+  ScrollView* m_scroll = nullptr;
 
   // Battery status
   Flex* m_statusCard = nullptr;

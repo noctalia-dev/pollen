@@ -86,19 +86,13 @@ public:
   std::expected<nlohmann::json, std::string>
   applyOverridesJson(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll);
 
-  // Persisted wallpaper paths and favorites (written to overrides, app-managed).
+  // App-managed wallpaper paths in the desktop overrides.
   const noctalia::config::WallpaperState& wallpaper() const noexcept { return m_wallpaperState; }
   void setWallpaperPath(
       const std::optional<std::string>& connectorName, const std::string& path,
       const std::vector<std::string>& allConnectors = {}
   );
   void setWallpaperChangeCallback(ChangeCallback callback);
-
-  // Settings edits the global config().theme. Runtime consumers use the palette wallpaper's theme.
-  const ThemeConfig& activeTheme() const noexcept { return m_activeTheme; }
-  ThemeConfig themeForWallpaper(std::string_view path) const;
-  void setWallpaperFavorite(std::string path, const std::optional<WallpaperFavorite>& preset = std::nullopt);
-  void removeWallpaperFavorite(std::string_view path);
 
   // Add/remove a plugin id ("author/plugin") from the effective [plugins].enabled
   // list. Persists the resulting override list to settings.toml and triggers the
@@ -189,9 +183,6 @@ private:
   // Validates m_overridesTable against the persisted table and writes it; restores the persisted
   // table on failure.
   bool writeOverridesToFile(const OverrideDiagnostics& known = {});
-  void extractWallpaperFromOverrides();
-  void extractWallpaperFromTable(const toml::table& table);
-  void saveWallpaperFavorites();
   void notifyWallpaperChange();
 
   Config m_config;
@@ -213,7 +204,6 @@ private:
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
   noctalia::config::WallpaperState m_wallpaperState;
-  ThemeConfig m_activeTheme;
   mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 
   ConfigProblem m_overridesParseError;

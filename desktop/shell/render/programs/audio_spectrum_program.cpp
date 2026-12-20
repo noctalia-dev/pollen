@@ -153,9 +153,13 @@ void AudioSpectrumProgram::draw(
   const float gapThickness = compactBars || gapCount == 0
       ? 0.0F
       : std::max(devicePixel, std::floor(barThickness * kGapToBarRatio * mainPixelScale) / mainPixelScale);
-  const float stride = barThickness + gapThickness;
   const float used = barThickness * static_cast<float>(barCount) + gapThickness * static_cast<float>(gapCount);
-  const float startOffset = std::floor(std::max(0.0F, (mainAxisLen - used) * 0.5F) * mainPixelScale) / mainPixelScale;
+  const float remaining = std::max(0.0F, mainAxisLen - used);
+  const bool spread = style.spaceBetween && gapCount > 0 && !compactBars;
+  // Snap each bar's position below, keeping the fractional gap until then.
+  const float stride =
+      spread ? (mainAxisLen - barThickness) / static_cast<float>(gapCount) : barThickness + gapThickness;
+  const float startOffset = spread ? 0.0F : std::floor(remaining * 0.5F * mainPixelScale) / mainPixelScale;
 
   m_vertices.clear();
   m_vertices.reserve(static_cast<std::size_t>(barCount) * 6U * 6U);

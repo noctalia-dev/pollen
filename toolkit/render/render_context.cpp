@@ -16,6 +16,7 @@
 #include "render/scene/image_node.h"
 #include "render/scene/node.h"
 #include "render/scene/rect_node.h"
+#include "render/scene/snapshot_node.h"
 #include "render/scene/spinner_node.h"
 #include "render/scene/text_node.h"
 #include "util/sys_utils.h"
@@ -118,7 +119,7 @@ namespace {
       const Node* node, const Mat3& parentTransform, float parentOpacity, float scaleX, float scaleY, std::uint32_t bw,
       std::uint32_t bh, float clipLeft, float clipTop, float clipRight, float clipBottom, bool hasClip,
       bool ignoreNodeOpacity, bool parentPaintContained, std::uint64_t proxyKey, std::vector<DrawItem>& outItems,
-      std::vector<PaintSnapshotEntry>& outSnapshot
+      std::vector<PaintSnapshotEntry>* outSnapshot
   ) {
     if (!node->visible()) {
       return;
@@ -159,8 +160,6 @@ namespace {
       if (bufferBounds.empty()) {
         return;
       }
-      const std::uint64_t instanceKey =
-          proxyKey == 0 ? node->nodeId() : combineProxyInstanceKey(proxyKey, node->nodeId());
       outItems.push_back(
           DrawItem{
               .node = node,
@@ -171,9 +170,12 @@ namespace {
               .hasClip = hasClip,
           }
       );
-      outSnapshot.push_back(
+      if (!outSnapshot) {
+        return;
+      }
+      outSnapshot->push_back(
           PaintSnapshotEntry{
-              .instanceKey = instanceKey,
+              .instanceKey = proxyKey == 0 ? node->nodeId() : combineProxyInstanceKey(proxyKey, node->nodeId()),
               .paintVersion = node->paintVersion(),
               .bufferBounds = bufferBounds,
               .clipRect = clipRect,
@@ -477,6 +479,24 @@ namespace {
     }
   }
 
+  void drawFullScene(
+      RenderBackend& backend, CairoTextRenderer& text, CairoGlyphRenderer& glyphs, float scale, float textScale,
+      std::uint32_t width, std::uint32_t height, const std::vector<DrawItem>& items
+  ) {
+    backend.disableScissor();
+    backend.clear(rgba(0.0F, 0.0F, 0.0F, 0.0F));
+    const float sw = static_cast<float>(width) / scale;
+    const float sh = static_cast<float>(height) / scale;
+    for (const DrawItem& item : items) {
+      if (item.hasClip) {
+        backend.setScissor(item.clipRect.toGlScissor(height));
+      } else {
+        backend.disableScissor();
+      }
+      drawCollectedItem(backend, text, glyphs, scale, textScale, sw, sh, item);
+    }
+  }
+
   void drawDamageVisualizerOverlay(
       RenderBackend& backend, const std::vector<DamageVisualizerEntry>& entries,
       std::chrono::steady_clock::time_point now, float sw, float sh, float safeScale, std::uint32_t bh
@@ -613,6 +633,41 @@ void RenderContext::notifyFontConfigChanged() {
   ++m_textMetricsGeneration;
 }
 
+std::unique_ptr<Node> RenderContext::snapshot(const RenderTarget& target, const Node& root) {
+  const float scale = target.contentScale();
+  if (!m_backend
+      || m_graphicsResetPending
+      || m_glyphTexturesDirty
+      || scale <= 0
+      || root.width() <= 0
+      || root.height() <= 0) {
+    return {};
+  }
+  const auto width = static_cast<std::uint32_t>(std::ceil(root.width() * scale));
+  const auto height = static_cast<std::uint32_t>(std::ceil(root.height() * scale));
+  auto buffer = m_backend->createFramebuffer(width, height);
+  if (!buffer) {
+    return {};
+  }
+  const float textScale = target.textScale().value_or(m_textScale);
+  std::vector<DrawItem> items;
+  collectSceneItems(
+      m_textRenderer, m_glyphRenderer, scale, textScale, &root, Mat3::translation(-root.x(), -root.y()), 1.0F, scale,
+      scale, width, height, 0, 0, root.width(), root.height(), true, true, false, 0, items, nullptr
+  );
+  {
+    UiPhaseScope renderPhase(UiPhase::Render);
+    m_backend->bindFramebuffer(*buffer);
+    m_backend->setViewport(width, height);
+    m_backend->setBlendMode(RenderBlendMode::PremultipliedAlpha);
+    drawFullScene(*m_backend, m_textRenderer, m_glyphRenderer, scale, textScale, width, height, items);
+    m_backend->bindDefaultFramebuffer();
+    m_backend->setViewport(target.bufferWidth(), target.bufferHeight());
+    m_backend->disableScissor();
+  }
+  return std::make_unique<SnapshotNode>(std::move(buffer), scale);
+}
+
 RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRoot, Node* overlay) {
   if (m_backend == nullptr || m_graphicsResetPending) {
     return {};
@@ -658,7 +713,7 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
       if (root != nullptr) {
         collectSceneItems(
             m_textRenderer, m_glyphRenderer, renderScale, m_frameTextScale, root, Mat3::identity(), 1.0F, safeScale,
-            safeScale, width, height, 0.0F, 0.0F, sw, sh, false, false, false, 0, drawItems, currSnapshot
+            safeScale, width, height, 0.0F, 0.0F, sw, sh, false, false, false, 0, drawItems, &currSnapshot
         );
       }
     }
@@ -756,16 +811,7 @@ RenderFrameResult RenderContext::renderScene(RenderTarget& target, Node* sceneRo
   {
     UiPhaseScope renderPhase(UiPhase::Render);
     if (paintDamage.isFull(bw, bh)) {
-      m_backend->disableScissor();
-      m_backend->clear(rgba(0.0F, 0.0F, 0.0F, 0.0F));
-      for (const DrawItem& item : drawItems) {
-        if (item.hasClip) {
-          m_backend->setScissor(item.clipRect.toGlScissor(bh));
-        } else {
-          m_backend->disableScissor();
-        }
-        drawCollectedItem(*m_backend, m_textRenderer, m_glyphRenderer, renderScale, m_frameTextScale, sw, sh, item);
-      }
+      drawFullScene(*m_backend, m_textRenderer, m_glyphRenderer, safeScale, m_frameTextScale, bw, bh, drawItems);
     } else {
       std::vector<RenderScissor> paintScissors;
       paintDamage.appendGlScissors(bh, paintScissors);

@@ -7,7 +7,6 @@
 #include "dbus/network/network_display.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
-#include "render/scene/input_area.h"
 #include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
@@ -31,8 +30,6 @@
 using namespace control_center;
 
 namespace {
-
-  constexpr float kRowMinHeight = Style::controlHeightLg;
 
   // Label and wire value in one row, so the visible dropdown order and the value
   // sent to NetworkManager cannot drift apart.
@@ -195,29 +192,39 @@ namespace {
 
   std::string percentText(std::uint8_t percent) { return std::to_string(static_cast<int>(percent)) + "%"; }
 
-  std::unique_ptr<Flex> makeWifiBucketHeaderRow(const std::string& title, float scale) {
-    auto row = ui::row({
-        .align = FlexAlign::Center,
-    });
+  std::string currentWifiSsid(const NetworkState& state) {
+    return state.connected && state.kind == NetworkConnectivity::Wireless ? state.ssid : std::string{};
+  }
 
-    auto pill = ui::row({
-        .align = FlexAlign::Center,
-        .paddingV = Style::spaceXs * 0.5F * scale,
-        .paddingH = Style::spaceSm * scale,
-        .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
-        .styleRadius = Style::radiusSm,
-        .styleRadiusScale = scale,
-    });
-    pill->addChild(
-        ui::label({
-            .text = title,
-            .fontSize = Style::fontSizeMini * scale,
-            .fontWeight = FontWeight::Bold,
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
-    row->addChild(std::move(pill));
-    return row;
+  std::unique_ptr<Flex> wifiDetails(INetworkService& network, const std::string& ssid, float scale) {
+    const auto priority = network.connectionPriority(ssid);
+    const bool saved = network.hasSavedConnection(ssid);
+    if (!priority && !saved) {
+      return nullptr;
+    }
+    auto body = makeExpandableRowBody(scale);
+    if (priority) {
+      // Commit once when the user releases the stepper.
+      body->addChild(makeExpandableRowDetail(
+          i18n::tr("control-center.network.priority"),
+          ui::stepper({
+              .minValue = -999,
+              .maxValue = 999,
+              .step = 1,
+              .value = priority,
+              .scale = scale * (Style::controlHeightSm / Style::controlHeight),
+              .onValueCommitted = [&network, ssid](int value) { network.setConnectionPriority(ssid, value); },
+          }),
+          scale
+      ));
+    }
+    if (saved) {
+      body->addChild(makeForgetRow(scale, [&network, ssid] {
+        network.forgetSsid(ssid);
+        PanelManager::instance().refresh();
+      }));
+    }
+    return body;
   }
 
   // Active first, then by signal band, then by name. Ordering on the raw strength —
@@ -243,13 +250,10 @@ namespace {
 class AccessPointRow : public Collapsible {
 public:
   AccessPointRow(
-      float scale, AccessPointInfo ap, bool saved, std::optional<std::int32_t> priority,
-      std::function<void(const AccessPointInfo&)> onActivate, std::function<void()> onDisconnect,
-      std::function<void(const AccessPointInfo&)> onForget,
-      std::function<void(const AccessPointInfo&, std::int32_t)> onPriority
+      float scale, AccessPointInfo ap, INetworkService& network, bool prompting,
+      std::function<void(const AccessPointInfo&)> onActivate, std::function<void()> onDisconnect
   )
-      : m_ap(std::move(ap)), m_onActivate(std::move(onActivate)), m_onDisconnect(std::move(onDisconnect)),
-        m_onForget(std::move(onForget)), m_onPriority(std::move(onPriority)) {
+      : m_ap(std::move(ap)) {
     applyExpandableRowStyle(*this, scale);
 
     auto header = makeExpandableRowHeader(scale);
@@ -257,16 +261,17 @@ public:
         ui::glyph({
             .out = &m_signalGlyph,
             .glyph = network_display::wifiGlyphForSignal(m_ap.strength),
-            .glyphSize = Style::baseGlyphSize * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .glyphSize = kActionGlyphSize * scale,
+            .color = colorSpecFromRole((m_ap.active || prompting) ? ColorRole::Primary : ColorRole::OnSurface),
         })
     );
     header->addChild(
         ui::label({
             .text = m_ap.ssid,
             .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = m_ap.active ? FontWeight::Bold : FontWeight::Normal,
+            .fontWeight = (m_ap.active || prompting) ? FontWeight::SemiBold : FontWeight::Normal,
             .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxLines = 1,
             .flexGrow = 1.0F,
         })
     );
@@ -289,50 +294,22 @@ public:
     );
 
     if (m_ap.active) {
-      header->addChild(makeRowActionButton("plug-off", ButtonVariant::Destructive, scale, [this] {
-        if (m_onDisconnect) {
-          m_onDisconnect();
-        }
-      }));
-    } else {
-      header->addChild(makeRowActionButton("plug", ButtonVariant::Default, scale, [this] {
-        if (m_onActivate) {
-          m_onActivate(m_ap);
-        }
-      }));
+      header->addChild(
+          makeRowActionButton(i18n::tr("control-center.connections.disconnect"), scale, std::move(onDisconnect))
+      );
+    } else if (!prompting) {
+      header->addChild(makeRowActionButton(
+          i18n::tr("control-center.connections.connect"), scale,
+          [this, activate = std::move(onActivate)] { activate(m_ap); }
+      ));
     }
-    if (saved) {
-      header->addChild(makeRowActionButton("trash", ButtonVariant::Ghost, scale, [this] {
-        if (m_onForget) {
-          m_onForget(m_ap);
-        }
-      }));
+    auto details = wifiDetails(network, m_ap.ssid, scale);
+    if (!details) {
+      // Keep the action column aligned with rows that have a disclosure arrow.
+      header->setPadding(0, kDisclosureWidth * scale, 0, 0);
     }
     setHeader(std::move(header));
-
-    if (priority.has_value()) {
-      auto body = makeExpandableRowBody(scale);
-      // NM's autoconnect-priority range; committed (not changed) so a held button writes once.
-      body->addChild(makeExpandableRowDetail(
-          i18n::tr("control-center.network.priority"),
-          ui::stepper({
-              .minValue = -999,
-              .maxValue = 999,
-              .step = 1,
-              .value = priority,
-              // Compact: sized to the small control height so it doesn't dominate the row.
-              .scale = scale * (Style::controlHeightSm / Style::controlHeight),
-              .onValueCommitted =
-                  [this](int value) {
-                    if (m_onPriority) {
-                      m_onPriority(m_ap, value);
-                    }
-                  },
-          }),
-          scale
-      ));
-      setBody(std::move(body));
-    }
+    setBody(std::move(details));
   }
 
   const std::string& ssid() const noexcept { return m_ap.ssid; }
@@ -354,163 +331,20 @@ public:
 
 private:
   AccessPointInfo m_ap;
-  std::function<void(const AccessPointInfo&)> m_onActivate;
-  std::function<void()> m_onDisconnect;
-  std::function<void(const AccessPointInfo&)> m_onForget;
-  std::function<void(const AccessPointInfo&, std::int32_t)> m_onPriority;
   Glyph* m_signalGlyph = nullptr;
   Label* m_signalValue = nullptr;
 };
 
-namespace {
-
-  class VpnConnectionRow : public Flex {
-  public:
-    VpnConnectionRow(
-        float scale, VpnConnectionInfo vpn, std::function<void(const VpnConnectionInfo&)> onActivate,
-        std::function<void(const VpnConnectionInfo&)> onDeactivate
-    )
-        : m_vpn(std::move(vpn)), m_onActivate(std::move(onActivate)), m_onDeactivate(std::move(onDeactivate)) {
-      setDirection(FlexDirection::Horizontal);
-      setAlign(FlexAlign::Center);
-      setGap(Style::spaceSm * scale);
-      setPadding(Style::spaceSm * scale, Style::spaceMd * scale);
-      setMinHeight(kRowMinHeight * scale);
-      setStyleRadius(Style::radiusMd, scale);
-      setFill(colorSpecFromRole(ColorRole::Surface));
-      clearBorder();
-
-      addChild(
-          ui::label({
-              .out = &m_title,
-              .text = m_vpn.name,
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = m_vpn.active ? FontWeight::Bold : FontWeight::Normal,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .flexGrow = 1.0F,
-          })
-      );
-
-      addChild(
-          ui::button({
-              .out = &m_checkButton,
-              .glyph = "check",
-              .glyphSize = Style::baseGlyphSize * scale,
-              .variant = ButtonVariant::Ghost,
-              .padding = Style::spaceXs * scale,
-              .styleRadius = Style::radiusSm,
-              .styleRadiusScale = scale,
-              .opacity = m_vpn.active ? 1.0F : 0.0F,
-          })
-      );
-
-      addChild(
-          ui::button({
-              .out = &m_actionButton,
-              .glyph = m_vpn.active ? "plug-off" : "plug",
-              .glyphSize = Style::baseGlyphSize * scale,
-              .variant = m_vpn.active ? ButtonVariant::Destructive : ButtonVariant::Default,
-              .padding = Style::spaceXs * scale,
-              .styleRadius = Style::radiusSm,
-              .styleRadiusScale = scale,
-              .onClick = [this] { triggerAction(); },
-          })
-      );
-
-      auto area = ui::inputArea({});
-      area->setPropagateEvents(true);
-      area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyState(); });
-      area->setOnLeave([this] { applyState(); });
-      area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
-      area->setOnClick([this](const InputArea::PointerData& /*data*/) { triggerAction(); });
-      m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
-
-      applyState();
-      m_paletteConn = paletteChanged().connect([this] { applyState(); });
-    }
-
-    void doLayout(Renderer& renderer) override {
-      if (m_inputArea == nullptr) {
-        return;
-      }
-      m_inputArea->setVisible(false);
-      Flex::doLayout(renderer);
-      m_inputArea->setVisible(true);
-      m_inputArea->setPosition(0.0F, 0.0F);
-      m_inputArea->setSize(width(), height());
-      if (m_actionButton != nullptr) {
-        const float areaWidth = std::max(0.0F, m_actionButton->x() - gap());
-        m_inputArea->setSize(areaWidth, height());
-      }
-      applyState();
-    }
-
-    LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override {
-      return measureByLayout(renderer, constraints);
-    }
-
-    void doArrange(Renderer& renderer, const LayoutRect& rect) override { arrangeByLayout(renderer, rect); }
-
-  private:
-    void triggerAction() {
-      if (m_vpn.active) {
-        if (m_onDeactivate) {
-          m_onDeactivate(m_vpn);
-        }
-      } else {
-        if (m_onActivate) {
-          m_onActivate(m_vpn);
-        }
-      }
-    }
-
-    void applyState() {
-      const bool hov = m_inputArea != nullptr && m_inputArea->hovered();
-      const bool pressed = m_inputArea != nullptr && m_inputArea->pressed();
-      if (pressed) {
-        setFill(colorSpecFromRole(ColorRole::Primary));
-        setBorder(colorSpecFromRole(ColorRole::Primary), Style::borderWidth);
-        if (m_title != nullptr) {
-          m_title->setColor(colorSpecFromRole(ColorRole::OnPrimary));
-        }
-        return;
-      }
-      setFill(colorSpecFromRole(ColorRole::Surface));
-      if (hov) {
-        setBorder(colorSpecFromRole(ColorRole::Hover), Style::borderWidth);
-      } else {
-        clearBorder();
-      }
-      if (m_title != nullptr) {
-        m_title->setColor(colorSpecFromRole(ColorRole::OnSurface));
-      }
-    }
-
-    VpnConnectionInfo m_vpn;
-    std::function<void(const VpnConnectionInfo&)> m_onActivate;
-    std::function<void(const VpnConnectionInfo&)> m_onDeactivate;
-    Label* m_title = nullptr;
-    Button* m_checkButton = nullptr;
-    Button* m_actionButton = nullptr;
-    InputArea* m_inputArea = nullptr;
-    Signal<>::ScopedConnection m_paletteConn;
-  };
-
-} // namespace
-
 // Informational modem row: signal glyph, operator/modem name, and live status
-// detail. It has no actions of its own; the card header carries the enable toggle.
+// detail. It has no actions of its own; the section header carries the enable toggle.
 class CellularRow : public Flex {
 public:
   CellularRow(float scale, CellularModemInfo modem) : m_modem(std::move(modem)) {
     setDirection(FlexDirection::Horizontal);
     setAlign(FlexAlign::Center);
-    setGap(Style::spaceSm * scale);
-    setPadding(Style::spaceSm * scale, Style::spaceMd * scale);
-    setMinHeight(kRowMinHeight * scale);
-    setStyleRadius(Style::radiusMd, scale);
-    setFill(colorSpecFromRole(ColorRole::Surface));
-    clearBorder();
+    setGap(Style::spaceMd * scale);
+    setPadding(0, Style::spaceSm * scale);
+    setMinHeight(Style::controlHeight * scale);
 
     addChild(
         ui::glyph({
@@ -597,63 +431,55 @@ std::unique_ptr<Flex> NetworkTab::create() {
       .gap = Style::spaceMd * scale,
   });
 
-  auto currentCard = ui::column({
-      .out = &m_currentCard,
-      .configure = [scale, opacity = panelCardOpacity()](Flex& card) { applySectionCardStyle(card, scale, opacity); },
-  });
-  addTitle(*currentCard, i18n::tr("control-center.network.current-connection"), scale);
-
-  auto connRow = ui::row(
-      {.out = &m_currentRow, .align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-      ui::label({
-          .out = &m_currentTitle,
-          .fontSize = Style::fontSizeBody * scale,
-          .fontWeight = FontWeight::Bold,
-          .color = colorSpecFromRole(ColorRole::OnSurface),
-      }),
-      ui::label({
-          .out = &m_currentDetail,
-          .fontSize = Style::fontSizeCaption * scale,
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          .flexGrow = 1.0F,
-      }),
-      ui::button({
-          .out = &m_disconnectButton,
-          .glyph = "plug-off",
-          .glyphSize = Style::baseGlyphSize * scale,
-          .variant = ButtonVariant::Destructive,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusSm,
-          .styleRadiusScale = scale,
-          .onClick = [this] {
-            if (m_network == nullptr || m_actionPending) {
-              return;
-            }
-            const bool wasConnected = m_network->state().connected;
-            if (wasConnected) {
-              m_network->disconnect();
-            } else if (!m_network->activateWiredConnection()) {
-              return;
-            }
-            beginPendingAction(wasConnected);
-            PanelManager::instance().refresh();
-          },
-      })
+  auto current = std::make_unique<Collapsible>();
+  m_currentRow = current.get();
+  applyExpandableRowStyle(*current, scale);
+  auto header = makeExpandableRowHeader(scale);
+  header->addChild(ui::glyph({.out = &m_currentIcon, .glyphSize = kActionGlyphSize * scale}));
+  header->addChild(
+      ui::column(
+          {.align = FlexAlign::Stretch, .gap = kCompactTextGap * scale, .flexGrow = 1.0F},
+          ui::label(
+              {.out = &m_currentTitle,
+               .fontSize = Style::fontSizeTitle * scale,
+               .fontWeight = FontWeight::SemiBold,
+               .color = colorSpecFromRole(ColorRole::OnSurface),
+               .maxLines = 1}
+          ),
+          ui::label(
+              {.out = &m_currentDetail,
+               .fontSize = Style::fontSizeCaption * scale,
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .maxLines = 1}
+          )
+      )
   );
-  currentCard->addChild(std::move(connRow));
+  auto action = makeRowActionButton(i18n::tr("control-center.connections.disconnect"), scale, [this] {
+    if (m_network == nullptr || m_actionPending) {
+      return;
+    }
+    const bool wasConnected = m_network->state().connected;
+    if (wasConnected) {
+      m_network->disconnect();
+    } else if (!m_network->activateWiredConnection()) {
+      return;
+    }
+    beginPendingAction(wasConnected);
+    PanelManager::instance().refresh();
+  });
+  m_disconnectButton = action.get();
+  header->addChild(std::move(action));
+  current->setHeader(std::move(header));
+  tab->addChild(std::move(current));
 
-  tab->addChild(std::move(currentCard));
-
-  auto passwordCard = ui::column({
-      .out = &m_passwordCard,
+  auto passwordPrompt = ui::column({
+      .out = &m_passwordPrompt,
+      .align = FlexAlign::Stretch,
+      .gap = Style::spaceSm * scale,
       .visible = false,
-      .configure = [scale, opacity = panelCardOpacity()](Flex& card) {
-        applySectionCardStyle(card, scale, opacity);
-        card.setGap(Style::spaceMd * scale);
-      },
   });
 
-  passwordCard->addChild(
+  passwordPrompt->addChild(
       ui::label({
           .out = &m_passwordTitle,
           .fontSize = Style::fontSizeBody * scale,
@@ -662,7 +488,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
       })
   );
 
-  passwordCard->addChild(
+  passwordPrompt->addChild(
       ui::label({
           .out = &m_credentialError,
           .fontSize = Style::fontSizeCaption * scale,
@@ -672,7 +498,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
       })
   );
 
-  passwordCard->addChild(
+  passwordPrompt->addChild(
       ui::label({
           .out = &m_passwordMessage,
           .fontSize = Style::fontSizeCaption * scale,
@@ -682,15 +508,8 @@ std::unique_ptr<Flex> NetworkTab::create() {
       })
   );
 
-  const auto submitFromForm = [this](const std::string& /*value*/) {
-    submitPasswordPrompt(m_passwordInput != nullptr ? m_passwordInput->value() : std::string{});
-  };
-
   auto enterpriseFields = ui::column({
       .out = &m_enterpriseFields,
-      // Flex defaults to Center on the cross axis, which collapses each field to
-      // its natural width. The card itself stretches via applySectionCardStyle();
-      // this nested column has to say so for itself.
       .align = FlexAlign::Stretch,
       .visible = false,
       .configure = [scale](Flex& column) { column.setGap(Style::spaceSm * scale); },
@@ -704,6 +523,8 @@ std::unique_ptr<Flex> NetworkTab::create() {
               .options = optionLabels(kEapOptions),
               .selectedIndex = std::size_t{0},
               .placeholder = i18n::tr("control-center.network.eap-method"),
+              .fontSize = Style::fontSizeBody * scale,
+              .controlHeight = Style::controlHeightSm * scale,
               .surfaceOpacity = panelCardOpacity(),
               .flexGrow = 1.0F,
               .onSelectionChanged =
@@ -727,6 +548,8 @@ std::unique_ptr<Flex> NetworkTab::create() {
               .options = optionLabels(kPhase2Options),
               .selectedIndex = kPeapPhase2Index,
               .placeholder = i18n::tr("control-center.network.phase2-auth"),
+              .fontSize = Style::fontSizeBody * scale,
+              .controlHeight = Style::controlHeightSm * scale,
               .enabled = false,
               .surfaceOpacity = panelCardOpacity(),
               .flexGrow = 1.0F,
@@ -734,49 +557,27 @@ std::unique_ptr<Flex> NetworkTab::create() {
       )
   );
 
-  enterpriseFields->addChild(
-      ui::input({
-          .out = &m_identityInput,
-          .placeholder = i18n::tr("control-center.network.identity"),
-          .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
-          .onSubmit = submitFromForm,
-      })
-  );
+  auto addCredentialField = [&](Input** out, std::string placeholder) {
+    enterpriseFields->addChild(
+        ui::input({
+            .out = out,
+            .placeholder = std::move(placeholder),
+            .fontSize = Style::fontSizeBody * scale,
+            .controlHeight = Style::controlHeightSm * scale,
+            .surfaceOpacity = panelCardOpacity(),
+            .surfaceRole = ColorRole::SurfaceContainerHigh,
+            .onSubmit = [this](const std::string&) { submitPasswordPrompt(m_passwordInput->value()); },
+        })
+    );
+  };
+  addCredentialField(&m_identityInput, i18n::tr("control-center.network.identity"));
+  addCredentialField(&m_anonymousIdentityInput, i18n::tr("control-center.network.anonymous-identity"));
+  addCredentialField(&m_domainMatchInput, i18n::tr("control-center.network.domain-suffix-match"));
+  addCredentialField(&m_caCertInput, i18n::tr("control-center.network.ca-certificate"));
 
-  enterpriseFields->addChild(
-      ui::input({
-          .out = &m_anonymousIdentityInput,
-          .placeholder = i18n::tr("control-center.network.anonymous-identity"),
-          .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
-          .onSubmit = submitFromForm,
-      })
-  );
+  passwordPrompt->addChild(std::move(enterpriseFields));
 
-  enterpriseFields->addChild(
-      ui::input({
-          .out = &m_domainMatchInput,
-          .placeholder = i18n::tr("control-center.network.domain-suffix-match"),
-          .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
-          .onSubmit = submitFromForm,
-      })
-  );
-
-  enterpriseFields->addChild(
-      ui::input({
-          .out = &m_caCertInput,
-          .placeholder = i18n::tr("control-center.network.ca-certificate"),
-          .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
-          .onSubmit = submitFromForm,
-      })
-  );
-
-  passwordCard->addChild(std::move(enterpriseFields));
-
-  passwordCard->addChild(
+  passwordPrompt->addChild(
       ui::column({
           .out = &m_vpnFields,
           .align = FlexAlign::Stretch,
@@ -792,48 +593,30 @@ std::unique_ptr<Flex> NetworkTab::create() {
       ui::input({
           .out = &m_passwordInput,
           .placeholder = i18n::tr("control-center.network.password"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeightSm * scale,
           .passwordMode = true,
           .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
+          .surfaceRole = ColorRole::SurfaceContainerHigh,
           .flexGrow = 1.0F,
           .onSubmit = [this](const std::string& value) { submitPasswordPrompt(value); },
       }),
-      ui::button({
-          .out = &m_passwordRevealButton,
-          .glyph = "eye",
-          .glyphSize = Style::baseGlyphSize * scale,
-          .variant = ButtonVariant::Ghost,
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick =
-              [this] {
-                if (m_passwordInput == nullptr) {
-                  return;
-                }
-                const bool revealed = !m_passwordInput->passwordRevealed();
-                m_passwordInput->setPasswordRevealed(revealed);
-                if (m_passwordRevealButton != nullptr) {
-                  m_passwordRevealButton->setGlyph(revealed ? "eye-off" : "eye");
-                }
-              },
-      }),
-      ui::button({
-          .text = i18n::tr("control-center.network.connect"),
-          .variant = ButtonVariant::Default,
-          .onClick =
-              [this] { submitPasswordPrompt(m_passwordInput != nullptr ? m_passwordInput->value() : std::string{}); },
-      }),
-      ui::button({
-          .text = i18n::tr("common.actions.cancel"),
-          .variant = ButtonVariant::Ghost,
-          .onClick = [this] { cancelPasswordPrompt(); },
+      iconButton(
+          scale, "eye",
+          [this] {
+            const bool revealed = !m_passwordInput->passwordRevealed();
+            m_passwordInput->setPasswordRevealed(revealed);
+            m_passwordRevealButton->setGlyph(revealed ? "eye-off" : "eye");
+          },
+          &m_passwordRevealButton
+      ),
+      makeRowActionButton(i18n::tr("common.actions.cancel"), scale, [this] { cancelPasswordPrompt(); }),
+      makeRowActionButton(i18n::tr("control-center.connections.connect"), scale, [this] {
+        submitPasswordPrompt(m_passwordInput->value());
       })
   );
 
-  passwordCard->addChild(std::move(inputRow));
+  passwordPrompt->addChild(std::move(inputRow));
 
   auto listScroll = ui::scrollView({
       .out = &m_listScroll,
@@ -847,13 +630,12 @@ std::unique_ptr<Flex> NetworkTab::create() {
         scrollView.clearBorder();
       },
   });
-  // The password card scrolls with the list so a tall 802.1X form stays reachable.
-  // m_list is a separate column because rebuildApList() clears all of its children.
+  // Requests without a matching network (including VPNs) use the top of the scroll view.
   Flex* scrollContent = listScroll->content();
   scrollContent->setDirection(FlexDirection::Vertical);
   scrollContent->setAlign(FlexAlign::Stretch);
   scrollContent->setGap(Style::spaceMd * scale);
-  scrollContent->addChild(std::move(passwordCard));
+  scrollContent->addChild(std::move(passwordPrompt));
   scrollContent->addChild(
       ui::column({
           .out = &m_list,
@@ -888,33 +670,34 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   }
   m_rootLayout->setSize(contentWidth, bodyHeight);
   m_rootLayout->layout(renderer);
-  syncPasswordCard();
+  syncPasswordPrompt();
   rebuildApList(renderer);
   syncApRows();
-  syncCellularCard();
-  syncCurrentCard();
+  syncCellularRows();
+  syncCurrentConnection();
   m_rootLayout->layout(renderer);
 }
 
 void NetworkTab::doUpdate(Renderer& renderer) {
-  syncPasswordCard();
-  focusPendingPasswordPrompt();
+  syncPasswordPrompt();
   rebuildApList(renderer);
+  focusPendingPasswordPrompt();
   // A signal percent's text changes its width, so the list has to be laid out again.
   bool listChanged = syncApRows();
-  listChanged = syncCellularCard() || listChanged;
+  listChanged = syncCellularRows() || listChanged;
   if (listChanged && m_list != nullptr) {
     m_list->layout(renderer);
   }
-  syncCurrentCard();
+  syncCurrentConnection();
 }
 
 void NetworkTab::onClose() {
   m_rootLayout = nullptr;
-  m_currentCard = nullptr;
+  m_currentIcon = nullptr;
+  m_currentSsid.clear();
   m_currentTitle = nullptr;
   m_currentDetail = nullptr;
-  m_passwordCard = nullptr;
+  m_passwordPrompt = nullptr;
   m_passwordTitle = nullptr;
   m_passwordInput = nullptr;
   m_passwordRevealButton = nullptr;
@@ -931,9 +714,7 @@ void NetworkTab::onClose() {
   m_vpnInputs.clear();
   m_listScroll = nullptr;
   m_list = nullptr;
-  m_rescanButton = nullptr;
-  m_wifiToggle = nullptr;
-  m_scanSpinner = nullptr;
+  m_radio = {};
   m_currentRow = nullptr;
   m_disconnectButton = nullptr;
   m_cellularToggle = nullptr;
@@ -953,20 +734,20 @@ void NetworkTab::onClose() {
   ++m_wifiToggleRequestGeneration;
 }
 
-void NetworkTab::syncPasswordCard() {
+void NetworkTab::syncPasswordPrompt() {
   if (m_hasPendingSecret
       && !m_pendingAccessPoint.has_value()
       && m_secrets != nullptr
       && !m_secrets->hasPendingRequest()) {
     clearPasswordPrompt();
   }
-  if (m_passwordCard == nullptr) {
+  if (m_passwordPrompt == nullptr) {
     return;
   }
   if (m_vpnFieldsDirty) {
     rebuildVpnFields();
   }
-  m_passwordCard->setVisible(m_hasPendingSecret);
+  m_passwordPrompt->setVisible(m_hasPendingSecret);
   if (m_enterpriseFields != nullptr) {
     m_enterpriseFields->setVisible(m_hasPendingSecret && m_pendingEnterprise);
   }
@@ -1011,9 +792,11 @@ void NetworkTab::rebuildVpnFields() {
             .out = &input,
             .value = field.value,
             .placeholder = field.label,
+            .fontSize = scaled(Style::fontSizeBody),
+            .controlHeight = scaled(Style::controlHeightSm),
             .passwordMode = field.secret && !field.echo,
             .surfaceOpacity = panelCardOpacity(),
-            .surfaceRole = ColorRole::Surface,
+            .surfaceRole = ColorRole::SurfaceContainerHigh,
             .onSubmit = [this](const std::string& /*value*/) { submitPasswordPrompt({}); },
         })
     );
@@ -1032,6 +815,9 @@ void NetworkTab::focusPendingPasswordPrompt() {
     target = m_vpnInputs.empty() ? nullptr : m_vpnInputs.front();
   }
   if (target != nullptr) {
+    if (m_passwordPrompt->parent() == m_listScroll->content()) {
+      m_listScroll->requestScrollIntoView(m_passwordPrompt);
+    }
     PanelManager::instance().focusArea(target->inputArea());
   }
 }
@@ -1042,8 +828,9 @@ void NetworkTab::setCredentialError(const std::string& message) {
   }
   m_credentialError->setText(message);
   m_credentialError->setVisible(!message.empty());
-  // Showing or hiding the message changes the card's height, and the card is
-  // above the network list.
+  if (!message.empty()) {
+    m_listScroll->requestScrollIntoView(m_credentialError);
+  }
   PanelManager::instance().requestLayout();
 }
 
@@ -1078,7 +865,7 @@ std::string NetworkTab::enterpriseBlockReason(const AccessPointInfo& ap) const {
 
 void NetworkTab::showPasswordPrompt(const NetworkSecretAgent::SecretRequest& request) {
   // A form the user is filling outranks NM's own secret request: letting it
-  // through would replace the card mid-typing and discard what has been entered.
+  // through would replace the prompt mid-typing and discard what has been entered.
   // Decline instead, so NM stops waiting rather than blocking on a prompt that
   // will never be answered.
   if (m_hasPendingSecret && m_pendingAccessPoint.has_value()) {
@@ -1114,9 +901,6 @@ void NetworkTab::showPasswordPrompt(const AccessPointInfo& ap) {
     // than after the user has filled in the whole form.
     setCredentialError(enterpriseBlockReason(ap));
   }
-  if (m_listScroll != nullptr) {
-    m_listScroll->setScrollOffset(0.0F);
-  }
   PanelManager::instance().requestLayout();
 }
 
@@ -1125,7 +909,7 @@ void NetworkTab::submitPasswordPrompt(const std::string& value) {
     if (m_network == nullptr) {
       return;
     }
-    // Every rejection below leaves the card open with a reason showing, so the
+    // Every rejection below leaves the form open with a reason showing, so the
     // user can fix the field rather than watch the prompt close and nothing happen.
     if (const auto blocked = enterpriseBlockReason(*m_pendingAccessPoint); !blocked.empty()) {
       setCredentialError(blocked);
@@ -1206,22 +990,18 @@ void NetworkTab::clearPasswordPrompt() {
 
 bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
 
-void NetworkTab::syncCurrentCard() {
-  if (m_currentTitle == nullptr || m_currentDetail == nullptr) {
+void NetworkTab::syncCurrentConnection() {
+  if (!m_currentRow) {
     return;
   }
-  if (!networkAvailable()) {
-    m_currentTitle->setText(i18n::tr("control-center.network.unavailable-title"));
-    m_currentDetail->setText(i18n::tr("control-center.network.unavailable-detail"));
-    if (m_currentRow != nullptr) {
-      m_currentRow->setVisible(false);
-    }
+  const bool available = networkAvailable();
+  m_currentRow->setVisible(available);
+  if (!available) {
     return;
-  }
-  if (m_currentRow != nullptr) {
-    m_currentRow->setVisible(true);
   }
   const NetworkState& s = m_network->state();
+  m_currentIcon->setGlyph(network_display::glyphForState(s));
+  m_currentIcon->setColor(colorSpecFromRole(s.connected ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
   if (m_actionPending) {
     const bool flipped = s.connected != m_actionPendingConnected;
     const bool timedOut = std::chrono::steady_clock::now() - m_actionPendingSince > kActionPendingTimeout;
@@ -1248,22 +1028,12 @@ void NetworkTab::syncCurrentCard() {
   if (m_disconnectButton != nullptr) {
     const bool canReconnectWired = !s.connected && m_network->canActivateWiredConnection();
     m_disconnectButton->setVisible(s.connected || canReconnectWired || m_actionPending);
-    m_disconnectButton->setGlyph(s.connected ? "plug-off" : "plug");
-    m_disconnectButton->setVariant(s.connected ? ButtonVariant::Destructive : ButtonVariant::Default);
+    m_disconnectButton->setText(
+        s.connected ? i18n::tr("control-center.connections.disconnect") : i18n::tr("control-center.connections.connect")
+    );
     m_disconnectButton->setEnabled(!m_actionPending);
   }
-  if (m_wifiToggle != nullptr) {
-    m_wifiToggle->setChecked(m_wifiTogglePending ? m_wifiToggleTarget : s.wirelessEnabled);
-    m_wifiToggle->setEnabled(!m_wifiTogglePending);
-  }
-  if (m_scanSpinner != nullptr) {
-    m_scanSpinner->setVisible(s.scanning);
-    if (s.scanning && !m_scanSpinner->spinning()) {
-      m_scanSpinner->start();
-    } else if (!s.scanning && m_scanSpinner->spinning()) {
-      m_scanSpinner->stop();
-    }
-  }
+  m_radio.sync(m_wifiTogglePending ? m_wifiToggleTarget : s.wirelessEnabled, !m_wifiTogglePending, s.scanning);
 }
 
 void NetworkTab::beginPendingAction(bool wasConnected) {
@@ -1285,9 +1055,7 @@ void NetworkTab::requestWirelessEnabled(bool enabled) {
   m_wifiToggleWriteComplete = false;
   m_wifiToggleTargetObserved = false;
   const std::uint64_t generation = ++m_wifiToggleRequestGeneration;
-  if (m_wifiToggle != nullptr) {
-    m_wifiToggle->setEnabled(false);
-  }
+  m_radio.sync(enabled, false, false);
   if (m_network == nullptr) {
     handleWirelessEnabledCompletion(generation, false);
     return;
@@ -1343,15 +1111,18 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
     key.push_back('\n');
   }
   const bool wirelessEnabled = m_network != nullptr && m_network->state().wirelessEnabled;
-  const bool scanning = m_network != nullptr && m_network->state().scanning;
   key += "avail:";
   key += networkAvailable() ? '1' : '0';
   key += "\nvis:";
   key += m_vpnVisible ? '1' : '0';
   key += "\nwifi:";
   key += wirelessEnabled ? '1' : '0';
-  key += "\nscan:";
-  key += scanning ? '1' : '0';
+  if (m_network != nullptr) {
+    key += "\nactive:" + currentWifiSsid(m_network->state());
+  }
+  if (m_hasPendingSecret && !m_pendingVpn) {
+    key += "\nprompt:" + m_pendingSsid;
+  }
   key += "\nhotspot:";
   key += (m_network != nullptr && m_network->state().hotspotActive) ? '1' : '0';
   // Cellular rows live-sync their state/signal, so only the structural
@@ -1399,263 +1170,234 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     }
   }
 
-  auto buildApRows = [&] {
-    auto container = ui::column({
-        .align = FlexAlign::Stretch,
-        .gap = Style::spaceSm * scale,
-    });
-    if (aps.empty()) {
-      const bool hotspotActive = m_network != nullptr && m_network->state().hotspotActive;
-      const bool wirelessEnabled = m_network != nullptr && m_network->state().wirelessEnabled;
-      // An empty scan list means different things: a running hotspot, a radio the user turned off,
-      // or simply no access points in range. Only the last one is a genuine "no networks" result.
-      std::string emptyText = i18n::tr("control-center.network.no-networks");
-      if (hotspotActive) {
-        emptyText = i18n::tr("control-center.network.hotspot-active");
-      } else if (!wirelessEnabled) {
-        emptyText = i18n::tr("control-center.network.wifi-off");
-      }
-      container->addChild(
-          ui::label({
-              .text = std::move(emptyText),
-              .fontSize = Style::fontSizeBody * scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          })
-      );
-    } else {
-      std::vector<AccessPointInfo> activeAps;
-      std::vector<AccessPointInfo> savedAps;
-      std::vector<AccessPointInfo> availableAps;
-      activeAps.reserve(aps.size());
-      savedAps.reserve(aps.size());
-      availableAps.reserve(aps.size());
+  if (m_currentRow->expanded() && !m_currentSsid.empty()) {
+    expandedSsids.insert(m_currentSsid);
+  }
 
-      for (const auto& ap : aps) {
-        const bool saved = m_network != nullptr && m_network->hasSavedConnection(ap.ssid);
-        if (ap.active) {
-          activeAps.push_back(ap);
-        } else if (saved) {
-          savedAps.push_back(ap);
-        } else {
-          availableAps.push_back(ap);
-        }
-      }
-
-      auto addRows = [&](Flex& parent, const std::vector<AccessPointInfo>& bucket) {
-        if (bucket.empty()) {
-          return;
-        }
-        for (const auto& ap : bucket) {
-          const bool saved = m_network != nullptr && m_network->hasSavedConnection(ap.ssid);
-          auto row = std::make_unique<AccessPointRow>(
-              scale, ap, saved, m_network != nullptr ? m_network->connectionPriority(ap.ssid) : std::nullopt,
-              [this](const AccessPointInfo& clicked) {
-                if (clicked.active || m_network == nullptr) {
-                  return;
-                }
-                if (clicked.requiresCredentials() && !m_network->hasSavedConnection(clicked.ssid)) {
-                  showPasswordPrompt(clicked);
-                  PanelManager::instance().refresh();
-                  return;
-                }
-                m_network->activateAccessPoint(clicked);
-              },
-              [this] {
-                if (m_network == nullptr || m_actionPending) {
-                  return;
-                }
-                m_network->disconnect();
-                beginPendingAction(true);
-                PanelManager::instance().refresh();
-              },
-              [this](const AccessPointInfo& clicked) {
-                if (m_network != nullptr) {
-                  m_network->forgetSsid(clicked.ssid);
-                }
-                PanelManager::instance().refresh();
-              },
-              [this](const AccessPointInfo& clicked, std::int32_t priority) {
-                if (m_network != nullptr) {
-                  m_network->setConnectionPriority(clicked.ssid, priority);
-                }
-              }
-          );
-          auto* rowPtr = row.get();
-          parent.addChild(std::move(row));
-          rowPtr->setExpandedImmediate(expandedSsids.contains(ap.ssid));
-          m_apRows.emplace(rowPtr->ssid(), rowPtr);
-        }
-      };
-
-      addRows(*container, activeAps);
-
-      auto addBucket = [&](const std::string& title, const std::vector<AccessPointInfo>& bucket) {
-        if (bucket.empty()) {
-          return;
-        }
-        auto group = ui::column({
-            .align = FlexAlign::Stretch,
-            .gap = Style::spaceXs * scale,
-        });
-        group->addChild(makeWifiBucketHeaderRow(title, scale));
-        addRows(*group, bucket);
-        container->addChild(std::move(group));
-      };
-
-      addBucket(i18n::tr("control-center.network.saved"), savedAps);
-      addBucket(i18n::tr("control-center.network.available"), availableAps);
-    }
-    return container;
-  };
-
-  m_wifiToggle = nullptr;
-  m_scanSpinner = nullptr;
-  m_rescanButton = nullptr;
+  m_radio = {};
   m_cellularToggle = nullptr;
   m_cellularRows.clear();
   m_apRows.clear();
 
-  while (!m_list->children().empty()) {
-    m_list->removeChild(m_list->children().front().get());
+  // Keep the same inputs and focus when a scan reorders the rows. Park the form
+  // outside the rebuilt list until we find its network again.
+  auto* content = m_listScroll->content();
+  if (m_passwordPrompt->parent() != content) {
+    content->insertChildAt(0, m_passwordPrompt->parent()->removeChild(m_passwordPrompt));
   }
+  m_passwordTitle->setVisible(true);
+  while (!m_list->children().empty()) {
+    m_list->removeChild(m_list->children().back().get());
+  }
+
+  m_currentSsid = networkAvailable() ? currentWifiSsid(m_network->state()) : std::string{};
+  auto details = m_currentSsid.empty() ? nullptr : wifiDetails(*m_network, m_currentSsid, scale);
+  m_currentRow->setExpandedImmediate(details && expandedSsids.contains(m_currentSsid));
+  m_currentRow->setBody(std::move(details));
 
   if (!networkAvailable()) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.network.unavailable-title"),
             .fontSize = Style::fontSizeBody * scale,
+            .fontWeight = FontWeight::SemiBold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+        })
+    );
+    m_list->addChild(
+        ui::label({
+            .text = i18n::tr("control-center.network.unavailable-detail"),
+            .fontSize = Style::fontSizeCaption * scale,
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
-  } else {
-    const float opacity = panelCardOpacity();
+    m_list->layout(renderer);
+    return;
+  }
 
-    if (!vpns.empty()) {
-      auto vpnCard = ui::column({
-          .configure = [scale, opacity](Flex& card) { applySectionCardStyle(card, scale, opacity); },
-      });
+  auto section = [&](const std::string& title, std::unique_ptr<Node> controls) {
+    m_list->addChild(ui::separator({}));
+    auto header = makeCardHeaderRow(title, scale);
+    header->addChild(std::move(controls));
+    m_list->addChild(std::move(header));
+  };
 
-      auto vpnHeader = makeCardHeaderRow(i18n::tr("control-center.network.vpns"), scale);
-      vpnHeader->addChild(
-          ui::toggle({
-              .checkedImmediate = m_vpnVisible,
-              .toggleSize = ToggleSize::Medium,
-              .scale = scale,
-              .onChange = [this, vpns](bool checked) {
-                if (!checked && m_network != nullptr) {
-                  for (const auto& vpn : vpns) {
-                    if (vpn.active) {
-                      m_network->deactivateVpnConnection(vpn);
-                    }
-                  }
-                }
-                m_vpnVisible = checked;
-                PanelManager::instance().refresh();
-              },
+  const auto& state = m_network->state();
+  section(
+      i18n::tr("control-center.network.wifi"),
+      m_radio.create(
+          scale, state.wirelessEnabled, [this](bool enabled) { requestWirelessEnabled(enabled); },
+          [this] { m_network->requestScan(); }
+      )
+  );
+
+  if (aps.empty()) {
+    // When offline the connection summary already reports whether Wi-Fi is off.
+    std::string emptyText;
+    if (state.wirelessEnabled && m_currentSsid.empty()) {
+      emptyText = i18n::tr("control-center.network.no-networks");
+    }
+    if (state.hotspotActive) {
+      emptyText = i18n::tr("control-center.network.hotspot-active");
+    } else if (!state.wirelessEnabled && state.connected) {
+      emptyText = i18n::tr("control-center.network.wifi-off");
+    }
+    if (!emptyText.empty()) {
+      m_list->addChild(
+          ui::label({
+              .text = std::move(emptyText),
+              .fontSize = Style::fontSizeBody * scale,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           })
       );
-      vpnCard->addChild(std::move(vpnHeader));
+    }
+  } else {
+    std::vector<AccessPointInfo> active;
+    std::vector<AccessPointInfo> saved;
+    std::vector<AccessPointInfo> available;
+    for (const auto& ap : aps) {
+      // The primary Wi-Fi network already has a summary and controls above the list.
+      if (!m_currentSsid.empty() && ap.ssid == m_currentSsid) {
+        continue;
+      }
+      if (ap.active) {
+        active.push_back(ap);
+      } else if (m_network->hasSavedConnection(ap.ssid)) {
+        saved.push_back(ap);
+      } else {
+        available.push_back(ap);
+      }
+    }
 
-      if (m_vpnVisible) {
-        for (const auto& vpn : vpns) {
-          auto row = std::make_unique<VpnConnectionRow>(
-              scale, vpn,
-              [this](const VpnConnectionInfo& clicked) {
-                if (m_network != nullptr) {
-                  m_network->activateVpnConnection(clicked);
-                }
-                PanelManager::instance().refresh();
-              },
-              [this](const VpnConnectionInfo& clicked) {
-                if (m_network != nullptr) {
-                  m_network->deactivateVpnConnection(clicked);
-                }
-                PanelManager::instance().refresh();
+    auto addGroup = [&](const std::string& title, const std::vector<AccessPointInfo>& bucket) {
+      if (bucket.empty()) {
+        return;
+      }
+      auto group = makeConnectionGroup(title, scale);
+      for (const auto& ap : bucket) {
+        const bool prompting = m_hasPendingSecret
+            && !m_pendingVpn
+            && !m_pendingSsid.empty()
+            && ap.ssid == m_pendingSsid
+            && m_passwordPrompt->parent() == content;
+        auto row = std::make_unique<AccessPointRow>(
+            scale, ap, *m_network, prompting,
+            [this](const AccessPointInfo& clicked) {
+              if (clicked.active || m_network == nullptr) {
+                return;
               }
-          );
-          vpnCard->addChild(std::move(row));
+              if (clicked.requiresCredentials() && !m_network->hasSavedConnection(clicked.ssid)) {
+                showPasswordPrompt(clicked);
+                PanelManager::instance().refresh();
+                return;
+              }
+              m_network->activateAccessPoint(clicked);
+            },
+            [this] {
+              if (m_network == nullptr || m_actionPending) {
+                return;
+              }
+              m_network->disconnect();
+              beginPendingAction(true);
+              PanelManager::instance().refresh();
+            }
+        );
+        row->setExpandedImmediate(expandedSsids.contains(ap.ssid));
+        m_apRows.emplace(row->ssid(), row.get());
+        if (prompting) {
+          m_passwordTitle->setVisible(false);
+          auto form = makeExpandableRowBody(scale);
+          form->addChild(content->removeChild(m_passwordPrompt));
+          auto selected = ui::column({.align = FlexAlign::Stretch}, std::move(row), std::move(form));
+          if (m_focusPasswordPrompt) {
+            m_listScroll->requestScrollIntoView(selected.get());
+          }
+          group->addChild(std::move(selected));
+        } else {
+          group->addChild(std::move(row));
         }
       }
+      m_list->addChild(std::move(group));
+    };
 
-      m_list->addChild(std::move(vpnCard));
-    }
+    addGroup(i18n::tr("control-center.connections.connected"), active);
+    addGroup(i18n::tr("control-center.network.saved"), saved);
+    addGroup(i18n::tr("control-center.network.available"), available);
+  }
 
-    if (m_modem != nullptr && !m_modem->modems().empty()) {
-      auto cellularCard = ui::column({
-          .configure = [scale, opacity](Flex& card) { applySectionCardStyle(card, scale, opacity); },
-      });
-
-      auto cellularHeader = makeCardHeaderRow(i18n::tr("control-center.network.cellular"), scale);
-      cellularHeader->addChild(
-          ui::toggle({
-              .out = &m_cellularToggle,
-              .checkedImmediate = cellularToggleDisplayChecked(),
-              .toggleSize = ToggleSize::Medium,
-              .scale = scale,
-              .onChange = [this](bool checked) { requestCellularEnabled(checked); },
-          })
-      );
-      cellularCard->addChild(std::move(cellularHeader));
-
-      for (const auto& modem : m_modem->modems()) {
-        auto row = std::make_unique<CellularRow>(scale, modem);
-        m_cellularRows.push_back(row.get());
-        cellularCard->addChild(std::move(row));
-      }
-
-      m_list->addChild(std::move(cellularCard));
-    }
-
-    {
-      auto wifiCard = ui::column({
-          .configure = [scale, opacity](Flex& card) { applySectionCardStyle(card, scale, opacity); },
-      });
-
-      auto wifiHeader = makeCardHeaderRow(i18n::tr("control-center.network.wifi"), scale);
-      wifiHeader->addChild(
-          ui::spinner({
-              .out = &m_scanSpinner,
-              .color = colorSpecFromRole(ColorRole::Primary),
-              .spinnerSize = Style::baseGlyphSize * scale,
-              .visible = false,
-          })
-      );
-
-      wifiHeader->addChild(
-          ui::button({
-              .out = &m_rescanButton,
-              .glyph = "refresh",
-              .glyphSize = Style::baseGlyphSize * scale,
-              .variant = ButtonVariant::Ghost,
-              .padding = Style::spaceXs * scale,
-              .styleRadius = Style::radiusSm,
-              .styleRadiusScale = scale,
-              .onClick = [this] {
-                if (m_network != nullptr) {
-                  m_network->requestScan();
+  if (!vpns.empty()) {
+    section(
+        i18n::tr("control-center.network.vpns"),
+        ui::toggle({
+            .checkedImmediate = m_vpnVisible,
+            .toggleSize = ToggleSize::Medium,
+            .scale = scale,
+            .onChange = [this, vpns](bool checked) {
+              if (!checked && m_network != nullptr) {
+                for (const auto& vpn : vpns) {
+                  if (vpn.active) {
+                    m_network->deactivateVpnConnection(vpn);
+                  }
                 }
-              },
-          })
-      );
+              }
+              m_vpnVisible = checked;
+              PanelManager::instance().refresh();
+            },
+        })
+    );
 
-      wifiHeader->addChild(
-          ui::toggle({
-              .out = &m_wifiToggle,
-              .checkedImmediate = m_network->state().wirelessEnabled,
-              .toggleSize = ToggleSize::Medium,
-              .scale = scale,
-              .onChange = [this](bool checked) { requestWirelessEnabled(checked); },
-          })
-      );
-      wifiCard->addChild(std::move(wifiHeader));
+    if (m_vpnVisible) {
+      for (const auto& vpn : vpns) {
+        m_list->addChild(
+            ui::row(
+                {.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .paddingH = Style::spaceSm * scale},
+                ui::glyph(
+                    {.glyph = network_display::vpnGlyph(),
+                     .glyphSize = kActionGlyphSize * scale,
+                     .color = colorSpecFromRole(vpn.active ? ColorRole::Primary : ColorRole::OnSurfaceVariant)}
+                ),
+                ui::label(
+                    {.text = vpn.name,
+                     .fontSize = Style::fontSizeBody * scale,
+                     .fontWeight = vpn.active ? FontWeight::SemiBold : FontWeight::Normal,
+                     .color = colorSpecFromRole(ColorRole::OnSurface),
+                     .maxLines = 1,
+                     .flexGrow = 1.0F}
+                ),
+                makeRowActionButton(
+                    vpn.active ? i18n::tr("control-center.connections.disconnect")
+                               : i18n::tr("control-center.connections.connect"),
+                    scale, [this, vpn] {
+                      if (vpn.active) {
+                        m_network->deactivateVpnConnection(vpn);
+                      } else {
+                        m_network->activateVpnConnection(vpn);
+                      }
+                      PanelManager::instance().refresh();
+                    }
+                )
+            )
+        );
+      }
+    }
+  }
 
-      wifiCard->addChild(buildApRows());
+  if (m_modem != nullptr && !m_modem->modems().empty()) {
+    section(
+        i18n::tr("control-center.network.cellular"),
+        ui::toggle({
+            .out = &m_cellularToggle,
+            .checkedImmediate = cellularToggleDisplayChecked(),
+            .toggleSize = ToggleSize::Medium,
+            .scale = scale,
+            .onChange = [this](bool checked) { requestCellularEnabled(checked); },
+        })
+    );
 
-      m_list->addChild(std::move(wifiCard));
-
-      // Live state (spinner visibility/animation, toggle checked) is owned by
-      // syncCurrentCard(), which runs every frame after the card is attached.
-      // rebuildApList() builds structure only and must not drive animations.
+    for (const auto& modem : m_modem->modems()) {
+      auto row = std::make_unique<CellularRow>(scale, modem);
+      m_cellularRows.push_back(row.get());
+      m_list->addChild(std::move(row));
     }
   }
   m_list->layout(renderer);
@@ -1675,7 +1417,7 @@ bool NetworkTab::syncApRows() {
   return changed;
 }
 
-bool NetworkTab::syncCellularCard() {
+bool NetworkTab::syncCellularRows() {
   if (m_modem == nullptr) {
     return false;
   }
@@ -1751,8 +1493,15 @@ void NetworkTab::requestCellularEnabled(bool enabled) {
 }
 
 void NetworkTab::onPanelCardOpacityChanged(float opacity) {
-  if (m_passwordInput != nullptr) {
-    m_passwordInput->setSurfaceOpacity(opacity);
+  for (auto* input : {m_passwordInput, m_identityInput, m_anonymousIdentityInput, m_domainMatchInput, m_caCertInput}) {
+    if (input) {
+      input->setSurfaceOpacity(opacity);
+    }
+  }
+  for (auto* select : {m_eapSelect, m_phase2Select}) {
+    if (select) {
+      select->setSurfaceOpacity(opacity);
+    }
   }
   for (Input* input : m_vpnInputs) {
     input->setSurfaceOpacity(opacity);

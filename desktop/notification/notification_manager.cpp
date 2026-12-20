@@ -66,15 +66,15 @@ namespace {
     return std::nullopt;
   }
 
-  bool hasSameContent(
-      const Notification& notification, NotificationOrigin origin, const std::string& appName,
-      const std::string& summary, const std::string& body, const std::string& sender
-  ) {
-    return notification.origin == origin
-        && notification.appName == appName
-        && notification.summary == summary
-        && notification.body == body
-        && notification.sender == sender;
+  bool hasSameContent(const Notification& n, const NotificationRequest& request) {
+    return n.origin == request.origin
+        && n.appName == request.appName
+        && n.summary == request.summary
+        && n.body == request.body
+        && n.sender == request.sender
+        && n.desktopEntry == request.desktopEntry
+        && n.icon == request.icon
+        && n.imageData == request.imageData;
   }
 
   bool shouldSaveNotificationToHistory(
@@ -414,8 +414,7 @@ uint32_t NotificationManager::addOrReplace(NotificationRequest request) {
 
   // Suppress immediate duplicate bursts. Later same-content notifications should still be visible.
   for (const auto& existing : std::views::reverse(m_notifications)) {
-    if (hasSameContent(existing, origin, appName, summary, body, sender)
-        && now - existing.receivedTime < kImplicitDuplicateWindow) {
+    if (now - existing.receivedTime < kImplicitDuplicateWindow && hasSameContent(existing, request)) {
       logNotification(existing, "duplicate ignored");
       return existing.id;
     }

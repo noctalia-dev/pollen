@@ -267,13 +267,12 @@
   },
   "control-center": {
     "audio": {
-      "application-volumes": "Application Volumes",
+      "application-volumes": "Applications",
       "choose-effects-profile": "Choose a profile",
       "default-device": "Default device",
       "effects-profile": "Effects",
       "input-device-prefix": "Input",
-      "no-application-audio": "No Application Audio",
-      "no-application-audio-body": "No application playback streams are currently available.",
+      "no-application-audio": "No apps are playing audio.",
       "no-input-devices": "No input devices",
       "no-input-devices-body": "No recording sources are currently available.",
       "no-input-selected": "No input device selected",
@@ -281,17 +280,18 @@
       "no-output-devices-body": "No playback sinks are currently available.",
       "no-output-selected": "No output device selected",
       "output-device-prefix": "Output",
-      "unavailable-body": "PipeWire is not active.",
+      "route": "Choose an output for this app",
       "unavailable-title": "Audio unavailable"
     },
+    "back": "Back",
     "bluetooth": {
       "accept": "Accept",
       "address": "Address",
       "auto-reconnect": "Auto-reconnect",
-      "bluetooth": "Bluetooth",
       "enter-code": "Enter code",
       "no-devices": "No devices found. Start scanning to discover nearby Bluetooth devices.",
       "off": "Bluetooth is off",
+      "pair": "Pair",
       "pair-title": "Pair {device}",
       "pairing-detail": {
         "authorize": "Accept the incoming pairing request?",
@@ -306,7 +306,6 @@
       "rfkill-blocked": "Bluetooth is blocked by the system. Turn it on to clear the block.",
       "sections": {
         "available": "Available",
-        "connected": "Connected",
         "paired": "Paired"
       },
       "trust-and-allow": "Trust and allow",
@@ -325,6 +324,13 @@
       "today": "Today",
       "toggle-events-card": "Toggle events card"
     },
+    "connections": {
+      "connect": "Connect",
+      "connected": "Connected",
+      "disconnect": "Disconnect",
+      "forget": "Forget",
+      "scan": "Scan again"
+    },
     "display": {
       "disabled": "Disabled",
       "no-displays": "No monitors available",
@@ -333,6 +339,7 @@
     },
     "home": {
       "avatar-error-title": "Avatar not updated",
+      "no-notifications": "No notifications",
       "media": {
         "idle": "Idle",
         "no-active-player": "No active player",
@@ -346,7 +353,7 @@
       },
       "select-avatar": "Select Avatar",
       "unknown": "unknown",
-      "uptime": "Uptime – {uptime}",
+      "uptime": "Up",
       "weather": {
         "data-unavailable": "Weather data unavailable.",
         "fetching": "Fetching forecast…"
@@ -374,8 +381,6 @@
       "cellular-off": "Off",
       "cellular-registered": "Registered",
       "cellular-searching": "Searching…",
-      "connect": "Connect",
-      "current-connection": "Current Connection",
       "domain-suffix-match": "Server domain suffix",
       "eap-method": "EAP method",
       "enterprise-prompt-for": "Sign in to {ssid}",
@@ -406,7 +411,7 @@
       "wired-connection": "Wired connection"
     },
     "notifications": {
-      "clear-all": "Clear all notifications",
+      "clear-all": "Clear all",
       "collapse": "Collapse",
       "collapse-group": "Collapse group",
       "dismiss": "Dismiss",
@@ -500,6 +505,8 @@
       "wifi": "Wi-Fi"
     },
     "system": {
+      "gpu-unavailable": "GPU usage unavailable",
+      "storage": "Storage",
       "labels": {
         "load": "CPU Load",
         "ram": "RAM",
@@ -1722,7 +1729,7 @@
           "label": "Shell Theme Mode"
         },
         "show-close-buttons": {
-          "description": "Show close buttons on panels, notification toasts, popups, dialogs, and the settings window",
+          "description": "Show close buttons on notification toasts, popups, dialogs and the settings window",
           "label": "Show Close Buttons"
         },
         "sync-color-scheme": {
@@ -2394,8 +2401,8 @@
           "label": "Follow Focused Output"
         },
         "group-by-app": {
-          "description": "Group notifications in the history tab by application",
-          "label": "Group by Application"
+          "description": "Keep messages together when the app icon is the same, even across different senders.",
+          "label": "Group by App"
         },
         "history-retention-hours": {
           "description": "Automatically remove notification history entries older than the specified number of hours (0 to keep forever)",
@@ -5055,32 +5062,6 @@
         "copy": "Copy color code in the current format",
         "title": "Color"
       },
-      "file": {
-        "actions": {
-          "open": "Open",
-          "save": "Save",
-          "select-folder": "Select Folder"
-        },
-        "empty-filtered": "No files match the current filter",
-        "entry": {
-          "folder": "Folder"
-        },
-        "filename-placeholder": "Filename",
-        "filter-placeholder": "Filter…",
-        "sort": {
-          "ascending": "↑",
-          "date": "Date",
-          "descending": "↓",
-          "name": "Name",
-          "size": "Size"
-        },
-        "title": {
-          "default": "File Dialog",
-          "open": "Open File",
-          "save": "Save File",
-          "select-folder": "Select Folder"
-        }
-      },
       "glyph-picker": {
         "all-categories": "All",
         "categories": {
@@ -5134,25 +5115,25 @@
   },
   "wallpaper": {
     "panel": {
-      "all-monitors": "ALL",
-      "choose-color": "Choose wallpaper color",
-      "close": "Close wallpaper panel",
+      "all-monitors": "All displays",
+      "choose-color": "Solid color",
+      "choose-folder": "Choose a folder",
       "color-title": "Wallpaper color",
-      "favorite-add": "Add to favorites",
-      "favorite-current": "Add current wallpaper to favorites",
-      "favorite-remove": "Remove from favorites",
-      "filter-placeholder": "Filter…",
-      "flatten": "Flatten",
+      "empty": "No pictures here. Choose another folder to get started.",
+      "filter-placeholder": "Search pictures…",
+      "folder-error": "Couldn’t open the folder. Check the desktop file chooser and try again.",
+      "flatten": "Include subfolders",
       "loading": "Loading wallpapers…",
       "navigate-up": "Go to parent folder",
+      "no-results": "No pictures match your search.",
+      "options": "Gallery options",
       "refresh": "Refresh wallpapers",
-      "sort-date-asc": "Sort by date (oldest first)",
-      "sort-date-desc": "Sort by date (newest first)",
-      "sort-name-asc": "Sort by name (A-Z)",
-      "sort-name-desc": "Sort by name (Z-A)",
-      "sort-random": "Sort by random (shuffle)",
-      "title": "Wallpaper",
-      "unfavorite-current": "Remove current wallpaper from favorites"
+      "sort-date-asc": "Oldest first",
+      "sort-date-desc": "Newest first",
+      "sort-name-asc": "Name (A–Z)",
+      "sort-name-desc": "Name (Z–A)",
+      "sort-random": "Shuffle",
+      "title": "Wallpaper"
     }
   },
   "weather": {

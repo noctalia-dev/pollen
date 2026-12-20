@@ -30,7 +30,7 @@ namespace {
 
   // Every live DialogPopupHost, used to resolve parent/child popup relationships
   // across instances that don't own each other (e.g. the editor sheet popup and
-  // the app-global glyph/color/file pickers parented to it).
+  // the app-global glyph/color pickers parented to it).
   std::vector<DialogPopupHost*>& activeDialogHosts() {
     static std::vector<DialogPopupHost*> hosts;
     return hosts;
@@ -223,7 +223,7 @@ void DialogPopupHost::destroyPopup() {
   m_inputDispatcher.setTextInputContext(nullptr, nullptr);
   m_inputDispatcher.setSceneRoot(nullptr);
   // onSheetClose hook fires before scene tear-down so subclasses can run
-  // any sheet-specific cleanup (e.g. FileDialogView::onClose()) while their
+  // any sheet-specific cleanup while their
   // sheet pointer is still wired into the scene.
   if (m_sceneRoot != nullptr || m_surface != nullptr) {
     onSheetClose();
@@ -341,11 +341,6 @@ void DialogPopupHost::onKeyboardEvent(const KeyboardEvent& event) {
     return;
   }
 
-  if (preDispatchKeyboard(event)) {
-    markDirtyTail();
-    return;
-  }
-
   m_inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
   markDirtyTail();
 }
@@ -410,10 +405,6 @@ void DialogPopupHost::prepareFrame(bool needsUpdate, bool needsLayout) {
     buildScene(width, height);
   }
 
-  if (needsUpdate) {
-    UiPhaseScope updatePhase(UiPhase::Update);
-    runUpdatePhase();
-  }
   if (needsLayout) {
     UiPhaseScope layoutPhase(UiPhase::Layout);
     layoutScene(static_cast<float>(width), static_cast<float>(height));
@@ -510,7 +501,7 @@ void DialogPopupHost::syncSceneGeometryFromSurface() {
     m_bgNode->setPosition(panelX, panelY);
     m_bgNode->setSize(panelW, panelH);
   }
-  const float padding = computePadding(uiScale());
+  const float padding = uiScale() * 12.0F;
   const float contentWidth = panelW - padding * 2.0F;
   const float contentHeight = panelH - padding * 2.0F;
   if (m_contentNode != nullptr) {
@@ -528,7 +519,7 @@ void DialogPopupHost::layoutScene(float width, float height) {
 
   syncSceneGeometryFromSurface();
 
-  const float padding = computePadding(uiScale());
+  const float padding = uiScale() * 12.0F;
   float contentWidth = m_chrome.contentWidth - padding * 2.0F;
   float contentHeight = m_chrome.contentHeight - padding * 2.0F;
 

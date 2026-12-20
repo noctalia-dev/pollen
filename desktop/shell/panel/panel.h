@@ -42,6 +42,8 @@ public:
     (void)context;
     return false;
   }
+  // Unclaimed buttons reach the active panel before an outside press can dismiss it.
+  virtual bool handleGlobalButton(std::uint32_t /*button*/, bool /*pressed*/) { return false; }
   virtual bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) {
     (void)sym;
     (void)modifiers;
@@ -62,6 +64,11 @@ public:
   // preferred size is then only the fallback if no size is ever assigned.
   virtual bool fillsWidth() const noexcept { return false; }
   virtual bool fillsHeight() const noexcept { return false; }
+  // A panel with multiple views can reserve its largest surface via preferredWidth/Height
+  // and request a smaller card (including padding) for the current view.
+  virtual std::optional<LayoutSize> fittedCardSize() const { return std::nullopt; }
+  // The previous view still fills the card during a crossfade.
+  virtual bool hasOutgoingView() const noexcept { return false; }
   // Content-fitted height: the panel shows at its content's height plus padding, up to
   // preferredHeight(), which becomes the maximum. The surface is sized for that maximum
   // once at open and only the visible card inside it follows the content, because

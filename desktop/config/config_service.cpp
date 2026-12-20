@@ -387,7 +387,7 @@ void ConfigService::loadOverridesFromFile() {
     m_overridesTable = toml::table{};
     return;
   }
-  extractWallpaperFromOverrides();
+  m_wallpaperState.loadFromTable(m_overridesTable);
 }
 
 void ConfigService::setConfigParseError(ConfigProblem problem) {
@@ -474,7 +474,6 @@ void ConfigService::loadAll() {
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
     m_wallpaperState.clear();
-    m_activeTheme = m_config.theme;
     setConfigParseError(m_overridesParseError);
     m_configTable = std::make_shared<const toml::table>(config_export::serialize(m_config));
     m_watcher.refreshIncludes(m_includeLoadedFiles, m_includeDirs);
@@ -534,17 +533,13 @@ void ConfigService::loadAll() {
     m_config = std::move(nextConfig);
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
-    extractWallpaperFromTable(merged);
-    ThemeConfig activeTheme = themeForWallpaper(m_wallpaperState.palettePath());
-    m_lastChange.theme = m_lastChange.theme || m_activeTheme != activeTheme;
-    m_activeTheme = std::move(activeTheme);
+    m_wallpaperState.loadFromTable(merged);
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
     m_wallpaperState.clear();
-    m_activeTheme = m_config.theme;
   } else {
     // Parse error with a usable previous config retained: fan out conservatively.
     m_lastChange = ConfigChangeSet{};

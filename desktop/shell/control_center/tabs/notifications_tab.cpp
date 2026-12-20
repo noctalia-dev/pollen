@@ -13,8 +13,6 @@
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/control_center/control_center_panel.h"
-#include "shell/panel/panel_button_style.h"
 #include "shell/panel/panel_manager.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
@@ -51,15 +49,12 @@ namespace {
 
   constexpr Logger kLog("control-center-notifications");
 
-  constexpr float kHistoryIconSize = 36.0F;
-  constexpr float kHistoryIconGlyphSize = 22.0F;
-  constexpr float kHistoryIconReferenceSize = 36.0F;
+  constexpr float kHistoryIconSize = Style::controlHeightSm + Style::spaceXs;
   constexpr float kGroupChildIndent = Style::spaceLg;
-  constexpr float kGroupBadgeFontSize = Style::fontSizeMini * 0.9F;
-  constexpr float kGroupBadgePaddingV = 1.0F;
+  constexpr float kGroupBadgePaddingV = Style::spaceXs * 0.25F;
 
   float notificationIconRadius(float iconSize, float localScale) {
-    const float baseRadius = Style::radiusMd * (iconSize / kHistoryIconReferenceSize);
+    const float baseRadius = Style::radiusMd * (iconSize / kHistoryIconSize);
     return std::min(iconSize * 0.5F, Style::scaledRadius(baseRadius, localScale));
   }
   constexpr float kNotificationActionButtonSize = Style::controlHeightSm;
@@ -125,8 +120,6 @@ namespace {
     });
   }
 
-  std::string normalizeLocalIconPath(std::string_view iconValue) { return uri::normalizeFileUrl(iconValue); }
-
   std::string resolveHistoryIconPath(const Notification& n, IconResolver& resolver, int targetSize) {
     if (!n.icon.has_value() || n.icon->empty()) {
       return {};
@@ -146,7 +139,7 @@ namespace {
       return {};
     }
 
-    std::string localPath = normalizeLocalIconPath(iconValue);
+    std::string localPath = uri::normalizeFileUrl(iconValue);
     if (!localPath.empty() && localPath.front() == '/') {
       if (access(localPath.c_str(), R_OK) == 0) {
         return localPath;
@@ -163,6 +156,7 @@ namespace {
 
   void applyNotificationCardStyle(Flex& card, float scale, float fillOpacity) {
     applySectionCardStyle(card, scale, fillOpacity);
+    card.clearFill();
   }
 
   std::string relativeMetaLine(const Notification& n) {
@@ -232,8 +226,8 @@ namespace {
   }
 
   struct NotificationCardMetrics {
-    std::string summaryText;
-    std::string bodyText;
+    NotificationDisplayText text;
+    float textGap = 0.0F;
     std::string metaLine;
     bool canExpand = false;
     bool expanded = false;
@@ -256,24 +250,26 @@ namespace {
     metrics.cardTextWidth = std::max(0.0F, cardWidth - cardHorizontalPadding - childIndent);
 
     if (!isHeader) {
-      const std::string summaryText = StringUtils::trimLeadingBlankLines(
-          entry.notification.summary.empty() ? i18n::tr("control-center.notifications.untitled")
-                                             : entry.notification.summary
-      );
-      const std::string bodyText = StringUtils::trimLeadingBlankLines(entry.notification.body);
-      metrics.summaryText = summaryText;
+      auto& text = metrics.text;
+      text = notificationDisplayText(entry.notification);
+      if (text.summary.empty()) {
+        text.summary = i18n::tr("control-center.notifications.untitled");
+      }
+      metrics.textGap = (text.site.empty() ? Style::spaceSm : kCompactTextGap) * scale;
 
       const bool summaryExpandable = canExpandText(
-          renderer, summaryText, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth, kSummaryMaxLines
+          renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth, kSummaryMaxLines
       );
       bool bodyLineTruncated = false;
-      const std::string collapsedBodyText = StringUtils::truncateByLines(bodyText, kBodyMaxLines, &bodyLineTruncated);
+      auto collapsedBody = StringUtils::truncateByLines(text.body, kBodyMaxLines, &bodyLineTruncated);
       const bool bodyExpandable = bodyLineTruncated
-          || canExpandText(renderer, bodyText, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          || canExpandText(renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
                            kBodyMaxLines);
       metrics.canExpand = isGroup || summaryExpandable || bodyExpandable;
-      metrics.expanded = isGroup ? isHeader : (metrics.canExpand && expandedRequested);
-      metrics.bodyText = metrics.expanded ? bodyText : collapsedBodyText;
+      metrics.expanded = !isGroup && metrics.canExpand && expandedRequested;
+      if (!metrics.expanded) {
+        text.body = std::move(collapsedBody);
+      }
     } else {
       metrics.canExpand = true;
       metrics.expanded = true;
@@ -289,7 +285,7 @@ namespace {
     float badgeWidth = 0.0F;
     if (isGroup) {
       const std::string badgeText = std::to_string(item.totalCount);
-      const float labelW = renderer.measureText(badgeText, kGroupBadgeFontSize * scale, {FontWeight::Bold}).width;
+      const float labelW = renderer.measureText(badgeText, kBadgeFontSize * scale, {FontWeight::Bold}).width;
       const float paddingH = Style::spaceXs * scale * 2.0F;
       badgeWidth = paddingH + labelW + (Style::spaceSm * scale);
     }
@@ -308,7 +304,7 @@ namespace {
     const float metaHeight = measuredTextHeight(
         renderer, metrics.metaLine, Style::fontSizeMini * scale, FontWeight::Normal, metrics.metaTextWidth, 0
     );
-    const float badgeHeight = isGroup ? ((kGroupBadgeFontSize + (kGroupBadgePaddingV * 2.0F)) * scale) : 0.0F;
+    const float badgeHeight = isGroup ? ((kBadgeFontSize + (kGroupBadgePaddingV * 2.0F)) * scale) : 0.0F;
     const float headerHeight = std::max({iconPx, actionButtonSize, metaHeight, badgeHeight});
     const float paddingY = (Style::spaceSm + Style::spaceXs) * scale * 2.0F;
 
@@ -317,16 +313,24 @@ namespace {
       return metrics;
     }
 
-    const float summaryHeight = measuredTextHeight(
-        renderer, metrics.summaryText, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth,
+    const auto& text = metrics.text;
+    float textHeight = measuredTextHeight(
+        renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth,
         metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines
     );
-    const float bodyHeight = metrics.bodyText.empty()
-        ? 0.0F
-        : measuredTextHeight(
-              renderer, metrics.bodyText, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
-              metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
-          );
+    if (!text.site.empty()) {
+      textHeight += metrics.textGap;
+      textHeight += measuredTextHeight(
+          renderer, text.site, Style::fontSizeCaption * scale, FontWeight::Normal, metrics.cardTextWidth, 1
+      );
+    }
+    if (!text.body.empty()) {
+      textHeight += metrics.textGap;
+      textHeight += measuredTextHeight(
+          renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
+      );
+    }
 
     const float actionsRowHeight = showHistoryActions
         ? measureHistoryActionsRowHeight(
@@ -334,15 +338,8 @@ namespace {
           )
         : 0.0F;
 
-    int visibleSegments = 2;
-    if (!metrics.bodyText.empty()) {
-      ++visibleSegments;
-    }
-    if (actionsRowHeight > 0.5F) {
-      ++visibleSegments;
-    }
-    const float gaps = Style::spaceSm * scale * static_cast<float>(std::max(0, visibleSegments - 1));
-    metrics.height = paddingY + headerHeight + summaryHeight + bodyHeight + actionsRowHeight + gaps;
+    const float gaps = Style::spaceSm * scale * (actionsRowHeight > 0.5F ? 2.0F : 1.0F);
+    metrics.height = paddingY + headerHeight + textHeight + actionsRowHeight + gaps;
     return metrics;
   }
 
@@ -357,15 +354,6 @@ namespace {
       revision ^= 0xD1B54A32D192ED03ULL;
     }
     return revision;
-  }
-
-  std::string getNotificationGroupKey(const Notification& notification) {
-    std::string name = StringUtils::trim(notificationDisplayAppName(notification));
-    if (!name.empty()) {
-      return name;
-    }
-    // ungrouped fallback. Each notification gets its own fallback
-    return "id:" + std::to_string(notification.id);
   }
 
   struct NotificationGroup {
@@ -449,22 +437,17 @@ namespace {
       ));
 
       m_expand = static_cast<Button*>(m_headerActions->addChild(makeActionButton("chevron-down", scale)));
-      m_dismiss = static_cast<Button*>(m_headerActions->addChild(makeActionButton("trash", scale)));
+      m_dismiss = static_cast<Button*>(m_headerActions->addChild(makeActionButton("close", scale)));
 
-      m_summary = static_cast<Label*>(m_card->addChild(
-          ui::label({
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = FontWeight::Bold,
-          })
-      ));
-
-      m_body = static_cast<Label*>(m_card->addChild(
-          ui::label({
-              .fontSize = Style::fontSizeBody * scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-          })
-      ));
+      const auto secondary = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+      m_card->addChild(
+          ui::column(
+              {.out = &m_text, .align = FlexAlign::Stretch},
+              ui::label({.out = &m_summary, .fontSize = Style::fontSizeBody * scale, .fontWeight = FontWeight::Bold}),
+              ui::label({.out = &m_site, .fontSize = Style::fontSizeCaption * scale, .color = secondary}),
+              ui::label({.out = &m_body, .fontSize = Style::fontSizeBody * scale, .color = secondary})
+          )
+      );
 
       m_actionsRow = static_cast<Flex*>(m_card->addChild(
           ui::column({
@@ -489,7 +472,7 @@ namespace {
 
       m_badgeLabel = static_cast<Label*>(m_badge->addChild(
           ui::label({
-              .fontSize = kGroupBadgeFontSize * scale,
+              .fontSize = kBadgeFontSize * scale,
               .fontWeight = FontWeight::Bold,
               .color = colorSpecFromRole(ColorRole::OnTertiaryContainer),
           })
@@ -517,35 +500,26 @@ namespace {
         m_card->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh, m_fillOpacity));
         m_iconSlot->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh, m_fillOpacity));
       } else {
-        m_card->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, m_fillOpacity));
+        m_card->clearFill();
         m_iconSlot->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, m_fillOpacity));
       }
 
       const float iconPx = kHistoryIconSize * m_scale;
       m_iconSlot->setSize(iconPx, iconPx);
 
-      m_image->setAppIconColorization(
-          entry.notification.iconIsAppIcon && !entry.notification.imageData.has_value() ? iconTint : std::nullopt
-      );
-      bindIcon(renderer, entry, iconResolver);
+      const bool header = item.kind == NotificationDisplayItemKind::GroupHeader;
+      const bool group = header || item.kind == NotificationDisplayItemKind::CollapsedGroup;
+      const bool appIcon = group || (entry.notification.iconIsAppIcon && !entry.notification.imageData);
+      m_image->setAppIconColorization(appIcon ? iconTint : std::nullopt);
+      bindIcon(renderer, entry, iconResolver, group);
 
-      if (item.kind == NotificationDisplayItemKind::GroupHeader) {
-        m_badge->setVisible(true);
-        m_badge->setParticipatesInLayout(true);
+      m_badge->setVisible(group);
+      m_badge->setParticipatesInLayout(group);
+      if (group) {
         m_badgeLabel->setText(std::to_string(item.totalCount));
         m_badgeLabel->measure(renderer);
-        m_meta->setText(item.appName);
-      } else if (item.kind == NotificationDisplayItemKind::CollapsedGroup) {
-        m_badge->setVisible(true);
-        m_badge->setParticipatesInLayout(true);
-        m_badgeLabel->setText(std::to_string(item.totalCount));
-        m_badgeLabel->measure(renderer);
-        m_meta->setText(item.appName + " • " + relativeMetaLine(entry.notification));
-      } else {
-        m_badge->setVisible(false);
-        m_badge->setParticipatesInLayout(false);
-        m_meta->setText(metrics.metaLine);
       }
+      m_meta->setText(metrics.metaLine);
 
       m_meta->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
       m_meta->setMaxWidth(metrics.metaTextWidth);
@@ -571,27 +545,20 @@ namespace {
 
       m_dismiss->setOnClick(std::move(onRemove));
 
-      if (item.kind == NotificationDisplayItemKind::GroupHeader) {
-        m_summary->setVisible(false);
-        m_summary->setText("");
-      } else {
-        m_summary->setVisible(true);
-        m_summary->setText(metrics.summaryText);
-        m_summary->setMaxWidth(metrics.cardTextWidth);
-        m_summary->setMaxLines(metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines);
-        m_summary->measure(renderer);
-      }
-
-      if (item.kind == NotificationDisplayItemKind::GroupHeader || metrics.bodyText.empty()) {
-        m_body->setVisible(false);
-        m_body->setText("");
-      } else {
-        m_body->setVisible(true);
-        m_body->setText(metrics.bodyText);
-        m_body->setMaxWidth(metrics.cardTextWidth);
-        m_body->setMaxLines(metrics.expanded ? kExpandedMaxLines : kBodyMaxLines);
-        m_body->measure(renderer);
-      }
+      m_text->setVisible(!header);
+      m_text->setGap(metrics.textGap);
+      const auto bindLine = [&](Label* label, std::string_view text, int maxLines) {
+        label->setVisible(!text.empty());
+        label->setText(text);
+        label->setMaxWidth(metrics.cardTextWidth);
+        label->setMaxLines(maxLines);
+        if (!text.empty()) {
+          label->measure(renderer);
+        }
+      };
+      bindLine(m_summary, metrics.text.summary, metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines);
+      bindLine(m_site, metrics.text.site, 1);
+      bindLine(m_body, metrics.text.body, metrics.expanded ? kExpandedMaxLines : kBodyMaxLines);
 
       while (!m_actionsRow->children().empty()) {
         m_actionsRow->removeChild(m_actionsRow->children().back().get());
@@ -655,7 +622,7 @@ namespace {
 
       const float iconPx = kHistoryIconSize * m_scale;
       m_fallback->setGlyph("bell");
-      m_fallback->setGlyphSize(kHistoryIconGlyphSize * m_scale);
+      m_fallback->setGlyphSize(kRowGlyphSize * m_scale);
       m_fallback->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
       m_fallback->measure(renderer);
       m_fallback->setPosition(
@@ -664,7 +631,7 @@ namespace {
       m_fallback->setVisible(true);
     }
 
-    void bindIcon(Renderer& renderer, const NotificationHistoryEntry& entry, IconResolver& iconResolver) {
+    void bindIcon(Renderer& renderer, const NotificationHistoryEntry& entry, IconResolver& iconResolver, bool group) {
       m_renderer = &renderer;
       const float iconPx = kHistoryIconSize * m_scale;
       const float iconRadius = notificationIconRadius(iconPx, m_scale);
@@ -675,7 +642,7 @@ namespace {
       m_image->setFit(ImageFit::Cover);
 
       const int targetSize = static_cast<int>(std::round(iconPx));
-      if (entry.notification.imageData.has_value()) {
+      if (!group && entry.notification.imageData.has_value()) {
         const auto& image = *entry.notification.imageData;
         if (image.width > 0 && image.height > 0 && !image.data.empty()) {
           const bool validImageMetadata = image.bitsPerSample == 8
@@ -698,9 +665,8 @@ namespace {
         }
       }
 
-      // Fallback: if no snapshot pixels are available, load from the live icon path.
-      // This avoids showing stale HyprCap screenshots when the file gets overwritten later.
-      const std::string iconPath = resolveHistoryIconPath(entry.notification, iconResolver, targetSize);
+      const std::string iconPath = group ? iconResolver.resolve(notificationGroupIcon(entry.notification), targetSize)
+                                         : resolveHistoryIconPath(entry.notification, iconResolver, targetSize);
       if (!iconPath.empty()) {
         m_image->setSourceFile(renderer, iconPath, {.targetSize = targetSize});
         // Keep the image while it loads; the ready callback swaps in the fallback if the decode fails.
@@ -728,7 +694,9 @@ namespace {
     Flex* m_headerActions = nullptr;
     Button* m_expand = nullptr;
     Button* m_dismiss = nullptr;
+    Flex* m_text = nullptr;
     Label* m_summary = nullptr;
+    Label* m_site = nullptr;
     Label* m_body = nullptr;
     Flex* m_actionsRow = nullptr;
     Flex* m_badge = nullptr;
@@ -850,6 +818,8 @@ NotificationsTab::NotificationsTab(
 
 NotificationsTab::~NotificationsTab() = default;
 
+const ScrollView* NotificationsTab::sizingScroll() const noexcept { return m_list ? &m_list->scrollView() : nullptr; }
+
 std::unique_ptr<Flex> NotificationsTab::create() {
   const float scale = contentScale();
   auto tab = ui::column({
@@ -952,14 +922,9 @@ std::unique_ptr<Flex> NotificationsTab::createHeaderActions() {
       },
       ui::button({
           .out = &m_clearAllButton,
-          .glyph = "trash",
-          .tooltip = i18n::tr("control-center.notifications.clear-all"),
+          .text = i18n::tr("control-center.notifications.clear-all"),
+          .variant = ButtonVariant::Ghost,
           .onClick = [this] { clearAllNotifications(); },
-          .configure =
-              [scale](Button& button) {
-                panel_button_style::configureHeaderIconButton(button, scale);
-                button.setVariant(ButtonVariant::Destructive);
-              },
       }),
       ui::button({
           .out = &m_dndButton,
@@ -968,7 +933,7 @@ std::unique_ptr<Flex> NotificationsTab::createHeaderActions() {
           .tooltip =
               i18n::tr(dndEnabled ? "control-center.notifications.dnd-off" : "control-center.notifications.dnd-on"),
           .onClick = [this] { toggleDoNotDisturb(); },
-          .configure = [scale](Button& button) { panel_button_style::configureHeaderIconButton(button, scale); },
+          .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
       })
   );
 }
@@ -1170,12 +1135,7 @@ void NotificationsTab::clearAllNotifications() {
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
   }
-  auto* panel = dynamic_cast<ControlCenterPanel*>(PanelManager::instance().activePanel());
-  if (panel != nullptr && !panel->showsSidebar()) {
-    PanelManager::instance().close();
-  } else {
-    PanelManager::instance().refresh();
-  }
+  PanelManager::instance().refresh();
 }
 
 void NotificationsTab::toggleDoNotDisturb() {
@@ -1232,7 +1192,7 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
 
   std::vector<std::pair<uint32_t, bool>> toRemove;
   for (const auto& entry : m_notifications->history()) {
-    if (matchesHistoryFilter(entry, m_filterIndex) && getNotificationGroupKey(entry.notification) == key) {
+    if (matchesHistoryFilter(entry, m_filterIndex) && notificationGroupKey(entry.notification) == key) {
       toRemove.emplace_back(entry.notification.id, entry.active);
     }
   }
@@ -1246,7 +1206,7 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
   }
 
   const bool hasRemaining = std::ranges::any_of(m_notifications->history(), [&](const auto& e) {
-    return getNotificationGroupKey(e.notification) == key;
+    return notificationGroupKey(e.notification) == key;
   });
   if (!hasRemaining) {
     m_expandedGroupKeys.erase(key);
@@ -1357,7 +1317,7 @@ bool NotificationsTab::refreshDataSnapshot() {
         if (!matchesHistoryFilter(historyEntry, m_filterIndex)) {
           continue;
         }
-        std::string key = getNotificationGroupKey(historyEntry.notification);
+        std::string key = notificationGroupKey(historyEntry.notification);
         auto it = groupIndexMap.find(key);
         if (it == groupIndexMap.end()) {
           groupIndexMap[key] = groups.size();

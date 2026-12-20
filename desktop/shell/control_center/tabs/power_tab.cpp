@@ -125,6 +125,7 @@ std::unique_ptr<Flex> PowerTab::create() {
   });
 
   auto scroll = ui::scrollView({
+      .out = &m_scroll,
       .contentScale = scale,
       .scrollbarVisible = true,
       .flexGrow = 1.0F,
@@ -397,6 +398,7 @@ void PowerTab::buildPeripheralsCard(Flex& root, float scale) {
 
 void PowerTab::onClose() {
   m_root = nullptr;
+  m_scroll = nullptr;
   m_statusCard = nullptr;
   m_statusGlyph = nullptr;
   m_percentLabel = nullptr;

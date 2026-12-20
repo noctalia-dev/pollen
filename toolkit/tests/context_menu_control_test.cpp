@@ -116,6 +116,7 @@ int main() {
     Palette colors{};
     colors.onSurface = rgba(0.9F, 0.8F, 0.7F);
     colors.onSurfaceVariant = rgba(0.5F, 0.5F, 0.5F);
+    colors.onPrimaryContainer = rgba(0.8F, 0.3F, 0.1F);
     colors.hover = rgba(0.1F, 0.7F, 0.3F);
     colors.onHover = rgba(0.05F, 0.08F, 0.1F);
     colors.onSecondaryContainer = rgba(0.2F, 0.1F, 0.6F);
@@ -254,6 +255,30 @@ int main() {
       }
     }
     TEST_CHECK(glyphCount == 0);
+
+    // A picker starts at the current choice, even when it follows a group heading.
+    const std::vector<ContextMenuControlEntry> choices{
+        {.label = "Speakers", .checkmark = true, .toggleState = 0},
+        {.label = "USB interface", .header = true},
+        {.label = "Headphones", .checkmark = true, .toggleState = 1},
+    };
+    InputDispatcher::notePointerPress();
+    ContextMenuControl picker(ContextMenuVariant::Picker);
+    picker.setEntries(choices);
+    picker.layout(renderer);
+    TEST_CHECK(picker.highlightedIndex() == 2);
+    TEST_CHECK(labels(picker, 2).front()->fontSize() == Style::fontSizeCaption);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    InputDispatcher::noteKeyPress(XKB_KEY_Up);
+    TEST_CHECK(picker.moveHighlight(-1) && picker.highlightedIndex() == 0);
+    TEST_CHECK(labels(picker, 0).front()->color() == colors.onSecondaryContainer);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+
+    plainMenu.setEntries(choices);
+    plainMenu.layout(renderer);
+    TEST_CHECK(plainMenu.highlightedIndex() == 0);
+    TEST_CHECK(labels(plainMenu, 2).front()->fontSize() == Style::fontSizeCaption);
+    TEST_CHECK(labels(plainMenu, 2).front()->color() == colors.onSurface);
     std::println("context menu checks passed");
   } catch (const std::exception& error) {
     std::println(stderr, "context_menu_control_test: {}", error.what());

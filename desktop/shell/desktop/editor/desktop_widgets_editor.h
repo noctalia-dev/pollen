@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/files/file_chooser.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/shared_texture_cache.h"
 #include "render/scene/input_dispatcher.h"
@@ -56,6 +57,7 @@ public:
 
   void applySettingChange(const std::string& key, WidgetSettingValue value);
   void resetSelectedWidgetSettings();
+  void choosePath(const std::string& key, FileChooser::Options options);
 
 private:
   enum class ScaleCorner : std::uint8_t {
@@ -224,6 +226,7 @@ private:
   void setSingleSelection(const std::string& id);
   void handleWidgetPress(const std::string& id);
 
+  FileChooser m_fileChooser;
   DesktopWidgetsEditorProfile m_profile;
   WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;

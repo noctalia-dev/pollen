@@ -21,7 +21,11 @@ If one app still interrupts you, check its rules in **Settings → Notifications
 
 ## Read a message you missed
 
-Open **Control Center → Notifications**. Expand an app’s group to see its messages. To read all the apps’ messages in time order, turn off grouping in **Settings → Notifications → History**.
+Open **Control Center → Notifications**. The panel grows as messages arrive. Once it reaches its maximum height, scroll to see older messages.
+
+Messages from the same app stay together across different senders and subjects. Expand a group to see each message and its sender’s avatar. An app that uses different app icons for mail and calendar alerts gets a separate group for each.
+
+To read all messages in time order, turn off **Group notifications by app** in **Settings → Notifications → History**.
 
 ## Quiet just one app
 

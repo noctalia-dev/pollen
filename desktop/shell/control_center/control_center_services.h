@@ -26,10 +26,12 @@ class PipeWireService;
 class PipeWireSpectrum;
 class PowerProfilesService;
 class ScreenTimeService;
+class SessionActionRunner;
 class SystemMonitorService;
 class ThumbnailService;
 class UPowerService;
 class Wallpaper;
+class WallpaperScanner;
 class WeatherService;
 class GammaService;
 
@@ -67,12 +69,14 @@ struct ControlCenterServices {
   CompositorPlatform* platform = nullptr;
   IpcService* ipc = nullptr;
   Wallpaper* wallpaper = nullptr;
+  WallpaperScanner* wallpaperScanner = nullptr;
   CalendarService* calendar = nullptr;
   scripting::ScriptApiContext* scriptApi = nullptr;
   FileWatcher* fileWatcher = nullptr;
   ClipboardService* clipboard = nullptr;
   AccountsService* accounts = nullptr;
   ThumbnailService* thumbnails = nullptr;
+  SessionActionRunner* session = nullptr;
 
   ShortcutServices shortcutServices() const {
     return {
