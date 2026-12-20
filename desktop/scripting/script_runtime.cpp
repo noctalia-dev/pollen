@@ -250,6 +250,9 @@ namespace scripting {
         case ScriptSideEffectKind::ShowOsd:
           api.invokeShowOsd(effect.title, effect.body, effect.number, effect.flag);
           break;
+        case ScriptSideEffectKind::MediaCommand:
+          api.invokeMediaCommand(effect.mediaCommand, effect.number.value_or(0.0));
+          break;
         case ScriptSideEffectKind::NightLightCommand:
           api.invokeNightLightCommand(effect.nightLightCommand, effect.flag);
           break;

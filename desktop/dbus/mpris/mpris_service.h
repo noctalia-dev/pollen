@@ -10,7 +10,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -20,7 +19,6 @@ class IpcService;
 
 namespace sdbus {
   class Error;
-  class IObject;
   class IProxy;
   class Variant;
 } // namespace sdbus
@@ -102,7 +100,6 @@ public:
 
   bool setPinnedPlayerPreference(const std::string& busName);
   void clearPinnedPlayerPreference();
-  void setPreferredPlayers(std::vector<std::string> preferredBusNames);
   void setBlacklist(const std::vector<std::string>& blacklist);
   void setChangeCallback(std::function<void()> callback);
   // Fires after a position sample re-anchors a player's projected position (sample time, value or
@@ -113,11 +110,6 @@ public:
   const std::vector<std::string>& blacklist() const noexcept;
 
 private:
-  void registerControlApi();
-  void emitPlayersChanged();
-  void emitActivePlayerChanged();
-  void emitTrackChanged(const MprisPlayerInfo& player);
-  void syncSignals(const std::optional<MprisPlayerInfo>& previousActive);
   void registerBusSignals();
   void discoverPlayers();
   void scheduleDiscoveryDrain();
@@ -155,41 +147,6 @@ private:
   bool canInvoke(const MprisPlayerInfo& player, const char* methodName) const;
   void dismissPlayer(const std::string& busName);
 
-  bool onPlayPausePlayer(const std::string& busName);
-  bool onPlayPlayer(const std::string& busName);
-  bool onPausePlayer(const std::string& busName);
-  bool onStopPlayer(const std::string& busName);
-  bool onNextPlayer(const std::string& busName);
-  bool onPreviousPlayer(const std::string& busName);
-  bool onPlayPauseActive();
-  bool onPlayActive();
-  bool onPauseActive();
-  bool onStopActive();
-  bool onNextActive();
-  bool onPreviousActive();
-  bool onSeekPlayer(const std::string& busName, int64_t offsetUs);
-  bool onSeekActive(int64_t offsetUs);
-  bool onSetPositionPlayer(const std::string& busName, int64_t positionUs);
-  bool onSetPositionActive(int64_t positionUs);
-  bool onSetVolumePlayer(const std::string& busName, double volume);
-  bool onSetVolumeActive(double volume);
-  bool onSetShufflePlayer(const std::string& busName, bool shuffle);
-  bool onSetShuffleActive(bool shuffle);
-  bool onSetLoopStatusPlayer(const std::string& busName, const std::string& loopStatus);
-  bool onSetLoopStatusActive(const std::string& loopStatus);
-  int64_t onGetPositionPlayer(const std::string& busName) const;
-  int64_t onGetPositionActive() const;
-  double onGetVolumePlayer(const std::string& busName) const;
-  double onGetVolumeActive() const;
-  bool onGetShufflePlayer(const std::string& busName) const;
-  bool onGetShuffleActive() const;
-  std::string onGetLoopStatusPlayer(const std::string& busName) const;
-  std::string onGetLoopStatusActive() const;
-  bool onSetActivePlayerPreference(const std::string& busName);
-  bool onClearActivePlayerPreference();
-  bool onSetPreferredPlayers(const std::vector<std::string>& preferredBusNames);
-  std::tuple<bool, std::string, std::vector<std::string>> onGetPlayerPreferences() const;
-
   /// @see PipeWireService::relativeAdjustTarget
   float relativeAdjustTarget(
       const std::string& busName, int gesture, float baseStep, float direction, float current, float maxVolume
@@ -203,7 +160,6 @@ private:
 
   SessionBus& m_bus;
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
-  std::unique_ptr<sdbus::IObject> m_controlObject;
   std::unique_ptr<sdbus::IProxy> m_dbusProxy;
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_playerProxies;
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
@@ -229,9 +185,7 @@ private:
   std::unordered_set<std::string> m_stoppedPlayers;
   std::deque<std::string> m_pendingDiscoveryBusNames;
   std::string m_lastActivePlayer;
-  std::string m_lastEmittedActivePlayer;
   std::optional<std::string> m_pinnedPlayerPreference;
-  std::vector<std::string> m_preferredPlayers;
   std::vector<std::string> m_blacklist;
   std::function<void()> m_changeCallback;
   std::function<void()> m_positionSampleCallback;

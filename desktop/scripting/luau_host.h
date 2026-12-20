@@ -35,6 +35,7 @@ namespace scripting {
   struct ScriptNightLightState;
   struct ScriptNotifyActions;
   enum class ScriptNightLightCommand : std::uint8_t;
+  enum class ScriptMediaCommand : std::uint8_t;
 } // namespace scripting
 
 class LuauHost {
@@ -256,6 +257,8 @@ public:
   bool hasCompositorSubscriptionCallback(int callbackRef) const;
   // noctalia.nightlight.*: actions and watches are queued as side effects, like idle.
   void scriptNightLightCommand(scripting::ScriptNightLightCommand command, bool value);
+  // noctalia.media.*: queued as a side effect and applied to the active player on the main thread.
+  void scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds);
   void scriptNightLightTemperature(std::optional<int> kelvin);
   [[nodiscard]] bool scriptNightLightWatch(int callbackRef);
   [[nodiscard]] bool scriptNightLightUnwatch(int watchId);

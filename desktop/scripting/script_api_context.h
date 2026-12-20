@@ -96,6 +96,7 @@ namespace scripting {
     using ReleaseCompositorSubscriptionsHook = std::function<void(std::uint64_t hostId)>;
     using NightLightWatchDelivery = std::function<void(ScriptNightLightState state)>;
     using NightLightCommandHook = std::function<void(ScriptNightLightCommand command, bool value)>;
+    using MediaCommandHook = std::function<void(ScriptMediaCommand command, double milliseconds)>;
     using NightLightTemperatureHook = std::function<void(std::uint64_t hostId, std::optional<int> kelvin)>;
     using ReleaseNightLightTemperatureHook = std::function<void(std::uint64_t hostId)>;
     using LayerCommandHook = std::function<
@@ -423,6 +424,15 @@ namespace scripting {
       }
     }
 
+    // Applies a noctalia.media.* action to the active player. Main thread only (from dispatchSideEffects).
+    void setMediaCommandHook(MediaCommandHook hook) { m_mediaCommandHook = std::move(hook); }
+
+    void invokeMediaCommand(ScriptMediaCommand command, double milliseconds) const {
+      if (m_mediaCommandHook) {
+        m_mediaCommandHook(command, milliseconds);
+      }
+    }
+
     // noctalia.nightlight.setTemperature(). Wired to GammaService in Application, which records the
     // setting host so the release hook, run when that host dies, clears only a temperature it still
     // owns. Main thread only (from dispatchSideEffects and deferred host teardown).
@@ -545,6 +555,7 @@ namespace scripting {
     ScriptNightLightState m_nightLightState;
     std::unordered_map<std::uint64_t, std::unordered_map<int, NightLightWatchDelivery>> m_nightLightWatches;
     NightLightCommandHook m_nightLightCommandHook;
+    MediaCommandHook m_mediaCommandHook;
     NightLightTemperatureHook m_nightLightTemperatureHook;
     ReleaseNightLightTemperatureHook m_releaseNightLightTemperatureHook;
     LayerCommandHook m_layerCommandHook;

@@ -88,6 +88,18 @@ namespace scripting {
     ToggleForce,
   };
 
+  // noctalia.media.*: transport actions on the active player.
+  enum class ScriptMediaCommand : std::uint8_t {
+    PlayPause,
+    Play,
+    Pause,
+    Stop,
+    Next,
+    Previous,
+    Seek,        // relative, by ScriptSideEffect::number milliseconds
+    SetPosition, // absolute, at ScriptSideEffect::number milliseconds
+  };
+
   struct ScriptNightLightState {
     bool enabled = false;
     bool force = false;
@@ -226,6 +238,7 @@ namespace scripting {
     OpenPath,
     RevealPath,
     NightLightTemperature,
+    MediaCommand,
   };
 
   // One deferred action requested by a script, applied on the main thread. Fields are shared between kinds; each
@@ -258,7 +271,7 @@ namespace scripting {
     // NightLightCommand: the requested on/off state.
     bool flag = false;
     // ShowOsd: progress from 0 to 1, nullopt for no bar. NightLightTemperature: the Kelvin, nullopt to clear the
-    // override.
+    // override. MediaCommand Seek/SetPosition: milliseconds.
     std::optional<double> number;
 
     // LayerCommand: the action, and the patch applied by Configure.
@@ -266,6 +279,8 @@ namespace scripting {
     PluginLayerConfigPatch layerPatch;
     // NightLightCommand: the action.
     ScriptNightLightCommand nightLightCommand = ScriptNightLightCommand::SetEnabled;
+    // MediaCommand: the action.
+    ScriptMediaCommand mediaCommand = ScriptMediaCommand::PlayPause;
     // CompositorSubscribe: the plugin's options.events, sent in the handshake by compositors that filter events
     // (currently Umbriel only).
     std::vector<std::string> compositorEvents;

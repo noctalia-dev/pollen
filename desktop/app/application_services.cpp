@@ -1639,6 +1639,40 @@ void Application::initSessionBusServices() {
             })
         );
       };
+      m_scriptApi.setMediaCommandHook([this](scripting::ScriptMediaCommand command, double milliseconds) {
+        if (m_mprisService == nullptr) {
+          return;
+        }
+        const auto us = static_cast<std::int64_t>(milliseconds * 1000.0);
+        switch (command) {
+        case scripting::ScriptMediaCommand::PlayPause:
+          m_mprisService->playPauseActive();
+          break;
+        case scripting::ScriptMediaCommand::Play:
+          m_mprisService->playActive();
+          break;
+        case scripting::ScriptMediaCommand::Pause:
+          m_mprisService->pauseActive();
+          break;
+        case scripting::ScriptMediaCommand::Stop:
+          m_mprisService->stopActive();
+          break;
+        case scripting::ScriptMediaCommand::Next:
+          m_mprisService->nextActive();
+          break;
+        case scripting::ScriptMediaCommand::Previous:
+          m_mprisService->previousActive();
+          break;
+        case scripting::ScriptMediaCommand::Seek:
+          if (const auto player = m_mprisService->activePlayer()) {
+            m_mprisService->seek(player->busName, us);
+          }
+          break;
+        case scripting::ScriptMediaCommand::SetPosition:
+          m_mprisService->setPositionActive(us);
+          break;
+        }
+      });
       m_mprisService->setPositionSampleCallback(pushMediaPlayer);
       m_mprisService->setChangeCallback([this, shouldRefreshControlCenter, pushMediaPlayer] {
         pushMediaPlayer();

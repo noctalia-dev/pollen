@@ -15,12 +15,10 @@
 #include <limits>
 #include <map>
 #include <optional>
-#include <sdbus-c++/IObject.h>
 #include <sdbus-c++/IProxy.h>
 #include <sdbus-c++/Types.h>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <unordered_set>
 #include <utility>
 
@@ -42,7 +40,6 @@ namespace {
   constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
   constexpr auto kMprisRootInterface = "org.mpris.MediaPlayer2";
   constexpr auto kMprisPlayerInterface = "org.mpris.MediaPlayer2.Player";
-  constexpr auto kNoctaliaMprisInterface = "dev.noctalia.Mpris";
   constexpr auto kPropertiesDebounceWindow = std::chrono::milliseconds{120};
   constexpr float kMediaVolumeStepDefault = 0.05F;
   constexpr auto kVolumeHoldWindow = std::chrono::milliseconds{800};
@@ -58,8 +55,6 @@ namespace {
   const sdbus::ServiceName kDbusName{"org.freedesktop.DBus"};
   const sdbus::ObjectPath kDbusPath{"/org/freedesktop/DBus"};
   const sdbus::ObjectPath kMprisPath{"/org/mpris/MediaPlayer2"};
-  const sdbus::ServiceName kNoctaliaMprisBusName{"dev.noctalia.Mpris"};
-  const sdbus::ObjectPath kNoctaliaMprisObjectPath{"/dev/noctalia/Mpris"};
 
   bool is_mpris_bus_name(std::string_view name) { return name.starts_with("org.mpris.MediaPlayer2."); }
 
@@ -290,32 +285,6 @@ namespace {
     return normalized;
   }
 
-  std::map<std::string, sdbus::Variant> to_dbus_player(const MprisPlayerInfo& info) {
-    std::map<std::string, sdbus::Variant> player;
-    player["bus_name"] = sdbus::Variant(info.busName);
-    player["identity"] = sdbus::Variant(info.identity);
-    player["desktop_entry"] = sdbus::Variant(info.desktopEntry);
-    player["playback_status"] = sdbus::Variant(info.playbackStatus);
-    player["track_id"] = sdbus::Variant(info.trackId);
-    player["title"] = sdbus::Variant(info.title);
-    player["artists"] = sdbus::Variant(info.artists);
-    player["album"] = sdbus::Variant(info.album);
-    player["source_url"] = sdbus::Variant(info.sourceUrl);
-    player["art_url"] = sdbus::Variant(info.artUrl);
-    player["loop_status"] = sdbus::Variant(info.loopStatus);
-    player["shuffle"] = sdbus::Variant(info.shuffle);
-    player["volume"] = sdbus::Variant(info.volume);
-    player["position_us"] = sdbus::Variant(info.positionUs);
-    player["length_us"] = sdbus::Variant(info.lengthUs);
-    player["can_control"] = sdbus::Variant(info.canControl);
-    player["can_play"] = sdbus::Variant(info.canPlay);
-    player["can_pause"] = sdbus::Variant(info.canPause);
-    player["can_go_next"] = sdbus::Variant(info.canGoNext);
-    player["can_go_previous"] = sdbus::Variant(info.canGoPrevious);
-    player["can_seek"] = sdbus::Variant(info.canSeek);
-    return player;
-  }
-
   constexpr double kMinPlaybackRate = -64.0;
   constexpr double kMaxPlaybackRate = 64.0;
   constexpr double kPlaybackRateEpsilon = 0.0001;
@@ -384,7 +353,6 @@ std::string logicalTrackSignature(const MprisPlayerInfo& info) {
 
 MprisService::MprisService(SessionBus& bus)
     : m_bus(bus), m_dbusProxy(sdbus::createProxy(bus.connection(), kDbusName, kDbusPath)) {
-  registerControlApi();
   registerBusSignals();
   discoverPlayers();
   scheduleStartupRediscovery();
@@ -1262,11 +1230,9 @@ bool MprisService::setPinnedPlayerPreference(const std::string& busName) {
     return false;
   }
 
-  const auto previousActive = activePlayer();
   m_pinnedPlayerPreference = busName;
   // Explicitly selecting a player brings it back after a stop-dismissal.
   m_stoppedPlayers.erase(busName);
-  syncSignals(previousActive);
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -1274,31 +1240,7 @@ bool MprisService::setPinnedPlayerPreference(const std::string& busName) {
 }
 
 void MprisService::clearPinnedPlayerPreference() {
-  const auto previousActive = activePlayer();
   m_pinnedPlayerPreference.reset();
-  syncSignals(previousActive);
-  if (m_changeCallback) {
-    m_changeCallback();
-  }
-}
-
-void MprisService::setPreferredPlayers(std::vector<std::string> preferredBusNames) {
-  std::unordered_set<std::string> seen;
-  std::vector<std::string> normalized;
-  normalized.reserve(preferredBusNames.size());
-
-  for (auto& busName : preferredBusNames) {
-    if (busName.empty()) {
-      continue;
-    }
-    if (seen.insert(busName).second) {
-      normalized.push_back(std::move(busName));
-    }
-  }
-
-  const auto previousActive = activePlayer();
-  m_preferredPlayers = std::move(normalized);
-  syncSignals(previousActive);
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -1323,7 +1265,6 @@ void MprisService::setBlacklist(const std::vector<std::string>& blacklist) {
     return;
   }
 
-  const auto previousActive = activePlayer();
   m_blacklist = std::move(normalized);
 
   if (m_pinnedPlayerPreference.has_value()) {
@@ -1333,8 +1274,6 @@ void MprisService::setBlacklist(const std::vector<std::string>& blacklist) {
     }
   }
 
-  emitPlayersChanged();
-  syncSignals(previousActive);
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -1354,256 +1293,6 @@ void MprisService::setPositionSampleCallback(std::function<void()> callback) {
 std::optional<std::string> MprisService::pinnedPlayerPreference() const { return m_pinnedPlayerPreference; }
 
 const std::vector<std::string>& MprisService::blacklist() const noexcept { return m_blacklist; }
-
-void MprisService::registerControlApi() {
-  m_bus.connection().requestName(kNoctaliaMprisBusName);
-  m_controlObject = sdbus::createObject(m_bus.connection(), kNoctaliaMprisObjectPath);
-
-  m_controlObject
-      ->addVTable(
-          sdbus::registerSignal("PlayersChanged")
-              .withParameters<std::vector<std::map<std::string, sdbus::Variant>>>("players"),
-
-          sdbus::registerSignal("ActivePlayerChanged")
-              .withParameters<bool, std::map<std::string, sdbus::Variant>>("found", "player"),
-
-          sdbus::registerSignal("TrackChanged")
-              .withParameters<std::string, std::map<std::string, sdbus::Variant>>("player_bus_name", "player"),
-
-          sdbus::registerMethod("GetPlayers").withOutputParamNames("players").implementedAs([this] {
-            std::vector<std::map<std::string, sdbus::Variant>> players;
-            for (const auto& player : listPlayers()) {
-              players.push_back(to_dbus_player(player));
-            }
-            return players;
-          }),
-
-          sdbus::registerMethod("GetActivePlayer").withOutputParamNames("found", "player").implementedAs([this] {
-            const auto active = activePlayer();
-            if (!active.has_value()) {
-              return std::make_tuple(false, std::map<std::string, sdbus::Variant>{});
-            }
-            return std::make_tuple(true, to_dbus_player(*active));
-          }),
-
-          sdbus::registerMethod("SetActivePlayerPreference")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onSetActivePlayerPreference(busName); }),
-
-          sdbus::registerMethod("ClearActivePlayerPreference").withOutputParamNames("success").implementedAs([this] {
-            return onClearActivePlayerPreference();
-          }),
-
-          sdbus::registerMethod("SetPreferredPlayers")
-              .withInputParamNames("preferred_bus_names")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::vector<std::string>& preferredBusNames) {
-                return onSetPreferredPlayers(preferredBusNames);
-              }),
-
-          sdbus::registerMethod("GetPlayerPreferences")
-              .withOutputParamNames("has_pinned", "pinned_bus_name", "preferred_bus_names")
-              .implementedAs([this] { return onGetPlayerPreferences(); }),
-
-          sdbus::registerMethod("GetPositionPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("position_us")
-              .implementedAs([this](const std::string& busName) { return onGetPositionPlayer(busName); }),
-
-          sdbus::registerMethod("GetPositionActive").withOutputParamNames("position_us").implementedAs([this] {
-            return onGetPositionActive();
-          }),
-
-          sdbus::registerMethod("GetVolumePlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("volume")
-              .implementedAs([this](const std::string& busName) { return onGetVolumePlayer(busName); }),
-
-          sdbus::registerMethod("GetVolumeActive").withOutputParamNames("volume").implementedAs([this] {
-            return onGetVolumeActive();
-          }),
-
-          sdbus::registerMethod("SetVolumePlayer")
-              .withInputParamNames("player_bus_name", "volume")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName, double volume) {
-                return onSetVolumePlayer(busName, volume);
-              }),
-
-          sdbus::registerMethod("SetVolumeActive")
-              .withInputParamNames("volume")
-              .withOutputParamNames("success")
-              .implementedAs([this](double volume) { return onSetVolumeActive(volume); }),
-
-          sdbus::registerMethod("GetShufflePlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("shuffle")
-              .implementedAs([this](const std::string& busName) { return onGetShufflePlayer(busName); }),
-
-          sdbus::registerMethod("GetShuffleActive").withOutputParamNames("shuffle").implementedAs([this] {
-            return onGetShuffleActive();
-          }),
-
-          sdbus::registerMethod("SetShufflePlayer")
-              .withInputParamNames("player_bus_name", "shuffle")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName, bool shuffle) {
-                return onSetShufflePlayer(busName, shuffle);
-              }),
-
-          sdbus::registerMethod("SetShuffleActive")
-              .withInputParamNames("shuffle")
-              .withOutputParamNames("success")
-              .implementedAs([this](bool shuffle) { return onSetShuffleActive(shuffle); }),
-
-          sdbus::registerMethod("GetLoopStatusPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("loop_status")
-              .implementedAs([this](const std::string& busName) { return onGetLoopStatusPlayer(busName); }),
-
-          sdbus::registerMethod("GetLoopStatusActive").withOutputParamNames("loop_status").implementedAs([this] {
-            return onGetLoopStatusActive();
-          }),
-
-          sdbus::registerMethod("SetLoopStatusPlayer")
-              .withInputParamNames("player_bus_name", "loop_status")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName, const std::string& loopStatus) {
-                return onSetLoopStatusPlayer(busName, loopStatus);
-              }),
-
-          sdbus::registerMethod("SetLoopStatusActive")
-              .withInputParamNames("loop_status")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& loopStatus) { return onSetLoopStatusActive(loopStatus); }),
-
-          sdbus::registerMethod("SeekPlayer")
-              .withInputParamNames("player_bus_name", "offset_us")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName, int64_t offsetUs) {
-                return onSeekPlayer(busName, offsetUs);
-              }),
-
-          sdbus::registerMethod("SeekActive")
-              .withInputParamNames("offset_us")
-              .withOutputParamNames("success")
-              .implementedAs([this](int64_t offsetUs) { return onSeekActive(offsetUs); }),
-
-          sdbus::registerMethod("SetPositionPlayer")
-              .withInputParamNames("player_bus_name", "position_us")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName, int64_t positionUs) {
-                return onSetPositionPlayer(busName, positionUs);
-              }),
-
-          sdbus::registerMethod("SetPositionActive")
-              .withInputParamNames("position_us")
-              .withOutputParamNames("success")
-              .implementedAs([this](int64_t positionUs) { return onSetPositionActive(positionUs); }),
-
-          sdbus::registerMethod("PlayPausePlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onPlayPausePlayer(busName); }),
-
-          sdbus::registerMethod("PlayPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onPlayPlayer(busName); }),
-
-          sdbus::registerMethod("PausePlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onPausePlayer(busName); }),
-
-          sdbus::registerMethod("StopPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onStopPlayer(busName); }),
-
-          sdbus::registerMethod("NextPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onNextPlayer(busName); }),
-
-          sdbus::registerMethod("PreviousPlayer")
-              .withInputParamNames("player_bus_name")
-              .withOutputParamNames("success")
-              .implementedAs([this](const std::string& busName) { return onPreviousPlayer(busName); }),
-
-          sdbus::registerMethod("PlayPauseActive").withOutputParamNames("success").implementedAs([this] {
-            return onPlayPauseActive();
-          }),
-
-          sdbus::registerMethod("PlayActive").withOutputParamNames("success").implementedAs([this] {
-            return onPlayActive();
-          }),
-
-          sdbus::registerMethod("PauseActive").withOutputParamNames("success").implementedAs([this] {
-            return onPauseActive();
-          }),
-
-          sdbus::registerMethod("StopActive").withOutputParamNames("success").implementedAs([this] {
-            return onStopActive();
-          }),
-
-          sdbus::registerMethod("NextActive").withOutputParamNames("success").implementedAs([this] {
-            return onNextActive();
-          }),
-
-          sdbus::registerMethod("PreviousActive").withOutputParamNames("success").implementedAs([this] {
-            return onPreviousActive();
-          })
-      )
-      .forInterface(kNoctaliaMprisInterface);
-}
-
-void MprisService::emitPlayersChanged() {
-  std::vector<std::map<std::string, sdbus::Variant>> players;
-  for (const auto& player : listPlayers()) {
-    players.push_back(to_dbus_player(player));
-  }
-
-  m_controlObject->emitSignal("PlayersChanged").onInterface(kNoctaliaMprisInterface).withArguments(players);
-}
-
-void MprisService::emitActivePlayerChanged() {
-  const auto active = activePlayer();
-  if (!active.has_value()) {
-    m_controlObject->emitSignal("ActivePlayerChanged")
-        .onInterface(kNoctaliaMprisInterface)
-        .withArguments(false, std::map<std::string, sdbus::Variant>{});
-    return;
-  }
-
-  m_controlObject->emitSignal("ActivePlayerChanged")
-      .onInterface(kNoctaliaMprisInterface)
-      .withArguments(true, to_dbus_player(*active));
-}
-
-void MprisService::emitTrackChanged(const MprisPlayerInfo& player) {
-  m_controlObject->emitSignal("TrackChanged")
-      .onInterface(kNoctaliaMprisInterface)
-      .withArguments(player.busName, to_dbus_player(player));
-}
-
-void MprisService::syncSignals(const std::optional<MprisPlayerInfo>& previousActive) {
-  const auto current_active = activePlayer();
-  const std::string current_active_name = current_active.has_value() ? current_active->busName : std::string{};
-
-  if (current_active_name != m_lastEmittedActivePlayer) {
-    emitActivePlayerChanged();
-    m_lastEmittedActivePlayer = current_active_name;
-  }
-
-  if (previousActive.has_value()
-      && current_active.has_value()
-      && previousActive->busName == current_active->busName
-      && previousActive->title != current_active->title) {
-    emitTrackChanged(*current_active);
-  }
-}
 
 void MprisService::registerBusSignals() {
   m_dbusProxy->uponSignal("NameOwnerChanged")
@@ -1953,7 +1642,6 @@ void MprisService::applyPlayerSnapshot(
     m_playerPropertiesFailures[busName] = 0;
     m_playerPropertiesRefreshBackoffMs.erase(busName);
   }
-  const auto previousActive = activePlayer();
   const auto now = std::chrono::steady_clock::now();
   bool clearedPinnedPlayerPreference = false;
   const auto existing = m_players.find(busName);
@@ -2007,8 +1695,6 @@ void MprisService::applyPlayerSnapshot(
     m_pendingPositionCandidateMatches.erase(busName);
     m_pendingPositionCandidateAt.erase(busName);
     m_players.emplace(busName, std::move(initial));
-    emitPlayersChanged();
-    syncSignals(previousActive);
     if (m_changeCallback) {
       m_changeCallback();
     }
@@ -2243,11 +1929,6 @@ void MprisService::applyPlayerSnapshot(
       }
     }
 
-    if (trackChanged) {
-      emitTrackChanged(merged);
-    }
-
-    syncSignals(previousActive);
     if ((significantChanged || clearedPinnedPlayerPreference) && m_changeCallback) {
       m_changeCallback();
     } else if (m_positionSampleCallback) {
@@ -2257,7 +1938,6 @@ void MprisService::applyPlayerSnapshot(
 }
 
 void MprisService::removePlayerCacheEntry(const std::string& busName) {
-  const auto previousActive = activePlayer();
   const bool hadPlayer = m_players.contains(busName);
 
   clearPlayerState(busName);
@@ -2266,8 +1946,6 @@ void MprisService::removePlayerCacheEntry(const std::string& busName) {
     return;
   }
 
-  emitPlayersChanged();
-  syncSignals(previousActive);
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -2308,7 +1986,6 @@ void MprisService::clearPlayerState(const std::string& busName) {
 }
 
 void MprisService::removePlayer(const std::string& busName) {
-  const auto previousActive = activePlayer();
 
   if (!m_players.contains(busName) && !m_playerProxies.contains(busName)) {
     return;
@@ -2316,8 +1993,6 @@ void MprisService::removePlayer(const std::string& busName) {
 
   clearPlayerState(busName);
   m_playerProxies.erase(busName);
-  emitPlayersChanged();
-  syncSignals(previousActive);
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -2355,25 +2030,6 @@ std::optional<std::string> MprisService::chooseActivePlayer() const {
   if (mostRecentPlaying.has_value()) {
     // kLog.debug("choose active player source=recent_playing name={}", *mostRecentPlaying);
     return mostRecentPlaying;
-  }
-
-  for (const auto& busName : m_preferredPlayers) {
-    const auto it = m_players.find(busName);
-    if (it != m_players.end()
-        && !isBlacklisted(it->second)
-        && !isDismissed(busName)
-        && it->second.playbackStatus == "Playing") {
-      // kLog.debug("choose active player source=preferred_playing name={}", busName);
-      return busName;
-    }
-  }
-
-  for (const auto& busName : m_preferredPlayers) {
-    const auto it = m_players.find(busName);
-    if (it != m_players.end() && !isBlacklisted(it->second) && !isDismissed(busName)) {
-      // kLog.debug("choose active player source=preferred_any name={}", busName);
-      return busName;
-    }
   }
 
   if (!m_lastActivePlayer.empty()) {
@@ -2489,395 +2145,9 @@ void MprisService::dismissPlayer(const std::string& busName) {
     m_lastActivePlayer.clear();
   }
 
-  syncSignals(previousActive);
   if (previousActive.has_value() && previousActive->busName == busName && m_changeCallback) {
     m_changeCallback();
   }
-}
-
-bool MprisService::onPlayPausePlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  const bool ok = playPause(busName);
-  if (!ok) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support PlayPause"
-    );
-  }
-  return true;
-}
-
-bool MprisService::onPlayPlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  const bool ok = play(busName);
-  if (!ok) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Play");
-  }
-  return true;
-}
-
-bool MprisService::onPausePlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  const bool ok = pause(busName);
-  if (!ok) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Pause");
-  }
-  return true;
-}
-
-bool MprisService::onStopPlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  const bool ok = stop(busName);
-  if (!ok) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Stop");
-  }
-  return true;
-}
-
-bool MprisService::onNextPlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  const bool ok = next(busName);
-  if (!ok) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Next");
-  }
-  return true;
-}
-
-bool MprisService::onPreviousPlayer(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  const bool ok = previous(busName);
-  if (!ok) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Previous");
-  }
-  return true;
-}
-
-bool MprisService::onPlayPauseActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onPlayPausePlayer(*active);
-}
-
-bool MprisService::onPlayActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onPlayPlayer(*active);
-}
-
-bool MprisService::onPauseActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onPausePlayer(*active);
-}
-
-bool MprisService::onStopActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onStopPlayer(*active);
-}
-
-bool MprisService::onNextActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onNextPlayer(*active);
-}
-
-bool MprisService::onPreviousActive() {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onPreviousPlayer(*active);
-}
-
-bool MprisService::onSeekPlayer(const std::string& busName, int64_t offsetUs) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  if (!seek(busName, offsetUs)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Seek");
-  }
-  return true;
-}
-
-bool MprisService::onSeekActive(int64_t offsetUs) {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onSeekPlayer(*active, offsetUs);
-}
-
-bool MprisService::onSetPositionPlayer(const std::string& busName, int64_t positionUs) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  if (!setPosition(busName, positionUs)) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support SetPosition"
-    );
-  }
-  return true;
-}
-
-bool MprisService::onSetPositionActive(int64_t positionUs) {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onSetPositionPlayer(*active, positionUs);
-}
-
-int64_t MprisService::onGetPositionPlayer(const std::string& busName) const {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  const auto pos = position(busName);
-  if (!pos.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  return *pos;
-}
-
-int64_t MprisService::onGetPositionActive() const {
-  const auto pos = positionActive();
-  if (!pos.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return *pos;
-}
-
-double MprisService::onGetVolumePlayer(const std::string& busName) const {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  const auto currentVolume = volume(busName);
-  if (!currentVolume.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  return *currentVolume;
-}
-
-double MprisService::onGetVolumeActive() const {
-  const auto currentVolume = volumeActive();
-  if (!currentVolume.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return *currentVolume;
-}
-
-bool MprisService::onSetVolumePlayer(const std::string& busName, double volume) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!std::isfinite(volume) || volume < 0.0) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "volume must be a finite non-negative number"
-    );
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  if (!setVolume(busName, volume)) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Volume updates"
-    );
-  }
-  return true;
-}
-
-bool MprisService::onSetVolumeActive(double volume) {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onSetVolumePlayer(*active, volume);
-}
-
-bool MprisService::onGetShufflePlayer(const std::string& busName) const {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  const auto currentShuffle = shuffle(busName);
-  if (!currentShuffle.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  return *currentShuffle;
-}
-
-bool MprisService::onGetShuffleActive() const {
-  const auto currentShuffle = shuffleActive();
-  if (!currentShuffle.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return *currentShuffle;
-}
-
-bool MprisService::onSetShufflePlayer(const std::string& busName, bool shuffle) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  if (!setShuffle(busName, shuffle)) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support Shuffle updates"
-    );
-  }
-  return true;
-}
-
-bool MprisService::onSetShuffleActive(bool shuffle) {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onSetShufflePlayer(*active, shuffle);
-}
-
-std::string MprisService::onGetLoopStatusPlayer(const std::string& busName) const {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  const auto currentLoopStatus = loopStatus(busName);
-  if (!currentLoopStatus.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  return *currentLoopStatus;
-}
-
-std::string MprisService::onGetLoopStatusActive() const {
-  const auto currentLoopStatus = loopStatusActive();
-  if (!currentLoopStatus.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return *currentLoopStatus;
-}
-
-bool MprisService::onSetLoopStatusPlayer(const std::string& busName, const std::string& loopStatus) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!is_valid_loop_status(loopStatus)) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "loop_status must be one of: None, Track, Playlist"
-    );
-  }
-
-  if (!m_players.contains(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-
-  if (!setLoopStatus(busName, loopStatus)) {
-    throw sdbus::Error(
-        sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotSupported"}, "player does not support LoopStatus updates"
-    );
-  }
-  return true;
-}
-
-bool MprisService::onSetLoopStatusActive(const std::string& loopStatus) {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "no active player available");
-  }
-  return onSetLoopStatusPlayer(*active, loopStatus);
-}
-
-bool MprisService::onSetActivePlayerPreference(const std::string& busName) {
-  if (busName.empty()) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.InvalidArgs"}, "player_bus_name must not be empty");
-  }
-
-  if (!setPinnedPlayerPreference(busName)) {
-    throw sdbus::Error(sdbus::Error::Name{"dev.noctalia.Mpris.Error.NotFound"}, "player was not found");
-  }
-  return true;
-}
-
-bool MprisService::onClearActivePlayerPreference() {
-  clearPinnedPlayerPreference();
-  return true;
-}
-
-bool MprisService::onSetPreferredPlayers(const std::vector<std::string>& preferredBusNames) {
-  setPreferredPlayers(preferredBusNames);
-  return true;
-}
-
-std::tuple<bool, std::string, std::vector<std::string>> MprisService::onGetPlayerPreferences() const {
-  if (!m_pinnedPlayerPreference.has_value()) {
-    return {false, "", m_preferredPlayers};
-  }
-  return {true, *m_pinnedPlayerPreference, m_preferredPlayers};
 }
 
 MprisPlayerInfo MprisService::readPlayerInfoFromProperties(
