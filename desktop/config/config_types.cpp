@@ -1,6 +1,7 @@
 #include "config/config_types.h"
 
 #include "config/schema/ranges.h"
+#include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
@@ -801,4 +802,12 @@ DockConfig resolveDockMonitorOverride(const DockConfig& base, const DockMonitorO
   }
 
   return resolved;
+}
+
+std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, KeybindAction action) {
+  if (!configured.empty()) {
+    return keyChordDisplayLabel(configured.front());
+  }
+  const auto defaults = defaultKeybindSet(action);
+  return defaults.empty() ? std::string{} : keyChordDisplayLabel(defaults.front());
 }

@@ -1,5 +1,6 @@
 #include "capture/screenshot_compose.h"
 
+#include "capture/pointer_cursor_capture.h"
 #include "capture/screenshot_geometry.h"
 #include "render/core/image_resize.h"
 #include "wayland/wayland_connection.h"
@@ -12,6 +13,16 @@ namespace {
 
   using capture::CursorToggleStatus;
   using capture::ScreenshotImage;
+
+  const capture::FrozenScreenshot*
+  findFrozenScreenshot(const std::vector<capture::FrozenScreenshot>& screenshots, wl_output* output) {
+    for (auto& entry : screenshots) {
+      if (entry.output == output) {
+        return &entry;
+      }
+    }
+    return nullptr;
+  }
 
   [[nodiscard]] bool resampleRgbaImage(ScreencopyImage& image, int targetWidth, int targetHeight) {
     if (targetWidth <= 0 || targetHeight <= 0 || image.width <= 0 || image.height <= 0) {
@@ -270,5 +281,52 @@ namespace capture {
 
   // A color disc for the color-pick notification, in place of the generic bell. The thin ring is the
   // color shifted toward black (light colors) or white (dark colors), so the disc reads on any card.
+
+  std::optional<ScreenshotImage> cropFrozenRegion(
+      const WaylandConnection& wayland, const std::vector<FrozenScreenshot>& frozen, wl_output* output,
+      LogicalRect region
+  ) {
+    const auto* screenshot = findFrozenScreenshot(frozen, output);
+    const auto* out = wayland.findOutputByWl(output);
+    if (screenshot == nullptr || out == nullptr) {
+      return std::nullopt;
+    }
+    return cropScreenshotImage(screenshot->image, out->logicalWidth, out->logicalHeight, region);
+  }
+
+  std::optional<ScreenshotImage> cropFrozenGlobalRegion(
+      const WaylandConnection& wayland, const std::vector<FrozenScreenshot>& frozen, LogicalRect globalRegion
+  ) {
+    const auto targets = intersectGlobalRegion(wayland, globalRegion);
+    if (targets.empty()) {
+      return std::nullopt;
+    }
+    std::vector<GlobalRegionPiece> pieces;
+    pieces.reserve(targets.size());
+    for (const auto& target : targets) {
+      auto cropped = cropFrozenRegion(wayland, frozen, target.output, target.localRegion);
+      if (!cropped.has_value()) {
+        return std::nullopt;
+      }
+      pieces.push_back(
+          {.output = wayland.findOutputByWl(target.output),
+           .localRegion = target.localRegion,
+           .image = std::move(*cropped)}
+      );
+    }
+    return composeGlobalRegion(globalRegion, std::move(pieces));
+  }
+
+  ScreenshotImage screenshotFromNativeFrame(UmbrielScreenshots::Frame frame, bool showCursor, bool annotate) {
+    ScreenshotImage image{.image = std::move(frame.image)};
+    if (showCursor || annotate) {
+      image = composeCapturedCursor(std::move(image.image), std::move(frame.cursor), annotate);
+      if (showCursor && image.alternative) {
+        std::swap(image.image, *image.alternative);
+      }
+      image.cursorVisible = showCursor;
+    }
+    return image;
+  }
 
 } // namespace capture

@@ -172,7 +172,7 @@ void ScreenshotWidget::doLayout(Renderer& renderer, float /*containerWidth*/, fl
 }
 
 capture::ScreenshotOutputOptions ScreenshotWidget::outputOptions() const {
-  return ScreenshotService::outputOptionsFromConfig(m_configService.config());
+  return capture::screenshotOutputOptions(m_configService.config());
 }
 
 void ScreenshotWidget::openCaptureMenu() {

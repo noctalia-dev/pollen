@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/screenshot_image.h"
+#include "capture/umbriel_screenshots.h"
 
 #include <optional>
 #include <vector>
@@ -37,5 +38,20 @@ namespace capture {
 
   // All outputs laid out at their logical positions.
   [[nodiscard]] std::optional<ScreenshotImage> stitchOutputFrames(std::vector<CapturedOutputFrame> frames);
+
+  // A region of one output's frozen frame, in output-local logical coordinates.
+  [[nodiscard]] std::optional<ScreenshotImage> cropFrozenRegion(
+      const WaylandConnection& wayland, const std::vector<FrozenScreenshot>& frozen, wl_output* output,
+      LogicalRect region
+  );
+  // A global logical region composed from the frozen frames of every output it touches.
+  [[nodiscard]] std::optional<ScreenshotImage> cropFrozenGlobalRegion(
+      const WaylandConnection& wayland, const std::vector<FrozenScreenshot>& frozen, LogicalRect globalRegion
+  );
+
+  // The compositor's native capture as a screenshot: the cursor is composed in when shown, and kept as the
+  // alternative image for the annotator to toggle.
+  [[nodiscard]] ScreenshotImage
+  screenshotFromNativeFrame(UmbrielScreenshots::Frame frame, bool showCursor, bool annotate);
 
 } // namespace capture

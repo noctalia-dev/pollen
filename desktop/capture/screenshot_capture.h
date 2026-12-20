@@ -5,8 +5,10 @@
 #include "core/timer_manager.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 class ScreenshotCapture {
 public:
@@ -39,4 +41,31 @@ private:
   bool m_busy = false;
   bool m_showCursor = false;
   CompletionCallback m_onComplete;
+};
+
+// Captures several outputs at once: every request is submitted before any reply, and `done` runs once with
+// the frames in their original order, outside the last Wayland callback. Destroying the batch cancels it.
+class ScreenshotCaptureBatch {
+public:
+  struct Frame {
+    wl_output* output = nullptr;
+    std::optional<LogicalRect> region;
+    std::optional<capture::ScreenshotImage> image;
+    std::string error;
+  };
+  using DoneCallback = std::function<void(std::vector<Frame> frames)>;
+
+  ScreenshotCaptureBatch(
+      WaylandConnection& wayland, std::vector<Frame> frames, bool showCursor, bool retainCursor, DoneCallback done
+  );
+
+  // Whole-output frames for `outputs`.
+  [[nodiscard]] static std::vector<Frame> framesFor(const std::vector<wl_output*>& outputs);
+
+private:
+  std::vector<Frame> m_frames;
+  std::vector<std::unique_ptr<ScreenshotCapture>> m_requests;
+  std::size_t m_remaining = 0;
+  DoneCallback m_done;
+  std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };

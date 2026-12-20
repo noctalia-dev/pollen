@@ -46,6 +46,8 @@ namespace capture {
     bool operator==(const ScreenshotOutputOptions&) const = default;
   };
 
+  // The [shell.screenshot] settings as capture options.
+  [[nodiscard]] ScreenshotOutputOptions screenshotOutputOptions(const Config& config);
   [[nodiscard]] bool hasAnyOutput(const ScreenshotOutputOptions& options);
   [[nodiscard]] bool needsScreenshotPath(const ScreenshotOutputOptions& options);
 

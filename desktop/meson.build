@@ -387,6 +387,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     'capture/pointer_cursor_capture.cpp',
     'capture/screencopy_capture.cpp',
     'capture/screencopy_util.cpp',
+    'capture/region_selection.cpp',
     'capture/screenshot_backdrop.cpp',
     'capture/screenshot_capture.cpp',
     'capture/screenshot_compose.cpp',

@@ -24,4 +24,18 @@ namespace capture {
   [[nodiscard]] std::expected<ext_foreign_toplevel_handle_v1*, std::string>
   resolveFocusedWindow(CompositorPlatform& platform, WaylandConnection& wayland);
 
+  // The window focused when an overlay opened (the overlay then takes focus), for its Window action.
+  class RememberedWindow {
+  public:
+    void remember(CompositorPlatform& platform, WaylandConnection& wayland);
+    // The remembered window if it still exists.
+    [[nodiscard]] ext_foreign_toplevel_handle_v1* live(CompositorPlatform& platform) const;
+    // Why live() has no window.
+    [[nodiscard]] std::string unavailableReason() const;
+
+  private:
+    ext_foreign_toplevel_handle_v1* m_window = nullptr;
+    std::string m_error;
+  };
+
 } // namespace capture

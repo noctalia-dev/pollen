@@ -1,6 +1,7 @@
 #include "capture/screenshot_capture.h"
 
 #include "capture/screencopy_util.h"
+#include "core/deferred_call.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -105,4 +106,38 @@ void ScreenshotCapture::finish(std::optional<ScreencopyImage> image, std::string
   if (onComplete) {
     onComplete(std::move(result), std::move(error));
   }
+}
+
+ScreenshotCaptureBatch::ScreenshotCaptureBatch(
+    WaylandConnection& wayland, std::vector<Frame> frames, bool showCursor, bool retainCursor, DoneCallback done
+)
+    : m_frames(std::move(frames)), m_remaining(m_frames.size()), m_done(std::move(done)) {
+  m_requests.reserve(m_frames.size());
+  for (std::size_t i = 0; i < m_frames.size(); ++i) {
+    auto& request = m_requests.emplace_back(std::make_unique<ScreenshotCapture>(wayland));
+    request->capture(
+        m_frames[i].output, m_frames[i].region, showCursor, retainCursor,
+        [this, i](std::optional<capture::ScreenshotImage> image, const std::string& error) {
+          m_frames[i].image = std::move(image);
+          m_frames[i].error = error;
+          if (--m_remaining == 0) {
+            // Leave the last Wayland callback before destroying its capture.
+            DeferredCall::callLater([this, alive = std::weak_ptr(m_lifetime)] {
+              if (!alive.expired()) {
+                m_done(std::move(m_frames));
+              }
+            });
+          }
+        }
+    );
+  }
+}
+
+std::vector<ScreenshotCaptureBatch::Frame> ScreenshotCaptureBatch::framesFor(const std::vector<wl_output*>& outputs) {
+  std::vector<Frame> frames;
+  frames.reserve(outputs.size());
+  for (auto* output : outputs) {
+    frames.push_back({.output = output});
+  }
+  return frames;
 }

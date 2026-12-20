@@ -217,6 +217,27 @@ namespace {
 
 namespace capture {
 
+  ScreenshotOutputOptions screenshotOutputOptions(const Config& config) {
+    const auto& screenshot = config.shell.screenshot;
+    ScreenshotOutputOptions options;
+    options.saveToFile = screenshot.saveToFile;
+    options.copyToClipboard = screenshot.copyToClipboard;
+    options.pipeToCommand = screenshot.pipeToCommand;
+    options.freezeScreen = screenshot.freezeScreen;
+    options.confirmRegion = screenshot.confirmRegion;
+    options.rememberLastRegion = screenshot.rememberLastRegion;
+    options.showCursor = screenshot.showCursor;
+    options.annotate = screenshot.annotate;
+    options.skipAnnotateOnCopySave = screenshot.skipAnnotateOnCopySave;
+    options.pipeCommand = screenshot.pipeCommand;
+    options.directory = screenshot.directory;
+    options.filenamePattern = screenshot.filenamePattern;
+    options.appendModeSuffix = screenshot.appendModeSuffix;
+    options.format = screenshot.format;
+    options.quality = screenshot.quality;
+    return options;
+  }
+
   bool hasAnyOutput(const ScreenshotOutputOptions& options) {
     return options.saveToFile || options.copyToClipboard || (options.pipeToCommand && !options.pipeCommand.empty());
   }

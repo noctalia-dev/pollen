@@ -121,4 +121,29 @@ namespace capture {
     return match.handle;
   }
 
+  void RememberedWindow::remember(CompositorPlatform& platform, WaylandConnection& wayland) {
+    m_window = nullptr;
+    m_error.clear();
+    if (const auto target = resolveFocusedWindow(platform, wayland); target.has_value()) {
+      m_window = *target;
+    } else {
+      m_error = target.error();
+    }
+  }
+
+  ext_foreign_toplevel_handle_v1* RememberedWindow::live(CompositorPlatform& platform) const {
+    if (m_window == nullptr) {
+      return nullptr;
+    }
+    bool live = false;
+    platform.foreignToplevels().visitExtToplevelHandles([&](ext_foreign_toplevel_handle_v1* candidate) {
+      live = live || candidate == m_window;
+    });
+    return live ? m_window : nullptr;
+  }
+
+  std::string RememberedWindow::unavailableReason() const {
+    return m_error.empty() ? "The window that was focused when the editor opened is no longer available" : m_error;
+  }
+
 } // namespace capture

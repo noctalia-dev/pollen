@@ -130,8 +130,8 @@ namespace screenshot_ipc {
     ipc.bind(
         noctalia::cli::msg::screenshotRegion, [&service, &ipc, &configService](const std::string& args) -> std::string {
           auto request = parseScreenshotIpcRequest(
-              noctalia::cli::msg::screenshotRegion, args,
-              ScreenshotService::outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
+              noctalia::cli::msg::screenshotRegion, args, capture::screenshotOutputOptions(configService.config()),
+              callerCwdOf(ipc)
           );
           if (!request) {
             return request.error();
@@ -155,8 +155,8 @@ namespace screenshot_ipc {
         noctalia::cli::msg::screenshotFullscreen,
         [&service, &ipc, &configService](const std::string& args) -> std::string {
           auto request = parseScreenshotIpcRequest(
-              noctalia::cli::msg::screenshotFullscreen, args,
-              ScreenshotService::outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
+              noctalia::cli::msg::screenshotFullscreen, args, capture::screenshotOutputOptions(configService.config()),
+              callerCwdOf(ipc)
           );
           if (!request) {
             return request.error();
@@ -176,8 +176,8 @@ namespace screenshot_ipc {
         noctalia::cli::msg::screenshotAnnotate,
         [&service, &ipc, &configService](const std::string& args) -> std::string {
           auto request = parseScreenshotIpcRequest(
-              noctalia::cli::msg::screenshotAnnotate, args,
-              ScreenshotService::outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
+              noctalia::cli::msg::screenshotAnnotate, args, capture::screenshotOutputOptions(configService.config()),
+              callerCwdOf(ipc)
           );
           if (!request) {
             return request.error();
@@ -200,8 +200,8 @@ namespace screenshot_ipc {
     ipc.bind(
         noctalia::cli::msg::screenshotWindow, [&service, &ipc, &configService](const std::string& args) -> std::string {
           auto request = parseScreenshotIpcRequest(
-              noctalia::cli::msg::screenshotWindow, args,
-              ScreenshotService::outputOptionsFromConfig(configService.config()), callerCwdOf(ipc)
+              noctalia::cli::msg::screenshotWindow, args, capture::screenshotOutputOptions(configService.config()),
+              callerCwdOf(ipc)
           );
           if (!request) {
             return request.error();
@@ -215,8 +215,7 @@ namespace screenshot_ipc {
     // only its Freeze action needs capture support. With a path it edits that image instead.
     ipc.bind(noctalia::cli::msg::annotate, [&service, &ipc, &configService](const std::string& args) -> std::string {
       auto request = parseScreenshotIpcRequest(
-          noctalia::cli::msg::annotate, args, ScreenshotService::outputOptionsFromConfig(configService.config()),
-          callerCwdOf(ipc)
+          noctalia::cli::msg::annotate, args, capture::screenshotOutputOptions(configService.config()), callerCwdOf(ipc)
       );
       if (!request) {
         return request.error();
