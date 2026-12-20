@@ -76,7 +76,6 @@
 #include "system/location_service.h"
 #include "system/lock_keys_poll_source.h"
 #include "system/lock_keys_service.h"
-#include "system/screen_time_service.h"
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
 #include "theme/template/template_apply_service.h"
@@ -187,8 +186,8 @@ private:
   void initIpc();
   // (Re)register plugin-backed launcher providers from the enabled plugin set.
   void reloadPluginLauncherProviders();
-  // (Re)register config-driven dmenu launcher providers ([shell.launcher.dmenu.entry.*]).
-  void reloadDmenuProviders();
+  // (Re)register custom launcher lists ([shell.launcher.lists.*]).
+  void reloadListProviders();
   // (Re)register plugin-backed panels from the enabled plugin set.
   void reloadPluginPanels();
   // Re-register plugin-backed [[layer]] entries from the enabled plugin set.
@@ -217,7 +216,6 @@ private:
   void syncLockScreenDoNotDisturb();
   void syncClipboardService();
   void syncStorageKeyProvider();
-  void syncScreenTimeService();
   bool runShellCommandBlocking(const std::string& command);
   bool runIdleAction(const IdleActionRequest& action);
   bool setOutputPower(bool on);
@@ -337,8 +335,6 @@ private:
   std::unique_ptr<compositors::umbriel::UmbrielAudioProvider> m_umbrielAudioProvider;
   std::uint64_t m_umbrielAudioListener = 0;
   std::shared_ptr<SoundPlayer> m_soundPlayer;
-
-  ScreenTimeService m_screenTimeService;
 
   GlSharedContext m_glShared;
   SharedTextureCache m_sharedTextureCache;

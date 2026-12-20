@@ -4,7 +4,6 @@
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
-#include "theme/firefox_theme/firefox_theme.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
 #include "theme/image_loader.h"
@@ -38,7 +37,6 @@ namespace {
         "  pollen-theme --custom <name> [options]\n"
         "  pollen-theme --list-palettes\n"
         "  pollen-theme --list-templates\n"
-        "  pollen-theme firefox-theme <install|uninstall|update|dark|light|auto|host>\n"
         "\n"
         "Options:\n"
         "  --scheme <name>                 Color scheme (default: m3-content)\n"
@@ -106,13 +104,6 @@ namespace {
 int main(int argc, char* argv[]) {
   setApplicationIdentity(shellApplicationIdentity());
   codecs::installImageDecoder();
-  if (isFirefoxNativeMessagingLaunch(argc, argv)) {
-    return runFirefoxNativeMessagingHost();
-  }
-  if (argc >= 2 && std::string_view(argv[1]) == "firefox-theme") {
-    return runFirefoxThemeCli(argc, argv);
-  }
-
   std::optional<std::string> imagePath;
   std::optional<std::string> imagePathMeta;
   std::optional<std::string> schemeTypeMeta;

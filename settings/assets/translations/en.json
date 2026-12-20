@@ -674,7 +674,6 @@
         "screen-margins": "Screen margins",
         "screen-off": "Screen off",
         "screen-sharing": "Screen sharing",
-        "screen-time": "Screen time",
         "scrolling": "Scrolling",
         "scrolling-layout": "Scrolling layout",
         "selected-display": "Selected display",
@@ -4524,14 +4523,6 @@
             "description": "Radius of the rounded screen corners in pixels.",
             "label": "Corner size"
           }
-        },
-        "screen-time-colorize-icons": {
-          "description": "Recolor application icons here using the shared App Icon Color from Appearance.",
-          "label": "Colorize app icons"
-        },
-        "screen-time-enabled": {
-          "description": "Track per-app usage and show it in Control Center.",
-          "label": "Screen time"
         },
         "screenshot": {
           "annotate": {

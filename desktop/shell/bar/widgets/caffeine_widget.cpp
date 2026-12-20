@@ -1,4 +1,4 @@
-#include "shell/bar/widgets/idle_inhibitor_widget.h"
+#include "shell/bar/widgets/caffeine_widget.h"
 
 #include "idle/idle_inhibitor.h"
 #include "render/scene/input_area.h"
@@ -14,9 +14,9 @@ namespace {
 
 } // namespace
 
-IdleInhibitorWidget::IdleInhibitorWidget(IdleInhibitor* inhibitor) : m_inhibitor(inhibitor) {}
+CaffeineWidget::CaffeineWidget(IdleInhibitor* inhibitor) : m_inhibitor(inhibitor) {}
 
-void IdleInhibitorWidget::create() {
+void CaffeineWidget::create() {
   auto area = ui::inputArea({});
   m_area = area.get();
 
@@ -32,7 +32,7 @@ void IdleInhibitorWidget::create() {
   setRoot(std::move(area));
 }
 
-void IdleInhibitorWidget::doLayout(Renderer& renderer, float /*containerWidth*/, float /*containerHeight*/) {
+void CaffeineWidget::doLayout(Renderer& renderer, float /*containerWidth*/, float /*containerHeight*/) {
   if (m_glyph == nullptr) {
     return;
   }
@@ -46,9 +46,9 @@ void IdleInhibitorWidget::doLayout(Renderer& renderer, float /*containerWidth*/,
   }
 }
 
-void IdleInhibitorWidget::doUpdate(Renderer& renderer) { syncState(renderer); }
+void CaffeineWidget::doUpdate(Renderer& renderer) { syncState(renderer); }
 
-void IdleInhibitorWidget::syncState(Renderer& renderer) {
+void CaffeineWidget::syncState(Renderer& renderer) {
   if (m_glyph == nullptr || m_area == nullptr) {
     return;
   }

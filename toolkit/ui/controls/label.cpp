@@ -227,9 +227,9 @@ void Label::syncHoverInteraction() {
     m_ownsHoverHandlers = true;
     return;
   }
-  // Leaving hover-only marquee: drop only the handlers we installed. Callers may
-  // own enter/leave for hover styling (e.g. screen-time day labels); wiping them
-  // on setTooltip made hover color stick or lag until the next update pass.
+  // Leaving hover-only marquee: drop only the handlers we installed. Callers may own
+  // enter/leave for hover styling; wiping them on setTooltip made hover color stick
+  // or lag until the next update pass.
   if (m_ownsHoverHandlers) {
     setOnEnter(nullptr);
     setOnLeave(nullptr);

@@ -1,5 +1,6 @@
 #include "cli/help.h"
 #include "cli/schema_msg.h"
+#include "msg/dmenu.h"
 #include "pollen-desktop-ipc/client.h"
 
 #include <algorithm>
@@ -39,6 +40,10 @@ int main(int argc, char* argv[]) {
       std::print("{}", cli::renderHelp(*spec, path));
       return 0;
     }
+  }
+
+  if (spec->name == cli::msg::dmenu.name) {
+    return runDmenu(argc, argv);
   }
 
   const auto socket = ipc::socketPath();

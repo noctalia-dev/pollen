@@ -47,7 +47,6 @@ class NotificationManager;
 class PipeWireService;
 class PipeWireSpectrum;
 class PowerProfilesService;
-class ScreenTimeService;
 class SystemMonitorService;
 class CalendarService;
 class UPowerService;
@@ -121,7 +120,6 @@ private:
     Weather,
     Calendar,
     Notifications,
-    ScreenTime,
     Power,
     Count,
   };
@@ -147,7 +145,6 @@ private:
       {TabId::Weather, "weather", "control-center.tabs.weather", "weather-cloud-sun"},
       {TabId::Calendar, "calendar", "control-center.tabs.calendar", "calendar-event"},
       {TabId::Notifications, "notifications", "control-center.tabs.notifications", "bell"},
-      {TabId::ScreenTime, "screen-time", "control-center.tabs.screen-time", "hourglass"},
   }};
 
   LayoutSize viewSize(TabId tab) const;

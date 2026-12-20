@@ -49,11 +49,12 @@ namespace pollen::desktop::config::schema {
     }
 
     // Optional strings stored trimmed-or-nullopt, always emitted (value_or("")).
-    Field<DmenuEntryConfig>
-    dmenuOptionalString(std::optional<std::string> DmenuEntryConfig::* member, std::string_view key) {
-      return custom<DmenuEntryConfig>(
+    Field<LauncherListConfig>
+    listOptionalString(std::optional<std::string> LauncherListConfig::* member, std::string_view key) {
+      return custom<LauncherListConfig>(
           key,
-          [member, key](const toml::table& tbl, DmenuEntryConfig& out, std::string_view parentPath, Diagnostics& diag) {
+          [member,
+           key](const toml::table& tbl, LauncherListConfig& out, std::string_view parentPath, Diagnostics& diag) {
             if (auto v = tbl[key].value<std::string>()) {
               const std::string trimmed = StringUtils::trim(*v);
               out.*member = trimmed.empty() ? std::optional<std::string>{} : std::optional<std::string>{trimmed};
@@ -61,32 +62,21 @@ namespace pollen::desktop::config::schema {
               warnWrongType(tbl, key, parentPath, diag, "a string");
             }
           },
-          [member, key](toml::table& tbl, const DmenuEntryConfig& in) {
+          [member, key](toml::table& tbl, const LauncherListConfig& in) {
             tbl.insert_or_assign(key, (in.*member).value_or(""));
           }
       );
     }
 
-    const Schema<DmenuEntryConfig>& dmenuEntrySchema() {
-      static const Schema<DmenuEntryConfig> s = {
-          field(&DmenuEntryConfig::command, "command"),
-          dmenuOptionalString(&DmenuEntryConfig::exec, "exec"),
-          dmenuOptionalString(&DmenuEntryConfig::prefix, "prefix"),
-          dmenuOptionalString(&DmenuEntryConfig::label, "label"),
-          dmenuOptionalString(&DmenuEntryConfig::glyph, "glyph"),
-          field(&DmenuEntryConfig::global, "global"),
-          field(&DmenuEntryConfig::freeform, "freeform"),
-      };
-      return s;
-    }
-
-    const Schema<ShellConfig::LauncherConfig::DmenuConfig>& shellLauncherDmenuSchema() {
-      static const Schema<ShellConfig::LauncherConfig::DmenuConfig> s = {
-          namedMap<ShellConfig::LauncherConfig::DmenuConfig, DmenuEntryConfig>(
-              &ShellConfig::LauncherConfig::DmenuConfig::entries, "entry", dmenuEntrySchema(),
-              [](DmenuEntryConfig& e, std::string_view name) { e.id = std::string(name); },
-              [](const DmenuEntryConfig& e) { return e.id; }
-          ),
+    const Schema<LauncherListConfig>& launcherListSchema() {
+      static const Schema<LauncherListConfig> s = {
+          listOptionalString(&LauncherListConfig::name, "name"),
+          listOptionalString(&LauncherListConfig::trigger, "trigger"),
+          listOptionalString(&LauncherListConfig::glyph, "glyph"),
+          field(&LauncherListConfig::items, "items"),
+          listOptionalString(&LauncherListConfig::onPick, "on_pick"),
+          field(&LauncherListConfig::allowTyped, "allow_typed"),
+          field(&LauncherListConfig::showInSearch, "show_in_search"),
       };
       return s;
     }
@@ -179,7 +169,11 @@ namespace pollen::desktop::config::schema {
           field(&ShellConfig::LauncherConfig::fetchExchangeRates, "fetch_exchange_rates"),
           field(&ShellConfig::LauncherConfig::providerPrefix, "provider_prefix"),
           enumField(&ShellConfig::LauncherConfig::autoPaste, "auto_paste", kClipboardAutoPasteModes),
-          subTable(&ShellConfig::LauncherConfig::dmenu, "dmenu", shellLauncherDmenuSchema()),
+          namedMap<ShellConfig::LauncherConfig, LauncherListConfig>(
+              &ShellConfig::LauncherConfig::lists, "lists", launcherListSchema(),
+              [](LauncherListConfig& e, std::string_view name) { e.id = std::string(name); },
+              [](const LauncherListConfig& e) { return e.id; }
+          ),
           subTable(&ShellConfig::LauncherConfig::panels, "panels", shellLauncherPanelsSchema()),
           namedMap<ShellConfig::LauncherConfig, LauncherProviderConfig>(
               &ShellConfig::LauncherConfig::providers, "providers", launcherProviderSchema(),
@@ -397,8 +391,6 @@ namespace pollen::desktop::config::schema {
             &ShellConfig::clipboardHistoryMaxEntries, "clipboard_history_max_entries", kClipboardHistoryMaxEntriesRange
         ),
         field(&ShellConfig::clipboardConfirmClearHistory, "clipboard_confirm_clear_history"),
-        field(&ShellConfig::screenTimeEnabled, "screen_time_enabled"),
-        field(&ShellConfig::screenTimeColorizeIcons, "screen_time_colorize_icons"),
         field(&ShellConfig::sharedGlContext, "shared_gl_context"),
         field(&ShellConfig::disableMipmaps, "disable_mipmaps"),
         enumField(&ShellConfig::clipboardAutoPaste, "clipboard_auto_paste", kClipboardAutoPasteModes),

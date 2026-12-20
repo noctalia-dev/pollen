@@ -25,7 +25,6 @@ class NotificationManager;
 class PipeWireService;
 class PipeWireSpectrum;
 class PowerProfilesService;
-class ScreenTimeService;
 class SessionActionRunner;
 class SystemMonitorService;
 class ThumbnailService;
@@ -61,7 +60,6 @@ struct ControlCenterServices {
   BluetoothAgent* bluetoothAgent = nullptr;
   BrightnessService* brightness = nullptr;
   SystemMonitorService* sysmon = nullptr;
-  ScreenTimeService* screenTime = nullptr;
   GammaService* nightLight = nullptr;
   pollen::desktop::theme::ThemeService* theme = nullptr;
   IdleInhibitor* idleInhibitor = nullptr;

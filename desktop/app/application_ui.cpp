@@ -11,8 +11,8 @@
 #include "i18n/i18n_service.h"
 #include "icons/icon_resolver.h"
 #include "launcher/app_provider.h"
-#include "launcher/dmenu_provider.h"
 #include "launcher/emoji_provider.h"
+#include "launcher/list_provider.h"
 #include "launcher/math_provider.h"
 #include "launcher/panel_provider.h"
 #include "launcher/plugin_launcher_provider.h"
@@ -309,7 +309,6 @@ void Application::initPanelManagerAndPanels() {
       .bluetoothAgent = m_bluetoothAgent.get(),
       .brightness = m_brightnessService.get(),
       .sysmon = m_systemMonitor.get(),
-      .screenTime = &m_screenTimeService,
       .nightLight = &m_gammaService,
       .theme = &m_themeService,
       .idleInhibitor = &m_idleInhibitor,
@@ -371,7 +370,7 @@ void Application::initPanelManagerAndPanels() {
       "launcher-usage"
   );
   reloadPluginLauncherProviders();
-  reloadDmenuProviders();
+  reloadListProviders();
   reloadPluginPanels();
   reloadPluginLayers();
   m_configService.addReloadCallback([this] { m_pluginLayerHost.onConfigReload(); });
@@ -594,7 +593,7 @@ void Application::initBarDockAndLayout() {
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {
     if (m_configService.lastChange().shell) {
-      reloadDmenuProviders();
+      reloadListProviders();
     }
   });
   m_configService.addReloadCallback([this] { m_screenCorners.onConfigReload(); });

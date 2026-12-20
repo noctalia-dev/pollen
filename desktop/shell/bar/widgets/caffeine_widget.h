@@ -6,9 +6,9 @@ class Glyph;
 class IdleInhibitor;
 class InputArea;
 
-class IdleInhibitorWidget : public Widget {
+class CaffeineWidget : public Widget {
 public:
-  explicit IdleInhibitorWidget(IdleInhibitor* inhibitor);
+  explicit CaffeineWidget(IdleInhibitor* inhibitor);
 
   void create() override;
 

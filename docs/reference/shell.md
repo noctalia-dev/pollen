@@ -36,7 +36,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `app_icon_source` | enum | `"desktop"` | Prefer the installed application icon (`"desktop"`) or the icon supplied by an individual window (`"window"`). If the preferred icon is missing, Desktop tries the other source. Grouped windows and app launchers use the application icon. |
 | `avatar_path` | string | `""` | Picture shown on the Home tab of Control Center. |
 | `button_borders` | bool | `true` | Outline buttons as their style defines. |
-| `card_borders` | bool | `true` | Outline section cards in Control Center tabs, launcher and clipboard previews, the setup wizard and Settings. |
+| `card_borders` | bool | `true` | Outline section cards in Control Center tabs, launcher and clipboard previews, and Settings. |
 | `circular_avatar` | bool | `true` | Keep the launcher and Control Center avatars circular. |
 | `clipboard_auto_paste` | enum | `"auto"` | How to paste a selected entry. Choose `off`, `auto`, `ctrl_v`, `ctrl_shift_v` or `shift_insert`. |
 | `clipboard_confirm_clear_history` | bool | `true` | Ask before Clear history and before deleting an unpinned entry. |
@@ -61,8 +61,6 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `popup_borders` | bool | `true` | Outline context menus, select dropdowns and tray or dock menus. |
 | `popup_shadows` | bool | `true` | Cast the global `[shell.shadow]` behind popups and dropdowns. |
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
-| `screen_time_colorize_icons` | bool | `false` | Tint application icons in Screen Time. |
-| `screen_time_enabled` | bool | `false` | Track per-app usage for the Control Center screen-time view and its shortcut. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_close_buttons` | bool | `true` | Show close buttons on toasts, popups, dialogs, sheets and the Settings window. |

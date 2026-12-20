@@ -14,29 +14,29 @@
 #include <unordered_map>
 #include <vector>
 
-// One config-driven dmenu-style launcher entry. The provider runs `command`, splits
-// its stdout into newline-separated candidates, and on activation either runs `exec`
-// (with {selection}/{query} substituted) or copies the selection to the clipboard.
-struct DmenuEntryConfig {
-  // Canonical flat identifier; the [shell.launcher.dmenu.entry.<id>] table key. Used as
-  // the provider id suffix (dmenu.<id>) and the usage-tracking key.
+// One custom launcher list. The provider runs `items`, splits its stdout into
+// newline-separated items, and on pick either runs `onPick` (with {item}/{query}
+// substituted) or copies the item to the clipboard.
+struct LauncherListConfig {
+  // The [shell.launcher.lists.<id>] table key. Used as the provider id suffix (list.<id>)
+  // and the usage-tracking key.
   std::string id;
-  // Shell string run via /bin/sh -lc; stdout lines become candidates. A tab in a line
-  // splits it into title \t description (the raw line is still the selection value).
-  std::string command;
-  // When set, the activated line is substituted into {selection} and run detached.
-  // When unset, the selection is copied to the clipboard.
-  std::optional<std::string> exec;
-  // Launcher trigger word (e.g. "ssh"), combined with shell.launcher.provider_prefix like
-  // the built-in providers (-> "/ssh"). Empty leaves the entry reachable only via
-  // global = true, otherwise it is unreachable (surfaced as a config warning).
-  std::optional<std::string> prefix;
-  std::optional<std::string> label; // Provider overview title; defaults to the id.
+  // Shell string run via /bin/sh -lc; stdout lines become items. A tab in a line
+  // splits it into title \t detail (the raw line is still the {item} value).
+  std::string items;
+  // When set, the picked item is substituted into {item} and run detached.
+  // When unset, the item is copied to the clipboard.
+  std::optional<std::string> onPick;
+  // Trigger word (e.g. "ssh"), combined with shell.launcher.provider_prefix like the
+  // built-in providers (-> "/ssh"). Without it the list is reachable only through
+  // showInSearch = true, otherwise it is unreachable (surfaced as a config warning).
+  std::optional<std::string> trigger;
+  std::optional<std::string> name;  // Provider overview title; defaults to the id.
   std::optional<std::string> glyph; // Tabler glyph name; defaults to "terminal".
-  bool global = false;              // Include results in non-prefixed search.
-  bool freeform = false;            // Let typed query text become an activatable result.
+  bool showInSearch = false;        // Include results in non-prefixed search.
+  bool allowTyped = false;          // Let typed text become a pickable item.
 
-  bool operator==(const DmenuEntryConfig&) const = default;
+  bool operator==(const LauncherListConfig&) const = default;
 };
 
 struct LauncherProviderConfig {
@@ -178,16 +178,12 @@ struct ShellConfig {
     /// Paste shortcut after a copy-style launcher activation (calculator, emoji, …).
     ClipboardAutoPasteMode autoPaste = ClipboardAutoPasteMode::Auto;
 
-    struct DmenuConfig {
-      std::vector<DmenuEntryConfig> entries;
-
-      bool operator==(const DmenuConfig&) const = default;
-    } dmenu;
+    std::vector<LauncherListConfig> lists;
 
     struct PanelsConfig {
       // Panel ids the panel provider never lists. Setting this in config.toml
       // replaces the default outright, same as every other list config here.
-      std::vector<std::string> ignored{"polkit", "setup-wizard", "test", "launcher"};
+      std::vector<std::string> ignored{"polkit", "launcher"};
 
       bool operator==(const PanelsConfig&) const = default;
     } panels;
@@ -315,9 +311,6 @@ struct ShellConfig {
   int clipboardHistoryMaxEntries = static_cast<int>(pollen::desktop::config::kClipboardHistoryDefaultEntries);
   /// When true, clearing clipboard history or deleting unpinned entries from the panel asks for confirmation first.
   bool clipboardConfirmClearHistory = true;
-  /// Disables per-app tracking and Control Center usage UI.
-  bool screenTimeEnabled = false;
-  bool screenTimeColorizeIcons = false;
   bool sharedGlContext = true;
   bool disableMipmaps = false;
   ClipboardAutoPasteMode clipboardAutoPaste = ClipboardAutoPasteMode::Auto;

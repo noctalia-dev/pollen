@@ -41,7 +41,7 @@ public:
   // Drop every dynamically-registered (plugin-backed) provider, so the enabled
   // plugin set can be re-applied without disturbing the built-in providers.
   void clearDynamicProviders();
-  // Drop providers whose stable id starts with `prefix` (e.g. config-driven "dmenu.").
+  // Drop providers whose stable id starts with `prefix` (e.g. custom lists, "list.").
   void clearProvidersWithIdPrefix(std::string_view prefix);
   // Restrict the next open to a single provider (stdin/dmenu session). When set,
   // onInputChanged queries only that provider and skips prefix routing/overview.

@@ -76,7 +76,7 @@ public:
   virtual bool trackUsage() const { return false; }
 
   // Return true when activate() copies text and should honor shell.launcher.auto_paste
-  // after the launcher closes (calculator, emoji, copy-mode dmenu, …).
+  // after the launcher closes (calculator, emoji, copy-mode custom lists, …).
   virtual bool supportsAutoPaste() const { return false; }
 
   // Prefixed providers (non-empty prefix()) normally only respond when their prefix is typed.

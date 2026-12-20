@@ -29,7 +29,7 @@
 #include "capture/screenshot_service.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
-#include "shell/bar/widgets/idle_inhibitor_widget.h"
+#include "shell/bar/widgets/caffeine_widget.h"
 #include "shell/bar/widgets/keyboard_layout_widget.h"
 #include "shell/bar/widgets/keyboard_layout_widget_definition.h"
 #include "shell/bar/widgets/launcher_widget.h"
@@ -59,7 +59,6 @@
 #include "shell/bar/widgets/sysmon_widget_definition.h"
 #include "shell/bar/widgets/taskbar_widget.h"
 #include "shell/bar/widgets/taskbar_widget_definition.h"
-#include "shell/bar/widgets/test_widget.h"
 #include "shell/bar/widgets/text_widget.h"
 #include "shell/bar/widgets/text_widget_definition.h"
 #include "shell/bar/widgets/theme_mode_widget.h"
@@ -184,7 +183,7 @@ std::unique_ptr<Widget> WidgetFactory::create(
             );
           }},
       {"caffeine", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
-            return createWidget<IdleInhibitorWidget>(context.contentScale, f.m_idleInhibitor);
+            return createWidget<CaffeineWidget>(context.contentScale, f.m_idleInhibitor);
           }},
       {"clipboard", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             if (!f.m_config.shell.clipboardEnabled) {
@@ -326,9 +325,6 @@ std::unique_ptr<Widget> WidgetFactory::create(
                     .widgetName = context.name,
                 }
             );
-          }},
-      {"test", [](const WidgetFactory&, const BuiltinWidgetContext& context) {
-            return createWidget<TestWidget>(context.contentScale, context.output);
           }},
       {"text", [](const WidgetFactory&, const BuiltinWidgetContext& context) {
             return createWidget<TextWidget>(

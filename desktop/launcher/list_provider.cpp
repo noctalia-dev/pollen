@@ -1,4 +1,4 @@
-#include "launcher/dmenu_provider.h"
+#include "launcher/list_provider.h"
 
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -19,13 +19,13 @@
 
 namespace {
 
-  constexpr Logger kLog("dmenu");
+  constexpr Logger kLog("launcher-list");
 
   constexpr std::chrono::milliseconds kCommandTimeout{2000};
   constexpr std::size_t kMaxOutputBytes = 256 * 1024;
   constexpr std::size_t kMaxResults = 200;
 
-  constexpr double kFreeformScore = 2048.0;
+  constexpr double kTypedScore = 2048.0;
 
   void substituteToken(std::string& tmpl, std::string_view token, std::string_view value) {
     for (std::size_t pos = tmpl.find(token); pos != std::string::npos; pos = tmpl.find(token, pos + value.size())) {
@@ -33,16 +33,16 @@ namespace {
     }
   }
 
-  // Values are shell-quoted: selections come from the provider command's output, not trusted config.
-  std::string substituteExecTokens(std::string tmpl, std::string_view selection, std::string_view query) {
-    substituteToken(tmpl, "{selection}", StringUtils::shellQuote(selection));
+  // Values are shell-quoted: items come from the list command's output, not trusted config.
+  std::string substitutePickTokens(std::string tmpl, std::string_view item, std::string_view query) {
+    substituteToken(tmpl, "{item}", StringUtils::shellQuote(item));
     substituteToken(tmpl, "{query}", StringUtils::shellQuote(query));
     return tmpl;
   }
 
 } // namespace
 
-DmenuProvider::Line DmenuProvider::parseLine(std::string&& raw) {
+ListProvider::Line ListProvider::parseLine(std::string&& raw) {
   Line line;
   if (const auto tab = raw.find('\t'); tab != std::string::npos) {
     line.title = raw.substr(0, tab);
@@ -55,7 +55,7 @@ DmenuProvider::Line DmenuProvider::parseLine(std::string&& raw) {
   return line;
 }
 
-std::vector<DmenuProvider::Line> DmenuProvider::parseLines(std::string_view out) {
+std::vector<ListProvider::Line> ListProvider::parseLines(std::string_view out) {
   std::vector<Line> lines;
   std::size_t begin = 0;
   for (std::size_t i = 0; i <= out.size(); ++i) {
@@ -74,17 +74,17 @@ std::vector<DmenuProvider::Line> DmenuProvider::parseLines(std::string_view out)
   return lines;
 }
 
-DmenuProvider::DmenuProvider(DmenuEntryConfig entry, ClipboardService* clipboard)
-    : m_entry(std::move(entry)), m_clipboard(clipboard) {
-  m_id = "dmenu.";
-  m_id += m_entry.id;
-  m_prefix = m_entry.prefix.value_or("");
-  m_glyph = m_entry.glyph.value_or("terminal");
+ListProvider::ListProvider(LauncherListConfig list, ClipboardService* clipboard)
+    : m_list(std::move(list)), m_clipboard(clipboard) {
+  m_id = "list.";
+  m_id += m_list.id;
+  m_prefix = m_list.trigger.value_or("");
+  m_glyph = m_list.glyph.value_or("terminal");
   m_alive = std::make_shared<std::atomic<bool>>(true);
   m_cancel = std::make_shared<std::atomic<bool>>(false);
 }
 
-DmenuProvider::~DmenuProvider() {
+ListProvider::~ListProvider() {
   if (m_cancel) {
     m_cancel->store(true, std::memory_order_relaxed);
   }
@@ -93,21 +93,21 @@ DmenuProvider::~DmenuProvider() {
   }
 }
 
-std::string DmenuProvider::displayName() const { return m_entry.label.value_or(m_entry.id); }
+std::string ListProvider::displayName() const { return m_list.name.value_or(m_list.id); }
 
-void DmenuProvider::ensureLoaded() const {
+void ListProvider::ensureLoaded() const {
   if (m_loaded || m_loading) {
     return;
   }
 
-  if (m_entry.command.empty()) {
+  if (m_list.items.empty()) {
     m_loaded = true;
     return;
   }
 
   m_loading = true;
 
-  std::string entryId = m_entry.id;
+  std::string listId = m_list.id;
   auto alive = m_alive;
   const auto cancel = m_cancel;
   if (!cancel) {
@@ -123,11 +123,11 @@ void DmenuProvider::ensureLoaded() const {
   options.cancel = cancel;
 
   const bool launched = process::runAsync(
-      m_entry.command,
+      m_list.items,
       process::RunCallbacks{
           .onExit =
               [this, alive = std::move(alive), generation,
-               entryId = std::move(entryId)](process::RunResult result) mutable {
+               listId = std::move(listId)](process::RunResult result) mutable {
                 // Worker thread: `this` may be gone, so only forward state to the
                 // deferred callback below (main loop), which checks m_alive.
                 std::vector<Line> lines = parseLines(result.out);
@@ -136,7 +136,7 @@ void DmenuProvider::ensureLoaded() const {
                   lines.clear();
                 }
                 if (result.timedOut || (!result && lines.empty())) {
-                  kLog.warn("[{}] command failed (exit {})", entryId, result.exitCode);
+                  kLog.warn("[{}] command failed (exit {})", listId, result.exitCode);
                 }
                 DeferredCall::callLater([this, alive = std::move(alive), generation, lines = std::move(lines)] mutable {
                   if (!alive || !alive->load(std::memory_order_relaxed) || generation != m_generation) {
@@ -160,7 +160,7 @@ void DmenuProvider::ensureLoaded() const {
   }
 }
 
-void DmenuProvider::reset() {
+void ListProvider::reset() {
   if (m_cancel) {
     m_cancel->store(true, std::memory_order_relaxed);
   }
@@ -171,10 +171,10 @@ void DmenuProvider::reset() {
   m_loaded = false;
 }
 
-std::vector<LauncherResult> DmenuProvider::query(std::string_view text) const {
+std::vector<LauncherResult> ListProvider::query(std::string_view text) const {
   ensureLoaded();
   const std::string rawQuery = StringUtils::trim(text);
-  if (m_lines.empty() && (!m_entry.freeform || rawQuery.empty())) {
+  if (m_lines.empty() && (!m_list.allowTyped || rawQuery.empty())) {
     return {};
   }
 
@@ -188,23 +188,23 @@ std::vector<LauncherResult> DmenuProvider::query(std::string_view text) const {
     r.score = score;
     return r;
   };
-  auto makeFreeformResult = [this, &rawQuery] {
+  auto makeTypedResult = [this, &rawQuery] {
     LauncherResult r;
     r.id = rawQuery;
     r.title = rawQuery;
     r.glyphName = m_glyph;
     r.query = rawQuery;
-    r.score = kFreeformScore;
+    r.score = kTypedScore;
     return r;
   };
-  auto appendFreeformResult = [this, &rawQuery, &makeFreeformResult](std::vector<LauncherResult>& results) {
-    if (!m_entry.freeform || rawQuery.empty()) {
+  auto appendTypedResult = [this, &rawQuery, &makeTypedResult](std::vector<LauncherResult>& results) {
+    if (!m_list.allowTyped || rawQuery.empty()) {
       return;
     }
     const auto duplicate =
         std::ranges::any_of(results, [&rawQuery](const LauncherResult& result) { return result.id == rawQuery; });
     if (!duplicate) {
-      results.push_back(makeFreeformResult());
+      results.push_back(makeTypedResult());
     }
   };
 
@@ -229,7 +229,7 @@ std::vector<LauncherResult> DmenuProvider::query(std::string_view text) const {
   }
   if (scored.empty()) {
     std::vector<LauncherResult> results;
-    appendFreeformResult(results);
+    appendTypedResult(results);
     return results;
   }
 
@@ -244,11 +244,11 @@ std::vector<LauncherResult> DmenuProvider::query(std::string_view text) const {
   for (std::size_t i = 0; i < limit; ++i) {
     results.push_back(makeResult(*scored[i].second, scored[i].first));
   }
-  appendFreeformResult(results);
+  appendTypedResult(results);
   return results;
 }
 
-bool DmenuProvider::activate(const LauncherResult& result) {
+bool ListProvider::activate(const LauncherResult& result) {
   if (!result.providerId.empty() && result.providerId != m_id) {
     return false;
   }
@@ -257,15 +257,15 @@ bool DmenuProvider::activate(const LauncherResult& result) {
     if (line.raw != result.id) {
       continue;
     }
-    if (m_entry.exec.has_value() && !m_entry.exec->empty()) {
-      const std::string command = substituteExecTokens(*m_entry.exec, line.raw, result.query.value_or(""));
+    if (m_list.onPick.has_value() && !m_list.onPick->empty()) {
+      const std::string command = substitutePickTokens(*m_list.onPick, line.raw, result.query.value_or(""));
       return process::runAsync(command);
     }
     return m_clipboard != nullptr && m_clipboard->copyText(line.raw);
   }
-  if (m_entry.freeform && result.query.has_value() && result.id == *result.query && !result.id.empty()) {
-    if (m_entry.exec.has_value() && !m_entry.exec->empty()) {
-      const std::string command = substituteExecTokens(*m_entry.exec, result.id, *result.query);
+  if (m_list.allowTyped && result.query.has_value() && result.id == *result.query && !result.id.empty()) {
+    if (m_list.onPick.has_value() && !m_list.onPick->empty()) {
+      const std::string command = substitutePickTokens(*m_list.onPick, result.id, *result.query);
       return process::runAsync(command);
     }
     return m_clipboard != nullptr && m_clipboard->copyText(result.id);

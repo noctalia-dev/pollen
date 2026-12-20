@@ -510,6 +510,23 @@ namespace pollen::desktop::cli {
     inline constexpr Command desktopWidgetsToggleEdit{
         "desktop-widgets-toggle-edit", "Toggle desktop widgets edit mode", {}, {}, {}, {}, {}, false
     };
+    inline constexpr std::array kMsgDmenuFlags{
+        Flag{"--prompt", "-p", "<text>", "Set the launcher prompt", {}, {}, false, false},
+    };
+    // Handled by pollen-msg itself over the dedicated dmenu socket, not the main IPC.
+    inline constexpr Command dmenu{
+        "dmenu",
+        "Pick a line from stdin in the launcher",
+        "Reads newline-separated items from stdin, shows them in the launcher,\n"
+        "and prints the picked line to stdout. Exits 1 when cancelled.\n\n"
+        "Example:\n"
+        "  printf 'Lock\\nLogout\\nReboot' | pollen-msg dmenu -p Session",
+        {},
+        kMsgDmenuFlags,
+        {},
+        {},
+        false,
+    };
     inline constexpr Command dockHide{"dock-hide", "Hide the dock (persists override)", {}, {}, {}, {}, {}, false};
     inline constexpr Command dockReload{"dock-reload", "Reload dock configuration", {}, {}, {}, {}, {}, false};
     inline constexpr Command dockShow{"dock-show", "Show the dock (persists override)", {}, {}, {}, {}, {}, false};
@@ -976,6 +993,7 @@ namespace pollen::desktop::cli {
       msg::desktopWidgetsShow,
       msg::desktopWidgetsToggle,
       msg::desktopWidgetsToggleEdit,
+      msg::dmenu,
       msg::dockHide,
       msg::dockReload,
       msg::dockShow,
