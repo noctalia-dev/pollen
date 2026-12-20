@@ -423,7 +423,8 @@ void CompositorPlatform::dispatchKeyboardLayoutPoll(const std::vector<pollfd>& f
 }
 
 bool CompositorPlatform::requestSessionExit() const {
-  return m_runtimeRegistry->umbriel().requestAction("session-quit");
+  // Pollen's session menu already owns confirmation; Umbriel's prompt would ask twice.
+  return m_runtimeRegistry->umbriel().requestAction("session-quit", {{"skip_confirmation", true}});
 }
 bool CompositorPlatform::setOutputPower(bool on) const {
   m_lastRequestedOutputPowerState = on;
