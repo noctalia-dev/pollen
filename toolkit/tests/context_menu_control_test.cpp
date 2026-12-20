@@ -5,6 +5,7 @@
 #include "render/text/cairo_glyph_renderer.h"
 #include "render/text/cairo_text_renderer.h"
 #include "tests/test_check.h"
+#include "ui/controls/box.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
@@ -90,6 +91,9 @@ namespace {
   InputArea& row(ContextMenuControl& menu, std::size_t index) {
     return dynamic_cast<InputArea&>(*menu.children().at(index));
   }
+  const RoundedRectStyle& background(ContextMenuControl& menu, std::size_t index) {
+    return dynamic_cast<const Box&>(*row(menu, index).children().front()).style();
+  }
   std::vector<Label*> labels(ContextMenuControl& menu, std::size_t index) {
     std::vector<Label*> found;
     for (const auto& child : row(menu, index).children()) {
@@ -117,8 +121,11 @@ int main() {
     colors.onSurface = rgba(0.9F, 0.8F, 0.7F);
     colors.onSurfaceVariant = rgba(0.5F, 0.5F, 0.5F);
     colors.onPrimaryContainer = rgba(0.8F, 0.3F, 0.1F);
-    colors.hover = rgba(0.1F, 0.7F, 0.3F);
-    colors.onHover = rgba(0.05F, 0.08F, 0.1F);
+    colors.primary = rgba(0.7F, 0.2F, 0.3F);
+    colors.primaryContainer = rgba(0.1F, 0.7F, 0.3F);
+    colors.secondary = rgba(0.05F, 0.08F, 0.1F);
+    colors.secondaryContainer = rgba(0.4F, 0.7F, 0.8F);
+    colors.errorContainer = rgba(0.9F, 0.7F, 0.6F);
     colors.onSecondaryContainer = rgba(0.2F, 0.1F, 0.6F);
     colors.error = rgba(0.9F, 0.2F, 0.3F);
     colors.onErrorContainer = rgba(0.3F, 0.05F, 0.1F);
@@ -151,13 +158,25 @@ int main() {
     InputDispatcher::notePointerPress();
     menu.setHighlightedIndex(1);
     TEST_CHECK(labels(menu, 1).front()->color() == colors.onSurface);
+    TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onSurfaceVariant);
+    TEST_CHECK(background(menu, 1).borderWidth == 0.0F);
+    const auto disabled = labels(menu, 3);
+    TEST_CHECK(disabled.at(0)->color() == colors.onSurface && disabled.at(1)->color() == colors.onSurfaceVariant);
+    TEST_CHECK(disabled[0]->opacity() == Style::disabledAlpha && disabled[1]->opacity() == Style::disabledAlpha);
+    TEST_CHECK(row(menu, 3).opacity() == 1.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Down);
     menu.setHighlightedIndex(1);
     TEST_CHECK(labels(menu, 1).front()->color() == colors.onSecondaryContainer);
     TEST_CHECK(labels(menu, 5).front()->color() == colors.error);
+    TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onSecondaryContainer);
+    TEST_CHECK(background(menu, 1).fill == colors.secondaryContainer);
+    TEST_CHECK(background(menu, 1).borderWidth == Style::focusRingWidth);
+    TEST_CHECK(labels(menu, 5).at(1)->color() == colors.error);
     // A highlighted destructive row uses the error container pair.
     menu.setHighlightedIndex(5);
     TEST_CHECK(labels(menu, 5).front()->color() == colors.onErrorContainer);
+    TEST_CHECK(labels(menu, 5).at(1)->color() == colors.onErrorContainer);
+    TEST_CHECK(background(menu, 5).fill == colors.errorContainer);
     menu.setHighlightedIndex(menu.entryCount());
     TEST_CHECK(!menu.activateHighlighted());
     menu.setMenuWidth(width + 20.0F);
@@ -181,15 +200,25 @@ int main() {
     const float y = menu.rowTop(4) + 5.0F;
     InputDispatcher::notePointerPress();
     dispatcher.pointerEnter(x, y, 1);
-    TEST_CHECK(labels(menu, 4).front()->color() == colors.onHover);
+    TEST_CHECK(labels(menu, 4).front()->color() == colors.onSecondaryContainer);
+    TEST_CHECK(labels(menu, 4).at(1)->color() == colors.onSecondaryContainer);
+    TEST_CHECK(background(menu, 4).fill == colors.secondaryContainer);
+    TEST_CHECK(background(menu, 4).borderWidth == 0.0F);
     dispatcher.pointerLeave();
     // A sticky highlight stays the Enter target but no longer looks hovered.
     TEST_CHECK(menu.highlightedIndex() == 4);
     TEST_CHECK(labels(menu, 4).front()->color() == colors.onSurface);
+    TEST_CHECK(labels(menu, 4).at(1)->color() == colors.onSurfaceVariant);
+    TEST_CHECK(background(menu, 4).fill == resolveColorSpec(clearColorSpec()));
+    dispatcher.pointerEnter(x, menu.rowTop(3) + 5.0F, 2);
+    TEST_CHECK(menu.highlightedIndex() == 4);
+    TEST_CHECK(background(menu, 3).fill == resolveColorSpec(clearColorSpec()));
+    dispatcher.pointerLeave();
     menu.setClearHighlightOnLeave(true);
-    dispatcher.pointerEnter(x, y, 2);
+    dispatcher.pointerEnter(x, y, 3);
     dispatcher.pointerLeave();
     TEST_CHECK(menu.highlightedIndex() == menu.entryCount());
+    TEST_CHECK(background(menu, 4).fill == resolveColorSpec(clearColorSpec()));
     menu.setContentScale(1.5F);
     menu.setMenuWidth(210.0F);
     menu.layout(renderer);
@@ -265,14 +294,30 @@ int main() {
     InputDispatcher::notePointerPress();
     ContextMenuControl picker(ContextMenuVariant::Picker);
     picker.setEntries(choices);
+    picker.setContentScale(1.5F);
     picker.layout(renderer);
     TEST_CHECK(picker.highlightedIndex() == 2);
-    TEST_CHECK(labels(picker, 2).front()->fontSize() == Style::fontSizeCaption);
+    TEST_CHECK(labels(picker, 2).front()->fontSize() == Style::fontSizeCaption * 1.5F);
     TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    InputDispatcher pickerInput;
+    pickerInput.setSceneRoot(&picker);
+    pickerInput.pointerEnter(row(picker, 2).x() + 12.0F, picker.rowTop(2) + 5.0F, 4);
+    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
+    TEST_CHECK(background(picker, 2).border == colors.primary);
+    TEST_CHECK(background(picker, 2).borderWidth == Style::borderWidth * 1.5F);
     InputDispatcher::noteKeyPress(XKB_KEY_Up);
+    picker.setHighlightedIndex(2);
+    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
+    TEST_CHECK(background(picker, 2).border == colors.secondary);
+    TEST_CHECK(background(picker, 2).borderWidth == Style::focusRingWidth * 1.5F);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
     TEST_CHECK(picker.moveHighlight(-1) && picker.highlightedIndex() == 0);
     TEST_CHECK(labels(picker, 0).front()->color() == colors.onSecondaryContainer);
     TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    TEST_CHECK(background(picker, 2).border == colors.primary);
+    pickerInput.pointerLeave();
+    TEST_CHECK(background(picker, 2).borderWidth == 0.0F);
+    TEST_CHECK(background(picker, 0).borderWidth == Style::focusRingWidth * 1.5F);
 
     plainMenu.setEntries(choices);
     plainMenu.layout(renderer);

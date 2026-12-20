@@ -265,7 +265,6 @@ void DesktopCalendarWidget::doLayout(Renderer& renderer) {
     rebuildEventList();
   }
   m_rootLayout->layout(renderer);
-  calendar_view::layoutEventLinkOverlays(m_eventListState);
   m_dirty = false;
 }
 

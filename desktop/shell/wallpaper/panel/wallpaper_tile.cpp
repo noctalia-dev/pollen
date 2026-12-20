@@ -19,12 +19,15 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   auto layout = ui::column({
       .out = &m_layout,
       .align = FlexAlign::Center,
+      .styleRadius = Style::radiusLg,
+      .styleRadiusScale = m_contentScale,
   });
   addChild(std::move(layout));
 
   m_layout->addChild(
       ui::box({
           .out = &m_thumbHost,
+          .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
           .styleRadius = Style::radiusLg,
           .styleRadiusScale = m_contentScale,
           .configure = [](Box& box) { box.setClipChildren(true); },
@@ -181,7 +184,7 @@ void WallpaperTile::setCellSize(float cellWidth, float cellHeight) {
 
 void WallpaperTile::doLayout(Renderer& renderer) {
   Node::doLayout(renderer);
-  if (m_current) {
+  if (m_check->visible()) {
     m_check->layout(renderer);
   }
   layoutThumbOverlays();
@@ -214,7 +217,6 @@ void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
   } else {
     refreshThumbnail(renderer);
   }
-  applyVisualState();
   layoutThumbOverlays();
 }
 
@@ -275,40 +277,8 @@ int WallpaperTile::thumbnailTargetPx(const Renderer& renderer) const {
   return static_cast<int>(std::lround(basis * scale));
 }
 
-void WallpaperTile::setSelected(bool selected) {
-  if (m_selected == selected) {
-    return;
-  }
-  m_selected = selected;
-  applyVisualState();
-}
-
-void WallpaperTile::setCurrent(bool current) {
-  if (m_current == current) {
-    return;
-  }
-  m_current = current;
-  applyVisualState();
-}
-
-void WallpaperTile::setHoveredVisual(bool hovered) {
-  if (m_hoveredVisual == hovered) {
-    return;
-  }
-  m_hoveredVisual = hovered;
-  applyVisualState();
-}
-
-void WallpaperTile::applyVisualState() {
-  m_check->setVisible(m_current);
-  m_label->setColor(colorSpecFromRole(m_current ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
-  m_thumbHost->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
-  const auto border = itemStateBorder(false, m_selected, m_hoveredVisual);
-  const float width = (m_selected || m_hoveredVisual) ? Style::emphasizedBorderWidth : 0.0F;
-  if (m_entry.isDir) {
-    m_thumbHost->setBorder(border, width);
-  } else {
-    m_thumbHost->clearBorder();
-  }
-  m_thumb->setBorder(border, width);
+void WallpaperTile::setItemState(ItemState state) {
+  m_check->setVisible(state.chosen);
+  const ItemPart parts[] = {{m_label, ColorRole::OnSurfaceVariant}};
+  applyItemState(*m_layout, state, parts, {.scale = m_contentScale});
 }

@@ -8,6 +8,7 @@
 #include "ui/builders.h"
 #include "ui/controls/button.h"
 #include "ui/controls/image.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -331,14 +332,10 @@ bool WindowSwitcherTile::refreshIcon(Renderer& renderer) {
 
 void WindowSwitcherTile::applyVisualState() {
   // The selected tile is the keyboard cursor: a click activates the window.
-  m_frame->setFill(colorSpecFromRole(ColorRole::Surface));
-  if (m_selected || m_pointerHovered) {
-    m_frame->setBorder(itemStateBorder(false, m_selected, m_pointerHovered), Style::emphasizedBorderWidth);
-  } else {
-    m_frame->setBorder(
-        scaleAlpha(colorSpecFromRole(ColorRole::OutlineVariant), Style::disabledOutlineAlpha), Style::borderWidth
-    );
-  }
+  applyItemState(
+      *m_frame, {.target = m_selected, .hovered = m_pointerHovered}, {},
+      {.restFill = colorSpecFromRole(ColorRole::Surface), .borderAtRest = true, .scale = m_contentScale}
+  );
   m_previewHost->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
   if (m_toneOverlay != nullptr) {
     const float tone = m_depth == WindowSwitcherTileDepth::Far

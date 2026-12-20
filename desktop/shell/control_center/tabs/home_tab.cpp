@@ -18,6 +18,7 @@
 #include "system/distro_info.h"
 #include "system/system_monitor_service.h"
 #include "time/time_format.h"
+#include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/split_pane_focus.h"
@@ -92,24 +93,20 @@ bool HomeTab::visible(std::string_view tab) const {
 }
 
 // Put one focusable hit target over the whole summary, including its chevron.
-InputArea* HomeTab::link(Flex& row, std::string_view tab) {
+InputArea* HomeTab::link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill) {
   if (!visible(tab)) {
     return nullptr;
   }
-  auto target = ui::button(
-      {.variant = ButtonVariant::Ghost,
-       .padding = 0,
-       .styleRadius = Style::radiusLg,
-       .styleRadiusScale = contentScale(),
-       .participatesInLayout = false,
-       .onClick = [tab] { openView(tab); }}
+  row.setStyleRadius(Style::radiusLg, contentScale());
+  auto& area = addActionOverlay(
+      row, [tab] { openView(tab); },
+      {.style = {.restFill = restFill, .scale = contentScale()}, .parts = std::move(parts), .requestRedraw = [] {
+         PanelManager::instance().requestRedraw();
+       }}
   );
-  configureOverlayButton(*target);
-  target->setZIndex(3);
-  auto* area = target->inputArea();
-  m_view.links.emplace_back(&row, target.get());
-  row.addChild(std::move(target));
-  return area;
+  area.setZIndex(3);
+  m_view.links.emplace_back(&row, &area);
+  return &area;
 }
 
 std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, float size, float radius) {
@@ -155,21 +152,23 @@ std::unique_ptr<Flex> HomeTab::glance() {
   const bool alignWithMedia = showSystem && visible("media");
   auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.07F});
   column->setPadding(scaled(kColumnInset), 0, alignWithMedia ? 0 : scaled(kColumnInset), 0);
+  auto frame =
+      ui::column({.align = FlexAlign::Stretch, .padding = scaled(Style::spaceXs), .height = scaled(kPreviewHeight)});
   auto preview = ui::column(
       {.out = &m_view.preview,
        .align = FlexAlign::End,
        .justify = FlexJustify::End,
        .padding = scaled(Style::spaceMd),
        .fill = colorSpecFromRole(ColorRole::Surface),
-       .styleRadius = Style::radiusLg,
+       .styleRadius = Style::radiusMd,
        .styleRadiusScale = contentScale(),
-       .height = scaled(kPreviewHeight)}
+       .flexGrow = 1.0F}
   );
   preview->addChild(
       ui::image(
           {.out = &m_view.wallpaper,
            .fit = ImageFit::Cover,
-           .styleRadius = Style::radiusLg,
+           .styleRadius = Style::radiusMd,
            .styleRadiusScale = contentScale(),
            .participatesInLayout = false}
       )
@@ -198,17 +197,23 @@ std::unique_ptr<Flex> HomeTab::glance() {
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
-  link(*preview, "wallpaper");
-  column->addChild(std::move(preview));
+  frame->addChild(std::move(preview));
+  link(
+      *frame, "wallpaper", {{m_view.emptyWallpaper, ColorRole::OnSurfaceVariant}}, colorSpecFromRole(ColorRole::Surface)
+  );
+  column->addChild(std::move(frame));
 
   const bool showCalendar = visible("calendar");
+  Glyph* calendar = nullptr;
+  Glyph* chevron = nullptr;
   auto agenda = ui::row(
       {.align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
        .paddingH = scaled(Style::spaceXs),
        .minHeight = scaled(Style::controlHeightLg)},
       ui::glyph(
-          {.glyph = "calendar-event",
+          {.out = &calendar,
+           .glyph = "calendar-event",
            .glyphSize = scaled(control_center::kRowGlyphSize),
            .color = colorSpecFromRole(ColorRole::Primary)}
       ),
@@ -234,9 +239,22 @@ std::unique_ptr<Flex> HomeTab::glance() {
               )
           )
       ),
-      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize), .visible = showCalendar})
+      ui::glyph(
+          {.out = &chevron,
+           .glyph = "chevron-right",
+           .glyphSize = scaled(Style::baseGlyphSize),
+           .visible = showCalendar}
+      )
   );
-  link(*agenda, "calendar");
+  link(
+      *agenda, "calendar",
+      {{calendar, ColorRole::Primary},
+       {m_view.time},
+       {m_view.date, ColorRole::OnSurfaceVariant},
+       {m_view.event},
+       {m_view.eventTime, ColorRole::OnSurfaceVariant},
+       {chevron}}
+  );
   column->addChild(std::move(agenda));
 
   auto bell = ui::glyph(
@@ -267,6 +285,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
           )
       )
   );
+  auto* bellGlyph = bell.get();
   auto notices = ui::row(
       {.align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
@@ -299,9 +318,17 @@ std::unique_ptr<Flex> HomeTab::glance() {
                .maxLines = 1}
           )
       ),
-      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
+      ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
-  link(*notices, "notifications");
+  link(
+      *notices, "notifications",
+      {{bellGlyph, ColorRole::Primary},
+       {m_view.summary},
+       {m_view.age, ColorRole::OnSurfaceVariant},
+       {m_view.site, ColorRole::OnSurfaceVariant},
+       {m_view.detail, ColorRole::OnSurfaceVariant},
+       {chevron}}
+  );
   column->addChild(std::move(notices));
 
   // Keep the entire summary clickable while anchoring its labels at the bottom.
@@ -313,11 +340,16 @@ std::unique_ptr<Flex> HomeTab::glance() {
        .visible = showSystem}
   );
   system->addChild(ui::separator({}));
-  auto metric = [this, compact = narrow()](std::string name, Label*& value) {
-    return ui::row(
+  Glyph* activity = nullptr;
+  std::vector<ItemPart> systemParts;
+  systemParts.reserve(10);
+  auto metric = [this, compact = narrow(), &systemParts](std::string name, Label*& value) {
+    Label* caption = nullptr;
+    auto row = ui::row(
         {.align = FlexAlign::Center, .gap = scaled(compact ? control_center::kCompactTextGap : Style::spaceXs)},
         ui::label(
-            {.text = std::move(name),
+            {.out = &caption,
+             .text = std::move(name),
              .fontSize = scaled(compact ? Style::fontSizeMini : Style::fontSizeCaption),
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
              .maxLines = 1}
@@ -329,6 +361,9 @@ std::unique_ptr<Flex> HomeTab::glance() {
              .maxLines = 1}
         )
     );
+    systemParts.push_back({caption, ColorRole::OnSurfaceVariant});
+    systemParts.push_back({value});
+    return row;
   };
   system->addChild(
       ui::row(
@@ -339,16 +374,19 @@ std::unique_ptr<Flex> HomeTab::glance() {
                alignWithMedia ? control_center::kRowGlyphSize + control_center::kCompactTextGap : Style::controlHeight
            )},
           ui::glyph(
-              {.glyph = "activity-heartbeat",
+              {.out = &activity,
+               .glyph = "activity-heartbeat",
                .glyphSize = scaled(control_center::kRowGlyphSize),
                .color = colorSpecFromRole(ColorRole::Primary)}
           ),
           metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
           metric(i18n::tr("control-center.home.uptime"), m_view.uptime),
-          ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
+          ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
       )
   );
-  link(*system, "system");
+  systemParts.push_back({activity, ColorRole::Primary});
+  systemParts.push_back({chevron});
+  link(*system, "system", std::move(systemParts));
   column->addChild(std::move(system));
   return column;
 }
@@ -634,9 +672,6 @@ std::unique_ptr<Flex> HomeTab::media() {
        .align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
        .paddingH = scaled(Style::spaceMd),
-       .fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh, panelCardOpacity()),
-       .styleRadius = Style::radiusLg,
-       .styleRadiusScale = scale,
        .height = scaled(kArtworkSize + 2 * Style::spaceMd),
        .visible = visible("media")}
   );
@@ -657,7 +692,10 @@ std::unique_ptr<Flex> HomeTab::media() {
       )
   );
   m_view.playback.content = card->addChild(std::move(info));
-  auto* target = link(*card, "media");
+  auto* target = link(
+      *card, "media", {{m_view.title}, {m_view.artist, ColorRole::OnSurfaceVariant}},
+      colorSpecFromRole(ColorRole::SurfaceContainerHigh, panelCardOpacity())
+  );
   if (!target) {
     return card;
   }
@@ -799,9 +837,8 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   }
   // The badge extends above the bell without participating in the row layout.
   bell->setTranslate(0, badge->visible() ? -badge->y() * 0.5F : 0);
-  for (auto [row, button] : view.links) {
-    button->setSize(row->width(), row->height());
-    button->layout(renderer);
+  for (auto [row, area] : view.links) {
+    area->setFrameSize(row->width(), row->height());
   }
   if (view.mediaCard && view.mediaCard->visible()) {
     auto& playback = view.playback;
@@ -840,18 +877,10 @@ void HomeTab::Overlay::reveal(bool show) {
 
 void HomeTab::onFrameTick(float, Renderer&) {
   const auto& input = PanelManager::instance().inputDispatcher();
-  const auto focused = [&](const Node* target) {
-    return InputDispatcher::keyboardModality() && isNodeInSubtree(input.focusedArea(), target);
-  };
   const auto active = [&](const Node* target) {
-    return isNodeInSubtree(input.hoveredArea(), target) || focused(target);
+    return isNodeInSubtree(input.hoveredArea(), target)
+        || (InputDispatcher::keyboardModality() && isNodeInSubtree(input.focusedArea(), target));
   };
-  if (m_view.emptyWallpaper->visible()) {
-    m_view.emptyWallpaper->setColor(
-        active(m_view.preview) ? itemStateBorder(false, focused(m_view.preview), true)
-                               : colorSpecFromRole(ColorRole::OnSurfaceVariant)
-    );
-  }
   for (auto& level : m_view.levels) {
     if (level.slider) {
       level.overlay.reveal(!level.slider->dragging() && active(level.overlay.controls));
@@ -884,9 +913,13 @@ void HomeTab::doUpdate(Renderer& renderer) {
       : Wallpaper::Preview{};
   const bool empty = !preview.texture.valid() && preview.background.a == 0.0F;
   m_view.wallpaper->setExternalTexture(renderer, preview.texture);
-  m_view.preview->setFill(
-      preview.background.a > 0.0F ? fixedColorSpec(preview.background) : colorSpecFromRole(ColorRole::Surface)
-  );
+  if (empty) {
+    m_view.preview->clearFill();
+  } else {
+    m_view.preview->setFill(
+        preview.background.a > 0.0F ? fixedColorSpec(preview.background) : colorSpecFromRole(ColorRole::Surface)
+    );
+  }
   m_view.preview->setAlign(empty ? FlexAlign::Center : FlexAlign::End);
   m_view.preview->setJustify(empty ? FlexJustify::Center : FlexJustify::End);
   m_view.wallpaperBadge->setVisible(!empty);

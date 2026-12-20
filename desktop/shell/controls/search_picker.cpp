@@ -5,6 +5,7 @@
 #include "launcher/fuzzy_match.h"
 #include "ui/builders.h"
 #include "ui/controls/color_swatch_preview.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
@@ -92,43 +93,44 @@ namespace {
       );
     }
 
-    void bind(
-        const SearchPickerOption& option, std::string_view label, bool child, bool highlighted, bool selected,
-        bool hovered
-    ) {
+    void
+    bind(const SearchPickerOption& option, std::string_view label, bool child, ItemState state, float contentOpacity) {
       const bool hasDetail = !option.description.empty();
       const bool hasIcon = !option.icon.empty();
       const bool hasPreview = !option.preview.empty();
-      const Colors colors = applyState(option.enabled, highlighted, selected, hovered);
+      const ItemPart parts[] = {{m_title}, {m_icon}, {m_detail, ColorRole::OnSurfaceVariant}};
+      applyItemState<Flex>(*this, state, parts);
+      m_text->setOpacity(contentOpacity);
 
       setPadding(Style::spaceXs, Style::spaceSm, Style::spaceXs, Style::spaceSm + (child ? kChildIndent : 0.0F));
       bindPreview(option.preview, hasPreview);
       if (m_icon != nullptr) {
+        m_icon->setOpacity(contentOpacity);
         if (hasIcon && !hasPreview) {
           m_icon->setGlyph(option.icon);
-          m_icon->setColor(colors.foreground);
         }
         setShown(m_icon, hasIcon && !hasPreview);
       }
       if (m_title != nullptr) {
         m_title->setText(label);
         m_title->setFontWeight(hasDetail ? FontWeight::Bold : FontWeight::Normal);
-        m_title->setColor(colors.foreground);
       }
       if (m_detail != nullptr) {
         setShown(m_detail, hasDetail);
         m_detail->setText(option.description);
-        m_detail->setColor(colors.detail);
       }
       setShown(m_count, false);
       setShown(m_chevron, false);
     }
 
     void bindGroup(
-        std::string_view name, std::size_t count, const ColorSwatchPreview& preview, bool expanded, bool highlighted,
-        bool selected, bool hovered
+        std::string_view name, std::size_t count, const ColorSwatchPreview& preview, bool expanded, ItemState state
     ) {
-      const Colors colors = applyState(true, highlighted, selected, hovered);
+      const ItemPart parts[] = {
+          {m_title}, {m_count, ColorRole::OnSurfaceVariant}, {m_chevron, ColorRole::OnSurfaceVariant}
+      };
+      applyItemState<Flex>(*this, state, parts);
+      m_text->setOpacity(1.0F);
 
       setPadding(Style::spaceXs, Style::spaceSm);
       bindPreview(preview, !preview.empty());
@@ -136,52 +138,24 @@ namespace {
       if (m_title != nullptr) {
         m_title->setText(name);
         m_title->setFontWeight(FontWeight::Bold);
-        m_title->setColor(colors.foreground);
       }
       setShown(m_detail, false);
       if (m_count != nullptr) {
         m_count->setText(std::to_string(count));
-        m_count->setColor(colors.detail);
         setShown(m_count, true);
       }
       if (m_chevron != nullptr) {
         m_chevron->setGlyph(expanded ? "chevron-down" : (Style::rtl() ? "chevron-left" : "chevron-right"));
-        m_chevron->setColor(colors.detail);
         setShown(m_chevron, true);
       }
     }
 
   private:
-    struct Colors {
-      ColorSpec foreground;
-      ColorSpec detail;
-    };
-
     static void setShown(Node* node, bool shown) {
       if (node != nullptr) {
         node->setVisible(shown);
         node->setParticipatesInLayout(shown);
       }
-    }
-
-    // `highlighted` is the keyboard cursor (a click activates the row), `selected` the current value.
-    Colors applyState(bool enabled, bool highlighted, bool selected, bool hovered) {
-      const ColorSpec restLabel = enabled ? colorSpecFromRole(ColorRole::OnSurface)
-                                          : colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha);
-      // The current value keeps its chosen fill; otherwise the highlighted row gets the highlight fill.
-      const ItemStateColors colors = highlighted && !selected
-          ? highlightedItemColors()
-          : itemStateColors(selected, hovered, {clearColorSpec(), restLabel});
-      setFill(colors.fill);
-      if (highlighted) {
-        setBorder(focusRingColorSpec(), Style::focusRingWidth);
-      } else {
-        clearBorder();
-      }
-      if (highlighted || selected || hovered) {
-        return {colors.label, colors.label};
-      }
-      return {restLabel, colorSpecFromRole(ColorRole::OnSurfaceVariant, enabled ? 1.0F : Style::disabledAlpha)};
     }
 
     void bindPreview(const ColorSwatchPreview& preview, bool shown) {
@@ -416,19 +390,20 @@ void SearchPicker::bindItem(Renderer& /*renderer*/, Node& item, std::size_t inde
     return;
   }
   const Row& row = m_visible[index];
-  const bool highlighted = index == m_highlightedVisibleIndex;
+  ItemState state{.target = index == m_highlightedVisibleIndex, .hovered = hovered, .enabled = itemInteractive(index)};
   if (row.kind == RowKind::Group) {
     const Group& group = m_groups[row.index];
+    state.chosen = !group.expanded && groupContainsSelected(group);
     rowNode->bindGroup(
-        group.name, group.members.size(), m_options[group.members.front()].preview, group.expanded, highlighted,
-        !group.expanded && groupContainsSelected(group), hovered
+        group.name, group.members.size(), m_options[group.members.front()].preview, group.expanded, state
     );
     return;
   }
 
   const auto& option = m_options[row.index];
   const std::string_view label = row.child ? childLabel(option) : std::string_view(option.label);
-  rowNode->bind(option, label, row.child, highlighted, option.value == m_selectedValue, hovered);
+  state.chosen = option.value == m_selectedValue;
+  rowNode->bind(option, label, row.child, state, m_enabled && !state.enabled ? Style::disabledAlpha : 1.0F);
 }
 
 void SearchPicker::onActivate(std::size_t index) { activateRow(index); }

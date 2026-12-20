@@ -902,6 +902,8 @@ void VirtualGridView::cancelPointerGesture() {
     m_selectionBox->setVisible(false);
   }
   if (captured && m_adapter != nullptr) {
+    // A cancelled drop can change paint without moving the cursor or pointer (virtual_grid_view_gesture_test).
+    notifyDataChanged();
     m_adapter->onPointerCancel();
   }
 }

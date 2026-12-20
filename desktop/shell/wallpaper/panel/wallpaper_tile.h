@@ -2,6 +2,7 @@
 
 #include "render/scene/node.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
+#include "ui/item_state.h"
 
 #include <string>
 
@@ -40,16 +41,13 @@ public:
   // captionHeight() while hidden, so the thumbnail keeps the same size.
   void setShowName(bool showName);
 
-  void setSelected(bool selected);
-  void setCurrent(bool current);
-  void setHoveredVisual(bool hovered);
+  void setItemState(ItemState state);
   // Space a filename caption reserves in a tile
   static float captionHeight(float contentScale) noexcept;
 
   const WallpaperEntry* entry() const noexcept { return m_hasEntry ? &m_entry : nullptr; }
 
 private:
-  void applyVisualState();
   void layoutThumbOverlays();
   void doLayout(Renderer& renderer) override;
   void releaseThumbnail();
@@ -72,9 +70,6 @@ private:
 
   WallpaperEntry m_entry;
   bool m_hasEntry = false;
-  bool m_selected = false;
-  bool m_current = false;
-  bool m_hoveredVisual = false;
   bool m_showName = true;
   std::string m_thumbPath;
   int m_thumbTargetPx = 0;

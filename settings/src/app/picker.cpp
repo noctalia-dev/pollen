@@ -2,6 +2,7 @@
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
+#include "ui/action_overlay.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui/ui_parts.h"
@@ -314,32 +315,31 @@ namespace pollen {
     while (!list.children().empty()) {
       list.removeChild(list.children().back().get());
     }
-    auto colors = Button::defaultPalette(ButtonVariant::Ghost);
-    colors.hover.label = colorSpecFromRole(ColorRole::OnPrimary);
     auto option = [&](std::string_view title, std::string_view subtitle, std::function<void()> choose,
                       std::string_view tooltip = {}) {
-      auto item = ui::button({
-          .contentAlign = ButtonContentAlign::Start,
-          .variant = ButtonVariant::Ghost,
-          .customPalette = colors,
-          .paddingV = Style::spaceSm,
-          .paddingH = Style::spaceSm,
-          .gap = Style::spaceXs,
-          .onClick = std::move(choose),
-      });
-      item->setTabStop(true);
-      // Button animates the foreground of its direct label children with the fill.
-      item->setDirection(FlexDirection::Vertical);
-      item->setAlign(FlexAlign::Stretch);
-      item->addChild(text(
+      auto content = ui::column(
+          {.align = FlexAlign::Stretch,
+           .gap = Style::spaceXs,
+           .padding = Style::spaceSm,
+           .styleRadius = Style::radiusMd}
+      );
+      auto label = text(
           title, Style::fontSizeBody, ColorRole::OnSurface,
           subtitle.empty() ? FontWeight::Medium : FontWeight::SemiBold, 0
-      ));
+      );
+      auto* name = label.get();
+      content->addChild(std::move(label));
+      Label* detail = nullptr;
       if (!subtitle.empty()) {
-        item->addChild(text(subtitle, Style::fontSizeCaption));
+        auto sub = text(subtitle, Style::fontSizeCaption);
+        detail = sub.get();
+        content->addChild(std::move(sub));
       }
+      auto item = ui::actionItem(
+          std::move(content), std::move(choose), {.style = {}, .parts = {{name}, {detail, ColorRole::OnSurfaceVariant}}}
+      );
       if (!tooltip.empty()) {
-        item->setTooltip(tooltip);
+        item->setTooltip(std::string(tooltip));
       }
       return item;
     };

@@ -239,6 +239,7 @@ _toolkit_sources = files(
   'ui/controls/virtual_grid_view.cpp',
   'ui/controls/virtual_list_view.cpp',
   'ui/drag_drop_controller.cpp',
+  'ui/item_state.cpp',
   'ui/palette.cpp',
   'ui/popup_chrome.cpp',
   'ui/scroll_into_view.cpp',

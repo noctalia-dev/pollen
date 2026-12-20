@@ -5,6 +5,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -42,21 +43,7 @@ namespace {
     return {kMenuPadding * scale, kItemHeight * scale, kSeparatorHeight * scale};
   }
 
-  ColorSpec enabledItemColor(bool destructive = false) {
-    return colorSpecFromRole(destructive ? ColorRole::Error : ColorRole::OnSurface);
-  }
-
-  ColorSpec disabledItemColor(bool destructive = false) {
-    return colorSpecFromRole(destructive ? ColorRole::Error : ColorRole::OnSurface, 0.55F);
-  }
-
   bool hasShortcut(const ContextMenuControlEntry& entry) { return entry.shortcut && !entry.shortcut->empty(); }
-
-  // Shortcut text is the row's foreground, dimmed.
-  ColorSpec shortcutColor(ColorSpec foreground, bool enabled, bool highlighted) {
-    foreground.alpha = highlighted ? 0.65F : (enabled ? 0.5F : 0.3F);
-    return foreground;
-  }
 
   float submenuSlot(const ContextMenuControlEntry& entry, float scale) {
     return entry.hasSubmenu ? (14.0F + (hasShortcut(entry) ? Style::spaceSm : 0.0F)) * scale : 0.0F;
@@ -221,8 +208,8 @@ void ContextMenuControl::applyHighlightVisuals() {
   for (std::size_t i = 0; i < m_rows.size(); ++i) {
     if (m_rows[i].apply) {
       // Input modality decides the look, so a highlight restored on rebuild or seeded at open needs no origin.
-      const bool focused = i == m_highlightedIndex && m_rows[i].interactive && InputDispatcher::keyboardModality();
-      m_rows[i].apply(focused, m_hoveredIndex == i && m_rows[i].interactive);
+      const bool focused = i == m_highlightedIndex && InputDispatcher::keyboardModality();
+      m_rows[i].apply(focused, m_hoveredIndex == i);
     }
   }
 }
@@ -410,6 +397,9 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     const bool interactive = isInteractive(entry);
     const bool separator = entry.separator;
     const float rowHeight = separator ? separatorHeight : itemHeight;
+    const auto ink = entry.destructive ? ColorRole::Error : ColorRole::OnSurface;
+    const auto shortcutInk = entry.destructive ? ColorRole::Error : ColorRole::OnSurfaceVariant;
+    const float contentOpacity = entry.enabled || entry.header ? 1.0F : Style::disabledAlpha;
 
     auto row = std::make_unique<InputArea>();
     row->setFrameSize(rowWidth, rowHeight);
@@ -459,7 +449,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &togglePtr,
             .glyph = std::string(toggleGlyph),
             .glyphSize = glyphSize,
-            .color = entry.enabled ? enabledItemColor(entry.destructive) : disabledItemColor(entry.destructive),
+            .color = colorSpecFromRole(ink),
+            .opacity = contentOpacity,
         });
         glyph->measure(renderer);
         glyph->setPosition(8.0F * scale + indent, (rowHeight - glyph->height()) * 0.5F);
@@ -471,7 +462,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &iconPtr,
             .glyph = entry.glyph,
             .glyphSize = glyphSize,
-            .color = entry.enabled ? enabledItemColor(entry.destructive) : disabledItemColor(entry.destructive),
+            .color = colorSpecFromRole(ink),
+            .opacity = contentOpacity,
         });
         icon->measure(renderer);
         icon->setPosition(leadingIconStart(entry, scale, toggleSlot), (rowHeight - icon->height()) * 0.5F);
@@ -517,12 +509,11 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           .text = entry.label,
           .fontSize = fontSize,
           .fontWeight = entry.header ? FontWeight::Bold : FontWeight::Normal,
-          .color = entry.header ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
-              : entry.enabled   ? enabledItemColor(entry.destructive)
-                                : disabledItemColor(entry.destructive),
+          .color = colorSpecFromRole(entry.header ? ColorRole::OnSurfaceVariant : ink),
           .maxWidth = labelWidth,
           .maxLines = 1,
           .ellipsize = entry.ellipsize,
+          .opacity = contentOpacity,
       });
       label->setVisible(labelWidth > 0.0F);
       label->measure(renderer);
@@ -536,10 +527,11 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &shortcutPtr,
             .text = entry.shortcut,
             .fontSize = fontSize,
-            .color = shortcutColor(enabledItemColor(entry.destructive), entry.enabled, false),
+            .color = colorSpecFromRole(shortcutInk),
             .maxWidth = acceleratorWidth,
             .maxLines = 1,
             .textAlign = TextAlign::End,
+            .opacity = contentOpacity,
         });
         shortcut->measure(renderer);
         shortcut->setPosition(
@@ -553,7 +545,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .out = &chevronPtr,
             .glyph = m_submenuDirection == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left",
             .glyphSize = glyphSize,
-            .color = entry.enabled ? enabledItemColor(entry.destructive) : disabledItemColor(entry.destructive),
+            .color = colorSpecFromRole(ink),
+            .opacity = contentOpacity,
         });
         chevron->measure(renderer);
         chevron->setPosition(rowWidth - 8.0F * scale - chevron->width(), (rowHeight - chevron->height()) * 0.5F);
@@ -599,47 +592,20 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         .height = rowHeight,
         .interactive = interactive,
     };
-    if (rowBgPtr != nullptr && labelPtr != nullptr) {
-      const bool chosen = m_variant == ContextMenuVariant::Picker && interactive && isChecked(entry);
+    if (interactive) {
+      const bool chosen = m_variant == ContextMenuVariant::Picker && isChecked(entry);
       if (m_variant == ContextMenuVariant::Picker) {
         // Separate adjacent selection and hover fills without gaps in the hit targets.
         rowBgPtr->setLogicalInset({.top = scale, .bottom = scale});
       }
-      visual.apply = [rowBgPtr, labelPtr, shortcutPtr, togglePtr, iconPtr, chevronPtr, interactive, separator, chosen,
-                      header = entry.header, destructive = entry.destructive](bool focused, bool hovered) {
-        const ItemStateColors rest{
-            .fill = clearColorSpec(),
-            .label = interactive ? enabledItemColor(destructive) : disabledItemColor(destructive),
-        };
-        // Destructive rows take the error container pair so their content stays legible on the fill.
-        const ItemStateColors state = destructive && (focused || hovered)
-            ? ItemStateColors{colorSpecFromRole(ColorRole::ErrorContainer), colorSpecFromRole(ColorRole::OnErrorContainer)}
-            : focused ? highlightedItemColors()
-                      : itemStateColors(chosen, hovered, rest);
-        rowBgPtr->setFill(state.fill);
-        if (focused) {
-          rowBgPtr->setBorder(focusRingColorSpec(), Style::focusRingWidth);
-        } else {
-          rowBgPtr->clearBorder();
-        }
-        const auto foreground = state.label;
-        if (separator || header) {
-          labelPtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
-        } else {
-          labelPtr->setColor(foreground);
-        }
-        if (shortcutPtr != nullptr) {
-          shortcutPtr->setColor(shortcutColor(foreground, interactive, focused || hovered));
-        }
-        if (togglePtr != nullptr) {
-          togglePtr->setColor(foreground);
-        }
-        if (iconPtr != nullptr) {
-          iconPtr->setColor(foreground);
-        }
-        if (chevronPtr != nullptr) {
-          chevronPtr->setColor(foreground);
-        }
+      const ItemPart parts[] = {
+          {labelPtr, ink}, {togglePtr, ink}, {iconPtr, ink}, {shortcutPtr, shortcutInk}, {chevronPtr, ink}
+      };
+      visual.apply = [rowBgPtr, parts, chosen, destructive = entry.destructive, scale](bool focused, bool hovered) {
+        applyItemState(
+            *rowBgPtr, {.chosen = chosen, .target = focused, .hovered = hovered, .destructive = destructive}, parts,
+            {.scale = scale}
+        );
       };
 
       row->setOnEnter([this, i](const InputArea::PointerData& /*data*/) {
@@ -659,12 +625,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           m_redrawCallback();
         }
       });
-      row->setOnPress([this, i, interactive](const InputArea::PointerData& /*data*/) {
-        if (!interactive) {
-          return;
-        }
-        setHighlightedIndex(i);
-      });
+      row->setOnPress([this, i](const InputArea::PointerData& /*data*/) { setHighlightedIndex(i); });
     }
     m_rows.push_back(std::move(visual));
 

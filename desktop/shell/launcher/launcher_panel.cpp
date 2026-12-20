@@ -30,6 +30,7 @@
 #include "ui/controls/roving_list_nav.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/virtual_list_view.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "ui/style.h"
@@ -226,25 +227,6 @@ namespace {
       }
     }
     return style;
-  }
-
-  ItemStateColors
-  styleResult(Flex& item, const LauncherListStyle& style, bool selected, bool hovered, bool reorderTarget) {
-    const auto colors = selected
-        ? highlightedItemColors()
-        : ItemStateColors{style.listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)};
-    item.setFill(colors.fill);
-    const bool focused = selected && InputDispatcher::keyboardModality();
-    if (reorderTarget) {
-      item.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth * style.scale);
-    } else if (focused || hovered) {
-      item.setBorder(
-          itemStateBorder(false, focused, hovered), (focused ? Style::focusRingWidth : Style::borderWidth) * style.scale
-      );
-    } else {
-      item.clearBorder();
-    }
-    return colors;
   }
 
   // Grid tiles and list rows recycle their image slots as results change.
@@ -450,7 +432,17 @@ namespace {
         m_subtitle->setMaxWidth(textWidth);
       }
 
-      applyVisualState(selected, hovered);
+      const ItemPart parts[] = {
+          {m_title},
+          {m_badgeLabel},
+          {m_subtitle, ColorRole::OnSurfaceVariant},
+          {m_originGlyph, ColorRole::OnSurfaceVariant},
+          {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
+      };
+      m_icon.setColor(applyItemState(
+          *m_row, {.target = selected, .hovered = hovered, .dropTarget = m_reorderTarget}, parts,
+          {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
+      ));
     }
 
   protected:
@@ -460,19 +452,6 @@ namespace {
     }
 
   private:
-    void applyVisualState(bool selected, bool hovered) {
-      const auto colors = styleResult(*m_row, m_style, selected, hovered, m_reorderTarget);
-      const ColorSpec foreground = colors.label;
-      const ColorSpec mutedForeground =
-          selected ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
-      m_badgeLabel->setColor(foreground);
-      m_icon.setColor(foreground);
-      m_title->setColor(foreground);
-      m_subtitle->setColor(mutedForeground);
-      m_pinnedGlyph->setColor(mutedForeground);
-      m_originGlyph->setColor(mutedForeground);
-    }
-
     LauncherListStyle m_style{};
     Flex* m_row = nullptr;
     Box* m_badgeHost = nullptr;
@@ -610,7 +589,16 @@ namespace {
       m_title->setText(singleLinePreview(result.title));
       m_title->setMaxWidth(textWidth);
 
-      applyVisualState(selected, hovered);
+      const ItemPart parts[] = {
+          {m_title},
+          {m_badgeLabel},
+          {m_originGlyph, ColorRole::OnSurfaceVariant},
+          {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
+      };
+      m_icon.setColor(applyItemState(
+          *m_col, {.target = selected, .hovered = hovered, .dropTarget = m_reorderTarget}, parts,
+          {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
+      ));
     }
 
   protected:
@@ -621,17 +609,6 @@ namespace {
     }
 
   private:
-    void applyVisualState(bool selected, bool hovered) {
-      const auto colors = styleResult(*m_col, m_style, selected, hovered, m_reorderTarget);
-      const ColorSpec mutedForeground =
-          selected ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
-      m_badgeLabel->setColor(colors.label);
-      m_icon.setColor(colors.label);
-      m_title->setColor(colors.label);
-      m_pinnedGlyph->setColor(mutedForeground);
-      m_originGlyph->setColor(mutedForeground);
-    }
-
     LauncherListStyle m_style{};
     Flex* m_col = nullptr;
     Box* m_badgeHost = nullptr;

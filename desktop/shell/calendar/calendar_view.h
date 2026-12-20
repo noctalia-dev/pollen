@@ -4,11 +4,9 @@
 #include <functional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 class CompositorPlatform;
 class Flex;
-class InputArea;
 class Label;
 class ScrollView;
 struct CalendarEvent;
@@ -60,13 +58,8 @@ namespace calendar_view {
     std::function<void(Date date, int monthShift)> onDateSelected;
     std::function<void(Date date)> onDateRightClicked;
   };
-  struct EventLinkOverlay {
-    Flex* row = nullptr;
-    InputArea* area = nullptr;
-  };
 
   struct EventListState {
-    std::vector<EventLinkOverlay> linkOverlays;
     bool showHiddenPast = false; // user expanded today's hidden past events
   };
 
@@ -108,6 +101,5 @@ namespace calendar_view {
 
   void rebuildMonth(const MonthBuildOptions& options);
   void rebuildEventList(const EventListBuildOptions& options);
-  void layoutEventLinkOverlays(const EventListState& state);
 
 } // namespace calendar_view
