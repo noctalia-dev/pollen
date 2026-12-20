@@ -209,11 +209,12 @@ ConfigService::ConfigService() {
     m_stateStore.setPath(dir + "/state.toml");
   }
 
+  // Start watching before the first load: loadAll() reconciles include watches, and doing that
+  // before start() records the config dir as an include, which a later refresh then unwatches.
+  m_watcher.start(m_configDir, m_overridesPath);
   loadOverridesFromFile();
   m_stateStore.load();
   loadAll();
-  m_watcher.start(m_configDir, m_overridesPath);
-  m_watcher.refreshIncludes(m_includeLoadedFiles, m_includeDirs);
 }
 
 // ── Public interface ─────────────────────────────────────────────────────────
