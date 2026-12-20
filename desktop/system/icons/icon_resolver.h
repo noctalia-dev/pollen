@@ -26,7 +26,6 @@ struct IconThemeWatchPaths {
   std::vector<std::string> baseDirs;
   std::vector<std::string> themeRoots;
   std::vector<std::string> iconDirs;
-  std::vector<std::string> settingsFiles;
 };
 
 struct ResolvedIcon {
@@ -54,6 +53,9 @@ public:
   std::string resolveStatusVector(const std::string& iconName, int targetSize);
   void invalidateMissingCache();
 
+  // Selects the icon theme by name ([shell] icon_theme); empty or missing on disk uses hicolor alone.
+  // Returns true when the search plan changed.
+  static bool setThemeName(std::string name);
   static bool checkThemeChanged();
   static bool checkThemePlanChanged();
   static void invalidateThemeContent();

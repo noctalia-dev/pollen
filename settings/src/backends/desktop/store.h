@@ -12,7 +12,7 @@ namespace pollen::desktop {
   public:
     struct Snapshot {
       std::string path;
-      Json base, overrides, effective;
+      Json base, overrides, effective, palette;
       bool operator==(const Snapshot&) const = default;
     };
     using ReadResult = std::expected<Snapshot, std::string>;
@@ -23,6 +23,7 @@ namespace pollen::desktop {
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
     bool writable() const { return !m_snapshot.path.empty(); }
+    const Json& palette() const { return m_snapshot.palette; }
 
   private:
     void apply(Model& model, Snapshot snapshot);

@@ -5,11 +5,14 @@
 #include <tuple>
 
 namespace pollen {
-  const std::map<std::string, std::string>& soundThemes() {
-    static const auto themes = [] {
+  namespace {
+    // Theme directories with an index.theme under each XDG data dir, by id, labeled with their Name.
+    // `requiredKey` skips themes without it, such as cursor-only icon themes, which list no Directories.
+    std::map<std::string, std::string>
+    installedThemes(const char* subdir, const char* group, const char* requiredKey = nullptr) {
       std::map<std::string, std::string> names;
       auto scan = [&](const std::filesystem::path& data) {
-        const auto root = data / "sounds";
+        const auto root = data / subdir;
         auto* dir = g_dir_open(root.c_str(), 0, nullptr);
         if (!dir) {
           return;
@@ -18,9 +21,10 @@ namespace pollen {
           const auto index = root / id / "index.theme";
           auto* file = g_key_file_new();
           if (g_key_file_load_from_file(file, index.c_str(), G_KEY_FILE_NONE, nullptr)
-              && g_key_file_has_group(file, "Sound Theme")
-              && !g_key_file_get_boolean(file, "Sound Theme", "Hidden", nullptr)) {
-            auto* name = g_key_file_get_locale_string(file, "Sound Theme", "Name", nullptr, nullptr);
+              && g_key_file_has_group(file, group)
+              && !g_key_file_get_boolean(file, group, "Hidden", nullptr)
+              && (!requiredKey || g_key_file_has_key(file, group, requiredKey, nullptr))) {
+            auto* name = g_key_file_get_locale_string(file, group, "Name", nullptr, nullptr);
             names.try_emplace(id, name ? name : id);
             g_free(name);
           }
@@ -32,9 +36,21 @@ namespace pollen {
       for (const auto* dir = g_get_system_data_dirs(); *dir; ++dir) {
         scan(*dir);
       }
+      return names;
+    }
+  } // namespace
+
+  const std::map<std::string, std::string>& soundThemes() {
+    static const auto themes = [] {
+      auto names = installedThemes("sounds", "Sound Theme");
       names.try_emplace("freedesktop", "freedesktop");
       return names;
     }();
+    return themes;
+  }
+
+  const std::map<std::string, std::string>& iconThemes() {
+    static const auto themes = installedThemes("icons", "Icon Theme", "Directories");
     return themes;
   }
 
@@ -50,12 +66,18 @@ namespace pollen {
       profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"}).effect(Effect::Chrome);
       Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"})
+          .effect(Effect::Theme)
           .desktopToken("Follow apps", "follow")
           .desktopToken("Dark", "dark")
           .desktopToken("Light", "light")
           .desktopToken("Automatic", "auto");
-      theme.text("community_palette", "Oxocarbon").showWhen("theme.source", std::string("Community"));
-      theme.text("custom_palette").withPath(PathKind::Palette).showWhen("theme.source", std::string("Custom"));
+      theme.text("community_palette", "Oxocarbon")
+          .effect(Effect::Theme)
+          .showWhen("theme.source", std::string("Community"));
+      theme.text("custom_palette")
+          .effect(Effect::Theme)
+          .withPath(PathKind::Palette)
+          .showWhen("theme.source", std::string("Custom"));
       theme.select("wallpaper_scheme", {"Content", "Tonal spot", "Fruit salad", "Rainbow", "Monochrome"})
           .showWhen("theme.source", std::string("From wallpaper"))
           .desktopToken("Content", "m3-content")
@@ -271,13 +293,27 @@ namespace pollen {
     out.append_range(
         std::vector<Setting>{
             toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell, true).desktopSync(),
-            toggle("shell.show_close_buttons", "appearance", "interface", O::Shell, true).desktopSync(),
-            toggle("shell.button_borders", "appearance", "borders", O::Shell, true).desktopSync(),
-            toggle("shell.input_borders", "appearance", "borders", O::Shell, true).desktopSync(),
-            toggle("shell.popup_borders", "appearance", "borders", O::Shell, true).desktopSync(),
-            toggle("shell.card_borders", "appearance", "borders", O::Shell, true).desktopSync(),
+            toggle("shell.show_close_buttons", "appearance", "interface", O::Shell, true)
+                .effect(Effect::Theme)
+                .desktopSync(),
+            choice(
+                "shell.icon_theme", "appearance", "interface", O::Shell,
+                [] {
+                  StringList ids{""};
+                  for (const auto& [id, name] : iconThemes()) {
+                    ids.push_back(id);
+                  }
+                  return ids;
+                }()
+            )
+                .labels(ChoiceSource::IconThemes)
+                .desktopSync(),
+            toggle("shell.button_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
+            toggle("shell.input_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
+            toggle("shell.popup_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
+            toggle("shell.card_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
             range("shell.shadow.alpha", "appearance", "effects", O::Shell, 55, 0, 100, 1, "%").desktopPercent(),
-            toggle("shell.popup_shadows", "appearance", "effects", O::Shell, true).desktopSync(),
+            toggle("shell.popup_shadows", "appearance", "effects", O::Shell, true).effect(Effect::Theme).desktopSync(),
             colorPicker("wallpaper.fill_color", "wallpaper", "wallpaper-details", O::Shell, ""),
             entry("wallpaper.directory", "wallpaper", "wallpaper-details", O::Shell, "").withPath(PathKind::Directory),
             entry("wallpaper.directory_light", "wallpaper", "wallpaper-details", O::Shell, "")

@@ -22,8 +22,8 @@
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "render/backend/render_backend.h"
+#include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
-#include "render/text/system_font.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
@@ -45,6 +45,7 @@
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
+#include "system/icons/icon_resolver.h"
 #include "system/process/process.h"
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
@@ -94,10 +95,8 @@ void Application::initUiRenderSurfacesAndSettings() {
 }
 
 bool Application::syncShellFont() {
-  text::refreshSystemFont();
   std::string family = text::resolveFontFamily(m_configService.config().shell.fontFamily);
-  const float scale = m_configService.config().accessibility.fontScale;
-  // Only the settings window follows the system font size, like other desktop apps; it rebuilds itself.
+  const float scale = static_cast<float>(m_configService.config().shell.fontSize) / Style::fontSizeBody;
   if (family == m_appliedFontFamily && scale == m_appliedTextScale) {
     return false;
   }
@@ -670,17 +669,14 @@ void Application::initWidgetControllersAndCallbacks() {
   });
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
 
-  for (const auto& file : text::systemFontWatchFiles()) {
-    m_fileWatcher.watch(
-        file,
-        [this] {
-          if (syncShellFont()) {
-            refreshFontConsumers();
-          }
-        },
-        FileWatcher::WatchTrigger::WriteCompleted
-    );
-  }
+  m_configService.addReloadCallback(
+      [this] {
+        if (IconResolver::setThemeName(m_configService.config().shell.iconTheme)) {
+          onIconThemeChanged();
+        }
+      },
+      "shell-icon-theme"
+  );
 
   m_configService.addReloadCallback(
       [this] {

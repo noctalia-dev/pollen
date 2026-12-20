@@ -9,9 +9,6 @@
 // Icon theme discovery and index.theme parsing (shared by IconResolver).
 namespace icon_theme {
 
-  // Returns theme name candidates in priority order: GSettings, GTK3 settings.ini, GTK4 settings.ini.
-  std::vector<std::string> readGtkThemeCandidates();
-
   // True when the first index.theme for `themeName` sets FollowsColorScheme=true.
   bool themeFollowsColorScheme(const std::vector<std::string>& baseDirs, const std::string& themeName);
 

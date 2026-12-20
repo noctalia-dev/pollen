@@ -621,7 +621,6 @@ constexpr EnumOption<WallpaperTransition> kWallpaperTransitions[] = {
 
 struct AccessibilityConfig {
   float uiScale = 1.0F;
-  float fontScale = 1.0F; // multiplies all shell text, on top of ui_scale and bar font_scale
   bool highContrast = false;
   bool operator==(const AccessibilityConfig&) const = default;
 };

@@ -20,6 +20,7 @@ namespace pollen::desktop::ipc {
   Reply configReload(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
+  Reply themePalette(std::string_view socket, Deadline deadline);
   Reply command(
       std::string_view socket, std::string_view name, std::span<const std::string_view> args, std::string_view cwd,
       Deadline deadline

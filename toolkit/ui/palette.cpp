@@ -31,68 +31,74 @@ namespace {
 
 } // namespace
 
-const Color& colorForRole(ColorRole role) noexcept {
+const Color& colorForRole(const Palette& colors, ColorRole role) noexcept {
   switch (role) {
   case ColorRole::Primary:
-    return palette.primary;
+    return colors.primary;
   case ColorRole::OnPrimary:
-    return palette.onPrimary;
+    return colors.onPrimary;
   case ColorRole::PrimaryContainer:
-    return palette.primaryContainer;
+    return colors.primaryContainer;
   case ColorRole::OnPrimaryContainer:
-    return palette.onPrimaryContainer;
+    return colors.onPrimaryContainer;
   case ColorRole::Secondary:
-    return palette.secondary;
+    return colors.secondary;
   case ColorRole::OnSecondary:
-    return palette.onSecondary;
+    return colors.onSecondary;
   case ColorRole::SecondaryContainer:
-    return palette.secondaryContainer;
+    return colors.secondaryContainer;
   case ColorRole::OnSecondaryContainer:
-    return palette.onSecondaryContainer;
+    return colors.onSecondaryContainer;
   case ColorRole::Tertiary:
-    return palette.tertiary;
+    return colors.tertiary;
   case ColorRole::OnTertiary:
-    return palette.onTertiary;
+    return colors.onTertiary;
   case ColorRole::TertiaryContainer:
-    return palette.tertiaryContainer;
+    return colors.tertiaryContainer;
   case ColorRole::OnTertiaryContainer:
-    return palette.onTertiaryContainer;
+    return colors.onTertiaryContainer;
   case ColorRole::Error:
-    return palette.error;
+    return colors.error;
   case ColorRole::OnError:
-    return palette.onError;
+    return colors.onError;
   case ColorRole::ErrorContainer:
-    return palette.errorContainer;
+    return colors.errorContainer;
   case ColorRole::OnErrorContainer:
-    return palette.onErrorContainer;
+    return colors.onErrorContainer;
   case ColorRole::Surface:
-    return palette.surface;
+    return colors.surface;
   case ColorRole::OnSurface:
-    return palette.onSurface;
+    return colors.onSurface;
   case ColorRole::OnSurfaceVariant:
-    return palette.onSurfaceVariant;
+    return colors.onSurfaceVariant;
   case ColorRole::SurfaceContainerLow:
-    return palette.surfaceContainerLow;
+    return colors.surfaceContainerLow;
   case ColorRole::SurfaceContainer:
-    return palette.surfaceContainer;
+    return colors.surfaceContainer;
   case ColorRole::SurfaceContainerHigh:
-    return palette.surfaceContainerHigh;
+    return colors.surfaceContainerHigh;
   case ColorRole::SurfaceContainerHighest:
-    return palette.surfaceContainerHighest;
+    return colors.surfaceContainerHighest;
   case ColorRole::OutlineVariant:
-    return palette.outlineVariant;
+    return colors.outlineVariant;
   case ColorRole::Shadow:
-    return palette.shadow;
+    return colors.shadow;
   case ColorRole::Scrim:
-    return palette.scrim;
+    return colors.scrim;
   case ColorRole::Hover:
-    return palette.hover;
+    return colors.hover;
   case ColorRole::OnHover:
-    return palette.onHover;
+    return colors.onHover;
   }
 
-  return palette.onSurface;
+  return colors.onSurface;
 }
+
+Color& colorForRole(Palette& colors, ColorRole role) noexcept {
+  return const_cast<Color&>(colorForRole(std::as_const(colors), role));
+}
+
+const Color& colorForRole(ColorRole role) noexcept { return colorForRole(palette, role); }
 
 Color colorForRole(ColorRole role, float alpha) noexcept {
   Color color = colorForRole(role);

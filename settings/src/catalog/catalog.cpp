@@ -62,20 +62,23 @@ namespace pollen {
               .desktopToken("Built-in", "builtin")
               .desktopToken("From wallpaper", "wallpaper")
               .desktopToken("Community", "community")
-              .desktopToken("Custom", "custom"),
+              .desktopToken("Custom", "custom")
+              .effect(Effect::Theme),
           choice("theme.builtin", "appearance", "color-style", O::Shell, {"Pollen"})
               .showWhen("theme.source", std::string("Built-in"))
               .labels(ChoiceSource::Palettes)
+              .effect(Effect::Theme)
               .desktopSync(),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
               .effect(Effect::Theme)
               .desktopPercent(),
           fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
               .effect(Effect::Font)
-              .emptyLabel("settings.options.system-default")
+              .emptyLabel("settings.options.sans-serif")
               .desktopSync(),
-          range("accessibility.font_scale", "appearance", "typography", O::Shell, 100, 75, 175, 5, "%")
-              .desktopPercent(),
+          range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
+              .effect(Effect::Font)
+              .desktopSync(),
           choice(
               "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
               {"On", "Negotiated", "Forced", "Off"}, 1
@@ -83,7 +86,9 @@ namespace pollen {
           choice("appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}),
           toggle("theme.templates.enable_builtin_templates", "appearance", "app-integration", O::Shell, true)
               .desktopSync(),
-          toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).desktopSync(),
+          toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false)
+              .effect(Effect::Theme)
+              .desktopSync(),
 
           toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true).desktopSync(),
           // TODO: fake data. Sample wallpaper names; list the user's wallpapers instead.
@@ -546,7 +551,9 @@ namespace pollen {
 
               range("accessibility.ui_scale", "accessibility", "readability", O::Shell, 100, 75, 175, 5, "%")
                   .desktopPercent(),
-              toggle("accessibility.high_contrast", "accessibility", "readability", O::Shell, false).desktopSync(),
+              toggle("accessibility.high_contrast", "accessibility", "readability", O::Shell, false)
+                  .effect(Effect::Theme)
+                  .desktopSync(),
               toggle("accessibility.reduce_motion", "accessibility", "motion", O::Shell, false)
                   .storeIn(Storage::Motion),
               toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false).desktopSync(),

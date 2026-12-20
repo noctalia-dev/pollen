@@ -364,7 +364,7 @@ namespace noctalia::config::schema {
         field(&ShellConfig::popupShadows, "popup_shadows"),
         field(&ShellConfig::cardBorders, "card_borders"),
         field(&ShellConfig::showCloseButtons, "show_close_buttons"),
-        // font_family is trimmed; empty follows the system font (text::resolveFontFamily).
+        // font_family is trimmed; empty means sans-serif (text::resolveFontFamily).
         custom<ShellConfig>(
             "font_family",
             [](const toml::table& tbl, ShellConfig& out, std::string_view parentPath, Diagnostics& diag) {
@@ -380,6 +380,8 @@ namespace noctalia::config::schema {
               }
             }
         ),
+        field(&ShellConfig::fontSize, "font_size", kFontSizeRange),
+        stringIfNonEmptyField(&ShellConfig::iconTheme, "icon_theme"),
         stringIfNonEmptyField(&ShellConfig::lang, "lang"),
         field(&ShellConfig::timeFormat, "time_format"),
         field(&ShellConfig::dateFormat, "date_format"),
@@ -430,7 +432,6 @@ namespace noctalia::config::schema {
   const Schema<AccessibilityConfig>& accessibilitySchema() {
     static const Schema<AccessibilityConfig> s = {
         field(&AccessibilityConfig::uiScale, "ui_scale", kScaleRange),
-        field(&AccessibilityConfig::fontScale, "font_scale", kScaleRange),
         field(&AccessibilityConfig::highContrast, "high_contrast"),
     };
     return s;

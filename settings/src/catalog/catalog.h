@@ -45,6 +45,7 @@ namespace pollen {
     Palettes,
     Languages,
     SoundThemes,
+    IconThemes,
     FrameRates,
     AnimationCurves,
     Outputs,
@@ -411,6 +412,7 @@ namespace pollen {
   const std::vector<Setting>& settings();
   void addCompositorSettings(std::vector<Setting>& out);
   const std::map<std::string, std::string>& soundThemes();
+  const std::map<std::string, std::string>& iconThemes();
   void addDesktopSettings(std::vector<Setting>& out);
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();

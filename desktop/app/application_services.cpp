@@ -68,6 +68,7 @@
 #include "system/brightness/brightness_service.h"
 #include "system/distro_info.h"
 #include "system/easyeffects_service.h"
+#include "system/icons/icon_resolver.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/process/process.h"
 #include "system/system_monitor_service.h"
@@ -455,6 +456,8 @@ void Application::initServices() {
 void Application::initStyleThemeAndWayland() {
   std::signal(SIGTERM, signal_handler);
   std::signal(SIGINT, signal_handler);
+  // Before any surface resolves an icon; config reloads switch it later (initUi).
+  IconResolver::setThemeName(m_configService.config().shell.iconTheme);
 
   auto applyMotionConfig = [this] {
     auto& motion = MotionService::instance();

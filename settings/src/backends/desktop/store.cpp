@@ -32,6 +32,16 @@ namespace pollen::desktop {
       return std::unexpected("Expected a scalar");
     }
 
+    // Colors are cosmetic: Settings falls back to its bundled palette.
+    Json themePalette(const std::string& socket) {
+      auto reply = ipc::themePalette(socket, deadline());
+      if (!reply) {
+        logWarn("Desktop palette unavailable: {}", reply.error());
+        return nullptr;
+      }
+      return std::move(*reply);
+    }
+
     StringList paletteNames(const std::string& socket) {
       StringList names;
       if (auto reply = ipc::palettes(socket, deadline())) {
@@ -65,7 +75,8 @@ namespace pollen::desktop {
         .path = result->at("overrides_path").get<std::string>(),
         .base = std::move(result->at("base")),
         .overrides = std::move(result->at("overrides")),
-        .effective = std::move(result->at("effective"))
+        .effective = std::move(result->at("effective")),
+        .palette = themePalette(m_socket),
     };
   }
 
@@ -146,6 +157,10 @@ namespace pollen::desktop {
           return std::unexpected(result.error());
         }
         current->overrides = std::move(result->at("overrides"));
+        // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
+        if (auto palette = ipc::themePalette(m_socket, deadline())) {
+          m_snapshot.palette = std::move(*palette);
+        }
       }
       // Keep unrelated edits and daemon normalization visible to the next refresh (desktop_store_test).
       for (const auto& [key, value] : edits) {

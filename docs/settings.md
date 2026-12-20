@@ -28,7 +28,7 @@ If the desktop can’t save a change or reset, choose **Retry** to try again or 
 
 If Settings can’t display a configured value, it leaves that option read-only. Editing other options or resetting the page won’t overwrite it.
 
-**Rounded corners** changes the shape of Settings, desktop panels, menus and controls. The bar has its own corner sizes.
+**Rounded corners**, the palette, border toggles and text size change Settings as well as desktop panels, menus and controls. The bar has its own corner sizes.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 

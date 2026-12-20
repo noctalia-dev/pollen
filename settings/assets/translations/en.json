@@ -1220,10 +1220,6 @@
     },
     "schema": {
       "accessibility": {
-        "font-scale": {
-          "description": "Scale interface text independently of controls.",
-          "label": "Text size"
-        },
         "high-contrast": {
           "description": "Increase separation of interface elements.",
           "label": "High contrast"
@@ -4267,6 +4263,14 @@
         "font-family": {
           "description": "Font used by desktop surfaces.",
           "label": "Interface font"
+        },
+        "font-size": {
+          "description": "Base size of interface text, in pixels.",
+          "label": "Text size"
+        },
+        "icon-theme": {
+          "description": "Icon theme for desktop surfaces. Default uses only the hicolor icons.",
+          "label": "Icon theme"
         },
         "input-borders": {
           "description": "Draw outlines around text fields and other inputs throughout the shell.",

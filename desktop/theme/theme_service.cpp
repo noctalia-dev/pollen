@@ -6,6 +6,7 @@
 #include "core/scoped_timer.h"
 #include "ipc/ipc_service.h"
 #include "net/http_client.h"
+#include "render/core/color.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
@@ -631,6 +632,15 @@ namespace noctalia::theme {
     ipc.bind(pollen::desktop::cli::msg::colorSchemeGet, [this](const IpcService::Args&) -> IpcService::Result {
       const auto& theme = m_config.activeTheme();
       return nlohmann::json{{"source", enumToKey(kPaletteSources, theme.source)}, {"name", colorSchemeValue(theme)}};
+    });
+    ipc.bindRequest(pollen::desktop::ipc::cmd::themePalette, [this](const nlohmann::json&) -> IpcService::Result {
+      // The live palette is mid-fade during a transition; report where it is going.
+      const Palette& target = m_transitionAnimId != 0 ? m_targetPalette : palette;
+      nlohmann::json colors = nlohmann::json::object();
+      for (const auto& [role, token] : kColorRoleTokens) {
+        colors[std::string(token)] = formatRgbaHex(colorForRole(target, role));
+      }
+      return nlohmann::json{{"light", m_isShellLightMode}, {"colors", std::move(colors)}};
     });
     ipc.bind(pollen::desktop::cli::msg::colorSchemeSet, [this](const IpcService::Args& args) -> IpcService::Result {
       const auto source = *enumFromKey(kPaletteSources, args.positionals.front());

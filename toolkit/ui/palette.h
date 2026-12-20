@@ -139,6 +139,8 @@ struct Palette {
 
 extern Palette palette;
 
+const Color& colorForRole(const Palette& colors, ColorRole role) noexcept;
+Color& colorForRole(Palette& colors, ColorRole role) noexcept;
 const Color& colorForRole(ColorRole role) noexcept;
 Color colorForRole(ColorRole role, float alpha) noexcept;
 std::optional<ColorRole> colorRoleFromToken(std::string_view token);

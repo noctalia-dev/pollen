@@ -92,6 +92,7 @@ namespace {
     bool initialized = false;
     std::uint64_t generation = 1;
     std::shared_ptr<const IconThemePlan> plan;
+    std::string themeName;
     // Parallel to plan.searchDirs; each index is built on first use.
     std::vector<std::shared_ptr<const IconDirIndex>> dirIndexes;
     std::unordered_map<std::string, std::shared_ptr<const IconThemeRoot>> themeRoots;
@@ -336,7 +337,7 @@ namespace {
     }
   }
 
-  IconThemePlan buildThemePlan() {
+  IconThemePlan buildThemePlan(const std::string& themeName) {
     IconThemePlan plan;
     const auto dataDirs = xdgDataDirs();
     plan.baseDirs = iconBaseDirs(dataDirs);
@@ -344,21 +345,13 @@ namespace {
 
     std::set<std::string> visited;
 
-    // Use the first candidate theme that actually exists on disk
-    for (const auto& candidate : icon_theme::readGtkThemeCandidates()) {
-      bool exists = false;
-      for (const auto& base : plan.baseDirs) {
-        if (pathIsDirectory(std::format("{}/{}", base, candidate))) {
-          exists = true;
-          break;
-        }
-      }
-      if (exists) {
-        plan.activeTheme = candidate;
-        plan.followsColorScheme = icon_theme::themeFollowsColorScheme(plan.baseDirs, candidate);
-        buildThemeSearchPaths(candidate, plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
-        break;
-      }
+    const bool exists = !themeName.empty() && std::ranges::any_of(plan.baseDirs, [&](const std::string& base) {
+      return pathIsDirectory(std::format("{}/{}", base, themeName));
+    });
+    if (exists) {
+      plan.activeTheme = themeName;
+      plan.followsColorScheme = icon_theme::themeFollowsColorScheme(plan.baseDirs, themeName);
+      buildThemeSearchPaths(themeName, plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
     }
 
     // hicolor is the mandatory base theme — always include it last
@@ -371,13 +364,13 @@ namespace {
   // Requires state.mutex to be held.
   void ensureThemeStateLocked(IconThemeState& state) {
     if (!state.initialized) {
-      state.plan = std::make_shared<const IconThemePlan>(buildThemePlan());
+      state.plan = std::make_shared<const IconThemePlan>(buildThemePlan(state.themeName));
       state.initialized = true;
     }
   }
 
   bool updateThemeStateLocked(IconThemeState& state, bool includeContentChanges) {
-    auto next = std::make_shared<const IconThemePlan>(buildThemePlan());
+    auto next = std::make_shared<const IconThemePlan>(buildThemePlan(state.themeName));
     if (!state.initialized) {
       state.plan = std::move(next);
       state.initialized = true;
@@ -398,6 +391,16 @@ IconResolver::IconResolver(bool cacheMissing) : m_cacheMissing(cacheMissing) { r
 
 IconResolver::IconResolver() : IconResolver(false) {}
 
+bool IconResolver::setThemeName(std::string name) {
+  auto& state = iconThemeState();
+  std::scoped_lock lock(state.mutex);
+  if (state.initialized && state.themeName == name) {
+    return false;
+  }
+  state.themeName = std::move(name);
+  return updateThemeStateLocked(state, false);
+}
+
 bool IconResolver::checkThemeChanged() {
   auto& state = iconThemeState();
   std::scoped_lock lock(state.mutex);
@@ -413,7 +416,7 @@ bool IconResolver::checkThemePlanChanged() {
 void IconResolver::invalidateThemeContent() {
   auto& state = iconThemeState();
   std::scoped_lock lock(state.mutex);
-  state.plan = std::make_shared<const IconThemePlan>(buildThemePlan());
+  state.plan = std::make_shared<const IconThemePlan>(buildThemePlan(state.themeName));
   state.initialized = true;
   startGenerationLocked(state);
 }
@@ -426,15 +429,10 @@ IconThemeWatchPaths IconResolver::themeWatchPaths() {
       .baseDirs = state.plan->baseDirs,
       .themeRoots = state.plan->themeRoots,
       .iconDirs = state.plan->pixmapDirs,
-      .settingsFiles = {},
   };
   paths.iconDirs.reserve(paths.iconDirs.size() + state.plan->searchDirs.size());
   for (const auto& dir : state.plan->searchDirs) {
     pushUnique(paths.iconDirs, dir.path);
-  }
-  if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-    paths.settingsFiles.emplace_back(std::string(home) + "/.config/gtk-3.0/settings.ini");
-    paths.settingsFiles.emplace_back(std::string(home) + "/.config/gtk-4.0/settings.ini");
   }
   return paths;
 }

@@ -49,9 +49,9 @@ namespace pollen {
 
   class SettingsWindow {
   public:
-    SettingsWindow(
-        WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, std::function<void(bool)> theme
-    );
+    // Installs the desktop palette reply when valid, else the bundled palette in the given mode.
+    using ThemeCallback = std::function<void(bool light, const nlohmann::json& desktopPalette)>;
+    SettingsWindow(WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, ThemeCallback theme);
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
     bool running() const { return m_surface.isRunning(); }
@@ -148,7 +148,7 @@ namespace pollen {
     WaylandConnection& m_wayland;
     RenderContext& m_render;
     TextInputService& m_textInput;
-    std::function<void(bool)> m_theme;
+    ThemeCallback m_theme;
     Model m_model;
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;

@@ -23,7 +23,6 @@ See [which file wins](README.md#which-file-wins) if a change seems to have no ef
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `font_scale` | float | `1.0` | Additional multiplier for text size. |
 | `high_contrast` | bool | `false` | Pure black backgrounds and high-visibility borders. |
 | `ui_scale` | float | `1.0` | Scale the controls and text in desktop panels and menus. |
 
@@ -49,7 +48,9 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `date_format` | string | `"%A, %x"` | Date format for the calendar, Home tab and lock screen. |
 | `disable_mipmaps` | bool | `false` | Skip smaller image copies when scaling icons and wallpapers. |
 | `external_ip_enabled` | bool | `false` | Look up your public IP address and show it in Control Center and the network widget tooltip. |
-| `font_family` | string | `""` | Name of the font for desktop panels and controls. |
+| `font_family` | string | `""` | Name of the font for desktop panels and controls. Leave empty for the fontconfig `sans-serif` default. |
+| `font_size` | int | `14` | Size of interface text in pixels, `10` to `24`. |
+| `icon_theme` | string | `""` | Icon theme directory name, such as `Papirus`. Leave empty to use only `hicolor`. |
 | `input_borders` | bool | `true` | Resting outline on text fields and select triggers. |
 | `lang` | string | `""` | Language tag such as `pt-BR`. Leave empty to follow the system. |
 | `launch_apps_as_systemd_services` | bool | `false` | Start applications in separate systemd user services. |

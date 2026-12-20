@@ -5,11 +5,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
-#include <gio/gio.h>
-#include <memory>
-#include <optional>
 #include <unordered_map>
 
 namespace fs = std::filesystem;
@@ -18,96 +14,9 @@ namespace {
 
   constexpr Logger kLog("icon-resolver");
 
-  std::string trimAndUnquote(std::string_view value) { return StringUtils::unquote(StringUtils::trim(value)); }
-
-  struct GSettingsDeleter {
-    void operator()(GSettings* settings) const {
-      if (settings != nullptr) {
-        g_object_unref(settings);
-      }
-    }
-  };
-
-  GSettings* iconSettings() {
-    static std::unique_ptr<GSettings, GSettingsDeleter> settings = [] {
-      GSettingsSchemaSource* source = g_settings_schema_source_get_default();
-      if (source == nullptr) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      GSettingsSchema* schema = g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", TRUE);
-      if (schema == nullptr) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      const bool hasIconThemeKey = g_settings_schema_has_key(schema, "icon-theme") != FALSE;
-      g_settings_schema_unref(schema);
-      if (!hasIconThemeKey) {
-        return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
-      }
-
-      return std::unique_ptr<GSettings, GSettingsDeleter>{g_settings_new("org.gnome.desktop.interface")};
-    }();
-    return settings.get();
-  }
-
-  std::optional<std::string> readGSettingsIconTheme() {
-    GSettings* settings = iconSettings();
-    if (settings == nullptr) {
-      return std::nullopt;
-    }
-
-    gchar* raw = g_settings_get_string(settings, "icon-theme");
-    if (raw == nullptr) {
-      return std::nullopt;
-    }
-
-    std::string value = trimAndUnquote(raw);
-    g_free(raw);
-    if (value.empty()) {
-      return std::nullopt;
-    }
-    return value;
-  }
-
 } // namespace
 
 namespace icon_theme {
-
-  std::vector<std::string> readGtkThemeCandidates() {
-    std::vector<std::string> candidates;
-
-    if (auto value = readGSettingsIconTheme(); value.has_value()) {
-      candidates.emplace_back(std::move(*value));
-    }
-
-    const char* home = std::getenv("HOME");
-    if (home != nullptr) {
-      for (const char* cfg : {"/.config/gtk-3.0/settings.ini", "/.config/gtk-4.0/settings.ini"}) {
-        const fs::path path = std::string(home) + cfg;
-        const auto parsed = freedesktop::parseKeyFile(path);
-        if (!parsed) {
-          if (parsed.error().reason != freedesktop::ParseFailure::NotFound) {
-            kLog.warn("failed to parse GTK settings '{}': {}", path.string(), parsed.error().message);
-          }
-          continue;
-        }
-        for (const auto& diagnostic : parsed->diagnostics) {
-          kLog.debug(
-              "ignoring malformed GTK settings entry '{}:{}: {}'", path.string(), diagnostic.line, diagnostic.message
-          );
-        }
-        if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name"); value.has_value()) {
-          const std::string theme = trimAndUnquote(*value);
-          if (!theme.empty()) {
-            candidates.emplace_back(theme);
-          }
-        }
-      }
-    }
-
-    return candidates;
-  }
 
   bool themeFollowsColorScheme(const std::vector<std::string>& baseDirs, const std::string& themeName) {
     for (const auto& base : baseDirs) {

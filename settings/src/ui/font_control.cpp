@@ -1,6 +1,6 @@
 #include "i18n/i18n.h"
+#include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
-#include "render/text/system_font.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -25,7 +25,7 @@ namespace pollen::parts {
       return families;
     }
 
-    // Follows the family's fallback chain; the root resolves an empty value to the system font.
+    // Follows the family's fallback chain; the root resolves an empty value to sans-serif.
     std::string effectiveFamily(const Model& model, const Setting& family) {
       const auto value = selected(model, family.id);
       if (family.inheritsFrom.empty()) {

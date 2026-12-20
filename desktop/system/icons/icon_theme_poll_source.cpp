@@ -32,17 +32,14 @@ namespace {
     WatchBaseDir = 1U << 0U,
     WatchThemeRoot = 1U << 1U,
     WatchIconDir = 1U << 2U,
-    WatchSettingsDir = 1U << 3U,
   };
 
   struct DesiredWatch {
     std::uint8_t roles = 0;
-    std::unordered_set<std::string> settingsFiles;
   };
 
   struct ActiveWatch {
     std::uint8_t roles = 0;
-    std::unordered_set<std::string> settingsFiles;
   };
 
   bool hasRole(std::uint8_t roles, WatchRole role) { return (roles & static_cast<std::uint8_t>(role)) != 0; }
@@ -86,12 +83,6 @@ struct IconThemePollSource::Impl {
     for (const auto& path : paths.iconDirs) {
       desired[path].roles |= WatchIconDir;
     }
-    for (const auto& path : paths.settingsFiles) {
-      const fs::path settingsPath(path);
-      auto& watch = desired[settingsPath.parent_path().string()];
-      watch.roles |= WatchSettingsDir;
-      watch.settingsFiles.emplace(settingsPath.filename().string());
-    }
 
     constexpr std::uint32_t mask =
         IN_CLOSE_WRITE | IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF;
@@ -104,7 +95,6 @@ struct IconThemePollSource::Impl {
       if (wd.has_value()) {
         auto& active = watches[*wd];
         active.roles |= watch.roles;
-        active.settingsFiles.insert(watch.settingsFiles.begin(), watch.settingsFiles.end());
       }
     }
   }
@@ -136,11 +126,6 @@ struct IconThemePollSource::Impl {
     bool content = false;
     bool metadata = (event->mask & (IN_DELETE_SELF | IN_MOVE_SELF)) != 0;
 
-    if (hasRole(watch.roles, WatchSettingsDir)
-        && completedFileChange
-        && watch.settingsFiles.contains(std::string(name))) {
-      metadata = true;
-    }
     if (hasRole(watch.roles, WatchBaseDir) && directoryChange) {
       metadata = true;
     }

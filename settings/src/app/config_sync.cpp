@@ -3,7 +3,7 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
-#include "render/text/system_font.h"
+#include "render/text/font_family.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
 
@@ -148,14 +148,18 @@ namespace pollen {
   void SettingsWindow::applyEffects(std::uint16_t effects) {
     if (effects & Effect::Theme) {
       Style::setCornerRadiusScale(static_cast<float>(std::get<int>(m_model.get("shell.corner_radius_scale"))) / 100.F);
-      m_theme(selected(m_model, "theme.mode") == "Light");
+      const auto flag = [this](const char* id) { return std::get<bool>(m_model.get(id)); };
+      Style::setButtonBordersEnabled(flag("shell.button_borders"));
+      Style::setInputBordersEnabled(flag("shell.input_borders"));
+      Style::setPopupBordersEnabled(flag("shell.popup_borders"));
+      Style::setCardBordersEnabled(flag("shell.card_borders"));
+      Style::setPopupShadowsEnabled(flag("shell.popup_shadows"));
+      Style::setCloseButtonsEnabled(flag("shell.show_close_buttons"));
+      m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
     }
     if (effects & Effect::Font) {
-      const auto family = selected(m_model, "shell.font_family");
-      if (family.empty()) {
-        ::text::refreshSystemFont();
-      }
-      m_render.setTextFontFamily(::text::resolveFontFamily(family));
+      m_render.setTextFontFamily(::text::resolveFontFamily(selected(m_model, "shell.font_family")));
+      m_render.setTextScale(static_cast<float>(std::get<int>(m_model.get("shell.font_size"))) / Style::fontSizeBody);
     }
     if (effects & Effect::Language) {
       i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));

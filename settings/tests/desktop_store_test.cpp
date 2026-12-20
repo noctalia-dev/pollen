@@ -40,7 +40,6 @@ namespace {
           {"builtin", "Pollen"},
           {"pure_black_dark", true},
           {"templates", {{"enable_builtin_templates", false}}}}},
-        {"accessibility", {{"font_scale", 1.1}}},
         {"wallpaper",
          {{"enabled", true},
           {"fill_mode", "fit"},
@@ -53,6 +52,7 @@ namespace {
         {"shell",
          {{"corner_radius_scale", 1.25},
           {"font_family", "Inter"},
+          {"font_size", 16},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
           {"screenshot", {{"format", "webp"}, {"region_modifier", "alt"}}}}},
         {"system",
@@ -175,6 +175,9 @@ namespace {
         }
         return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
       }
+      if (cmd == "theme-palette") {
+        return {{"ok", {{"light", true}, {"colors", {{"primary", "#112233ff"}}}}}};
+      }
       return {{"err", "unknown cmd"}};
     }
 
@@ -222,7 +225,8 @@ int main() {
   TEST_CHECK(std::get<bool>(model.get("theme.pure_black_dark")) == true);
   TEST_CHECK(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
   TEST_CHECK(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
-  TEST_CHECK(std::get<int>(model.get("accessibility.font_scale")) == 110);
+  TEST_CHECK(std::get<int>(model.get("shell.font_size")) == 16);
+  TEST_CHECK(store.palette().at("colors").at("primary") == "#112233ff");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
   TEST_CHECK(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);

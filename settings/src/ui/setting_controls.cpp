@@ -367,6 +367,11 @@ namespace pollen {
           labels.push_back(soundThemes().at(id));
         }
         break;
+      case ChoiceSource::IconThemes:
+        for (const auto& id : s.choices) {
+          labels.push_back(id.empty() ? i18n::tr("settings.options.default") : iconThemes().at(id));
+        }
+        break;
       case ChoiceSource::FrameRates:
         for (const auto& fps : s.choices) {
           labels.push_back(i18n::tr("settings.schema.audio.spectrum-frame-rate.option", "fps", fps));

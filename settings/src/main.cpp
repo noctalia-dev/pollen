@@ -96,6 +96,26 @@ namespace {
     return p;
   }
 
+  // The palette pollen-desktop is showing: {"light": bool, "colors": {token: "#RRGGBBAA"}} for every role.
+  std::optional<Palette> desktopPalette(const json& reply) {
+    if (!reply.is_object()
+        || !reply.contains("light")
+        || !reply["light"].is_boolean()
+        || !reply.contains("colors")
+        || !reply["colors"].is_object()) {
+      return std::nullopt;
+    }
+    const auto& colors = reply["colors"];
+    Palette p;
+    for (const auto& [role, token] : kColorRoleTokens) {
+      const auto it = colors.find(token);
+      if (it == colors.end() || !it->is_string() || !tryParseHexColor(it->get<std::string>(), colorForRole(p, role))) {
+        return std::nullopt;
+      }
+    }
+    return p;
+  }
+
   void loop(WaylandConnection& connection, pollen::SettingsWindow& window, AsyncTextureCache& images) {
     auto* display = connection.display();
     auto& clipboard = connection.extension<pollen::Clipboard>();
@@ -206,11 +226,16 @@ int main(int argc, char** argv) {
       throw std::runtime_error("Cannot open pollen.json");
     }
     const json colors = json::parse(paletteFile);
-    auto theme = [&](bool light) {
-      setResolvedThemeLight(light);
-      setPalette(loadPalette(colors, light));
+    auto theme = [&](bool light, const json& desktop) {
+      if (auto p = desktopPalette(desktop)) {
+        setResolvedThemeLight(desktop["light"].get<bool>());
+        setPalette(*p);
+      } else {
+        setResolvedThemeLight(light);
+        setPalette(loadPalette(colors, light));
+      }
     };
-    theme(false);
+    theme(false, nullptr);
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
     });
@@ -230,8 +255,6 @@ int main(int argc, char** argv) {
     Input::setValidateKeyMatcher([](std::uint32_t key, std::uint32_t modifiers) {
       return modifiers == 0 && KeySymbol::isEnter(key);
     });
-    Style::setInputBordersEnabled(true);
-    Style::setButtonBordersEnabled(true);
     // A clipboard reader can close its pipe before we finish writing.
     std::signal(SIGPIPE, SIG_IGN);
     WaylandConnection connection;
