@@ -383,6 +383,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     'capture/annotation_overlay.cpp',
     'capture/annotation_raster.cpp',
     'capture/annotation_session.cpp',
+    'capture/annotation_tools.cpp',
     'capture/color_picker_overlay.cpp',
     'capture/pointer_cursor_capture.cpp',
     'capture/screencopy_capture.cpp',

@@ -114,9 +114,12 @@ namespace capture {
   bool annotationIntersectsSegment(const Annotation& annotation, AnnotationPoint a, AnnotationPoint b, double radius);
   AnnotationPoint snapAngle45(AnnotationPoint start, AnnotationPoint end);
   AnnotationPoint snapSquare(AnnotationPoint start, AnnotationPoint end);
-  // True when `candidate` deviates less than `tolerance` from the anchor..next segment and
-  // does not reverse direction, so it can be replaced by `next` instead of appended.
-  bool canSimplifyPoint(AnnotationPoint anchor, AnnotationPoint candidate, AnnotationPoint next, double tolerance);
+  bool annotationToolIsFreehand(AnnotationTool tool) noexcept;
+  // Bounds of the last few freehand points, the stretch a newly appended point repaints.
+  AnnotationRect freehandTailBounds(const std::vector<AnnotationPoint>& points, double width);
+  // Drops each point that deviates less than `tolerance` from the line between its neighbours
+  // without reversing direction. Returns true when any point was removed.
+  bool simplifyFreehandPoints(std::vector<AnnotationPoint>& points, double tolerance);
   AnnotationRect unionRect(const AnnotationRect& a, const AnnotationRect& b);
 
 } // namespace capture

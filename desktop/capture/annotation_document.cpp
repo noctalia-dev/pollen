@@ -104,6 +104,26 @@ namespace capture {
       };
     }
 
+    // True when `candidate` deviates less than `tolerance` from the anchor..next segment and
+    // does not reverse direction, so it can be replaced by `next` instead of appended.
+    bool canSimplifyPoint(AnnotationPoint anchor, AnnotationPoint candidate, AnnotationPoint next, double tolerance) {
+      const double segmentX = next.x - anchor.x;
+      const double segmentY = next.y - anchor.y;
+      const double segmentLength = std::hypot(segmentX, segmentY);
+      const double incomingX = candidate.x - anchor.x;
+      const double incomingY = candidate.y - anchor.y;
+      const double outgoingX = next.x - candidate.x;
+      const double outgoingY = next.y - candidate.y;
+
+      if (segmentLength <= 0.0001 || ((incomingX * outgoingX) + (incomingY * outgoingY)) < 0.0) {
+        return false;
+      }
+
+      const double deviation =
+          std::abs((segmentX * (anchor.y - candidate.y)) - ((anchor.x - candidate.x) * segmentY)) / segmentLength;
+      return deviation <= tolerance;
+    }
+
   } // namespace
 
   std::string_view annotationToolName(AnnotationTool tool) noexcept {
@@ -437,22 +457,53 @@ namespace capture {
     };
   }
 
-  bool canSimplifyPoint(AnnotationPoint anchor, AnnotationPoint candidate, AnnotationPoint next, double tolerance) {
-    const double segmentX = next.x - anchor.x;
-    const double segmentY = next.y - anchor.y;
-    const double segmentLength = std::hypot(segmentX, segmentY);
-    const double incomingX = candidate.x - anchor.x;
-    const double incomingY = candidate.y - anchor.y;
-    const double outgoingX = next.x - candidate.x;
-    const double outgoingY = next.y - candidate.y;
+  bool annotationToolIsFreehand(AnnotationTool tool) noexcept {
+    return tool == AnnotationTool::Brush || tool == AnnotationTool::Highlighter;
+  }
 
-    if (segmentLength <= 0.0001 || ((incomingX * outgoingX) + (incomingY * outgoingY)) < 0.0) {
+  AnnotationRect freehandTailBounds(const std::vector<AnnotationPoint>& points, double width) {
+    if (points.empty()) {
+      return AnnotationRect{};
+    }
+
+    const std::size_t first = points.size() > 3 ? points.size() - 3 : 0;
+    double left = points[first].x;
+    double top = points[first].y;
+    double right = left;
+    double bottom = top;
+    for (std::size_t i = first + 1; i < points.size(); ++i) {
+      left = std::min(left, points[i].x);
+      top = std::min(top, points[i].y);
+      right = std::max(right, points[i].x);
+      bottom = std::max(bottom, points[i].y);
+    }
+
+    const double halfWidth = width / 2.0;
+    return AnnotationRect{
+        .x = left - halfWidth,
+        .y = top - halfWidth,
+        .width = (right - left) + width,
+        .height = (bottom - top) + width,
+    };
+  }
+
+  bool simplifyFreehandPoints(std::vector<AnnotationPoint>& points, double tolerance) {
+    if (points.size() < 3) {
       return false;
     }
 
-    const double deviation =
-        std::abs((segmentX * (anchor.y - candidate.y)) - ((anchor.x - candidate.x) * segmentY)) / segmentLength;
-    return deviation <= tolerance;
+    const std::size_t originalSize = points.size();
+    std::size_t candidate = 1;
+    for (std::size_t next = 2; next < points.size(); ++next) {
+      if (canSimplifyPoint(points[candidate - 1], points[candidate], points[next], tolerance)) {
+        points[candidate] = points[next];
+      } else {
+        ++candidate;
+        points[candidate] = points[next];
+      }
+    }
+    points.resize(candidate + 1);
+    return points.size() != originalSize;
   }
 
   AnnotationRect unionRect(const AnnotationRect& a, const AnnotationRect& b) {

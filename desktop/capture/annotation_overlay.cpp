@@ -65,10 +65,6 @@ namespace capture {
     constexpr double kFreehandMinDistance = 2.5;
     constexpr double kFreehandSimplifyTolerance = 0.75;
     constexpr double kDirtyPadding = 2.0;
-    constexpr double kMinToolWidth = 1.0;
-    constexpr double kMaxToolWidth = 100.0;
-    constexpr double kMinTextWidth = 8.0;
-    constexpr double kMaxTextWidth = 200.0;
     constexpr float kCaretWidth = 2.0F;
     constexpr float kSizeLabelWidth = 26.0F;
     constexpr float kToolbarEdgeMargin = 4.0F;
@@ -78,28 +74,8 @@ namespace capture {
     // Zoom multiplier per toolbar zoom-in / zoom-out click.
     constexpr double kToolbarZoomStep = 1.5;
 
-    // S / M / L multiply the tool's own default width, so a preset means the same relative
-    // weight for a 6 px brush and a 32 px blur.
-    constexpr std::array<double, 3> kSizePresets = {0.5, 1.0, 2.0};
-    constexpr std::size_t kDefaultSizePreset = 1;
     // The stroke button's dot grows with the S / M / L preset nearest the current width.
-    constexpr std::array<float, kSizePresets.size()> kStrokeDotSizes = {8.0F, 12.0F, 16.0F};
-
-    struct Swatch {
-      AnnotationColor color;
-      const char* tooltipKey;
-    };
-
-    constexpr std::array<Swatch, 8> kSwatches = {{
-        {{.r = 0.96F, .g = 0.20F, .b = 0.28F, .a = 1.0F}, "bar.annotate.color-red"},
-        {{.r = 1.00F, .g = 0.91F, .b = 0.20F, .a = 1.0F}, "bar.annotate.color-yellow"},
-        {{.r = 0.20F, .g = 0.80F, .b = 0.40F, .a = 1.0F}, "bar.annotate.color-green"},
-        {{.r = 0.20F, .g = 0.55F, .b = 1.00F, .a = 1.0F}, "bar.annotate.color-blue"},
-        {{.r = 1.00F, .g = 0.60F, .b = 0.10F, .a = 1.0F}, "bar.annotate.color-orange"},
-        {{.r = 0.70F, .g = 0.35F, .b = 0.95F, .a = 1.0F}, "bar.annotate.color-purple"},
-        {{.r = 1.00F, .g = 1.00F, .b = 1.00F, .a = 1.0F}, "bar.annotate.color-white"},
-        {{.r = 0.00F, .g = 0.00F, .b = 0.00F, .a = 1.0F}, "bar.annotate.color-black"},
-    }};
+    constexpr std::array<float, kAnnotationSizePresets.size()> kStrokeDotSizes = {8.0F, 12.0F, 16.0F};
 
     struct ToolButtonSpec {
       AnnotationTool tool;
@@ -121,15 +97,6 @@ namespace capture {
         {AnnotationTool::Eraser, "eraser", "bar.annotate.tool-eraser"},
         {AnnotationTool::Crop, "crop", "bar.annotate.tool-crop"},
     }};
-
-    std::size_t toolIndex(AnnotationTool tool) { return static_cast<std::size_t>(tool); }
-
-    // Move and Crop carry no stroke; Eraser and Blur take a size but no color.
-    bool toolUsesSize(AnnotationTool tool) { return tool != AnnotationTool::Move && tool != AnnotationTool::Crop; }
-
-    bool toolUsesColor(AnnotationTool tool) {
-      return toolUsesSize(tool) && tool != AnnotationTool::Eraser && tool != AnnotationTool::Blur;
-    }
 
     using BackdropConfig = ScreenshotBackdropSettings;
 
@@ -275,55 +242,6 @@ namespace capture {
       cairo_restore(cr);
     }
 
-    bool isFreehandTool(AnnotationTool tool) {
-      return tool == AnnotationTool::Brush || tool == AnnotationTool::Highlighter;
-    }
-
-    AnnotationRect freehandTailBounds(const std::vector<AnnotationPoint>& points, double width) {
-      if (points.empty()) {
-        return AnnotationRect{};
-      }
-
-      const std::size_t first = points.size() > 3 ? points.size() - 3 : 0;
-      double left = points[first].x;
-      double top = points[first].y;
-      double right = left;
-      double bottom = top;
-      for (std::size_t i = first + 1; i < points.size(); ++i) {
-        left = std::min(left, points[i].x);
-        top = std::min(top, points[i].y);
-        right = std::max(right, points[i].x);
-        bottom = std::max(bottom, points[i].y);
-      }
-
-      const double halfWidth = width / 2.0;
-      return AnnotationRect{
-          .x = left - halfWidth,
-          .y = top - halfWidth,
-          .width = (right - left) + width,
-          .height = (bottom - top) + width,
-      };
-    }
-
-    bool simplifyFreehandPoints(std::vector<AnnotationPoint>& points) {
-      if (points.size() < 3) {
-        return false;
-      }
-
-      const std::size_t originalSize = points.size();
-      std::size_t candidate = 1;
-      for (std::size_t next = 2; next < points.size(); ++next) {
-        if (canSimplifyPoint(points[candidate - 1], points[candidate], points[next], kFreehandSimplifyTolerance)) {
-          points[candidate] = points[next];
-        } else {
-          ++candidate;
-          points[candidate] = points[next];
-        }
-      }
-      points.resize(candidate + 1);
-      return points.size() != originalSize;
-    }
-
     // Grows a logical rect by the dirty padding and converts it to whole device pixels
     // clamped to the surface.
     AnnotationRect toDeviceRect(const AnnotationRect& logical, double scale, int deviceWidth, int deviceHeight) {
@@ -401,65 +319,7 @@ namespace capture {
       return "bar.annotate.fill-off";
     }
 
-    AnnotationFillMode nextFillMode(AnnotationFillMode mode, bool forward) {
-      if (forward) {
-        switch (mode) {
-        case AnnotationFillMode::Off:
-          return AnnotationFillMode::Semi;
-        case AnnotationFillMode::Semi:
-          return AnnotationFillMode::Opaque;
-        case AnnotationFillMode::Opaque:
-          return AnnotationFillMode::Off;
-        }
-      } else {
-        switch (mode) {
-        case AnnotationFillMode::Off:
-          return AnnotationFillMode::Opaque;
-        case AnnotationFillMode::Semi:
-          return AnnotationFillMode::Off;
-        case AnnotationFillMode::Opaque:
-          return AnnotationFillMode::Semi;
-        }
-      }
-      return AnnotationFillMode::Off;
-    }
-
   } // namespace
-
-  AnnotationToolState defaultAnnotationToolState() {
-    AnnotationToolState state;
-    for (std::size_t i = 0; i < kAnnotationToolCount; ++i) {
-      state.color[i] = kSwatches[0].color;
-      state.width[i] = annotationToolDefaultWidth(static_cast<AnnotationTool>(i));
-    }
-    state.color[toolIndex(AnnotationTool::Highlighter)] = kSwatches[1].color;
-    return state;
-  }
-
-  std::string_view annotationFillModeName(AnnotationFillMode mode) noexcept {
-    switch (mode) {
-    case AnnotationFillMode::Off:
-      return "off";
-    case AnnotationFillMode::Semi:
-      return "semi";
-    case AnnotationFillMode::Opaque:
-      return "opaque";
-    }
-    return "off";
-  }
-
-  std::optional<AnnotationFillMode> annotationFillModeFromName(std::string_view name) noexcept {
-    if (name == "off") {
-      return AnnotationFillMode::Off;
-    }
-    if (name == "semi") {
-      return AnnotationFillMode::Semi;
-    }
-    if (name == "opaque") {
-      return AnnotationFillMode::Opaque;
-    }
-    return std::nullopt;
-  }
 
   struct AnnotationOverlay::Instance {
     wl_output* output = nullptr;
@@ -500,7 +360,7 @@ namespace capture {
     // Stroke popover: the color swatches and the size controls of the current tool.
     Flex* strokePanel = nullptr;
     Flex* strokeSwatchRow = nullptr;
-    std::array<Button*, kSwatches.size()> swatchButtons{};
+    std::array<Button*, kAnnotationSwatches.size()> swatchButtons{};
     Segmented* sizePresets = nullptr;
     Button* sizeDownButton = nullptr;
     Button* sizeUpButton = nullptr;
@@ -608,10 +468,7 @@ namespace capture {
   void AnnotationOverlay::setToolState(const AnnotationToolState& state) {
     m_tools = state;
     for (std::size_t i = 0; i < kAnnotationToolCount; ++i) {
-      const auto tool = static_cast<AnnotationTool>(i);
-      const double limit = tool == AnnotationTool::Text ? kMaxTextWidth : kMaxToolWidth;
-      const double floorWidth = tool == AnnotationTool::Text ? kMinTextWidth : kMinToolWidth;
-      m_tools.width[i] = std::clamp(m_tools.width[i], floorWidth, limit);
+      m_tools.width[i] = clampAnnotationToolWidth(static_cast<AnnotationTool>(i), m_tools.width[i]);
     }
     m_toolbarPositions.clear();
     for (auto& inst : m_instances) {
@@ -625,8 +482,7 @@ namespace capture {
     ++m_viewRevision;
     m_frozen = std::move(frozen);
     m_mode = m_frozen.empty() ? AnnotationMode::Live : AnnotationMode::Frozen;
-    if (m_mode == AnnotationMode::Live
-        && (m_tools.tool == AnnotationTool::Blur || m_tools.tool == AnnotationTool::Crop)) {
+    if (!annotationToolAvailable(m_tools.tool, m_mode)) {
       m_tools.tool = AnnotationTool::Brush;
     }
     // The canvas semantics change between Live (full-surface ink) and Frozen (fitted capture),
@@ -1530,7 +1386,7 @@ namespace capture {
     addSeparator();
 
     for (const auto& spec : kToolButtons) {
-      inst.toolButtons[toolIndex(spec.tool)] = static_cast<Button*>(toolbar->addChild(
+      inst.toolButtons[annotationToolIndex(spec.tool)] = static_cast<Button*>(toolbar->addChild(
           ui::button({
               .glyph = std::string(spec.glyph),
               .selected = m_tools.tool == spec.tool,
@@ -1546,7 +1402,7 @@ namespace capture {
     inst.strokeButton = static_cast<Button*>(toolbar->addChild(
         ui::button({
             .glyph = std::string("circle-filled"),
-            .glyphSize = kStrokeDotSizes[kDefaultSizePreset],
+            .glyphSize = kStrokeDotSizes[kDefaultAnnotationSizePreset],
             .variant = ButtonVariant::Ghost,
             .tooltip = i18n::tr("bar.annotate.stroke"),
             .minWidth = kStrokeButtonSize,
@@ -1618,12 +1474,11 @@ namespace capture {
     };
 
     for (const auto& spec : kToolButtons) {
-      Button* button = inst.toolButtons[toolIndex(spec.tool)];
+      Button* button = inst.toolButtons[annotationToolIndex(spec.tool)];
       if (button == nullptr) {
         continue;
       }
-      const bool available = frozenOrImage || (spec.tool != AnnotationTool::Blur && spec.tool != AnnotationTool::Crop);
-      show(button, available);
+      show(button, annotationToolAvailable(spec.tool, m_mode));
       button->setSelected(m_tools.tool == spec.tool);
     }
 
@@ -1650,7 +1505,7 @@ namespace capture {
     }
 
     // Move and Crop carry no stroke, so the stroke group (and its separator) has nothing to act on.
-    const bool sizedTool = toolUsesSize(m_tools.tool);
+    const bool sizedTool = annotationToolUsesSize(m_tools.tool);
     show(inst.strokeSeparator, sizedTool);
     show(inst.strokeButton, sizedTool);
     if (inst.strokeButton != nullptr && sizedTool) {
@@ -1658,10 +1513,10 @@ namespace capture {
       // The face is the tool color, neutral for tools that ignore color, with a dot sized by
       // the nearest S / M / L preset.
       std::optional<AnnotationColor> faceColor;
-      if (toolUsesColor(m_tools.tool)) {
-        faceColor = m_tools.color[toolIndex(m_tools.tool)];
+      if (annotationToolUsesColor(m_tools.tool)) {
+        faceColor = m_tools.color[annotationToolIndex(m_tools.tool)];
       }
-      const std::size_t facePreset = nearestSizePreset(m_tools.tool);
+      const std::size_t facePreset = nearestAnnotationSizePreset(m_tools, m_tools.tool);
       if (faceColor != inst.strokeFaceColor || inst.strokeFacePreset != facePreset) {
         inst.strokeButton->setCustomPalette(
             faceColor.has_value() ? swatchPalette(*faceColor) : Button::defaultPalette(ButtonVariant::Ghost)
@@ -1719,31 +1574,13 @@ namespace capture {
     positionToolbar(inst);
   }
 
-  std::size_t AnnotationOverlay::nearestSizePreset(AnnotationTool tool) const {
-    const double base = annotationToolDefaultWidth(tool);
-    const double width = m_tools.width[toolIndex(tool)];
-    std::size_t best = kDefaultSizePreset;
-    double bestDistance = std::numeric_limits<double>::max();
-    for (std::size_t i = 0; i < kSizePresets.size(); ++i) {
-      const double distance = std::abs(width - (base * kSizePresets[i]));
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = i;
-      }
-    }
-    return best;
-  }
-
   void AnnotationOverlay::applySizePreset(std::size_t index) {
-    if (m_syncingSizePreset || index >= kSizePresets.size()) {
+    if (m_syncingSizePreset || index >= kAnnotationSizePresets.size()) {
       return;
     }
     const AnnotationTool tool = m_tools.tool;
-    const bool text = tool == AnnotationTool::Text;
-    m_tools.width[toolIndex(tool)] = std::clamp(
-        annotationToolDefaultWidth(tool) * kSizePresets[index], text ? kMinTextWidth : kMinToolWidth,
-        text ? kMaxTextWidth : kMaxToolWidth
-    );
+    m_tools.width[annotationToolIndex(tool)] =
+        clampAnnotationToolWidth(tool, annotationToolDefaultWidth(tool) * kAnnotationSizePresets[index]);
     restyleActiveText();
     requestRedrawAll();
   }
@@ -2199,7 +2036,7 @@ namespace capture {
 
     AnnotationDocument& doc = documentFor(inst);
     const AnnotationTool tool = m_tools.tool;
-    const std::size_t index = toolIndex(tool);
+    const std::size_t index = annotationToolIndex(tool);
     const double width = m_tools.width[index];
     const AnnotationColor color = m_tools.color[index];
 
@@ -2342,7 +2179,7 @@ namespace capture {
       inst.committedNeedsFullRedraw = true;
       queueActiveRedraw(inst, std::nullopt);
     } else if (m_tools.tool == AnnotationTool::Eraser) {
-      if (doc.eraseAlong(m_gestureLast, point, m_tools.width[toolIndex(AnnotationTool::Eraser)] / 2.0) > 0) {
+      if (doc.eraseAlong(m_gestureLast, point, m_tools.width[annotationToolIndex(AnnotationTool::Eraser)] / 2.0) > 0) {
         inst.committedNeedsFullRedraw = true;
       }
       m_gestureLast = point;
@@ -2437,7 +2274,8 @@ namespace capture {
       m_gestureInstance = nullptr;
     } else {
       if (Annotation* active = doc.active(); active != nullptr) {
-        if (isFreehandTool(active->tool) && simplifyFreehandPoints(active->points)) {
+        if (annotationToolIsFreehand(active->tool)
+            && simplifyFreehandPoints(active->points, kFreehandSimplifyTolerance)) {
           doc.touch();
         }
         foldIntoCommitted(inst, *active);
@@ -2707,10 +2545,10 @@ namespace capture {
     case XKB_KEY_7:
     case XKB_KEY_8:
       // Same as clicking swatch 1 to 8; tools that ignore color leave the key unhandled.
-      if (!toolUsesColor(m_tools.tool)) {
+      if (!annotationToolUsesColor(m_tools.tool)) {
         return false;
       }
-      setToolColor(kSwatches[sym - XKB_KEY_1].color);
+      setToolColor(kAnnotationSwatches[sym - XKB_KEY_1].color);
       return true;
     case XKB_KEY_bracketleft:
       adjustToolWidth(-1.0);
@@ -2882,7 +2720,7 @@ namespace capture {
     if (target == nullptr || target->tool != AnnotationTool::Text) {
       return;
     }
-    const std::size_t index = toolIndex(AnnotationTool::Text);
+    const std::size_t index = annotationToolIndex(AnnotationTool::Text);
     target->width = m_tools.width[index];
     target->stroke = m_tools.color[index];
     refreshTextEdit(true);
@@ -2894,36 +2732,33 @@ namespace capture {
     if (m_gestureActive) {
       return;
     }
-    if (m_mode == AnnotationMode::Live && (tool == AnnotationTool::Blur || tool == AnnotationTool::Crop)) {
+    if (!annotationToolAvailable(tool, m_mode)) {
       return;
     }
     m_tools.tool = tool;
     // The stroke button hides for tools without a stroke; its popover goes with it.
-    if (!toolUsesSize(tool)) {
+    if (!annotationToolUsesSize(tool)) {
       m_strokePanelOpen = false;
     }
     requestRedrawAll();
   }
 
   void AnnotationOverlay::setToolColor(AnnotationColor color) {
-    m_tools.color[toolIndex(m_tools.tool)] = color;
+    m_tools.color[annotationToolIndex(m_tools.tool)] = color;
     restyleActiveText();
     requestRedrawAll();
   }
 
   void AnnotationOverlay::adjustToolWidth(double delta) {
-    const std::size_t index = toolIndex(m_tools.tool);
-    const bool text = m_tools.tool == AnnotationTool::Text;
-    m_tools.width[index] = std::clamp(
-        m_tools.width[index] + delta, text ? kMinTextWidth : kMinToolWidth, text ? kMaxTextWidth : kMaxToolWidth
-    );
+    const std::size_t index = annotationToolIndex(m_tools.tool);
+    m_tools.width[index] = clampAnnotationToolWidth(m_tools.tool, m_tools.width[index] + delta);
     restyleActiveText();
     requestRedrawAll();
   }
 
   void AnnotationOverlay::cycleFill(bool forward) {
     commitPendingText();
-    m_tools.fill = nextFillMode(m_tools.fill, forward);
+    m_tools.fill = nextAnnotationFillMode(m_tools.fill, forward);
     requestRedrawAll();
   }
 
@@ -3407,14 +3242,14 @@ namespace capture {
     });
 
     auto swatches = ui::row({.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .gap = Style::spaceSm});
-    for (std::size_t i = 0; i < kSwatches.size(); ++i) {
-      const AnnotationColor color = kSwatches[i].color;
+    for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
+      const AnnotationColor color = kAnnotationSwatches[i].color;
       inst.swatchButtons[i] = static_cast<Button*>(swatches->addChild(
           ui::button({
               .glyph = std::string("check"),
               .glyphSize = kSwatchGlyphSize,
               .customPalette = swatchPalette(color),
-              .tooltip = i18n::tr(kSwatches[i].tooltipKey),
+              .tooltip = i18n::tr(kAnnotationSwatches[i].tooltipKey),
               .minWidth = kSwatchSize,
               .minHeight = kSwatchSize,
               .maxWidth = kSwatchSize,
@@ -3439,7 +3274,7 @@ namespace capture {
                     {.label = "M", .glyph = {}, .tooltip = i18n::tr("bar.annotate.size-medium")},
                     {.label = "L", .glyph = {}, .tooltip = i18n::tr("bar.annotate.size-large")},
                 },
-            .selectedIndex = kDefaultSizePreset,
+            .selectedIndex = kDefaultAnnotationSizePreset,
             .fontSize = Style::fontSizeCaption,
             .compact = true,
             .onChange = [this](std::size_t index) { applySizePreset(index); },
@@ -3491,31 +3326,31 @@ namespace capture {
         needsLayout = true;
       }
     };
-    const std::size_t index = toolIndex(m_tools.tool);
+    const std::size_t index = annotationToolIndex(m_tools.tool);
     show(inst.strokePanel, m_strokePanelOpen);
-    show(inst.strokeSwatchRow, toolUsesColor(m_tools.tool));
+    show(inst.strokeSwatchRow, annotationToolUsesColor(m_tools.tool));
 
     if (inst.sizeLabel != nullptr) {
       inst.sizeLabel->setText(std::format("{}", static_cast<int>(std::lround(m_tools.width[index]))));
     }
-    if (inst.sizePresets != nullptr && toolUsesSize(m_tools.tool)) {
+    if (inst.sizePresets != nullptr && annotationToolUsesSize(m_tools.tool)) {
       // setSelectedIndex fires onChange, which would snap a fine-tuned width back to a preset.
       m_syncingSizePreset = true;
-      inst.sizePresets->setSelectedIndex(nearestSizePreset(m_tools.tool));
+      inst.sizePresets->setSelectedIndex(nearestAnnotationSizePreset(m_tools, m_tools.tool));
       m_syncingSizePreset = false;
     }
 
     // The tick moves between swatches, and a button laid out while its glyph was empty keeps a
     // zero-sized glyph box, which parks the mark in a corner. Relayout when the mark moves.
     int marked = -1;
-    for (std::size_t i = 0; i < kSwatches.size(); ++i) {
-      if (m_tools.color[index] == kSwatches[i].color) {
+    for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
+      if (m_tools.color[index] == kAnnotationSwatches[i].color) {
         marked = static_cast<int>(i);
         break;
       }
     }
     if (marked != inst.markedSwatch) {
-      for (std::size_t i = 0; i < kSwatches.size(); ++i) {
+      for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
         Button* swatch = inst.swatchButtons[i];
         if (swatch == nullptr || swatch->glyph() == nullptr) {
           continue;

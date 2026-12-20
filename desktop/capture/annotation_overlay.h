@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/annotation_document.h"
+#include "capture/annotation_tools.h"
 #include "capture/screenshot_backdrop.h"
 #include "capture/screenshot_image.h"
 #include "ui/text_input_client.h"
@@ -25,42 +26,6 @@ struct PointerEvent;
 struct wl_output;
 
 namespace capture {
-
-  enum class AnnotationExport : std::uint8_t {
-    Copy,
-    Save,
-    // Image mode only: deliver with the policy the plain screenshot would have used.
-    Done,
-  };
-
-  enum class AnnotationMode : std::uint8_t {
-    // Transparent overlay over the running desktop; Freeze captures the background.
-    Live,
-    // The whole desktop frozen per output.
-    Frozen,
-    // A single already-captured image, shown centered on one output.
-    Image,
-  };
-
-  enum class AnnotationFillMode : std::uint8_t {
-    Off,
-    Semi,
-    Opaque,
-  };
-
-  struct AnnotationToolState {
-    AnnotationTool tool = AnnotationTool::Brush;
-    std::array<AnnotationColor, kAnnotationToolCount> color{};
-    std::array<double, kAnnotationToolCount> width{};
-    AnnotationFillMode fill = AnnotationFillMode::Off;
-    // Each output's dragged toolbar spot survives across runs.
-    std::unordered_map<std::string, AnnotationPoint> toolbarPositions;
-  };
-
-  AnnotationToolState defaultAnnotationToolState();
-
-  std::string_view annotationFillModeName(AnnotationFillMode mode) noexcept;
-  std::optional<AnnotationFillMode> annotationFillModeFromName(std::string_view name) noexcept;
 
   class AnnotationOverlay : private TextInputClient {
   public:
@@ -156,7 +121,6 @@ namespace capture {
     void zoomViewByButton(Instance& instance, double factor);
     void resetView(Instance& instance);
     void clampView(Instance& instance);
-    std::size_t nearestSizePreset(AnnotationTool tool) const;
     void applySizePreset(std::size_t index);
     void layoutCanvas(Instance& instance);
     void redrawCommitted(Instance& instance);
