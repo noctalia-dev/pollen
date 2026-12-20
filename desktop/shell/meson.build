@@ -30,7 +30,7 @@ _desktop_shell_sources = files(
   'bar/widgets/custom_button_widget.cpp',
   'bar/widgets/custom_button_widget_definition.cpp',
   'bar/widgets/debug_indicator_widget.cpp',
-  'bar/widgets/idle_inhibitor_widget.cpp',
+  'bar/widgets/caffeine_widget.cpp',
   'bar/widgets/keyboard_layout_widget.cpp',
   'bar/widgets/keyboard_layout_widget_definition.cpp',
   'bar/widgets/launcher_widget.cpp',
