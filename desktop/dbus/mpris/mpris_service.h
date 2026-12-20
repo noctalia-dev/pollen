@@ -1,11 +1,11 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "dbus/mpris/mpris_discovery.h"
 #include "dbus/mpris/mpris_metadata.h"
 
 #include <chrono>
 #include <cstdint>
-#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -79,11 +79,6 @@ public:
   const std::vector<std::string>& blacklist() const noexcept;
 
 private:
-  void registerBusSignals();
-  void discoverPlayers();
-  void scheduleDiscoveryDrain();
-  void scheduleStartupRediscovery();
-  void scheduleRecoveryDiscovery();
   void addOrRefreshPlayer(const std::string& busName);
   void applyPlayerSnapshot(
       const std::string& busName, const MprisPlayerInfo& info, bool hadPositionSignal, bool hadFullRefreshFailure
@@ -156,18 +151,14 @@ private:
 
   SessionBus& m_bus;
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
-  std::unique_ptr<sdbus::IProxy> m_dbusProxy;
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_playerProxies;
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
   std::unordered_set<std::string> m_stoppedPlayers;
-  std::deque<std::string> m_pendingDiscoveryBusNames;
   std::string m_lastActivePlayer;
   std::optional<std::string> m_pinnedPlayerPreference;
   std::vector<std::string> m_blacklist;
   std::function<void()> m_changeCallback;
   std::function<void()> m_positionSampleCallback;
-  int m_startupRediscoveryPassesRemaining = 4;
-  Timer m_recoveryTimer;
-  std::chrono::milliseconds m_recoveryBackoffMs{500};
-  bool m_discoveryDrainScheduled = false;
+  // Last: destroyed first, so no bus callback reaches a half-destroyed service.
+  MprisDiscovery m_discovery;
 };
