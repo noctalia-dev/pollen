@@ -86,18 +86,19 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
       : mode == ControlCenterSidebarMode::Compact              ? compactWidth
                                                                : 0.0F;
   constexpr float row = Style::controlHeightLg;
+  const float wide = base + 10 * Style::fontSizeBody;
   const auto size = [this, sidebar](float width, float height) {
     return LayoutSize{scaled(width + sidebar), scaled(height)};
   };
   switch (tab) {
   case TabId::Home:
-    return size(base + 2 * Style::spaceMd, 9 * row);
+    return size(base, 10 * row);
   case TabId::Wallpaper:
     return size(base + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:
-    return size(base + 10 * Style::fontSizeBody, 11.5F * row);
+    return size(wide, 11.5F * row);
   case TabId::System:
-    return size(base + 5 * row + Style::spaceMd, 13 * row);
+    return size(wide, 13 * row);
   case TabId::Notifications:
     return size(base, 11.5F * row);
   case TabId::Media:
