@@ -143,34 +143,6 @@ namespace {
     return std::nullopt;
   }
 
-  struct WallpaperSetParsed {
-    std::optional<std::string> connector;
-    std::string path;
-  };
-
-  template <typename IsConnectorFn>
-  WallpaperSetParsed parseWallpaperSetTokens(
-      const std::vector<std::string>& tokens, IsConnectorFn&& isConnector, std::optional<std::string_view> callerCwd
-  ) {
-    if (tokens.size() == 1) {
-      return {.connector = std::nullopt, .path = tokens[0]};
-    }
-
-    const std::string allJoined = StringUtils::join(tokens, " ");
-    if (resolveWallpaperPath(allJoined, callerCwd).has_value()) {
-      return {.connector = std::nullopt, .path = allJoined};
-    }
-
-    if (isConnector(tokens[0])) {
-      return {
-          .connector = tokens[0],
-          .path = StringUtils::join(std::vector<std::string>(tokens.begin() + 1, tokens.end()), " "),
-      };
-    }
-
-    return {.connector = std::nullopt, .path = allJoined};
-  }
-
   void
   collectWallpaperCandidates(const std::filesystem::path& directory, bool recursive, std::vector<std::string>& out) {
     out.clear();
@@ -626,7 +598,7 @@ bool Wallpaper::applyWallpaperImage(const std::optional<std::string>& connector,
 }
 
 void Wallpaper::registerIpc(IpcService& ipc) {
-  auto validateOutputConnector = [this](std::string_view outputConnector) -> std::string {
+  auto validateOutputConnector = [this](std::string_view outputConnector) -> std::optional<std::string> {
     if (m_wayland == nullptr || isConnectorKnown(outputConnector)) {
       return {};
     }
@@ -640,108 +612,70 @@ void Wallpaper::registerIpc(IpcService& ipc) {
     }
     const std::string suffix =
         known.empty() ? std::string() : std::string("; known: ") + StringUtils::join(known, ", ");
-    return "error: unknown output \"" + std::string(outputConnector) + "\"" + suffix + "\n";
+    return "unknown output \"" + std::string(outputConnector) + "\"" + suffix;
   };
 
-  // Map a switch outcome to an IPC response. NoChange (e.g. a single wallpaper in
-  // the directory) is not an error, so it does not use the "error:" prefix.
-  const auto switchResponse = [](SwitchOutcome outcome) -> std::string {
-    switch (outcome) {
-    case SwitchOutcome::Changed:
-      return "ok\n";
-    case SwitchOutcome::NoChange:
-      return "no other wallpaper available to switch to\n";
-    case SwitchOutcome::Unavailable:
-      return "error: no wallpapers available or wallpaper disabled\n";
-    }
-    return "error: failed to switch wallpaper\n";
-  };
-
-  const auto switchWallpaperHandler = [this, validateOutputConnector,
-                                       switchResponse](PickWallpaper action, const std::string& args) -> std::string {
-    const auto trimmed = StringUtils::trim(args);
-    std::optional<std::string_view> connector;
-    if (!trimmed.empty()) {
-      if (const std::string err = validateOutputConnector(trimmed); !err.empty()) {
-        return err;
+  const auto switchHandler = [this, validateOutputConnector](PickWallpaper action) {
+    return [this, action, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
+      std::optional<std::string_view> connector;
+      if (!args.positionals.empty()) {
+        connector = args.positionals.front();
+        if (auto error = validateOutputConnector(*connector)) {
+          return std::unexpected(std::move(*error));
+        }
       }
-      connector = trimmed;
-    }
-    return switchResponse(switchWallpaperTo(action, connector));
+      switch (switchWallpaperTo(action, connector)) {
+      case SwitchOutcome::Changed:
+        return {};
+      case SwitchOutcome::NoChange:
+        return "no other wallpaper available to switch to";
+      case SwitchOutcome::Unavailable:
+        return std::unexpected("no wallpapers available or wallpaper disabled");
+      }
+      return std::unexpected("failed to switch wallpaper");
+    };
   };
 
-  ipc.bind(noctalia::cli::msg::wallpaperRandom, [switchWallpaperHandler](const std::string& args) -> std::string {
-    return switchWallpaperHandler(PickWallpaper::Random, args);
-  });
-
-  ipc.bind(noctalia::cli::msg::wallpaperNext, [switchWallpaperHandler](const std::string& args) -> std::string {
-    return switchWallpaperHandler(PickWallpaper::Next, args);
-  });
-
-  ipc.bind(noctalia::cli::msg::wallpaperPrevious, [switchWallpaperHandler](const std::string& args) -> std::string {
-    return switchWallpaperHandler(PickWallpaper::Previous, args);
-  });
+  ipc.bind(pollen::desktop::cli::msg::wallpaperRandom, switchHandler(PickWallpaper::Random));
+  ipc.bind(pollen::desktop::cli::msg::wallpaperNext, switchHandler(PickWallpaper::Next));
+  ipc.bind(pollen::desktop::cli::msg::wallpaperPrevious, switchHandler(PickWallpaper::Previous));
 
   ipc.bind(
-      noctalia::cli::msg::wallpaperGet,
-      [this, validateOutputConnector](const std::string& args) -> std::string {
+      pollen::desktop::cli::msg::wallpaperGet,
+      [this, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
         if (m_config == nullptr) {
-          return "error: wallpaper service not initialized\n";
+          return std::unexpected("wallpaper service not initialized");
         }
-        const auto tokens = StringUtils::splitWhitespace(StringUtils::trim(args));
-        if (tokens.empty()) {
-          std::string out = m_config->wallpaper().defaultPath();
-          out.push_back('\n');
-          return out;
+        if (args.positionals.empty()) {
+          return m_config->wallpaper().defaultPath();
         }
-        if (tokens.size() != 1) {
-          return "error: wallpaper-get accepts at most <connector>\n";
+        const auto connector = args.positionals.front();
+        if (auto error = validateOutputConnector(connector)) {
+          return std::unexpected(std::move(*error));
         }
-        if (const std::string error = validateOutputConnector(tokens[0]); !error.empty()) {
-          return error;
-        }
-        std::string out = m_config->wallpaper().pathFor(tokens[0]);
-        out.push_back('\n');
-        return out;
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+        return m_config->wallpaper().pathFor(std::string(connector));
+      }
   );
+
   ipc.bind(
-      noctalia::cli::msg::wallpaperSet, [this, &ipc, validateOutputConnector](const std::string& args) -> std::string {
+      pollen::desktop::cli::msg::wallpaperSet,
+      [this, &ipc, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
         if (m_config == nullptr) {
-          return "error: wallpaper service not initialized\n";
+          return std::unexpected("wallpaper service not initialized");
         }
-        const auto tokens = StringUtils::splitWhitespace(StringUtils::trim(args));
-        if (tokens.empty()) {
-          return "error: path required (wallpaper-set [<connector>] <path>)\n";
-        }
-
-        const std::optional<std::string_view> callerCwd =
-            ipc.callerCwd().has_value() ? std::optional<std::string_view>{*ipc.callerCwd()} : std::nullopt;
-
-        const auto isConnector = [&](const std::string& connector) {
-          return validateOutputConnector(connector).empty();
-        };
-        const auto parsed = parseWallpaperSetTokens(tokens, isConnector, callerCwd);
-        if (parsed.path.empty()) {
-          return "error: path required (wallpaper-set [<connector>] <path>)\n";
-        }
-
-        std::optional<std::string> outputConnector = parsed.connector;
-        std::string resolved;
-        if (const auto path = resolveWallpaperPath(parsed.path, callerCwd); path.has_value()) {
-          resolved = *path;
-        } else {
-          return "error: path does not exist or is not a regular file\n";
-        }
-
-        if (outputConnector.has_value()) {
-          if (const std::string error = validateOutputConnector(*outputConnector); !error.empty()) {
-            return error;
+        std::optional<std::string> connector;
+        if (args.positionals.size() == 2) {
+          connector = args.positionals.front();
+          if (auto error = validateOutputConnector(*connector)) {
+            return std::unexpected(std::move(*error));
           }
         }
-        applyResolvedWallpaper(outputConnector, resolved);
-        return "ok\n";
+        const auto resolved = resolveWallpaperPath(args.positionals.back(), ipc.callerCwd());
+        if (!resolved) {
+          return std::unexpected("path does not exist or is not a regular file");
+        }
+        applyResolvedWallpaper(connector, *resolved);
+        return {};
       }
   );
 }

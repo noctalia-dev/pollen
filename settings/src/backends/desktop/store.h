@@ -29,7 +29,6 @@ namespace pollen::desktop {
     std::expected<nlohmann::json, std::string>
     applyOverrides(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll = false) const;
     std::expected<std::vector<std::string>, std::string> paletteNames() const;
-    std::expected<nlohmann::json, std::string> templates() const;
 
     std::expected<void, std::string> load(Model& model);
     std::expected<void, std::string> save(const Model& model, std::string_view key);

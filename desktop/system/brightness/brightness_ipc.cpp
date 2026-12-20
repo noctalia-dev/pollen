@@ -44,16 +44,16 @@ namespace brightness {
     auto onBatchChange = std::move(context.onBatchChange);
 
     auto resolveTargets = [&service, &platform, &wayland, &ipc, rescanForMissingControl](
-                              std::string_view token, std::vector<std::string>& ids, std::string& error
-                          ) -> bool {
+                              std::string_view token
+                          ) -> std::expected<std::vector<std::string>, std::string> {
       if (!service.available()) {
         if (rescanForMissingControl) {
           rescanForMissingControl(nullptr);
         }
-        error = "error: brightness control unavailable\n";
-        return false;
+        return std::unexpected("brightness control unavailable");
       }
 
+      std::vector<std::string> ids;
       auto appendUnique = [&ids](const std::string& id) {
         if (!std::ranges::contains(ids, id)) {
           ids.push_back(id);
@@ -73,19 +73,17 @@ namespace brightness {
           output = platform.preferredInteractiveOutput();
         }
         if (output == nullptr) {
-          error = "error: could not resolve the current output\n";
-          return false;
+          return std::unexpected("could not resolve the current output");
         }
         const auto* display = service.findByOutput(output);
         if (display == nullptr) {
-          error = "error: current output has no brightness control\n";
-          return false;
+          return std::unexpected("current output has no brightness control");
         }
         if (!display->controllable && rescanForMissingControl) {
           rescanForMissingControl(display);
         }
-        appendUnique(display->id);
-        return true;
+        ids.push_back(display->id);
+        return ids;
       }
 
       if (token == "all" || token == "*") {
@@ -94,23 +92,23 @@ namespace brightness {
             appendUnique(display.id);
           }
         }
-        return !ids.empty();
+        return ids;
       }
 
-      if (const auto* display = service.findDisplay(std::string(token)); display != nullptr) {
+      const std::string target(token);
+      if (const auto* display = service.findDisplay(target); display != nullptr) {
         if (!display->controllable) {
           if (rescanForMissingControl) {
             rescanForMissingControl(display);
           }
-          error = "error: brightness target '" + std::string(token) + "' has no brightness control\n";
-          return false;
+          return std::unexpected("brightness target '" + target + "' has no brightness control");
         }
-        appendUnique(display->id);
-        return true;
+        ids.push_back(display->id);
+        return ids;
       }
 
       for (const auto& output : wayland.outputs()) {
-        if (!outputMatchesSelector(std::string(token), output)) {
+        if (!outputMatchesSelector(target, output)) {
           continue;
         }
         if (const auto* display = service.findByOutput(output.output); display != nullptr) {
@@ -124,31 +122,27 @@ namespace brightness {
         }
       }
 
-      if (!ids.empty()) {
-        return true;
+      if (ids.empty()) {
+        return std::unexpected(
+            "unknown brightness target '" + target + "' (available: " + joinBrightnessDisplayIds(service) + ")"
+        );
       }
-
-      error = "error: unknown brightness target '" + std::string(token) + "'";
-      if (service.available()) {
-        error += " (available: " + joinBrightnessDisplayIds(service) + ")";
-      }
-      error += '\n';
-      return false;
+      return ids;
     };
 
-    auto applyToTargets = [&service, resolveTargets, onBatchChange](const std::string& target, auto&& apply) {
-      std::vector<std::string> ids;
-      std::string error;
-      if (!resolveTargets(target, ids, error)) {
-        return error;
+    auto applyToTargets = [&service, resolveTargets,
+                           onBatchChange](std::string_view target, auto&& apply) -> IpcService::Result {
+      auto ids = resolveTargets(target);
+      if (!ids) {
+        return std::unexpected(std::move(ids.error()));
       }
 
-      const bool isBatch = ids.size() > 1 && onBatchChange;
+      const bool isBatch = ids->size() > 1 && onBatchChange;
       if (isBatch) {
         onBatchChange(BrightnessService::BatchChangePhase::Begin);
       }
 
-      for (const auto& id : ids) {
+      for (const auto& id : *ids) {
         const auto* display = service.findDisplay(id);
         if (display == nullptr || !display->controllable) {
           continue;
@@ -159,41 +153,30 @@ namespace brightness {
       if (isBatch) {
         onBatchChange(BrightnessService::BatchChangePhase::End);
       }
-      return std::string("ok\n");
+      return {};
     };
 
-    ipc.bind(noctalia::cli::msg::brightnessSet, [&service, applyToTargets](const std::string& args) -> std::string {
-      const auto parts = noctalia::ipc::splitWords(args);
-      if (parts.empty() || parts.size() > 2) {
-        return "error: brightness-set requires <value> or <target> <value>\n";
-      }
+    ipc.bind(
+        pollen::desktop::cli::msg::brightnessSet,
+        [&service, applyToTargets](const IpcService::Args& args) -> IpcService::Result {
+          const auto& parts = args.positionals;
+          const auto target = parts.size() == 2 ? parts.front() : "current";
+          const auto amount = noctalia::ipc::parseNormalizedOrPercent(parts.back());
+          if (!amount) {
+            return std::unexpected("invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)");
+          }
 
-      std::string target = "current";
-      std::string valueToken = parts[0];
-      if (parts.size() == 2) {
-        target = parts[0];
-        valueToken = parts[1];
-      }
-
-      const auto amount = noctalia::ipc::parseNormalizedOrPercent(valueToken);
-      if (!amount.has_value()) {
-        return "error: invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)\n";
-      }
-
-      return applyToTargets(target, [&service, amount](const BrightnessDisplay& display) {
-        service.setBrightness(display.id, *amount);
-      });
-    });
-
-    auto registerDeltaHandler = [&service, &ipc, applyToTargets](const noctalia::cli::Command& command, float dir) {
-      const std::string_view commandName = command.name;
-      ipc.bind(command, [&service, applyToTargets, commandName, dir](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() > 2) {
-          return "error: " + std::string(commandName) + " accepts at most [target] [step]\n";
+          return applyToTargets(target, [&service, amount](const BrightnessDisplay& display) {
+            service.setBrightness(display.id, *amount);
+          });
         }
+    );
 
-        std::string target = "current";
+    auto registerDeltaHandler = [&service, &ipc,
+                                 applyToTargets](const pollen::desktop::cli::Command& command, float dir) {
+      ipc.bind(command, [&service, applyToTargets, dir](const IpcService::Args& args) -> IpcService::Result {
+        const auto& parts = args.positionals;
+        std::string_view target = "current";
         std::optional<float> step = kDefaultBrightnessStep;
         if (parts.size() == 1) {
           const auto maybeStep = noctalia::ipc::parseNormalizedOrPercent(parts[0]);
@@ -208,7 +191,7 @@ namespace brightness {
         }
 
         if (!step.has_value()) {
-          return "error: invalid brightness step (use percent like 5 or 5%, or normalized like 0.05)\n";
+          return std::unexpected("invalid brightness step (use percent like 5 or 5%, or normalized like 0.05)");
         }
 
         return applyToTargets(target, [&service, step, dir](const BrightnessDisplay& display) {
@@ -217,23 +200,17 @@ namespace brightness {
       });
     };
 
-    registerDeltaHandler(noctalia::cli::msg::brightnessUp, 1.0F);
-    registerDeltaHandler(noctalia::cli::msg::brightnessDown, -1.0F);
+    registerDeltaHandler(pollen::desktop::cli::msg::brightnessUp, 1.0F);
+    registerDeltaHandler(pollen::desktop::cli::msg::brightnessDown, -1.0F);
 
     ipc.bind(
-        noctalia::cli::msg::brightnessListBacklightDevices,
-        [](const std::string& /*args*/) -> std::string {
-          const auto names = sysfs::listDeviceNames();
+        pollen::desktop::cli::msg::brightnessListBacklightDevices, [](const IpcService::Args&) -> IpcService::Result {
+          auto names = sysfs::listDeviceNames();
           if (names.empty()) {
-            return "error: no backlight devices available\n";
+            return std::unexpected("no backlight devices available");
           }
-          std::string result;
-          for (const auto& name : names) {
-            result += name + "\n";
-          }
-          return result;
-        },
-        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+          return names;
+        }
     );
   }
 

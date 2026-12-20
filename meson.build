@@ -73,6 +73,7 @@ if get_option('toolkit') or build_settings or build_desktop
 endif
 
 if build_settings or build_desktop
+  subdir('protocols/ipc')
   subdir('protocols/umbriel-ipc')
   subdir('protocols/pollen-desktop-ipc')
 endif

@@ -5,7 +5,6 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "render/core/render_math.h"
 #include "render/core/renderer.h"
@@ -16,6 +15,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "umbriel/compositor_platform.h"
+#include "util/string_utils.h"
 #include "wayland/surface.h"
 #include "wayland/wayland_connection.h"
 
@@ -243,80 +243,67 @@ void OsdOverlay::initialize(
 }
 
 void OsdOverlay::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::osdEnable, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: osd-enable takes no arguments\n";
-    }
+  ipc.bind(pollen::desktop::cli::msg::osdEnable, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabledOverride(true);
-    return "ok\n";
+    return {};
   });
-  ipc.bind(noctalia::cli::msg::osdDisable, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: osd-disable takes no arguments\n";
-    }
+  ipc.bind(pollen::desktop::cli::msg::osdDisable, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabledOverride(false);
-    return "ok\n";
+    return {};
   });
-  ipc.bind(noctalia::cli::msg::osdToggle, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: osd-toggle takes no arguments\n";
-    }
+  ipc.bind(pollen::desktop::cli::msg::osdToggle, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabledOverride(!isEnabled());
-    return isEnabled() ? "on\n" : "off\n";
+    return isEnabled();
   });
-  ipc.bind(noctalia::cli::msg::osdShow, [this](const std::string& args) -> std::string {
-    const std::string input = StringUtils::trim(args);
-    if (input.empty()) {
-      return "error: osd-show requires <icon> [value] or <json-payload>\n";
-    }
-
+  ipc.bind(pollen::desktop::cli::msg::osdShow, [this](const IpcService::Args& args) -> IpcService::Result {
+    const auto input = args.positionals.front();
     std::string icon;
     std::string value;
     std::optional<double> progress;
     bool inactive = false;
 
-    if (input.front() == '{') {
+    if (StringUtils::trimLeftView(input).starts_with('{')) {
+      if (!args.joinedRemaining.empty()) {
+        return std::unexpected("osd-show JSON payload takes no additional value");
+      }
       const nlohmann::json payload = nlohmann::json::parse(input, nullptr, false);
       if (payload.is_discarded() || !payload.is_object()) {
-        return "error: osd-show JSON payload must be an object\n";
+        return std::unexpected("osd-show JSON payload must be an object");
       }
       if (const auto it = payload.find("icon"); it != payload.end()) {
         if (!it->is_string()) {
-          return "error: osd-show field 'icon' must be a string\n";
+          return std::unexpected("osd-show field 'icon' must be a string");
         }
         icon = it->get<std::string>();
       }
       if (const auto it = payload.find("value"); it != payload.end()) {
         if (!it->is_string()) {
-          return "error: osd-show field 'value' must be a string\n";
+          return std::unexpected("osd-show field 'value' must be a string");
         }
         value = it->get<std::string>();
       }
       if (const auto it = payload.find("progress"); it != payload.end()) {
         if (!it->is_number()) {
-          return "error: osd-show field 'progress' must be a number\n";
+          return std::unexpected("osd-show field 'progress' must be a number");
         }
         progress = it->get<double>();
       }
       if (const auto it = payload.find("inactive"); it != payload.end()) {
         if (!it->is_boolean()) {
-          return "error: osd-show field 'inactive' must be a boolean\n";
+          return std::unexpected("osd-show field 'inactive' must be a boolean");
         }
         inactive = it->get<bool>();
       }
     } else {
-      const std::size_t split = input.find_first_of(" \t");
-      icon = input.substr(0, split);
-      if (split != std::string::npos) {
-        value = StringUtils::trim(input.substr(split));
-      }
+      icon = input;
+      value = args.joinedRemaining;
     }
 
     if (icon.empty()) {
-      return "error: osd-show requires a non-empty icon\n";
+      return std::unexpected("osd-show requires a non-empty icon");
     }
     show(customOsdContent(std::move(icon), std::move(value), progress, inactive));
-    return "ok\n";
+    return {};
   });
 }
 

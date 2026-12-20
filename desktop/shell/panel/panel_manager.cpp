@@ -7,7 +7,6 @@
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "render/animation/motion_service.h"
 #include "render/render_context.h"
@@ -3077,167 +3076,131 @@ std::vector<std::string> PanelManager::availablePanelIds() const {
 }
 
 void PanelManager::registerIpc(IpcService& ipc) {
-  auto parseOpenArgs = [](std::string_view rawArgs, std::string_view command, std::string& panelId,
-                          std::string& context) -> std::optional<std::string> {
-    const std::string_view args = StringUtils::trimLeftView(rawArgs);
-    if (args.empty()) {
-      return "error: " + std::string(command) + " requires a panel id\n";
-    }
-
-    const auto sep = args.find_first_of(" \t\n\r\f\v");
-    if (sep == std::string_view::npos) {
-      panelId = std::string(args);
-      context.clear();
-      return std::nullopt;
-    }
-
-    panelId = std::string(args.substr(0, sep));
-    // Preserve the context verbatim (only strip the separator's leading
-    // whitespace); trailing whitespace can be significant, e.g. a command.
-    context = std::string(StringUtils::trimLeftView(args.substr(sep + 1)));
-    return std::nullopt;
-  };
-
-  auto unknownPanelError = [this](std::string_view panelId) -> std::string {
+  auto unknownPanelError = [this](const std::string& panelId) {
     std::vector<std::string> ids = availablePanelIds();
     std::ranges::sort(ids);
 
-    std::string error = "error: unknown panel \"" + std::string(panelId) + "\"";
+    std::string error = "unknown panel \"" + panelId + "\"";
     if (!ids.empty()) {
       error += " (available: " + StringUtils::join(ids, ", ") + ")";
     }
-    error += '\n';
-    return error;
+    return std::unexpected(std::move(error));
   };
 
   ipc.bind(
-      noctalia::cli::msg::panelToggle,
-      [this, parseOpenArgs, unknownPanelError](const std::string& args) -> std::string {
-        std::string panelId;
-        std::string context;
-        if (auto error = parseOpenArgs(args, "panel-toggle", panelId, context)) {
-          return *error;
-        }
+      pollen::desktop::cli::msg::panelToggle,
+      [this, unknownPanelError](const IpcService::Args& args) -> IpcService::Result {
+        const std::string panelId(args.positionals.front());
         if (!m_panels.contains(panelId) && !m_persistentHost.hasPanel(panelId)) {
           return unknownPanelError(panelId);
         }
-        // Output left unset: openPanel resolves it (focus source, else compositor probe).
-        if (context.empty()) {
+        if (args.joinedRemaining.empty()) {
           togglePanel(panelId);
         } else {
-          togglePanel(panelId, PanelOpenRequest{.context = context});
+          togglePanel(panelId, PanelOpenRequest{.context = args.joinedRemaining});
         }
-        return "ok\n";
+        return {};
       }
   );
 
   ipc.bind(
-      noctalia::cli::msg::panelOpen, [this, parseOpenArgs, unknownPanelError](const std::string& args) -> std::string {
-        std::string panelId;
-        std::string context;
-        if (auto error = parseOpenArgs(args, "panel-open", panelId, context)) {
-          return *error;
-        }
+      pollen::desktop::cli::msg::panelOpen,
+      [this, unknownPanelError](const IpcService::Args& args) -> IpcService::Result {
+        const std::string panelId(args.positionals.front());
         if (!m_panels.contains(panelId) && !m_persistentHost.hasPanel(panelId)) {
           return unknownPanelError(panelId);
         }
-
         if (isOpen() && !m_closing && m_activePanelId == panelId) {
-          if (!context.empty() && m_activePanel != nullptr) {
-            m_activePanel->onOpen(context);
+          if (!args.joinedRemaining.empty() && m_activePanel != nullptr) {
+            m_activePanel->onOpen(args.joinedRemaining);
             refresh();
           }
-          return "ok\n";
+          return {};
         }
-
-        // Output left unset: openPanel resolves it (focus source, else compositor probe).
-        openPanel(panelId, PanelOpenRequest{.context = context});
-        return "ok\n";
+        openPanel(panelId, PanelOpenRequest{.context = args.joinedRemaining});
+        return {};
       }
   );
 
-  ipc.bind(noctalia::cli::msg::panelClose, [this, unknownPanelError](const std::string& args) -> std::string {
-    const std::string panelId = StringUtils::trim(args);
-    if (!panelId.empty() && StringUtils::splitWhitespace(panelId).size() != 1) {
-      return "error: panel-close accepts at most one panel id\n";
-    }
-    if (!panelId.empty() && !m_panels.contains(panelId) && !m_persistentHost.hasPanel(panelId)) {
-      return unknownPanelError(panelId);
-    }
-
-    if (!panelId.empty() && m_persistentHost.hasPanel(panelId)) {
-      m_persistentHost.close(panelId);
-      return "ok\n";
-    }
-    if (panelId.empty() || isOpenPanel(panelId)) {
-      closePanel();
-    }
-    return "ok\n";
-  });
-
-  ipc.bind(noctalia::cli::msg::settingsOpen, [this](const std::string& args) -> std::string {
-    openSettingsWindow(std::string(StringUtils::trimLeftView(args)));
-    return "ok\n";
-  });
-
-  ipc.bind(noctalia::cli::msg::settingsOpenWidget, [this, &ipc](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    std::string barName;
-    std::string widgetName;
-    if (parts.size() == 2) {
-      barName = parts[0];
-      widgetName = parts[1];
-    } else if (parts.empty()) {
-      // Invoked from a bar widget gesture: the widget is the implicit target.
-      const auto& context = ipc.invocationContext();
-      if (!context.has_value() || context->widgetName.empty()) {
-        return "error: settings-open-widget needs <bar-name> <widget-name> unless invoked from a bar widget\n";
+  ipc.bind(
+      pollen::desktop::cli::msg::panelClose,
+      [this, unknownPanelError](const IpcService::Args& args) -> IpcService::Result {
+        if (args.positionals.empty()) {
+          closePanel();
+          return {};
+        }
+        const std::string panelId(args.positionals.front());
+        if (m_persistentHost.hasPanel(panelId)) {
+          m_persistentHost.close(panelId);
+        } else if (!m_panels.contains(panelId)) {
+          return unknownPanelError(panelId);
+        } else if (isOpenPanel(panelId)) {
+          closePanel();
+        }
+        return {};
       }
-      barName = context->barName;
-      widgetName = context->widgetName;
-    } else {
-      return "error: settings-open-widget takes either no arguments or <bar-name> <widget-name>\n";
-    }
+  );
 
-    if (!m_openWidgetSettings) {
-      return "error: settings window unavailable\n";
-    }
-    if (isOpen()) {
-      closePanel();
-    }
-    m_openWidgetSettings(std::move(barName), std::move(widgetName));
-    return "ok\n";
+  ipc.bind(pollen::desktop::cli::msg::settingsOpen, [this](const IpcService::Args& args) -> IpcService::Result {
+    openSettingsWindow(args.joinedRemaining);
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::settingsOpenPlugin, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return "error: settings-open-plugin takes <plugin-id> (e.g. noctalia/notes)\n";
-    }
-    const std::string& pluginId = parts[0];
+  ipc.bind(
+      pollen::desktop::cli::msg::settingsOpenWidget, [this, &ipc](const IpcService::Args& args) -> IpcService::Result {
+        const auto& parts = args.positionals;
+        std::string barName;
+        std::string widgetName;
+        if (parts.size() == 2) {
+          barName = parts[0];
+          widgetName = parts[1];
+        } else if (parts.empty()) {
+          // Invoked from a bar widget gesture: the widget is the implicit target.
+          const auto& context = ipc.invocationContext();
+          if (!context.has_value() || context->widgetName.empty()) {
+            return std::unexpected(
+                "settings-open-widget needs <bar-name> <widget-name> unless invoked from a bar widget"
+            );
+          }
+          barName = context->barName;
+          widgetName = context->widgetName;
+        } else {
+          return std::unexpected("settings-open-widget takes either no arguments or <bar-name> <widget-name>");
+        }
+
+        if (!m_openWidgetSettings) {
+          return std::unexpected("settings window unavailable");
+        }
+        if (isOpen()) {
+          closePanel();
+        }
+        m_openWidgetSettings(std::move(barName), std::move(widgetName));
+        return {};
+      }
+  );
+
+  ipc.bind(pollen::desktop::cli::msg::settingsOpenPlugin, [this](const IpcService::Args& args) -> IpcService::Result {
+    const std::string pluginId(args.positionals.front());
     if (!scripting::isValidPluginId(pluginId)) {
-      return std::format("error: \"{}\" is not a plugin id (expected author/plugin)\n", pluginId);
+      return std::unexpected(std::format("\"{}\" is not a plugin id (expected author/plugin)", pluginId));
     }
 
     if (!m_openPluginSettings) {
-      return "error: settings window unavailable\n";
+      return std::unexpected("settings window unavailable");
     }
     if (!openPluginSettings(pluginId)) {
-      return std::format("error: plugin \"{}\" is not enabled or has no settings\n", pluginId);
+      return std::unexpected(std::format("plugin \"{}\" is not enabled or has no settings", pluginId));
     }
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::settingsClose, [this](const std::string& args) -> std::string {
-    if (!StringUtils::trim(args).empty()) {
-      return "error: settings-close accepts no arguments\n";
-    }
+  ipc.bind(pollen::desktop::cli::msg::settingsClose, [this](const IpcService::Args&) -> IpcService::Result {
     closeSettingsWindow();
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::settingsToggle, [this](const std::string& args) -> std::string {
-    toggleSettingsWindow(std::string(StringUtils::trimLeftView(args)));
-    return "ok\n";
+  ipc.bind(pollen::desktop::cli::msg::settingsToggle, [this](const IpcService::Args& args) -> IpcService::Result {
+    toggleSettingsWindow(args.joinedRemaining);
+    return {};
   });
 }

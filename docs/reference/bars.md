@@ -184,7 +184,7 @@ Use a widget’s name in a bar’s `start`, `center` or `end` list. For individu
 
 ## `[widget.<name>.actions]`
 
-Set a gesture to a command, or use `none` to disable it.
+Use a desktop command without the `pollen-msg` prefix, or `none` to disable a gesture. Quote arguments containing spaces, for example `left = 'notification-show "Hello there"'`. Only `exec` runs a shell command.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

@@ -342,14 +342,11 @@ namespace noctalia::theme {
   }
 
   void TemplateApplyService::registerIpc(IpcService& ipc) {
-    ipc.bind(noctalia::cli::msg::templatesApply, [this](const std::string& args) -> std::string {
-      if (!StringUtils::trim(args).empty()) {
-        return "error: usage: templates-apply\n";
-      }
+    ipc.bind(pollen::desktop::cli::msg::templatesApply, [this](const IpcService::Args&) -> IpcService::Result {
       if (!reapplyLast()) {
-        return "error: theme palette has not been resolved yet\n";
+        return std::unexpected("theme palette has not been resolved yet");
       }
-      return "ok\n";
+      return {};
     });
   }
 

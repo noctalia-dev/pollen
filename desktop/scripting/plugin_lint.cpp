@@ -546,6 +546,7 @@ namespace scripting {
 } // namespace scripting
 
 namespace noctalia::plugins {
+  namespace cli = pollen::desktop::cli;
   namespace {
 
     // Resolve a CLI path argument to the plugin directories it covers: the path

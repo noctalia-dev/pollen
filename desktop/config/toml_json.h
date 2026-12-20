@@ -12,6 +12,7 @@
 namespace noctalia::config {
 
   // TOML <-> JSON bridging for the config IPC (`config-dump`, `config-overrides`).
+  [[nodiscard]] nlohmann::json tomlNodeToJson(const toml::node& node);
   [[nodiscard]] nlohmann::json tomlTableToJson(const toml::table& table);
 
   // Splits a dotted config key ("bar.main.height") into path parts, rejecting empty segments.

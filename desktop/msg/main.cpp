@@ -1,58 +1,63 @@
 #include "cli/help.h"
 #include "cli/schema_msg.h"
-#include "ipc/ipc_client.h"
-#include "util/string_utils.h"
+#include "pollen-desktop-ipc/client.h"
 
-#include <cstdio>
-#include <nlohmann/json.hpp>
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <print>
-#include <string>
 #include <string_view>
+#include <vector>
 
-namespace cli = noctalia::cli;
+namespace cli = pollen::desktop::cli;
+namespace ipc = pollen::desktop::ipc;
 
 int main(int argc, char* argv[]) {
-  if (argc < 2) {
-    std::fputs("error: pollen-msg requires a command (try: pollen-msg --help)\n", stderr);
+  const auto help = [](std::string_view token) { return token == "--help" || token == "-h"; };
+  if (argc < 2 || help(argv[1])) {
+    std::print(argc < 2 ? stderr : stdout, "{}", cli::renderHelp(cli::kMsgCmd, "pollen-msg"));
+    return argc < 2 ? 1 : 0;
+  }
+  const auto* spec = cli::findMsgCommand(argv[1]);
+  if (!spec) {
+    std::println(stderr, "error: unknown command '{}' (try: pollen-msg --help)", argv[1]);
     return 1;
   }
-
-  const std::string_view command = argv[1];
-  if (command == "--help" || command == "-h") {
-    std::print("{}", cli::renderHelp(cli::kMsgCmd, "pollen-msg"));
-    return 0;
-  }
-  if (argc >= 3 && (std::string_view(argv[argc - 1]) == "--help" || std::string_view(argv[argc - 1]) == "-h")) {
-    if (const cli::Command* spec = cli::findMsgCommand(command); spec != nullptr) {
-      std::print("{}", cli::renderHelp(*spec, "pollen-msg " + std::string(command)));
+  if (argc > 2 && help(argv[argc - 1])) {
+    std::string path = "pollen-msg " + std::string(spec->name);
+    int i = 2;
+    for (; i < argc - 1; ++i) {
+      const auto child = std::ranges::find(spec->subcommands, std::string_view(argv[i]), &cli::Command::name);
+      if (child == spec->subcommands.end()) {
+        break;
+      }
+      spec = &*child;
+      path += ' ';
+      path += spec->name;
+    }
+    if (i == argc - 1) {
+      std::print("{}", cli::renderHelp(*spec, path));
       return 0;
     }
   }
 
-  // `notification-show <summary> <body...>` travels as a JSON payload so the body may hold spaces.
-  if (command == "notification-show" && argc >= 4) {
-    std::string body(argv[3]);
-    for (int i = 4; i < argc; ++i) {
-      body += ' ';
-      body += argv[i];
-    }
-    const nlohmann::json payload = {{"summary", std::string(argv[2])}, {"body", std::move(body)}};
-    return IpcClient::send(std::string(command) + " " + payload.dump());
+  const auto socket = ipc::socketPath();
+  if (socket.empty()) {
+    std::println(stderr, "error: XDG_RUNTIME_DIR is not set");
+    return 1;
   }
-
-  // Commands with flags are re-split by the shell-word parser, so arguments that would not
-  // survive whitespace splitting are quoted; plain tokens go out unchanged.
-  const cli::Command* spec = cli::findMsgCommand(command);
-  const bool quoteArgs = spec != nullptr && !spec->flags.empty();
-  std::string cmd(command);
-  for (int i = 2; i < argc; ++i) {
-    const std::string_view arg = argv[i];
-    cmd += ' ';
-    if (quoteArgs && (arg.empty() || arg.find_first_of(" \t\n\r'\"\\") != std::string_view::npos)) {
-      cmd += StringUtils::shellQuote(arg);
-    } else {
-      cmd += arg;
-    }
+  const std::vector<std::string_view> args(argv + 2, argv + argc);
+  std::error_code ec;
+  const auto cwd = std::filesystem::current_path(ec);
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  auto reply = ipc::command(socket, argv[1], args, cwd.native(), deadline);
+  if (!reply) {
+    std::println(stderr, "error: {}", reply.error());
+    return 1;
   }
-  return IpcClient::send(cmd);
+  if (reply->is_string()) {
+    std::println("{}", reply->get_ref<const std::string&>());
+  } else if (!reply->is_null()) {
+    std::println("{}", reply->dump());
+  }
 }

@@ -20,7 +20,7 @@ namespace noctalia::bar {
     if (args.empty()) {
       return verb;
     }
-    return std::format("{} {}", verb, args);
+    return std::format("{} {}", verb, StringUtils::join(args, " "));
   }
 
   std::expected<WidgetAction, std::string> parseWidgetAction(std::string_view value) {
@@ -29,7 +29,7 @@ namespace noctalia::bar {
       return std::unexpected(std::string("action is empty (use \"none\" to unbind)"));
     }
 
-    const auto space = trimmed.find(' ');
+    const auto space = trimmed.find_first_of(" \t\r\n");
     const std::string_view verb = space == std::string_view::npos ? trimmed : trimmed.substr(0, space);
     const std::string_view tail =
         space == std::string_view::npos ? std::string_view{} : StringUtils::trimLeftView(trimmed.substr(space + 1));
@@ -45,14 +45,14 @@ namespace noctalia::bar {
       if (tail.empty()) {
         return std::unexpected(std::format("\"{}\" needs a command line", kExecVerb));
       }
-      return WidgetAction{.kind = WidgetAction::Kind::Exec, .args = std::string(tail)};
+      return WidgetAction{.kind = WidgetAction::Kind::Exec, .verb = std::string(verb), .args = {std::string(tail)}};
     }
 
-    return WidgetAction{
-        .kind = WidgetAction::Kind::Ipc,
-        .verb = std::string(verb),
-        .args = std::string(tail),
-    };
+    auto args = StringUtils::splitShellWords(tail);
+    if (!args) {
+      return std::unexpected(std::move(args.error()));
+    }
+    return WidgetAction{.kind = WidgetAction::Kind::Ipc, .verb = std::string(verb), .args = std::move(*args)};
   }
 
   const WidgetActionBindings::ActionTable* findActionTable(const WidgetConfig* config) {

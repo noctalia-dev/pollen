@@ -1,5 +1,7 @@
 #include "ipc/server.h"
 
+#include "ipc/ipc_service.h"
+
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -21,11 +23,8 @@ namespace pollen::desktop {
 
   } // namespace
 
-  DesktopIpcServer::DesktopIpcServer(
-      std::string socketPath, ConfigBackend config, ListProvider palettes, ListProvider templates, ActionHandler action
-  )
-      : m_socketPath(std::move(socketPath)), m_config(std::move(config)), m_palettes(std::move(palettes)),
-        m_templates(std::move(templates)), m_action(std::move(action)) {}
+  DesktopIpcServer::DesktopIpcServer(std::string socketPath, IpcService& commands)
+      : m_socketPath(std::move(socketPath)), m_commands(commands) {}
 
   DesktopIpcServer::~DesktopIpcServer() { stop(); }
 
@@ -172,8 +171,16 @@ namespace pollen::desktop {
       client.readBuf.append(part.substr(0, take));
       if (nl != part.npos) {
         const auto req = json::parse(client.readBuf, nullptr, false);
-        const auto reply = req.is_discarded() ? json{{"err", "invalid JSON request"}} : dispatch(req);
-        client.writeBuf = reply.dump() + "\n";
+        auto result =
+            req.is_discarded() ? IpcService::Result(std::unexpected("invalid JSON request")) : m_commands.dispatch(req);
+        json reply;
+        if (result) {
+          reply["ok"] = std::move(*result);
+        } else {
+          reply["err"] = std::move(result.error());
+        }
+        client.writeBuf = reply.dump(-1, ' ', false, json::error_handler_t::replace);
+        client.writeBuf.push_back('\n');
         client.readBuf.clear();
         client.writing = true;
         client.deadline = Clock::now() + kClientTimeout;
@@ -240,80 +247,6 @@ namespace pollen::desktop {
     if ((fds[startIdx].revents & POLLIN) != 0) {
       acceptPending();
     }
-  }
-
-  json DesktopIpcServer::dispatch(const json& request) {
-    if (!request.is_object() || !request.contains("cmd") || !request["cmd"].is_string()) {
-      return {{"err", "missing or invalid 'cmd'"}};
-    }
-    const auto& cmd = request["cmd"].get_ref<const std::string&>();
-    if (cmd == "config-dump") {
-      if (!m_config.dump) {
-        return {{"err", "config-dump unavailable"}};
-      }
-      return {{"ok", m_config.dump()}};
-    }
-    if (cmd == "config-overrides") {
-      if (!m_config.applyOverrides) {
-        return {{"err", "config-overrides unavailable"}};
-      }
-      const json set = request.contains("set") ? request["set"] : json(nullptr);
-      const json unset = request.contains("unset") ? request["unset"] : json(nullptr);
-      const bool unsetAll =
-          request.contains("unset_all") && request["unset_all"].is_boolean() && request["unset_all"].get<bool>();
-      auto result = m_config.applyOverrides(set, unset, unsetAll);
-      if (!result) {
-        return {{"err", result.error()}};
-      }
-      return {{"ok", std::move(*result)}};
-    }
-    if (cmd == "config-reload") {
-      if (!m_config.reload) {
-        return {{"err", "config-reload unavailable"}};
-      }
-      auto result = m_config.reload();
-      if (!result) {
-        return {{"err", result.error()}};
-      }
-      return {{"ok", std::move(*result)}};
-    }
-    if (cmd == "palettes") {
-      if (!m_palettes) {
-        return {{"err", "palettes provider unavailable"}};
-      }
-      auto result = m_palettes();
-      if (!result) {
-        return {{"err", result.error()}};
-      }
-      return {{"ok", std::move(*result)}};
-    }
-    if (cmd == "templates") {
-      if (!m_templates) {
-        return {{"err", "templates provider unavailable"}};
-      }
-      auto result = m_templates();
-      if (!result) {
-        return {{"err", result.error()}};
-      }
-      return {{"ok", std::move(*result)}};
-    }
-    if (cmd == "action") {
-      if (!m_action) {
-        return {{"err", "action handler unavailable"}};
-      }
-      if (!request.contains("command") || !request["command"].is_string()) {
-        return {{"err", "missing or invalid 'command'"}};
-      }
-      const auto& command = request["command"].get_ref<const std::string&>();
-      const std::string cwd =
-          (request.contains("cwd") && request["cwd"].is_string()) ? request["cwd"].get<std::string>() : std::string{};
-      auto result = m_action(command, cwd);
-      if (!result) {
-        return {{"err", result.error()}};
-      }
-      return {{"ok", {{"output", std::move(*result)}}}};
-    }
-    return {{"err", "unknown command: " + cmd}};
   }
 
 } // namespace pollen::desktop

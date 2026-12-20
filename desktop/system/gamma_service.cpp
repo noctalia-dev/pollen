@@ -1,7 +1,6 @@
 #include "system/gamma_service.h"
 
 #include "core/log.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "shell/wayland/shell_globals.h"
 #include "system/day_night_schedule.h"
@@ -638,48 +637,48 @@ void GammaService::apply() {
 }
 
 void GammaService::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::nightlightEnable, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::nightlightEnable, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabled(true);
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::nightlightDisable, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::nightlightDisable, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabled(false);
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::nightlightToggle, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::nightlightToggle, [this](const IpcService::Args&) -> IpcService::Result {
     toggleEnabled();
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::nightlightForceToggle, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::nightlightForceToggle, [this](const IpcService::Args&) -> IpcService::Result {
     toggleForceEnabled();
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::nightlightTemperatureSet, [this](const std::string& args) -> std::string {
-    constexpr std::string_view kUsage = "error: nightlight-temperature-set requires <kelvin> between 1000 and 10000\n";
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return std::string(kUsage);
-    }
-    const char* begin = parts[0].data();
-    const char* end = begin + parts[0].size();
-    int kelvin = 0;
-    const auto [ptr, ec] = std::from_chars(begin, end, kelvin);
-    if (ec != std::errc{}
-        || ptr != end
-        || kelvin < NightLightConfig::kTemperatureMin
-        || kelvin > NightLightConfig::kTemperatureMax) {
-      return std::string(kUsage);
-    }
-    setTemperatureOverride(kelvin, std::nullopt);
-    return "ok\n";
-  });
+  ipc.bind(
+      pollen::desktop::cli::msg::nightlightTemperatureSet, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto value = args.positionals.front();
+        const char* begin = value.data();
+        const char* end = begin + value.size();
+        int kelvin = 0;
+        const auto [ptr, ec] = std::from_chars(begin, end, kelvin);
+        if (ec != std::errc{}
+            || ptr != end
+            || kelvin < NightLightConfig::kTemperatureMin
+            || kelvin > NightLightConfig::kTemperatureMax) {
+          return std::unexpected("nightlight-temperature-set requires <kelvin> between 1000 and 10000");
+        }
+        setTemperatureOverride(kelvin, std::nullopt);
+        return {};
+      }
+  );
 
-  ipc.bind(noctalia::cli::msg::nightlightTemperatureClear, [this](const std::string&) -> std::string {
-    setTemperatureOverride(std::nullopt, std::nullopt);
-    return "ok\n";
-  });
+  ipc.bind(
+      pollen::desktop::cli::msg::nightlightTemperatureClear, [this](const IpcService::Args&) -> IpcService::Result {
+        setTemperatureOverride(std::nullopt, std::nullopt);
+        return {};
+      }
+  );
 }

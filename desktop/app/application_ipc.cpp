@@ -24,6 +24,7 @@
 #include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
+#include "pollen-desktop-ipc/client.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
@@ -45,8 +46,9 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
-#include <limits>
+#include <format>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <ranges>
@@ -62,430 +64,282 @@ void Application::initIpc() {
   m_dmenuIpc.setPanelManager(&m_panelManager);
   m_dmenuIpc.start();
 
-  m_ipcService.bind(
-      noctalia::cli::msg::status,
-      [this](const std::string&) -> std::string {
-        const bool panelOpen = m_panelManager.isOpen();
-        std::string json = "{\n";
-        json += "  \"barVisible\": ";
-        json += m_bar.isVisible() ? "true" : "false";
-        json += ",\n  \"panelOpen\": ";
-        json += panelOpen ? "true" : "false";
-        json += ",\n  \"activePanelId\": ";
-        json += panelOpen ? ("\"" + m_panelManager.activePanelId() + "\"") : "null";
-        json += ",\n  \"locked\": ";
-        json += "false";
-        json += "\n}\n";
-        return json;
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-  );
+  m_ipcService.bind(pollen::desktop::cli::msg::status, [this](const IpcService::Args&) -> IpcService::Result {
+    const bool panelOpen = m_panelManager.isOpen();
+    return nlohmann::json{
+        {"barVisible", m_bar.isVisible()},
+        {"panelOpen", panelOpen},
+        {"activePanelId", panelOpen ? nlohmann::json(m_panelManager.activePanelId()) : nlohmann::json(nullptr)},
+        {"locked", false},
+    };
+  });
 
-  m_ipcService.bind(
-      noctalia::cli::msg::logLevelSet,
-      [](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() != 1) {
-          return "error: log-level-set requires <debug|info|warn|error>\n";
-        }
+  m_ipcService.bind(pollen::desktop::cli::msg::logLevelSet, [](const IpcService::Args& args) -> IpcService::Result {
+    const auto level = *parseLogLevel(args.positionals[0]);
+    setLogLevel(level);
+    kLog.info("log level set to {}", logLevelName(level));
+    return {};
+  });
 
-        const auto level = parseLogLevel(parts[0]);
-        if (!level.has_value()) {
-          return "error: invalid log level (use debug, info, warn, or error)\n";
-        }
-
-        setLogLevel(*level);
-        kLog.info("log level set to {}", logLevelName(*level));
-        return "ok\n";
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-  );
-
-  m_ipcService.bind(
-      noctalia::cli::msg::logLevelStatus,
-      [](const std::string&) -> std::string { return std::string(logLevelName(currentLogLevel())) + "\n"; },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-  );
+  m_ipcService.bind(pollen::desktop::cli::msg::logLevelStatus, [](const IpcService::Args&) -> IpcService::Result {
+    return logLevelName(currentLogLevel());
+  });
 
   auto applyNotificationDnd = [this](bool enabled) {
+    if (m_notificationManager.doNotDisturb() == enabled) {
+      return;
+    }
     m_notificationManager.setDoNotDisturb(enabled);
     m_bar.refresh();
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
     }
+    m_osdOverlay.show(dndOsdContent(enabled));
   };
 
   m_ipcService.bind(
-      noctalia::cli::msg::notificationDndSet, [this, applyNotificationDnd](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() != 1) {
-          return "error: notification-dnd-set requires <on|off|true|false|1|0>\n";
-        }
-        const std::string& value = parts[0];
-        std::optional<bool> nextState;
-        if (value == "on" || value == "true" || value == "1") {
-          nextState = true;
-        } else if (value == "off" || value == "false" || value == "0") {
-          nextState = false;
-        } else {
-          return "error: invalid value (use on/off, true/false, 1/0)\n";
-        }
-
-        const bool currentState = m_notificationManager.doNotDisturb();
-        if (currentState == *nextState) {
-          return "ok\n";
-        }
-        applyNotificationDnd(*nextState);
-        m_osdOverlay.show(dndOsdContent(*nextState));
-        return "ok\n";
+      pollen::desktop::cli::msg::notificationDndSet,
+      [applyNotificationDnd](const IpcService::Args& args) -> IpcService::Result {
+        const auto value = args.positionals[0];
+        applyNotificationDnd(value == "on" || value == "true" || value == "1");
+        return {};
       }
   );
 
   m_ipcService.bind(
-      noctalia::cli::msg::notificationDndToggle, [this, applyNotificationDnd](const std::string&) -> std::string {
-        const bool nextState = !m_notificationManager.doNotDisturb();
-        applyNotificationDnd(nextState);
-        m_osdOverlay.show(dndOsdContent(nextState));
-        return "ok\n";
+      pollen::desktop::cli::msg::notificationDndToggle,
+      [this, applyNotificationDnd](const IpcService::Args&) -> IpcService::Result {
+        applyNotificationDnd(!m_notificationManager.doNotDisturb());
+        return {};
       }
   );
 
   m_ipcService.bind(
-      noctalia::cli::msg::notificationDndStatus,
-      [this](const std::string&) -> std::string { return m_notificationManager.doNotDisturb() ? "on\n" : "off\n"; },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+      pollen::desktop::cli::msg::notificationDndStatus,
+      [this](const IpcService::Args&) -> IpcService::Result { return m_notificationManager.doNotDisturb(); }
   );
 
-  m_ipcService.bind(noctalia::cli::msg::notificationClearActive, [this](const std::string&) -> std::string {
-    std::vector<uint32_t> activeIds;
-    activeIds.reserve(m_notificationManager.all().size());
-    for (const auto& notification : m_notificationManager.all()) {
-      activeIds.push_back(notification.id);
-    }
-    for (const uint32_t id : activeIds) {
-      m_notificationManager.close(id, CloseReason::Dismissed);
-    }
-    if (m_panelManager.isOpenPanel("control-center")) {
-      m_panelManager.refresh();
-    }
-    return "ok\n";
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::notificationInvokeLatest, [this](const std::string&) -> std::string {
-    // Mirror the toast left-click behavior for the most recent active notification:
-    // invoke its "default" action so the source application raises/focuses its window.
-    // all() stores notifications oldest-first (push_back), so iterate in reverse for newest.
-    const auto& notifications = m_notificationManager.all();
-    for (const auto& notification : std::views::reverse(notifications)) {
-      const auto& actions = notification.actions; // pairs: [key, label, ...]; "default" must be first.
-      if (actions.size() >= 2 && actions[0] == "default") {
-        if (!m_notificationManager.invokeAction(notification.id, "default", true)) {
-          return "error: invokeAction failed\n";
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::notificationClearActive, [this](const IpcService::Args&) -> IpcService::Result {
+        std::vector<uint32_t> activeIds;
+        activeIds.reserve(m_notificationManager.all().size());
+        for (const auto& notification : m_notificationManager.all()) {
+          activeIds.push_back(notification.id);
+        }
+        for (const uint32_t id : activeIds) {
+          m_notificationManager.close(id, CloseReason::Dismissed);
         }
         if (m_panelManager.isOpenPanel("control-center")) {
           m_panelManager.refresh();
         }
-        return "ok\n";
+        return {};
       }
-    }
-    return "ok\n"; // No active notification carries a default action; nothing to do.
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::notificationClearHistory, [this](const std::string&) -> std::string {
-    m_notificationManager.clearHistory();
-    if (m_panelManager.isOpenPanel("control-center")) {
-      m_panelManager.refresh();
-    }
-    return "ok\n";
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::notificationShow, [this](const std::string& args) -> std::string {
-    const std::string input = StringUtils::trim(args);
-    if (input.empty()) {
-      return "error: notification-show requires <summary> or <json-payload>\n";
-    }
-
-    std::string appName = "Noctalia";
-    std::string summary;
-    std::string body;
-    Urgency urgency = Urgency::Normal;
-    int32_t timeoutMs = kDefaultNotificationTimeout;
-    std::optional<std::string> icon;
-    std::optional<std::string> category;
-    std::optional<std::string> desktopEntry;
-
-    auto parseUrgency = [](const std::string& value, Urgency& outUrgency) -> bool {
-      if (value == "low") {
-        outUrgency = Urgency::Low;
-        return true;
-      }
-      if (value == "normal") {
-        outUrgency = Urgency::Normal;
-        return true;
-      }
-      if (value == "critical") {
-        outUrgency = Urgency::Critical;
-        return true;
-      }
-      return false;
-    };
-
-    if (!input.empty() && input.front() == '{') {
-      const nlohmann::json payload = nlohmann::json::parse(input, nullptr, false);
-      if (payload.is_discarded() || !payload.is_object()) {
-        return "error: notification-show JSON payload must be an object\n";
-      }
-
-      if (const auto it = payload.find("app_name"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'app_name' must be a string\n";
-        }
-        appName = it->get<std::string>();
-      }
-
-      if (const auto it = payload.find("summary"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'summary' must be a string\n";
-        }
-        summary = it->get<std::string>();
-      }
-
-      if (const auto it = payload.find("body"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'body' must be a string\n";
-        }
-        body = it->get<std::string>();
-      }
-
-      if (const auto it = payload.find("urgency"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'urgency' must be low, normal, or critical\n";
-        }
-        const std::string urgencyValue = StringUtils::toLower(it->get<std::string>());
-        if (!parseUrgency(urgencyValue, urgency)) {
-          return "error: notification-show field 'urgency' must be low, normal, or critical\n";
-        }
-      }
-
-      if (const auto it = payload.find("timeout_ms"); it != payload.end()) {
-        if (!it->is_number_integer()) {
-          return "error: notification-show field 'timeout_ms' must be an integer\n";
-        }
-        const auto timeoutValue = it->get<std::int64_t>();
-        if (timeoutValue < 0 || timeoutValue > std::numeric_limits<std::int32_t>::max()) {
-          return "error: notification-show field 'timeout_ms' must be between 0 and 2147483647\n";
-        }
-        timeoutMs = static_cast<std::int32_t>(timeoutValue);
-      }
-
-      if (const auto it = payload.find("icon"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'icon' must be a string\n";
-        }
-        icon = it->get<std::string>();
-      }
-
-      if (const auto it = payload.find("category"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'category' must be a string\n";
-        }
-        category = it->get<std::string>();
-      }
-
-      if (const auto it = payload.find("desktop_entry"); it != payload.end()) {
-        if (!it->is_string()) {
-          return "error: notification-show field 'desktop_entry' must be a string\n";
-        }
-        desktopEntry = it->get<std::string>();
-      }
-    } else {
-      constexpr std::string_view kBodyDelimiter = " -- ";
-      const std::size_t delimiterPos = input.find(kBodyDelimiter);
-      if (delimiterPos == std::string::npos) {
-        summary = input;
-      } else {
-        summary = StringUtils::trim(input.substr(0, delimiterPos));
-        body = StringUtils::trim(input.substr(delimiterPos + kBodyDelimiter.size()));
-      }
-    }
-
-    summary = StringUtils::trim(summary);
-    if (summary.empty()) {
-      return "error: notification-show requires a non-empty summary\n";
-    }
-
-    if (icon.has_value()) {
-      const std::string& iconValue = *icon;
-      const bool hasExplicitPrefix = iconValue.starts_with("noctalia-glyph:");
-      const bool looksLikePath = iconValue.starts_with('/') || iconValue.starts_with("~/") || iconValue.contains('/');
-      const bool looksLikeFileUri = iconValue.starts_with("file:");
-      const bool looksLikeRemoteUrl = iconValue.starts_with("http://") || iconValue.starts_with("https://");
-      if (!hasExplicitPrefix && !looksLikePath && !looksLikeFileUri && !looksLikeRemoteUrl) {
-        icon = "noctalia-glyph:" + iconValue;
-      }
-    }
-
-    m_notificationManager.addInternal(
-        std::move(appName), std::move(summary), std::move(body), urgency, timeoutMs, std::move(icon), std::nullopt,
-        std::move(category), std::move(desktopEntry)
-    );
-    return "ok\n";
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::clipboardClear, [this](const std::string&) -> std::string {
-    // Pinned entries survive; with nothing pinned this clears the whole history.
-    m_clipboardService.clearUnpinnedHistory();
-    return "ok\n";
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::clipboardCopy, [this](const std::string& args) -> std::string {
-    if (args.empty()) {
-      return "error: clipboard-copy requires <text>\n";
-    }
-    if (!m_clipboardService.copyText(args)) {
-      return "error: failed to set the clipboard selection\n";
-    }
-    return "ok\n";
-  });
-
-  m_ipcService.bind(
-      noctalia::cli::msg::clipboardText, // The response is the clipboard payload itself, so it carries no trailing
-                                         // newline.
-      [this](const std::string&) -> std::string { return m_clipboardService.clipboardText().value_or(""); },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
   );
 
-  m_ipcService.bind(noctalia::cli::msg::dpmsOn, [this](const std::string&) -> std::string {
-    if (!setOutputPower(true)) {
-      return "error: failed to execute dpms-on command\n";
-    }
-    return "ok\n";
-  });
-
-  m_ipcService.bind(noctalia::cli::msg::dpmsOff, [this](const std::string&) -> std::string {
-    if (!setOutputPower(false)) {
-      return "error: failed to execute dpms-off command\n";
-    }
-    return "ok\n";
-  });
-
-  m_ipcService.bindCycle(noctalia::cli::msg::workspaceSwitch, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1 || (parts[0] != "next" && parts[0] != "prev")) {
-      return "error: workspace-switch requires <next|prev>\n";
-    }
-    // A bar widget gesture targets its own monitor; a keybind targets the focused one.
-    wl_output* output = nullptr;
-    if (const auto& context = m_ipcService.invocationContext(); context.has_value()) {
-      output = context->output;
-    }
-    if (output == nullptr) {
-      output = m_compositorPlatform.preferredInteractiveOutput();
-    }
-    const auto workspaces = m_compositorPlatform.workspaces(output);
-    if (workspaces.empty()) {
-      return "error: no workspaces on the target monitor\n";
-    }
-
-    const bool forward = parts[0] == "next";
-    const auto active = std::ranges::find(workspaces, true, &Workspace::active);
-    std::size_t target = 0;
-    if (active == workspaces.end()) {
-      target = forward ? 0 : workspaces.size() - 1;
-    } else {
-      const auto current = static_cast<std::size_t>(std::ranges::distance(workspaces.begin(), active));
-      if (forward) {
-        if (current + 1 >= workspaces.size()) {
-          return "ok\n";
-        }
-        target = current + 1;
-      } else {
-        if (current == 0) {
-          return "ok\n";
-        }
-        target = current - 1;
-      }
-    }
-    m_compositorPlatform.activateWorkspace(output, workspaces[target]);
-    return "ok\n";
-  });
-
-  m_ipcService.bindCycle(noctalia::cli::msg::keyboardLayoutCycle, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: keyboard-layout-cycle takes no arguments\n";
-    }
-    if (!m_compositorPlatform.hasKeyboardLayoutBackend()) {
-      return "error: this compositor has no keyboard layout backend\n";
-    }
-    if (!m_compositorPlatform.cycleKeyboardLayout()) {
-      return "error: failed to cycle the keyboard layout\n";
-    }
-    return "ok\n";
-  });
-
-  auto workspaceAlertStatus = [this] {
-    const auto tokens = m_workspaceAlertService.tokens();
-    if (tokens.empty()) {
-      return std::string{"(no workspace alerts)\n"};
-    }
-    return StringUtils::join(tokens, "\n") + "\n";
-  };
-
-  m_ipcService.bind(noctalia::cli::msg::workspaceAlertAdd, [this](const std::string& args) -> std::string {
-    const std::string workspace = StringUtils::trim(args);
-    if (workspace.empty()) {
-      return "error: workspace-alert-add requires <workspace>\n";
-    }
-    if (!m_compositorPlatform.isKnownWorkspaceAlertKey(workspace)) {
-      return "error: unknown workspace '" + workspace + "'\n";
-    }
-    // Store unconditionally. The overlay only marks inactive rows, so
-    // alerting the active workspace simply shows once the user leaves it and
-    // auto-clears on return; on per-output compositors this also lets an
-    // inactive duplicate alert even when the same workspace is active elsewhere.
-    m_workspaceAlertService.add(workspace);
-    m_bar.refresh();
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::workspaceAlertAddWindow, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return "error: workspace-alert-add-window requires <window-id>\n";
-    }
-    const auto workspace = m_compositorPlatform.workspaceAlertKeyForWindow(parts[0]);
-    if (!workspace.has_value()) {
-      return "error: could not resolve workspace for window id '" + parts[0] + "'\n";
-    }
-    m_workspaceAlertService.add(*workspace);
-    m_bar.refresh();
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::workspaceAlertClear, [this](const std::string& args) -> std::string {
-    const std::string workspace = StringUtils::trim(args);
-    if (workspace.empty()) {
-      return "error: workspace-alert-clear requires <workspace>\n";
-    }
-    m_workspaceAlertService.clear(workspace);
-    m_bar.refresh();
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::workspaceAlertClearAll, [this](const std::string& args) -> std::string {
-    if (!noctalia::ipc::splitWords(args).empty()) {
-      return "error: workspace-alert-clear-all takes no arguments\n";
-    }
-    m_workspaceAlertService.clearAll();
-    m_bar.refresh();
-    return "ok\n";
-  });
   m_ipcService.bind(
-      noctalia::cli::msg::workspaceAlertStatus,
-      [workspaceAlertStatus](const std::string& args) -> std::string {
-        if (!noctalia::ipc::splitWords(args).empty()) {
-          return "error: workspace-alert-status takes no arguments\n";
+      pollen::desktop::cli::msg::notificationInvokeLatest, [this](const IpcService::Args&) -> IpcService::Result {
+        // Mirror the toast left-click behavior for the most recent active notification:
+        // invoke its "default" action so the source application raises/focuses its window.
+        // all() stores notifications oldest-first (push_back), so iterate in reverse for newest.
+        const auto& notifications = m_notificationManager.all();
+        for (const auto& notification : std::views::reverse(notifications)) {
+          const auto& actions = notification.actions; // pairs: [key, label, ...]; "default" must be first.
+          if (actions.size() >= 2 && actions[0] == "default") {
+            if (!m_notificationManager.invokeAction(notification.id, "default", true)) {
+              return std::unexpected("invokeAction failed");
+            }
+            if (m_panelManager.isOpenPanel("control-center")) {
+              m_panelManager.refresh();
+            }
+            break;
+          }
         }
-        return workspaceAlertStatus();
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+        return {};
+      }
+  );
+
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::notificationClearHistory, [this](const IpcService::Args&) -> IpcService::Result {
+        m_notificationManager.clearHistory();
+        if (m_panelManager.isOpenPanel("control-center")) {
+          m_panelManager.refresh();
+        }
+        return {};
+      }
+  );
+
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::notificationShow, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto summary = args.positionals[0];
+        if (StringUtils::isBlank(summary)) {
+          return std::unexpected("notification-show requires a non-empty summary");
+        }
+
+        std::int32_t timeoutMs = kDefaultNotificationTimeout;
+        if (args.has("--timeout-ms")) {
+          const auto value = args.value("--timeout-ms");
+          const auto* end = value.data() + value.size();
+          const auto [ptr, ec] = std::from_chars(value.data(), end, timeoutMs);
+          if (ec != std::errc{} || ptr != end || timeoutMs < 0) {
+            return std::unexpected("--timeout-ms must be an integer between 0 and 2147483647");
+          }
+        }
+
+        Urgency urgency = Urgency::Normal;
+        const auto level = args.value("--urgency");
+        if (level == "low") {
+          urgency = Urgency::Low;
+        } else if (level == "critical") {
+          urgency = Urgency::Critical;
+        }
+
+        const auto optionalText = [&args](std::string_view flag) -> std::optional<std::string> {
+          if (!args.has(flag)) {
+            return std::nullopt;
+          }
+          return std::string(args.value(flag));
+        };
+        auto icon = optionalText("--icon");
+        if (icon && !icon->starts_with("noctalia-glyph:") && !icon->contains('/') && !icon->starts_with("file:")) {
+          icon->insert(0, "noctalia-glyph:");
+        }
+
+        m_notificationManager.addInternal(
+            std::string(args.valueOr("--app-name", "Pollen")), std::string(summary), args.joinedRemaining, urgency,
+            timeoutMs, std::move(icon), std::nullopt, optionalText("--category"), optionalText("--desktop-entry")
+        );
+        return {};
+      }
+  );
+
+  m_ipcService.bind(pollen::desktop::cli::msg::clipboardClear, [this](const IpcService::Args&) -> IpcService::Result {
+    // Pinned entries survive; with nothing pinned this clears the whole history.
+    m_clipboardService.clearUnpinnedHistory();
+    return {};
+  });
+
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::clipboardCopy, [this](const IpcService::Args& args) -> IpcService::Result {
+        if (!m_clipboardService.copyText(std::string(args.positionals[0]))) {
+          return std::unexpected("failed to set the clipboard selection");
+        }
+        return {};
+      }
+  );
+
+  m_ipcService.bind(pollen::desktop::cli::msg::clipboardText, [this](const IpcService::Args&) -> IpcService::Result {
+    return m_clipboardService.clipboardText().value_or("");
+  });
+
+  m_ipcService.bind(pollen::desktop::cli::msg::dpmsOn, [this](const IpcService::Args&) -> IpcService::Result {
+    if (!setOutputPower(true)) {
+      return std::unexpected("failed to execute dpms-on command");
+    }
+    return {};
+  });
+
+  m_ipcService.bind(pollen::desktop::cli::msg::dpmsOff, [this](const IpcService::Args&) -> IpcService::Result {
+    if (!setOutputPower(false)) {
+      return std::unexpected("failed to execute dpms-off command");
+    }
+    return {};
+  });
+
+  m_ipcService.bindCycle(
+      pollen::desktop::cli::msg::workspaceSwitch, [this](const IpcService::Args& args) -> IpcService::Result {
+        // A bar widget gesture targets its own monitor; a keybind targets the focused one.
+        wl_output* output = nullptr;
+        if (const auto& context = m_ipcService.invocationContext(); context.has_value()) {
+          output = context->output;
+        }
+        if (output == nullptr) {
+          output = m_compositorPlatform.preferredInteractiveOutput();
+        }
+        const auto workspaces = m_compositorPlatform.workspaces(output);
+        if (workspaces.empty()) {
+          return std::unexpected("no workspaces on the target monitor");
+        }
+
+        const bool forward = args.positionals[0] == "next";
+        const auto active = std::ranges::find(workspaces, true, &Workspace::active);
+        std::size_t target = 0;
+        if (active == workspaces.end()) {
+          target = forward ? 0 : workspaces.size() - 1;
+        } else {
+          const auto current = static_cast<std::size_t>(std::ranges::distance(workspaces.begin(), active));
+          if (forward) {
+            if (current + 1 >= workspaces.size()) {
+              return {};
+            }
+            target = current + 1;
+          } else {
+            if (current == 0) {
+              return {};
+            }
+            target = current - 1;
+          }
+        }
+        m_compositorPlatform.activateWorkspace(output, workspaces[target]);
+        return {};
+      }
+  );
+
+  m_ipcService.bindCycle(
+      pollen::desktop::cli::msg::keyboardLayoutCycle, [this](const IpcService::Args&) -> IpcService::Result {
+        if (!m_compositorPlatform.hasKeyboardLayoutBackend()) {
+          return std::unexpected("this compositor has no keyboard layout backend");
+        }
+        if (!m_compositorPlatform.cycleKeyboardLayout()) {
+          return std::unexpected("failed to cycle the keyboard layout");
+        }
+        return {};
+      }
+  );
+
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::workspaceAlertAdd, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto workspace = args.positionals[0];
+        if (!m_compositorPlatform.isKnownWorkspaceAlertKey(workspace)) {
+          return std::unexpected(std::format("unknown workspace '{}'", workspace));
+        }
+        // Store unconditionally. The overlay only marks inactive rows, so
+        // alerting the active workspace simply shows once the user leaves it and
+        // auto-clears on return; on per-output compositors this also lets an
+        // inactive duplicate alert even when the same workspace is active elsewhere.
+        m_workspaceAlertService.add(workspace);
+        m_bar.refresh();
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::workspaceAlertAddWindow, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto window = args.positionals[0];
+        const auto workspace = m_compositorPlatform.workspaceAlertKeyForWindow(window);
+        if (!workspace.has_value()) {
+          return std::unexpected(std::format("could not resolve workspace for window id '{}'", window));
+        }
+        m_workspaceAlertService.add(*workspace);
+        m_bar.refresh();
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::workspaceAlertClear, [this](const IpcService::Args& args) -> IpcService::Result {
+        m_workspaceAlertService.clear(args.positionals[0]);
+        m_bar.refresh();
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::workspaceAlertClearAll, [this](const IpcService::Args&) -> IpcService::Result {
+        m_workspaceAlertService.clearAll();
+        m_bar.refresh();
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::workspaceAlertStatus,
+      [this](const IpcService::Args&) -> IpcService::Result { return m_workspaceAlertService.tokens(); }
   );
 
   registerSessionIpc(m_ipcService, m_sessionActionRunner, m_configService);
@@ -518,180 +372,149 @@ void Application::initIpc() {
   if (m_keyboardBacklightService != nullptr) {
     m_keyboardBacklightService->registerIpc(m_ipcService);
   }
-  m_ipcService.bind(noctalia::cli::msg::keyboardBacklightOsd, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return "error: keyboard-backlight-osd requires <value>\n";
-    }
-    const auto value = noctalia::ipc::parseNormalizedOrPercent(parts[0]);
-    if (!value.has_value()) {
-      return "error: invalid keyboard backlight value (use percent like 65 or 65%, or normalized like 0.65)\n";
-    }
-    m_keyboardBacklightOsd.showValue(*value);
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::brightnessOsd, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return "error: brightness-osd requires <value>\n";
-    }
-    const auto value = noctalia::ipc::parseNormalizedOrPercent(parts[0]);
-    if (!value.has_value()) {
-      return "error: invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)\n";
-    }
-    m_brightnessOsd.showValue(*value);
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::volumeOsd, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() > 1) {
-      return "error: volume-osd accepts at most one optional [value]\n";
-    }
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::keyboardBacklightOsd, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto value = noctalia::ipc::parseNormalizedOrPercent(args.positionals[0]);
+        if (!value.has_value()) {
+          return std::unexpected(
+              "invalid keyboard backlight value (use percent like 65 or 65%, or normalized like 0.65)"
+          );
+        }
+        m_keyboardBacklightOsd.showValue(*value);
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::brightnessOsd, [this](const IpcService::Args& args) -> IpcService::Result {
+        const auto value = noctalia::ipc::parseNormalizedOrPercent(args.positionals[0]);
+        if (!value.has_value()) {
+          return std::unexpected("invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)");
+        }
+        m_brightnessOsd.showValue(*value);
+        return {};
+      }
+  );
+  m_ipcService.bind(pollen::desktop::cli::msg::volumeOsd, [this](const IpcService::Args& args) -> IpcService::Result {
     if (m_pipewireService == nullptr) {
-      return "error: audio unavailable\n";
+      return std::unexpected("audio unavailable");
     }
     const auto* sink = m_pipewireService->defaultSink();
     if (sink == nullptr) {
-      return "error: no default output\n";
+      return std::unexpected("no default output");
     }
     float volume = sink->volume;
-    if (parts.size() == 1) {
-      const auto value =
-          noctalia::ipc::parseNormalizedOrPercent(parts[0], maxAudioVolume(m_configService.config().audio) * 100.0F);
+    if (!args.positionals.empty()) {
+      const auto value = noctalia::ipc::parseNormalizedOrPercent(
+          args.positionals[0], maxAudioVolume(m_configService.config().audio) * 100.0F
+      );
       if (!value.has_value()) {
-        return "error: invalid volume value (use percent like 65 or 65%, or normalized like 0.65)\n";
+        return std::unexpected("invalid volume value (use percent like 65 or 65%, or normalized like 0.65)");
       }
       volume = *value;
     }
     m_audioOsd.showOutputValue(volume, sink->muted);
-    return "ok\n";
-  });
-  m_ipcService.bind(noctalia::cli::msg::micVolumeOsd, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() > 1) {
-      return "error: mic-volume-osd accepts at most one optional [value]\n";
-    }
-    if (m_pipewireService == nullptr) {
-      return "error: audio unavailable\n";
-    }
-    const auto* source = m_pipewireService->defaultSource();
-    if (source == nullptr) {
-      return "error: no default input\n";
-    }
-    float volume = source->volume;
-    if (parts.size() == 1) {
-      const auto value =
-          noctalia::ipc::parseNormalizedOrPercent(parts[0], maxAudioVolume(m_configService.config().audio) * 100.0F);
-      if (!value.has_value()) {
-        return "error: invalid mic volume value (use percent like 65 or 65%, or normalized like 0.65)\n";
-      }
-      volume = *value;
-    }
-    m_audioOsd.showInputValue(volume, source->muted);
-    return "ok\n";
-  });
-  m_configService.registerIpc(m_ipcService);
-  scripting::PluginIpcRouter::instance().setPlatform(&m_compositorPlatform);
-  m_ipcService.bind(noctalia::cli::msg::plugin, [](const std::string& args) -> std::string {
-    return scripting::PluginIpcRouter::instance().dispatch(args);
+    return {};
   });
   m_ipcService.bind(
-      noctalia::cli::msg::plugins,
-      [this](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.empty()) {
-          return "error: plugins <list|enable|disable> [author/plugin]\n";
+      pollen::desktop::cli::msg::micVolumeOsd, [this](const IpcService::Args& args) -> IpcService::Result {
+        if (m_pipewireService == nullptr) {
+          return std::unexpected("audio unavailable");
         }
-        const std::string& cmd = parts[0];
-        if (cmd == "list") {
-          std::string out;
-          // Local-only: IPC handlers run on the main loop, so the listing must never
-          // clone or lazy-fetch; it reflects the last-fetched local catalog.
-          for (const auto& s : m_pluginManager.list(scripting::CatalogAccess::LocalOnly)) {
-            const std::string dependencies =
-                s.dependencies.empty() ? std::string{} : " requires " + StringUtils::join(s.dependencies, ", ");
-            const std::string heldBack = s.heldBack
-                ? std::format(" held-back (v{} needs plugin API {})", s.latestVersion, s.latestPluginApiVersion)
-                : std::string{};
-            out += std::format(
-                "{} [{}] {} {}{}{}{}{}\n", s.id, s.source, s.version.empty() ? "-" : s.version,
-                s.enabled ? "enabled" : "disabled", s.compatible ? "" : " incompatible", heldBack,
-                s.deprecated ? " deprecated" : "", dependencies
-            );
-          }
-          return out.empty() ? "(no plugins)\n" : out;
+        const auto* source = m_pipewireService->defaultSource();
+        if (source == nullptr) {
+          return std::unexpected("no default input");
         }
-        if (cmd == "enable") {
-          if (parts.size() != 2) {
-            return "error: plugins enable <author/plugin>\n";
+        float volume = source->volume;
+        if (!args.positionals.empty()) {
+          const auto value = noctalia::ipc::parseNormalizedOrPercent(
+              args.positionals[0], maxAudioVolume(m_configService.config().audio) * 100.0F
+          );
+          if (!value.has_value()) {
+            return std::unexpected("invalid mic volume value (use percent like 65 or 65%, or normalized like 0.65)");
           }
-          const auto res = m_pluginManager.enable(parts[1]);
-          if (!res.ok) {
-            return "error: " + res.error + "\n";
-          }
-          return m_pluginManager.isEnabling(parts[1]) ? "ok (exporting in background)\n" : "ok\n";
+          volume = *value;
         }
-        if (cmd == "disable") {
-          if (parts.size() != 2) {
-            return "error: plugins disable <author/plugin>\n";
-          }
-          m_pluginManager.disable(parts[1]);
-          return "ok\n";
-        }
-        if (cmd == "update") {
-          if (parts.size() != 2) {
-            return "error: plugins update <source-name>\n";
-          }
-          m_pluginManager.update(parts[1]);
-          return "ok (updating in background)\n";
-        }
-        if (cmd == "source") {
-          if (parts.size() < 2) {
-            return "error: plugins source <list|add|remove> ...\n";
-          }
-          const std::string& sub = parts[1];
-          if (sub == "list") {
-            std::string out;
-            for (const auto& s : m_configService.config().plugins.sources) {
-              out += std::format("{} {} {}\n", s.name, enumToKey(kPluginSourceKinds, s.kind), s.location);
-            }
-            return out.empty() ? "(no sources)\n" : out;
-          }
-          if (sub == "add") {
-            if (parts.size() < 5) {
-              return "error: plugins source add <name> <git|path> <location>\n";
-            }
-            const auto kind = enumFromKey(kPluginSourceKinds, parts[3]);
-            if (!kind.has_value()) {
-              return "error: source kind must be 'git' or 'path'\n";
-            }
-            if (!isValidPluginSourceName(parts[2])) {
-              return "error: source name must use letters, digits, '.', '_' or '-', starting with a letter or digit\n";
-            }
-            PluginSourceConfig source{
-                .kind = *kind,
-                .name = parts[2],
-                .location = parts[4],
-            };
-            m_pluginManager.addSource(source);
-            return "ok\n";
-          }
-          if (sub == "remove") {
-            if (parts.size() != 3) {
-              return "error: plugins source remove <name>\n";
-            }
-            if (isDefaultPluginSourceName(parts[2])) {
-              return "error: built-in plugin sources cannot be removed from IPC\n";
-            }
-            m_pluginManager.removeSource(parts[2]);
-            return "ok\n";
-          }
-          return "error: unknown plugins source subcommand '" + sub + "'\n";
-        }
-        return "error: unknown plugins subcommand '" + cmd + "'\n";
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
+        m_audioOsd.showInputValue(volume, source->muted);
+        return {};
+      }
   );
+  m_configService.registerIpc(m_ipcService);
+  scripting::PluginIpcRouter::instance().setPlatform(&m_compositorPlatform);
+  m_ipcService.bind(pollen::desktop::cli::msg::plugin, [](const IpcService::Args& args) -> IpcService::Result {
+    const auto& parts = args.positionals;
+    return scripting::PluginIpcRouter::instance().dispatch(
+        parts[0], parts[1], parts[2], parts.size() == 4 ? parts[3] : std::string_view{}
+    );
+  });
+  m_ipcService.bind(pollen::desktop::cli::msg::plugins, [this](const IpcService::Args& args) -> IpcService::Result {
+    const auto& parts = args.positionals;
+    const auto cmd = parts[0];
+    if (cmd == "list") {
+      auto plugins = nlohmann::json::array();
+      // IPC runs on the main loop, so do not clone or lazy-fetch catalog entries.
+      for (const auto& s : m_pluginManager.list(scripting::CatalogAccess::LocalOnly)) {
+        plugins.push_back({
+            {"id", s.id},
+            {"source", s.source},
+            {"version", s.version},
+            {"enabled", s.enabled},
+            {"compatible", s.compatible},
+            {"deprecated", s.deprecated},
+            {"heldBack", s.heldBack},
+            {"latestVersion", s.latestVersion},
+            {"latestPluginApiVersion", s.latestPluginApiVersion},
+            {"dependencies", s.dependencies},
+        });
+      }
+      return plugins;
+    }
+    if (cmd == "enable") {
+      auto res = m_pluginManager.enable(parts[1]);
+      if (!res.ok) {
+        return std::unexpected(std::move(res.error));
+      }
+      return {};
+    }
+    if (cmd == "disable") {
+      m_pluginManager.disable(parts[1]);
+      return {};
+    }
+    if (cmd == "update") {
+      m_pluginManager.update(std::string(parts[1]));
+      return {};
+    }
+
+    const auto sub = parts[1];
+    if (sub == "list") {
+      auto sources = nlohmann::json::array();
+      for (const auto& s : m_configService.config().plugins.sources) {
+        sources.push_back(
+            {{"name", s.name}, {"kind", enumToKey(kPluginSourceKinds, s.kind)}, {"location", s.location}}
+        );
+      }
+      return sources;
+    }
+    const auto name = parts[2];
+    if (!isValidPluginSourceName(name)) {
+      return std::unexpected("source name must use letters, digits, '.', '_' or '-', starting with a letter or digit");
+    }
+    if (sub == "add") {
+      if (StringUtils::isBlank(parts[4])) {
+        return std::unexpected("plugin source location must not be empty");
+      }
+      m_pluginManager.addSource({
+          .kind = *enumFromKey(kPluginSourceKinds, parts[3]),
+          .name = std::string(name),
+          .location = std::string(parts[4]),
+      });
+    } else if (sub == "remove") {
+      if (isDefaultPluginSourceName(name)) {
+        return std::unexpected("built-in plugin sources cannot be removed from IPC");
+      }
+      m_pluginManager.removeSource(std::string(name));
+    }
+    return {};
+  });
   m_bar.registerIpc(m_ipcService);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);
@@ -702,61 +525,36 @@ void Application::initIpc() {
   m_dock.registerIpc(m_ipcService);
   m_wallpaper.registerIpc(m_ipcService);
 
-  std::string desktopSocket;
-  if (const char* overrideSocket = std::getenv("POLLEN_DESKTOP_SOCKET"); overrideSocket && *overrideSocket) {
-    desktopSocket = overrideSocket;
-  } else if (const char* runtime = std::getenv("XDG_RUNTIME_DIR"); runtime && *runtime) {
-    const char* display = std::getenv("WAYLAND_DISPLAY");
-    const std::string_view wayland = (display && *display) ? display : "wayland-0";
-    desktopSocket = std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
-  }
-  if (!desktopSocket.empty()) {
-    m_desktopIpcServer = std::make_unique<pollen::desktop::DesktopIpcServer>(
-        std::move(desktopSocket),
-        pollen::desktop::DesktopIpcServer::ConfigBackend{
-            .dump = [this] { return m_configService.configDumpJson(); },
-            .applyOverrides = [this](
-                                  const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll
-                              ) { return m_configService.applyOverridesJson(set, unset, unsetAll); },
-            .reload = [this]() -> std::expected<nlohmann::json, std::string> {
-              m_configService.forceReload();
-              return nlohmann::json{{"effective", m_configService.configDumpJson()["effective"]}};
-            },
-        },
-        []() -> std::expected<nlohmann::json, std::string> {
-          nlohmann::json out = nlohmann::json::array();
-          for (const auto& entry : noctalia::theme::builtinPalettes()) {
-            out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "builtin"}});
-          }
-          for (const auto& entry : noctalia::theme::availableCustomPalettes()) {
-            out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "custom"}});
-          }
-          return out;
-        },
-        []() -> std::expected<nlohmann::json, std::string> {
-          std::string err;
-          const auto entries = noctalia::theme::loadBuiltinTemplateInfo(&err);
-          if (!err.empty()) {
-            return std::unexpected(err);
-          }
-          nlohmann::json out = nlohmann::json::array();
-          for (const auto& entry : entries) {
-            out.push_back({
-                {"id", entry.id},
-                {"name", entry.name},
-                {"category", entry.category},
-                {"outputs", entry.outputPaths},
-            });
-          }
-          return out;
-        },
-        [this](const std::string& command, const std::string& cwd) -> std::expected<std::string, std::string> {
-          if (cwd.empty()) {
-            return m_ipcService.execute(command);
-          }
-          return m_ipcService.execute(cwd + '\x1e' + command);
-        }
-    );
+  namespace ipc = pollen::desktop::ipc;
+  m_ipcService.bindRequest(ipc::cmd::palettes, [](const nlohmann::json&) -> IpcService::Result {
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& entry : noctalia::theme::builtinPalettes()) {
+      out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "builtin"}});
+    }
+    for (const auto& entry : noctalia::theme::availableCustomPalettes()) {
+      out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "custom"}});
+    }
+    return out;
+  });
+  m_ipcService.bindRequest(ipc::cmd::templates, [](const nlohmann::json&) -> IpcService::Result {
+    std::string err;
+    const auto entries = noctalia::theme::loadBuiltinTemplateInfo(&err);
+    if (!err.empty()) {
+      return std::unexpected(err);
+    }
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& entry : entries) {
+      out.push_back({
+          {"id", entry.id},
+          {"name", entry.name},
+          {"category", entry.category},
+          {"outputs", entry.outputPaths},
+      });
+    }
+    return out;
+  });
+  if (auto socket = ipc::socketPath(); !socket.empty()) {
+    m_desktopIpcServer = std::make_unique<pollen::desktop::DesktopIpcServer>(std::move(socket), m_ipcService);
     if (auto started = m_desktopIpcServer->start(); started) {
       m_desktopIpcPollSource = std::make_unique<DesktopIpcPollSource>(*m_desktopIpcServer);
       kLog.info("pollen-desktop IPC listening on {}", m_desktopIpcServer->socketPath());
@@ -781,7 +579,7 @@ void Application::initIpc() {
   m_screenshotService.bindNativeScreenshots();
   screenshot_ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   m_windowSwitcher.registerIpc(m_ipcService);
-  for (const noctalia::cli::Command& command : noctalia::cli::kMsgCmd.subcommands) {
+  for (const pollen::desktop::cli::Command& command : pollen::desktop::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {
       kLog.debug("IPC schema command '{}' has no registered handler", command.name);
     }

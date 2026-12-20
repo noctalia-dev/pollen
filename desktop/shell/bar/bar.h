@@ -10,9 +10,12 @@
 #include "wayland/surface.h"
 
 #include <chrono>
+#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -162,16 +165,9 @@ private:
   void startHideFadeOut(BarInstance& instance, bool immediate = false);
   void finishAutoLayerTransition(BarInstance& instance);
   static void applyBackgroundPalette(BarInstance& instance);
-  std::string showBarIpc(std::string_view args);
-  std::string hideBarIpc(std::string_view args);
-  std::string toggleBarIpc(std::string_view args);
-  std::string toggleBarReserveSpaceIpc(std::string_view args);
-  std::string setBarAutoHideIpc(std::string_view args);
-  std::string setBarLayerIpc(std::string_view args);
-  [[nodiscard]] std::optional<std::string> collectBarIpcInstances(
-      std::optional<std::string> barName, std::optional<std::string> monitorSelector,
-      std::vector<BarInstance*>& instancesOut
-  );
+  void applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart);
+  [[nodiscard]] std::expected<std::vector<BarInstance*>, std::string>
+  collectBarIpcInstances(std::span<const std::string_view> selectors);
   BarInstance* instanceForSurface(wl_surface* surface) const noexcept;
   BarInstance* instanceForOutput(wl_output* output) const noexcept;
   BarInstance* instanceForBar(wl_output* output, std::string_view barName) const noexcept;

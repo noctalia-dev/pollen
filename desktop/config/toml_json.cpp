@@ -4,34 +4,33 @@
 
 namespace noctalia::config {
 
-  namespace {
-
-    nlohmann::json tomlNodeToJson(const toml::node& node) {
-      if (const auto* tbl = node.as_table()) {
-        return tomlTableToJson(*tbl);
-      }
-      if (const auto* arr = node.as_array()) {
-        nlohmann::json out = nlohmann::json::array();
-        for (const auto& item : *arr) {
-          out.push_back(tomlNodeToJson(item));
-        }
-        return out;
-      }
-      if (const auto* b = node.as_boolean()) {
-        return b->get();
-      }
-      if (const auto* i = node.as_integer()) {
-        return i->get();
-      }
-      if (const auto* d = node.as_floating_point()) {
-        return d->get();
-      }
-      if (const auto* s = node.as_string()) {
-        return s->get();
-      }
-      return nullptr;
+  nlohmann::json tomlNodeToJson(const toml::node& node) {
+    if (const auto* tbl = node.as_table()) {
+      return tomlTableToJson(*tbl);
     }
+    if (const auto* arr = node.as_array()) {
+      nlohmann::json out = nlohmann::json::array();
+      for (const auto& item : *arr) {
+        out.push_back(tomlNodeToJson(item));
+      }
+      return out;
+    }
+    if (const auto* b = node.as_boolean()) {
+      return b->get();
+    }
+    if (const auto* i = node.as_integer()) {
+      return i->get();
+    }
+    if (const auto* d = node.as_floating_point()) {
+      return d->get();
+    }
+    if (const auto* s = node.as_string()) {
+      return s->get();
+    }
+    return nullptr;
+  }
 
+  namespace {
     std::expected<void, std::string> appendJsonToTomlArray(const nlohmann::json& value, toml::array& target);
 
     std::expected<void, std::string> assignJsonToTomlTable(const nlohmann::json& obj, toml::table& target) {

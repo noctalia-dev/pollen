@@ -139,7 +139,6 @@ pollen_theme_exe = executable('pollen-theme',
 
 executable('pollen-msg',
   'msg/main.cpp',
-  'ipc/ipc_client.cpp',
   'cli/help.cpp',
   include_directories: _desktop_include,
   dependencies: [toolkit_dep.partial_dependency(includes: true), pollen_desktop_ipc_dep],
@@ -542,7 +541,7 @@ _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
     'config/widget_settings_registry.cpp',
   ),
   include_directories: _desktop_include,
-  dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 
@@ -554,7 +553,7 @@ _desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
     'theme/template/template_apply_service.cpp',
   ),
   include_directories: _desktop_include,
-  dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 

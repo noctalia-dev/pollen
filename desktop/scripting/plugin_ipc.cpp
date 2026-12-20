@@ -3,31 +3,12 @@
 #include "config/config_types.h"
 #include "scripting/script_runtime_types.h"
 #include "umbriel/compositor_platform.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
-#include <cctype>
+#include <format>
 #include <string>
 
 namespace scripting {
-
-  namespace {
-    constexpr std::string_view kUsage = "plugin <author/plugin:entry> <target[:bar-name]> <event> [payload]";
-
-    bool takeWord(std::string_view& text, std::string& word) {
-      text = StringUtils::trimLeftView(text);
-      if (text.empty()) {
-        return false;
-      }
-      std::size_t end = 0;
-      while (end < text.size() && std::isspace(static_cast<unsigned char>(text[end])) == 0) {
-        ++end;
-      }
-      word.assign(text.substr(0, end));
-      text.remove_prefix(end);
-      return true;
-    }
-  } // namespace
 
   PluginIpcRouter& PluginIpcRouter::instance() {
     static PluginIpcRouter router;
@@ -42,97 +23,70 @@ namespace scripting {
 
   void PluginIpcRouter::unregisterEndpoint(PluginIpcEndpoint* endpoint) { std::erase(m_endpoints, endpoint); }
 
-  std::string PluginIpcRouter::dispatch(std::string_view args) const {
-    std::string entryId;
-    std::string target;
-    std::string event;
-    if (!takeWord(args, entryId) || !takeWord(args, target) || !takeWord(args, event)) {
-      return std::string("error: usage: ") + std::string(kUsage) + "\n";
+  std::expected<int, std::string> PluginIpcRouter::dispatch(
+      std::string_view entryId, std::string_view target, std::string_view event, std::string_view payload
+  ) const {
+    const auto sep = target.find(':');
+    const auto outputSelector = target.substr(0, sep);
+    const auto barName = sep == std::string_view::npos ? std::string_view{} : target.substr(sep + 1);
+    if (outputSelector.empty() || (sep != std::string_view::npos && barName.empty())) {
+      return std::unexpected("expected a plugin target in the form <target>[:<bar-name>]");
     }
-    const std::string payload(StringUtils::trimLeftView(args));
 
-    std::string outputSelector;
-    std::string barName;
-    bool hasBarName = false;
-    if (const std::size_t sep = target.find(':'); sep == std::string::npos) {
-      outputSelector = target;
-    } else {
-      outputSelector = target.substr(0, sep);
-      barName = target.substr(sep + 1);
-      hasBarName = true;
-    }
-    if (outputSelector.empty() || (hasBarName && barName.empty())) {
-      return std::string("error: usage: ") + std::string(kUsage) + "\n";
-    }
-    const bool allOutputs = outputSelector == "all";
-
-    const auto matchesEntry = [&](const PluginIpcEndpoint* e) {
-      return e->ipcEntryId() == entryId && (!hasBarName || e->ipcBarName() == barName);
-    };
-
-    const auto focusedOutputName = [&] -> std::string {
-      if (m_platform == nullptr) {
-        return {};
+    ScriptSnapshot snapshot;
+    if (m_platform != nullptr) {
+      if (const auto* info = m_platform->findOutputByWl(m_platform->preferredInteractiveOutput())) {
+        snapshot.focusedOutputName = info->connectorName;
       }
-      const auto* info = m_platform->findOutputByWl(m_platform->preferredInteractiveOutput());
-      return info != nullptr ? info->connectorName : std::string{};
-    };
+    }
+
+    const bool allOutputs = outputSelector == "all";
+    std::string_view connector;
+    if (outputSelector == "focused") {
+      connector = snapshot.focusedOutputName;
+    } else if (!allOutputs && m_platform != nullptr) {
+      const std::string selector(outputSelector);
+      for (const auto& output : m_platform->outputs()) {
+        if (outputMatchesSelector(selector, output)) {
+          if (!connector.empty()) {
+            return std::unexpected(
+                std::format("target '{}' matched multiple outputs; use a connector name or 'all'", target)
+            );
+          }
+          connector = output.connectorName;
+        }
+      }
+    }
 
     std::vector<PluginIpcEndpoint*> candidates;
-    if (allOutputs) {
-      for (auto* e : m_endpoints) {
-        if (matchesEntry(e)) {
-          candidates.push_back(e);
-        }
+    bool isSingleton = false;
+    for (auto* e : m_endpoints) {
+      if (e->ipcEntryId() != entryId || (!barName.empty() && e->ipcBarName() != barName)) {
+        continue;
       }
-    } else if (outputSelector == "focused") {
-      const std::string focused = focusedOutputName();
-      for (auto* e : m_endpoints) {
-        if (matchesEntry(e) && e->ipcOutputName() == focused && !focused.empty()) {
-          candidates.push_back(e);
-        }
-      }
-    } else {
-      std::vector<std::string> connectors;
-      if (m_platform != nullptr) {
-        for (const auto& output : m_platform->outputs()) {
-          if (outputMatchesSelector(outputSelector, output)) {
-            connectors.push_back(output.connectorName);
-          }
-        }
-      }
-      if (connectors.size() > 1) {
-        return "error: target '" + target + "' matched multiple outputs; use a connector name or 'all'\n";
-      }
-      for (auto* e : m_endpoints) {
-        if (matchesEntry(e) && std::ranges::contains(connectors, e->ipcOutputName())) {
-          candidates.push_back(e);
-        }
+      const auto output = e->ipcOutputName();
+      if (allOutputs || (!connector.empty() && output == connector)) {
+        candidates.push_back(e);
+      } else if (output.empty()) {
+        isSingleton = true;
       }
     }
 
     if (candidates.empty()) {
-      // A singleton entry (service, panel) is bound to no output, so an output
-      // selector never names it; it is addressed with 'all'.
-      const bool isSingleton = std::ranges::any_of(m_endpoints, [&](const PluginIpcEndpoint* e) {
-        return matchesEntry(e) && e->ipcOutputName().empty();
-      });
       if (isSingleton) {
-        return "error: '" + entryId + "' is a service-style entry with no output; use target 'all'\n";
+        return std::unexpected(std::format("'{}' is a service-style entry with no output; use target 'all'", entryId));
       }
-      return "error: no plugin entry matched '" + entryId + "' on target '" + target + "'\n";
+      return std::unexpected(std::format("no plugin entry matched '{}' on target '{}'", entryId, target));
     }
     if (!allOutputs && candidates.size() > 1) {
-      return "error: target '" + target + "' matched multiple plugin instances; use '<target>:<bar-name>' or 'all'\n";
+      return std::unexpected(
+          std::format("target '{}' matched multiple plugin instances; use '<target>:<bar-name>' or 'all'", target)
+      );
     }
-
-    ScriptSnapshot snapshot;
-    snapshot.focusedOutputName = focusedOutputName();
 
     int handled = 0;
     int failed = 0;
-    int missingHost = 0;
-    int missingCallback = 0;
+    bool missingHost = false;
     for (auto* e : candidates) {
       switch (e->dispatchIpc(event, payload, snapshot)) {
       case PluginIpcEndpoint::DispatchResult::Handled:
@@ -142,30 +96,26 @@ namespace scripting {
         ++failed;
         break;
       case PluginIpcEndpoint::DispatchResult::MissingHost:
-        ++missingHost;
+        missingHost = true;
         break;
       case PluginIpcEndpoint::DispatchResult::MissingCallback:
-        ++missingCallback;
         break;
       }
     }
 
     if (failed > 0) {
       if (handled > 0) {
-        return "error: dispatched " + std::to_string(handled) + ", failed " + std::to_string(failed) + "\n";
+        return std::unexpected(std::format("dispatched {}, failed {}", handled, failed));
       }
-      return "error: plugin onIpc callback failed\n";
+      return std::unexpected("plugin onIpc callback failed");
     }
     if (handled > 0) {
-      return "ok: dispatched " + std::to_string(handled) + "\n";
+      return handled;
     }
-    if (missingHost > 0) {
-      return "error: matched plugin entry is not ready\n";
+    if (missingHost) {
+      return std::unexpected("matched plugin entry is not ready");
     }
-    if (missingCallback > 0) {
-      return "error: matched plugin entry has no onIpc callback\n";
-    }
-    return "error: no plugin entry matched '" + entryId + "' on target '" + target + "'\n";
+    return std::unexpected("matched plugin entry has no onIpc callback");
   }
 
 } // namespace scripting

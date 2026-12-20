@@ -8,7 +8,6 @@
 #include "ipc/ipc_service.h"
 #include "notification/notifications.h"
 #include "system/rfkill_helper.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
 #include <chrono>
@@ -18,7 +17,6 @@
 #include <sdbus-c++/IConnection.h>
 #include <sdbus-c++/IProxy.h>
 #include <sdbus-c++/Types.h>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,13 +35,6 @@ namespace {
   using bluetooth::InterfaceProps;
   using ObjectInterfaces = std::map<std::string, InterfaceProps>;
   using ManagedObjects = std::map<sdbus::ObjectPath, ObjectInterfaces>;
-
-  std::optional<std::string> rejectArgs(std::string_view command, const std::string& args) {
-    if (StringUtils::trim(args).empty()) {
-      return std::nullopt;
-    }
-    return "error: " + std::string(command) + " takes no arguments\n";
-  }
 
   void applyRfkillState(BluetoothState& out) {
     out.rfkillSoftBlocked = isRfkillSoftBlocked(RfkillDeviceType::Bluetooth);
@@ -278,60 +269,39 @@ void BluetoothService::setStateCallback(StateCallback callback) { m_stateCallbac
 void BluetoothService::setDevicesCallback(DevicesCallback callback) { m_devicesCallback = std::move(callback); }
 
 void BluetoothService::registerIpc(IpcService& ipc, const StateFeedbackCallback& stateFeedback) {
-  auto setBluetooth = [this, stateFeedback](bool enabled) -> std::string {
+  auto setBluetooth = [this, stateFeedback](std::optional<bool> requested) -> IpcService::Result {
     if (!hasStateSnapshot()) {
-      return "error: bluetooth state unavailable\n";
+      return std::unexpected("bluetooth state unavailable");
     }
     if (!state().adapterPresent) {
-      return "error: bluetooth adapter unavailable\n";
+      return std::unexpected("bluetooth adapter unavailable");
     }
-    if (state().powered == enabled) {
-      return "ok\n";
+    const bool enabled = requested.value_or(!state().powered);
+    if (state().powered != enabled) {
+      setPowered(enabled);
+      if (stateFeedback) {
+        stateFeedback(enabled);
+      }
     }
-    setPowered(enabled);
-    if (stateFeedback) {
-      stateFeedback(enabled);
-    }
-    return "ok\n";
+    return {};
   };
 
-  ipc.bind(noctalia::cli::msg::bluetoothEnable, [setBluetooth](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("bluetooth-enable", args); err.has_value()) {
-      return *err;
-    }
+  ipc.bind(pollen::desktop::cli::msg::bluetoothEnable, [setBluetooth](const IpcService::Args&) {
     return setBluetooth(true);
   });
-
-  ipc.bind(noctalia::cli::msg::bluetoothDisable, [setBluetooth](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("bluetooth-disable", args); err.has_value()) {
-      return *err;
-    }
+  ipc.bind(pollen::desktop::cli::msg::bluetoothDisable, [setBluetooth](const IpcService::Args&) {
     return setBluetooth(false);
   });
-
-  ipc.bind(noctalia::cli::msg::bluetoothToggle, [this, setBluetooth](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("bluetooth-toggle", args); err.has_value()) {
-      return *err;
-    }
-    if (!hasStateSnapshot()) {
-      return "error: bluetooth state unavailable\n";
-    }
-    return setBluetooth(!state().powered);
+  ipc.bind(pollen::desktop::cli::msg::bluetoothToggle, [setBluetooth](const IpcService::Args&) {
+    return setBluetooth(std::nullopt);
   });
 
-  ipc.bind(
-      noctalia::cli::msg::bluetoothStatus,
-      [this](const std::string& args) -> std::string {
-        if (auto err = rejectArgs("bluetooth-status", args); err.has_value()) {
-          return *err;
-        }
-        if (!hasStateSnapshot()) {
-          return "error: bluetooth state unavailable\n";
-        }
-        return state().powered ? "on\n" : "off\n";
-      },
-      IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-  );
+  ipc.bind(pollen::desktop::cli::msg::bluetoothStatus, [this](const IpcService::Args&) -> IpcService::Result {
+    if (!hasStateSnapshot()) {
+      return std::unexpected("bluetooth state unavailable");
+    }
+    return state().powered;
+  });
 }
 
 void BluetoothService::refresh() {

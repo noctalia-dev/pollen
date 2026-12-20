@@ -167,6 +167,7 @@ private:
   void reconcileCapsuleGroupOverrides(toml::table& candidate) const;
   // Validates `next`, persists it, and reloads. `changed` reports whether anything moved.
   bool commitOverrideTable(toml::table next, bool* changed, const OverrideDiagnostics& known = {});
+  std::expected<void, std::string> applyIpcOverrides(toml::table candidateOverrides);
   void fireReloadCallbacks();
   void loadOverridesFromFile();
   // A config problem kept as location + text rather than one pre-joined string:

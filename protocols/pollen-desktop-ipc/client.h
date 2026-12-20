@@ -3,11 +3,13 @@
 #include <chrono>
 #include <expected>
 #include <nlohmann/json.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 
 namespace pollen::desktop::ipc {
   std::string socketPath();
+  std::string availableSocketPath();
 
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
@@ -19,5 +21,8 @@ namespace pollen::desktop::ipc {
   Reply configReload(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
-  Reply action(std::string_view socket, std::string_view command, std::string_view cwd, Deadline deadline);
+  Reply command(
+      std::string_view socket, std::string_view name, std::span<const std::string_view> args, std::string_view cwd,
+      Deadline deadline
+  );
 } // namespace pollen::desktop::ipc

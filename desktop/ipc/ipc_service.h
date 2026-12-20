@@ -1,112 +1,50 @@
 #pragma once
 
+#include "cli/parse.h"
 #include "cli/schema_msg.h"
 #include "ipc/ipc_invocation_context.h"
 
+#include <expected>
 #include <functional>
+#include <nlohmann/json.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
-#include <vector>
-
-enum class IpcActionEditorVisibility {
-  Shown,
-  Hidden,
-};
-
-struct IpcHandlerOptions {
-  IpcActionEditorVisibility actionEditorVisibility = IpcActionEditorVisibility::Shown;
-};
+#include <unordered_map>
+#include <variant>
 
 class IpcService {
 public:
-  using Handler = std::function<std::string(const std::string& args)>;
-  using ActionEditorVisibility = IpcActionEditorVisibility;
-  using HandlerOptions = IpcHandlerOptions;
+  using Args = pollen::desktop::cli::ParsedArgs;
+  using Result = std::expected<nlohmann::json, std::string>;
+  using Handler = std::function<Result(const Args&)>;
+  using RequestHandler = std::function<Result(const nlohmann::json&)>;
 
-  // A registered command, for callers that need to present or validate the command set.
-  // Description views borrow static CLI schema storage.
-  struct HandlerInfo {
-    std::string_view command;
-    // Argument spec without the verb, e.g. "<id> [context]". Empty when the command takes none.
-    std::string_view args;
-    std::string_view description;
-    // Whether to offer this command in the action editor. Hidden commands remain available to IPC
-    // and hand-written config.
-    ActionEditorVisibility actionEditorVisibility = ActionEditorVisibility::Shown;
-    // Whether the command moves one position along an ordered set. Bound to a scroll gesture,
-    // one of those runs once per flick: the several notches an eager wheel movement emits are
-    // one intent, not a request to skip that many entries.
-    bool cycles = false;
-
-    // "panel-toggle <id> [context]" — the form shown in --help.
-    std::string signature() const;
-  };
-
-  // Sets the invocation context for its lifetime, restoring the previous value on destruction so
-  // that a handler which re-enters execute() nests correctly.
-  class InvocationScope {
-  public:
-    InvocationScope(const IpcService& ipc, std::optional<IpcInvocationContext> context);
-    ~InvocationScope();
-
-    InvocationScope(const InvocationScope&) = delete;
-    InvocationScope& operator=(const InvocationScope&) = delete;
-    InvocationScope(InvocationScope&&) = delete;
-    InvocationScope& operator=(InvocationScope&&) = delete;
-
-  private:
-    const IpcService& m_ipc;
-    std::optional<IpcInvocationContext> m_previous;
-  };
-
-  IpcService() = default;
-
-  IpcService(const IpcService&) = delete;
-  IpcService& operator=(const IpcService&) = delete;
-
-  // Execute a command line (the `action` command of pollen-desktop-ipc, keybinds, plugins).
-  std::string execute(const std::string& line) const;
-
-  // When set, relative paths in IPC handlers should resolve against this directory
-  // (the caller's cwd) instead of the daemon's cwd. Only populated during execute().
-  const std::optional<std::string>& callerCwd() const noexcept { return m_callerCwd; }
-
-  // Where the running command was invoked from, when it did not arrive over the socket.
-  // Empty for socket-originated commands.
-  const std::optional<IpcInvocationContext>& invocationContext() const noexcept { return m_invocationContext; }
-
-  // Registered commands, sorted by name.
-  std::vector<HandlerInfo> handlers() const;
+  void bind(const pollen::desktop::cli::Command& command, Handler handler);
+  // Scroll gestures run a cycling command once per flick instead of once per notch.
+  void bindCycle(const pollen::desktop::cli::Command& command, Handler handler);
+  void bindRequest(std::string_view name, RequestHandler handler);
   bool hasHandler(std::string_view command) const noexcept;
-
-  // Bind a handler to a canonical `msg` schema command. The handler receives everything after
-  // the first space as `args` and must return a string ending with '\n'. Command identity and
-  // help metadata come from the schema.
-  void bind(const noctalia::cli::Command& command, Handler handler, HandlerOptions options = {});
-
-  // A command that steps one position along an ordered set (workspaces, tracks, power profiles).
-  // Bound like any other; on a scroll gesture it runs once per flick instead of once per notch,
-  // so an eager wheel movement moves one position rather than several.
-  void bindCycle(const noctalia::cli::Command& command, Handler handler, HandlerOptions options = {});
-
-  // True when `command` was registered with bindCycle().
   bool handlerCycles(std::string_view command) const noexcept;
 
+  Result dispatch(const nlohmann::json& request);
+  Result invoke(std::string_view command, std::span<const std::string_view> args, IpcInvocationContext context);
+
+  const std::optional<std::string_view>& callerCwd() const noexcept { return m_callerCwd; }
+  const std::optional<IpcInvocationContext>& invocationContext() const noexcept { return m_invocationContext; }
+
 private:
-  struct HandlerEntry {
+  struct CommandHandler {
+    const pollen::desktop::cli::Command& spec;
     Handler fn;
-    std::string argsSpec;
-    std::string_view description;
-    ActionEditorVisibility actionEditorVisibility = ActionEditorVisibility::Shown;
     bool cycles = false;
   };
+  Result
+  run(const CommandHandler& handler, std::span<const std::string_view> args, std::optional<std::string_view> cwd,
+      std::optional<IpcInvocationContext> context);
 
-  std::string buildHelp() const;
-  std::string executeParsed(const std::string& command, const std::string& args) const;
-
-  mutable std::optional<std::string> m_callerCwd;
-  mutable std::optional<IpcInvocationContext> m_invocationContext;
-  // Registration order is retained; --help output is sorted for display.
-  std::vector<std::pair<std::string_view, HandlerEntry>> m_handlers;
+  std::unordered_map<std::string_view, std::variant<CommandHandler, RequestHandler>> m_handlers;
+  std::optional<std::string_view> m_callerCwd;
+  std::optional<IpcInvocationContext> m_invocationContext;
 };

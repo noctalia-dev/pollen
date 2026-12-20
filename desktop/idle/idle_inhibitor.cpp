@@ -174,43 +174,26 @@ void IdleInhibitor::resyncAnchorSurfaces() {
 }
 
 void IdleInhibitor::registerIpc(IpcService& ipc, const StateFeedbackCallback& stateFeedback) {
-  ipc.bind(noctalia::cli::msg::caffeineEnable, [this, stateFeedback](const std::string&) -> std::string {
+  auto setCaffeine = [this, stateFeedback](bool enabled) -> IpcService::Result {
     if (!available()) {
-      return "error: caffeine protocol unavailable\n";
+      return std::unexpected("caffeine protocol unavailable");
     }
-    if (m_enabled) {
-      return "ok\n";
+    if (m_enabled != enabled) {
+      setEnabled(enabled);
+      if (stateFeedback) {
+        stateFeedback(enabled);
+      }
     }
-    setEnabled(true);
-    if (stateFeedback) {
-      stateFeedback(true);
-    }
-    return "ok\n";
-  });
+    return {};
+  };
 
-  ipc.bind(noctalia::cli::msg::caffeineDisable, [this, stateFeedback](const std::string&) -> std::string {
-    if (!available()) {
-      return "error: caffeine protocol unavailable\n";
-    }
-    if (!m_enabled) {
-      return "ok\n";
-    }
-    setEnabled(false);
-    if (stateFeedback) {
-      stateFeedback(false);
-    }
-    return "ok\n";
+  ipc.bind(pollen::desktop::cli::msg::caffeineEnable, [setCaffeine](const IpcService::Args&) {
+    return setCaffeine(true);
   });
-
-  ipc.bind(noctalia::cli::msg::caffeineToggle, [this, stateFeedback](const std::string&) -> std::string {
-    if (!available()) {
-      return "error: caffeine protocol unavailable\n";
-    }
-    const bool nextState = !m_enabled;
-    setEnabled(nextState);
-    if (stateFeedback) {
-      stateFeedback(nextState);
-    }
-    return "ok\n";
+  ipc.bind(pollen::desktop::cli::msg::caffeineDisable, [setCaffeine](const IpcService::Args&) {
+    return setCaffeine(false);
+  });
+  ipc.bind(pollen::desktop::cli::msg::caffeineToggle, [this, setCaffeine](const IpcService::Args&) {
+    return setCaffeine(!m_enabled);
   });
 }

@@ -25,7 +25,7 @@ namespace capture {
   resolveOutputSelector(const WaylandConnection& wayland, std::string_view selector) {
     const std::string token = StringUtils::trim(selector);
     if (token.empty()) {
-      return std::unexpected("error: empty monitor selector\n");
+      return std::unexpected("empty monitor selector");
     }
 
     std::vector<wl_output*> matches;
@@ -50,11 +50,10 @@ namespace capture {
     matches.erase(std::ranges::unique(matches).begin(), matches.end());
 
     if (matches.empty()) {
-      std::string error = "error: unknown monitor selector \"" + token + "\"";
+      std::string error = "unknown monitor selector \"" + token + "\"";
       if (!knownOutputs.empty()) {
         error += " (available: " + StringUtils::join(knownOutputs, ", ") + ")";
       }
-      error += '\n';
       return std::unexpected(std::move(error));
     }
     if (matches.size() > 1) {
@@ -66,11 +65,7 @@ namespace capture {
         }
       }
       return std::unexpected(
-          "error: monitor selector \""
-          + token
-          + "\" matched multiple outputs: "
-          + StringUtils::join(matchNames, ", ")
-          + "\n"
+          "monitor selector \"" + token + "\" matched multiple outputs: " + StringUtils::join(matchNames, ", ")
       );
     }
 

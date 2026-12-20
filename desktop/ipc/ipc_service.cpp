@@ -1,166 +1,105 @@
 #include "ipc/ipc_service.h"
 
-#include "cli/help.h"
-#include "core/log.h"
-
-#include <algorithm>
 #include <filesystem>
-#include <string_view>
 #include <utility>
 #include <vector>
 
-namespace {
+using nlohmann::json;
 
-  constexpr Logger kLog("ipc");
-  constexpr char kCallerCwdSeparator = '\x1e';
-
-  std::optional<std::string> parseCallerCwdPrefix(std::string& line) {
-    const auto separator = line.find(kCallerCwdSeparator);
-    if (separator == std::string::npos) {
-      return std::nullopt;
-    }
-
-    std::string cwd = line.substr(0, separator);
-    line.erase(0, separator + 1);
-    if (cwd.empty()) {
-      return std::nullopt;
-    }
-
-    std::error_code ec;
-    const std::filesystem::path cwdPath(cwd);
-    if (!cwdPath.is_absolute() || !std::filesystem::is_directory(cwdPath, ec) || ec) {
-      return std::nullopt;
-    }
-    return cwd;
-  }
-
-} // namespace
-
-IpcService::InvocationScope::InvocationScope(const IpcService& ipc, std::optional<IpcInvocationContext> context)
-    : m_ipc(ipc), m_previous(std::move(ipc.m_invocationContext)) {
-  m_ipc.m_invocationContext = std::move(context);
+void IpcService::bind(const pollen::desktop::cli::Command& command, Handler handler) {
+  m_handlers.emplace(command.name, CommandHandler{command, std::move(handler)});
 }
 
-IpcService::InvocationScope::~InvocationScope() { m_ipc.m_invocationContext = std::move(m_previous); }
-
-void IpcService::bind(const noctalia::cli::Command& command, Handler handler, HandlerOptions options) {
-  const noctalia::cli::Command* spec = noctalia::cli::findMsgCommand(command.name);
-  if (spec == nullptr) {
-    kLog.error("cannot bind non-msg CLI command '{}'", command.name);
-    return;
-  }
-
-  std::erase_if(m_handlers, [spec](const auto& entry) { return entry.first == spec->name; });
-  m_handlers.emplace_back(
-      spec->name,
-      HandlerEntry{
-          .fn = std::move(handler),
-          .argsSpec = noctalia::cli::renderArgsSpec(*spec),
-          .description = spec->summary,
-          .actionEditorVisibility = options.actionEditorVisibility,
-          .cycles = false,
-      }
-  );
+void IpcService::bindCycle(const pollen::desktop::cli::Command& command, Handler handler) {
+  m_handlers.emplace(command.name, CommandHandler{command, std::move(handler), true});
 }
 
-void IpcService::bindCycle(const noctalia::cli::Command& command, Handler handler, HandlerOptions options) {
-  bind(command, std::move(handler), options);
-  const auto it =
-      std::ranges::find_if(m_handlers, [&command](const auto& entry) { return entry.first == command.name; });
-  if (it != m_handlers.end()) {
-    it->second.cycles = true;
-  }
+void IpcService::bindRequest(std::string_view name, RequestHandler handler) {
+  m_handlers.emplace(name, std::move(handler));
 }
+
+bool IpcService::hasHandler(std::string_view command) const noexcept { return m_handlers.contains(command); }
 
 bool IpcService::handlerCycles(std::string_view command) const noexcept {
-  const auto it = std::ranges::find_if(m_handlers, [command](const auto& e) { return e.first == command; });
-  return it != m_handlers.end() && it->second.cycles;
+  const auto it = m_handlers.find(command);
+  const auto* handler = it == m_handlers.end() ? nullptr : std::get_if<CommandHandler>(&it->second);
+  return handler && handler->cycles;
 }
 
-std::vector<IpcService::HandlerInfo> IpcService::handlers() const {
-  std::vector<HandlerInfo> infos;
-  infos.reserve(m_handlers.size());
-  for (const auto& [command, entry] : m_handlers) {
-    infos.push_back(
-        HandlerInfo{
-            .command = command,
-            .args = entry.argsSpec,
-            .description = entry.description,
-            .actionEditorVisibility = entry.actionEditorVisibility,
-            .cycles = entry.cycles,
-        }
-    );
+IpcService::Result IpcService::dispatch(const json& request) {
+  const auto cmd = request.find("cmd");
+  if (cmd == request.end() || !cmd->is_string()) {
+    return std::unexpected("missing or invalid 'cmd'");
   }
-  std::ranges::sort(infos, {}, &HandlerInfo::command);
-  return infos;
-}
-
-bool IpcService::hasHandler(std::string_view command) const noexcept {
-  return std::ranges::any_of(m_handlers, [command](const auto& entry) { return entry.first == command; });
-}
-
-std::string IpcService::execute(const std::string& line) const {
-  m_callerCwd.reset();
-
-  std::string commandLine = line;
-  if (auto cwd = parseCallerCwdPrefix(commandLine); cwd.has_value()) {
-    m_callerCwd = std::move(*cwd);
-  }
-
-  std::string command;
-  std::string args;
-  const auto spacePos = commandLine.find(' ');
-  if (spacePos == std::string::npos) {
-    command = commandLine;
-  } else {
-    command = commandLine.substr(0, spacePos);
-    args = commandLine.substr(spacePos + 1);
-  }
-
-  if (command == "--help" || command == "-h") {
-    return buildHelp();
-  }
-
-  return executeParsed(command, args);
-}
-
-std::string IpcService::HandlerInfo::signature() const {
-  std::string out(command);
-  if (!args.empty()) {
-    out += ' ';
-    out += args;
-  }
-  return out;
-}
-
-std::string IpcService::buildHelp() const {
-  auto infos = handlers();
-
-  std::vector<std::string> signatures;
-  signatures.reserve(infos.size());
-  std::size_t maxSignature = 0;
-  for (const auto& info : infos) {
-    signatures.push_back(info.signature());
-    maxSignature = std::max(maxSignature, signatures.back().size());
-  }
-
-  std::string out = "Usage: pollen-msg <command> [args]\n\nCommands:\n";
-  for (std::size_t i = 0; i < infos.size(); ++i) {
-    out += "  ";
-    out += signatures[i];
-    if (!infos[i].description.empty()) {
-      out += std::string(maxSignature - signatures[i].size() + 2, ' ');
-      out += infos[i].description;
-    }
-    out += '\n';
-  }
-  return out;
-}
-
-std::string IpcService::executeParsed(const std::string& command, const std::string& args) const {
-  const auto it = std::ranges::find_if(m_handlers, [&command](const auto& e) { return e.first == command; });
+  const auto& name = cmd->get_ref<const std::string&>();
+  const auto it = m_handlers.find(name);
   if (it == m_handlers.end()) {
-    return "error: unknown command (try: pollen-msg --help)\n";
+    return std::unexpected("unknown command: " + name);
   }
-  return it->second.fn(args);
+  std::vector<std::string_view> args;
+  if (const auto values = request.find("args"); values != request.end()) {
+    if (!values->is_array()) {
+      return std::unexpected("'args' must be an array of strings");
+    }
+    args.reserve(values->size());
+    for (const auto& value : *values) {
+      if (!value.is_string() || value.get_ref<const std::string&>().contains('\0')) {
+        return std::unexpected("invalid argument: expected a string without NUL");
+      }
+      args.emplace_back(value.get_ref<const std::string&>());
+    }
+  }
+  if (auto* handler = std::get_if<RequestHandler>(&it->second)) {
+    if (!args.empty()) {
+      return std::unexpected(name + " takes no positional arguments");
+    }
+    return (*handler)(request);
+  }
+  std::optional<std::string_view> cwd;
+  if (const auto dir = request.find("cwd"); dir != request.end()) {
+    if (!dir->is_string()) {
+      return std::unexpected("invalid 'cwd'");
+    }
+    const auto& path = dir->get_ref<const std::string&>();
+    std::error_code ec;
+    if (!path.starts_with('/') || path.contains('\0') || !std::filesystem::is_directory(path, ec)) {
+      return std::unexpected("'cwd' must be an absolute directory");
+    }
+    cwd = path;
+  }
+  return run(std::get<CommandHandler>(it->second), args, cwd, std::nullopt);
+}
+
+IpcService::Result
+IpcService::invoke(std::string_view command, std::span<const std::string_view> args, IpcInvocationContext context) {
+  const auto it = m_handlers.find(command);
+  const auto* handler = it == m_handlers.end() ? nullptr : std::get_if<CommandHandler>(&it->second);
+  if (!handler) {
+    return std::unexpected("unknown command: " + std::string(command));
+  }
+  return run(*handler, args, std::nullopt, std::move(context));
+}
+
+IpcService::Result IpcService::run(
+    const CommandHandler& handler, std::span<const std::string_view> args, std::optional<std::string_view> cwd,
+    std::optional<IpcInvocationContext> context
+) {
+  auto parsed = pollen::desktop::cli::parseArgs(handler.spec, args);
+  if (!parsed) {
+    return std::unexpected(std::move(parsed.error()));
+  }
+  if (parsed->helpRequested) {
+    return std::unexpected("use pollen-msg " + std::string(handler.spec.name) + " --help");
+  }
+  // A handler can invoke another command before it returns.
+  struct Restore {
+    IpcService& service;
+    std::optional<std::string_view> cwd;
+    std::optional<IpcInvocationContext> context;
+    ~Restore() {
+      service.m_callerCwd = cwd;
+      service.m_invocationContext = std::move(context);
+    }
+  } restore{*this, std::exchange(m_callerCwd, cwd), std::exchange(m_invocationContext, std::move(context))};
+  return handler.fn(*parsed);
 }

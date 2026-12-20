@@ -1253,29 +1253,29 @@ void Dock::openItemMenu(shell::dock::DockInstance& instance, const shell::dock::
 }
 
 void Dock::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::dockShow, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::dockShow, [this](const IpcService::Args&) -> IpcService::Result {
     if (m_config) {
       m_config->setDockEnabled(true);
     }
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::dockHide, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::dockHide, [this](const IpcService::Args&) -> IpcService::Result {
     if (m_config) {
       m_config->setDockEnabled(false);
     }
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::dockToggle, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::dockToggle, [this](const IpcService::Args&) -> IpcService::Result {
     if (m_config) {
       m_config->setDockEnabled(!m_config->config().dock.enabled);
     }
-    return "ok\n";
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::dockReload, [this](const std::string&) -> std::string {
+  ipc.bind(pollen::desktop::cli::msg::dockReload, [this](const IpcService::Args&) -> IpcService::Result {
     reload();
-    return "ok\n";
+    return {};
   });
 }

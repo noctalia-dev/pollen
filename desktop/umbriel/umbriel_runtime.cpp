@@ -1,6 +1,7 @@
 #include "umbriel/umbriel_runtime.h"
 
 #include "core/log.h"
+#include "ipc/exchange.h"
 #include "umbriel-ipc/client.h"
 #include "umbriel/umbriel_event_handler.h"
 #include "umbriel/unix_socket.h"
@@ -71,7 +72,8 @@ namespace compositors::umbriel {
     if (socketPath.empty() || payload.empty()) {
       return {IpcReply::Status::Unavailable, std::nullopt};
     }
-    const auto reply = pollen::umbriel::ipc::exchange(socketPath, payload, std::chrono::steady_clock::now() + timeout);
+    const auto reply =
+        pollen::ipc::exchange("Umbriel", socketPath, payload, std::chrono::steady_clock::now() + timeout);
     if (!reply) {
       return {IpcReply::Status::ReadFailed, std::nullopt};
     }

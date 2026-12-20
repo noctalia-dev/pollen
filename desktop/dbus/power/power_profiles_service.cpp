@@ -4,7 +4,6 @@
 #include "dbus/system_bus.h"
 #include "i18n/i18n.h"
 #include "ipc/ipc_service.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -310,50 +309,43 @@ void PowerProfilesService::emitChangedIfNeeded(PowerProfilesState next, bool sta
 }
 
 void PowerProfilesService::registerIpc(IpcService& ipc, const StateFeedbackCallback& stateFeedback) {
-  ipc.bind(noctalia::cli::msg::powerSet, [this, stateFeedback](const std::string& args) -> std::string {
-    const std::string profile = StringUtils::trim(args);
-    if (profile.empty()) {
-      return "error: profile required (power-set <profile>); typical values: performance, balanced, "
-             "power-saver\n";
-    }
-    const auto& available = profiles();
-    if (!available.empty() && !std::ranges::contains(available, profile)) {
-      std::string suffix = "; available:";
-      for (const auto& availableProfile : available) {
-        suffix.push_back(' ');
-        suffix += availableProfile;
-      }
-      suffix.push_back('\n');
-      return "error: unknown profile \"" + profile + "\"" + suffix;
-    }
+  ipc.bind(
+      pollen::desktop::cli::msg::powerSet, [this, stateFeedback](const IpcService::Args& args) -> IpcService::Result {
+        const auto profile = args.positionals.front();
+        const auto& available = profiles();
+        if (!available.empty() && !std::ranges::contains(available, profile)) {
+          std::string message = "unknown profile \"" + std::string(profile) + "\"; available:";
+          for (const auto& availableProfile : available) {
+            message.push_back(' ');
+            message += availableProfile;
+          }
+          return std::unexpected(std::move(message));
+        }
 
-    const std::string previous = activeProfile();
-    if (!setActiveProfile(profile)) {
-      return "error: failed to set power profile\n";
-    }
-    if (stateFeedback && previous != activeProfile() && !activeProfile().empty()) {
-      stateFeedback(activeProfile());
-    }
-    return "ok\n";
-  });
-  ipc.bindCycle(noctalia::cli::msg::powerCycle, [this, stateFeedback](const std::string& args) -> std::string {
-    const std::string direction = StringUtils::trim(args);
-    int step = 1;
-    if (direction == "prev") {
-      step = -1;
-    } else if (!direction.empty() && direction != "next") {
-      return "error: power-cycle takes next or prev\n";
-    }
-    const std::string previous = activeProfile();
-    if (!cycleActiveProfile(step)) {
-      if (profiles().empty() && activeProfile().empty()) {
-        return "error: could not cycle power profile (UPower profile list not loaded)\n";
+        const std::string previous = activeProfile();
+        if (!setActiveProfile(profile)) {
+          return std::unexpected("failed to set power profile");
+        }
+        if (stateFeedback && previous != activeProfile() && !activeProfile().empty()) {
+          stateFeedback(activeProfile());
+        }
+        return {};
       }
-      return "error: could not cycle power profile (set failed)\n";
-    }
-    if (stateFeedback && previous != activeProfile() && !activeProfile().empty()) {
-      stateFeedback(activeProfile());
-    }
-    return "ok\n";
-  });
+  );
+  ipc.bindCycle(
+      pollen::desktop::cli::msg::powerCycle, [this, stateFeedback](const IpcService::Args& args) -> IpcService::Result {
+        const int step = !args.positionals.empty() && args.positionals.front() == "prev" ? -1 : 1;
+        const std::string previous = activeProfile();
+        if (!cycleActiveProfile(step)) {
+          if (profiles().empty() && activeProfile().empty()) {
+            return std::unexpected("could not cycle power profile (UPower profile list not loaded)");
+          }
+          return std::unexpected("could not cycle power profile (set failed)");
+        }
+        if (stateFeedback && previous != activeProfile() && !activeProfile().empty()) {
+          stateFeedback(activeProfile());
+        }
+        return {};
+      }
+  );
 }

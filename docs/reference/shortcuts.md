@@ -26,6 +26,19 @@ To run a desktop command such as opening the launcher, spawn `pollen-msg`. Run `
 "Mod+Space" = "spawn pollen-msg panel-toggle launcher"
 ```
 
+Use `pollen-msg <command> --help` for arguments and options. In a terminal, quote each argument that contains spaces. For example:
+
+```sh
+pollen-msg notification-show --urgency low "Backup finished" "Saved to My Drive"
+pollen-msg screenshot-region --directory "My screenshots"
+pollen-msg config-get theme.mode
+pollen-msg config-set theme.mode "'light'"
+```
+
+`config-set` saves a persistent override, just like Settings. Its value is TOML, so the inner quotes around `light` are part of the value.
+
+For scripts, `pollen-msg` prints strings as plain text and other results as JSON. Commands with no result print nothing. Errors go to standard error and return a nonzero exit status.
+
 To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
 
 **Log out** asks for confirmation by default. Turn off **Ask before logging out** only if you want the shortcut to end your session immediately (`session-quit skip-confirmation`).

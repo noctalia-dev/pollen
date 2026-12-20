@@ -2,10 +2,8 @@
 
 #include "core/log.h"
 #include "dbus/system_bus.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "util/clamp.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
 #include <charconv>
@@ -33,14 +31,7 @@ namespace {
     return std::string_view{path}.starts_with(kKbdBacklightPathPrefix);
   }
 
-  std::optional<std::string> rejectArgs(std::string_view command, const std::string& args) {
-    if (StringUtils::trim(args).empty()) {
-      return std::nullopt;
-    }
-    return "error: " + std::string(command) + " takes no arguments\n";
-  }
-
-  std::optional<int> parseInt(const std::string& s) {
+  std::optional<int> parseInt(std::string_view s) {
     int value = 0;
     const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
     if (result.ec == std::errc() && result.ptr == s.data() + s.size()) {
@@ -206,48 +197,33 @@ bool KeyboardBacklightService::toggleBrightness() {
 void KeyboardBacklightService::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
 
 void KeyboardBacklightService::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::keyboardBacklightSet, [this](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1) {
-      return "error: keyboard-backlight-set requires <value>\n";
-    }
-    const auto parsed = parseInt(parts[0]);
-    if (!parsed.has_value() || *parsed < 0 || *parsed > 100) {
-      return "error: invalid keyboard backlight value (use 0-100 for percentage)\n";
-    }
+  auto apply = [this](auto change) -> IpcService::Result {
     if (!available()) {
-      return "error: keyboard backlight unavailable\n";
+      return std::unexpected("keyboard backlight unavailable");
     }
-    return setPercent(*parsed) ? "ok\n" : "error: failed to set keyboard backlight\n";
-  });
+    if (!change()) {
+      return std::unexpected("failed to set keyboard backlight");
+    }
+    return {};
+  };
 
-  ipc.bind(noctalia::cli::msg::keyboardBacklightUp, [this](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("keyboard-backlight-up", args); err.has_value()) {
-      return *err;
-    }
-    if (!available()) {
-      return "error: keyboard backlight unavailable\n";
-    }
-    return adjustBrightness(kKbdBacklightStepPercent) ? "ok\n" : "error: failed to set keyboard backlight\n";
+  ipc.bind(
+      pollen::desktop::cli::msg::keyboardBacklightSet,
+      [this, apply](const IpcService::Args& args) -> IpcService::Result {
+        const auto parsed = parseInt(args.positionals.front());
+        if (!parsed.has_value() || *parsed < 0 || *parsed > 100) {
+          return std::unexpected("invalid keyboard backlight value (use 0-100 for percentage)");
+        }
+        return apply([this, parsed] { return setPercent(*parsed); });
+      }
+  );
+  ipc.bind(pollen::desktop::cli::msg::keyboardBacklightUp, [this, apply](const IpcService::Args&) {
+    return apply([this] { return adjustBrightness(kKbdBacklightStepPercent); });
   });
-
-  ipc.bind(noctalia::cli::msg::keyboardBacklightDown, [this](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("keyboard-backlight-down", args); err.has_value()) {
-      return *err;
-    }
-    if (!available()) {
-      return "error: keyboard backlight unavailable\n";
-    }
-    return adjustBrightness(-kKbdBacklightStepPercent) ? "ok\n" : "error: failed to set keyboard backlight\n";
+  ipc.bind(pollen::desktop::cli::msg::keyboardBacklightDown, [this, apply](const IpcService::Args&) {
+    return apply([this] { return adjustBrightness(-kKbdBacklightStepPercent); });
   });
-
-  ipc.bind(noctalia::cli::msg::keyboardBacklightToggle, [this](const std::string& args) -> std::string {
-    if (auto err = rejectArgs("keyboard-backlight-toggle", args); err.has_value()) {
-      return *err;
-    }
-    if (!available()) {
-      return "error: keyboard backlight unavailable\n";
-    }
-    return toggleBrightness() ? "ok\n" : "error: failed to set keyboard backlight\n";
+  ipc.bind(pollen::desktop::cli::msg::keyboardBacklightToggle, [this, apply](const IpcService::Args&) {
+    return apply([this] { return toggleBrightness(); });
   });
 }

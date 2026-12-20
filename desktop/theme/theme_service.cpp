@@ -15,7 +15,6 @@
 #include "theme/fixed_palette_json.h"
 #include "theme/palette_transform.h"
 #include "theme/scheme.h"
-#include "util/string_utils.h"
 
 #include <charconv>
 #include <chrono>
@@ -136,7 +135,7 @@ namespace noctalia::theme {
       };
     }
 
-    std::string colorSchemeValue(const ThemeConfig& theme) {
+    std::string_view colorSchemeValue(const ThemeConfig& theme) {
       switch (theme.source) {
       case PaletteSource::Builtin:
         return theme.builtinPalette;
@@ -148,47 +147,6 @@ namespace noctalia::theme {
         return theme.customPalette;
       }
       return theme.builtinPalette;
-    }
-
-    std::string formatColorSchemeLine(const ThemeConfig& theme) {
-      std::string out(enumToKey(kPaletteSources, theme.source));
-      out.push_back(' ');
-      out += colorSchemeValue(theme);
-      out.push_back('\n');
-      return out;
-    }
-
-    bool parseColorSchemeSetArgs(
-        std::string_view args, PaletteSource& sourceOut, std::string& valueOut, std::string& errorOut
-    ) {
-      const auto tokens = StringUtils::splitWhitespace(args);
-      if (tokens.size() < 2) {
-        errorOut = "error: expected <builtin|wallpaper|community|custom> <name-or-scheme>\n";
-        return false;
-      }
-
-      const auto source = enumFromKey(kPaletteSources, tokens.front());
-      if (!source.has_value()) {
-        errorOut = "error: unknown palette source (expected builtin, wallpaper, community, or custom)\n";
-        return false;
-      }
-
-      std::string value;
-      for (std::size_t i = 1; i < tokens.size(); ++i) {
-        if (i > 1) {
-          value.push_back(' ');
-        }
-        value += tokens[i];
-      }
-      value = StringUtils::trim(value);
-      if (value.empty()) {
-        errorOut = "error: palette or scheme name required\n";
-        return false;
-      }
-
-      sourceOut = *source;
-      valueOut = std::move(value);
-      return true;
     }
 
   } // namespace
@@ -659,44 +617,27 @@ namespace noctalia::theme {
   }
 
   void ThemeService::registerIpc(IpcService& ipc) {
-    ipc.bind(noctalia::cli::msg::themeModeToggle, [this](const std::string&) -> std::string {
+    ipc.bind(pollen::desktop::cli::msg::themeModeToggle, [this](const IpcService::Args&) -> IpcService::Result {
       toggleLightDark();
-      return "ok\n";
+      return {};
     });
-    ipc.bind(
-        noctalia::cli::msg::themeModeGet,
-        [this](const std::string&) -> std::string {
-          std::string out(resolvedMode());
-          out.push_back('\n');
-          return out;
-        },
-        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-    );
-    ipc.bind(noctalia::cli::msg::themeModeSet, [this](const std::string& args) -> std::string {
-      const std::string token = StringUtils::trim(args);
-      const auto mode = enumFromKey(kThemeModes, token);
-      if (!mode.has_value()) {
-        return "error: expected dark, light, or auto\n";
-      }
-      m_config.setThemeMode(*mode);
-      return "ok\n";
+    ipc.bind(pollen::desktop::cli::msg::themeModeGet, [this](const IpcService::Args&) -> IpcService::Result {
+      return resolvedMode();
     });
-    ipc.bind(
-        noctalia::cli::msg::colorSchemeGet,
-        [this](const std::string&) -> std::string { return formatColorSchemeLine(m_config.activeTheme()); },
-        IpcService::HandlerOptions{.actionEditorVisibility = IpcService::ActionEditorVisibility::Hidden}
-    );
-    ipc.bind(noctalia::cli::msg::colorSchemeSet, [this](const std::string& args) -> std::string {
-      PaletteSource source = PaletteSource::Builtin;
-      std::string value;
-      std::string error;
-      if (!parseColorSchemeSetArgs(args, source, value, error)) {
-        return error;
+    ipc.bind(pollen::desktop::cli::msg::themeModeSet, [this](const IpcService::Args& args) -> IpcService::Result {
+      m_config.setThemeMode(*enumFromKey(kThemeModes, args.positionals.front()));
+      return {};
+    });
+    ipc.bind(pollen::desktop::cli::msg::colorSchemeGet, [this](const IpcService::Args&) -> IpcService::Result {
+      const auto& theme = m_config.activeTheme();
+      return nlohmann::json{{"source", enumToKey(kPaletteSources, theme.source)}, {"name", colorSchemeValue(theme)}};
+    });
+    ipc.bind(pollen::desktop::cli::msg::colorSchemeSet, [this](const IpcService::Args& args) -> IpcService::Result {
+      const auto source = *enumFromKey(kPaletteSources, args.positionals.front());
+      if (!m_config.setThemeColorScheme(source, args.positionals[1])) {
+        return std::unexpected("unknown scheme/palette or settings not writable");
       }
-      if (!m_config.setThemeColorScheme(source, value)) {
-        return "error: unknown scheme/palette or settings not writable\n";
-      }
-      return "ok\n";
+      return {};
     });
   }
 

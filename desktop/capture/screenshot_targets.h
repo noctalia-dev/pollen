@@ -18,7 +18,7 @@ namespace capture {
 
   // Outputs with a usable logical size.
   [[nodiscard]] std::vector<wl_output*> validOutputs(const WaylandConnection& wayland);
-  // An output by connector name, description or index; the error is the complete IPC response.
+  // An output by connector name, description or index.
   [[nodiscard]] std::expected<wl_output*, std::string>
   resolveOutputSelector(const WaylandConnection& wayland, std::string_view selector);
   // Focused window: compositor window id (Hyprland mapping or exact identity backend), else the

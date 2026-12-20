@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 namespace noctalia::launcher {
+  namespace cli = pollen::desktop::cli;
 
   namespace {
 

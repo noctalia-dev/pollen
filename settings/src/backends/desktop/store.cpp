@@ -97,7 +97,7 @@ namespace pollen::desktop {
     }
   } // namespace
 
-  Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
+  Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::availableSocketPath() : std::move(socket)) {}
 
   ipc::Deadline Store::deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
 

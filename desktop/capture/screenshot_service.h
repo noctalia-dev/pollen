@@ -27,7 +27,6 @@ class ClipboardService;
 struct ClipboardFingerprint;
 class CompositorPlatform;
 class ConfigService;
-class IpcService;
 class NotificationManager;
 class RenderContext;
 class WaylandConnection;
@@ -35,10 +34,6 @@ class SoundPlayer;
 struct KeyboardEvent;
 struct PointerEvent;
 struct wl_output;
-
-namespace noctalia::cli {
-  struct Command;
-} // namespace noctalia::cli
 
 class ScreenshotService {
 public:
@@ -78,11 +73,9 @@ public:
   // Hooks the compositor's native screenshot shortcuts (freeze preference, completions) to this service.
   void bindNativeScreenshots();
   // screenshot-fullscreen targets: "all"/"*", "pick", a monitor selector, or empty for the focused output.
-  // Empty on success, else the complete "error: ...\n" IPC response.
-  [[nodiscard]] std::string
-  captureFullscreenTarget(const std::string& token, const capture::ScreenshotOutputOptions& options);
-  // Captures the focused window. Empty on success, else the complete "error: ...\n" IPC response.
-  [[nodiscard]] std::string captureFocusedWindow(const capture::ScreenshotOutputOptions& options);
+  [[nodiscard]] std::expected<void, std::string>
+  captureFullscreenTarget(std::string_view token, const capture::ScreenshotOutputOptions& options);
+  [[nodiscard]] std::expected<void, std::string> captureFocusedWindow(const capture::ScreenshotOutputOptions& options);
 
   void setSoundPlayer(SoundPlayer* soundPlayer);
 

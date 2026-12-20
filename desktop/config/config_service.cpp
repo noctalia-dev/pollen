@@ -21,12 +21,12 @@
 #include "ipc/ipc_service.h"
 #include "launcher/launcher_provider.h"
 #include "notification/notification_manager.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "scripting/plugin_id.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "system/distro_info.h"
 #include "system/hardware_info.h"
 #include "util/file_utils.h"
-#include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
@@ -58,40 +58,26 @@ namespace {
 
   constexpr Logger kLog("config");
 
-  struct ConfigSetArgs {
-    std::string_view path;
-    std::string_view value;
-  };
-
-  // Splits config-set's "<path> <value>" without unquoting either half: both are TOML, so a quoted
-  // key such as plugin_settings."author/plugin" must reach the parser with its quotes. The path
-  // ends at the first whitespace outside a TOML string.
-  std::optional<ConfigSetArgs> splitConfigSetArgs(std::string_view args) {
-    args = StringUtils::trimLeftView(args);
-    char quote = '\0';
-    std::size_t end = 0;
-    for (; end < args.size(); ++end) {
-      const char ch = args[end];
-      if (quote != '\0') {
-        if (quote == '"' && ch == '\\') {
-          ++end;
-        } else if (ch == quote) {
-          quote = '\0';
-        }
-      } else if (ch == '"' || ch == '\'') {
-        quote = ch;
-      } else if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
-        break;
+  std::expected<toml::table, std::string> parseConfigSet(std::string_view path, std::string_view value) {
+    if (path.find_first_of("\r\n=#") != std::string_view::npos) {
+      return std::unexpected("invalid config path");
+    }
+    try {
+      // Parse the dotted key independently so a quoted segment cannot consume part of the value.
+      auto delta = toml::parse(std::format("{} = 0", path));
+      auto parsed = toml::parse(std::format("value = {}", value));
+      if (parsed.size() != 1) {
+        return std::unexpected("expected a single TOML value");
       }
+      auto* table = &delta;
+      while (auto* child = table->begin()->second.as_table()) {
+        table = child;
+      }
+      table->insert_or_assign(table->begin()->first, std::move(*parsed.get("value")));
+      return delta;
+    } catch (const toml::parse_error& e) {
+      return std::unexpected(std::format("invalid TOML: {}", e.description()));
     }
-    if (quote != '\0') {
-      return std::nullopt;
-    }
-    const std::string_view value = StringUtils::trimRightView(StringUtils::trimLeftView(args.substr(end)));
-    if (end == 0 || value.empty()) {
-      return std::nullopt;
-    }
-    return ConfigSetArgs{.path = args.substr(0, end), .value = value};
   }
 
   std::optional<std::string> componentOwnerId(std::string_view ownerPath, std::string_view prefix) {
@@ -583,72 +569,49 @@ bool ConfigService::matchesKeybind(KeybindAction action, std::uint32_t sym, std:
 }
 
 void ConfigService::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::configReload, [this](const std::string&) -> std::string {
-    forceReload();
-    return "ok\n";
+  ipc.bindRequest(pollen::desktop::ipc::cmd::configDump, [this](const nlohmann::json&) -> IpcService::Result {
+    return configDumpJson();
   });
 
-  ipc.bind(noctalia::cli::msg::configGet, [this](const std::string& args) -> std::string {
-    auto tokens = StringUtils::splitShellWords(args);
-    if (!tokens || tokens->size() != 1) {
-      return "error: expected exactly one argument: <path>\n";
-    }
-    const auto& path = (*tokens)[0];
+  ipc.bindRequest(
+      pollen::desktop::ipc::cmd::configOverrides, [this](const nlohmann::json& request) -> IpcService::Result {
+        const auto unsetAll = request.find("unset_all");
+        if (unsetAll != request.end() && !unsetAll->is_boolean()) {
+          return std::unexpected("'unset_all' must be a boolean");
+        }
+        const nlohmann::json empty;
+        return applyOverridesJson(
+            request.contains("set") ? request["set"] : empty, request.contains("unset") ? request["unset"] : empty,
+            unsetAll != request.end() && unsetAll->get<bool>()
+        );
+      }
+  );
+
+  ipc.bind(pollen::desktop::cli::msg::configReload, [this](const IpcService::Args&) -> IpcService::Result {
+    forceReload();
+    return nlohmann::json{{"effective", noctalia::config::tomlTableToJson(*m_configTable)}};
+  });
+
+  ipc.bind(pollen::desktop::cli::msg::configGet, [this](const IpcService::Args& args) -> IpcService::Result {
+    const auto path = args.positionals[0];
     const auto node = m_configTable->at_path(path);
     if (!node) {
-      return std::string("error: path not found: ") + path + "\n";
+      return std::unexpected(std::format("path not found: {}", path));
     }
-    std::ostringstream oss;
-    oss << node << "\n";
-    return oss.str();
+    return noctalia::config::tomlNodeToJson(*node.node());
   });
 
-  ipc.bind(noctalia::cli::msg::configSet, [this](const std::string& args) -> std::string {
-    const auto parsed = splitConfigSetArgs(args);
-    if (!parsed) {
-      return "error: expected arguments: <path> <value>\n";
+  ipc.bind(pollen::desktop::cli::msg::configSet, [this](const IpcService::Args& args) -> IpcService::Result {
+    auto delta = parseConfigSet(args.positionals[0], args.positionals[1]);
+    if (!delta) {
+      return std::unexpected(std::move(delta.error()));
     }
-
-    const std::string deltaString = std::format("{}={}", parsed->path, parsed->value);
-    toml::table delta;
-    toml::table candidateOverrides = m_overridesTable;
-    try {
-      delta = toml::parse(deltaString);
-    } catch (const toml::parse_error& e) {
-      return std::format("error: invalid TOML value: {}: {}\n", deltaString, e.description());
+    auto candidateOverrides = m_overridesTable;
+    noctalia::config::deepMerge(candidateOverrides, *delta);
+    if (auto result = applyIpcOverrides(std::move(candidateOverrides)); !result) {
+      return std::unexpected(std::move(result.error()));
     }
-    noctalia::config::deepMerge(candidateOverrides, delta);
-
-    if (candidateOverrides == m_overridesTable) {
-      return "ok\n";
-    }
-
-    const auto baselineDiagnostics = diagnosticsForOverrides(m_persistedOverridesTable);
-    const auto candidateDiagnostics = diagnosticsForOverrides(candidateOverrides);
-    const auto introduced = candidateDiagnostics.introducedDiagnosticsComparedTo(baselineDiagnostics);
-    if (!introduced.entries.empty()) {
-      std::ostringstream oss;
-      oss << "error: ";
-      bool first = true;
-      for (const auto& entry : introduced.entries) {
-        if (!first) {
-          oss << "; ";
-        }
-        first = false;
-        oss << entry.describe();
-      }
-      oss << "\n";
-      return oss.str();
-    }
-    if (!commitOverrideTable(
-            std::move(candidateOverrides), nullptr,
-            {.baseline = &baselineDiagnostics, .candidate = &candidateDiagnostics}
-        )) {
-      return std::format(
-          "error: {}\n", m_lastMutationError.empty() ? "failed to write config overrides" : m_lastMutationError
-      );
-    }
-    return "ok\n";
+    return {};
   });
 }
 
@@ -657,8 +620,7 @@ nlohmann::json ConfigService::configDumpJson() const {
   return nlohmann::json{
       {"base", noctalia::config::tomlTableToJson(mergeResult.merged)},
       {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
-      {"effective",
-       m_configTable != nullptr ? noctalia::config::tomlTableToJson(*m_configTable) : nlohmann::json::object()},
+      {"effective", noctalia::config::tomlTableToJson(*m_configTable)},
       {"overrides_path", m_overridesPath},
   };
 }
@@ -692,6 +654,16 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
     }
   }
 
+  if (auto result = applyIpcOverrides(std::move(candidateOverrides)); !result) {
+    return std::unexpected(std::move(result.error()));
+  }
+  return nlohmann::json{
+      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
+      {"effective", noctalia::config::tomlTableToJson(*m_configTable)},
+  };
+}
+
+std::expected<void, std::string> ConfigService::applyIpcOverrides(toml::table candidateOverrides) {
   if (candidateOverrides != m_overridesTable) {
     const auto baselineDiagnostics = diagnosticsForOverrides(m_persistedOverridesTable);
     const auto candidateDiagnostics = diagnosticsForOverrides(candidateOverrides);
@@ -716,9 +688,5 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
     }
   }
 
-  return nlohmann::json{
-      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
-      {"effective",
-       m_configTable != nullptr ? noctalia::config::tomlTableToJson(*m_configTable) : nlohmann::json::object()},
-  };
+  return {};
 }

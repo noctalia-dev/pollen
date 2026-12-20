@@ -1,0 +1,11 @@
+#pragma once
+
+#include <string_view>
+
+namespace pollen::desktop::ipc::cmd {
+  inline constexpr std::string_view configDump = "config-dump";
+  inline constexpr std::string_view configOverrides = "config-overrides";
+  inline constexpr std::string_view configReload = "config-reload";
+  inline constexpr std::string_view palettes = "palettes";
+  inline constexpr std::string_view templates = "templates";
+} // namespace pollen::desktop::ipc::cmd

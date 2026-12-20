@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace noctalia::cli {
+namespace pollen::desktop::cli {
 
   struct ParsedArgs {
     std::vector<std::pair<const Flag*, std::string_view>> flagValues;
@@ -24,8 +24,8 @@ namespace noctalia::cli {
     std::vector<std::string_view> values(std::string_view canonicalName) const;
   };
 
-  std::expected<ParsedArgs, std::string> parseArgs(const Command& command, std::span<char* const> args);
+  std::expected<ParsedArgs, std::string> parseArgs(const Command& command, std::span<const std::string_view> args);
 
   std::optional<ParsedArgs> parseOrReport(const Command& command, std::string_view path, std::span<char* const> args);
 
-} // namespace noctalia::cli
+} // namespace pollen::desktop::cli

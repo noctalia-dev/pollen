@@ -1,12 +1,13 @@
 #pragma once
 
 #include "cli/schema.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "theme/scheme.h"
 
 #include <array>
 #include <string_view>
 
-namespace noctalia::cli {
+namespace pollen::desktop::cli {
 
   inline constexpr std::array<std::string_view, 10> kBuiltinPaletteNames{
       "Ayu", "Catppuccin", "Dracula", "Eldritch", "Gruvbox", "Kanagawa", "Nord", "Pollen", "Rosé Pine", "Tokyo-Night",
@@ -16,7 +17,7 @@ namespace noctalia::cli {
       Positional{"name", {}, kBuiltinPaletteNames, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetWallpaperPositionals{
-      Positional{"name", {}, theme::kSchemeNames, true, false, false},
+      Positional{"name", {}, noctalia::theme::kSchemeNames, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetCommunityPositionals{
       Positional{"name", {}, {}, true, false, false},
@@ -76,9 +77,7 @@ namespace noctalia::cli {
   inline constexpr std::array<std::string_view, 6> kMsgNotificationDndSetStateChoices{"on",    "off", "true",
                                                                                       "false", "1",   "0"};
   inline constexpr std::array<std::string_view, 2> kMsgPowerCycleDirectionChoices{"next", "prev"};
-  inline constexpr std::array<std::string_view, 7> kMsgSessionActionChoices{"lock",    "suspend", "lock-and-suspend",
-                                                                            "logout",  "reboot",  "reboot-uefi",
-                                                                            "shutdown"};
+  inline constexpr std::array<std::string_view, 4> kMsgSessionActionChoices{"lock", "suspend", "reboot", "shutdown"};
   inline constexpr std::array<std::string_view, 2> kMsgTaskbarCycleDirectionChoices{"next", "prev"};
   inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{"dark", "light", "auto"};
   inline constexpr std::array<std::string_view, 2> kMsgWorkspaceSwitchDirectionChoices{"next", "prev"};
@@ -131,10 +130,10 @@ namespace noctalia::cli {
       Positional{"text", {}, {}, true, false, false},
   };
   inline constexpr std::array kMsgConfigGetPositionals{
-      Positional{"path", "Dotted config path (e.g. theme.shell_mode)", {}, true, false, false},
+      Positional{"path", "Dotted config path (e.g. theme.mode)", {}, true, false, false},
   };
   inline constexpr std::array kMsgConfigSetPositionals{
-      Positional{"path", "Dotted config path (e.g. theme.shell_mode)", {}, true, false, false},
+      Positional{"path", "Dotted config path (e.g. theme.mode)", {}, true, false, false},
       Positional{"value", "TOML value; quote strings (e.g. \"'light'\")", {}, true, false, false},
   };
   inline constexpr std::array kMsgEffectsProfileSetPositionals{
@@ -172,9 +171,18 @@ namespace noctalia::cli {
   inline constexpr std::array kMsgNotificationDndSetPositionals{
       Positional{"state", {}, kMsgNotificationDndSetStateChoices, true, false, false},
   };
+  inline constexpr std::array<std::string_view, 3> kUrgencies{"low", "normal", "critical"};
+  inline constexpr std::array kMsgNotificationShowFlags{
+      Flag{"--app-name", {}, "<name>", "Application name"},
+      Flag{"--category", {}, "<category>", "Notification category"},
+      Flag{"--desktop-entry", {}, "<id>", "Desktop entry ID"},
+      Flag{"--icon", {}, "<icon>", "Notification icon"},
+      Flag{"--timeout-ms", {}, "<ms>", "Timeout in milliseconds (0 to 2147483647)"},
+      Flag{"--urgency", {}, "<level>", "Low, normal, or critical", kUrgencies},
+  };
   inline constexpr std::array kMsgNotificationShowPositionals{
       Positional{"summary", {}, {}, true, false, false},
-      Positional{"body", {}, {}, true, false, true},
+      Positional{"body", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgOsdShowPositionals{
       Positional{"icon", {}, {}, true, false, false},
@@ -185,11 +193,11 @@ namespace noctalia::cli {
   };
   inline constexpr std::array kMsgPanelOpenPositionals{
       Positional{"id", {}, {}, true, false, false},
-      Positional{"context", {}, {}, false, false, false},
+      Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgPanelTogglePositionals{
       Positional{"id", {}, {}, true, false, false},
-      Positional{"context", {}, {}, false, false, false},
+      Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgPluginPositionals{
       Positional{"author/plugin:entry", {}, {}, true, false, false, "plugin_prefix"},
@@ -217,7 +225,7 @@ namespace noctalia::cli {
       Positional{"action", {}, kMsgSessionActionChoices, true, false, false},
   };
   inline constexpr std::array kMsgSettingsOpenPositionals{
-      Positional{"context", {}, {}, false, false, false},
+      Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgSettingsOpenPluginPositionals{
       Positional{"plugin-id", {}, {}, true, false, false},
@@ -227,7 +235,7 @@ namespace noctalia::cli {
       Positional{"widget-name", {}, {}, false, false, false},
   };
   inline constexpr std::array kMsgSettingsTogglePositionals{
-      Positional{"context", {}, {}, false, false, false},
+      Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgTaskbarCyclePositionals{
       Positional{"direction", {}, kMsgTaskbarCycleDirectionChoices, true, false, false},
@@ -263,15 +271,11 @@ namespace noctalia::cli {
       Positional{"connector", {}, {}, false, false, false},
       Positional{"path", {}, {}, true, false, false},
   };
-  inline constexpr std::array<std::string_view, 3> kMsgWindowSwitcherActionChoices{"close", "hide", "hold"};
-  inline constexpr std::array<std::string_view, 4> kMsgWindowSwitcherScopeChoices{
-      "all", "output", "workspace", "current"
-  };
-  inline constexpr std::array<std::string_view, 1> kMsgWindowSwitcherDirectionChoices{"reverse"};
+  inline constexpr std::array<std::string_view, 8> kMsgWindowSwitcherChoices{"close",   "hide",   "hold",
+                                                                             "all",     "output", "workspace",
+                                                                             "current", "reverse"};
   inline constexpr std::array kMsgWindowSwitcherPositionals{
-      Positional{"action", {}, kMsgWindowSwitcherActionChoices, false, false, false},
-      Positional{"scope", {}, kMsgWindowSwitcherScopeChoices, false, false, false},
-      Positional{"direction", {}, kMsgWindowSwitcherDirectionChoices, false, false, false},
+      Positional{"option", {}, kMsgWindowSwitcherChoices, false, true, false},
   };
   inline constexpr std::array kMsgWorkspaceAlertAddPositionals{
       Positional{"workspace", {}, {}, true, false, false},
@@ -449,31 +453,24 @@ namespace noctalia::cli {
         "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command colorSchemeGet{
-        "color-scheme-get",
-        "Print active color scheme: <source> <name> (source is builtin, wallpaper, community, or custom)",
-        {},
-        {},
-        {},
-        {},
-        {},
-        false
+        "color-scheme-get", "Print the active color scheme source and name as JSON", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command colorSchemeSet{
-        "color-scheme-set",
-        "Set palette source and selection in settings.toml (builtin name, wallpaper generator scheme, community id, "
-        "or custom scheme folder name)",
-        {},
-        {},
-        {},
-        {},
-        kMsgColorSchemeSetSubcommands,
-        false
-    };
+    inline constexpr Command colorSchemeSet{"color-scheme-set",
+                                            "Save the palette source and selection",
+                                            {},
+                                            {},
+                                            {},
+                                            {},
+                                            kMsgColorSchemeSetSubcommands,
+                                            false};
     inline constexpr Command configGet{"config-get", "Get a config value",     {}, {},
                                        {},           kMsgConfigGetPositionals, {}, false};
-    inline constexpr Command configSet{"config-set", "Set a config value",     {}, {},
-                                       {},           kMsgConfigSetPositionals, {}, false};
-    inline constexpr Command configReload{"config-reload", "Reload the config file", {}, {}, {}, {}, {}, false};
+    inline constexpr Command configSet{
+        "config-set", "Save a persistent config override", {}, {}, {}, kMsgConfigSetPositionals, {}, false
+    };
+    inline constexpr Command configReload{
+        pollen::desktop::ipc::cmd::configReload, "Reload the config file", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command desktopWidgetsEdit{
         "desktop-widgets-edit", "Open the desktop widgets editor", {}, {}, {}, {}, {}, false
     };
@@ -669,14 +666,16 @@ namespace noctalia::cli {
         {},
         false
     };
-    inline constexpr Command notificationShow{"notification-show",
-                                              "Show an internal Noctalia notification",
-                                              {},
-                                              {},
-                                              {},
-                                              kMsgNotificationShowPositionals,
-                                              {},
-                                              false};
+    inline constexpr Command notificationShow{
+        "notification-show",
+        "Show a desktop notification",
+        "Use -- before a summary or body that starts with a dash.",
+        {},
+        kMsgNotificationShowFlags,
+        kMsgNotificationShowPositionals,
+        {},
+        false
+    };
     inline constexpr Command osdDisable{"osd-disable", "Disable OSD popups", {}, {}, {}, {}, {}, false};
     inline constexpr Command osdEnable{"osd-enable", "Enable OSD popups", {}, {}, {}, {}, {}, false};
     inline constexpr Command osdShow{"osd-show", "Show a custom OSD popup", {}, {},
@@ -823,14 +822,9 @@ namespace noctalia::cli {
     inline constexpr Command themeModeGet{
         "theme-mode-get", "Print the current resolved theme mode", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command themeModeSet{"theme-mode-set",
-                                          "Set theme mode and persist to settings.toml",
-                                          {},
-                                          {},
-                                          {},
-                                          kMsgThemeModeSetPositionals,
-                                          {},
-                                          false};
+    inline constexpr Command themeModeSet{
+        "theme-mode-set", "Save the theme mode", {}, {}, {}, kMsgThemeModeSetPositionals, {}, false
+    };
     inline constexpr Command themeModeToggle{
         "theme-mode-toggle", "Toggle theme mode between dark and light", {}, {}, {}, {}, {}, false
     };
@@ -1074,6 +1068,8 @@ namespace noctalia::cli {
       "msg", "Send a command to the running instance", {}, {}, {}, {}, kMsgSubcommands, false,
   };
 
+  static_assert(validateCommand(kMsgCmd));
+
   constexpr const Command* findMsgCommand(std::string_view name) {
     for (const Command& command : kMsgCmd.subcommands) {
       if (command.name == name) {
@@ -1083,4 +1079,4 @@ namespace noctalia::cli {
     return nullptr;
   }
 
-} // namespace noctalia::cli
+} // namespace pollen::desktop::cli

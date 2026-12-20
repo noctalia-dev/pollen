@@ -1,5 +1,6 @@
 #pragma once
 
+#include <expected>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,8 +42,9 @@ namespace scripting {
     void registerEndpoint(PluginIpcEndpoint* endpoint);
     void unregisterEndpoint(PluginIpcEndpoint* endpoint);
 
-    // Handle the `plugin` IPC command body; returns the socket reply line.
-    std::string dispatch(std::string_view args) const;
+    // Returns the number of instances that handled the event.
+    std::expected<int, std::string>
+    dispatch(std::string_view entryId, std::string_view target, std::string_view event, std::string_view payload) const;
 
   private:
     std::vector<PluginIpcEndpoint*> m_endpoints;

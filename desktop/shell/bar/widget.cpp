@@ -437,11 +437,7 @@ void Widget::installGestureHandlers() {
     if (!summary.empty()) {
       summary += ", ";
     }
-    summary += std::format(
-        "{}={}", gestureConfigKey(gesture),
-        action->kind == noctalia::bar::WidgetAction::Kind::Exec ? std::format("exec {}", action->args)
-                                                                : action->commandLine()
-    );
+    summary += std::format("{}={}", gestureConfigKey(gesture), action->commandLine());
   }
   kLog.debug("widget.{}: {}", m_configName, summary.empty() ? "no gesture bindings" : summary);
 

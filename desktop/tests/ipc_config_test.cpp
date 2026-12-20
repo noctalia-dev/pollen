@@ -1,8 +1,11 @@
 #include "app/shell_identity.h"
+#include "capture/screenshot_ipc.h"
 #include "config/config_service.h"
 #include "core/application_identity.h"
+#include "ipc/ipc_service.h"
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
+#include "shell/bar/widget_action_dispatcher.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -25,6 +28,7 @@ using nlohmann::json;
 using pollen::desktop::DesktopIpcServer;
 
 namespace ipc = pollen::desktop::ipc;
+namespace cli = pollen::desktop::cli;
 
 namespace {
 
@@ -83,33 +87,64 @@ int main() {
   ConfigService config;
   config.forceReload();
 
-  DesktopIpcServer server(
-      socketPath,
-      DesktopIpcServer::ConfigBackend{
-          .dump = [&config] { return config.configDumpJson(); },
-          .applyOverrides = [&config](
-                                const json& set, const json& unset, bool unsetAll
-                            ) { return config.applyOverridesJson(set, unset, unsetAll); },
-          .reload = [&config]() -> std::expected<json, std::string> {
-            config.forceReload();
-            return json{{"effective", config.configDumpJson()["effective"]}};
-          },
-      },
-      []() -> std::expected<json, std::string> {
-        return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
-      },
-      []() -> std::expected<json, std::string> {
-        return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
-      },
-      [](const std::string& command, const std::string& cwd) -> std::expected<std::string, std::string> {
-        return command + "@" + cwd + "\n";
-      }
-  );
+  IpcService commands;
+  config.registerIpc(commands);
+  commands.bindRequest(ipc::cmd::palettes, [](const json&) -> IpcService::Result {
+    return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
+  });
+  commands.bindRequest(ipc::cmd::templates, [](const json&) -> IpcService::Result {
+    return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
+  });
+
+  // Reject malformed requests before they can mutate the overrides.
+  TEST_CHECK(!commands.dispatch({{"cmd", "config-overrides"}, {"unset_all", "true"}}));
+  TEST_CHECK(!commands.dispatch({{"cmd", "config-set"}, {"args", {"theme.mode", 1}}}));
+  TEST_CHECK(!commands.dispatch({{"cmd", "config-set"}, {"args", "theme.mode 'light'"}}));
+  TEST_CHECK(!commands.dispatch({{"cmd", "config-set"}, {"args", {"theme.mode", "'light'"}}, {"cwd", "relative"}}));
+  TEST_CHECK(!commands.dispatch({{"cmd", "config-reload"}, {"args", {"extra"}}}));
+  TEST_CHECK(!commands.dispatch({{"cmd", "action"}, {"command", "config-reload"}}));
+
+  // Widget gestures and socket calls must preserve literal text, not evaluate it twice.
+  auto binding = noctalia::bar::parseWidgetAction(R"(config-set theme.mode "'light'")");
+  TEST_CHECK(binding);
+  noctalia::bar::WidgetActionDispatcher gestures;
+  gestures.setIpcService(&commands);
+  TEST_CHECK(gestures.run(*binding, {}));
+  TEST_CHECK(commands.dispatch({{"cmd", "config-get"}, {"args", {"theme.mode"}}}) == json("light"));
+  TEST_CHECK(!noctalia::bar::parseWidgetAction("config-set theme.mode 'unterminated"));
+  TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+
+  constexpr std::string_view captureArgs[] = {"--directory", "My shots", "--filename-pattern", "", "--quality=100",
+                                              "Display",     "One"};
+  const auto parsed = cli::parseArgs(cli::msg::screenshotFullscreen, captureArgs);
+  TEST_CHECK(parsed && parsed->joinedRemaining == "Display One");
+  auto options = screenshot_ipc::parseOptions(*parsed, {}, tmp.path.native());
+  TEST_CHECK(options && options->directory == tmp.path / "My shots");
+  TEST_CHECK(options->filenamePattern.empty() && options->quality == 100);
+  constexpr std::string_view conflict[] = {"--show-cursor", "--no-show-cursor"};
+  auto flags = cli::parseArgs(cli::msg::screenshotRegion, conflict);
+  TEST_CHECK(flags && !screenshot_ipc::parseOptions(*flags, {}, std::nullopt));
+  constexpr std::string_view badQuality[] = {"--quality", "101"};
+  flags = cli::parseArgs(cli::msg::screenshotRegion, badQuality);
+  TEST_CHECK(flags && !screenshot_ipc::parseOptions(*flags, {}, std::nullopt));
+
+  constexpr std::string_view notice[] = {"--urgency", "critical", "--", "{not json}", "--help", "two  words"};
+  auto notification = cli::parseArgs(cli::msg::notificationShow, notice);
+  TEST_CHECK(notification && notification->value("--urgency") == "critical");
+  TEST_CHECK(notification->positionals.at(0) == "{not json}" && notification->joinedRemaining == "--help two  words");
+  constexpr std::string_view schemeArgs[] = {"builtin", "Rosé Pine"};
+  const auto scheme = cli::parseArgs(cli::msg::colorSchemeSet, schemeArgs);
+  TEST_CHECK(scheme && scheme->positionals.at(1) == "Rosé Pine");
+  constexpr std::string_view image[] = {"My wallpaper.png"};
+  const auto wallpaper = cli::parseArgs(cli::msg::wallpaperSet, image);
+  TEST_CHECK(wallpaper && wallpaper->positionals.at(0) == image[0]);
+
+  DesktopIpcServer server(socketPath, commands);
 
   // Refuse to overwrite an existing regular file (sentinel must survive).
   const auto sentinelPath = tmp.path / "sentinel.txt";
   writeFile(sentinelPath, "keep-me\n");
-  DesktopIpcServer sentinelServer(sentinelPath.string(), DesktopIpcServer::ConfigBackend{});
+  DesktopIpcServer sentinelServer(sentinelPath.string(), commands);
   TEST_CHECK(!sentinelServer.start().has_value());
   TEST_CHECK(std::filesystem::exists(sentinelPath));
   TEST_CHECK(readFile(sentinelPath) == "keep-me\n");
@@ -118,7 +153,7 @@ int main() {
   TEST_CHECK(started.has_value());
 
   // Refuse to steal or unlink a live socket owned by another server instance.
-  DesktopIpcServer duplicateServer(socketPath, DesktopIpcServer::ConfigBackend{});
+  DesktopIpcServer duplicateServer(socketPath, commands);
   TEST_CHECK(!duplicateServer.start().has_value());
   TEST_CHECK(std::filesystem::exists(socketPath));
 
@@ -194,8 +229,25 @@ int main() {
   TEST_CHECK(pal.has_value() && pal->size() == 1 && pal->at(0)["id"] == "Pollen");
   auto tpl = ipc::templates(socketPath, soon());
   TEST_CHECK(tpl.has_value() && tpl->size() == 1 && tpl->at(0)["id"] == "gtk3");
-  auto act = ipc::action(socketPath, "status", "/tmp", soon());
-  TEST_CHECK(act.has_value() && act->at("output") == "status@/tmp\n");
+
+  // A CLI override survives reload and Settings can reset it. Failed mutations leave the file intact.
+  const auto run = [&](std::string_view name, std::initializer_list<std::string_view> args) {
+    return ipc::command(socketPath, name, std::span(args), tmp.path.native(), soon());
+  };
+  const auto saved = run("config-set", {"theme.mode", "'light'"});
+  TEST_CHECK(saved && saved->is_null());
+  TEST_CHECK(run("config-reload", {}));
+  TEST_CHECK(run("config-get", {"theme.mode"}) == json("light"));
+  TEST_CHECK(run("config-get", {"theme.templates.builtin_ids"}) == json::array({"gtk3", "qt"}));
+  const auto before = readFile(overridesPath);
+  TEST_CHECK(!run("config-set", {"theme.mode", "'purple'"}));
+  TEST_CHECK(!run("config-set", {"theme.mode", "'dark'\ntheme.builtin = 'Ayu'"}));
+  TEST_CHECK(!run("config-set", {"theme.mode = 'dark'\ntheme.builtin", "'Ayu'"}));
+  TEST_CHECK(!run("config-set", {"theme.mode"}));
+  TEST_CHECK(!run("config-get", {"theme.missing"}));
+  TEST_CHECK(readFile(overridesPath) == before);
+  TEST_CHECK(ipc::configOverrides(socketPath, nullptr, json::array({"theme.mode"}), false, soon()));
+  TEST_CHECK(run("config-get", {"theme.mode"}) == json("dark"));
 
   stop.store(true);
   loop.join();

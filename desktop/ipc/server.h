@@ -2,33 +2,17 @@
 
 #include <chrono>
 #include <expected>
-#include <functional>
-#include <nlohmann/json.hpp>
 #include <poll.h>
 #include <string>
 #include <vector>
+
+class IpcService;
 
 namespace pollen::desktop {
 
   class DesktopIpcServer {
   public:
-    using ListProvider = std::function<std::expected<nlohmann::json, std::string>()>;
-    using ActionHandler =
-        std::function<std::expected<std::string, std::string>(const std::string& command, const std::string& cwd)>;
-
-    struct ConfigBackend {
-      std::function<nlohmann::json()> dump;
-      std::function<std::expected<nlohmann::json, std::string>(
-          const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll
-      )>
-          applyOverrides;
-      std::function<std::expected<nlohmann::json, std::string>()> reload;
-    };
-
-    DesktopIpcServer(
-        std::string socketPath, ConfigBackend config, ListProvider palettes = {}, ListProvider templates = {},
-        ActionHandler action = {}
-    );
+    DesktopIpcServer(std::string socketPath, IpcService& commands);
     ~DesktopIpcServer();
 
     DesktopIpcServer(const DesktopIpcServer&) = delete;
@@ -42,7 +26,6 @@ namespace pollen::desktop {
     void addPollFds(std::vector<pollfd>& fds) const;
     int pollTimeoutMs() const;
     void dispatchPoll(const std::vector<pollfd>& fds, std::size_t startIdx);
-    nlohmann::json dispatch(const nlohmann::json& request);
 
   private:
     struct Client {
@@ -59,10 +42,7 @@ namespace pollen::desktop {
     void handleClientWrite(Client& client, bool& closeClient);
 
     std::string m_socketPath;
-    ConfigBackend m_config;
-    ListProvider m_palettes;
-    ListProvider m_templates;
-    ActionHandler m_action;
+    IpcService& m_commands;
     std::vector<Client> m_clients;
     int m_fd = -1;
     bool m_bound = false;

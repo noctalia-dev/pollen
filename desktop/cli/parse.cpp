@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <print>
 
-namespace noctalia::cli {
+namespace pollen::desktop::cli {
 
   namespace {
 
@@ -22,7 +22,7 @@ namespace noctalia::cli {
 
     std::string
     choiceError(std::string_view value, std::string_view valueName, std::span<const std::string_view> choices) {
-      std::string message = "error: invalid value '";
+      std::string message = "invalid value '";
       message.append(value);
       message.append("' for ");
       message.append(valueName);
@@ -67,14 +67,32 @@ namespace noctalia::cli {
     return result;
   }
 
-  std::expected<ParsedArgs, std::string> parseArgs(const Command& command, std::span<char* const> args) {
+  std::expected<ParsedArgs, std::string> parseArgs(const Command& root, std::span<const std::string_view> args) {
     ParsedArgs result;
-    std::vector<bool> assigned(command.positionals.size(), false);
-    std::size_t positionalIndex = 0;
+    const Command* current = &root;
+    while (!current->subcommands.empty()) {
+      if (args.empty()) {
+        return std::unexpected("missing subcommand for " + std::string(current->name));
+      }
+      const auto child = std::ranges::find(current->subcommands, args.front(), &Command::name);
+      if (child == current->subcommands.end()) {
+        return std::unexpected("unknown subcommand: " + std::string(args.front()));
+      }
+      current = &*child;
+      result.positionals.push_back(args.front());
+      args = args.subspan(1);
+    }
+    const auto& command = *current;
+    const auto first = result.positionals.size();
+    bool options = true;
 
     for (std::size_t i = 0; i < args.size(); ++i) {
       const std::string_view token{args[i]};
-      if (token == "-h" || token == "--help") {
+      if (options && token == "--") {
+        options = false;
+        continue;
+      }
+      if (options && (token == "-h" || token == "--help")) {
         result.helpRequested = true;
         return result;
       }
@@ -82,7 +100,7 @@ namespace noctalia::cli {
       const Flag* flag = nullptr;
       std::string_view inlineValue;
       bool hasInlineValue = false;
-      if (token.size() > 1 && token.front() == '-') {
+      if (options && !command.flags.empty() && token.size() > 1 && token.front() == '-') {
         flag = findFlag(command, token);
         if (flag == nullptr && token.starts_with("--")) {
           const std::size_t equals = token.find('=');
@@ -98,7 +116,7 @@ namespace noctalia::cli {
         }
 
         if (flag == nullptr) {
-          return std::unexpected("error: unknown argument: " + std::string(token));
+          return std::unexpected("unknown argument: " + std::string(token));
         }
 
         std::string_view flagValue = "1";
@@ -107,7 +125,7 @@ namespace noctalia::cli {
             flagValue = inlineValue;
           } else {
             if (i + 1 >= args.size()) {
-              return std::unexpected("error: " + std::string(token) + " requires a value");
+              return std::unexpected(std::string(token) + " requires a value");
             }
             flagValue = args[++i];
           }
@@ -123,41 +141,44 @@ namespace noctalia::cli {
         continue;
       }
 
-      if (positionalIndex < command.positionals.size() && command.positionals[positionalIndex].joinRemaining) {
-        assigned[positionalIndex] = true;
-        for (std::size_t remaining = i; remaining < args.size(); ++remaining) {
-          if (!result.joinedRemaining.empty()) {
-            result.joinedRemaining.push_back(' ');
-          }
-          result.joinedRemaining.append(args[remaining]);
-        }
-        break;
-      }
-
-      if (positionalIndex >= command.positionals.size()) {
-        return std::unexpected("error: unexpected argument: " + std::string(token));
-      }
-
-      const Positional& positional = command.positionals[positionalIndex];
-      if (!isChoice(positional.choices, token)) {
-        return std::unexpected(choiceError(token, "<" + std::string(positional.name) + ">", positional.choices));
-      }
-
-      assigned[positionalIndex] = true;
       result.positionals.push_back(token);
-      if (!positional.variadic) {
-        ++positionalIndex;
-      }
     }
 
-    for (std::size_t i = 0; i < command.positionals.size(); ++i) {
-      if (command.positionals[i].required && !assigned[i]) {
-        return std::unexpected("error: missing required argument <" + std::string(command.positionals[i].name) + ">");
+    auto index = first;
+    auto required = static_cast<std::size_t>(std::ranges::count(command.positionals, true, &Positional::required));
+    for (const auto& positional : command.positionals) {
+      // Reserve enough words for required arguments after an optional target.
+      if (!positional.required && result.positionals.size() - index <= required) {
+        continue;
       }
+      if (index == result.positionals.size()) {
+        return std::unexpected("missing required argument <" + std::string(positional.name) + ">");
+      }
+      if (positional.required) {
+        --required;
+      }
+      if (positional.joinRemaining) {
+        result.joinedRemaining = result.positionals[index];
+        for (auto i = index + 1; i < result.positionals.size(); ++i) {
+          result.joinedRemaining.push_back(' ');
+          result.joinedRemaining.append(result.positionals[i]);
+        }
+        result.positionals.resize(index);
+        break;
+      }
+      do {
+        const auto token = result.positionals[index++];
+        if (!isChoice(positional.choices, token)) {
+          return std::unexpected(choiceError(token, "<" + std::string(positional.name) + ">", positional.choices));
+        }
+      } while (positional.variadic && index < result.positionals.size());
+    }
+    if (index < result.positionals.size()) {
+      return std::unexpected("unexpected argument: " + std::string(result.positionals[index]));
     }
     for (const Flag& flag : command.flags) {
       if (flag.required && !result.has(canonicalName(flag))) {
-        return std::unexpected("error: missing required flag " + std::string(canonicalName(flag)));
+        return std::unexpected("missing required flag " + std::string(canonicalName(flag)));
       }
     }
 
@@ -165,9 +186,10 @@ namespace noctalia::cli {
   }
 
   std::optional<ParsedArgs> parseOrReport(const Command& command, std::string_view path, std::span<char* const> args) {
-    auto parsed = parseArgs(command, args);
+    const std::vector<std::string_view> words(args.begin(), args.end());
+    auto parsed = parseArgs(command, words);
     if (!parsed) {
-      std::println(stderr, "{}", parsed.error());
+      std::println(stderr, "error: {}", parsed.error());
       std::println(stderr, "Run '{} --help' for usage.", path);
       return std::nullopt;
     }
@@ -177,4 +199,4 @@ namespace noctalia::cli {
     return std::move(*parsed);
   }
 
-} // namespace noctalia::cli
+} // namespace pollen::desktop::cli

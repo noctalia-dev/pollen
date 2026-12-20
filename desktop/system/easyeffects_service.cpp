@@ -208,31 +208,8 @@ namespace {
     return roots;
   }
 
-  std::optional<AudioEffectsProfileKind> parseEffectsProfileKind(std::string_view value) {
-    const std::string trimmed = StringUtils::trim(value);
-    if (trimmed == "output" || trimmed == "out" || trimmed == "sink") {
-      return AudioEffectsProfileKind::Output;
-    }
-    if (trimmed == "input" || trimmed == "in" || trimmed == "source" || trimmed == "mic") {
-      return AudioEffectsProfileKind::Input;
-    }
-    return std::nullopt;
-  }
-
   std::string_view effectsProfileKindName(AudioEffectsProfileKind kind) {
     return kind == AudioEffectsProfileKind::Input ? "input" : "output";
-  }
-
-  std::string availableEffectsProfilesSuffix(const std::vector<std::string>& profiles) {
-    if (profiles.empty()) {
-      return "\n";
-    }
-    std::string suffix = "; available:";
-    for (const auto& profile : profiles) {
-      suffix += std::format(" {}", profile);
-    }
-    suffix.push_back('\n');
-    return suffix;
   }
 
   std::filesystem::path easyEffectsServerPath() {
@@ -497,42 +474,33 @@ void EasyEffectsService::registerIpc(
     IpcService& ipc, const ConfigService&, const EffectsProfileFeedbackCallback& effectsProfileFeedback
 ) {
   ipc.bind(
-      noctalia::cli::msg::effectsProfileSet, [this, effectsProfileFeedback](const std::string& args) -> std::string {
-        const auto trimmedView = std::string_view(args);
-        const auto split = trimmedView.find(' ');
-        if (split == std::string_view::npos) {
-          return "error: effects-profile-set requires <output|input> <profile>\n";
-        }
-        const std::string kindArg = StringUtils::trim(trimmedView.substr(0, split));
-        const auto kind = parseEffectsProfileKind(kindArg);
-        if (!kind.has_value()) {
-          return "error: effects-profile-set requires <output|input> <profile>\n";
-        }
-        const std::string profile = StringUtils::trim(trimmedView.substr(split));
-        if (profile.empty()) {
-          return "error: profile required\n";
-        }
-
+      pollen::desktop::cli::msg::effectsProfileSet,
+      [this, effectsProfileFeedback](const IpcService::Args& args) -> IpcService::Result {
+        const auto kindName = args.positionals[0];
+        const auto kind = kindName == "input" ? AudioEffectsProfileKind::Input : AudioEffectsProfileKind::Output;
+        const auto profile = args.positionals[1];
         refreshProfiles();
-        const auto profiles = effectsProfiles(*kind);
+        const auto& profiles = effectsProfiles(kind);
         if (profiles.empty()) {
-          return std::format("error: no EasyEffects {} profiles found\n", effectsProfileKindName(*kind));
+          return std::unexpected(std::format("no EasyEffects {} profiles found", kindName));
         }
         if (!std::ranges::contains(profiles, profile)) {
-          return std::format(
-              "error: unknown EasyEffects {} profile \"{}\"{}", effectsProfileKindName(*kind), profile,
-              availableEffectsProfilesSuffix(profiles)
-          );
+          auto message = std::format("unknown EasyEffects {} profile \"{}\"; available:", kindName, profile);
+          for (const auto& available : profiles) {
+            message.push_back(' ');
+            message += available;
+          }
+          return std::unexpected(std::move(message));
         }
-        if (!loadEffectsProfile(*kind, profile)) {
-          return std::format(
-              "error: failed to set EasyEffects {} profile (is EasyEffects running?)\n", effectsProfileKindName(*kind)
+        if (!loadEffectsProfile(kind, profile)) {
+          return std::unexpected(
+              std::format("failed to set EasyEffects {} profile (is EasyEffects running?)", kindName)
           );
         }
         if (effectsProfileFeedback) {
-          effectsProfileFeedback(*kind, profile);
+          effectsProfileFeedback(kind, profile);
         }
-        return "ok\n";
+        return {};
       }
   );
 }

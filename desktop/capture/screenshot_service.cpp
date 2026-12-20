@@ -236,8 +236,8 @@ void ScreenshotService::bindNativeScreenshots() {
   });
 }
 
-std::string
-ScreenshotService::captureFullscreenTarget(const std::string& token, const capture::ScreenshotOutputOptions& options) {
+std::expected<void, std::string>
+ScreenshotService::captureFullscreenTarget(std::string_view token, const capture::ScreenshotOutputOptions& options) {
   if (token == "all" || token == "*") {
     captureAllOutputs(options);
     return {};
@@ -250,7 +250,7 @@ ScreenshotService::captureFullscreenTarget(const std::string& token, const captu
     }
     auto* renderContext = PanelManager::instance().renderContext();
     if (renderContext == nullptr) {
-      return "error: render context unavailable\n";
+      return std::unexpected("render context unavailable");
     }
     beginFullscreenCapture(*renderContext, options);
     return {};
@@ -258,7 +258,7 @@ ScreenshotService::captureFullscreenTarget(const std::string& token, const captu
   if (!token.empty()) {
     auto output = capture::resolveOutputSelector(m_wayland, token);
     if (!output) {
-      return output.error();
+      return std::unexpected(std::move(output).error());
     }
     captureFullscreen(options, *output);
     return {};
@@ -267,26 +267,27 @@ ScreenshotService::captureFullscreenTarget(const std::string& token, const captu
   return {};
 }
 
-std::string ScreenshotService::captureFocusedWindow(const capture::ScreenshotOutputOptions& options) {
+std::expected<void, std::string>
+ScreenshotService::captureFocusedWindow(const capture::ScreenshotOutputOptions& options) {
   if (!m_toplevelCapture.available() && !m_wayland.extension<UmbrielScreenshots>().enabled()) {
-    return "error: window capture is not available on this compositor\n";
+    return std::unexpected("window capture is not available on this compositor");
   }
   if (overlayBusy()) {
-    return "error: a screenshot overlay is already active\n";
+    return std::unexpected("a screenshot overlay is already active");
   }
   if (m_toplevelCapture.busy()) {
-    return "error: a window capture is already in progress\n";
+    return std::unexpected("a window capture is already in progress");
   }
   if (!options.annotate && !capture::hasAnyOutput(options)) {
-    return "error: no screenshot output enabled\n";
+    return std::unexpected("no screenshot output enabled");
   }
   if (requestNativeCapture(UmbrielScreenshots::Kind::Window, options)) {
     rememberAnnotationCaptureTarget();
     return {};
   }
-  const auto target = capture::resolveFocusedWindow(m_platform, m_wayland);
+  auto target = capture::resolveFocusedWindow(m_platform, m_wayland);
   if (!target.has_value()) {
-    return "error: " + target.error() + "\n";
+    return std::unexpected(std::move(target).error());
   }
   rememberAnnotationCaptureTarget();
   captureWindow(*target, options);

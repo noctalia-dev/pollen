@@ -9,7 +9,6 @@
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
@@ -658,29 +657,26 @@ void WindowSwitcher::initialize(
 }
 
 void WindowSwitcher::registerIpc(IpcService& ipc) {
-  ipc.bind(noctalia::cli::msg::windowSwitcher, [this](const std::string& args) -> std::string {
-    const std::vector<std::string> words = noctalia::ipc::splitWords(args);
+  ipc.bind(pollen::desktop::cli::msg::windowSwitcher, [this](const IpcService::Args& args) -> IpcService::Result {
     std::string_view action;
     std::optional<WindowSwitcherScope> scope;
     bool reverse = false;
-    for (const std::string& word : words) {
-      if (word == "close" || word == "hide" || word == "hold") {
-        if (!action.empty()) {
-          return "error: duplicate window-switcher action\n";
-        }
-        action = word;
-      } else if (const auto parsed = parseWindowSwitcherScope(word); parsed.has_value()) {
-        if (scope.has_value()) {
-          return "error: duplicate window-switcher scope\n";
-        }
-        scope = parsed;
-      } else if (word == "reverse") {
+    for (const auto word : args.positionals) {
+      if (word == "reverse") {
         if (reverse) {
-          return "error: duplicate window-switcher direction\n";
+          return std::unexpected("duplicate window-switcher direction");
         }
         reverse = true;
+      } else if (const auto parsed = parseWindowSwitcherScope(word)) {
+        if (scope) {
+          return std::unexpected("duplicate window-switcher scope");
+        }
+        scope = parsed;
       } else {
-        return "error: unknown window-switcher argument '" + word + "'\n";
+        if (!action.empty()) {
+          return std::unexpected("duplicate window-switcher action");
+        }
+        action = word;
       }
     }
 
@@ -688,17 +684,17 @@ void WindowSwitcher::registerIpc(IpcService& ipc) {
       if (m_active) {
         hide();
       }
-      return "ok\n";
+      return {};
     }
     if (m_platform == nullptr) {
-      return "error: compositor unavailable\n";
+      return std::unexpected("compositor unavailable");
     }
     wl_output* output = m_platform->preferredInteractiveOutput();
     if (output == nullptr && m_wayland != nullptr && !m_wayland->outputs().empty()) {
       output = m_wayland->outputs().front().output;
     }
     if (output == nullptr) {
-      return "error: no output available\n";
+      return std::unexpected("no output available");
     }
     m_scopeOverride = scope.value_or(WindowSwitcherScope::None);
     const bool wasActive = m_active;
@@ -710,7 +706,7 @@ void WindowSwitcher::registerIpc(IpcService& ipc) {
     if (action == "hold" && !wasActive && m_active) {
       m_shortcutState.expectHeldModifier();
     }
-    return "ok\n";
+    return {};
   });
 }
 

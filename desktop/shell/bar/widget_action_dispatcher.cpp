@@ -3,7 +3,6 @@
 #include "core/log.h"
 #include "ipc/ipc_service.h"
 #include "system/process/process.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -14,22 +13,26 @@ namespace noctalia::bar {
   namespace {
 
     constexpr Logger kLog("bar.actions");
-    constexpr std::array<std::string_view, 2> kAnchoredPanelVerbs{"panel-toggle", "panel-open"};
+    constexpr std::array kAnchoredPanelVerbs{
+        pollen::desktop::cli::msg::panelToggle.name, pollen::desktop::cli::msg::panelOpen.name
+    };
 
   } // namespace
 
   bool isAnchoredPanelVerb(std::string_view verb) noexcept { return std::ranges::contains(kAnchoredPanelVerbs, verb); }
 
-  PanelVerbArgs parsePanelVerbArgs(std::string_view args) noexcept {
-    const std::string_view trimmed = StringUtils::trimLeftView(args);
-    const auto space = trimmed.find(' ');
-    if (space == std::string_view::npos) {
-      return PanelVerbArgs{.panelId = trimmed};
+  PanelVerbArgs parsePanelVerbArgs(std::span<const std::string> args) {
+    if (args.empty()) {
+      return {};
     }
-    return PanelVerbArgs{
-        .panelId = trimmed.substr(0, space),
-        .panelContext = StringUtils::trimLeftView(trimmed.substr(space + 1)),
-    };
+    PanelVerbArgs result{.panelId = args.front()};
+    for (std::size_t i = 1; i < args.size(); ++i) {
+      if (i > 1) {
+        result.panelContext.push_back(' ');
+      }
+      result.panelContext += args[i];
+    }
+    return result;
   }
 
   namespace {
@@ -57,8 +60,8 @@ namespace noctalia::bar {
       return false;
 
     case WidgetAction::Kind::Exec:
-      if (!process::runAsync(action.args)) {
-        kLog.warn("{}: failed to launch \"{}\"", sourceLabel(context), action.args);
+      if (!process::runAsync(action.args.front())) {
+        kLog.warn("{}: failed to launch \"{}\"", sourceLabel(context), action.args.front());
         return false;
       }
       return true;
@@ -68,12 +71,10 @@ namespace noctalia::bar {
         kLog.warn("{}: no IPC service, dropping \"{}\"", sourceLabel(context), action.verb);
         return false;
       }
-      const std::string source = sourceLabel(context);
-      const std::string line = action.commandLine();
-      const IpcService::InvocationScope scope(*m_ipc, std::move(context));
-      const std::string response = m_ipc->execute(line);
-      if (response.starts_with("error:")) {
-        kLog.warn("{}: \"{}\" -> {}", source, line, StringUtils::trimRightView(response));
+      const std::vector<std::string_view> args(action.args.begin(), action.args.end());
+      const auto response = m_ipc->invoke(action.verb, args, context);
+      if (!response) {
+        kLog.warn("{}: \"{}\" -> {}", sourceLabel(context), action.commandLine(), response.error());
         return false;
       }
       return true;

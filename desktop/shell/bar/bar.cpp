@@ -8,7 +8,6 @@
 #include "core/timer_manager.h"
 #include "core/ui_phase.h"
 #include "idle/idle_inhibitor.h"
-#include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "render/core/render_math.h"
 #include "render/render_context.h"
@@ -4010,22 +4009,21 @@ BarInstance* Bar::instanceForBar(wl_output* output, std::string_view barName) co
   return nullptr;
 }
 
-std::optional<std::string> Bar::collectBarIpcInstances(
-    std::optional<std::string> barName, std::optional<std::string> monitorSelector,
-    std::vector<BarInstance*>& instancesOut
-) {
-  instancesOut.clear();
-
+std::expected<std::vector<BarInstance*>, std::string>
+Bar::collectBarIpcInstances(std::span<const std::string_view> selectors) {
   if (m_config == nullptr) {
-    return "error: config service not initialized\n";
+    return std::unexpected("config service not initialized");
   }
 
-  if (barName.has_value()) {
-    const bool knownBar = std::ranges::contains(m_config->config().bars, *barName, &BarConfig::name);
+  std::vector<BarInstance*> instances;
+  std::string_view barName = selectors.empty() ? std::string_view{} : selectors.front();
+  std::string_view monitorSelector = selectors.size() < 2 ? std::string_view{} : selectors[1];
+  if (!barName.empty()) {
+    const bool knownBar = std::ranges::contains(m_config->config().bars, barName, &BarConfig::name);
     if (!knownBar) {
-      if (!monitorSelector.has_value()) {
-        monitorSelector = std::move(barName);
-        barName = std::nullopt;
+      if (monitorSelector.empty()) {
+        monitorSelector = barName;
+        barName = {};
       } else {
         std::vector<std::string> knownBars;
         knownBars.reserve(m_config->config().bars.size());
@@ -4034,35 +4032,35 @@ std::optional<std::string> Bar::collectBarIpcInstances(
         }
         const std::string suffix =
             knownBars.empty() ? std::string() : std::string("; known: ") + StringUtils::join(knownBars, ", ");
-        return "error: unknown bar \"" + std::string(*barName) + "\"" + suffix + "\n";
+        return std::unexpected("unknown bar \"" + std::string(barName) + "\"" + suffix);
       }
     }
   }
 
   const auto matchesBar = [&](const BarInstance& instance) {
-    return !barName.has_value() || instance.barConfig.name == *barName;
+    return barName.empty() || instance.barConfig.name == barName;
   };
 
-  if (!monitorSelector.has_value()) {
+  if (monitorSelector.empty()) {
     for (const auto& instance : m_instances) {
       if (instance != nullptr && matchesBar(*instance)) {
-        instancesOut.push_back(instance.get());
+        instances.push_back(instance.get());
       }
     }
-    if (instancesOut.empty()) {
-      if (barName.has_value()) {
-        return "error: no instances matched bar \"" + std::string(*barName) + "\"\n";
+    if (instances.empty()) {
+      if (!barName.empty()) {
+        return std::unexpected("no instances matched bar \"" + std::string(barName) + "\"");
       }
-      return "error: no bar instances are active\n";
+      return std::unexpected("no bar instances are active");
     }
-    return std::nullopt;
+    return instances;
   }
 
   if (m_platform == nullptr) {
-    return "error: bar service not initialized\n";
+    return std::unexpected("bar service not initialized");
   }
 
-  const std::string selector(*monitorSelector);
+  const std::string selector(monitorSelector);
   std::vector<std::string> outputMatches;
   std::vector<std::string> knownOutputs;
   for (const auto& output : m_platform->outputs()) {
@@ -4081,19 +4079,16 @@ std::optional<std::string> Bar::collectBarIpcInstances(
   outputMatches.erase(std::ranges::unique(outputMatches).begin(), outputMatches.end());
 
   if (outputMatches.empty()) {
-    std::string error = "error: unknown monitor selector \"" + selector + "\"";
+    std::string error = "unknown monitor selector \"" + selector + "\"";
     if (!knownOutputs.empty()) {
       error += " (available: " + StringUtils::join(knownOutputs, ", ") + ")";
     }
-    error += '\n';
-    return error;
+    return std::unexpected(std::move(error));
   }
   if (outputMatches.size() > 1) {
-    return "error: monitor selector \""
-        + selector
-        + "\" matched multiple outputs: "
-        + StringUtils::join(outputMatches, ", ")
-        + "\n";
+    return std::unexpected(
+        "monitor selector \"" + selector + "\" matched multiple outputs: " + StringUtils::join(outputMatches, ", ")
+    );
   }
 
   for (const auto& instance : m_instances) {
@@ -4105,305 +4100,99 @@ std::optional<std::string> Bar::collectBarIpcInstances(
         [&instance](const WaylandOutput& output) { return output.output == instance->output; }
     );
     if (it != m_platform->outputs().end() && it->connectorName == outputMatches.front()) {
-      instancesOut.push_back(instance.get());
+      instances.push_back(instance.get());
     }
   }
 
-  if (instancesOut.empty()) {
-    std::string error = "error: no instances matched";
-    if (barName.has_value()) {
-      error += " bar \"" + std::string(*barName) + "\"";
+  if (instances.empty()) {
+    std::string error = "no instances matched";
+    if (!barName.empty()) {
+      error += " bar \"" + std::string(barName) + "\"";
     }
-    error += " on \"" + outputMatches.front() + "\"\n";
-    return error;
+    error += " on \"" + outputMatches.front() + "\"";
+    return std::unexpected(std::move(error));
   }
-
-  return std::nullopt;
+  return instances;
 }
 
-namespace {
-
-  std::optional<std::string> parseBarVisibilityIpcArgs(
-      std::string_view command, std::string_view args, std::optional<std::string>& barName,
-      std::optional<std::string>& monitorSelector
-  ) {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() > 2) {
-      return "error: usage: " + std::string(command) + " [bar-name] [monitor-selector]\n";
-    }
-    barName = std::nullopt;
-    monitorSelector = std::nullopt;
-    if (!parts.empty() && !parts[0].empty()) {
-      barName = parts[0];
-    }
-    if (parts.size() >= 2 && !parts[1].empty()) {
-      monitorSelector = parts[1];
-    }
-    return std::nullopt;
-  }
-
-} // namespace
-
-std::string Bar::showBarIpc(std::string_view args) {
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (const auto parseError = parseBarVisibilityIpcArgs("bar-show", args, barName, monitorSelector)) {
-    return *parseError;
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  for (BarInstance* instance : targets) {
-    instance->ipcLayoutReleased = false;
-    setInstanceIpcVisible(*instance, true);
-    syncBarSurfaceChrome(*instance);
-  }
-  return "ok\n";
-}
-
-std::string Bar::hideBarIpc(std::string_view args) {
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (const auto parseError = parseBarVisibilityIpcArgs("bar-hide", args, barName, monitorSelector)) {
-    return *parseError;
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  for (BarInstance* instance : targets) {
-    if (!barSupportsSlideBehavior(instance->barConfig)) {
-      instance->ipcLayoutReleased = true;
-    }
-    setInstanceIpcVisible(*instance, false);
-    syncBarSurfaceChrome(*instance);
-  }
-  return "ok\n";
-}
-
-std::string Bar::toggleBarIpc(std::string_view args) {
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (const auto parseError = parseBarVisibilityIpcArgs("bar-toggle", args, barName, monitorSelector)) {
-    return *parseError;
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  const bool anyEffectivelyVisible = std::ranges::any_of(targets, [this](const BarInstance* instance) {
-    return instance != nullptr && instanceEffectivelyVisible(*instance);
-  });
-
-  if (anyEffectivelyVisible) {
-    for (BarInstance* instance : targets) {
-      if (!barSupportsSlideBehavior(instance->barConfig)) {
-        instance->ipcLayoutReleased = true;
-      }
-      setInstanceIpcVisible(*instance, false);
-      syncBarSurfaceChrome(*instance);
-    }
-    return "ok\n";
-  }
-
-  for (BarInstance* instance : targets) {
-    instance->ipcLayoutReleased = false;
-    setInstanceIpcVisible(*instance, true);
-    syncBarSurfaceChrome(*instance);
-  }
-  return "ok\n";
-}
-
-std::string Bar::toggleBarReserveSpaceIpc(std::string_view args) {
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (const auto parseError = parseBarVisibilityIpcArgs("bar-reserve-toggle", args, barName, monitorSelector)) {
-    return *parseError;
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  for (BarInstance* instance : targets) {
-    if (instance != nullptr) {
-      instance->barConfig.reserveSpace = !instance->barConfig.reserveSpace;
-      syncBarExclusiveZone(*instance);
-    }
-  }
-  return "ok\n";
-}
-
-std::string Bar::setBarAutoHideIpc(std::string_view args) {
-  if (m_config == nullptr) {
-    return "error: config service not initialized\n";
-  }
-
-  const auto parts = noctalia::ipc::splitWords(args);
-  if (parts.empty() || parts.size() > 3) {
-    return "error: usage: bar-auto-hide-set <on|off|smart|true|false|1|0> [bar-name] [monitor-selector]\n";
-  }
-
-  const std::string& value = parts[0];
-  bool enabled = false;
-  bool smart = false;
-  if (value == "on" || value == "true" || value == "1") {
-    enabled = true;
-  } else if (value == "off" || value == "false" || value == "0") {
-    enabled = false;
-  } else if (value == "smart") {
-    smart = true;
-  } else {
-    return "error: invalid value (use on/off/smart, true/false, 1/0)\n";
-  }
-
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (parts.size() >= 2 && !parts[1].empty()) {
-    barName = parts[1];
-  }
-  if (parts.size() >= 3 && !parts[2].empty()) {
-    monitorSelector = parts[2];
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  auto applyTransientAutoHide = [this, enabled, smart](BarInstance& instance) {
-    auto applySurfaceSpec = [this](BarInstance& inst) {
-      if (inst.surface == nullptr) {
-        return;
-      }
-      const auto spec = computeBarSurfaceSpec(inst.barConfig, m_config->config().shell.shadow);
-      inst.surface->setMargins(spec.marginTop, spec.marginRight, spec.marginBottom, spec.marginLeft);
-      inst.surface->requestSize(spec.surfaceWidth, spec.surfaceHeight);
-    };
-
-    instance.ipcLayoutReleased = false;
-    instance.autoHideDisablePending = false;
-    ++instance.autoLayerTransitionGeneration;
-    instance.autoHideDelayTimer.stop();
-    instance.animations.cancelForOwner(instance.slideRoot);
-
-    instance.barConfig.autoHide = enabled;
-    instance.barConfig.smartAutoHide = smart;
-
-    if (enabled || smart) {
-      applySurfaceSpec(instance);
-      if (instance.slideRoot != nullptr) {
-        instance.slideRoot->setOpacity(1.0F);
-      }
-      const bool suppressAutoHide =
-          (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(instance) : false;
-      if (instance.pointerInside || instance.attachedPopupCount > 0 || suppressAutoHide) {
-        revealAutoHideBar(instance);
-      } else {
-        startHideFadeOut(instance, true);
-      }
+void Bar::applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart) {
+  auto applySurfaceSpec = [this](BarInstance& inst) {
+    if (inst.surface == nullptr) {
       return;
     }
+    const auto spec = computeBarSurfaceSpec(inst.barConfig, m_config->config().shell.shadow);
+    inst.surface->setMargins(spec.marginTop, spec.marginRight, spec.marginBottom, spec.marginLeft);
+    inst.surface->requestSize(spec.surfaceWidth, spec.surfaceHeight);
+  };
 
-    if (instance.barConfig.autoHide && instance.hideOpacity < 0.999F) {
-      const float current = instance.hideOpacity;
-      instance.autoHideDisablePending = true;
-      instance.animations.animate(
-          current, 1.0F, Style::animNormal, Easing::EaseOutCubic,
-          [this, inst = &instance](float v) {
-            inst->hideOpacity = v;
-            syncBarSlideLayerTransform(*inst);
-            syncBarSurfaceChrome(*inst);
-          },
-          [this, inst = &instance, applySurfaceSpec] {
-            inst->autoHideDisablePending = false;
-            inst->barConfig.autoHide = false;
-            applySurfaceSpec(*inst);
-            syncBarSlideLayerTransform(*inst);
-            syncBarAutoHideInputRegion(*inst);
-            syncBarSurfaceChrome(*inst);
-            if (inst->surface != nullptr) {
-              inst->surface->requestRedraw();
-            }
-            finishAutoLayerTransition(*inst);
-          },
-          instance.slideRoot
-      );
-      if (instance.surface != nullptr) {
-        instance.surface->requestRedraw();
-      }
-      return;
-    }
+  instance.ipcLayoutReleased = false;
+  instance.autoHideDisablePending = false;
+  ++instance.autoLayerTransitionGeneration;
+  instance.autoHideDelayTimer.stop();
+  instance.animations.cancelForOwner(instance.slideRoot);
 
-    instance.barConfig.autoHide = false;
-    instance.autoHideDisablePending = false;
-    instance.hideOpacity = 1.0F;
+  instance.barConfig.autoHide = enabled;
+  instance.barConfig.smartAutoHide = smart;
+
+  if (enabled || smart) {
+    applySurfaceSpec(instance);
     if (instance.slideRoot != nullptr) {
       instance.slideRoot->setOpacity(1.0F);
     }
-    applySurfaceSpec(instance);
-    syncBarSlideLayerTransform(instance);
-    syncBarAutoHideInputRegion(instance);
-    syncBarSurfaceChrome(instance);
-    finishAutoLayerTransition(instance);
+    const bool suppressAutoHide =
+        (m_autoHideSuppressionCallback != nullptr) ? m_autoHideSuppressionCallback(instance) : false;
+    if (instance.pointerInside || instance.attachedPopupCount > 0 || suppressAutoHide) {
+      revealAutoHideBar(instance);
+    } else {
+      startHideFadeOut(instance, true);
+    }
+    return;
+  }
+
+  if (instance.barConfig.autoHide && instance.hideOpacity < 0.999F) {
+    const float current = instance.hideOpacity;
+    instance.autoHideDisablePending = true;
+    instance.animations.animate(
+        current, 1.0F, Style::animNormal, Easing::EaseOutCubic,
+        [this, inst = &instance](float v) {
+          inst->hideOpacity = v;
+          syncBarSlideLayerTransform(*inst);
+          syncBarSurfaceChrome(*inst);
+        },
+        [this, inst = &instance, applySurfaceSpec] {
+          inst->autoHideDisablePending = false;
+          inst->barConfig.autoHide = false;
+          applySurfaceSpec(*inst);
+          syncBarSlideLayerTransform(*inst);
+          syncBarAutoHideInputRegion(*inst);
+          syncBarSurfaceChrome(*inst);
+          if (inst->surface != nullptr) {
+            inst->surface->requestRedraw();
+          }
+          finishAutoLayerTransition(*inst);
+        },
+        instance.slideRoot
+    );
     if (instance.surface != nullptr) {
       instance.surface->requestRedraw();
     }
-  };
-
-  for (BarInstance* instance : targets) {
-    applyTransientAutoHide(*instance);
-  }
-  return "ok\n";
-}
-
-std::string Bar::setBarLayerIpc(std::string_view args) {
-  const auto parts = noctalia::ipc::splitWords(args);
-  if (parts.empty() || parts.size() > 3) {
-    return "error: usage: bar-layer-set <top|overlay|auto> [bar-name] [monitor-selector]\n";
+    return;
   }
 
-  const std::string& layer = parts[0];
-  if (layer != "top" && layer != "overlay" && layer != "auto") {
-    return "error: invalid layer (use top, overlay, or auto)\n";
+  instance.barConfig.autoHide = false;
+  instance.autoHideDisablePending = false;
+  instance.hideOpacity = 1.0F;
+  if (instance.slideRoot != nullptr) {
+    instance.slideRoot->setOpacity(1.0F);
   }
-
-  std::optional<std::string> barName;
-  std::optional<std::string> monitorSelector;
-  if (parts.size() >= 2 && !parts[1].empty()) {
-    barName = parts[1];
+  applySurfaceSpec(instance);
+  syncBarSlideLayerTransform(instance);
+  syncBarAutoHideInputRegion(instance);
+  syncBarSurfaceChrome(instance);
+  finishAutoLayerTransition(instance);
+  if (instance.surface != nullptr) {
+    instance.surface->requestRedraw();
   }
-  if (parts.size() >= 3 && !parts[2].empty()) {
-    monitorSelector = parts[2];
-  }
-
-  std::vector<BarInstance*> targets;
-  if (const auto collectError = collectBarIpcInstances(barName, monitorSelector, targets)) {
-    return *collectError;
-  }
-
-  for (BarInstance* instance : targets) {
-    if (instance == nullptr || instance->surface == nullptr) {
-      continue;
-    }
-    instance->barConfig.layer = layer;
-    if (layer != "auto") {
-      instance->autoLayerDemotionPending = false;
-      ++instance->autoLayerTransitionGeneration;
-    }
-    instance->surface->setLayer(effectiveBarLayer(*instance));
-    PanelManager::instance().onAttachedBarLayerChanged(instance->output, instance->barConfig.name, layer);
-  }
-
-  return "ok\n";
 }
 
 TaskbarWidget* Bar::findTaskbarWidget(const IpcInvocationContext& context) const {
@@ -4436,42 +4225,91 @@ void Bar::registerIpc(IpcService& ipc) {
   // Widget gesture actions dispatch through the same registry.
   m_actionDispatcher.setIpcService(&ipc);
 
-  ipc.bindCycle(noctalia::cli::msg::taskbarCycle, [this, &ipc](const std::string& args) -> std::string {
-    const auto parts = noctalia::ipc::splitWords(args);
-    if (parts.size() != 1 || (parts[0] != "next" && parts[0] != "prev")) {
-      return "error: taskbar-cycle requires <next|prev>\n";
+  ipc.bindCycle(
+      pollen::desktop::cli::msg::taskbarCycle, [this, &ipc](const IpcService::Args& args) -> IpcService::Result {
+        // Order comes from the taskbar's own model (pins, grouping, per-monitor filter), so the
+        // target is a widget instance rather than a global window list.
+        const auto& context = ipc.invocationContext();
+        if (!context.has_value() || context->widgetName.empty()) {
+          return std::unexpected("taskbar-cycle must be invoked from a taskbar widget gesture");
+        }
+        auto* taskbar = findTaskbarWidget(*context);
+        if (taskbar == nullptr) {
+          return std::unexpected(
+              "no taskbar widget named '" + context->widgetName + "' on bar '" + context->barName + "'"
+          );
+        }
+        taskbar->cycleAdjacent(args.positionals.front() == "next" ? 1 : -1);
+        return {};
+      }
+  );
+
+  const auto visibilityHandler = [this](std::optional<bool> requested) {
+    return [this, requested](const IpcService::Args& args) -> IpcService::Result {
+      auto targets = collectBarIpcInstances(args.positionals);
+      if (!targets) {
+        return std::unexpected(std::move(targets.error()));
+      }
+      const bool visible = requested ? *requested : std::ranges::none_of(*targets, [this](const BarInstance* instance) {
+        return instanceEffectivelyVisible(*instance);
+      });
+      for (BarInstance* instance : *targets) {
+        if (visible || !barSupportsSlideBehavior(instance->barConfig)) {
+          instance->ipcLayoutReleased = !visible;
+        }
+        setInstanceIpcVisible(*instance, visible);
+        syncBarSurfaceChrome(*instance);
+      }
+      return {};
+    };
+  };
+  ipc.bind(pollen::desktop::cli::msg::barShow, visibilityHandler(true));
+  ipc.bind(pollen::desktop::cli::msg::barHide, visibilityHandler(false));
+  ipc.bind(pollen::desktop::cli::msg::barToggle, visibilityHandler(std::nullopt));
+
+  ipc.bind(pollen::desktop::cli::msg::barReserveToggle, [this](const IpcService::Args& args) -> IpcService::Result {
+    auto targets = collectBarIpcInstances(args.positionals);
+    if (!targets) {
+      return std::unexpected(std::move(targets.error()));
     }
-    // Order comes from the taskbar's own model (pins, grouping, per-monitor filter), so the
-    // target is a widget instance rather than a global window list.
-    const auto& context = ipc.invocationContext();
-    if (!context.has_value() || context->widgetName.empty()) {
-      return "error: taskbar-cycle must be invoked from a taskbar widget gesture\n";
+    for (BarInstance* instance : *targets) {
+      instance->barConfig.reserveSpace = !instance->barConfig.reserveSpace;
+      syncBarExclusiveZone(*instance);
     }
-    auto* taskbar = findTaskbarWidget(*context);
-    if (taskbar == nullptr) {
-      return "error: no taskbar widget named '" + context->widgetName + "' on bar '" + context->barName + "'\n";
+    return {};
+  });
+
+  ipc.bind(pollen::desktop::cli::msg::barAutoHideSet, [this](const IpcService::Args& args) -> IpcService::Result {
+    auto targets = collectBarIpcInstances(std::span(args.positionals).subspan(1));
+    if (!targets) {
+      return std::unexpected(std::move(targets.error()));
     }
-    taskbar->cycleAdjacent(parts[0] == "next" ? 1 : -1);
-    return "ok\n";
+    const auto value = args.positionals.front();
+    const bool enabled = value == "on" || value == "true" || value == "1";
+    for (BarInstance* instance : *targets) {
+      applyTransientAutoHide(*instance, enabled, value == "smart");
+    }
+    return {};
   });
 
-  ipc.bind(noctalia::cli::msg::barShow, [this](const std::string& args) -> std::string { return showBarIpc(args); });
-
-  ipc.bind(noctalia::cli::msg::barHide, [this](const std::string& args) -> std::string { return hideBarIpc(args); });
-
-  ipc.bind(noctalia::cli::msg::barToggle, [this](const std::string& args) -> std::string {
-    return toggleBarIpc(args);
-  });
-
-  ipc.bind(noctalia::cli::msg::barReserveToggle, [this](const std::string& args) -> std::string {
-    return toggleBarReserveSpaceIpc(args);
-  });
-
-  ipc.bind(noctalia::cli::msg::barAutoHideSet, [this](const std::string& args) -> std::string {
-    return setBarAutoHideIpc(args);
-  });
-
-  ipc.bind(noctalia::cli::msg::barLayerSet, [this](const std::string& args) -> std::string {
-    return setBarLayerIpc(args);
+  ipc.bind(pollen::desktop::cli::msg::barLayerSet, [this](const IpcService::Args& args) -> IpcService::Result {
+    auto targets = collectBarIpcInstances(std::span(args.positionals).subspan(1));
+    if (!targets) {
+      return std::unexpected(std::move(targets.error()));
+    }
+    const auto layer = args.positionals.front();
+    for (BarInstance* instance : *targets) {
+      if (instance->surface == nullptr) {
+        continue;
+      }
+      instance->barConfig.layer = layer;
+      if (layer != "auto") {
+        instance->autoLayerDemotionPending = false;
+        ++instance->autoLayerTransitionGeneration;
+      }
+      instance->surface->setLayer(effectiveBarLayer(*instance));
+      PanelManager::instance().onAttachedBarLayerChanged(instance->output, instance->barConfig.name, layer);
+    }
+    return {};
   });
 }

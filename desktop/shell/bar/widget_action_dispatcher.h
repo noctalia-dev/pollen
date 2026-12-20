@@ -16,9 +16,9 @@ namespace noctalia::bar {
   // Splits `panel-toggle <id> [context]` style arguments.
   struct PanelVerbArgs {
     std::string_view panelId;
-    std::string_view panelContext;
+    std::string panelContext;
   };
-  PanelVerbArgs parsePanelVerbArgs(std::string_view args) noexcept;
+  PanelVerbArgs parsePanelVerbArgs(std::span<const std::string> args);
 
   // Runs resolved gesture actions. Owned by Bar; widgets hold a pointer to it.
   class WidgetActionDispatcher {

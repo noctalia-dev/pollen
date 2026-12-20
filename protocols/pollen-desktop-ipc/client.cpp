@@ -1,103 +1,39 @@
 #include "client.h"
 
-#include <array>
-#include <cerrno>
+#include "commands.h"
+#include "ipc/exchange.h"
+
 #include <cstdlib>
-#include <cstring>
-#include <poll.h>
-#include <sys/socket.h>
+#include <optional>
 #include <sys/stat.h>
-#include <sys/un.h>
-#include <unistd.h>
 
 namespace pollen::desktop::ipc {
   namespace {
-    using Clock = std::chrono::steady_clock;
-    constexpr std::size_t maxReply = 4 * 1024 * 1024;
-
-    struct Socket {
-      int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-      ~Socket() {
-        if (fd >= 0) {
-          close(fd);
-        }
-      }
-    };
-
-    bool ready(int fd, short events, Clock::time_point deadline) {
-      pollfd descriptor{fd, events, 0};
-      for (;;) {
-        const auto left = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
-        if (left.count() <= 0) {
-          return false;
-        }
-        const int result = poll(&descriptor, 1, static_cast<int>(left.count()));
-        if (result >= 0 || errno != EINTR) {
-          return result > 0 && (descriptor.revents & events);
-        }
-      }
-    }
-
-    std::expected<std::string, std::string>
-    exchange(std::string_view path, std::string_view request, Clock::time_point deadline) {
-      sockaddr_un address{.sun_family = AF_UNIX};
-      if (path.empty() || path.size() >= sizeof(address.sun_path)) {
-        return std::unexpected("Invalid pollen-desktop socket path");
-      }
-      std::memcpy(address.sun_path, path.data(), path.size());
-      Socket stream;
-      if (stream.fd < 0 || connect(stream.fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
-        return std::unexpected("Cannot connect to pollen-desktop");
-      }
-      while (!request.empty()) {
-        if (!ready(stream.fd, POLLOUT, deadline)) {
-          return std::unexpected("pollen-desktop socket is not writable");
-        }
-        const auto count = send(stream.fd, request.data(), request.size(), MSG_NOSIGNAL);
-        if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
-          continue;
-        }
-        if (count <= 0) {
-          return std::unexpected("Failed to send pollen-desktop request");
-        }
-        request.remove_prefix(static_cast<std::size_t>(count));
-      }
-      std::string reply;
-      std::array<char, 8192> buffer;
-      while (reply.size() < maxReply && ready(stream.fd, POLLIN, deadline)) {
-        const auto count = recv(stream.fd, buffer.data(), buffer.size(), 0);
-        if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
-          continue;
-        }
-        if (count <= 0) {
-          break;
-        }
-        const std::string_view part(buffer.data(), static_cast<std::size_t>(count));
-        const auto end = part.find('\n');
-        reply.append(part.substr(0, end));
-        if (end != part.npos && reply.size() <= maxReply) {
-          return reply;
-        }
-      }
-      return std::unexpected("Incomplete or oversized pollen-desktop reply");
-    }
-
     using nlohmann::json;
-    Reply
-    query(std::string_view socket, const json& request, Deadline deadline, json::value_t type = json::value_t::object) {
-      auto reply = exchange(socket, request.dump() + "\n", deadline);
+    Reply query(
+        std::string_view socket, const json& request, Deadline deadline,
+        std::optional<json::value_t> type = json::value_t::object
+    ) {
+      std::string frame;
+      try {
+        frame = request.dump();
+      } catch (const json::type_error&) {
+        return std::unexpected("Request contains invalid UTF-8");
+      }
+      frame.push_back('\n');
+      auto reply = pollen::ipc::exchange("pollen-desktop", socket, frame, deadline);
       if (!reply) {
         return std::unexpected(reply.error());
       }
       auto message = json::parse(*reply, nullptr, false);
-      if (message.is_discarded() || !message.is_object()) {
+      if (!message.is_object() || message.size() != 1) {
         return std::unexpected("Invalid pollen-desktop reply");
       }
       if (auto error = message.find("err"); error != message.end() && error->is_string()) {
         return std::unexpected(error->get<std::string>());
       }
       auto ok = message.find("ok");
-      if (ok == message.end() || ok->type() != type) {
+      if (ok == message.end() || (type && ok->type() != *type)) {
         return std::unexpected("Invalid pollen-desktop reply");
       }
       return std::move(*ok);
@@ -126,13 +62,17 @@ namespace pollen::desktop::ipc {
     }
     const char* display = std::getenv("WAYLAND_DISPLAY");
     const std::string_view wayland = (display && *display) ? display : "wayland-0";
-    const auto path = std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
+    return std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
+  }
+
+  std::string availableSocketPath() {
+    const auto path = socketPath();
     struct stat info{};
     return stat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode) ? path : std::string{};
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {
-    auto reply = configLayers(socket, {{"cmd", "config-dump"}}, deadline);
+    auto reply = configLayers(socket, {{"cmd", cmd::configDump}}, deadline);
     if (reply
         && (!reply->contains("base")
             || !reply->at("base").is_object()
@@ -144,7 +84,7 @@ namespace pollen::desktop::ipc {
   }
 
   Reply configOverrides(std::string_view socket, const json& set, const json& unset, bool unsetAll, Deadline deadline) {
-    json req = {{"cmd", "config-overrides"}};
+    json req = {{"cmd", cmd::configOverrides}};
     if (!set.is_null() && !set.empty()) {
       req["set"] = set;
     }
@@ -158,7 +98,7 @@ namespace pollen::desktop::ipc {
   }
 
   Reply configReload(std::string_view socket, Deadline deadline) {
-    auto reply = query(socket, {{"cmd", "config-reload"}}, deadline);
+    auto reply = query(socket, {{"cmd", cmd::configReload}}, deadline);
     if (reply && (!reply->contains("effective") || !reply->at("effective").is_object())) {
       return std::unexpected("Invalid pollen-desktop config-reload reply");
     }
@@ -166,18 +106,21 @@ namespace pollen::desktop::ipc {
   }
 
   Reply palettes(std::string_view socket, Deadline deadline) {
-    return query(socket, {{"cmd", "palettes"}}, deadline, json::value_t::array);
+    return query(socket, {{"cmd", cmd::palettes}}, deadline, json::value_t::array);
   }
 
   Reply templates(std::string_view socket, Deadline deadline) {
-    return query(socket, {{"cmd", "templates"}}, deadline, json::value_t::array);
+    return query(socket, {{"cmd", cmd::templates}}, deadline, json::value_t::array);
   }
 
-  Reply action(std::string_view socket, std::string_view command, std::string_view cwd, Deadline deadline) {
-    json req{{"cmd", "action"}, {"command", command}};
+  Reply command(
+      std::string_view socket, std::string_view name, std::span<const std::string_view> args, std::string_view cwd,
+      Deadline deadline
+  ) {
+    json req{{"cmd", name}, {"args", args}};
     if (!cwd.empty()) {
       req["cwd"] = cwd;
     }
-    return query(socket, req, deadline);
+    return query(socket, req, deadline, std::nullopt);
   }
 } // namespace pollen::desktop::ipc
