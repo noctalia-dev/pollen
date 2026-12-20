@@ -124,9 +124,10 @@ void HomeTab::Picture::load(Renderer& renderer, const std::string& path) {
 }
 
 std::unique_ptr<Flex> HomeTab::glance() {
-  auto column = ui::column(
-      {.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .paddingV = scaled(7), .flexGrow = 1.07F}
-  );
+  const bool showSystem = visible("system");
+  const bool alignWithMedia = showSystem && visible("media");
+  auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.07F});
+  column->setPadding(scaled(7), 0, alignWithMedia ? 0 : scaled(7), 0);
   auto preview = ui::column(
       {.out = &m_view.preview,
        .align = FlexAlign::End,
@@ -247,7 +248,14 @@ std::unique_ptr<Flex> HomeTab::glance() {
   link(*notices, "notifications");
   column->addChild(std::move(notices));
 
-  auto system = ui::column({.align = FlexAlign::Stretch, .gap = scaled(10), .visible = visible("system")});
+  // Keep the entire summary clickable while anchoring its labels at the bottom.
+  auto system = ui::column(
+      {.align = FlexAlign::Stretch,
+       .justify = FlexJustify::SpaceBetween,
+       .gap = scaled(10),
+       .minHeight = scaled(44),
+       .visible = showSystem}
+  );
   system->addChild(ui::separator({}));
   auto metric = [this](std::string name, Label*& value) {
     return ui::row(
@@ -266,7 +274,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
           {.align = FlexAlign::Center,
            .justify = FlexJustify::SpaceBetween,
            .paddingH = scaled(5),
-           .minHeight = scaled(36)},
+           .minHeight = scaled(alignWithMedia ? 24 : 36)},
           ui::glyph(
               {.glyph = "activity-heartbeat", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)}
           ),
