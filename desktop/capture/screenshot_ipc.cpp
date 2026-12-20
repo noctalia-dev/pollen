@@ -35,35 +35,35 @@ namespace {
   struct ScreenshotBoolFlag {
     std::string_view on;
     std::string_view off;
-    bool ScreenshotService::OutputOptions::* field;
+    bool capture::ScreenshotOutputOptions::* field;
   };
 
   constexpr std::array kScreenshotBoolFlags{
-      ScreenshotBoolFlag{"--save-to-file", "--no-save-to-file", &ScreenshotService::OutputOptions::saveToFile},
+      ScreenshotBoolFlag{"--save-to-file", "--no-save-to-file", &capture::ScreenshotOutputOptions::saveToFile},
       ScreenshotBoolFlag{
-          "--copy-to-clipboard", "--no-copy-to-clipboard", &ScreenshotService::OutputOptions::copyToClipboard
+          "--copy-to-clipboard", "--no-copy-to-clipboard", &capture::ScreenshotOutputOptions::copyToClipboard
       },
-      ScreenshotBoolFlag{"--pipe-to-command", "--no-pipe-to-command", &ScreenshotService::OutputOptions::pipeToCommand},
-      ScreenshotBoolFlag{"--freeze-screen", "--no-freeze-screen", &ScreenshotService::OutputOptions::freezeScreen},
-      ScreenshotBoolFlag{"--confirm-region", "--no-confirm-region", &ScreenshotService::OutputOptions::confirmRegion},
+      ScreenshotBoolFlag{"--pipe-to-command", "--no-pipe-to-command", &capture::ScreenshotOutputOptions::pipeToCommand},
+      ScreenshotBoolFlag{"--freeze-screen", "--no-freeze-screen", &capture::ScreenshotOutputOptions::freezeScreen},
+      ScreenshotBoolFlag{"--confirm-region", "--no-confirm-region", &capture::ScreenshotOutputOptions::confirmRegion},
       ScreenshotBoolFlag{
-          "--remember-last-region", "--no-remember-last-region", &ScreenshotService::OutputOptions::rememberLastRegion
+          "--remember-last-region", "--no-remember-last-region", &capture::ScreenshotOutputOptions::rememberLastRegion
       },
-      ScreenshotBoolFlag{"--show-cursor", "--no-show-cursor", &ScreenshotService::OutputOptions::showCursor},
-      ScreenshotBoolFlag{"--annotate", "--no-annotate", &ScreenshotService::OutputOptions::annotate},
+      ScreenshotBoolFlag{"--show-cursor", "--no-show-cursor", &capture::ScreenshotOutputOptions::showCursor},
+      ScreenshotBoolFlag{"--annotate", "--no-annotate", &capture::ScreenshotOutputOptions::annotate},
       ScreenshotBoolFlag{
           "--skip-annotate-on-copy-save", "--no-skip-annotate-on-copy-save",
-          &ScreenshotService::OutputOptions::skipAnnotateOnCopySave
+          &capture::ScreenshotOutputOptions::skipAnnotateOnCopySave
       },
       ScreenshotBoolFlag{
-          "--append-mode-suffix", "--no-append-mode-suffix", &ScreenshotService::OutputOptions::appendModeSuffix
+          "--append-mode-suffix", "--no-append-mode-suffix", &capture::ScreenshotOutputOptions::appendModeSuffix
       },
   };
 
 } // namespace
 
 std::expected<ScreenshotIpcRequest, std::string> parseScreenshotIpcRequest(
-    const noctalia::cli::Command& command, std::string_view args, ScreenshotService::OutputOptions base,
+    const noctalia::cli::Command& command, std::string_view args, capture::ScreenshotOutputOptions base,
     std::optional<std::string_view> callerCwd
 ) {
   auto tokens = StringUtils::splitShellWords(args);

@@ -43,7 +43,7 @@ public:
 private:
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
   void openCaptureMenu();
-  ScreenshotService::OutputOptions outputOptions() const;
+  capture::ScreenshotOutputOptions outputOptions() const;
 
   std::string m_barGlyphId;
   wl_output* m_output = nullptr;
