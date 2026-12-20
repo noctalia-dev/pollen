@@ -17,6 +17,11 @@ enum class ContextSubmenuDirection : std::uint8_t {
   Left,
 };
 
+enum class ContextMenuVariant : std::uint8_t {
+  Standard,
+  Picker, // The current choice stays marked independently of hover.
+};
+
 struct ContextMenuControlEntry {
   std::int32_t id = 0;
   std::string label;
@@ -45,7 +50,7 @@ struct ContextMenuControlEntry {
 
 class ContextMenuControl : public Node {
 public:
-  ContextMenuControl();
+  explicit ContextMenuControl(ContextMenuVariant variant = ContextMenuVariant::Standard);
 
   void setEntries(std::vector<ContextMenuControlEntry> entries);
   void setMaxVisible(std::size_t maxVisible);
@@ -95,8 +100,9 @@ private:
   void rebuild(Renderer& renderer);
   void rebuildRows(Renderer& renderer);
   void applyHighlightVisuals();
-  std::size_t firstInteractiveIndex() const noexcept;
+  std::size_t initialHighlight() const noexcept;
 
+  ContextMenuVariant m_variant;
   std::vector<ContextMenuControlEntry> m_entries;
   std::vector<RowVisual> m_rows;
   std::size_t m_maxVisible = 14;

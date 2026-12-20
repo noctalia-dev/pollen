@@ -843,7 +843,7 @@ namespace {
   }
 
   void showAudioMenu(
-      ContextMenuPopup& popup, Node& anchor, float scale, float minWidth, std::vector<ContextMenuControlEntry> entries,
+      ContextMenuPopup& popup, Node& anchor, float scale, std::vector<ContextMenuControlEntry> entries,
       std::function<void(std::uint32_t)> activate
   ) {
     auto& panels = PanelManager::instance();
@@ -869,8 +869,8 @@ namespace {
     });
     popup.open({
         .entries = std::move(entries),
-        .minMenuWidth = minWidth,
-        .maxMenuWidth = 420 * scale,
+        .variant = ContextMenuVariant::Picker,
+        .minMenuWidth = std::max(anchor.width(), 240 * scale),
         .contentScale = scale,
         .maxVisible = 10,
         .anchor =
@@ -1219,10 +1219,8 @@ void AudioTab::openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& 
                  };
                })
       | std::ranges::to<std::vector>();
-  const float scale = contentScale();
   showAudioMenu(
-      *m_deviceMenuPopup, *row.menuButton, scale, std::min(280 * scale, row.menuButton->width()),
-      buildDeviceMenuEntries(std::move(items)), menu.activate
+      *m_deviceMenuPopup, *row.menuButton, contentScale(), buildDeviceMenuEntries(std::move(items)), menu.activate
   );
 }
 
@@ -1260,7 +1258,7 @@ void AudioTab::openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamI
   std::ranges::move(buildDeviceMenuEntries(std::move(items)), std::back_inserter(entries));
 
   showAudioMenu(
-      *m_deviceMenuPopup, *anchor, contentScale(), 240 * contentScale(), std::move(entries),
+      *m_deviceMenuPopup, *anchor, contentScale(), std::move(entries),
       [this, programStreamId](std::uint32_t id) { m_audio->moveProgramOutput(programStreamId, id); }
   );
 }

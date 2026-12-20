@@ -35,6 +35,7 @@ struct ContextMenuPopupPlacement {
 
 struct ContextMenuPopupRequest {
   std::vector<ContextMenuControlEntry> entries;
+  ContextMenuVariant variant = ContextMenuVariant::Standard;
   // <= 0 sizes the menu to its widest entry, clamped to [minMenuWidth, maxMenuWidth] (0 = unbounded).
   float menuWidth = 0.0F;
   float minMenuWidth = 0.0F;
@@ -44,8 +45,8 @@ struct ContextMenuPopupRequest {
   // Text size multiplier for the popup surface (RenderTarget::setTextScale); nullopt follows the RenderContext.
   std::optional<float> textScale = std::nullopt;
   std::size_t maxVisible = 0;
-  // Entry highlighted on open; entries.size() leaves no highlight. Other out-of-range values use
-  // the first interactive entry, including the default value.
+  // entries.size() leaves no highlight. Larger values use the picker's current choice
+  // or the first interactive entry.
   std::size_t initialHighlight = static_cast<std::size_t>(-1);
   PopupAnchorRect anchor;
   PopupSurfaceParent parent;

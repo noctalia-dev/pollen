@@ -69,6 +69,9 @@ namespace {
   bool isInteractive(const ContextMenuControlEntry& entry) {
     return entry.enabled && !entry.separator && !entry.header;
   }
+
+  bool isChecked(const ContextMenuControlEntry& entry) { return entry.hasToggle() && entry.toggleState == 1; }
+
   float entryIndent(const ContextMenuControlEntry& entry, float scale) {
     return static_cast<float>(entry.indentLevel) * Style::spaceMd * scale;
   }
@@ -119,11 +122,11 @@ namespace {
 
 } // namespace
 
-ContextMenuControl::ContextMenuControl() : Node(NodeType::Base) {}
+ContextMenuControl::ContextMenuControl(ContextMenuVariant variant) : Node(NodeType::Base), m_variant(variant) {}
 
 void ContextMenuControl::setEntries(std::vector<ContextMenuControlEntry> entries) {
   m_entries = std::move(entries);
-  m_highlightedIndex = firstInteractiveIndex();
+  m_highlightedIndex = initialHighlight();
   m_needsRebuild = true;
   markLayoutDirty();
 }
@@ -199,13 +202,19 @@ void ContextMenuControl::setRedrawCallback(std::function<void()> redrawCallback)
   m_redrawCallback = std::move(redrawCallback);
 }
 
-std::size_t ContextMenuControl::firstInteractiveIndex() const noexcept {
+std::size_t ContextMenuControl::initialHighlight() const noexcept {
+  std::size_t first = m_entries.size();
   for (std::size_t i = 0; i < std::min(m_entries.size(), m_maxVisible); ++i) {
-    if (isInteractive(m_entries[i])) {
+    const auto& entry = m_entries[i];
+    if (!isInteractive(entry)) {
+      continue;
+    }
+    if (m_variant == ContextMenuVariant::Standard || isChecked(entry)) {
       return i;
     }
+    first = std::min(first, i);
   }
-  return m_entries.size();
+  return first;
 }
 
 void ContextMenuControl::applyHighlightVisuals() {
@@ -591,7 +600,12 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         .interactive = interactive,
     };
     if (rowBgPtr != nullptr && labelPtr != nullptr) {
-      visual.apply = [rowBgPtr, labelPtr, shortcutPtr, togglePtr, iconPtr, chevronPtr, interactive, separator,
+      const bool chosen = m_variant == ContextMenuVariant::Picker && interactive && isChecked(entry);
+      if (m_variant == ContextMenuVariant::Picker) {
+        // Separate adjacent selection and hover fills without gaps in the hit targets.
+        rowBgPtr->setLogicalInset({.top = scale, .bottom = scale});
+      }
+      visual.apply = [rowBgPtr, labelPtr, shortcutPtr, togglePtr, iconPtr, chevronPtr, interactive, separator, chosen,
                       header = entry.header, destructive = entry.destructive](bool focused, bool hovered) {
         const ItemStateColors rest{
             .fill = clearColorSpec(),
@@ -601,7 +615,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         const ItemStateColors state = destructive && (focused || hovered)
             ? ItemStateColors{colorSpecFromRole(ColorRole::ErrorContainer), colorSpecFromRole(ColorRole::OnErrorContainer)}
             : focused ? highlightedItemColors()
-                      : itemStateColors(false, hovered, rest);
+                      : itemStateColors(chosen, hovered, rest);
         rowBgPtr->setFill(state.fill);
         if (focused) {
           rowBgPtr->setBorder(focusRingColorSpec(), Style::focusRingWidth);
@@ -659,7 +673,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
   }
 
   if (m_highlightedIndex != m_entries.size() && m_highlightedIndex >= m_rows.size()) {
-    m_highlightedIndex = firstInteractiveIndex();
+    m_highlightedIndex = initialHighlight();
   }
   applyHighlightVisuals();
 }

@@ -8,6 +8,7 @@
 #include "render/render_context.h"
 #include "render/render_target.h"
 #include "render/scene/node.h"
+#include "ui/controls/box.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
@@ -47,15 +48,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       request.maxVisible > 0 ? request.maxVisible : std::max<std::size_t>(1, request.entries.size());
   const float contentScale = std::max(0.1F, request.contentScale);
   const float menuHeight = ContextMenuControl::preferredHeight(request.entries, maxVisible, contentScale);
+  const auto* output = request.parent.output ? m_wayland.findOutputByWl(request.parent.output) : nullptr;
   float menuWidth = request.menuWidth;
   if (menuWidth <= 0.0F) {
-    float measureScale = 1.0F;
-    if (request.parent.output != nullptr) {
-      if (const WaylandOutput* out = m_wayland.findOutputByWl(request.parent.output); out != nullptr) {
-        measureScale = out->configuredScale();
-      }
-    }
-    ScaledRenderer measureRenderer(m_renderContext, measureScale, request.textScale);
+    ScaledRenderer measureRenderer(m_renderContext, output ? output->configuredScale() : 1.0F, request.textScale);
     menuWidth = ContextMenuControl::preferredWidth(measureRenderer, request.entries, contentScale);
     if (request.maxMenuWidth > 0.0F) {
       menuWidth = std::min(menuWidth, request.maxMenuWidth);
@@ -64,12 +60,23 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       menuWidth = std::max(menuWidth, request.minMenuWidth);
     }
   }
-  const auto chrome =
-      popup_chrome::computeGeometry(menuWidth, menuHeight, m_shadowConfig, Style::popupShadowsEnabled());
+  const bool shadows = Style::popupShadowsEnabled();
+  auto chrome = popup_chrome::computeGeometry(menuWidth, menuHeight, m_shadowConfig, shadows);
+  if (request.variant == ContextMenuVariant::Picker && output && output->hasUsableGeometry()) {
+    // The popup has its own surface. Leave room for its shadow on the output.
+    const auto& bleed = chrome.bleed;
+    const auto availableWidth = static_cast<float>(output->effectiveLogicalWidth() - bleed.left - bleed.right);
+    const auto availableHeight = static_cast<float>(output->effectiveLogicalHeight() - bleed.up - bleed.down);
+    if (menuWidth > availableWidth || menuHeight > availableHeight) {
+      chrome = popup_chrome::computeGeometry(
+          std::min(menuWidth, availableWidth), std::min(menuHeight, availableHeight), m_shadowConfig, shadows
+      );
+    }
+  }
   m_scrollState = {};
   m_scrollView = nullptr;
   m_menu = nullptr;
-  m_highlightedIndex = request.initialHighlight <= request.entries.size() ? request.initialHighlight : 0;
+  m_highlightedIndex = request.initialHighlight;
 
   const ContextMenuPopupPlacement defaultPlacement{
       .anchor = XDG_POSITIONER_ANCHOR_BOTTOM,
@@ -113,6 +120,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   });
 
   m_surface->setPrepareFrameCallback([self, entries = std::move(request.entries), chrome, contentScale,
+                                      variant = request.variant,
                                       clearHighlightOnLeave =
                                           request.clearHighlightOnLeave](bool /*needsUpdate*/, bool needsLayout) {
     if (self->m_surface == nullptr) {
@@ -148,7 +156,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     if (Style::popupShadowsEnabled()) {
       popup_chrome::addShadow(*self->m_sceneRoot, chrome, self->m_shadowConfig, Style::scaledRadiusLg(contentScale));
     }
-    popup_chrome::addCardBackground(*self->m_sceneRoot, chrome, contentScale);
+    auto* background = popup_chrome::addCardBackground(*self->m_sceneRoot, chrome, contentScale);
+    if (variant == ContextMenuVariant::Picker) {
+      background->clearBorder();
+    }
 
     auto scrollView = std::make_unique<ScrollView>();
     scrollView->setPosition(chrome.contentX(), chrome.contentY());
@@ -163,7 +174,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     scrollView->setScrollbarVisible(true);
     scrollView->setScrollbarInsetV(Style::scaledRadiusLg(contentScale));
 
-    auto ctrl = std::make_unique<ContextMenuControl>();
+    auto ctrl = std::make_unique<ContextMenuControl>(variant);
     ContextMenuControl* menuPtr = ctrl.get();
     ctrl->setContentScale(contentScale);
     ctrl->setClearHighlightOnLeave(clearHighlightOnLeave);
@@ -171,7 +182,9 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     // Lay out every entry; ScrollView clips to maxVisible viewport height.
     ctrl->setMaxVisible(entries.size());
     ctrl->setEntries(entries);
-    ctrl->setHighlightedIndex(self->m_highlightedIndex);
+    if (self->m_highlightedIndex <= entries.size()) {
+      ctrl->setHighlightedIndex(self->m_highlightedIndex);
+    }
     self->m_highlightedIndex = ctrl->highlightedIndex();
     ctrl->setRedrawCallback([self] {
       if (self->m_surface) {
