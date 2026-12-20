@@ -35,6 +35,15 @@ namespace capture {
     Opaque,
   };
 
+  // The toolbar panel that is open. Only one is open at a time, so opening one closes the others.
+  enum class AnnotationPanel : std::uint8_t {
+    None,
+    Stroke,
+    Zoom,
+    Capture,
+    Backdrop,
+  };
+
   struct AnnotationToolState {
     AnnotationTool tool = AnnotationTool::Brush;
     std::array<AnnotationColor, kAnnotationToolCount> color{};

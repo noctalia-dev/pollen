@@ -1,5 +1,6 @@
 #include "capture/annotation_overlay.h"
 
+#include "capture/annotation_popovers.h"
 #include "capture/annotation_raster.h"
 #include "capture/annotation_view.h"
 #include "core/deferred_call.h"
@@ -55,10 +56,7 @@ namespace capture {
 
     constexpr float kCropDimOpacity = 0.65F;
     constexpr float kCropFrameWidth = 2.0F;
-    constexpr float kSwatchSize = 20.0F;
-    constexpr float kSwatchGlyphSize = 12.0F;
     constexpr float kStrokeButtonSize = 24.0F;
-    constexpr float kToolbarFillAlpha = 0.9F;
     constexpr float kImageSurroundAlpha = 0.85F;
     constexpr float kSemiFillAlpha = 0.3F;
     constexpr double kMoveHitTolerance = 8.0;
@@ -66,9 +64,6 @@ namespace capture {
     constexpr double kFreehandSimplifyTolerance = 0.75;
     constexpr double kDirtyPadding = 2.0;
     constexpr float kCaretWidth = 2.0F;
-    constexpr float kSizeLabelWidth = 26.0F;
-    constexpr float kToolbarEdgeMargin = 4.0F;
-    constexpr float kZoomLabelWidth = 40.0F;
     // Zoom multiplier applied per Ctrl+wheel notch.
     constexpr double kWheelZoomStep = 1.25;
     // Zoom multiplier per toolbar zoom-in / zoom-out click.
@@ -208,32 +203,6 @@ namespace capture {
       box.setStyleRadius(Style::radiusSm);
     }
 
-    // The check mark drawn on the selected swatch needs to read against the swatch itself,
-    // not against the surface, so it flips with the swatch's own luminance.
-    Color swatchContrast(const AnnotationColor& color) {
-      return readableTextColorForBackground(rgba(color.r, color.g, color.b, 1.0F));
-    }
-
-    Button::ButtonPalette swatchPalette(const AnnotationColor& color) {
-      const Color fill = rgba(color.r, color.g, color.b, 1.0F);
-      Button::ButtonStateColors state{
-          .bg = fixedColorSpec(fill),
-          .border = colorSpecFromRole(ColorRole::OutlineVariant),
-          .label = fixedColorSpec(swatchContrast(color)),
-      };
-      Button::ButtonPalette palette;
-      palette.borderWidth = 2.0F;
-      palette.normal = state;
-      palette.hover = state;
-      palette.hover.border = colorSpecFromRole(ColorRole::OnSurface);
-      palette.pressed = state;
-      palette.disabled = state;
-      Button::ButtonStateColors selected = state;
-      selected.border = colorSpecFromRole(ColorRole::OnSurface);
-      palette.selected = selected;
-      return palette;
-    }
-
     void clearCairoRect(cairo_t* cr, double x, double y, double width, double height) {
       cairo_save(cr);
       cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -357,21 +326,9 @@ namespace capture {
     Button* zoomButton = nullptr;
     Button* captureButton = nullptr;
 
-    // Stroke popover: the color swatches and the size controls of the current tool.
-    Flex* strokePanel = nullptr;
-    Flex* strokeSwatchRow = nullptr;
-    std::array<Button*, kAnnotationSwatches.size()> swatchButtons{};
-    Segmented* sizePresets = nullptr;
-    Button* sizeDownButton = nullptr;
-    Button* sizeUpButton = nullptr;
-    Label* sizeLabel = nullptr;
-
-    // Zoom popover: the stepper and fit button for the display-only view transform.
-    Flex* zoomPanel = nullptr;
-    Label* zoomLabel = nullptr;
-
-    // Capture popover: the actions that discard the edit and capture something new.
-    Flex* capturePanel = nullptr;
+    AnnotationStrokePanel strokePanel;
+    AnnotationZoomPanel zoomPanel;
+    AnnotationCapturePanel capturePanel;
 
     // Backdrop panel and the Image-mode preview frame drawn behind the canvas.
     Flex* backdropPanel = nullptr;
@@ -572,9 +529,7 @@ namespace capture {
     m_gestureInstance = nullptr;
     m_moveIndex.reset();
     m_cropDragging = false;
-    m_strokePanelOpen = false;
-    m_zoomPanelOpen = false;
-    m_capturePanelOpen = false;
+    closePopovers();
     destroySurfaces();
     m_documents.clear();
     m_frozen.clear();
@@ -1002,13 +957,9 @@ namespace capture {
     inst.undoButton = inst.redoButton = inst.copyButton = inst.saveButton = inst.doneButton = inst.dragHandle = nullptr;
     inst.strokeSeparator = inst.exportSeparator = nullptr;
     inst.backdropButton = inst.zoomButton = inst.captureButton = nullptr;
-    inst.strokePanel = inst.strokeSwatchRow = nullptr;
-    inst.swatchButtons.fill(nullptr);
-    inst.sizePresets = nullptr;
-    inst.sizeDownButton = inst.sizeUpButton = nullptr;
-    inst.sizeLabel = nullptr;
-    inst.zoomPanel = inst.capturePanel = nullptr;
-    inst.zoomLabel = nullptr;
+    inst.strokePanel = {};
+    inst.zoomPanel = {};
+    inst.capturePanel = {};
     inst.markedSwatch = -2;
     inst.strokeFaceColor.reset();
     inst.strokeFacePreset.reset();
@@ -1034,17 +985,32 @@ namespace capture {
     const auto surfaceW = static_cast<float>(inst.surface->width());
     const auto surfaceH = static_cast<float>(inst.surface->height());
     inst.sceneRoot = ui::node({.width = surfaceW, .height = surfaceH});
+    auto* instPtr = &inst;
 
     // The toolbar is measured first because the Image-mode canvas centers below it.
     auto toolbar = buildToolbar(inst);
     toolbar->layout(renderer);
     auto backdropPanel = buildBackdropPanel(inst);
     backdropPanel->layout(renderer);
-    auto strokePanel = buildStrokePanel(inst);
+    auto strokePanel = inst.strokePanel.build({
+        .setColor = [this](AnnotationColor color) { setToolColor(color); },
+        .applySizePreset = [this](std::size_t index) { applySizePreset(index); },
+        .adjustWidth = [this](double delta) { adjustToolWidth(delta); },
+    });
+    inst.strokePanel.refresh(m_tools, m_openPanel == AnnotationPanel::Stroke, nullptr);
     strokePanel->layout(renderer);
-    auto zoomPanel = buildZoomPanel(inst);
+    auto zoomPanel = inst.zoomPanel.build({
+        .zoomOut = [this, instPtr] { zoomViewByButton(*instPtr, 1.0 / kToolbarZoomStep); },
+        .zoomIn = [this, instPtr] { zoomViewByButton(*instPtr, kToolbarZoomStep); },
+        .reset = [this, instPtr] { resetView(*instPtr); },
+    });
+    inst.zoomPanel.refresh(inst.view.zoom, m_openPanel == AnnotationPanel::Zoom, nullptr);
     zoomPanel->layout(renderer);
-    auto capturePanel = buildCapturePanel(inst);
+    auto capturePanel = inst.capturePanel.build({
+        .captureRegion = [this] { requestCaptureRegion(); },
+        .captureWindow = [this] { requestCaptureWindow(); },
+    });
+    inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, nullptr);
     capturePanel->layout(renderer);
     positionToolbar(inst);
     layoutCanvas(inst);
@@ -1167,7 +1133,6 @@ namespace capture {
     });
     inst.cropFrame = static_cast<Box*>(canvas->addChild(std::move(cropFrame)));
 
-    auto* instPtr = &inst;
     canvas->setOnPress([this, instPtr](const InputArea::PointerData& data) {
       if (data.button != BTN_LEFT) {
         return;
@@ -1320,16 +1285,13 @@ namespace capture {
   }
 
   std::unique_ptr<Flex> AnnotationOverlay::buildToolbar(Instance& inst) {
-    Color toolbarFill = colorForRole(ColorRole::Surface);
-    toolbarFill.a = kToolbarFillAlpha;
-
     auto toolbar = ui::row({
         .align = FlexAlign::Center,
         .justify = FlexJustify::Center,
         .gap = Style::spaceSm,
         .paddingV = Style::spaceSm,
         .paddingH = Style::spaceMd,
-        .fill = fixedColorSpec(toolbarFill),
+        .fill = annotationPanelFill(),
         .styleRadius = Style::radiusXl,
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
         .borderWidth = Style::borderWidth,
@@ -1413,14 +1375,14 @@ namespace capture {
             .styleRadius = Style::radiusSm,
             .width = kStrokeButtonSize,
             .height = kStrokeButtonSize,
-            .onClick = [this] { toggleStrokePanel(); },
+            .onClick = [this] { togglePanel(AnnotationPanel::Stroke); },
         })
     ));
     inst.fillButton = addGhostButton("bucket-off", "bar.annotate.fill-off", [this] { cycleFill(); });
     inst.fillButton->setOnRightClick([this] { cycleFill(false); });
 
     addSeparator();
-    inst.zoomButton = addGhostButton("zoom", "bar.annotate.zoom", [this] { toggleZoomPanel(); });
+    inst.zoomButton = addGhostButton("zoom", "bar.annotate.zoom", [this] { togglePanel(AnnotationPanel::Zoom); });
     inst.cursorButton = addGhostButton("pointer", "bar.annotate.cursor", [this, instPtr] { toggleCursor(instPtr); });
     if (const ScreenshotImage* image = screenshot(inst);
         image != nullptr && !image->canToggleCursor() && image->cursorVisible) {
@@ -1433,10 +1395,12 @@ namespace capture {
       inst.cursorButton->setCustomPalette(palette);
     }
     inst.freezeButton = addGhostButton("snowflake", "bar.annotate.freeze", [this] { requestFreeze(); });
-    inst.captureButton = addGhostButton("camera", "bar.annotate.capture", [this] { toggleCapturePanel(); });
+    inst.captureButton =
+        addGhostButton("camera", "bar.annotate.capture", [this] { togglePanel(AnnotationPanel::Capture); });
 
     inst.exportSeparator = addSeparator();
-    inst.backdropButton = addGhostButton("background", "bar.annotate.backdrop", [this] { toggleBackdropPanel(); });
+    inst.backdropButton =
+        addGhostButton("background", "bar.annotate.backdrop", [this] { togglePanel(AnnotationPanel::Backdrop); });
     inst.copyButton = addGhostButton("copy", "bar.annotate.copy", [this] { requestExport(AnnotationExport::Copy); });
     inst.saveButton =
         addGhostButton("device-floppy", "bar.annotate.save", [this] { requestExport(AnnotationExport::Save); });
@@ -1509,7 +1473,7 @@ namespace capture {
     show(inst.strokeSeparator, sizedTool);
     show(inst.strokeButton, sizedTool);
     if (inst.strokeButton != nullptr && sizedTool) {
-      inst.strokeButton->setSelected(m_strokePanelOpen);
+      inst.strokeButton->setSelected(m_openPanel == AnnotationPanel::Stroke);
       // The face is the tool color, neutral for tools that ignore color, with a dot sized by
       // the nearest S / M / L preset.
       std::optional<AnnotationColor> faceColor;
@@ -1519,7 +1483,7 @@ namespace capture {
       const std::size_t facePreset = nearestAnnotationSizePreset(m_tools, m_tools.tool);
       if (faceColor != inst.strokeFaceColor || inst.strokeFacePreset != facePreset) {
         inst.strokeButton->setCustomPalette(
-            faceColor.has_value() ? swatchPalette(*faceColor) : Button::defaultPalette(ButtonVariant::Ghost)
+            faceColor.has_value() ? annotationSwatchPalette(*faceColor) : Button::defaultPalette(ButtonVariant::Ghost)
         );
         inst.strokeButton->setGlyphSize(kStrokeDotSizes[facePreset]);
         inst.strokeFaceColor = faceColor;
@@ -1542,13 +1506,13 @@ namespace capture {
 
     show(inst.backdropButton, imageMode);
     if (inst.backdropButton != nullptr) {
-      inst.backdropButton->setSelected(m_backdropPanelOpen);
+      inst.backdropButton->setSelected(m_openPanel == AnnotationPanel::Backdrop);
     }
     if (inst.zoomButton != nullptr) {
-      inst.zoomButton->setSelected(m_zoomPanelOpen);
+      inst.zoomButton->setSelected(m_openPanel == AnnotationPanel::Zoom);
     }
     if (inst.captureButton != nullptr) {
-      inst.captureButton->setSelected(m_capturePanelOpen);
+      inst.captureButton->setSelected(m_openPanel == AnnotationPanel::Capture);
     }
 
     show(inst.exportSeparator, frozenOrImage);
@@ -1568,14 +1532,14 @@ namespace capture {
       inst.toolbar->layout(*renderer);
     }
     refreshBackdropPanel(inst, renderer);
-    refreshStrokePanel(inst, renderer);
-    refreshZoomPanel(inst, renderer);
-    refreshCapturePanel(inst, renderer);
+    inst.strokePanel.refresh(m_tools, m_openPanel == AnnotationPanel::Stroke, renderer);
+    inst.zoomPanel.refresh(inst.view.zoom, m_openPanel == AnnotationPanel::Zoom, renderer);
+    inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, renderer);
     positionToolbar(inst);
   }
 
   void AnnotationOverlay::applySizePreset(std::size_t index) {
-    if (m_syncingSizePreset || index >= kAnnotationSizePresets.size()) {
+    if (index >= kAnnotationSizePresets.size()) {
       return;
     }
     const AnnotationTool tool = m_tools.tool;
@@ -1595,8 +1559,8 @@ namespace capture {
     const auto surfaceH = static_cast<float>(inst.surface->height());
     const float width = inst.toolbar->width();
     const float height = inst.toolbar->height();
-    const float maxX = std::max(kToolbarEdgeMargin, surfaceW - width - kToolbarEdgeMargin);
-    const float maxY = std::max(kToolbarEdgeMargin, surfaceH - height - kToolbarEdgeMargin);
+    const float maxX = std::max(kAnnotationPanelEdgeMargin, surfaceW - width - kAnnotationPanelEdgeMargin);
+    const float maxY = std::max(kAnnotationPanelEdgeMargin, surfaceH - height - kAnnotationPanelEdgeMargin);
 
     const WaylandOutput* output = m_wayland != nullptr ? m_wayland->findOutputByWl(inst.output) : nullptr;
     auto positionIt = m_toolbarPositions.find(inst.output);
@@ -1613,8 +1577,8 @@ namespace capture {
       x = static_cast<float>(positionIt->second.x);
       y = static_cast<float>(positionIt->second.y);
     }
-    x = std::clamp(x, kToolbarEdgeMargin, maxX);
-    y = std::clamp(y, kToolbarEdgeMargin, maxY);
+    x = std::clamp(x, kAnnotationPanelEdgeMargin, maxX);
+    y = std::clamp(y, kAnnotationPanelEdgeMargin, maxY);
     inst.toolbar->setPosition(x, y);
 
     if (positionIt != m_toolbarPositions.end()) {
@@ -1624,9 +1588,9 @@ namespace capture {
       }
     }
     positionBackdropPanel(inst);
-    positionPopover(inst, inst.strokePanel, inst.strokeButton);
-    positionPopover(inst, inst.zoomPanel, inst.zoomButton);
-    positionPopover(inst, inst.capturePanel, inst.captureButton);
+    inst.strokePanel.position(*inst.toolbar, inst.strokeButton, surfaceW, surfaceH);
+    inst.zoomPanel.position(*inst.toolbar, inst.zoomButton, surfaceW, surfaceH);
+    inst.capturePanel.position(*inst.toolbar, inst.captureButton, surfaceW, surfaceH);
   }
 
   void AnnotationOverlay::syncToolbarPositionsForConnectedOutputs() {
@@ -2004,8 +1968,8 @@ namespace capture {
     // Ctrl+drag pans the capture view instead of drawing.
     const std::uint32_t pressModifiers = m_wayland != nullptr ? m_wayland->keyboardModifiers() : 0;
     if ((pressModifiers & KeyMod::Ctrl) != 0) {
-      if (m_strokePanelOpen) {
-        m_strokePanelOpen = false;
+      if (m_openPanel == AnnotationPanel::Stroke) {
+        m_openPanel = AnnotationPanel::None;
         requestRedrawAll();
       }
       m_panInstance = &inst;
@@ -2017,10 +1981,7 @@ namespace capture {
     }
 
     // Drawing dismisses the stroke, zoom, and capture popovers; the press still starts the mark.
-    if (m_strokePanelOpen || m_zoomPanelOpen || m_capturePanelOpen) {
-      m_strokePanelOpen = false;
-      m_zoomPanelOpen = false;
-      m_capturePanelOpen = false;
+    if (closePopovers()) {
       requestRedrawAll();
     }
 
@@ -2608,10 +2569,7 @@ namespace capture {
     const bool shift = (event.modifiers & KeyMod::Shift) != 0;
 
     if (KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
-      if (m_strokePanelOpen || m_zoomPanelOpen || m_capturePanelOpen) {
-        m_strokePanelOpen = false;
-        m_zoomPanelOpen = false;
-        m_capturePanelOpen = false;
+      if (closePopovers()) {
         requestRedrawAll();
         return true;
       }
@@ -2737,8 +2695,8 @@ namespace capture {
     }
     m_tools.tool = tool;
     // The stroke button hides for tools without a stroke; its popover goes with it.
-    if (!annotationToolUsesSize(tool)) {
-      m_strokePanelOpen = false;
+    if (!annotationToolUsesSize(tool) && m_openPanel == AnnotationPanel::Stroke) {
+      m_openPanel = AnnotationPanel::None;
     }
     requestRedrawAll();
   }
@@ -2819,8 +2777,8 @@ namespace capture {
       return;
     }
     // A failed window capture keeps the editor open, so do not leave the popover behind.
-    if (m_capturePanelOpen) {
-      m_capturePanelOpen = false;
+    if (m_openPanel == AnnotationPanel::Capture) {
+      m_openPanel = AnnotationPanel::None;
       requestRedrawAll();
     }
     CaptureWindowCallback onCaptureWindow = m_onCaptureWindow;
@@ -2892,15 +2850,12 @@ namespace capture {
   }
 
   std::unique_ptr<Flex> AnnotationOverlay::buildBackdropPanel(Instance& inst) {
-    Color panelFill = colorForRole(ColorRole::Surface);
-    panelFill.a = kToolbarFillAlpha;
-
     auto panel = ui::column({
         .align = FlexAlign::Stretch,
         .gap = Style::spaceSm,
         .paddingV = Style::spaceMd,
         .paddingH = Style::spaceMd,
-        .fill = fixedColorSpec(panelFill),
+        .fill = annotationPanelFill(),
         .styleRadius = Style::radiusXl,
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
         .borderWidth = Style::borderWidth,
@@ -3057,7 +3012,7 @@ namespace capture {
         needsLayout = true;
       }
     };
-    show(inst.backdropPanel, m_backdropPanelOpen && m_mode == AnnotationMode::Image);
+    show(inst.backdropPanel, m_openPanel == AnnotationPanel::Backdrop && m_mode == AnnotationMode::Image);
     show(inst.backdropBody, m_backdrop.enabled);
     show(inst.backdropGradientRows, m_backdrop.gradient);
     show(inst.backdropShadowRows, m_backdrop.shadow);
@@ -3100,8 +3055,14 @@ namespace capture {
 
     float x = inst.toolbar->x() + inst.toolbar->width() - width;
     float y = below ? toolbarBottom + Style::spaceSm : inst.toolbar->y() - Style::spaceSm - height;
-    x = std::clamp(x, kToolbarEdgeMargin, std::max(kToolbarEdgeMargin, surfaceW - width - kToolbarEdgeMargin));
-    y = std::clamp(y, kToolbarEdgeMargin, std::max(kToolbarEdgeMargin, surfaceH - height - kToolbarEdgeMargin));
+    x = std::clamp(
+        x, kAnnotationPanelEdgeMargin,
+        std::max(kAnnotationPanelEdgeMargin, surfaceW - width - kAnnotationPanelEdgeMargin)
+    );
+    y = std::clamp(
+        y, kAnnotationPanelEdgeMargin,
+        std::max(kAnnotationPanelEdgeMargin, surfaceH - height - kAnnotationPanelEdgeMargin)
+    );
     inst.backdropPanel->setPosition(x, y);
   }
 
@@ -3200,14 +3161,18 @@ namespace capture {
     inst.previewCanvas = rect;
   }
 
-  void AnnotationOverlay::toggleBackdropPanel() {
-    m_backdropPanelOpen = !m_backdropPanelOpen;
-    if (m_backdropPanelOpen) {
-      m_strokePanelOpen = false;
-      m_zoomPanelOpen = false;
-      m_capturePanelOpen = false;
-    }
+  void AnnotationOverlay::togglePanel(AnnotationPanel panel) {
+    m_openPanel = m_openPanel == panel ? AnnotationPanel::None : panel;
     requestRedrawAll();
+  }
+
+  // Drawing, Escape and closing dismiss the toolbar popovers; the backdrop panel stays open.
+  bool AnnotationOverlay::closePopovers() {
+    if (m_openPanel == AnnotationPanel::None || m_openPanel == AnnotationPanel::Backdrop) {
+      return false;
+    }
+    m_openPanel = AnnotationPanel::None;
+    return true;
   }
 
   void AnnotationOverlay::editBackdrop(const std::function<void(BackdropConfig&)>& edit) {
@@ -3222,324 +3187,6 @@ namespace capture {
     return focused != nullptr && std::ranges::any_of(inst.backdropValueInputs, [focused](const Input* input) {
              return input != nullptr && input->inputArea() == focused;
            });
-  }
-
-  std::unique_ptr<Flex> AnnotationOverlay::buildStrokePanel(Instance& inst) {
-    Color panelFill = colorForRole(ColorRole::Surface);
-    panelFill.a = kToolbarFillAlpha;
-
-    auto panel = ui::column({
-        .align = FlexAlign::Stretch,
-        .gap = Style::spaceSm,
-        .paddingV = Style::spaceMd,
-        .paddingH = Style::spaceMd,
-        .fill = fixedColorSpec(panelFill),
-        .styleRadius = Style::radiusXl,
-        .border = colorSpecFromRole(ColorRole::OutlineVariant),
-        .borderWidth = Style::borderWidth,
-        .visible = false,
-        .participatesInLayout = false,
-    });
-
-    auto swatches = ui::row({.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .gap = Style::spaceSm});
-    for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
-      const AnnotationColor color = kAnnotationSwatches[i].color;
-      inst.swatchButtons[i] = static_cast<Button*>(swatches->addChild(
-          ui::button({
-              .glyph = std::string("check"),
-              .glyphSize = kSwatchGlyphSize,
-              .customPalette = swatchPalette(color),
-              .tooltip = i18n::tr(kAnnotationSwatches[i].tooltipKey),
-              .minWidth = kSwatchSize,
-              .minHeight = kSwatchSize,
-              .maxWidth = kSwatchSize,
-              .maxHeight = kSwatchSize,
-              .padding = 0.0F,
-              .styleRadius = Style::radiusSm,
-              .width = kSwatchSize,
-              .height = kSwatchSize,
-              .onClick = [this, color] { setToolColor(color); },
-          })
-      ));
-    }
-    inst.strokeSwatchRow = static_cast<Flex*>(panel->addChild(std::move(swatches)));
-
-    // S / M / L on the left, the pixel stepper for anything in between on the right.
-    auto sizes = ui::row({.align = FlexAlign::Center, .justify = FlexJustify::SpaceBetween, .gap = Style::spaceSm});
-    inst.sizePresets = static_cast<Segmented*>(sizes->addChild(
-        ui::segmented({
-            .options =
-                std::vector<ui::SegmentedOption>{
-                    {.label = "S", .glyph = {}, .tooltip = i18n::tr("bar.annotate.size-small")},
-                    {.label = "M", .glyph = {}, .tooltip = i18n::tr("bar.annotate.size-medium")},
-                    {.label = "L", .glyph = {}, .tooltip = i18n::tr("bar.annotate.size-large")},
-                },
-            .selectedIndex = kDefaultAnnotationSizePreset,
-            .fontSize = Style::fontSizeCaption,
-            .compact = true,
-            .onChange = [this](std::size_t index) { applySizePreset(index); },
-        })
-    ));
-
-    auto stepper = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs});
-    inst.sizeDownButton = static_cast<Button*>(stepper->addChild(
-        ui::button({
-            .glyph = std::string("minus"),
-            .variant = ButtonVariant::Ghost,
-            .tooltip = i18n::tr("bar.annotate.size-decrease"),
-            .onClick = [this] { adjustToolWidth(-1.0); },
-        })
-    ));
-    inst.sizeLabel = static_cast<Label*>(stepper->addChild(
-        ui::label({
-            .fontSize = Style::fontSizeCaption,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-            .minWidth = kSizeLabelWidth,
-            .textAlign = TextAlign::Center,
-        })
-    ));
-    inst.sizeUpButton = static_cast<Button*>(stepper->addChild(
-        ui::button({
-            .glyph = std::string("plus"),
-            .variant = ButtonVariant::Ghost,
-            .tooltip = i18n::tr("bar.annotate.size-increase"),
-            .onClick = [this] { adjustToolWidth(1.0); },
-        })
-    ));
-    sizes->addChild(std::move(stepper));
-    panel->addChild(std::move(sizes));
-
-    inst.strokePanel = panel.get();
-    refreshStrokePanel(inst, nullptr);
-    return panel;
-  }
-
-  void AnnotationOverlay::refreshStrokePanel(Instance& inst, Renderer* renderer) {
-    if (inst.strokePanel == nullptr) {
-      return;
-    }
-    bool needsLayout = false;
-    const auto show = [&needsLayout](Node* node, bool visible) {
-      if (node != nullptr && node->visible() != visible) {
-        node->setVisible(visible);
-        node->setParticipatesInLayout(visible);
-        needsLayout = true;
-      }
-    };
-    const std::size_t index = annotationToolIndex(m_tools.tool);
-    show(inst.strokePanel, m_strokePanelOpen);
-    show(inst.strokeSwatchRow, annotationToolUsesColor(m_tools.tool));
-
-    if (inst.sizeLabel != nullptr) {
-      inst.sizeLabel->setText(std::format("{}", static_cast<int>(std::lround(m_tools.width[index]))));
-    }
-    if (inst.sizePresets != nullptr && annotationToolUsesSize(m_tools.tool)) {
-      // setSelectedIndex fires onChange, which would snap a fine-tuned width back to a preset.
-      m_syncingSizePreset = true;
-      inst.sizePresets->setSelectedIndex(nearestAnnotationSizePreset(m_tools, m_tools.tool));
-      m_syncingSizePreset = false;
-    }
-
-    // The tick moves between swatches, and a button laid out while its glyph was empty keeps a
-    // zero-sized glyph box, which parks the mark in a corner. Relayout when the mark moves.
-    int marked = -1;
-    for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
-      if (m_tools.color[index] == kAnnotationSwatches[i].color) {
-        marked = static_cast<int>(i);
-        break;
-      }
-    }
-    if (marked != inst.markedSwatch) {
-      for (std::size_t i = 0; i < kAnnotationSwatches.size(); ++i) {
-        Button* swatch = inst.swatchButtons[i];
-        if (swatch == nullptr || swatch->glyph() == nullptr) {
-          continue;
-        }
-        const bool current = static_cast<int>(i) == marked;
-        swatch->setSelected(current);
-        if (current) {
-          swatch->setGlyph("check");
-        } else {
-          swatch->glyph()->setCodepoint(0);
-        }
-      }
-      inst.markedSwatch = marked;
-      needsLayout = true;
-    }
-
-    // The surface does not lay out the overlay scene itself; a new size label marks the panel
-    // layout-dirty and only a panel relayout re-centers it.
-    if ((needsLayout || inst.strokePanel->layoutDirty()) && renderer != nullptr) {
-      inst.strokePanel->layout(*renderer);
-    }
-  }
-
-  // Drops from its toolbar button, centered on it, toward whichever side of the toolbar has more room.
-  void AnnotationOverlay::positionPopover(Instance& inst, Flex* panel, const Button* anchor) {
-    if (panel == nullptr || anchor == nullptr || inst.toolbar == nullptr || inst.surface == nullptr) {
-      return;
-    }
-    const auto surfaceW = static_cast<float>(inst.surface->width());
-    const auto surfaceH = static_cast<float>(inst.surface->height());
-    const float width = panel->width();
-    const float height = panel->height();
-    const float toolbarBottom = inst.toolbar->y() + inst.toolbar->height();
-    const bool below = inst.toolbar->y() + (inst.toolbar->height() * 0.5F) <= surfaceH * 0.5F;
-
-    float x = inst.toolbar->x() + anchor->x() + ((anchor->width() - width) * 0.5F);
-    float y = below ? toolbarBottom + Style::spaceSm : inst.toolbar->y() - Style::spaceSm - height;
-    x = std::clamp(x, kToolbarEdgeMargin, std::max(kToolbarEdgeMargin, surfaceW - width - kToolbarEdgeMargin));
-    y = std::clamp(y, kToolbarEdgeMargin, std::max(kToolbarEdgeMargin, surfaceH - height - kToolbarEdgeMargin));
-    panel->setPosition(x, y);
-  }
-
-  // Only one panel is open at a time, so opening this one closes the others.
-  void AnnotationOverlay::toggleStrokePanel() {
-    m_strokePanelOpen = !m_strokePanelOpen;
-    if (m_strokePanelOpen) {
-      m_backdropPanelOpen = false;
-      m_zoomPanelOpen = false;
-      m_capturePanelOpen = false;
-    }
-    requestRedrawAll();
-  }
-
-  std::unique_ptr<Flex> AnnotationOverlay::buildZoomPanel(Instance& inst) {
-    Color panelFill = colorForRole(ColorRole::Surface);
-    panelFill.a = kToolbarFillAlpha;
-
-    auto panel = ui::row({
-        .align = FlexAlign::Center,
-        .gap = Style::spaceXs,
-        .paddingV = Style::spaceSm,
-        .paddingH = Style::spaceSm,
-        .fill = fixedColorSpec(panelFill),
-        .styleRadius = Style::radiusXl,
-        .border = colorSpecFromRole(ColorRole::OutlineVariant),
-        .borderWidth = Style::borderWidth,
-        .visible = false,
-        .participatesInLayout = false,
-    });
-
-    auto* instPtr = &inst;
-    const auto addGhostButton = [&](const char* glyph, const char* tooltipKey, std::function<void()> onClick) {
-      panel->addChild(
-          ui::button({
-              .glyph = std::string(glyph),
-              .variant = ButtonVariant::Ghost,
-              .tooltip = i18n::tr(tooltipKey),
-              .onClick = std::move(onClick),
-          })
-      );
-    };
-    addGhostButton("zoom-out", "bar.annotate.zoom-out", [this, instPtr] {
-      zoomViewByButton(*instPtr, 1.0 / kToolbarZoomStep);
-    });
-    inst.zoomLabel = static_cast<Label*>(panel->addChild(
-        ui::label({
-            .fontSize = Style::fontSizeCaption,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-            .minWidth = kZoomLabelWidth,
-            .textAlign = TextAlign::Center,
-        })
-    ));
-    addGhostButton("zoom-in", "bar.annotate.zoom-in", [this, instPtr] {
-      zoomViewByButton(*instPtr, kToolbarZoomStep);
-    });
-    addGhostButton("zoom-reset", "bar.annotate.zoom-reset", [this, instPtr] { resetView(*instPtr); });
-
-    inst.zoomPanel = panel.get();
-    refreshZoomPanel(inst, nullptr);
-    return panel;
-  }
-
-  void AnnotationOverlay::refreshZoomPanel(Instance& inst, Renderer* renderer) {
-    if (inst.zoomPanel == nullptr) {
-      return;
-    }
-    bool needsLayout = false;
-    if (inst.zoomPanel->visible() != m_zoomPanelOpen) {
-      inst.zoomPanel->setVisible(m_zoomPanelOpen);
-      inst.zoomPanel->setParticipatesInLayout(m_zoomPanelOpen);
-      needsLayout = true;
-    }
-    if (inst.zoomLabel != nullptr) {
-      // Percent of the fitted view, the size the editor opens at.
-      inst.zoomLabel->setText(std::format("{}%", std::lround(inst.view.zoom * 100.0)));
-    }
-    if ((needsLayout || inst.zoomPanel->layoutDirty()) && renderer != nullptr) {
-      inst.zoomPanel->layout(*renderer);
-    }
-  }
-
-  void AnnotationOverlay::toggleZoomPanel() {
-    m_zoomPanelOpen = !m_zoomPanelOpen;
-    if (m_zoomPanelOpen) {
-      m_strokePanelOpen = false;
-      m_backdropPanelOpen = false;
-      m_capturePanelOpen = false;
-    }
-    requestRedrawAll();
-  }
-
-  std::unique_ptr<Flex> AnnotationOverlay::buildCapturePanel(Instance& inst) {
-    Color panelFill = colorForRole(ColorRole::Surface);
-    panelFill.a = kToolbarFillAlpha;
-
-    auto panel = ui::row({
-        .align = FlexAlign::Center,
-        .gap = Style::spaceXs,
-        .paddingV = Style::spaceSm,
-        .paddingH = Style::spaceSm,
-        .fill = fixedColorSpec(panelFill),
-        .styleRadius = Style::radiusXl,
-        .border = colorSpecFromRole(ColorRole::OutlineVariant),
-        .borderWidth = Style::borderWidth,
-        .visible = false,
-        .participatesInLayout = false,
-    });
-
-    const auto addGhostButton = [&](const char* glyph, const char* tooltipKey, std::function<void()> onClick) {
-      panel->addChild(
-          ui::button({
-              .glyph = std::string(glyph),
-              .variant = ButtonVariant::Ghost,
-              .tooltip = i18n::tr(tooltipKey),
-              .onClick = std::move(onClick),
-          })
-      );
-    };
-    addGhostButton("screenshot", "bar.annotate.capture-new-region", [this] { requestCaptureRegion(); });
-    addGhostButton("app-window", "bar.annotate.capture-window", [this] { requestCaptureWindow(); });
-
-    inst.capturePanel = panel.get();
-    refreshCapturePanel(inst, nullptr);
-    return panel;
-  }
-
-  void AnnotationOverlay::refreshCapturePanel(Instance& inst, Renderer* renderer) {
-    if (inst.capturePanel == nullptr) {
-      return;
-    }
-    bool needsLayout = false;
-    if (inst.capturePanel->visible() != m_capturePanelOpen) {
-      inst.capturePanel->setVisible(m_capturePanelOpen);
-      inst.capturePanel->setParticipatesInLayout(m_capturePanelOpen);
-      needsLayout = true;
-    }
-    if ((needsLayout || inst.capturePanel->layoutDirty()) && renderer != nullptr) {
-      inst.capturePanel->layout(*renderer);
-    }
-  }
-
-  void AnnotationOverlay::toggleCapturePanel() {
-    m_capturePanelOpen = !m_capturePanelOpen;
-    if (m_capturePanelOpen) {
-      m_strokePanelOpen = false;
-      m_backdropPanelOpen = false;
-      m_zoomPanelOpen = false;
-    }
-    requestRedrawAll();
   }
 
   void AnnotationOverlay::persistToolState() {
