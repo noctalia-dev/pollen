@@ -5,7 +5,6 @@
 #include "core/log.h"
 #include "system/process/process.h"
 #include "theme/color.h"
-#include "theme/firefox_theme/firefox_theme.h"
 #include "theme/hook_runner.h"
 #include "theme/kde_color_scheme.h"
 #include "theme/material/dynamic_scheme.h"
@@ -561,7 +560,7 @@ namespace pollen::desktop::theme {
         if (entry.postAction.empty()) {
           return true;
         }
-        if (entry.postAction != "kde-color-scheme" && entry.postAction != kFirefoxThemePostAction) {
+        if (entry.postAction != "kde-color-scheme") {
           kLog.warn("unknown post action '{}' for template {}", entry.postAction, entry.name);
           return false;
         }
@@ -573,25 +572,13 @@ namespace pollen::desktop::theme {
           return false;
         }
 
-        if (entry.postAction == "kde-color-scheme") {
-          const KdeColorSchemeApplyResult result = applyKdeColorScheme(effectiveOutputs.front());
-          if (!result.success) {
-            kLog.warn("post action '{}' for template {} failed: {}", entry.postAction, entry.name, result.error);
-            return false;
-          }
-          if (!result.notificationError.empty()) {
-            kLog.warn("applied KDE color scheme but failed to notify applications: {}", result.notificationError);
-          }
-          return true;
-        }
-
-        const FirefoxThemeApplyResult result = applyFirefoxTheme(effectiveOutputs.front(), m_options.defaultMode);
+        const KdeColorSchemeApplyResult result = applyKdeColorScheme(effectiveOutputs.front());
         if (!result.success) {
           kLog.warn("post action '{}' for template {} failed: {}", entry.postAction, entry.name, result.error);
           return false;
         }
-        if (!result.warning.empty()) {
-          kLog.warn("firefox-theme post action for template {}: {}", entry.name, result.warning);
+        if (!result.notificationError.empty()) {
+          kLog.warn("applied KDE color scheme but failed to notify applications: {}", result.notificationError);
         }
         return true;
       };

@@ -5,7 +5,6 @@
 #include "core/log.h"
 #include "system/process/process.h"
 #include "theme/color.h"
-#include "theme/firefox_theme/firefox_theme.h"
 #include "theme/hook_runner.h"
 #include "theme/kde_color_scheme.h"
 #include "theme/material/dynamic_scheme.h"

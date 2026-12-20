@@ -103,11 +103,6 @@ _desktop_theme_sources = files(
   'theme/custom_palettes.cpp',
   'theme/custom/palette_extractor.cpp',
   'theme/custom_schemes.cpp',
-  'theme/firefox_theme/css.cpp',
-  'theme/firefox_theme/firefox_theme.cpp',
-  'theme/firefox_theme/manifest.cpp',
-  'theme/firefox_theme/native_messaging.cpp',
-  'theme/firefox_theme/settings.cpp',
   'theme/fixed_palette.cpp',
   'theme/fixed_palette_json.cpp',
   'theme/hook_runner.cpp',
@@ -159,10 +154,6 @@ executable('pollen-msg',
 )
 
 install_subdir('assets/templates',
-  install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
-  install_tag: 'pollen-desktop',
-)
-install_subdir('assets/firefox_theme',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
   install_tag: 'pollen-desktop',
 )

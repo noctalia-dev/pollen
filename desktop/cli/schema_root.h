@@ -2,7 +2,6 @@
 
 #include "cli/schema.h"
 #include "cli/schema_config.h"
-#include "cli/schema_firefox_theme.h"
 #include "cli/schema_plugins.h"
 #include "cli/schema_theme.h"
 
@@ -34,7 +33,10 @@ namespace pollen::desktop::cli {
   };
 
   inline constexpr std::array kRootSubcommands{
-      kCompletionsCmd, kConfigCmd, kFirefoxThemeCmd, kPluginsCmd, kThemeCmd,
+      kCompletionsCmd,
+      kConfigCmd,
+      kPluginsCmd,
+      kThemeCmd,
   };
 
   inline constexpr Command kRootCmd{
