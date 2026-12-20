@@ -10,6 +10,30 @@
 namespace pollen::desktop::ipc {
   std::string socketPath();
 
+  class Subscription {
+  public:
+    Subscription() = default;
+    ~Subscription();
+    Subscription(const Subscription&) = delete;
+    Subscription& operator=(const Subscription&) = delete;
+
+    void start(std::string_view socket);
+    int fd() const { return m_fd; }
+    bool connected() const { return m_ready; }
+    // Drain available frames, coalescing changes since the last poll.
+    struct Changes {
+      bool config = false;
+      nlohmann::json palette;
+    };
+    Changes drain();
+
+  private:
+    void reset();
+    int m_fd = -1;
+    bool m_ready = false;
+    std::string m_buffer;
+  };
+
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
 

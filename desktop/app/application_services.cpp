@@ -28,6 +28,7 @@
 #include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
+#include "ipc/server.h"
 #include "launcher/app_provider.h"
 #include "launcher/dmenu_provider.h"
 #include "launcher/emoji_provider.h"
@@ -646,6 +647,9 @@ void Application::initStyleThemeAndWayland() {
                                       syncScriptApiWallpaperDirectory](
                                          const noctalia::theme::GeneratedPalette& generated, std::string_view mode
                                      ) mutable {
+    if (m_desktopIpcServer) {
+      m_desktopIpcServer->paletteChanged();
+    }
     const std::string resolvedMode(mode);
     const std::string configuredMode(enumToKey(kThemeModes, m_themeService.configuredMode()));
     m_scriptApi.setDarkMode(!m_themeService.isLightMode());

@@ -558,6 +558,7 @@ void Application::initIpc() {
     if (auto started = m_desktopIpcServer->start(); started) {
       m_desktopIpcPollSource = std::make_unique<DesktopIpcPollSource>(*m_desktopIpcServer);
       kLog.info("pollen-desktop IPC listening on {}", m_desktopIpcServer->socketPath());
+      m_configService.addReloadCallback([this] { m_desktopIpcServer->configChanged(); }, "ipc");
     } else {
       kLog.warn("failed to start pollen-desktop IPC: {}", started.error());
       m_desktopIpcServer.reset();

@@ -222,7 +222,13 @@ namespace pollen {
     m_model.setMonitors(std::move(monitors));
     syncConfig(Backend::Umbriel, Operation::Load);
     syncConfig(Backend::Desktop, Operation::Load);
-    m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshConfig(); });
+    m_events.start(desktop::ipc::socketPath());
+    m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] {
+      if (!m_events.connected()) {
+        m_events.start(desktop::ipc::socketPath());
+      }
+      refreshConfig();
+    });
     m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.

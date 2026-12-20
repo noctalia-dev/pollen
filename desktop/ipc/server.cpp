@@ -1,6 +1,7 @@
 #include "ipc/server.h"
 
 #include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/commands.h"
 
 #include <algorithm>
 #include <array>
@@ -100,6 +101,30 @@ namespace pollen::desktop {
     }
   }
 
+  void DesktopIpcServer::broadcast(std::string_view frame) {
+    for (auto& client : m_clients) {
+      if (!client.subscribed || client.fd < 0) {
+        continue;
+      }
+      // Never block the shell or accumulate a backlog. Slow readers reconnect and resync.
+      if (client.writing
+          || ::send(client.fd, frame.data(), frame.size(), MSG_NOSIGNAL) != static_cast<ssize_t>(frame.size())) {
+        ::shutdown(client.fd, SHUT_RDWR);
+      }
+    }
+  }
+
+  void DesktopIpcServer::configChanged() { broadcast("{\"event\":\"config-changed\"}\n"); }
+
+  void DesktopIpcServer::paletteChanged() {
+    if (std::ranges::none_of(m_clients, &Client::subscribed)) {
+      return;
+    }
+    if (auto colors = m_commands.dispatch(json{{"cmd", ipc::cmd::themePalette}})) {
+      broadcast(json{{"event", "palette-changed"}, {"palette", std::move(*colors)}}.dump() + "\n");
+    }
+  }
+
   void DesktopIpcServer::addPollFds(std::vector<pollfd>& fds) const {
     if (m_fd < 0) {
       return;
@@ -119,6 +144,9 @@ namespace pollen::desktop {
     auto earliest = m_clients.front().deadline;
     for (std::size_t i = 1; i < m_clients.size(); ++i) {
       earliest = std::min(earliest, m_clients[i].deadline);
+    }
+    if (earliest == Clock::time_point::max()) {
+      return -1;
     }
     const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(earliest - now).count();
     return static_cast<int>(std::max<decltype(remaining)>(0, remaining));
@@ -171,10 +199,18 @@ namespace pollen::desktop {
       client.readBuf.append(part.substr(0, take));
       if (nl != part.npos) {
         const auto req = json::parse(client.readBuf, nullptr, false);
-        auto result =
-            req.is_discarded() ? IpcService::Result(std::unexpected("invalid JSON request")) : m_commands.dispatch(req);
         json reply;
-        if (result) {
+        if (req.size() == 1 && req.contains("cmd") && req["cmd"] == "subscribe") {
+          // Reserve capacity for commands even if subscribers stay connected forever.
+          if (std::ranges::count_if(m_clients, &Client::subscribed) >= 16) {
+            reply["err"] = "too many subscribers";
+          } else {
+            client.subscribed = true;
+            reply["ok"] = nullptr;
+          }
+        } else if (req.is_discarded()) {
+          reply["err"] = "invalid JSON request";
+        } else if (auto result = m_commands.dispatch(req)) {
           reply["ok"] = std::move(*result);
         } else {
           reply["err"] = std::move(result.error());
@@ -211,7 +247,12 @@ namespace pollen::desktop {
       }
       client.writeOffset += static_cast<std::size_t>(n);
     }
-    closeClient = true;
+    if (client.subscribed) {
+      client.writing = false;
+      client.deadline = Clock::time_point::max();
+    } else {
+      closeClient = true;
+    }
   }
 
   void DesktopIpcServer::dispatchPoll(const std::vector<pollfd>& fds, std::size_t startIdx) {
@@ -227,6 +268,8 @@ namespace pollen::desktop {
       if (!closeClient && fdIdx < fds.size() && fds[fdIdx].fd == client.fd) {
         const short revents = fds[fdIdx].revents;
         if ((revents & (POLLERR | POLLNVAL)) != 0) {
+          closeClient = true;
+        } else if (client.subscribed && (revents & (POLLIN | POLLHUP)) != 0) {
           closeClient = true;
         } else if (!client.writing && (revents & (POLLIN | POLLHUP)) != 0) {
           handleClientRead(client, closeClient);

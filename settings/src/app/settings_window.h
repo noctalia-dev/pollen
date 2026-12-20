@@ -10,6 +10,7 @@
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
 #include "platform/keybind_capture.h"
+#include "pollen-desktop-ipc/client.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
@@ -55,6 +56,8 @@ namespace pollen {
     ~SettingsWindow();
     bool open(std::uint32_t width, std::uint32_t height, Location initial);
     bool running() const { return m_surface.isRunning(); }
+    int desktopEventFd() const { return m_events.fd(); }
+    void processDesktopEvents();
 
   private:
     void prepare(bool needsUpdate, bool needsLayout);
@@ -81,7 +84,7 @@ namespace pollen {
     enum class Backend { Desktop, Umbriel };
     enum class Operation { Load, Save };
     bool canRefreshConfig() const;
-    void refreshConfig();
+    void refreshConfig(bool desktopOnly = false);
     void applyConfigRefresh();
     bool syncConfig(Backend backend, Operation operation);
     void applyEffects(std::uint16_t effects);
@@ -241,6 +244,8 @@ namespace pollen {
     Node* m_profileAvatar = nullptr;
     Node* m_initialsAvatar = nullptr;
     std::string m_failedPhoto;
+    desktop::ipc::Subscription m_events;
+    bool m_desktopDirty = false;
     Timer m_refreshTimer;
     struct Refresh {
       bool staleUmbriel = false, staleDesktop = false;

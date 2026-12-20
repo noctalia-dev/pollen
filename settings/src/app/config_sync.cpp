@@ -21,11 +21,33 @@ namespace pollen {
         && !(focus && focus->textInputClient());
   }
 
-  void SettingsWindow::refreshConfig() {
-    const bool readUmbriel = m_umbrielFailure != Operation::Save;
-    const bool readDesktop = m_desktopFailure != Operation::Save;
+  void SettingsWindow::processDesktopEvents() {
+    auto changes = m_events.drain();
+    if (!changes.palette.is_null() && changes.palette != m_desktop.palette()) {
+      // Repaint without replacing focused controls or touching their pending edits.
+      m_desktop.setPalette(std::move(changes.palette));
+      m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
+      m_surface.requestRedraw();
+      // An older in-flight snapshot must not restore the previous palette.
+      changes.config |= m_refresh && m_desktopDirty;
+    }
+    if (changes.config) {
+      m_desktopDirty = true;
+      if (m_refresh) {
+        m_refresh->staleDesktop = true;
+      }
+      refreshConfig(true);
+    }
+  }
+
+  void SettingsWindow::refreshConfig(bool desktopOnly) {
+    const bool readUmbriel = !desktopOnly && m_umbrielFailure != Operation::Save;
+    const bool readDesktop = (m_desktopDirty || !m_events.connected()) && m_desktopFailure != Operation::Save;
     if (m_refresh || (!readUmbriel && !readDesktop) || !canRefreshConfig()) {
       return;
+    }
+    if (readDesktop) {
+      m_desktopDirty = true;
     }
     m_refresh = std::make_shared<Refresh>();
     m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop] {
@@ -77,10 +99,16 @@ namespace pollen {
         refresh->umbriel && !refresh->staleUmbriel && apply(m_umbriel, refresh->umbriel, m_umbrielFailure, "Umbriel");
     const bool desktop =
         refresh->desktop && !refresh->staleDesktop && apply(m_desktop, refresh->desktop, m_desktopFailure, "Desktop");
+    if (refresh->desktop && !refresh->staleDesktop && !m_model.state.pending(Storage::Desktop)) {
+      m_desktopDirty = false;
+    }
     if (desktop) {
       applyEffects(Effect::Theme | Effect::Font);
     } else if (umbriel) {
       requestBody(true);
+    }
+    if (refresh->staleDesktop && m_desktopDirty) {
+      refreshConfig(true);
     }
   }
 

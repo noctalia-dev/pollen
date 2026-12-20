@@ -140,6 +140,8 @@ namespace {
       std::vector<pollfd> fds{{wl_display_get_fd(display), POLLIN, 0}, {DeferredCall::wakeFd(), POLLIN, 0}};
       const auto imageFds = images.addPollFds(fds);
       const auto clipboardFds = clipboard.addPollFds(fds);
+      const auto eventIndex = fds.size();
+      fds.push_back({window.desktopEventFd(), POLLIN, 0});
       if (wl_display_flush(display) < 0) {
         if (errno == EAGAIN) {
           fds[0].events |= POLLOUT;
@@ -172,6 +174,9 @@ namespace {
         }
       } else {
         wl_display_cancel_read(display);
+      }
+      if (fds[eventIndex].revents) {
+        window.processDesktopEvents();
       }
       clipboard.dispatch(fds, clipboardFds);
       images.dispatch(fds, imageFds);

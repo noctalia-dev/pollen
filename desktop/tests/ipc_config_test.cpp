@@ -142,6 +142,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(wallpaper && wallpaper->positionals.at(0) == image[0]);
 
   DesktopIpcServer server(socketPath, commands);
+  config.addReloadCallback([&] { server.configChanged(); }, "ipc");
 
   // Refuse to overwrite an existing regular file (sentinel must survive).
   const auto sentinelPath = tmp.path / "sentinel.txt";
@@ -172,6 +173,17 @@ int main(int argc, char** argv) {
       }
     }
   });
+
+  ipc::Subscription events;
+  events.start(socketPath);
+  auto nextChange = [&] {
+    pollfd fd{events.fd(), POLLIN, 0};
+    TEST_CHECK(poll(&fd, 1, 1000) == 1);
+    return events.drain();
+  };
+  TEST_CHECK(nextChange().config && events.connected());
+  TEST_CHECK(ipc::configReload(socketPath, soon()));
+  TEST_CHECK(nextChange().config && events.connected());
 
   // 0. A stalled client that never sends a newline must not stall a normal query.
   const int stalledFd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);

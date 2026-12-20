@@ -3,8 +3,13 @@
 #include "commands.h"
 #include "ipc/exchange.h"
 
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <optional>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 namespace pollen::desktop::ipc {
   namespace {
@@ -119,5 +124,73 @@ namespace pollen::desktop::ipc {
       req["cwd"] = cwd;
     }
     return query(socket, req, deadline, std::nullopt);
+  }
+  Subscription::~Subscription() { reset(); }
+
+  void Subscription::reset() {
+    if (m_fd >= 0) {
+      close(m_fd);
+      m_fd = -1;
+    }
+    m_ready = false;
+    m_buffer.clear();
+  }
+
+  void Subscription::start(std::string_view path) {
+    reset();
+    sockaddr_un addr{.sun_family = AF_UNIX};
+    if (path.empty() || path.size() >= sizeof(addr.sun_path)) {
+      return;
+    }
+    std::memcpy(addr.sun_path, path.data(), path.size());
+    m_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    constexpr std::string_view request = "{\"cmd\":\"subscribe\"}\n";
+    if (m_fd < 0
+        || connect(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0
+        || send(m_fd, request.data(), request.size(), MSG_NOSIGNAL) != static_cast<ssize_t>(request.size())) {
+      reset();
+    }
+  }
+
+  Subscription::Changes Subscription::drain() {
+    Changes changes;
+    char buf[4096];
+    for (;;) {
+      const auto n = recv(m_fd, buf, sizeof(buf), 0);
+      if (n < 0 && errno == EINTR) {
+        continue;
+      }
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        break;
+      }
+      if (n <= 0 || m_buffer.size() + static_cast<std::size_t>(n) > 65536) {
+        reset();
+        break;
+      }
+      m_buffer.append(buf, static_cast<std::size_t>(n));
+      std::size_t offset = 0;
+      for (;;) {
+        const auto end = m_buffer.find('\n', offset);
+        if (end == std::string::npos) {
+          break;
+        }
+        auto frame = json::parse(std::string_view(m_buffer).substr(offset, end - offset), nullptr, false);
+        offset = end + 1;
+        if (!frame.is_object() || (!m_ready && !frame.contains("ok"))) {
+          reset();
+          return changes;
+        }
+        if (!m_ready) {
+          m_ready = true;
+          changes.config = true;
+        } else if (frame["event"] == "config-changed") {
+          changes.config = true;
+        } else if (frame["event"] == "palette-changed" && frame["palette"].is_object()) {
+          changes.palette = std::move(frame["palette"]);
+        }
+      }
+      m_buffer.erase(0, offset);
+    }
+    return changes;
   }
 } // namespace pollen::desktop::ipc

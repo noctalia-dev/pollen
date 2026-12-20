@@ -24,6 +24,7 @@ namespace pollen::desktop {
     [[nodiscard]] Result save(Model& model);
     bool writable() const { return !m_snapshot.path.empty(); }
     const Json& palette() const { return m_snapshot.palette; }
+    void setPalette(Json colors) { m_snapshot.palette = std::move(colors); }
 
   private:
     void apply(Model& model, Snapshot snapshot);

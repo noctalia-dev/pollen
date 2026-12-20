@@ -4,6 +4,7 @@
 #include <expected>
 #include <poll.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class IpcService;
@@ -20,6 +21,8 @@ namespace pollen::desktop {
 
     std::expected<void, std::string> start();
     void stop();
+    void configChanged();
+    void paletteChanged();
     int fd() const { return m_fd; }
     const std::string& socketPath() const { return m_socketPath; }
 
@@ -35,8 +38,10 @@ namespace pollen::desktop {
       std::size_t writeOffset = 0;
       std::chrono::steady_clock::time_point deadline;
       bool writing = false;
+      bool subscribed = false;
     };
 
+    void broadcast(std::string_view frame);
     void acceptPending();
     void handleClientRead(Client& client, bool& closeClient);
     void handleClientWrite(Client& client, bool& closeClient);

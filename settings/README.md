@@ -26,7 +26,8 @@ Opening Settings creates no file. Umbriel validates, saves and applies edits.
 Temporary overrides take priority in the running session and stay out of
 saved changes.
 
-Settings refreshes desktop and Umbriel configuration and the display inventory in the background.
+Settings subscribes to desktop changes and applies new colors even while editing.
+It polls Umbriel and the display inventory, and polls the desktop while disconnected.
 It defers refreshes while you edit a field, use an editor or have unsaved
 display changes. If another client changed the same setting, discard your
 pending edit to reload the latest values.
