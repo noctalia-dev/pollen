@@ -22,6 +22,6 @@ Start with [SCOPE.md](SCOPE.md), then [ARCHITECTURE.md](ARCHITECTURE.md) and [CO
 | `tests/` | | Tests that span components |
 | `docs/` | | User documentation, rendered by the website |
 | `brand/` | | Logo and colors |
-| `website/` | | One SvelteKit project, one static build per site |
+| `website/` | | pollendesktop.com: home page, blog, releases and docs |
 
 Packages listed in [ARCHITECTURE.md](ARCHITECTURE.md#packages) without a directory here get one when their code arrives.
