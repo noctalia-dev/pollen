@@ -1,29 +1,36 @@
 #pragma once
 
-#include <cstddef>
-#include <functional>
+#include "util/packed_string_map.h"
+
+#include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 
 namespace i18n {
 
-  // Transparent hash/eq so Catalog::find() can take string_view without
-  // allocating a temporary std::string.
-  struct StringHash {
-    using is_transparent = void;
-    std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
-    std::size_t operator()(const std::string& s) const noexcept { return std::hash<std::string_view>{}(s); }
-    std::size_t operator()(const char* s) const noexcept { return std::hash<std::string_view>{}(s); }
-  };
+  // A flattened catalog: the strings in one buffer, indexed by dotted key.
+  struct Catalog {
+    struct Range {
+      std::uint32_t offset = 0;
+      std::uint32_t length = 0;
+    };
+    std::string text;
+    PackedStringMap<Range> index;
 
-  struct StringEq {
-    using is_transparent = void;
-    bool operator()(std::string_view a, std::string_view b) const noexcept { return a == b; }
+    [[nodiscard]] std::optional<std::string_view> find(std::string_view key) const {
+      const Range* range = index.find(key);
+      if (range == nullptr) {
+        return std::nullopt;
+      }
+      return std::string_view(text).substr(range->offset, range->length);
+    }
+    void clear() {
+      text.clear();
+      index.clear();
+    }
   };
-
-  using Catalog = std::unordered_map<std::string, std::string, StringHash, StringEq>;
 
   // Loads translation catalogs and resolves dotted keys against them.
   // English is always loaded as a fallback alongside the active language.

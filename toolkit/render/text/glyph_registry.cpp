@@ -2,6 +2,7 @@
 
 #include "core/files/resource_paths.h"
 #include "core/log.h"
+#include "util/packed_string_map.h"
 
 #include <charconv>
 #include <cstdint>
@@ -212,12 +213,13 @@ const std::unordered_map<std::string, std::string_view> kAliases = {
     return icons;
   }
 
-  const std::unordered_map<std::string, char32_t>& tablerIcons() {
-    static const std::unordered_map<std::string, char32_t> icons = [] {
-      std::unordered_map<std::string, char32_t> flat;
+  const PackedStringMap<char32_t>& tablerIcons() {
+    static const PackedStringMap<char32_t> icons = [] {
+      PackedStringMap<char32_t> flat;
       readTablerCatalog([&flat](const std::string& name, char32_t codepoint, const std::string& /*category*/) {
-        flat.emplace(name, codepoint);
+        flat.add(name, codepoint);
       });
+      flat.finish();
       return flat;
     }();
     return icons;
@@ -231,11 +233,10 @@ bool GlyphRegistry::contains(std::string_view name) {
   }
 
   const auto& tabler = tablerIcons();
-  const std::string key{name};
-  if (const auto alias = kAliases.find(key); alias != kAliases.end()) {
-    return tabler.contains(std::string(alias->second));
+  if (const auto alias = kAliases.find(std::string(name)); alias != kAliases.end()) {
+    return tabler.find(alias->second) != nullptr;
   }
-  return tabler.contains(key);
+  return tabler.find(name) != nullptr;
 }
 
 char32_t GlyphRegistry::lookup(std::string_view name) {
@@ -244,20 +245,17 @@ char32_t GlyphRegistry::lookup(std::string_view name) {
   }
 
   const auto& tabler = tablerIcons();
-  const std::string key{name};
-  if (const auto alias = kAliases.find(key); alias != kAliases.end()) {
-    const auto it = tabler.find(std::string(alias->second));
-    if (it != tabler.end()) {
-      return it->second;
+  if (const auto alias = kAliases.find(std::string(name)); alias != kAliases.end()) {
+    if (const char32_t* codepoint = tabler.find(alias->second)) {
+      return *codepoint;
     }
 
     kLog.warn("missing Tabler glyph '{}' for alias '{}'", alias->second, name);
     return kMissingGlyph;
   }
 
-  const auto it = tabler.find(key);
-  if (it != tabler.end()) {
-    return it->second;
+  if (const char32_t* codepoint = tabler.find(name)) {
+    return *codepoint;
   }
 
   kLog.warn("missing glyph: {}", name);

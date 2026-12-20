@@ -19,11 +19,17 @@ namespace i18n {
 
     void flatten(const nlohmann::json& node, const std::string& prefix, Catalog& out) {
       for (auto it = node.begin(); it != node.end(); ++it) {
-        std::string path = prefix.empty() ? it.key() : prefix + "." + it.key();
+        const std::string path = prefix.empty() ? it.key() : prefix + "." + it.key();
         if (it->is_object()) {
           flatten(*it, path, out);
         } else if (it->is_string()) {
-          out.insert_or_assign(std::move(path), it->get<std::string>());
+          const auto& value = it->get_ref<const std::string&>();
+          out.index.add(
+              path,
+              {.offset = static_cast<std::uint32_t>(out.text.size()),
+               .length = static_cast<std::uint32_t>(value.size())}
+          );
+          out.text += value;
         }
       }
     }
@@ -65,6 +71,8 @@ namespace i18n {
       }
       Catalog fresh;
       flatten(json, {}, fresh);
+      fresh.index.finish();
+      fresh.text.shrink_to_fit();
       out = std::move(fresh);
       return true;
     } catch (const std::exception& e) {
@@ -128,13 +136,10 @@ namespace i18n {
   }
 
   std::string_view Service::lookup(std::string_view dottedKey) const {
-    if (auto it = m_active.find(dottedKey); it != m_active.end()) {
-      return it->second;
+    if (const auto text = m_active.find(dottedKey)) {
+      return *text;
     }
-    if (auto it = m_fallback.find(dottedKey); it != m_fallback.end()) {
-      return it->second;
-    }
-    return {};
+    return m_fallback.find(dottedKey).value_or(std::string_view{});
   }
 
 } // namespace i18n
