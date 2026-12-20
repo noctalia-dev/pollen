@@ -358,8 +358,6 @@ namespace {
         Renderer& renderer, const ClipboardEntry& entry, float width, float height, bool selected, bool hovered,
         std::string imageSource, const ClipboardThumbnailer::Thumbnail* thumbnail
     ) {
-      m_selected = selected;
-      m_hovered = hovered;
       m_isImage = entry.isImage();
       m_pinned = entry.pinned;
       setVisible(true);
@@ -394,7 +392,7 @@ namespace {
         m_colorSwatch->setParticipatesInLayout(isColor);
       }
       refreshThumbnail(renderer);
-      applyVisualState();
+      applyVisualState(selected, hovered);
       layout(renderer);
     }
 
@@ -464,33 +462,33 @@ namespace {
       InputArea::doLayout(renderer);
     }
 
-    void applyVisualState() {
+    void applyVisualState(bool selected, bool hovered) {
       if (m_background == nullptr || m_glyph == nullptr || m_title == nullptr || m_meta == nullptr) {
         return;
       }
 
       // The selected entry is the keyboard cursor (Enter or a click on it pastes): highlighted fill under the ring.
-      const ItemStateColors colors = m_selected
+      const auto colors = selected
           ? highlightedItemColors()
-          : itemStateColors(
-                false, m_hovered,
-                {m_listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)}
-            );
+          : ItemStateColors{m_listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)};
       m_background->setFill(colors.fill);
-      if (m_selected && InputDispatcher::keyboardModality()) {
-        m_background->setBorder(focusRingColorSpec(), Style::focusRingWidth * m_scale);
+      const bool focused = selected && InputDispatcher::keyboardModality();
+      if (focused || hovered) {
+        m_background->setBorder(
+            itemStateBorder(false, focused, hovered), (focused ? Style::focusRingWidth : Style::borderWidth) * m_scale
+        );
       } else {
         m_background->clearBorder();
       }
 
-      const bool active = m_selected || m_hovered;
-      m_glyph->setColor(active ? colors.label : colorSpecFromRole(ColorRole::OnSurfaceVariant));
+      const auto secondary = selected ? colors.label : colorSpecFromRole(ColorRole::OnSurfaceVariant);
+      m_glyph->setColor(secondary);
       m_title->setColor(colors.label);
-      m_meta->setColor(active ? colors.label : colorSpecFromRole(ColorRole::OnSurfaceVariant));
+      m_meta->setColor(secondary);
       if (m_pinGlyph != nullptr) {
         m_pinGlyph->setVisible(m_pinned);
         m_pinGlyph->setParticipatesInLayout(m_pinned);
-        m_pinGlyph->setColor(active ? colors.label : colorSpecFromRole(ColorRole::Primary));
+        m_pinGlyph->setColor(selected ? colors.label : colorSpecFromRole(ColorRole::Primary));
       }
     }
 
@@ -505,8 +503,6 @@ namespace {
     Glyph* m_pinGlyph = nullptr;
     Label* m_title = nullptr;
     Label* m_meta = nullptr;
-    bool m_selected = false;
-    bool m_hovered = false;
     bool m_isImage = false;
     bool m_pinned = false;
     std::string m_imageSource;
@@ -557,8 +553,8 @@ public:
       }
     }
     row->bind(
-        *m_renderer, history[historyIndex], row->width(), row->height(), selected, hovered && !selected,
-        std::move(imageSource), thumbnail
+        *m_renderer, history[historyIndex], row->width(), row->height(), selected, hovered, std::move(imageSource),
+        thumbnail
     );
   }
 

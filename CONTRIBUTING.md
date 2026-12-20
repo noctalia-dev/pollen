@@ -64,10 +64,11 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 
 Never invent custom hover, selection or focus colors in an app. Use the shared helpers in `toolkit/ui/palette.h`:
 
-- Rows and tiles: `itemStateColors(chosen, hovered, rest)` (`PrimaryContainer`/`OnPrimaryContainer` when chosen, `Hover`/`OnHover` when hovered).
+- Reserve solid hover fills for regular buttons. On rows, tiles, cards and thumbnails, keep the fill and text colors unchanged on hover. Use `itemStateBorder(chosen, focused, hovered)` at `Style::borderWidth` for the outline.
+- For clickable `Box` cards and rows, use `addActionOverlay` in `toolkit/ui/action_overlay.h`. In virtualized lists and grids, use the existing hover state to draw the same outline.
+- For a persistent choice, `itemStateColors(chosen, false, rest)` supplies the `PrimaryContainer`/`OnPrimaryContainer` pair.
 - Highlighted list row (where Enter activates the item): `highlightedItemColors()` (`SecondaryContainer`/`OnSecondaryContainer`).
 - Keyboard focus: `focusRingColorSpec()` (`Secondary`) border at `Style::focusRingWidth`, drawn on top so it stays visible on every fill.
-- Cards and thumbnails: `itemStateBorder(chosen, focused, hovered)`. For clickable `Box` cards and rows, use `addActionOverlay` in `toolkit/ui/action_overlay.h` rather than wiring an `InputArea` by hand.
 
 ## Decisions
 
