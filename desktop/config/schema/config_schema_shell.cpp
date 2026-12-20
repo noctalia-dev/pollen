@@ -388,7 +388,6 @@ namespace noctalia::config::schema {
         field(&ShellConfig::offlineMode, "offline_mode"),
         stringIfNonEmptyField(&ShellConfig::panelAnchorBar, "panel_anchor_bar"),
         field(&ShellConfig::externalIpEnabled, "external_ip_enabled"),
-        field(&ShellConfig::telemetryEnabled, "telemetry_enabled"),
         field(&ShellConfig::umbrielOverviewTypeToLaunchEnabled, "umbriel_overview_type_to_launch_enabled"),
         field(&ShellConfig::umbrielAudioProviderEnabled, "umbriel_audio_provider_enabled"),
         field(&ShellConfig::umbrielOverviewCloseOnLaunchEnabled, "umbriel_overview_close_on_launch_enabled"),

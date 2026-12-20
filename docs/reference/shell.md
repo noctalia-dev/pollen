@@ -67,7 +67,6 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_close_buttons` | bool | `true` | Show close buttons on panels, toasts, popups, dialogs, sheets and the Settings window. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
-| `telemetry_enabled` | bool | `false` | Send an anonymous usage report at startup. |
 | `time_format` | string | `"{:%H:%M}"` | Time format for the calendar, Home tab and lock screen. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |
 

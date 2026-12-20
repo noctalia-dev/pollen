@@ -4661,10 +4661,6 @@
           "description": "Show location name in weather widgets.",
           "label": "Show location"
         },
-        "telemetry-enabled": {
-          "description": "Allow an anonymous startup signal.",
-          "label": "Anonymous startup ping"
-        },
         "time-format": {
           "description": "Use {:%H:%M} for a 24-hour clock or {:%I:%M %p} for a 12-hour clock.",
           "label": "Clock format"

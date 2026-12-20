@@ -3459,10 +3459,6 @@
           "description": "Copy the current appearance and monitor arrangement to Noctalia Greeter. Administrator approval is requested unless system policy authorizes passwordless sync for your user.",
           "label": "Noctalia Greeter"
         },
-        "telemetry": {
-          "description": "Sends a small anonymous startup ping with version, OS, compositor, monitor resolutions, RAM, and UI scale",
-          "label": "Anonymous Startup Ping"
-        },
         "time-format": {
           "description": "Default time format for shell UI without its own setting",
           "label": "Time Format"

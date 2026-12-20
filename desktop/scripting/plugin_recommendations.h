@@ -42,7 +42,7 @@ namespace scripting {
     std::chrono::steady_clock::time_point retryAt;
   };
 
-  // Accountless discovery state, independent of plugin enablement and telemetry.
+  // Accountless discovery state, independent of plugin enablement.
   class PluginRecommendations {
   public:
     PluginRecommendations(ConfigService& config, HttpClient& http, PluginManager& manager);

@@ -60,6 +60,7 @@ Every package is built from one source release at one version. Programs that are
 - Settings sends display edits and resets together through `output-preview`. Umbriel owns the rollback timer and returns a preview ID and timeout. Settings uses that ID with `output-confirm` to save or `output-revert` to cancel. Umbriel restores the previous layout on timeout even if Settings exits.
 - Every command and event on Umbriel's socket is public and documented, along with the command-line form where one exists. New ones can be added at any time; a renamed or removed one keeps working for one release, and the versioned feeds change by adding a version.
 - Settings sends desktop notifications through `org.freedesktop.Notifications` on the session bus. The desktop provides this service.
+- `pollen-desktop` sends no startup usage reports. Plugin votes use a separate token for each plugin so they need no shared installation identifier.
 - A Wayland protocol file used by two programs lives once in `protocols/wayland/`. The portal's copies of Umbriel's protocol files move there.
 - `protocols/` is used only at build time. Nothing from it is installed, so moving files there changes nothing for people running Umbriel outside Pollen.
 

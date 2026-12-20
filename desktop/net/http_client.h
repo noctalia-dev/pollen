@@ -77,14 +77,9 @@ public:
   // the single-url overload.
   void download(std::vector<std::string> urls, const std::filesystem::path& destPath, CompletionCallback cb);
 
-  // Fire-and-forget async POST. Same callback semantics as download().
-  void post(std::string_view url, std::string body, std::string_view contentType, CompletionCallback cb);
-
   // General async request with custom method/headers/body. The response body and HTTP status are
-  // delivered in memory to cb. cb is always invoked on the main loop thread on a later iteration,
-  // never synchronously — including in offline mode or on an early local error. Unlike download()
-  // and post(), non-2xx HTTP responses are reported as transportOk=true with their status/body, so
-  // callers can read 401/3xx/4xx bodies.
+  // delivered on a later main loop iteration, including in offline mode or on an early local error.
+  // Non-2xx HTTP responses retain their status and body with transportOk=true.
   void request(HttpRequest req, ResponseCallback cb);
 
   // Start a long-lived streaming request (no overall transfer timeout). onData is
@@ -113,15 +108,6 @@ private:
     std::vector<CompletionCallback> callbacks;
     std::string destKey;
     std::string url;
-    std::array<char, CURL_ERROR_SIZE> errorBuffer{};
-  };
-
-  struct PostTransfer {
-    std::string body;
-    curl_slist* headers = nullptr;
-    CompletionCallback callback;
-    std::string url;
-    std::string response;
     std::array<char, CURL_ERROR_SIZE> errorBuffer{};
   };
 
@@ -158,7 +144,6 @@ private:
 
   void downloadSequential(const std::shared_ptr<SequentialDownload>& state);
   void finishTransfer(CURL* easy, CURLcode result);
-  void finishPostTransfer(CURL* easy, CURLcode result);
   void finishRequestTransfer(CURL* easy, CURLcode result);
   void finishStreamTransfer(CURL* easy, CURLcode result);
   void performMulti(const char* reason);
@@ -175,7 +160,6 @@ private:
   std::chrono::steady_clock::time_point m_lastServiceAt;
   bool m_offlineMode = false;
   std::unordered_map<CURL*, Transfer> m_transfers;
-  std::unordered_map<CURL*, PostTransfer> m_postTransfers;
   std::unordered_map<CURL*, RequestTransfer> m_requestTransfers;
   std::unordered_map<CURL*, StreamTransfer> m_streamTransfers;
   std::unordered_map<StreamId, CURL*> m_streamsById;

@@ -173,13 +173,6 @@ HttpClient::~HttpClient() {
     }
     std::filesystem::remove(transfer.tempPath);
   }
-  for (auto& [easy, post] : m_postTransfers) {
-    curl_multi_remove_handle(m_multi, easy);
-    curl_easy_cleanup(easy);
-    if (post.headers != nullptr) {
-      curl_slist_free_all(post.headers);
-    }
-  }
   for (auto& [easy, req] : m_requestTransfers) {
     curl_multi_remove_handle(m_multi, easy);
     curl_easy_cleanup(easy);
@@ -202,7 +195,7 @@ HttpClient::~HttpClient() {
 }
 
 bool HttpClient::hasActiveTransfers() const {
-  return !m_transfers.empty() || !m_postTransfers.empty() || !m_requestTransfers.empty() || !m_streamTransfers.empty();
+  return !m_transfers.empty() || !m_requestTransfers.empty() || !m_streamTransfers.empty();
 }
 
 void HttpClient::download(std::string_view url, const std::filesystem::path& destPath, CompletionCallback cb) {
@@ -299,57 +292,6 @@ void HttpClient::downloadSequential(const std::shared_ptr<SequentialDownload>& s
     state->index += 1;
     downloadSequential(state);
   });
-}
-
-void HttpClient::post(std::string_view url, std::string body, std::string_view contentType, CompletionCallback cb) {
-  if (m_offlineMode) {
-    kLog.warn("post skipped in offline mode url={}", urlForLog(url));
-    deferFailure(std::move(cb));
-    return;
-  }
-
-  CURL* easy = curl_easy_init();
-  if (easy == nullptr) {
-    kLog.warn("post failed to create curl handle url={}", urlForLog(url));
-    deferFailure(std::move(cb));
-    return;
-  }
-
-  PostTransfer& post = m_postTransfers[easy];
-  post.body = std::move(body);
-  post.callback = std::move(cb);
-  post.url = url;
-
-  const std::string header = "Content-Type: " + std::string(contentType);
-  post.headers = curl_slist_append(nullptr, header.c_str());
-
-  applyCommonOptions(easy);
-  curl_easy_setopt(easy, CURLOPT_URL, post.url.c_str());
-  applyMethodAndBody(easy, "POST", post.body);
-  curl_easy_setopt(easy, CURLOPT_HTTPHEADER, post.headers);
-  curl_easy_setopt(easy, CURLOPT_TIMEOUT, 10L);
-  curl_easy_setopt(easy, CURLOPT_CONNECTTIMEOUT, 5L);
-  curl_easy_setopt(easy, CURLOPT_FAILONERROR, 1L);
-
-  curl_easy_setopt(easy, CURLOPT_ERRORBUFFER, post.errorBuffer.data());
-  curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, captureResponse);
-  curl_easy_setopt(easy, CURLOPT_WRITEDATA, &post.response);
-  curl_easy_setopt(easy, CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(kMaxResponseBytes));
-  const CURLMcode addResult = curl_multi_add_handle(m_multi, easy);
-  if (addResult != CURLM_OK) {
-    PostTransfer failedPost = std::move(post);
-    m_postTransfers.erase(easy);
-    curl_easy_cleanup(easy);
-    if (failedPost.headers != nullptr) {
-      curl_slist_free_all(failedPost.headers);
-    }
-    kLog.warn(
-        "post failed to add curl handle url={} error={}", urlForLog(failedPost.url), curl_multi_strerror(addResult)
-    );
-    deferFailure(std::move(failedPost.callback));
-    return;
-  }
-  performMulti("post start");
 }
 
 void HttpClient::request(HttpRequest req, ResponseCallback cb) {
@@ -587,9 +529,7 @@ void HttpClient::dispatch(const std::vector<pollfd>& /*fds*/, std::size_t /*star
   while ((msg = curl_multi_info_read(m_multi, &msgsLeft)) != nullptr) {
     if (msg->msg == CURLMSG_DONE) {
       CURL* easy = msg->easy_handle;
-      if (m_postTransfers.contains(easy)) {
-        finishPostTransfer(easy, msg->data.result);
-      } else if (m_requestTransfers.contains(easy)) {
+      if (m_requestTransfers.contains(easy)) {
         finishRequestTransfer(easy, msg->data.result);
       } else if (m_streamTransfers.contains(easy)) {
         finishStreamTransfer(easy, msg->data.result);
@@ -610,8 +550,8 @@ void HttpClient::performMulti(const char* reason) {
     const float serviceGapMs = std::chrono::duration<float, std::milli>(now - m_lastServiceAt).count();
     if (serviceGapMs >= kCurlServiceGapWarnMs) {
       kLog.warn(
-          "http client was not serviced for {:.1F}ms before {} (downloads={} posts={} running={})", serviceGapMs,
-          reason, m_transfers.size(), m_postTransfers.size(), m_running
+          "http client was not serviced for {:.1F}ms before {} (downloads={} requests={} running={})", serviceGapMs,
+          reason, m_transfers.size(), m_requestTransfers.size(), m_running
       );
     }
   }
@@ -678,41 +618,6 @@ void HttpClient::finishTransfer(CURL* easy, CURLcode result) {
 
   for (auto& callback : transfer.callbacks) {
     callback(success);
-  }
-}
-
-void HttpClient::finishPostTransfer(CURL* easy, CURLcode result) {
-  auto it = m_postTransfers.find(easy);
-  if (it == m_postTransfers.end()) {
-    curl_multi_remove_handle(m_multi, easy);
-    curl_easy_cleanup(easy);
-    return;
-  }
-
-  long responseCode = 0;
-  curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &responseCode);
-
-  curl_multi_remove_handle(m_multi, easy);
-  curl_easy_cleanup(easy);
-
-  PostTransfer post = std::move(it->second);
-  m_postTransfers.erase(it);
-
-  if (post.headers != nullptr) {
-    curl_slist_free_all(post.headers);
-  }
-
-  const bool success = result == CURLE_OK;
-  if (!success) {
-    const char* detail = post.errorBuffer[0] != '\0' ? post.errorBuffer.data() : curl_easy_strerror(result);
-    kLog.warn(
-        "post failed url={} curl={} http={} error={}", urlForLog(post.url), static_cast<int>(result), responseCode,
-        detail
-    );
-  }
-
-  if (post.callback) {
-    post.callback(success);
   }
 }
 

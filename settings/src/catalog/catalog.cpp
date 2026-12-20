@@ -544,7 +544,6 @@ namespace pollen {
               toggle("shell.clipboard_keep_from_closed_apps", "clipboard", "clipboard", O::Shell, true)
                   .desktopSync()
                   .showWhen("shell.clipboard_enabled"),
-              toggle("shell.telemetry_enabled", "privacy", "desktop-privacy", O::Shell, false).desktopSync(),
               toggle("shell.offline_mode", "privacy", "desktop-privacy", O::Shell, false).desktopSync(),
               toggle("screencast.disable_dynamic_confirmation", "privacy", "screen-sharing", O::Compositor, false),
               toggle("input.x11_input_allow", "privacy", "application-permissions", O::Compositor, false),
