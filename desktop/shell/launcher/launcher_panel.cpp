@@ -231,15 +231,15 @@ namespace {
   styleResult(Flex& item, const LauncherListStyle& style, bool selected, bool hovered, bool reorderTarget) {
     const auto colors = selected
         ? highlightedItemColors()
-        : itemStateColors(
-              false, hovered,
-              {style.listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)}
-          );
+        : ItemStateColors{style.listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)};
     item.setFill(colors.fill);
+    const bool focused = selected && InputDispatcher::keyboardModality();
     if (reorderTarget) {
-      item.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth);
-    } else if (selected && InputDispatcher::keyboardModality()) {
-      item.setBorder(focusRingColorSpec(), Style::focusRingWidth);
+      item.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth * style.scale);
+    } else if (focused || hovered) {
+      item.setBorder(
+          itemStateBorder(false, focused, hovered), (focused ? Style::focusRingWidth : Style::borderWidth) * style.scale
+      );
     } else {
       item.clearBorder();
     }
@@ -363,8 +363,6 @@ namespace {
 
     void
     bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
-      m_selected = selected;
-      m_hovered = hovered;
       m_iconPath = result.iconPath;
       m_isAppIcon = result.appIcon;
       m_fallbackGlyph = result.glyphName.empty() ? "app-window" : result.glyphName;
@@ -449,7 +447,7 @@ namespace {
         m_subtitle->setMaxWidth(textWidth);
       }
 
-      applyVisualState();
+      applyVisualState(selected, hovered);
     }
 
     bool refreshAsyncIcon(Renderer& renderer) {
@@ -478,11 +476,11 @@ namespace {
     }
 
   private:
-    void applyVisualState() {
-      const auto colors = styleResult(*m_row, m_style, m_selected, m_hovered, m_reorderTarget);
+    void applyVisualState(bool selected, bool hovered) {
+      const auto colors = styleResult(*m_row, m_style, selected, hovered, m_reorderTarget);
       const ColorSpec foreground = colors.label;
       const ColorSpec mutedForeground =
-          m_selected || m_hovered ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
+          selected ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
       m_badgeLabel->setColor(foreground);
       m_glyph->setColor(foreground);
       m_title->setColor(foreground);
@@ -493,8 +491,6 @@ namespace {
 
     LauncherListStyle m_style{};
     float m_rowHeight = 0.0F;
-    bool m_selected = false;
-    bool m_hovered = false;
     Flex* m_row = nullptr;
     Box* m_badgeHost = nullptr;
     Label* m_badgeLabel = nullptr;
@@ -617,8 +613,6 @@ namespace {
 
     void
     bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
-      m_selected = selected;
-      m_hovered = hovered;
       m_iconPath = result.iconPath;
       m_fallbackGlyph = result.glyphName.empty() ? "app-window" : result.glyphName;
       const float iconSize = gridIconSize(m_style);
@@ -693,7 +687,7 @@ namespace {
       m_title->setText(singleLinePreview(result.title));
       m_title->setMaxWidth(textWidth);
 
-      applyVisualState();
+      applyVisualState(selected, hovered);
     }
 
     bool refreshAsyncIcon(Renderer& renderer) {
@@ -723,10 +717,10 @@ namespace {
     }
 
   private:
-    void applyVisualState() {
-      const auto colors = styleResult(*m_col, m_style, m_selected, m_hovered, m_reorderTarget);
+    void applyVisualState(bool selected, bool hovered) {
+      const auto colors = styleResult(*m_col, m_style, selected, hovered, m_reorderTarget);
       const ColorSpec mutedForeground =
-          m_selected || m_hovered ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
+          selected ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
       m_badgeLabel->setColor(colors.label);
       m_glyph->setColor(colors.label);
       m_title->setColor(colors.label);
@@ -735,8 +729,6 @@ namespace {
     }
 
     LauncherListStyle m_style{};
-    bool m_selected = false;
-    bool m_hovered = false;
     Flex* m_col = nullptr;
     Box* m_badgeHost = nullptr;
     Label* m_badgeLabel = nullptr;
