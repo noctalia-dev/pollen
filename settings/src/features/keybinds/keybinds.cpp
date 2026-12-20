@@ -399,7 +399,7 @@ namespace pollen {
     if (action == "spawn kitty") {
       return i18n::tr("settings.keybinds.terminal");
     }
-    constexpr std::string_view desktop = "spawn noctalia msg ";
+    constexpr std::string_view desktop = "spawn pollen-msg ";
     if (action.starts_with(desktop)) {
       const auto command = action.substr(desktop.size());
       const auto label = i18n::Service::instance().lookup(
@@ -447,9 +447,9 @@ namespace pollen {
   std::string keybindActionLabel(const Keybind& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
 
   std::string keybindGroup(const Keybind& b) {
-    if (b.action.starts_with("spawn noctalia msg volume-")
-        || b.action.starts_with("spawn noctalia msg media ")
-        || b.action.starts_with("spawn noctalia msg brightness-")) {
+    if (b.action.starts_with("spawn pollen-msg volume-")
+        || b.action.starts_with("spawn pollen-msg media ")
+        || b.action.starts_with("spawn pollen-msg brightness-")) {
       return "Media & brightness";
     }
     const auto* info = findAction(actionName(b.action.empty() ? b.release : b.action));

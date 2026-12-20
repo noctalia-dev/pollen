@@ -491,9 +491,9 @@ int main() {
   TEST_CHECK(m.keybinds.validate({.trigger = "Mod+O", .action = "overview-open other"}));
   TEST_CHECK(m.keybinds.validate({.trigger = "Mod+Q", .release = "session-quit skip-confirmation spread"}));
   TEST_CHECK(actionLabel("scratchpad-toggle Music") == "Toggle scratchpad · Music");
-  TEST_CHECK(actionLabel("spawn noctalia msg media toggle") == "Play or pause");
-  TEST_CHECK(actionLabel("spawn noctalia msg volume-up") == "Raise volume");
-  TEST_CHECK(actionLabel("spawn noctalia msg brightness-down") == "Decrease brightness");
+  TEST_CHECK(actionLabel("spawn pollen-msg media toggle") == "Play or pause");
+  TEST_CHECK(actionLabel("spawn pollen-msg volume-up") == "Raise volume");
+  TEST_CHECK(actionLabel("spawn pollen-msg brightness-down") == "Decrease brightness");
   TEST_CHECK(actionLabel("spawn my-program") == "Launch my-program");
   TEST_CHECK(actionName("spawn overview-toggle spread") == "spawn");
   TEST_CHECK(canonicalTrigger("Mod+Shift+1") == canonicalTrigger("Shift+Super+1"));
