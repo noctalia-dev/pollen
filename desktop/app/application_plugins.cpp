@@ -1,7 +1,7 @@
 #include "application.h"
 #include "core/log.h"
-#include "launcher/dmenu_provider.h"
 #include "launcher/launcher_provider.h"
+#include "launcher/list_provider.h"
 #include "launcher/plugin_launcher_provider.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_panel_shell.h"
@@ -11,7 +11,7 @@
 #include "shell/panel/plugin_panel.h"
 
 namespace {
-  constexpr Logger kLog("dmenu");
+  constexpr Logger kLog("launcher-list");
 } // namespace
 
 void Application::reloadPluginLauncherProviders() {
@@ -66,20 +66,20 @@ void Application::reloadPluginLauncherProviders() {
   }
 }
 
-void Application::reloadDmenuProviders() {
+void Application::reloadListProviders() {
   if (m_launcherPanel == nullptr) {
     return;
   }
-  m_launcherPanel->clearProvidersWithIdPrefix("dmenu.");
-  for (const auto& entry : m_configService.config().shell.launcher.dmenu.entries) {
-    if (entry.command.empty() && !entry.freeform) {
-      kLog.warn("[{}] missing command, skipping", entry.id);
+  m_launcherPanel->clearProvidersWithIdPrefix("list.");
+  for (const auto& list : m_configService.config().shell.launcher.lists) {
+    if (list.items.empty() && !list.allowTyped) {
+      kLog.warn("[{}] missing items command, skipping", list.id);
       continue;
     }
-    if (entry.prefix.value_or("").empty() && !entry.global) {
-      kLog.warn("[{}] no prefix and global=false; unreachable until configured", entry.id);
+    if (list.trigger.value_or("").empty() && !list.showInSearch) {
+      kLog.warn("[{}] no trigger and show_in_search = false; unreachable until configured", list.id);
     }
-    m_launcherPanel->addProvider(std::make_unique<DmenuProvider>(entry, &m_clipboardService));
+    m_launcherPanel->addProvider(std::make_unique<ListProvider>(list, &m_clipboardService));
   }
 }
 

@@ -41,7 +41,7 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 
 ## `[shell.launcher]`
 
-Full, Simple and Start Menu keep the same panel size while you switch categories, change views or search. The standalone dmenu picker sizes itself to the initial list and keeps that height while you filter.
+Full, Simple and Start Menu keep the same panel size while you switch categories, change views or search. The picker opened by `pollen-msg dmenu` sizes itself to the initial list and keeps that height while you filter.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ Full, Simple and Start Menu keep the same panel size while you switch categories
 | `show_navigation_labels` | bool | `true` | Show tab names in the Full layout when there is room. |
 | `show_session_button` | bool | `true` | Show the session shortcut. |
 | `show_settings_button` | bool | `true` | Show the Settings shortcut in Full and Start Menu layouts. |
-| `sort_by_usage` | bool | `true` | While tracking, boost frequent applications, emoji, panels, wallpapers, and dmenu entries. |
+| `sort_by_usage` | bool | `true` | While tracking, boost frequent applications, emoji, panels, wallpapers, and custom list items. |
 | `track_usage` | bool | `true` | Record local history for Recent and usage ordering. |
 | `width` | int | `760` | Width in pixels for the Full and Start Menu layouts, from 560 to 1100. |
 
@@ -83,17 +83,28 @@ The built-in searches include `calculator`, `emoji`, `panels`, `session`, `wallp
 | --- | --- | --- | --- |
 | `ignored` | string array | `["polkit", "launcher"]` | Panel ids the Panels provider never lists. |
 
-## `[shell.launcher.dmenu.entry.<name>]`
+## `[shell.launcher.lists.<name>]`
+
+A custom list adds your own results to the launcher. For example, an SSH host picker:
+
+```toml
+[shell.launcher.lists.ssh]
+name = "SSH hosts"
+trigger = "ssh"
+glyph = "server"
+items = "awk '/^Host /{print $2}' ~/.ssh/config"
+on_pick = "kitty ssh {item}"
+```
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `command` | string | `""` | Run through `/bin/sh -lc` once per launcher session. Each stdout line is a result. |
-| `exec` | string |  | Run detached on activation. |
-| `freeform` | bool | `false` | Make non-empty typed text an activatable result. |
-| `global` | bool | `false` | Also show results in un-prefixed search. |
-| `glyph` | string |  | Tabler glyph for every result. |
-| `label` | string |  | Title in the provider overview. |
-| `prefix` | string |  | Bare trigger word such as `cmd`, combined with `provider_prefix`. |
+| `allow_typed` | bool | `false` | Let Enter pick the typed text itself as `{item}`. |
+| `glyph` | string | `"terminal"` | Tabler glyph for every item. |
+| `items` | string | `""` | Command run through `/bin/sh -lc`. Each output line is an item; `title<TAB>detail` adds a subtitle. It runs the first time the list is searched in a launcher session, never in the background. |
+| `name` | string |  | Title in the launcher overview. Defaults to `<name>`. |
+| `on_pick` | string |  | Command run when an item is picked, with `{item}` and `{query}` replaced (shell-quoted). Without it, the item is copied to the clipboard. |
+| `show_in_search` | bool | `false` | Also mix the items into the normal search. The `items` command then runs in every launcher session where you type, so keep it fast. |
+| `trigger` | string |  | Word that opens the list, combined with `provider_prefix`: `ssh` means `/ssh`. |
 
 ## `[shell.window_switcher]`
 

@@ -13,26 +13,27 @@
 
 class ClipboardService;
 
-// One config-driven dmenu-style launcher entry. Runs `entry.command` once per open
-// session, splits stdout into newline-separated candidates, and fuzzy-filters them.
-// On activate: runs `entry.exec` (with {selection}/{query} substituted) or, when no
-// exec is set, copies the selection to the clipboard.
+// One custom launcher list ([shell.launcher.lists.<id>]). Runs `list.items` lazily, on
+// the first query of each launcher session (so a show_in_search list runs it in every
+// session where the user types), splits stdout into newline-separated items and
+// fuzzy-filters them. On pick: runs `list.onPick` (with {item}/{query} substituted)
+// or, when unset, copies the item to the clipboard.
 //
 // The listing command runs on a worker thread (never the main loop, which would
 // deadlock IPC/DBus commands like `notify-send` or `pollen-msg`). Its stdout is
 // parsed even on non-zero exit, so error messages still show up in the launcher.
-class DmenuProvider : public LauncherProvider {
+class ListProvider : public LauncherProvider {
 public:
-  DmenuProvider(DmenuEntryConfig entry, ClipboardService* clipboard);
-  ~DmenuProvider() override;
+  ListProvider(LauncherListConfig list, ClipboardService* clipboard);
+  ~ListProvider() override;
 
   std::string_view defaultPrefix() const override { return m_prefix; }
   std::string_view id() const override { return m_id; }
   std::string displayName() const override;
   std::string_view defaultGlyphName() const override { return m_glyph; }
   bool trackUsage() const override { return true; }
-  bool supportsAutoPaste() const override { return !m_entry.exec.has_value(); }
-  bool defaultIncludeInGlobalSearch() const override { return m_entry.global; }
+  bool supportsAutoPaste() const override { return !m_list.onPick.has_value(); }
+  bool defaultIncludeInGlobalSearch() const override { return m_list.showInSearch; }
   bool isLoading() const override { return m_loading && !m_loaded; }
 
   void setResultsChangedCallback(std::function<void()> callback) override { m_onResultsChanged = std::move(callback); }
@@ -45,7 +46,7 @@ public:
 
 private:
   struct Line {
-    std::string raw;        // exact line; the selection value and result id
+    std::string raw;        // exact line; the {item} value and result id
     std::string title;      // text before the first tab
     std::string subtitle;   // text after the first tab (empty if none)
     std::string searchable; // lowercased title + " " + subtitle
@@ -55,10 +56,10 @@ private:
   static Line parseLine(std::string&& raw);
   static std::vector<Line> parseLines(std::string_view out);
 
-  DmenuEntryConfig m_entry;
-  std::string m_id;     // "dmenu." + entry.id
-  std::string m_prefix; // entry.prefix value or empty
-  std::string m_glyph;  // entry.glyph or "terminal"
+  LauncherListConfig m_list;
+  std::string m_id;     // "list." + list id
+  std::string m_prefix; // trigger or empty
+  std::string m_glyph;  // glyph or "terminal"
   ClipboardService* m_clipboard = nullptr;
   std::function<void()> m_onResultsChanged;
   // False once the provider is destroyed, so pending callbacks can bail out.
