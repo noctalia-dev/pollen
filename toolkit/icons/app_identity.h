@@ -1,6 +1,6 @@
 #pragma once
 
-#include "system/desktop_entry.h"
+#include "icons/desktop_entry.h"
 
 #include <optional>
 #include <span>
@@ -15,6 +15,24 @@ namespace app_identity {
     std::string runningLower;
     DesktopEntry entry;
   };
+
+  // Accept desktop file paths and IDs with or without the .desktop suffix.
+  std::string_view desktopId(std::string_view key);
+
+  // Stream and indicator metadata can supply several possible identifiers.
+  // Exact matches across the supplied fields take priority over partial names.
+  std::optional<DesktopEntry>
+  findByMetadata(std::span<const std::string_view> hints, std::span<const DesktopEntry> entries);
+
+  struct ProgramIconHints {
+    std::string_view name;
+    std::string_view binary;
+    std::string_view appId;
+    std::string_view icon;
+    bool gameRuntime = false;
+  };
+
+  std::vector<std::string> programIconNames(const ProgramIconHints& hints);
 
   bool matchesLower(
       std::string_view valueLower, std::string_view idLower, std::string_view startupWmClassLower,

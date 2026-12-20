@@ -1,7 +1,7 @@
 #include "shell/wayland/ext_foreign_toplevels.h"
 
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
-#include "system/app_identity.h"
+#include "icons/app_identity.h"
 #include "umbriel-toplevel-icon-v1-client-protocol.h"
 #include "util/string_utils.h"
 
@@ -278,6 +278,25 @@ ext_foreign_toplevel_handle_v1* WaylandExtForeignToplevels::extHandleForIdentifi
     }
   }
   return nullptr;
+}
+
+ToplevelIcon WaylandExtForeignToplevels::iconForWindow(std::string_view appId, std::string_view title) const {
+  // wlr-foreign-toplevel has no ext identifier. Never pick an arbitrary
+  // window's artwork when several windows have the same app ID and title.
+  if (!m_iconManager || (appId.empty() && title.empty())) {
+    return {};
+  }
+  const ToplevelState* match = nullptr;
+  for (const auto& [_, state] : m_handles) {
+    if (!state.ready || state.committed.appId != appId || state.committed.title != title) {
+      continue;
+    }
+    if (match) {
+      return {};
+    }
+    match = &state;
+  }
+  return match ? ToplevelIcon{match->committedIconName, match->iconPixels} : ToplevelIcon{};
 }
 
 std::pair<std::string, std::shared_ptr<const ToplevelIconPixels>>

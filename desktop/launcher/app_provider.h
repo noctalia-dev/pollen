@@ -1,7 +1,7 @@
 #pragma once
 
+#include "icons/desktop_entry.h"
 #include "launcher/launcher_provider.h"
-#include "system/desktop_entry.h"
 
 #include <cstdint>
 #include <memory>

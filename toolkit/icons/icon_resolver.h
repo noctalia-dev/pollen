@@ -1,7 +1,12 @@
 #pragma once
 
+#include "icons/app_icon.h"
+
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -21,18 +26,12 @@ struct IconSearchDir {
 
 struct IconDirIndex;
 struct IconThemePlan;
+struct StatusIconRequest;
 
 struct IconThemeWatchPaths {
   std::vector<std::string> baseDirs;
   std::vector<std::string> themeRoots;
   std::vector<std::string> iconDirs;
-};
-
-struct ResolvedIcon {
-  std::string path;
-  bool symbolic = false;
-
-  bool operator==(const ResolvedIcon&) const = default;
 };
 
 class IconResolver {
@@ -48,12 +47,29 @@ public:
   // legacy "prefer scalable, then largest" behavior for callers that have no size.
   const std::string& resolve(const std::string& iconName, int targetSize = 0);
   ResolvedIcon resolveSymbolicPreferred(const std::string& iconName, int targetSize = 0);
+  // Automatic desktop entry matching runs on the main thread. Workers can pass
+  // a desktopIcon from desktopEntriesSnapshot() to avoid refreshing the cache.
+  ResolvedAppIcon resolveAppIcon(const AppIconRequest& request, int targetSize);
+  // Accept an app ID, literal icon name or absolute path. Uses the latest
+  // published desktop entry snapshot on worker threads. Empty on a miss.
+  std::string resolveAppOrIconName(const std::string& key, int targetSize);
+
+  // Local files, file URLs and named icons. HTTP(S) sources are cache-only
+  // unless the caller supplies a callback to start a download on a miss.
+  std::string resolveImage(
+      std::string_view source, int targetSize, const std::optional<std::filesystem::path>& cacheDir = {},
+      const std::function<void(const std::filesystem::path&)>& requestDownload = {}
+  );
+
+  ResolvedIcon resolveStatusIcon(const StatusIconRequest& request, int logicalSize, int rasterSize);
+  std::string resolveStatusOverlay(std::string_view themePath, const std::string& name, int targetSize);
+
   // Select status SVG artwork by logical size within the normal winner's theme.
   // Returns empty when normal lookup selects application artwork or a bitmap.
   std::string resolveStatusVector(const std::string& iconName, int targetSize);
   void invalidateMissingCache();
 
-  // Selects the icon theme by name ([shell] icon_theme); empty or missing on disk uses hicolor alone.
+  // Selects the icon theme by name; empty or missing on disk uses hicolor alone.
   // Returns true when the search plan changed.
   static bool setThemeName(std::string name);
   static bool checkThemeChanged();

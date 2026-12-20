@@ -6,8 +6,8 @@
 #include "calendar/google_reminders.h"
 #include "core/log.h"
 #include "net/http_client.h"
-#include "net/uri.h"
 #include "time/time_format.h"
+#include "util/uri.h"
 
 #include <algorithm>
 #include <charconv>

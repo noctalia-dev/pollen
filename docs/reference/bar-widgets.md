@@ -314,7 +314,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | `hidden` | string array | `[]` | Tray items to hide by id/name/bus/path token. |
 | `hide_passive` | bool | `true` | Hide items whose StatusNotifierItem status is `Passive`. Set to `false` for applications that always report Passive. |
 | `icon_override_blacklist` | string array | `[]` | Tray items whose original icons and attention indicators should be kept. |
-| `icon_type` | enum | `"default"` | Show app-provided tray icons (`default`), desktop entry icons (`desktop`), or their symbolic variants (`symbolic`). |
+| `icon_type` | enum | `"default"` | Keep the app's status icon (`default`) or prefer its desktop entry icon (`desktop`) or symbolic variant (`symbolic`). If the preferred icon is missing, the tray uses the app's status icon. |
 | `match_adjacent_spacing` | bool | `false` | Widen inline tray icon gaps to match the visual spacing of neighboring bar widgets (adds capsule padding on top of `widget_spacing`). |
 | `peek` | bool | `false` | Show a tray glyph and reveal inline icons on hover. |
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |

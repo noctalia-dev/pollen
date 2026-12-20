@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "net/http_client.h"
-#include "net/uri.h"
+#include "util/uri.h"
 
 #include <algorithm>
 #include <cctype>

@@ -1,13 +1,14 @@
 #pragma once
 
+#include "icons/app_icon_state.h"
+#include "icons/icon_resolver.h"
 #include "shell/bar/widget.h"
-#include "system/icons/icon_resolver.h"
+#include "shell/wayland/wayland_toplevels.h"
 #include "ui/signal.h"
 #include "ui/style.h"
 
 #include <cstdint>
 #include <string>
-#include <unordered_map>
 
 class Image;
 class Label;
@@ -53,8 +54,6 @@ private:
   void syncWidgetVisibility(bool showWidget);
   void syncState(Renderer& renderer);
   int iconTargetSize() const noexcept;
-  std::string resolveIconPath(const std::string& appId, float renderScale);
-  void buildDesktopIconIndex();
 
   ConfigService& m_config;
   CompositorPlatform& m_platform;
@@ -71,13 +70,12 @@ private:
   Label* m_title = nullptr;
 
   IconResolver m_iconResolver;
-  std::unordered_map<std::string, std::string> m_appIcons;
-  std::uint64_t m_desktopEntriesVersion = 0;
+  ToplevelIcon m_windowIcon;
+  AppIconState m_iconState;
 
   std::string m_lastIdentifier;
   std::string m_lastTitle;
   std::string m_lastAppId;
-  std::string m_lastIconPath;
   std::string m_lastTooltipTitle;
   float m_lastIconRenderScale = 0.0F;
   bool m_lastEmptyState = false;

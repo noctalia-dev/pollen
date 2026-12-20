@@ -1,8 +1,8 @@
 #pragma once
 
+#include "icons/icon_resolver.h"
 #include "shell/switcher/window_switcher_shortcut_state.h"
 #include "shell/switcher/window_switcher_tile.h"
-#include "system/icons/icon_resolver.h"
 #include "wayland/wayland_seat.h"
 
 #include <cstddef>

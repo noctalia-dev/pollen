@@ -28,6 +28,7 @@
 #include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
+#include "icons/icon_resolver.h"
 #include "ipc/server.h"
 #include "launcher/app_provider.h"
 #include "launcher/dmenu_provider.h"
@@ -69,7 +70,6 @@
 #include "system/brightness/brightness_service.h"
 #include "system/distro_info.h"
 #include "system/easyeffects_service.h"
-#include "system/icons/icon_resolver.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/process/process.h"
 #include "system/system_monitor_service.h"
@@ -93,7 +93,6 @@
 
 namespace {
   constexpr Logger kLog("app");
-  constexpr std::string_view kPolkitAuthorityBusName = "org.freedesktop.PolicyKit1";
   constexpr std::string_view kSecretServiceBusName = "org.freedesktop.secrets";
   constexpr auto kSecretServiceObjectPath = "/org/freedesktop/secrets";
   constexpr auto kSecretServiceInterface = "org.freedesktop.Secret.Service";

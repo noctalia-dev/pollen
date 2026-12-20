@@ -1,7 +1,7 @@
 #pragma once
 
+#include "icons/desktop_entry.h"
 #include "render/animation/animation_manager.h"
-#include "system/desktop_entry.h"
 
 #include <array>
 #include <functional>

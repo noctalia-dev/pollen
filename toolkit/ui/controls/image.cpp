@@ -1,6 +1,7 @@
 #include "ui/controls/image.h"
 
 #include "core/log.h"
+#include "icons/app_icon.h"
 #include "render/core/async_texture_cache.h"
 #include "render/core/image_decoder.h"
 #include "render/core/image_effects.h"
@@ -239,6 +240,25 @@ bool Image::setSourceFile(Renderer& renderer, const std::string& path, const Ima
   return m_loadState == ImageLoadState::Ready;
 }
 
+bool Image::setSourceAppIcon(Renderer& renderer, const ResolvedAppIcon& icon, int targetSize) {
+  const auto& pixels = icon.pixels;
+  if (!pixels) {
+    return setSourceFile(renderer, icon.icon.path, {.targetSize = targetSize, .mipmap = true});
+  }
+  if (m_iconPixels == pixels && m_renderer == &renderer && hasImage()) {
+    return true;
+  }
+  clear(renderer);
+  if (!pixels->valid() || !commitRawRgba(renderer, pixels->rgba.data(), pixels->width, pixels->height, true)) {
+    m_loadState = ImageLoadState::Failed;
+    return false;
+  }
+  // Retain the immutable RGBA buffer for color changes without copying it into every view.
+  m_iconPixels = pixels;
+  m_loadState = ImageLoadState::Ready;
+  return true;
+}
+
 void Image::reloadSourceFile(Renderer& renderer) {
   bindRenderer(renderer);
   if (m_filePath.empty() || m_cache == nullptr) {
@@ -285,6 +305,7 @@ void Image::setExternalTexture(Renderer& renderer, TextureHandle handle) {
   releaseFileRequests();
   m_filePath.clear();
   m_cache = nullptr;
+  m_iconPixels.reset();
   m_rawRgba.clear();
   setTexture(handle, false);
   m_loadState = handle.id != 0 ? ImageLoadState::Ready : ImageLoadState::Empty;
@@ -297,6 +318,7 @@ void Image::clear(Renderer& renderer) {
   m_filePath.clear();
   m_cache = nullptr;
   m_fileOptions = {};
+  m_iconPixels.reset();
   m_rawRgba.clear();
   m_rawWidth = 0;
   m_rawHeight = 0;
@@ -465,10 +487,14 @@ bool Image::commitRawRgba(Renderer& renderer, const std::uint8_t* rgba, int widt
 }
 
 void Image::rebakeRawSource() {
-  if (m_renderer == nullptr || m_rawRgba.empty()) {
+  if (m_renderer == nullptr) {
     return;
   }
-  commitRawRgba(*m_renderer, m_rawRgba.data(), m_rawWidth, m_rawHeight, m_rawMipmap);
+  if (m_iconPixels) {
+    commitRawRgba(*m_renderer, m_iconPixels->rgba.data(), m_iconPixels->width, m_iconPixels->height, true);
+  } else if (!m_rawRgba.empty()) {
+    commitRawRgba(*m_renderer, m_rawRgba.data(), m_rawWidth, m_rawHeight, m_rawMipmap);
+  }
 }
 
 void Image::setSize(float width, float height) {
@@ -541,7 +567,8 @@ void Image::applyPalette() {
       ? std::optional<Color>(resolveAppIconColorization(*m_appIconColorizeTint).tint)
       : std::nullopt;
   const bool rawLightTheme = isResolvedLightTheme();
-  if (!m_rawRgba.empty() && (rawTint != m_rawBakedTint || (rawTint.has_value() && rawLightTheme != m_rawBakedLight))) {
+  if ((m_iconPixels || !m_rawRgba.empty())
+      && (rawTint != m_rawBakedTint || (rawTint.has_value() && rawLightTheme != m_rawBakedLight))) {
     rebakeRawSource();
   }
 }

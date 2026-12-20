@@ -1,6 +1,6 @@
 #include "dbus/network/vpn_auth_dialog.h"
 
-#include "system/freedesktop_key_file.h"
+#include "icons/freedesktop_key_file.h"
 
 #include <algorithm>
 #include <system_error>

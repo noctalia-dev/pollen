@@ -9,6 +9,9 @@
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
+#include "icons/app_identity.h"
+#include "icons/desktop_entry.h"
+#include "icons/icon_resolver.h"
 #include "ipc/ipc_service.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
@@ -25,9 +28,6 @@
 #include "shell/switcher/window_switcher_tile.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/layer_surface.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
-#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -103,65 +103,25 @@ namespace {
     return ThumbnailTarget{.width = width, .height = height};
   }
 
-  std::string resolveWindowIconPath(
-      const std::string& appId, const std::string& customIconName, IconResolver& iconResolver, int iconSize
-  ) {
-    if (!customIconName.empty()) {
-      if (const std::string resolved = iconResolver.resolve(customIconName, iconSize); !resolved.empty()) {
-        return resolved;
-      }
-    }
-
-    if (appId.empty()) {
-      return {};
-    }
-
-    if (const auto internal = internal_apps::metadataForAppId(appId);
-        internal.has_value() && !internal->iconPath.empty()) {
-      return internal->iconPath;
-    }
-
-    const DesktopEntry desktopEntry = app_identity::resolveRunningDesktopEntry(appId, desktopEntries());
-    if (!desktopEntry.icon.empty()) {
-      if (const std::string resolved = iconResolver.resolve(desktopEntry.icon, iconSize); !resolved.empty()) {
-        return resolved;
-      }
-    }
-
-    if (const std::string resolved = iconResolver.resolve(appId, iconSize); !resolved.empty()) {
-      return resolved;
-    }
-
-    return iconResolver.resolve("application-x-executable", iconSize);
-  }
-
-  void resolveWindowIcon(
+  void resolveWindowApp(
       WindowSwitcherEntry& entry, const std::string& customIconName,
       const std::shared_ptr<const ToplevelIconPixels>& customIconPixels, IconResolver& iconResolver, int iconSize,
       AppIconSource iconSource
   ) {
-    if (iconSource == AppIconSource::DESKTOP) {
-      if (const auto desktopEntry = app_identity::findDesktopEntry(entry.appId, desktopEntries())) {
-        if (const auto path = iconResolver.resolve(desktopEntry->icon, iconSize); !path.empty()) {
-          entry.iconPath = path;
-          entry.iconPixels.reset();
-          return;
-        }
-      }
-    }
-    entry.iconPath = resolveWindowIconPath(entry.appId, customIconName, iconResolver, iconSize);
-    entry.iconPixels = customIconPixels;
-  }
-
-  std::string resolveWindowAppLabel(const std::string& appId) {
-    if (appId.empty()) {
-      return {};
-    }
-    const DesktopEntry desktopEntry = app_identity::resolveRunningDesktopEntry(appId, desktopEntries());
-    if (!desktopEntry.name.empty()) {
-      return desktopEntry.name;
-    }
-    return appId;
+    auto desktop = app_identity::resolveRunningDesktopEntry(entry.appId, desktopEntries());
+    internal_apps::applyMetadataToDesktopEntry(desktop);
+    entry.appLabel = desktop.name.empty() ? entry.appId : desktop.name;
+    entry.icon = iconResolver.resolveAppIcon(
+        {
+            .appId = entry.appId,
+            .desktopIcon = desktop.icon,
+            .windowIcon = customIconName,
+            .windowPixels = customIconPixels,
+            .bundledIcon = internal_apps::iconPathForAppId(entry.appId),
+            .source = iconSource,
+        },
+        iconSize
+    );
   }
 
   float shellUiScale(const ConfigService* config) noexcept {
@@ -296,9 +256,8 @@ namespace {
     entry.minimizeState = info.minimizeState;
     entry.captureHandle = extHandleForToplevel(info);
     entry.appId = info.appId.empty() ? appId : info.appId;
-    entry.appLabel = resolveWindowAppLabel(entry.appId);
+    resolveWindowApp(entry, info.iconName, info.iconPixels, iconResolver, iconSize, iconSource);
     entry.title = info.title.empty() ? entry.appLabel : info.title;
-    resolveWindowIcon(entry, info.iconName, info.iconPixels, iconResolver, iconSize, iconSource);
     return entry;
   }
 
@@ -322,9 +281,8 @@ namespace {
     }
     entry.appId = assignment.appId;
     entry.minimizeState = assignment.minimizeState;
-    entry.appLabel = resolveWindowAppLabel(entry.appId);
+    resolveWindowApp(entry, assignment.iconName, assignment.iconPixels, iconResolver, iconSize, iconSource);
     entry.title = !assignment.title.empty() ? assignment.title : entry.appLabel;
-    resolveWindowIcon(entry, assignment.iconName, assignment.iconPixels, iconResolver, iconSize, iconSource);
     entry.closeHandle = resolveCloseHandle(platform, entry.windowId, entry.appId, entry.title);
     entry.captureHandle = resolveCaptureHandle(platform.foreignToplevels(), entry.appId, entry.title);
     return entry;

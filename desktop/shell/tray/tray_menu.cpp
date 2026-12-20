@@ -987,7 +987,7 @@ bool TrayMenu::toggleActiveItemPinned() {
 
   std::vector<std::string> pinned = tray::resolvedTrayOptions(*m_config).options.pinnedItems;
   std::erase_if(pinned, [](const std::string& token) {
-    return tray::looksGenericStatusItemName(token) || tray::isTransientUniqueIdentifier(token);
+    return status_icons::looksGenericStatusItemName(token) || tray::isTransientUniqueIdentifier(token);
   });
   const bool currentlyPinned =
       std::ranges::any_of(pinned, [&](const std::string& token) { return tray::pinnedTokenMatchesItem(token, *item); });

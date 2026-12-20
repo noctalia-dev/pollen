@@ -3,6 +3,8 @@
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "i18n/i18n.h"
+#include "icons/app_identity.h"
+#include "icons/desktop_entry.h"
 #include "render/core/color.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
@@ -13,8 +15,6 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
 #include "system/desktop_entry_launch.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
@@ -221,7 +221,6 @@ TaskbarWidget::TaskbarWidget(
       m_barPosition(std::move(context.barPosition)), m_barName(std::move(context.barName)),
       m_widgetName(std::move(context.widgetName)) {
   syncWorkspaceGroupingCapability();
-  buildDesktopIconIndex();
 }
 
 void TaskbarWidget::syncWorkspaceGroupingCapability() {
@@ -689,7 +688,7 @@ void TaskbarWidget::applyPinnedMerge(std::vector<TaskModel>& tasks) {
     tile.nameLower = entry.nameLower;
     tile.appId = entry.id;
     tile.appIdLower = tile.idLower;
-    tile.icon = resolveIcon(entry.id, entry.icon);
+    tile.desktopIcon = entry.icon;
     tile.title = entry.name;
 
     if (matching.empty()) {
@@ -725,15 +724,7 @@ void TaskbarWidget::applyPinnedMerge(std::vector<TaskModel>& tasks) {
     if (tile.startupWmClassLower.empty()) {
       tile.startupWmClassLower = entry.startupWmClassLower;
     }
-    if (m_configService.config().shell.appIconSource == AppIconSource::DESKTOP) {
-      if (auto icon = resolveIconName(entry.icon); !icon.path.empty()) {
-        tile.icon = std::move(icon);
-        tile.iconPixels.reset();
-      }
-    }
-    if (tile.icon.path.empty()) {
-      tile.icon = resolveIcon(entry.id, entry.icon);
-    }
+    tile.desktopIcon = entry.icon;
     merged.push_back(std::move(tile));
     for (const std::size_t index : matching) {
       consumed[index] = true;
@@ -1184,33 +1175,33 @@ void TaskbarWidget::buildTaskButtons(Renderer& renderer) {
     );
 
     auto iconHost = ui::box({.fill = clearColorSpec(), .width = iconSize, .height = iconSize});
-    const bool hasRawPixels = task.iconPixels != nullptr
-        && task.iconPixels->width > 0
-        && task.iconPixels->height > 0
-        && !task.iconPixels->rgba.empty();
-    if (hasRawPixels || !task.icon.path.empty()) {
+    const int iconTargetSize = static_cast<int>(std::round(iconSize));
+    const auto resolved = m_iconResolver.resolveAppIcon(
+        {
+            .appId = task.appId,
+            .desktopIcon = task.desktopIcon,
+            .windowIcon = windowCount == 1 ? std::string_view(task.windowIcon) : std::string_view{},
+            .windowPixels = windowCount == 1 ? task.iconPixels : nullptr,
+            .bundledIcon = internal_apps::iconPathForAppId(task.appId),
+            .source = m_configService.config().shell.appIconSource,
+            .preferSymbolic = m_configOptions.preferSymbolicIcons,
+        },
+        iconTargetSize
+    );
+    if (!resolved.empty()) {
       auto image = ui::image({
           .fit = ImageFit::Contain,
           .width = iconSize,
           .height = iconSize,
       });
-      if (!hasRawPixels && task.icon.symbolic) {
+      if (resolved.icon.symbolic) {
         image->setForegroundTint(widgetIconColorOr(colorSpecFromRole(ColorRole::OnSurface)));
       } else {
         image->setAppIconColorization(
             effectiveShellAppIconColorizationTint(m_configService.config().shell, m_configOptions.colorizeIcons)
         );
       }
-      if (hasRawPixels) {
-        image->setSourceRaw(
-            renderer, task.iconPixels->rgba.data(), task.iconPixels->rgba.size(), task.iconPixels->width,
-            task.iconPixels->height, 0, PixmapFormat::RGBA, true
-        );
-      } else {
-        image->setSourceFile(
-            renderer, task.icon.path, {.targetSize = static_cast<int>(std::round(iconSize)), .mipmap = true}
-        );
-      }
+      image->setSourceAppIcon(renderer, resolved, iconTargetSize);
       const ImageLoadState iconState = image->loadState();
       if (iconState != ImageLoadState::Failed) {
         Image* imagePtr = image.get();
@@ -1842,11 +1833,6 @@ void TaskbarWidget::updateModels() {
 
   syncWorkspaceGroupingCapability();
 
-  const auto desktopVersion = desktopEntriesVersion();
-  if (desktopVersion != m_desktopEntriesVersion) {
-    buildDesktopIconIndex();
-  }
-
   const auto active = m_platform.activeToplevel();
   const auto* activeHandle = active.has_value() ? active->handle : nullptr;
   const auto focusedCompositorWindowId = m_platform.focusedCompositorWindowId();
@@ -1953,11 +1939,12 @@ void TaskbarWidget::updateModels() {
   }
 
   std::vector<std::string> running = m_platform.runningAppIds(topFilter);
-  const auto resolvedRunning = app_identity::resolveRunningApps(running, desktopEntries());
+  auto resolvedRunning = app_identity::resolveRunningApps(running, desktopEntries());
 
   std::vector<TaskModel> nextTasks;
   std::unordered_set<std::uintptr_t> processedHandles;
-  for (const auto& run : resolvedRunning) {
+  for (auto& run : resolvedRunning) {
+    internal_apps::applyMetadataToDesktopEntry(run.entry);
     const std::string idLower = run.runningLower;
     const std::string startupLower =
         !run.entry.startupWmClass.empty() ? StringUtils::toLower(run.entry.startupWmClass) : run.runningLower;
@@ -1988,7 +1975,9 @@ void TaskbarWidget::updateModels() {
       } else if (!window.exactIdentity && !window.identifier.empty()) {
         task.workspaceWindowId = window.identifier;
       }
-      resolveTaskIcon(task, run.runningAppId, run.entry.icon, window.iconName, window.iconPixels);
+      task.desktopIcon = run.entry.icon;
+      task.windowIcon = window.iconName;
+      task.iconPixels = window.iconPixels;
       task.workspaceKey = {};
       nextTasks.push_back(std::move(task));
     }
@@ -2015,7 +2004,8 @@ void TaskbarWidget::updateModels() {
       task.workspaceWindowId = window.identifier;
       task.exactWindowId = window.identifier;
     }
-    resolveTaskIcon(task, {}, {}, window.iconName, window.iconPixels);
+    task.windowIcon = window.iconName;
+    task.iconPixels = window.iconPixels;
     nextTasks.push_back(std::move(task));
   }
 
@@ -2144,7 +2134,8 @@ void TaskbarWidget::updateModels() {
           task.nameLower = task.idLower;
           task.appIdLower = task.idLower;
           task.title = assignment.title;
-          resolveTaskIcon(task, task.appId, {}, assignment.iconName, assignment.iconPixels);
+          task.windowIcon = assignment.iconName;
+          task.iconPixels = assignment.iconPixels;
           task.workspaceKey = assignment.workspaceKey;
           task.workspaceWindowId = assignment.windowId;
           task.workspaceOrder = i;
@@ -2604,7 +2595,8 @@ void TaskbarWidget::updateModels() {
         task.handleKey = handleKey;
         task.order = static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max()) + i;
         task.title = assignment.title;
-        resolveTaskIcon(task, {}, {}, assignment.iconName, assignment.iconPixels);
+        task.windowIcon = assignment.iconName;
+        task.iconPixels = assignment.iconPixels;
         task.workspaceKey = assignment.workspaceKey;
         task.workspaceWindowId = assignment.windowId;
         if (m_platform.hasExactWindowIdentity()) {
@@ -2792,7 +2784,8 @@ void TaskbarWidget::updateModels() {
 
   const ModelComparison comparison =
       compareModels(m_groupByWorkspace, m_tasks, m_workspaces, nextTasks, nextWorkspaces);
-  if (comparison.layoutEqual) {
+  const bool iconsChanged = m_iconState.update(m_configService.config().shell.appIconSource);
+  if (comparison.layoutEqual && !iconsChanged) {
     m_tasks = std::move(nextTasks);
     m_workspaces = std::move(nextWorkspaces);
     if (comparison.titlesChanged || comparison.activesChanged || comparison.minimizeStatesChanged) {
@@ -3277,7 +3270,8 @@ TaskbarWidget::ModelComparison TaskbarWidget::compareModels(
     activesChanged = activesChanged || activeChanged;
     minimizeStatesChanged = minimizeStatesChanged || minimizeStateChanged;
     if (nextTasks[i].appId != previousTasks[i].appId
-        || nextTasks[i].icon != previousTasks[i].icon
+        || nextTasks[i].desktopIcon != previousTasks[i].desktopIcon
+        || nextTasks[i].windowIcon != previousTasks[i].windowIcon
         || !iconPixelsEqual(nextTasks[i].iconPixels, previousTasks[i].iconPixels)
         || nextTasks[i].firstHandle != previousTasks[i].firstHandle
         || (groupByWorkspace
@@ -3316,102 +3310,6 @@ TaskbarWidget::ModelComparison TaskbarWidget::compareModels(
       .activesChanged = activesChanged,
       .minimizeStatesChanged = minimizeStatesChanged,
   };
-}
-
-void TaskbarWidget::buildDesktopIconIndex() {
-  m_appIconsByLower.clear();
-  const auto& entries = desktopEntries();
-  for (const auto& entry : entries) {
-    if (entry.icon.empty()) {
-      continue;
-    }
-    if (!entry.id.empty()) {
-      m_appIconsByLower[StringUtils::toLower(entry.id)] = entry.icon;
-    }
-    if (!entry.startupWmClass.empty()) {
-      m_appIconsByLower[StringUtils::toLower(entry.startupWmClass)] = entry.icon;
-    }
-    if (!entry.nameLower.empty()) {
-      m_appIconsByLower[entry.nameLower] = entry.icon;
-    }
-  }
-  m_desktopEntriesVersion = desktopEntriesVersion();
-}
-
-ResolvedIcon TaskbarWidget::resolveIconName(const std::string& name) {
-  if (name.empty()) {
-    return {};
-  }
-  const int iconTargetSize =
-      std::max(1, static_cast<int>(std::round(Style::baseGlyphSize * m_configOptions.iconScale * m_contentScale)));
-  if (m_configOptions.preferSymbolicIcons) {
-    return m_iconResolver.resolveSymbolicPreferred(name, iconTargetSize);
-  }
-  return ResolvedIcon{.path = m_iconResolver.resolve(name, iconTargetSize)};
-}
-
-ResolvedIcon TaskbarWidget::resolveIcon(
-    const std::string& appId, const std::string& iconNameOrPath, const std::string& customIconName
-) {
-  if (!customIconName.empty()) {
-    if (ResolvedIcon custom = resolveIconName(customIconName); !custom.path.empty()) {
-      return custom;
-    }
-  }
-
-  if (!iconNameOrPath.empty()) {
-    if (ResolvedIcon primary = resolveIconName(iconNameOrPath); !primary.path.empty()) {
-      return primary;
-    }
-  }
-
-  if (appId.starts_with("steam_app_")) {
-    if (const auto entry = app_identity::findDesktopEntry(appId, desktopEntries());
-        entry.has_value() && !entry->icon.empty()) {
-      if (ResolvedIcon steamIcon = resolveIconName(entry->icon); !steamIcon.path.empty()) {
-        return steamIcon;
-      }
-    }
-  }
-
-  if (const auto internal = internal_apps::metadataForAppId(appId); internal.has_value()) {
-    return ResolvedIcon{.path = internal->iconPath};
-  }
-
-  const std::string appIdLower = StringUtils::toLower(appId);
-  const auto it = m_appIconsByLower.find(appIdLower);
-  if (it != m_appIconsByLower.end()) {
-    if (ResolvedIcon desktopIcon = resolveIconName(it->second); !desktopIcon.path.empty()) {
-      return desktopIcon;
-    }
-  }
-  if (!appId.empty()) {
-    if (ResolvedIcon appIcon = resolveIconName(appId); !appIcon.path.empty()) {
-      return appIcon;
-    }
-  }
-  return resolveIconName("application-x-executable");
-}
-
-void TaskbarWidget::resolveTaskIcon(
-    TaskModel& task, const std::string& appId, const std::string& desktopIconName, const std::string& windowIconName,
-    const std::shared_ptr<const ToplevelIconPixels>& windowIconPixels
-) {
-  if (m_configService.config().shell.appIconSource == AppIconSource::DESKTOP) {
-    std::string name = desktopIconName;
-    if (name.empty() && !appId.empty()) {
-      if (const auto entry = app_identity::findDesktopEntry(appId, desktopEntries())) {
-        name = entry->icon;
-      }
-    }
-    if (auto icon = resolveIconName(name); !icon.path.empty()) {
-      task.icon = std::move(icon);
-      task.iconPixels.reset();
-      return;
-    }
-  }
-  task.icon = resolveIcon(appId, desktopIconName, windowIconName);
-  task.iconPixels = windowIconPixels;
 }
 
 bool TaskbarWidget::activeWorkspaceIndex(std::size_t& index) const {

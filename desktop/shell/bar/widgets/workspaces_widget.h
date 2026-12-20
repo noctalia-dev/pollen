@@ -1,8 +1,9 @@
 #pragma once
 
+#include "icons/app_icon_state.h"
+#include "icons/icon_resolver.h"
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "umbriel/compositor_platform.h"
@@ -11,7 +12,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 class Box;
@@ -92,14 +92,12 @@ private:
   std::string workspaceLabel(const Workspace& workspace, std::size_t displayIndex) const;
   // The workspace name, unless the pill already shows it in full. Empty means no tooltip.
   static std::string workspaceTooltipText(const Workspace& workspace, const std::string& label, bool showLabel);
-  std::string activeWindowAppId() const;
-  std::string resolveIconPath(const std::string& appId);
+  std::optional<ActiveToplevel> activeWindow() const;
   float focusedPillIconSize() const noexcept;
   float focusedPillDotSize() const noexcept;
   float focusedPillActiveMainAxisSize(
       float textWidth, float textHeight, bool showLabel, bool hasIcon, float baseSize, float padding
   ) const noexcept;
-  void buildDesktopIconIndex();
   void syncActiveWindowIcon(Renderer& renderer, Item& item);
   bool shouldShowWorkspaceLabel(const Workspace& workspace, std::string_view label) const noexcept;
   bool isMinimal() const noexcept { return m_style == WorkspacesStyle::Minimal; }
@@ -136,7 +134,7 @@ private:
     std::string key;
     std::string label;
     std::string tooltip;
-    std::string iconPath;
+    ResolvedAppIcon iconSource;
     bool showLabel = false;
     bool showIcon = false;
     bool active = false;
@@ -191,8 +189,8 @@ private:
   wl_output* m_lastFocusedOutput = nullptr;
   std::string m_cachedActiveWindowAppId;
   IconResolver m_iconResolver;
-  std::unordered_map<std::string, std::string> m_appIcons;
-  std::uint64_t m_desktopEntriesVersion = 0;
+  ToplevelIcon m_windowIcon;
+  AppIconState m_iconState;
   Node* m_container = nullptr;
   std::vector<WorkspaceState> m_cachedState;
   std::vector<Item> m_items;

@@ -5,8 +5,6 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
@@ -24,9 +22,7 @@ ActiveWindowWidget::ActiveWindowWidget(ConfigService& config, CompositorPlatform
       m_minWidth(static_cast<float>(options.minWidth)), m_iconSize(static_cast<float>(options.iconSize)),
       m_titleScrollMode(options.titleScrollMode), m_displayMode(options.displayMode),
       m_showEmptyLabel(options.showEmptyLabel), m_emptyLabel(StringUtils::trim(options.emptyLabel)),
-      m_colorizeIcons(options.colorizeIcons) {
-  buildDesktopIconIndex();
-}
+      m_colorizeIcons(options.colorizeIcons) {}
 
 void ActiveWindowWidget::create() {
   auto rootNode = ui::inputArea({});
@@ -157,12 +153,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
     return;
   }
 
-  const auto desktopVersion = desktopEntriesVersion();
-  const bool desktopEntriesChanged = desktopVersion != m_desktopEntriesVersion;
-  if (desktopEntriesChanged) {
-    buildDesktopIconIndex();
-  }
-
+  const bool iconsChanged = m_iconState.update(m_config.config().shell.appIconSource);
   const auto current = m_platform.activeToplevel();
 
   std::string identifier;
@@ -189,7 +180,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
   const bool showWidget = !emptyState || m_showEmptyLabel;
   syncWidgetVisibility(showWidget);
   if (!showWidget) {
-    if (!m_iconColorizeRefreshPending && !desktopEntriesChanged && emptyState == m_lastEmptyState) {
+    if (!m_iconColorizeRefreshPending && !iconsChanged && emptyState == m_lastEmptyState) {
       return;
     }
     m_iconColorizeRefreshPending = false;
@@ -197,7 +188,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
     m_lastTitle = {};
     m_lastAppId = {};
     m_lastEmptyState = emptyState;
-    m_lastIconPath = {};
+    m_windowIcon = {};
     m_lastTooltipTitle.clear();
     if (m_area != nullptr) {
       m_area->clearTooltip();
@@ -209,7 +200,8 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
   }
 
   if (!m_iconColorizeRefreshPending
-      && !desktopEntriesChanged
+      && !iconsChanged
+      && (!current || current->icon == m_windowIcon)
       && identifier == m_lastIdentifier
       && title == m_lastTitle
       && appId == m_lastAppId
@@ -237,7 +229,7 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
     }
   }
 
-  std::string iconPath = emptyState ? std::string{} : resolveIconPath(appId, m_lastIconRenderScale);
+  m_windowIcon = current ? current->icon : ToplevelIcon{};
 
   m_title->setText(m_lastTitle);
   m_title->setColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
@@ -246,13 +238,21 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
   m_title->measure(renderer);
 
   m_icon->setAppIconColorization(effectiveShellAppIconColorizationTint(m_config.config().shell, m_colorizeIcons));
-  if (iconPath != m_lastIconPath) {
-    m_lastIconPath = iconPath;
-    if (!m_lastIconPath.empty()) {
-      m_icon->setSourceFile(renderer, m_lastIconPath, {.targetSize = iconTargetSize()});
-    } else {
-      m_icon->clear(renderer);
-    }
+  if (emptyState) {
+    m_icon->clear(renderer);
+  } else {
+    const int size = iconTargetSize();
+    const auto icon = m_iconResolver.resolveAppIcon(
+        {
+            .appId = appId,
+            .windowIcon = m_windowIcon.name,
+            .windowPixels = m_windowIcon.pixels,
+            .bundledIcon = internal_apps::iconPathForAppId(appId),
+            .source = m_config.config().shell.appIconSource,
+        },
+        static_cast<int>(std::round(static_cast<float>(size) * std::max(1.0F, m_lastIconRenderScale)))
+    );
+    m_icon->setSourceAppIcon(renderer, icon, size);
   }
 
   requestUpdate();
@@ -260,94 +260,4 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
 
 int ActiveWindowWidget::iconTargetSize() const noexcept {
   return std::max(1, static_cast<int>(std::round(m_iconSize * m_contentScale)));
-}
-
-std::string ActiveWindowWidget::resolveIconPath(const std::string& appId, float renderScale) {
-  if (appId.empty()) {
-    return {};
-  }
-
-  if (const auto internal = internal_apps::metadataForAppId(appId); internal.has_value()) {
-    return internal->iconPath;
-  }
-
-  // Theme bitmaps are never upscaled on load, so look up at the physical size Image will rasterize to.
-  const int iconLookupSize =
-      std::max(1, static_cast<int>(std::round(static_cast<float>(iconTargetSize()) * std::max(1.0F, renderScale))));
-
-  if (const auto entry = app_identity::findDesktopEntry(appId, desktopEntries());
-      entry.has_value() && !entry->icon.empty()) {
-    const std::string& resolved = m_iconResolver.resolve(entry->icon, iconLookupSize);
-    if (!resolved.empty()) {
-      return resolved;
-    }
-  }
-
-  auto resolveByName = [this, iconLookupSize](const std::string& name) -> std::string {
-    if (name.empty()) {
-      return {};
-    }
-    return m_iconResolver.resolve(name, iconLookupSize);
-  };
-
-  if (auto it = m_appIcons.find(appId); it != m_appIcons.end()) {
-    const auto path = resolveByName(it->second);
-    if (!path.empty()) {
-      return path;
-    }
-  }
-
-  const std::string appIdLower = StringUtils::toLower(appId);
-  if (auto it = m_appIcons.find(appIdLower); it != m_appIcons.end()) {
-    const auto path = resolveByName(it->second);
-    if (!path.empty()) {
-      return path;
-    }
-  }
-
-  if (const auto slash = appId.find_last_of('/'); slash != std::string::npos && slash + 1 < appId.size()) {
-    const std::string tail = appId.substr(slash + 1);
-    if (auto it = m_appIcons.find(tail); it != m_appIcons.end()) {
-      const auto path = resolveByName(it->second);
-      if (!path.empty()) {
-        return path;
-      }
-    }
-  }
-
-  return resolveByName(appId);
-}
-
-void ActiveWindowWidget::buildDesktopIconIndex() {
-  m_appIcons.clear();
-  auto addIndexKey = [this](std::string_view key, const std::string& icon) {
-    if (key.empty() || icon.empty()) {
-      return;
-    }
-    m_appIcons.try_emplace(std::string{key}, icon);
-    m_appIcons.try_emplace(StringUtils::toLower(key), icon);
-  };
-
-  const auto& entries = desktopEntries();
-  for (const auto& entry : entries) {
-    if (entry.id.empty() || entry.icon.empty()) {
-      continue;
-    }
-
-    addIndexKey(entry.id, entry.icon);
-    if (const auto dot = entry.id.rfind('.'); dot != std::string::npos && dot + 1 < entry.id.size()) {
-      addIndexKey(entry.id.substr(dot + 1), entry.icon);
-    }
-    // Common packaging suffixes in desktop IDs (e.g. vesktop-bin.desktop).
-    if (const auto dash = entry.id.rfind('-'); dash != std::string::npos && dash + 1 < entry.id.size()) {
-      const std::string suffix = entry.id.substr(dash + 1);
-      if (suffix == "bin" || suffix == "desktop") {
-        addIndexKey(entry.id.substr(0, dash), entry.icon);
-      }
-    }
-    if (!entry.startupWmClass.empty()) {
-      addIndexKey(entry.startupWmClass, entry.icon);
-    }
-  }
-  m_desktopEntriesVersion = desktopEntriesVersion();
 }

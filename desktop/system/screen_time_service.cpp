@@ -1,9 +1,9 @@
 #include "system/screen_time_service.h"
 
 #include "core/log.h"
+#include "icons/app_identity.h"
+#include "icons/desktop_entry.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
 #include "time/time_format.h"
 #include "umbriel/compositor_platform.h"
@@ -179,16 +179,8 @@ namespace {
     }
 
     std::string baseKey = canonicalAppKey(appKey);
-    if (const auto entry = app_identity::findDesktopEntry(baseKey, desktopEntries()); entry.has_value()) {
-      if (!entry->name.empty()) {
-        return entry->name;
-      }
-      if (!entry->genericName.empty()) {
-        return entry->genericName;
-      }
-    }
-
-    const auto entry = app_identity::resolveRunningDesktopEntry(baseKey, desktopEntries());
+    auto entry = app_identity::resolveRunningDesktopEntry(baseKey, desktopEntries());
+    internal_apps::applyMetadataToDesktopEntry(entry);
     if (!entry.name.empty()) {
       return entry.name;
     }

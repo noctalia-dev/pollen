@@ -1,8 +1,8 @@
 #include "pipewire/sound_player.h"
 
 #include "core/log.h"
+#include "icons/freedesktop_key_file.h"
 #include "pipewire/pipewire_context.h"
-#include "system/freedesktop_key_file.h"
 
 #include <algorithm>
 #include <array>

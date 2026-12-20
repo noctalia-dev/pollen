@@ -1,12 +1,12 @@
-#include "shell/tray/tray_theme_path_index.h"
+#include "icons/icon_theme_path_index.h"
 
 #include "core/deferred_call.h"
+#include "core/files/xdg_data_dirs.h"
 #include "core/log.h"
-#include "shell/tray/tray_identifier.h"
+#include "icons/status_icon.h"
 #include "util/string_utils.h"
 
 #include <cstdlib>
-#include <ranges>
 #include <system_error>
 #include <utility>
 
@@ -15,23 +15,6 @@ namespace fs = std::filesystem;
 namespace {
 
   constexpr Logger kLog("tray");
-
-  std::vector<std::string> xdgDataDirs() {
-    std::vector<std::string> dataDirs;
-    if (const char* env = std::getenv("XDG_DATA_HOME"); env != nullptr && env[0] != '\0') {
-      dataDirs.emplace_back(env);
-    } else if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-      dataDirs.emplace_back(std::string(home) + "/.local/share");
-    }
-    const char* env = std::getenv("XDG_DATA_DIRS");
-    const std::string dirs = (env != nullptr && env[0] != '\0') ? env : "/usr/local/share:/usr/share";
-    for (const auto part : std::views::split(dirs, ':')) {
-      if (std::string dir(part.begin(), part.end()); !dir.empty()) {
-        dataDirs.push_back(std::move(dir));
-      }
-    }
-    return dataDirs;
-  }
 
   // Canonical form catches symlinked twins; the lexical form still matches when
   // canonicalization fails (an unreadable parent, a dangling link). An empty
@@ -78,10 +61,14 @@ namespace {
 
 } // namespace
 
-bool tray::isSystemIconRoot(const fs::path& path) {
+bool status_icons::isSystemIconRoot(const fs::path& path) {
   const PathForms probe = pathForms(path);
 
-  for (const auto& dataDir : xdgDataDirs()) {
+  if (const char* home = std::getenv("HOME");
+      home && *home && coveredByRoot(probe, pathForms(fs::path(home) / ".icons"))) {
+    return true;
+  }
+  for (const auto& dataDir : xdg_paths::dataDirs()) {
     for (const char* leaf : {"/icons", "/pixmaps"}) {
       if (coveredByRoot(probe, pathForms(fs::path(dataDir + leaf)))) {
         return true;
@@ -91,7 +78,7 @@ bool tray::isSystemIconRoot(const fs::path& path) {
   return false;
 }
 
-tray::ThemePathIndex tray::buildThemePathIndex(const fs::path& root) {
+status_icons::ThemePathIndex status_icons::buildThemePathIndex(const fs::path& root) {
   ThemePathIndex index;
 
   std::error_code ec;
@@ -122,7 +109,7 @@ tray::ThemePathIndex tray::buildThemePathIndex(const fs::path& root) {
       }
       continue;
     }
-    if (!it->is_regular_file()) {
+    if (!it->is_regular_file(dirEc)) {
       continue;
     }
 
@@ -132,7 +119,10 @@ tray::ThemePathIndex tray::buildThemePathIndex(const fs::path& root) {
       continue;
     }
 
-    for (const auto& variant : identifierVariants(path.stem().string())) {
+    // A real filename wins over aliases regardless of directory iteration order.
+    const std::string stem = path.stem().string();
+    index.insert_or_assign(stem, path.string());
+    for (const auto& variant : identifierVariants(stem)) {
       index.try_emplace(variant, path.string());
     }
   }
@@ -140,14 +130,14 @@ tray::ThemePathIndex tray::buildThemePathIndex(const fs::path& root) {
   return index;
 }
 
-tray::ThemePathIconStore& tray::ThemePathIconStore::instance() {
+status_icons::ThemePathIconStore& status_icons::ThemePathIconStore::instance() {
   static ThemePathIconStore store;
   return store;
 }
 
-tray::ThemePathIconStore::ThemePathIconStore() = default;
+status_icons::ThemePathIconStore::ThemePathIconStore() = default;
 
-tray::ThemePathIconStore::~ThemePathIconStore() {
+status_icons::ThemePathIconStore::~ThemePathIconStore() {
   {
     std::scoped_lock lock(m_mutex);
     m_shutdown = true;
@@ -158,7 +148,7 @@ tray::ThemePathIconStore::~ThemePathIconStore() {
   }
 }
 
-std::string tray::ThemePathIconStore::resolve(std::string_view themePath, std::string_view iconName) {
+std::string status_icons::ThemePathIconStore::resolve(std::string_view themePath, std::string_view iconName) {
   if (themePath.empty() || iconName.empty()) {
     return {};
   }
@@ -188,19 +178,19 @@ std::string tray::ThemePathIconStore::resolve(std::string_view themePath, std::s
   return {};
 }
 
-std::uint64_t tray::ThemePathIconStore::addListener(std::function<void()> callback) {
+std::uint64_t status_icons::ThemePathIconStore::addListener(std::function<void()> callback) {
   std::scoped_lock lock(m_mutex);
   const std::uint64_t id = m_nextListenerId++;
   m_listeners.emplace(id, std::move(callback));
   return id;
 }
 
-void tray::ThemePathIconStore::removeListener(std::uint64_t id) {
+void status_icons::ThemePathIconStore::removeListener(std::uint64_t id) {
   std::scoped_lock lock(m_mutex);
   m_listeners.erase(id);
 }
 
-void tray::ThemePathIconStore::notifyListeners() {
+void status_icons::ThemePathIconStore::notifyListeners() {
   std::vector<std::pair<std::uint64_t, std::function<void()>>> callbacks;
   {
     std::scoped_lock lock(m_mutex);
@@ -223,7 +213,7 @@ void tray::ThemePathIconStore::notifyListeners() {
   }
 }
 
-void tray::ThemePathIconStore::workerLoop() {
+void status_icons::ThemePathIconStore::workerLoop() {
   while (true) {
     std::string path;
     {

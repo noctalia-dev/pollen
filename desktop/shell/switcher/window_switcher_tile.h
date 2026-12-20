@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/screencopy_capture.h"
+#include "icons/app_icon.h"
 #include "render/core/render_styles.h"
 #include "render/scene/input_area.h"
 #include "shell/switcher/window_switcher_style.h"
@@ -21,7 +22,6 @@ class Glyph;
 class Image;
 class Label;
 class Renderer;
-struct ToplevelIconPixels;
 
 // Physical-pixel bounds requested for a window preview capture.
 struct ThumbnailTarget {
@@ -39,8 +39,7 @@ struct WindowSwitcherEntry {
   std::string title;
   std::string appId;
   std::string appLabel;
-  std::string iconPath;
-  std::shared_ptr<const ToplevelIconPixels> iconPixels;
+  ResolvedAppIcon icon;
   std::uintptr_t closeHandle = 0;
   std::uintptr_t captureHandle = 0;
   std::shared_ptr<const ScreencopyImage> thumbnail;
@@ -113,9 +112,7 @@ protected:
   WindowSwitcherHorizontalPlacement m_closePlacement = WindowSwitcherHorizontalPlacement::Right;
   WindowSwitcherTileDepth m_depth = WindowSwitcherTileDepth::Far;
   RoundedRectStyle m_shadowStyle;
-  std::string m_iconPath;
-  std::shared_ptr<const ToplevelIconPixels> m_iconPixels;
-  std::shared_ptr<const ToplevelIconPixels> m_uploadedIconPixels;
+  ResolvedAppIcon m_iconSource;
   int m_iconTargetSize = 0;
   std::shared_ptr<const ScreencopyImage> m_thumbnailImage;
   std::optional<ColorSpec> m_appIconColorizeTint;

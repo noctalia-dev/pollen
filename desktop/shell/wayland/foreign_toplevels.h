@@ -58,6 +58,8 @@ public:
   template <typename Fn> void visitWlrToplevels(Fn&& fn) const { m_wlr.visitWlrToplevels(std::forward<Fn>(fn)); }
 
 private:
+  std::vector<ToplevelInfo> withWindowIcons(std::vector<ToplevelInfo> windows) const;
+
   WaylandConnection& m_connection;
   WaylandToplevels m_wlr;
   WaylandExtForeignToplevels m_ext;

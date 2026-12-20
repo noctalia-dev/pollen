@@ -2,9 +2,10 @@
 
 #include "config/config_types.h"
 #include "core/log.h"
+#include "icons/app_identity.h"
 #include "shell/dock/pinned_apps.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/app_identity.h"
+#include "system/internal_app_metadata.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
@@ -170,6 +171,7 @@ namespace shell::dock {
     for (const auto& entry : itemEntries) {
       DockItemModel dockItem;
       dockItem.entry = entry;
+      internal_apps::applyMetadataToDesktopEntry(dockItem.entry);
       dockItem.idLower = StringUtils::toLower(entry.id);
       dockItem.startupWmClassLower = StringUtils::toLower(entry.startupWmClass);
 
@@ -191,12 +193,10 @@ namespace shell::dock {
         if (window.minimizeState.has_value() && window.minimizeState->minimized) {
           ++dockItem.minimizedCount;
         }
-        if (dockItem.customIconName.empty() && !window.iconName.empty()) {
-          dockItem.customIconName = window.iconName;
-        }
-        if (dockItem.customIconPixels == nullptr && window.iconPixels != nullptr) {
-          dockItem.customIconPixels = window.iconPixels;
-        }
+      }
+      if (windows.size() == 1) {
+        dockItem.customIconName = windows.front().iconName;
+        dockItem.customIconPixels = windows.front().iconPixels;
       }
       dockItem.allMinimized = !windows.empty() && dockItem.minimizedCount == windows.size();
       if (dockItem.allMinimized) {
@@ -227,7 +227,7 @@ namespace shell::dock {
       return false;
     }
     for (std::size_t i = 0; i < a.items.size(); ++i) {
-      if (a.items[i].entry.id != b.items[i].entry.id) {
+      if (a.items[i].entry.id != b.items[i].entry.id || a.items[i].entry.icon != b.items[i].entry.icon) {
         return false;
       }
       if (a.items[i].idLower != b.items[i].idLower) {

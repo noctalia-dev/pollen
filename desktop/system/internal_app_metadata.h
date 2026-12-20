@@ -23,6 +23,7 @@ namespace internal_apps {
   const InternalAppDefinition* appDefinitionForAppId(std::string_view appId);
   const InternalAppDefinition* appDefinitionForWindowTitle(std::string_view windowTitle);
   const InternalAppDefinition* definitionForDesktopEntry(const DesktopEntry& entry);
+  std::string iconPathForAppId(std::string_view appId);
   std::optional<AppMetadata> metadataForAppId(std::string_view appId);
   std::optional<AppMetadata> metadataForDesktopEntry(const DesktopEntry& entry);
   void applyMetadataToDesktopEntry(DesktopEntry& entry);

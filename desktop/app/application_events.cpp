@@ -4,10 +4,10 @@
 #include "core/log.h"
 #include "dbus/bluetooth/bluetooth_service.h"
 #include "dbus/network/inetwork_service.h"
+#include "icons/icon_resolver.h"
 #include "pipewire/sound_player.h"
 #include "render/backend/render_backend.h"
 #include "render/codecs/icon_color_scheme.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 
 #include <algorithm>

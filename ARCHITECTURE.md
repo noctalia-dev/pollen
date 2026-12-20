@@ -9,7 +9,7 @@ Every package is built from one source release at one version. Programs that are
 | Package | Contents | Depends on |
 | --- | --- | --- |
 | `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; the toolkit's icon font, translations and icons | none from Pollen |
-| `umbriel` | Compositor, default configuration | wlroots 0.20; optional: Xwayland, libsystemd, dinit |
+| `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
 | `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
@@ -87,6 +87,7 @@ Every package is built from one source release at one version. Programs that are
 ### Packages and naming
 
 - The toolkit starts from `noctalia-shell/lib`, the most complete version; changes in the other projects' versions are not merged in.
+- The toolkit owns desktop entry matching, application icon lookup and image decoding. When Umbriel joins this tree, it will use these alongside wlroots and keep working without the desktop process.
 - The icon font is built from the `noctalia-dev/tabler-icons` fork and committed in `toolkit/assets/fonts/`. Distribution builds are offline, and the font must match the icon names the toolkit uses.
 - The toolkit is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
 - The toolkit installs its data, such as the icon font, in `<datadir>/pollen-toolkit/`. `POLLEN_TOOLKIT_ASSETS_DIR` points elsewhere for development and tests; programs do not copy it into their own data.

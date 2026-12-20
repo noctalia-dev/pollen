@@ -1,11 +1,11 @@
 #include "notification/notification_display_name.h"
 
-#include "net/uri.h"
+#include "icons/app_identity.h"
+#include "icons/desktop_entry.h"
 #include "notification/notification.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
 #include "util/string_utils.h"
+#include "util/uri.h"
 
 #include <algorithm>
 #include <cctype>
@@ -37,23 +37,11 @@ namespace {
            });
   }
 
-  std::string normalizeDesktopKey(std::string_view key) {
-    std::string normalized(key);
-    if (normalized.ends_with(".desktop")) {
-      normalized.erase(normalized.size() - std::string_view(".desktop").size());
-    }
-    const auto lastSlash = normalized.find_last_of('/');
-    if (lastSlash != std::string::npos) {
-      normalized = normalized.substr(lastSlash + 1);
-    }
-    return normalized;
-  }
-
   std::optional<std::string> nameFromDesktopKey(std::string_view key) {
     if (key.empty()) {
       return std::nullopt;
     }
-    const auto entry = findNotificationDesktopEntry(key);
+    const auto entry = app_identity::findDesktopEntry(key, desktopEntries());
     if (!entry.has_value()) {
       return std::nullopt;
     }
@@ -179,25 +167,18 @@ std::string notificationGroupIcon(const Notification& n) {
   if (n.iconIsAppIcon && n.icon && !n.icon->empty() && n.icon->find_first_of("/:") == std::string::npos) {
     return *n.icon;
   }
-  const auto entry = findNotificationDesktopEntry(n.desktopEntry.value_or(n.appName));
+  const auto entry = app_identity::findDesktopEntry(n.desktopEntry.value_or(n.appName), desktopEntries());
   return entry ? entry->icon : std::string{};
 }
 
 std::string notificationGroupKey(const Notification& n) {
-  auto app = n.desktopEntry ? normalizeDesktopKey(*n.desktopEntry) : std::string{};
+  auto app = n.desktopEntry ? app_identity::desktopId(*n.desktopEntry) : std::string_view{};
   if (app.empty()) {
-    app = StringUtils::trim(n.appName);
+    app = StringUtils::trimView(n.appName);
   }
   if (app.empty()) {
     return "id:" + std::to_string(n.id);
   }
 
   return StringUtils::toLower(app) + '\0' + notificationGroupIcon(n);
-}
-
-std::optional<DesktopEntry> findNotificationDesktopEntry(std::string_view key) {
-  if (key.empty()) {
-    return std::nullopt;
-  }
-  return app_identity::findDesktopEntry(normalizeDesktopKey(key), desktopEntries());
 }

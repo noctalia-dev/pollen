@@ -1,9 +1,9 @@
 #pragma once
 
 #include "config/config_types.h"
+#include "icons/desktop_entry.h"
+#include "icons/icon_resolver.h"
 #include "shell/dock/dock_model.h"
-#include "system/desktop_entry.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 
 #include <chrono>
