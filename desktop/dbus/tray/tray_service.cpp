@@ -17,13 +17,10 @@
 #include <memory>
 #include <optional>
 #include <string_view>
-#include <unistd.h>
 
 namespace {
 
   const sdbus::ServiceName kWatcherBusName{"org.kde.StatusNotifierWatcher"};
-  const sdbus::ObjectPath kWatcherObjectPath{"/StatusNotifierWatcher"};
-  constexpr auto kWatcherInterface = "org.kde.StatusNotifierWatcher";
 
   const sdbus::ServiceName kDbusName{"org.freedesktop.DBus"};
   const sdbus::ObjectPath kDbusPath{"/org/freedesktop/DBus"};
@@ -35,7 +32,6 @@ namespace {
   constexpr auto kAyatanaItemPath = "/org/ayatana/NotificationItem";
   // SNI GetAll often carries IconPixmap; 200 ms drops slow-but-valid clients.
   constexpr auto kItemPropertyTimeout = std::chrono::milliseconds(3000);
-  constexpr auto kWatcherTimeout = std::chrono::milliseconds(1000);
   constexpr int kBusOnlyRegistrationProbeAttempts = 5;
   constexpr auto kBusOnlyRegistrationProbeBackoff = std::chrono::milliseconds(250);
 
@@ -74,7 +70,32 @@ namespace {
 
 } // namespace
 
-TrayService::TrayService(SessionBus& bus) : m_bus(bus), m_menus(bus, [this] { emitChanged(); }) {}
+TrayService::TrayService(SessionBus& bus)
+    : m_bus(bus), m_menus(bus, [this] { emitChanged(); }),
+      m_watcher(
+          bus,
+          {
+              .registerItem = [this](
+                                  const std::string& serviceOrPath, const std::string& sender
+                              ) { onRegisterStatusNotifierItem(serviceOrPath, sender); },
+              .itemRegistered = [this](const std::string& service) { onExternalItemRegistered(service); },
+              .itemUnregistered = [this](const std::string& service) { onExternalItemUnregistered(service); },
+              .removeAllItems =
+                  [this] {
+                    std::vector<std::string> itemIds;
+                    itemIds.reserve(m_items.size());
+                    for (const auto& [id, _] : m_items) {
+                      itemIds.push_back(id);
+                    }
+                    for (const auto& itemId : itemIds) {
+                      removeItemById(itemId);
+                    }
+                  },
+              .registeredItems = [this] { return registeredItems(); },
+              .discoverItems = [this] { discoverExistingItems(); },
+              .changed = [this] { emitChanged(); },
+          }
+      ) {}
 
 void TrayService::start() {
   if (m_started) {
@@ -83,39 +104,18 @@ void TrayService::start() {
 
   // Another watcher may already own the name on any desktop, not just KDE: kded6 is
   // commonly run outside a Plasma session. Become its client if so, own it otherwise.
-  startWithWatcherDetection();
+  startDbusMonitor();
 
   m_started = true;
 }
 
-void TrayService::startWithWatcherDetection() {
+void TrayService::startDbusMonitor() {
   m_dbusProxy = sdbus::createProxy(m_bus.connection(), kDbusName, kDbusPath);
   m_dbusProxy->uponSignal("NameOwnerChanged")
       .onInterface(kDbusInterface)
       .call([this](const std::string& name, const std::string& old_owner, const std::string& new_owner) {
         if (name == std::string{kWatcherBusName}) {
-          if (m_watcherRole == WatcherRole::Client) {
-            if (!old_owner.empty()) {
-              disconnectExternalWatcher();
-            }
-            DeferredCall::callLater([this] {
-              if (m_watcherRole != WatcherRole::Client) {
-                return;
-              }
-              if (externalWatcherHasOwner()) {
-                connectToExternalWatcher();
-                return;
-              }
-              try {
-                startAsWatcherOwner();
-              } catch (const sdbus::Error& e) {
-                kLog.warn("tray failed to take over {}: {}", std::string{kWatcherBusName}, e.what());
-                m_watcherObject.reset();
-                m_watcherRole = WatcherRole::Client;
-                m_hostRegistered = false;
-              }
-            });
-          }
+          m_watcher.onOwnerChanged(old_owner);
           return;
         }
 
@@ -134,193 +134,7 @@ void TrayService::startWithWatcherDetection() {
         }
       });
 
-  const bool useClientMode = externalWatcherHasOwner();
-  if (useClientMode) {
-    startAsWatcherClient();
-  } else {
-    startAsWatcherOwner();
-  }
-}
-
-bool TrayService::externalWatcherHasOwner() const {
-  if (m_dbusProxy == nullptr) {
-    return false;
-  }
-  try {
-    bool hasOwner = false;
-    m_dbusProxy->callMethod("NameHasOwner")
-        .onInterface(kDbusInterface)
-        .withTimeout(kWatcherTimeout)
-        .withArguments(std::string(kWatcherBusName))
-        .storeResultsTo(hasOwner);
-    return hasOwner;
-  } catch (const sdbus::Error& e) {
-    kLog.debug("tray watcher NameHasOwner failed: {}", e.what());
-    return false;
-  }
-}
-
-void TrayService::startAsWatcherOwner() {
-  m_watcherRole = WatcherRole::Owner;
-  m_hostRegistered = true;
-
-  m_watcherObject = sdbus::createObject(m_bus.connection(), kWatcherObjectPath);
-
-  auto regItem = sdbus::registerMethod("RegisterStatusNotifierItem").withInputParamNames("service");
-  regItem.inputSignature = "s";
-  regItem.callbackHandler = [this](sdbus::MethodCall msg) {
-    std::string serviceOrPath;
-    msg >> serviceOrPath;
-    const char* sender = msg.getSender();
-    msg.createReply().send();
-    DeferredCall::callLater([this, serviceOrPath = std::move(serviceOrPath),
-                             senderBusName = std::string(sender != nullptr ? sender : "")] {
-      onRegisterStatusNotifierItem(serviceOrPath, senderBusName);
-    });
-  };
-
-  m_watcherObject
-      ->addVTable(
-          std::move(regItem),
-
-          sdbus::registerMethod("RegisterStatusNotifierHost")
-              .withInputParamNames("service")
-              .implementedAs([this](const std::string& host) { onRegisterStatusNotifierHost(host); }),
-
-          sdbus::registerMethod("GetRegisteredItems").withOutputParamNames("items").implementedAs([this] {
-            return registeredItems();
-          }),
-
-          sdbus::registerProperty("RegisteredStatusNotifierItems").withGetter([this] { return registeredItems(); }),
-          sdbus::registerProperty("IsStatusNotifierHostRegistered").withGetter([this] { return m_hostRegistered; }),
-          sdbus::registerProperty("ProtocolVersion").withGetter([] { return static_cast<std::int32_t>(0); }),
-
-          sdbus::registerSignal("StatusNotifierItemRegistered").withParameters<std::string>("service"),
-          sdbus::registerSignal("StatusNotifierItemUnregistered").withParameters<std::string>("service"),
-          sdbus::registerSignal("StatusNotifierHostRegistered").withParameters<>()
-      )
-      .forInterface(kWatcherInterface);
-
-  try {
-    m_bus.connection().requestName(kWatcherBusName);
-  } catch (const sdbus::Error& e) {
-    // Only a genuine name race means another watcher owns the name now. Any other
-    // failure such as a disconnected bus or a permission error must keep the
-    // original startup failure path, or the tray stays enabled without a watcher.
-    if (!externalWatcherHasOwner()) {
-      kLog.warn("tray failed to claim {}: {}", std::string{kWatcherBusName}, e.what());
-      throw;
-    }
-    kLog.debug("tray watcher claim lost to another owner, switching to client: {}", e.what());
-    m_watcherObject.reset();
-    startAsWatcherClient();
-    return;
-  }
-
-  kLog.debug("tray watcher active on {}", std::string{kWatcherBusName});
-
-  m_watcherObject->emitSignal("StatusNotifierHostRegistered").onInterface(kWatcherInterface);
-  DeferredCall::callLater([this] { discoverExistingItems(); });
-  DeferredCall::callLater([this] { discoverExistingItems(); });
-}
-
-void TrayService::startAsWatcherClient() {
-  m_watcherRole = WatcherRole::Client;
-  m_hostRegistered = false;
-
-  m_hostBusName = "org.kde.StatusNotifierHost-" + std::to_string(getpid());
-  try {
-    m_bus.connection().requestName(sdbus::ServiceName{m_hostBusName});
-  } catch (const sdbus::Error& e) {
-    kLog.debug("tray host bus name request failed: {}", e.what());
-    m_hostBusName.clear();
-  }
-
-  kLog.debug("tray using external StatusNotifierWatcher");
-  if (externalWatcherHasOwner()) {
-    // Deferred so a watcher that is already running does not deliver its items
-    // before the shell UI that consumes them has been initialized.
-    DeferredCall::callLater([this] { connectToExternalWatcher(); });
-  }
-  DeferredCall::callLater([this] { discoverExistingItems(); });
-  DeferredCall::callLater([this] { discoverExistingItems(); });
-}
-
-void TrayService::connectToExternalWatcher() {
-  if (m_externalWatcherConnected) {
-    return;
-  }
-
-  try {
-    m_watcherProxy = sdbus::createProxy(m_bus.connection(), kWatcherBusName, kWatcherObjectPath);
-
-    // Both watcher calls are asynchronous with the default timeout: a busy watcher (kded6
-    // loading modules at login) must neither stall the main loop nor fail the connection.
-    // Pending calls are cancelled when m_watcherProxy is destroyed.
-    if (!m_hostBusName.empty()) {
-      m_watcherProxy->callMethodAsync("RegisterStatusNotifierHost")
-          .onInterface(kWatcherInterface)
-          .withArguments(m_hostBusName)
-          .uponReplyInvoke([](std::optional<sdbus::Error> error) {
-            if (error.has_value()) {
-              kLog.debug("tray external watcher host registration failed: {}", error->what());
-            }
-          });
-    }
-
-    m_watcherProxy->uponSignal("StatusNotifierItemRegistered")
-        .onInterface(kWatcherInterface)
-        .call([this](const std::string& service) { onExternalItemRegistered(service); });
-
-    m_watcherProxy->uponSignal("StatusNotifierItemUnregistered")
-        .onInterface(kWatcherInterface)
-        .call([this](const std::string& service) { onExternalItemUnregistered(service); });
-
-    m_watcherProxy->getPropertyAsync("RegisteredStatusNotifierItems")
-        .onInterface(kWatcherInterface)
-        .uponReplyInvoke([this](std::optional<sdbus::Error> error, const sdbus::Variant& value) {
-          if (error.has_value()) {
-            kLog.debug("tray external watcher item list failed: {}", error->what());
-            return;
-          }
-          try {
-            const auto registered = value.get<std::vector<std::string>>();
-            for (const auto& service : registered) {
-              onExternalItemRegistered(service);
-            }
-            kLog.debug("tray external watcher reported {} items", registered.size());
-          } catch (const sdbus::Error& e) {
-            kLog.debug("tray external watcher item list malformed: {}", e.what());
-          }
-        });
-
-    m_externalWatcherConnected = true;
-    kLog.debug("tray connected to external watcher");
-  } catch (const sdbus::Error& e) {
-    kLog.debug("tray external watcher connect failed: {}", e.what());
-    m_watcherProxy.reset();
-    m_externalWatcherConnected = false;
-  }
-}
-
-void TrayService::disconnectExternalWatcher() {
-  if (!m_externalWatcherConnected) {
-    return;
-  }
-
-  std::vector<std::string> itemIds;
-  itemIds.reserve(m_items.size());
-  for (const auto& [id, _] : m_items) {
-    (void)_;
-    itemIds.push_back(id);
-  }
-  for (const auto& itemId : itemIds) {
-    removeItemById(itemId);
-  }
-
-  m_watcherProxy.reset();
-  m_externalWatcherConnected = false;
-  kLog.debug("tray disconnected from external watcher");
+  m_watcher.start(*m_dbusProxy);
 }
 
 void TrayService::onExternalItemRegistered(const std::string& service) {
@@ -333,26 +147,6 @@ void TrayService::onExternalItemUnregistered(const std::string& service) {
   removeItemById(canonicalItemId(busName, objectPath));
 }
 
-void TrayService::notifyWatcherItemRegistered(const std::string& itemId) {
-  if (m_watcherRole != WatcherRole::Owner || m_watcherObject == nullptr) {
-    return;
-  }
-  m_watcherObject->emitSignal("StatusNotifierItemRegistered").onInterface(kWatcherInterface).withArguments(itemId);
-  m_watcherObject->emitPropertiesChangedSignal(
-      kWatcherInterface, std::vector<sdbus::PropertyName>{sdbus::PropertyName{"RegisteredStatusNotifierItems"}}
-  );
-}
-
-void TrayService::notifyWatcherItemUnregistered(const std::string& itemId) {
-  if (m_watcherRole != WatcherRole::Owner || m_watcherObject == nullptr) {
-    return;
-  }
-  m_watcherObject->emitSignal("StatusNotifierItemUnregistered").onInterface(kWatcherInterface).withArguments(itemId);
-  m_watcherObject->emitPropertiesChangedSignal(
-      kWatcherInterface, std::vector<sdbus::PropertyName>{sdbus::PropertyName{"RegisteredStatusNotifierItems"}}
-  );
-}
-
 void TrayService::removeItemById(const std::string& itemId) {
   if (!m_items.contains(itemId)) {
     return;
@@ -363,7 +157,7 @@ void TrayService::removeItemById(const std::string& itemId) {
   m_itemOwners.erase(itemId);
   m_menus.drop(itemId);
   kLog.debug("item unregistered: {}", itemId);
-  notifyWatcherItemUnregistered(itemId);
+  m_watcher.notifyItemUnregistered(itemId);
   emitChanged();
 }
 
@@ -649,23 +443,6 @@ void TrayService::onRegisterStatusNotifierItem(const std::string& serviceOrPath,
   );
 }
 
-void TrayService::onRegisterStatusNotifierHost(const std::string& host) {
-  if (m_watcherRole != WatcherRole::Owner || m_hostRegistered) {
-    return;
-  }
-  m_hostRegistered = true;
-
-  kLog.debug("host registered: {}", host);
-  if (m_watcherObject != nullptr) {
-    m_watcherObject->emitSignal("StatusNotifierHostRegistered").onInterface(kWatcherInterface);
-    m_watcherObject->emitPropertiesChangedSignal(
-        kWatcherInterface, std::vector<sdbus::PropertyName>{sdbus::PropertyName{"IsStatusNotifierHostRegistered"}}
-    );
-  }
-  emitChanged();
-  DeferredCall::callLater([this] { discoverExistingItems(); });
-}
-
 void TrayService::discoverExistingItems() {
   try {
     m_dbusProxy->callMethodAsync("ListNames")
@@ -945,7 +722,7 @@ void TrayService::registerOrRefreshItem(const std::string& busName, const std::s
       attachItemProxySignals(itemId, *proxyIt->second);
     }
 
-    notifyWatcherItemRegistered(itemId);
+    m_watcher.notifyItemRegistered(itemId);
     emitChanged();
   }
 
@@ -1287,7 +1064,7 @@ void TrayService::removeItemsForBusName(const std::string& busName) {
     m_itemOwners.erase(itemId);
     m_menus.drop(itemId);
     kLog.debug("item unregistered: {}", itemId);
-    notifyWatcherItemUnregistered(itemId);
+    m_watcher.notifyItemUnregistered(itemId);
   }
   emitChanged();
 }
