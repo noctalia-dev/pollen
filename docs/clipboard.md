@@ -16,13 +16,14 @@ When you copy a second item, the first one can still be in your clipboard histor
 
 1. Click where you want the item to go.
 2. Open **Clipboard** from the bar or Control Center.
-3. Select an entry and press **Enter**. If the app doesn’t paste it automatically, use the app’s **Paste** command.
+3. Use the search field or arrow keys to find the item. Check the preview on the right.
+4. Press **Enter** or choose **Paste** below the preview.
 
-To copy something for later, use the copy button in the preview. It leaves the document you’re working on unchanged.
+Choose **Copy** to put the item on the clipboard for later. When automatic paste is off, **Enter** copies the item and the panel hides **Paste**. Use the app’s **Paste** command when you’re ready.
 
 ## Keep a useful entry
 
-Pin an item you use often. As you copy more things, older entries drop off the list, but pinned items stay. When clearing the list, choose **Keep pinned** if you want to save those entries.
+Select the item and click the pin below the preview. As you copy more things, older entries drop off the list, but pinned items stay. To remove the rest, choose **Clear history** and then **Keep pinned**.
 
 ## Stop keeping a history
 

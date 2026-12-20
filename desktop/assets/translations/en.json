@@ -216,8 +216,14 @@
   "clipboard": {
     "actions": {
       "clear-all": "Clear everything",
+      "clear-history": "Clear history",
+      "copy": "Copy",
       "delete-item": "Delete item",
-      "keep-pinned": "Keep pinned"
+      "image-action": "Open image in external tool",
+      "keep-pinned": "Keep pinned",
+      "paste": "Paste",
+      "pin": "Pin item",
+      "unpin": "Unpin item"
     },
     "confirm": {
       "clear-desc": "Choose whether pinned items should be kept.",
@@ -228,22 +234,23 @@
       "delete-title": "Delete clipboard item?"
     },
     "empty": {
-      "history-message": "No entries in the clipboard history.",
+      "history-message": "Copy text or an image to see it here.",
       "history-title": "Clipboard history is empty",
-      "no-matches-message": "No entries match the current filter.",
+      "no-matches-message": "Try a different search or clear the search field.",
       "no-matches-title": "No matching entries"
     },
     "entry": {
       "image": "Image",
-      "title": "Clipboard Entry"
+      "title": "Clipboard item"
     },
-    "filter-placeholder": "Filter clipboard…",
+    "filter-placeholder": "Search clipboard…",
     "preview": {
-      "empty-text-payload": "(empty text payload)",
-      "image-title": "Image Clipboard Entry",
+      "color-title": "Color",
+      "empty-text-payload": "No text to preview",
+      "link-title": "Link",
       "loading": "Loading preview…",
-      "text-title": "Text Clipboard Entry",
-      "truncated": "… truncated"
+      "text-title": "Text",
+      "truncated": "Preview shortened"
     },
     "title": "Clipboard"
   },
