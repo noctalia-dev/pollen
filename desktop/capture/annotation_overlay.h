@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/annotation_document.h"
+#include "capture/annotation_toolbar.h"
 #include "capture/annotation_tools.h"
 #include "capture/screenshot_backdrop.h"
 #include "capture/screenshot_image.h"
@@ -93,13 +94,14 @@ namespace capture {
     bool surfacesMatchOutputs() const;
     void prepareFrame(Instance& instance, bool needsUpdate, bool needsLayout);
     void buildScene(Instance& instance);
-    [[nodiscard]] std::unique_ptr<Flex> buildToolbar(Instance& instance);
     void updateBackdropPreview(Instance& instance, Renderer& renderer);
     void togglePanel(AnnotationPanel panel);
     bool closePopovers();
     void editBackdrop(const std::function<void(BackdropConfig&)>& edit);
     bool backdropPanelOpen() const;
     void refreshToolbar(Instance& instance, Renderer* renderer);
+    AnnotationToolbar::Actions toolbarActions(Instance& instance);
+    AnnotationToolbar::State toolbarState(const Instance& instance);
     void positionToolbar(Instance& instance);
     void syncToolbarPositionsForConnectedOutputs();
     void beginToolbarDrag(Instance& instance);
