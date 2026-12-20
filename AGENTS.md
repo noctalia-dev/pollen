@@ -1,7 +1,5 @@
 # AI guidance
 
-Pollen is in its design phase. Code arrives one component at a time once [ARCHITECTURE.md](ARCHITECTURE.md) settles its boundaries; `toolkit/` came first.
-
 The project rules live in versioned files. Read them before changing anything; they are binding:
 
 - [SCOPE.md](SCOPE.md): what Pollen is, for whom, and what it is not.
@@ -11,7 +9,8 @@ The project rules live in versioned files. Read them before changing anything; t
 ## Assistant-only rules
 
 - Never settle an open design question by guessing. Ask the maintainers; until it is answered it belongs in an issue, not in the docs.
-- Put new text in the document that already covers its topic; start a new document only for a new topic.
+- Leave `ARCHITECTURE.md` alone unless the change meets the architecture rule in [CONTRIBUTING.md](CONTRIBUTING.md#contribution-rules). If the existing decision still holds, do not append how the code implements it.
+- When documentation is needed, update the document that already covers the topic. Start a new document only for a new topic.
 - Pollen grows out of `noctalia-dev/umbriel`, `noctalia-dev/noctalia`, `noctalia-dev/noctalia-greeter`, `noctalia-dev/luciole` and `noctalia-dev/xdg-desktop-portal-umbriel`. Read them for research, from a local checkout if the user has one, and quote facts with file paths. They are input, not specification; do not document how they used to work.
 - Test anything that needs a compositor, the GPU or input devices in a nested Umbriel session built from this tree. The user's own session stays untouched: no restarting it, and no killing processes by name.
 - Give isolated runs their own `XDG_RUNTIME_DIR` and throwaway `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME`. Run comparison apps under `dbus-run-session` so they cannot reach the user's running instances.

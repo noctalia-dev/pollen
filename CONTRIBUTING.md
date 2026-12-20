@@ -40,7 +40,7 @@ Builds only the parts a change touches; the main branch builds everything.
 - Never patch vendored code under `third_party/`.
 - User-facing config changes, and behavior changes users need to know about, update `docs/` in the same commit. It is user documentation, not a changelog.
 - User documentation is short. Lead with what the reader wants to do, keep paragraphs to a few sentences, and leave out what the interface already makes obvious. Pages are written for the docs site; see [website/README.md](website/README.md#documentation).
-- A change to a boundary (IPC, D-Bus, Wayland protocol, file, config key, package) updates [ARCHITECTURE.md](ARCHITECTURE.md) in the same commit. A settled decision is one line with its reason under `## Decisions` in the file it constrains; the discussion stays in the issue or pull request.
+- Update [ARCHITECTURE.md](ARCHITECTURE.md) in the same commit only when a decision changes which programs or packages exist, who owns a responsibility, or how components communicate. Revise the relevant sentence or table row. A new config key, command or message on an existing interface does not by itself change the architecture.
 - Code, comments, tests, documentation and commit messages describe Pollen's behavior and the protocol requirements directly, so they read on their own without knowledge of other projects.
 - Prose does not use em dashes or double hyphens as sentence punctuation.
 - A commit belongs to the person who submits it. They have read and understood every line, and they answer for it in review.
@@ -50,7 +50,7 @@ Builds only the parts a change touches; the main branch builds everything.
 
 Reviews hold every change to these rules. New code follows them, and a change never adds a violation. Code migrated from the source projects is brought in line by dedicated refactoring commits, not as a condition on unrelated changes.
 
-- **Components meet at declared interfaces.** The compositor, desktop, greeter, settings and the other programs run as separate processes. They exchange data only through the Wayland protocols, IPC and D-Bus interfaces listed in [ARCHITECTURE.md](ARCHITECTURE.md), and never by reading each other's files or private state.
+- **Components meet at declared interfaces.** Programs exchange data through Wayland protocols, IPC and D-Bus, never by reading each other's private files or state. Document public Umbriel socket commands and their command-line forms in the user docs.
 - **Shared names are declared once.** A config key, IPC command, D-Bus name, socket path or protocol value used by two programs is defined in one place (`protocols/` or `toolkit/`) and referenced from there, never retyped as a literal.
 - **`toolkit/` sits at the bottom.** Programs that use `toolkit/` depend on it; `toolkit/` depends on no program, and no program includes another program's sources. Logic two programs need moves into `toolkit/`, after checking that `toolkit/` does not already have it; the client for a shared IPC protocol lives with that protocol in `protocols/` instead. Code only one program uses stays in that program: whatever the toolkit holds ships to every program that uses it.
 - **Reuse before writing.** Before adding a helper, search the program you are working in and `toolkit/` for one that already does the job, and use or extend it. A second helper doing the same thing is merged into the first.
@@ -83,5 +83,5 @@ For rows, tiles, cards and thumbnails, the application decides which items are c
 - noctalia.dev is the team's site and lives outside this repository. Everything this repository ships is presented on pollendesktop.com.
 - The docs document `main`, with changes since the last release marked automatically, and each release keeps a frozen copy under `/docs/<version>/`. Contributors keep one copy of the docs, and users on older releases still find theirs.
 - Each package except the `pollen` meta package gets one top-level directory, named after the distinctive word of the package name: `umbriel/`, `luciole/`, `desktop/` for `pollen-desktop`, `portal/` for `xdg-desktop-portal-umbriel`, `pinentry/` for `pinentry-pollen`. Each name is easy to find from the others, and the README layout maps directories to packages.
-- Prototypes live on `proto/` branches until ARCHITECTURE.md covers them. The main branch only holds what SCOPE.md and ARCHITECTURE.md describe.
+- Prototypes live on `proto/` branches until their scope and architectural decisions are settled. Changes on `main` must fit [SCOPE.md](SCOPE.md) and respect [ARCHITECTURE.md](ARCHITECTURE.md).
 - Design discussion and open questions live in issues and pull requests, not in committed files. Committed docs hold only what is settled.
