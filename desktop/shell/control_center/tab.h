@@ -14,10 +14,11 @@ class Collapsible;
 class Flex;
 class Label;
 class Node;
-enum class ButtonVariant : std::uint8_t;
 class Renderer;
 class ScrollView;
 class Slider;
+class Spinner;
+class Toggle;
 
 namespace control_center {
 
@@ -45,16 +46,27 @@ namespace control_center {
   // controls appended by the caller. Used for titled group cards.
   std::unique_ptr<Flex> makeCardHeaderRow(const std::string& title, float scale = 1.0F);
 
-  // Expandable list rows (Bluetooth devices, Wi-Fi networks): a surface-filled Collapsible whose
-  // header holds the summary and trailing actions, and whose body stacks detail rows.
+  struct RadioControls {
+    Toggle* power = nullptr;
+    Spinner* spinner = nullptr;
+    Button* rescan = nullptr;
+
+    std::unique_ptr<Flex>
+    create(float scale, bool powered, std::function<void(bool)> onChange, std::function<void()> onScan);
+    void sync(bool powered, bool enabled, bool scanning);
+  };
+
+  // Shared list layout for Bluetooth devices and Wi-Fi networks.
+  inline constexpr float kDisclosureWidth = Style::fontSizeBody + Style::spaceXs;
+  std::unique_ptr<Flex> makeConnectionGroup(std::string title, float scale);
   void applyExpandableRowStyle(Collapsible& row, float scale);
   std::unique_ptr<Flex> makeExpandableRowHeader(float scale);
   std::unique_ptr<Flex> makeExpandableRowBody(float scale);
   // One body line: caption label on the left, control on the right.
   std::unique_ptr<Flex> makeExpandableRowDetail(const std::string& label, std::unique_ptr<Node> control, float scale);
-  // Compact glyph button for a row header's trailing actions.
   std::unique_ptr<Button>
-  makeRowActionButton(std::string glyph, ButtonVariant variant, float scale, std::function<void()> onClick);
+  makeRowActionButton(std::string text, float scale, std::function<void()> onClick, Button** out = nullptr);
+  std::unique_ptr<Flex> makeForgetRow(float scale, std::function<void()> onForget);
 
 } // namespace control_center
 

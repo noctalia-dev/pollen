@@ -1,5 +1,6 @@
 #include "shell/control_center/tab.h"
 
+#include "i18n/i18n.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
 #include "ui/controls/scroll_view.h"
@@ -88,19 +89,68 @@ namespace control_center {
     );
   }
 
+  std::unique_ptr<Flex>
+  RadioControls::create(float scale, bool powered, std::function<void(bool)> onChange, std::function<void()> onScan) {
+    auto scan = iconButton(scale, "refresh", std::move(onScan), &rescan);
+    scan->setTooltip(i18n::tr("control-center.connections.scan"));
+    return ui::row(
+        {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
+        ui::spinner(
+            {.out = &spinner,
+             .color = colorSpecFromRole(ColorRole::Primary),
+             .spinnerSize = Style::baseGlyphSize * scale,
+             .visible = false}
+        ),
+        std::move(scan),
+        ui::toggle(
+            {.out = &power,
+             .checkedImmediate = powered,
+             .toggleSize = ToggleSize::Medium,
+             .scale = scale,
+             .onChange = std::move(onChange)}
+        )
+    );
+  }
+
+  void RadioControls::sync(bool powered, bool enabled, bool scanning) {
+    if (!power) {
+      return;
+    }
+    power->setChecked(powered);
+    power->setEnabled(enabled);
+    rescan->setEnabled(enabled && powered);
+    const bool showScan = enabled && powered && scanning;
+    spinner->setVisible(showScan);
+    if (showScan && !spinner->spinning()) {
+      spinner->start();
+    } else if (!showScan && spinner->spinning()) {
+      spinner->stop();
+    }
+  }
+
+  std::unique_ptr<Flex> makeConnectionGroup(std::string title, float scale) {
+    return ui::column(
+        {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale},
+        ui::label(
+            {.text = std::move(title),
+             .fontSize = Style::fontSizeBody * scale,
+             .fontWeight = FontWeight::SemiBold,
+             .color = colorSpecFromRole(ColorRole::Primary)}
+        )
+    );
+  }
+
   void applyExpandableRowStyle(Collapsible& row, float scale) {
     row.setScale(scale);
-    row.setStyleRadius(Style::radiusMd, scale);
-    row.setFill(colorSpecFromRole(ColorRole::Surface));
+    row.setHeaderPadding(0, Style::spaceSm);
+    row.clearFill();
     row.clearBorder();
   }
 
   std::unique_ptr<Flex> makeExpandableRowHeader(float scale) {
-    auto header = ui::row(
-        {.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .minHeight = Style::controlHeightLg * scale}
+    return ui::row(
+        {.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .minHeight = Style::controlHeight * scale}
     );
-    header->setPadding(Style::spaceSm * scale, Style::spaceMd * scale);
-    return header;
   }
 
   std::unique_ptr<Flex> makeExpandableRowBody(float scale) {
@@ -108,9 +158,9 @@ namespace control_center {
         .align = FlexAlign::Stretch,
         .gap = Style::spaceSm * scale,
         .configure = [scale](Flex& col) {
-          col.setPadding(
-              Style::spaceXs * scale, Style::spaceMd * scale, Style::spaceSm * scale, Style::spaceMd * scale
-          );
+          const float inset = (Style::spaceSm + kActionGlyphSize + Style::spaceMd) * scale;
+          const float right = (Style::spaceSm + kDisclosureWidth) * scale;
+          col.setPadding(Style::spaceXs * scale, right, Style::spaceSm * scale, inset);
         },
     });
   }
@@ -130,18 +180,26 @@ namespace control_center {
   }
 
   std::unique_ptr<Button>
-  makeRowActionButton(std::string glyph, ButtonVariant variant, float scale, std::function<void()> onClick) {
+  makeRowActionButton(std::string text, float scale, std::function<void()> onClick, Button** out) {
     return ui::button({
-        .glyph = std::move(glyph),
-        .glyphSize = Style::fontSizeBody * scale,
-        .variant = variant,
-        .minWidth = Style::controlHeightSm * scale,
-        .minHeight = Style::controlHeightSm * scale,
-        .padding = Style::spaceXs * scale,
-        .styleRadius = Style::radiusSm,
+        .out = out,
+        .text = std::move(text),
+        .fontSize = Style::fontSizeBody * scale,
+        .controlHeight = Style::controlHeightSm * scale,
+        .variant = ButtonVariant::Ghost,
+        .paddingV = 0,
+        .paddingH = Style::spaceSm * scale,
+        .styleRadius = Style::radiusMd,
         .styleRadiusScale = scale,
         .onClick = std::move(onClick),
     });
+  }
+
+  std::unique_ptr<Flex> makeForgetRow(float scale, std::function<void()> onForget) {
+    return ui::row(
+        {.align = FlexAlign::Center, .justify = FlexJustify::End},
+        makeRowActionButton(i18n::tr("control-center.connections.forget"), scale, std::move(onForget))
+    );
   }
 
 } // namespace control_center

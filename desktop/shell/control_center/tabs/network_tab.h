@@ -19,12 +19,12 @@ class Button;
 class CellularRow;
 class ExternalIpService;
 class Flex;
+class Glyph;
 class Input;
 class Label;
 class ModemManagerService;
 class ScrollView;
 class Select;
-class Spinner;
 class Toggle;
 class INetworkService;
 
@@ -48,7 +48,7 @@ private:
 
   // A backend exists and its daemon is on the bus.
   bool networkAvailable() const noexcept;
-  void syncCurrentCard();
+  void syncCurrentConnection();
   void beginPendingAction(bool wasConnected);
   void requestWirelessEnabled(bool enabled);
   void handleWirelessEnabledCompletion(std::uint64_t generation, bool success);
@@ -56,13 +56,13 @@ private:
   // Pushes live signal values into the existing rows. Returns true if any changed.
   bool syncApRows();
   // Same for the cellular rows and the cellular toggle. Returns true if any changed.
-  bool syncCellularCard();
+  bool syncCellularRows();
   // GNOME-style mobile-data semantics when the network backend owns a saved gsm
   // connection (toggle reflects cellularActive); otherwise raw modem power.
   bool cellularToggleChecked() const;
   bool cellularToggleDisplayChecked() const;
   void requestCellularEnabled(bool enabled);
-  void syncPasswordCard();
+  void syncPasswordPrompt();
   // Recreates one input per field of the pending VPN request.
   void rebuildVpnFields();
   // Moves keyboard focus into the prompt once after it appears on the active tab.
@@ -74,7 +74,7 @@ private:
   void clearPasswordPrompt();
   // Reads the enterprise form back out. Password comes from the shared field.
   network_enterprise::EnterpriseCredentials collectEnterpriseCredentials(const std::string& password) const;
-  // Shows a message inside the credential card; empty hides the row. The prompt
+  // Shows a message inside the credential prompt; empty hides the row. The prompt
   // stays open so the user can correct what is wrong.
   void setCredentialError(const std::string& message);
   // Reason this access point cannot be joined with a password, empty when it can.
@@ -87,10 +87,12 @@ private:
   ModemManagerService* m_modem = nullptr;
 
   Flex* m_rootLayout = nullptr;
-  Flex* m_currentCard = nullptr;
+  Collapsible* m_currentRow = nullptr;
+  Glyph* m_currentIcon = nullptr;
+  std::string m_currentSsid;
   Label* m_currentTitle = nullptr;
   Label* m_currentDetail = nullptr;
-  Flex* m_passwordCard = nullptr;
+  Flex* m_passwordPrompt = nullptr;
   Label* m_passwordTitle = nullptr;
   Input* m_passwordInput = nullptr;
   Button* m_passwordRevealButton = nullptr;
@@ -112,11 +114,8 @@ private:
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
 
-  Button* m_rescanButton = nullptr;
-  Toggle* m_wifiToggle = nullptr;
-  Flex* m_currentRow = nullptr;
+  control_center::RadioControls m_radio;
   Button* m_disconnectButton = nullptr;
-  Spinner* m_scanSpinner = nullptr;
   bool m_vpnVisible = true;
 
   std::unordered_map<std::string, AccessPointRow*> m_apRows;

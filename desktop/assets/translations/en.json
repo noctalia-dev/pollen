@@ -288,10 +288,10 @@
       "accept": "Accept",
       "address": "Address",
       "auto-reconnect": "Auto-reconnect",
-      "bluetooth": "Bluetooth",
       "enter-code": "Enter code",
       "no-devices": "No devices found. Start scanning to discover nearby Bluetooth devices.",
       "off": "Bluetooth is off",
+      "pair": "Pair",
       "pair-title": "Pair {device}",
       "pairing-detail": {
         "authorize": "Accept the incoming pairing request?",
@@ -306,7 +306,6 @@
       "rfkill-blocked": "Bluetooth is blocked by the system. Turn it on to clear the block.",
       "sections": {
         "available": "Available",
-        "connected": "Connected",
         "paired": "Paired"
       },
       "trust-and-allow": "Trust and allow",
@@ -324,6 +323,13 @@
       "show-past-events-plural": "Show {count} past events",
       "today": "Today",
       "toggle-events-card": "Toggle events card"
+    },
+    "connections": {
+      "connect": "Connect",
+      "connected": "Connected",
+      "disconnect": "Disconnect",
+      "forget": "Forget",
+      "scan": "Scan again"
     },
     "display": {
       "disabled": "Disabled",
@@ -375,8 +381,6 @@
       "cellular-off": "Off",
       "cellular-registered": "Registered",
       "cellular-searching": "Searching…",
-      "connect": "Connect",
-      "current-connection": "Current Connection",
       "domain-suffix-match": "Server domain suffix",
       "eap-method": "EAP method",
       "enterprise-prompt-for": "Sign in to {ssid}",

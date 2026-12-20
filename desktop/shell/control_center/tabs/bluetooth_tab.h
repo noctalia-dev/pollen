@@ -17,7 +17,6 @@ class Flex;
 class Input;
 class Label;
 class ScrollView;
-class Spinner;
 class Toggle;
 
 class BluetoothTab : public Tab {
@@ -52,7 +51,7 @@ private:
   void stopRequestedDiscovery();
 
   void syncHeader();
-  void syncPairingCard();
+  void syncPairingPrompt();
   void rebuildDeviceList(Renderer& renderer);
   // Pushes live metric values into the existing rows. Returns true if any changed.
   bool syncDeviceRows();
@@ -63,7 +62,7 @@ private:
 
   Flex* m_rootLayout = nullptr;
 
-  Flex* m_pairingCard = nullptr;
+  Flex* m_pairingPrompt = nullptr;
   Label* m_pairingTitle = nullptr;
   Label* m_pairingDetail = nullptr;
   Label* m_pairingCode = nullptr;
@@ -72,17 +71,11 @@ private:
   Flex* m_pairingButtonRow = nullptr;
   Button* m_pairingAccept = nullptr;
   Button* m_pairingTrustAndAllow = nullptr;
-  Button* m_pairingReject = nullptr;
 
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
-  // First child of m_list, kept across list rebuilds so the scan spinner keeps spinning.
-  Flex* m_adapterCard = nullptr;
-
-  Toggle* m_powerToggle = nullptr;
+  control_center::RadioControls m_radio;
   Toggle* m_discoverableToggle = nullptr;
-  Button* m_rescanButton = nullptr;
-  Spinner* m_scanSpinner = nullptr;
 
   Timer m_discoveryTimer;
   DiscoveryLease m_discoveryLease = DiscoveryLease::None;
