@@ -13,6 +13,7 @@ stdenv.mkDerivation {
       ../../meson.build
       ../../meson.options
       ../../toolkit
+      ../../protocols/ipc
       ../../protocols/umbriel-ipc
       ../../protocols/pollen-desktop-ipc
       ../../brand

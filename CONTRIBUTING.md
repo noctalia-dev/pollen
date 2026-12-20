@@ -8,10 +8,15 @@ One Meson project builds the whole repository. Each component is a directory add
 
 `just configure && just build` builds into `build-debug/`, `just test` builds and runs the unit tests, `just lint` runs clang-tidy and `just format` runs clang-format. Unit tests live in the component they test, under its `tests/` directory. Use `TEST_CHECK()` and `TEST_NEAR()` from `toolkit/tests/test_check.h` instead of `<cassert>`/`assert()`.
 
+Run `just run desktop` or `just run settings` from the repository root.
+Inside `desktop/` or `settings/`, use `just run` for the local app.
+Add `release` or `asan` before any app arguments, as in
+`just run settings release --page panels`. The default build is `debug`.
+
 On Nix, `nix develop` provides the full development shell. Use
-`nix develop .#pollen-toolkit` or `nix develop .#pollen-settings` to work on
-one component and its dependencies. The same `just` commands use separate
-build directories such as `build-settings-debug/` in these shells.
+`nix develop .#pollen-toolkit`, `nix develop .#pollen-desktop` or
+`nix develop .#pollen-settings` to work on one component and its dependencies.
+These shells use separate build directories such as `build-settings-debug/`.
 
 ## Website
 

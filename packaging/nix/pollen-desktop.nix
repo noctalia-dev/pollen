@@ -4,7 +4,7 @@
   pollen-toolkit,
   tomlplusplus,
   nlohmann_json,
-  sdbus-cpp,
+  sdbus-cpp_2,
   curl,
   libical,
   libsecret,
@@ -27,6 +27,7 @@ stdenv.mkDerivation {
       ../../meson.build
       ../../meson.options
       ../../toolkit
+      ../../protocols/ipc
       ../../protocols/umbriel-ipc
       ../../protocols/pollen-desktop-ipc
       ../../third_party/meson.build
@@ -38,7 +39,7 @@ stdenv.mkDerivation {
     pollen-toolkit
     tomlplusplus
     nlohmann_json
-    sdbus-cpp
+    sdbus-cpp_2
     curl
     libical
     libsecret

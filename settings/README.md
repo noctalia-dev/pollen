@@ -69,7 +69,7 @@ again after changing build dependencies.
 
 Use `just run settings --page panels` or `just run settings --page keybinds` to open a page
 directly. `just run settings --help` lists the page IDs. For an optimized build,
-use `just mode=release run settings`.
+use `just run settings release`. Inside `settings/`, use `just run` or `just run release`.
 
 See [Nix packaging](../packaging/nix/README.md) to build the packages or
 install Settings on NixOS.

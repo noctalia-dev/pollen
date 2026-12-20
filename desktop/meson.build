@@ -2,7 +2,7 @@
 
 _desktop_toml_dep = dependency('tomlplusplus')
 _desktop_json_dep = dependency('nlohmann_json')
-_desktop_sdbus_dep = dependency('sdbus-c++')
+_desktop_sdbus_dep = dependency('sdbus-c++', version: '>=2.0')
 _desktop_curl_dep = dependency('libcurl')
 _desktop_ical_dep = dependency('libical')
 _desktop_secret_dep = dependency('libsecret-1', include_type: 'system')

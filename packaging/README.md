@@ -15,9 +15,10 @@ meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$P
 meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
 ```
 
-Use the root `VERSION` for both packages. Settings depends on that exact
-version of `pollen-toolkit`. To build just the toolkit, use
-`-Dauto_features=disabled -Dtoolkit=true`. A separate Settings build can use
-`-Dauto_features=disabled -Dsettings=enabled -Dtoolkit_libdir=/usr/lib/pollen`
-with the matching toolkit installed. Both builds use the headers from the
-same source release.
+Use the root `VERSION` for all packages. Desktop and Settings require that
+exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
+
+To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
+With the matching toolkit installed, configure each app from the same
+source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
+and either `-Ddesktop=enabled` or `-Dsettings=enabled`.
