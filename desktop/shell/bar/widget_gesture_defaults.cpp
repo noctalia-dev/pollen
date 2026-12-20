@@ -18,8 +18,7 @@ namespace noctalia::bar {
     };
 
     constexpr std::array<GestureBinding, 1> kDeadZoneDefaults{
-        // Right-click returns to Home even when Control Center is already open.
-        GestureBinding{Gesture::Right, "panel-open control-center home"},
+        GestureBinding{Gesture::Right, "panel-toggle control-center home"},
     };
 
     struct TypeDefaults {

@@ -258,11 +258,6 @@ namespace {
       std::string_view context, bool toggle
   ) {
     auto& panelManager = PanelManager::instance();
-    if (toggle && panelManager.isOpenPanel(panelId)) {
-      panelManager.closePanel();
-      return;
-    }
-
     float anchorX = sx;
     float anchorY = sy;
     if (platform != nullptr && instance.output != nullptr) {
@@ -280,7 +275,9 @@ namespace {
         .context = context,
         .sourceBarName = instance.barConfig.name,
     };
-    if (panelId == "control-center") {
+    if (toggle) {
+      panelManager.togglePanel(std::string(panelId), request);
+    } else if (panelId == "control-center") {
       panelManager.showPanel("control-center", request);
     } else {
       panelManager.openPanel(std::string(panelId), request);
@@ -3867,7 +3864,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
         const auto sx = static_cast<float>(event.sx);
         const auto sy = static_cast<float>(event.sy);
         if (!handleBarDeadZoneButton(*targetInstance, sx, sy, event.button, m_platform, m_actionDispatcher)) {
-          openPanelAtBarPointer(*targetInstance, sx, sy, m_platform, "control-center", "home", false);
+          openPanelAtBarPointer(*targetInstance, sx, sy, m_platform, "control-center", "home", true);
         }
         return true;
       }

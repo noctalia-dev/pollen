@@ -3,8 +3,10 @@
 #include "core/timer_manager.h"
 #include "render/core/render_styles.h"
 #include "render/render_target.h"
+#include "render/scene/node.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -20,7 +22,6 @@ struct wp_fractional_scale_v1;
 struct wp_viewport;
 
 class AnimationManager;
-class Node;
 class RenderContext;
 class WaylandConnection;
 
@@ -29,6 +30,15 @@ struct InputRect {
   int y = 0;
   int width = 0;
   int height = 0;
+
+  // Wayland regions use integer surface coordinates. Convert both edges together
+  // so adjacent fractional rectangles share the same boundary.
+  static InputRect fromLayout(LayoutRect rect) {
+    const auto edge = [](float value) { return static_cast<int>(std::lround(value)); };
+    const int left = edge(rect.x);
+    const int top = edge(rect.y);
+    return {left, top, edge(rect.x + rect.width) - left, edge(rect.y + rect.height) - top};
+  }
 
   bool operator==(const InputRect&) const = default;
 };

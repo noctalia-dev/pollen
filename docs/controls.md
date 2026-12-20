@@ -24,7 +24,7 @@ Click a shortcut to turn a feature on or off. Right-click it for more choices.
 
 Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The notification preview, system readings and current track also open their own views.
 
-Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home** without closing Control Center. Press **Esc** or click outside the panel to close it.
+Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
 In **Settings → Desktop → Panels**, you can show shortcut labels, hide the session controls or change the border around your picture.
 

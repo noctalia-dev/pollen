@@ -357,16 +357,11 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
 
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
-  if (m_outgoing) {
-    // Keep the previous view at its original size while the card changes shape.
-    const float offset = std::round((m_content->width() - m_outgoing->width()) * 0.5F);
-    m_outgoing->setPosition(m_content->x() + offset, m_content->y());
-  }
 
   const float bodyWidth = m_tabBodies->width();
   const float bodyHeight = m_tabBodies->height();
   // Leave room for antialiasing before the tab viewport clips round corners.
-  const float bodyContentHeight = std::max(1.0F, std::floor(bodyHeight - scaled(Style::borderWidth)));
+  const float bodyContentHeight = std::max(1.0F, bodyHeight - scaled(Style::borderWidth));
 
   if (m_sidebarScrollArea != nullptr && m_sidebar != nullptr) {
     m_sidebarScrollArea->setPosition(0.0F, 0.0F);
@@ -825,7 +820,7 @@ void ControlCenterPanel::layoutFullSidebarWidth(Renderer& renderer) {
   }
 
   const float minWidth = Style::controlHeightSm * scale;
-  const float contentWidth = std::max(minWidth, std::ceil(maxTabWidth));
+  const float contentWidth = std::max(minWidth, maxTabWidth);
 
   // Scrollbar gutter lives inside the scroll viewport; reserve it only when the nav overflows.
   float targetWidth = contentWidth;

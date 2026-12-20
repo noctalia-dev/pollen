@@ -8,28 +8,22 @@
 #include "ui/style.h"
 
 #include <algorithm>
-#include <cmath>
 #include <memory>
 #include <utility>
 
 namespace panel_resize {
 
-  struct Size {
-    int width;
-    int height;
-  };
-
-  inline Size measure(Panel& panel, Renderer& renderer, int maxWidth, int maxHeight) {
+  inline LayoutSize measure(Panel& panel, Renderer& renderer, float maxWidth, float maxHeight) {
     const auto size = panel.fittedCardSize();
-    const int w = size ? std::clamp(static_cast<int>(std::ceil(size->width)), 1, maxWidth) : maxWidth;
-    int h = size ? std::clamp(static_cast<int>(std::ceil(size->height)), 1, maxHeight) : maxHeight;
+    const float w = size ? std::clamp(size->width, 1.0F, maxWidth) : maxWidth;
+    float h = size ? std::clamp(size->height, 1.0F, maxHeight) : maxHeight;
     if (panel.fitsContentHeight()) {
       // Measure at the destination width so wrapping and scrollbar gutters match the final view.
       const float padding = panel.hasDecoration() ? panel.contentScale() * Style::panelPadding : 0.0F;
-      const float width = std::max(0.0F, static_cast<float>(w) - 2 * padding);
-      panel.layout(renderer, width, std::max(0.0F, static_cast<float>(h) - 2 * padding));
+      const float width = std::max(0.0F, w - 2 * padding);
+      panel.layout(renderer, width, std::max(0.0F, h - 2 * padding));
       const float measured = panel.measureContentHeight(renderer, width) + 2 * padding;
-      h = std::clamp(static_cast<int>(std::ceil(measured)), 1, h);
+      h = std::clamp(measured, 1.0F, h);
     }
     return {w, h};
   }
@@ -40,7 +34,7 @@ namespace panel_resize {
     if (!panel.root()
         || !content.layoutDirty()
         || !panel.fitsContentHeight()
-        || panel.hasOutgoingView()
+        || panel.outgoingView()
         || !MotionService::instance().enabled()) {
       return {};
     }
@@ -63,7 +57,7 @@ namespace panel_resize {
     }
 
     void apply(float progress) {
-      const float split = std::round(m_live.height() * progress);
+      const float split = m_live.height() * progress;
       m_newClip->setFrameSize(m_live.width(), split);
       m_oldClip->setPosition(0, split);
       m_oldClip->setFrameSize(m_previous->width(), std::max(0.0F, m_previous->height() - split));
