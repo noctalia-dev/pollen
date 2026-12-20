@@ -100,9 +100,6 @@ public:
   // coordinates. Used by the panel click shield to keep clicks on bar widgets
   // flowing to the bar instead of dismissing the active panel.
   std::vector<InputRect> surfaceRectsForOutput(wl_output* output) const;
-  // Returns every bar wl_surface across all outputs. Used as the focus-grab
-  // whitelist on Hyprland so bar widgets keep receiving clicks.
-  std::vector<wl_surface*> allBarSurfaces() const;
   // Bar surfaces that are visually shown and can anchor a Wayland idle inhibitor.
   std::vector<wl_surface*> caffeineAnchorSurfaces() const;
   void

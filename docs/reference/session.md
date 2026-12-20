@@ -47,7 +47,6 @@ Pollen runs the idle timers. The greeter displays the lock screen. These setting
 | `enabled` | bool | `true` | `false` hides the button. |
 | `glyph` | string | `""` | Bar-style icon id. |
 | `label` | string | `""` | Button label (otherwise translated defaults). |
-| `lockscreen_shortcut` | string | `""` | Key that triggers the action from the lock screen. |
 | `shortcut` | string | `"1"` | Key or key combination that runs the action in the open menu. |
 | `variant` | enum | `"default"` | Appearance of the button. |
 
@@ -55,19 +54,15 @@ Pollen runs the idle timers. The greeter displays the lock screen. These setting
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `allow_empty_password` | bool | `false` | Let Enter submit an empty password (some security-key PAM stacks). |
 | `blur_intensity` | float | `0.5` | Background blur (`0.0` to `1.0`). |
-| `blurred_desktop` | bool | `false` | Capture each output before locking and use it as the background. |
 | `dnd` | bool | `false` | Enable Do Not Disturb while locked and restore it on unlock. |
 | `edge_smoothness` | float | `0.3` | Feathering at transition edges (`0.0` to `1.0`). |
 | `enabled` | bool | `true` | Enable the lock screen. |
-| `fingerprint` | bool | `true` | Offer fingerprint (PAM) authentication next to the password field. |
 | `grace_period_seconds` | int | `0` | Passwordless unlock window after locking (`0` off, `1` to `60`). |
 | `lock_before_suspend` | bool | `true` | Lock on logind `PrepareForSleep` before suspend, hibernate or lid-close sleep. |
 | `monitors` | string array | `[]` | Connectors that show the lock screen. |
 | `tint_color` | color | `"surface"` | Theme color role (`primary`) or hex (`#RRGGBB` / `#RRGGBBAA`). |
 | `tint_intensity` | float | `0.3` | Tint strength over the background (`0.0` to `1.0`). |
-| `transition` | enum array | `["fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt", "crt"]` | Set of effects to use when locking and unlocking. |
 | `transition_duration` | float | `1500.0` | Animation duration in milliseconds (`100` to `30000`). |
 | `wallpaper` | string | `""` | Custom lock screen image. |
 
@@ -99,10 +94,3 @@ These keys apply to the login box. Other widgets use their [desktop widget setti
 | `show_session_buttons` | bool | `true` | Show session actions except Lock. |
 | `show_unlock_hint` | bool | `true` | Show a hint and sign-in prompts while the lock screen is idle. |
 | `show_weather` | bool | `true` | Show weather beside media. |
-
-## `[shell.greeter_sync]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `auto_sync` | bool | `false` | Sync whenever wallpaper, colors, theme mode or desktop font change. |
-| `privilege_command` | string | `""` | Wraps or replaces the privilege tool for Sync Now. |

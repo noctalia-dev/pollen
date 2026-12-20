@@ -22,13 +22,12 @@
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
 #include "system/disk_mounts.h"
-#include "system/icon_resolver.h"
-#include "system/process.h"
+#include "system/icons/icon_resolver.h"
+#include "system/process/process.h"
 #include "system/system_monitor_service.h"
 #include "system/terminal_launch.h"
 #include "time/time_format.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_runtime.h"
 #include "util/file_utils.h"
@@ -2129,6 +2128,39 @@ namespace {
     return 1;
   }
 
+  // noctalia.media.playPause() / play() / pause() / stop() / next() / previous(): transport on the
+  // active player (the same player as noctalia.mediaPlayer() and the bar media widget).
+  template <scripting::ScriptMediaCommand Command> int luau_media_transport(lua_State* L) {
+    if (auto* host = hostForState(L)) {
+      host->scriptMediaCommand(Command, 0.0);
+    }
+    return 0;
+  }
+
+  // noctalia.media.seek(offsetMs): relative. noctalia.media.setPosition(positionMs): absolute.
+  template <scripting::ScriptMediaCommand Command> int luau_media_position(lua_State* L) {
+    const double milliseconds = luaL_checknumber(L, 1);
+    if (!std::isfinite(milliseconds)) {
+      luaL_argerror(L, 1, "must be a finite number of milliseconds");
+    }
+    if (auto* host = hostForState(L)) {
+      host->scriptMediaCommand(Command, milliseconds);
+    }
+    return 0;
+  }
+
+  const luaL_Reg kNoctaliaMediaLib[] = {
+      {"playPause", luau_media_transport<scripting::ScriptMediaCommand::PlayPause>},
+      {"play", luau_media_transport<scripting::ScriptMediaCommand::Play>},
+      {"pause", luau_media_transport<scripting::ScriptMediaCommand::Pause>},
+      {"stop", luau_media_transport<scripting::ScriptMediaCommand::Stop>},
+      {"next", luau_media_transport<scripting::ScriptMediaCommand::Next>},
+      {"previous", luau_media_transport<scripting::ScriptMediaCommand::Previous>},
+      {"seek", luau_media_position<scripting::ScriptMediaCommand::Seek>},
+      {"setPosition", luau_media_position<scripting::ScriptMediaCommand::SetPosition>},
+      {nullptr, nullptr},
+  };
+
   const luaL_Reg kNoctaliaNightLightLib[] = {
       {"state", luau_nightlight_state},
       {"setEnabled", luau_nightlight_setEnabled},
@@ -2185,9 +2217,9 @@ namespace {
       {nullptr, nullptr},
   };
 
-  // noctalia.compositor.name() -> string: the detected session compositor ("umbriel", "niri", "hyprland", ...).
+  // noctalia.compositor.name() -> string: the session compositor ("umbriel").
   int luau_compositor_name(lua_State* L) {
-    const std::string_view name = compositors::id(compositors::detect());
+    constexpr std::string_view name = "umbriel";
     lua_pushlstring(L, name.data(), name.size());
     return 1;
   }
@@ -2228,15 +2260,7 @@ namespace {
       luaL_checktype(L, 1, LUA_TTABLE);
     }
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const compositors::CompositorKind kind = compositors::detect();
-    if (!compositors::supportsEventSubscriptions(kind)) {
-      lua_pushnil(L);
-      return 1;
-    }
-    std::vector<std::string> events;
-    if (kind == compositors::CompositorKind::Umbriel) {
-      events = compositorSubscribeEventsFromLua(L);
-    }
+    std::vector<std::string> events = compositorSubscribeEventsFromLua(L);
     auto* host = hostForState(L);
     if (host == nullptr) {
       lua_pushnil(L);
@@ -2610,6 +2634,10 @@ namespace {
     lua_createtable(L, 0, 0);
     luaL_register(L, nullptr, kNoctaliaNightLightLib);
     lua_setfield(L, -2, "nightlight");
+    // noctalia.media = { playPause, play, pause, stop, next, previous, seek, setPosition }
+    lua_createtable(L, 0, 0);
+    luaL_register(L, nullptr, kNoctaliaMediaLib);
+    lua_setfield(L, -2, "media");
     // noctalia.layer = { show, hide, configure }
     lua_createtable(L, 0, 0);
     luaL_register(L, nullptr, kNoctaliaLayerLib);
@@ -3922,6 +3950,15 @@ void LuauHost::scriptNightLightCommand(scripting::ScriptNightLightCommand comman
   }
   m_scriptContext->sideEffects.push_back(
       {.kind = scripting::ScriptSideEffectKind::NightLightCommand, .flag = value, .nightLightCommand = command}
+  );
+}
+
+void LuauHost::scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds) {
+  if (m_scriptContext == nullptr) {
+    return;
+  }
+  m_scriptContext->sideEffects.push_back(
+      {.kind = scripting::ScriptSideEffectKind::MediaCommand, .number = milliseconds, .mediaCommand = command}
   );
 }
 

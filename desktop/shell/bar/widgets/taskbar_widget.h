@@ -3,7 +3,7 @@
 #include "core/timer_manager.h"
 #include "shell/bar/widget.h"
 #include "system/desktop_entry.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "system/window_state.h"
 #include "ui/palette.h"
 #include "ui/signal.h"

@@ -7,7 +7,7 @@
 #include "pipewire/sound_player.h"
 #include "render/backend/render_backend.h"
 #include "render/codecs/icon_color_scheme.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 
 #include <algorithm>

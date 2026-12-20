@@ -14,7 +14,7 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "system/desktop_entry.h"
 #include "system/easyeffects_service.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/context_menu_popup.h"

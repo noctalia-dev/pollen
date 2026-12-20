@@ -7,7 +7,7 @@
 #include "pipewire/pipewire_poll_source.h"
 #include "pipewire/pipewire_spectrum_poll_source.h"
 #include "pipewire/wireplumber_mixer.h"
-#include "system/brightness_poll_source.h"
+#include "system/brightness/brightness_poll_source.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
 

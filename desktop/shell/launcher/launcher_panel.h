@@ -3,7 +3,7 @@
 #include "launcher/launcher_provider.h"
 #include "launcher/usage_tracker.h"
 #include "shell/panel/panel.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 
 #include <cstddef>

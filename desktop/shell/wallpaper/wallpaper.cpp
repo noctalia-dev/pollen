@@ -15,12 +15,11 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wallpaper/wallpaper_shuffle_state.h"
 #include "system/directory_scanner.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/theme_service.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_detect.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -276,63 +275,6 @@ namespace {
     return tryParseHexColor(path.substr(kPrefix.size()), out);
   }
 
-  void
-  notifyKdePlasmaWallpaper(const std::string& imagePath, const std::string& connector, const WaylandOutput* output) {
-    if (!compositors::isKde()) {
-      return;
-    }
-    if (imagePath.starts_with("color:")) {
-      return;
-    }
-
-    kLog.info("syncing wallpaper to KDE Plasma: {} (connector: {})", imagePath, connector);
-
-    // An ASCII-only JSON string is a valid JS literal: quotes cannot end it, and U+2028/U+2029 (raw line
-    // terminators to Plasma's JS engine) are escaped.
-    const std::string imageUrl =
-        nlohmann::json("file://" + imagePath).dump(-1, ' ', true, nlohmann::json::error_handler_t::replace);
-    std::string script;
-    if (output == nullptr) {
-      script = "var d = desktops();"
-               "for (var i = 0; i < d.length; i++) {"
-               "  d[i].wallpaperPlugin = 'org.kde.image';"
-               "  d[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-               "  d[i].writeConfig('Image', "
-          + imageUrl
-          + ");"
-            "}";
-    } else {
-      script = "var d = desktops();"
-               "for (var i = 0; i < d.length; i++) {"
-               "  var g = screenGeometry(d[i].screen);"
-               "  if (g.x == "
-          + std::to_string(output->logicalX)
-          + " && g.y == "
-          + std::to_string(output->logicalY)
-          + " && g.width == "
-          + std::to_string(output->logicalWidth)
-          + " && g.height == "
-          + std::to_string(output->logicalHeight)
-          + ") {"
-            "    d[i].wallpaperPlugin = 'org.kde.image';"
-            "    d[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-            "    d[i].writeConfig('Image', "
-          + imageUrl
-          + ");"
-            "  }"
-            "}";
-    }
-
-    const bool launched = process::runAsync(
-        {"dbus-send", "--session", "--dest=org.kde.plasmashell", "--type=method_call", "/PlasmaShell",
-         "org.kde.PlasmaShell.evaluateScript", "string:" + script}
-    );
-
-    if (!launched) {
-      kLog.warn("failed to launch dbus-send to sync plasma wallpaper");
-    }
-  }
-
 } // namespace
 
 Wallpaper::Wallpaper() {
@@ -525,7 +467,7 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
 
   std::vector<WallpaperChange> changes = std::exchange(m_pendingStartupChanges, {});
   for (auto& inst : m_instances) {
-    auto newPath = m_config->getWallpaperPath(inst->connectorName);
+    auto newPath = m_config->wallpaper().pathFor(inst->connectorName);
     if (inst->surface == nullptr || inst->wallpaperNode == nullptr) {
       continue;
     }
@@ -584,17 +526,6 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
     kLog.info("changing {} → {}", inst->connectorName, newPath);
     loadWallpaper(*inst, newPath);
     changes.push_back({.path = newPath, .connector = inst->connectorName});
-
-    const WaylandOutput* output = nullptr;
-    if (m_wayland != nullptr) {
-      for (const auto& out : m_wayland->outputs()) {
-        if (out.name == inst->outputName) {
-          output = &out;
-          break;
-        }
-      }
-    }
-    notifyKdePlasmaWallpaper(newPath, inst->connectorName, output);
   }
 
   // Any wallpaper change (manual selection, IPC, or automation) restarts the
@@ -649,17 +580,6 @@ bool Wallpaper::isConnectorKnown(std::string_view connector) const {
 }
 
 void Wallpaper::applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath) {
-  const WaylandOutput* output = nullptr;
-  if (connector.has_value() && m_wayland != nullptr) {
-    for (const auto& out : m_wayland->outputs()) {
-      if (out.connectorName == *connector) {
-        output = &out;
-        break;
-      }
-    }
-  }
-  notifyKdePlasmaWallpaper(resolvedPath, connector.value_or(""), output);
-
   // Per-output paths take precedence over the default, so an all-output switch must update both.
   std::vector<std::string> connectors;
   if (!connector.has_value() && m_wayland != nullptr) {
@@ -752,7 +672,7 @@ void Wallpaper::registerIpc(IpcService& ipc) {
         }
         const auto tokens = StringUtils::splitWhitespace(StringUtils::trim(args));
         if (tokens.empty()) {
-          std::string out = m_config->getDefaultWallpaperPath();
+          std::string out = m_config->wallpaper().defaultPath();
           out.push_back('\n');
           return out;
         }
@@ -762,7 +682,7 @@ void Wallpaper::registerIpc(IpcService& ipc) {
         if (const std::string error = validateOutputConnector(tokens[0]); !error.empty()) {
           return error;
         }
-        std::string out = m_config->getWallpaperPath(tokens[0]);
+        std::string out = m_config->wallpaper().pathFor(tokens[0]);
         out.push_back('\n');
         return out;
       },
@@ -953,7 +873,7 @@ void Wallpaper::applyStartupAutomation(std::int64_t secondStamp) {
         continue;
       }
 
-      const std::string currentPath = m_config->getWallpaperPath(output.connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(output.connectorName);
       const std::string picked = pickAutomationWallpaperPath(
           automation, std::move(candidates), currentPath, outputShuffleScope(output.connectorName), dir
       );
@@ -981,7 +901,7 @@ void Wallpaper::applyStartupAutomation(std::int64_t secondStamp) {
       std::vector<std::string> candidates;
       collectWallpaperCandidates(dir, automation.recursive, candidates);
       if (!candidates.empty()) {
-        const std::string currentDefault = m_config->getDefaultWallpaperPath();
+        const std::string currentDefault = m_config->wallpaper().defaultPath();
         const std::string picked =
             pickAutomationWallpaperPath(automation, std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
         if (!picked.empty()) {
@@ -1051,7 +971,7 @@ void Wallpaper::runAutomation(std::int64_t secondStamp) {
       if (candidates.empty()) {
         continue;
       }
-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(inst->connectorName);
       const std::string picked = pickAutomationWallpaperPath(
           automation, std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir
       );
@@ -1066,7 +986,7 @@ void Wallpaper::runAutomation(std::int64_t secondStamp) {
     const std::string dir = wallpaper::resolveGlobalWallpaperDirectory(wallpaper, mode);
     collectWallpaperCandidates(dir, automation.recursive, candidates);
     if (!candidates.empty()) {
-      const std::string currentDefault = m_config->getDefaultWallpaperPath();
+      const std::string currentDefault = m_config->wallpaper().defaultPath();
       const std::string picked =
           pickAutomationWallpaperPath(automation, std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
       if (!picked.empty()) {
@@ -1139,7 +1059,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
     if (candidates.empty()) {
       return SwitchOutcome::Unavailable;
     }
-    const std::string currentPath = m_config->getWallpaperPath(std::string(*connector));
+    const std::string currentPath = m_config->wallpaper().pathFor(std::string(*connector));
     const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(*connector), dir);
     if (picked.empty() || picked == currentPath) {
       return SwitchOutcome::NoChange;
@@ -1175,7 +1095,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
         continue;
       }
       sawCandidates = true;
-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
+      const std::string currentPath = m_config->wallpaper().pathFor(inst->connectorName);
       const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir);
       if (picked.empty() || picked == currentPath) {
         continue;
@@ -1190,7 +1110,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
     collectWallpaperCandidates(dir, wallpaper.automation.recursive, candidates);
     if (!candidates.empty()) {
       sawCandidates = true;
-      const std::string currentDefault = m_config->getDefaultWallpaperPath();
+      const std::string currentDefault = m_config->wallpaper().defaultPath();
       const std::string picked = pick(std::move(candidates), currentDefault, kGlobalShuffleScope, dir);
       if (!picked.empty() && picked != currentDefault) {
         m_config->setWallpaperPath(std::nullopt, picked, instanceConnectors(m_instances));
@@ -1207,7 +1127,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
 }
 
 void Wallpaper::createInstance(const WaylandOutput& output) {
-  auto wallpaperPath = m_config->getWallpaperPath(output.connectorName);
+  auto wallpaperPath = m_config->wallpaper().pathFor(output.connectorName);
   kLog.info("creating on {} ({}), path={}", output.connectorName, output.description, wallpaperPath);
 
   auto instance = std::make_unique<WallpaperInstance>();
@@ -1219,8 +1139,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
 
   auto surfaceConfig = LayerSurfaceConfig{
       .nameSpace = "noctalia-wallpaper",
-      // KWin stacks background surfaces with Plasma desktops; bottom stays above them and below applications.
-      .layer = compositors::isKde() ? LayerShellLayer::Bottom : LayerShellLayer::Background,
+      .layer = LayerShellLayer::Background,
       .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
       .width = 0,
       .height = 0,
@@ -1250,7 +1169,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
     inst->wallpaperNode->setSize(sw, sh);
 
     refreshTextureCoverage(*inst);
-    const std::string path = m_config->getWallpaperPath(inst->connectorName);
+    const std::string path = m_config->wallpaper().pathFor(inst->connectorName);
     if (inst->currentPath.empty() && !path.empty()) {
       loadWallpaper(*inst, path);
     } else {

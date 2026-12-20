@@ -6,6 +6,9 @@
 #include "system/cpu_temp_sensor.h"
 #include "system/format_units.h"
 #include "system/intel_gpu.h"
+#include "system/sysmon/gpu_readers.h"
+#include "system/sysmon/hwmon_probes.h"
+#include "system/sysmon/proc_readers.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -47,70 +50,6 @@ namespace {
       result.push_back(ring[static_cast<std::size_t>(idx)]);
     }
     return result;
-  }
-
-  std::optional<double> readTempInputCelsius(const std::filesystem::path& path) {
-    std::ifstream file{path};
-    if (!file.is_open()) {
-      return std::nullopt;
-    }
-
-    long long raw = 0;
-    file >> raw;
-    if (file.fail() || raw <= 0) {
-      return std::nullopt;
-    }
-
-    // Most Linux temp files are millidegrees Celsius.
-    if (raw >= 1000) {
-      return static_cast<double>(raw) / 1000.0;
-    }
-    return static_cast<double>(raw);
-  }
-
-  std::optional<std::uint64_t> readUint64File(const std::filesystem::path& path) {
-    std::ifstream file{path};
-    if (!file.is_open()) {
-      return std::nullopt;
-    }
-
-    std::uint64_t value = 0;
-    file >> value;
-    if (file.fail()) {
-      return std::nullopt;
-    }
-    return value;
-  }
-
-  struct TempSensorReading {
-    double tempC = 0.0;
-    int score = -1;
-    std::string source;
-    bool isNvidia = false;
-  };
-
-  struct GpuHwmonProbe {
-    std::optional<TempSensorReading> reading;
-    bool foundNvidia = false;
-  };
-
-  struct GpuVramReading {
-    std::uint64_t usedBytes = 0;
-    std::uint64_t totalBytes = 0;
-    std::string source;
-    bool isNvidia = false;
-  };
-
-  struct AmdGpuSysfsDevice {
-    std::filesystem::path devicePath;
-    std::filesystem::path hwmonPath;
-    bool hasBusy = false;
-    bool hasTemp = false;
-    bool hasVram = false;
-  };
-
-  bool hasUsableVram(const GpuVramReading& reading) {
-    return reading.totalBytes > 0 && reading.usedBytes <= reading.totalBytes;
   }
 
   // 0 disables a metric; any other value is clamped to the supported poll range.
@@ -182,234 +121,6 @@ namespace {
     return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
   }
 
-  void mergeGpuVram(GpuVramReading& target, const GpuVramReading& source) {
-    if (!hasUsableVram(source)) {
-      return;
-    }
-    target.usedBytes += source.usedBytes;
-    target.totalBytes += source.totalBytes;
-    if (target.source.empty()) {
-      target.source = source.source;
-    } else if (!source.source.empty()) {
-      target.source += " + " + source.source;
-    }
-    target.isNvidia = target.isNvidia || source.isNvidia;
-  }
-
-  std::string formatHwmonTempSource(
-      const std::string& hwmonName, const std::string& label, const std::filesystem::path& inputPath
-  ) {
-    const std::string name = hwmonName.empty() ? "unknown" : hwmonName;
-    if (label.empty()) {
-      return std::format("hwmon:{} {}", name, inputPath.string());
-    }
-    return std::format("hwmon:{} label=\"{}\" {}", name, label, inputPath.string());
-  }
-
-  bool isBetterHwmonSensor(int score, double tempC, int bestScore, const std::optional<double>& bestTemp) {
-    return score > bestScore || (score == bestScore && (!bestTemp.has_value() || tempC > *bestTemp));
-  }
-
-  int scoreGpuHwmonSensor(const std::string& hwmonName, const std::string& label) {
-    const std::string name = StringUtils::toLower(hwmonName);
-    const std::string lbl = StringUtils::toLower(label);
-
-    int score = 0;
-    if (name == "amdgpu" || name.contains("nvidia") || name == "i915" || name == "xe") {
-      score += 20;
-    } else if (name == "nouveau") {
-      score += 10;
-    } else {
-      return -1;
-    }
-
-    if (lbl.contains("junction") || lbl.contains("edge")) {
-      score += 30;
-    } else if (lbl.contains("gpu") || lbl.contains("mem")) {
-      score += 25;
-    }
-
-    return score;
-  }
-
-  bool isInactiveRuntimeStatus(const std::string& status) {
-    const std::string normalized = StringUtils::toLower(status);
-    return normalized == "suspended" || normalized == "suspending";
-  }
-
-  // A runtime-suspended GPU has no reading to give, and a sysfs attribute that goes through the
-  // driver resumes it. power/runtime_status is served by the PM core, so asking never wakes it.
-  // Devices without runtime PM report "unsupported" and are read normally.
-  bool isDeviceRuntimeSuspended(const std::filesystem::path& devicePath) {
-    const auto status = FileUtils::readSmallTextFile(devicePath / "power" / "runtime_status");
-    return status.has_value() && isInactiveRuntimeStatus(*status);
-  }
-
-  bool isGpuHwmonAwake(const std::filesystem::path& hwmonPath) {
-    const auto deviceLink = hwmonPath / "device";
-    if (!std::filesystem::exists(deviceLink)) {
-      return true;
-    }
-    return !isDeviceRuntimeSuspended(deviceLink);
-  }
-
-  bool isDrmCardName(const std::string& name) {
-    if (!name.starts_with("card") || name.size() == 4) {
-      return false;
-    }
-    return std::all_of(name.begin() + 4, name.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
-  }
-
-  std::filesystem::path findAmdGpuHwmonPath(const std::filesystem::path& devicePath) {
-    namespace fs = std::filesystem;
-
-    const fs::path hwmonDir = devicePath / "hwmon";
-    std::error_code ec;
-    if (!fs::is_directory(hwmonDir, ec)) {
-      return {};
-    }
-
-    for (const auto& entry : fs::directory_iterator{hwmonDir, ec}) {
-      if (entry.is_directory()) {
-        return entry.path();
-      }
-    }
-    return {};
-  }
-
-  std::vector<AmdGpuSysfsDevice> findAmdGpuSysfsDevices() {
-    namespace fs = std::filesystem;
-
-    std::vector<AmdGpuSysfsDevice> devices;
-    const fs::path drmRoot{"/sys/class/drm"};
-    std::error_code ec;
-    if (!fs::is_directory(drmRoot, ec)) {
-      return devices;
-    }
-
-    for (const auto& entry : fs::directory_iterator{drmRoot, ec}) {
-      if (!entry.is_directory() || !isDrmCardName(entry.path().filename().string())) {
-        continue;
-      }
-
-      const fs::path devicePath = entry.path() / "device";
-      if (!fs::exists(devicePath)) {
-        continue;
-      }
-
-      if (FileUtils::readSmallTextFile(devicePath / "vendor").value_or("") != "0x1002") {
-        continue;
-      }
-
-      const fs::path driverLink = fs::read_symlink(devicePath / "driver", ec);
-      if (ec || driverLink.filename().string() != "amdgpu") {
-        continue;
-      }
-
-      // Skipping a suspended card leaves multi-GPU systems reading the one that is awake, which is
-      // the one doing the rendering.
-      if (isDeviceRuntimeSuspended(devicePath)) {
-        continue;
-      }
-
-      AmdGpuSysfsDevice device;
-      device.devicePath = devicePath;
-      device.hwmonPath = findAmdGpuHwmonPath(devicePath);
-      device.hasBusy = fs::exists(devicePath / "gpu_busy_percent");
-      device.hasVram = fs::exists(devicePath / "mem_info_vram_total");
-      if (!device.hwmonPath.empty()) {
-        device.hasTemp = fs::exists(device.hwmonPath / "temp1_input");
-      }
-
-      if (device.hasBusy || device.hasVram || device.hasTemp) {
-        devices.push_back(std::move(device));
-      }
-    }
-
-    return devices;
-  }
-
-  struct SysfsGpuUsageReading {
-    double percent = 0.0;
-    std::string source;
-  };
-
-  std::optional<SysfsGpuUsageReading> readAmdGpuSysfsUsage() {
-    for (const auto& device : findAmdGpuSysfsDevices()) {
-      if (!device.hasBusy) {
-        continue;
-      }
-      const std::filesystem::path busyPath = device.devicePath / "gpu_busy_percent";
-      const auto value = readUint64File(busyPath);
-      if (!value.has_value()) {
-        continue;
-      }
-
-      return SysfsGpuUsageReading{
-          .percent = static_cast<double>(std::clamp<std::uint64_t>(*value, 0, 100)),
-          .source = std::format("amdgpu sysfs:{}", busyPath.string()),
-      };
-    }
-
-    return std::nullopt;
-  }
-
-  std::optional<TempSensorReading> readAmdGpuSysfsTempSensor() {
-    for (const auto& device : findAmdGpuSysfsDevices()) {
-      if (!device.hasTemp) {
-        continue;
-      }
-
-      const std::filesystem::path tempPath = device.hwmonPath / "temp1_input";
-      const auto tempC = readTempInputCelsius(tempPath);
-      if (!tempC.has_value()) {
-        continue;
-      }
-
-      return TempSensorReading{
-          .tempC = *tempC, .score = 0, .source = std::format("amdgpu sysfs:{}", tempPath.string())
-      };
-    }
-
-    return std::nullopt;
-  }
-
-  std::optional<GpuVramReading> readAmdGpuVram() {
-    GpuVramReading total;
-    int deviceCount = 0;
-    std::string firstSource;
-
-    for (const auto& device : findAmdGpuSysfsDevices()) {
-      if (!device.hasVram) {
-        continue;
-      }
-
-      const std::filesystem::path usedPath = device.devicePath / "mem_info_vram_used";
-      const std::filesystem::path totalPath = device.devicePath / "mem_info_vram_total";
-      const auto used = readUint64File(usedPath);
-      const auto available = readUint64File(totalPath);
-      if (!used.has_value() || !available.has_value() || *available == 0 || *used > *available) {
-        continue;
-      }
-
-      ++deviceCount;
-      if (firstSource.empty()) {
-        firstSource = usedPath.string();
-      }
-      mergeGpuVram(
-          total, GpuVramReading{.usedBytes = *used, .totalBytes = *available, .source = {}, .isNvidia = false}
-      );
-    }
-
-    if (deviceCount <= 0 || !hasUsableVram(total)) {
-      return std::nullopt;
-    }
-
-    total.source = deviceCount == 1 ? std::format("amdgpu:{}", firstSource)
-                                    : std::format("amdgpu sysfs ({} devices)", deviceCount);
-    return total;
-  }
-
   noctalia::system::cpu_temp::ProbeResult readCpuTempSensor(const SystemConfig::MonitorConfig& config) {
     try {
       return noctalia::system::cpu_temp::read("/sys/class/hwmon", "/sys/class/thermal", config.cpuTempSensorPath);
@@ -420,566 +131,9 @@ namespace {
     }
   }
 
-  GpuHwmonProbe readGpuHwmonTempSensor() {
-    namespace fs = std::filesystem;
-
-    GpuHwmonProbe probe;
-    const fs::path hwmonRoot{"/sys/class/hwmon"};
-    if (!fs::exists(hwmonRoot) || !fs::is_directory(hwmonRoot)) {
-      return probe;
-    }
-
-    int bestScore = -1;
-    for (const auto& hwmonEntry : fs::directory_iterator{hwmonRoot}) {
-      if (!hwmonEntry.is_directory()) {
-        continue;
-      }
-
-      const std::string hwmonName = FileUtils::readSmallTextFile(hwmonEntry.path() / "name").value_or("");
-      const int nameScore = scoreGpuHwmonSensor(hwmonName, "");
-      if (nameScore < 0) {
-        continue;
-      }
-
-      const std::string normalizedName = StringUtils::toLower(hwmonName);
-      const bool isNvidia = normalizedName == "nvidia" || normalizedName.contains("nvidia");
-
-      if (!isGpuHwmonAwake(hwmonEntry.path())) {
-        continue;
-      }
-
-      for (const auto& fileEntry : fs::directory_iterator{hwmonEntry.path()}) {
-        if (!fileEntry.is_regular_file()) {
-          continue;
-        }
-
-        const std::string fileName = fileEntry.path().filename().string();
-        if (!fileName.starts_with("temp") || !fileName.ends_with("_input")) {
-          continue;
-        }
-
-        const std::string base = fileName.substr(0, fileName.size() - 6);
-        const std::string label = FileUtils::readSmallTextFile(hwmonEntry.path() / (base + "_label")).value_or("");
-        const auto tempC = readTempInputCelsius(fileEntry.path());
-        if (!tempC.has_value()) {
-          continue;
-        }
-
-        const int score = scoreGpuHwmonSensor(hwmonName, label);
-        if (isNvidia) {
-          probe.foundNvidia = true;
-        }
-        if (isBetterHwmonSensor(
-                score, *tempC, bestScore,
-                probe.reading.has_value() ? std::optional<double>{probe.reading->tempC} : std::nullopt
-            )) {
-          bestScore = score;
-          probe.reading = TempSensorReading{
-              .tempC = *tempC,
-              .score = score,
-              .source = formatHwmonTempSource(hwmonName, label, fileEntry.path()),
-              .isNvidia = isNvidia
-          };
-        }
-      }
-    }
-
-    return probe;
-  }
-
-  constexpr int kNvmlSuccess = 0;
-  constexpr unsigned int kNvmlTemperatureGpu = 0;
-
-  using NvmlReturn = int;
-  using NvmlDevice = struct nvmlDevice_st*;
-  using NvmlInitFn = NvmlReturn (*)();
-  using NvmlShutdownFn = NvmlReturn (*)();
-  using NvmlDeviceGetCountFn = NvmlReturn (*)(unsigned int*);
-  using NvmlDeviceGetHandleByIndexFn = NvmlReturn (*)(unsigned int, NvmlDevice*);
-  using NvmlDeviceGetTemperatureFn = NvmlReturn (*)(NvmlDevice, unsigned int, unsigned int*);
-  struct NvmlUsage {
-    unsigned int gpu = 0;
-    unsigned int memory = 0;
-  };
-  using NvmlDeviceGetUsageRatesFn = NvmlReturn (*)(NvmlDevice, NvmlUsage*);
-
-  struct NvmlMemory {
-    unsigned long long total = 0;
-    unsigned long long free = 0;
-    unsigned long long used = 0;
-  };
-  using NvmlDeviceGetMemoryInfoFn = NvmlReturn (*)(NvmlDevice, NvmlMemory*);
-
-  template <typename T> bool loadDlsymFunction(void* library, const char* name, T& out) {
-    void* symbol = dlsym(library, name);
-    if (symbol == nullptr) {
-      return false;
-    }
-    std::memcpy(&out, &symbol, sizeof(out));
-    return true;
-  }
-
-  template <typename T> bool loadDlsymFunction(void* library, const char* preferred, const char* fallback, T& out) {
-    return loadDlsymFunction(library, preferred, out) || loadDlsymFunction(library, fallback, out);
-  }
-
-  constexpr int kRsmiSuccess = 0;
-  constexpr std::uint32_t kRsmiTempTypeEdge = 0;
-  constexpr int kRsmiTempCurrent = 0;
-  constexpr int kRsmiTempMax = 1;
-  constexpr std::size_t kRsmiDeviceNameBufferSize = 128;
-  constexpr std::uint32_t kRsmiMaxNumFrequenciesV5 = 32;
-  constexpr std::uint32_t kRsmiMaxNumFrequenciesV6 = 33;
-
-  using RsmiReturn = int;
-  struct RsmiVersion {
-    std::uint32_t major = 0;
-    std::uint32_t minor = 0;
-    std::uint32_t patch = 0;
-    const char* build = nullptr;
-  };
-  struct RsmiFrequenciesV5 {
-    std::uint32_t numSupported = 0;
-    std::uint32_t current = 0;
-    std::uint64_t frequency[kRsmiMaxNumFrequenciesV5]{};
-  };
-  struct RsmiFrequenciesV6 {
-    bool hasDeepSleep = false;
-    std::uint32_t numSupported = 0;
-    std::uint32_t current = 0;
-    std::uint64_t frequency[kRsmiMaxNumFrequenciesV6]{};
-  };
-  using RsmiInitFn = RsmiReturn (*)(std::uint64_t);
-  using RsmiShutdownFn = RsmiReturn (*)();
-  using RsmiVersionGetFn = RsmiReturn (*)(RsmiVersion*);
-  using RsmiNumMonitorDevicesFn = RsmiReturn (*)(std::uint32_t*);
-  using RsmiDevNameGetFn = RsmiReturn (*)(std::uint32_t, char*, std::size_t);
-  using RsmiDevPowerCapGetFn = RsmiReturn (*)(std::uint32_t, std::uint32_t, std::uint64_t*);
-  using RsmiDevTempMetricGetFn = RsmiReturn (*)(std::uint32_t, std::uint32_t, int, std::int64_t*);
-  using RsmiDevBusyPercentGetFn = RsmiReturn (*)(std::uint32_t, std::uint32_t*);
-  using RsmiDevMemoryBusyPercentGetFn = RsmiReturn (*)(std::uint32_t, std::uint32_t*);
-  using RsmiDevGpuClockFreqGetV5Fn = RsmiReturn (*)(std::uint32_t, int, RsmiFrequenciesV5*);
-  using RsmiDevGpuClockFreqGetV6Fn = RsmiReturn (*)(std::uint32_t, int, RsmiFrequenciesV6*);
-  using RsmiDevPowerAverageGetFn = RsmiReturn (*)(std::uint32_t, std::uint32_t, std::uint64_t*);
-  using RsmiDevMemoryTotalGetFn = RsmiReturn (*)(std::uint32_t, int, std::uint64_t*);
-  using RsmiDevMemoryUsageGetFn = RsmiReturn (*)(std::uint32_t, int, std::uint64_t*);
-  using RsmiDevPciThroughputGetFn = RsmiReturn (*)(std::uint32_t, std::uint64_t*, std::uint64_t*, std::uint64_t*);
-
   constexpr Logger kLog("sysmon");
 
-  std::uint64_t readZfsEvictableArcKb() {
-    std::ifstream file{"/proc/spl/kstat/zfs/arcstats"};
-    if (!file.is_open()) {
-      return 0;
-    }
-
-    std::uint64_t arcSize = 0;
-    std::uint64_t arcMin = 0;
-    std::string line;
-    while (std::getline(file, line)) {
-      std::string key;
-      std::uint32_t type = 0;
-      std::uint64_t value = 0;
-
-      std::istringstream iss{line};
-      if (iss >> key >> type >> value) {
-        if (key == "size") {
-          arcSize = value;
-        } else if (key == "c_min") {
-          arcMin = value;
-        }
-      }
-    }
-
-    if (arcSize > arcMin) {
-      return (arcSize - arcMin) / 1024;
-    }
-    return 0;
-  }
-
 } // namespace
-
-struct SystemMonitorService::AmdRsmiReader {
-  ~AmdRsmiReader() { close(); }
-
-  [[nodiscard]] bool ready() { return ensureReady(); }
-
-  std::optional<TempSensorReading> readTempSensor() {
-    if (!ensureReady()) {
-      return std::nullopt;
-    }
-
-    for (std::uint32_t i = 0; i < m_deviceCount; ++i) {
-      std::int64_t temp = 0;
-      if (m_tempMetricGet(i, kRsmiTempTypeEdge, kRsmiTempCurrent, &temp) != kRsmiSuccess || temp <= 0) {
-        continue;
-      }
-
-      const double tempC = static_cast<double>(temp) / 1000.0;
-      return TempSensorReading{
-          .tempC = tempC,
-          .score = 0,
-          .source = m_deviceCount == 1 ? std::string{"rocm-smi"}
-                                       : std::format("rocm-smi:device{}", static_cast<unsigned int>(i))
-      };
-    }
-
-    return std::nullopt;
-  }
-
-  std::optional<SysfsGpuUsageReading> readUsage() {
-    if (!ensureReady()) {
-      return std::nullopt;
-    }
-
-    for (std::uint32_t i = 0; i < m_deviceCount; ++i) {
-      std::uint32_t usage = 0;
-      if (m_busyPercentGet(i, &usage) != kRsmiSuccess) {
-        continue;
-      }
-
-      return SysfsGpuUsageReading{
-          .percent = static_cast<double>(usage),
-          .source = m_deviceCount == 1 ? std::string{"rocm-smi"}
-                                       : std::format("rocm-smi:device{}", static_cast<unsigned int>(i)),
-      };
-    }
-
-    return std::nullopt;
-  }
-
-private:
-  enum class State { Uninitialized, Unavailable, Ready };
-
-  [[nodiscard]] bool ensureReady() {
-    if (m_state == State::Ready) {
-      return true;
-    }
-    if (m_state == State::Unavailable) {
-      return false;
-    }
-
-    constexpr const char* kLibraries[] = {
-        "/opt/rocm/lib/librocm_smi64.so", "librocm_smi64.so",   "librocm_smi64.so.5",
-        "librocm_smi64.so.1.0",           "librocm_smi64.so.6", "librocm_smi64.so.7",
-    };
-
-    for (const char* library : kLibraries) {
-      m_library = dlopen(library, RTLD_LAZY);
-      if (m_library != nullptr) {
-        break;
-      }
-    }
-    if (m_library == nullptr) {
-      m_state = State::Unavailable;
-      return false;
-    }
-
-    if (!loadDlsymFunction(m_library, "rsmi_init", m_init)
-        || !loadDlsymFunction(m_library, "rsmi_shut_down", m_shutdown)
-        || !loadDlsymFunction(m_library, "rsmi_version_get", m_versionGet)
-        || !loadDlsymFunction(m_library, "rsmi_num_monitor_devices", m_numMonitorDevices)
-        || !loadDlsymFunction(m_library, "rsmi_dev_name_get", m_nameGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_power_cap_get", m_powerCapGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_temp_metric_get", m_tempMetricGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_busy_percent_get", m_busyPercentGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_memory_busy_percent_get", m_memoryBusyPercentGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_power_ave_get", m_powerAverageGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_memory_total_get", m_memoryTotalGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_memory_usage_get", m_memoryUsageGet)
-        || !loadDlsymFunction(m_library, "rsmi_dev_pci_throughput_get", m_pciThroughputGet)) {
-      return failInit();
-    }
-
-    if (m_init(0) != kRsmiSuccess) {
-      return failInit();
-    }
-    m_rsmiInitialized = true;
-
-    RsmiVersion version;
-    if (m_versionGet(&version) != kRsmiSuccess) {
-      return failInit();
-    }
-
-    std::uint32_t effectiveMajor = version.major;
-    if (version.major == 1) {
-      const bool hasV6Symbol = dlsym(m_library, "rsmi_dev_activity_metric_get") != nullptr;
-      dlerror();
-      effectiveMajor = hasV6Symbol ? 6U : 5U;
-    }
-
-    if (effectiveMajor == 5) {
-      if (!loadDlsymFunction(m_library, "rsmi_dev_gpu_clk_freq_get", m_gpuClockFreqGetV5)) {
-        return failInit();
-      }
-    } else if (effectiveMajor == 6 || effectiveMajor == 7) {
-      if (!loadDlsymFunction(m_library, "rsmi_dev_gpu_clk_freq_get", m_gpuClockFreqGetV6)) {
-        return failInit();
-      }
-    } else {
-      return failInit();
-    }
-
-    if (m_numMonitorDevices(&m_deviceCount) != kRsmiSuccess || m_deviceCount == 0) {
-      return failInit();
-    }
-
-    for (std::uint32_t i = 0; i < m_deviceCount; ++i) {
-      char name[kRsmiDeviceNameBufferSize]{};
-      m_nameGet(i, name, kRsmiDeviceNameBufferSize);
-
-      std::uint64_t maxPower = 0;
-      m_powerCapGet(i, 0, &maxPower);
-
-      std::int64_t tempMax = 0;
-      m_tempMetricGet(i, kRsmiTempTypeEdge, kRsmiTempMax, &tempMax);
-    }
-
-    m_state = State::Ready;
-    return true;
-  }
-
-  bool failInit() {
-    close();
-    m_state = State::Unavailable;
-    return false;
-  }
-
-  void close() {
-    if (m_rsmiInitialized && m_shutdown != nullptr) {
-      m_shutdown();
-    }
-    m_rsmiInitialized = false;
-    m_deviceCount = 0;
-
-    if (m_library != nullptr) {
-      dlclose(m_library);
-      m_library = nullptr;
-    }
-  }
-
-  State m_state = State::Uninitialized;
-  void* m_library = nullptr;
-  bool m_rsmiInitialized = false;
-  std::uint32_t m_deviceCount = 0;
-  RsmiInitFn m_init = nullptr;
-  RsmiShutdownFn m_shutdown = nullptr;
-  RsmiVersionGetFn m_versionGet = nullptr;
-  RsmiNumMonitorDevicesFn m_numMonitorDevices = nullptr;
-  RsmiDevNameGetFn m_nameGet = nullptr;
-  RsmiDevPowerCapGetFn m_powerCapGet = nullptr;
-  RsmiDevTempMetricGetFn m_tempMetricGet = nullptr;
-  RsmiDevBusyPercentGetFn m_busyPercentGet = nullptr;
-  RsmiDevMemoryBusyPercentGetFn m_memoryBusyPercentGet = nullptr;
-  RsmiDevGpuClockFreqGetV5Fn m_gpuClockFreqGetV5 = nullptr;
-  RsmiDevGpuClockFreqGetV6Fn m_gpuClockFreqGetV6 = nullptr;
-  RsmiDevPowerAverageGetFn m_powerAverageGet = nullptr;
-  RsmiDevMemoryTotalGetFn m_memoryTotalGet = nullptr;
-  RsmiDevMemoryUsageGetFn m_memoryUsageGet = nullptr;
-  RsmiDevPciThroughputGetFn m_pciThroughputGet = nullptr;
-};
-
-struct SystemMonitorService::NvidiaNvmlReader {
-  ~NvidiaNvmlReader() { close(); }
-
-  std::optional<TempSensorReading> readGpuTempSensor() {
-    if (!ensureReady() || m_devices.empty()) {
-      return std::nullopt;
-    }
-
-    std::optional<double> bestTemp;
-    unsigned int bestIndex = 0;
-    for (const auto& device : m_devices) {
-      unsigned int tempC = 0;
-      if (m_getTemperature(device.handle, kNvmlTemperatureGpu, &tempC) != kNvmlSuccess || tempC == 0) {
-        continue;
-      }
-      if (!bestTemp.has_value() || static_cast<double>(tempC) > *bestTemp) {
-        bestTemp = static_cast<double>(tempC);
-        bestIndex = device.index;
-      }
-    }
-
-    if (!bestTemp.has_value()) {
-      return std::nullopt;
-    }
-
-    const std::string source = m_devices.size() == 1 ? std::string{"nvml"} : std::format("nvml:device{}", bestIndex);
-    return TempSensorReading{.tempC = *bestTemp, .score = 0, .source = source, .isNvidia = true};
-  }
-
-  std::optional<double> readGpuUsagePercent() {
-    if (!ensureReady() || m_devices.empty()) {
-      return std::nullopt;
-    }
-
-    double totalUsage = 0.0;
-    std::size_t sampledDevices = 0;
-    for (const auto& device : m_devices) {
-      NvmlUsage usage{};
-      if (m_getUsageRates == nullptr || m_getUsageRates(device.handle, &usage) != kNvmlSuccess || usage.gpu > 100U) {
-        continue;
-      }
-      totalUsage += static_cast<double>(usage.gpu);
-      ++sampledDevices;
-    }
-
-    if (sampledDevices == 0) {
-      return std::nullopt;
-    }
-
-    return totalUsage / static_cast<double>(sampledDevices);
-  }
-
-  std::optional<GpuVramReading> readGpuVram() {
-    if (!ensureReady() || m_devices.empty()) {
-      return std::nullopt;
-    }
-
-    GpuVramReading total{
-        .source = m_devices.size() == 1 ? std::string{"nvml"} : std::format("nvml ({} devices)", m_devices.size()),
-        .isNvidia = true
-    };
-    for (const auto& device : m_devices) {
-      NvmlMemory memory{};
-      if (m_getMemoryInfo(device.handle, &memory) != kNvmlSuccess || memory.total == 0 || memory.used > memory.total) {
-        continue;
-      }
-      total.usedBytes += static_cast<std::uint64_t>(memory.used);
-      total.totalBytes += static_cast<std::uint64_t>(memory.total);
-    }
-
-    return hasUsableVram(total) ? std::optional<GpuVramReading>{total} : std::nullopt;
-  }
-
-private:
-  struct DeviceRef {
-    unsigned int index = 0;
-    NvmlDevice handle = nullptr;
-  };
-
-  enum class State { Uninitialized, Unavailable, Ready };
-
-  [[nodiscard]] bool ensureReady() {
-    if (m_state == State::Ready) {
-      return true;
-    }
-    if (m_state == State::Unavailable) {
-      return false;
-    }
-
-    m_library = dlopen("libnvidia-ml.so.1", RTLD_LAZY | RTLD_LOCAL);
-    if (m_library == nullptr) {
-      m_state = State::Unavailable;
-      return false;
-    }
-
-    if (!loadDlsymFunction(m_library, "nvmlInit_v2", "nvmlInit", m_init)
-        || !loadDlsymFunction(m_library, "nvmlShutdown", m_shutdown)
-        || !loadDlsymFunction(m_library, "nvmlDeviceGetCount_v2", "nvmlDeviceGetCount", m_getCount)
-        || !loadDlsymFunction(m_library, "nvmlDeviceGetHandleByIndex_v2", "nvmlDeviceGetHandleByIndex", m_getHandle)
-        || !loadDlsymFunction(m_library, "nvmlDeviceGetTemperature", m_getTemperature)
-        || !loadDlsymFunction(m_library, "nvmlDeviceGetUtilizationRates", m_getUsageRates)
-        || !loadDlsymFunction(m_library, "nvmlDeviceGetMemoryInfo", m_getMemoryInfo)) {
-      close();
-      m_state = State::Unavailable;
-      return false;
-    }
-
-    if (m_init() != kNvmlSuccess) {
-      close();
-      m_state = State::Unavailable;
-      return false;
-    }
-    m_nvmlInitialized = true;
-
-    unsigned int count = 0;
-    if (m_getCount(&count) != kNvmlSuccess) {
-      close();
-      m_state = State::Unavailable;
-      return false;
-    }
-
-    m_devices.reserve(count);
-    for (unsigned int i = 0; i < count; ++i) {
-      NvmlDevice device = nullptr;
-      if (m_getHandle(i, &device) == kNvmlSuccess && device != nullptr) {
-        m_devices.push_back({.index = i, .handle = device});
-      }
-    }
-
-    m_state = State::Ready;
-    return true;
-  }
-
-  void close() {
-    m_devices.clear();
-
-    if (m_nvmlInitialized && m_shutdown != nullptr) {
-      m_shutdown();
-    }
-    m_nvmlInitialized = false;
-
-    if (m_library != nullptr) {
-      dlclose(m_library);
-      m_library = nullptr;
-    }
-  }
-
-  State m_state = State::Uninitialized;
-  void* m_library = nullptr;
-  bool m_nvmlInitialized = false;
-  std::vector<DeviceRef> m_devices;
-  NvmlInitFn m_init = nullptr;
-  NvmlShutdownFn m_shutdown = nullptr;
-  NvmlDeviceGetCountFn m_getCount = nullptr;
-  NvmlDeviceGetHandleByIndexFn m_getHandle = nullptr;
-  NvmlDeviceGetTemperatureFn m_getTemperature = nullptr;
-  NvmlDeviceGetUsageRatesFn m_getUsageRates = nullptr;
-  NvmlDeviceGetMemoryInfoFn m_getMemoryInfo = nullptr;
-};
-
-// Intel exposes no device-wide busy counter, so usage is summed from each DRM client's fdinfo and
-// needs the previous scan kept between polls.
-struct SystemMonitorService::IntelGpuReader {
-  IntelGpuReader() {
-    m_devices = noctalia::system::intel_gpu::findDevices();
-    // A discrete card is the one that reports VRAM; order it ahead of an integrated GPU so the
-    // stats describe the card the user cares about.
-    std::ranges::stable_partition(m_devices, [](const noctalia::system::intel_gpu::Device& device) {
-      return noctalia::system::intel_gpu::readVram(device).has_value();
-    });
-  }
-
-  bool ready() const { return !m_devices.empty(); }
-
-  // The first scan only baselines the counters, so name the source before it can report a value.
-  std::string usageSource() const {
-    return m_devices.empty() ? std::string{} : noctalia::system::intel_gpu::usageSource(m_devices.front());
-  }
-
-  std::optional<noctalia::system::intel_gpu::UsageReading> readUsage() {
-    for (const auto& device : m_devices) {
-      if (const auto reading = m_samplers[device.pciSlot].sample(device); reading.has_value()) {
-        return reading;
-      }
-    }
-    return std::nullopt;
-  }
-
-  std::optional<noctalia::system::intel_gpu::VramReading> readVram() const {
-    for (const auto& device : m_devices) {
-      if (const auto reading = noctalia::system::intel_gpu::readVram(device); reading.has_value()) {
-        return reading;
-      }
-    }
-    return std::nullopt;
-  }
-
-private:
-  std::vector<noctalia::system::intel_gpu::Device> m_devices;
-  std::unordered_map<std::string, noctalia::system::intel_gpu::UsageSampler> m_samplers;
-};
 
 SystemMonitorService::SystemMonitorService(const SystemConfig::MonitorConfig& config) {
   m_latest = makeInitialHistoryStats();
@@ -1234,9 +388,9 @@ void SystemMonitorService::stop() {
 void SystemMonitorService::logDetectedSources() {
   const SystemConfig::MonitorConfig pollCfg = pollConfig();
   const auto cpu = noctalia::system::cpu_stat::readTotals();
-  const auto mem = readMemoryKb();
-  const auto net = readNetBytes();
-  const auto load = readLoadAvg();
+  const auto mem = sysmon::readMemoryKb();
+  const auto net = sysmon::readNetBytes();
+  const auto load = sysmon::readLoadAvg();
 
   kLog.info(
       "detected stats sources: cpu={} memory={} network={} load={} disk=statvfs",
@@ -1338,7 +492,7 @@ void SystemMonitorService::samplingLoop() {
         prevCpu = currentCpu;
       }
 
-      if (const auto la = readLoadAvg(); la.has_value()) {
+      if (const auto la = sysmon::readLoadAvg(); la.has_value()) {
         std::scoped_lock lock{m_statsMutex};
         m_latest.loadAvg1 = (*la)[0];
         m_latest.loadAvg5 = (*la)[1];
@@ -1400,7 +554,7 @@ void SystemMonitorService::samplingLoop() {
     }
 
     if (memoryEnabled && now >= nextMemory) {
-      if (const auto memKb = readMemoryKb(); memKb.has_value()) {
+      if (const auto memKb = sysmon::readMemoryKb(); memKb.has_value()) {
         std::scoped_lock lock{m_statsMutex};
         m_latest.ramTotalMb = memKb->totalKb / 1024;
         m_latest.ramUsedMb = memKb->usedKb / 1024;
@@ -1413,7 +567,7 @@ void SystemMonitorService::samplingLoop() {
     }
 
     if (networkEnabled && now >= nextNetwork) {
-      if (const auto currentNetBytes = readNetBytes(); currentNetBytes.has_value()) {
+      if (const auto currentNetBytes = sysmon::readNetBytes(); currentNetBytes.has_value()) {
         const double intervalSeconds = std::chrono::duration<double>(networkInterval).count();
         const double scale = intervalSeconds > 0.0 ? 1.0 / intervalSeconds : 1.0;
         double totalRx = 0.0;
@@ -1523,7 +677,7 @@ void SystemMonitorService::samplingLoop() {
     }
 
     if (diskEnabled && now >= nextDisk) {
-      if (const auto memKb = readMemoryKb(); memKb.has_value()) {
+      if (const auto memKb = sysmon::readMemoryKb(); memKb.has_value()) {
         std::scoped_lock lock{m_statsMutex};
         m_latest.swapTotalMb = memKb->swapTotalKb / 1024;
         m_latest.swapUsedMb = memKb->swapUsedKb / 1024;
@@ -1606,53 +760,6 @@ void SystemMonitorService::releaseGpuReaders() {
   m_intelGpuReader.reset();
 }
 
-std::optional<SystemMonitorService::MemData> SystemMonitorService::readMemoryKb() {
-  std::ifstream file{"/proc/meminfo"};
-  if (!file.is_open()) {
-    return std::nullopt;
-  }
-
-  std::string key;
-  std::uint64_t value_kb = 0;
-  std::string unit;
-
-  std::uint64_t totalKb = 0;
-  std::uint64_t availableKb = 0;
-  std::uint64_t swapTotalKb = 0;
-  std::uint64_t swapFreeKb = 0;
-
-  while (file >> key >> value_kb >> unit) {
-    if (key == "MemTotal:") {
-      totalKb = value_kb;
-    } else if (key == "MemAvailable:") {
-      availableKb = value_kb;
-    } else if (key == "SwapTotal:") {
-      swapTotalKb = value_kb;
-    } else if (key == "SwapFree:") {
-      swapFreeKb = value_kb;
-    }
-
-    // SwapFree appears last, after that there's nothing we need
-    if (key == "SwapFree:") {
-      break;
-    }
-  }
-
-  if (totalKb == 0 || availableKb == 0 || availableKb > totalKb) {
-    return std::nullopt;
-  }
-
-  std::uint64_t zfsArcKb = readZfsEvictableArcKb();
-  availableKb = std::min(availableKb + zfsArcKb, totalKb);
-
-  MemData data;
-  data.totalKb = totalKb;
-  data.usedKb = totalKb - availableKb;
-  data.swapTotalKb = swapTotalKb;
-  data.swapUsedKb = swapTotalKb > swapFreeKb ? swapTotalKb - swapFreeKb : 0;
-  return data;
-}
-
 std::optional<double> SystemMonitorService::readCpuTempCelsius(const SystemConfig::MonitorConfig& config) {
   const auto reading = readCpuTempSensor(config);
   return reading.reading.has_value() ? std::optional<double>{reading.reading->tempC} : std::nullopt;
@@ -1684,7 +791,7 @@ SystemMonitorService::NvidiaDisplayDeviceState SystemMonitorService::detectNvidi
     }
 
     const auto runtimeStatus = FileUtils::readSmallTextFile(entry.path() / "power" / "runtime_status");
-    if (runtimeStatus.has_value() && isInactiveRuntimeStatus(*runtimeStatus)) {
+    if (runtimeStatus.has_value() && sysmon::isInactiveRuntimeStatus(*runtimeStatus)) {
       foundInactiveNvidiaDisplay = true;
       continue;
     }
@@ -1694,23 +801,23 @@ SystemMonitorService::NvidiaDisplayDeviceState SystemMonitorService::detectNvidi
   return foundInactiveNvidiaDisplay ? NvidiaDisplayDeviceState::InactiveOnly : NvidiaDisplayDeviceState::None;
 }
 
-SystemMonitorService::NvidiaNvmlReader& SystemMonitorService::ensureNvmlReader() {
+sysmon::NvidiaNvmlReader& SystemMonitorService::ensureNvmlReader() {
   if (m_nvidiaNvmlReader == nullptr) {
-    m_nvidiaNvmlReader = std::make_unique<NvidiaNvmlReader>();
+    m_nvidiaNvmlReader = std::make_unique<sysmon::NvidiaNvmlReader>();
   }
   return *m_nvidiaNvmlReader;
 }
 
-SystemMonitorService::AmdRsmiReader& SystemMonitorService::ensureAmdRsmiReader() {
+sysmon::AmdRsmiReader& SystemMonitorService::ensureAmdRsmiReader() {
   if (m_amdRsmiReader == nullptr) {
-    m_amdRsmiReader = std::make_unique<AmdRsmiReader>();
+    m_amdRsmiReader = std::make_unique<sysmon::AmdRsmiReader>();
   }
   return *m_amdRsmiReader;
 }
 
-SystemMonitorService::IntelGpuReader& SystemMonitorService::ensureIntelGpuReader() {
+sysmon::IntelGpuReader& SystemMonitorService::ensureIntelGpuReader() {
   if (m_intelGpuReader == nullptr) {
-    m_intelGpuReader = std::make_unique<IntelGpuReader>();
+    m_intelGpuReader = std::make_unique<sysmon::IntelGpuReader>();
   }
   return *m_intelGpuReader;
 }
@@ -1726,7 +833,7 @@ SystemMonitorService::GpuTempData SystemMonitorService::readGpuTempData(NvidiaDi
     };
   }
   case NvidiaDisplayDeviceState::InactiveOnly: {
-    AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
+    sysmon::AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
     if (const auto amdRsmi = amdRsmiReader.readTempSensor(); amdRsmi.has_value()) {
       return GpuTempData{
           .tempC = amdRsmi->tempC, .source = amdRsmi->source, .detail = "NVML skipped; using ROCm SMI edge temperature"
@@ -1737,12 +844,12 @@ SystemMonitorService::GpuTempData SystemMonitorService::readGpuTempData(NvidiaDi
           .tempC = std::nullopt, .source = {}, .detail = "NVML skipped; ROCm SMI temperature unavailable"
       };
     }
-    if (const auto amdSysfs = readAmdGpuSysfsTempSensor(); amdSysfs.has_value()) {
+    if (const auto amdSysfs = sysmon::readAmdGpuSysfsTempSensor(); amdSysfs.has_value()) {
       return GpuTempData{
           .tempC = amdSysfs->tempC, .source = amdSysfs->source, .detail = "NVML skipped; using amdgpu sysfs temp1_input"
       };
     }
-    const GpuHwmonProbe hwmon = readGpuHwmonTempSensor();
+    const sysmon::GpuHwmonProbe hwmon = sysmon::readGpuHwmonTempSensor();
     return GpuTempData{
         .tempC = hwmon.reading.has_value() ? std::optional<double>{hwmon.reading->tempC} : std::nullopt,
         .source = hwmon.reading.has_value() ? hwmon.reading->source : std::string{},
@@ -1753,7 +860,7 @@ SystemMonitorService::GpuTempData SystemMonitorService::readGpuTempData(NvidiaDi
     break;
   }
 
-  AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
+  sysmon::AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
   if (const auto amdRsmi = amdRsmiReader.readTempSensor(); amdRsmi.has_value()) {
     return GpuTempData{.tempC = amdRsmi->tempC, .source = amdRsmi->source, .detail = "using ROCm SMI edge temperature"};
   }
@@ -1761,13 +868,13 @@ SystemMonitorService::GpuTempData SystemMonitorService::readGpuTempData(NvidiaDi
     return GpuTempData{.tempC = std::nullopt, .source = {}, .detail = "ROCm SMI temperature unavailable"};
   }
 
-  if (const auto amdSysfs = readAmdGpuSysfsTempSensor(); amdSysfs.has_value()) {
+  if (const auto amdSysfs = sysmon::readAmdGpuSysfsTempSensor(); amdSysfs.has_value()) {
     return GpuTempData{
         .tempC = amdSysfs->tempC, .source = amdSysfs->source, .detail = "using amdgpu sysfs temp1_input"
     };
   }
 
-  const GpuHwmonProbe hwmon = readGpuHwmonTempSensor();
+  const sysmon::GpuHwmonProbe hwmon = sysmon::readGpuHwmonTempSensor();
   if (hwmon.foundNvidia) {
     return GpuTempData{
         .tempC = hwmon.reading.has_value() ? std::optional<double>{hwmon.reading->tempC} : std::nullopt,
@@ -1776,7 +883,7 @@ SystemMonitorService::GpuTempData SystemMonitorService::readGpuTempData(NvidiaDi
     };
   }
 
-  std::optional<TempSensorReading> best = hwmon.reading;
+  std::optional<sysmon::TempSensorReading> best = hwmon.reading;
   if (!hwmon.foundNvidia) {
     const auto nvml = ensureNvmlReader().readGpuTempSensor();
     if (nvml.has_value() && (!best.has_value() || nvml->tempC > best->tempC)) {
@@ -1800,14 +907,14 @@ SystemMonitorService::GpuUsageData SystemMonitorService::readGpuUsageData(Nvidia
     }
     return GpuUsageData{};
   case NvidiaDisplayDeviceState::InactiveOnly: {
-    AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
+    sysmon::AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
     if (const auto rsmi = amdRsmiReader.readUsage(); rsmi.has_value()) {
       return GpuUsageData{.percent = rsmi->percent, .source = rsmi->source};
     }
     if (amdRsmiReader.ready()) {
       return GpuUsageData{};
     }
-    if (const auto sysfs = readAmdGpuSysfsUsage(); sysfs.has_value()) {
+    if (const auto sysfs = sysmon::readAmdGpuSysfsUsage(); sysfs.has_value()) {
       return GpuUsageData{.percent = sysfs->percent, .source = sysfs->source};
     }
     // An Optimus laptop with the discrete GPU asleep renders on the Intel integrated GPU.
@@ -1818,7 +925,7 @@ SystemMonitorService::GpuUsageData SystemMonitorService::readGpuUsageData(Nvidia
   }
 
   {
-    AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
+    sysmon::AmdRsmiReader& amdRsmiReader = ensureAmdRsmiReader();
     if (const auto rsmi = amdRsmiReader.readUsage(); rsmi.has_value()) {
       return GpuUsageData{.percent = rsmi->percent, .source = rsmi->source};
     }
@@ -1827,7 +934,7 @@ SystemMonitorService::GpuUsageData SystemMonitorService::readGpuUsageData(Nvidia
     }
   }
 
-  if (const auto sysfs = readAmdGpuSysfsUsage(); sysfs.has_value()) {
+  if (const auto sysfs = sysmon::readAmdGpuSysfsUsage(); sysfs.has_value()) {
     return GpuUsageData{.percent = sysfs->percent, .source = sysfs->source};
   }
 
@@ -1839,7 +946,7 @@ SystemMonitorService::GpuUsageData SystemMonitorService::readGpuUsageData(Nvidia
 }
 
 SystemMonitorService::GpuUsageData SystemMonitorService::readIntelGpuUsageData() {
-  IntelGpuReader& reader = ensureIntelGpuReader();
+  sysmon::IntelGpuReader& reader = ensureIntelGpuReader();
   if (!reader.ready()) {
     return GpuUsageData{};
   }
@@ -1850,7 +957,7 @@ SystemMonitorService::GpuUsageData SystemMonitorService::readIntelGpuUsageData()
 }
 
 std::optional<SystemMonitorService::GpuVramData> SystemMonitorService::readIntelGpuVram() {
-  IntelGpuReader& reader = ensureIntelGpuReader();
+  sysmon::IntelGpuReader& reader = ensureIntelGpuReader();
   if (!reader.ready()) {
     return std::nullopt;
   }
@@ -1866,21 +973,21 @@ SystemMonitorService::readGpuVramData(NvidiaDisplayDeviceState nvidiaDisplayStat
   switch (nvidiaDisplayState) {
   case NvidiaDisplayDeviceState::Active: {
     const auto nvml = ensureNvmlReader().readGpuVram();
-    if (!nvml.has_value() || !hasUsableVram(*nvml)) {
+    if (!nvml.has_value() || !sysmon::hasUsableVram(*nvml)) {
       return std::nullopt;
     }
     return GpuVramData{.usedBytes = nvml->usedBytes, .totalBytes = nvml->totalBytes, .source = nvml->source};
   }
   case NvidiaDisplayDeviceState::InactiveOnly: {
-    std::optional<GpuVramReading> combined = readAmdGpuVram();
+    std::optional<sysmon::GpuVramReading> combined = sysmon::readAmdGpuVram();
     if (!combined.has_value()) {
       if (const auto intel = readIntelGpuVram(); intel.has_value()) {
-        combined = GpuVramReading{
+        combined = sysmon::GpuVramReading{
             .usedBytes = intel->usedBytes, .totalBytes = intel->totalBytes, .source = intel->source, .isNvidia = false
         };
       }
     }
-    if (!combined.has_value() || !hasUsableVram(*combined)) {
+    if (!combined.has_value() || !sysmon::hasUsableVram(*combined)) {
       return std::nullopt;
     }
     return GpuVramData{
@@ -1891,89 +998,30 @@ SystemMonitorService::readGpuVramData(NvidiaDisplayDeviceState nvidiaDisplayStat
     break;
   }
 
-  std::optional<GpuVramReading> combined = readAmdGpuVram();
+  std::optional<sysmon::GpuVramReading> combined = sysmon::readAmdGpuVram();
 
   const auto nvml = ensureNvmlReader().readGpuVram();
   if (nvml.has_value()) {
     if (combined.has_value()) {
-      mergeGpuVram(*combined, *nvml);
+      sysmon::mergeGpuVram(*combined, *nvml);
     } else {
       combined = nvml;
     }
   }
 
   if (const auto intel = readIntelGpuVram(); intel.has_value()) {
-    const GpuVramReading reading{
+    const sysmon::GpuVramReading reading{
         .usedBytes = intel->usedBytes, .totalBytes = intel->totalBytes, .source = intel->source, .isNvidia = false
     };
     if (combined.has_value()) {
-      mergeGpuVram(*combined, reading);
+      sysmon::mergeGpuVram(*combined, reading);
     } else {
       combined = reading;
     }
   }
 
-  if (!combined.has_value() || !hasUsableVram(*combined)) {
+  if (!combined.has_value() || !sysmon::hasUsableVram(*combined)) {
     return std::nullopt;
   }
   return GpuVramData{.usedBytes = combined->usedBytes, .totalBytes = combined->totalBytes, .source = combined->source};
-}
-
-std::optional<std::unordered_map<std::string, SystemMonitorService::NetIfaceBytes>>
-SystemMonitorService::readNetBytes() {
-  std::ifstream file{"/proc/net/dev"};
-  if (!file.is_open()) {
-    return std::nullopt;
-  }
-
-  std::unordered_map<std::string, NetIfaceBytes> result;
-  std::string line;
-  // Skip 2 header lines
-  std::getline(file, line);
-  std::getline(file, line);
-
-  while (std::getline(file, line)) {
-    const auto colonPos = line.find(':');
-    if (colonPos == std::string::npos) {
-      continue;
-    }
-
-    std::string iface = line.substr(0, colonPos);
-    while (!iface.empty() && iface.front() == ' ') {
-      iface.erase(iface.begin());
-    }
-
-    std::istringstream iss{line.substr(colonPos + 1)};
-    std::uint64_t rxBytes = 0;
-    std::uint64_t val = 0;
-    iss >> rxBytes;
-    // Skip 7 fields (rx_packets, errs, drop, fifo, frame, compressed, multicast)
-    for (int i = 0; i < 7 && iss; ++i) {
-      iss >> val;
-    }
-    std::uint64_t txBytes = 0;
-    iss >> txBytes;
-
-    if (rxBytes == 0 && txBytes == 0) {
-      continue;
-    }
-
-    result[iface] = {rxBytes, txBytes};
-  }
-
-  return result;
-}
-
-std::optional<std::array<double, 3>> SystemMonitorService::readLoadAvg() {
-  std::ifstream file{"/proc/loadavg"};
-  if (!file.is_open()) {
-    return std::nullopt;
-  }
-
-  std::array<double, 3> la{};
-  file >> la[0] >> la[1] >> la[2];
-  if (file.fail()) {
-    return std::nullopt;
-  }
-  return la;
 }

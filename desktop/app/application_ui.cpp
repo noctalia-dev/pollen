@@ -42,13 +42,12 @@
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/shell_globals.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/umbriel_runtime.h"
 #include "util/string_utils.h"
 
@@ -62,14 +61,7 @@ namespace {
   constexpr Logger kLog("app");
 
   bool overviewCloseOnLaunchEnabled(const ConfigService& configService) {
-    if (compositors::isUmbriel()) {
-      return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
-    }
-
-    if (compositors::isNiri()) {
-      return configService.config().shell.niriOverviewCloseOnLaunchEnabled;
-    }
-    return false;
+    return configService.config().shell.umbrielOverviewCloseOnLaunchEnabled;
   }
 } // namespace
 
@@ -100,10 +92,6 @@ void Application::initUiRenderSurfacesAndSettings() {
   m_wallpaper.initialize(m_wayland, &m_configService, &m_renderContext, &m_sharedTextureCache, &m_themeService);
 }
 
-void Application::performGreeterSync(bool /*quiet*/) {}
-
-void Application::scheduleGreeterAutoSync() {}
-
 bool Application::syncShellFont() {
   text::refreshSystemFont();
   std::string family = text::resolveFontFamily(m_configService.config().shell.fontFamily);
@@ -132,7 +120,6 @@ void Application::refreshFontConsumers() {
   m_colorPickerDialogPopup.requestLayout();
   m_glyphPickerDialogPopup.requestLayout();
   m_searchPickerDialogPopup.requestLayout();
-  scheduleGreeterAutoSync();
 }
 
 void Application::initLockScreenAndSession() {
@@ -266,27 +253,18 @@ void Application::initPanelManagerAndPanels() {
       m_desktopWidgetsController.exitEdit();
     }
   });
-  auto launchSettings = [](std::string_view page = {}) {
-    std::vector<std::string> args{process::resolveSiblingExecutable("pollen-settings")};
-    if (!page.empty()) {
-      args.emplace_back("--page");
-      args.emplace_back(page);
-    }
-    if (!process::runAsync(args)) {
-      kLog.warn("failed to launch pollen-settings");
-    }
-  };
-  m_panelManager.setOpenSettingsWindowCallback([launchSettings](const std::string& context) {
-    launchSettings(context);
+  m_panelManager.setOpenSettingsWindowCallback([this](const std::string& context) {
+    m_settingsLauncher.open(context);
   });
-  m_panelManager.setToggleSettingsWindowCallback([launchSettings](const std::string& context) {
-    launchSettings(context);
+  m_panelManager.setCloseSettingsWindowCallback([this] { m_settingsLauncher.close(); });
+  m_panelManager.setToggleSettingsWindowCallback([this](const std::string& context) {
+    m_settingsLauncher.toggle(context);
   });
-  m_panelManager.setOpenWidgetSettingsCallback([launchSettings](const std::string&, const std::string&) {
-    launchSettings("bars");
+  m_panelManager.setOpenWidgetSettingsCallback([this](const std::string&, const std::string&) {
+    m_settingsLauncher.open("bars");
   });
-  m_panelManager.setOpenPluginSettingsCallback([launchSettings](const std::string&) {
-    launchSettings("plugins");
+  m_panelManager.setOpenPluginSettingsCallback([this](const std::string&) {
+    m_settingsLauncher.open("plugins");
     return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
@@ -595,7 +573,6 @@ void Application::initBarDockAndLayout() {
   m_panelManager.setClickShieldExcludeRectsProvider([this](wl_output* output) {
     return m_bar.surfaceRectsForOutput(output);
   });
-  m_panelManager.setFocusGrabBarSurfacesProvider([this] { return m_bar.allBarSurfaces(); });
   m_panelManager.setAttachedPanelAvailabilityCallback([this](wl_output* output, std::string_view barName) {
     return m_bar.canAttachPanelToBar(output, barName);
   });
@@ -728,7 +705,6 @@ void Application::initWidgetControllersAndCallbacks() {
         m_colorPickerDialogPopup.requestLayout();
         m_glyphPickerDialogPopup.requestLayout();
         m_searchPickerDialogPopup.requestLayout();
-        scheduleGreeterAutoSync();
       },
       "shell-language-direction"
   );

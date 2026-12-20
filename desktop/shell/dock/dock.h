@@ -3,7 +3,7 @@
 #include "config/config_types.h"
 #include "shell/dock/dock_model.h"
 #include "system/desktop_entry.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 
 #include <chrono>

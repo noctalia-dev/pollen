@@ -11,7 +11,7 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"

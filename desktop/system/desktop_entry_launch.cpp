@@ -2,7 +2,7 @@
 
 #include "core/log.h"
 #include "system/desktop_entry.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "system/terminal_launch.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"

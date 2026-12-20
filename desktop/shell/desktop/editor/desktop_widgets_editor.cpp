@@ -195,7 +195,7 @@ namespace {
     if (custom.empty()) {
       return false;
     }
-    return custom != config->getWallpaperPath(std::string(connectorName));
+    return custom != config->wallpaper().pathFor(std::string(connectorName));
   }
 
   const WaylandOutput* outputAtGlobalPoint(const WaylandConnection& wayland, double globalX, double globalY) {

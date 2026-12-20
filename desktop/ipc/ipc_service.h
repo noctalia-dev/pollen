@@ -61,24 +61,11 @@ public:
   };
 
   IpcService() = default;
-  ~IpcService();
 
   IpcService(const IpcService&) = delete;
   IpcService& operator=(const IpcService&) = delete;
 
-  // Creates and binds the Unix socket. Returns false if it fails (IPC disabled).
-  bool start();
-
-  // Returns the listening fd, or -1 if not started.
-  int listenFd() const noexcept { return m_listenFd; }
-
-  // Returns the socket path used.
-  const std::string& socketPath() const noexcept { return m_socketPath; }
-
-  // Called by IpcPollSource when POLLIN fires on the listening fd.
-  void dispatch();
-
-  // Execute a command line using the same handler registry as socket IPC.
+  // Execute a command line (the `action` command of pollen-desktop-ipc, keybinds, plugins).
   std::string execute(const std::string& line) const;
 
   // When set, relative paths in IPC handlers should resolve against this directory
@@ -115,13 +102,9 @@ private:
     bool cycles = false;
   };
 
-  void handleConnection(int connFd);
   std::string buildHelp() const;
   std::string executeParsed(const std::string& command, const std::string& args) const;
-  static std::string resolveSocketPath();
 
-  int m_listenFd = -1;
-  std::string m_socketPath;
   mutable std::optional<std::string> m_callerCwd;
   mutable std::optional<IpcInvocationContext> m_invocationContext;
   // Registration order is retained; --help output is sorted for display.

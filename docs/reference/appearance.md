@@ -55,7 +55,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `builtin` | string | `"Noctalia"` | Name of a bundled palette. |
+| `builtin` | string | `"Pollen"` | Name of a bundled palette. |
 | `community_palette` | string | `"Oxocarbon"` | Name of a downloaded community palette. |
 | `custom_palette` | string | `""` | Name of a local palette file without its extension. |
 | `mode` | enum | `"dark"` | Use `dark`, `light` or `auto` for the time of day. |

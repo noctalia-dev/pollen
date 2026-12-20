@@ -1,6 +1,7 @@
 #include "capture/screenshot_region_gesture.h"
 
 #include "core/input/key_symbols.h"
+#include "cursor-shape-v1-client-protocol.h"
 
 #include <cmath>
 
@@ -135,6 +136,110 @@ namespace capture {
 
   bool isRegionConfirmKey(std::uint32_t sym, bool spaceModifier) {
     return KeySymbol::isEnter(sym) || (!spaceModifier && KeySymbol::isSpace(sym));
+  }
+
+  std::uint32_t regionCursorShape(DragMode mode) {
+    switch (mode) {
+    case DragMode::TopEdge:
+    case DragMode::BottomEdge:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE;
+    case DragMode::LeftEdge:
+    case DragMode::RightEdge:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE;
+    case DragMode::TopLeftCorner:
+    case DragMode::BottomRightCorner:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE;
+    case DragMode::TopRightCorner:
+    case DragMode::BottomLeftCorner:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE;
+    case DragMode::Move:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_ALL_SCROLL;
+    default:
+      return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR;
+    }
+  }
+
+  void RegionDrag::begin(DragMode pressMode, double x, double y, bool relative) {
+    mode = pressMode;
+    if (mode == DragMode::NewSelection) {
+      startX = x;
+      startY = y;
+      currentX = x;
+      currentY = y;
+
+      cursorX = x;
+      cursorY = y;
+      resizeBaseX = 0.0;
+      resizeBaseY = 0.0;
+    } else if (mode == DragMode::Move) {
+      moveOffsetX = x;
+      moveOffsetY = y;
+    } else {
+      // Calculate anchors (the opposite side of what we are dragging)
+      const double x0 = std::min(startX, currentX);
+      const double y0 = std::min(startY, currentY);
+      const double x1 = std::max(startX, currentX);
+      const double y1 = std::max(startY, currentY);
+
+      resizeBaseX = 0.0;
+      resizeBaseY = 0.0;
+
+      if (mode == DragMode::LeftEdge || mode == DragMode::TopLeftCorner || mode == DragMode::BottomLeftCorner) {
+        startX = x1;
+        resizeBaseX = x0 - x;
+        // Modifier resize keeps the edge relative to the grab point; plain drag snaps to it.
+        currentX = relative ? x0 : x;
+      } else if (
+          mode == DragMode::RightEdge || mode == DragMode::TopRightCorner || mode == DragMode::BottomRightCorner
+      ) {
+        startX = x0;
+        resizeBaseX = x1 - x;
+        currentX = relative ? x1 : x;
+      }
+
+      if (mode == DragMode::TopEdge || mode == DragMode::TopLeftCorner || mode == DragMode::TopRightCorner) {
+        startY = y1;
+        resizeBaseY = y0 - y;
+        currentY = relative ? y0 : y;
+      } else if (
+          mode == DragMode::BottomEdge || mode == DragMode::BottomLeftCorner || mode == DragMode::BottomRightCorner
+      ) {
+        startY = y0;
+        resizeBaseY = y1 - y;
+        currentY = relative ? y1 : y;
+      }
+
+      cursorX = x;
+      cursorY = y;
+    }
+  }
+
+  void RegionDrag::update(double x, double y, bool relative) {
+    if (mode == DragMode::Move) {
+      const double deltaX = x - moveOffsetX;
+      const double deltaY = y - moveOffsetY;
+
+      startX += deltaX;
+      currentX += deltaX;
+      startY += deltaY;
+      currentY += deltaY;
+
+      moveOffsetX = x;
+      moveOffsetY = y;
+    } else {
+      const bool resizeX = mode != DragMode::TopEdge && mode != DragMode::BottomEdge;
+      const bool resizeY = mode != DragMode::LeftEdge && mode != DragMode::RightEdge;
+      if (resizeX) {
+        // Relative resize keeps the grabbed edge; other modes track the pointer.
+        currentX = x + (relative ? resizeBaseX : 0.0);
+      }
+      if (resizeY) {
+        currentY = y + (relative ? resizeBaseY : 0.0);
+      }
+
+      cursorX = x;
+      cursorY = y;
+    }
   }
 
 } // namespace capture

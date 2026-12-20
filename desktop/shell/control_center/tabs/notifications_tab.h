@@ -2,7 +2,7 @@
 
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/tab.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 

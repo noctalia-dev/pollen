@@ -28,13 +28,12 @@
 #include "shell/wayland/layer_surface.h"
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
-#include "system/icon_resolver.h"
+#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -216,15 +215,11 @@ namespace {
   }
 
   void activateWindowSwitcherEntry(CompositorPlatform& platform, const WindowSwitcherEntry& entry) {
-    // Niri: foreign-toplevel activate does not reliably focus/scroll the column.
     // Umbriel: its [input.cursor] follows_focus setting decides whether the pointer warps.
-    if ((compositors::isNiri() || compositors::isUmbriel()) && !entry.windowId.empty()) {
+    if (!entry.windowId.empty()) {
       platform.focusCompositorWindow(entry.windowId);
       return;
     }
-    // Prefer wlr-foreign-toplevel activate (same path as the taskbar). On Hyprland this
-    // raises floating windows and respects cursor:no_warps / scrolling follow_focus;
-    // dispatch focuswindow alone does not.
     if (entry.closeHandle != 0) {
       auto* handle = reinterpret_cast<zwlr_foreign_toplevel_handle_v1*>(entry.closeHandle);
       if (platform.containsWlrToplevelHandle(handle)) {
@@ -232,15 +227,6 @@ namespace {
         return;
       }
     }
-    if (entry.windowId.empty()) {
-      return;
-    }
-    if (zwlr_foreign_toplevel_handle_v1* handle = platform.toplevelHandleForCompositorWindowId(entry.windowId);
-        handle != nullptr && platform.containsWlrToplevelHandle(handle)) {
-      platform.activateToplevel(handle);
-      return;
-    }
-    platform.focusCompositorWindow(entry.windowId, true);
   }
 
   std::string identityKeyForEntry(const WindowSwitcherEntry& entry) { return entry.identityKey; }
@@ -255,22 +241,12 @@ namespace {
     if (!active.has_value() || active->handle == nullptr) {
       return {};
     }
-    if (const auto mappedId = platform.compositorWindowIdForToplevel(active->handle); mappedId.has_value()) {
-      return canonicalWindowId(*mappedId);
-    }
     return toplevel_identity::wlr(reinterpret_cast<std::uintptr_t>(active->handle));
   }
 
   std::uintptr_t resolveCloseHandle(
       const CompositorPlatform& platform, std::string_view windowId, std::string_view appId, std::string_view title
   ) {
-    if (!windowId.empty()) {
-      if (zwlr_foreign_toplevel_handle_v1* handle = platform.toplevelHandleForCompositorWindowId(windowId);
-          handle != nullptr) {
-        return reinterpret_cast<std::uintptr_t>(handle);
-      }
-    }
-
     const std::string idLower = StringUtils::toLower(appId);
     for (const auto& info : platform.windowsForApp(idLower, idLower)) {
       if (!windowId.empty()) {
@@ -1197,9 +1173,6 @@ void WindowSwitcher::closeWindowAt(std::size_t index) {
     if (!m_platform->containsWlrToplevelHandle(handle)) {
       handle = nullptr;
     }
-  }
-  if (handle == nullptr && !entry.windowId.empty()) {
-    handle = m_platform->toplevelHandleForCompositorWindowId(entry.windowId);
   }
   if (handle == nullptr) {
     const std::uintptr_t resolved = resolveCloseHandle(*m_platform, entry.windowId, entry.appId, entry.title);

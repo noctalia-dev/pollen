@@ -123,13 +123,11 @@ namespace noctalia::config::schema {
           enumField(&ShellConfig::PanelConfig::controlCenterPlacement, "control_center_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::wallpaperPlacement, "wallpaper_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::sessionPlacement, "session_placement", kPanelPlacements),
-          enumField(&ShellConfig::PanelConfig::polkitPlacement, "polkit_placement", kPanelPlacements),
           field(&ShellConfig::PanelConfig::launcherPosition, "launcher_position"),
           field(&ShellConfig::PanelConfig::clipboardPosition, "clipboard_position"),
           field(&ShellConfig::PanelConfig::controlCenterPosition, "control_center_position"),
           field(&ShellConfig::PanelConfig::wallpaperPosition, "wallpaper_position"),
           field(&ShellConfig::PanelConfig::sessionPosition, "session_position"),
-          field(&ShellConfig::PanelConfig::polkitPosition, "polkit_position"),
           field(&ShellConfig::PanelConfig::floatingOffset, "floating_offset", Range<std::int64_t>{0, 100}),
           field(&ShellConfig::PanelConfig::openNearClickControlCenter, "open_near_click_control_center"),
           field(&ShellConfig::PanelConfig::openNearClickLauncher, "open_near_click_launcher"),
@@ -327,37 +325,6 @@ namespace noctalia::config::schema {
                 );
               }
           ),
-          custom<SessionPanelActionConfig>(
-              "lockscreen_shortcut",
-              [](const toml::table& tbl, SessionPanelActionConfig& out, std::string_view parentPath,
-                 Diagnostics& diag) {
-                if (auto v = tbl["lockscreen_shortcut"].value<std::string>()) {
-                  const std::string spec = StringUtils::trim(*v);
-                  if (spec.empty()) {
-                    return;
-                  }
-                  auto chord = parseKeyChordSpec(spec);
-                  if (chord.has_value() && isTextKeyChord(*chord)) {
-                    diag.warn(
-                        joinPath(parentPath, "lockscreen_shortcut"),
-                        "\""
-                            + spec
-                            + "\" types text into the password field; use a non-printable key or a Ctrl/Alt chord"
-                    );
-                    return;
-                  }
-                  out.lockscreenShortcut = chord;
-                } else {
-                  warnWrongType(tbl, "lockscreen_shortcut", parentPath, diag, "a string");
-                }
-              },
-              [](toml::table& tbl, const SessionPanelActionConfig& in) {
-                tbl.insert_or_assign(
-                    "lockscreen_shortcut",
-                    in.lockscreenShortcut.has_value() ? keyChordToString(*in.lockscreenShortcut) : std::string{}
-                );
-              }
-          ),
           field(&SessionPanelActionConfig::countdownSeconds, "countdown_seconds"),
       };
       return s;
@@ -369,28 +336,6 @@ namespace noctalia::config::schema {
           optionalTrimmedStringField(&Power::suspend, "suspend"),
           optionalTrimmedStringField(&Power::reboot, "reboot"),
           optionalTrimmedStringField(&Power::shutdown, "shutdown"),
-      };
-      return s;
-    }
-
-    const Schema<ShellGreeterSyncConfig>& shellGreeterSyncSchema() {
-      static const Schema<ShellGreeterSyncConfig> s = {
-          field(&ShellGreeterSyncConfig::autoSync, "auto_sync"),
-          custom<ShellGreeterSyncConfig>(
-              "privilege_command",
-              [](const toml::table& tbl, ShellGreeterSyncConfig& out, std::string_view parentPath, Diagnostics& diag) {
-                if (auto v = tbl["privilege_command"].value<std::string>()) {
-                  out.privilegeCommand = StringUtils::trim(*v);
-                } else {
-                  warnWrongType(tbl, "privilege_command", parentPath, diag, "a string");
-                }
-              },
-              [](toml::table& tbl, const ShellGreeterSyncConfig& in) {
-                if (!in.privilegeCommand.empty()) {
-                  tbl.insert_or_assign("privilege_command", in.privilegeCommand);
-                }
-              }
-          ),
       };
       return s;
     }
@@ -442,19 +387,12 @@ namespace noctalia::config::schema {
         stringIfNonEmptyField(&ShellConfig::panelAnchorBar, "panel_anchor_bar"),
         field(&ShellConfig::externalIpEnabled, "external_ip_enabled"),
         field(&ShellConfig::telemetryEnabled, "telemetry_enabled"),
-        field(&ShellConfig::setupWizardEnabled, "setup_wizard_enabled"),
-        field(&ShellConfig::niriOverviewTypeToLaunchEnabled, "niri_overview_type_to_launch_enabled"),
         field(&ShellConfig::umbrielOverviewTypeToLaunchEnabled, "umbriel_overview_type_to_launch_enabled"),
         field(&ShellConfig::umbrielAudioProviderEnabled, "umbriel_audio_provider_enabled"),
-        field(&ShellConfig::niriOverviewCloseOnLaunchEnabled, "niri_overview_close_on_launch_enabled"),
         field(&ShellConfig::umbrielOverviewCloseOnLaunchEnabled, "umbriel_overview_close_on_launch_enabled"),
-        field(&ShellConfig::polkitAgent, "polkit_agent"),
-        field(&ShellConfig::polkitColorizeIcons, "polkit_colorize_icons"),
         enumField(&ShellConfig::passwordMaskStyle, "password_style", kPasswordMaskStyles),
         field(&ShellConfig::readlineShortcuts, "readline_shortcuts"),
-        field(&ShellConfig::settingsShowAdvanced, "settings_show_advanced"),
         field(&ShellConfig::settingsExpandAllGroups, "settings_expand_all_groups"),
-        field(&ShellConfig::settingsWindowTranslucent, "settings_window_translucent"),
         field(&ShellConfig::showLocation, "show_location"),
         enumField(&ShellConfig::appIconSource, "app_icon_source", kAppIconSources),
         colorSpecField(&ShellConfig::appIconColor, "app_icon_color", /*alwaysEmit=*/false),
@@ -485,7 +423,6 @@ namespace noctalia::config::schema {
         subTable(&ShellConfig::screenshot, "screenshot", shellScreenshotSchema()),
         subTable(&ShellConfig::privacy, "privacy", shellPrivacySchema()),
         subTable(&ShellConfig::session, "session", shellSessionSchema()),
-        subTable(&ShellConfig::greeterSync, "greeter_sync", shellGreeterSyncSchema()),
     };
     return s;
   }

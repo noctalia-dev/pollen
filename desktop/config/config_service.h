@@ -1,11 +1,11 @@
 #pragma once
 
-#include "config/config_credentials.h"
 #include "config/config_types.h"
+#include "config/config_watcher.h"
 #include "config/schema/diagnostics.h"
 #include "config/state_store.h"
 #include "config/toml.h"
-#include "core/inotify/inotify.h"
+#include "config/wallpaper_state.h"
 #include "core/timer_manager.h"
 
 #include <cstdint>
@@ -65,19 +65,7 @@ public:
   const ConfigChangeSet& lastChange() const noexcept { return m_lastChange; }
   const std::string& lastMutationError() const noexcept { return m_lastMutationError; }
   bool matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
-  int watchFd() const noexcept { return m_inotify.fd(); }
-  std::string buildSupportReport() const;
-  std::string buildMergedUserConfig(noctalia::config::CredentialExportMode credentials) const;
-  std::string buildEffectiveConfig(noctalia::config::CredentialExportMode credentials) const;
-  static std::string buildMergedUserConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
-  );
-  static std::string buildEffectiveConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      noctalia::config::CredentialExportMode credentials = noctalia::config::CredentialExportMode::Keep
-  );
-  bool shouldRunSetupWizard() const;
+  int watchFd() const noexcept { return m_watcher.fd(); }
   std::optional<bool> stateBool(std::string_view owner, std::string_view key) const;
   bool stateOwnerValid(std::string_view owner) const;
   bool stateContains(std::string_view owner, std::string_view key) const;
@@ -99,13 +87,7 @@ public:
   applyOverridesJson(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll);
 
   // App-managed wallpaper paths in the desktop overrides.
-  std::string getWallpaperPath(const std::string& connectorName) const;
-  const std::unordered_map<std::string, std::string>& monitorWallpaperPaths() const { return m_monitorWallpaperPaths; }
-  std::string getDefaultWallpaperPath() const;
-  // Last applied wallpaper, else default. Drives palette generation and template previews.
-  std::string getPaletteWallpaperPath() const;
-  // Greeter sync fallback when no monitor-specific path is chosen.
-  std::string getGreeterSyncWallpaperPath() const;
+  const noctalia::config::WallpaperState& wallpaper() const noexcept { return m_wallpaperState; }
   void setWallpaperPath(
       const std::optional<std::string>& connectorName, const std::string& path,
       const std::vector<std::string>& allConnectors = {}
@@ -139,32 +121,10 @@ public:
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);
   bool clearStateOwner(std::string_view owner);
-  bool markSetupWizardCompleted();
   bool hasOverride(const std::vector<std::string>& path) const;
   bool hasEffectiveOverride(const std::vector<std::string>& path) const;
-  // Lane content as the settings GUI presents it: the widget list plus the capsule groups it
-  // references, so moving a widget into a lane's group still reports the lane as overridden.
-  bool hasEffectiveBarLaneOverride(const std::vector<std::string>& lanePath) const;
-  // Reverts a lane to the config file: drops the lane-list override and restores the capsule groups
-  // that lane references, leaving groups owned by other lanes alone.
-  bool resetBarLaneOverride(const std::vector<std::string>& lanePath, bool* changed = nullptr);
   bool isOverrideOnlyBar(std::string_view name) const;
-  bool isOverrideOnlyCalendarAccount(std::string_view id) const;
-  bool canMoveBarOverride(std::string_view name, int direction) const;
-  bool canDeleteBarOverride(std::string_view name) const;
   bool isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
-  bool isOverrideOnlyDockMonitorOverride(std::string_view tableName) const;
-  bool createBarOverride(std::string_view name);
-  bool moveBarOverride(std::string_view name, int direction);
-  bool renameBarOverride(std::string_view oldName, std::string_view newName);
-  bool deleteBarOverride(std::string_view name);
-  bool createMonitorOverride(std::string_view barName, std::string_view match);
-  bool renameMonitorOverride(std::string_view barName, std::string_view oldMatch, std::string_view newMatch);
-  bool deleteMonitorOverride(std::string_view barName, std::string_view match);
-  bool createDockMonitorOverride(std::string_view match);
-  bool renameDockMonitorOverride(std::string_view oldTableName, std::string_view newMatch);
-  bool deleteDockMonitorOverride(std::string_view tableName);
-  bool deleteCalendarAccountOverride(std::string_view id);
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value);
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value, bool* changed);
   bool validateOverride(
@@ -182,21 +142,11 @@ public:
   );
   bool clearOverride(const std::vector<std::string>& path);
   bool clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed);
-  bool renameOverrideTable(const std::vector<std::string>& oldPath, const std::vector<std::string>& newPath);
-
-  static BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output);
-  static DockConfig resolveForOutput(const DockConfig& base, const WaylandOutput& output);
-
-  // Recursively overlays `overlay` onto `base` (tables merge, everything else
-  // replaces). Public so `config validate` can reproduce loadAll's merge order.
-  static void deepMerge(toml::table& base, const toml::table& overlay);
 
 private:
   void loadAll();
   void applyPendingWatchReload();
   static Config makeDefaultConfig();
-  static void
-  parseConfigTable(const toml::table& tbl, Config& config, bool logSummary, bool logSchemaDiagnostics = true);
   std::optional<Config> configForOverrides(const toml::table& overrides) const;
   noctalia::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
   // Rejects a candidate that adds errors compared to the persisted overrides.
@@ -211,11 +161,6 @@ private:
   void reconcileCapsuleGroupOverrides(toml::table& candidate) const;
   // Validates `next`, persists it, and reloads. `changed` reports whether anything moved.
   bool commitOverrideTable(toml::table next, bool* changed, const OverrideDiagnostics& known = {});
-  void setupWatch();
-  // Reconciles inotify watches for [include]d files: watches the parent dir of
-  // every loaded file plus every directory named in an [include].files list, and
-  // drops watches no longer needed. Safe no-op when hot reload is disabled.
-  void refreshIncludeWatches();
   void fireReloadCallbacks();
   void loadOverridesFromFile();
   // A config problem kept as location + text rather than one pre-joined string:
@@ -234,15 +179,10 @@ private:
   };
 
   void setConfigParseError(ConfigProblem problem);
-  void notifyLegacyConfigIssues();
   // Validates m_overridesTable against the persisted table and writes it; restores the persisted
   // table on failure.
   bool writeOverridesToFile(const OverrideDiagnostics& known = {});
-  void extractWallpaperFromOverrides();
-  void extractWallpaperFromTable(const toml::table& table);
   void notifyWallpaperChange();
-  bool hasConfiguredWallpaper() const;
-  std::string fallbackWallpaperPath() const;
 
   Config m_config;
   ConfigChangeSet m_lastChange;
@@ -258,51 +198,25 @@ private:
   // App-owned UI/runtime state. This is not a config layer and is never
   // deep-merged into Config.
   StateStore m_stateStore;
-  // Marker file (state dir): its existence means onboarding has been completed
-  // or dismissed. Single canonical signal for the setup wizard.
-  std::string m_setupMarkerPath;
   toml::table m_overridesTable;
   toml::table m_persistedOverridesTable;
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
-  std::unordered_set<std::string> m_configFileDockMonitorOverrideNames;
-  std::unordered_set<std::string> m_configFileCalendarAccountNames;
-  std::string m_defaultWallpaperPath;
-  std::string m_lastWallpaperPath;
-  std::unordered_map<std::string, std::string> m_monitorWallpaperPaths;
+  noctalia::config::WallpaperState m_wallpaperState;
   mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 
   ConfigProblem m_overridesParseError;
   ConfigProblem m_pendingError;             // parse error from initial load, notified once the manager is wired up
   uint32_t m_configErrorNotificationId = 0; // ID of the active config-error notification, 0 if none
-  std::string m_loggedLegacyIssueFingerprint;
-  bool m_legacyReminderPending = false;
-  Timer m_legacyReminderTimer;
   NotificationManager* m_notificationManager = nullptr;
 
-  // Single inotify fd, two watch descriptors (config dir + state dir).
-  Inotify m_inotify;
-  int m_configWatchWd = -1;
-  int m_overridesWatchWd = -1;
+  noctalia::config::ConfigWatcher m_watcher;
   // Watch events are coalesced into one reload after a short quiet period.
   Timer m_watchReloadTimer;
   bool m_pendingConfigReload = false;
   bool m_pendingOverridesReload = false;
-  struct SymlinkTargetWatch {
-    std::string filename;
-    bool overrides = false;
-  };
-  // Extra watches on symlink-target directories: wd -> list of filenames to match.
-  std::unordered_map<int, std::vector<SymlinkTargetWatch>> m_symlinkDirWds;
-
-  // Watches on directories that hold [include]d files (subdirs / absolute paths
-  // outside the config dir). Any *.toml change in one of these is a config change.
-  // Kept separate from m_symlinkDirWds because matching is dir-wide, not per-file.
-  std::unordered_set<int> m_includeDirWds;
-  // Canonical directory path -> inotify watch descriptor, for diffing on reload.
-  std::unordered_map<std::string, int> m_includeDirWatches;
   // Set by the last loadAll(): every file pulled in (root + included) and every
-  // directory named in an [include].files list. Drives refreshIncludeWatches().
+  // directory named in an [include].files list. Drives the watcher's include watches.
   std::vector<std::filesystem::path> m_includeLoadedFiles;
   std::vector<std::filesystem::path> m_includeDirs;
 

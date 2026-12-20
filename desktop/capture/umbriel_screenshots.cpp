@@ -148,3 +148,17 @@ void UmbrielScreenshots::complete(std::uint32_t serial, Result result, Kind kind
     m_completion(result, kind, serial != 0, std::move(frame));
   }
 }
+
+const char* UmbrielScreenshots::fileLabel(Kind kind) {
+  switch (kind) {
+  case Kind::Output:
+    break;
+  case Kind::Desktop:
+    return "desktop";
+  case Kind::Window:
+    return "window";
+  case Kind::Region:
+    return "region";
+  }
+  return "screenshot";
+}

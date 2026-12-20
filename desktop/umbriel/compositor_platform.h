@@ -19,9 +19,6 @@
 struct wl_output;
 struct wl_surface;
 struct ext_workspace_manager_v1;
-struct org_kde_plasma_virtual_desktop_management;
-struct zdwl_ipc_manager_v2;
-struct hyprland_toplevel_mapping_manager_v1;
 struct zwlr_foreign_toplevel_handle_v1;
 struct ext_foreign_toplevel_handle_v1;
 struct zwlr_layer_surface_v1;
@@ -31,7 +28,6 @@ class LayerShell;
 class OutputProbe;
 class SessionBus;
 class ShellGlobals;
-class WaylandWorkspaces;
 
 namespace compositors::kde {
   class KwinActiveWindow;
@@ -67,7 +63,6 @@ public:
   CompositorPlatform& operator=(const CompositorPlatform&) = delete;
 
   void initialize();
-  void startKdeActiveWindow(SessionBus& bus);
   void cleanup();
 
   WaylandConnection& wayland() noexcept { return m_wayland; }
@@ -146,13 +141,7 @@ public:
   void activateKdeWindow(const std::string& title, const std::string& appId, const std::string& uuid = {});
 
   void setToplevelChangeCallback(ChangeCallback callback);
-  void bindHyprlandToplevelMappingManager(hyprland_toplevel_mapping_manager_v1* manager);
-  void syncHyprlandToplevelMappings();
-  std::optional<std::string> compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1* handle) const;
-  std::optional<std::string> compositorWindowIdForExtToplevel(ext_foreign_toplevel_handle_v1* handle) const;
   std::optional<std::string> compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const;
-  zwlr_foreign_toplevel_handle_v1* toplevelHandleForCompositorWindowId(std::string_view windowId) const;
-  bool isCompositorWindowIdKnown(std::string_view windowId) const;
   std::optional<std::string> focusedCompositorWindowId() const;
   // Live ext handle for a compositor window id (Hyprland mapping, or the committed ext identifier
   // on compositors that publish one), nullptr when unknown.
@@ -265,7 +254,6 @@ private:
   std::unique_ptr<compositors::CompositorRuntimeRegistry> m_runtimeRegistry;
   // Declared after the registry it reads socket paths from, so it is destroyed first.
   std::unique_ptr<compositors::CompositorEventSubscriptions> m_eventSubscriptions;
-  std::unique_ptr<WaylandWorkspaces> m_workspaces;
   std::unique_ptr<WorkspaceBackend> m_extWorkspaceBackend;
   std::unique_ptr<compositors::WorkspaceMetadataBackend> m_workspaceMetadataBackend;
   std::vector<std::unique_ptr<compositors::FocusedOutputBackend>> m_focusedOutputBackends;

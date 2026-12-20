@@ -1,6 +1,7 @@
 #include "shell/bar/bar.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/scoped_timer.h"
@@ -1656,7 +1657,7 @@ void Bar::reload() {
     if (outIt == outputs.end()) {
       return true;
     }
-    auto resolved = ConfigService::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return true;
     }
@@ -1700,7 +1701,7 @@ void Bar::reload() {
       return destroy();
     }
 
-    auto resolved = ConfigService::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return destroy();
     }
@@ -2190,19 +2191,6 @@ std::vector<InputRect> Bar::surfaceRectsForOutput(wl_output* output) const {
   return rects;
 }
 
-std::vector<wl_surface*> Bar::allBarSurfaces() const {
-  std::vector<wl_surface*> surfaces;
-  surfaces.reserve(m_instances.size());
-  for (const auto& instance : m_instances) {
-    if (instance != nullptr && instance->surface != nullptr && instanceAcceptsPointerInput(*instance)) {
-      if (wl_surface* s = instance->surface->wlSurface(); s != nullptr) {
-        surfaces.push_back(s);
-      }
-    }
-  }
-  return surfaces;
-}
-
 std::vector<wl_surface*> Bar::caffeineAnchorSurfaces() const {
   std::vector<wl_surface*> surfaces;
   surfaces.reserve(m_instances.size());
@@ -2502,7 +2490,7 @@ void Bar::syncInstances() {
         return inst->outputName == output.name && inst->barIndex == barIdx;
       });
       if (!exists) {
-        auto resolved = ConfigService::resolveForOutput(bars[barIdx], output);
+        auto resolved = noctalia::config::resolveForOutput(bars[barIdx], output);
         if (!resolved.enabled) {
           continue;
         }

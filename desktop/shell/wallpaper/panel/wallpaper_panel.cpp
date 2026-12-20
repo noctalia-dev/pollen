@@ -501,7 +501,7 @@ std::string WallpaperPicker::currentWallpaperPathForSelection() const {
     return {};
   }
 
-  return m_connector.empty() ? m_config->getDefaultWallpaperPath() : m_config->getWallpaperPath(m_connector);
+  return m_connector.empty() ? m_config->wallpaper().defaultPath() : m_config->wallpaper().pathFor(m_connector);
 }
 
 std::optional<Color> WallpaperPicker::selectedFillColor() const {

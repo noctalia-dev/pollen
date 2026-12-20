@@ -14,7 +14,6 @@
 #include "umbriel/umbriel_output_backend.h"
 #include "umbriel/umbriel_runtime.h"
 #include "umbriel/umbriel_workspace_backend.h"
-#include "umbriel/wayland_workspaces.h"
 #include "umbriel/workspace_alert_service.h"
 
 #include <utility>
@@ -78,24 +77,20 @@ CompositorPlatform::CompositorPlatform(WaylandConnection& wayland)
       m_layerShell(wayland.extension<LayerShell>()),
       m_runtimeRegistry(std::make_unique<compositors::CompositorRuntimeRegistry>()),
       m_eventSubscriptions(std::make_unique<compositors::CompositorEventSubscriptions>(*m_runtimeRegistry)),
-      m_workspaces(std::make_unique<WaylandWorkspaces>(*m_runtimeRegistry)),
       m_extWorkspaceBackend(std::make_unique<ExtWorkspaceBackend>()),
       m_workspaceMetadataBackend(std::make_unique<UmbrielWorkspaceBackend>(m_runtimeRegistry->umbriel())),
       m_outputPowerBackend(std::make_unique<UmbrielOutputPowerBackend>(m_runtimeRegistry->umbriel())),
       m_keyboardLayoutBackend(std::make_unique<UmbrielKeyboardAdapter>(m_runtimeRegistry->umbriel())) {
   m_focusedOutputBackends.push_back(std::make_unique<UmbrielFocusedOutputAdapter>(m_runtimeRegistry->umbriel()));
-  m_compositorGlobals.setWorkspaceManagerCallbacks(
-      [this](ext_workspace_manager_v1* manager) {
-        if (auto* ext = dynamic_cast<ExtWorkspaceBackend*>(m_extWorkspaceBackend.get())) {
-          ext->bindExtWorkspace(manager);
-        }
-      },
-      {}
-  );
+  m_compositorGlobals.setWorkspaceManagerCallback([this](ext_workspace_manager_v1* manager) {
+    if (auto* ext = dynamic_cast<ExtWorkspaceBackend*>(m_extWorkspaceBackend.get())) {
+      ext->bindExtWorkspace(manager);
+    }
+  });
 }
 
 CompositorPlatform::~CompositorPlatform() {
-  m_compositorGlobals.setWorkspaceManagerCallbacks({}, {});
+  m_compositorGlobals.setWorkspaceManagerCallback({});
   m_workspaceChangeCallback = {};
   m_overviewChangeCallback = {};
   if (m_workspaceMetadataBackend != nullptr) {
@@ -115,10 +110,7 @@ void CompositorPlatform::initialize() {
     return;
   }
   m_initialized = true;
-  m_workspaces->initialize();
 }
-
-void CompositorPlatform::startKdeActiveWindow(SessionBus& /*bus*/) {}
 
 void CompositorPlatform::cleanup() {
   if (m_workspaceMetadataBackend != nullptr) {
@@ -129,9 +121,6 @@ void CompositorPlatform::cleanup() {
   }
   if (m_extWorkspaceBackend != nullptr) {
     m_extWorkspaceBackend->cleanup();
-  }
-  if (m_workspaces != nullptr) {
-    m_workspaces->cleanup();
   }
   m_outputProbe.reset();
 }
@@ -249,7 +238,9 @@ std::optional<WindowMinimizeState> CompositorPlatform::windowMinimizeState(const
 bool CompositorPlatform::minimizeToplevelInfo(const ToplevelInfo& window) {
   if (m_workspaceMetadataBackend != nullptr) {
     if (const auto id = compositorWindowIdForToplevelInfo(window)) {
-      return m_workspaceMetadataBackend->minimizeWindowById(*id);
+      if (m_workspaceMetadataBackend->minimizeWindowById(*id)) {
+        return true;
+      }
     }
   }
   return window.handle != nullptr && m_toplevels.minimizeToplevel(window.handle);
@@ -274,22 +265,12 @@ void CompositorPlatform::setToplevelChangeCallback(ChangeCallback callback) {
   m_toplevelChangeCallback = std::move(callback);
   m_toplevels.setChangeCallback([this] { notifyToplevelsChanged(); });
 }
-void CompositorPlatform::bindHyprlandToplevelMappingManager(hyprland_toplevel_mapping_manager_v1*) {}
-void CompositorPlatform::syncHyprlandToplevelMappings() {}
-std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevel(zwlr_foreign_toplevel_handle_v1*) const {
-  return std::nullopt;
-}
-std::optional<std::string> CompositorPlatform::compositorWindowIdForExtToplevel(ext_foreign_toplevel_handle_v1*) const {
-  return std::nullopt;
-}
 std::optional<std::string> CompositorPlatform::compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const {
-  return info.extHandle != nullptr ? compositorWindowIdForExtToplevel(info.extHandle) : std::nullopt;
-}
-zwlr_foreign_toplevel_handle_v1* CompositorPlatform::toplevelHandleForCompositorWindowId(std::string_view) const {
-  return nullptr;
-}
-bool CompositorPlatform::isCompositorWindowIdKnown(std::string_view windowId) const {
-  return !windowId.empty() && extHandleForCompositorWindowId(windowId) != nullptr;
+  // ext-foreign-toplevel-list carries Umbriel's exact IPC window identifier.
+  if (info.extHandle != nullptr && !info.identifier.empty()) {
+    return info.identifier;
+  }
+  return std::nullopt;
 }
 std::optional<std::string> CompositorPlatform::focusedCompositorWindowId() const {
   return m_workspaceMetadataBackend != nullptr ? m_workspaceMetadataBackend->focusedWindowId() : std::nullopt;

@@ -1,6 +1,7 @@
 #include "shell/tray/tray_menu.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
@@ -99,7 +100,7 @@ namespace {
     for (const auto& base : config->config().bars) {
       BarConfig resolved = base;
       if (wlOutput != nullptr) {
-        resolved = ConfigService::resolveForOutput(base, *wlOutput);
+        resolved = noctalia::config::resolveForOutput(base, *wlOutput);
       }
       if (!resolved.enabled) {
         continue;

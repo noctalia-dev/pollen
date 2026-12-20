@@ -1,7 +1,7 @@
 #pragma once
 
 #include "config/config_types.h"
-#include "system/process.h"
+#include "system/process/process.h"
 
 #include <functional>
 #include <initializer_list>

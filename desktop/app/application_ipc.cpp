@@ -1,10 +1,12 @@
 #include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
+#include "capture/screenshot_ipc.h"
 #include "cli/schema_msg.h"
 #include "config/config_types.h"
 #include "core/log.h"
 #include "dbus/bluetooth/bluetooth_service.h"
+#include "dbus/mpris/mpris_ipc.h"
 #include "dbus/mpris/mpris_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/notification/notification_service.h"
@@ -19,6 +21,7 @@
 #include "launcher/session_provider.h"
 #include "launcher/wallpaper_provider.h"
 #include "launcher/window_provider.h"
+#include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "scripting/plugin_ipc.h"
@@ -32,10 +35,10 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
@@ -763,10 +766,10 @@ void Application::initIpc() {
     }
   }
   if (m_mprisService) {
-    m_mprisService->registerIpc(m_ipcService);
+    mpris::registerIpc(m_ipcService, *m_mprisService);
   }
   if (m_pipewireService) {
-    m_pipewireService->registerIpc(m_ipcService, m_configService);
+    pipewire_ipc::registerIpc(m_ipcService, m_configService, *m_pipewireService);
   }
   if (m_easyEffectsService) {
     m_easyEffectsService->registerIpc(
@@ -775,7 +778,8 @@ void Application::initIpc() {
         }
     );
   }
-  m_screenshotService.registerIpc(m_ipcService, m_configService);
+  m_screenshotService.bindNativeScreenshots();
+  screenshot_ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   m_windowSwitcher.registerIpc(m_ipcService);
   for (const noctalia::cli::Command& command : noctalia::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {

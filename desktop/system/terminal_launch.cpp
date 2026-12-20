@@ -1,6 +1,6 @@
 #include "system/terminal_launch.h"
 
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 

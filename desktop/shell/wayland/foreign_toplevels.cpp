@@ -1,9 +1,7 @@
 #include "shell/wayland/foreign_toplevels.h"
 
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
-#include "shell/wayland/wayland_protocol_policy.h"
 #include "umbriel-toplevel-icon-v1-client-protocol.h"
-#include "umbriel/compositor_detect.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
@@ -33,9 +31,6 @@ void ForeignToplevels::onGlobal(
   }
 
   if (interface == ext_foreign_toplevel_list_v1_interface.name) {
-    if (!wayland_protocol_policy::shouldBindExtForeignToplevelList(compositors::detect())) {
-      return;
-    }
     m_hasExtListGlobal = true;
     const auto bindVersion = std::min(version, kExtForeignToplevelListVersion);
     auto* list = static_cast<ext_foreign_toplevel_list_v1*>(
@@ -77,30 +72,17 @@ wl_output* ForeignToplevels::activeToplevelOutput() const { return m_wlr.current
 
 bool ForeignToplevels::hasFullscreenToplevel() const { return m_wlr.anyFullscreen(); }
 
-bool ForeignToplevels::usesExtForAppQueries() const {
-  return compositors::isKde() && m_ext.isBound() && !m_hasWlrManagerGlobal;
-}
-
 std::vector<std::string> ForeignToplevels::runningAppIds(wl_output* outputFilter) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.allAppIds();
-  }
   return m_wlr.allAppIds(outputFilter);
 }
 
 std::vector<ToplevelInfo> ForeignToplevels::windowsForApp(
     const std::string& idLower, const std::string& wmClassLower, wl_output* outputFilter
 ) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.windowsForApp(idLower, wmClassLower);
-  }
   return m_wlr.windowsForApp(idLower, wmClassLower, outputFilter);
 }
 
 std::vector<ToplevelInfo> ForeignToplevels::windowsWithoutAppId(wl_output* outputFilter) const {
-  if (usesExtForAppQueries()) {
-    return m_ext.windowsWithoutAppId();
-  }
   return m_wlr.windowsWithoutAppId(outputFilter);
 }
 

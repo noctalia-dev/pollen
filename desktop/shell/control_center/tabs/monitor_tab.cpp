@@ -4,7 +4,7 @@
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
 #include "shell/panel/panel_button_style.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "ui/builders.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/palette.h"

@@ -1,64 +1,30 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "dbus/mpris/mpris_active_policy.h"
+#include "dbus/mpris/mpris_discovery.h"
+#include "dbus/mpris/mpris_metadata.h"
+#include "dbus/mpris/mpris_position.h"
+#include "dbus/mpris/mpris_snapshot.h"
 
 #include <chrono>
 #include <cstdint>
-#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 class SessionBus;
-class IpcService;
 
 namespace sdbus {
   class Error;
-  class IObject;
   class IProxy;
   class Variant;
 } // namespace sdbus
-
-struct MprisPlayerInfo {
-  std::string busName;
-  std::string identity;
-  std::string desktopEntry;
-  std::string playbackStatus;
-  std::string trackId;
-  std::string title;
-  std::vector<std::string> artists;
-  std::string album;
-  std::string sourceUrl;
-  std::string artUrl;
-  std::string loopStatus{"None"};
-  bool shuffle{false};
-  double volume{1.0};
-  double rate{1.0};
-  int64_t positionUs{0};
-  int64_t lengthUs{0};
-  bool canControl{false};
-  bool canPlay{false};
-  bool canPause{false};
-  bool canGoNext{false};
-  bool canGoPrevious{false};
-  bool canSeek{false};
-
-  bool operator==(const MprisPlayerInfo&) const = default;
-};
-
-// Joins artist names with ", ".
-std::string joinedArtists(const std::vector<std::string>& artists);
-
-// Identity of the track a player is on, independent of the display strings that churn while a
-// player seeks or buffers. Prefers the track id plus a source URL normalized against playback
-// position parameters, and falls back to the metadata strings when there is no source URL.
-std::string logicalTrackSignature(const MprisPlayerInfo& info);
 
 class MprisService {
 public:
@@ -68,7 +34,11 @@ public:
   std::vector<MprisPlayerInfo> listPlayers() const;
   std::optional<MprisPlayerInfo> activePlayer() const;
   void refreshPlayers();
-  void registerIpc(IpcService& ipc);
+  // Switches the active player to the next (+1) or previous (-1) one, pinning it.
+  bool cycleActivePlayer(int direction);
+  // Relative volume step on the active player; a held key or wheel accelerates through a
+  // gesture-local target instead of the echoed read-back.
+  bool adjustVolumeActive(float step, float direction);
 
   bool playPause(const std::string& busName);
   bool play(const std::string& busName);
@@ -91,10 +61,7 @@ public:
   bool setShuffleActive(bool shuffle);
   bool setLoopStatus(const std::string& busName, const std::string& loopStatus);
   bool setLoopStatusActive(const std::string& loopStatus);
-  std::optional<int64_t> position(const std::string& busName) const;
-  std::optional<int64_t> positionActive() const;
   std::optional<double> volume(const std::string& busName) const;
-  std::optional<double> volumeActive() const;
   std::optional<bool> shuffle(const std::string& busName) const;
   std::optional<bool> shuffleActive() const;
   std::optional<std::string> loopStatus(const std::string& busName) const;
@@ -102,7 +69,6 @@ public:
 
   bool setPinnedPlayerPreference(const std::string& busName);
   void clearPinnedPlayerPreference();
-  void setPreferredPlayers(std::vector<std::string> preferredBusNames);
   void setBlacklist(const std::vector<std::string>& blacklist);
   void setChangeCallback(std::function<void()> callback);
   // Fires after a position sample re-anchors a player's projected position (sample time, value or
@@ -113,16 +79,6 @@ public:
   const std::vector<std::string>& blacklist() const noexcept;
 
 private:
-  void registerControlApi();
-  void emitPlayersChanged();
-  void emitActivePlayerChanged();
-  void emitTrackChanged(const MprisPlayerInfo& player);
-  void syncSignals(const std::optional<MprisPlayerInfo>& previousActive);
-  void registerBusSignals();
-  void discoverPlayers();
-  void scheduleDiscoveryDrain();
-  void scheduleStartupRediscovery();
-  void scheduleRecoveryDiscovery();
   void addOrRefreshPlayer(const std::string& busName);
   void applyPlayerSnapshot(
       const std::string& busName, const MprisPlayerInfo& info, bool hadPositionSignal, bool hadFullRefreshFailure
@@ -139,104 +95,36 @@ private:
   void clearPlayerState(const std::string& busName);
   void removePlayer(const std::string& busName);
   void removePlayerCacheEntry(const std::string& busName);
-  MprisPlayerInfo readPlayerInfoFromProperties(
-      const std::string& busName, const std::map<std::string, sdbus::Variant>& rootProps,
-      const std::map<std::string, sdbus::Variant>& playerProps
-  ) const;
   MprisPlayerInfo projectedPlayerInfo(const MprisPlayerInfo& player) const;
   std::int64_t projectedPositionUs(const MprisPlayerInfo& player) const;
   std::optional<std::string> chooseActivePlayer() const;
-  bool cycleActivePlayer(int direction);
-  bool isBlacklisted(const MprisPlayerInfo& player) const;
   std::function<void(std::optional<sdbus::Error>)> makeAsyncReplyHandler(std::string op, std::string busName);
-  std::function<void(std::optional<sdbus::Error>)>
-  makeAsyncReplyHandler(std::string op, std::string busName, std::string_view method);
-  [[nodiscard]] bool callPlayerMethod(const std::string& busName, const char* methodName);
+  // Calls a transport method the player advertises; `resumes` clears the stopped marker first.
+  [[nodiscard]] bool invokeControl(const std::string& busName, const char* methodName, bool resumes = false);
+  [[nodiscard]] bool
+  setPlayerProperty(const std::string& busName, const char* property, sdbus::Variant value, const char* op);
   bool canInvoke(const MprisPlayerInfo& player, const char* methodName) const;
   void dismissPlayer(const std::string& busName);
-
-  bool onPlayPausePlayer(const std::string& busName);
-  bool onPlayPlayer(const std::string& busName);
-  bool onPausePlayer(const std::string& busName);
-  bool onStopPlayer(const std::string& busName);
-  bool onNextPlayer(const std::string& busName);
-  bool onPreviousPlayer(const std::string& busName);
-  bool onPlayPauseActive();
-  bool onPlayActive();
-  bool onPauseActive();
-  bool onStopActive();
-  bool onNextActive();
-  bool onPreviousActive();
-  bool onSeekPlayer(const std::string& busName, int64_t offsetUs);
-  bool onSeekActive(int64_t offsetUs);
-  bool onSetPositionPlayer(const std::string& busName, int64_t positionUs);
-  bool onSetPositionActive(int64_t positionUs);
-  bool onSetVolumePlayer(const std::string& busName, double volume);
-  bool onSetVolumeActive(double volume);
-  bool onSetShufflePlayer(const std::string& busName, bool shuffle);
-  bool onSetShuffleActive(bool shuffle);
-  bool onSetLoopStatusPlayer(const std::string& busName, const std::string& loopStatus);
-  bool onSetLoopStatusActive(const std::string& loopStatus);
-  int64_t onGetPositionPlayer(const std::string& busName) const;
-  int64_t onGetPositionActive() const;
-  double onGetVolumePlayer(const std::string& busName) const;
-  double onGetVolumeActive() const;
-  bool onGetShufflePlayer(const std::string& busName) const;
-  bool onGetShuffleActive() const;
-  std::string onGetLoopStatusPlayer(const std::string& busName) const;
-  std::string onGetLoopStatusActive() const;
-  bool onSetActivePlayerPreference(const std::string& busName);
-  bool onClearActivePlayerPreference();
-  bool onSetPreferredPlayers(const std::vector<std::string>& preferredBusNames);
-  std::tuple<bool, std::string, std::vector<std::string>> onGetPlayerPreferences() const;
 
   /// @see PipeWireService::relativeAdjustTarget
   float relativeAdjustTarget(
       const std::string& busName, int gesture, float baseStep, float direction, float current, float maxVolume
   );
-  struct RelativeAdjust {
-    std::chrono::steady_clock::time_point lastAt;
-    float target = 0.0F;
-    int gesture = 0;
-  };
-  std::unordered_map<std::string, RelativeAdjust> m_relativeAdjust;
+  mpris::PlayerTracking& track(const std::string& busName) { return m_tracking[busName]; }
+  const mpris::PlayerTracking& track(const std::string& busName) const {
+    static const mpris::PlayerTracking kNone;
+    const auto it = m_tracking.find(busName);
+    return it != m_tracking.end() ? it->second : kNone;
+  }
+  std::unordered_map<std::string, mpris::PlayerTracking> m_tracking;
 
   SessionBus& m_bus;
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
-  std::unique_ptr<sdbus::IObject> m_controlObject;
-  std::unique_ptr<sdbus::IProxy> m_dbusProxy;
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_playerProxies;
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
-  std::unordered_map<std::string, std::string> m_logicalTrackSignatures;
-  std::unordered_map<std::string, std::int64_t> m_positionOffsetsUs;
-  std::unordered_map<std::string, std::uint64_t> m_positionResyncTimers;
-  std::unordered_map<std::string, bool> m_pendingPositionSignalRefresh;
-  std::unordered_map<std::string, bool> m_hasAuthoritativePositionSample;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastLogicalTrackChangeAt;
-  std::unordered_map<std::string, std::int64_t> m_previousTrackRawPositionUs;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastSeekCommandAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_recentNoSignalPauseAt;
-  std::unordered_map<std::string, std::int64_t> m_pendingPositionCandidateUs;
-  std::unordered_map<std::string, int> m_pendingPositionCandidateMatches;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_pendingPositionCandidateAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPositionSampleAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPropertiesUpdate;
-  std::unordered_map<std::string, TimerManager::TimerId> m_propertiesRefreshTimers;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPlayingUpdate;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastStrongMetadataUpdate;
-  std::unordered_map<std::string, int> m_playerPropertiesFailures;
-  std::unordered_map<std::string, std::chrono::milliseconds> m_playerPropertiesRefreshBackoffMs;
-  std::unordered_set<std::string> m_stoppedPlayers;
-  std::deque<std::string> m_pendingDiscoveryBusNames;
-  std::string m_lastActivePlayer;
-  std::string m_lastEmittedActivePlayer;
-  std::optional<std::string> m_pinnedPlayerPreference;
-  std::vector<std::string> m_preferredPlayers;
-  std::vector<std::string> m_blacklist;
+  mpris::ActivePlayerPolicy m_policy;
   std::function<void()> m_changeCallback;
   std::function<void()> m_positionSampleCallback;
-  int m_startupRediscoveryPassesRemaining = 4;
-  Timer m_recoveryTimer;
-  std::chrono::milliseconds m_recoveryBackoffMs{500};
-  bool m_discoveryDrainScheduled = false;
+  // Last: destroyed first, so no bus callback reaches a half-destroyed service.
+  MprisDiscovery m_discovery;
 };

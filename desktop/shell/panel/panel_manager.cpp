@@ -1,6 +1,7 @@
 #include "shell/panel/panel_manager.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/deferred_call.h"
 #include "core/input/key_chord.h"
 #include "core/input/keybind_matcher.h"
@@ -178,7 +179,7 @@ namespace {
     }
 
     const auto resolve = [wlOutput](const BarConfig& bar) {
-      return wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      return wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
     };
     const auto runtimeConfig = [&](std::string_view name) -> std::optional<BarConfig> {
       if (!barConfigProvider || output == nullptr) {
@@ -233,7 +234,7 @@ namespace {
 
     std::size_t count = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled || resolved.position != position) {
         continue;
       }
@@ -254,7 +255,7 @@ namespace {
         (platform != nullptr && output != nullptr) ? platform->findOutputByWl(output) : nullptr;
     std::int32_t total = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? ConfigService::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled
           || !resolved.reserveSpace
           || resolved.name == excludedBarName
@@ -314,9 +315,6 @@ namespace {
     }
     if (panelId == "session") {
       return pc.sessionPosition;
-    }
-    if (panelId == "polkit") {
-      return pc.polkitPosition;
     }
     return "auto";
   }
@@ -489,10 +487,6 @@ void PanelManager::setAttachedPanelGeometryCallback(
 
 void PanelManager::setClickShieldExcludeRectsProvider(std::function<std::vector<InputRect>(wl_output*)> provider) {
   m_clickShieldExcludeRectsProvider = std::move(provider);
-}
-
-void PanelManager::setFocusGrabBarSurfacesProvider(std::function<std::vector<wl_surface*>()> provider) {
-  m_focusGrabBarSurfacesProvider = std::move(provider);
 }
 
 void PanelManager::setPanelClosedCallback(std::function<void()> callback) {
@@ -3175,13 +3169,6 @@ void PanelManager::registerIpc(IpcService& ipc) {
     return "ok\n";
   });
 
-  const auto rejectSettingsArgs = [](const std::string& args, std::string_view command) -> std::optional<std::string> {
-    if (StringUtils::trim(args).empty()) {
-      return std::nullopt;
-    }
-    return std::format("error: {} accepts no arguments\n", command);
-  };
-
   ipc.bind(noctalia::cli::msg::settingsOpen, [this](const std::string& args) -> std::string {
     openSettingsWindow(std::string(StringUtils::trimLeftView(args)));
     return "ok\n";
@@ -3235,9 +3222,9 @@ void PanelManager::registerIpc(IpcService& ipc) {
     return "ok\n";
   });
 
-  ipc.bind(noctalia::cli::msg::settingsClose, [this, rejectSettingsArgs](const std::string& args) -> std::string {
-    if (auto error = rejectSettingsArgs(args, "settings-close")) {
-      return *error;
+  ipc.bind(noctalia::cli::msg::settingsClose, [this](const std::string& args) -> std::string {
+    if (!StringUtils::trim(args).empty()) {
+      return "error: settings-close accepts no arguments\n";
     }
     closeSettingsWindow();
     return "ok\n";

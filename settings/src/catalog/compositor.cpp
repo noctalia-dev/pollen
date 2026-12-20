@@ -61,7 +61,7 @@ namespace pollen {
             .custom()
             .token("Workspace overview", std::string("overview-open"))
             .token("Window overview", std::string("overview-open spread"))
-            .token("Launcher", std::string("spawn noctalia msg panel-toggle launcher"))
+            .token("Launcher", std::string("spawn pollen-msg panel-toggle launcher"))
             .inheritLabel("None")
             .showWhen("hot_corners." + edge + ".enabled");
         corner.number("delay_ms", 500, 0, 10000, " ms");

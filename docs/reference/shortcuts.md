@@ -19,6 +19,13 @@ Write the key combination on the left and the action on the right. In a desktop 
 "Mod+O" = "overview-toggle"
 ```
 
+To run a desktop command such as opening the launcher, spawn `pollen-msg`. Run `pollen-msg --help` to list the commands.
+
+```toml
+[keybinds]
+"Mod+Space" = "spawn pollen-msg panel-toggle launcher"
+```
+
 To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
 
 **Log out** asks for confirmation by default. Turn off **Ask before logging out** only if you want the shortcut to end your session immediately (`session-quit skip-confirmation`).

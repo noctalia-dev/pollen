@@ -65,15 +65,14 @@
 #include "shell/wayland/output_management_globals.h"
 #include "shell/wayland/output_power_globals.h"
 #include "shell/wayland/shell_globals.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_service.h"
 #include "system/distro_info.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "system/system_monitor_service.h"
 #include "ui/controls/input.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
 
@@ -216,24 +215,6 @@ void Application::syncNotificationDaemon() {
     m_notificationDaemonInitFailed = false;
     kLog.info("listening on org.freedesktop.Notifications");
   } catch (const std::exception& ownerError) {
-    if (compositors::isKde()) {
-      try {
-        m_notificationPollSource.setDbusService(m_notificationDbus.get());
-        m_notificationDaemonInitFailed = false;
-        kLog.info("listening on KDE Plasma notifications via NotificationWatcher");
-        return;
-      } catch (const std::exception& kdeError) {
-        kLog.warn("notifications disabled: {}", kdeError.what());
-        m_notificationDbus.reset();
-        m_notificationPollSource.setDbusService(nullptr);
-        m_notificationDaemonInitFailed = true;
-        m_notificationManager.addInternal(
-            "Noctalia", i18n::tr("notifications.internal.dbus-disabled"), kdeError.what(), Urgency::Low
-        );
-        return;
-      }
-    }
-
     kLog.warn("notifications disabled: {}", ownerError.what());
     m_notificationDbus.reset();
     m_notificationPollSource.setDbusService(nullptr);
@@ -391,10 +372,6 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
     DeferredCall::callLater([this] { m_calendarService.retryCredentialMigration(); });
   }
 }
-
-bool Application::likelySupportsInSessionPolkit() const noexcept { return false; }
-
-void Application::syncPolkitAgent() {}
 
 void Application::syncScreenTimeService() {
   m_screenTimeService.setEnabled(m_configService.config().shell.screenTimeEnabled);
@@ -575,7 +552,7 @@ void Application::initStyleThemeAndWayland() {
           .scaleFactor = out.configuredScale(),
           .focused = out.output == focused,
       });
-      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.getWallpaperPath(out.connectorName));
+      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.wallpaper().pathFor(out.connectorName));
     }
     const auto* focusedInfo = m_compositorPlatform.findOutputByWl(focused);
     m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
@@ -739,12 +716,10 @@ void Application::initStyleThemeAndWayland() {
     const auto& compositorGlobals = m_wayland.extension<CompositorGlobals>();
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();
     kLog.info(
-        "shell globals layer-shell={} ext-workspace={} kde-vd={} dwl-ipc={} session-lock={} gamma-control={} "
+        "shell globals layer-shell={} ext-workspace={} session-lock={} gamma-control={} "
         "output-management={} output-power={}",
         m_wayland.extension<LayerShell>().manager() != nullptr ? "yes" : "no",
         compositorGlobals.hasExtWorkspaceManager() ? "yes" : "no",
-        compositorGlobals.hasKdeVirtualDesktopManager() ? "yes" : "no",
-        compositorGlobals.hasDwlIpcManager() ? "yes" : "no",
         shellGlobals.sessionLockManager() != nullptr ? "yes" : "no",
         shellGlobals.gammaControlManager() != nullptr ? "yes" : "no",
         m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no",
@@ -982,37 +957,16 @@ void Application::initAuxServicesAndHooks() {
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
     }
-    scheduleGreeterAutoSync();
     const auto fireWallpaperChangedHook = [this](const std::string& path, const std::string& connector) {
       m_hookManager.fire(
           HookKind::WallpaperChanged, {{"NOCTALIA_WALLPAPER_PATH", path}, {"NOCTALIA_WALLPAPER_CONNECTOR", connector}}
       );
     };
     if (wallpaperChanges.empty()) {
-      fireWallpaperChangedHook(m_configService.getPaletteWallpaperPath(), {});
+      fireWallpaperChangedHook(m_configService.wallpaper().palettePath(), {});
     } else {
       for (const auto& change : wallpaperChanges) {
         fireWallpaperChangedHook(change.path, change.connector);
-      }
-    }
-    if (compositors::isKde()) {
-      const auto applyKdeWallpaper = [](const std::string& path, const std::string& connector) {
-        if (path.empty()) {
-          return;
-        }
-        std::vector<std::string> cmd{"plasma-apply-wallpaperimage"};
-        if (!connector.empty()) {
-          cmd.insert(cmd.end(), {"--screen", connector});
-        }
-        cmd.push_back(path);
-        (void)process::runAsync(cmd);
-      };
-      if (wallpaperChanges.empty()) {
-        applyKdeWallpaper(m_configService.getPaletteWallpaperPath(), {});
-      } else {
-        for (const auto& change : wallpaperChanges) {
-          applyKdeWallpaper(change.path, change.connector);
-        }
       }
     }
   });
@@ -1021,7 +975,6 @@ void Application::initAuxServicesAndHooks() {
     requestAllSurfacesRedraw();
     m_bar.refresh();
     m_trayMenu.onThemeChanged();
-    scheduleGreeterAutoSync();
     // Icons that follow the color scheme re-render once the palette settles, not on every fade frame.
     if (!m_themeService.transitioning() && updateIconColorScheme()) {
       refreshIconConsumers();
@@ -1415,8 +1368,6 @@ void Application::initSystemBusServices() {
       kLog.warn("modem manager service disabled: {}", e.what());
       m_modemManagerService.reset();
     }
-
-    m_configService.addReloadCallback([this] { syncPolkitAgent(); });
   }
 }
 
@@ -1479,7 +1430,7 @@ void Application::initBrightnessAndPipewire() {
           return bands;
         });
     auto applyUmbrielAudioConfig = [this] {
-      const bool enabled = compositors::isUmbriel() && m_configService.config().shell.umbrielAudioProviderEnabled;
+      const bool enabled = m_configService.config().shell.umbrielAudioProviderEnabled;
       m_umbrielAudioProvider->setEnabled(enabled);
       if (enabled && m_umbrielAudioListener == 0) {
         m_umbrielAudioListener =
@@ -1688,6 +1639,40 @@ void Application::initSessionBusServices() {
             })
         );
       };
+      m_scriptApi.setMediaCommandHook([this](scripting::ScriptMediaCommand command, double milliseconds) {
+        if (m_mprisService == nullptr) {
+          return;
+        }
+        const auto us = static_cast<std::int64_t>(milliseconds * 1000.0);
+        switch (command) {
+        case scripting::ScriptMediaCommand::PlayPause:
+          m_mprisService->playPauseActive();
+          break;
+        case scripting::ScriptMediaCommand::Play:
+          m_mprisService->playActive();
+          break;
+        case scripting::ScriptMediaCommand::Pause:
+          m_mprisService->pauseActive();
+          break;
+        case scripting::ScriptMediaCommand::Stop:
+          m_mprisService->stopActive();
+          break;
+        case scripting::ScriptMediaCommand::Next:
+          m_mprisService->nextActive();
+          break;
+        case scripting::ScriptMediaCommand::Previous:
+          m_mprisService->previousActive();
+          break;
+        case scripting::ScriptMediaCommand::Seek:
+          if (const auto player = m_mprisService->activePlayer()) {
+            m_mprisService->seek(player->busName, us);
+          }
+          break;
+        case scripting::ScriptMediaCommand::SetPosition:
+          m_mprisService->setPositionActive(us);
+          break;
+        }
+      });
       m_mprisService->setPositionSampleCallback(pushMediaPlayer);
       m_mprisService->setChangeCallback([this, shouldRefreshControlCenter, pushMediaPlayer] {
         pushMediaPlayer();
@@ -1713,8 +1698,6 @@ void Application::initSessionBusServices() {
     m_configService.addReloadCallback([this] { syncNotificationDaemon(); });
     installSecretServiceNameWatch();
     installSecretServiceCollectionWatch();
-
-    m_compositorPlatform.startKdeActiveWindow(*m_bus);
   }
 
   m_locationService.initialize();

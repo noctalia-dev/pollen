@@ -4,7 +4,7 @@
 #include "core/log.h"
 #include "launcher/fuzzy_match.h"
 #include "shell/wayland/clipboard_service.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

@@ -60,14 +60,7 @@ namespace capture {
   private:
     struct Instance;
 
-    DragMode m_dragMode = DragMode::None;
-    double m_moveOffsetX = 0.0;
-    double m_moveOffsetY = 0.0;
-    // Edge-to-pointer grab offset at press, so modifier resize follows the pointer relatively.
-    double m_resizeBaseX = 0.0;
-    double m_resizeBaseY = 0.0;
-    double m_cursorGlobalX = 0.0;
-    double m_cursorGlobalY = 0.0;
+    RegionDrag m_drag;
 
     void ensureSurfaces();
     void destroySurfaces();
@@ -112,10 +105,6 @@ namespace capture {
     // Set on press, cleared by completeSelection(); blocks presses while the release's deferred completion is queued.
     bool m_selectionPending = false;
     std::uint32_t m_dragButton = 0;
-    double m_startGlobalX = 0.0;
-    double m_startGlobalY = 0.0;
-    double m_currentGlobalX = 0.0;
-    double m_currentGlobalY = 0.0;
   };
 
 } // namespace capture

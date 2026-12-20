@@ -7,7 +7,7 @@
 #include "ipc/ipc_service.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
-#include "system/process.h"
+#include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
@@ -455,7 +455,7 @@ namespace noctalia::theme {
         kLog.warn("custom palette '{}' not found or invalid; falling back to builtin", cfg.customPalette);
       }
     } else if (cfg.source == PaletteSource::Wallpaper) {
-      const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
+      const std::string wallpaperPath = m_config.wallpaper().palettePath();
       WallpaperLookup lookup = lookupWallpaperGenerated(cfg, wallpaperPath);
       if (lookup.pending) {
         rescheduleAutoTimer();
@@ -617,7 +617,7 @@ namespace noctalia::theme {
       return fail("palette source is not wallpaper");
     }
 
-    const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
+    const std::string wallpaperPath = m_config.wallpaper().palettePath();
     auto generated = resolveWallpaperGenerated(cfg, wallpaperPath);
     if (!generated) {
       return fail("failed to generate palette from wallpaper");

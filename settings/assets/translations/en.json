@@ -3613,17 +3613,9 @@
         }
       },
       "lockscreen": {
-        "allow-empty-password": {
-          "description": "Let Enter submit an empty password (enable for security-key or other passwordless PAM stacks; keep off to avoid accidental wake-key lockouts).",
-          "label": "Empty password submit"
-        },
         "blur-intensity": {
           "description": "How much the lock screen background is blurred.",
           "label": "Blur intensity"
-        },
-        "blurred-desktop": {
-          "description": "Use a blurred desktop snapshot behind the lock screen.",
-          "label": "Blur the desktop"
         },
         "dnd": {
           "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock.",
@@ -3636,10 +3628,6 @@
         "enabled": {
           "description": "Enable session lock, logind integration, and lock actions.",
           "label": "Lock screen"
-        },
-        "fingerprint": {
-          "description": "Unlock with a fingerprint reader via fprintd, alongside password entry.",
-          "label": "Fingerprint unlock"
         },
         "grace-period-seconds": {
           "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password.",

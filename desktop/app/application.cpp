@@ -46,8 +46,8 @@
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "shell/wayland/clipboard_globals.h"
-#include "system/brightness_poll_source.h"
-#include "system/brightness_service.h"
+#include "system/brightness/brightness_poll_source.h"
+#include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/system_monitor_service.h"
@@ -225,8 +225,6 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
 #endif
   });
 #endif
-
-  m_polkitInitTimer.start(std::chrono::milliseconds(1000), [this] { syncPolkitAgent(); });
 
   m_mainLoop = std::make_unique<MainLoop>(m_wayland, m_bar, [this] { return currentPollSources(); });
   if (startupReadyCallback) {

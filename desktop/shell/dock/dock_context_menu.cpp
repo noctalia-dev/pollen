@@ -16,7 +16,6 @@
 #include "ui/controls/context_menu.h"
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
-#include "umbriel/compositor_detect.h"
 #include "umbriel/compositor_platform.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"
@@ -46,9 +45,6 @@ namespace shell::dock {
       // through `closeToplevelInfo` via the backend, without a wlr handle.
       if (window.exactIdentity && !window.identifier.empty()) {
         return true;
-      }
-      if (compositors::isKde()) {
-        return !window.identifier.empty() || (!window.title.empty() && !window.appId.empty());
       }
       return false;
     }
@@ -182,9 +178,7 @@ namespace shell::dock {
           ContextMenuControlEntry{
               .id = kMenuWindowBaseId - static_cast<std::int32_t>(i) * 2,
               .label = title,
-              .enabled = window.handle != nullptr
-                  || !window.identifier.empty()
-                  || (compositors::isKde() && (!window.title.empty() || !window.appId.empty())),
+              .enabled = window.handle != nullptr || !window.identifier.empty(),
               .separator = false,
               .hasSubmenu = false,
           }

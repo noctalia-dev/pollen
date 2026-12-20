@@ -951,16 +951,6 @@
       "dbus-disabled": "DBus notifications disabled",
       "desktop-widgets-editor": "Widget editor",
       "desktop-widgets-editor-enabled": "Desktop widget editor is on. Switch to an empty workspace so open windows do not cover the editor.",
-      "greeter-sync": "Noctalia Greeter",
-      "greeter-sync-pending": "Syncing appearance to the greeter. If an administrator prompt appears, approve it; passwordless authorization follows system policy.",
-      "greeter-sync-pending-console": "Syncing appearance to the greeter. If authorization is required, approve the polkit prompt in Noctalia, on a TTY, or on a console.",
-      "greeter-sync-pending-legacy": "Syncing through the authenticated legacy helper. Administrator approval is required.",
-      "greeter-sync-pending-manual": "Files are staged for authenticated legacy sync. Run the positional apply helper in a terminal, preserving NOCTALIA_GREETER_STATE_DIR if you use a custom path, or configure shell.greeter_sync.privilege_command and sync again.",
-      "greeter-sync-pending-manual-pkexec": "Syncing appearance to the greeter. If administrator authorization is required and no prompt appears, run in a terminal: pkexec noctalia-greeter-apply-appearance --sync \"/run/user/$(id -u)/noctalia-greeter-sync\".",
-      "greeter-sync-success": "Appearance synced. Changes apply on the next login screen.",
-      "greeter-sync-timeout": "Greeter sync is still waiting for authorization. Check a TTY or console for a polkit prompt, enable the polkit agent in Security settings, or run pkexec manually.",
-      "greeter-sync-timeout-manual": "Authenticated legacy sync still needs administrator approval. Run the positional apply helper in a terminal and preserve NOCTALIA_GREETER_STATE_DIR if you use a custom path.",
-      "greeter-sync-timeout-manual-pkexec": "Greeter sync still needs authorization. Run in a terminal: pkexec noctalia-greeter-apply-appearance --sync \"/run/user/$(id -u)/noctalia-greeter-sync\"",
       "keybind-app": "Noctalia",
       "keybind-invalid-modifier": "This shortcut accepts a single key without modifiers.",
       "keybind-invalid-printable": "Printable keys (letters, numbers, symbols) require a modifier such as Ctrl or Alt.",
@@ -1363,22 +1353,6 @@
         "follow": "Follow",
         "overlay": "Overlay",
         "top": "Top"
-      },
-      "lockscreen": {
-        "transition": {
-          "crt": "CRT",
-          "diamond": "Diamond",
-          "disc": "Disc",
-          "fade": "Fade",
-          "golden": "Golden",
-          "honeycomb": "Honeycomb",
-          "melt": "Melt",
-          "pixel": "Pixel",
-          "stripes": "Stripes",
-          "vortex": "Vortex",
-          "wipe": "Wipe",
-          "zoom": "Zoom"
-        }
       },
       "notification-urgency": {
         "critical": "Critical",
@@ -2325,17 +2299,9 @@
         }
       },
       "lockscreen": {
-        "allow-empty-password": {
-          "description": "Let Enter submit an empty password (enable for security-key or other passwordless PAM stacks; keep off to avoid accidental wake-key lockouts)",
-          "label": "Empty Password Submit"
-        },
         "blur-intensity": {
           "description": "How much the lock screen background is blurred",
           "label": "Blur Intensity"
-        },
-        "blurred-desktop": {
-          "description": "Use a snapshot of the desktop as the lock screen background",
-          "label": "Desktop Capture"
         },
         "dnd": {
           "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock",
@@ -2348,10 +2314,6 @@
         "enabled": {
           "description": "Enable session lock, logind integration, and lock actions",
           "label": "Lock Screen"
-        },
-        "fingerprint": {
-          "description": "Unlock with a fingerprint reader via fprintd, alongside password entry",
-          "label": "Fingerprint Unlock"
         },
         "grace-period": {
           "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password",
@@ -3211,14 +3173,6 @@
           "description": "Resolve the connection's public WAN IP (via api.noctalia.dev) and show it in the Control Center network tab",
           "label": "Show WAN IP"
         },
-        "greeter-sync-auto": {
-          "description": "Automatically sync the greeter whenever wallpaper, colors, theme mode, or shell font change. Authorization still follows system policy; this setting does not enable passwordless sync.",
-          "label": "Auto-Sync Greeter"
-        },
-        "greeter-sync-privilege-command": {
-          "description": "Override privilege launch for greeter Sync Now. Legacy mode (an older helper or a custom greeter state directory) accepts another administrator escalator. Constrained sync appends --sync and requires the prefix to ultimately launch pkexec (example: ghostty -e pkexec)",
-          "label": "Greeter Sync Privilege Command"
-        },
         "keyboard-layout-custom-labels": {
           "description": "Map keyboard layout names to labels used throughout the shell",
           "label": "Keyboard Layout Labels"
@@ -3689,7 +3643,6 @@
       "kind-section-label": "Behavior",
       "label-field": "Label",
       "label-placeholder": "Optional button text",
-      "lockscreen-shortcut-label": "Lock screen shortcut",
       "shortcut-label": "Shortcut",
       "variant": {
         "default": "Default",
@@ -3868,10 +3821,6 @@
           "effects-profile-set": {
             "description": "Set the EasyEffects output or input profile",
             "label": "Set EasyEffects profile"
-          },
-          "greeter-sync": {
-            "description": "Sync wallpaper, colors, and monitor layout to Noctalia Greeter",
-            "label": "Sync greeter appearance"
           },
           "keyboard-backlight-down": {
             "description": "Decrease all keyboard backlights by 5%",

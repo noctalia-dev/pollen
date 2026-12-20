@@ -31,8 +31,6 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 | `open_near_click_launcher` | bool | `false` | Open the launcher panel near the clicked widget. |
 | `open_near_click_session` | bool | `false` | Open the session panel near the clicked widget. |
 | `open_near_click_wallpaper` | bool | `false` | Open the wallpaper panel near the clicked widget. |
-| `polkit_placement` | enum | `"floating"` | Attach the authentication panel to a bar or let it float. |
-| `polkit_position` | string | `"center"` | Screen position of the authentication panel. |
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
 | `shadow` | bool | `true` | Drop shadow on attached and floating panels, styled by `[shell.shadow]`. |

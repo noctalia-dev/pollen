@@ -5,7 +5,7 @@
 #include "dbus/network/network_secret_keyring.h"
 #include "dbus/network/vpn_auth_dialog.h"
 #include "dbus/system_bus.h"
-#include "system/process.h"
+#include "system/process/process.h"
 
 #include <atomic>
 #include <cstdint>

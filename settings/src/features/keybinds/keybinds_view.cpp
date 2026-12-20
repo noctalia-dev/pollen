@@ -494,8 +494,7 @@ namespace pollen {
       const auto* action = findAction(actionName(command));
       const auto* key = release ? "keybind-release" : "keybind-press";
       auto* line = optionRow(group, i18n::tr(release ? "settings.keybinds.release" : "settings.keybinds.press"));
-      const bool arguments =
-          action && action->arguments.starts_with('<') && !command.starts_with("spawn noctalia msg ");
+      const bool arguments = action && action->arguments.starts_with('<') && !command.starts_with("spawn pollen-msg ");
       const auto target = scratchpadTarget(command);
       const auto option = action ? action->toggle() : std::nullopt;
       const auto title = command.empty()  ? i18n::tr(release ? "settings.keybinds.none" : "settings.keybinds.choose")

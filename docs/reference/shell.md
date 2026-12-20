@@ -57,16 +57,12 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `offline_mode` | bool | `false` | Stop the desktop from making HTTP requests. |
 | `panel_anchor_bar` | string | `""` | Bar to use for a panel opened away from any bar. |
 | `password_style` | enum | `"default"` | Use `default` for dots or `random` for changing shapes as you type. |
-| `polkit_colorize_icons` | bool | `false` | Tint app icons in authentication prompts. |
 | `popup_borders` | bool | `true` | Outline context menus, select dropdowns and tray or dock menus. |
 | `popup_shadows` | bool | `true` | Cast the global `[shell.shadow]` behind popups and dropdowns. |
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
 | `screen_time_colorize_icons` | bool | `false` | Tint application icons in Screen Time. |
 | `screen_time_enabled` | bool | `false` | Track per-app usage for the Control Center screen-time view and its shortcut. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |
-| `settings_show_advanced` | bool | `true` | Open Settings with advanced entries visible. |
-| `settings_window_translucent` | bool | `false` | Draw the Settings window background translucent. |
-| `setup_wizard_enabled` | bool | `true` | When `false`, the setup wizard never opens on startup, even if `.setup-complete` is missing. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_close_buttons` | bool | `true` | Show close buttons on toasts, popups, dialogs, sheets and the Settings window. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |

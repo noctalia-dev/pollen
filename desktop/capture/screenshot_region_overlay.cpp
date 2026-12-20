@@ -1,7 +1,11 @@
 #include "capture/screenshot_region_overlay.h"
 
+#include "capture/screenshot_compose.h"
 #include "capture/screenshot_geometry.h"
 #include "capture/screenshot_region_badge.h"
+#include "capture/screenshot_region_bars.h"
+#include "capture/screenshot_region_frame.h"
+#include "capture/screenshot_targets.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/input/key_symbols.h"
@@ -42,30 +46,6 @@ namespace capture {
   namespace {
 
     constexpr Logger kLog("screenshot-region");
-    constexpr float kDimensionFontSize = 14.0F;
-    constexpr float kDimensionPaddingX = 6.0F;
-    constexpr float kDimensionPaddingY = 4.0F;
-
-    std::uint32_t cursorShapeForDragMode(capture::DragMode mode) {
-      switch (mode) {
-      case capture::DragMode::TopEdge:
-      case capture::DragMode::BottomEdge:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE;
-      case capture::DragMode::LeftEdge:
-      case capture::DragMode::RightEdge:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE;
-      case capture::DragMode::TopLeftCorner:
-      case capture::DragMode::BottomRightCorner:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE;
-      case capture::DragMode::TopRightCorner:
-      case capture::DragMode::BottomLeftCorner:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE;
-      case capture::DragMode::Move:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_ALL_SCROLL;
-      default:
-        return WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR;
-      }
-    }
 
     LayerShellKeyboard overlayKeyboardMode() { return LayerShellKeyboard::Exclusive; }
 
@@ -78,116 +58,6 @@ namespace capture {
       return nullptr;
     }
 
-    wl_output* outputAtGlobalPoint(const WaylandConnection& wayland, double globalX, double globalY) {
-      for (const auto& out : wayland.outputs()) {
-        if (out.output == nullptr || out.logicalWidth <= 0 || out.logicalHeight <= 0) {
-          continue;
-        }
-        if (globalX >= static_cast<double>(out.logicalX)
-            && globalX < static_cast<double>(out.logicalX + out.logicalWidth)
-            && globalY >= static_cast<double>(out.logicalY)
-            && globalY < static_cast<double>(out.logicalY + out.logicalHeight)) {
-          return out.output;
-        }
-      }
-      return nullptr;
-    }
-
-    std::optional<LogicalRect> globalDesktopBounds(const WaylandConnection& wayland) {
-      bool any = false;
-      int minX = 0;
-      int minY = 0;
-      int maxX = 0;
-      int maxY = 0;
-      for (const auto& out : wayland.outputs()) {
-        if (out.output == nullptr || out.logicalWidth <= 0 || out.logicalHeight <= 0) {
-          continue;
-        }
-        const int x0 = out.logicalX;
-        const int y0 = out.logicalY;
-        const int x1 = out.logicalX + out.logicalWidth;
-        const int y1 = out.logicalY + out.logicalHeight;
-        if (!any) {
-          minX = x0;
-          minY = y0;
-          maxX = x1;
-          maxY = y1;
-          any = true;
-          continue;
-        }
-        minX = std::min(minX, x0);
-        minY = std::min(minY, y0);
-        maxX = std::max(maxX, x1);
-        maxY = std::max(maxY, y1);
-      }
-      if (!any) {
-        return std::nullopt;
-      }
-      return LogicalRect{.x = minX, .y = minY, .width = maxX - minX, .height = maxY - minY};
-    }
-
-    std::string outputPickerLabel(const WaylandOutput& output) {
-      if (!output.connectorName.empty()) {
-        return output.connectorName;
-      }
-      if (!output.description.empty()) {
-        return output.description;
-      }
-      return "Display";
-    }
-
-    std::unique_ptr<Flex>
-    buildFullscreenPickerBar(const WaylandConnection& wayland, const std::function<void(wl_output*)>& onPick) {
-      auto bar = ui::row(
-          {
-              .align = FlexAlign::Center,
-              .justify = FlexJustify::Center,
-              .gap = Style::spaceSm,
-              .paddingV = Style::spaceSm,
-              .paddingH = Style::spaceMd,
-              .configure = [](Flex& control) { control.setCardStyle(1.0F, 0.94F, true); },
-          },
-          ui::label({
-              .text = i18n::tr("bar.screenshot.choose-display"),
-              .fontSize = Style::fontSizeCaption,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-          })
-      );
-
-      for (const auto& out : wayland.outputs()) {
-        if (out.output == nullptr || out.logicalWidth <= 0 || out.logicalHeight <= 0) {
-          continue;
-        }
-        bar->addChild(
-            ui::button({
-                .text = outputPickerLabel(out),
-                .variant = ButtonVariant::Outline,
-                .onClick = [onPick, output = out.output] { onPick(output); },
-            })
-        );
-      }
-
-      return bar;
-    }
-
-    std::unique_ptr<Flex> buildConfirmHintBar(Label*& hintOut) {
-      return ui::row(
-          {
-              .align = FlexAlign::Center,
-              .justify = FlexJustify::Center,
-              .paddingV = Style::spaceSm,
-              .paddingH = Style::spaceMd,
-              .visible = false,
-              .configure = [](Flex& control) { control.setCardStyle(1.0F, 0.94F, true); },
-          },
-          ui::label({
-              .out = &hintOut,
-              .fontSize = Style::fontSizeCaption,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-          })
-      );
-    }
-
   } // namespace
 
   struct ScreenshotRegionOverlay::Instance {
@@ -196,13 +66,7 @@ namespace capture {
     std::unique_ptr<Node> sceneRoot;
     InputArea* input = nullptr;
     Image* backdrop = nullptr;
-    Box* dimTop = nullptr;
-    Box* dimBottom = nullptr;
-    Box* dimLeft = nullptr;
-    Box* dimRight = nullptr;
-    Box* selection = nullptr;
-    Box* dimensionsBadge = nullptr;
-    Label* dimensionsLabel = nullptr;
+    RegionFrame frame;
     Flex* confirmHint = nullptr;
     Label* confirmHintLabel = nullptr;
     AnimationManager animations;
@@ -279,7 +143,7 @@ namespace capture {
       return;
     }
     m_spaceHeld = held;
-    if (!held && m_dragging && m_dragMode != DragMode::NewSelection) {
+    if (!held && m_dragging && m_drag.mode != DragMode::NewSelection) {
       // Releasing Space ends the move/resize it started; the button release that follows is ignored.
       m_dragging = false;
       m_dragButton = 0;
@@ -317,10 +181,10 @@ namespace capture {
     m_selectionPending = false;
     m_spaceHeld = false;
     if (!fullscreenPick && initialRegion.has_value() && initialRegion->width >= 2 && initialRegion->height >= 2) {
-      m_startGlobalX = static_cast<double>(initialRegion->x);
-      m_startGlobalY = static_cast<double>(initialRegion->y);
-      m_currentGlobalX = static_cast<double>(initialRegion->x + initialRegion->width);
-      m_currentGlobalY = static_cast<double>(initialRegion->y + initialRegion->height);
+      m_drag.startX = static_cast<double>(initialRegion->x);
+      m_drag.startY = static_cast<double>(initialRegion->y);
+      m_drag.currentX = static_cast<double>(initialRegion->x + initialRegion->width);
+      m_drag.currentY = static_cast<double>(initialRegion->y + initialRegion->height);
       m_confirming = true;
     }
     ensureSurfaces();
@@ -371,10 +235,10 @@ namespace capture {
     if (m_fullscreenPick) {
       return std::nullopt;
     }
-    const int globalX0 = static_cast<int>(std::floor(std::min(m_startGlobalX, m_currentGlobalX)));
-    const int globalY0 = static_cast<int>(std::floor(std::min(m_startGlobalY, m_currentGlobalY)));
-    const int globalX1 = static_cast<int>(std::ceil(std::max(m_startGlobalX, m_currentGlobalX)));
-    const int globalY1 = static_cast<int>(std::ceil(std::max(m_startGlobalY, m_currentGlobalY)));
+    const int globalX0 = static_cast<int>(std::floor(std::min(m_drag.startX, m_drag.currentX)));
+    const int globalY0 = static_cast<int>(std::floor(std::min(m_drag.startY, m_drag.currentY)));
+    const int globalX1 = static_cast<int>(std::ceil(std::max(m_drag.startX, m_drag.currentX)));
+    const int globalY1 = static_cast<int>(std::ceil(std::max(m_drag.startY, m_drag.currentY)));
     const int width = globalX1 - globalX0;
     const int height = globalY1 - globalY0;
     if (width < 2 || height < 2) {
@@ -570,10 +434,10 @@ namespace capture {
             .rightButton = data.button == BTN_RIGHT,
             .x = globalX,
             .y = globalY,
-            .x0 = std::min(m_startGlobalX, m_currentGlobalX),
-            .y0 = std::min(m_startGlobalY, m_currentGlobalY),
-            .x1 = std::max(m_startGlobalX, m_currentGlobalX),
-            .y1 = std::max(m_startGlobalY, m_currentGlobalY),
+            .x0 = std::min(m_drag.startX, m_drag.currentX),
+            .y0 = std::min(m_drag.startY, m_drag.currentY),
+            .x1 = std::max(m_drag.startX, m_drag.currentX),
+            .y1 = std::max(m_drag.startY, m_drag.currentY),
             .margin = std::max<double>(kRegionHandleMargin, m_selectionBorderWidth),
         });
         if (pressMode == DragMode::None) {
@@ -583,71 +447,13 @@ namespace capture {
         m_dragging = true;
         m_selectionPending = true;
         m_dragButton = data.button;
-        m_dragMode = pressMode;
-
-        if (m_dragMode == DragMode::NewSelection) {
+        if (pressMode == DragMode::NewSelection) {
           m_confirming = false;
-          m_startGlobalX = globalX;
-          m_startGlobalY = globalY;
-          m_currentGlobalX = globalX;
-          m_currentGlobalY = globalY;
-
-          m_cursorGlobalX = globalX;
-          m_cursorGlobalY = globalY;
-          m_resizeBaseX = 0.0;
-          m_resizeBaseY = 0.0;
-        } else if (m_dragMode == DragMode::Move) {
-          m_moveOffsetX = globalX;
-          m_moveOffsetY = globalY;
-        } else {
-          // Calculate anchors (the opposite side of what we are dragging)
-          const double x0 = std::min(m_startGlobalX, m_currentGlobalX);
-          const double y0 = std::min(m_startGlobalY, m_currentGlobalY);
-          const double x1 = std::max(m_startGlobalX, m_currentGlobalX);
-          const double y1 = std::max(m_startGlobalY, m_currentGlobalY);
-
-          m_resizeBaseX = 0.0;
-          m_resizeBaseY = 0.0;
-
-          if (m_dragMode == DragMode::LeftEdge
-              || m_dragMode == DragMode::TopLeftCorner
-              || m_dragMode == DragMode::BottomLeftCorner) {
-            m_startGlobalX = x1;
-            m_resizeBaseX = x0 - globalX;
-            // Modifier resize keeps the edge relative to the grab point; plain drag snaps to it.
-            m_currentGlobalX = modifierMode() ? x0 : globalX;
-          } else if (
-              m_dragMode == DragMode::RightEdge
-              || m_dragMode == DragMode::TopRightCorner
-              || m_dragMode == DragMode::BottomRightCorner
-          ) {
-            m_startGlobalX = x0;
-            m_resizeBaseX = x1 - globalX;
-            m_currentGlobalX = modifierMode() ? x1 : globalX;
-          }
-
-          if (m_dragMode == DragMode::TopEdge
-              || m_dragMode == DragMode::TopLeftCorner
-              || m_dragMode == DragMode::TopRightCorner) {
-            m_startGlobalY = y1;
-            m_resizeBaseY = y0 - globalY;
-            m_currentGlobalY = modifierMode() ? y0 : globalY;
-          } else if (
-              m_dragMode == DragMode::BottomEdge
-              || m_dragMode == DragMode::BottomLeftCorner
-              || m_dragMode == DragMode::BottomRightCorner
-          ) {
-            m_startGlobalY = y0;
-            m_resizeBaseY = y1 - globalY;
-            m_currentGlobalY = modifierMode() ? y1 : globalY;
-          }
-
-          m_cursorGlobalX = globalX;
-          m_cursorGlobalY = globalY;
         }
+        m_drag.begin(pressMode, globalX, globalY, modifierMode());
 
         // Set the gesture cursor on press, without waiting for motion.
-        applyCursorShape(cursorShapeForDragMode(m_dragMode));
+        applyCursorShape(regionCursorShape(m_drag.mode));
         updateSelectionVisuals();
         for (auto& instance : m_instances) {
           if (instance->surface != nullptr) {
@@ -675,15 +481,15 @@ namespace capture {
               );
             } else {
               // Default mode: preview the edge/corner hit zones on hover.
-              const double x0 = std::min(m_startGlobalX, m_currentGlobalX);
-              const double y0 = std::min(m_startGlobalY, m_currentGlobalY);
-              const double x1 = std::max(m_startGlobalX, m_currentGlobalX);
-              const double y1 = std::max(m_startGlobalY, m_currentGlobalY);
+              const double x0 = std::min(m_drag.startX, m_drag.currentX);
+              const double y0 = std::min(m_drag.startY, m_drag.currentY);
+              const double x1 = std::max(m_drag.startX, m_drag.currentX);
+              const double y1 = std::max(m_drag.startY, m_drag.currentY);
 
               DragMode hoverMode = hitTestSelection(
                   globalX, globalY, x0, y0, x1, y1, std::max<double>(kRegionHandleMargin, m_selectionBorderWidth)
               );
-              inputPtr->setCursorShape(cursorShapeForDragMode(hoverMode));
+              inputPtr->setCursorShape(regionCursorShape(hoverMode));
             }
           } else {
             inputPtr->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR);
@@ -691,31 +497,7 @@ namespace capture {
           return;
         }
 
-        if (m_dragMode == DragMode::Move) {
-          const double deltaX = globalX - m_moveOffsetX;
-          const double deltaY = globalY - m_moveOffsetY;
-
-          m_startGlobalX += deltaX;
-          m_currentGlobalX += deltaX;
-          m_startGlobalY += deltaY;
-          m_currentGlobalY += deltaY;
-
-          m_moveOffsetX = globalX;
-          m_moveOffsetY = globalY;
-        } else {
-          const bool resizeX = m_dragMode != DragMode::TopEdge && m_dragMode != DragMode::BottomEdge;
-          const bool resizeY = m_dragMode != DragMode::LeftEdge && m_dragMode != DragMode::RightEdge;
-          if (resizeX) {
-            // Relative resize keeps the grabbed edge; other modes track the pointer.
-            m_currentGlobalX = globalX + (modifierMode() ? m_resizeBaseX : 0.0);
-          }
-          if (resizeY) {
-            m_currentGlobalY = globalY + (modifierMode() ? m_resizeBaseY : 0.0);
-          }
-
-          m_cursorGlobalX = globalX;
-          m_cursorGlobalY = globalY;
-        }
+        m_drag.update(globalX, globalY, modifierMode());
 
         updateSelectionVisuals();
         for (auto& instance : m_instances) {
@@ -743,55 +525,7 @@ namespace capture {
       inst.backdrop = static_cast<Image*>(input->addChild(std::move(backdrop)));
     }
 
-    // Dim the screen with four strips that frame the selected region. The
-    // region itself stays fully transparent so it shows real colors and never
-    // tints the captured pixels.
-    auto makeDimStrip = [&] {
-      auto strip = ui::box({
-          // Fixed black scrim so it darkens under every theme.
-          .fill = fixedColorSpec(rgba(0.0F, 0.0F, 0.0F, 1.0F)),
-          .width = 0.0F,
-          .height = 0.0F,
-          .opacity = m_dimOpacity,
-          .configure = [](Box& box) { box.setPosition(0.0F, 0.0F); },
-      });
-      return static_cast<Box*>(input->addChild(std::move(strip)));
-    };
-    inst.dimTop = makeDimStrip();
-    inst.dimBottom = makeDimStrip();
-    inst.dimLeft = makeDimStrip();
-    inst.dimRight = makeDimStrip();
-
-    Color border = colorForRole(ColorRole::Primary);
-    border.a = 1.0F;
-
-    auto selection = ui::box({
-        .visible = false,
-        .configure = [border, width = m_selectionBorderWidth](Box& box) {
-          box.setBorder(fixedColorSpec(border), width);
-        },
-    });
-
-    Color badgeFill = colorForRole(ColorRole::Surface);
-    badgeFill.a = 0.94F;
-    auto dimensionsBadge = ui::box({
-        .fill = fixedColorSpec(badgeFill),
-        .styleRadius = Style::radiusSm,
-        .visible = false,
-        .configure = [border](Box& box) { box.setBorder(fixedColorSpec(border), 1.0F); },
-    });
-
-    auto dimensionsLabel = ui::label({
-        .fontSize = kDimensionFontSize,
-        .fontWeight = FontWeight::Bold,
-        .color = fixedColorSpec(border),
-    });
-
-    if (!m_fullscreenPick) {
-      inst.dimensionsLabel = static_cast<Label*>(dimensionsBadge->addChild(std::move(dimensionsLabel)));
-      inst.selection = static_cast<Box*>(input->addChild(std::move(selection)));
-      inst.dimensionsBadge = static_cast<Box*>(input->addChild(std::move(dimensionsBadge)));
-    }
+    inst.frame.build(*input, m_dimOpacity, m_selectionBorderWidth, !m_fullscreenPick);
     inst.input = input.get();
     inst.sceneRoot->addChild(std::move(input));
 
@@ -960,48 +694,10 @@ namespace capture {
   }
 
   void ScreenshotRegionOverlay::updateSelectionVisuals() {
-    // Lay out the four dim strips so they cover the surface except for the hole
-    // rect (surface-local). An empty hole dims the whole surface.
-    const auto layoutDimFrame = [](Instance& inst, float surfaceW, float surfaceH, float hx0, float hy0, float hx1,
-                                   float hy1) {
-      hx0 = std::clamp(hx0, 0.0F, surfaceW);
-      hx1 = std::clamp(hx1, 0.0F, surfaceW);
-      hy0 = std::clamp(hy0, 0.0F, surfaceH);
-      hy1 = std::clamp(hy1, 0.0F, surfaceH);
-      if (hx1 < hx0 || hy1 < hy0) {
-        hx0 = hy0 = hx1 = hy1 = 0.0F;
-      }
-      if (inst.dimTop != nullptr) {
-        inst.dimTop->setPosition(0.0F, 0.0F);
-        inst.dimTop->setSize(surfaceW, hy0);
-      }
-      if (inst.dimBottom != nullptr) {
-        inst.dimBottom->setPosition(0.0F, hy1);
-        inst.dimBottom->setSize(surfaceW, surfaceH - hy1);
-      }
-      if (inst.dimLeft != nullptr) {
-        inst.dimLeft->setPosition(0.0F, hy0);
-        inst.dimLeft->setSize(hx0, hy1 - hy0);
-      }
-      if (inst.dimRight != nullptr) {
-        inst.dimRight->setPosition(hx1, hy0);
-        inst.dimRight->setSize(surfaceW - hx1, hy1 - hy0);
-      }
-    };
-
     if (!m_dragging && !m_confirming) {
       for (auto& inst : m_instances) {
         if (inst->surface != nullptr) {
-          layoutDimFrame(
-              *inst, static_cast<float>(inst->surface->width()), static_cast<float>(inst->surface->height()), 0.0F,
-              0.0F, 0.0F, 0.0F
-          );
-        }
-        if (inst->selection != nullptr) {
-          inst->selection->setVisible(false);
-        }
-        if (inst->dimensionsBadge != nullptr) {
-          inst->dimensionsBadge->setVisible(false);
+          inst->frame.clear(static_cast<float>(inst->surface->width()), static_cast<float>(inst->surface->height()));
         }
         if (inst->confirmHint != nullptr) {
           inst->confirmHint->setVisible(false);
@@ -1010,63 +706,28 @@ namespace capture {
       return;
     }
 
-    const int globalX0 = static_cast<int>(std::floor(std::min(m_startGlobalX, m_currentGlobalX)));
-    const int globalY0 = static_cast<int>(std::floor(std::min(m_startGlobalY, m_currentGlobalY)));
-    const int globalX1 = static_cast<int>(std::ceil(std::max(m_startGlobalX, m_currentGlobalX)));
-    const int globalY1 = static_cast<int>(std::ceil(std::max(m_startGlobalY, m_currentGlobalY)));
+    const int globalX0 = static_cast<int>(std::floor(std::min(m_drag.startX, m_drag.currentX)));
+    const int globalY0 = static_cast<int>(std::floor(std::min(m_drag.startY, m_drag.currentY)));
+    const int globalX1 = static_cast<int>(std::ceil(std::max(m_drag.startX, m_drag.currentX)));
+    const int globalY1 = static_cast<int>(std::ceil(std::max(m_drag.startY, m_drag.currentY)));
 
     // The badge reports the saved file's dimensions: one touched output's crop passes through,
     // several compose onto a uniform-density canvas. Decide over every output. Odd transforms
     // swap the mode axes relative to the oriented frame.
-    std::vector<RegionPieceRatio> coveredPieces;
-    for (const auto& output : m_wayland->outputs()) {
-      const int oLeft = output.logicalX;
-      const int oTop = output.logicalY;
-      const int oRight = output.logicalX + output.logicalWidth;
-      const int oBottom = output.logicalY + output.logicalHeight;
-      const int px0 = std::max(globalX0, oLeft);
-      const int py0 = std::max(globalY0, oTop);
-      const int px1 = std::min(globalX1, oRight);
-      const int py1 = std::min(globalY1, oBottom);
-      if (px1 <= px0 || py1 <= py0) {
-        continue;
-      }
-      const bool rotated = (output.effectiveTransform() & 1) != 0;
-      const int modeW = rotated ? output.height : output.width;
-      const int modeH = rotated ? output.width : output.height;
-      const double outputScale = output.configuredScale();
-      const double scaleX = devicePixelsPerLogicalUnit(modeW, output.logicalWidth, outputScale);
-      const double scaleY = devicePixelsPerLogicalUnit(modeH, output.logicalHeight, outputScale);
-      coveredPieces.push_back(
-          RegionPieceRatio{
-              .cropWidth = deviceSelectionExtent(px0 - oLeft, px1 - oLeft, scaleX, modeW),
-              .cropHeight = deviceSelectionExtent(py0 - oTop, py1 - oTop, scaleY, modeH),
-              .outputWidth = modeW,
-              .outputLogicalWidth = output.logicalWidth,
-              .outputHeight = modeH,
-              .outputLogicalHeight = output.logicalHeight,
-              .outputScale = outputScale,
-          }
-      );
-    }
-    const RegionCanvasSize canvas = regionCanvasSize(globalX1 - globalX0, globalY1 - globalY0, coveredPieces);
+    const RegionCanvasSize canvas = selectionCanvasSize(*m_wayland, globalX0, globalY0, globalX1, globalY1);
 
     char dimensionText[32];
     std::snprintf(dimensionText, sizeof(dimensionText), "%dx%d", canvas.width, canvas.height);
 
     for (auto& inst : m_instances) {
-      if (inst->selection == nullptr || inst->surface == nullptr) {
+      if (!inst->frame.hasSelection() || inst->surface == nullptr) {
         continue;
       }
       const auto surfaceW = static_cast<float>(inst->surface->width());
       const auto surfaceH = static_cast<float>(inst->surface->height());
       const auto* out = m_wayland->findOutputByWl(inst->output);
       if (out == nullptr) {
-        layoutDimFrame(*inst, surfaceW, surfaceH, 0.0F, 0.0F, 0.0F, 0.0F);
-        inst->selection->setVisible(false);
-        if (inst->dimensionsBadge != nullptr) {
-          inst->dimensionsBadge->setVisible(false);
-        }
+        inst->frame.clear(surfaceW, surfaceH);
         continue;
       }
 
@@ -1080,11 +741,7 @@ namespace capture {
       const int ix1 = std::min(globalX1, outRight);
       const int iy1 = std::min(globalY1, outBottom);
       if (ix1 <= ix0 || iy1 <= iy0) {
-        layoutDimFrame(*inst, surfaceW, surfaceH, 0.0F, 0.0F, 0.0F, 0.0F);
-        inst->selection->setVisible(false);
-        if (inst->dimensionsBadge != nullptr) {
-          inst->dimensionsBadge->setVisible(false);
-        }
+        inst->frame.clear(surfaceW, surfaceH);
         continue;
       }
 
@@ -1099,40 +756,17 @@ namespace capture {
       const float holeY0 = snapToDevicePixel(iy0 - outTop);
       const float holeX1 = snapToDevicePixel(ix1 - outLeft);
       const float holeY1 = snapToDevicePixel(iy1 - outTop);
-      layoutDimFrame(*inst, surfaceW, surfaceH, holeX0, holeY0, holeX1, holeY1);
+      inst->frame.showHole(surfaceW, surfaceH, holeX0, holeY0, holeX1, holeY1);
 
-      // The outline is inset, so expand it outward to keep the border out of the
-      // captured (undimmed) region.
-      inst->selection->setVisible(true);
-      inst->selection->setPosition(holeX0 - m_selectionBorderWidth, holeY0 - m_selectionBorderWidth);
-      inst->selection->setSize(
-          (holeX1 - holeX0) + (m_selectionBorderWidth * 2.0F), (holeY1 - holeY0) + (m_selectionBorderWidth * 2.0F)
-      );
-
-      if (inst->dimensionsBadge != nullptr && inst->dimensionsLabel != nullptr && m_renderContext != nullptr) {
-        const bool showBadge = m_dragging && m_dragMode != DragMode::Move;
-        const double targetX = m_cursorGlobalX;
-        const double targetY = m_cursorGlobalY;
-        const bool badgeOnOutput = targetX >= outLeft && targetX < outRight && targetY >= outTop && targetY < outBottom;
-
-        if (showBadge && badgeOnOutput && m_showRegionDimensions) {
-          inst->dimensionsLabel->setText(dimensionText);
-          inst->dimensionsLabel->measure(inst->surface->renderTarget().renderer());
-
-          const float badgeWidth = inst->dimensionsLabel->width() + (kDimensionPaddingX * 2.0F);
-          const float badgeHeight = inst->dimensionsLabel->height() + (kDimensionPaddingY * 2.0F);
-          inst->dimensionsBadge->setSize(badgeWidth, badgeHeight);
-
-          const auto badgePos = placeRegionBadge(
-              surfaceW, surfaceH, holeX0 - m_selectionBorderWidth, holeY0 - m_selectionBorderWidth,
-              holeX1 + m_selectionBorderWidth, holeY1 + m_selectionBorderWidth, badgeWidth, badgeHeight
-          );
-
-          inst->dimensionsBadge->setPosition(badgePos.x, badgePos.y);
-          inst->dimensionsLabel->setPosition(kDimensionPaddingX, kDimensionPaddingY);
-          inst->dimensionsBadge->setVisible(true);
+      if (m_renderContext != nullptr) {
+        const bool badgeOnOutput = m_drag.cursorX >= outLeft
+            && m_drag.cursorX < outRight
+            && m_drag.cursorY >= outTop
+            && m_drag.cursorY < outBottom;
+        if (m_dragging && m_drag.mode != DragMode::Move && badgeOnOutput && m_showRegionDimensions) {
+          inst->frame.showBadge(inst->surface->renderTarget().renderer(), dimensionText, surfaceW, surfaceH);
         } else {
-          inst->dimensionsBadge->setVisible(false);
+          inst->frame.hideBadge();
         }
       }
     }
@@ -1168,10 +802,10 @@ namespace capture {
   void ScreenshotRegionOverlay::completeSelection() {
     m_dragging = false;
     m_selectionPending = false;
-    const int globalX0 = static_cast<int>(std::floor(std::min(m_startGlobalX, m_currentGlobalX)));
-    const int globalY0 = static_cast<int>(std::floor(std::min(m_startGlobalY, m_currentGlobalY)));
-    const int globalX1 = static_cast<int>(std::ceil(std::max(m_startGlobalX, m_currentGlobalX)));
-    const int globalY1 = static_cast<int>(std::ceil(std::max(m_startGlobalY, m_currentGlobalY)));
+    const int globalX0 = static_cast<int>(std::floor(std::min(m_drag.startX, m_drag.currentX)));
+    const int globalY0 = static_cast<int>(std::floor(std::min(m_drag.startY, m_drag.currentY)));
+    const int globalX1 = static_cast<int>(std::ceil(std::max(m_drag.startX, m_drag.currentX)));
+    const int globalY1 = static_cast<int>(std::ceil(std::max(m_drag.startY, m_drag.currentY)));
     const int width = globalX1 - globalX0;
     const int height = globalY1 - globalY0;
 
@@ -1186,10 +820,10 @@ namespace capture {
 
     if (m_confirmRegion) {
       m_confirming = true;
-      m_startGlobalX = static_cast<double>(globalX0);
-      m_startGlobalY = static_cast<double>(globalY0);
-      m_currentGlobalX = static_cast<double>(globalX1);
-      m_currentGlobalY = static_cast<double>(globalY1);
+      m_drag.startX = static_cast<double>(globalX0);
+      m_drag.startY = static_cast<double>(globalY0);
+      m_drag.currentX = static_cast<double>(globalX1);
+      m_drag.currentY = static_cast<double>(globalY1);
       updateSelectionVisuals();
       for (auto& instance : m_instances) {
         if (instance->surface != nullptr) {
@@ -1222,11 +856,11 @@ namespace capture {
       return;
     }
     m_dragging = false;
-    m_dragMode = DragMode::None;
-    m_startGlobalX = static_cast<double>(bounds->x);
-    m_startGlobalY = static_cast<double>(bounds->y);
-    m_currentGlobalX = static_cast<double>(bounds->x + bounds->width);
-    m_currentGlobalY = static_cast<double>(bounds->y + bounds->height);
+    m_drag.mode = DragMode::None;
+    m_drag.startX = static_cast<double>(bounds->x);
+    m_drag.startY = static_cast<double>(bounds->y);
+    m_drag.currentX = static_cast<double>(bounds->x + bounds->width);
+    m_drag.currentY = static_cast<double>(bounds->y + bounds->height);
     completeSelection();
   }
 
@@ -1235,10 +869,10 @@ namespace capture {
       return;
     }
 
-    const int globalX0 = static_cast<int>(std::floor(std::min(m_startGlobalX, m_currentGlobalX)));
-    const int globalY0 = static_cast<int>(std::floor(std::min(m_startGlobalY, m_currentGlobalY)));
-    const int globalX1 = static_cast<int>(std::ceil(std::max(m_startGlobalX, m_currentGlobalX)));
-    const int globalY1 = static_cast<int>(std::ceil(std::max(m_startGlobalY, m_currentGlobalY)));
+    const int globalX0 = static_cast<int>(std::floor(std::min(m_drag.startX, m_drag.currentX)));
+    const int globalY0 = static_cast<int>(std::floor(std::min(m_drag.startY, m_drag.currentY)));
+    const int globalX1 = static_cast<int>(std::ceil(std::max(m_drag.startX, m_drag.currentX)));
+    const int globalY1 = static_cast<int>(std::ceil(std::max(m_drag.startY, m_drag.currentY)));
     const int width = globalX1 - globalX0;
     const int height = globalY1 - globalY0;
 
