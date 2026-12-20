@@ -17,9 +17,11 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <poll.h>
+#include <spawn.h>
 #include <string>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -61,7 +63,7 @@ namespace {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
   TempDir tmp;
   const auto configHome = tmp.path / "config";
   const auto stateHome = tmp.path / "state";
@@ -248,6 +250,15 @@ int main() {
   TEST_CHECK(readFile(overridesPath) == before);
   TEST_CHECK(ipc::configOverrides(socketPath, nullptr, json::array({"theme.mode"}), false, soon()));
   TEST_CHECK(run("config-get", {"theme.mode"}) == json("dark"));
+
+  if (argc == 2) {
+    auto dir = tmp.path.string();
+    char* args[] = {argv[1], dir.data(), nullptr};
+    pid_t child;
+    TEST_CHECK(posix_spawn(&child, argv[1], nullptr, nullptr, args, environ) == 0);
+    int status;
+    TEST_CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+  }
 
   stop.store(true);
   loop.join();

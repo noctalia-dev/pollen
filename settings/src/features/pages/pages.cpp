@@ -36,6 +36,9 @@ namespace pollen {
     }
     bool ok = true;
     if (desktop::Store::hasSyncedKeysForPage(m_location.page)) {
+      if (m_refresh) {
+        m_refresh->stale = true;
+      }
       if (auto reset = m_desktop.resetPage(m_model, m_location.page); !reset) {
         logError("Desktop settings reset: {}", reset.error());
         feedback(i18n::tr("settings.window.desktop-reset-failed"), Notice::Warning);

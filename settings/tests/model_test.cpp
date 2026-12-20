@@ -173,6 +173,10 @@ namespace {
     const Model model;
     for (const auto& s : settings()) {
       Storage expected = Storage::Local;
+      if (s.usesDesktop()) {
+        TEST_CHECK(s.owner == Owner::Shell && !s.usesUmbriel());
+        expected = Storage::Desktop;
+      }
       if (s.owner == Owner::Compositor && !s.id.contains("[]") && !s.id.starts_with("output.")) {
         expected = Storage::Compositor;
       } else if (model.collections.contains(s.page)) {

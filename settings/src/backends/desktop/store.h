@@ -21,8 +21,7 @@ namespace pollen::desktop {
     static bool hasSyncedKeysForPage(std::string_view pageId);
 
     std::expected<nlohmann::json, std::string> dump() const;
-    std::expected<nlohmann::json, std::string>
-    applyOverrides(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll = false) const;
+    bool refresh(Model& model, nlohmann::json snapshot);
     std::expected<std::vector<std::string>, std::string> paletteNames() const;
 
     std::expected<void, std::string> load(Model& model);
@@ -31,9 +30,11 @@ namespace pollen::desktop {
 
   private:
     static ipc::Deadline deadline();
-    void hydrate(Model& model, const nlohmann::json& reply, std::string_view page = {});
+    void hydrate(Model& model, nlohmann::json reply);
+    std::expected<void, std::string>
+    applyOverrides(Model& model, const nlohmann::json& set, const nlohmann::json& unset);
     std::string m_socket;
-    nlohmann::json m_base = nlohmann::json::object();
+    nlohmann::json m_base, m_overrides, m_effective;
   };
 
 } // namespace pollen::desktop

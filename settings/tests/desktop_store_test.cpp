@@ -308,9 +308,25 @@ int main() {
   TEST_CHECK(reopened.get(high) == pollen::Value{95} && !reopened.changed(high));
   TEST_CHECK(std::get<std::string>(reopened.get(sensor)).empty());
 
+  // A second client may change a different key, but not overwrite a pending edit.
+  TEST_CHECK(store.load(model));
+  TEST_CHECK(model.set(high, 85) && store.save(model));
+  TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.dump().value()));
+  TEST_CHECK(reopened.get(high) == pollen::Value{85});
+  TEST_CHECK(reopened.set(high, 75));
+  TEST_CHECK(model.set(high, 70) && store.save(model));
+  TEST_CHECK(!reopenedStore.refresh(reopened, reopenedStore.dump().value()));
+  TEST_CHECK(!reopenedStore.save(reopened));
+  TEST_CHECK(!reopenedStore.resetPage(reopened, "monitor"));
+  TEST_CHECK(reopened.get(high) == pollen::Value{75});
+  TEST_CHECK(reopenedStore.load(reopened) && reopened.get(high) == pollen::Value{70});
+  TEST_CHECK(model.set(black, false) && store.save(model));
+  TEST_CHECK(reopened.set(high, 65) && reopenedStore.save(reopened));
+  TEST_CHECK(store.load(model) && model.get(high) == pollen::Value{65} && model.get(black) == pollen::Value{false});
+
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
-    if (!field.desktop.synced) {
+    if (!field.usesDesktop()) {
       continue;
     }
     if (!field.desktop.tokens.empty()) {

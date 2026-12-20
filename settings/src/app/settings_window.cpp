@@ -222,8 +222,8 @@ namespace pollen {
     m_model.setMonitors(std::move(monitors));
     syncUmbriel(UmbrielOperation::Load);
     loadDesktop();
-    m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshUmbriel(); });
-    m_wayland.setOutputChangeCallback([this] { refreshUmbriel(); });
+    m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshConfig(); });
+    m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
     m_surface.setRoleLifecycleCallbacks(
@@ -301,7 +301,7 @@ namespace pollen {
         return;
       }
       if (entered) {
-        refreshUmbriel();
+        refreshConfig();
         m_keybindCapture.sync();
       } else {
         if (recordingChord()) {
@@ -368,7 +368,7 @@ namespace pollen {
     if (!m_render.makeCurrent(m_surface.renderTarget())) {
       return;
     }
-    applyUmbrielRefresh();
+    applyConfigRefresh();
     const bool resized = m_width != m_surface.width() || m_height != m_surface.height();
     if (resized || m_chromeDirty || !m_root) {
       const bool keepFocus = m_restoreFocus || resized;

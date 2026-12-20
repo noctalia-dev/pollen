@@ -79,9 +79,9 @@ namespace pollen {
     void clearFeedback();
     void change(const Setting& s, const Value& value);
     enum class UmbrielOperation { Load, Save };
-    bool canRefreshUmbriel() const;
-    void refreshUmbriel();
-    void applyUmbrielRefresh();
+    bool canRefreshConfig() const;
+    void refreshConfig();
+    void applyConfigRefresh();
     bool syncUmbriel(UmbrielOperation operation);
     std::string umbrielErrorText(UmbrielOperation operation) const;
     void commitSetting(const Setting& field);
@@ -249,7 +249,8 @@ namespace pollen {
     Timer m_refreshTimer;
     struct Refresh {
       bool stale = false;
-      std::optional<umbriel::Store::Snapshot> ready;
+      std::optional<umbriel::Store::Snapshot> umbriel;
+      std::optional<nlohmann::json> desktop;
     };
     std::shared_ptr<Refresh> m_refresh;
     std::jthread m_refreshWorker;

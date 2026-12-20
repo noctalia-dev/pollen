@@ -103,7 +103,7 @@ namespace pollen::desktop {
 
   bool Store::hasSyncedKeysForPage(std::string_view pageId) {
     return std::ranges::any_of(settings(), [pageId](const Setting& field) {
-      return field.page == pageId && field.desktop.synced;
+      return field.page == pageId && field.usesDesktop();
     });
   }
 
@@ -114,12 +114,37 @@ namespace pollen::desktop {
     return ipc::configDump(m_socket, deadline());
   }
 
-  std::expected<nlohmann::json, std::string>
-  Store::applyOverrides(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll) const {
-    if (m_socket.empty()) {
-      return std::unexpected("pollen-desktop is not running");
+  std::expected<void, std::string>
+  Store::applyOverrides(Model& model, const nlohmann::json& set, const nlohmann::json& unset) {
+    auto current = dump();
+    if (!current) {
+      return std::unexpected(current.error());
     }
-    return ipc::configOverrides(m_socket, set, unset, unsetAll, deadline());
+    const auto changed = [&](const std::string& key) {
+      const auto differs = [&](const auto& previous, const auto& next) {
+        const auto* a = lookupPath(previous, key);
+        const auto* b = lookupPath(next, key);
+        return a && b ? *a != *b : a != b;
+      };
+      return differs(m_base, current->at("base")) || differs(m_overrides, current->at("overrides"));
+    };
+    for (const auto& [key, value] : set.items()) {
+      if (changed(key)) {
+        return std::unexpected("Desktop setting changed: " + key);
+      }
+    }
+    for (const auto& key : unset) {
+      if (changed(key.get_ref<const std::string&>())) {
+        return std::unexpected("Desktop setting changed: " + key.get<std::string>());
+      }
+    }
+    auto result = ipc::configOverrides(m_socket, set, unset, false, deadline());
+    if (!result) {
+      return std::unexpected(result.error());
+    }
+    m_base = std::move(current->at("base"));
+    hydrate(model, std::move(*result));
+    return {};
   }
 
   std::expected<std::vector<std::string>, std::string> Store::paletteNames() const {
@@ -140,14 +165,14 @@ namespace pollen::desktop {
     return names;
   }
 
-  void Store::hydrate(Model& model, const nlohmann::json& reply, std::string_view page) {
-    const auto& effective = reply.at("effective");
-    const auto& overrides = reply.at("overrides");
+  void Store::hydrate(Model& model, nlohmann::json reply) {
+    m_effective = std::move(reply.at("effective"));
+    m_overrides = std::move(reply.at("overrides"));
     for (const Setting& field : settings()) {
-      if (!field.desktop.synced || (!page.empty() && page != field.page)) {
+      if (!field.usesDesktop()) {
         continue;
       }
-      const auto* val = lookupPath(effective, field.id);
+      const auto* val = lookupPath(m_effective, field.id);
       if (!val) {
         model.set(field, field.initial);
       } else if (val->is_string()) {
@@ -173,7 +198,7 @@ namespace pollen::desktop {
         }
       }
       model.desktopState.insert_or_assign(
-          field.id, Model::DesktopState{model.get(field), lookupPath(overrides, field.id) != nullptr}
+          field.id, Model::DesktopState{model.get(field), lookupPath(m_overrides, field.id) != nullptr}
       );
     }
   }
@@ -184,14 +209,30 @@ namespace pollen::desktop {
       return std::unexpected(dumped.error());
     }
     m_base = std::move(dumped->at("base"));
-    hydrate(model, *dumped);
+    hydrate(model, std::move(*dumped));
     return {};
+  }
+
+  bool Store::refresh(Model& model, nlohmann::json snapshot) {
+    if (snapshot.at("base") == m_base
+        && snapshot.at("overrides") == m_overrides
+        && snapshot.at("effective") == m_effective) {
+      return false;
+    }
+    for (const auto& [id, state] : model.desktopState) {
+      if (model.get(id) != state.saved) {
+        return false;
+      }
+    }
+    m_base = std::move(snapshot.at("base"));
+    hydrate(model, std::move(snapshot));
+    return true;
   }
 
   std::expected<void, std::string> Store::save(Model& model) {
     nlohmann::json set, unset;
     for (const auto& field : settings()) {
-      if (!field.desktop.synced) {
+      if (!field.usesDesktop()) {
         continue;
       }
       const auto& state = model.desktopState.at(field.id);
@@ -213,30 +254,20 @@ namespace pollen::desktop {
     if (set.empty() && unset.empty()) {
       return {};
     }
-    auto result = applyOverrides(set, unset);
-    if (!result) {
-      return std::unexpected(result.error());
-    }
-    hydrate(model, *result);
-    return {};
+    return applyOverrides(model, set, unset);
   }
 
   std::expected<void, std::string> Store::resetPage(Model& model, std::string_view pageId) {
     nlohmann::json unset = nlohmann::json::array();
     for (const Setting& field : settings()) {
-      if (field.page == pageId && field.desktop.synced) {
+      if (field.page == pageId && field.usesDesktop() && model.desktopState.at(field.id).overridden) {
         unset.push_back(field.id);
       }
     }
     if (unset.empty()) {
       return {};
     }
-    auto res = applyOverrides(nlohmann::json(), unset, false);
-    if (!res) {
-      return std::unexpected(res.error());
-    }
-    hydrate(model, *res, pageId);
-    return {};
+    return applyOverrides(model, nullptr, unset);
   }
 
 } // namespace pollen::desktop

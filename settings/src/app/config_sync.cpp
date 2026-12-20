@@ -7,7 +7,7 @@
 namespace pollen {
   using namespace parts;
 
-  bool SettingsWindow::canRefreshUmbriel() const {
+  bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
     return m_umbrielFailure != UmbrielOperation::Save
         && !pickerOpen()
@@ -17,44 +17,56 @@ namespace pollen {
         && !(focus && focus->textInputClient());
   }
 
-  void SettingsWindow::refreshUmbriel() {
-    // Umbriel has no subscription for the config layers. Don't block input on socket reads.
-    if (m_refresh || !canRefreshUmbriel()) {
+  void SettingsWindow::refreshConfig() {
+    if (m_refresh || !canRefreshConfig()) {
       return;
     }
     m_refresh = std::make_shared<Refresh>();
     m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh)] {
-      auto snapshot = umbriel::Store::read();
-      DeferredCall::callLater([this, pending, snapshot = std::move(snapshot)]() mutable {
+      auto compositor = umbriel::Store::read();
+      auto desktop = m_desktop.dump();
+      DeferredCall::callLater([this, pending, compositor = std::move(compositor),
+                               desktop = std::move(desktop)]() mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;
         }
-        if (refresh->stale || !snapshot || !canRefreshUmbriel()) {
+        if (refresh->stale || !canRefreshConfig() || (!compositor && !desktop)) {
           m_refresh.reset();
           return;
         }
-        refresh->ready = std::move(*snapshot);
+        if (compositor) {
+          refresh->umbriel = std::move(*compositor);
+        }
+        if (desktop) {
+          refresh->desktop = std::move(*desktop);
+        }
         m_surface.requestUpdateOnly();
       });
     });
   }
 
-  void SettingsWindow::applyUmbrielRefresh() {
-    if (!m_refresh || !m_refresh->ready) {
+  void SettingsWindow::applyConfigRefresh() {
+    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop)) {
       return;
     }
-    // Old control callbacks reference model entries. Replace them in the same frame as the data.
+    // Replace controls and the model entries they reference in the same frame.
     auto refresh = std::move(m_refresh);
-    if (refresh->stale || !canRefreshUmbriel()) {
+    if (refresh->stale || !canRefreshConfig()) {
       return;
     }
-    auto changed = m_umbriel.refresh(m_model, std::move(*refresh->ready));
-    if (!changed) {
-      logWarn("Umbriel refresh: {}", changed.error());
-    } else if (*changed) {
-      m_umbrielFailure.reset();
-      requestBody(true);
+    if (refresh->umbriel) {
+      auto changed = m_umbriel.refresh(m_model, std::move(*refresh->umbriel));
+      if (!changed) {
+        logWarn("Umbriel refresh: {}", changed.error());
+      } else if (*changed) {
+        m_umbrielFailure.reset();
+        requestBody(true);
+      }
+    }
+    if (refresh->desktop && !m_desktopProblem && m_desktop.refresh(m_model, std::move(*refresh->desktop))) {
+      synchronizeTheme();
+      changeFont();
     }
   }
 
@@ -70,6 +82,9 @@ namespace pollen {
   }
 
   void SettingsWindow::loadDesktop() {
+    if (m_refresh) {
+      m_refresh->stale = true;
+    }
     if (auto result = m_desktop.load(m_model); !result) {
       logWarn("Desktop settings load: {}", result.error());
       m_desktopProblem = Problem{i18n::tr("settings.window.desktop-load-failed"), [this] { loadDesktop(); }, {}};
@@ -81,6 +96,9 @@ namespace pollen {
   }
 
   void SettingsWindow::saveDesktop() {
+    if (m_refresh) {
+      m_refresh->stale = true;
+    }
     if (auto result = m_desktop.save(m_model); !result) {
       logError("Desktop settings save: {}", result.error());
       m_desktopProblem = Problem{
@@ -155,7 +173,7 @@ namespace pollen {
       if (m_model.collections.contains(field.page)) {
         requestBody(true);
       }
-    } else if (field.desktop.synced && !m_desktopProblem) {
+    } else if (field.usesDesktop() && !m_desktopProblem) {
       saveDesktop();
     }
   }

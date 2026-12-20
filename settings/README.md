@@ -29,7 +29,7 @@ Opening Settings creates no file. Umbriel validates, saves and applies edits.
 Temporary overrides take priority in the running session and stay out of
 saved changes.
 
-Settings refreshes the configuration and display inventory in the background.
+Settings refreshes desktop and Umbriel configuration and the display inventory in the background.
 It defers refreshes while you edit a field, use an editor or have unsaved
 display changes. If another client changed the same setting, discard your
 pending edit to reload the latest values.
@@ -152,7 +152,7 @@ server-side decorations.
 ## Source layout
 
 Under `src/`, `catalog/` defines settings, pages, and shortcut actions directly in C++,
-`model/` tracks edits, `backends/umbriel/` maps settings to Umbriel IPC requests,
+`model/` tracks edits, `backends/desktop/` and `backends/umbriel/` map edits to each program’s IPC requests,
 `platform/` wraps Wayland extensions, `ui/` holds shared controls, `app/` hosts the
 window shell, and `features/` contains the editors and page views.
 

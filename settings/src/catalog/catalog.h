@@ -61,7 +61,6 @@ namespace pollen {
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
   struct DesktopCodec {
-    bool synced = false;
     bool percent = false;
     bool stringInt = false;
     std::vector<std::pair<std::string, std::string>> tokens;
@@ -83,7 +82,7 @@ namespace pollen {
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
+  enum class Storage { Local, Desktop, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
 
   struct Domain {
     std::string id, icon;
@@ -241,24 +240,24 @@ namespace pollen {
     }
 
     template <class Self> Self&& desktopSync(this Self&& self) {
-      self.desktop.synced = true;
+      self.storage = Storage::Desktop;
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& desktopPercent(this Self&& self) {
-      self.desktop.synced = true;
+      self.storage = Storage::Desktop;
       self.desktop.percent = true;
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& desktopStringInt(this Self&& self) {
-      self.desktop.synced = true;
+      self.storage = Storage::Desktop;
       self.desktop.stringInt = true;
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& desktopToken(this Self&& self, std::string label, std::string wire) {
-      self.desktop.synced = true;
+      self.storage = Storage::Desktop;
       self.desktop.tokens.emplace_back(std::move(label), std::move(wire));
       return std::forward<Self>(self);
     }
@@ -371,6 +370,8 @@ namespace pollen {
     }
 
     bool usesUmbriel() const { return owner == Owner::Compositor || affectsCompositor; }
+    bool usesDesktop() const { return storage == Storage::Desktop; }
+    bool persistent() const { return usesDesktop() || usesUmbriel(); }
     bool globalOverride() const { return storage == Storage::Compositor; }
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }

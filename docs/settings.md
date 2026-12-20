@@ -22,7 +22,7 @@ You can also find **Language** under **Appearance → Interface**. If a translat
 
 Pages with several groups let you open more than one at a time. Search opens the group containing your result. To start with every group open, turn on **Expand All Settings Groups**.
 
-Settings picks up changes to your Umbriel configuration and connected displays while it is open. Finish editing a rule or shortcut and keep or discard pending display changes to see the latest values.
+Settings picks up desktop, Umbriel and display changes while it is open. Finish editing a field, rule or shortcut and keep or discard pending display changes to see the latest values. If another app changed the same setting, choose **Discard** to load its value before editing again.
 
 If the desktop can’t save a change, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.
 

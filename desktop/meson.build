@@ -668,6 +668,7 @@ if build_tests
       cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DNOCTALIA_GIT_REVISION="pollen"'],
       build_by_default: false,
     ),
+    args: build_settings ? [_settings_schema_client] : [],
     env: _desktop_env,
   )
 

@@ -79,12 +79,16 @@ namespace pollen {
         };
         background.checks("transition", transitions, transitions);
         Section grid{
-            out, lock ? Owner::Greeter : desktop, lock ? "login" : "desktop-widgets", "widget-grid",
-            lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid."
+            out,
+            lock ? Owner::Greeter : desktop,
+            lock ? "login" : "desktop-widgets",
+            "widget-grid",
+            lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid.",
+            lock ? Storage::Local : Storage::Desktop
         };
-        grid.flag("visible", true).desktop.synced = !lock;
-        grid.number("cell_size", 16, 8, 256, " px").desktop.synced = !lock;
-        grid.number("major_interval", 4, 1, 16, {}).desktop.synced = !lock;
+        grid.flag("visible", true);
+        grid.number("cell_size", 16, 8, 256, " px");
+        grid.number("major_interval", 4, 1, 16, {});
       }
     }
 

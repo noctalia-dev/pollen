@@ -88,6 +88,15 @@ _settings_env = {'POLLEN_SETTINGS_APP_ASSETS_DIR': meson.current_source_dir() / 
 meson.add_devenv(_settings_env)
 
 if build_tests
+  if build_desktop
+    _settings_schema_client = executable('settings-desktop-schema-test', 'tests/desktop_schema_test.cpp',
+      include_directories: include_directories('src', '../toolkit/tests'),
+      link_with: _settings_model,
+      dependencies: _settings_dependencies,
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    )
+  endif
   # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
   foreach name, file : {'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
     test('settings-' + name,

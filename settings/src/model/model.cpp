@@ -19,7 +19,7 @@ namespace pollen {
     m_widgetValues["output_volume"]["widget.volume.device"] = std::string("Output");
     m_dock = defaultSurface(true, "dock");
     for (const auto& s : settings()) {
-      if (s.storage == Storage::Local) {
+      if (s.storage == Storage::Local || s.usesDesktop()) {
         m_values.emplace(s.id, s.initial);
       }
     }
@@ -317,7 +317,7 @@ namespace pollen {
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
     }
-    if (s.desktop.synced) {
+    if (s.usesDesktop()) {
       if (auto it = desktopState.find(s.id); it != desktopState.end()) {
         return it->second.overridden || get(s) != it->second.saved;
       }
@@ -393,7 +393,7 @@ namespace pollen {
           continue;
         }
         // The desktop supplies inherited values only after accepting the reset.
-        if (s.desktop.synced && desktopState.contains(s.id)) {
+        if (s.usesDesktop() && desktopState.contains(s.id)) {
           continue;
         }
         auto initial = m_initialProfile.find(s.id);
