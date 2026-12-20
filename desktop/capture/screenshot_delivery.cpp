@@ -27,6 +27,45 @@ namespace {
 
   using capture::ScreenshotOutputOptions;
 
+  NotificationImageData colorDiscImage(const capture::PickedColor& color) {
+    constexpr int kSize = 64;
+    constexpr float kCenter = static_cast<float>(kSize) * 0.5F;
+    constexpr float kRadius = kCenter - 1.0F;
+    constexpr float kRingWidth = 2.0F;
+    constexpr float kRingMix = 0.35F;
+
+    const std::array<float, 3> fill{
+        static_cast<float>(color.r), static_cast<float>(color.g), static_cast<float>(color.b)
+    };
+    // readableTextColorForBackground is opaque black or white, so its red channel picks the ring's direction.
+    const float ringTarget = readableTextColorForBackground(color.color()).r * 255.0F;
+
+    NotificationImageData image{
+        .width = kSize,
+        .height = kSize,
+        .rowStride = kSize * 4,
+        .hasAlpha = true,
+        .bitsPerSample = 8,
+        .channels = 4,
+    };
+    image.data.resize(static_cast<std::size_t>(kSize) * kSize * 4U);
+    for (int y = 0; y < kSize; ++y) {
+      for (int x = 0; x < kSize; ++x) {
+        const float dx = static_cast<float>(x) + 0.5F - kCenter;
+        const float dy = static_cast<float>(y) + 0.5F - kCenter;
+        const float distance = std::sqrt((dx * dx) + (dy * dy));
+        const float coverage = std::clamp(kRadius - distance + 0.5F, 0.0F, 1.0F);
+        const float ring = std::clamp(distance - (kRadius - kRingWidth) + 0.5F, 0.0F, 1.0F) * kRingMix;
+        auto* out = image.data.data() + ((static_cast<std::size_t>(y) * kSize) + static_cast<std::size_t>(x)) * 4U;
+        for (std::size_t c = 0; c < fill.size(); ++c) {
+          out[c] = static_cast<std::uint8_t>(std::lround(fill[c] + ((ringTarget - fill[c]) * ring)));
+        }
+        out[3] = static_cast<std::uint8_t>(std::lround(coverage * 255.0F));
+      }
+    }
+    return image;
+  }
+
   std::string_view defaultFilenamePattern() { return "screenshot_%Y%m%d_%H%M%S"; }
   std::string_view screenshotExtension(ScreenshotFormat format) {
     switch (format) {
@@ -473,6 +512,23 @@ namespace capture {
 
   void ScreenshotDelivery::notifyError(const std::string& message) {
     m_notifications.addInternal("Noctalia", "Screenshot failed", message, Urgency::Critical);
+  }
+
+  void ScreenshotDelivery::deliverColor(const PickedColor& color) {
+    std::string hex = formatRgbHex(color.color());
+    if (m_clipboard == nullptr || !m_clipboard->isAvailable() || !m_clipboard->copyText(hex)) {
+      kLog.warn("color pick clipboard copy failed");
+      // The body still carries the value so the pick is not lost.
+      m_notifications.addInternal(
+          "Noctalia", i18n::tr("bar.color-picker.copy-failed"), std::move(hex), Urgency::Critical,
+          kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
+      );
+      return;
+    }
+    m_notifications.addInternal(
+        "Noctalia", i18n::tr("bar.color-picker.copied"), std::move(hex), Urgency::Low, kDefaultNotificationTimeout,
+        std::nullopt, colorDiscImage(color)
+    );
   }
 
 } // namespace capture

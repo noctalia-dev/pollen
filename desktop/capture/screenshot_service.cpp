@@ -5,6 +5,7 @@
 #include "capture/screenshot_geometry.h"
 #include "capture/screenshot_region_overlay.h"
 #include "capture/screenshot_state.h"
+#include "capture/screenshot_targets.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
@@ -12,8 +13,6 @@
 #include "core/input/key_modifiers.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
-#include "i18n/i18n.h"
-#include "notification/notification.h"
 #include "notification/notification_manager.h"
 #include "pipewire/sound_player.h"
 #include "render/codecs/image_encoder.h"
@@ -25,7 +24,6 @@
 #include "shell/wayland/foreign_toplevels.h"
 #include "time/time_format.h"
 #include "umbriel/compositor_platform.h"
-#include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -88,111 +86,6 @@ namespace {
       }
     }
     return nullptr;
-  }
-
-  std::vector<wl_output*> validOutputs(const WaylandConnection& wayland) {
-    std::vector<wl_output*> outputs;
-    for (const auto& output : wayland.outputs()) {
-      if (output.output != nullptr && output.logicalWidth > 0 && output.logicalHeight > 0) {
-        outputs.push_back(output.output);
-      }
-    }
-    return outputs;
-  }
-
-  std::expected<wl_output*, std::string>
-  resolveOutputSelector(const WaylandConnection& wayland, std::string_view selector) {
-    const std::string token = StringUtils::trim(selector);
-    if (token.empty()) {
-      return std::unexpected("error: empty monitor selector\n");
-    }
-
-    std::vector<wl_output*> matches;
-    std::vector<std::string> knownOutputs;
-    for (const auto& output : wayland.outputs()) {
-      if (output.output == nullptr || output.logicalWidth <= 0 || output.logicalHeight <= 0) {
-        continue;
-      }
-      if (!output.connectorName.empty()) {
-        knownOutputs.push_back(output.connectorName);
-      }
-      if (outputMatchesSelector(token, output)) {
-        matches.push_back(output.output);
-      }
-    }
-
-    std::ranges::sort(knownOutputs);
-    knownOutputs.erase(std::ranges::unique(knownOutputs).begin(), knownOutputs.end());
-    std::ranges::sort(matches, [](wl_output* a, wl_output* b) {
-      return reinterpret_cast<std::uintptr_t>(a) < reinterpret_cast<std::uintptr_t>(b);
-    });
-    matches.erase(std::ranges::unique(matches).begin(), matches.end());
-
-    if (matches.empty()) {
-      std::string error = "error: unknown monitor selector \"" + token + "\"";
-      if (!knownOutputs.empty()) {
-        error += " (available: " + StringUtils::join(knownOutputs, ", ") + ")";
-      }
-      error += '\n';
-      return std::unexpected(std::move(error));
-    }
-    if (matches.size() > 1) {
-      std::vector<std::string> matchNames;
-      matchNames.reserve(matches.size());
-      for (wl_output* output : matches) {
-        if (const auto* entry = wayland.findOutputByWl(output); entry != nullptr && !entry->connectorName.empty()) {
-          matchNames.push_back(entry->connectorName);
-        }
-      }
-      return std::unexpected(
-          "error: monitor selector \""
-          + token
-          + "\" matched multiple outputs: "
-          + StringUtils::join(matchNames, ", ")
-          + "\n"
-      );
-    }
-
-    return matches.front();
-  }
-
-  NotificationImageData colorDiscImage(const capture::PickedColor& color) {
-    constexpr int kSize = 64;
-    constexpr float kCenter = static_cast<float>(kSize) * 0.5F;
-    constexpr float kRadius = kCenter - 1.0F;
-    constexpr float kRingWidth = 2.0F;
-    constexpr float kRingMix = 0.35F;
-
-    const std::array<float, 3> fill{
-        static_cast<float>(color.r), static_cast<float>(color.g), static_cast<float>(color.b)
-    };
-    // readableTextColorForBackground is opaque black or white, so its red channel picks the ring's direction.
-    const float ringTarget = readableTextColorForBackground(color.color()).r * 255.0F;
-
-    NotificationImageData image{
-        .width = kSize,
-        .height = kSize,
-        .rowStride = kSize * 4,
-        .hasAlpha = true,
-        .bitsPerSample = 8,
-        .channels = 4,
-    };
-    image.data.resize(static_cast<std::size_t>(kSize) * kSize * 4U);
-    for (int y = 0; y < kSize; ++y) {
-      for (int x = 0; x < kSize; ++x) {
-        const float dx = static_cast<float>(x) + 0.5F - kCenter;
-        const float dy = static_cast<float>(y) + 0.5F - kCenter;
-        const float distance = std::sqrt((dx * dx) + (dy * dy));
-        const float coverage = std::clamp(kRadius - distance + 0.5F, 0.0F, 1.0F);
-        const float ring = std::clamp(distance - (kRadius - kRingWidth) + 0.5F, 0.0F, 1.0F) * kRingMix;
-        auto* out = image.data.data() + ((static_cast<std::size_t>(y) * kSize) + static_cast<std::size_t>(x)) * 4U;
-        for (std::size_t c = 0; c < fill.size(); ++c) {
-          out[c] = static_cast<std::uint8_t>(std::lround(fill[c] + ((ringTarget - fill[c]) * ring)));
-        }
-        out[3] = static_cast<std::uint8_t>(std::lround(coverage * 255.0F));
-      }
-    }
-    return image;
   }
 
   std::string primaryKeybindLabel(const std::vector<KeyChord>& configured, KeybindAction action) {
@@ -378,7 +271,7 @@ ScreenshotService::captureFullscreenTarget(const std::string& token, const captu
     return {};
   }
   if (token == "pick") {
-    const auto outputs = validOutputs(m_wayland);
+    const auto outputs = capture::validOutputs(m_wayland);
     if (outputs.size() <= 1) {
       captureFullscreen(options, outputs.empty() ? nullptr : outputs.front());
       return {};
@@ -391,7 +284,7 @@ ScreenshotService::captureFullscreenTarget(const std::string& token, const captu
     return {};
   }
   if (!token.empty()) {
-    auto output = resolveOutputSelector(m_wayland, token);
+    auto output = capture::resolveOutputSelector(m_wayland, token);
     if (!output) {
       return output.error();
     }
@@ -419,7 +312,7 @@ std::string ScreenshotService::captureFocusedWindow(const capture::ScreenshotOut
     rememberAnnotationCaptureTarget();
     return {};
   }
-  const auto target = resolveFocusedCaptureTarget();
+  const auto target = capture::resolveFocusedWindow(m_platform, m_wayland);
   if (!target.has_value()) {
     return "error: " + target.error() + "\n";
   }
@@ -479,53 +372,10 @@ void ScreenshotService::finishNativeCapture(
   deliverCaptureResult(std::move(image), *options, path);
 }
 
-std::expected<ext_foreign_toplevel_handle_v1*, std::string> ScreenshotService::resolveFocusedCaptureTarget() const {
-  auto focusedId = m_platform.focusedCompositorWindowId();
-  if (!focusedId.has_value() || focusedId->empty()) {
-    focusedId = m_platform.focusedExtToplevelIdentifier();
-  }
-  if (focusedId.has_value() && !focusedId->empty()) {
-    if (auto* handle = m_platform.extHandleForCompositorWindowId(*focusedId); handle != nullptr) {
-      return handle;
-    }
-    if (m_platform.hasExactExtToplevelIdentity()) {
-      return std::unexpected("focused window identity is not available yet: " + *focusedId);
-    }
-  } else if (m_platform.hasExactExtToplevelIdentity()) {
-    return std::unexpected("no focused window identity reported by the compositor");
-  }
-
-  auto& toplevels = m_wayland.extension<ForeignToplevels>();
-  const auto focused = toplevels.activeToplevel();
-  if (!focused.has_value() || focused->handle == nullptr) {
-    return std::unexpected("no focused window reported by the compositor");
-  }
-  const std::string appIdLower = StringUtils::toLower(focused->appId);
-  const auto appBucketed =
-      appIdLower.empty() ? toplevels.extWindowsWithoutAppId() : toplevels.extWindowsForApp(appIdLower, appIdLower);
-  const auto siblings = appIdLower.empty() ? toplevels.windowsWithoutAppId(nullptr)
-                                           : toplevels.windowsForApp(appIdLower, appIdLower, nullptr);
-  std::size_t wlrSameTitleCount = 0;
-  for (const auto& sibling : siblings) {
-    if (!focused->title.empty() && sibling.title != focused->title) {
-      continue;
-    }
-    ++wlrSameTitleCount;
-  }
-  const auto match = uniqueExtHandleForTitle(appBucketed, focused->title);
-  if (match.matchCount == 0) {
-    return std::unexpected("no window matches the focused window: " + focused->title);
-  }
-  if (match.handle == nullptr || wlrSameTitleCount != match.matchCount) {
-    return std::unexpected("multiple windows match the focused window: " + focused->title);
-  }
-  return match.handle;
-}
-
 void ScreenshotService::rememberAnnotationCaptureTarget() {
   m_annotationCaptureTarget = nullptr;
   m_annotationCaptureError.clear();
-  if (const auto target = resolveFocusedCaptureTarget(); target.has_value()) {
+  if (const auto target = capture::resolveFocusedWindow(m_platform, m_wayland); target.has_value()) {
     m_annotationCaptureTarget = *target;
   } else {
     m_annotationCaptureError = target.error();
@@ -572,7 +422,7 @@ wl_output* ScreenshotService::preferredCaptureOutput() const {
   if (wl_output* output = m_platform.preferredInteractiveOutput(); output != nullptr) {
     return output;
   }
-  const auto outputs = validOutputs(m_wayland);
+  const auto outputs = capture::validOutputs(m_wayland);
   return outputs.empty() ? nullptr : outputs.front();
 }
 
@@ -617,7 +467,7 @@ void ScreenshotService::captureFullscreenInteractive(
     notifyError("No screenshot output enabled");
     return;
   }
-  if (validOutputs(m_wayland).size() <= 1) {
+  if (capture::validOutputs(m_wayland).size() <= 1) {
     captureFullscreen(options);
     return;
   }
@@ -813,7 +663,7 @@ void ScreenshotService::beginFreezeCapture() {
 
   m_frozenScreenshots.clear();
   CaptureBatch batch{.kind = CaptureBatch::Kind::Freeze, .options = m_regionOutputOptions};
-  batch.addOutputs(validOutputs(m_wayland));
+  batch.addOutputs(capture::validOutputs(m_wayland));
   if (batch.frames.empty()) {
     m_freezeCaptureActive = false;
     notifyError("No outputs available");
@@ -1181,26 +1031,9 @@ void ScreenshotService::ensureColorPickerOverlay() {
   m_colorPickerOverlay->setFailureCallback([this](const std::string& message) { notifyError(message); });
   m_colorPickerOverlay->setPickCallback([this](std::optional<capture::PickedColor> color) {
     if (color.has_value()) {
-      deliverPickedColor(*color);
+      m_delivery.deliverColor(*color);
     }
   });
-}
-
-void ScreenshotService::deliverPickedColor(const capture::PickedColor& color) {
-  std::string hex = formatRgbHex(color.color());
-  if (m_clipboard == nullptr || !m_clipboard->isAvailable() || !m_clipboard->copyText(hex)) {
-    kLog.warn("color pick clipboard copy failed");
-    // The body still carries the value so the pick is not lost.
-    m_notifications.addInternal(
-        "Noctalia", i18n::tr("bar.color-picker.copy-failed"), std::move(hex), Urgency::Critical,
-        kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
-    );
-    return;
-  }
-  m_notifications.addInternal(
-      "Noctalia", i18n::tr("bar.color-picker.copied"), std::move(hex), Urgency::Low, kDefaultNotificationTimeout,
-      std::nullopt, colorDiscImage(color)
-  );
 }
 
 std::expected<void, std::string> ScreenshotService::beginImageFileAnnotation(
@@ -1421,7 +1254,7 @@ void ScreenshotService::captureAllOutputs(const capture::ScreenshotOutputOptions
   if (requestNativeCapture(UmbrielScreenshots::Kind::Desktop, options)) {
     return;
   }
-  const auto outputs = validOutputs(m_wayland);
+  const auto outputs = capture::validOutputs(m_wayland);
   if (outputs.empty()) {
     notifyError("No outputs available");
     return;

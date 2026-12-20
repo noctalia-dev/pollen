@@ -1,5 +1,6 @@
 #pragma once
 
+#include "capture/color_picker_overlay.h"
 #include "capture/screencopy_capture.h"
 #include "capture/screenshot_backdrop.h"
 #include "config/config_types.h"
@@ -78,6 +79,8 @@ namespace capture {
         const std::optional<std::filesystem::path>& heldByEditor
     ) const;
     void notifyError(const std::string& message);
+    // Copies a picked color to the clipboard and reports it with a swatch.
+    void deliverColor(const PickedColor& color);
 
   private:
     struct Progress;

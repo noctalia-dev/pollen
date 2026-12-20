@@ -1,0 +1,124 @@
+#include "capture/screenshot_targets.h"
+
+#include "config/config_types.h"
+#include "shell/wayland/ext_foreign_toplevels.h"
+#include "shell/wayland/foreign_toplevels.h"
+#include "umbriel/compositor_platform.h"
+#include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
+
+#include <format>
+
+namespace capture {
+
+  std::vector<wl_output*> validOutputs(const WaylandConnection& wayland) {
+    std::vector<wl_output*> outputs;
+    for (const auto& output : wayland.outputs()) {
+      if (output.output != nullptr && output.logicalWidth > 0 && output.logicalHeight > 0) {
+        outputs.push_back(output.output);
+      }
+    }
+    return outputs;
+  }
+
+  std::expected<wl_output*, std::string>
+  resolveOutputSelector(const WaylandConnection& wayland, std::string_view selector) {
+    const std::string token = StringUtils::trim(selector);
+    if (token.empty()) {
+      return std::unexpected("error: empty monitor selector\n");
+    }
+
+    std::vector<wl_output*> matches;
+    std::vector<std::string> knownOutputs;
+    for (const auto& output : wayland.outputs()) {
+      if (output.output == nullptr || output.logicalWidth <= 0 || output.logicalHeight <= 0) {
+        continue;
+      }
+      if (!output.connectorName.empty()) {
+        knownOutputs.push_back(output.connectorName);
+      }
+      if (outputMatchesSelector(token, output)) {
+        matches.push_back(output.output);
+      }
+    }
+
+    std::ranges::sort(knownOutputs);
+    knownOutputs.erase(std::ranges::unique(knownOutputs).begin(), knownOutputs.end());
+    std::ranges::sort(matches, [](wl_output* a, wl_output* b) {
+      return reinterpret_cast<std::uintptr_t>(a) < reinterpret_cast<std::uintptr_t>(b);
+    });
+    matches.erase(std::ranges::unique(matches).begin(), matches.end());
+
+    if (matches.empty()) {
+      std::string error = "error: unknown monitor selector \"" + token + "\"";
+      if (!knownOutputs.empty()) {
+        error += " (available: " + StringUtils::join(knownOutputs, ", ") + ")";
+      }
+      error += '\n';
+      return std::unexpected(std::move(error));
+    }
+    if (matches.size() > 1) {
+      std::vector<std::string> matchNames;
+      matchNames.reserve(matches.size());
+      for (wl_output* output : matches) {
+        if (const auto* entry = wayland.findOutputByWl(output); entry != nullptr && !entry->connectorName.empty()) {
+          matchNames.push_back(entry->connectorName);
+        }
+      }
+      return std::unexpected(
+          "error: monitor selector \""
+          + token
+          + "\" matched multiple outputs: "
+          + StringUtils::join(matchNames, ", ")
+          + "\n"
+      );
+    }
+
+    return matches.front();
+  }
+
+  std::expected<ext_foreign_toplevel_handle_v1*, std::string>
+  resolveFocusedWindow(CompositorPlatform& platform, WaylandConnection& wayland) {
+    auto focusedId = platform.focusedCompositorWindowId();
+    if (!focusedId.has_value() || focusedId->empty()) {
+      focusedId = platform.focusedExtToplevelIdentifier();
+    }
+    if (focusedId.has_value() && !focusedId->empty()) {
+      if (auto* handle = platform.extHandleForCompositorWindowId(*focusedId); handle != nullptr) {
+        return handle;
+      }
+      if (platform.hasExactExtToplevelIdentity()) {
+        return std::unexpected("focused window identity is not available yet: " + *focusedId);
+      }
+    } else if (platform.hasExactExtToplevelIdentity()) {
+      return std::unexpected("no focused window identity reported by the compositor");
+    }
+
+    auto& toplevels = wayland.extension<ForeignToplevels>();
+    const auto focused = toplevels.activeToplevel();
+    if (!focused.has_value() || focused->handle == nullptr) {
+      return std::unexpected("no focused window reported by the compositor");
+    }
+    const std::string appIdLower = StringUtils::toLower(focused->appId);
+    const auto appBucketed =
+        appIdLower.empty() ? toplevels.extWindowsWithoutAppId() : toplevels.extWindowsForApp(appIdLower, appIdLower);
+    const auto siblings = appIdLower.empty() ? toplevels.windowsWithoutAppId(nullptr)
+                                             : toplevels.windowsForApp(appIdLower, appIdLower, nullptr);
+    std::size_t wlrSameTitleCount = 0;
+    for (const auto& sibling : siblings) {
+      if (!focused->title.empty() && sibling.title != focused->title) {
+        continue;
+      }
+      ++wlrSameTitleCount;
+    }
+    const auto match = uniqueExtHandleForTitle(appBucketed, focused->title);
+    if (match.matchCount == 0) {
+      return std::unexpected("no window matches the focused window: " + focused->title);
+    }
+    if (match.handle == nullptr || wlrSameTitleCount != match.matchCount) {
+      return std::unexpected("multiple windows match the focused window: " + focused->title);
+    }
+    return match.handle;
+  }
+
+} // namespace capture

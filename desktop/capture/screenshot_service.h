@@ -133,7 +133,6 @@ private:
   // Detaches a running export from the editor it was started in.
   void endAnnotationSession();
   void ensureColorPickerOverlay();
-  void deliverPickedColor(const capture::PickedColor& color);
   void beginImageAnnotation(
       capture::ScreenshotImage image, const capture::ScreenshotOutputOptions& options,
       std::optional<std::filesystem::path> destPath
@@ -155,10 +154,6 @@ private:
       const capture::ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath
   );
   wl_output* preferredCaptureOutput() const;
-  // Focused window: compositor window id (Hyprland mapping or exact identity backend), else the
-  // wlr activated toplevel matched by title and app id. Exact-identity backends fail explicitly
-  // while the id join is pending instead of falling back to the title join.
-  std::expected<ext_foreign_toplevel_handle_v1*, std::string> resolveFocusedCaptureTarget() const;
   // A picker or the annotator takes compositor focus, so record the target before either opens.
   void rememberAnnotationCaptureTarget();
   ext_foreign_toplevel_handle_v1* liveAnnotationCaptureTarget() const;
