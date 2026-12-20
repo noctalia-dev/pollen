@@ -4,6 +4,7 @@
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/nm_active_connections.h"
 #include "dbus/network/nm_ap_activator.h"
+#include "dbus/network/nm_primary_link.h"
 #include "dbus/network/nm_saved_connections.h"
 #include "dbus/network/nm_wifi_scanner.h"
 
@@ -88,19 +89,6 @@ public:
   void setConnectionPriority(const std::string& ssid, std::int32_t priority) override;
 
 private:
-  // Async rebind pipeline. All proxy destruction happens in async reply
-  // context, never inside a proxy's own signal handler.
-  void requestRebind();
-  // allowActivatedAsPrimary: when false (no NM PrimaryConnection yet), a fully
-  // activated physical device must not be reported as the connected primary — it
-  // may be a bridge/bond slave or a link that has not become the default route.
-  // Only mid-activation links are surfaced (resolving state).
-  void resolvePhysicalPrimary(
-      bool allowActivatedAsPrimary, const std::function<void(std::string connectionPath, std::string devicePath)>& done
-  );
-  void adoptActiveConnection(const std::string& connectionPath, const std::string& devicePath);
-  void rebindActiveDevice(const std::string& devicePath);
-  void rebindActiveAccessPoint(const std::string& apPath);
   void tryActivateWiredConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   void tryActivateCellularConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   // Shared deactivate-by-profile-paths machinery used by the VPN and cellular
@@ -117,13 +105,8 @@ private:
   SystemBus& m_bus;
   std::unique_ptr<sdbus::IProxy> m_busDaemon; // NameOwnerChanged watch for NetworkManager.
   std::unique_ptr<sdbus::IProxy> m_nm;
-  std::unique_ptr<sdbus::IProxy> m_activeConnection;
-  std::unique_ptr<sdbus::IProxy> m_activeDevice;
-  std::unique_ptr<sdbus::IProxy> m_activeAp;
-  std::string m_activeConnectionPath;
-  std::string m_activeDevicePath;
-  std::string m_activeApPath;
   NetworkState m_state;
+  NmPrimaryLink m_primary;
   NmSavedConnections m_saved;
   NmActiveConnections m_activeConnections;
   NmWifiScanner m_wifi;
@@ -131,8 +114,6 @@ private:
   std::shared_ptr<int> m_lifetimeToken;
   bool m_refreshInFlight = false;
   bool m_refreshQueued = false;
-  bool m_rebindInFlight = false;
-  bool m_rebindQueued = false;
   bool m_emitOnNextRefresh = false;
   std::optional<bool> m_pendingLocalWirelessEnabled;
   std::vector<std::shared_ptr<WirelessEnabledCompletion>> m_pendingWirelessCompletions;
