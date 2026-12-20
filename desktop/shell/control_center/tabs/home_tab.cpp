@@ -61,6 +61,21 @@ namespace {
   }
 
   std::string percent(double value) { return std::format("{:.0f}%", value); }
+
+  // A small box blur reuses the live labels' cached glyphs under the controls.
+  std::unique_ptr<Node> blurredTrack(const Node& track, float offset) {
+    auto blur = ui::node({.visible = false, .participatesInLayout = false, .hitTestVisible = false});
+    const std::array offsets{-offset, 0.0F, offset};
+    for (float x : offsets) {
+      for (float y : offsets) {
+        auto sample = std::make_unique<RenderProxyNode>(&track);
+        sample->setPosition(x, y);
+        sample->setOpacity(0.3F / (offsets.size() * offsets.size()));
+        blur->addChild(std::move(sample));
+      }
+    }
+    return blur;
+  }
 } // namespace
 
 bool HomeTab::narrow() const {
@@ -77,9 +92,9 @@ bool HomeTab::visible(std::string_view tab) const {
 }
 
 // Put one focusable hit target over the whole summary, including its chevron.
-void HomeTab::link(Flex& row, std::string_view tab) {
+InputArea* HomeTab::link(Flex& row, std::string_view tab) {
   if (!visible(tab)) {
-    return;
+    return nullptr;
   }
   auto target = ui::button(
       {.variant = ButtonVariant::Ghost,
@@ -91,8 +106,10 @@ void HomeTab::link(Flex& row, std::string_view tab) {
   );
   configureOverlayButton(*target);
   target->setZIndex(3);
+  auto* area = target->inputArea();
   m_view.links.emplace_back(&row, target.get());
   row.addChild(std::move(target));
+  return area;
 }
 
 std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, float size, float radius) {
@@ -640,7 +657,10 @@ std::unique_ptr<Flex> HomeTab::media() {
       )
   );
   m_view.playback.content = card->addChild(std::move(info));
-  link(*card, "media");
+  auto* target = link(*card, "media");
+  if (!target) {
+    return card;
+  }
   auto controls = ui::row(
       {.align = FlexAlign::Center,
        .justify = FlexJustify::Center,
@@ -648,8 +668,8 @@ std::unique_ptr<Flex> HomeTab::media() {
        .opacity = 0.0F,
        .participatesInLayout = false}
   );
-  controls->setZIndex(4);
   controls->setHitTestVisible(false);
+  m_view.blurredTrack = controls->addChild(blurredTrack(*m_view.playback.content, scaled(Style::spaceXs * 0.25F)));
   controls->addChild(iconButton(
       scale, "media-prev",
       [this] {
@@ -677,7 +697,8 @@ std::unique_ptr<Flex> HomeTab::media() {
       },
       &m_view.next
   ));
-  m_view.playback.controls = card->addChild(std::move(controls));
+  // Gaps in the controls must hit the same card target that revealed them.
+  m_view.playback.controls = target->addChild(std::move(controls));
   return card;
 }
 
@@ -786,6 +807,7 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
     auto& playback = view.playback;
     playback.controls->setPosition(playback.content->x(), 0);
     playback.controls->setSize(playback.content->width(), view.mediaCard->height());
+    view.blurredTrack->setPosition(0, playback.content->y());
     playback.controls->layout(renderer);
   }
   for (const auto& level : view.levels) {
@@ -838,6 +860,7 @@ void HomeTab::onFrameTick(float, Renderer&) {
   auto& playback = m_view.playback;
   if (playback.controls) {
     const bool show = playback.controls->visible() && active(m_view.mediaCard);
+    m_view.blurredTrack->setVisible(show || playback.controls->opacity() > 0.0F);
     playback.controls->setHitTestVisible(show);
     playback.reveal(show);
   }
@@ -850,7 +873,7 @@ void HomeTab::doUpdate(Renderer& renderer) {
   syncGlance();
   syncShortcuts();
   syncLevels();
-  if (visible("media")) {
+  if (m_view.playback.controls) {
     syncMedia(renderer);
   }
   const auto avatar =

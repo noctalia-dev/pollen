@@ -13,6 +13,7 @@
 class Box;
 class Glyph;
 class Image;
+class InputArea;
 class Slider;
 
 class HomeTab : public Tab {
@@ -81,6 +82,7 @@ private:
     Button* play = nullptr;
     Button* next = nullptr;
     Flex* mediaCard = nullptr;
+    Node* blurredTrack = nullptr;
     Overlay playback;
     std::array<Level, 2> levels{};
     std::vector<std::pair<Flex*, Button*>> links;
@@ -96,7 +98,7 @@ private:
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const;
   bool narrow() const;
-  void link(Flex& row, std::string_view tab);
+  InputArea* link(Flex& row, std::string_view tab);
   void syncGlance();
   void syncUptime();
   void syncMedia(Renderer& renderer);
