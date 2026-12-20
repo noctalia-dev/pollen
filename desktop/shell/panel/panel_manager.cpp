@@ -323,7 +323,6 @@ namespace {
         || panelId == "control-center"
         || panelId == "launcher"
         || panelId == "session"
-        || panelId == "setup-wizard"
         || panelId == "wallpaper";
   }
 

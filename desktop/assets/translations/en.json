@@ -861,8 +861,6 @@
           "launcher": "Launcher",
           "polkit": "Authentication Prompt",
           "session": "Session",
-          "setup-wizard": "Setup Wizard",
-          "test": "Test Panel",
           "tray-drawer": "Tray Drawer",
           "wallpaper": "Wallpaper"
         },
@@ -2576,7 +2574,7 @@
           "label": "Ignore Mouse Input"
         },
         "launcher-ignored-panels": {
-          "description": "Panels the panel provider never lists (e.g. authentication prompts, the setup wizard)",
+          "description": "Panels the panel provider never lists (e.g. authentication prompts)",
           "label": "Panels Ignored"
         },
         "launcher-layout": {
@@ -4928,7 +4926,6 @@
         "spacer": "Spacer",
         "sysmon": "System Monitor",
         "taskbar": "Taskbar",
-        "test": "Test",
         "text": "Text",
         "theme-mode": "Theme Mode",
         "tray": "Tray",

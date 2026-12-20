@@ -81,7 +81,7 @@ The built-in searches include `calculator`, `emoji`, `panels`, `session`, `wallp
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `ignored` | string array | `["polkit", "setup-wizard", "test", "launcher"]` | Panel ids the Panels provider never lists. |
+| `ignored` | string array | `["polkit", "launcher"]` | Panel ids the Panels provider never lists. |
 
 ## `[shell.launcher.dmenu.entry.<name>]`
 

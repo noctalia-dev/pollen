@@ -164,7 +164,7 @@ namespace pollen {
       launcher.segments("search_position", {"Bottom", "Top"})
           .desktopToken("Bottom", "bottom")
           .desktopToken("Top", "top");
-      launcher.items("panels.ignored", {"polkit", "setup-wizard", "test", "launcher"}, {});
+      launcher.items("panels.ignored", {"polkit", "launcher"}, {});
       const StringList paste{"Automatic", "Off", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"};
       launcher.select("auto_paste", paste)
           .desktopToken("Automatic", "auto")

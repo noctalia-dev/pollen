@@ -62,8 +62,6 @@ _desktop_shell_sources = files(
   'bar/widgets/sysmon_widget_definition.cpp',
   'bar/widgets/taskbar_widget.cpp',
   'bar/widgets/taskbar_widget_definition.cpp',
-  'bar/widgets/test_widget.cpp',
-  'bar/widgets/test_widget_definition.cpp',
   'bar/widgets/text_widget.cpp',
   'bar/widgets/text_widget_definition.cpp',
   'bar/widgets/theme_mode_widget.cpp',
