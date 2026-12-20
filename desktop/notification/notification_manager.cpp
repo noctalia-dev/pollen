@@ -4,14 +4,11 @@
 #include "core/log.h"
 #include "notification/notification_display_name.h"
 #include "notification/notification_filter.h"
-#include "notification/notification_history_store.h"
 #include "notification/notification_image.h"
 #include "pipewire/sound_player.h"
-#include "util/file_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <ranges>
 #include <string_view>
 
@@ -80,10 +77,6 @@ namespace {
         && notification.sender == sender;
   }
 
-  bool shouldTrackHistory(NotificationOrigin origin, Urgency urgency, bool transient, bool persistInHistory) noexcept {
-    return (origin == NotificationOrigin::External || persistInHistory) && urgency != Urgency::Low && !transient;
-  }
-
   bool shouldSaveNotificationToHistory(
       const std::vector<NotificationFilterConfig>& filters, const Notification& notification
   ) {
@@ -106,13 +99,6 @@ namespace {
         }
     );
     return resolved.saveHistory;
-  }
-
-  bool shouldRetainHistoryEntry(const NotificationHistoryEntry& entry) noexcept {
-    return shouldTrackHistory(
-        entry.notification.origin, entry.notification.urgency, entry.notification.transient,
-        entry.notification.persistInHistory
-    );
   }
 
   bool notificationHasInvokableActions(const Notification& notification) {
@@ -953,99 +939,30 @@ void NotificationManager::schedulePersistHistory() {
   });
 }
 
-namespace {
-  std::filesystem::path historyPath() {
-    const auto dir = FileUtils::stateDir();
-    return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "notification_history.enc";
-  }
-} // namespace
+bool NotificationManager::hasEncryptedHistory() const { return m_historyStore.hasEncryptedFile(); }
 
-bool NotificationManager::hasEncryptedHistory() const {
-  const auto path = historyPath();
-  std::error_code ec;
-  const bool exists = !path.empty() && std::filesystem::exists(path, ec);
-  return exists || static_cast<bool>(ec);
-}
-
-void NotificationManager::persistHistoryToDisk() {
-  const auto path = historyPath();
-  if (path.empty() || !m_historyWritable || !m_historyKey) {
-    return;
-  }
-  if (saveNotificationHistoryToFile(path, m_history, m_nextId, m_changeSerial, *m_historyKey)
-      && m_historyKeyProvider != nullptr) {
-    m_historyKeyProvider->noteEncryptedDataExists();
-  }
-}
+void NotificationManager::persistHistoryToDisk() { m_historyStore.save(m_history, m_nextId, m_changeSerial); }
 
 void NotificationManager::syncHistoryPersistence(security::StorageKeyProvider& provider) {
-  m_historyKeyProvider = &provider;
-  m_historyKey.reset();
-  m_historyWritable = false;
-  m_historyNeedsRecovery = provider.state() == security::StorageKeyState::MissingKey;
-  if (provider.state() != security::StorageKeyState::Ready) {
-    loadPersistedHistory();
-    return;
-  }
-  m_historyKey = provider.deriveKey(security::StorageKeyPurpose::NotificationHistory);
-  if (!m_historyKey) {
-    return;
-  }
+  m_historyStore.attach(provider);
   loadPersistedHistory();
-  if (hasEncryptedHistory()) {
-    provider.noteEncryptedDataExists();
-  }
-  if (m_historyWritable) {
+  if (m_historyStore.writable()) {
     persistHistoryToDisk();
   }
 }
 
 void NotificationManager::loadPersistedHistory() {
-  const auto path = historyPath();
-  if (path.empty()) {
+  auto stored = m_historyStore.load();
+  if (!stored.has_value()) {
     return;
   }
-  if (!secureNotificationHistory(path)) {
-    kLog.warn("could not secure existing notification history");
-    return;
-  }
-  if (!m_historyKey) {
-    return;
-  }
-  std::uint32_t nextId = 1;
-  std::uint64_t serial = 0;
-  std::deque<NotificationHistoryEntry> loaded;
-  if (!loadNotificationHistoryFromFile(path, loaded, nextId, serial, *m_historyKey)) {
-    m_historyNeedsRecovery = true;
-    kLog.warn("notification persistence disabled; saved history was preserved");
-    return;
-  }
-  m_historyWritable = true;
-  m_historyNeedsRecovery = false;
   if (!m_historyLoaded) {
-    std::erase_if(loaded, [](const NotificationHistoryEntry& entry) { return !shouldRetainHistoryEntry(entry); });
     if (m_historyCleared) {
-      loaded.clear();
+      stored->entries.clear();
     }
-    const bool hasSessionNotifications = !m_notifications.empty() || !m_history.empty();
-    m_nextId = std::max(m_nextId, nextId);
-    m_changeSerial = std::max(m_changeSerial, serial);
-    if (hasSessionNotifications) {
-      // Restored ids must not collide with notifications received while the keyring was locked.
-      for (auto& entry : loaded) {
-        entry.notification.id = m_nextId++;
-      }
-      for (auto& entry : m_history) {
-        entry.eventSerial = ++m_changeSerial;
-      }
-    }
-    for (auto& entry : m_history) {
-      loaded.push_back(std::move(entry));
-    }
-    while (loaded.size() > kNotificationHistoryMaxEntries) {
-      loaded.pop_front();
-    }
-    m_history = std::move(loaded);
+    m_history = mergeRestoredHistory(
+        std::move(*stored), std::move(m_history), !m_notifications.empty(), m_nextId, m_changeSerial
+    );
     m_historyLoaded = true;
     rebuildHistoryIndex();
     cleanupOldHistoryEntries();
@@ -1055,35 +972,14 @@ void NotificationManager::loadPersistedHistory() {
   }
 }
 
-void NotificationManager::retryHistoryPersistence() {
-  if (m_historyKeyProvider != nullptr) {
-    m_historyKeyProvider->retry();
-  }
-}
+void NotificationManager::retryHistoryPersistence() { m_historyStore.retry(); }
 
 bool NotificationManager::clearEncryptedHistoryForRecovery() {
-  m_historyKey.reset();
-  m_historyWritable = false;
-  const auto path = historyPath();
-  if (path.empty()) {
-    return false;
-  }
-  auto legacyPath = path;
-  legacyPath.replace_extension(".json");
-  std::error_code ec;
-  for (const auto& file : {path, legacyPath, std::filesystem::path(legacyPath.string() + ".tmp")}) {
-    std::filesystem::remove(file, ec);
-    if (ec) {
-      return false;
-    }
-  }
-  std::filesystem::remove_all(path.parent_path() / "notification_history_assets", ec);
-  if (ec) {
+  if (!m_historyStore.clearFiles()) {
     return false;
   }
   clearHistory();
   m_historyLoaded = true;
-  m_historyNeedsRecovery = false;
   if (m_stateCallback) {
     m_stateCallback();
   }

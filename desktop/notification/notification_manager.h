@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "core/timer_manager.h"
 #include "notification.h"
+#include "notification/notification_history_store.h"
 #include "security/storage_key_provider.h"
 
 #include <cstddef>
@@ -18,14 +19,6 @@ enum class NotificationEvent {
   Added,
   Updated,
   Closed,
-};
-
-struct NotificationHistoryEntry {
-  Notification notification;
-  bool active = true;
-  bool seen = false;
-  std::optional<CloseReason> closeReason;
-  std::uint64_t eventSerial = 0;
 };
 
 constexpr int32_t kDefaultNotificationTimeout = 6000;
@@ -177,9 +170,9 @@ public:
   void loadPersistedHistory();
   void syncHistoryPersistence(security::StorageKeyProvider& provider);
   bool hasEncryptedHistory() const;
-  bool historyNeedsRecovery() const noexcept { return m_historyNeedsRecovery; }
+  bool historyNeedsRecovery() const noexcept { return m_historyStore.needsRecovery(); }
   bool clearEncryptedHistoryForRecovery();
-  bool historyPersistenceReady() const noexcept { return m_historyWritable; }
+  bool historyPersistenceReady() const noexcept { return m_historyStore.writable(); }
   void retryHistoryPersistence();
   /// Writes pending history to disk immediately (e.g. shutdown).
   void flushPersistedHistory();
@@ -217,11 +210,8 @@ private:
   bool m_keepDismissedInHistory = true;
   bool m_persistScheduled = false;
   bool m_historyLoaded = false;
-  bool m_historyWritable = false;
-  bool m_historyNeedsRecovery = false;
   bool m_historyCleared = false;
-  security::StorageKeyProvider* m_historyKeyProvider = nullptr;
-  std::optional<security::SecureKey> m_historyKey;
+  NotificationHistoryStore m_historyStore;
   Timer m_historyRetentionTimer;
 
   std::deque<Notification> m_notifications;

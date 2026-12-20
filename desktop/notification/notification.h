@@ -86,3 +86,11 @@ struct Notification {
   /// Wall-clock expiry when timeout-based; mirrors expiryTime where applicable.
   std::optional<WallTimePoint> expiryWallClock;
 };
+
+struct NotificationHistoryEntry {
+  Notification notification;
+  bool active = true;
+  bool seen = false;
+  std::optional<CloseReason> closeReason;
+  std::uint64_t eventSerial = 0;
+};

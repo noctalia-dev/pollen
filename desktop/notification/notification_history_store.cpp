@@ -5,6 +5,7 @@
 #include "notification/notification_manager.h"
 #include "render/core/image_decoder.h"
 #include "security/encrypted_file_store.h"
+#include "security/storage_key_provider.h"
 #include "util/base64.h"
 #include "util/file_utils.h"
 
@@ -709,4 +710,130 @@ bool saveNotificationHistoryToFile(
     return pruneOrphanImageBlobs(path, keepImageFiles);
   }
   return !ec;
+}
+
+namespace {
+  std::filesystem::path historyPath() {
+    const auto dir = FileUtils::stateDir();
+    return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "notification_history.enc";
+  }
+} // namespace
+
+void NotificationHistoryStore::attach(security::StorageKeyProvider& provider) {
+  m_provider = &provider;
+  m_key.reset();
+  m_writable = false;
+  m_needsRecovery = provider.state() == security::StorageKeyState::MissingKey;
+  if (provider.state() != security::StorageKeyState::Ready) {
+    return;
+  }
+  m_key = provider.deriveKey(security::StorageKeyPurpose::NotificationHistory);
+  if (m_key && hasEncryptedFile()) {
+    provider.noteEncryptedDataExists();
+  }
+}
+
+std::optional<NotificationHistoryStore::Loaded> NotificationHistoryStore::load() {
+  const auto path = historyPath();
+  if (path.empty()) {
+    return std::nullopt;
+  }
+  if (!secureNotificationHistory(path)) {
+    kLog.warn("could not secure existing notification history");
+    return std::nullopt;
+  }
+  if (!m_key) {
+    return std::nullopt;
+  }
+  Loaded loaded;
+  if (!loadNotificationHistoryFromFile(path, loaded.entries, loaded.nextId, loaded.changeSerial, *m_key)) {
+    m_needsRecovery = true;
+    kLog.warn("notification persistence disabled; saved history was preserved");
+    return std::nullopt;
+  }
+  m_writable = true;
+  m_needsRecovery = false;
+  return loaded;
+}
+
+void NotificationHistoryStore::save(
+    const std::deque<NotificationHistoryEntry>& entries, std::uint32_t nextId, std::uint64_t changeSerial
+) {
+  const auto path = historyPath();
+  if (path.empty() || !m_writable || !m_key) {
+    return;
+  }
+  if (saveNotificationHistoryToFile(path, entries, nextId, changeSerial, *m_key) && m_provider != nullptr) {
+    m_provider->noteEncryptedDataExists();
+  }
+}
+
+bool NotificationHistoryStore::hasEncryptedFile() const {
+  const auto path = historyPath();
+  std::error_code ec;
+  const bool exists = !path.empty() && std::filesystem::exists(path, ec);
+  return exists || static_cast<bool>(ec);
+}
+
+bool NotificationHistoryStore::clearFiles() {
+  m_key.reset();
+  m_writable = false;
+  const auto path = historyPath();
+  if (path.empty()) {
+    return false;
+  }
+  auto legacyPath = path;
+  legacyPath.replace_extension(".json");
+  std::error_code ec;
+  for (const auto& file : {path, legacyPath, std::filesystem::path(legacyPath.string() + ".tmp")}) {
+    std::filesystem::remove(file, ec);
+    if (ec) {
+      return false;
+    }
+  }
+  std::filesystem::remove_all(path.parent_path() / "notification_history_assets", ec);
+  if (ec) {
+    return false;
+  }
+  m_needsRecovery = false;
+  return true;
+}
+
+void NotificationHistoryStore::retry() {
+  if (m_provider != nullptr) {
+    m_provider->retry();
+  }
+}
+
+bool shouldTrackHistory(NotificationOrigin origin, Urgency urgency, bool transient, bool persistInHistory) noexcept {
+  return (origin == NotificationOrigin::External || persistInHistory) && urgency != Urgency::Low && !transient;
+}
+
+std::deque<NotificationHistoryEntry> mergeRestoredHistory(
+    NotificationHistoryStore::Loaded restored, std::deque<NotificationHistoryEntry> session, bool hasLiveNotifications,
+    std::uint32_t& nextId, std::uint64_t& changeSerial
+) {
+  auto& loaded = restored.entries;
+  std::erase_if(loaded, [](const NotificationHistoryEntry& entry) {
+    const auto& n = entry.notification;
+    return !shouldTrackHistory(n.origin, n.urgency, n.transient, n.persistInHistory);
+  });
+  nextId = std::max(nextId, restored.nextId);
+  changeSerial = std::max(changeSerial, restored.changeSerial);
+  if (hasLiveNotifications || !session.empty()) {
+    // Restored ids must not collide with notifications received while the keyring was locked.
+    for (auto& entry : loaded) {
+      entry.notification.id = nextId++;
+    }
+    for (auto& entry : session) {
+      entry.eventSerial = ++changeSerial;
+    }
+  }
+  for (auto& entry : session) {
+    loaded.push_back(std::move(entry));
+  }
+  while (loaded.size() > kNotificationHistoryMaxEntries) {
+    loaded.pop_front();
+  }
+  return std::move(loaded);
 }
