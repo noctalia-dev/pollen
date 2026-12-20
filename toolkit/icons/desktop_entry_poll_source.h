@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/poll_source.h"
-#include "system/desktop_entry.h"
+#include "icons/desktop_entry.h"
 
 class DesktopEntryPollSource final : public PollSource {
 public:

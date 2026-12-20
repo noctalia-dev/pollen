@@ -9,6 +9,7 @@
 #include "dbus/notification/notification_service.h"
 #include "i18n/i18n.h"
 #include "i18n/i18n_service.h"
+#include "icons/icon_resolver.h"
 #include "launcher/app_provider.h"
 #include "launcher/dmenu_provider.h"
 #include "launcher/emoji_provider.h"
@@ -45,7 +46,6 @@
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
 #include "system/easyeffects_service.h"
-#include "system/icons/icon_resolver.h"
 #include "system/process/process.h"
 #include "ui/app_icon_colorization.h"
 #include "ui/controls/context_menu_popup.h"
@@ -483,7 +483,7 @@ void Application::initNotificationAndOsd() {
         return runIdleAction(action);
       }
   );
-  m_idleManager.setLiveIdleChangeCallback([this] {});
+  m_idleManager.setLiveIdleChangeCallback([] {});
   m_idleManager.reload(m_configService.config().idle);
   try {
     m_screenSaverService = std::make_unique<ScreenSaverService>(m_systemBus.get());

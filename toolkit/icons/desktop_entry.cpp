@@ -1,9 +1,10 @@
-#include "system/desktop_entry.h"
+#include "icons/desktop_entry.h"
 
+#include "core/files/xdg_data_dirs.h"
 #include "core/inotify/inotify.h"
 #include "core/log.h"
 #include "i18n/language_tag.h"
-#include "system/freedesktop_key_file.h"
+#include "icons/freedesktop_key_file.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
 
@@ -30,15 +31,10 @@ namespace {
   constexpr Logger kLog("desktop_entry");
 
   bool isUserDesktopEntry(const fs::path& filepath) {
-    fs::path dataHome;
-    if (const char* configured = std::getenv("XDG_DATA_HOME"); configured != nullptr && configured[0] != '\0') {
-      dataHome = configured;
-    } else if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-      dataHome = fs::path(home) / ".local/share";
-    } else {
+    const fs::path dataHome = xdg_paths::dataHome();
+    if (dataHome.empty()) {
       return false;
     }
-
     const fs::path applications = (dataHome / "applications").lexically_normal();
     const fs::path normalized = filepath.lexically_normal();
     const auto mismatch = std::ranges::mismatch(applications, normalized);
@@ -105,19 +101,6 @@ namespace {
     const auto end = exec.find_first_of(" \t", start);
     cursor = end == std::string_view::npos ? exec.size() : end;
     return exec.substr(start, cursor - start);
-  }
-
-  // Returns the program an Exec line runs, looking through an `env VAR=value ...` prefix.
-  std::string_view execProgram(std::string_view exec) {
-    std::size_t cursor = 0;
-    std::string_view token = nextExecToken(exec, cursor);
-    if (fs::path(token).filename() != "env") {
-      return token;
-    }
-    do {
-      token = nextExecToken(exec, cursor);
-    } while (token.contains('='));
-    return token;
   }
 
   bool programIsAppImage(std::string_view program, bool resolveFromPath) {
@@ -514,7 +497,7 @@ namespace {
     const bool appImage = !appImageIntegrationDisabled
         && (hasAppImageVersion
             || programIsAppImage(tryExec, resolveFromPath)
-            || programIsAppImage(execProgram(entry.exec), resolveFromPath));
+            || programIsAppImage(entry.program(), resolveFromPath));
     entry.origin = detectOrigin(filepath, appImage);
 
     // Build actions in the declared order.
@@ -536,48 +519,14 @@ namespace {
     entries.push_back(std::move(entry));
   }
 
-  std::vector<std::string> xdgDataDirs() {
-    std::vector<std::string> dirs;
-    std::unordered_set<std::string> seen;
-
-    auto appendDir = [&](std::string dir) {
-      if (dir.empty()) {
-        return;
-      }
-      if (seen.insert(dir).second) {
-        dirs.push_back(std::move(dir));
-      }
-    };
-
-    const char* home = std::getenv("XDG_DATA_HOME");
-    if (home != nullptr && home[0] != '\0') {
-      appendDir(home);
-    } else {
-      const char* userHome = std::getenv("HOME");
-      if (userHome != nullptr) {
-        appendDir(std::string(userHome) + "/.local/share");
+  std::vector<std::string> applicationDataDirs() {
+    auto dirs = xdg_paths::dataDirs();
+    // Keep system launchers visible even in a partial desktop environment.
+    for (const auto* dir : {"/usr/local/share", "/usr/share"}) {
+      if (!std::ranges::contains(dirs, dir)) {
+        dirs.emplace_back(dir);
       }
     }
-
-    const char* dataDirs = std::getenv("XDG_DATA_DIRS");
-    if (dataDirs != nullptr && dataDirs[0] != '\0') {
-      std::string_view sv(dataDirs);
-      std::size_t start = 0;
-      while (start < sv.size()) {
-        auto colon = sv.find(':', start);
-        if (colon == std::string_view::npos) {
-          appendDir(std::string(sv.substr(start)));
-          break;
-        }
-        appendDir(std::string(sv.substr(start, colon - start)));
-        start = colon + 1;
-      }
-    }
-
-    // Keep canonical system directories as a safety net for partial env setups.
-    appendDir("/usr/local/share");
-    appendDir("/usr/share");
-
     return dirs;
   }
 
@@ -591,7 +540,7 @@ namespace {
     // suppress lower-priority system entries.
     std::unordered_set<std::string> seenIds;
 
-    for (const auto& dataDir : xdgDataDirs()) {
+    for (const auto& dataDir : applicationDataDirs()) {
       const fs::path appDir = fs::path(dataDir) / "applications";
       std::error_code ec;
       if (!fs::is_directory(appDir, ec)) {
@@ -726,7 +675,7 @@ namespace {
       sig += (currentDesktop != nullptr && currentDesktop[0] != '\0') ? currentDesktop : "<unset>";
       sig += '\n';
 
-      for (const auto& dataDir : xdgDataDirs()) {
+      for (const auto& dataDir : applicationDataDirs()) {
         const fs::path appDir = fs::path(dataDir) / "applications";
         std::error_code ec;
         const fs::path resolved = fs::weakly_canonical(appDir, ec);
@@ -813,6 +762,18 @@ namespace {
   }
 
 } // namespace
+
+std::string_view DesktopEntry::program() const {
+  std::size_t cursor = 0;
+  std::string_view token = nextExecToken(exec, cursor);
+  if (fs::path(token).filename() != "env") {
+    return token;
+  }
+  do {
+    token = nextExecToken(exec, cursor);
+  } while (token.contains('='));
+  return token;
+}
 
 std::vector<DesktopEntry> scanDesktopEntries(std::string_view language) {
   return scanApplicationDirectories(language, nullptr);

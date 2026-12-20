@@ -13,7 +13,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace tray {
+namespace status_icons {
 
   // App-private trees regularly nest a whole theme below the advertised root:
   // <root>/<theme>/<size>/<context>/<variant>/<name>.png puts the file at depth
@@ -70,4 +70,4 @@ namespace tray {
     std::thread m_worker;
   };
 
-} // namespace tray
+} // namespace status_icons

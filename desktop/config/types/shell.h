@@ -3,6 +3,7 @@
 #include "config/config_limits.h"
 #include "config/types/enum_option.h"
 #include "core/input/key_chord.h"
+#include "icons/app_icon.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
 
@@ -78,11 +79,6 @@ constexpr EnumOption<ScreenshotFormat> kScreenshotFormats[] = {
     {ScreenshotFormat::Jpeg, "jpeg", "settings.options.screenshot.format.jpeg"},
     {ScreenshotFormat::Webp, "webp", "settings.options.screenshot.format.webp"},
     {ScreenshotFormat::Jxl, "jxl", "settings.options.screenshot.format.jxl"},
-};
-
-enum class AppIconSource : std::uint8_t {
-  WINDOW,
-  DESKTOP,
 };
 
 constexpr EnumOption<AppIconSource> kAppIconSources[] = {

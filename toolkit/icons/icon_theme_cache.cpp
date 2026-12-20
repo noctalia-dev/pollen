@@ -1,4 +1,4 @@
-#include "system/icons/icon_theme_cache.h"
+#include "icons/icon_theme_cache.h"
 
 #include "core/log.h"
 

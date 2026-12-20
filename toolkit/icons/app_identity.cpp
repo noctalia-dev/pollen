@@ -1,6 +1,5 @@
-#include "system/app_identity.h"
+#include "icons/app_identity.h"
 
-#include "system/internal_app_metadata.h"
 #include "util/string_utils.h"
 
 #include <array>
@@ -195,39 +194,22 @@ namespace app_identity {
 
     std::optional<DesktopEntry>
     findDesktopEntryByIdTail(std::string_view appKey, std::span<const DesktopEntry> allEntries) {
-      const std::string appLower = StringUtils::toLower(appKey);
       const std::string tailLower = StringUtils::toLower(appIdTail(appKey));
-      if (tailLower.empty() || tailLower == appLower) {
+      if (tailLower.empty()) {
         return std::nullopt;
       }
 
-      std::vector<const DesktopEntry*> candidates;
-      candidates.reserve(2);
+      const DesktopEntry* match = nullptr;
       for (const auto& entry : allEntries) {
-        if (StringUtils::toLower(appIdTail(entry.id)) == tailLower) {
-          candidates.push_back(&entry);
+        if (StringUtils::toLower(appIdTail(entry.id)) != tailLower) {
+          continue;
         }
-      }
-      if (candidates.empty()) {
-        return std::nullopt;
-      }
-      if (candidates.size() == 1) {
-        return *candidates.front();
-      }
-
-      const DesktopEntry* best = nullptr;
-      for (const DesktopEntry* entry : candidates) {
-        if (desktopEntryMatchesLower(*entry, appLower)) {
-          if (best != nullptr) {
-            return std::nullopt;
-          }
-          best = entry;
+        if (match != nullptr) {
+          return std::nullopt;
         }
+        match = &entry;
       }
-      if (best != nullptr) {
-        return *best;
-      }
-      return std::nullopt;
+      return match ? std::optional<DesktopEntry>(*match) : std::nullopt;
     }
 
     struct DesktopEntryResolution {
@@ -253,7 +235,6 @@ namespace app_identity {
       fallback.id = std::string(runningAppId);
       fallback.name = std::string(runningAppId);
       fallback.nameLower = StringUtils::toLower(runningAppId);
-      internal_apps::applyMetadataToDesktopEntry(fallback);
 
       return DesktopEntryResolution{
           .entry = fallback,
@@ -262,6 +243,16 @@ namespace app_identity {
     }
 
   } // namespace
+
+  std::string_view desktopId(std::string_view key) {
+    if (const auto slash = key.rfind('/'); slash != std::string_view::npos) {
+      key.remove_prefix(slash + 1);
+    }
+    if (key.ends_with(".desktop")) {
+      key.remove_suffix(std::string_view(".desktop").size());
+    }
+    return key;
+  }
 
   bool matchesLower(
       std::string_view valueLower, std::string_view idLower, std::string_view startupWmClassLower,
@@ -279,6 +270,7 @@ namespace app_identity {
   std::optional<DesktopEntry> findDesktopEntry(
       std::string_view appKey, std::span<const DesktopEntry> allEntries, std::span<const DesktopEntry> priorityEntries
   ) {
+    appKey = desktopId(appKey);
     if (appKey.empty()) {
       return std::nullopt;
     }
@@ -309,8 +301,11 @@ namespace app_identity {
       if (StringUtils::toLower(entry.startupWmClass) == appLower) {
         return entry;
       }
-      if (entry.exec.contains(runGameToken)) {
-        return entry;
+      if (const auto pos = entry.exec.find(runGameToken); pos != std::string::npos) {
+        const auto end = pos + runGameToken.size();
+        if (end == entry.exec.size() || !std::isdigit(static_cast<unsigned char>(entry.exec[end]))) {
+          return entry;
+        }
       }
     }
 
@@ -318,6 +313,7 @@ namespace app_identity {
   }
 
   std::optional<DesktopEntry> findDesktopEntryExact(std::string_view appKey, std::span<const DesktopEntry> allEntries) {
+    appKey = desktopId(appKey);
     if (appKey.empty()) {
       return std::nullopt;
     }

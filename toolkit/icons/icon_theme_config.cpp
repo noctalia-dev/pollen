@@ -1,7 +1,7 @@
-#include "system/icons/icon_theme_config.h"
+#include "icons/icon_theme_config.h"
 
 #include "core/log.h"
-#include "system/freedesktop_key_file.h"
+#include "icons/freedesktop_key_file.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

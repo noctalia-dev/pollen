@@ -2,10 +2,13 @@
 
 #include <array>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+struct ToplevelIconPixels;
 
 namespace launcher {
   inline constexpr std::array kBuiltinProviders = {std::string_view("calculator"), std::string_view("emoji"),
@@ -29,7 +32,9 @@ struct LauncherResult {
   std::string glyphName;
   std::string iconName;
   std::string iconPath;
-  bool appIcon = false;
+  // Only application and window results participate in app icon resolution.
+  std::optional<std::string> appId;
+  std::shared_ptr<const ToplevelIconPixels> iconPixels;
   // A short string drawn in the leading icon slot in place of an icon (e.g. an
   // emoji or a single symbol). When set, it replaces glyphName/iconName/iconPath.
   std::string badge;

@@ -1,8 +1,10 @@
 #include "system/internal_app_metadata.h"
 
 #include "core/files/resource_paths.h"
-#include "system/desktop_entry.h"
+#include "icons/desktop_entry.h"
 #include "util/string_utils.h"
+
+#include <utility>
 
 namespace internal_apps {
 
@@ -56,6 +58,13 @@ namespace internal_apps {
     };
   }
 
+  std::string iconPathForAppId(std::string_view appId) {
+    if (auto meta = metadataForAppId(appId)) {
+      return std::move(meta->iconPath);
+    }
+    return {};
+  }
+
   std::optional<AppMetadata> metadataForAppId(std::string_view appId) {
     const auto* app = appDefinitionForAppId(appId);
     if (app == nullptr) {
@@ -66,7 +75,7 @@ namespace internal_apps {
 
   std::optional<AppMetadata> metadataForDesktopEntry(const DesktopEntry& entry) {
     if (const auto* app = definitionForDesktopEntry(entry)) {
-      return metadataForAppId(app->appId);
+      return metadataFromDefinition(*app);
     }
     return std::nullopt;
   }

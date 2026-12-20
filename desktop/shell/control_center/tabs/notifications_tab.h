@@ -1,8 +1,8 @@
 #pragma once
 
+#include "icons/icon_resolver.h"
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/tab.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 

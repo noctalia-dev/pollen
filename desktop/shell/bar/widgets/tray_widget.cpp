@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "dbus/tray/tray_service.h"
+#include "icons/icon_theme_path_index.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -11,13 +12,10 @@
 #include "render/text/glyph_registry.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/tray/tray_identifier.h"
-#include "shell/tray/tray_theme_path_index.h"
-#include "system/desktop_entry.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,56 +29,6 @@ namespace {
 
   constexpr Logger kLog("tray");
 
-  using tray::identifierVariants;
-
-  void addIconAlias(std::unordered_map<std::string, std::string>& index, std::string_view key, std::string_view icon) {
-    if (key.empty() || icon.empty()) {
-      return;
-    }
-
-    for (const auto& variant : identifierVariants(key)) {
-      index.try_emplace(variant, std::string(icon));
-    }
-  }
-
-  std::string execBasename(std::string_view exec) {
-    if (exec.empty()) {
-      return {};
-    }
-
-    std::string token;
-    bool inSingle = false;
-    bool inDouble = false;
-    for (char c : exec) {
-      if (c == '\'' && !inDouble) {
-        inSingle = !inSingle;
-        continue;
-      }
-      if (c == '"' && !inSingle) {
-        inDouble = !inDouble;
-        continue;
-      }
-      if (c == ' ' && !inSingle && !inDouble) {
-        break;
-      }
-      token.push_back(c);
-    }
-
-    if (token.empty()) {
-      return {};
-    }
-    if (const auto slash = token.find_last_of('/'); slash != std::string::npos && slash + 1 < token.size()) {
-      token = token.substr(slash + 1);
-    }
-    return token;
-  }
-
-  bool isSymbolicIconName(std::string_view name) {
-    return name.contains("symbolic") || name.ends_with("-panel") || name.ends_with("_panel");
-  }
-
-  bool isSymbolicIconPath(std::string_view path) { return path.contains("symbolic") || path.contains("/status/"); }
-
   bool isSvgPath(std::string_view path) { return path.ends_with(".svg") || path.ends_with(".SVG"); }
 
   std::pair<std::int32_t, std::int32_t> trayPointerCoords(const InputArea& area, const InputArea::PointerData& data) {
@@ -92,8 +40,6 @@ namespace {
         static_cast<std::int32_t>(std::lround(absY + data.localY)),
     };
   }
-
-  bool isUniqueBusName(std::string_view value) { return !value.empty() && value.front() == ':'; }
 
 } // namespace
 
@@ -112,7 +58,7 @@ TrayWidget::TrayWidget(ConfigService& config, TrayService* tray, Options options
     std::vector<std::string> normalized;
     normalized.reserve(tokens.size());
     for (const auto& token : tokens) {
-      for (const auto& variant : identifierVariants(token)) {
+      for (const auto& variant : status_icons::identifierVariants(token)) {
         if (!std::ranges::contains(normalized, variant)) {
           normalized.push_back(variant);
         }
@@ -122,43 +68,10 @@ TrayWidget::TrayWidget(ConfigService& config, TrayService* tray, Options options
   };
   normalizeTokens(m_hiddenItems);
   normalizeTokens(m_pinnedItems);
-  buildDesktopIconIndex();
-  m_themePathIndexListener = tray::ThemePathIconStore::instance().addListener([this] {
-    // Paths resolved while the scan was in flight fell back to the system theme and
-    // were cached; drop them so the app's own IconThemePath icon takes precedence.
-    m_preferredIconPaths.clear();
+  m_themePathIndexListener = status_icons::ThemePathIconStore::instance().addListener([this] {
     m_rebuildPending = true;
     requestUpdate();
   });
-}
-
-std::string TrayWidget::resolveDesktopIconPath(const TrayItemInfo& item) {
-  const float logicalSize = m_customItemSize.value_or(Style::baseGlyphSize) * m_contentScale;
-  const int rasterSize = std::max(32, static_cast<int>(std::round(logicalSize * 2.0F)));
-
-  for (const auto& candidate : tray::pinMatchCandidates(item)) {
-    if (const auto it = m_appIcons.find(candidate); it != m_appIcons.end()) {
-      if (const auto path = m_iconResolver.resolve(it->second, rasterSize); !path.empty()) {
-        return path;
-      }
-    }
-  }
-  return {};
-}
-
-std::string TrayWidget::resolveSymbolicIconPath(const TrayItemInfo& item) {
-  const float logicalSize = m_customItemSize.value_or(Style::baseGlyphSize) * m_contentScale;
-  const int rasterSize = std::max(32, static_cast<int>(std::round(logicalSize * 2.0F)));
-
-  for (const auto& candidate : tray::pinMatchCandidates(item)) {
-    if (const auto it = m_appIcons.find(candidate); it != m_appIcons.end()) {
-      if (const auto icon = m_iconResolver.resolveSymbolicPreferred(it->second, rasterSize);
-          icon.symbolic && !icon.path.empty()) {
-        return icon.path;
-      }
-    }
-  }
-  return {};
 }
 
 float TrayWidget::resolvedInlineEntryGap() const {
@@ -236,7 +149,7 @@ void TrayWidget::doLayout(Renderer& renderer, float containerWidth, float contai
     return;
   }
   if (m_panelGridMode) {
-    syncState(renderer);
+    syncState();
     if (m_rebuildPending) {
       rebuild(renderer);
       m_rebuildPending = false;
@@ -251,7 +164,7 @@ void TrayWidget::doLayout(Renderer& renderer, float containerWidth, float contai
     m_isVertical = vertical;
     m_container->setDirection(m_isVertical ? FlexDirection::Vertical : FlexDirection::Horizontal);
   }
-  syncState(renderer);
+  syncState();
   if (containerHeight > 0.0F && std::abs(containerHeight - m_contentHeight) > 0.5F) {
     m_contentHeight = containerHeight;
     m_rebuildPending = true;
@@ -287,7 +200,7 @@ void TrayWidget::doLayout(Renderer& renderer, float containerWidth, float contai
 }
 
 void TrayWidget::doUpdate(Renderer& renderer) {
-  syncState(renderer);
+  syncState();
   if (m_rebuildPending) {
     rebuild(renderer);
     m_rebuildPending = false;
@@ -298,94 +211,13 @@ void TrayWidget::doUpdate(Renderer& renderer) {
   }
 }
 
-void TrayWidget::syncState(Renderer& renderer) {
-  (void)renderer;
-  const auto desktopVersion = desktopEntriesVersion();
-  const bool desktopEntriesChanged = desktopVersion != m_desktopEntriesVersion;
-  if (desktopEntriesChanged) {
-    buildDesktopIconIndex();
-    m_preferredIconPaths.clear();
-  }
-
-  const auto next_items = (m_tray != nullptr) ? m_tray->items() : std::vector<TrayItemInfo>{};
-  if (!desktopEntriesChanged && next_items == m_items) {
+void TrayWidget::syncState() {
+  const bool iconsChanged = m_iconState.update(AppIconSource::DESKTOP);
+  auto next = m_tray ? m_tray->items() : std::vector<TrayItemInfo>{};
+  if (!iconsChanged && next == m_items) {
     return;
   }
-
-  std::unordered_map<std::string, const TrayItemInfo*> previousById;
-  previousById.reserve(m_items.size());
-  for (const auto& oldItem : m_items) {
-    previousById[oldItem.id] = &oldItem;
-  }
-
-  std::unordered_map<std::string, bool> stillPresent;
-  stillPresent.reserve(next_items.size());
-  for (const auto& item : next_items) {
-    stillPresent[item.id] = true;
-
-    auto hashVec = [](const std::vector<std::uint8_t>& vec) -> std::size_t {
-      if (vec.empty()) {
-        return 0;
-      }
-      return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(vec.data()), vec.size()));
-    };
-    const std::size_t currentHash = hashVec(item.iconArgb32) ^ (hashVec(item.attentionArgb32) << 1);
-
-    if (!m_initialPixmaps.contains(item.id)) {
-      m_initialPixmaps[item.id] = currentHash;
-    } else if (m_initialPixmaps[item.id] != currentHash) {
-      m_preferPixmap[item.id] = true;
-    }
-
-    const auto prevIt = previousById.find(item.id);
-    if (prevIt == previousById.end() || prevIt->second == nullptr) {
-      continue;
-    }
-    const TrayItemInfo& prev = *prevIt->second;
-
-    // Resolved icon path cache is keyed by item id. Invalidate when icon-relevant
-    // metadata changes, or we can keep showing stale paths after icon switches.
-    if (prev.iconName != item.iconName
-        || prev.overlayIconName != item.overlayIconName
-        || prev.attentionIconName != item.attentionIconName
-        || prev.iconThemePath != item.iconThemePath
-        || prev.needsAttention != item.needsAttention
-        || prev.status != item.status
-        || prev.overlayWidth != item.overlayWidth
-        || prev.overlayHeight != item.overlayHeight
-        || prev.overlayArgb32 != item.overlayArgb32
-        || prev.iconWidth != item.iconWidth
-        || prev.iconHeight != item.iconHeight
-        || prev.iconArgb32 != item.iconArgb32
-        || prev.attentionWidth != item.attentionWidth
-        || prev.attentionHeight != item.attentionHeight
-        || prev.attentionArgb32 != item.attentionArgb32) {
-      m_preferredIconPaths.erase(item.id);
-    }
-  }
-  for (auto it = m_preferredIconPaths.begin(); it != m_preferredIconPaths.end();) {
-    if (!stillPresent.contains(it->first)) {
-      it = m_preferredIconPaths.erase(it);
-    } else {
-      ++it;
-    }
-  }
-  for (auto it = m_initialPixmaps.begin(); it != m_initialPixmaps.end();) {
-    if (!stillPresent.contains(it->first)) {
-      it = m_initialPixmaps.erase(it);
-    } else {
-      ++it;
-    }
-  }
-  for (auto it = m_preferPixmap.begin(); it != m_preferPixmap.end();) {
-    if (!stillPresent.contains(it->first)) {
-      it = m_preferPixmap.erase(it);
-    } else {
-      ++it;
-    }
-  }
-
-  m_items = next_items;
+  m_items = std::move(next);
   m_rebuildPending = true;
   if (root() != nullptr) {
     root()->markLayoutDirty();
@@ -596,10 +428,12 @@ void TrayWidget::rebuild(Renderer& renderer) {
     if (m_panelGridMode && isPinnedItem(item)) {
       continue;
     }
-    const std::string iconPath = resolveIconPath(item);
     const float itemSize = m_customItemSize.value_or(Style::baseGlyphSize) * m_contentScale;
     const float iconSize = itemSize;
     const int iconResolveSize = std::max(32, static_cast<int>(std::round(iconSize * 2.0F)));
+
+    const auto icon = iconForStatus(item, std::max(1, static_cast<int>(std::round(iconSize))), iconResolveSize);
+    const auto& iconPath = icon.path;
 
     std::unique_ptr<Node> iconNode;
     float iconW = iconSize;
@@ -611,7 +445,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
           .width = iconSize,
           .height = iconSize,
       });
-      const bool symbolicPath = isSymbolicIconPath(iconPath);
+      const bool symbolicPath = icon.symbolic;
       const auto appIconTint = currentAppIconColorizeTint();
       if (!symbolicPath && appIconTint.has_value()) {
         image->setAppIconColorization(appIconTint);
@@ -684,28 +518,8 @@ void TrayWidget::rebuild(Renderer& renderer) {
     float overlayW = iconSize;
     float overlayH = iconSize;
     if (!item.needsAttention) {
-      auto resolveOverlayPath = [this, &item, iconResolveSize](const std::string& overlayName) -> std::string {
-        if (overlayName.empty()) {
-          return {};
-        }
-        if (const auto themed = tray::ThemePathIconStore::instance().resolve(item.iconThemePath, overlayName);
-            !themed.empty()) {
-          return themed;
-        }
-        if (const auto direct = m_iconResolver.resolve(overlayName, iconResolveSize); !direct.empty()) {
-          return direct;
-        }
-        if (const auto it = m_appIcons.find(overlayName); it != m_appIcons.end()) {
-          return m_iconResolver.resolve(it->second, iconResolveSize);
-        }
-        const std::string lower = StringUtils::toLower(overlayName);
-        if (const auto it = m_appIcons.find(lower); it != m_appIcons.end()) {
-          return m_iconResolver.resolve(it->second, iconResolveSize);
-        }
-        return {};
-      };
-
-      const std::string overlayPath = resolveOverlayPath(item.overlayIconName);
+      const auto overlayPath =
+          m_iconResolver.resolveStatusOverlay(item.iconThemePath, item.overlayIconName, iconResolveSize);
       if (!overlayPath.empty()) {
         auto overlayImage = ui::image({
             .fit = ImageFit::Contain,
@@ -912,175 +726,19 @@ bool TrayWidget::isIconOverrideBlacklisted(const TrayItemInfo& item) const {
   });
 }
 
-void TrayWidget::buildDesktopIconIndex() {
-  m_appIcons.clear();
-  const auto& entries = desktopEntries();
-  for (const auto& entry : entries) {
-    if (entry.id.empty()) {
-      continue;
-    }
-
-    if (!entry.icon.empty()) {
-      addIconAlias(m_appIcons, entry.id, entry.icon);
-      addIconAlias(m_appIcons, entry.name, entry.icon);
-      addIconAlias(m_appIcons, entry.nameLower, entry.icon);
-      addIconAlias(m_appIcons, entry.icon, entry.icon);
-      addIconAlias(m_appIcons, execBasename(entry.exec), entry.icon);
-      addIconAlias(m_appIcons, entry.startupWmClass, entry.icon);
-    }
-  }
-  m_desktopEntriesVersion = desktopEntriesVersion();
-}
-
-std::string TrayWidget::resolveIconPath(const TrayItemInfo& item) {
-  if (!isIconOverrideBlacklisted(item)) {
-    if (m_iconType == TrayIconType::Desktop) {
-      if (const auto desktopIcon = resolveDesktopIconPath(item); !desktopIcon.empty()) {
-        return desktopIcon;
-      }
-    }
-    if (m_iconType == TrayIconType::Symbolic) {
-      if (const auto symbolicIcon = resolveSymbolicIconPath(item); !symbolicIcon.empty()) {
-        return symbolicIcon;
-      }
-    }
-  }
-
-  const bool hasNamedIcon = item.needsAttention ? !item.attentionIconName.empty() : !item.iconName.empty();
-  // Some indicators publish pixmaps late (after startup) that are monochrome
-  // or stale. Keep using named-icon resolution when available.
-  if (const auto it = m_preferPixmap.find(item.id); it != m_preferPixmap.end() && it->second && !hasNamedIcon) {
-    return {};
-  }
-
-  if (const auto it = m_preferredIconPaths.find(item.id); it != m_preferredIconPaths.end() && !it->second.empty()) {
-    return it->second;
-  }
-
-  std::string preferred;
-  if (item.needsAttention && !item.attentionIconName.empty()) {
-    preferred = item.attentionIconName;
-  } else if (item.needsAttention && !item.attentionArgb32.empty()) {
-    preferred = "";
-  } else {
-    preferred = item.iconName;
-  }
-  if (const auto themed = tray::ThemePathIconStore::instance().resolve(item.iconThemePath, preferred);
-      !themed.empty()) {
-    m_preferredIconPaths[item.id] = themed;
-    return themed;
-  }
-
-  if (tray::looksGenericStatusItemName(preferred)) {
-    preferred.clear();
-  }
-
-  const float logicalSize = m_customItemSize.value_or(Style::baseGlyphSize) * m_contentScale;
-  const int iconSize = std::max(1, static_cast<int>(std::round(logicalSize)));
-  // Same raster theme size as the overlay lookup in rebuild.
-  const int rasterSize = std::max(32, static_cast<int>(std::round(logicalSize * 2.0F)));
-  auto resolveThemed = [this, iconSize, rasterSize](const std::string& name) {
-    if (const auto vector = m_iconResolver.resolveStatusVector(name, iconSize); !vector.empty()) {
-      return vector;
-    }
-    return m_iconResolver.resolve(name, rasterSize);
-  };
-
-  auto resolveMapped = [this, &resolveThemed](const std::string& name) -> std::string {
-    if (name.empty()) {
-      return {};
-    }
-
-    if (const auto it = m_appIcons.find(name); it != m_appIcons.end()) {
-      if (const auto mapped = resolveThemed(it->second); !mapped.empty()) {
-        return mapped;
-      }
-    }
-
-    const std::string lower = StringUtils::toLower(name);
-    if (const auto it = m_appIcons.find(lower); it != m_appIcons.end()) {
-      if (const auto mapped = resolveThemed(it->second); !mapped.empty()) {
-        return mapped;
-      }
-    }
-
-    if (const auto dot = name.rfind('.'); dot != std::string::npos && dot + 1 < name.size()) {
-      const auto tail = name.substr(dot + 1);
-      if (const auto it = m_appIcons.find(tail); it != m_appIcons.end()) {
-        if (const auto mapped = resolveThemed(it->second); !mapped.empty()) {
-          return mapped;
-        }
-      }
-      const std::string tailLower = StringUtils::toLower(tail);
-      if (const auto it = m_appIcons.find(tailLower); it != m_appIcons.end()) {
-        if (const auto mapped = resolveThemed(it->second); !mapped.empty()) {
-          return mapped;
-        }
-      }
-    }
-
-    return {};
-  };
-
-  auto resolveDirect = [&resolveThemed](const std::string& name) -> std::string {
-    if (name.empty()) {
-      return {};
-    }
-    return resolveThemed(name);
-  };
-
-  std::string symbolicFallback;
-
-  const std::string stableBusName = isUniqueBusName(item.busName) ? std::string{} : item.busName;
-  const std::string stableItemId = (!item.id.empty() && !isUniqueBusName(item.id))
-      ? item.id
-      : (isUniqueBusName(item.busName) ? item.objectPath : item.id);
-
-  std::vector<std::pair<const char*, const std::string*>> candidates;
-  candidates.reserve(12);
-  candidates.emplace_back("preferred", &preferred);
-  // When an explicit tray IconName is provided, treat it as authoritative.
-  // Falling back to generic app-id/title mappings can hide stateful icon
-  // changes (e.g. indicator on/off variants) behind a constant app icon.
-  const bool hasTargetPixmap = item.needsAttention ? !item.attentionArgb32.empty() : !item.iconArgb32.empty();
-  if (preferred.empty() && !hasTargetPixmap) {
-    candidates.emplace_back("itemName", &item.itemName);
-    candidates.emplace_back("processName", &item.processName);
-    candidates.emplace_back("title", &item.title);
-    candidates.emplace_back("objectPath", &item.objectPath);
-    candidates.emplace_back("busName", &stableBusName);
-    candidates.emplace_back("id", &stableItemId);
-  }
-
-  for (const auto& [_, candidate] : candidates) {
-    for (const auto& variant : identifierVariants(*candidate)) {
-      if (tray::looksGenericStatusItemName(variant)) {
-        continue;
-      }
-
-      if (const auto mapped = resolveMapped(variant); !mapped.empty()) {
-        if (!isSymbolicIconPath(mapped)) {
-          m_preferredIconPaths[item.id] = mapped;
-          return mapped;
-        }
-        if (symbolicFallback.empty()) {
-          symbolicFallback = mapped;
-        }
-      }
-
-      if (const auto direct = resolveDirect(variant); !direct.empty()) {
-        if (!isSymbolicIconName(variant) && !isSymbolicIconPath(direct)) {
-          m_preferredIconPaths[item.id] = direct;
-          return direct;
-        }
-        if (symbolicFallback.empty()) {
-          symbolicFallback = direct;
-        }
-      }
-    }
-  }
-
-  return symbolicFallback;
+ResolvedIcon TrayWidget::iconForStatus(const TrayItemInfo& item, int logicalSize, int rasterSize) {
+  const bool attention = item.needsAttention && (!item.attentionIconName.empty() || !item.attentionArgb32.empty());
+  const auto& name = attention ? item.attentionIconName : item.iconName;
+  const auto& pixels = attention ? item.attentionArgb32 : item.iconArgb32;
+  const auto type = isIconOverrideBlacklisted(item) ? TrayIconType::Default : m_iconType;
+  const bool hasPixmap = !pixels.empty();
+  const auto hints = type != TrayIconType::Default || (!hasPixmap && status_icons::looksGenericStatusItemName(name))
+      ? tray::pinMatchCandidates(item)
+      : std::vector<std::string>{};
+  return m_iconResolver.resolveStatusIcon(
+      {.name = name, .themePath = item.iconThemePath, .appHints = hints, .type = type, .hasPixmap = hasPixmap},
+      logicalSize, rasterSize
+  );
 }
 
 std::string TrayWidget::iconForItem(const TrayItemInfo& item) const {
@@ -1137,7 +795,7 @@ void TrayWidget::layoutHoverOverlays() {
 // wiped by `attachWidgetsToSections` before the next widget batch), and the entries' `area`
 // pointers are inside our own scene subtree, which the bar destroys *before* clearing the widget
 // vector. Touching either from the destructor is redundant at best and a use-after-free at worst.
-TrayWidget::~TrayWidget() { tray::ThemePathIconStore::instance().removeListener(m_themePathIndexListener); }
+TrayWidget::~TrayWidget() { status_icons::ThemePathIconStore::instance().removeListener(m_themePathIndexListener); }
 
 void TrayWidget::clearHoverOverlays() {
   if (m_hoverOverlayParent != nullptr) {

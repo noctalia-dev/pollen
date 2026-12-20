@@ -1,5 +1,6 @@
 #pragma once
 
+#include "icons/app_icon.h"
 #include "system/window_state.h"
 
 #include <cstdint>
@@ -31,18 +32,19 @@ namespace toplevel_identity {
 
 } // namespace toplevel_identity
 
+struct ToplevelIcon {
+  std::string name;
+  std::shared_ptr<const ToplevelIconPixels> pixels;
+
+  bool operator==(const ToplevelIcon&) const = default;
+};
+
 struct ActiveToplevel {
   std::string title;
   std::string appId;
   std::string identifier;
   zwlr_foreign_toplevel_handle_v1* handle = nullptr;
-};
-
-struct ToplevelIconPixels {
-  std::vector<std::uint8_t> rgba;
-  int width = 0;
-  int height = 0;
-  std::uint64_t serial = 0;
+  ToplevelIcon icon;
 };
 
 struct ToplevelInfo {

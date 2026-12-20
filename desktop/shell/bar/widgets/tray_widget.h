@@ -1,8 +1,10 @@
 #pragma once
 
 #include "dbus/tray/tray_service.h"
+#include "icons/app_icon_state.h"
+#include "icons/icon_resolver.h"
+#include "icons/status_icon.h"
 #include "shell/bar/widget.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 #include "ui/style.h"
@@ -21,8 +23,6 @@ class Image;
 class InputArea;
 class Glyph;
 class Box;
-
-enum class TrayIconType : std::uint8_t { Default, Desktop, Symbolic };
 
 class TrayWidget : public Widget {
 public:
@@ -69,11 +69,8 @@ private:
 
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
   void doUpdate(Renderer& renderer) override;
-  void buildDesktopIconIndex();
-  std::string resolveIconPath(const TrayItemInfo& item);
-  std::string resolveDesktopIconPath(const TrayItemInfo& item);
-  std::string resolveSymbolicIconPath(const TrayItemInfo& item);
-  void syncState(Renderer& renderer);
+  ResolvedIcon iconForStatus(const TrayItemInfo& item, int logicalSize, int rasterSize);
+  void syncState();
   void rebuild(Renderer& renderer);
   std::string iconForItem(const TrayItemInfo& item) const;
   bool isPinnedItem(const TrayItemInfo& item) const;
@@ -93,9 +90,7 @@ private:
   Flex* m_container = nullptr;
   Glyph* m_peekGlyph = nullptr;
   IconResolver m_iconResolver;
-  std::unordered_map<std::string, std::string> m_appIcons;
-  std::unordered_map<std::string, std::string> m_preferredIconPaths;
-  std::uint64_t m_desktopEntriesVersion = 0;
+  AppIconState m_iconState;
   std::uint64_t m_themePathIndexListener = 0;
   std::vector<TrayItemInfo> m_items;
   std::vector<std::string> m_hiddenItems;
@@ -106,8 +101,6 @@ private:
   std::vector<Image*> m_colorizedAppIcons;
   // Item InputAreas by tray item id, reused across rebuilds so icon updates keep hover and press capture.
   std::unordered_map<std::string, InputArea*> m_itemAreas;
-  std::unordered_map<std::string, std::size_t> m_initialPixmaps;
-  std::unordered_map<std::string, bool> m_preferPixmap;
   float m_contentHeight = 0.0F;
   bool m_isVertical = false;
   bool m_rebuildPending = true;

@@ -1,4 +1,4 @@
-#include "net/uri.h"
+#include "util/uri.h"
 
 #include <cctype>
 

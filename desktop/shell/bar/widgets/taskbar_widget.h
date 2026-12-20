@@ -1,9 +1,10 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "icons/app_icon_state.h"
+#include "icons/desktop_entry.h"
+#include "icons/icon_resolver.h"
 #include "shell/bar/widget.h"
-#include "system/desktop_entry.h"
-#include "system/icons/icon_resolver.h"
 #include "system/window_state.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -117,7 +118,8 @@ private:
     // Desktop entry name, shown while the title is blank. Display only; window and workspace
     // matching stay on title.
     std::string displayName;
-    ResolvedIcon icon;
+    std::optional<std::string> desktopIcon;
+    std::string windowIcon;
     std::shared_ptr<const ToplevelIconPixels> iconPixels;
     std::string workspaceKey;
     std::string workspaceWindowId;
@@ -212,14 +214,6 @@ private:
       bool groupByWorkspace, const std::vector<TaskModel>& previousTasks,
       const std::vector<WorkspaceModel>& previousWorkspaces, const std::vector<TaskModel>& nextTasks,
       const std::vector<WorkspaceModel>& nextWorkspaces
-  );
-  void buildDesktopIconIndex();
-  ResolvedIcon resolveIconName(const std::string& name);
-  ResolvedIcon
-  resolveIcon(const std::string& appId, const std::string& iconNameOrPath, const std::string& customIconName = {});
-  void resolveTaskIcon(
-      TaskModel& task, const std::string& appId, const std::string& desktopIconName, const std::string& windowIconName,
-      const std::shared_ptr<const ToplevelIconPixels>& windowIconPixels
   );
   void openTaskContextMenu(const TaskModel& task, InputArea& area, const std::vector<TaskRef>& members = {});
   void activateAdjacentWorkspace(int direction);
@@ -328,7 +322,6 @@ private:
   std::vector<WorkspaceModel> m_allWorkspaces;
   std::unordered_map<std::uintptr_t, PendingWorkspaceTransition> m_pendingWorkspaceTransitions;
   std::unordered_map<std::string, std::size_t> m_groupedAppCycleCursor;
-  std::unordered_map<std::string, std::string> m_appIconsByLower;
   std::unique_ptr<ContextMenuPopup> m_contextMenuPopup;
   std::vector<zwlr_foreign_toplevel_handle_v1*> m_contextMenuHandles;
   zwlr_foreign_toplevel_handle_v1* m_contextMenuPrimaryHandle = nullptr;
@@ -336,7 +329,7 @@ private:
   // than a wlr foreign-toplevel handle.
   std::vector<ToplevelInfo> m_contextMenuInfoWindows;
   ToplevelInfo m_contextMenuInfoPrimary;
-  std::uint64_t m_desktopEntriesVersion = 0;
+  AppIconState m_iconState;
   IconResolver m_iconResolver;
   Signal<>::ScopedConnection m_appIconColorizeConn;
 };

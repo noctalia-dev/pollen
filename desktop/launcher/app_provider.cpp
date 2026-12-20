@@ -21,7 +21,6 @@ namespace {
 
   constexpr Logger kLog("app-provider");
   constexpr std::size_t kMaxSearchResults = 50;
-  constexpr std::string_view kDefaultAppIcon = "application-x-executable";
   constexpr double kNameMatchPriority = 3'000.0;
   constexpr double kLocalizedNameMatchPriority = 1'500.0;
 
@@ -263,12 +262,12 @@ std::vector<LauncherResult> AppProvider::query(std::string_view text) const {
     LauncherResult result;
     result.id = entry.path;
     result.desktopEntryPath = entry.path;
-    result.appIcon = true;
+    result.appId = entry.id;
     result.title = entry.name;
     result.subtitle = entry.genericName.empty() ? entry.comment : entry.genericName;
     result.origin = originLabel(entry.origin);
     result.originGlyph = originGlyph(entry.origin);
-    result.iconName = entry.icon.empty() ? std::string(kDefaultAppIcon) : entry.icon;
+    result.iconName = entry.icon;
     result.glyphName = "app-window";
     if (const auto index = primaryCategoryIndex(entry.categories)) {
       result.category = appCategoryLabel(kAppCategories[*index].id);

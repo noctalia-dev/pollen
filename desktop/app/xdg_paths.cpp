@@ -42,4 +42,8 @@ namespace xdg_paths {
     return std::nullopt;
   }
 
+  std::optional<std::filesystem::path> notificationIconCacheDir() {
+    return cacheDir().transform([](const auto& dir) { return dir / "notification-icons"; });
+  }
+
 } // namespace xdg_paths

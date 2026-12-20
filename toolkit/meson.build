@@ -1,5 +1,5 @@
 # pollen-toolkit: core utilities, rendering, text, Wayland transport, UI controls,
-# image codecs and i18n, shared by Pollen's programs. toolkit/ is the include root.
+# application icon lookup, image codecs and i18n, shared by Pollen's programs. toolkit/ is the include root.
 #
 # Outputs:
 #   toolkit_dep               what a program links: include root, system dependencies
@@ -127,6 +127,7 @@ _toolkit_sources = files(
   'core/deferred_call.cpp',
   'core/files/file_watcher.cpp',
   'core/files/resource_paths.cpp',
+  'core/files/xdg_data_dirs.cpp',
   'core/inotify/inotify.cpp',
   'core/input/key_chord.cpp',
   'core/input/keybind_matcher.cpp',
@@ -138,6 +139,17 @@ _toolkit_sources = files(
   'i18n/i18n.cpp',
   'i18n/i18n_service.cpp',
   'i18n/language_tag.cpp',
+  'icons/app_identity.cpp',
+  'icons/app_metadata.cpp',
+  'icons/desktop_entry.cpp',
+  'icons/freedesktop_key_file.cpp',
+  'icons/icon_resolver.cpp',
+  'icons/icon_source.cpp',
+  'icons/icon_theme_cache.cpp',
+  'icons/icon_theme_config.cpp',
+  'icons/icon_theme_path_index.cpp',
+  'icons/icon_theme_poll_source.cpp',
+  'icons/status_icon.cpp',
   'render/animation/animation.cpp',
   'render/animation/animation_manager.cpp',
   'render/animation/motion_service.cpp',
@@ -234,6 +246,7 @@ _toolkit_sources = files(
   'ui/surface_shadow.cpp',
   'util/clamp.cpp',
   'util/string_utils.cpp',
+  'util/uri.cpp',
   'wayland/popup_surface.cpp',
   'wayland/subsurface.cpp',
   'wayland/surface.cpp',

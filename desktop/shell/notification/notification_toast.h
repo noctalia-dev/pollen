@@ -1,15 +1,14 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "icons/icon_resolver.h"
 #include "notification/notification.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/signal.h"
 
 #include <memory>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -219,7 +218,6 @@ private:
   std::vector<std::unique_ptr<Instance>> m_instances;
   int m_callbackToken = -1;
   IconResolver m_iconResolver;
-  std::unordered_map<std::string, std::string> m_remoteIconCache;
   std::unordered_set<std::string> m_pendingRemoteIconDownloads;
   std::unordered_set<std::string> m_failedRemoteIconDownloads;
   std::string m_lastPosition;

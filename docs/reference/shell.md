@@ -33,7 +33,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `app_icon_color` | color |  | Shared color for components that tint application icons. |
-| `app_icon_source` | enum | `"desktop"` | Choose icons from desktop entries or open windows. |
+| `app_icon_source` | enum | `"desktop"` | Prefer the installed application icon (`"desktop"`) or the icon supplied by an individual window (`"window"`). If the preferred icon is missing, Desktop tries the other source. Grouped windows and app launchers use the application icon. |
 | `avatar_path` | string | `""` | Picture shown on the Home tab of Control Center. |
 | `button_borders` | bool | `true` | Outline buttons as their style defines. |
 | `card_borders` | bool | `true` | Outline section cards in Control Center tabs, launcher and clipboard previews, the setup wizard and Settings. |

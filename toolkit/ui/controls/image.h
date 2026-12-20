@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+struct ResolvedAppIcon;
+struct ToplevelIconPixels;
 class ImageNode;
 class Renderer;
 enum class PixmapFormat;
@@ -78,6 +80,7 @@ public:
   // resident and shown; otherwise the image loads in the background and fires the async-ready callback. Changing only
   // the size, scale, or colorization keeps the current texture on screen until the new decode lands.
   bool setSourceFile(Renderer& renderer, const std::string& path, const ImageSourceOptions& options = {});
+  bool setSourceAppIcon(Renderer& renderer, const ResolvedAppIcon& icon, int targetSize);
   // Decodes the current file source again, for a file that changed on disk.
   void reloadSourceFile(Renderer& renderer);
   bool setSourceRaw(
@@ -145,6 +148,7 @@ private:
   std::optional<ImageDecodeRequest> m_retiringRequest;
   AsyncTextureCache::ReadySubscription m_readySub;
 
+  std::shared_ptr<const ToplevelIconPixels> m_iconPixels;
   std::vector<std::uint8_t> m_rawRgba;
   int m_rawWidth = 0;
   int m_rawHeight = 0;

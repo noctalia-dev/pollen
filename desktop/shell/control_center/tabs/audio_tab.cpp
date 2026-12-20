@@ -5,6 +5,9 @@
 #include "core/ui_phase.h"
 #include "dbus/mpris/mpris_service.h"
 #include "i18n/i18n.h"
+#include "icons/app_icon_state.h"
+#include "icons/app_identity.h"
+#include "icons/icon_resolver.h"
 #include "pipewire/pipewire_service.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
@@ -12,9 +15,7 @@
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/control_center/tab.h"
 #include "shell/panel/panel_manager.h"
-#include "system/desktop_entry.h"
 #include "system/easyeffects_service.h"
-#include "system/icons/icon_resolver.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/context_menu_popup.h"
@@ -227,140 +228,7 @@ namespace {
     return value;
   }
 
-  std::string lowerIdentifier(std::string value) {
-    if (value.ends_with(".desktop")) {
-      value.erase(value.size() - std::string_view(".desktop").size());
-    }
-    const auto lastSlash = value.find_last_of('/');
-    if (lastSlash != std::string::npos) {
-      value = value.substr(lastSlash + 1);
-    }
-    StringUtils::toLowerInPlace(value);
-    return value;
-  }
-
-  bool isBlankSearchKey(std::string_view s) { return StringUtils::isBlank(s); }
-
-  bool isDesktopTokenDelimiter(unsigned char c) { return c == '-' || c == '_' || c == '.' || std::isspace(c) != 0; }
-
-  // Substring match only when `needle` aligns with token boundaries in `haystack` (hyphen/dot/space/etc.).
-  // Prevents "dark hours" matching KDE Ark via "ark" inside "d**ark**", and rejects accidental infixes.
-  bool desktopSubstringMatchesWholeTokens(std::string_view haystack, std::string_view needle) {
-    if (needle.empty() || haystack.empty() || needle.size() > haystack.size()) {
-      return false;
-    }
-    for (std::size_t pos = 0; pos + needle.size() <= haystack.size();) {
-      pos = haystack.find(needle, pos);
-      if (pos == std::string_view::npos) {
-        return false;
-      }
-      const bool leftOk = pos == 0 || isDesktopTokenDelimiter(static_cast<unsigned char>(haystack[pos - 1]));
-      const std::size_t end = pos + needle.size();
-      const bool rightOk = end == haystack.size() || isDesktopTokenDelimiter(static_cast<unsigned char>(haystack[end]));
-      if (leftOk && rightOk) {
-        return true;
-      }
-      pos += 1;
-    }
-    return false;
-  }
-
-  bool wholeTokenMatchAtStart(std::string_view haystack, std::string_view needle) {
-    if (needle.empty() || haystack.size() < needle.size()) {
-      return false;
-    }
-    if (!haystack.starts_with(needle)) {
-      return false;
-    }
-    const std::size_t end = needle.size();
-    return end == haystack.size() || isDesktopTokenDelimiter(static_cast<unsigned char>(haystack[end]));
-  }
-
-  bool looksLikeSequelOnlySuffix(std::string_view s) {
-    while (!s.empty() && isDesktopTokenDelimiter(static_cast<unsigned char>(s.front()))) {
-      s.remove_prefix(1);
-    }
-    while (!s.empty() && isDesktopTokenDelimiter(static_cast<unsigned char>(s.back()))) {
-      s.remove_suffix(1);
-    }
-    if (s.empty()) {
-      return false;
-    }
-    for (char character : s) {
-      if (isDesktopTokenDelimiter(static_cast<unsigned char>(character))) {
-        return false;
-      }
-    }
-
-    std::string tok = StringUtils::toLower(s);
-
-    bool allDigit = true;
-    for (char c : tok) {
-      if (std::isdigit(static_cast<unsigned char>(c)) == 0) {
-        allDigit = false;
-        break;
-      }
-    }
-    if (allDigit) {
-      return true;
-    }
-
-    static constexpr std::string_view kRoman[] = {"ii", "iii", "iv", "vi", "vii", "viii", "ix", "x", "xi", "xii"};
-    for (const auto r : kRoman) {
-      if (tok == r) {
-        return true;
-      }
-    }
-
-    // Spelled-out sequel ordinals (generic English product naming, not title-specific).
-    static constexpr std::string_view kEnglishNumberWords[] = {"two",   "three", "four", "five",   "six",   "seven",
-                                                               "eight", "nine",  "ten",  "eleven", "twelve"};
-    return std::ranges::contains(kEnglishNumberWords, tok);
-  }
-
-  bool crossMatchDesktopSearch(std::string_view lookupKey, std::string_view desktopField) {
-    if (lookupKey.empty() || desktopField.empty()) {
-      return false;
-    }
-    if (lookupKey == desktopField) {
-      return true;
-    }
-    const std::string_view shorter = lookupKey.size() <= desktopField.size() ? lookupKey : desktopField;
-    const std::string_view longer = lookupKey.size() <= desktopField.size() ? desktopField : lookupKey;
-    if (shorter.size() < 2) {
-      return false;
-    }
-    if (!desktopSubstringMatchesWholeTokens(longer, shorter)) {
-      return false;
-    }
-    // Sequel/stream title is longer than base game's .desktop name ("… 2" vs "…"); do not pick the base entry.
-    if (lookupKey.size() > desktopField.size() && wholeTokenMatchAtStart(lookupKey, desktopField)) {
-      std::string_view remainder = lookupKey.substr(desktopField.size());
-      while (!remainder.empty() && isDesktopTokenDelimiter(static_cast<unsigned char>(remainder.front()))) {
-        remainder.remove_prefix(1);
-      }
-      if (looksLikeSequelOnlySuffix(remainder)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  bool isValidDesktopMatch(std::string_view searchTerm, const DesktopEntry& entry) {
-    if (searchTerm.empty()) {
-      return false;
-    }
-    const std::string search = lowerIdentifier(std::string(searchTerm));
-    if (isBlankSearchKey(search)) {
-      return false;
-    }
-    const std::string id = lowerIdentifier(entry.id);
-    const std::string name = lowerIdentifier(entry.name);
-    const std::string icon = lowerIdentifier(entry.icon);
-    return (!id.empty() && crossMatchDesktopSearch(search, id))
-        || (!name.empty() && crossMatchDesktopSearch(search, name))
-        || (!icon.empty() && crossMatchDesktopSearch(search, icon));
-  }
+  std::string lowerIdentifier(std::string_view value) { return StringUtils::toLower(app_identity::desktopId(value)); }
 
   void pushUnique(std::vector<std::string>& values, std::string value) {
     if (value.empty()) {
@@ -372,7 +240,7 @@ namespace {
   }
 
   void appendMatchToken(std::vector<std::string>& values, std::string value) {
-    value = lowerIdentifier(std::move(value));
+    value = lowerIdentifier(value);
     for (char& ch : value) {
       if (ch == ' ' || ch == '_') {
         ch = '-';
@@ -414,84 +282,26 @@ namespace {
     return tokens;
   }
 
-  std::string_view reverseDnsAppSegment(std::string_view id) {
-    const auto lastDot = id.rfind('.');
-    if (lastDot == std::string_view::npos || lastDot + 1 >= id.size()) {
-      return {};
-    }
-    return id.substr(lastDot + 1);
-  }
-
-  const DesktopEntry* findDesktopEntryByTerm(std::string_view term) {
-    return AudioTab::matchDesktopEntryByTerm(term, desktopEntries());
-  }
-
-  struct DesktopEntryMatch {
-    const DesktopEntry* entry = nullptr;
-    const char* matchedVia = nullptr;
-    std::string normalizedTerm;
-  };
-
-  DesktopEntryMatch lookupDesktopEntryForProgramStream(const AudioNode& node, std::string_view resolvedBeforeDesktop) {
-    DesktopEntryMatch out;
-    const bool waydroidStream = isWaydroidProgramStream(node);
-    const std::string binary = lowerIdentifier(StringUtils::trim(node.applicationBinary));
-    // Wine/Proton streams report wine64-preloader etc.; matching desktop entries by that binary (or
-    // the shared Icon=wine) incorrectly picks unrelated apps (e.g. Protontricks) before app/node name.
-    if (!binary.empty() && !looksLikeRuntimeLauncher(node.applicationBinary)) {
-      if (const DesktopEntry* entry = findDesktopEntryByTerm(binary)) {
-        out.entry = entry;
-        out.matchedVia = "binary";
-        out.normalizedTerm = binary;
-        return out;
-      }
-    }
-    const std::string appId = lowerIdentifier(StringUtils::trim(node.applicationId));
-    if (!appId.empty()) {
-      if (const DesktopEntry* entry = findDesktopEntryByTerm(appId)) {
-        out.entry = entry;
-        out.matchedVia = "application_id";
-        out.normalizedTerm = appId;
-        return out;
-      }
-    }
-    const std::string appName = lowerIdentifier(StringUtils::trim(node.applicationName));
-    if (!waydroidStream && !appName.empty() && !isGenericAudioLabel(appName) && !looksLikeRuntimeLauncher(appName)) {
-      if (const DesktopEntry* entry = findDesktopEntryByTerm(appName)) {
-        out.entry = entry;
-        out.matchedVia = "application_name";
-        out.normalizedTerm = appName;
-        return out;
-      }
-    }
-    const std::string resolved = lowerIdentifier(StringUtils::trim(resolvedBeforeDesktop));
-    if (!waydroidStream && !resolved.empty() && !isGenericAudioLabel(resolved) && !looksLikeRuntimeLauncher(resolved)) {
-      if (const DesktopEntry* entry = findDesktopEntryByTerm(resolved)) {
-        out.entry = entry;
-        out.matchedVia = "resolved_intermediate";
-        out.normalizedTerm = resolved;
-        return out;
-      }
-    }
-    const std::string nodeName = lowerIdentifier(StringUtils::trim(node.name));
-    if (!waydroidStream && !nodeName.empty()) {
-      if (const DesktopEntry* entry = findDesktopEntryByTerm(nodeName)) {
-        out.entry = entry;
-        out.matchedVia = "node_name";
-        out.normalizedTerm = nodeName;
-        return out;
-      }
-    }
-    return out;
-  }
-
-  const DesktopEntry* findDesktopEntryForNode(const AudioNode& node, std::string_view resolvedAppName) {
-    return lookupDesktopEntryForProgramStream(node, resolvedAppName).entry;
+  // Wine and Waydroid can expose a shared launcher or a generic audio label
+  // instead of the application's identity. Only pass useful hints on.
+  std::optional<DesktopEntry> desktopEntryForStream(const AudioNode& node, std::string_view displayName) {
+    const bool waydroid = isWaydroidProgramStream(node);
+    const auto appLabel = [waydroid](std::string_view text) {
+      return waydroid || isGenericAudioLabel(text) || looksLikeRuntimeLauncher(text) ? std::string_view{} : text;
+    };
+    const std::string_view hints[] = {
+        node.applicationId,
+        looksLikeRuntimeLauncher(node.applicationBinary) ? std::string_view{} : node.applicationBinary,
+        appLabel(node.applicationName),
+        appLabel(displayName),
+        waydroid ? std::string_view{} : node.name,
+    };
+    return app_identity::findByMetadata(hints, desktopEntries());
   }
 
   struct ResolveProgramNameResult {
     std::string displayName;
-    DesktopEntryMatch desktop;
+    std::optional<DesktopEntry> desktop;
   };
 
   ResolveProgramNameResult resolveProgramDisplayName(const AudioNode& node, const MprisPlayerInfo* player) {
@@ -532,11 +342,9 @@ namespace {
         && !isGenericAudioLabel(player->identity)) {
       resolved = player->identity;
     }
-    result.desktop = lookupDesktopEntryForProgramStream(node, resolved);
-    if (result.desktop.entry != nullptr
-        && !result.desktop.entry->name.empty()
-        && !isGenericAudioLabel(result.desktop.entry->name)) {
-      resolved = result.desktop.entry->name;
+    result.desktop = desktopEntryForStream(node, resolved);
+    if (result.desktop && !result.desktop->name.empty() && !isGenericAudioLabel(result.desktop->name)) {
+      resolved = result.desktop->name;
     }
     if (resolved.empty() || isGenericAudioLabel(resolved) || looksLikeRuntimeLauncher(resolved)) {
       resolved = !node.name.empty() ? node.name : node.description;
@@ -554,20 +362,15 @@ namespace {
     return result;
   }
 
-  void logDesktopEntryMatchIfChanged(std::string& lastKey, std::uint32_t nodeId, const DesktopEntryMatch& desk) {
-    if (desk.entry == nullptr || desk.matchedVia == nullptr) {
+  void
+  logDesktopEntryMatchIfChanged(std::string& lastKey, std::uint32_t nodeId, const std::optional<DesktopEntry>& entry) {
+    if (!entry || entry->id == lastKey) {
       return;
     }
-    const std::string nextKey =
-        std::to_string(nodeId) + "|" + desk.matchedVia + "|" + desk.normalizedTerm + "|" + desk.entry->id;
-    if (nextKey == lastKey) {
-      return;
-    }
-    lastKey = nextKey;
+    lastKey = entry->id;
     kLogProgramUi.debug(
-        "program stream desktop entry: pw.nodeId={} matched_via={} normalized_term='{}' entry.id='{}' "
-        "entry.name='{}' entry.path='{}'",
-        nodeId, desk.matchedVia, desk.normalizedTerm, desk.entry->id, desk.entry->name, desk.entry->path
+        "program stream desktop entry: pw.nodeId={} entry.id='{}' entry.name='{}' entry.path='{}'", nodeId, entry->id,
+        entry->name, entry->path
     );
   }
 
@@ -694,28 +497,6 @@ namespace {
       return {};
     }
     return mpris->listPlayers();
-  }
-
-  void appendDesktopIconCandidates(
-      std::vector<std::string>& candidates, const AudioNode& node, std::string_view resolvedAppName
-  ) {
-    if (const DesktopEntry* entry = findDesktopEntryForNode(node, resolvedAppName);
-        entry != nullptr && !entry->icon.empty()) {
-      pushUnique(candidates, entry->icon);
-      pushUnique(candidates, entry->id);
-    }
-  }
-
-  void appendFallbackIconCandidates(std::vector<std::string>& candidates, const AudioNode& node) {
-    if (looksLikeRuntimeLauncher(node.applicationName)
-        || looksLikeRuntimeLauncher(node.applicationBinary)
-        || looksLikeRuntimeLauncher(node.applicationId)
-        || isLikelyFallbackStreamLabel(node.streamTitle)) {
-      for (const std::string icon :
-           {"wine", "steam", "applications-games", "application-x-executable", "application-default-icon"}) {
-        pushUnique(candidates, icon);
-      }
-    }
   }
 
   // Hide devices whose active route is unavailable (e.g. an HDMI port with nothing plugged in), but
@@ -1143,28 +924,24 @@ namespace {
 
     void doLayout(Renderer& renderer) override {
       if (m_icon != nullptr) {
-        // Load icons lazily during layout.
-        const bool iconIdentityChanged = m_lastLoadedIconIdentity != m_iconIdentityKey;
-        if (iconIdentityChanged && !m_iconIdentityKey.empty() && !m_iconCandidates.empty()) {
-          bool shown = false;
+        const bool changed = m_iconState.update(AppIconSource::DESKTOP);
+        if (changed || m_iconDirty) {
+          m_iconDirty = false;
           const int targetPx = static_cast<int>(std::round(m_iconSize));
-          for (const std::string& candidate : m_iconCandidates) {
-            const auto& resolved = audioTabIconResolver().resolve(candidate, targetPx);
-            if (!resolved.empty()) {
-              if (resolved != m_lastIconPath) {
-                m_icon->setSourceFile(renderer, resolved, {.targetSize = targetPx, .mipmap = true});
-                m_lastIconPath = resolved;
-              }
-              // Shown while loading so the slot does not pop in; the ready callback hides it if the decode fails.
-              shown = m_icon->loadState() != ImageLoadState::Failed;
-              break;
-            }
+          const auto icon = audioTabIconResolver().resolveAppIcon(
+              {
+                  .appId = m_appId,
+                  .desktopIcon = m_desktopIcon,
+                  .fallbackNames = m_iconCandidates,
+                  .fallbackIcon = {},
+              },
+              targetPx
+          );
+          if (!icon.empty() && (changed || icon.icon.path != m_lastIconPath)) {
+            m_icon->setSourceAppIcon(renderer, icon, targetPx);
           }
-          m_icon->setVisible(shown);
-          if (!shown) {
-            m_lastIconPath.clear();
-          }
-          m_lastLoadedIconIdentity = m_iconIdentityKey;
+          m_lastIconPath = icon.icon.path;
+          m_icon->setVisible(!icon.empty() && m_icon->loadState() != ImageLoadState::Failed);
         }
       }
 
@@ -1286,68 +1063,24 @@ namespace {
         }
       }
 
-      std::vector<std::string> candidates;
-      auto sanitize = [](std::string s) {
-        const auto lastSlash = s.find_last_of('/');
-        if (lastSlash != std::string::npos) {
-          s = s.substr(lastSlash + 1);
-        }
-        if (s.ends_with(".desktop")) {
-          s.erase(s.size() - std::string_view(".desktop").size());
-        }
-
-        for (std::string_view sep : {" - "}) {
-          const auto pos = s.find(sep);
-          if (pos != std::string::npos) {
-            s = s.substr(0, pos);
-            break;
-          }
-        }
-
-        StringUtils::toLowerInPlace(s);
-        for (char& c : s) {
-          if (c == ' ' || c == '_') {
-            c = '-';
-          }
-        }
-        return s;
-      };
-
-      const std::string candidateIcon = sanitize(node.iconName);
-      const std::string candidateId = sanitize(node.applicationId);
-      const std::string candidateApp = sanitize(resolvedAppName);
-      const std::string candidateFallback =
-          sanitize(node.applicationBinary.empty() ? node.name : node.applicationBinary);
-      if (!candidateApp.empty()) {
-        pushUnique(candidates, candidateApp);
-        pushUnique(candidates, candidateApp + ".desktop");
-      }
-      if (!candidateFallback.empty() && candidateFallback != candidateApp) {
-        pushUnique(candidates, candidateFallback);
-        pushUnique(candidates, candidateFallback + ".desktop");
-      }
-      if (!candidateId.empty() && candidateId != candidateApp && candidateId != candidateFallback) {
-        pushUnique(candidates, candidateId);
-        pushUnique(candidates, candidateId + ".desktop");
-      }
-      appendDesktopIconCandidates(candidates, node, resolvedAppName);
-      appendFallbackIconCandidates(candidates, node);
-      // Keep raw node icon as final fallback (Electron streams often report Chromium icon names).
-      if (!candidateIcon.empty()) {
-        pushUnique(candidates, candidateIcon);
-        pushUnique(candidates, candidateIcon + ".desktop");
-      }
-      std::string nextIconIdentity;
-      nextIconIdentity.reserve(128);
-      for (const auto& candidate : candidates) {
-        nextIconIdentity += candidate;
-        nextIconIdentity.push_back('|');
-      }
-      if (nextIconIdentity != m_iconIdentityKey) {
-        m_iconIdentityKey = std::move(nextIconIdentity);
-        m_iconCandidates = std::move(candidates);
-        m_lastLoadedIconIdentity.clear();
-        m_lastIconPath.clear();
+      auto names = app_identity::programIconNames({
+          .name = resolvedAppName,
+          .binary = node.applicationBinary.empty() ? node.name : node.applicationBinary,
+          .appId = node.applicationId,
+          .icon = node.iconName,
+          .gameRuntime = looksLikeRuntimeLauncher(node.applicationName)
+              || looksLikeRuntimeLauncher(node.applicationBinary)
+              || looksLikeRuntimeLauncher(node.applicationId)
+              || isLikelyFallbackStreamLabel(node.streamTitle),
+      });
+      const auto& id = resolved.desktop ? resolved.desktop->id : node.applicationId;
+      const std::string_view desktopIcon =
+          resolved.desktop ? std::string_view(resolved.desktop->icon) : std::string_view{};
+      if (m_appId != id || m_desktopIcon != desktopIcon || m_iconCandidates != names) {
+        m_appId = id;
+        m_desktopIcon = desktopIcon;
+        m_iconCandidates = std::move(names);
+        m_iconDirty = true;
       }
     }
 
@@ -1373,8 +1106,10 @@ namespace {
     Label* m_appNameLabel = nullptr;
     Label* m_subtitleLabel = nullptr;
 
-    std::string m_iconIdentityKey;
-    std::string m_lastLoadedIconIdentity;
+    AppIconState m_iconState;
+    bool m_iconDirty = true;
+    std::string m_appId;
+    std::string m_desktopIcon;
     std::string m_lastIconPath;
     std::vector<std::string> m_iconCandidates;
     std::string m_programResolutionLogKey;
@@ -2442,41 +2177,4 @@ void AudioTab::flushPendingVolumes(bool force) {
       m_inputDeviceVolume.volumeDebounceTimer.stop();
     }
   }
-}
-
-const DesktopEntry* AudioTab::matchDesktopEntryByTerm(std::string_view term, std::span<const DesktopEntry> entries) {
-  const std::string trimmed = StringUtils::trim(term);
-  if (trimmed.empty()) {
-    return nullptr;
-  }
-  const std::string key = lowerIdentifier(trimmed);
-  if (isBlankSearchKey(key)) {
-    return nullptr;
-  }
-  // Entries are sorted by name, so prefer exact id, exact name, and exact reverse-DNS app suffix
-  // before falling back to whole-token substring matching. Otherwise an unrelated launcher that
-  // shares a vendor prefix (e.g. dev.noctalia.luciole for "noctalia") or icon (e.g. a browser
-  // profile with Icon=librewolf) can win simply by sorting earlier alphabetically.
-  for (const auto& entry : entries) {
-    if (lowerIdentifier(entry.id) == key) {
-      return &entry;
-    }
-  }
-  for (const auto& entry : entries) {
-    if (lowerIdentifier(entry.name) == key) {
-      return &entry;
-    }
-  }
-  for (const auto& entry : entries) {
-    const std::string id = lowerIdentifier(entry.id);
-    if (reverseDnsAppSegment(id) == key) {
-      return &entry;
-    }
-  }
-  for (const auto& entry : entries) {
-    if (isValidDesktopMatch(key, entry)) {
-      return &entry;
-    }
-  }
-  return nullptr;
 }

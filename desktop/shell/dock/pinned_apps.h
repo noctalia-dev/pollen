@@ -1,6 +1,6 @@
 #pragma once
 
-#include "system/desktop_entry.h"
+#include "icons/desktop_entry.h"
 
 #include <string>
 #include <string_view>

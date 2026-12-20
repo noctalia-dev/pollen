@@ -2,6 +2,7 @@
 
 #include "config/config_service.h"
 #include "i18n/i18n.h"
+#include "icons/icon_resolver.h"
 #include "render/animation/animation.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/color.h"
@@ -10,9 +11,6 @@
 #include "render/scene/tooltip_content.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/panel/panel_manager.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
-#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "system/screen_time_service.h"
 #include "time/time_format.h"
@@ -1223,26 +1221,16 @@ std::string ScreenTimeTab::resolveIconPath(const std::string& appKey) const {
     baseKey = baseKey.substr(0, sep);
   }
 
-  if (const auto internal = internal_apps::metadataForAppId(baseKey); internal.has_value()) {
-    return internal->iconPath;
-  }
-
   const int targetPx = static_cast<int>(std::round(kAppIconSize * contentScale()));
-  std::string iconName;
-  if (const auto entry = app_identity::findDesktopEntry(baseKey, desktopEntries());
-      entry.has_value() && !entry->icon.empty()) {
-    iconName = entry->icon;
-  } else {
-    iconName = app_identity::resolveRunningDesktopEntry(baseKey, desktopEntries()).icon;
-  }
-  if (!iconName.empty()) {
-    const std::string& resolved = screenTimeIconResolver().resolve(iconName, targetPx);
-    if (!resolved.empty()) {
-      return resolved;
-    }
-  }
-  const std::string& resolved = screenTimeIconResolver().resolve(baseKey, targetPx);
-  return resolved.empty() ? std::string{} : std::string{resolved};
+  return screenTimeIconResolver()
+      .resolveAppIcon(
+          {
+              .appId = baseKey,
+              .bundledIcon = internal_apps::iconPathForAppId(baseKey),
+          },
+          targetPx
+      )
+      .icon.path;
 }
 
 void ScreenTimeTab::onPanelCardOpacityChanged(float opacity) {

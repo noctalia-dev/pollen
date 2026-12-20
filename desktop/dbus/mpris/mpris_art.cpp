@@ -3,7 +3,7 @@
 #include "app/xdg_paths.h"
 #include "dbus/mpris/mpris_service.h"
 #include "net/http_client.h"
-#include "net/uri.h"
+#include "util/uri.h"
 
 #include <algorithm>
 #include <filesystem>

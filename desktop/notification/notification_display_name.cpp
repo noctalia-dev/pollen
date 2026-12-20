@@ -1,8 +1,8 @@
 #include "notification/notification_display_name.h"
 
+#include "icons/app_identity.h"
+#include "icons/desktop_entry.h"
 #include "notification/notification.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
 
 #include <cctype>
@@ -12,23 +12,11 @@
 
 namespace {
 
-  std::string normalizeDesktopKey(std::string_view key) {
-    std::string normalized(key);
-    if (normalized.ends_with(".desktop")) {
-      normalized.erase(normalized.size() - std::string_view(".desktop").size());
-    }
-    const auto lastSlash = normalized.find_last_of('/');
-    if (lastSlash != std::string::npos) {
-      normalized = normalized.substr(lastSlash + 1);
-    }
-    return normalized;
-  }
-
   std::optional<std::string> nameFromDesktopKey(std::string_view key) {
     if (key.empty()) {
       return std::nullopt;
     }
-    const auto entry = findNotificationDesktopEntry(key);
+    const auto entry = app_identity::findDesktopEntry(key, desktopEntries());
     if (!entry.has_value()) {
       return std::nullopt;
     }
@@ -117,11 +105,4 @@ std::string notificationDisplayAppName(const Notification& notification) {
     return notification.appName;
   }
   return resolveFromKeys(notification.appName, notification.desktopEntry);
-}
-
-std::optional<DesktopEntry> findNotificationDesktopEntry(std::string_view key) {
-  if (key.empty()) {
-    return std::nullopt;
-  }
-  return app_identity::findDesktopEntry(normalizeDesktopKey(key), desktopEntries());
 }

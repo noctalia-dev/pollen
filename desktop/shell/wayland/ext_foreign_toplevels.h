@@ -30,6 +30,7 @@ public:
   std::vector<std::string> allAppIds() const;
   std::vector<ToplevelInfo> windowsForApp(const std::string& idLower, const std::string& wmClassLower) const;
   std::vector<ToplevelInfo> windowsWithoutAppId() const;
+  ToplevelIcon iconForWindow(std::string_view appId, std::string_view title) const;
   // Ready handle whose committed identifier matches; exact-identity backends (Niri, Umbriel) use their IPC window id.
   ext_foreign_toplevel_handle_v1* extHandleForIdentifier(std::string_view identifier) const;
   std::pair<std::string, std::shared_ptr<const ToplevelIconPixels>>

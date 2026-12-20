@@ -2,12 +2,12 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
-#include "net/uri.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_manager.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_source_paths.h"
 #include "security/secure_buffer.h"
+#include "util/uri.h"
 
 #include <algorithm>
 #include <array>

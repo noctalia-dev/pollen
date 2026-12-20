@@ -60,7 +60,13 @@ void ForeignToplevels::setChangeCallback(ChangeCallback callback) {
   m_ext.setChangeCallback(std::move(callback));
 }
 
-std::optional<ActiveToplevel> ForeignToplevels::activeToplevel() const { return m_wlr.current(); }
+std::optional<ActiveToplevel> ForeignToplevels::activeToplevel() const {
+  auto active = m_wlr.current();
+  if (active) {
+    active->icon = m_ext.iconForWindow(active->appId, active->title);
+  }
+  return active;
+}
 
 std::optional<ActiveToplevel> ForeignToplevels::matchToplevelByTitleAndAppId(
     std::string_view title, std::string_view appId, wl_output* preferredOutput
@@ -79,11 +85,20 @@ std::vector<std::string> ForeignToplevels::runningAppIds(wl_output* outputFilter
 std::vector<ToplevelInfo> ForeignToplevels::windowsForApp(
     const std::string& idLower, const std::string& wmClassLower, wl_output* outputFilter
 ) const {
-  return m_wlr.windowsForApp(idLower, wmClassLower, outputFilter);
+  return withWindowIcons(m_wlr.windowsForApp(idLower, wmClassLower, outputFilter));
 }
 
 std::vector<ToplevelInfo> ForeignToplevels::windowsWithoutAppId(wl_output* outputFilter) const {
-  return m_wlr.windowsWithoutAppId(outputFilter);
+  return withWindowIcons(m_wlr.windowsWithoutAppId(outputFilter));
+}
+
+std::vector<ToplevelInfo> ForeignToplevels::withWindowIcons(std::vector<ToplevelInfo> windows) const {
+  for (auto& window : windows) {
+    auto icon = m_ext.iconForWindow(window.appId, window.title);
+    window.iconName = std::move(icon.name);
+    window.iconPixels = std::move(icon.pixels);
+  }
+  return windows;
 }
 
 std::vector<ToplevelInfo>

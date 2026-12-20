@@ -1,7 +1,7 @@
 # Pollen: one Meson project builds the whole repository.
 #
 # Each component is a directory added below with subdir(). A program gets a
-# feature option in meson.options. Only UI programs need the toolkit.
+# feature option in meson.options. Build the toolkit for programs that use it.
 #
 # Variable names: a component's outputs start with its directory name
 # (toolkit_dep). Variables used inside a single meson.build start with an

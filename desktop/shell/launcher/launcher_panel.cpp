@@ -8,6 +8,7 @@
 #include "core/ui_phase.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
+#include "icons/desktop_entry.h"
 #include "launcher/app_provider.h"
 #include "launcher/fuzzy_match.h"
 #include "render/animation/animation_manager.h"
@@ -19,8 +20,8 @@
 #include "shell/dock/pinned_apps.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/profile/avatar_path.h"
-#include "system/desktop_entry.h"
 #include "system/distro_info.h"
+#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/image.h"
@@ -224,6 +225,60 @@ namespace {
     return style;
   }
 
+  // Grid tiles and list rows recycle their image slots as results change.
+  class LauncherResultIcon {
+  public:
+    void attach(Flex& parent, float size) {
+      parent.addChild(ui::image({.out = &m_image, .width = size, .height = size, .visible = false}));
+      parent.addChild(ui::glyph({.out = &m_glyph, .glyphSize = size, .visible = false}));
+      m_image->setAsyncReadyCallback([this] {
+        if (!m_source.icon.path.empty() && m_image->hasImage()) {
+          showImage(true);
+        }
+      });
+    }
+
+    void bind(Renderer& renderer, const LauncherResult& result, const LauncherListStyle& style, float size) {
+      const bool visible = style.showIcons && result.badge.empty();
+      m_image->setParticipatesInLayout(visible);
+      m_glyph->setParticipatesInLayout(visible);
+      if (!visible) {
+        m_source = {};
+        m_image->clear(renderer);
+        m_image->setVisible(false);
+        m_glyph->setVisible(false);
+        return;
+      }
+
+      m_image->setSize(size, size);
+      m_image->setAppIconColorization(result.appId ? style.appIconColorizeTint : std::nullopt);
+      m_glyph->setGlyphSize(size);
+      m_glyph->setGlyph(result.glyphName.empty() ? "app-window" : result.glyphName);
+      m_source = {{.path = result.iconPath}, result.iconPixels};
+      m_targetSize = static_cast<int>(std::round(size));
+      showImage(m_image->setSourceAppIcon(renderer, m_source, m_targetSize));
+    }
+
+    void refreshFile(Renderer& renderer) {
+      if (!m_source.icon.path.empty()) {
+        showImage(m_image->setSourceAppIcon(renderer, m_source, m_targetSize));
+      }
+    }
+
+    void setColor(const ColorSpec& color) { m_glyph->setColor(color); }
+
+  private:
+    void showImage(bool ready) {
+      m_image->setVisible(ready);
+      m_glyph->setVisible(!ready);
+    }
+
+    Image* m_image = nullptr;
+    Glyph* m_glyph = nullptr;
+    ResolvedAppIcon m_source;
+    int m_targetSize = 0;
+  };
+
   class LauncherResultRow final : public Node {
   public:
     explicit LauncherResultRow(LauncherListStyle style) : m_style(style) {
@@ -258,36 +313,7 @@ namespace {
           })
       );
 
-      m_row->addChild(
-          ui::image({
-              .out = &m_image,
-              .width = iconSize,
-              .height = iconSize,
-              .visible = false,
-          })
-      );
-
-      m_row->addChild(
-          ui::glyph({
-              .out = &m_glyph,
-              .glyphSize = iconSize,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .visible = false,
-          })
-      );
-
-      m_image->setAsyncReadyCallback([this] {
-        if (!m_style.showIcons
-            || m_badgeVisible
-            || m_iconPath.empty()
-            || m_image == nullptr
-            || m_glyph == nullptr
-            || !m_image->hasImage()) {
-          return;
-        }
-        m_image->setVisible(true);
-        m_glyph->setVisible(false);
-      });
+      m_icon.attach(*m_row, iconSize);
 
       m_row->addChild(
           ui::column(
@@ -343,27 +369,19 @@ namespace {
     bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
       m_selected = selected;
       m_hovered = hovered;
-      m_iconPath = result.iconPath;
-      m_isAppIcon = result.appIcon;
-      m_fallbackGlyph = result.glyphName.empty() ? "app-window" : result.glyphName;
       const float iconSize = launcherIconSize(m_style);
-      m_iconTargetSize = static_cast<int>(std::round(iconSize));
-      m_badgeVisible = !result.badge.empty();
+      const bool badgeVisible = !result.badge.empty();
       m_rowHeight = height;
 
       setSize(width, height);
       m_row->setFrameSize(width, height);
 
-      m_badgeHost->setVisible(m_badgeVisible);
-      m_badgeHost->setParticipatesInLayout(m_badgeVisible);
-      m_image->setVisible(false);
-      m_image->setParticipatesInLayout(false);
-      m_glyph->setVisible(false);
-      m_glyph->setParticipatesInLayout(false);
+      m_badgeHost->setVisible(badgeVisible);
+      m_badgeHost->setParticipatesInLayout(badgeVisible);
+      m_icon.bind(renderer, result, m_style, iconSize);
 
-      const bool showAppIcon = m_style.showIcons && !m_badgeVisible;
-      const bool showLeadingVisual = m_badgeVisible || showAppIcon;
-      if (m_badgeVisible) {
+      const bool showLeadingVisual = badgeVisible || m_style.showIcons;
+      if (badgeVisible) {
         const float paddingV = (m_style.compact ? Style::spaceXs * 0.5F : Style::spaceXs) * m_style.scale;
         const float badgeSize = std::min(iconSize, std::max(0.0F, height - paddingV * 2.0F));
         m_badgeHost->setFrameSize(iconSize, badgeSize);
@@ -375,22 +393,6 @@ namespace {
         m_badgeLabel->setPosition(
             (iconSize - m_badgeLabel->width()) * 0.5F, (badgeSize - m_badgeLabel->height()) * 0.5F
         );
-        m_image->clear(renderer);
-      } else if (showAppIcon) {
-        m_image->setParticipatesInLayout(true);
-        m_glyph->setParticipatesInLayout(true);
-        if (!m_iconPath.empty()) {
-          const bool ready = refreshAsyncIcon(renderer);
-          m_image->setVisible(ready);
-          m_glyph->setGlyph(m_fallbackGlyph);
-          m_glyph->setVisible(!ready);
-        } else {
-          m_image->clear(renderer);
-          m_glyph->setGlyph(m_fallbackGlyph);
-          m_glyph->setVisible(true);
-        }
-      } else {
-        m_image->clear(renderer);
       }
 
       const float gap = (m_style.compact ? Style::spaceSm : Style::spaceMd) * m_style.scale;
@@ -426,29 +428,9 @@ namespace {
       applyVisualState();
     }
 
-    bool refreshAsyncIcon(Renderer& renderer) {
-      if (!m_style.showIcons || m_badgeVisible || m_iconPath.empty()) {
-        m_image->setVisible(false);
-        m_glyph->setVisible(false);
-        return false;
-      }
-
-      m_image->setAppIconColorization(m_isAppIcon ? m_style.appIconColorizeTint : std::nullopt);
-
-      const bool ready = m_image->setSourceFile(renderer, m_iconPath, {.targetSize = m_iconTargetSize, .mipmap = true});
-
-      m_image->setSize(launcherIconSize(m_style), launcherIconSize(m_style));
-      m_image->setVisible(ready);
-      m_glyph->setGlyph(m_fallbackGlyph);
-      m_glyph->setVisible(!ready);
-      return ready;
-    }
-
   protected:
     void doLayout(Renderer& renderer) override {
-      if (m_style.showIcons && !m_badgeVisible && !m_iconPath.empty()) {
-        refreshAsyncIcon(renderer);
-      }
+      m_icon.refreshFile(renderer);
       Node::doLayout(renderer);
     }
 
@@ -474,7 +456,7 @@ namespace {
       const ColorSpec mutedForeground =
           m_selected || m_hovered ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
       m_badgeLabel->setColor(foreground);
-      m_glyph->setColor(foreground);
+      m_icon.setColor(foreground);
       m_title->setColor(foreground);
       m_subtitle->setColor(mutedForeground);
       m_pinnedGlyph->setColor(mutedForeground);
@@ -488,18 +470,12 @@ namespace {
     Flex* m_row = nullptr;
     Box* m_badgeHost = nullptr;
     Label* m_badgeLabel = nullptr;
-    Image* m_image = nullptr;
-    Glyph* m_glyph = nullptr;
+    LauncherResultIcon m_icon;
     Flex* m_textCol = nullptr;
     Label* m_title = nullptr;
     Label* m_subtitle = nullptr;
     Glyph* m_pinnedGlyph = nullptr;
     Glyph* m_originGlyph = nullptr;
-    std::string m_iconPath;
-    std::string m_fallbackGlyph;
-    int m_iconTargetSize = 0;
-    bool m_badgeVisible = false;
-    bool m_isAppIcon = false;
     bool m_reorderTarget = false;
   };
 
@@ -561,34 +537,7 @@ namespace {
           })
       );
 
-      m_col->addChild(
-          ui::image({
-              .out = &m_image,
-              .visible = false,
-          })
-      );
-
-      m_col->addChild(
-          ui::glyph({
-              .out = &m_glyph,
-              .glyphSize = gridIconSize(m_style),
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .visible = false,
-          })
-      );
-
-      m_image->setAsyncReadyCallback([this] {
-        if (!m_style.showIcons
-            || m_badgeVisible
-            || m_iconPath.empty()
-            || m_image == nullptr
-            || m_glyph == nullptr
-            || !m_image->hasImage()) {
-          return;
-        }
-        m_image->setVisible(true);
-        m_glyph->setVisible(false);
-      });
+      m_icon.attach(*m_col, gridIconSize(m_style));
 
       m_col->addChild(
           ui::label({
@@ -609,11 +558,8 @@ namespace {
     bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
       m_selected = selected;
       m_hovered = hovered;
-      m_iconPath = result.iconPath;
-      m_fallbackGlyph = result.glyphName.empty() ? "app-window" : result.glyphName;
       const float iconSize = gridIconSize(m_style);
-      m_iconTargetSize = static_cast<int>(std::round(iconSize));
-      m_badgeVisible = !result.badge.empty();
+      const bool badgeVisible = !result.badge.empty();
 
       setSize(width, height);
       m_col->setSize(width, height);
@@ -621,7 +567,6 @@ namespace {
         const float space = std::max(0.0F, height - launcherAppGridCellHeightEstimate(m_style));
         m_col->setPadding(Style::spaceSm * m_style.scale + space * 0.5F, Style::spaceSm * m_style.scale);
       }
-      m_isAppIcon = result.appIcon;
 
       const float pinSize = Style::fontSizeBody * m_style.scale;
       const float padding = Style::spaceSm * m_style.scale;
@@ -638,15 +583,11 @@ namespace {
       m_originGlyph->setPosition(Style::rtl() ? padding : width - padding - pinSize, height - padding - pinSize);
       m_originGlyph->setFrameSize(pinSize, pinSize);
 
-      m_image->setVisible(false);
-      m_image->setParticipatesInLayout(false);
-      m_glyph->setVisible(false);
-      m_glyph->setParticipatesInLayout(false);
-      m_badgeHost->setVisible(m_badgeVisible);
-      m_badgeHost->setParticipatesInLayout(m_badgeVisible);
+      m_icon.bind(renderer, result, m_style, iconSize);
+      m_badgeHost->setVisible(badgeVisible);
+      m_badgeHost->setParticipatesInLayout(badgeVisible);
 
-      if (m_badgeVisible) {
-        m_image->clear(renderer);
+      if (badgeVisible) {
         m_badgeHost->setFrameSize(iconSize, iconSize);
         m_badgeLabel->setText(singleLinePreview(result.badge));
         m_badgeLabel->setFontSize(iconSize * 0.8F);
@@ -655,23 +596,6 @@ namespace {
         m_badgeLabel->setPosition(
             (iconSize - m_badgeLabel->width()) * 0.5F, (iconSize - m_badgeLabel->height()) * 0.5F
         );
-      } else if (m_style.showIcons) {
-        m_image->setParticipatesInLayout(true);
-        m_glyph->setParticipatesInLayout(true);
-        m_image->setSize(iconSize, iconSize);
-        m_glyph->setGlyphSize(iconSize);
-        if (!m_iconPath.empty()) {
-          const bool ready = refreshAsyncIcon(renderer);
-          m_image->setVisible(ready);
-          m_glyph->setGlyph(m_fallbackGlyph);
-          m_glyph->setVisible(!ready);
-        } else {
-          m_image->clear(renderer);
-          m_glyph->setGlyph(m_fallbackGlyph);
-          m_glyph->setVisible(true);
-        }
-      } else {
-        m_image->clear(renderer);
       }
 
       const float horizontalPad = Style::spaceSm * m_style.scale * 2.0F;
@@ -682,31 +606,10 @@ namespace {
       applyVisualState();
     }
 
-    bool refreshAsyncIcon(Renderer& renderer) {
-      if (!m_style.showIcons || m_badgeVisible || m_iconPath.empty()) {
-        m_image->setVisible(false);
-        m_glyph->setVisible(false);
-        return false;
-      }
-
-      m_image->setAppIconColorization(m_isAppIcon ? m_style.appIconColorizeTint : std::nullopt);
-
-      const bool ready = m_image->setSourceFile(renderer, m_iconPath, {.targetSize = m_iconTargetSize, .mipmap = true});
-
-      const float iconSize = gridIconSize(m_style);
-      m_image->setSize(iconSize, iconSize);
-      m_image->setVisible(ready);
-      m_glyph->setGlyph(m_fallbackGlyph);
-      m_glyph->setVisible(!ready);
-      return ready;
-    }
-
   protected:
     void doLayout(Renderer& renderer) override {
       m_col->setSize(width(), height());
-      if (m_style.showIcons && !m_badgeVisible && !m_iconPath.empty()) {
-        refreshAsyncIcon(renderer);
-      }
+      m_icon.refreshFile(renderer);
       Node::doLayout(renderer);
     }
 
@@ -731,7 +634,7 @@ namespace {
       const ColorSpec mutedForeground =
           m_selected || m_hovered ? scaleAlpha(colors.label, 0.7F) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
       m_badgeLabel->setColor(colors.label);
-      m_glyph->setColor(colors.label);
+      m_icon.setColor(colors.label);
       m_title->setColor(colors.label);
       m_pinnedGlyph->setColor(mutedForeground);
       m_originGlyph->setColor(mutedForeground);
@@ -743,16 +646,10 @@ namespace {
     Flex* m_col = nullptr;
     Box* m_badgeHost = nullptr;
     Label* m_badgeLabel = nullptr;
-    Image* m_image = nullptr;
-    Glyph* m_glyph = nullptr;
+    LauncherResultIcon m_icon;
     Glyph* m_pinnedGlyph = nullptr;
     Glyph* m_originGlyph = nullptr;
     Label* m_title = nullptr;
-    std::string m_iconPath;
-    std::string m_fallbackGlyph;
-    int m_iconTargetSize = 0;
-    bool m_badgeVisible = false;
-    bool m_isAppIcon = false;
     bool m_reorderTarget = false;
   };
 
@@ -2966,16 +2863,24 @@ void LauncherPanel::onInputChanged(const std::string& text) {
   const auto style = launcherListStyleFrom(m_config, contentScale(), panelCardOpacity(), m_startMenuSidebar != nullptr);
   const int iconTargetSize = static_cast<int>(std::round(gridIconSize(style)));
   for (auto& result : m_allResults) {
-    if (result.iconPath.empty() && !result.iconName.empty()) {
-      const std::string& resolved = m_iconResolver.resolve(result.iconName, iconTargetSize);
-      if (!resolved.empty()) {
-        result.iconPath = resolved;
-      } else if (result.iconName != "application-x-executable") {
-        const std::string& fallback = m_iconResolver.resolve("application-x-executable", iconTargetSize);
-        if (!fallback.empty()) {
-          result.iconPath = fallback;
-        }
+    if (result.appId) {
+      AppIconRequest request{
+          .appId = *result.appId,
+          .bundledIcon = internal_apps::iconPathForAppId(*result.appId),
+          .source = m_config ? m_config->config().shell.appIconSource : AppIconSource::DESKTOP,
+      };
+      if (result.desktopEntryPath.empty()) {
+        request.windowIcon = result.iconName;
+        request.windowPixels = result.iconPixels;
+      } else {
+        request.desktopIcon = result.iconName;
       }
+      auto resolved = m_iconResolver.resolveAppIcon(request, iconTargetSize);
+      result.iconPath = std::move(resolved.icon.path);
+      result.iconPixels = std::move(resolved.pixels);
+      result.iconName.clear();
+    } else if (result.iconPath.empty() && !result.iconName.empty()) {
+      result.iconPath = m_iconResolver.resolveAppIcon({.desktopIcon = result.iconName}, iconTargetSize).icon.path;
       result.iconName.clear();
     }
   }

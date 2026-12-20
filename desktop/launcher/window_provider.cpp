@@ -2,9 +2,6 @@
 
 #include "i18n/i18n.h"
 #include "launcher/fuzzy_match.h"
-#include "system/app_identity.h"
-#include "system/desktop_entry.h"
-#include "system/internal_app_metadata.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
@@ -25,27 +22,6 @@ namespace {
     std::string title;
     std::string searchable;
   };
-
-  // A Wayland app id (e.g. "dev.zed.Zed") is rarely a valid icon theme name;
-  // resolve it to a desktop entry's Icon key like the other window surfaces do,
-  // then fall back to the raw app id.
-  void assignWindowIcon(LauncherResult& result, const std::string& appId) {
-    if (appId.empty()) {
-      return;
-    }
-    result.appIcon = true;
-    if (const auto internal = internal_apps::metadataForAppId(appId);
-        internal.has_value() && !internal->iconPath.empty()) {
-      result.iconPath = internal->iconPath;
-      return;
-    }
-    if (const auto entry = app_identity::findDesktopEntry(appId, desktopEntries());
-        entry.has_value() && !entry->icon.empty()) {
-      result.iconName = entry->icon;
-      return;
-    }
-    result.iconName = appId;
-  }
 
   std::vector<WindowCandidate> collectWindows(const CompositorPlatform* platform) {
     std::vector<WindowCandidate> candidates;
@@ -75,6 +51,8 @@ namespace {
                 .windowId = id,
                 .appId = window.appId,
                 .title = window.title,
+                .iconName = window.iconName,
+                .iconPixels = window.iconPixels,
                 .minimizeState = window.minimizeState,
             }
         );
@@ -126,7 +104,9 @@ std::vector<LauncherResult> WindowProvider::query(std::string_view text) const {
       }
       result.subtitle += i18n::tr("common.minimized");
     }
-    assignWindowIcon(result, candidate.window.appId);
+    result.appId = candidate.window.appId;
+    result.iconName = candidate.window.iconName;
+    result.iconPixels = candidate.window.iconPixels;
     result.glyphName = "app-window";
     result.score = score;
     return result;

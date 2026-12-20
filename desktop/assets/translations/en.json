@@ -1642,7 +1642,7 @@
           "label": "Colorize App Icons"
         },
         "app-icon-source": {
-          "description": "Prefer window-provided artwork or the desktop entry's themed icon in the dock, taskbar, and window switcher",
+          "description": "Choose whether individual windows use their own icon or the installed application icon",
           "label": "App Icon Source"
         },
         "builtin-palette": {

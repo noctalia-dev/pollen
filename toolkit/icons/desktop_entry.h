@@ -60,6 +60,9 @@ struct DesktopEntry {
 
   // Desktop file actions (e.g. "New Window", "New Private Window")
   std::vector<DesktopAction> actions;
+
+  // The executable in Exec, skipping a leading env VAR=value ... prefix.
+  std::string_view program() const;
 };
 
 std::vector<DesktopEntry> scanDesktopEntries(std::string_view language = {});

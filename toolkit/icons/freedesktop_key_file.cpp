@@ -1,4 +1,4 @@
-#include "system/freedesktop_key_file.h"
+#include "icons/freedesktop_key_file.h"
 
 #include "util/string_utils.h"
 

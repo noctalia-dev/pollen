@@ -3,6 +3,7 @@
 #include "config/config_service.h"
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
+#include "icons/icon_resolver.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -16,7 +17,6 @@
 #include "shell/tooltip/tooltip_placement.h"
 #include "shell/wayland/layer_surface.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/icons/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
@@ -576,31 +576,25 @@ namespace shell::dock {
         areaNode->setSize(cellCross, cellMain);
       }
 
-      const bool preferDesktopIcon = deps.model.config.config().shell.appIconSource == AppIconSource::DESKTOP;
-      std::string iconPath = preferDesktopIcon && !model.entry.icon.empty()
-          ? deps.iconResolver.resolve(model.entry.icon, iconDecodeTarget)
-          : std::string{};
+      const auto resolved = deps.iconResolver.resolveAppIcon(
+          {
+              .appId = model.entry.id,
+              .desktopIcon = model.entry.icon,
+              .windowIcon = model.customIconName,
+              .windowPixels = model.customIconPixels,
+              .bundledIcon = internal_apps::iconPathForAppId(model.entry.id),
+              .source = deps.model.config.config().shell.appIconSource,
+          },
+          iconDecodeTarget
+      );
+      const auto& iconPath = resolved.icon.path;
       std::optional<LoadedImageFile> source;
-      if (iconPath.empty() && !model.customIconName.empty()) {
-        iconPath = deps.iconResolver.resolve(model.customIconName, iconDecodeTarget);
-      }
-      if (iconPath.empty() && model.customIconPixels != nullptr && !model.customIconPixels->rgba.empty()) {
+      if (cfg.iconShadow && resolved.pixels) {
         source = LoadedImageFile{
-            .rgba = model.customIconPixels->rgba,
-            .width = model.customIconPixels->width,
-            .height = model.customIconPixels->height,
+            .rgba = resolved.pixels->rgba,
+            .width = resolved.pixels->width,
+            .height = resolved.pixels->height,
         };
-      }
-      if (!preferDesktopIcon && iconPath.empty() && !source.has_value() && !model.entry.icon.empty()) {
-        iconPath = deps.iconResolver.resolve(model.entry.icon, iconDecodeTarget);
-      }
-      if (iconPath.empty() && !source.has_value()) {
-        if (const auto internal = internal_apps::metadataForDesktopEntry(model.entry); internal.has_value()) {
-          iconPath = internal->iconPath;
-        }
-      }
-      if (iconPath.empty() && !source.has_value()) {
-        iconPath = deps.iconResolver.resolve("application-x-executable", iconDecodeTarget);
       }
       const int density = static_cast<int>(
           std::ceil(static_cast<float>(iconDecodeTarget) * std::max(1.0F, renderer.renderScale()) / iSize)
@@ -615,16 +609,18 @@ namespace shell::dock {
       auto iconImg = ui::image({
           .width = iSize,
           .height = iSize,
-          .configure = [&renderer, &source, iconPath, iconOptions = dockIconSourceOptions(cfg),
+          .configure = [&renderer, &source, &resolved, iconOptions = dockIconSourceOptions(cfg),
                         &shell = deps.model.config.config().shell, &cfg](Image& image) {
             image.setAppIconColorization(effectiveShellAppIconColorizationTint(shell, cfg.colorizeIcons));
-            if (source) {
+            if (resolved.pixels) {
+              image.setSourceAppIcon(renderer, resolved, iconOptions.targetSize);
+            } else if (source) {
               image.setSourceRaw(
                   renderer, source->rgba.data(), source->rgba.size(), source->width, source->height, 0,
                   PixmapFormat::RGBA, true
               );
-            } else if (!iconPath.empty()) {
-              image.setSourceFile(renderer, iconPath, iconOptions);
+            } else if (!resolved.empty()) {
+              image.setSourceFile(renderer, resolved.icon.path, iconOptions);
             }
             image.setPosition(kCellPad, kCellPad);
           },

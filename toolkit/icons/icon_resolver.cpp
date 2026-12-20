@@ -1,16 +1,16 @@
-#include "system/icons/icon_resolver.h"
+#include "icons/icon_resolver.h"
 
+#include "core/files/xdg_data_dirs.h"
 #include "core/log.h"
-#include "system/icons/icon_theme_cache.h"
-#include "system/icons/icon_theme_config.h"
-#include "util/string_utils.h"
+#include "icons/app_identity.h"
+#include "icons/icon_theme_cache.h"
+#include "icons/icon_theme_config.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <dirent.h>
 #include <filesystem>
 #include <format>
-#include <gio/gio.h>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -150,32 +150,6 @@ namespace {
       }
     }
     return isDirectory;
-  }
-
-  std::vector<std::string> xdgDataDirs() {
-    std::vector<std::string> dirs;
-
-    const char* dataHome = std::getenv("XDG_DATA_HOME");
-    if (dataHome != nullptr && dataHome[0] != '\0') {
-      pushUnique(dirs, dataHome);
-    } else if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-      pushUnique(dirs, std::string(home) + "/.local/share");
-    }
-
-    const char* dataDirs = std::getenv("XDG_DATA_DIRS");
-    if (dataDirs != nullptr && dataDirs[0] != '\0') {
-      for (const std::string_view raw : StringUtils::split(dataDirs, ':')) {
-        std::string dir = StringUtils::unquote(StringUtils::trim(raw));
-        if (!dir.empty()) {
-          pushUnique(dirs, std::move(dir));
-        }
-      }
-    } else {
-      pushUnique(dirs, "/usr/local/share");
-      pushUnique(dirs, "/usr/share");
-    }
-
-    return dirs;
   }
 
   std::vector<std::string> iconBaseDirs(const std::vector<std::string>& dataDirs) {
@@ -339,7 +313,7 @@ namespace {
 
   IconThemePlan buildThemePlan(const std::string& themeName) {
     IconThemePlan plan;
-    const auto dataDirs = xdgDataDirs();
+    const auto dataDirs = xdg_paths::dataDirs();
     plan.baseDirs = iconBaseDirs(dataDirs);
     plan.pixmapDirs = pixmapDirs(dataDirs);
 
@@ -502,6 +476,67 @@ const std::string& IconResolver::resolve(const std::string& iconName, int target
   }
   auto [ins, _] = m_cache.emplace(key, icon);
   return ins->second;
+}
+
+ResolvedAppIcon IconResolver::resolveAppIcon(const AppIconRequest& request, int targetSize) {
+  const auto lookup = [&](std::string_view name) -> ResolvedIcon {
+    if (name.empty()) {
+      return {};
+    }
+    const std::string key(name);
+    return request.preferSymbolic ? resolveSymbolicPreferred(key, targetSize)
+                                  : ResolvedIcon{.path = resolve(key, targetSize)};
+  };
+  const auto desktop = [&] -> ResolvedIcon {
+    if (request.desktopIcon) {
+      return lookup(*request.desktopIcon);
+    }
+    if (!request.appId.empty()) {
+      if (const auto entry = app_identity::findDesktopEntry(request.appId, desktopEntries())) {
+        return lookup(entry->icon);
+      }
+    }
+    return {};
+  };
+
+  if (request.source == AppIconSource::DESKTOP) {
+    if (auto icon = desktop(); !icon.path.empty()) {
+      return {std::move(icon), {}};
+    }
+  }
+
+  // Client-supplied names and app IDs are theme keys, never file paths.
+  if (!request.windowIcon.contains('/')) {
+    if (auto icon = lookup(request.windowIcon); !icon.path.empty()) {
+      return {std::move(icon), {}};
+    }
+  }
+  const auto& pixels = request.windowPixels;
+  if (pixels && pixels->valid()) {
+    return {{}, pixels};
+  }
+
+  if (request.source == AppIconSource::WINDOW) {
+    if (auto icon = desktop(); !icon.path.empty()) {
+      return {std::move(icon), {}};
+    }
+  }
+  if (!request.appId.contains('/')) {
+    if (auto icon = lookup(request.appId); !icon.path.empty()) {
+      return {std::move(icon), {}};
+    }
+  }
+  if (auto icon = lookup(request.bundledIcon); !icon.path.empty()) {
+    return {std::move(icon), {}};
+  }
+  for (const auto& name : request.fallbackNames) {
+    if (!name.contains('/')) {
+      if (auto icon = lookup(name); !icon.path.empty()) {
+        return {std::move(icon), {}};
+      }
+    }
+  }
+  return {lookup(request.fallbackIcon), {}};
 }
 
 ResolvedIcon IconResolver::resolveSymbolicPreferred(const std::string& iconName, int targetSize) {

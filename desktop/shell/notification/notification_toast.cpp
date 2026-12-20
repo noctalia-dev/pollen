@@ -9,7 +9,6 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "net/http_client.h"
-#include "net/uri.h"
 #include "notification/notification_display_name.h"
 #include "notification/notification_manager.h"
 #include "render/core/texture_manager.h"
@@ -34,7 +33,6 @@
 #include <cmath>
 #include <filesystem>
 #include <linux/input-event-codes.h>
-#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -563,10 +561,6 @@ namespace {
     return std::ceil(std::min(maxCardHeight, card->height()));
   }
 
-  bool isRemoteIconUrl(std::string_view url) { return uri::isRemoteUrl(url); }
-
-  std::string normalizeLocalIconPath(std::string_view iconValue) { return uri::normalizeFileUrl(iconValue); }
-
   bool isBottomPosition(std::string_view position) { return position.starts_with("bottom_"); }
 
   std::uint32_t toastSurfaceAnchor(std::string_view position) {
@@ -600,13 +594,6 @@ namespace {
       margins.left = 0;
     }
     return margins;
-  }
-
-  std::optional<std::filesystem::path> remoteIconCachePath(std::string_view url) {
-    return xdg_paths::cacheDir().transform([&](const auto& cacheDir) {
-      const std::size_t hash = std::hash<std::string_view>{}(url);
-      return cacheDir / "notification-icons" / (std::to_string(hash) + ".img");
-    });
   }
 
 } // namespace
@@ -3357,88 +3344,29 @@ std::string NotificationToast::resolveNotificationIconPath(const PopupEntry& ent
     return {};
   }
 
-  const std::string iconValue = *entry.icon;
-
-  if (isRemoteIconUrl(iconValue)) {
-    if (const auto it = m_remoteIconCache.find(iconValue); it != m_remoteIconCache.end()) {
-      std::error_code ec;
-      if (std::filesystem::exists(it->second, ec) && std::filesystem::file_size(it->second, ec) > 0) {
-        return it->second;
-      }
-      kLog.warn("notification toast: #{} remote cache entry stale path='{}'", entry.notificationId, it->second);
-      m_remoteIconCache.erase(it);
-    }
-
-    if (m_failedRemoteIconDownloads.contains(iconValue)) {
-      kLog.warn("notification toast: #{} remote icon URL marked failed url='{}'", entry.notificationId, iconValue);
-      return {};
-    }
-
-    const auto ocached = remoteIconCachePath(iconValue);
-    if (!ocached) {
-      return {};
-    }
-
-    const auto& cached = *ocached;
-    std::error_code ec;
-    if (std::filesystem::exists(cached, ec) && std::filesystem::file_size(cached, ec) > 0) {
-      const std::string cachedPath = cached.string();
-      m_remoteIconCache[iconValue] = cachedPath;
-      return cachedPath;
-    }
-
-    if (m_httpClient != nullptr && !m_pendingRemoteIconDownloads.contains(iconValue)) {
-      std::filesystem::create_directories(cached.parent_path(), ec);
-      if (ec) {
-        kLog.warn(
-            "notification toast: #{} failed to create icon cache dir '{}' error='{}'", entry.notificationId,
-            cached.parent_path().string(), ec.message()
-        );
-      }
-
-      m_pendingRemoteIconDownloads.insert(iconValue);
-      m_httpClient->download(iconValue, cached, [this, url = iconValue, path = cached.string()](bool success) {
-        m_pendingRemoteIconDownloads.erase(url);
-        if (!success) {
-          kLog.warn("notification toast: remote icon download failed url='{}'", url);
-          m_failedRemoteIconDownloads.insert(url);
-          return;
-        }
-
-        m_failedRemoteIconDownloads.erase(url);
-        m_remoteIconCache[url] = path;
-        requestLayout();
-      });
-    } else if (m_httpClient == nullptr) {
-      kLog.warn("notification toast: cannot download remote icon url='{}' because HttpClient is null", iconValue);
-    }
-    return {};
-  }
-
-  std::string localPath = normalizeLocalIconPath(iconValue);
-  if (!localPath.empty() && localPath.front() == '/') {
-    if (access(localPath.c_str(), R_OK) == 0) {
-      return localPath;
-    }
-    kLog.warn("notification toast: #{} local icon path not readable path='{}'", entry.notificationId, localPath);
-    return {};
-  }
-
-  if (localPath.empty()) {
-    kLog.warn("notification toast: #{} icon value normalized to empty path", entry.notificationId);
-    return {};
-  }
-
-  const std::string& resolved = m_iconResolver.resolve(
-      localPath,
-      static_cast<int>(
-          std::round(notificationIconSize(notificationUiScale(m_config), shouldShowNotificationActions(m_config)))
-      )
+  const int size = static_cast<int>(
+      std::round(notificationIconSize(notificationUiScale(m_config), shouldShowNotificationActions(m_config)))
   );
-  if (!resolved.empty()) {
-    return resolved;
-  }
-
-  kLog.warn("notification toast: #{} theme icon not found name='{}'", entry.notificationId, localPath);
-  return {};
+  const auto& url = *entry.icon;
+  return m_iconResolver.resolveImage(url, size, xdg_paths::notificationIconCacheDir(), [&](const auto& cached) {
+    if (!m_httpClient || m_pendingRemoteIconDownloads.contains(url) || m_failedRemoteIconDownloads.contains(url)) {
+      return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(cached.parent_path(), ec);
+    if (ec) {
+      kLog.warn("notification toast: could not create icon cache directory: {}", ec.message());
+      return;
+    }
+    m_pendingRemoteIconDownloads.insert(url);
+    m_httpClient->download(url, cached, [this, url](bool success) {
+      m_pendingRemoteIconDownloads.erase(url);
+      if (!success) {
+        kLog.warn("notification toast: remote icon download failed url='{}'", url);
+        m_failedRemoteIconDownloads.insert(url);
+        return;
+      }
+      requestLayout();
+    });
+  });
 }

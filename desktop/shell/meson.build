@@ -198,7 +198,6 @@ _desktop_shell_sources = files(
   'tray/tray_drawer_panel.cpp',
   'tray/tray_menu.cpp',
   'tray/tray_settings.cpp',
-  'tray/tray_theme_path_index.cpp',
   'visuals/audio_visualizer.cpp',
   'visuals/fancy_audio_visualizer.cpp',
   'visuals/graph.cpp',
