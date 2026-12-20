@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <fcntl.h>
+#include <sodium.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
@@ -382,6 +383,42 @@ namespace calendar {
     removeUnknown(m_passwords);
     removeUnknown(m_refreshTokens);
     removeUnknown(m_refreshTokenStatuses);
+  }
+
+  security::SecureBuffer secureBuffer(std::string_view value) {
+    return security::SecureBuffer(std::span(reinterpret_cast<const std::uint8_t*>(value.data()), value.size()));
+  }
+
+  std::string secretString(const CalendarCredentialStore::Secret& value) {
+    if (!value) {
+      return {};
+    }
+    const auto bytes = value->bytes();
+    return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+  }
+
+  // The failure of a password or token lookup that didn't return one.
+  SyncFailure credentialFailure(security::SecretStoreStatus status, CalendarCredentialSource source) {
+    switch (status) {
+    case security::SecretStoreStatus::Cancelled:
+      return SyncFailure::Cancelled;
+    case security::SecretStoreStatus::Unavailable:
+    case security::SecretStoreStatus::DeniedOrLocked:
+      // A locked keyring is fixed by unlocking it (Retry); an unreadable password file in the account's settings.
+      return source == CalendarCredentialSource::File ? SyncFailure::Credentials : SyncFailure::CredentialsLocked;
+    case security::SecretStoreStatus::Success: // found, but empty
+    case security::SecretStoreStatus::NotFound:
+    case security::SecretStoreStatus::BackendError:
+      return SyncFailure::Credentials;
+    }
+    return SyncFailure::Credentials;
+  }
+
+  void wipeString(std::string& value) {
+    if (!value.empty()) {
+      sodium_memzero(value.data(), value.size());
+      value.clear();
+    }
   }
 
 } // namespace calendar

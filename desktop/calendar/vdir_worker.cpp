@@ -11,6 +11,8 @@
 namespace {
 
   constexpr Logger kLog("calendar");
+  // Ceiling on the events one vdir account may contribute. A vdir tree is arbitrary user data with no
+  // server-side bound, so the read stops here rather than growing the snapshot without limit.
   constexpr std::size_t kMaxVdirEventsPerAccount = 100'000;
 
 } // namespace

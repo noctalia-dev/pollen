@@ -4,8 +4,7 @@
 #include "calendar/calendar_credential_store.h"
 #include "calendar/calendar_types.h"
 #include "calendar/event_cache_store.h"
-#include "calendar/google_client.h"
-#include "calendar/google_oauth.h"
+#include "calendar/google_accounts.h"
 #include "calendar/sync_failure.h"
 #include "calendar/vdir_worker.h"
 #include "config/config_types.h"
@@ -40,7 +39,7 @@ class CalendarService {
 public:
   using ChangeCallback = std::function<void()>;
   using ChangeCallbackId = std::uint64_t;
-  enum class ConnectState : std::uint8_t { Idle, Pending, Success, Failed };
+  using ConnectState = calendar::ConnectState;
   using CachePersistenceState = calendar::CachePersistenceState;
   enum class CredentialOperationResult : std::uint8_t {
     Success,
@@ -89,8 +88,8 @@ public:
   [[nodiscard]] bool clearEncryptedCacheForRecovery();
   // Schedule an immediate sync (used after saving CalDAV credentials).
   void requestRefresh();
-  ConnectState connectState() const noexcept { return m_connect.state; }
-  const std::string& connectingAccountId() const noexcept { return m_connect.accountId; }
+  ConnectState connectState() const noexcept { return m_googleAccounts.connectState(); }
+  const std::string& connectingAccountId() const noexcept { return m_googleAccounts.connectingAccountId(); }
   calendar::CredentialState credentialState() const noexcept { return m_credentials.state(); }
   bool credentialMigrationPending() const noexcept { return m_credentials.migrationPending(); }
   bool hasMissingRefreshTokens() const { return m_credentials.anyRefreshTokenMissing(); }
@@ -123,16 +122,6 @@ public:
   bool hasEncryptedCache() const;
 
 private:
-  struct ConnectFlow {
-    ConnectState state = ConnectState::Idle;
-    std::string accountId;
-    std::string pollToken;
-    bool inFlight = false;
-    std::uint64_t generation = 0;
-    std::chrono::steady_clock::time_point deadline;
-    std::chrono::steady_clock::time_point nextPollAt;
-  };
-
   void onConfigReload();
   void notifyChanged();
   void startRefresh();
@@ -155,45 +144,21 @@ private:
   void fetchIcs(const CalendarConfig::Account& account);
   void fetchVdir(const CalendarConfig::Account& account);
   void updateVdirWatches();
-  void fetchGoogle(const CalendarConfig::Account& account);
-  void refreshGoogleToken(
-      const std::string& accountId, std::function<void(calendar::SyncFailure failure, std::string accessToken)> cb
-  );
-  void googleFetchWithToken(
-      const std::string& accountId, const std::vector<std::string>& selectedCalendars, const std::string& accessToken,
-      bool allowRefreshRetry
-  );
-  void pollConnect();
-  void notifyGoogleConnectFailure(const std::string& body) const;
-  void notifyGoogleCredentialLocked() const;
   void initializeCredentials();
   calendar::CredentialMigration credentialMigration();
-  void storeGoogleTokens(
-      const std::string& accountId, calendar::OAuthTokens tokens,
-      std::function<void(security::SecretStoreStatus)> callback
-  );
-  void clearGoogleSession(const std::string& accountId);
   static CredentialOperationResult operationResult(security::SecretStoreStatus status);
 
   ConfigService& m_configService;
   HttpClient& m_httpClient;
-  NotificationManager* m_notifications = nullptr;
   CalendarConfig m_activeConfig;
   std::vector<std::pair<ChangeCallbackId, ChangeCallback>> m_callbacks;
   ChangeCallbackId m_nextCallbackId = 1;
   ChangeCallback m_credentialChangeCallback;
 
-  calendar::GoogleOAuthBroker m_oauth;
-  calendar::GoogleClient m_google;
   calendar::CalendarCredentialStore m_credentials;
+  calendar::GoogleAccounts m_googleAccounts;
   security::StorageKeyProvider& m_storageKeyProvider;
   calendar::EventCacheStore m_cacheStore;
-
-  struct GoogleSession {
-    std::string accessToken;
-    std::chrono::system_clock::time_point expiry;
-  };
-  std::map<std::string, GoogleSession> m_googleSessions;
 
   CalendarSnapshot m_snapshot;
   std::map<std::string, std::vector<CalendarEvent>> m_eventsByAccount;
@@ -205,12 +170,10 @@ private:
   bool m_credentialsInitialized = false;
   bool m_initialized = false;
   std::size_t m_pendingAccounts = 0;
-  bool m_googleCredentialLockedNotificationShown = false;
   std::map<std::string, calendar::SyncFailure> m_lastFailures;
   std::map<std::string, std::chrono::system_clock::time_point> m_lastSynced;
   std::map<std::string, AccountStatus::Phase> m_syncPhases;
   std::uint64_t m_syncStatusRevision = 0;
-  ConnectFlow m_connect;
   calendar::CalDavClient m_caldav;
   Inotify m_vdirInotify;
   std::map<std::filesystem::path, int> m_watchedVdirPaths;

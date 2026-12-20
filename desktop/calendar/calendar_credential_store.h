@@ -1,5 +1,7 @@
 #pragma once
 
+#include "calendar/sync_failure.h"
+#include "config/types/calendar.h"
 #include "security/secret_store.h"
 
 #include <cstddef>
@@ -7,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -109,5 +112,12 @@ namespace calendar {
     std::unordered_map<std::string, std::shared_ptr<security::SecureBuffer>> m_refreshTokens;
     std::unordered_map<std::string, security::SecretStoreStatus> m_refreshTokenStatuses;
   };
+
+  [[nodiscard]] security::SecureBuffer secureBuffer(std::string_view value);
+  [[nodiscard]] std::string secretString(const CalendarCredentialStore::Secret& value);
+  // The failure of a password or token lookup that didn't return one.
+  [[nodiscard]] SyncFailure credentialFailure(security::SecretStoreStatus status, CalendarCredentialSource source);
+  // Zeroes and clears a string that held a secret.
+  void wipeString(std::string& value);
 
 } // namespace calendar
