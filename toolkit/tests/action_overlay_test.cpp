@@ -37,13 +37,13 @@ namespace {
     input.setSceneRoot(card.get());
     TEST_CHECK(card->style().fill == palette.surfaceContainerLow && label->color() == palette.onSurfaceVariant);
     input.pointerEnter(10, 10, 1);
-    TEST_CHECK(redraws == 1 && card->style().fill == palette.secondaryContainer);
-    TEST_CHECK(label->color() == palette.onSecondaryContainer);
+    TEST_CHECK(redraws == 1 && card->style().fill == palette.hover);
+    TEST_CHECK(label->color() == palette.onHover);
     key(input, XKB_KEY_Tab);
     TEST_CHECK(input.focusedArea() == input.hoveredArea());
     TEST_CHECK(card->style().borderWidth == Style::focusRingWidth);
     input.pointerLeave();
-    TEST_CHECK(card->style().border == palette.secondary && label->color() == palette.onSecondaryContainer);
+    TEST_CHECK(card->style().border == palette.secondary && label->color() == palette.onHover);
     key(input, XKB_KEY_Return);
     key(input, XKB_KEY_space);
     TEST_CHECK(activations == 2);
@@ -121,8 +121,8 @@ int main() {
   Palette colors{};
   colors.surfaceContainerLow = rgba(0.2F, 0.2F, 0.2F);
   colors.onSurfaceVariant = rgba(0.8F, 0.8F, 0.8F);
-  colors.secondaryContainer = rgba(0.8F, 0.3F, 0.2F);
-  colors.onSecondaryContainer = rgba(0.1F, 0.2F, 0.3F);
+  colors.hover = rgba(0.8F, 0.3F, 0.2F);
+  colors.onHover = rgba(0.1F, 0.2F, 0.3F);
   colors.secondary = rgba(0.9F, 0.3F, 0.1F);
   colors.outlineVariant = rgba(0.4F, 0.5F, 0.6F);
   setPalette(colors);

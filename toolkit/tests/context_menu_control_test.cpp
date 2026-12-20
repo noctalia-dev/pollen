@@ -124,9 +124,9 @@ int main() {
     colors.primary = rgba(0.7F, 0.2F, 0.3F);
     colors.primaryContainer = rgba(0.1F, 0.7F, 0.3F);
     colors.secondary = rgba(0.05F, 0.08F, 0.1F);
-    colors.secondaryContainer = rgba(0.4F, 0.7F, 0.8F);
+    colors.hover = rgba(0.4F, 0.7F, 0.8F);
     colors.errorContainer = rgba(0.9F, 0.7F, 0.6F);
-    colors.onSecondaryContainer = rgba(0.2F, 0.1F, 0.6F);
+    colors.onHover = rgba(0.2F, 0.1F, 0.6F);
     colors.error = rgba(0.9F, 0.2F, 0.3F);
     colors.onErrorContainer = rgba(0.3F, 0.05F, 0.1F);
     setPalette(colors);
@@ -166,10 +166,10 @@ int main() {
     TEST_CHECK(row(menu, 3).opacity() == 1.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Down);
     menu.setHighlightedIndex(1);
-    TEST_CHECK(labels(menu, 1).front()->color() == colors.onSecondaryContainer);
+    TEST_CHECK(labels(menu, 1).front()->color() == colors.onHover);
     TEST_CHECK(labels(menu, 5).front()->color() == colors.error);
-    TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onSecondaryContainer);
-    TEST_CHECK(background(menu, 1).fill == colors.secondaryContainer);
+    TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onHover);
+    TEST_CHECK(background(menu, 1).fill == colors.hover);
     TEST_CHECK(background(menu, 1).borderWidth == Style::focusRingWidth);
     TEST_CHECK(labels(menu, 5).at(1)->color() == colors.error);
     // A highlighted destructive row uses the error container pair.
@@ -200,9 +200,9 @@ int main() {
     const float y = menu.rowTop(4) + 5.0F;
     InputDispatcher::notePointerPress();
     dispatcher.pointerEnter(x, y, 1);
-    TEST_CHECK(labels(menu, 4).front()->color() == colors.onSecondaryContainer);
-    TEST_CHECK(labels(menu, 4).at(1)->color() == colors.onSecondaryContainer);
-    TEST_CHECK(background(menu, 4).fill == colors.secondaryContainer);
+    TEST_CHECK(labels(menu, 4).front()->color() == colors.onHover);
+    TEST_CHECK(labels(menu, 4).at(1)->color() == colors.onHover);
+    TEST_CHECK(background(menu, 4).fill == colors.hover);
     TEST_CHECK(background(menu, 4).borderWidth == 0.0F);
     dispatcher.pointerLeave();
     // A sticky highlight stays the Enter target but no longer looks hovered.
@@ -312,7 +312,7 @@ int main() {
     TEST_CHECK(background(picker, 2).borderWidth == Style::focusRingWidth * 1.5F);
     TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
     TEST_CHECK(picker.moveHighlight(-1) && picker.highlightedIndex() == 0);
-    TEST_CHECK(labels(picker, 0).front()->color() == colors.onSecondaryContainer);
+    TEST_CHECK(labels(picker, 0).front()->color() == colors.onHover);
     TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
     TEST_CHECK(background(picker, 2).border == colors.primary);
     pickerInput.pointerLeave();

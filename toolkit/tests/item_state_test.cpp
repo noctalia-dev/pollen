@@ -31,23 +31,23 @@ namespace {
     Box cursor;
     applyItemState(cursor, {.target = true}, {}, style);
     const auto icon = applyItemState(*row, {.hovered = true}, parts, style);
-    TEST_CHECK(cursor.style().fill == colors.secondaryContainer && background.fill == cursor.style().fill);
+    TEST_CHECK(cursor.style().fill == colors.hover && background.fill == cursor.style().fill);
     TEST_CHECK(cursor.style().border == colors.secondary && background.borderWidth == 0);
     TEST_NEAR(cursor.style().borderWidth, Style::focusRingWidth * style.scale, 0.001F);
-    TEST_CHECK(title->color() == colors.onSecondaryContainer && detail->color() == title->color());
+    TEST_CHECK(title->color() == colors.onHover && detail->color() == title->color());
     TEST_CHECK(glyph.color() == title->color() && resolveColorSpec(icon) == title->color());
     TEST_CHECK(swatch->style().fill == sample && thumbnail->tint() == sample);
     TEST_CHECK(action->label()->color() == buttonColor);
 
     // Theme changes must not require a new pointer event or a slot rebind.
-    colors.secondaryContainer = rgbHex(0xBBEEFF);
-    colors.onSecondaryContainer = rgbHex(0x001122);
+    colors.hover = rgbHex(0xBBEEFF);
+    colors.onHover = rgbHex(0x001122);
     setPalette(colors);
-    TEST_CHECK(background.fill == colors.secondaryContainer && title->color() == colors.onSecondaryContainer);
-    TEST_CHECK(glyph.color() == colors.onSecondaryContainer && resolveColorSpec(icon) == glyph.color());
+    TEST_CHECK(background.fill == colors.hover && title->color() == colors.onHover);
+    TEST_CHECK(glyph.color() == colors.onHover && resolveColorSpec(icon) == glyph.color());
 
     applyItemState(*row, {.target = true, .hovered = true}, parts, style);
-    TEST_CHECK(background.fill == colors.secondaryContainer && background.border == colors.secondary);
+    TEST_CHECK(background.fill == colors.hover && background.border == colors.secondary);
     applyItemState(*row, {.target = true, .dropTarget = true}, parts, style);
     TEST_CHECK(background.border == colors.primary);
     TEST_NEAR(background.borderWidth, Style::focusRingWidth * style.scale, 0.001F);
@@ -74,7 +74,7 @@ namespace {
     applyItemState(*first, {.chosen = true}, {}, shared);
     applyItemState(outside, {.target = true}, {}, shared);
     TEST_CHECK(first->style().fill == clearColor() && first->style().borderWidth == 0);
-    TEST_CHECK(outside.style().fill == palette.secondaryContainer && outside.style().border == palette.secondary);
+    TEST_CHECK(outside.style().fill == palette.hover && outside.style().border == palette.secondary);
     applyItemState(*second, {.chosen = true, .target = true, .hovered = true});
     TEST_CHECK(second->style().fill == palette.primaryContainer && second->style().border == palette.secondary);
     applyItemState(*second, {});
@@ -102,8 +102,8 @@ int main() {
   colors.primaryContainer = rgbHex(0x443300);
   colors.onPrimaryContainer = rgbHex(0xFFCC88);
   colors.secondary = rgbHex(0xAABBCC);
-  colors.secondaryContainer = rgbHex(0x334455);
-  colors.onSecondaryContainer = rgbHex(0xDDEEFF);
+  colors.hover = rgbHex(0x334455);
+  colors.onHover = rgbHex(0xDDEEFF);
   colors.onSurface = rgbHex(0xEEEEEE);
   colors.onSurfaceVariant = rgbHex(0xAAAAAA);
   colors.surfaceContainerLow = rgbHex(0x222222);

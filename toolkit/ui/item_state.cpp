@@ -26,8 +26,8 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
     }
     foreground = ColorRole::OnPrimaryContainer;
   } else if (active) {
-    surface.setFill(colorSpecFromRole(ColorRole::SecondaryContainer));
-    foreground = ColorRole::OnSecondaryContainer;
+    surface.setFill(colorSpecFromRole(ColorRole::Hover));
+    foreground = ColorRole::OnHover;
   } else if (style.restFill == clearColorSpec()) {
     surface.clearFill();
   } else {
