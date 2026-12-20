@@ -30,13 +30,13 @@ namespace capture {
   measureTextCaret(const Annotation& annotation, double caretWidth, std::optional<std::size_t> cursor = std::nullopt);
 
   // Frozen straight-alpha RGBA -> cairo ARGB32 (premultiplied, device pixels). Caller destroys.
-  [[nodiscard]] cairo_surface_t* frozenToCairo(const ScreencopyImage& image);
+  [[nodiscard]] cairo_surface_t* frozenToCairo(const RgbaImage& image);
 
   // Background image plus annotations, cropped when the document carries a crop rect.
   // `logicalWidth`/`logicalHeight` describe the canvas the annotation coordinates live in;
   // the result keeps the background's native pixel resolution. Straight RGBA, ready for encodePng.
-  ScreencopyImage composeExport(
-      const ScreencopyImage& background, double logicalWidth, double logicalHeight, const AnnotationDocument& document
+  RgbaImage composeExport(
+      const RgbaImage& background, double logicalWidth, double logicalHeight, const AnnotationDocument& document
   );
 
   // Copies a device-pixel rect of a cairo ARGB32 surface into tightly packed straight RGBA.

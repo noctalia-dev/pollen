@@ -61,7 +61,7 @@ namespace capture {
     });
     // Done applies the policy captured before the editor opened; Copy and Save apply it too, adding their own
     // output. Without one (frozen annotator) Copy and Save deliver only their own output.
-    m_overlay->setExportCallback([this](ScreencopyImage image, AnnotationExport action) {
+    m_overlay->setExportCallback([this](RgbaImage image, AnnotationExport action) {
       if (m_exportInFlight) {
         return false;
       }

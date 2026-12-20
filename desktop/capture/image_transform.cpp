@@ -1,15 +1,15 @@
-#include "capture/screencopy_util.h"
+#include "capture/image_transform.h"
 
 #include "capture/screenshot_image.h"
 
-#include <algorithm>
-#include <array>
 #include <cstring>
+#include <utility>
+#include <vector>
 #include <wayland-client-protocol.h>
 
 namespace {
 
-  void flipRgbaHorizontal(ScreencopyImage& image) {
+  void flipRgbaHorizontal(RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0 || image.rgba.empty()) {
       return;
     }
@@ -28,7 +28,7 @@ namespace {
     }
   }
 
-  void flipRgbaVertical(ScreencopyImage& image) {
+  void flipRgbaVertical(RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0 || image.rgba.empty()) {
       return;
     }
@@ -48,7 +48,7 @@ namespace {
     }
   }
 
-  void rotateRgbaCw90(ScreencopyImage& image) {
+  void rotateRgbaCw90(RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0 || image.rgba.empty()) {
       return;
     }
@@ -76,7 +76,7 @@ namespace {
     image.rgba = std::move(rotated);
   }
 
-  void rotateRgba180(ScreencopyImage& image) {
+  void rotateRgba180(RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0 || image.rgba.empty()) {
       return;
     }
@@ -102,7 +102,7 @@ namespace {
     }
   }
 
-  void rotateRgbaCw270(ScreencopyImage& image) {
+  void rotateRgbaCw270(RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0 || image.rgba.empty()) {
       return;
     }
@@ -130,7 +130,11 @@ namespace {
     image.rgba = std::move(rotated);
   }
 
-  void applyOutputTransform(ScreencopyImage& image, std::int32_t transform) {
+} // namespace
+
+namespace capture {
+
+  void applyOutputTransform(RgbaImage& image, std::int32_t transform) {
     switch (transform) {
     case WL_OUTPUT_TRANSFORM_90:
       rotateRgbaCw90(image);
@@ -160,12 +164,4 @@ namespace {
     }
   }
 
-} // namespace
-
-namespace screencopy {
-
-  void orientCaptureForTransform(ScreencopyImage& image, std::int32_t transform) {
-    applyOutputTransform(image, transform);
-  }
-
-} // namespace screencopy
+} // namespace capture

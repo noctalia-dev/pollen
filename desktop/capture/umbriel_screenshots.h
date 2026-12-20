@@ -18,7 +18,7 @@ public:
   enum class Kind : std::uint32_t { Output, Desktop, Window, Region, PickOutput, Outputs, PickColor };
   enum class Result : std::uint8_t { Ready, Cancelled, Failed };
   struct Frame {
-    ScreencopyImage image;
+    RgbaImage image;
     capture::CapturedCursor cursor;
     std::optional<LogicalRect> region;
     std::vector<capture::FrozenScreenshot> frozen;
@@ -43,7 +43,7 @@ public:
 private:
   struct Part {
     std::string output;
-    ScreencopyImage image;
+    RgbaImage image;
     capture::CapturedCursor cursor;
   };
   void addFrame(const char* output, std::uint32_t width, std::uint32_t height);

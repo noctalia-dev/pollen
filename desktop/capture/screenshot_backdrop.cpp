@@ -132,7 +132,7 @@ namespace capture {
     };
   }
 
-  ScreencopyImage applyScreenshotBackdrop(const ScreencopyImage& source, const ScreenshotBackdrop& backdrop) {
+  RgbaImage applyScreenshotBackdrop(const RgbaImage& source, const ScreenshotBackdrop& backdrop) {
     if (source.width <= 0 || source.height <= 0 || source.rgba.empty()) {
       return source;
     }
@@ -178,7 +178,7 @@ namespace capture {
     const float centreX = static_cast<float>(width) * 0.5F;
     const float centreY = static_cast<float>(height) * 0.5F;
 
-    ScreencopyImage out{
+    RgbaImage out{
         .width = width,
         .height = height,
         .rgba = std::vector<std::uint8_t>(pixelCount * 4U),

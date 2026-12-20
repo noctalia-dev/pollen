@@ -67,7 +67,7 @@ namespace capture {
       };
     }
 
-    bool uploadBackground(Renderer& renderer, Image& image, const ScreencopyImage& background) {
+    bool uploadBackground(Renderer& renderer, Image& image, const RgbaImage& background) {
       return image.setSourceRaw(
           renderer, background.rgba.data(), background.rgba.size(), background.width, background.height,
           background.width * 4, PixmapFormat::RGBA, false
@@ -228,7 +228,7 @@ namespace capture {
     return *m_sceneRoot;
   }
 
-  void AnnotationSurface::layoutCanvas(const ScreencopyImage* image, int backdropPadding) {
+  void AnnotationSurface::layoutCanvas(const RgbaImage* image, int backdropPadding) {
     const auto surfaceW = static_cast<double>(m_surface->width());
     const auto surfaceH = static_cast<double>(m_surface->height());
 
@@ -291,7 +291,7 @@ namespace capture {
   }
 
   std::unique_ptr<InputArea>
-  AnnotationSurface::buildCanvas(Renderer& renderer, const ScreencopyImage* background, bool imageMode) {
+  AnnotationSurface::buildCanvas(Renderer& renderer, const RgbaImage* background, bool imageMode) {
     if (background != nullptr) {
       m_backgroundSurface = frozenToCairo(*background);
     }
@@ -740,7 +740,7 @@ namespace capture {
         return;
       }
       if (layer != nullptr) {
-        layer->markPaintDirty();
+        layer->markTextureUpdated();
       }
     };
 
@@ -748,7 +748,7 @@ namespace capture {
     upload(m_activeDirty, m_activeSurface, m_activeTexture, m_activeLayer);
   }
 
-  void AnnotationSurface::swapBackground(Renderer& renderer, const ScreencopyImage* background) {
+  void AnnotationSurface::swapBackground(Renderer& renderer, const RgbaImage* background) {
     if (background == m_backgroundImage) {
       return;
     }

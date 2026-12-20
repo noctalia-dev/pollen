@@ -27,7 +27,7 @@ namespace {
       return std::unexpected("image has no pixels");
     }
     return capture::ScreenshotImage{
-        .image = ScreencopyImage{.width = loaded->width, .height = loaded->height, .rgba = std::move(loaded->rgba)},
+        .image = RgbaImage{.width = loaded->width, .height = loaded->height, .rgba = std::move(loaded->rgba)},
         .cursorStatus = capture::CursorToggleStatus::NotCaptured,
     };
   }

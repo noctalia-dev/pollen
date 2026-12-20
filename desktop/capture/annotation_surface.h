@@ -73,13 +73,13 @@ namespace capture {
     Node& beginScene(Renderer& renderer);
     // The whole surface, or with `image` (Image mode) the capture centered below the toolbar band,
     // leaving `backdropPadding` around it for the backdrop frame.
-    void layoutCanvas(const ScreencopyImage* image, int backdropPadding);
+    void layoutCanvas(const RgbaImage* image, int backdropPadding);
     [[nodiscard]] bool allocateLayers(Renderer& renderer);
     void dropScene() { m_sceneRoot.reset(); }
     // The canvas input area with the capture, both ink layers and the crop dimming; Image mode
     // adds the surround, backdrop preview and outline.
     [[nodiscard]] std::unique_ptr<InputArea>
-    buildCanvas(Renderer& renderer, const ScreencopyImage* background, bool imageMode);
+    buildCanvas(Renderer& renderer, const RgbaImage* background, bool imageMode);
     // `toolbarDragging` keeps toolbar tooltips away while the toolbar moves.
     void finishScene(std::optional<AnnotationRect> crop, std::function<bool()> toolbarDragging);
     // False when the surface size or scale changed since the scene was built.
@@ -134,7 +134,7 @@ namespace capture {
     );
     void uploadDirty(Renderer& renderer);
     // Swaps the displayed and sampled capture when the cursor toggle picked another image.
-    void swapBackground(Renderer& renderer, const ScreencopyImage* background);
+    void swapBackground(Renderer& renderer, const RgbaImage* background);
     // Image mode: the backdrop preview behind the canvas and the matching layer corner radius.
     void updateBackdropPreview(Renderer& renderer, const std::optional<ScreenshotBackdrop>& backdrop);
 
@@ -178,7 +178,7 @@ namespace capture {
     cairo_surface_t* m_committedSurface = nullptr;
     cairo_surface_t* m_activeSurface = nullptr;
     cairo_surface_t* m_backgroundSurface = nullptr;
-    const ScreencopyImage* m_backgroundImage = nullptr;
+    const RgbaImage* m_backgroundImage = nullptr;
 
     std::optional<AnnotationRect> m_committedDirty;
     std::optional<AnnotationRect> m_activeDirty;

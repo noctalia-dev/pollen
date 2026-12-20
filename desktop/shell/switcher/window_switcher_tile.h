@@ -42,7 +42,7 @@ struct WindowSwitcherEntry {
   ResolvedAppIcon icon;
   std::uintptr_t closeHandle = 0;
   std::uintptr_t captureHandle = 0;
-  std::shared_ptr<const ScreencopyImage> thumbnail;
+  std::shared_ptr<const RgbaImage> thumbnail;
   int thumbnailTargetWidth = 0;
   std::optional<WindowMinimizeState> minimizeState;
 };
@@ -114,7 +114,7 @@ protected:
   RoundedRectStyle m_shadowStyle;
   ResolvedAppIcon m_iconSource;
   int m_iconTargetSize = 0;
-  std::shared_ptr<const ScreencopyImage> m_thumbnailImage;
+  std::shared_ptr<const RgbaImage> m_thumbnailImage;
   std::optional<ColorSpec> m_appIconColorizeTint;
   std::function<void()> m_onInvalidate;
   std::function<void()> m_onActivate;

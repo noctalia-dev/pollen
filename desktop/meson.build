@@ -354,7 +354,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
   files(
     'capture/annotation_backdrop_panel.cpp',
     'capture/annotation_backdrop_preview.cpp',
-    'capture/annotation_captures.cpp',
+    'capture/annotation_background.cpp',
     'capture/annotation_document.cpp',
     'capture/annotation_gesture.cpp',
     'capture/annotation_keymap.cpp',
@@ -367,7 +367,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     'capture/annotation_toolbar.cpp',
     'capture/annotation_toolbar_dock.cpp',
     'capture/annotation_tools.cpp',
-    'capture/screencopy_util.cpp',
+    'capture/image_transform.cpp',
     'capture/screenshot_backdrop.cpp',
     'capture/screenshot_delivery.cpp',
     'capture/screenshot_image.cpp',

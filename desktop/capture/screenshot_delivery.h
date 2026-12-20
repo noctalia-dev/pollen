@@ -71,7 +71,7 @@ namespace capture {
     // file is encoded and saved afterwards, then the notification and the pipe follow on the main thread.
     // onDone runs on the main thread with whether any output was delivered.
     void deliver(
-        ScreencopyImage image, const ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath,
+        RgbaImage image, const ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath,
         std::function<void(bool)> onDone = {}
     );
     // A free file name for `labelBase` in the output directory, skipping names in flight and `heldByEditor`.

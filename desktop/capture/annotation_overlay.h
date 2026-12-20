@@ -1,6 +1,6 @@
 #pragma once
 
-#include "capture/annotation_captures.h"
+#include "capture/annotation_background.h"
 #include "capture/annotation_document.h"
 #include "capture/annotation_gesture.h"
 #include "capture/annotation_text_edit.h"
@@ -36,7 +36,7 @@ namespace capture {
   class AnnotationOverlay {
   public:
     // Returns false when the request was not taken, so Done leaves the editor open.
-    using ExportCallback = std::function<bool(ScreencopyImage image, AnnotationExport action)>;
+    using ExportCallback = std::function<bool(RgbaImage image, AnnotationExport action)>;
     using FreezeCallback = std::function<void()>;
     using CaptureRegionCallback = std::function<void()>;
     using CaptureWindowCallback = std::function<void()>;
@@ -78,7 +78,7 @@ namespace capture {
 
     void begin();
     void beginImage(ScreenshotImage image, wl_output* target);
-    // Drops the surfaces so a screencopy frame cannot contain the overlay; documents survive.
+    // Drops the surfaces so a capture cannot contain the overlay; documents survive.
     void hideForCapture();
     void resumeAfterCapture();
     void cancel();
@@ -87,7 +87,7 @@ namespace capture {
     bool isActive() const noexcept { return m_active; }
     // Changes whenever an export would give a different image than before.
     [[nodiscard]] std::uint64_t contentRevision() const noexcept;
-    AnnotationMode mode() const noexcept { return m_captures.mode(); }
+    AnnotationMode mode() const noexcept { return m_background.mode(); }
     bool onPointerEvent(const PointerEvent& event);
     bool onKeyboardEvent(const KeyboardEvent& event);
 
@@ -154,7 +154,7 @@ namespace capture {
     std::vector<std::unique_ptr<AnnotationSurface>> m_instances;
     std::unordered_map<wl_output*, AnnotationDocument> m_documents;
 
-    AnnotationCaptures m_captures;
+    AnnotationBackground m_background;
     AnnotationToolState m_tools = defaultAnnotationToolState();
     bool m_active = false;
 

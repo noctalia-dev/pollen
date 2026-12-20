@@ -5,7 +5,7 @@
 
 namespace capture {
 
-  ScreenshotImage composeCapturedCursor(ScreencopyImage background, CapturedCursor cursor, bool retainBackground) {
+  ScreenshotImage composeCapturedCursor(RgbaImage background, CapturedCursor cursor, bool retainBackground) {
     if (!cursor.visible) {
       return ScreenshotImage{.image = std::move(background), .cursorStatus = CursorToggleStatus::Available};
     }

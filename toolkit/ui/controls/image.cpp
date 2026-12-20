@@ -311,6 +311,8 @@ void Image::setExternalTexture(Renderer& renderer, TextureHandle handle) {
   m_loadState = handle.id != 0 ? ImageLoadState::Ready : ImageLoadState::Empty;
 }
 
+void Image::markTextureUpdated() { m_image->markPaintDirty(); }
+
 void Image::clear(Renderer& renderer) {
   bindRenderer(renderer);
   releaseFileRequests();

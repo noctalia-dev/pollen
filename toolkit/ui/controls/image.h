@@ -91,6 +91,9 @@ public:
   // Binds a texture that is owned externally (e.g. by a shared thumbnail
   // cache). The Image will NOT unload the texture on clear or destruction.
   void setExternalTexture(Renderer& renderer, TextureHandle handle);
+  // Repaints after the bound texture's pixels changed in place (same handle, e.g. updateSubImage).
+  // Node::markPaintDirty on the Image does not reach the drawn ImageNode, so damage tracking would skip it.
+  void markTextureUpdated();
 
   void clear(Renderer& renderer);
 

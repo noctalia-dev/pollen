@@ -1,15 +1,15 @@
-#include "capture/annotation_captures.h"
+#include "capture/annotation_background.h"
 
 #include <utility>
 
 namespace capture {
 
-  void AnnotationCaptures::setFrozen(std::vector<FrozenScreenshot> frozen) {
+  void AnnotationBackground::setFrozen(std::vector<FrozenScreenshot> frozen) {
     m_frozen = std::move(frozen);
     m_mode = m_frozen.empty() ? AnnotationMode::Live : AnnotationMode::Frozen;
   }
 
-  void AnnotationCaptures::setImage(ScreenshotImage image, wl_output* output) {
+  void AnnotationBackground::setImage(ScreenshotImage image, wl_output* output) {
     m_frozen.clear();
     m_mode = AnnotationMode::Image;
     m_image = std::move(image);
@@ -19,18 +19,18 @@ namespace capture {
     m_imageOutput = output;
   }
 
-  void AnnotationCaptures::dropImage() noexcept {
+  void AnnotationBackground::dropImage() noexcept {
     m_image = ScreenshotImage{};
     m_imageOutput = nullptr;
   }
 
-  void AnnotationCaptures::clear() {
+  void AnnotationBackground::clear() {
     m_frozen.clear();
     dropImage();
     m_mode = AnnotationMode::Live;
   }
 
-  const ScreenshotImage* AnnotationCaptures::screenshot(wl_output* output) const {
+  const ScreenshotImage* AnnotationBackground::screenshot(wl_output* output) const {
     switch (m_mode) {
     case AnnotationMode::Live:
       return nullptr;
@@ -47,16 +47,16 @@ namespace capture {
     return nullptr;
   }
 
-  const ScreencopyImage* AnnotationCaptures::background(wl_output* output) const {
+  const RgbaImage* AnnotationBackground::background(wl_output* output) const {
     const ScreenshotImage* image = screenshot(output);
     if (image == nullptr) {
       return nullptr;
     }
-    const ScreencopyImage& chosen = image->imageForCursor(m_cursorVisible);
+    const RgbaImage& chosen = image->imageForCursor(m_cursorVisible);
     return chosen.rgba.empty() ? nullptr : &chosen;
   }
 
-  const char* AnnotationCaptures::cursorTooltipKey(wl_output* output) const {
+  const char* AnnotationBackground::cursorTooltipKey(wl_output* output) const {
     if (m_mode == AnnotationMode::Live) {
       return "bar.annotate.cursor-live";
     }
@@ -77,7 +77,7 @@ namespace capture {
     return "bar.annotate.cursor-not-captured";
   }
 
-  bool AnnotationCaptures::cursorShown(wl_output* output) const {
+  bool AnnotationBackground::cursorShown(wl_output* output) const {
     if (m_mode == AnnotationMode::Image) {
       return m_image.canToggleCursor() ? m_cursorVisible : m_image.cursorVisible;
     }

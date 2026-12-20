@@ -828,7 +828,7 @@ void WindowSwitcher::refreshWindows() {
 
   std::optional<std::string> selectedKey;
   struct RetainedThumbnail {
-    std::shared_ptr<const ScreencopyImage> image;
+    std::shared_ptr<const RgbaImage> image;
     int targetWidth = 0;
   };
 
@@ -1005,11 +1005,11 @@ void WindowSwitcher::captureNextThumbnail() {
     m_thumbnailCapture->capture(
         handle, request.target.width, request.target.height,
         [this, windowKey = std::move(request.windowKey),
-         target = request.target](std::optional<ScreencopyImage> image, std::string error) {
+         target = request.target](std::optional<RgbaImage> image, std::string error) {
           if (!error.empty()) {
             kLog.debug("thumbnail capture skipped for {}: {}", windowKey, error);
           } else if (m_active && image.has_value()) {
-            auto thumbnail = std::make_shared<ScreencopyImage>(std::move(*image));
+            auto thumbnail = std::make_shared<RgbaImage>(std::move(*image));
             for (auto& entry : m_windows) {
               if (identityKeyForEntry(entry) == windowKey && target.width >= entry.thumbnailTargetWidth) {
                 entry.thumbnail = thumbnail;

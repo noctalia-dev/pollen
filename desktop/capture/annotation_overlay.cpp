@@ -97,8 +97,8 @@ namespace capture {
 
   void AnnotationOverlay::setFrozenScreenshots(std::vector<FrozenScreenshot> frozen) {
     ++m_viewRevision;
-    m_captures.setFrozen(std::move(frozen));
-    if (!annotationToolAvailable(m_tools.tool, m_captures.mode())) {
+    m_background.setFrozen(std::move(frozen));
+    if (!annotationToolAvailable(m_tools.tool, m_background.mode())) {
       m_tools.tool = AnnotationTool::Brush;
     }
     // The canvas semantics change between Live (full-surface ink) and Frozen (fitted capture),
@@ -111,7 +111,7 @@ namespace capture {
     }
   }
 
-  void AnnotationOverlay::setCursorVisible(bool visible) { m_captures.setCursorVisible(visible); }
+  void AnnotationOverlay::setCursorVisible(bool visible) { m_background.setCursorVisible(visible); }
 
   bool AnnotationOverlay::cursorVisible() const noexcept {
     const AnnotationSurface* target = m_instances.empty() ? nullptr : m_instances.front().get();
@@ -121,7 +121,7 @@ namespace capture {
         break;
       }
     }
-    return m_captures.cursorShown(target != nullptr ? target->output() : nullptr);
+    return m_background.cursorShown(target != nullptr ? target->output() : nullptr);
   }
 
   void AnnotationOverlay::begin() {
@@ -129,7 +129,7 @@ namespace capture {
       return;
     }
     destroySurfaces();
-    m_captures.dropImage();
+    m_background.dropImage();
     m_active = true;
     ensureSurfaces();
     requestFullRefresh();
@@ -141,11 +141,11 @@ namespace capture {
     }
     destroySurfaces();
     m_documents.clear();
-    m_captures.setImage(
+    m_background.setImage(
         std::move(image),
         target != nullptr ? target : (m_wayland->outputs().empty() ? nullptr : m_wayland->outputs().front().output)
     );
-    if (m_captures.imageOutput() == nullptr) {
+    if (m_background.imageOutput() == nullptr) {
       return;
     }
     m_active = true;
@@ -173,7 +173,7 @@ namespace capture {
     closePopovers();
     destroySurfaces();
     m_documents.clear();
-    m_captures.clear();
+    m_background.clear();
     if (wasActive) {
       persistToolState();
       if (m_backdropEdited && m_onBackdropChanged) {
@@ -197,8 +197,8 @@ namespace capture {
     const auto outputGone = [this](const auto& entry) { return m_wayland->findOutputByWl(entry.first) == nullptr; };
     m_toolbarDock.forgetMissingOutputs(*m_wayland);
     std::erase_if(m_documents, outputGone);
-    if (m_captures.mode() == AnnotationMode::Image) {
-      if (m_wayland->findOutputByWl(m_captures.imageOutput()) == nullptr) {
+    if (m_background.mode() == AnnotationMode::Image) {
+      if (m_wayland->findOutputByWl(m_background.imageOutput()) == nullptr) {
         DeferredCall::callLater([this] { cancel(); });
       }
       return;
@@ -214,8 +214,8 @@ namespace capture {
     if (m_wayland == nullptr) {
       return m_instances.empty();
     }
-    if (m_captures.mode() == AnnotationMode::Image) {
-      return m_instances.size() == 1 && m_instances.front()->output() == m_captures.imageOutput();
+    if (m_background.mode() == AnnotationMode::Image) {
+      return m_instances.size() == 1 && m_instances.front()->output() == m_background.imageOutput();
     }
     const auto& outputs = m_wayland->outputs();
     if (m_instances.size() != outputs.size()) {
@@ -242,7 +242,7 @@ namespace capture {
       if (output.output == nullptr || output.logicalWidth <= 0 || output.logicalHeight <= 0) {
         continue;
       }
-      if (m_captures.mode() == AnnotationMode::Image && output.output != m_captures.imageOutput()) {
+      if (m_background.mode() == AnnotationMode::Image && output.output != m_background.imageOutput()) {
         continue;
       }
       auto inst =
@@ -400,7 +400,7 @@ namespace capture {
     inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, nullptr);
     capturePanel->layout(renderer);
     m_toolbarDock.place(inst, m_wayland, m_tools.toolbarPositions);
-    inst.layoutCanvas(m_captures.fittedImage(), m_backdropLayoutPadding);
+    inst.layoutCanvas(m_background.fittedImage(), m_backdropLayoutPadding);
 
     if (!inst.allocateLayers(renderer)) {
       inst.dropScene();
@@ -408,8 +408,9 @@ namespace capture {
       return;
     }
 
-    auto canvas =
-        inst.buildCanvas(renderer, m_captures.background(inst.output()), m_captures.mode() == AnnotationMode::Image);
+    auto canvas = inst.buildCanvas(
+        renderer, m_background.background(inst.output()), m_background.mode() == AnnotationMode::Image
+    );
     canvas->setOnPress([this, instPtr](const InputArea::PointerData& data) {
       if (data.button != BTN_LEFT) {
         return;
@@ -479,7 +480,7 @@ namespace capture {
 
     AnnotationDocument& doc = documentFor(inst);
     // Toggling the cursor swaps the whole backdrop, and Blur samples it, so both re-upload.
-    inst.swapBackground(renderer, m_captures.background(inst.output()));
+    inst.swapBackground(renderer, m_background.background(inst.output()));
 
     const bool gestureHere = m_gesture.activeOn(inst);
     if (inst.committedStale(doc.generation(), gestureHere)) {
@@ -489,7 +490,7 @@ namespace capture {
       redrawActive(inst, inst.pendingActiveBounds());
     }
     inst.uploadDirty(renderer);
-    if (m_captures.mode() == AnnotationMode::Image) {
+    if (m_background.mode() == AnnotationMode::Image) {
       inst.updateBackdropPreview(renderer, resolveScreenshotBackdrop(m_backdrop));
     }
     refreshToolbar(inst, &renderer);
@@ -522,12 +523,12 @@ namespace capture {
   AnnotationToolbar::State AnnotationOverlay::toolbarState(const AnnotationSurface& inst) {
     const AnnotationDocument& doc = documentFor(inst);
     return {
-        .mode = m_captures.mode(),
+        .mode = m_background.mode(),
         .tools = m_tools,
         .openPanel = m_openPanel,
-        .screenshot = m_captures.screenshot(inst.output()),
-        .cursorVisible = m_captures.cursorVisible(),
-        .cursorTooltipKey = m_captures.cursorTooltipKey(inst.output()),
+        .screenshot = m_background.screenshot(inst.output()),
+        .cursorVisible = m_background.cursorVisible(),
+        .cursorTooltipKey = m_background.cursorTooltipKey(inst.output()),
         .canUndo = doc.canUndo(),
         .canRedo = doc.canRedo(),
     };
@@ -782,7 +783,7 @@ namespace capture {
       requestExport(AnnotationExport::Save);
       return true;
     case AnnotationKeyAction::Done:
-      if (m_captures.mode() != AnnotationMode::Image) {
+      if (m_background.mode() != AnnotationMode::Image) {
         return false;
       }
       requestExport(AnnotationExport::Done);
@@ -796,7 +797,7 @@ namespace capture {
     if (m_gesture.active()) {
       return;
     }
-    if (!annotationToolAvailable(tool, m_captures.mode())) {
+    if (!annotationToolAvailable(tool, m_background.mode())) {
       return;
     }
     m_tools.tool = tool;
@@ -861,7 +862,7 @@ namespace capture {
 
   void AnnotationOverlay::requestFreeze() {
     m_text.commit();
-    if (!m_active || m_captures.mode() != AnnotationMode::Live) {
+    if (!m_active || m_background.mode() != AnnotationMode::Live) {
       return;
     }
     if (!m_onFreeze) {
@@ -902,23 +903,23 @@ namespace capture {
     if (instance == nullptr) {
       return;
     }
-    const ScreenshotImage* image = m_captures.screenshot(instance->output());
+    const ScreenshotImage* image = m_background.screenshot(instance->output());
     if (image == nullptr || !image->canToggleCursor()) {
       if (m_onFeedback) {
-        const std::string message = i18n::tr(m_captures.cursorTooltipKey(instance->output()));
+        const std::string message = i18n::tr(m_background.cursorTooltipKey(instance->output()));
         FeedbackCallback onFeedback = m_onFeedback;
         DeferredCall::callLater([onFeedback, message] { onFeedback(message); });
       }
       return;
     }
     m_text.commit();
-    m_captures.setCursorVisible(!m_captures.cursorVisible());
+    m_background.setCursorVisible(!m_background.cursorVisible());
     ++m_viewRevision;
     requestRedrawAll();
   }
 
   void AnnotationOverlay::requestExport(AnnotationExport action) {
-    if (!m_active || m_captures.mode() == AnnotationMode::Live) {
+    if (!m_active || m_background.mode() == AnnotationMode::Live) {
       return;
     }
     m_text.commit();
@@ -926,7 +927,7 @@ namespace capture {
     if (inst == nullptr) {
       return;
     }
-    const ScreencopyImage* bg = m_captures.background(inst->output());
+    const RgbaImage* bg = m_background.background(inst->output());
     if (bg == nullptr) {
       if (m_onFailure) {
         m_onFailure(i18n::tr("bar.screenshot.annotate-export-failed"));
@@ -934,7 +935,7 @@ namespace capture {
       return;
     }
 
-    ScreencopyImage image = composeExport(*bg, inst->canvasRect().width, inst->canvasRect().height, documentFor(*inst));
+    RgbaImage image = composeExport(*bg, inst->canvasRect().width, inst->canvasRect().height, documentFor(*inst));
     if (image.rgba.empty()) {
       if (m_onFailure) {
         m_onFailure(i18n::tr("bar.screenshot.annotate-export-failed"));
@@ -955,7 +956,7 @@ namespace capture {
   }
 
   bool AnnotationOverlay::backdropPanelOpen() const {
-    return m_openPanel == AnnotationPanel::Backdrop && m_captures.mode() == AnnotationMode::Image;
+    return m_openPanel == AnnotationPanel::Backdrop && m_background.mode() == AnnotationMode::Image;
   }
 
   void AnnotationOverlay::togglePanel(AnnotationPanel panel) {

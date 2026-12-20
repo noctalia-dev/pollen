@@ -1,6 +1,6 @@
 #include "capture/toplevel_thumbnail_capture.h"
 
-#include "capture/screencopy_util.h"
+#include "capture/image_transform.h"
 #include "ext-image-capture-source-v1-client-protocol.h"
 #include "ext-image-copy-capture-v1-client-protocol.h"
 #include "render/core/image_resize.h"
@@ -56,7 +56,7 @@ namespace {
   int effectiveCaptureBound(int bound) noexcept { return bound > 0 ? bound : std::numeric_limits<int>::max(); }
 } // namespace
 
-std::optional<ScreencopyImage> capture::makeToplevelThumbnail(
+std::optional<RgbaImage> capture::makeToplevelThumbnail(
     std::span<const std::uint8_t> pixels, int width, int height, std::uint32_t format, int maxWidth, int maxHeight,
     std::int32_t transform
 ) {
@@ -74,14 +74,14 @@ std::optional<ScreencopyImage> capture::makeToplevelThumbnail(
   const bool swapsAxes = transformSwapsAxes(transform);
   const ImageExtent oriented =
       fitImageWithin(swapsAxes ? height : width, swapsAxes ? width : height, maxWidth, maxHeight);
-  ScreencopyImage image;
+  RgbaImage image;
   image.width = swapsAxes ? oriented.height : oriented.width;
   image.height = swapsAxes ? oriented.width : oriented.height;
   image.rgba = resizeToRgba(pixels.data(), width, height, resizeLayoutFor(format), image.width, image.height);
   if (image.rgba.empty()) {
     return std::nullopt;
   }
-  screencopy::orientCaptureForTransform(image, transform);
+  capture::applyOutputTransform(image, transform);
   return image;
 }
 
@@ -362,7 +362,7 @@ void ToplevelThumbnailCapture::fail(std::string message) {
   }
 }
 
-void ToplevelThumbnailCapture::finish(ScreencopyImage image) {
+void ToplevelThumbnailCapture::finish(RgbaImage image) {
   auto onComplete = std::exchange(m_onComplete, {});
   m_timeout.stop();
   m_pending.reset();

@@ -53,6 +53,6 @@ namespace capture {
 
   // Returns a copy of a top-down, straight-alpha RGBA image with the backdrop applied. An empty source is
   // returned unchanged.
-  ScreencopyImage applyScreenshotBackdrop(const ScreencopyImage& source, const ScreenshotBackdrop& backdrop);
+  RgbaImage applyScreenshotBackdrop(const RgbaImage& source, const ScreenshotBackdrop& backdrop);
 
 } // namespace capture

@@ -41,7 +41,7 @@ public:
   // freezeFirst selects the frozen annotator (screenshot-annotate); otherwise the overlay
   // starts transparent over the running desktop (annotate).
   void beginAnnotation(RenderContext& renderContext, const capture::ScreenshotOutputOptions& options, bool freezeFirst);
-  // Opens the annotator on an image decoded from disk, with no screencopy involved.
+  // Opens the annotator on an image decoded from disk, with no capture involved.
   // Returns the reason when the file cannot be decoded or no output can host the editor.
   [[nodiscard]] std::expected<void, std::string> beginImageFileAnnotation(
       RenderContext& renderContext, const std::string& path, const capture::ScreenshotOutputOptions& options

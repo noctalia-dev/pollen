@@ -61,7 +61,7 @@ namespace capture {
         && m_canvas.width == canvasRect.width
         && m_canvas.height == canvasRect.height;
     if (m_backdrop != backdrop || m_standInWidth != standInWidth || m_standInHeight != standInHeight) {
-      const ScreencopyImage standIn{
+      const RgbaImage standIn{
           .width = standInWidth,
           .height = standInHeight,
           .rgba = std::vector<std::uint8_t>(
@@ -74,7 +74,7 @@ namespace capture {
       previewBackdrop.shadowBlur = scaled(backdrop->shadowBlur);
       previewBackdrop.shadowOffsetX = scaled(backdrop->shadowOffsetX);
       previewBackdrop.shadowOffsetY = scaled(backdrop->shadowOffsetY);
-      const ScreencopyImage frame = applyScreenshotBackdrop(standIn, previewBackdrop);
+      const RgbaImage frame = applyScreenshotBackdrop(standIn, previewBackdrop);
 
       m_image->clear(renderer);
       if (!m_image->setSourceRaw(

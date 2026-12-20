@@ -240,7 +240,7 @@ void PixelStreamView::doLayout(Renderer& renderer) {
         || textures.replace(m_texture, frame->pixels, frame->width, frame->height, TextureDataFormat::Rgba);
     if (uploaded) {
       m_image->setExternalTexture(renderer, m_texture);
-      m_image->markPaintDirty();
+      m_image->markTextureUpdated();
       if (frame->width != m_displayWidth || frame->height != m_displayHeight) {
         // Positions in the old frame no longer mean the same place.
         cancelDrag();

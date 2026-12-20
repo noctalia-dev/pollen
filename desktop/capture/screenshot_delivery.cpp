@@ -80,7 +80,7 @@ namespace {
   }
 
   std::vector<std::uint8_t>
-  encodeScreenshotFile(const ScreencopyImage& image, ScreenshotFormat format, int quality, std::string* errorOut) {
+  encodeScreenshotFile(const RgbaImage& image, ScreenshotFormat format, int quality, std::string* errorOut) {
     switch (format) {
     case ScreenshotFormat::Png:
       return encodePng(image.rgba.data(), image.width, image.height, errorOut);
@@ -299,7 +299,7 @@ namespace capture {
   };
 
   void ScreenshotDelivery::deliver(
-      ScreencopyImage image, const ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath,
+      RgbaImage image, const ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath,
       std::function<void(bool)> onDone
   ) {
     // The file appears only when the worker writes it; keep makeScreenshotPath() off this name until then.

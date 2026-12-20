@@ -15,7 +15,7 @@ struct ToplevelThumbnailCapturePending;
 struct ext_foreign_toplevel_handle_v1;
 
 namespace capture {
-  std::optional<ScreencopyImage> makeToplevelThumbnail(
+  std::optional<RgbaImage> makeToplevelThumbnail(
       std::span<const std::uint8_t> pixels, int width, int height, std::uint32_t format, int maxWidth, int maxHeight,
       std::int32_t transform
   );
@@ -24,7 +24,7 @@ namespace capture {
 // One-shot snapshots from an ext-foreign-toplevel handle: positive bounds downscale; zero bounds keep native size.
 class ToplevelThumbnailCapture {
 public:
-  using CompletionCallback = std::function<void(std::optional<ScreencopyImage>, std::string error)>;
+  using CompletionCallback = std::function<void(std::optional<RgbaImage>, std::string error)>;
 
   explicit ToplevelThumbnailCapture(WaylandConnection& wayland);
   ~ToplevelThumbnailCapture();
@@ -37,7 +37,7 @@ public:
 private:
   friend struct ToplevelThumbnailCapturePending;
   void fail(std::string message);
-  void finish(ScreencopyImage image);
+  void finish(RgbaImage image);
 
   WaylandConnection& m_wayland;
   ImageCaptureGlobals& m_imageCapture;

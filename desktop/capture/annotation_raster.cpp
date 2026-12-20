@@ -678,7 +678,7 @@ namespace capture {
     }
   }
 
-  cairo_surface_t* frozenToCairo(const ScreencopyImage& image) {
+  cairo_surface_t* frozenToCairo(const RgbaImage& image) {
     if (image.width <= 0 || image.height <= 0) {
       return nullptr;
     }
@@ -738,19 +738,19 @@ namespace capture {
     );
   }
 
-  ScreencopyImage composeExport(
-      const ScreencopyImage& background, double logicalWidth, double logicalHeight, const AnnotationDocument& document
+  RgbaImage composeExport(
+      const RgbaImage& background, double logicalWidth, double logicalHeight, const AnnotationDocument& document
   ) {
     // Blur samples the untouched capture, so the annotated canvas is a separate surface.
     cairo_surface_t* source = frozenToCairo(background);
     if (source == nullptr) {
-      return ScreencopyImage{};
+      return RgbaImage{};
     }
     cairo_surface_t* canvas = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, background.width, background.height);
     if (cairo_surface_status(canvas) != CAIRO_STATUS_SUCCESS) {
       cairo_surface_destroy(canvas);
       cairo_surface_destroy(source);
-      return ScreencopyImage{};
+      return RgbaImage{};
     }
 
     const double scaleX = logicalWidth > 0.0 ? static_cast<double>(background.width) / logicalWidth : 1.0;
@@ -786,7 +786,7 @@ namespace capture {
     cairo_surface_flush(result);
     const int outWidth = cairo_image_surface_get_width(result);
     const int outHeight = cairo_image_surface_get_height(result);
-    ScreencopyImage out{
+    RgbaImage out{
         .width = outWidth,
         .height = outHeight,
         .rgba = {},

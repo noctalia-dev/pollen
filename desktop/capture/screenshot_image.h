@@ -13,7 +13,7 @@ struct LogicalRect {
   int height = 0;
 };
 
-struct ScreencopyImage {
+struct RgbaImage {
   int width = 0;
   int height = 0;
   std::vector<std::uint8_t> rgba;
@@ -27,15 +27,15 @@ namespace capture {
 
   struct ScreenshotImage {
     // Images are oriented to logical output coordinates at native pixel resolution.
-    ScreencopyImage image;
+    RgbaImage image;
     // An available capture needs no second image when the cursor is outside it.
-    std::optional<ScreencopyImage> alternative;
+    std::optional<RgbaImage> alternative;
     bool cursorVisible = false;
     CursorToggleStatus cursorStatus = CursorToggleStatus::NotCaptured;
 
     bool canToggleCursor() const noexcept { return cursorStatus == CursorToggleStatus::Available; }
 
-    const ScreencopyImage& imageForCursor(bool visible) const noexcept {
+    const RgbaImage& imageForCursor(bool visible) const noexcept {
       return canToggleCursor() && alternative && visible != cursorVisible ? *alternative : image;
     }
   };
@@ -47,13 +47,12 @@ namespace capture {
 
   struct CapturedCursor {
     bool visible = false;
-    ScreencopyImage image;
+    RgbaImage image;
     // Top left in the final, upright image. A cursor can be partially outside the frame.
     int x = 0;
     int y = 0;
   };
 
-  ScreenshotImage
-  composeCapturedCursor(ScreencopyImage background, CapturedCursor cursor, bool retainBackground = true);
+  ScreenshotImage composeCapturedCursor(RgbaImage background, CapturedCursor cursor, bool retainBackground = true);
 
 } // namespace capture

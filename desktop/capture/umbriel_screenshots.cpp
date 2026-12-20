@@ -22,7 +22,7 @@ namespace {
         && status.st_size == static_cast<off_t>(bytes);
   }
 
-  bool readImage(int fd, ScreencopyImage& image, std::size_t start) {
+  bool readImage(int fd, RgbaImage& image, std::size_t start) {
     image.rgba.resize(static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4);
     std::size_t offset = 0;
     while (offset < image.rgba.size()) {

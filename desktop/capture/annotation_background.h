@@ -11,7 +11,7 @@ namespace capture {
 
   // What the annotator draws over: nothing (Live), each output's frozen frame (Frozen) or one
   // image on one output (Image), and whether the captured cursor is shown in them.
-  class AnnotationCaptures {
+  class AnnotationBackground {
   public:
     [[nodiscard]] AnnotationMode mode() const noexcept { return m_mode; }
     // Empty selects Live, a non-empty list Frozen.
@@ -24,13 +24,13 @@ namespace capture {
 
     [[nodiscard]] wl_output* imageOutput() const noexcept { return m_imageOutput; }
     // The Image-mode capture the canvas is fitted to, or null when the canvas fills the surface.
-    [[nodiscard]] const ScreencopyImage* fittedImage() const noexcept {
+    [[nodiscard]] const RgbaImage* fittedImage() const noexcept {
       return m_mode == AnnotationMode::Image ? &m_image.image : nullptr;
     }
     // The capture behind `output`, if any.
     [[nodiscard]] const ScreenshotImage* screenshot(wl_output* output) const;
     // The pixels behind `output` for the current cursor choice, or null without any.
-    [[nodiscard]] const ScreencopyImage* background(wl_output* output) const;
+    [[nodiscard]] const RgbaImage* background(wl_output* output) const;
     [[nodiscard]] const char* cursorTooltipKey(wl_output* output) const;
 
     [[nodiscard]] bool cursorVisible() const noexcept { return m_cursorVisible; }
