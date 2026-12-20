@@ -67,7 +67,14 @@ private:
     bool finished = false;
   };
 
+  // A theme sound: decoded on play and kept only while a stream still plays it.
+  struct ThemeSound {
+    std::filesystem::path path;
+    std::weak_ptr<const SoundBuffer> buffer;
+  };
+
   [[nodiscard]] static std::optional<std::string> decode(const std::filesystem::path& path, SoundBuffer& out);
+  // Resolves the theme's file for each shell event; decoding waits until the event plays.
   void loadThemeSounds();
   void playBuffer(const std::string& name, const std::shared_ptr<const SoundBuffer>& buffer);
 
@@ -85,7 +92,7 @@ private:
   std::string m_theme;
   bool m_shellSoundsEnabled = true;
   std::set<std::string, std::less<>> m_disabledEvents;
-  std::unordered_map<std::string, std::shared_ptr<const SoundBuffer>> m_buffers;
+  std::unordered_map<std::string, ThemeSound> m_themeSounds;
   std::unordered_map<std::uint64_t, std::unordered_map<std::string, std::shared_ptr<const SoundBuffer>>>
       m_pluginBuffers;
   std::vector<std::unique_ptr<ActiveStream>> m_active;

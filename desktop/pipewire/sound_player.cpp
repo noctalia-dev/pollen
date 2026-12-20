@@ -232,7 +232,7 @@ void SoundPlayer::setTheme(std::string theme) {
 }
 
 void SoundPlayer::loadThemeSounds() {
-  m_buffers.clear();
+  m_themeSounds.clear();
   if (!m_shellSoundsEnabled || m_theme.empty()) {
     return;
   }
@@ -249,13 +249,8 @@ void SoundPlayer::loadThemeSounds() {
       continue;
     }
 
-    SoundBuffer buffer;
-    if (const auto error = decode(result.path, buffer)) {
-      kLog.warn("failed to load sound \"{}\" from {}: {}", event, result.path.string(), *error);
-      continue;
-    }
-    m_buffers[std::string(event)] = std::make_shared<const SoundBuffer>(std::move(buffer));
-    kLog.info("sound theme '{}': loaded {} for event '{}'", m_theme, result.path.c_str(), event);
+    m_themeSounds[std::string(event)] = ThemeSound{.path = result.path, .buffer = {}};
+    kLog.info("sound theme '{}': using {} for event '{}'", m_theme, result.path.c_str(), event);
   }
 }
 
@@ -329,11 +324,21 @@ void SoundPlayer::play(std::string_view name) {
   if (!m_shellSoundsEnabled || m_disabledEvents.contains(name)) {
     return;
   }
-  const auto it = m_buffers.find(std::string(name));
-  if (it == m_buffers.end()) {
+  const auto it = m_themeSounds.find(std::string(name));
+  if (it == m_themeSounds.end()) {
     return;
   }
-  playBuffer(std::string(name), it->second);
+  std::shared_ptr<const SoundBuffer> buffer = it->second.buffer.lock();
+  if (buffer == nullptr) {
+    SoundBuffer decoded;
+    if (const auto error = decode(it->second.path, decoded)) {
+      kLog.warn("failed to load sound \"{}\" from {}: {}", name, it->second.path.string(), *error);
+      return;
+    }
+    buffer = std::make_shared<const SoundBuffer>(std::move(decoded));
+    it->second.buffer = buffer;
+  }
+  playBuffer(it->first, buffer);
 }
 
 void SoundPlayer::playPluginSound(std::uint64_t ownerId, const std::string& name) {
