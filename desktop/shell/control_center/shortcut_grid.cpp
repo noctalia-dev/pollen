@@ -22,13 +22,12 @@ namespace control_center {
 
     Button::ButtonPalette shortcutPalette(bool active) {
       auto palette = Button::defaultPalette(ButtonVariant::Default);
-      const auto colors = itemStateColors(
-          active, false, {colorSpecFromRole(ColorRole::SurfaceContainerHigh), colorSpecFromRole(ColorRole::OnSurface)}
-      );
-      palette.normal = {colors.fill, clearColorSpec(), colors.label};
-      palette.hover = {colors.fill, itemStateBorder(false, false, true), colors.label};
-      palette.pressed = {colors.fill, itemStateBorder(true, false, false), colors.label};
-      palette.disabled.bg = colors.fill;
+      const auto fill = colorSpecFromRole(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHigh);
+      const auto label = colorSpecFromRole(active ? ColorRole::OnPrimaryContainer : ColorRole::OnSurface);
+      palette.normal = {fill, clearColorSpec(), label};
+      palette.hover = {fill, colorSpecFromRole(ColorRole::Hover), label};
+      palette.pressed = {fill, colorSpecFromRole(ColorRole::Primary), label};
+      palette.disabled.bg = fill;
       palette.disabled.border = clearColorSpec();
       return palette;
     }
