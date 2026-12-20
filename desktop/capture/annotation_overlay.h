@@ -1,11 +1,11 @@
 #pragma once
 
 #include "capture/annotation_document.h"
+#include "capture/annotation_text_edit.h"
 #include "capture/annotation_toolbar.h"
 #include "capture/annotation_tools.h"
 #include "capture/screenshot_backdrop.h"
 #include "capture/screenshot_image.h"
-#include "ui/text_input_client.h"
 
 #include <array>
 #include <cstdint>
@@ -30,7 +30,7 @@ namespace capture {
 
   class AnnotationSurface;
 
-  class AnnotationOverlay : private TextInputClient {
+  class AnnotationOverlay {
   public:
     // Returns false when the request was not taken, so Done leaves the editor open.
     using ExportCallback = std::function<bool(ScreencopyImage image, AnnotationExport action)>;
@@ -46,7 +46,7 @@ namespace capture {
     using BackdropChangedCallback = std::function<void(const BackdropConfig& backdrop)>;
 
     AnnotationOverlay();
-    ~AnnotationOverlay() override;
+    ~AnnotationOverlay();
 
     void initialize(WaylandConnection& wayland, RenderContext* renderContext);
     void setExportCallback(ExportCallback callback);
@@ -125,21 +125,6 @@ namespace capture {
     void onCanvasPress(AnnotationSurface& instance, double x, double y, bool pressed);
     void onCanvasMotion(AnnotationSurface& instance, double x, double y);
     void finishGesture();
-    void commitTextEdit();
-    void cancelTextEdit();
-    void commitPendingText();
-    void restyleActiveText();
-    void refreshTextEdit(bool committedChanged);
-    void clearTextInput();
-    void syncTextInputState();
-    Annotation textEditPreview(const Annotation& target) const;
-    AnnotationRect textEditCaret(const Annotation& preview) const;
-    TextInputState textInputState() const override;
-    void textInputApplyEdit(const TextInputEdit& edit) override;
-    void textInputResetPreedit() override;
-    void textInputActivated(TextInputService& service) override;
-    void textInputDeactivated(TextInputService& service) override;
-    bool handleTextKey(const KeyboardEvent& event);
     bool handleToolKey(std::uint32_t sym);
 
     void selectTool(AnnotationTool tool);
@@ -198,11 +183,7 @@ namespace capture {
     double m_panStartX = 0.0;
     double m_panStartY = 0.0;
 
-    AnnotationSurface* m_textInstance = nullptr;
-    std::optional<std::size_t> m_textIndex;
-    TextInputService* m_textInputService = nullptr;
-    std::string m_textPreedit;
-    std::int32_t m_textPreeditCursor = 0;
+    AnnotationTextEdit m_text;
 
     // Last surface-local pointer position, the anchor the toolbar drag works from.
     double m_pointerX = 0.0;

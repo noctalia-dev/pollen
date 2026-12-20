@@ -66,43 +66,20 @@ namespace capture {
     constexpr double kFreehandMinDistance = 2.5;
     constexpr double kFreehandSimplifyTolerance = 0.75;
     constexpr double kDirtyPadding = 2.0;
-    constexpr float kCaretWidth = 2.0F;
     // Zoom multiplier applied per Ctrl+wheel notch.
     constexpr double kWheelZoomStep = 1.25;
     // Zoom multiplier per toolbar zoom-in / zoom-out click.
     constexpr double kToolbarZoomStep = 1.5;
 
-    void appendUtf8(std::string& out, std::uint32_t codepoint) {
-      if (codepoint < 0x80U) {
-        out.push_back(static_cast<char>(codepoint));
-      } else if (codepoint < 0x800U) {
-        out.push_back(static_cast<char>(0xC0U | (codepoint >> 6U)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-      } else if (codepoint < 0x10000U) {
-        out.push_back(static_cast<char>(0xE0U | (codepoint >> 12U)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-      } else {
-        out.push_back(static_cast<char>(0xF0U | (codepoint >> 18U)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 12U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)));
-        out.push_back(static_cast<char>(0x80U | (codepoint & 0x3FU)));
-      }
-    }
-
-    void popUtf8(std::string& text) {
-      while (!text.empty()) {
-        const auto byte = static_cast<unsigned char>(text.back());
-        text.pop_back();
-        if ((byte & 0xC0U) != 0x80U) {
-          return;
-        }
-      }
-    }
-
   } // namespace
 
-  AnnotationOverlay::AnnotationOverlay() = default;
+  AnnotationOverlay::AnnotationOverlay()
+      : m_text([this](AnnotationSurface& inst) {
+          m_gestureActive = false;
+          m_gestureInstance = nullptr;
+          redrawActive(inst);
+          inst.layer().requestUpdateOnly();
+        }) {}
 
   AnnotationOverlay::~AnnotationOverlay() { destroySurfaces(); }
 
@@ -229,7 +206,7 @@ namespace capture {
   }
 
   void AnnotationOverlay::hideForCapture() {
-    commitPendingText();
+    m_text.commit();
     destroySurfaces();
   }
 
@@ -272,8 +249,8 @@ namespace capture {
       return;
     }
     syncToolbarPositionsForConnectedOutputs();
-    if (m_textInstance != nullptr && m_wayland->findOutputByWl(m_textInstance->output()) == nullptr) {
-      cancelTextEdit();
+    if (m_text.surface() != nullptr && m_wayland->findOutputByWl(m_text.surface()->output()) == nullptr) {
+      m_text.cancel();
     }
     const auto outputGone = [this](const auto& entry) { return m_wayland->findOutputByWl(entry.first) == nullptr; };
     std::erase_if(m_toolbarPositions, outputGone);
@@ -340,7 +317,7 @@ namespace capture {
   }
 
   void AnnotationOverlay::destroySurfaces() {
-    clearTextInput();
+    m_text.reset();
     // A gesture cut short by the teardown (Freeze mid-drag, an output going away) has a
     // snapshot pushed and a half-drawn annotation appended; roll it back rather than leave the
     // document with an interaction nobody can close.
@@ -355,8 +332,6 @@ namespace capture {
     m_gestureInstance = nullptr;
     m_gestureActive = false;
     m_panInstance = nullptr;
-    m_textInstance = nullptr;
-    m_textIndex.reset();
     m_moveIndex.reset();
     m_toolbarDragInstance = nullptr;
     m_cropDragging = false;
@@ -477,8 +452,8 @@ namespace capture {
 
   void AnnotationOverlay::applyCanvasView(AnnotationSurface& inst) {
     inst.applyView(documentFor(inst).crop());
-    if (m_textInstance == &inst) {
-      syncTextInputState();
+    if (m_text.surface() == &inst) {
+      m_text.syncInputState();
     }
   }
 
@@ -594,8 +569,8 @@ namespace capture {
       );
     });
     inst.finishScene(documentFor(inst).crop());
-    if (m_textInstance == &inst) {
-      syncTextInputState();
+    if (m_text.surface() == &inst) {
+      m_text.syncInputState();
     }
     if (m_gestureActive && m_gestureInstance == &inst) {
       redrawActive(inst);
@@ -713,7 +688,10 @@ namespace capture {
     const AnnotationTool tool = m_tools.tool;
     m_tools.width[annotationToolIndex(tool)] =
         clampAnnotationToolWidth(tool, annotationToolDefaultWidth(tool) * kAnnotationSizePresets[index]);
-    restyleActiveText();
+    m_text.restyle(
+        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
+        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
+    );
     requestRedrawAll();
   }
 
@@ -795,15 +773,13 @@ namespace capture {
       } else {
         target = doc.active();
       }
-      const bool editingText = m_textIndex.has_value() && m_textInstance == &inst;
-      if (target != nullptr && editingText) {
-        if (!m_textPreedit.empty()) {
-          preview = textEditPreview(*target);
+      if (target != nullptr && m_text.surface() == &inst) {
+        AnnotationTextEdit::Display display = m_text.display(*target);
+        if (display.preview.has_value()) {
+          preview = std::move(display.preview);
           target = &*preview;
         }
-        if (m_textPreedit.empty() || m_textPreeditCursor >= 0) {
-          caret = textEditCaret(*target);
-        }
+        caret = display.caret;
       }
     }
     inst.paintActive(target, caret, changedBounds);
@@ -923,9 +899,7 @@ namespace capture {
     }
 
     // A fresh press elsewhere ends an open text edit before starting anything new.
-    if (m_textIndex.has_value()) {
-      commitTextEdit();
-    }
+    m_text.commit();
 
     const AnnotationPoint point = inst.toCanvas(localX, localY);
     if (point.x < 0.0 || point.y < 0.0 || point.x > inst.canvasRect().width || point.y > inst.canvasRect().height) {
@@ -988,11 +962,7 @@ namespace capture {
               .text = {},
           }
       );
-      m_textInstance = &inst;
-      m_textIndex = doc.annotations().size() - 1;
-      if (auto* service = m_wayland->textInputService(); service != nullptr) {
-        service->setFocusedClient(inst.layer().wlSurface(), this);
-      }
+      m_text.begin(inst, doc, doc.annotations().size() - 1, m_wayland->textInputService());
       redrawActive(inst);
       break;
     }
@@ -1142,7 +1112,7 @@ namespace capture {
     AnnotationSurface& inst = *m_gestureInstance;
     AnnotationDocument& doc = documentFor(inst);
 
-    if (m_textIndex.has_value()) {
+    if (m_text.active()) {
       // Releasing the button keeps the caret; Return or Escape ends the edit.
       return;
     }
@@ -1187,192 +1157,6 @@ namespace capture {
     }
 
     inst.layer().requestUpdateOnly();
-  }
-
-  void AnnotationOverlay::commitTextEdit() {
-    if (!m_textIndex.has_value() || m_textInstance == nullptr) {
-      return;
-    }
-    AnnotationSurface& inst = *m_textInstance;
-    AnnotationDocument& doc = documentFor(inst);
-    Annotation* target = doc.active();
-    const bool discard = target == nullptr || target->text.empty();
-
-    clearTextInput();
-    m_textIndex.reset();
-    m_textInstance = nullptr;
-    if (discard) {
-      doc.discardInteraction();
-    } else {
-      inst.foldIntoCommitted(*target);
-      doc.endInteraction();
-    }
-    m_gestureActive = false;
-    m_gestureInstance = nullptr;
-    inst.markCommittedCurrent(doc.generation());
-    redrawActive(inst);
-    inst.layer().requestUpdateOnly();
-  }
-
-  void AnnotationOverlay::cancelTextEdit() {
-    if (!m_textIndex.has_value() || m_textInstance == nullptr) {
-      return;
-    }
-    AnnotationSurface& inst = *m_textInstance;
-    AnnotationDocument& doc = documentFor(inst);
-    clearTextInput();
-    m_textIndex.reset();
-    m_textInstance = nullptr;
-    doc.discardInteraction();
-    m_gestureActive = false;
-    m_gestureInstance = nullptr;
-    inst.markCommittedCurrent(doc.generation());
-    redrawActive(inst);
-    inst.layer().requestUpdateOnly();
-  }
-
-  void AnnotationOverlay::clearTextInput() {
-    m_textPreedit.clear();
-    if (m_textInputService != nullptr) {
-      m_textInputService->clearFocusedClient(this);
-    }
-  }
-
-  void AnnotationOverlay::syncTextInputState() {
-    if (m_textInputService != nullptr) {
-      m_textInputService->notifyClientStateChanged(this, TextInputChangeCause::Other);
-    }
-  }
-
-  Annotation AnnotationOverlay::textEditPreview(const Annotation& target) const {
-    Annotation preview = target;
-    preview.text += m_textPreedit;
-    return preview;
-  }
-
-  AnnotationRect AnnotationOverlay::textEditCaret(const Annotation& preview) const {
-    if (m_textPreedit.empty() || m_textPreeditCursor < 0) {
-      return measureTextCaret(preview, kCaretWidth);
-    }
-    const std::size_t offset = std::min(static_cast<std::size_t>(m_textPreeditCursor), m_textPreedit.size());
-    return measureTextCaret(preview, kCaretWidth, preview.text.size() - m_textPreedit.size() + offset);
-  }
-
-  TextInputState AnnotationOverlay::textInputState() const {
-    if (m_textInstance == nullptr || !m_textIndex.has_value()) {
-      return {};
-    }
-    const AnnotationSurface& inst = *m_textInstance;
-    const Annotation& target = m_documents.at(inst.output()).annotations()[*m_textIndex];
-    const AnnotationRect caret = textEditCaret(textEditPreview(target));
-    const AnnotationPoint position = inst.toSurface({.x = caret.x, .y = caret.y});
-    const auto cursor = static_cast<std::int32_t>(target.text.size());
-    return {
-        .surroundingText = target.text,
-        .cursor = cursor,
-        .anchor = cursor,
-        .cursorRectX = static_cast<std::int32_t>(std::floor(position.x)),
-        .cursorRectY = static_cast<std::int32_t>(std::floor(position.y)),
-        .cursorRectWidth = static_cast<std::int32_t>(std::ceil(caret.width * inst.view().zoom)),
-        .cursorRectHeight = static_cast<std::int32_t>(std::ceil(caret.height * inst.view().zoom)),
-    };
-  }
-
-  void AnnotationOverlay::textInputApplyEdit(const TextInputEdit& edit) {
-    if (m_textInstance == nullptr || !m_textIndex.has_value()) {
-      return;
-    }
-    Annotation* target = documentFor(*m_textInstance).active();
-    if (target == nullptr) {
-      return;
-    }
-
-    bool committedChanged = false;
-    if (edit.hasDelete && edit.deleteBeforeLength != 0 && !target->text.empty()) {
-      const std::size_t bytes = std::min<std::size_t>(edit.deleteBeforeLength, target->text.size());
-      const std::size_t end = target->text.size() - bytes;
-      while (target->text.size() > end) {
-        popUtf8(target->text);
-      }
-      committedChanged = true;
-    }
-    if (edit.hasCommitText && !edit.commitText.empty()) {
-      target->text += edit.commitText;
-      committedChanged = true;
-    }
-    const std::string_view preedit = edit.hasPreedit ? std::string_view(edit.preeditText) : std::string_view{};
-    const std::int32_t preeditCursor =
-        preedit.empty() ? 0 : (edit.preeditCursorEnd >= 0 ? edit.preeditCursorEnd : edit.preeditCursorBegin);
-    if (committedChanged || m_textPreedit != preedit || m_textPreeditCursor != preeditCursor) {
-      m_textPreedit = preedit;
-      m_textPreeditCursor = preeditCursor;
-      refreshTextEdit(committedChanged);
-    }
-    if (edit.submit && m_textPreedit.empty()) {
-      commitTextEdit();
-    }
-  }
-
-  void AnnotationOverlay::textInputResetPreedit() {
-    if (!m_textPreedit.empty()) {
-      m_textPreedit.clear();
-      refreshTextEdit(false);
-    }
-  }
-
-  void AnnotationOverlay::textInputActivated(TextInputService& service) { m_textInputService = &service; }
-
-  void AnnotationOverlay::textInputDeactivated(TextInputService& service) {
-    if (m_textInputService == &service) {
-      m_textInputService = nullptr;
-    }
-  }
-
-  void AnnotationOverlay::refreshTextEdit(bool committedChanged) {
-    AnnotationSurface& inst = *m_textInstance;
-    if (committedChanged) {
-      AnnotationDocument& doc = documentFor(inst);
-      doc.touch();
-      inst.markCommittedCurrent(doc.generation());
-    }
-    inst.queueActiveRedraw(std::nullopt);
-    inst.layer().requestUpdateOnly();
-  }
-
-  bool AnnotationOverlay::handleTextKey(const KeyboardEvent& event) {
-    if (!m_textIndex.has_value() || m_textInstance == nullptr) {
-      return false;
-    }
-    // An IME composition owns editing keys until it commits or clears its preedit.
-    if (!m_textPreedit.empty() || event.preedit) {
-      return true;
-    }
-    if (KeySymbol::isEnter(event.sym)) {
-      commitTextEdit();
-      return true;
-    }
-    if (KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
-      cancelTextEdit();
-      return true;
-    }
-
-    Annotation* target = documentFor(*m_textInstance).active();
-    if (target == nullptr) {
-      cancelTextEdit();
-      return true;
-    }
-
-    if (KeySymbol::isBackspace(event.sym)) {
-      popUtf8(target->text);
-    } else if (isPlainPrintableKey(event.utf32, event.modifiers, event.preedit)) {
-      appendUtf8(target->text, event.utf32);
-    } else {
-      // Every other key is swallowed so shortcuts cannot fire mid-word.
-      return true;
-    }
-    refreshTextEdit(true);
-    syncTextInputState();
-    return true;
   }
 
   bool AnnotationOverlay::handleToolKey(std::uint32_t sym) {
@@ -1491,8 +1275,8 @@ namespace capture {
       return false;
     }
 
-    if (m_textIndex.has_value()) {
-      return handleTextKey(event);
+    if (m_text.active()) {
+      return m_text.handleKey(event);
     }
 
     const bool ctrl = (event.modifiers & KeyMod::Ctrl) != 0;
@@ -1584,35 +1368,8 @@ namespace capture {
     return handleToolKey(event.sym);
   }
 
-  // A toolbar click while the caret is live would otherwise be swallowed: the open text
-  // interaction counts as a gesture, and gestures block tool switching.
-  void AnnotationOverlay::commitPendingText() {
-    if (m_textIndex.has_value()) {
-      commitTextEdit();
-    }
-  }
-
-  // Restyling mid-edit retargets the text under the caret, so S/M/L and the swatches read as
-  // acting on what is on screen instead of only on the next annotation.
-  void AnnotationOverlay::restyleActiveText() {
-    if (!m_textIndex.has_value() || m_textInstance == nullptr) {
-      return;
-    }
-    AnnotationSurface& inst = *m_textInstance;
-    AnnotationDocument& doc = documentFor(inst);
-    Annotation* target = doc.active();
-    if (target == nullptr || target->tool != AnnotationTool::Text) {
-      return;
-    }
-    const std::size_t index = annotationToolIndex(AnnotationTool::Text);
-    target->width = m_tools.width[index];
-    target->stroke = m_tools.color[index];
-    refreshTextEdit(true);
-    syncTextInputState();
-  }
-
   void AnnotationOverlay::selectTool(AnnotationTool tool) {
-    commitPendingText();
+    m_text.commit();
     if (m_gestureActive) {
       return;
     }
@@ -1629,25 +1386,31 @@ namespace capture {
 
   void AnnotationOverlay::setToolColor(AnnotationColor color) {
     m_tools.color[annotationToolIndex(m_tools.tool)] = color;
-    restyleActiveText();
+    m_text.restyle(
+        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
+        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
+    );
     requestRedrawAll();
   }
 
   void AnnotationOverlay::adjustToolWidth(double delta) {
     const std::size_t index = annotationToolIndex(m_tools.tool);
     m_tools.width[index] = clampAnnotationToolWidth(m_tools.tool, m_tools.width[index] + delta);
-    restyleActiveText();
+    m_text.restyle(
+        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
+        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
+    );
     requestRedrawAll();
   }
 
   void AnnotationOverlay::cycleFill(bool forward) {
-    commitPendingText();
+    m_text.commit();
     m_tools.fill = nextAnnotationFillMode(m_tools.fill, forward);
     requestRedrawAll();
   }
 
   void AnnotationOverlay::undo() {
-    commitPendingText();
+    m_text.commit();
     if (m_gestureActive) {
       return;
     }
@@ -1661,7 +1424,7 @@ namespace capture {
   }
 
   void AnnotationOverlay::redo() {
-    commitPendingText();
+    m_text.commit();
     if (m_gestureActive) {
       return;
     }
@@ -1675,7 +1438,7 @@ namespace capture {
   }
 
   void AnnotationOverlay::requestFreeze() {
-    commitPendingText();
+    m_text.commit();
     if (!m_active || m_mode != AnnotationMode::Live) {
       return;
     }
@@ -1726,7 +1489,7 @@ namespace capture {
       }
       return;
     }
-    commitPendingText();
+    m_text.commit();
     m_cursorVisible = !m_cursorVisible;
     ++m_viewRevision;
     requestRedrawAll();
@@ -1736,9 +1499,7 @@ namespace capture {
     if (!m_active || m_mode == AnnotationMode::Live) {
       return;
     }
-    if (m_textIndex.has_value()) {
-      commitTextEdit();
-    }
+    m_text.commit();
     AnnotationSurface* inst = exportTarget();
     if (inst == nullptr) {
       return;
