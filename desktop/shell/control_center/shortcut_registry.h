@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -11,7 +12,8 @@ public:
 
   virtual std::string_view id() const = 0;
   virtual std::string defaultLabel() const = 0;
-  virtual std::string displayLabel() const { return defaultLabel(); }
+  virtual std::string status() const;
+  virtual std::string_view detailTab() const { return {}; }
   virtual std::string displayIcon() const { return std::string(currentIcon()); }
   virtual std::string_view iconOn() const = 0;
   virtual std::string_view iconOff() const = 0;
@@ -21,7 +23,7 @@ public:
   virtual bool active() const { return false; }
 
   virtual void onClick() {}
-  virtual void onRightClick() {}
+  virtual std::function<void()> rightClickAction() { return {}; }
   /// direction >= 0 scrolls forward (e.g. toward performance), direction < 0 backward.
   virtual void onScroll(int /*direction*/) {}
 

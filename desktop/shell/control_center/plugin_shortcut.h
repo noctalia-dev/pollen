@@ -34,14 +34,13 @@ public:
 
   std::string_view id() const override { return m_entryId; }
   std::string defaultLabel() const override { return m_label.empty() ? m_entryId : m_label; }
-  std::string displayLabel() const override { return m_label.empty() ? m_entryId : m_label; }
   std::string_view iconOn() const override { return m_iconOn; }
   std::string_view iconOff() const override { return m_iconOff; }
   bool isToggle() const override { return true; }
   bool enabled() const override { return m_enabled; }
   bool active() const override { return m_active; }
   void onClick() override;
-  void onRightClick() override;
+  std::function<void()> rightClickAction() override;
   void onPanelClose() override;
   void onPanelOpen() override;
 

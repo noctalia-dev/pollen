@@ -483,6 +483,7 @@
       "view-day": "View Day Details"
     },
     "shortcuts": {
+      "appearance": "Theme",
       "audio": "Audio",
       "bluetooth": "Bluetooth",
       "caffeine": "Caffeine",
@@ -492,13 +493,15 @@
         "dark": "Dark Mode",
         "light": "Light Mode"
       },
+      "keyboard": "Keyboard",
       "keyboard-layout": "Keyboard Layout",
       "media": "Media",
+      "mic": "Mic",
       "mic-mute": "Microphone",
+      "muted": "Muted",
       "nightlight": "Night Light",
       "nightlight-states": {
         "forced": "Always On",
-        "off": "Night Light",
         "scheduled-day": "Scheduled",
         "scheduled-night": "Running"
       },
@@ -507,6 +510,7 @@
       "screen-time": "Screen Time",
       "session": "Session",
       "system": "System",
+      "unavailable": "Unavailable",
       "wallpaper": "Wallpaper",
       "weather": "Weather",
       "wifi": "Wi-Fi"

@@ -16,17 +16,19 @@ Hover over a percentage or focus it with **Tab** to reveal the **Audio** button.
 
 ## Use the shortcuts
 
-Click a shortcut to turn a feature on or off. Right-click it for more choices.
+Click a shortcut’s icon or name to turn the feature on or off. Click the arrow beside it to open more controls without changing its state. You can also reach the arrow with **Tab** and press **Enter**.
 
-- Right-click **Wi-Fi** to [choose a network](network.md).
-- Right-click **Bluetooth** to [connect a device](bluetooth.md).
-- Right-click **Do Not Disturb** to [read notifications](notifications.md).
+- **Wi-Fi** shows the connected network. Use its arrow to [choose another network](network.md).
+- **Bluetooth** shows a connected device. Use its arrow to [connect a device](bluetooth.md).
+- **DND** toggles Do Not Disturb. Use its arrow to [read notifications](notifications.md).
+
+Click **Night Light** to toggle its schedule. Right-click it to switch in or out of **Always On** mode. **Caffeine** keeps the computer awake until you switch it off.
 
 Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The notification preview, system readings and current track also open their own views.
 
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
-In **Settings → Desktop → Panels**, you can show shortcut labels, hide the session controls or change the border around your picture.
+In **Settings → Desktop → Panels**, you can hide shortcut labels, hide the session controls or change the border around your picture.
 
 ## Find a tab quickly
 

@@ -23,15 +23,6 @@ namespace {
     return "bluetooth";
   }
 
-  std::string firstConnectedAlias(const std::vector<BluetoothDeviceInfo>& devices) {
-    for (const auto& d : devices) {
-      if (d.connected) {
-        return d.alias;
-      }
-    }
-    return {};
-  }
-
   int connectedCount(const std::vector<BluetoothDeviceInfo>& devices) {
     int count = 0;
     for (const auto& d : devices) {
@@ -120,7 +111,7 @@ void BluetoothWidget::syncState(Renderer& renderer) {
   const auto& s = m_bluetooth->state();
   const auto& devices = m_bluetooth->devices();
   const int numConnected = connectedCount(devices);
-  const std::string alias = m_showLabel ? firstConnectedAlias(devices) : std::string{};
+  const std::string alias = m_showLabel ? m_bluetooth->firstConnectedAlias() : std::string{};
 
   if (m_haveLastState && s == m_lastState && numConnected == m_lastConnectedCount && alias == m_lastConnectedAlias) {
     return;

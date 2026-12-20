@@ -29,6 +29,13 @@
 #include <ranges>
 #include <vector>
 
+std::string Shortcut::status() const {
+  if (!isToggle()) {
+    return {};
+  }
+  return i18n::tr(active() ? "common.states.on" : "common.states.off");
+}
+
 namespace {
   void openTab(std::string_view tab) {
     PanelManager::instance().togglePanel("control-center", PanelOpenRequest{.context = tab});
@@ -41,14 +48,14 @@ namespace {
     explicit WifiShortcut(INetworkService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "wifi"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.wifi"); }
-    std::string displayLabel() const override {
-      if (m_svc != nullptr) {
+    std::string status() const override {
+      if (active()) {
         const NetworkState& state = m_svc->state();
         if (state.kind == NetworkConnectivity::Wireless && state.connected && !state.ssid.empty()) {
           return state.ssid;
         }
       }
-      return defaultLabel();
+      return Shortcut::status();
     }
     static constexpr std::string_view kIconOn = "wifi";
     static constexpr std::string_view kIconOff = "wifi-off";
@@ -68,7 +75,7 @@ namespace {
         m_svc->setWirelessEnabled(!m_svc->state().wirelessEnabled);
       }
     }
-    void onRightClick() override { openTab("network"); }
+    std::string_view detailTab() const override { return "network"; }
 
   private:
     INetworkService* m_svc;
@@ -79,6 +86,15 @@ namespace {
     explicit BluetoothShortcut(BluetoothService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "bluetooth"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.bluetooth"); }
+    std::string status() const override {
+      if (active()) {
+        auto alias = m_svc->firstConnectedAlias();
+        if (!alias.empty()) {
+          return alias;
+        }
+      }
+      return Shortcut::status();
+    }
     static constexpr std::string_view kIconOn = "bluetooth";
     static constexpr std::string_view kIconOff = "bluetooth-off";
     std::string_view iconOn() const override { return kIconOn; }
@@ -91,7 +107,7 @@ namespace {
         m_svc->setPowered(!m_svc->state().powered);
       }
     }
-    void onRightClick() override { openTab("bluetooth"); }
+    std::string_view detailTab() const override { return "bluetooth"; }
 
   private:
     BluetoothService* m_svc;
@@ -103,15 +119,15 @@ namespace {
     std::string_view id() const override { return "nightlight"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.nightlight"); }
     bool enabled() const override { return m_svc != nullptr && m_platform != nullptr && m_platform->hasGammaControl(); }
-    std::string displayLabel() const override {
+    std::string status() const override {
       if (m_svc == nullptr) {
-        return defaultLabel();
+        return {};
       }
       if (m_svc->forceEnabled()) {
         return i18n::tr("control-center.shortcuts.nightlight-states.forced");
       }
       if (!m_svc->enabled()) {
-        return i18n::tr("control-center.shortcuts.nightlight-states.off");
+        return i18n::tr("common.states.off");
       }
       // Scheduled and currently warming the screen.
       if (m_svc->active()) {
@@ -134,10 +150,12 @@ namespace {
       }
       m_svc->toggleEnabled();
     }
-    void onRightClick() override {
-      if (enabled() && m_svc != nullptr) {
-        m_svc->toggleForceEnabled();
-      }
+    std::function<void()> rightClickAction() override {
+      return [this] {
+        if (enabled()) {
+          m_svc->toggleForceEnabled();
+        }
+      };
     }
 
   private:
@@ -162,7 +180,7 @@ namespace {
         m_svc->toggleDoNotDisturb();
       }
     }
-    void onRightClick() override { openTab("notifications"); }
+    std::string_view detailTab() const override { return "notifications"; }
 
   private:
     NotificationManager* m_svc;
@@ -172,10 +190,10 @@ namespace {
   public:
     explicit DarkModeShortcut(noctalia::theme::ThemeService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "dark_mode"; }
-    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.dark-mode.dark"); }
-    std::string displayLabel() const override {
+    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.appearance"); }
+    std::string status() const override {
       if (m_svc == nullptr) {
-        return defaultLabel();
+        return {};
       }
       switch (m_svc->configuredMode()) {
       case ThemeMode::Dark:
@@ -185,7 +203,7 @@ namespace {
       case ThemeMode::Auto:
         return i18n::tr("control-center.shortcuts.dark-mode.auto");
       }
-      return defaultLabel();
+      return {};
     }
     static constexpr std::string_view kIcon = "theme-mode";
     std::string_view iconOn() const override { return kIcon; }
@@ -224,11 +242,23 @@ namespace {
     IdleInhibitor* m_svc;
   };
 
+  std::string audioStatus(const AudioNode* node) {
+    if (node == nullptr || !node->available) {
+      return i18n::tr("control-center.shortcuts.unavailable");
+    }
+    return node->muted ? i18n::tr("control-center.shortcuts.muted") : std::format("{:.0f}%", node->volume * 100);
+  }
+
   class AudioShortcut final : public Shortcut {
   public:
     explicit AudioShortcut(PipeWireService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "audio"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.audio"); }
+    bool enabled() const override {
+      const auto* node = m_svc ? m_svc->defaultSink() : nullptr;
+      return node && node->available;
+    }
+    std::string status() const override { return audioStatus(m_svc ? m_svc->defaultSink() : nullptr); }
     static constexpr std::string_view kIconOn = "volume-x";
     static constexpr std::string_view kIconOff = "volume-high";
     std::string_view iconOn() const override { return kIconOn; }
@@ -248,7 +278,7 @@ namespace {
         }
       }
     }
-    void onRightClick() override { openTab("audio"); }
+    std::string_view detailTab() const override { return "audio"; }
 
   private:
     PipeWireService* m_svc;
@@ -258,7 +288,12 @@ namespace {
   public:
     explicit MicMuteShortcut(PipeWireService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "mic_mute"; }
-    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.mic-mute"); }
+    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.mic"); }
+    bool enabled() const override {
+      const auto* node = m_svc ? m_svc->defaultSource() : nullptr;
+      return node && node->available;
+    }
+    std::string status() const override { return audioStatus(m_svc ? m_svc->defaultSource() : nullptr); }
     static constexpr std::string_view kIconOn = "microphone-mute";
     static constexpr std::string_view kIconOff = "microphone";
     std::string_view iconOn() const override { return kIconOn; }
@@ -278,7 +313,7 @@ namespace {
         }
       }
     }
-    void onRightClick() override { openTab("audio"); }
+    std::string_view detailTab() const override { return "audio"; }
 
   private:
     PipeWireService* m_svc;
@@ -289,11 +324,12 @@ namespace {
     explicit PowerProfileShortcut(PowerProfilesService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "power_profile"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.power-profile"); }
-    std::string displayLabel() const override {
+    bool enabled() const override { return m_svc && (!m_svc->activeProfile().empty() || !m_svc->profiles().empty()); }
+    std::string status() const override {
       if (m_svc != nullptr && !m_svc->activeProfile().empty()) {
         return profileLabel(m_svc->activeProfile());
       }
-      return defaultLabel();
+      return {};
     }
     std::string_view iconOn() const override {
       return profileGlyphName(m_svc != nullptr ? m_svc->activeProfile() : "");
@@ -305,7 +341,10 @@ namespace {
       return m_svc != nullptr && !m_svc->activeProfile().empty() && m_svc->activeProfile() != "balanced";
     }
     void onClick() override { cycle(1); }
-    void onRightClick() override { cycle(-1); }
+    std::string_view detailTab() const override { return "power"; }
+    std::function<void()> rightClickAction() override {
+      return [this] { cycle(-1); };
+    }
     void onScroll(int direction) override { cycle(direction); }
 
   private:
@@ -323,13 +362,13 @@ namespace {
     explicit WeatherShortcut(WeatherService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "weather"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.weather"); }
-    std::string displayLabel() const override {
+    std::string status() const override {
       if (m_svc != nullptr && m_svc->enabled() && m_svc->hasData()) {
         const auto& snapshot = m_svc->snapshot();
         const int temp = static_cast<int>(std::lround(m_svc->displayTemperature(snapshot.current.temperatureC)));
         return std::format("{}{}", temp, m_svc->displayTemperatureUnit());
       }
-      return defaultLabel();
+      return {};
     }
     std::string displayIcon() const override {
       if (m_svc == nullptr || !m_svc->enabled()) {
@@ -345,7 +384,9 @@ namespace {
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
     void onClick() override { openTab("weather"); }
-    void onRightClick() override { openTab("weather"); }
+    std::function<void()> rightClickAction() override {
+      return [this] { onClick(); };
+    }
 
   private:
     WeatherService* m_svc;
@@ -356,8 +397,8 @@ namespace {
     KeyboardLayoutShortcut(CompositorPlatform* platform, ConfigService* config)
         : m_platform(platform), m_config(config) {}
     std::string_view id() const override { return "keyboard_layout"; }
-    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.keyboard-layout"); }
-    std::string displayLabel() const override {
+    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.keyboard"); }
+    std::string status() const override {
       const std::string layoutName = resolvedLayoutName();
       if (m_config == nullptr) {
         return formatKeyboardLayoutLabel(layoutName, KeyboardLayoutDisplayMode::Short);
@@ -403,6 +444,13 @@ namespace {
     explicit MediaShortcut(MprisService* svc) : m_svc(svc) {}
     std::string_view id() const override { return "media"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.media"); }
+    std::string status() const override {
+      const auto player = m_svc ? m_svc->activePlayer() : std::nullopt;
+      if (!player) {
+        return i18n::tr("control-center.home.media.idle");
+      }
+      return player->title.empty() ? player->identity : player->title;
+    }
     static constexpr std::string_view kIconOn = "media-pause";
     static constexpr std::string_view kIconOff = "media-play";
     std::string_view iconOn() const override { return kIconOn; }
@@ -420,7 +468,7 @@ namespace {
         m_svc->playPauseActive();
       }
     }
-    void onRightClick() override { openTab("media"); }
+    std::string_view detailTab() const override { return "media"; }
 
   private:
     MprisService* m_svc;
@@ -434,7 +482,9 @@ namespace {
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
     void onClick() override { openTab("system"); }
-    void onRightClick() override { openTab("system"); }
+    std::function<void()> rightClickAction() override {
+      return [this] { onClick(); };
+    }
   };
 
   class ScreenTimeShortcut final : public Shortcut {
@@ -445,7 +495,9 @@ namespace {
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
     void onClick() override { openTab("screen-time"); }
-    void onRightClick() override { openTab("screen-time"); }
+    std::function<void()> rightClickAction() override {
+      return [this] { onClick(); };
+    }
   };
 
   class WallpaperShortcut final : public Shortcut {

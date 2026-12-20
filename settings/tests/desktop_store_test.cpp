@@ -51,7 +51,7 @@ namespace {
         {"control_center",
          {{"width", 800},
           {"sidebar", "full"},
-          {"show_shortcut_labels", true},
+          {"show_shortcut_labels", false},
           {"show_session_button", false},
           {"show_avatar_border", false},
           {"calendar", {{"show_events_card", false}}}}},
@@ -225,7 +225,7 @@ int main() {
 
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Hidden");
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar_section")) == "Hidden");
-  TEST_CHECK(!std::get<bool>(model.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(std::get<bool>(model.get("control_center.show_shortcut_labels")));
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
   TEST_CHECK(store.load(model).has_value());
@@ -258,12 +258,12 @@ int main() {
   TEST_CHECK(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
   TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
 
-  TEST_CHECK(std::get<bool>(model.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(!std::get<bool>(model.get("control_center.show_shortcut_labels")));
   TEST_CHECK(!std::get<bool>(model.get("control_center.show_session_button")));
   TEST_CHECK(!std::get<bool>(model.get("control_center.show_avatar_border")));
-  TEST_CHECK(model.set(setting("control_center.show_shortcut_labels"), false));
+  TEST_CHECK(model.set(setting("control_center.show_shortcut_labels"), true));
   TEST_CHECK(store.save(model).has_value());
-  TEST_CHECK(server.overrides["control_center"]["show_shortcut_labels"] == false);
+  TEST_CHECK(server.overrides["control_center"]["show_shortcut_labels"] == true);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
@@ -293,9 +293,9 @@ int main() {
   TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
-  TEST_CHECK(!std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
-  TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));
   TEST_CHECK(std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));
+  TEST_CHECK(!std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
   TEST_CHECK(reopened.resetPage("appearance") && reopenedStore.save(reopened));

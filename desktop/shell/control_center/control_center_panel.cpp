@@ -50,7 +50,10 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_mpris = services.mpris;
   m_notificationManager = services.notifications;
   m_dependencies = services.dependencies;
-  m_tabs[tabIndex(TabId::Home)] = std::make_unique<HomeTab>(services);
+  m_tabs[tabIndex(TabId::Home)] = std::make_unique<HomeTab>(services, [this](std::string_view key) -> std::string_view {
+    const auto* const tab = std::ranges::find(kTabs, key, &TabMeta::key);
+    return tab != kTabs.end() && isTabVisible(tab->id) ? tab->titleKey : "";
+  });
   m_tabs[tabIndex(TabId::Wallpaper)] = std::make_unique<WallpaperPicker>(
       wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
   );

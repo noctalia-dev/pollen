@@ -28,7 +28,6 @@
 #include <format>
 
 namespace {
-  constexpr std::size_t kTilesPerPage = 5;
   constexpr float kAvatarSize = Style::controlHeightLg;
   constexpr float kColumnInset = Style::panelPadding * 0.5F;
   constexpr float kArtworkSize = Style::controlHeightLg + Style::spaceLg;
@@ -80,15 +79,6 @@ namespace {
 
 bool HomeTab::narrow() const {
   return m_services.config && m_services.config->config().controlCenter.width < ControlCenterConfig::kDefaultWidth;
-}
-
-bool HomeTab::visible(std::string_view tab) const {
-  if (!m_services.config) {
-    return true;
-  }
-  const auto& config = m_services.config->config();
-  return (tab != "system" || config.system.monitor.enabled)
-      && !std::ranges::contains(config.controlCenter.hiddenTabs, tab);
 }
 
 // Put one focusable hit target over the whole summary, including its chevron.
@@ -421,117 +411,6 @@ void HomeTab::syncGlance() {
   m_view.usage[2]->setText(stats.gpuUsagePercent ? percent(*stats.gpuUsagePercent) : "—");
 }
 
-std::unique_ptr<Flex> HomeTab::shortcuts() {
-  const auto scale = contentScale();
-  const auto* config = m_services.config ? &m_services.config->config().controlCenter : nullptr;
-  const auto entries = config ? config->shortcuts : defaultControlCenterShortcuts();
-  // Keep the plugin runtimes across view changes, unless their configuration changed.
-  auto previous = std::move(m_tiles);
-  m_tiles.clear();
-  if (m_services.config && m_plugins != m_services.config->config().plugins) {
-    previous.clear();
-    m_plugins = m_services.config->config().plugins;
-  }
-  for (const auto& entry : entries) {
-    if (m_services.config && !ShortcutRegistry::isAvailable(entry.type, m_services.config->config())) {
-      continue;
-    }
-    const auto reusable = std::ranges::find_if(previous, [&](const Tile& tile) {
-      return tile.shortcut && tile.shortcut->id() == entry.type;
-    });
-    auto shortcut = reusable == previous.end() ? ShortcutRegistry::create(entry.type, m_services.shortcutServices())
-                                               : std::move(reusable->shortcut);
-    if (shortcut) {
-      m_tiles.push_back({std::move(shortcut)});
-    }
-  }
-  const auto pages = (m_tiles.size() + kTilesPerPage - 1) / kTilesPerPage;
-  const bool paged = pages > 1;
-  const bool labels = config && config->showShortcutLabels;
-  auto row = ui::row(
-      {.align = FlexAlign::Center,
-       .justify = FlexJustify::Center,
-       .gap = scaled(paged ? Style::spaceXs : Style::spaceMd)}
-  );
-  const auto changePage = [this, pages](std::size_t delta) {
-    m_page = (m_page + delta) % pages;
-    syncShortcuts();
-    PanelManager::instance().refresh();
-  };
-  if (paged) {
-    row->addChild(iconButton(scale, "chevron-left", [changePage, pages] { changePage(pages - 1); }));
-  }
-  const float size = scaled((paged ? Style::controlHeight : Style::controlHeightLg) - (narrow() ? Style::spaceXs : 0));
-  for (auto& tile : m_tiles) {
-    auto* shortcut = tile.shortcut.get();
-    auto button = ui::button(
-        {.out = &tile.button,
-         .glyph = shortcut->displayIcon(),
-         .glyphSize = scaled(control_center::kRowGlyphSize),
-         .controlHeight = size,
-         .variant = ButtonVariant::Ghost,
-         .tooltip = shortcut->displayLabel(),
-         .padding = 0,
-         .styleRadius = Style::radiusLg,
-         .styleRadiusScale = scale,
-         .width = size,
-         .height = size,
-         .onClick =
-             [shortcut] {
-               shortcut->onClick();
-               PanelManager::instance().refresh();
-             },
-         .onRightClick = [shortcut] { shortcut->onRightClick(); }}
-    );
-    button->inputArea()->setOnAxis([shortcut](const auto& data) {
-      if (const auto steps = data.scrollSteps(); steps != 0) {
-        shortcut->onScroll(steps > 0 ? -1 : 1);
-      }
-    });
-    if (labels) {
-      auto wrapper = ui::column(
-          {.align = FlexAlign::Center, .gap = scaled(control_center::kCompactTextGap)}, std::move(button),
-          ui::label({.out = &tile.label, .fontSize = scaled(Style::fontSizeMini), .maxWidth = size, .maxLines = 1})
-      );
-      row->addChild(std::move(wrapper));
-    } else {
-      row->addChild(std::move(button));
-    }
-  }
-  if (paged) {
-    row->addChild(iconButton(scale, "chevron-right", [changePage] { changePage(1); }));
-  }
-  return row;
-}
-
-void HomeTab::syncShortcuts() {
-  for (std::size_t i = 0; i < m_tiles.size(); ++i) {
-    auto& tile = m_tiles[i];
-    const auto& shortcut = *tile.shortcut;
-    auto* button = tile.button;
-    auto* cell = tile.label ? button->parent() : button;
-    cell->setVisible(i / kTilesPerPage == m_page);
-    const bool enabled = shortcut.enabled();
-    const bool active = enabled && shortcut.isToggle() && shortcut.active();
-    if (tile.active != active) {
-      auto buttonColors = Button::defaultPalette(active ? ButtonVariant::Primary : ButtonVariant::Default);
-      buttonColors.borderWidth = 0;
-      if (!active) {
-        buttonColors.normal.bg = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
-      }
-      button->setCustomPalette(buttonColors);
-      tile.active = active;
-    }
-    button->setSurfaceOpacity(active ? 1.0F : panelCardOpacity());
-    button->setEnabled(enabled);
-    button->setGlyph(shortcut.displayIcon());
-    button->setTooltip(shortcut.displayLabel());
-    if (tile.label) {
-      tile.label->setText(shortcut.displayLabel());
-    }
-  }
-}
-
 std::unique_ptr<Flex> HomeTab::levelRow(std::size_t index) {
   auto& level = m_view.levels[index];
   const auto scale = contentScale();
@@ -765,12 +644,10 @@ std::unique_ptr<Flex> HomeTab::controls() {
     profile->addChild(iconButton(scale, "power", [] { PanelManager::instance().togglePanel("session"); }));
   }
   column->addChild(std::move(profile));
-  column->addChild(shortcuts());
+  column->addChild(m_shortcuts.create(m_services, m_tabTitle, scale));
   if (visible("audio")) {
     column->addChild(
-        ui::column(
-            {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceLg)}, ui::separator({}), levelRow(0), levelRow(1)
-        )
+        ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm)}, levelRow(0), levelRow(1))
     );
   }
   column->addChild(media());
@@ -871,7 +748,7 @@ void HomeTab::doUpdate(Renderer& renderer) {
     return;
   }
   syncGlance();
-  syncShortcuts();
+  m_shortcuts.sync(panelCardOpacity());
   syncLevels();
   if (m_view.playback.controls) {
     syncMedia(renderer);
@@ -898,10 +775,8 @@ void HomeTab::setActive(bool active) {
     return;
   }
   m_active = active;
+  m_shortcuts.setActive(active);
   if (active) {
-    for (auto& tile : m_tiles) {
-      tile.shortcut->onPanelOpen();
-    }
     if (m_services.sysmon) {
       m_services.sysmon->retainGpuUsage();
     }
@@ -915,18 +790,11 @@ void HomeTab::setActive(bool active) {
     if (m_services.sysmon) {
       m_services.sysmon->releaseGpuUsage();
     }
-    for (auto& tile : m_tiles) {
-      tile.shortcut->onPanelClose();
-    }
   }
 }
 
 void HomeTab::onClose() {
   setActive(false);
   m_view = {};
-  for (auto& tile : m_tiles) {
-    tile.button = nullptr;
-    tile.label = nullptr;
-  }
-  m_page = 0;
+  m_shortcuts.onClose();
 }

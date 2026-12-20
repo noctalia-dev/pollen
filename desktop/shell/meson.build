@@ -83,6 +83,7 @@ _desktop_shell_sources = files(
   'clipboard/clipboard_paste.cpp',
   'control_center/control_center_panel.cpp',
   'control_center/plugin_shortcut.cpp',
+  'control_center/shortcut_grid.cpp',
   'control_center/shortcut_registry.cpp',
   'control_center/tab.cpp',
   'control_center/tabs/audio_tab.cpp',

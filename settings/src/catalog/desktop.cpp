@@ -156,7 +156,7 @@ namespace pollen {
       center.flag("calendar.show_events_card", true).desktopSync();
       center.flag("media.show_visualizer", true).desktopSync();
       center.group = "home";
-      center.flag("show_shortcut_labels").desktopSync();
+      center.flag("show_shortcut_labels", true).desktopSync();
       center.flag("show_session_button", true).desktopSync();
       center.flag("show_avatar_border", true).desktopSync();
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "config/config_types.h"
 #include "core/timer_manager.h"
 #include "shell/control_center/control_center_services.h"
-#include "shell/control_center/shortcut_registry.h"
+#include "shell/control_center/shortcut_grid.h"
 #include "shell/control_center/tab.h"
 
 #include <array>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 class Box;
@@ -18,7 +18,8 @@ class Slider;
 
 class HomeTab : public Tab {
 public:
-  explicit HomeTab(const ControlCenterServices& services) : m_services(services) {}
+  HomeTab(const ControlCenterServices& services, control_center::VisibleTabTitle title)
+      : m_services(services), m_tabTitle(std::move(title)) {}
 
   std::unique_ptr<Flex> create() override;
   bool dragging() const;
@@ -39,13 +40,6 @@ private:
     Button* icon = nullptr;
     Slider* slider = nullptr;
     Label* value = nullptr;
-  };
-
-  struct Tile {
-    std::unique_ptr<Shortcut> shortcut;
-    Button* button = nullptr;
-    Label* label = nullptr;
-    std::optional<bool> active;
   };
 
   struct Picture {
@@ -92,27 +86,24 @@ private:
   void doUpdate(Renderer& renderer) override;
   std::unique_ptr<Flex> glance();
   std::unique_ptr<Flex> controls();
-  std::unique_ptr<Flex> shortcuts();
   std::unique_ptr<Flex> media();
   std::unique_ptr<Flex> levelRow(std::size_t index);
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
-  bool visible(std::string_view tab) const;
+  bool visible(std::string_view tab) const { return !m_tabTitle(tab).empty(); }
   bool narrow() const;
   InputArea* link(Flex& row, std::string_view tab);
   void syncGlance();
   void syncUptime();
   void syncMedia(Renderer& renderer);
   void syncLevels();
-  void syncShortcuts();
 
   ControlCenterServices m_services;
+  control_center::VisibleTabTitle m_tabTitle;
   View m_view;
   bool m_active = false;
   bool m_syncingLevels = false;
   Timer m_clockTimer;
-  std::vector<Tile> m_tiles;
-  PluginsConfig m_plugins;
-  std::size_t m_page = 0;
+  control_center::ShortcutGrid m_shortcuts;
   std::unordered_set<std::string> m_downloads;
   std::shared_ptr<void> m_lifetime = std::make_shared<int>(0);
 };

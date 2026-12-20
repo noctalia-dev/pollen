@@ -268,6 +268,11 @@ BluetoothService::~BluetoothService() = default;
 void BluetoothService::setStateCallback(StateCallback callback) { m_stateCallback = std::move(callback); }
 void BluetoothService::setDevicesCallback(DevicesCallback callback) { m_devicesCallback = std::move(callback); }
 
+std::string BluetoothService::firstConnectedAlias() const {
+  const auto it = std::ranges::find(m_devices, true, &BluetoothDeviceInfo::connected);
+  return it != m_devices.end() ? it->alias : std::string{};
+}
+
 void BluetoothService::registerIpc(IpcService& ipc, const StateFeedbackCallback& stateFeedback) {
   auto setBluetooth = [this, stateFeedback](std::optional<bool> requested) -> IpcService::Result {
     if (!hasStateSnapshot()) {

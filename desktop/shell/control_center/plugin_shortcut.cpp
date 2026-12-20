@@ -242,10 +242,12 @@ void PluginShortcut::onClick() {
   }
 }
 
-void PluginShortcut::onRightClick() {
-  if (m_runtime != nullptr) {
-    (void)m_runtime->enqueueCall("onRightClick", makeScriptSnapshot());
-  }
+std::function<void()> PluginShortcut::rightClickAction() {
+  return [this] {
+    if (m_runtime != nullptr) {
+      (void)m_runtime->enqueueCall("onRightClick", makeScriptSnapshot());
+    }
+  };
 }
 
 scripting::ScriptSnapshot PluginShortcut::makeScriptSnapshot() const {

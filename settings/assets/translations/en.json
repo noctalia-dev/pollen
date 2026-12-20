@@ -2169,7 +2169,7 @@
           "label": "Show session controls"
         },
         "show-shortcut-labels": {
-          "description": "Show names below the shortcuts on Home.",
+          "description": "Show names and live status beside shortcut icons on Home.",
           "label": "Show shortcut labels"
         },
         "sidebar": {

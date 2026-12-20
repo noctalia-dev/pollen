@@ -46,7 +46,7 @@ struct ControlCenterConfig {
   ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::None;
   ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::None;
   std::int32_t width = kDefaultWidth; // reference width for the control center views
-  bool showShortcutLabels = false;
+  bool showShortcutLabels = true;
   bool showSessionButton = true;
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;
