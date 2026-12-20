@@ -204,11 +204,14 @@ void CalendarService::onConfigReload() {
   m_googleAccounts.retainSessions(activeAccountIds);
   if (!m_activeConfig.enabled) {
     m_eventsByAccount.clear();
-    m_snapshot = CalendarSnapshot{};
+    {
+      std::scoped_lock lock(m_snapshotMutex);
+      m_snapshot = std::make_shared<CalendarSnapshot>();
+    }
     notifyChanged();
     return;
   }
-  if (m_snapshot.valid) {
+  if (hasData()) {
     // Drops the events of calendars that are no longer selected right away.
     rebuildSnapshot();
   }
@@ -485,10 +488,13 @@ void CalendarService::rebuildSnapshot() {
     it = stillConfigured ? std::next(it) : m_discoveredVdirPathsByAccount.erase(it);
   }
 
-  m_snapshot.events = calendar::mergeCalendarEvents(
+  auto next = std::make_shared<CalendarSnapshot>();
+  next->events = calendar::mergeCalendarEvents(
       m_eventsByAccount, m_activeConfig.dedupeEvents, m_activeConfig.dedupeIgnorePatterns
   );
-  m_snapshot.valid = true;
+  next->valid = true;
+  std::scoped_lock lock(m_snapshotMutex);
+  m_snapshot = std::move(next);
 }
 
 void CalendarService::fetchCalDav(const CalendarConfig::Account& account) {

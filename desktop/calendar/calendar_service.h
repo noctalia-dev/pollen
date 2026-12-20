@@ -16,6 +16,8 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <poll.h>
 #include <set>
@@ -72,8 +74,12 @@ public:
   void dispatchPoll(const std::vector<pollfd>& fds, std::size_t startIdx);
 
   bool enabled() const noexcept { return m_activeConfig.enabled; }
-  bool hasData() const noexcept { return m_snapshot.valid; }
-  const CalendarSnapshot& snapshot() const noexcept { return m_snapshot; }
+  bool hasData() const noexcept { return m_snapshot->valid; }
+  const CalendarSnapshot& snapshot() const noexcept { return *m_snapshot; }
+  std::shared_ptr<const CalendarSnapshot> sharedSnapshot() const {
+    std::scoped_lock lock(m_snapshotMutex);
+    return m_snapshot;
+  }
 
   // Start the Google OAuth Connect flow for a configured google account (opens a browser).
   void connectGoogleAccount(const std::string& accountId, const std::string& activationToken = {});
@@ -157,7 +163,8 @@ private:
   security::StorageKeyProvider& m_storageKeyProvider;
   calendar::EventCacheStore m_cacheStore;
 
-  CalendarSnapshot m_snapshot;
+  mutable std::mutex m_snapshotMutex;
+  std::shared_ptr<const CalendarSnapshot> m_snapshot = std::make_shared<CalendarSnapshot>();
   std::map<std::string, std::vector<CalendarEvent>> m_eventsByAccount;
   std::chrono::steady_clock::time_point m_nextRefreshAt;
   bool m_refreshing = false;

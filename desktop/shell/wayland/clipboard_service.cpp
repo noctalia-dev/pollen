@@ -860,9 +860,13 @@ void ClipboardService::evictAllPayloads() {
   m_thumbnailer.clear();
 }
 
-std::optional<std::string> ClipboardService::clipboardText() { return m_selectionText; }
+std::optional<std::string> ClipboardService::clipboardText() {
+  std::scoped_lock lock(m_selectionMutex);
+  return m_selectionText;
+}
 
 void ClipboardService::setSelectionText(std::optional<std::string> text) {
+  std::scoped_lock lock(m_selectionMutex);
   if (m_selectionText.has_value()) {
     // May hold a password-hinted secret; do not leave it in freed memory.
     sodium_memzero(m_selectionText->data(), m_selectionText->size());

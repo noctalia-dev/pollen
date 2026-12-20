@@ -955,15 +955,15 @@ namespace {
   // observe the shell's calendar, they do not mutate it.
   int luau_calendarEvents(lua_State* L) {
     auto* host = hostForState(L);
-    const auto events = host == nullptr ? nullptr : host->api().calendarEvents();
-    if (events == nullptr) {
+    const auto snapshot = host == nullptr ? nullptr : host->api().calendarEvents();
+    if (!snapshot || !snapshot->valid) {
       lua_pushnil(L);
       return 1;
     }
 
-    lua_createtable(L, static_cast<int>(events->size()), 0);
+    lua_createtable(L, static_cast<int>(snapshot->events.size()), 0);
     int index = 1;
-    for (const auto& event : *events) {
+    for (const auto& event : snapshot->events) {
       lua_createtable(L, 0, 9);
       setTableString(L, "id", event.id);
       setTableString(L, "title", event.title);
@@ -971,8 +971,8 @@ namespace {
       setTableString(L, "colorHex", event.colorHex);
       setTableString(L, "location", event.location);
       setTableString(L, "url", event.url);
-      setTableNumber(L, "startMs", event.startMs);
-      setTableNumber(L, "endMs", event.endMs);
+      setTableNumber(L, "startMs", std::chrono::duration<double, std::milli>(event.start.time_since_epoch()).count());
+      setTableNumber(L, "endMs", std::chrono::duration<double, std::milli>(event.end.time_since_epoch()).count());
       setTableBool(L, "allDay", event.allDay);
       lua_rawseti(L, -2, index);
       ++index;
@@ -986,34 +986,19 @@ namespace {
   //   { busName, identity, desktopEntry, status, trackId, title, artists, album, url, artUrl,
   //     positionMs, lengthMs, rate }
   //
-  // positionMs is projected from the mirrored sample to the moment of the call while playing
-  // (rate-scaled, clamped to lengthMs when known), so polling it every frame yields a smooth clock.
+  // The service projects position at read time using the same clock as the bar.
   int luau_mediaPlayer(lua_State* L) {
     auto* host = hostForState(L);
-    const auto player = host == nullptr ? nullptr : host->api().mediaPlayer();
-    if (player == nullptr) {
+    const auto player = host == nullptr ? std::nullopt : host->api().mediaPlayer();
+    if (!player) {
       lua_pushnil(L);
       return 1;
     }
-
-    double positionMs = player->positionMs;
-    if (player->status == "Playing") {
-      const double elapsedMs =
-          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - player->sampledAt).count();
-      if (elapsedMs > 0.0) {
-        positionMs += elapsedMs * player->rate;
-      }
-    }
-    positionMs = std::max(0.0, positionMs);
-    if (player->lengthMs > 0.0) {
-      positionMs = std::min(positionMs, player->lengthMs);
-    }
-
     lua_createtable(L, 0, 13);
     setTableString(L, "busName", player->busName);
     setTableString(L, "identity", player->identity);
     setTableString(L, "desktopEntry", player->desktopEntry);
-    setTableString(L, "status", player->status);
+    setTableString(L, "status", player->playbackStatus);
     setTableString(L, "trackId", player->trackId);
     setTableString(L, "title", player->title);
     lua_createtable(L, static_cast<int>(player->artists.size()), 0);
@@ -1025,10 +1010,10 @@ namespace {
     }
     lua_setfield(L, -2, "artists");
     setTableString(L, "album", player->album);
-    setTableString(L, "url", player->url);
+    setTableString(L, "url", player->sourceUrl);
     setTableString(L, "artUrl", player->artUrl);
-    setTableNumber(L, "positionMs", positionMs);
-    setTableNumber(L, "lengthMs", player->lengthMs);
+    setTableNumber(L, "positionMs", static_cast<double>(player->positionUs) / 1000.0);
+    setTableNumber(L, "lengthMs", static_cast<double>(player->lengthUs) / 1000.0);
     setTableNumber(L, "rate", player->rate);
     return 1;
   }

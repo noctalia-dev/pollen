@@ -131,8 +131,8 @@ void CalendarReminderMonitor::schedulePersist() {
   });
 }
 
-void CalendarReminderMonitor::onSnapshotChanged(const CalendarSnapshot& snapshot) {
-  m_snapshot = &snapshot;
+void CalendarReminderMonitor::onSnapshotChanged(std::shared_ptr<const CalendarSnapshot> snapshot) {
+  m_snapshot = std::move(snapshot);
   evaluate(std::chrono::system_clock::now());
 }
 

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "calendar/calendar_types.h"
 #include "config/toml.h"
+#include "dbus/mpris/mpris_metadata.h"
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_runtime_types.h"
 
@@ -35,40 +37,6 @@ namespace scripting {
     int pixelHeight = 0;
     double scaleFactor = 1.0; // effective, possibly fractional, render scale
     bool focused = false;
-  };
-
-  // A calendar event as exposed to plugin scripts via noctalia.calendarEvents().
-  // Mirrors CalendarEvent, but with wall-clock milliseconds instead of a chrono time_point so the
-  // scripting layer stays off the calendar layer's headers.
-  struct ScriptCalendarEvent {
-    std::string id;
-    std::string title;
-    std::string calendarName;
-    std::string colorHex;
-    std::string location;
-    std::string url; // resolved http(s) meeting link, empty when the event has none
-    double startMs = 0.0;
-    double endMs = 0.0;
-    bool allDay = false;
-  };
-
-  // The shell's active MPRIS player as exposed to plugin scripts via noctalia.mediaPlayer().
-  // `positionMs` is the position at `sampledAt`; the binding projects it to call time while playing.
-  struct ScriptMediaPlayer {
-    std::string busName;
-    std::string identity;
-    std::string desktopEntry;
-    std::string status; // "Playing" | "Paused" | "Stopped"
-    std::string trackId;
-    std::string title;
-    std::vector<std::string> artists;
-    std::string album;
-    std::string url; // xesam:url, empty when absent
-    std::string artUrl;
-    double positionMs = 0.0;
-    double lengthMs = 0.0; // 0 when unknown
-    double rate = 1.0;
-    std::chrono::steady_clock::time_point sampledAt;
   };
 
   class ScriptApiContext {
@@ -193,42 +161,31 @@ namespace scripting {
       return m_configSnapshot;
     }
 
-    // Latest text clipboard content, mirrored from ClipboardService on the
-    // main thread so script bindings read it synchronously and race-free.
-    void setClipboardText(std::optional<std::string> text) {
+    struct Readers {
+      std::function<std::optional<std::string>()> clipboard;
+      std::function<std::shared_ptr<const CalendarSnapshot>()> calendar;
+      std::function<std::optional<MprisPlayerInfo>()> media;
+    };
+
+    // Detaching waits for in-flight worker reads before the services are destroyed.
+    void setReaders(Readers readers) {
       std::scoped_lock lock(m_mutex);
-      m_clipboardText = std::move(text);
+      m_readers = std::move(readers);
     }
 
     std::optional<std::string> clipboardText() const {
       std::scoped_lock lock(m_mutex);
-      return m_clipboardText;
+      return m_readers.clipboard ? m_readers.clipboard() : std::nullopt;
     }
 
-    // Merged, already-expanded calendar events, mirrored from CalendarService on the main thread
-    // so script bindings read them synchronously and race-free, exactly like clipboard text above.
-    // Null until the first successful sync, which lets a plugin tell "no events" apart from "not
-    // synced yet". The pointed-to list is immutable; bindings hold the shared_ptr while converting.
-    void setCalendarEvents(std::shared_ptr<const std::vector<ScriptCalendarEvent>> events) {
+    std::shared_ptr<const CalendarSnapshot> calendarEvents() const {
       std::scoped_lock lock(m_mutex);
-      m_calendarEvents = std::move(events);
+      return m_readers.calendar ? m_readers.calendar() : nullptr;
     }
 
-    std::shared_ptr<const std::vector<ScriptCalendarEvent>> calendarEvents() const {
+    std::optional<MprisPlayerInfo> mediaPlayer() const {
       std::scoped_lock lock(m_mutex);
-      return m_calendarEvents;
-    }
-
-    // Active MPRIS player, mirrored from MprisService on the main thread on every player change and
-    // position sample. Null while there is no active player or no MPRIS service.
-    void setMediaPlayer(std::shared_ptr<const ScriptMediaPlayer> player) {
-      std::scoped_lock lock(m_mutex);
-      m_mediaPlayer = std::move(player);
-    }
-
-    std::shared_ptr<const ScriptMediaPlayer> mediaPlayer() const {
-      std::scoped_lock lock(m_mutex);
-      return m_mediaPlayer;
+      return m_readers.media ? m_readers.media() : std::nullopt;
     }
 
     // Shell [shell].time_format / date_format: mirrored for noctalia.timeFormat() / dateFormat().
@@ -528,15 +485,13 @@ namespace scripting {
     std::shared_ptr<const toml::table> m_configSnapshot;
     std::unordered_map<std::uint64_t, ConfigSnapshotListener> m_configSnapshotListeners;
     std::uint64_t m_nextConfigSnapshotListenerId = 1;
+    Readers m_readers;
     std::string m_wallpaperDirectory;
     std::string m_timeFormat;
     std::string m_dateFormat;
     std::vector<ScriptOutputInfo> m_outputs;
     std::string m_focusedOutputName;
     std::unordered_map<std::string, std::string> m_wallpaperPaths;
-    std::optional<std::string> m_clipboardText;
-    std::shared_ptr<const std::vector<ScriptCalendarEvent>> m_calendarEvents;
-    std::shared_ptr<const ScriptMediaPlayer> m_mediaPlayer;
     std::function<void(const std::string&, bool)> m_wallpaperEnabledHook;
     std::function<void(const std::string&, const std::string&)> m_wallpaperHook;
     SetWallpaperMaskHook m_wallpaperMaskHook;

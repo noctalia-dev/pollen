@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -71,10 +72,6 @@ public:
   void clearPinnedPlayerPreference();
   void setBlacklist(const std::vector<std::string>& blacklist);
   void setChangeCallback(std::function<void()> callback);
-  // Fires after a position sample re-anchors a player's projected position (sample time, value or
-  // authority). Not every sample raises the change callback, and one that does raises it before the
-  // sample time is recorded, so consumers that project positions themselves listen here too.
-  void setPositionSampleCallback(std::function<void()> callback);
   std::optional<std::string> pinnedPlayerPreference() const;
   const std::vector<std::string>& blacklist() const noexcept;
 
@@ -110,7 +107,13 @@ private:
   float relativeAdjustTarget(
       const std::string& busName, int gesture, float baseStep, float direction, float current, float maxVolume
   );
-  mpris::PlayerTracking& track(const std::string& busName) { return m_tracking[busName]; }
+  // Workers only call activePlayer(). Protect map insertion and writes visible to selection
+  // and position projection, releasing the lock before notifying main-thread consumers.
+  mutable std::mutex m_playerMutex;
+  mpris::PlayerTracking& track(const std::string& busName) {
+    std::scoped_lock lock(m_playerMutex);
+    return m_tracking[busName];
+  }
   const mpris::PlayerTracking& track(const std::string& busName) const {
     static const mpris::PlayerTracking kNone;
     const auto it = m_tracking.find(busName);
@@ -124,7 +127,6 @@ private:
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
   mpris::ActivePlayerPolicy m_policy;
   std::function<void()> m_changeCallback;
-  std::function<void()> m_positionSampleCallback;
   // Last: destroyed first, so no bus callback reaches a half-destroyed service.
   MprisDiscovery m_discovery;
 };

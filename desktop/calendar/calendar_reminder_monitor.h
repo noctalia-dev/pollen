@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -39,7 +40,7 @@ public:
   // Loads persisted state. Must run before the first onSnapshotChanged so a restart does not
   // re-notify reminders that already fired.
   void initialize();
-  void onSnapshotChanged(const CalendarSnapshot& snapshot);
+  void onSnapshotChanged(std::shared_ptr<const CalendarSnapshot> snapshot);
   void onConfigReload();
 
   int pollTimeoutMs() const;
@@ -60,8 +61,7 @@ private:
 
   ConfigService& m_configService;
   NotificationManager& m_notifications;
-  // Owned by CalendarService, which outlives this monitor.
-  const CalendarSnapshot* m_snapshot = nullptr;
+  std::shared_ptr<const CalendarSnapshot> m_snapshot;
   std::unordered_set<std::string> m_fired;
   std::optional<std::string> m_lastDigestDate;
   std::optional<std::chrono::system_clock::time_point> m_nextWake;

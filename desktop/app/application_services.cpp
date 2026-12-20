@@ -801,12 +801,10 @@ void Application::initWaylandCallbacks() {
     reconcileOutputSurfaces();
   });
   m_clipboardService.setChangeCallback([this] {
-    m_scriptApi.setClipboardText(m_clipboardService.clipboardText());
     if (m_panelManager.isOpenPanel("clipboard")) {
       m_panelManager.refresh();
     }
   });
-  m_scriptApi.setClipboardText(m_clipboardService.clipboardText());
   m_compositorPlatform.setWorkspaceAlertService(&m_workspaceAlertService);
   m_compositorPlatform.setWorkspaceChangeCallback([this] {
     // Clear alerts for the workspace the user just switched to. Limit to the
@@ -1604,34 +1602,6 @@ void Application::initSessionBusServices() {
       };
       applyMprisConfig();
       m_configService.addReloadCallback(applyMprisConfig);
-      // Mirror the active player into the script API for noctalia.mediaPlayer(), like the calendar
-      // mirror below. The snapshot is stamped with the steady-clock time it was projected to, and the
-      // binding projects from there, so it is refreshed on every position sample as well.
-      auto pushMediaPlayer = [this] {
-        const auto player = m_mprisService != nullptr ? m_mprisService->activePlayer() : std::nullopt;
-        if (!player.has_value()) {
-          m_scriptApi.setMediaPlayer(nullptr);
-          return;
-        }
-        m_scriptApi.setMediaPlayer(
-            std::make_shared<const scripting::ScriptMediaPlayer>(scripting::ScriptMediaPlayer{
-                .busName = player->busName,
-                .identity = player->identity,
-                .desktopEntry = player->desktopEntry,
-                .status = player->playbackStatus,
-                .trackId = player->trackId,
-                .title = player->title,
-                .artists = player->artists,
-                .album = player->album,
-                .url = player->sourceUrl,
-                .artUrl = player->artUrl,
-                .positionMs = static_cast<double>(player->positionUs) / 1000.0,
-                .lengthMs = static_cast<double>(player->lengthUs) / 1000.0,
-                .rate = player->rate,
-                .sampledAt = std::chrono::steady_clock::now(),
-            })
-        );
-      };
       m_scriptApi.setMediaCommandHook([this](scripting::ScriptMediaCommand command, double milliseconds) {
         if (m_mprisService == nullptr) {
           return;
@@ -1666,9 +1636,7 @@ void Application::initSessionBusServices() {
           break;
         }
       });
-      m_mprisService->setPositionSampleCallback(pushMediaPlayer);
-      m_mprisService->setChangeCallback([this, shouldRefreshControlCenter, pushMediaPlayer] {
-        pushMediaPlayer();
+      m_mprisService->setChangeCallback([this, shouldRefreshControlCenter] {
         m_bar.refresh();
         m_desktopWidgetsController.requestUpdate();
         m_mediaOsd.onMprisChanged(*m_mprisService);
@@ -1680,7 +1648,6 @@ void Application::initSessionBusServices() {
     } catch (const std::exception& e) {
       kLog.warn("mpris disabled: {}", e.what());
       m_mprisService.reset();
-      m_scriptApi.setMediaPlayer(nullptr);
       m_notificationManager.addInternal(
           "Pollen Desktop", i18n::tr("notifications.internal.mpris-disabled"), e.what(), Urgency::Low
       );
@@ -1700,49 +1667,21 @@ void Application::initSessionBusServices() {
   }
   m_weatherService.initialize();
 
-  // Mirror the calendar snapshot into the script API so plugins can read it through
-  // noctalia.calendarEvents(). Same pattern as the clipboard text mirror: converted once per sync on
-  // the main thread, then read race-free from plugin states. Registered before initialize() so the
-  // first sync is not missed.
-  auto pushCalendar = [this] {
-    const CalendarSnapshot& snapshot = m_calendarService.snapshot();
-    if (!snapshot.valid) {
-      m_scriptApi.setCalendarEvents(nullptr);
-      return;
-    }
-    std::vector<scripting::ScriptCalendarEvent> events;
-    events.reserve(snapshot.events.size());
-    for (const CalendarEvent& event : snapshot.events) {
-      events.push_back(
-          scripting::ScriptCalendarEvent{
-              .id = event.id,
-              .title = event.title,
-              .calendarName = event.calendarName,
-              .colorHex = event.colorHex,
-              .location = event.location,
-              .url = event.url,
-              .startMs = std::chrono::duration<double, std::milli>(event.start.time_since_epoch()).count(),
-              .endMs = std::chrono::duration<double, std::milli>(event.end.time_since_epoch()).count(),
-              .allDay = event.allDay,
-          }
-      );
-    }
-    m_scriptApi.setCalendarEvents(
-        std::make_shared<const std::vector<scripting::ScriptCalendarEvent>>(std::move(events))
-    );
-  };
-  (void)m_calendarService.addChangeCallback(pushCalendar);
   m_calendarService.initialize();
-  pushCalendar();
+  m_scriptApi.setReaders({
+      .clipboard = [this] { return m_clipboardService.clipboardText(); },
+      .calendar = [this] { return m_calendarService.sharedSnapshot(); },
+      .media = [this] { return m_mprisService ? m_mprisService->activePlayer() : std::nullopt; },
+  });
 
   // Load the persisted fired set before the first evaluation, or a restart would re-notify.
   m_calendarReminderMonitor.initialize();
   (void)m_calendarService.addChangeCallback([this] {
-    m_calendarReminderMonitor.onSnapshotChanged(m_calendarService.snapshot());
+    m_calendarReminderMonitor.onSnapshotChanged(m_calendarService.sharedSnapshot());
   });
   // initialize() already loaded the encrypted cache, so the snapshot can be valid before the first
   // network sync; seed from it so missed reminders fire at startup rather than after a refresh.
-  m_calendarReminderMonitor.onSnapshotChanged(m_calendarService.snapshot());
+  m_calendarReminderMonitor.onSnapshotChanged(m_calendarService.sharedSnapshot());
   m_configService.addReloadCallback(
       [this] {
         if (m_configService.lastChange().calendar) {

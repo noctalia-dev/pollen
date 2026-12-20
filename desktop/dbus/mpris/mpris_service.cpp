@@ -62,6 +62,7 @@ std::vector<MprisPlayerInfo> MprisService::listPlayers() const {
 }
 
 std::optional<MprisPlayerInfo> MprisService::activePlayer() const {
+  std::scoped_lock lock(m_playerMutex);
   const auto active = chooseActivePlayer();
   if (!active.has_value()) {
     return std::nullopt;
@@ -143,8 +144,16 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
     return;
   }
   auto& player = playerIt->second;
-  const auto result =
-      mpris::evaluatePositionSample(player, track(busName), rawPositionUs, std::chrono::steady_clock::now());
+  auto& tracking = track(busName);
+  const auto previous = player.positionUs;
+  mpris::SampleResult result;
+  {
+    std::scoped_lock lock(m_playerMutex);
+    result = mpris::evaluatePositionSample(player, tracking, rawPositionUs, std::chrono::steady_clock::now());
+    if (result.action != mpris::SampleAction::Ignore) {
+      player.positionUs = result.action == mpris::SampleAction::Accept ? result.positionUs : 0;
+    }
+  }
 
   if (result.retry != mpris::SampleRetry::None && shouldRetryPropertiesRefresh(busName)) {
     const bool candidate = result.retry == mpris::SampleRetry::Candidate;
@@ -152,19 +161,8 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
         busName, candidate ? kPositionCandidateRetryInterval : kPositionRetryInterval, !candidate
     );
   }
-  if (result.action == mpris::SampleAction::Ignore) {
-    return;
-  }
-
-  const std::int64_t positionUs = result.action == mpris::SampleAction::Accept ? result.positionUs : 0;
-  if (player.positionUs != positionUs) {
-    player.positionUs = positionUs;
-    if (notifyChange && m_changeCallback) {
-      m_changeCallback();
-    }
-  }
-  if (result.action == mpris::SampleAction::Accept && m_positionSampleCallback) {
-    m_positionSampleCallback();
+  if (previous != player.positionUs && notifyChange && m_changeCallback) {
+    m_changeCallback();
   }
 }
 
@@ -370,7 +368,10 @@ bool MprisService::setVolume(const std::string& busName, double volume) {
   }
   auto& player = m_players.at(busName);
   const double previousVolume = player.volume;
-  player.volume = volume;
+  {
+    std::scoped_lock lock(m_playerMutex);
+    player.volume = volume;
+  }
   // An absolute set replaces the ramp target the echo guard compares against. The same value
   // relativeAdjustTarget just stored leaves the hold alone.
   auto& adjust = track(busName).relativeAdjust;
@@ -449,9 +450,12 @@ bool MprisService::setPinnedPlayerPreference(const std::string& busName) {
     return false;
   }
 
-  m_policy.pinned = busName;
-  // Explicitly selecting a player brings it back after a stop-dismissal.
-  m_policy.stopped.erase(busName);
+  {
+    std::scoped_lock lock(m_playerMutex);
+    m_policy.pinned = busName;
+    // Explicitly selecting a player brings it back after a stop-dismissal.
+    m_policy.stopped.erase(busName);
+  }
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -459,7 +463,10 @@ bool MprisService::setPinnedPlayerPreference(const std::string& busName) {
 }
 
 void MprisService::clearPinnedPlayerPreference() {
-  m_policy.pinned.reset();
+  {
+    std::scoped_lock lock(m_playerMutex);
+    m_policy.pinned.reset();
+  }
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -472,15 +479,12 @@ void MprisService::setChangeCallback(std::function<void()> callback) {
   }
 }
 
-void MprisService::setPositionSampleCallback(std::function<void()> callback) {
-  m_positionSampleCallback = std::move(callback);
-}
-
 std::optional<std::string> MprisService::pinnedPlayerPreference() const { return m_policy.pinned; }
 
 std::optional<std::string> MprisService::chooseActivePlayer() const { return m_policy.choose(m_players, m_tracking); }
 
 void MprisService::setBlacklist(const std::vector<std::string>& blacklist) {
+  std::unique_lock lock(m_playerMutex);
   if (!m_policy.setBlacklist(blacklist)) {
     return;
   }
@@ -490,6 +494,7 @@ void MprisService::setBlacklist(const std::vector<std::string>& blacklist) {
       m_policy.pinned.reset();
     }
   }
+  lock.unlock();
   if (m_changeCallback) {
     m_changeCallback();
   }
@@ -554,12 +559,16 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
       if (playerIt == m_players.end()) {
         return;
       }
-      const auto positionUs =
-          mpris::evaluateSeeked(playerIt->second, track(busName), posUs, std::chrono::steady_clock::now());
-      if (!positionUs.has_value()) {
-        return;
+      auto& tracking = track(busName);
+      {
+        std::scoped_lock lock(m_playerMutex);
+        const auto positionUs =
+            mpris::evaluateSeeked(playerIt->second, tracking, posUs, std::chrono::steady_clock::now());
+        if (!positionUs.has_value()) {
+          return;
+        }
+        playerIt->second.positionUs = *positionUs;
       }
-      playerIt->second.positionUs = *positionUs;
       if (m_changeCallback) {
         m_changeCallback();
       }
@@ -690,6 +699,8 @@ void MprisService::applyPlayerSnapshot(
     track(busName).propertiesRefreshBackoff = {};
   }
   const auto now = std::chrono::steady_clock::now();
+  auto& tracking = track(busName);
+  std::unique_lock lock(m_playerMutex);
   bool clearedPinnedPlayerPreference = false;
   const auto existing = m_players.find(busName);
   const bool becamePlaying =
@@ -714,7 +725,7 @@ void MprisService::applyPlayerSnapshot(
     }
     if (becamePlaying) {
       m_policy.lastActive = busName;
-      track(busName).lastPlayingUpdate = now;
+      tracking.lastPlayingUpdate = now;
     }
   } else if (transitionedFromPlaying) {
     m_policy.lastActive = busName;
@@ -724,11 +735,12 @@ void MprisService::applyPlayerSnapshot(
     }
   }
   if (mpris::hasStrongNowPlayingMetadata(info)) {
-    track(busName).lastStrongMetadataUpdate = now;
+    tracking.lastStrongMetadataUpdate = now;
   }
 
   if (existing == m_players.end()) {
-    m_players.emplace(busName, mpris::initialSnapshot(info, track(busName), hadPositionSignal, now));
+    m_players.emplace(busName, mpris::initialSnapshot(info, tracking, hadPositionSignal, now));
+    lock.unlock();
     if (m_changeCallback) {
       m_changeCallback();
     }
@@ -750,10 +762,11 @@ void MprisService::applyPlayerSnapshot(
 
   if (existing->second != info) {
     const MprisPlayerInfo previous_info = existing->second;
-    const auto mergedSnapshot = mpris::mergeSnapshot(previous_info, info, track(busName), hadPositionSignal, now);
+    const auto mergedSnapshot = mpris::mergeSnapshot(previous_info, info, tracking, hadPositionSignal, now);
     const MprisPlayerInfo& merged = mergedSnapshot.info;
     const bool rateChanged = mergedSnapshot.rateChanged;
     existing->second = merged;
+    lock.unlock();
 
     const bool trackChanged = previous_info.title != merged.title
         || previous_info.album != merged.album
@@ -790,8 +803,6 @@ void MprisService::applyPlayerSnapshot(
 
     if ((significantChanged || clearedPinnedPlayerPreference) && m_changeCallback) {
       m_changeCallback();
-    } else if (m_positionSampleCallback) {
-      m_positionSampleCallback();
     }
   }
 }
@@ -811,6 +822,7 @@ void MprisService::removePlayerCacheEntry(const std::string& busName) {
 }
 
 void MprisService::clearPlayerState(const std::string& busName) {
+  std::scoped_lock lock(m_playerMutex);
   m_players.erase(busName);
   if (const auto it = m_tracking.find(busName); it != m_tracking.end()) {
     TimerManager::instance().cancel(it->second.positionResyncTimer);
@@ -867,6 +879,7 @@ bool MprisService::invokeControl(const std::string& busName, const char* methodN
     return false;
   }
   if (resumes) {
+    std::scoped_lock lock(m_playerMutex);
     m_policy.stopped.erase(busName);
   }
   const auto proxyIt = m_playerProxies.find(busName);
@@ -940,9 +953,12 @@ void MprisService::dismissPlayer(const std::string& busName) {
   }
 
   const auto previousActive = activePlayer();
-  m_policy.stopped.insert(busName);
-  if (m_policy.lastActive == busName) {
-    m_policy.lastActive.clear();
+  {
+    std::scoped_lock lock(m_playerMutex);
+    m_policy.stopped.insert(busName);
+    if (m_policy.lastActive == busName) {
+      m_policy.lastActive.clear();
+    }
   }
 
   if (previousActive.has_value() && previousActive->busName == busName && m_changeCallback) {

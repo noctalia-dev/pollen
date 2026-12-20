@@ -11,6 +11,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <poll.h>
 #include <span>
@@ -274,6 +275,7 @@ private:
   std::size_t m_maxHistoryBytes;
   std::optional<SelectionBackup> m_selectionBackup;
   // Text of the live selection, or nullopt when it is empty or not text.
+  std::mutex m_selectionMutex;
   std::optional<std::string> m_selectionText;
   std::size_t m_maxHistoryEntries = static_cast<std::size_t>(pollen::desktop::config::kClipboardHistoryDefaultEntries);
   security::StorageKeyProvider& m_storageKeyProvider;
