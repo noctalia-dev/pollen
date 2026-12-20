@@ -68,15 +68,17 @@ namespace {
     TEST_CHECK(first->style().fill == clearColor() && second->style().fill == clearColor());
     TEST_CHECK(icon == other && resolveColorSpec(icon) == palette.onPrimaryContainer);
     TEST_CHECK(first->style().border == palette.secondary && first->style().borderWidth == Style::focusRingWidth);
-    TEST_CHECK(second->style().border == palette.primary && second->style().borderWidth == Style::borderWidth);
+    TEST_CHECK(second->style().borderWidth == 0);
 
     Box outside;
     applyItemState(*first, {.chosen = true}, {}, shared);
     applyItemState(outside, {.target = true}, {}, shared);
     TEST_CHECK(first->style().fill == clearColor() && first->style().borderWidth == 0);
     TEST_CHECK(outside.style().fill == palette.hover && outside.style().border == palette.secondary);
+    applyItemState(*second, {.chosen = true});
+    TEST_CHECK(second->style().fill == palette.primaryContainer && second->style().borderWidth == 0);
     applyItemState(*second, {.chosen = true, .target = true, .hovered = true});
-    TEST_CHECK(second->style().fill == palette.primaryContainer && second->style().border == palette.secondary);
+    TEST_CHECK(second->style().fill == palette.hover && second->style().border == palette.secondary);
     applyItemState(*second, {});
     TEST_CHECK(second->style().fill == clearColor() && second->style().borderWidth == 0);
   }

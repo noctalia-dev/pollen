@@ -18,16 +18,15 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
   if (active && state.destructive) {
     surface.setFill(colorSpecFromRole(ColorRole::ErrorContainer));
     foreground = ColorRole::OnErrorContainer;
-  } else if (state.chosen) {
-    if (style.choiceSurface == ChoiceSurface::Decoration) {
-      surface.clearFill();
-    } else {
-      surface.setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
-    }
+  } else if (state.chosen && style.choiceSurface == ChoiceSurface::Decoration) {
+    surface.clearFill();
     foreground = ColorRole::OnPrimaryContainer;
   } else if (active) {
     surface.setFill(colorSpecFromRole(ColorRole::Hover));
     foreground = ColorRole::OnHover;
+  } else if (state.chosen) {
+    surface.setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
+    foreground = ColorRole::OnPrimaryContainer;
   } else if (style.restFill == clearColorSpec()) {
     surface.clearFill();
   } else {
@@ -38,8 +37,6 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
     surface.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth * style.scale);
   } else if (target) {
     surface.setBorder(focusRingColorSpec(), Style::focusRingWidth * style.scale);
-  } else if (hovered && state.chosen) {
-    surface.setBorder(colorSpecFromRole(ColorRole::Primary), Style::borderWidth * style.scale);
   } else if (style.borderAtRest) {
     surface.setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth * style.scale);
   } else {

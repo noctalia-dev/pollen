@@ -302,21 +302,20 @@ int main() {
     InputDispatcher pickerInput;
     pickerInput.setSceneRoot(&picker);
     pickerInput.pointerEnter(row(picker, 2).x() + 12.0F, picker.rowTop(2) + 5.0F, 4);
-    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
-    TEST_CHECK(background(picker, 2).border == colors.primary);
-    TEST_CHECK(background(picker, 2).borderWidth == Style::borderWidth * 1.5F);
+    TEST_CHECK(background(picker, 2).fill == colors.hover);
+    TEST_CHECK(background(picker, 2).borderWidth == 0.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Up);
     picker.setHighlightedIndex(2);
-    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
+    TEST_CHECK(background(picker, 2).fill == colors.hover);
     TEST_CHECK(background(picker, 2).border == colors.secondary);
     TEST_CHECK(background(picker, 2).borderWidth == Style::focusRingWidth * 1.5F);
-    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onHover);
     TEST_CHECK(picker.moveHighlight(-1) && picker.highlightedIndex() == 0);
     TEST_CHECK(labels(picker, 0).front()->color() == colors.onHover);
-    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
-    TEST_CHECK(background(picker, 2).border == colors.primary);
-    pickerInput.pointerLeave();
     TEST_CHECK(background(picker, 2).borderWidth == 0.0F);
+    pickerInput.pointerLeave();
+    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
     TEST_CHECK(background(picker, 0).borderWidth == Style::focusRingWidth * 1.5F);
 
     plainMenu.setEntries(choices);

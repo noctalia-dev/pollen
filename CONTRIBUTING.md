@@ -72,7 +72,7 @@ Use palette roles for state colors. Alpha is for transparency, such as fading co
 For rows, tiles, cards and thumbnails, the application decides which items are chosen, targeted and hovered. The toolkit paints them:
 
 - The item under the pointer and the item Enter activates share `Hover` and `OnHover`, the same colors regular controls use on hover. Only the Enter target gets the strong focus ring. Moving the pointer need not move the target.
-- A saved choice or selection keeps `PrimaryContainer` and `OnPrimaryContainer`. Hover adds a thin outline, and the focus ring takes precedence. Keep existing checkmarks. When a grid decoration already paints the selection, use `ChoiceSurface::Decoration` to leave the item background clear.
+- A saved choice or selection rests on `PrimaryContainer` and `OnPrimaryContainer`; under the pointer or Enter target it looks like any other item. When a checkmark already marks the choice, leave `chosen` out of the painted state so the item is not framed twice. When a grid decoration already paints the selection, use `ChoiceSurface::Decoration` to leave the item background clear.
 - Use `addActionOverlay` for fixed cards or `ui::actionItem` for content-sized actions (`toolkit/ui/action_overlay.h`). In a virtualized view or an item with its own input handling, call `applyItemState` from `toolkit/ui/item_state.h` with the complete state, including when reusing an idle row.
 - List the labels and glyphs that sit directly on the fill as `ItemPart`s with their resting roles. Use the returned foreground for symbolic icons. Leave thumbnails, swatches, badges with their own background and nested controls out.
 
