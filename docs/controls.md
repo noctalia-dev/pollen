@@ -37,5 +37,3 @@ Open the launcher, type **/pan** and start typing the tab name. For example, sea
 ## Check what the computer is doing
 
 On **Home**, **Up** shows how many hours and minutes your computer has been running. Click the row with CPU, RAM and GPU usage to open **System**. If the graphs are empty, check **System Monitor** in **Settings → Services**.
-
-To see which apps you’ve spent time in, open [Screen Time](privacy.md#review-your-screen-time).

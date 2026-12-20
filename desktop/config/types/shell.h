@@ -339,9 +339,6 @@ struct ShellConfig {
   int clipboardHistoryMaxEntries = static_cast<int>(pollen::desktop::config::kClipboardHistoryDefaultEntries);
   /// When true, clearing clipboard history or deleting unpinned entries from the panel asks for confirmation first.
   bool clipboardConfirmClearHistory = true;
-  /// Disables per-app tracking and Control Center usage UI.
-  bool screenTimeEnabled = false;
-  bool screenTimeColorizeIcons = false;
   bool sharedGlContext = true;
   bool disableMipmaps = false;
   ClipboardAutoPasteMode clipboardAutoPaste = ClipboardAutoPasteMode::Auto;

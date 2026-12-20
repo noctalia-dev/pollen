@@ -405,8 +405,6 @@ namespace pollen::desktop::config::schema {
             &ShellConfig::clipboardHistoryMaxEntries, "clipboard_history_max_entries", kClipboardHistoryMaxEntriesRange
         ),
         field(&ShellConfig::clipboardConfirmClearHistory, "clipboard_confirm_clear_history"),
-        field(&ShellConfig::screenTimeEnabled, "screen_time_enabled"),
-        field(&ShellConfig::screenTimeColorizeIcons, "screen_time_colorize_icons"),
         field(&ShellConfig::sharedGlContext, "shared_gl_context"),
         field(&ShellConfig::disableMipmaps, "disable_mipmaps"),
         enumField(&ShellConfig::clipboardAutoPaste, "clipboard_auto_paste", kClipboardAutoPasteModes),

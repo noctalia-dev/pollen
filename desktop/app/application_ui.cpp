@@ -310,7 +310,6 @@ void Application::initPanelManagerAndPanels() {
       .bluetoothAgent = m_bluetoothAgent.get(),
       .brightness = m_brightnessService.get(),
       .sysmon = m_systemMonitor.get(),
-      .screenTime = &m_screenTimeService,
       .nightLight = &m_gammaService,
       .theme = &m_themeService,
       .idleInhibitor = &m_idleInhibitor,

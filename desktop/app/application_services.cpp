@@ -374,10 +374,6 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
   }
 }
 
-void Application::syncScreenTimeService() {
-  m_screenTimeService.setEnabled(m_configService.config().shell.screenTimeEnabled);
-}
-
 void Application::syncClipboardService() {
   const bool enabled = m_configService.config().shell.clipboardEnabled;
   const auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
@@ -508,7 +504,6 @@ void Application::initStyleThemeAndWayland() {
     m_scriptApi.setConfigSnapshot(m_configService.configTable());
   });
   m_configService.addReloadCallback([this] { syncClipboardService(); });
-  m_configService.addReloadCallback([this] { syncScreenTimeService(); });
 
   // i18n has no dependencies on other services and must be ready before any
   // UI construction reads a translated string.
@@ -735,13 +730,6 @@ void Application::initStyleThemeAndWayland() {
     );
   }
   m_compositorPlatform.initialize();
-  m_screenTimeService.initialize(&m_compositorPlatform);
-  syncScreenTimeService();
-  m_screenTimeService.setChangeCallback([this] {
-    if (m_panelManager.isOpenPanel("control-center") && m_panelManager.isActivePanelContext("screen-time")) {
-      m_panelManager.refresh();
-    }
-  });
   if (m_configService.config().shell.disableMipmaps) {
     TextureManager::setGlobalMipmapsEnabled(false);
   }
@@ -845,7 +833,6 @@ void Application::initWaylandCallbacks() {
     }
   });
   m_compositorPlatform.setToplevelChangeCallback([this] {
-    m_screenTimeService.onFocusChange();
     m_bar.scheduleSmartAutoHideReevaluation();
     m_dock.scheduleSmartAutoHideReevaluation();
     m_bar.refresh();
@@ -1070,8 +1057,6 @@ void Application::initSystemBusServices() {
             // Sleep-related locks must never offer passwordless unlock: revoke
             // before handling the transition so locks already pending or engaged
             // lose the window, and idempotently again after the lock armed below.
-            // Screen time must not accumulate across suspend even when lock-before-suspend is off.
-            m_screenTimeService.setSuspendPaused(true);
             m_pluginServiceHost.onSleepChanged(true);
             // The readiness hook releases the delay inhibit after the revealed lock frames are acknowledged.
             if (m_skipLockOnNextSleep) {
@@ -1099,7 +1084,6 @@ void Application::initSystemBusServices() {
           }
           m_skipLockOnNextSleep = false;
           m_releaseSleepDelayWhenLocked = false;
-          m_screenTimeService.setSuspendPaused(false);
           if (m_configService.shouldLockBeforeSuspend() && m_logindService != nullptr) {
             m_logindService->acquireSleepDelayInhibit();
           }

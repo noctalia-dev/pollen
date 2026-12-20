@@ -95,7 +95,6 @@ _desktop_shell_sources = files(
   'control_center/tabs/network_tab.cpp',
   'control_center/tabs/notifications_tab.cpp',
   'control_center/tabs/power_tab.cpp',
-  'control_center/tabs/screen_time_tab.cpp',
   'control_center/tabs/system_tab.cpp',
   'control_center/tabs/weather_tab.cpp',
   'controls/color_picker.cpp',

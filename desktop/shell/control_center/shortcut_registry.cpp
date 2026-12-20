@@ -487,19 +487,6 @@ namespace {
     }
   };
 
-  class ScreenTimeShortcut final : public Shortcut {
-  public:
-    std::string_view id() const override { return "screen_time"; }
-    std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.screen-time"); }
-    static constexpr std::string_view kIcon = "hourglass";
-    std::string_view iconOn() const override { return kIcon; }
-    std::string_view iconOff() const override { return kIcon; }
-    void onClick() override { openTab("screen-time"); }
-    std::function<void()> rightClickAction() override {
-      return [this] { onClick(); };
-    }
-  };
-
   class WallpaperShortcut final : public Shortcut {
   public:
     std::string_view id() const override { return "wallpaper"; }
@@ -611,12 +598,6 @@ namespace {
           .labelKey = "control-center.shortcuts.system",
           .icon = SystemShortcut::kIcon,
           .isAvailable = [](const Config& config) { return config.system.monitor.enabled; },
-      }),
-      builtinShortcut<ScreenTimeShortcut>({
-          .type = "screen_time",
-          .labelKey = "control-center.shortcuts.screen-time",
-          .icon = ScreenTimeShortcut::kIcon,
-          .isAvailable = [](const Config& config) { return config.shell.screenTimeEnabled; },
       }),
       builtinShortcut<KeyboardLayoutShortcut, &ShortcutServices::platform, &ShortcutServices::config>({
           .type = "keyboard_layout",

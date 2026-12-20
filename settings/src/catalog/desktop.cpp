@@ -555,8 +555,6 @@ namespace pollen {
             toggle("shell.window_switcher.current_workspace_only", "overview", "window-switcher", O::Shell, false)
                 .desktopSync(),
             range("battery.warning_threshold", "general", "battery", O::Shell, 10, 0, 100, 1, "").desktopSync(),
-            toggle("shell.screen_time_enabled", "general", "screen-time", O::Shell, false).desktopSync(),
-            toggle("shell.screen_time_colorize_icons", "general", "screen-time", O::Shell, false).desktopSync(),
             toggle("system.monitor.enabled", "monitor", "monitoring", O::Shell, true).desktopSync(),
         }
     );

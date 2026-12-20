@@ -11,12 +11,10 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/bar/widget_gesture.h"
-#include "shell/control_center/tabs/screen_time_tab.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "system/dependency_service.h"
 #include "system/easyeffects_service.h"
-#include "system/screen_time_service.h"
 #include "ui/builders.h"
 #include "ui/controls/roving_list_nav.h"
 #include "ui/controls/scroll_view.h"
@@ -75,7 +73,6 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_tabs[tabIndex(TabId::Bluetooth)] = std::make_unique<BluetoothTab>(services.bluetooth, services.bluetoothAgent);
   m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config);
   m_tabs[tabIndex(TabId::System)] = std::make_unique<SystemTab>(services.sysmon);
-  m_tabs[tabIndex(TabId::ScreenTime)] = std::make_unique<ScreenTimeTab>(services.screenTime, services.config);
   m_tabs[tabIndex(TabId::Power)] = std::make_unique<PowerTab>(services.upower, services.powerProfiles);
   m_tabButtons.fill(nullptr);
 }
@@ -499,8 +496,6 @@ bool ControlCenterPanel::deferPointerRelayout() const { return deferExternalRefr
 bool ControlCenterPanel::isTabFeatureAvailable(TabId tab) const {
   if (m_config == nullptr) {
     switch (tab) {
-    case TabId::ScreenTime:
-      return false;
     case TabId::Power:
       return m_hasPowerServices;
     default:
@@ -511,8 +506,6 @@ bool ControlCenterPanel::isTabFeatureAvailable(TabId tab) const {
   switch (tab) {
   case TabId::Weather:
     return cfg.weather.enabled;
-  case TabId::ScreenTime:
-    return cfg.shell.screenTimeEnabled;
   case TabId::System:
     return cfg.system.monitor.enabled;
   case TabId::Power:
