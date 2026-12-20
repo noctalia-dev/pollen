@@ -672,6 +672,19 @@ if build_tests
   )
 
   test(
+    'desktop-privacy-classification',
+    executable(
+      'desktop-privacy-classification-test',
+      files('tests/privacy_capture_classification_test.cpp', 'pipewire/privacy_capture_classification.cpp'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_pipewire_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
     'desktop-mpris-position',
     executable(
       'desktop-mpris-position-test',
