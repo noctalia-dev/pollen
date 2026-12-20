@@ -28,8 +28,6 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       ui::box({
           .out = &m_thumbHost,
           .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
-          .styleRadius = Style::radiusLg,
-          .styleRadiusScale = m_contentScale,
           .configure = [](Box& box) { box.setClipChildren(true); },
       })
   );
@@ -38,8 +36,6 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       ui::image({
           .out = &m_thumb,
           .fit = ImageFit::Cover,
-          .styleRadius = Style::radiusLg,
-          .styleRadiusScale = m_contentScale,
           .participatesInLayout = false,
       })
   );
@@ -93,6 +89,8 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   );
 
   setCellSize(cellWidth, cellHeight);
+  applyThumbRadius();
+  m_radiusConn = Style::cornerRadiusChanged().connect([this] { applyThumbRadius(); });
 }
 
 WallpaperTile::~WallpaperTile() { releaseThumbnail(); }
@@ -277,8 +275,17 @@ int WallpaperTile::thumbnailTargetPx(const Renderer& renderer) const {
   return static_cast<int>(std::lround(basis * scale));
 }
 
+void WallpaperTile::applyThumbRadius() {
+  // Concentric with the tile corners, inset by the layout padding.
+  const float radius = std::max(0.0F, Style::scaledRadiusLg(m_contentScale) - Style::spaceXs * m_contentScale);
+  m_thumbHost->setRadius(radius);
+  m_thumb->setRadius(radius);
+}
+
 void WallpaperTile::setItemState(ItemState state) {
+  // The check marks the current wallpaper; a chosen fill would frame the thumbnail twice.
   m_check->setVisible(state.chosen);
+  state.chosen = false;
   const ItemPart parts[] = {{m_label, ColorRole::OnSurfaceVariant}};
   applyItemState(*m_layout, state, parts, {.scale = m_contentScale});
 }

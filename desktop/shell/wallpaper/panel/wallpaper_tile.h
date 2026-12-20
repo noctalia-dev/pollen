@@ -3,6 +3,7 @@
 #include "render/scene/node.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "ui/item_state.h"
+#include "ui/signal.h"
 
 #include <string>
 
@@ -53,6 +54,7 @@ private:
   void releaseThumbnail();
   // Thumbnail long-edge in physical pixels for this tile's current display size.
   int thumbnailTargetPx(const Renderer& renderer) const;
+  void applyThumbRadius();
 
   float m_cellWidth;
   float m_cellHeight;
@@ -73,5 +75,6 @@ private:
   bool m_showName = true;
   std::string m_thumbPath;
   int m_thumbTargetPx = 0;
+  Signal<>::ScopedConnection m_radiusConn;
   ThumbnailService* m_thumbnails = nullptr;
 };
