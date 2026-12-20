@@ -1,26 +1,12 @@
 #include "backends/umbriel/document.h"
 
-#include "backends/umbriel/values.h"
-#include "util/string_utils.h"
+#include "catalog/value_codec.h"
 
 #include <algorithm>
 #include <limits>
+#include <set>
 
 namespace pollen::umbriel {
-  const Json& lookup(const Json& document, std::string_view key) {
-    static const Json missing;
-    const auto it = document.find(key);
-    return it == document.end() ? missing : *it;
-  }
-
-  const Json& atPath(const Json& document, std::string_view path) {
-    const auto* node = &document;
-    for (const auto& part : StringUtils::split(path, '.')) {
-      node = &lookup(*node, part);
-    }
-    return *node;
-  }
-
   ReadValue readValue(const Json& document, std::string_view path, const Setting& field) {
     if (field.umbriel.scalarParent) {
       const auto& factor = atPath(document, path.substr(0, path.rfind('.')));
@@ -31,7 +17,7 @@ namespace pollen::umbriel {
     const auto& node = atPath(document, path);
     // Umbriel reports unset decoration sizes as -1 and an unspecified XKB layout as an empty string.
     if (node.is_null()
-        || (field.globalOverride() && field.control == Control::OptionalStepper && node == -1)
+        || (field.storage == Storage::Compositor && field.control == Control::OptionalStepper && node == -1)
         || (field.umbriel.emptyAbsent && node.is_string() && node.get_ref<const std::string&>().empty())) {
       return std::nullopt;
     }
@@ -54,7 +40,7 @@ namespace pollen::umbriel {
         return node.get<StringList>();
       }
     }
-    if (numberScale(field) && node.is_number()) {
+    if (field.umbriel.scale && node.is_number()) {
       return node.get<double>();
     }
     if (node.is_number_integer()
@@ -68,35 +54,52 @@ namespace pollen::umbriel {
     return std::unexpected("Invalid value for " + field.id);
   }
 
-  Json encode(const ConfigValue& value) {
-    return std::visit([](const auto& item) -> Json { return item; }, value);
-  }
+  namespace {
+    std::string segment(const std::string& key) {
+      return key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == key.npos
+          ? key
+          : Json(key).dump();
+    }
+  } // namespace
 
-  void patch(Json& table, std::string_view path, const Json& value) {
-    const auto dot = path.find('.');
-    const auto key = std::string(path.substr(0, dot));
-    if (dot == path.npos) {
-      if (value.is_null()) {
-        table.erase(key);
-      } else {
-        table[key] = value;
+  // Only touch edited paths. Keybinds and ordered lists are indivisible (keybindsAndRules).
+  Result
+  changes(const Json& before, const Json& after, const Json& current, Json& set, Json& unset, const std::string& path) {
+    std::set<std::string> keys;
+    for (const auto* layer : {&before, &after}) {
+      for (const auto& [key, value] : layer->items()) {
+        keys.insert(key);
       }
-      return;
     }
-    if (value.is_null() && !table.contains(key)) {
-      return;
-    }
-    auto& child = table[key];
-    if (!child.is_object()) {
-      if (value.is_null()) {
-        return;
+    for (const auto& key : keys) {
+      const auto& from = lookup(before, key);
+      const auto& to = lookup(after, key);
+      const auto& live = lookup(current, key);
+      if (from == to || live == to) {
+        continue;
       }
-      child = Json::object();
+      const auto id = path.empty() ? segment(key) : path + "." + segment(key);
+      if (path != "keybinds"
+          && (from.is_object() || from.is_null())
+          && (to.is_object() || to.is_null())
+          && (live.is_object() || live.is_null())) {
+        if (auto result = changes(from, to, live, set, unset, id); !result) {
+          return result;
+        }
+        continue;
+      }
+      if (live != from) {
+        return std::unexpected("Another change was saved for " + id);
+      }
+      // Umbriel merges tables recursively. Clear stale options before replacing a keybind table.
+      if (to.is_null() || (from.is_object() && to.is_object())) {
+        unset.push_back(id);
+      }
+      if (!to.is_null()) {
+        set[id] = to;
+      }
     }
-    patch(child, path.substr(dot + 1), value);
-    if (child.empty()) {
-      table.erase(key);
-    }
+    return {};
   }
 
   Result readField(const Json& row, std::string_view key, const Setting& field, Values& fields) {

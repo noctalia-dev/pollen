@@ -123,13 +123,20 @@ namespace pollen {
     content.addChild(std::move(map));
   }
 
+  DisplayController::~DisplayController() {
+    m_timer.stop();
+    if (auto result = m_host.umbriel.displays.cancel(); !result) {
+      logError("Cannot restore display layout on exit: {}", result.error());
+    }
+  }
+
   void DisplayController::preview() {
-    using Error = umbriel::Store::PreviewError;
+    using Error = umbriel::DisplayPreview::Error;
     if (!m_host.canPreview()) {
       return;
     }
     m_host.invalidateRefresh();
-    const auto timeout = m_host.umbriel.previewDisplays(m_host.model);
+    const auto timeout = m_host.umbriel.displays.begin(m_host.model);
     if (!timeout) {
       switch (timeout.error()) {
       case Error::RuntimeConflict:
@@ -173,7 +180,7 @@ namespace pollen {
       return;
     }
     m_timer.stop();
-    auto result = m_host.umbriel.keepDisplays(m_host.model);
+    auto result = m_host.umbriel.displays.keep(m_host.model);
     if (!result) {
       logError("Umbriel display save: {}", result.error());
       m_host.model.revertDisplays();
@@ -186,7 +193,7 @@ namespace pollen {
   void DisplayController::finishPreview(std::string_view messageKey, Notice kind) {
     m_timer.stop();
     m_host.closeModal();
-    if (auto result = m_host.umbriel.endDisplayPreview(); !result) {
+    if (auto result = m_host.umbriel.displays.cancel(); !result) {
       logError("Umbriel display rollback: {}", result.error());
       m_host.feedback(i18n::tr("settings.displays.rollback-failed"), Notice::Error);
     } else {

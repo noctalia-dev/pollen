@@ -10,18 +10,21 @@ namespace pollen {
     static const Collections defaults{
         {"rules",
          {.itemKey = "settings.collections.rule",
+          .path = "window_rule",
           .labelKey = "window_rule[].match.app_id",
           .kind = CollectionKind::WindowRules}},
         {"layers",
          {.itemKey = "settings.collections.layer",
+          .path = "layer_rule",
           .labelKey = "layer_rule[].match.namespace",
           .kind = CollectionKind::LayerRules}},
-        {"workspace-rules", {"settings.collections.workspace", "workspace[].name", {}}},
+        {"workspace-rules", {"settings.collections.workspace", "workspace", "workspace[].name", {}}},
         {"scratchpads",
          {.itemKey = "settings.collections.scratchpad",
+          .path = "scratchpad",
           .labelKey = "scratchpad[].name",
           .kind = CollectionKind::Scratchpads}},
-        {"input-devices", {"settings.collections.device", "input.device[].name", {}}},
+        {"input-devices", {"settings.collections.device", "input.device", "input.device[].name", {}}},
     };
     return defaults;
   }

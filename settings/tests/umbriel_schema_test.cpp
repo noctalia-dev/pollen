@@ -1,7 +1,7 @@
 // Checks the catalog's compositor settings against `umbriel config schema --json`, so a renamed key, a narrower range
 // or a dropped choice in Umbriel fails here instead of as an "unsupported value" at runtime.
 #include "backends/umbriel/document.h"
-#include "backends/umbriel/values.h"
+#include "catalog/value_codec.h"
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
 
@@ -67,7 +67,7 @@ int main() {
     failures.push_back(field.id + ": " + std::move(message));
   };
   for (const auto& field : settings()) {
-    if (!field.globalOverride()) {
+    if (field.storage != Storage::Compositor) {
       continue;
     }
     auto it = options.find(field.id);
@@ -83,11 +83,11 @@ int main() {
     // Umbriel's default must decode, or a fresh config shows the control as unsupported.
     if (option.contains("default")) {
       Json document = Json::object();
-      umbriel::patch(document, it->first, option.at("default"));
+      patch(document, it->first, option.at("default"));
       const auto read = umbriel::readValue(document, field.id, field);
       if (!read) {
         fail(field, "default " + option.at("default").dump() + " unreadable: " + read.error());
-      } else if (*read && !umbriel::displayValue(field, **read)) {
+      } else if (*read && !displayValue(field, **read)) {
         fail(field, "default " + option.at("default").dump() + " outside the catalog's control");
       }
     }
@@ -96,7 +96,7 @@ int main() {
     if (option.contains("min") || option.contains("max")) {
       for (const int bound : {field.minimum, field.maximum}) {
         const auto value = field.control == Control::OptionalStepper ? Value(std::optional(bound)) : Value(bound);
-        const auto n = number(umbriel::configValue(field, value));
+        const auto n = number(configValue(field, value));
         if (!n) {
           continue;
         }
@@ -115,10 +115,10 @@ int main() {
     if (option.contains("values") && field.control == Control::Choice && !field.acceptsCustom) {
       const auto& accepted = option.at("values");
       for (const auto& label : field.choices) {
-        if (umbriel::inherits(field, label)) {
+        if (inherits(field, label)) {
           continue;
         }
-        const auto value = umbriel::configValue(field, label);
+        const auto value = configValue(field, label);
         if (value
             && std::holds_alternative<std::string>(*value)
             && std::ranges::find(accepted, Json(std::get<std::string>(*value))) == accepted.end()) {

@@ -2,6 +2,7 @@
 
 #include "catalog/catalog.h"
 #include "model/profile.h"
+#include "model/settings_state.h"
 
 #include <array>
 #include <string_view>
@@ -53,11 +54,10 @@ namespace pollen {
   CollectionKind collectionKind(std::string_view page);
 
   struct Collection {
-    std::string itemKey, labelKey;
+    std::string itemKey, path, labelKey;
     std::vector<Record> entries;
     std::size_t selected = 0;
 
-    std::string_view path() const { return std::string_view(labelKey).substr(0, labelKey.find("[]")); }
     std::vector<Record> inherited;
     bool overridden = false;
     CollectionKind kind = CollectionKind::Generic;
@@ -134,7 +134,7 @@ namespace pollen {
     // False when a declared constraint (maxFrom, choiceWhen) rejects the value.
     bool allowed(const Setting& s, const Value& value) const;
     bool set(const Setting& s, Value value);
-    void updateMotion();
+    bool supported(const Setting& s) const;
     StringList scratchpadTargets(bool inherited = false) const;
     std::optional<std::string> scratchpadNameError(std::string_view name) const;
     std::optional<std::string> scratchpadKeybindError(const Keybind& keybind) const;
@@ -198,12 +198,8 @@ namespace pollen {
     void selectDesktopWidget(std::size_t i) { m_selectedDesktopWidget = i; }
     KeybindStore keybinds;
     StringList animationCurves;
-    SettingsRegistry registry;
-    struct DesktopState {
-      Value saved;
-      bool overridden;
-    };
-    std::map<std::string, DesktopState, std::less<>> desktopState;
+    SettingsState state;
+    StringList palettes{"Pollen"};
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);
@@ -213,6 +209,7 @@ namespace pollen {
   private:
     bool matchesConditions(const std::vector<Condition>& conditions) const;
     void applyEffects(const Setting& s);
+    bool setTemperature(const Setting& s, const Value& value);
     bool resetWithScratchpads(std::string_view page, std::string_view target);
     void retargetScratchpad(std::string_view from, std::string_view to);
     std::vector<Monitor> m_monitors;

@@ -273,7 +273,7 @@ int main() {
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
-  TEST_CHECK(reopenedStore.resetPage(reopened, "appearance").has_value());
+  TEST_CHECK(reopened.resetPage("appearance") && reopenedStore.save(reopened));
   TEST_CHECK(server.overrides.empty());
   TEST_CHECK(std::get<std::string>(reopened.get("theme.mode")) == "Automatic");
   TEST_CHECK(std::get<std::string>(reopened.get("theme.source")) == "From wallpaper");
@@ -301,32 +301,66 @@ int main() {
   TEST_CHECK(!monitor.contains("cpu_usage_activity_threshold"));
   TEST_CHECK(monitor.at("cpu_temp_sensor_path") == "/tmp/sensor");
   server.rejectWrites = true;
-  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.resetPage(reopened, "monitor"));
-  TEST_CHECK(reopened.get(high) == pollen::Value{80});
+  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.get(high) == pollen::Value{95} && reopened.state.find(high.id)->pending());
+  TEST_CHECK(server.overrides.at("system").at("monitor").at("cpu_usage_critical_threshold") == 80);
   server.rejectWrites = false;
-  TEST_CHECK(reopenedStore.resetPage(reopened, "monitor"));
+  TEST_CHECK(reopenedStore.save(reopened));
   TEST_CHECK(reopened.get(high) == pollen::Value{95} && !reopened.changed(high));
   TEST_CHECK(std::get<std::string>(reopened.get(sensor)).empty());
 
   // A second client may change a different key, but not overwrite a pending edit.
   TEST_CHECK(store.load(model));
   TEST_CHECK(model.set(high, 85) && store.save(model));
-  TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.dump().value()));
+  TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == true);
   TEST_CHECK(reopened.get(high) == pollen::Value{85});
   TEST_CHECK(reopened.set(high, 75));
   TEST_CHECK(model.set(high, 70) && store.save(model));
-  TEST_CHECK(!reopenedStore.refresh(reopened, reopenedStore.dump().value()));
+  TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == false);
   TEST_CHECK(!reopenedStore.save(reopened));
-  TEST_CHECK(!reopenedStore.resetPage(reopened, "monitor"));
   TEST_CHECK(reopened.get(high) == pollen::Value{75});
+  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.state.find(high.id)->pending());
   TEST_CHECK(reopenedStore.load(reopened) && reopened.get(high) == pollen::Value{70});
   TEST_CHECK(model.set(black, false) && store.save(model));
   TEST_CHECK(reopened.set(high, 65) && reopenedStore.save(reopened));
+  TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == true);
+  TEST_CHECK(reopened.get(black) == pollen::Value{false});
   TEST_CHECK(store.load(model) && model.get(high) == pollen::Value{65} && model.get(black) == pollen::Value{false});
+
+  TEST_CHECK(model.set(setting("idle.behavior.lock.timeout"), 12));
+  TEST_CHECK(model.set(setting("notification.background_opacity"), 63));
+  TEST_CHECK(model.set(setting("notification.show_actions"), false));
+  TEST_CHECK(model.set(setting("nightlight.temperature_night"), 6500));
+  TEST_CHECK(model.get("nightlight.temperature_day") == pollen::Value{6600});
+  TEST_CHECK(store.save(model));
+  TEST_CHECK(server.overrides["idle"]["behavior"]["lock"]["timeout"] == 720);
+  TEST_CHECK(server.overrides["notification"]["background_opacity"] == 0.63);
+  TEST_CHECK(server.overrides["notification"]["show_actions"] == false);
+  TEST_CHECK(server.overrides["nightlight"]["temperature_day"] == 6600);
+  TEST_CHECK(reopenedStore.load(reopened));
+  TEST_CHECK(reopened.get("idle.behavior.lock.timeout") == pollen::Value{12});
+  TEST_CHECK(reopened.get("notification.background_opacity") == pollen::Value{63});
+  TEST_CHECK(reopened.set(setting("nightlight.temperature_day"), 4000));
+  TEST_CHECK(reopenedStore.save(reopened));
+  TEST_CHECK(server.overrides["nightlight"]["temperature_night"] == 3900);
+
+  // Unknown wire values disable only their own control and survive edits elsewhere.
+  const auto& mode = setting("theme.mode");
+  server.overrides["theme"]["mode"] = "unrecognized";
+  TEST_CHECK(store.load(model) && !model.supported(mode));
+  TEST_CHECK(!model.set(mode, std::string("Light")));
+  TEST_CHECK(model.resetPage("appearance") && store.save(model));
+  TEST_CHECK(server.overrides["theme"]["mode"] == "unrecognized");
+  TEST_CHECK(model.set(high, 60) && store.save(model));
+  TEST_CHECK(server.overrides["theme"]["mode"] == "unrecognized");
+  server.overrides["theme"]["mode"] = "light";
+  TEST_CHECK(store.refresh(model, store.read().value()) == true);
+  TEST_CHECK(model.supported(mode) && model.get(mode) == pollen::Value{"Light"});
 
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
-    if (!field.usesDesktop()) {
+    if (field.storage != pollen::Storage::Desktop) {
       continue;
     }
     if (!field.desktop.tokens.empty()) {

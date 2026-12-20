@@ -1,40 +1,32 @@
 #pragma once
 
-#include "pollen-desktop-ipc/client.h"
+#include "model/model.h"
 
-#include <expected>
 #include <nlohmann/json.hpp>
-#include <string>
-#include <string_view>
-#include <vector>
-
-namespace pollen {
-  class Model;
-}
 
 namespace pollen::desktop {
+  using Result = SettingsState::SaveResult;
+  using Json = nlohmann::json;
 
   class Store {
   public:
+    struct Snapshot {
+      std::string path;
+      Json base, overrides, effective;
+      bool operator==(const Snapshot&) const = default;
+    };
+    using ReadResult = std::expected<Snapshot, std::string>;
+
     explicit Store(std::string socket = {});
-
-    static bool hasSyncedKeysForPage(std::string_view pageId);
-
-    std::expected<nlohmann::json, std::string> dump() const;
-    bool refresh(Model& model, nlohmann::json snapshot);
-    std::expected<std::vector<std::string>, std::string> paletteNames() const;
-
-    std::expected<void, std::string> load(Model& model);
-    std::expected<void, std::string> save(Model& model);
-    std::expected<void, std::string> resetPage(Model& model, std::string_view pageId);
+    [[nodiscard]] ReadResult read() const;
+    [[nodiscard]] std::expected<bool, std::string> refresh(Model& model, Snapshot snapshot);
+    [[nodiscard]] Result load(Model& model);
+    [[nodiscard]] Result save(Model& model);
+    bool writable() const { return !m_snapshot.path.empty(); }
 
   private:
-    static ipc::Deadline deadline();
-    void hydrate(Model& model, nlohmann::json reply);
-    std::expected<void, std::string>
-    applyOverrides(Model& model, const nlohmann::json& set, const nlohmann::json& unset);
+    void apply(Model& model, Snapshot snapshot);
     std::string m_socket;
-    nlohmann::json m_base, m_overrides, m_effective;
+    Snapshot m_snapshot;
   };
-
 } // namespace pollen::desktop

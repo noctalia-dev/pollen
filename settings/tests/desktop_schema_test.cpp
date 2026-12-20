@@ -14,14 +14,14 @@ int main(int argc, char** argv) {
   const auto socket = (dir / "pollen-desktop.sock").string();
   ::setenv("POLLEN_DESKTOP_SOCKET", socket.c_str(), 1);
   desktop::Store store(socket);
-  TEST_CHECK(store.dump().value().at("overrides_path") == (dir / "state/pollen/pollen.toml").string());
+  TEST_CHECK(store.read().value().path == (dir / "state/pollen/pollen.toml").string());
   Model model;
   TEST_CHECK(store.load(model));
   // Exercise bounds and choices in batches, checking the daemon's effective values after normalization.
   for (std::size_t pass = 0;; ++pass) {
     Values expected;
     for (const auto& field : settings()) {
-      if (!field.usesDesktop()) {
+      if (field.storage != Storage::Desktop) {
         continue;
       }
       Value value;

@@ -1,14 +1,14 @@
 #pragma once
 
+#include "backends/config_document.h"
 #include "backends/umbriel/store.h"
 
 namespace pollen::umbriel {
   using ReadValue = std::expected<std::optional<ConfigValue>, std::string>;
-  const Json& lookup(const Json& document, std::string_view key);
-  const Json& atPath(const Json& document, std::string_view path);
   ReadValue readValue(const Json& document, std::string_view path, const Setting& field);
-  void patch(Json& table, std::string_view path, const Json& value);
-  Json encode(const ConfigValue& value);
+  Result changes(
+      const Json& before, const Json& after, const Json& current, Json& set, Json& unset, const std::string& path = {}
+  );
 
   Result readField(const Json& row, std::string_view key, const Setting& field, Values& fields);
   Result writeField(Json& row, std::string_view key, const Setting& field, const Values& fields);

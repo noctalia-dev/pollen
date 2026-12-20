@@ -166,8 +166,8 @@ namespace {
     Model model;
     const auto& gap = setting("layout.gap");
     const auto& sensitivity = setting("input.mouse.sensitivity");
-    TEST_CHECK(model.registry.load(gap.id, 73, {}));
-    TEST_CHECK(model.registry.load(sensitivity.id, {}, 0.1234));
+    TEST_CHECK(model.state.load(gap.id, 73, {}));
+    TEST_CHECK(model.state.load(sensitivity.id, {}, 0.1234));
     auto gaps = parts::sliderControl(model, gap, nullptr, true, [] {});
     auto speed = parts::sliderControl(model, sensitivity, nullptr, true, [] {});
     auto& gapInput = child<Input>(*gaps, 1);
@@ -177,11 +177,11 @@ namespace {
     submit(speedInput, speedInput.value());
     TEST_CHECK(!gapInput.invalid() && !speedInput.invalid());
     TEST_CHECK(!model.changed(gap) && model.get(gap) == Value{73});
-    TEST_CHECK(model.registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
+    TEST_CHECK(model.state.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
     submit(gapInput, "40");
     submit(speedInput, "10");
-    TEST_CHECK(model.registry.find(gap.id)->overrideValue == ConfigValue{40});
-    TEST_CHECK(model.registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1});
+    TEST_CHECK(model.state.find(gap.id)->overrideValue == ConfigValue{40});
+    TEST_CHECK(model.state.find(sensitivity.id)->overrideValue == ConfigValue{0.1});
   }
 
   void checkboxes() {

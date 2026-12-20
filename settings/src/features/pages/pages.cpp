@@ -1,5 +1,4 @@
 #include "app/settings_window.h"
-#include "core/log.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
@@ -18,63 +17,6 @@
 
 namespace pollen {
   using namespace parts;
-
-  bool SettingsWindow::canResetPage() const {
-    return (!m_desktopProblem || !desktop::Store::hasSyncedKeysForPage(m_location.page))
-        && m_model.changedCount(m_location.page) > 0;
-  }
-
-  void SettingsWindow::resetCurrentPage(std::string_view target) {
-    const bool resetUmbriel = m_umbriel.writable() && page(m_location.page).umbrielFields() != UmbrielFields::None;
-    if (!m_model.resetPage(m_location.page, target, m_umbriel.writable())) {
-      chooseScratchpad(
-          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
-           m_model.scratchpadTargets(collectionKind(m_location.page) == CollectionKind::Scratchpads),
-           [this](std::string_view name) { resetCurrentPage(name); }}
-      );
-      return;
-    }
-    bool ok = true;
-    if (desktop::Store::hasSyncedKeysForPage(m_location.page)) {
-      if (m_refresh) {
-        m_refresh->stale = true;
-      }
-      if (auto reset = m_desktop.resetPage(m_model, m_location.page); !reset) {
-        logError("Desktop settings reset: {}", reset.error());
-        feedback(i18n::tr("settings.window.desktop-reset-failed"), Notice::Warning);
-        ok = false;
-      }
-    }
-    std::uint16_t effects = 0;
-    for (const auto& s : settings()) {
-      if (s.page == m_location.page) {
-        effects |= s.effects;
-      }
-    }
-    if (effects & Effect::Theme) {
-      synchronizeTheme();
-    }
-    if (effects & Effect::Font) {
-      changeFont();
-    }
-    if (effects & Effect::Language) {
-      synchronizeLanguage();
-    }
-    if (effects & Effect::Chrome) {
-      m_chromeDirty = true;
-    }
-    if (page(m_location.page).extra == PageExtra::DisplayMap) {
-      requestBody(true);
-      return;
-    }
-    if (resetUmbriel && !syncUmbriel(UmbrielOperation::Save)) {
-      ok = false;
-    }
-    if (ok) {
-      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
-    }
-    requestBody(true);
-  }
 
   void
   SettingsWindow::addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle) {
@@ -354,7 +296,7 @@ namespace pollen {
             [this, &collection, index, delta] {
               collection.selected = index;
               if (collection.move(delta)) {
-                syncUmbriel(UmbrielOperation::Save);
+                syncConfig(Backend::Umbriel, Operation::Save);
                 requestBody(true);
               }
             },
@@ -622,7 +564,7 @@ namespace pollen {
 
   void SettingsWindow::addLayoutPicker(Flex& content) {
     const auto& def = setting("layout.mode");
-    if (!m_model.registry.find(def.id)->supported) {
+    if (!m_model.state.find(def.id)->supported) {
       content.addChild(settingRow(def));
       return;
     }

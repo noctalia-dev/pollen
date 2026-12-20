@@ -31,6 +31,7 @@ namespace pollen {
   class DisplayController {
   public:
     explicit DisplayController(DisplayHost host);
+    ~DisplayController();
 
     void addActions(Flex& content, float width);
     void addConfirmation(Box& dialog);
@@ -39,7 +40,6 @@ namespace pollen {
     void keep();
     void revert(bool timeout = false);
 
-    void stopTimer() { m_timer.stop(); }
     void clearCountdown() { m_countdown = nullptr; }
 
   private:

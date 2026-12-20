@@ -1,4 +1,4 @@
-#include "backends/umbriel/values.h"
+#include "catalog/value_codec.h"
 #include "model/model.h"
 
 #include <algorithm>
@@ -157,7 +157,7 @@ namespace pollen {
       }
     }
     auto& values = display ? m_draft.outputs[m_display] : m_workspaceOutputs[m_workspaceOutput];
-    if (umbriel::inherits(field, value)) {
+    if (inherits(field, value)) {
       values.erase(field.id);
     } else {
       values[field.id] = std::move(value);
@@ -236,7 +236,7 @@ namespace pollen {
             std::swap(w, h);
           }
           // The output layout truncates fractional logical units. Rounding up leaves a pointer gap (displayLayout).
-          const auto factor = static_cast<float>(umbriel::outputScale(scale).value_or(1));
+          const auto factor = static_cast<float>(outputScale(scale).value_or(1));
           width = std::max(1, static_cast<int>(static_cast<float>(std::min(w, 16384)) / factor));
           height = std::max(1, static_cast<int>(static_cast<float>(std::min(h, 16384)) / factor));
           return true;

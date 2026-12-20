@@ -78,12 +78,13 @@ namespace pollen {
     void feedback(const std::string& msg = {}, Notice kind = Notice::Info);
     void clearFeedback();
     void change(const Setting& s, const Value& value);
-    enum class UmbrielOperation { Load, Save };
+    enum class Backend { Desktop, Umbriel };
+    enum class Operation { Load, Save };
     bool canRefreshConfig() const;
     void refreshConfig();
     void applyConfigRefresh();
-    bool syncUmbriel(UmbrielOperation operation);
-    std::string umbrielErrorText(UmbrielOperation operation) const;
+    bool syncConfig(Backend backend, Operation operation);
+    void applyEffects(std::uint16_t effects);
     void commitSetting(const Setting& field);
     // A backend problem shown at the top of every view.
     struct Problem {
@@ -91,13 +92,9 @@ namespace pollen {
       std::function<void()> retry;   // Shows a Retry button when set.
       std::function<void()> discard; // Shows a Discard button when set.
     };
-    void loadDesktop();
-    void saveDesktop();
     std::vector<Problem> problems();
     // Places one error panel listing `problems` and returns its height, 0 when there are none.
     float addProblems(float left, float top, const std::vector<Problem>& problems);
-    void synchronizeTheme();
-    void synchronizeLanguage();
     void domainHub(Flex& content);
     void detail(Flex& content);
     void results(Flex& content);
@@ -136,7 +133,6 @@ namespace pollen {
     void addAccount(Box& sidebar, float width);
     std::unique_ptr<Box> avatar(float size, std::string_view portrait);
     void updateIdentity();
-    void changeFont();
     void addEditor(Box& dialog, Renderer& renderer);
 
     bool browsingActions() const {
@@ -156,8 +152,7 @@ namespace pollen {
     Model m_model;
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;
-    std::optional<Problem> m_desktopProblem;
-    std::optional<UmbrielOperation> m_umbrielFailure;
+    std::optional<Operation> m_desktopFailure, m_umbrielFailure;
     AnimationManager m_animations;
     DragDropController m_widgetDrag;
     InputDispatcher m_dispatcher;
@@ -248,9 +243,9 @@ namespace pollen {
     std::string m_failedPhoto;
     Timer m_refreshTimer;
     struct Refresh {
-      bool stale = false;
+      bool staleUmbriel = false, staleDesktop = false;
       std::optional<umbriel::Store::Snapshot> umbriel;
-      std::optional<nlohmann::json> desktop;
+      std::optional<desktop::Store::Snapshot> desktop;
     };
     std::shared_ptr<Refresh> m_refresh;
     std::jthread m_refreshWorker;

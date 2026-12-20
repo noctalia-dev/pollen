@@ -2,15 +2,19 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
+#include "render/render_context.h"
+#include "render/text/system_font.h"
+#include "ui/style.h"
 #include "ui/ui_parts.h"
+
+#include <algorithm>
 
 namespace pollen {
   using namespace parts;
 
   bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
-    return m_umbrielFailure != UmbrielOperation::Save
-        && !pickerOpen()
+    return !pickerOpen()
         && !m_model.displayDirty()
         && !m_dispatcher.pointerCaptured()
         && !m_dropdown.isSelectDropdownOpen()
@@ -18,29 +22,33 @@ namespace pollen {
   }
 
   void SettingsWindow::refreshConfig() {
-    if (m_refresh || !canRefreshConfig()) {
+    const bool readUmbriel = m_umbrielFailure != Operation::Save;
+    const bool readDesktop = m_desktopFailure != Operation::Save;
+    if (m_refresh || (!readUmbriel && !readDesktop) || !canRefreshConfig()) {
       return;
     }
     m_refresh = std::make_shared<Refresh>();
-    m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh)] {
-      auto compositor = umbriel::Store::read();
-      auto desktop = m_desktop.dump();
-      DeferredCall::callLater([this, pending, compositor = std::move(compositor),
-                               desktop = std::move(desktop)]() mutable {
+    m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop] {
+      auto read = []<class Store>(const Store& store, bool enabled) -> std::optional<typename Store::Snapshot> {
+        if (enabled) {
+          if (auto result = store.read()) {
+            return std::move(*result);
+          }
+        }
+        return {};
+      };
+      DeferredCall::callLater([this, pending, umbriel = read(m_umbriel, readUmbriel),
+                               desktop = read(m_desktop, readDesktop)]() mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;
         }
-        if (refresh->stale || !canRefreshConfig() || (!compositor && !desktop)) {
+        if ((!umbriel && !desktop) || !canRefreshConfig()) {
           m_refresh.reset();
           return;
         }
-        if (compositor) {
-          refresh->umbriel = std::move(*compositor);
-        }
-        if (desktop) {
-          refresh->desktop = std::move(*desktop);
-        }
+        refresh->umbriel = std::move(umbriel);
+        refresh->desktop = std::move(desktop);
         m_surface.requestUpdateOnly();
       });
     });
@@ -52,80 +60,79 @@ namespace pollen {
     }
     // Replace controls and the model entries they reference in the same frame.
     auto refresh = std::move(m_refresh);
-    if (refresh->stale || !canRefreshConfig()) {
+    if (!canRefreshConfig()) {
       return;
     }
-    if (refresh->umbriel) {
-      auto changed = m_umbriel.refresh(m_model, std::move(*refresh->umbriel));
+    auto apply = [this](auto& store, auto& snapshot, auto& failure, const char* name) {
+      auto changed = store.refresh(m_model, std::move(*snapshot));
       if (!changed) {
-        logWarn("Umbriel refresh: {}", changed.error());
-      } else if (*changed) {
-        m_umbrielFailure.reset();
-        requestBody(true);
+        logWarn("{} refresh: {}", name, changed.error());
+        return false;
       }
-    }
-    if (refresh->desktop && !m_desktopProblem && m_desktop.refresh(m_model, std::move(*refresh->desktop))) {
-      synchronizeTheme();
-      changeFont();
+      const bool rebuild = *changed || failure.has_value();
+      failure.reset();
+      return rebuild;
+    };
+    const bool umbriel =
+        refresh->umbriel && !refresh->staleUmbriel && apply(m_umbriel, refresh->umbriel, m_umbrielFailure, "Umbriel");
+    const bool desktop =
+        refresh->desktop && !refresh->staleDesktop && apply(m_desktop, refresh->desktop, m_desktopFailure, "Desktop");
+    if (desktop) {
+      applyEffects(Effect::Theme | Effect::Font);
+    } else if (umbriel) {
+      requestBody(true);
     }
   }
 
-  std::string SettingsWindow::umbrielErrorText(UmbrielOperation operation) const {
-    if (operation == UmbrielOperation::Load) {
-      return i18n::tr("settings.window.load-failed");
-    }
-    // Only show translated validation messages. Keep raw IPC errors in the log.
-    if (auto result = m_model.registry.validate(m_model.keybinds, m_model.collections); !result) {
-      return result.error();
-    }
-    return i18n::tr("settings.window.save-failed");
-  }
-
-  void SettingsWindow::loadDesktop() {
+  bool SettingsWindow::syncConfig(Backend backend, Operation operation) {
+    const bool desktop = backend == Backend::Desktop;
+    auto& failure = desktop ? m_desktopFailure : m_umbrielFailure;
     if (m_refresh) {
-      m_refresh->stale = true;
+      (desktop ? m_refresh->staleDesktop : m_refresh->staleUmbriel) = true;
     }
-    if (auto result = m_desktop.load(m_model); !result) {
-      logWarn("Desktop settings load: {}", result.error());
-      m_desktopProblem = Problem{i18n::tr("settings.window.desktop-load-failed"), [this] { loadDesktop(); }, {}};
+    auto sync = [&](auto& store) { return operation == Operation::Load ? store.load(m_model) : store.save(m_model); };
+    const auto result = desktop ? sync(m_desktop) : sync(m_umbriel);
+    const bool retry = failure.has_value();
+    if (!result) {
+      logError("{} settings: {}", desktop ? "Desktop" : "Umbriel", result.error());
+      // A failed Discard must not let the next refresh overwrite unsaved edits.
+      if (failure != Operation::Save) {
+        failure = operation;
+      }
+      clearFeedback();
     } else {
-      m_desktopProblem.reset();
+      failure.reset();
     }
-    synchronizeTheme();
-    changeFont();
+    if (desktop && operation == Operation::Load) {
+      applyEffects(Effect::Theme | Effect::Font);
+    } else if ((!result || retry) && m_body) {
+      requestBody(true);
+    }
+    return result.has_value();
   }
 
-  void SettingsWindow::saveDesktop() {
-    if (m_refresh) {
-      m_refresh->stale = true;
-    }
-    if (auto result = m_desktop.save(m_model); !result) {
-      logError("Desktop settings save: {}", result.error());
-      m_desktopProblem = Problem{
-          i18n::tr("settings.window.desktop-save-failed"), [this] { saveDesktop(); }, [this] { loadDesktop(); }
-      };
-    } else if (m_desktopProblem) {
-      m_desktopProblem.reset();
-    } else {
-      return;
-    }
-    m_chromeDirty = true;
-    requestBody(true);
-  }
-
-  // Each backend appends its own entries; Umbriel reports at most one.
   std::vector<SettingsWindow::Problem> SettingsWindow::problems() {
     std::vector<Problem> result;
-    if (m_desktopProblem) {
-      result.push_back(*m_desktopProblem);
+    auto add = [&](Backend backend, Operation operation, std::string message) {
+      Problem problem{std::move(message), [this, backend, operation] { syncConfig(backend, operation); }, {}};
+      if (operation == Operation::Save) {
+        problem.discard = [this, backend] { syncConfig(backend, Operation::Load); };
+      }
+      result.push_back(std::move(problem));
+    };
+    if (m_desktopFailure) {
+      add(Backend::Desktop, *m_desktopFailure,
+          i18n::tr(
+              *m_desktopFailure == Operation::Save ? "settings.window.desktop-save-failed"
+                                                   : "settings.window.desktop-load-failed"
+          ));
     }
-    if (m_umbrielFailure == UmbrielOperation::Save) {
-      result.push_back(
-          {umbrielErrorText(UmbrielOperation::Save), [this] { syncUmbriel(UmbrielOperation::Save); },
-           [this] { syncUmbriel(UmbrielOperation::Load); }}
-      );
-    } else if (m_umbrielFailure == UmbrielOperation::Load) {
-      result.push_back({umbrielErrorText(UmbrielOperation::Load), [this] { syncUmbriel(UmbrielOperation::Load); }, {}});
+    if (m_umbrielFailure == Operation::Save) {
+      // Only show translated validation messages. Keep raw IPC errors in the log.
+      auto valid = m_model.state.validate(m_model.keybinds, m_model.collections);
+      add(Backend::Umbriel, Operation::Save, valid ? i18n::tr("settings.window.save-failed") : valid.error());
+    } else if (m_umbrielFailure) {
+      add(Backend::Umbriel, Operation::Load, i18n::tr("settings.window.load-failed"));
     } else if (!m_umbriel.writable()) {
       result.push_back(
           {i18n::tr(
@@ -138,44 +145,96 @@ namespace pollen {
     return result;
   }
 
-  bool SettingsWindow::syncUmbriel(UmbrielOperation operation) {
-    if (operation == UmbrielOperation::Save && !m_umbriel.writable()) {
-      return false;
+  void SettingsWindow::applyEffects(std::uint16_t effects) {
+    if (effects & Effect::Theme) {
+      Style::setCornerRadiusScale(static_cast<float>(std::get<int>(m_model.get("shell.corner_radius_scale"))) / 100.F);
+      m_theme(selected(m_model, "theme.mode") == "Light");
     }
-    if (m_refresh) {
-      m_refresh->stale = true;
-    }
-    const auto result = operation == UmbrielOperation::Load ? m_umbriel.load(m_model) : m_umbriel.save(m_model);
-    if (!result) {
-      logError("Umbriel settings: {}", result.error());
-      if (operation == UmbrielOperation::Save && m_umbrielFailure != operation) {
-        clearFeedback();
+    if (effects & Effect::Font) {
+      const auto family = selected(m_model, "shell.font_family");
+      if (family.empty()) {
+        ::text::refreshSystemFont();
       }
-      m_umbrielFailure = operation;
-      if (m_body) {
-        requestBody(true);
-      }
-      return false;
+      m_render.setTextFontFamily(::text::resolveFontFamily(family));
     }
-    if (m_umbrielFailure) {
-      m_umbrielFailure.reset();
+    if (effects & Effect::Language) {
+      i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
+      m_surface.setTitle(i18n::tr("settings.window.title"));
+    }
+    if (effects & (Effect::Theme | Effect::Font | Effect::Language | Effect::Chrome)) {
+      m_chromeDirty = true;
+    }
+    if (!m_bodyDirty && (m_chromeDirty || (effects & (Effect::Rebuild | Effect::KeybindModifier)))) {
       requestBody(true);
     }
-    return true;
   }
 
   void SettingsWindow::commitSetting(const Setting& field) {
     if (m_model.editingRule(field)) {
       return;
     }
-    if (field.usesUmbriel() && page(field.page).extra != PageExtra::DisplayMap) {
-      syncUmbriel(UmbrielOperation::Save);
-      if (m_model.collections.contains(field.page)) {
-        requestBody(true);
-      }
-    } else if (field.usesDesktop() && !m_desktopProblem) {
-      saveDesktop();
+    const auto* target = findPage(field.page);
+    if (field.usesUmbriel() && target && target->extra != PageExtra::DisplayMap) {
+      syncConfig(Backend::Umbriel, Operation::Save);
     }
+    if (field.usesDesktop()) {
+      syncConfig(Backend::Desktop, Operation::Save);
+    }
+    auto effects = field.effects;
+    if ((target && target->rebuildOnChange)
+        || m_model.collections.contains(field.page)
+        || field.control == Control::FontFamily
+        || m_model.hasDependents(field.id)) {
+      effects |= Effect::Rebuild;
+    }
+    applyEffects(effects);
   }
 
+  bool SettingsWindow::canResetPage() const {
+    return ((!m_desktopFailure && m_desktop.writable())
+            || std::ranges::none_of(
+                settings(),
+                [this](const Setting& field) { return field.page == m_location.page && field.usesDesktop(); }
+            ))
+        && m_model.changedCount(m_location.page) > 0;
+  }
+
+  void SettingsWindow::resetCurrentPage(std::string_view target) {
+    const auto& current = page(m_location.page);
+    if (!m_model.resetPage(current.id, target, m_umbriel.writable())) {
+      chooseScratchpad(
+          {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
+           m_model.scratchpadTargets(collectionKind(current.id) == CollectionKind::Scratchpads),
+           [this](std::string_view name) { resetCurrentPage(name); }}
+      );
+      return;
+    }
+    if (current.extra == PageExtra::DisplayMap) {
+      requestBody(true);
+      return;
+    }
+    bool desktop = false, umbriel = false;
+    std::uint16_t effects = Effect::Rebuild;
+    for (const auto& field : settings()) {
+      if (field.page == current.id) {
+        desktop |= field.usesDesktop();
+        umbriel |= field.usesUmbriel();
+        effects |= field.effects;
+      }
+    }
+    const bool structured = current.view == PageView::Keybinds
+        || m_model.collections.contains(current.id)
+        || current.extra == PageExtra::WorkspaceOutput;
+    bool ok = true;
+    if (m_umbriel.writable() && (structured || (umbriel && m_model.state.pending(Storage::Compositor)))) {
+      ok = syncConfig(Backend::Umbriel, Operation::Save);
+    }
+    if (desktop && m_model.state.pending(Storage::Desktop)) {
+      ok &= syncConfig(Backend::Desktop, Operation::Save);
+    }
+    applyEffects(effects);
+    if (ok) {
+      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
+    }
+  }
 } // namespace pollen

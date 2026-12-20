@@ -9,11 +9,9 @@
 
 namespace pollen::umbriel {
   namespace {
-    ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
-
     Result
     populate(Model& model, const Json& base, const Json& saved, bool editable, const std::vector<Monitor>& outputs) {
-      model.registry.discard(Owner::Compositor);
+      model.state.discard(Storage::Compositor);
       std::set<std::string> curves;
       for (const auto* layer : {&base, &saved}) {
         for (const auto* path : {"animation.beziers", "animation.springs"}) {
@@ -24,7 +22,7 @@ namespace pollen::umbriel {
       }
       model.animationCurves.assign(curves.begin(), curves.end());
       for (const auto& field : settings()) {
-        if (!field.globalOverride()) {
+        if (field.storage != Storage::Compositor) {
           continue;
         }
         auto inherited = readValue(base, field.id, field);
@@ -36,13 +34,12 @@ namespace pollen::umbriel {
             local = 1.0;
           }
         }
-        if (!inherited || !local || !model.registry.load(field.id, std::move(*inherited), std::move(*local))) {
+        if (!inherited || !local || !model.state.load(field.id, std::move(*inherited), std::move(*local))) {
           // Keep the original value in the IPC layers and isolate the failure to its control.
           logWarn("Unsupported Umbriel value for {}", field.id);
-          model.registry.markUnsupported(field.id);
+          model.state.markUnsupported(field.id);
         }
       }
-      model.updateMotion();
       if (!editable) {
         model.keybinds = {};
         model.collections = defaultCollections();
@@ -58,8 +55,7 @@ namespace pollen::umbriel {
       return readOutputs(model, saved, base, outputs);
     }
 
-    void
-    applyEdits(Json& next, const Json& base, const SettingsRegistry& registry, const SettingsRegistry::Edits& edits) {
+    void applyEdits(Json& next, const Json& base, const SettingsState& state, const SettingsState::Edits& edits) {
       for (const auto& [id, value] : edits) {
         if (!setting(id).umbriel.scalarParent) {
           patch(next, id, value ? encode(*value) : Json(nullptr));
@@ -68,8 +64,8 @@ namespace pollen::umbriel {
         // Switching a scalar to a table resets an omitted axis to 100%. Keep both axes together.
         const auto path = id.substr(0, id.rfind('.'));
         const auto& baseFactor = atPath(base, path);
-        const auto& x = registry.find(path + ".horizontal")->overrideValue;
-        const auto& y = registry.find(path + ".vertical")->overrideValue;
+        const auto& x = state.find(path + ".horizontal")->overrideValue;
+        const auto& y = state.find(path + ".vertical")->overrideValue;
         if (!x && !y) {
           patch(next, path, nullptr);
         } else {
@@ -79,74 +75,17 @@ namespace pollen::umbriel {
         }
       }
     }
-
-    std::string segment(const std::string& key) {
-      return key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == key.npos
-          ? key
-          : Json(key).dump();
-    }
-
-    // Only touch edited paths. Keybinds and ordered lists are indivisible (keybindsAndRules).
-    Result changes(
-        const Json& before, const Json& after, const Json& current, Json& set, Json& unset, const std::string& path = {}
-    ) {
-      std::set<std::string> keys;
-      for (const auto* layer : {&before, &after}) {
-        for (const auto& [key, value] : layer->items()) {
-          keys.insert(key);
-        }
-      }
-      for (const auto& key : keys) {
-        const auto& from = lookup(before, key);
-        const auto& to = lookup(after, key);
-        const auto& live = lookup(current, key);
-        if (from == to || live == to) {
-          continue;
-        }
-        const auto id = path.empty() ? segment(key) : path + "." + segment(key);
-        if (path != "keybinds"
-            && (from.is_object() || from.is_null())
-            && (to.is_object() || to.is_null())
-            && (live.is_object() || live.is_null())) {
-          if (auto result = changes(from, to, live, set, unset, id); !result) {
-            return result;
-          }
-          continue;
-        }
-        if (live != from) {
-          return std::unexpected("Another change was saved for " + id);
-        }
-        // Umbriel merges tables recursively. Clear stale options before replacing a keybind table.
-        if (to.is_null() || (from.is_object() && to.is_object())) {
-          unset.push_back(id);
-        }
-        if (!to.is_null()) {
-          set[id] = to;
-        }
-      }
-      return {};
-    }
   } // namespace
 
-  StringList Store::ruleTargets(std::string_view page) const {
-    // Suggestions are optional. Manual matching stays available if the listing fails.
-    if (!writable()) {
-      return {};
-    }
-    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
-    const bool layers = collectionKind(page) == CollectionKind::LayerRules;
-    const auto entries = layers ? ipc::layers(m_socket, until) : ipc::windows(m_socket, until);
-    if (!entries) {
-      return {};
-    }
-    std::set<std::string> names;
-    for (const auto& entry : *entries) {
-      const auto& id = lookup(entry, layers ? "namespace" : "app_id");
-      if (id.is_string() && !id.get_ref<const std::string&>().empty()) {
-        names.insert(id.get<std::string>());
-      }
-    }
-    return {names.begin(), names.end()};
+  ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(1); }
+
+  bool Store::matchesDisplays(const Snapshot& snapshot) const {
+    return snapshot.socket == m_socket
+        && snapshot.layers.at("overrides_path") == m_path
+        && snapshot.layers.at("base") == m_base
+        && lookup(snapshot.layers.at("overrides"), "output") == lookup(m_saved, "output")
+        && snapshot.monitors
+        && std::ranges::is_permutation(*snapshot.monitors, m_inventory);
   }
 
   Store::ReadResult Store::read() {
@@ -185,7 +124,7 @@ namespace pollen::umbriel {
   }
 
   std::expected<bool, std::string> Store::refresh(Model& model, Snapshot snapshot) {
-    if (model.displayDirty() || model.ruleDraft) {
+    if (model.displayDirty() || model.ruleDraft || model.state.pending(Storage::Compositor)) {
       return false;
     }
     const auto& layers = snapshot.layers;
@@ -246,104 +185,14 @@ namespace pollen::umbriel {
     return {};
   }
 
-  std::expected<std::chrono::milliseconds, Store::PreviewError> Store::previewDisplays(Model& model) {
-    const auto fail = [](std::string_view error) {
-      logError("Umbriel display preview: {}", error);
-      return std::unexpected(PreviewError::Failed);
-    };
-    if (!writable()
-        || !model.displayDirty()
-        || model.displayPreviewing()
-        || m_preview
-        || model.displayLayout().empty()) {
-      return fail("Display preview unavailable");
-    }
-    auto snapshot = read();
-    if (!snapshot) {
-      return fail(snapshot.error());
-    }
-    const auto& layers = snapshot->layers;
-    if (snapshot->socket != m_socket
-        || layers.at("overrides_path") != m_path
-        || layers.at("base") != m_base
-        || lookup(layers.at("overrides"), "output") != lookup(m_saved, "output")
-        || !snapshot->monitors
-        || !std::ranges::is_permutation(*snapshot->monitors, m_inventory)) {
-      return std::unexpected(PreviewError::Outdated);
-    }
-    if (layers.at("runtime_overrides").contains("output")) {
-      return std::unexpected(PreviewError::RuntimeConflict);
-    }
-
-    // Workspace edits also use [output]. Send only the display draft, including resets to automatic values.
-    auto before = m_saved, after = m_saved;
-    if (auto result = writeOutputs(model, model.displays(), before); !result) {
-      return fail(result.error());
-    }
-    if (auto result = writeOutputs(model, model.displayDraft(), after); !result) {
-      return fail(result.error());
-    }
-    auto set = Json::object(), unset = Json::array();
-    if (auto result = changes(before, after, before, set, unset); !result) {
-      return fail(result.error());
-    }
-    auto preview = ipc::previewOutputs(m_socket, set, unset, deadline());
-    if (!preview) {
-      if (preview.error() == "unknown command: output-preview") {
-        return std::unexpected(PreviewError::Unsupported);
-      }
-      if (preview.error() == "an output preview is already active") {
-        return std::unexpected(PreviewError::Busy);
-      }
-      return fail(preview.error());
-    }
-    m_preview = preview->id;
-    model.beginDisplayPreview();
-    return preview->timeout;
-  }
-
-  Result Store::keepDisplays(Model& model) {
-    if (!model.displayPreviewing() || !m_preview) {
-      return std::unexpected("No display preview to keep");
-    }
-    if (auto result = ipc::confirmOutputs(m_socket, *m_preview, deadline()); !result) {
-      return std::unexpected(result.error());
-    }
-    m_preview.reset();
-    model.keepDisplays();
-
-    // A second drag can start before the next background refresh. Rebase on the actual
-    // positions, modes and overrides, including any automatic choices made by Umbriel.
-    auto snapshot = read();
-    if (!snapshot) {
-      logWarn("Cannot refresh confirmed displays: {}", snapshot.error());
-    } else if (auto updated = refresh(model, std::move(*snapshot)); !updated) {
-      logWarn("Cannot refresh confirmed displays: {}", updated.error());
-    }
-    return {};
-  }
-
-  Result Store::endDisplayPreview() {
-    if (!m_preview) {
-      return {};
-    }
-    auto result = ipc::revertOutputs(m_socket, *m_preview, deadline());
-    m_preview.reset();
-    // Timeout, hotplug and reload can all end a preview before the dialog closes.
-    if (!result && result.error() != "unknown output preview") {
-      return std::unexpected(result.error());
-    }
-    return {};
-  }
-
   Result Store::save(Model& model) {
-    if (m_preview) {
+    if (displays.active()) {
       return std::unexpected("Finish the display preview before saving");
     }
     if (!writable()) {
       return std::unexpected("Umbriel requires --overrides to save settings");
     }
-    if (auto result = model.registry.validate(model.keybinds, model.collections); !result) {
+    if (auto result = model.state.validate(model.keybinds, model.collections); !result) {
       return result;
     }
     auto next = m_saved;
@@ -354,10 +203,10 @@ namespace pollen::umbriel {
     if (auto result = writeOutputs(model, model.displays(), next); !result) {
       return result;
     }
-    return model.registry.save(
-        Owner::Compositor,
+    return model.state.save(
+        Storage::Compositor,
         [&](const auto& edits) -> Result {
-          applyEdits(next, m_base, model.registry, edits);
+          applyEdits(next, m_base, model.state, edits);
           auto current = ipc::configDump(m_socket, deadline());
           if (!current) {
             return std::unexpected(current.error());
@@ -378,7 +227,7 @@ namespace pollen::umbriel {
           m_saved = std::move(next);
           for (auto& [page, group] : model.collections) {
             if (group.changed()) {
-              group.overridden = !atPath(m_saved, group.path()).is_null();
+              group.overridden = !atPath(m_saved, group.path).is_null();
               std::size_t index = 0;
               for (auto& record : group.entries) {
                 if (record.source || !record.fields.empty()) {

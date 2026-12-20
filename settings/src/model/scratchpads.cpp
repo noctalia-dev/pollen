@@ -164,8 +164,8 @@ namespace pollen {
     return true;
   }
 
-  SettingsRegistry::SaveResult
-  SettingsRegistry::validateScratchpads(const KeybindStore& keybinds, const Collections& collections) {
+  SettingsState::SaveResult
+  SettingsState::validateScratchpads(const KeybindStore& keybinds, const Collections& collections) {
     const auto names = targets(collections);
     for (const auto& keybind : keybinds.items()) {
       if (auto error = keybindError(keybind, names)) {

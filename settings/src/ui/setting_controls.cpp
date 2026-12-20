@@ -1,12 +1,12 @@
 #include "app/settings_window.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
-#include "render/text/system_font.h"
 #include "ui/controls/collapsible.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
+#include "ui/style.h"
 #include "ui/ui_parts.h"
 
 #include <algorithm>
@@ -32,8 +32,7 @@ namespace pollen {
       const Setting* toggle = nullptr;
     };
 
-    std::vector<SettingGroup>
-    settingGroups(const std::vector<const Setting*>& fields, const SettingsRegistry& registry) {
+    std::vector<SettingGroup> settingGroups(const std::vector<const Setting*>& fields, const Model& model) {
       std::vector<SettingGroup> groups;
       for (const auto* field : fields) {
         auto group = std::ranges::find(groups, field->group, &SettingGroup::id);
@@ -49,7 +48,7 @@ namespace pollen {
       std::ranges::sort(groups, {}, &SettingGroup::title);
       for (auto& group : groups) {
         auto toggle = std::ranges::find_if(group.rows, &Setting::groupToggle);
-        if (group.rows.size() > 1 && toggle != group.rows.end() && registry.find((*toggle)->id)->supported) {
+        if (group.rows.size() > 1 && toggle != group.rows.end() && model.supported(**toggle)) {
           group.toggle = *toggle;
           group.rows.erase(toggle);
         }
@@ -64,9 +63,6 @@ namespace pollen {
       return n;
     }
 
-    bool affectsControlState(const Model& model, const Setting& s) {
-      return (s.effects & Effect::Rebuild) || pageOf(s).rebuildOnChange || model.hasDependents(s.id);
-    }
   } // namespace
 
   void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all) {
@@ -76,7 +72,7 @@ namespace pollen {
         fields.push_back(field);
       }
     }
-    auto groups = settingGroups(fields, m_model.registry);
+    auto groups = settingGroups(fields, m_model);
     if (groups.empty()) {
       return;
     }
@@ -171,7 +167,7 @@ namespace pollen {
   }
 
   std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s, const Setting* upper) {
-    if (s.globalOverride() && !m_model.registry.find(s.id)->supported) {
+    if (!m_model.supported(s) || (upper && !m_model.supported(*upper))) {
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceMd);
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
@@ -280,7 +276,9 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
-    if ((s.usesDesktop() && m_desktopProblem) || (s.usesUmbriel() && !m_umbriel.writable())) {
+    if (!m_model.supported(s)
+        || (s.usesDesktop() && (m_desktopFailure || !m_desktop.writable()))
+        || (s.usesUmbriel() && !m_umbriel.writable())) {
       return false;
     }
     if (m_model.editingRule(s)) {
@@ -300,7 +298,7 @@ namespace pollen {
 
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
     const Value& value = m_model.get(s);
-    const bool active = controlEnabled(s);
+    const bool active = controlEnabled(s) && (!upper || controlEnabled(*upper));
     const auto width = m_model.editingRule(s) ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
@@ -322,16 +320,7 @@ namespace pollen {
         }
         commitSetting(s);
         feedback();
-        if (s.effects & Effect::Chrome) {
-          m_chromeDirty = true;
-        }
         m_previewDirty = true;
-        // Dependent controls need their visibility/enabled states recomputed.
-        if (affectsControlState(m_model, s)) {
-          requestBody(true);
-        } else {
-          m_surface.requestLayout();
-        }
       });
       return toggle;
     }
@@ -340,7 +329,9 @@ namespace pollen {
       return fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
     case Control::Segmented:
     case Control::Choice: {
-      auto choices = s.source == ChoiceSource::DisplayModes ? m_model.displayChoices(s) : s.choices;
+      auto choices = s.source == ChoiceSource::DisplayModes ? m_model.displayChoices(s)
+          : s.source == ChoiceSource::Palettes              ? m_model.palettes
+                                                            : s.choices;
       if (s.source == ChoiceSource::AnimationCurves) {
         for (const auto& name : m_model.animationCurves) {
           if (!std::ranges::contains(choices, name)) {
@@ -381,6 +372,7 @@ namespace pollen {
           labels.push_back(i18n::tr("settings.schema.audio.spectrum-frame-rate.option", "fps", fps));
         }
         break;
+      case ChoiceSource::Palettes:
       case ChoiceSource::Verbatim:
         labels = choices;
         break;
@@ -446,13 +438,7 @@ namespace pollen {
                 m_previewDirty = true;
                 feedback();
               },
-          .onValueCommitted =
-              [this, &s](int) {
-                commitSetting(s);
-                if (pageOf(s).rebuildOnChange) {
-                  requestBody(true);
-                }
-              },
+          .onValueCommitted = [this, &s](int) { commitSetting(s); },
       });
     case Control::Length: {
       auto controls = row(Style::spaceSm);
@@ -544,12 +530,7 @@ namespace pollen {
     case Control::Range: {
       std::function<void()> onCommit;
       if (s.persistent()) {
-        onCommit = [this, &s] {
-          commitSetting(s);
-          if (m_model.hasDependents(s.id)) {
-            requestBody(true);
-          }
-        };
+        onCommit = [this, &s] { commitSetting(s); };
       } else if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
         onCommit = [this] { requestBody(true); };
       }
@@ -720,7 +701,7 @@ namespace pollen {
   }
 
   void SettingsWindow::change(const Setting& s, const Value& value) {
-    if (s.owner == Owner::Compositor && m_model.get(s) == value) {
+    if (s.persistent() && m_model.get(s) == value) {
       requestBody(true);
       return;
     }
@@ -744,49 +725,8 @@ namespace pollen {
       if (count && !m_umbrielFailure) {
         feedback(i18n::trp("settings.keybinds.overlap-count", static_cast<long>(count)), Notice::Warning);
       }
-      requestBody(true);
-    } else if (s.effects & Effect::Theme) {
-      synchronizeTheme();
-      m_chromeDirty = true;
-      requestBody(true);
-    } else if (s.effects & Effect::Language) {
-      synchronizeLanguage();
-    } else if (s.effects & Effect::Font) {
-      changeFont();
-    } else if (s.control == Control::FontFamily) {
-      requestBody(true);
-    } else if (s.effects & Effect::Chrome) {
-      m_chromeDirty = true;
-      requestBody(true);
-    } else if (affectsControlState(m_model, s)) {
-      requestBody(true);
-    } else {
-      m_previewDirty = true;
-      m_surface.requestLayout();
     }
-  }
-
-  void SettingsWindow::changeFont() {
-    const auto family = selected(m_model, "shell.font_family");
-    if (family.empty()) {
-      ::text::refreshSystemFont();
-    }
-    m_render.setTextFontFamily(::text::resolveFontFamily(family));
-    m_chromeDirty = true;
-    requestBody(true);
-  }
-
-  void SettingsWindow::synchronizeLanguage() {
-    i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
-    m_surface.setTitle(i18n::tr("settings.window.title"));
-    m_chromeDirty = true;
-    requestBody(true);
-  }
-
-  void SettingsWindow::synchronizeTheme() {
-    m_theme(selected(m_model, "theme.mode") == "Light");
-    m_chromeDirty = true;
-    m_surface.requestLayout();
+    m_previewDirty = true;
   }
 
 } // namespace pollen

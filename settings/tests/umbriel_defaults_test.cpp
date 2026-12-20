@@ -100,7 +100,7 @@ namespace {
     TEST_CHECK(model.resetPage("keybinds"));
     TEST_CHECK(model.removeScratchpad("Music") && model.resetPage("rules") && model.resetPage("keybinds"));
     TEST_CHECK(!model.scratchpadReferenced("Notes") && model.scratchpadReferenced("Music"));
-    TEST_CHECK(model.registry.validate(model.keybinds, model.collections));
+    TEST_CHECK(model.state.validate(model.keybinds, model.collections));
   }
 
   void checkRulePatterns() {

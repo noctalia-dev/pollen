@@ -1,4 +1,4 @@
-#include "backends/umbriel/values.h"
+#include "catalog/value_codec.h"
 
 #include "render/core/color.h"
 #include "util/string_utils.h"
@@ -9,7 +9,7 @@
 #include <format>
 #include <set>
 
-namespace pollen::umbriel {
+namespace pollen {
   namespace {
     std::string token(std::string_view label) {
       auto result = StringUtils::toLower(label);
@@ -97,6 +97,9 @@ namespace pollen::umbriel {
   }
 
   bool inherits(const Setting& field, const Value& value) {
+    if (field.storage == Storage::Desktop) {
+      return false;
+    }
     if (const auto* n = std::get_if<std::optional<int>>(&value)) {
       return field.control == Control::OptionalStepper && !*n;
     }
@@ -117,8 +120,6 @@ namespace pollen::umbriel {
         && (field.control == Control::Color || field.umbriel.emptyInherits || field.storage == Storage::Entry);
   }
 
-  int numberScale(const Setting& field) { return field.umbriel.scale; }
-
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
     if (value.index() != field.initial.index() && !(field.rulePattern() && std::holds_alternative<StringList>(value))) {
       return {};
@@ -127,6 +128,30 @@ namespace pollen::umbriel {
       return *flag;
     }
     if (const auto* text = std::get_if<std::string>(&value)) {
+      if (field.storage == Storage::Desktop) {
+        if (field.source != ChoiceSource::Palettes
+            && !field.choices.empty()
+            && !std::ranges::contains(field.choices, *text)) {
+          return {};
+        }
+        if (field.desktop.stringInt) {
+          int number;
+          const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), number);
+          if (error != std::errc{} || end != text->data() + text->size()) {
+            return {};
+          }
+          return number;
+        }
+        if (!field.desktop.tokens.empty()) {
+          for (const auto& [label, wire] : field.desktop.tokens) {
+            if (label == *text) {
+              return wire;
+            }
+          }
+          return {};
+        }
+        return *text;
+      }
       if (field.control == Control::Choice) {
         if (field.source != ChoiceSource::Outputs && !std::ranges::contains(field.choices, *text)) {
           if (field.acceptsCustom && !text->empty()) {
@@ -189,13 +214,54 @@ namespace pollen::umbriel {
     if (!n || *n < field.minimum || *n > field.maximum) {
       return {};
     }
-    if (int scale = numberScale(field)) {
+    if (field.storage == Storage::Desktop) {
+      switch (field.desktop.unit) {
+      case DesktopCodec::Unit::Percent:
+        return *n / 100.0;
+      case DesktopCodec::Unit::Minutes:
+        return *n * 60;
+      case DesktopCodec::Unit::Native:
+        return *n;
+      }
+    }
+    if (int scale = field.umbriel.scale) {
       return static_cast<double>(*n) / scale;
     }
     return *n;
   }
 
   std::optional<Value> displayValue(const Setting& field, const ConfigValue& value) {
+    if (field.storage == Storage::Desktop && std::holds_alternative<std::string>(field.initial)) {
+      if (field.desktop.stringInt) {
+        const auto* number = std::get_if<int>(&value);
+        if (!number) {
+          return {};
+        }
+        auto label = std::to_string(*number);
+        if (!std::ranges::contains(field.choices, label)) {
+          return {};
+        }
+        return label;
+      }
+      const auto* text = std::get_if<std::string>(&value);
+      if (!text) {
+        return {};
+      }
+      if (!field.desktop.tokens.empty()) {
+        for (const auto& [label, wire] : field.desktop.tokens) {
+          if (wire == *text) {
+            return label;
+          }
+        }
+        return {};
+      }
+      if (field.source != ChoiceSource::Palettes
+          && !field.choices.empty()
+          && !std::ranges::contains(field.choices, *text)) {
+        return {};
+      }
+      return *text;
+    }
     if (field.control == Control::Choice) {
       if (field.source == ChoiceSource::Outputs && std::holds_alternative<std::string>(value)) {
         return std::get<std::string>(value);
@@ -269,7 +335,31 @@ namespace pollen::umbriel {
       return {};
     }
     int number;
-    if (int scale = numberScale(field)) {
+    if (field.storage == Storage::Desktop) {
+      const auto* integer = std::get_if<int>(&value);
+      const auto* decimal = std::get_if<double>(&value);
+      if (!integer && !decimal) {
+        return {};
+      }
+      double n = integer ? *integer : *decimal;
+      if (!std::isfinite(n)) {
+        return {};
+      }
+      switch (field.desktop.unit) {
+      case DesktopCodec::Unit::Percent:
+        n *= 100;
+        break;
+      case DesktopCodec::Unit::Minutes:
+        n /= 60;
+        break;
+      case DesktopCodec::Unit::Native:
+        break;
+      }
+      return static_cast<int>(
+          std::clamp(std::round(n), static_cast<double>(field.minimum), static_cast<double>(field.maximum))
+      );
+    }
+    if (int scale = field.umbriel.scale) {
       const auto* n = std::get_if<double>(&value);
       if (!n
           || !std::isfinite(*n)
@@ -290,4 +380,4 @@ namespace pollen::umbriel {
     }
     return number;
   }
-} // namespace pollen::umbriel
+} // namespace pollen

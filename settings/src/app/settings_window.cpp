@@ -73,7 +73,7 @@ namespace pollen {
             .closePicker = [this] { closePicker(); },
             .requestBody = [this] { requestBody(true); },
             .requestLayout = [this] { m_surface.requestLayout(); },
-            .saveUmbriel = [this] { return syncUmbriel(UmbrielOperation::Save); },
+            .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
             .pickerOpen = [this] { return pickerOpen(); },
             .hasRulePicker = [this] { return activeRulePicker().has_value(); },
             .openRuleModal = [this] { m_modal = RuleModal{}; },
@@ -100,7 +100,7 @@ namespace pollen {
             .invalidateRefresh =
                 [this] {
                   if (m_refresh) {
-                    m_refresh->stale = true;
+                    m_refresh->staleUmbriel = true;
                   }
                 },
             .openPreviewModal =
@@ -133,7 +133,7 @@ namespace pollen {
             .stashTabFocus = [this] { m_dispatcher.stashTabFocus(); },
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .closePicker = [this] { closePicker(); },
-            .saveUmbriel = [this] { return syncUmbriel(UmbrielOperation::Save); },
+            .saveUmbriel = [this] { return syncConfig(Backend::Umbriel, Operation::Save); },
             .openKeybindModal =
                 [this](std::string focusKey) {
                   m_modal = KeybindModal{KeybindModal::View::Keybind};
@@ -220,8 +220,8 @@ namespace pollen {
       monitors.push_back(std::move(monitor));
     }
     m_model.setMonitors(std::move(monitors));
-    syncUmbriel(UmbrielOperation::Load);
-    loadDesktop();
+    syncConfig(Backend::Umbriel, Operation::Load);
+    syncConfig(Backend::Desktop, Operation::Load);
     m_refreshTimer.startRepeating(std::chrono::seconds(3), [this] { refreshConfig(); });
     m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
@@ -323,10 +323,6 @@ namespace pollen {
   SettingsWindow::~SettingsWindow() {
     m_refresh.reset();
     m_wayland.setOutputChangeCallback({});
-    m_display.stopTimer();
-    if (auto result = m_umbriel.endDisplayPreview(); !result) {
-      logError("Cannot restore display layout on exit: {}", result.error());
-    }
     m_keybindCapture.stop();
     m_wayland.setKeyboardModifiersCallback({});
     m_wayland.setKeyboardFocusCallback({});
@@ -632,7 +628,7 @@ namespace pollen {
         [this, light] { change(setting("theme.mode"), std::string(light ? "Dark" : "Light")); }, ButtonVariant::Outline,
         Style::controlHeight
     );
-    mode->setEnabled(!m_desktopProblem);
+    mode->setEnabled(controlEnabled(setting("theme.mode")));
     mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
     place(*header, std::move(mode), modeX, 15);
 

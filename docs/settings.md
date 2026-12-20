@@ -24,7 +24,13 @@ Pages with several groups let you open more than one at a time. Search opens the
 
 Settings picks up desktop, Umbriel and display changes while it is open. Finish editing a field, rule or shortcut and keep or discard pending display changes to see the latest values. If another app changed the same setting, choose **Discard** to load its value before editing again.
 
-If the desktop can’t save a change, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.
+If the desktop can’t save a change or reset, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.
+
+If Settings can’t display a configured value, it leaves that option read-only. Editing other options or resetting the page won’t overwrite it.
+
+**Rounded corners** changes the shape of Settings, desktop panels, menus and controls. The bar has its own corner sizes.
+
+In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
 ## If you can’t find an option
 

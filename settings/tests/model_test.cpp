@@ -53,53 +53,53 @@ namespace {
     TEST_CHECK(!model.displays().positions.contains(0));
   }
 
-  void registryValues() {
+  void stateValues() {
     Model model;
-    auto& registry = model.registry;
+    auto& state = model.state;
     const auto& gap = setting("layout.gap");
     const auto& mode = setting("layout.mode");
     const auto& sensitivity = setting("input.mouse.sensitivity");
     const auto& scroll = setting("input.mouse.natural_scroll");
     const auto& duration = setting("animation.duration_ms");
 
-    TEST_CHECK(!registry.find("shell.lang"));
-    TEST_CHECK(!registry.load("unknown", 1, {}));
-    TEST_CHECK(!registry.reset("unknown"));
-    TEST_CHECK(!registry.set("unknown", 1));
-    TEST_CHECK(registry.load(gap.id, 16, 12));
-    TEST_CHECK(!registry.load(gap.id, 501, 2));
-    TEST_CHECK(!registry.load(gap.id, 20, -1));
+    TEST_CHECK(!state.find("shell.lang"));
+    TEST_CHECK(!state.load("unknown", 1, {}));
+    TEST_CHECK(!state.reset("unknown"));
+    TEST_CHECK(!state.set("unknown", 1));
+    TEST_CHECK(state.load(gap.id, 16, 12));
+    TEST_CHECK(!state.load(gap.id, 501, 2));
+    TEST_CHECK(!state.load(gap.id, 20, -1));
     TEST_CHECK(model.get(gap) == Value{12} && model.changed(gap));
-    TEST_CHECK(registry.reset(gap.id));
+    TEST_CHECK(state.reset(gap.id));
     TEST_CHECK(model.get(gap) == Value{16} && !model.changed(gap));
     TEST_CHECK(model.set(gap, 8));
-    TEST_CHECK(model.changed(gap) && registry.find(gap.id)->overrideValue == ConfigValue{8});
+    TEST_CHECK(model.changed(gap) && state.find(gap.id)->overrideValue == ConfigValue{8});
     TEST_CHECK(!model.set(gap, true));
-    TEST_CHECK(model.get(gap) == Value{8} && registry.find(gap.id)->inherited == ConfigValue{16});
+    TEST_CHECK(model.get(gap) == Value{8} && state.find(gap.id)->inherited == ConfigValue{16});
 
-    TEST_CHECK(registry.load(mode.id, std::string("dwindle"), {}));
+    TEST_CHECK(state.load(mode.id, std::string("dwindle"), {}));
     TEST_CHECK(model.get(mode) == Value{"Dwindle"} && !model.changed(mode));
-    TEST_CHECK(!registry.load(mode.id, {}, std::string("Dwindle")));
+    TEST_CHECK(!state.load(mode.id, {}, std::string("Dwindle")));
     TEST_CHECK(model.set(mode, std::string("Stacking")));
-    TEST_CHECK(registry.find(mode.id)->overrideValue == ConfigValue{"stacking"});
+    TEST_CHECK(state.find(mode.id)->overrideValue == ConfigValue{"stacking"});
     TEST_CHECK(model.changedCount("layout") == 2);
 
-    TEST_CHECK(registry.load(sensitivity.id, -0.5, 0.1234));
+    TEST_CHECK(state.load(sensitivity.id, -0.5, 0.1234));
     TEST_CHECK(model.get(sensitivity) == Value{12});
-    TEST_CHECK(registry.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
-    TEST_CHECK(!registry.load(sensitivity.id, 0, {}));
-    TEST_CHECK(!registry.load(sensitivity.id, 1.01, {}));
-    TEST_CHECK(!registry.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
+    TEST_CHECK(state.find(sensitivity.id)->overrideValue == ConfigValue{0.1234});
+    TEST_CHECK(!state.load(sensitivity.id, 0, {}));
+    TEST_CHECK(!state.load(sensitivity.id, 1.01, {}));
+    TEST_CHECK(!state.load(sensitivity.id, {}, std::numeric_limits<double>::quiet_NaN()));
     TEST_CHECK(model.set(sensitivity, -30));
-    TEST_CHECK(registry.find(sensitivity.id)->overrideValue == ConfigValue{-0.3});
+    TEST_CHECK(state.find(sensitivity.id)->overrideValue == ConfigValue{-0.3});
     TEST_CHECK(!model.set(sensitivity, 101));
     TEST_CHECK(!model.changed(scroll));
-    TEST_CHECK(!registry.load(scroll.id, 0, {}));
+    TEST_CHECK(!state.load(scroll.id, 0, {}));
     TEST_CHECK(model.set(scroll, false) && model.changed(scroll));
-    TEST_CHECK(registry.find(scroll.id)->overrideValue == ConfigValue{false});
+    TEST_CHECK(state.find(scroll.id)->overrideValue == ConfigValue{false});
     TEST_CHECK(model.resetPage("pointer"));
     TEST_CHECK(model.get(sensitivity) == Value{-50});
-    TEST_CHECK(!registry.find(scroll.id)->overrideValue && !registry.find(scroll.id)->inherited);
+    TEST_CHECK(!state.find(scroll.id)->overrideValue && !state.find(scroll.id)->inherited);
     TEST_CHECK(model.changedCount("pointer") == 0);
 
     TEST_CHECK(model.set(duration, 10000));
@@ -111,60 +111,83 @@ namespace {
     TEST_CHECK(model.get(duration) == Value{250} && model.changedCount() == 0);
   }
 
-  void registryEdits() {
+  void stateEdits() {
     Model model;
-    auto& registry = model.registry;
+    auto& state = model.state;
     const auto& gap = setting("layout.gap");
     const auto& mode = setting("layout.mode");
     const auto& scroll = setting("input.mouse.natural_scroll");
     const auto& speed = setting("input.mouse.sensitivity");
-    TEST_CHECK(registry.load(gap.id, 16, 12));
-    TEST_CHECK(registry.load(speed.id, {}, 0.1234));
-    TEST_CHECK(model.changed(gap) && !registry.find(gap.id)->pending());
+    TEST_CHECK(state.load(gap.id, 16, 12));
+    TEST_CHECK(state.load(speed.id, {}, 0.1234));
+    TEST_CHECK(model.changed(gap) && !state.find(gap.id)->pending());
 
     int writes = 0;
-    SettingsRegistry::Edits received;
-    auto write = [&](const SettingsRegistry::Edits& edits) -> SettingsRegistry::SaveResult {
+    SettingsState::Edits received;
+    auto write = [&](const SettingsState::Edits& edits) -> SettingsState::SaveResult {
       ++writes;
       received = edits;
       return {};
     };
-    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 0);
+    TEST_CHECK(state.save(Storage::Compositor, write) && writes == 0);
     TEST_CHECK(model.set(gap, 18) && model.set(gap, 12));
-    TEST_CHECK(!registry.find(gap.id)->pending());
-    TEST_CHECK(model.set(scroll, true) && registry.reset(scroll.id));
-    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 0);
+    TEST_CHECK(!state.find(gap.id)->pending());
+    TEST_CHECK(model.set(scroll, true) && state.reset(scroll.id));
+    TEST_CHECK(state.save(Storage::Compositor, write) && writes == 0);
 
     TEST_CHECK(model.resetPage("layout"));
-    TEST_CHECK(!model.changed(gap) && registry.find(gap.id)->pending());
+    TEST_CHECK(!model.changed(gap) && state.find(gap.id)->pending());
     TEST_CHECK(model.set(mode, std::string("Master")));
     TEST_CHECK(model.set(scroll, false));
-    TEST_CHECK(!registry.load(gap.id, 18, 14));
-    TEST_CHECK(registry.save(Owner::Shell, write) && writes == 0);
-    registry.discard(Owner::Shell);
-    const SettingsRegistry::Edits expected{
+    TEST_CHECK(!state.load(gap.id, 18, 14));
+    TEST_CHECK(state.save(Storage::Desktop, write) && writes == 0);
+    state.discard(Storage::Desktop);
+    const SettingsState::Edits expected{
         {gap.id, std::nullopt},
         {mode.id, std::string("master")},
         {scroll.id, false},
     };
-    auto failed = registry.save(Owner::Compositor, [&](const auto& edits) -> SettingsRegistry::SaveResult {
+    auto failed = state.save(Storage::Compositor, [&](const auto& edits) -> SettingsState::SaveResult {
       TEST_CHECK(edits == expected);
       return std::unexpected("write failed");
     });
     TEST_CHECK(!failed && failed.error() == "write failed");
-    TEST_CHECK(registry.find(gap.id)->savedOverride == ConfigValue{12});
+    TEST_CHECK(state.find(gap.id)->savedOverride == ConfigValue{12});
     TEST_CHECK(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
-    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1 && received == expected);
-    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1);
-    TEST_CHECK(!registry.find(gap.id)->savedOverride);
-    TEST_CHECK(model.changed(scroll) && !registry.find(scroll.id)->pending());
+    TEST_CHECK(state.save(Storage::Compositor, write) && writes == 1 && received == expected);
+    TEST_CHECK(state.save(Storage::Compositor, write) && writes == 1);
+    TEST_CHECK(!state.find(gap.id)->savedOverride);
+    TEST_CHECK(model.changed(scroll) && !state.find(scroll.id)->pending());
 
     TEST_CHECK(model.set(gap, 10) && model.set(speed, 80));
-    TEST_CHECK(registry.reset(mode.id));
-    registry.discard(Owner::Compositor);
+    TEST_CHECK(state.reset(mode.id));
+    state.discard(Storage::Compositor);
     TEST_CHECK(model.get(gap) == Value{16} && model.get(mode) == Value{"Master"});
-    TEST_CHECK(model.get(speed) == Value{12} && registry.find(speed.id)->overrideValue == ConfigValue{0.1234});
-    TEST_CHECK(registry.save(Owner::Compositor, write) && writes == 1);
+    TEST_CHECK(model.get(speed) == Value{12} && state.find(speed.id)->overrideValue == ConfigValue{0.1234});
+    TEST_CHECK(state.save(Storage::Compositor, write) && writes == 1);
+
+    const auto& interval = setting("system.monitor.gpu_poll_seconds");
+    TEST_CHECK(state.load(interval.id, 5.0, 9.6));
+    TEST_CHECK(model.set(interval, 12) && model.set(interval, 10));
+    TEST_CHECK(!state.pending(Storage::Desktop) && state.find(interval.id)->overrideValue == ConfigValue{9.6});
+    TEST_CHECK(model.set(speed, 24) && model.set(speed, 12));
+    TEST_CHECK(!state.pending(Storage::Compositor) && state.find(speed.id)->overrideValue == ConfigValue{0.1234});
+
+    // One control stages both edits. A failed second writer must not repeat the first save.
+    const auto& motion = setting("accessibility.reduce_motion");
+    TEST_CHECK(model.set(motion, true));
+    TEST_CHECK(state.save(Storage::Compositor, write));
+    TEST_CHECK(received == SettingsState::Edits{{"animation.enabled", false}});
+    TEST_CHECK(!state.save(Storage::Desktop, [](const auto&) -> SettingsState::SaveResult {
+      return std::unexpected("offline");
+    }));
+    TEST_CHECK(!state.pending(Storage::Compositor) && state.pending(Storage::Desktop));
+    TEST_CHECK(state.save(Storage::Desktop, write));
+    TEST_CHECK(received == SettingsState::Edits{{"shell.animation.enabled", false}});
+    TEST_CHECK(model.resetPage("accessibility"));
+    TEST_CHECK(
+        model.get(motion) == Value{false} && state.pending(Storage::Compositor) && state.pending(Storage::Desktop)
+    );
   }
 
   // Storage is declared in the catalog. This pins it to the config-path grammar the
@@ -173,7 +196,10 @@ namespace {
     const Model model;
     for (const auto& s : settings()) {
       Storage expected = Storage::Local;
-      if (s.usesDesktop()) {
+      if (s.id == "accessibility.reduce_motion") {
+        TEST_CHECK(s.usesDesktop() && s.usesUmbriel());
+        expected = Storage::Motion;
+      } else if (s.usesDesktop()) {
         TEST_CHECK(s.owner == Owner::Shell && !s.usesUmbriel());
         expected = Storage::Desktop;
       }
@@ -263,9 +289,9 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
-  registryValues();
+  stateValues();
   displayLayout();
-  registryEdits();
+  stateEdits();
   storageDeclarations();
   declaredVisibility();
   declaredConstraints();

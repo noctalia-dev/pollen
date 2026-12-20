@@ -1,18 +1,16 @@
-#include "model/registry.h"
+#include "model/settings_state.h"
 
-#include "backends/umbriel/values.h"
-#include "catalog/catalog.h"
+#include "catalog/value_codec.h"
 #include "i18n/i18n.h"
 
 #include <algorithm>
 #include <stdexcept>
 
 namespace pollen {
-  using namespace umbriel;
 
-  SettingsRegistry::SettingsRegistry() {
+  SettingsState::SettingsState() {
     for (const auto& field : settings()) {
-      if (!field.globalOverride()) {
+      if (!field.scalar()) {
         continue;
       }
       if (!m_entries.try_emplace(field.id, Entry{field, {.displayed = field.initial}}).second) {
@@ -21,13 +19,14 @@ namespace pollen {
     }
   }
 
-  const SettingsRegistry::State* SettingsRegistry::find(std::string_view id) const {
+  const SettingsState::State* SettingsState::find(std::string_view id) const {
     auto it = m_entries.find(id);
     return it == m_entries.end() ? nullptr : &it->second.state;
   }
 
-  bool SettingsRegistry::load(
-      std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue
+  bool SettingsState::load(
+      std::string_view id, std::optional<ConfigValue> inherited, std::optional<ConfigValue> overrideValue,
+      bool resetOnMatch
   ) {
     auto it = m_entries.find(id);
     if (it == m_entries.end() || it->second.state.pending()) {
@@ -49,23 +48,31 @@ namespace pollen {
         .savedOverride = overrideValue,
         .overrideValue = std::move(overrideValue),
         .displayed = std::move(*display),
+        .resetOnMatch = resetOnMatch,
     };
     return true;
   }
 
-  void SettingsRegistry::markUnsupported(const std::string& id) {
+  void SettingsState::markUnsupported(const std::string& id) {
     auto& entry = m_entries.at(id);
     entry.state = {.displayed = entry.field.initial, .supported = false};
   }
 
-  bool SettingsRegistry::set(std::string_view id, const Value& value) {
+  bool SettingsState::set(std::string_view id, const Value& value) {
     auto it = m_entries.find(id);
     if (it == m_entries.end() || !it->second.state.supported) {
       return false;
     }
     auto& [field, state] = it->second;
-    if (inherits(field, value) || (state.inherited && displayValue(field, *state.inherited) == value)) {
+    if (inherits(field, value)
+        || (state.resetOnMatch && state.inherited && displayValue(field, *state.inherited) == value)) {
       return reset(id);
+    }
+    // Returning a rounded control to its saved position preserves the exact wire value.
+    if (state.savedOverride && displayValue(field, *state.savedOverride) == value) {
+      state.overrideValue = state.savedOverride;
+      state.displayed = value;
+      return true;
     }
     auto next = configValue(field, value);
     if (!next) {
@@ -76,14 +83,14 @@ namespace pollen {
     return true;
   }
 
-  void SettingsRegistry::Entry::restore(const std::optional<ConfigValue>& value) {
+  void SettingsState::Entry::restore(const std::optional<ConfigValue>& value) {
     state.overrideValue = value;
     // Both layers were validated on load. A reset always follows the inherited layer.
     const auto& effective = value ? value : state.inherited;
     state.displayed = effective ? displayValue(field, *effective).value() : field.initial;
   }
 
-  bool SettingsRegistry::reset(std::string_view id) {
+  bool SettingsState::reset(std::string_view id) {
     auto it = m_entries.find(id);
     if (it == m_entries.end() || !it->second.state.supported) {
       return false;
@@ -92,8 +99,8 @@ namespace pollen {
     return true;
   }
 
-  SettingsRegistry::SaveResult
-  SettingsRegistry::validate(const KeybindStore& keybinds, const Collections& collections) const {
+  SettingsState::SaveResult
+  SettingsState::validate(const KeybindStore& keybinds, const Collections& collections) const {
     // Check related fields together before asking Umbriel to apply the batch.
     const auto& size = std::get<std::optional<int>>(find("appearance.title_bar.button_size")->displayed);
     if (size && *size > std::get<int>(find("appearance.title_bar.height")->displayed)) {
@@ -106,10 +113,16 @@ namespace pollen {
     return validateScratchpads(keybinds, collections);
   }
 
-  SettingsRegistry::SaveResult SettingsRegistry::save(Owner owner, const Writer& write, bool additionalEdits) {
+  bool SettingsState::pending(Storage storage) const {
+    return std::ranges::any_of(m_entries, [storage](const auto& item) {
+      return item.second.field.storage == storage && item.second.state.pending();
+    });
+  }
+
+  SettingsState::SaveResult SettingsState::save(Storage storage, const Writer& write, bool additionalEdits) {
     Edits edits;
     for (const auto& [id, entry] : m_entries) {
-      if (entry.field.owner == owner && entry.state.pending()) {
+      if (entry.field.storage == storage && entry.state.pending()) {
         edits.emplace(id, entry.state.overrideValue);
       }
     }
@@ -125,9 +138,9 @@ namespace pollen {
     return result;
   }
 
-  void SettingsRegistry::discard(Owner owner) {
+  void SettingsState::discard(Storage storage) {
     for (auto& [id, entry] : m_entries) {
-      if (entry.field.owner == owner && entry.state.pending()) {
+      if (entry.field.storage == storage && entry.state.pending()) {
         entry.restore(entry.state.savedOverride);
       }
     }

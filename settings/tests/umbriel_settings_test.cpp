@@ -1,5 +1,7 @@
+#include "backends/umbriel/display_preview.h"
 #include "backends/umbriel/document.h"
-#include "backends/umbriel/values.h"
+#include "backends/umbriel/rule_targets.h"
+#include "catalog/value_codec.h"
 #include "core/application_identity.h"
 #include "i18n/i18n.h"
 #include "test_check.h"
@@ -63,7 +65,7 @@ namespace {
     umbriel::Result load(umbriel::Store& store, Model& model) const {
       std::jthread server([this] {
         dump();
-        const auto& path = umbriel::lookup(layers, "overrides_path");
+        const auto& path = lookup(layers, "overrides_path");
         if (path.is_string() && !path.get_ref<const std::string&>().empty()) {
           const auto query = request({{"ok", outputs}});
           TEST_CHECK(query.at("cmd") == "outputs");
@@ -104,7 +106,10 @@ namespace {
     peer.layers["overrides_path"] = nullptr;
     peer.layers["effective"] = {{"layout", {{"gap", 15}}}, {"keybinds", {{"Mod+Q", "spawn private-app"}}}};
     TEST_CHECK(peer.load(store, model) && !store.writable());
-    TEST_CHECK(store.ruleTargets("rules").empty() && store.ruleTargets("layers").empty());
+    TEST_CHECK(
+        umbriel::ruleTargets(store.writableSocket(), "rules").empty()
+        && umbriel::ruleTargets(store.writableSocket(), "layers").empty()
+    );
     TEST_CHECK(model.keybinds.items().empty() && model.get("layout.gap") == Value{15});
     TEST_CHECK(page("keybinds").umbrielFields() == UmbrielFields::All);
     for (const auto& [id, group] : model.collections) {
@@ -140,9 +145,9 @@ namespace {
       TEST_CHECK(peer.request({{"ok", layers}}).at("cmd") == "layers");
       TEST_CHECK(peer.request({{"ok", Json::object()}}).at("cmd") == "layers");
     });
-    TEST_CHECK(store.ruleTargets("rules") == (StringList{"a", "z.app"}));
-    TEST_CHECK(store.ruleTargets("layers") == StringList{"bar"});
-    TEST_CHECK(store.ruleTargets("layers").empty() && store.writable());
+    TEST_CHECK(umbriel::ruleTargets(store.writableSocket(), "rules") == (StringList{"a", "z.app"}));
+    TEST_CHECK(umbriel::ruleTargets(store.writableSocket(), "layers") == StringList{"bar"});
+    TEST_CHECK(umbriel::ruleTargets(store.writableSocket(), "layers").empty() && store.writable());
   }
 
   void roundTrip(Peer& peer) {
@@ -162,19 +167,19 @@ namespace {
     TEST_CHECK(model.set(setting("input.mouse.sensitivity"), -30));
     peer.layers["overrides"]["layout"]["mode"] = "dwindle";
     const auto rejected = peer.save(store, model, true);
-    TEST_CHECK(model.registry.find("layout.gap")->pending());
+    TEST_CHECK(model.state.find("layout.gap")->pending());
     const auto edit = peer.save(store, model);
     TEST_CHECK(edit == rejected && edit.at("unset").empty());
     TEST_CHECK((edit.at("set") == Json{{"layout.gap", 14}, {"input.mouse.sensitivity", -0.3}}));
-    TEST_CHECK(!model.registry.find("layout.gap")->pending());
+    TEST_CHECK(!model.state.find("layout.gap")->pending());
     peer.layers["overrides"]["layout"]["gap"] = 14;
-    TEST_CHECK(model.registry.reset("layout.gap") && model.get("layout.gap") == Value{7});
+    TEST_CHECK(model.state.reset("layout.gap") && model.get("layout.gap") == Value{7});
     const auto reset = peer.save(store, model);
     TEST_CHECK(reset.at("unset") == Json::array({"layout.gap"}) && reset.at("set").empty());
     TEST_CHECK(model.set(setting("layout.gap"), 11));
     peer.layers["overrides"]["layout"]["gap"] = 9;
     std::jthread server([&] { peer.dump(); });
-    TEST_CHECK(!store.save(model) && model.registry.find("layout.gap")->pending());
+    TEST_CHECK(!store.save(model) && model.state.find("layout.gap")->pending());
     server.join();
     for (const auto* key : {"base", "overrides", "runtime_overrides", "effective"}) {
       peer.layers[key].clear();
@@ -206,6 +211,9 @@ namespace {
     peer.outputs[0]["focused"] = true;
     TEST_CHECK(!refresh());
     peer.layers["overrides"]["appearance"]["corner_shape"] = "circular";
+    TEST_CHECK(model.set(setting("layout.gap"), 14));
+    TEST_CHECK(!refresh() && model.get("layout.gap") == Value{14});
+    TEST_CHECK(model.state.reset("layout.gap"));
     model.editRule("rules", {});
     TEST_CHECK(!refresh() && model.ruleDraft);
     model.ruleDraft.reset();
@@ -277,7 +285,7 @@ namespace {
     TEST_CHECK((edit.at("set") == Json{{"keybinds.\"Mod+Q\"", "spawn kitty"}}));
     TEST_CHECK(edit.at("unset").empty());
     TEST_CHECK(model.set(setting("animation.curve"), std::string("SoftSpring")));
-    TEST_CHECK(model.registry.reset("animation.overview.workspace_curve"));
+    TEST_CHECK(model.state.reset("animation.overview.workspace_curve"));
     TEST_CHECK(model.get("animation.overview.workspace_curve") == Value{"easeinoutcubic"});
     const auto change = peer.save(store, model);
     TEST_CHECK((change.at("set") == Json{{"animation.curve", "SoftSpring"}}));
@@ -292,7 +300,7 @@ namespace {
     auto& saved = peer.layers["overrides"];
     saved["layout"]["mode"] = "future-layout";
     TEST_CHECK(peer.load(store, model) && store.writable());
-    TEST_CHECK(!model.registry.find("layout.mode")->supported);
+    TEST_CHECK(!model.state.find("layout.mode")->supported);
     TEST_CHECK(!model.set(setting("layout.mode"), std::string("Dwindle")));
     TEST_CHECK(model.resetPage("layout"));
     TEST_CHECK(model.set(setting("layout.gap"), 12));
@@ -300,7 +308,7 @@ namespace {
     TEST_CHECK((edit.at("set") == Json{{"layout.gap", 12}}));
     TEST_CHECK(edit.at("unset").empty());
     saved.clear();
-    TEST_CHECK(peer.load(store, model) && model.registry.find("layout.mode")->supported);
+    TEST_CHECK(peer.load(store, model) && model.state.find("layout.mode")->supported);
   }
 
   void keybindOptions(Peer& peer) {
@@ -395,7 +403,7 @@ namespace {
 
   void editCatalog(Model& model) {
     for (const auto& field : settings()) {
-      if (!field.globalOverride()) {
+      if (field.storage != Storage::Compositor) {
         continue;
       }
       auto value = field.initial;
@@ -426,13 +434,13 @@ namespace {
 
   void declaredCodecs() {
     const auto& layout = setting("input.keyboard.layout");
-    TEST_CHECK(umbriel::configValue(layout, std::string("dvorak")) == ConfigValue{std::string("dvorak")});
-    TEST_CHECK(umbriel::displayValue(layout, std::string("dvorak")) == Value{std::string("dvorak")});
+    TEST_CHECK(configValue(layout, std::string("dvorak")) == ConfigValue{std::string("dvorak")});
+    TEST_CHECK(displayValue(layout, std::string("dvorak")) == Value{std::string("dvorak")});
     TEST_CHECK(
-        umbriel::configValue(setting("hot_corners.top_left.action"), std::string("Window overview"))
+        configValue(setting("hot_corners.top_left.action"), std::string("Window overview"))
         == ConfigValue{std::string("overview-open spread")}
     );
-    TEST_CHECK(umbriel::configValue(setting("layout.gap"), 30) == ConfigValue{30});
+    TEST_CHECK(configValue(setting("layout.gap"), 30) == ConfigValue{30});
   }
 
   void catalogRoundTrip(Peer& peer) {
@@ -443,16 +451,16 @@ namespace {
     const auto edit = peer.save(store, model);
     auto& doc = peer.layers["overrides"];
     for (const auto& [id, value] : edit.at("set").items()) {
-      umbriel::patch(doc, id, value);
+      patch(doc, id, value);
     }
     Model reopened;
     TEST_CHECK(peer.load(store, reopened));
     for (const auto& field : settings()) {
-      if (!field.globalOverride()) {
+      if (field.storage != Storage::Compositor) {
         continue;
       }
       TEST_CHECK(model.get(field) == reopened.get(field));
-      TEST_CHECK(reopened.registry.find(field.id)->savedOverride == model.registry.find(field.id)->overrideValue);
+      TEST_CHECK(reopened.state.find(field.id)->savedOverride == model.state.find(field.id)->overrideValue);
     }
     TEST_CHECK(doc["animation"]["windows_drag"]["settle_after_pause_s"] == 0.25);
     TEST_CHECK(doc["input"]["keyboard"]["layout"] == "gb");
@@ -460,8 +468,8 @@ namespace {
     TEST_CHECK(doc["layout"]["new_exits_fullscreen"][0] == "tiled");
     TEST_CHECK(doc["appearance"]["title_bar"]["buttons"][0] == "minimize");
     for (const auto& field : settings()) {
-      if (field.globalOverride()) {
-        TEST_CHECK(reopened.registry.reset(field.id));
+      if (field.storage == Storage::Compositor) {
+        TEST_CHECK(reopened.state.reset(field.id));
       }
     }
     const auto reset = peer.save(store, reopened);
@@ -573,9 +581,10 @@ namespace {
   }
 
   void displayPreview(Peer& peer) {
-    using Error = umbriel::Store::PreviewError;
+    using Error = umbriel::DisplayPreview::Error;
     Model model;
     umbriel::Store store;
+    auto& session = store.displays;
     peer.outputs = Json::parse(R"([
       {"name":"DP-1","enabled":true,"scale":1.0,"position":{"x":0,"y":0},"logical_size":{"width":3072,"height":1728}},
       {"name":"HDMI-A-1","enabled":true,"position":{"x":3072,"y":0},"logical_size":{"width":1920,"height":1080}}
@@ -598,9 +607,9 @@ namespace {
           TEST_CHECK(peer.request(reply).at("cmd") == "output-preview");
         }
       });
-      TEST_CHECK(store.previewDisplays(model) == std::unexpected(error));
+      TEST_CHECK(session.begin(model) == std::unexpected(error));
       TEST_CHECK(!model.displayPreviewing() && model.displayDirty());
-      TEST_CHECK(store.endDisplayPreview());
+      TEST_CHECK(session.cancel());
     };
     const auto preview = [&](int id, const Json& set, const Json& unset = Json::array()) {
       std::jthread server([&] {
@@ -608,7 +617,7 @@ namespace {
         auto request = peer.request({{"ok", {{"id", id}, {"timeout_ms", 12500}}}});
         TEST_CHECK((request == Json{{"cmd", "output-preview"}, {"set", set}, {"unset", unset}}));
       });
-      TEST_CHECK(store.previewDisplays(model) == std::chrono::milliseconds(12500));
+      TEST_CHECK(session.begin(model) == std::chrono::milliseconds(12500));
       TEST_CHECK(model.displayPreviewing() && !store.save(model));
     };
     const auto confirm = [&](int id) {
@@ -616,8 +625,8 @@ namespace {
         TEST_CHECK((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-confirm"}, {"id", id}}));
         inventory();
       });
-      TEST_CHECK(store.keepDisplays(model) && !model.displayDirty() && !model.displayPreviewing());
-      TEST_CHECK(store.endDisplayPreview());
+      TEST_CHECK(session.keep(model) && !model.displayDirty() && !model.displayPreviewing());
+      TEST_CHECK(session.cancel());
     };
 
     TEST_CHECK(model.set(setting("output.scale"), std::string("125%")));
@@ -637,7 +646,7 @@ namespace {
         TEST_CHECK((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-revert"}, {"id", 41}}));
       });
       model.revertDisplays();
-      TEST_CHECK(store.endDisplayPreview());
+      TEST_CHECK(session.cancel());
     }
     TEST_CHECK(saved.empty() && runtime.at("layout").at("gap") == 9);
     TEST_CHECK(model.get("output.scale") == Value{"100%"});
@@ -666,9 +675,9 @@ namespace {
         TEST_CHECK((peer.request(expired) == Json{{"cmd", "output-confirm"}, {"id", 44}}));
         TEST_CHECK((peer.request(expired) == Json{{"cmd", "output-revert"}, {"id", 44}}));
       });
-      TEST_CHECK(!store.keepDisplays(model));
+      TEST_CHECK(!session.keep(model));
       model.revertDisplays();
-      TEST_CHECK(store.endDisplayPreview());
+      TEST_CHECK(session.cancel());
     }
     TEST_CHECK(model.displayLayout()[1].position.y == 1);
   }
@@ -685,7 +694,7 @@ int main(int argc, char** argv) {
     umbriel::Store store;
     peer.layers = Json::parse(std::ifstream(argv[1]));
     std::vector<Monitor> monitors;
-    for (const auto& [name, output] : umbriel::atPath(peer.layers, "base.output").items()) {
+    for (const auto& [name, output] : atPath(peer.layers, "base.output").items()) {
       monitors.push_back({.name = name});
     }
     model.setMonitors(std::move(monitors));

@@ -1,6 +1,6 @@
 #include "model/model.h"
 
-#include "backends/umbriel/values.h"
+#include "catalog/value_codec.h"
 
 #include <algorithm>
 #include <map>
@@ -19,7 +19,7 @@ namespace pollen {
     m_widgetValues["output_volume"]["widget.volume.device"] = std::string("Output");
     m_dock = defaultSurface(true, "dock");
     for (const auto& s : settings()) {
-      if (s.storage == Storage::Local || s.usesDesktop()) {
+      if (s.storage == Storage::Local) {
         m_values.emplace(s.id, s.initial);
       }
     }
@@ -30,8 +30,13 @@ namespace pollen {
   }
 
   const Value& Model::get(const Setting& s) const {
-    if (s.globalOverride()) {
-      return registry.find(s.id)->displayed;
+    if (s.storage == Storage::Motion) {
+      static const Value reduced = true, normal = false;
+      return !std::get<bool>(get("shell.animation.enabled")) && !std::get<bool>(get("animation.enabled")) ? reduced
+                                                                                                          : normal;
+    }
+    if (s.scalar()) {
+      return state.find(s.id)->displayed;
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
@@ -178,21 +183,52 @@ namespace pollen {
     if (s.effects & Effect::KeybindModifier) {
       keybinds.setModifier(std::get<std::string>(get(s)));
     }
-    if (s.effects & Effect::Motion) {
-      if (s.affectsCompositor) {
-        // Reduce motion drives both motion switches.
-        const bool enabled = !std::get<bool>(get(s));
-        m_values["shell.animation.enabled"] = enabled;
-        registry.set("animation.enabled", enabled);
-      } else {
-        updateMotion();
-      }
+  }
+
+  bool Model::supported(const Setting& s) const {
+    if (s.storage == Storage::Motion) {
+      return state.find("shell.animation.enabled")->supported && state.find("animation.enabled")->supported;
     }
+    return !s.scalar() || state.find(s.id)->supported;
+  }
+
+  // Keep the edited temperature and move its partner in the same save (desktop_store_test).
+  bool Model::setTemperature(const Setting& s, const Value& value) {
+    const auto* kelvin = std::get_if<int>(&value);
+    if (!kelvin || *kelvin < s.minimum || *kelvin > s.maximum || !supported(s)) {
+      return false;
+    }
+    const bool day = s.id == "nightlight.temperature_day";
+    const auto other = day ? "nightlight.temperature_night" : "nightlight.temperature_day";
+    const int limit = day ? *kelvin - s.step : *kelvin + s.step;
+    const int current = std::get<int>(get(other));
+    if ((day ? current > limit : current < limit) && !state.set(other, limit)) {
+      return false;
+    }
+    return state.set(s.id, value);
   }
 
   bool Model::set(const Setting& s, Value value) {
-    if (s.globalOverride()) {
-      if (!allowed(s, value) || !registry.set(s.id, value)) {
+    if (s.storage == Storage::Motion) {
+      const auto* reduced = std::get_if<bool>(&value);
+      return reduced
+          && supported(s)
+          && state.set("shell.animation.enabled", !*reduced)
+          && state.set("animation.enabled", !*reduced);
+    }
+    if (s.scalar()) {
+      if (s.source == ChoiceSource::Palettes
+          && (!std::holds_alternative<std::string>(value)
+              || !std::ranges::contains(palettes, std::get<std::string>(value)))) {
+        return false;
+      }
+      if (!allowed(s, value)) {
+        return false;
+      }
+      if (s.id == "nightlight.temperature_day" || s.id == "nightlight.temperature_night") {
+        return setTemperature(s, value);
+      }
+      if (!state.set(s.id, value)) {
         return false;
       }
       for (const auto* dependent : constrainedBy(s.id)) {
@@ -201,9 +237,9 @@ namespace pollen {
           continue;
         }
         if (dependent->maxFrom == s.id && std::holds_alternative<std::optional<int>>(current)) {
-          registry.set(dependent->id, std::optional(std::get<int>(get(s))));
+          state.set(dependent->id, std::optional(std::get<int>(get(s))));
         } else {
-          registry.reset(dependent->id);
+          state.reset(dependent->id);
         }
       }
       applyEffects(s);
@@ -260,12 +296,12 @@ namespace pollen {
         return false;
       } else if (
           s.control == Control::Scratchpad
-          && !umbriel::inherits(s, value)
+          && !inherits(s, value)
           && !std::ranges::contains(scratchpadTargets(), std::get<std::string>(value))
       ) {
         return false;
       }
-      if (umbriel::inherits(s, value)) {
+      if (inherits(s, value)) {
         record.resetField(s.id);
         return true;
       }
@@ -305,22 +341,16 @@ namespace pollen {
     return true;
   }
 
-  void Model::updateMotion() {
-    m_values["accessibility.reduce_motion"] =
-        !std::get<bool>(get("shell.animation.enabled")) && !std::get<bool>(get("animation.enabled"));
-  }
-
   bool Model::changed(const Setting& s) const {
-    if (s.globalOverride()) {
-      return registry.find(s.id)->overrideValue.has_value();
+    if (s.storage == Storage::Motion) {
+      return std::get<bool>(get(s))
+          && (changed(setting("shell.animation.enabled")) || changed(setting("animation.enabled")));
+    }
+    if (s.scalar()) {
+      return state.find(s.id)->overrideValue.has_value();
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
-    }
-    if (s.usesDesktop()) {
-      if (auto it = desktopState.find(s.id); it != desktopState.end()) {
-        return it->second.overridden || get(s) != it->second.saved;
-      }
     }
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
@@ -379,21 +409,16 @@ namespace pollen {
           }
           continue;
         }
-        if (s.globalOverride()) {
-          registry.reset(s.id);
+        if (s.scalar()) {
+          state.reset(s.id);
           applyEffects(s);
           continue;
         }
-        if ((s.effects & Effect::Motion) && s.affectsCompositor) {
-          // Reduce motion is derived; resetting it turns both motion switches back on.
-          if (std::get<bool>(get(s))) {
-            registry.reset("animation.enabled");
-            set(setting("shell.animation.enabled"), true);
+        if (s.storage == Storage::Motion) {
+          if (supported(s) && std::get<bool>(get(s))) {
+            state.reset("animation.enabled");
+            state.reset("shell.animation.enabled");
           }
-          continue;
-        }
-        // The desktop supplies inherited values only after accepting the reset.
-        if (s.usesDesktop() && desktopState.contains(s.id)) {
           continue;
         }
         auto initial = m_initialProfile.find(s.id);

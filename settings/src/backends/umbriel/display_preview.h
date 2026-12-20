@@ -1,0 +1,27 @@
+#pragma once
+
+#include "model/model.h"
+
+#include <chrono>
+#include <cstdint>
+
+namespace pollen::umbriel {
+  class Store;
+  class DisplayPreview {
+  public:
+    enum class Error { RuntimeConflict, Outdated, Unsupported, Busy, Failed };
+    explicit DisplayPreview(Store& store) : m_store(store) {}
+    DisplayPreview(const DisplayPreview&) = delete;
+    DisplayPreview& operator=(const DisplayPreview&) = delete;
+    [[nodiscard]] std::expected<std::chrono::milliseconds, Error> begin(Model& model);
+    [[nodiscard]] SettingsState::SaveResult keep(Model& model);
+    [[nodiscard]] SettingsState::SaveResult cancel();
+    bool active() const { return m_id.has_value(); }
+
+  private:
+    Store& m_store;
+    // Preview IDs are local to the compositor that issued them.
+    std::string m_socket;
+    std::optional<std::uint64_t> m_id;
+  };
+} // namespace pollen::umbriel

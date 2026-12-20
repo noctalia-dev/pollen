@@ -1,16 +1,24 @@
 #pragma once
 
 #include "features/keybinds/keybinds.h"
-#include "model/registry.h"
 
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace pollen {
+  enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
+  using StringList = std::vector<std::string>;
+  using Value = std::variant<bool, int, std::string, StringList, std::optional<int>>;
+  using Values = std::map<std::string, Value, std::less<>>;
+
+  // Preserve exact config numbers even when the control displays a rounded percentage.
+  using NumberList = std::vector<double>;
+  using ConfigValue = std::variant<bool, int, double, std::string, StringList, NumberList>;
 
   enum class Control {
     Toggle,
@@ -34,6 +42,7 @@ namespace pollen {
   enum class ChoiceSource {
     Fixed,
     Verbatim,
+    Palettes,
     Languages,
     SoundThemes,
     FrameRates,
@@ -61,7 +70,8 @@ namespace pollen {
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
   struct DesktopCodec {
-    bool percent = false;
+    enum class Unit { Native, Percent, Minutes };
+    Unit unit = Unit::Native;
     bool stringInt = false;
     std::vector<std::pair<std::string, std::string>> tokens;
   };
@@ -76,13 +86,12 @@ namespace pollen {
       Chrome = 16,          // Redraw the sidebar and title.
       Preview = 32,         // Redraw live previews.
       KeybindModifier = 64, // Rewrites keybinds that use the Mod key.
-      Motion = 128,         // Part of the reduce-motion group.
-      Avatar = 256,         // Picks the profile picture.
+      Avatar = 128,         // Picks the profile picture.
     };
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, Desktop, Compositor, Entry, Output, Bar, Dock, Widget, DesktopWidget };
+  enum class Storage { Local, Desktop, Compositor, Motion, Entry, Output, Bar, Dock, Widget, DesktopWidget };
 
   struct Domain {
     std::string id, icon;
@@ -156,17 +165,16 @@ namespace pollen {
     PathKind path = PathKind::None;
     std::string avoidDir; // A file picker never opens here.
     ChoiceSource source = ChoiceSource::Fixed;
-    bool acceptsCustom = false;     // Unknown config strings round-trip as raw text.
-    bool workspaceTarget = false;   // Text that names a workspace by index or name.
-    bool alwaysInRule = false;      // Shown on every rule; cannot be removed from it.
-    bool groupToggle = false;       // Becomes its group's header switch.
-    bool inverted = false;          // The stored list holds the unchecked options.
-    bool listed = true;             // False when a page draws it with a custom view.
-    bool scratchpadName = false;    // Renaming retargets scratchpad references.
-    bool affectsCompositor = false; // Shell setting that also writes compositor config.
-    std::string widgetsNotice;      // Shows an "edit widgets" action with this notice while on.
-    bool bareSummary = false;       // Rule summaries show the value without the title.
-    std::string emptyLabelKey;      // Label for the empty choice; default "inherit".
+    bool acceptsCustom = false;   // Unknown config strings round-trip as raw text.
+    bool workspaceTarget = false; // Text that names a workspace by index or name.
+    bool alwaysInRule = false;    // Shown on every rule; cannot be removed from it.
+    bool groupToggle = false;     // Becomes its group's header switch.
+    bool inverted = false;        // The stored list holds the unchecked options.
+    bool listed = true;           // False when a page draws it with a custom view.
+    bool scratchpadName = false;  // Renaming retargets scratchpad references.
+    std::string widgetsNotice;    // Shows an "edit widgets" action with this notice while on.
+    bool bareSummary = false;     // Rule summaries show the value without the title.
+    std::string emptyLabelKey;    // Label for the empty choice; default "inherit".
     std::string placeholderKey;
     std::string pairedWith, pairLabelKey; // Shown as one row or summary with this setting.
     std::string inheritsFrom;             // Falls back to this setting while unset.
@@ -246,7 +254,13 @@ namespace pollen {
 
     template <class Self> Self&& desktopPercent(this Self&& self) {
       self.storage = Storage::Desktop;
-      self.desktop.percent = true;
+      self.desktop.unit = DesktopCodec::Unit::Percent;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopMinutes(this Self&& self) {
+      self.storage = Storage::Desktop;
+      self.desktop.unit = DesktopCodec::Unit::Minutes;
       return std::forward<Self>(self);
     }
 
@@ -313,11 +327,6 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& writesCompositor(this Self&& self) {
-      self.affectsCompositor = true;
-      return std::forward<Self>(self);
-    }
-
     template <class Self> Self&& editsWidgets(this Self&& self, std::string noticeKey) {
       self.widgetsNotice = std::move(noticeKey);
       return std::forward<Self>(self);
@@ -369,10 +378,15 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    bool usesUmbriel() const { return owner == Owner::Compositor || affectsCompositor; }
-    bool usesDesktop() const { return storage == Storage::Desktop; }
+    bool scalar() const { return storage == Storage::Compositor || storage == Storage::Desktop; }
+    bool usesUmbriel() const {
+      return storage == Storage::Compositor
+          || storage == Storage::Entry
+          || storage == Storage::Output
+          || storage == Storage::Motion;
+    }
+    bool usesDesktop() const { return storage == Storage::Desktop || storage == Storage::Motion; }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
-    bool globalOverride() const { return storage == Storage::Compositor; }
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 

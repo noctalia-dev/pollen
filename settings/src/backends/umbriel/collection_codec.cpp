@@ -31,7 +31,7 @@ namespace pollen::umbriel {
   Result readCollections(Collections& collections, const Json& document, const Json& base) {
     collections = defaultCollections();
     for (auto& [page, group] : collections) {
-      const auto path = group.path();
+      const auto& path = group.path;
       if (auto result = readRows(group.inherited, page, path, atPath(base, path)); !result) {
         return result;
       }
@@ -48,7 +48,7 @@ namespace pollen::umbriel {
 
   Result writeCollections(const Collections& collections, Json& document, const Json& base) {
     for (const auto& [page, group] : collections) {
-      const auto path = group.path();
+      const auto& path = group.path;
       if (!group.changed()) {
         patch(document, path, nullptr);
         continue;

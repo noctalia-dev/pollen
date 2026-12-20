@@ -1,4 +1,5 @@
-#include "backends/umbriel/values.h"
+#include "backends/umbriel/rule_targets.h"
+#include "catalog/value_codec.h"
 #include "features/rules/rules_editor.h"
 #include "i18n/i18n.h"
 #include "ui/controls/input.h"
@@ -182,7 +183,7 @@ namespace pollen {
     m_host.clearFeedback();
     m_host.openRuleModal();
     m_host.model.editRule(page, index);
-    m_targets = m_host.umbriel.ruleTargets(page);
+    m_targets = umbriel::ruleTargets(m_host.umbriel.writableSocket(), page);
     std::ranges::sort(m_targets, {}, StringUtils::normalizeForSearch);
     m_manualTarget = false;
     const auto& rule = m_host.model.ruleDraft->entry;
@@ -258,7 +259,7 @@ namespace pollen {
         }
       }
       if (!m_host.model.ruleDraft->entry.fields.contains(field->id)
-          || (field->control == Control::Color && !umbriel::configValue(*field, m_host.model.get(*field)))
+          || (field->control == Control::Color && !configValue(*field, m_host.model.get(*field)))
           || (field->control == Control::MultiSelect && std::get<StringList>(m_host.model.get(*field)).empty())) {
         m_host.feedback(i18n::tr("settings.rules.incomplete", "field", field->title()), Notice::Warning);
         return;
