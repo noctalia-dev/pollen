@@ -1,6 +1,6 @@
 #include "capture/annotation_backdrop_preview.h"
 
-#include "capture/screencopy_capture.h"
+#include "capture/screenshot_image.h"
 #include "core/log.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
@@ -64,7 +64,6 @@ namespace capture {
       const ScreencopyImage standIn{
           .width = standInWidth,
           .height = standInHeight,
-          .yInvert = false,
           .rgba = std::vector<std::uint8_t>(
               static_cast<std::size_t>(standInWidth) * static_cast<std::size_t>(standInHeight) * 4U, 0
           ),

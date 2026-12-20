@@ -194,7 +194,6 @@ void Application::initInputDispatch() {
 
   m_wayland.setKeyboardModifiersCallback([this](std::uint32_t modifiers) {
     m_windowSwitcher.onKeyboardModifiers(modifiers);
-    m_screenshotService.onModifiersChanged();
     m_desktopWidgetsController.onKeyboardModifiers(modifiers);
   });
   m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {

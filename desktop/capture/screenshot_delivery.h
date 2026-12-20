@@ -1,8 +1,7 @@
 #pragma once
 
-#include "capture/color_picker_overlay.h"
-#include "capture/screencopy_capture.h"
 #include "capture/screenshot_backdrop.h"
+#include "capture/screenshot_image.h"
 #include "config/config_types.h"
 #include "shell/wayland/clipboard_service.h"
 
@@ -82,7 +81,7 @@ namespace capture {
     ) const;
     void notifyError(const std::string& message);
     // Copies a picked color to the clipboard and reports it with a swatch.
-    void deliverColor(const PickedColor& color);
+    void deliverColor(std::uint32_t rgb);
 
   private:
     struct Progress;

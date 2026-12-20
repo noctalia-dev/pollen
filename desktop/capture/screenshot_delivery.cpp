@@ -27,18 +27,16 @@ namespace {
 
   using capture::ScreenshotOutputOptions;
 
-  NotificationImageData colorDiscImage(const capture::PickedColor& color) {
+  NotificationImageData colorDiscImage(const Color& color) {
     constexpr int kSize = 64;
     constexpr float kCenter = static_cast<float>(kSize) * 0.5F;
     constexpr float kRadius = kCenter - 1.0F;
     constexpr float kRingWidth = 2.0F;
     constexpr float kRingMix = 0.35F;
 
-    const std::array<float, 3> fill{
-        static_cast<float>(color.r), static_cast<float>(color.g), static_cast<float>(color.b)
-    };
+    const std::array<float, 3> fill{color.r * 255.0F, color.g * 255.0F, color.b * 255.0F};
     // readableTextColorForBackground is opaque black or white, so its red channel picks the ring's direction.
-    const float ringTarget = readableTextColorForBackground(color.color()).r * 255.0F;
+    const float ringTarget = readableTextColorForBackground(color).r * 255.0F;
 
     NotificationImageData image{
         .width = kSize,
@@ -535,8 +533,9 @@ namespace capture {
     m_notifications.addInternal("Pollen Desktop", "Screenshot failed", message, Urgency::Critical);
   }
 
-  void ScreenshotDelivery::deliverColor(const PickedColor& color) {
-    std::string hex = formatRgbHex(color.color());
+  void ScreenshotDelivery::deliverColor(std::uint32_t rgb) {
+    const auto color = rgbHex(rgb);
+    std::string hex = formatRgbHex(color);
     if (m_clipboard == nullptr || !m_clipboard->isAvailable() || !m_clipboard->copyText(hex)) {
       kLog.warn("color pick clipboard copy failed");
       // The body still carries the value so the pick is not lost.

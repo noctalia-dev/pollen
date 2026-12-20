@@ -1,7 +1,7 @@
 #pragma once
 
 #include "capture/annotation_document.h"
-#include "capture/screencopy_capture.h"
+#include "capture/screenshot_image.h"
 
 #include <cairo.h>
 #include <cstdint>

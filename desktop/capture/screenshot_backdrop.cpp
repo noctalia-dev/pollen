@@ -181,7 +181,6 @@ namespace capture {
     ScreencopyImage out{
         .width = width,
         .height = height,
-        .yInvert = false,
         .rgba = std::vector<std::uint8_t>(pixelCount * 4U),
     };
 

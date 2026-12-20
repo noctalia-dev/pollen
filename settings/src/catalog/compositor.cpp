@@ -342,5 +342,8 @@ namespace pollen {
     windowRules(out);
     displaySettings(out);
     motionSettings(out);
+    Section screenshot{out, compositor, "screenshots", "capture-area", "screenshot."};
+    screenshot.flag("show_region_hint", true);
+    screenshot.flag("show_region_dimensions", true);
   }
 } // namespace pollen

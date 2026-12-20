@@ -29,7 +29,7 @@ namespace {
   std::expected<RenderContext*, std::string>
   overlayContext(const ScreenshotService& service, bool needsCapture = true) {
     if (needsCapture && !service.available()) {
-      return std::unexpected("screen capture is not available on this compositor");
+      return std::unexpected("screen capture requires the umbriel-screen-capture-v1 protocol");
     }
     if (service.overlayBusy()) {
       return std::unexpected("a screenshot overlay is already active");
@@ -123,11 +123,9 @@ namespace screenshot_ipc {
           if (!options) {
             return std::unexpected(std::move(options).error());
           }
-          auto context = overlayContext(service);
-          if (!context) {
-            return std::unexpected(std::move(context).error());
+          if (auto started = service.captureRegion(*options); !started) {
+            return std::unexpected(std::move(started).error());
           }
-          service.beginRegionCapture(**context, *options);
           return {};
         }
     );
@@ -138,12 +136,6 @@ namespace screenshot_ipc {
           auto options = optionsFor(args);
           if (!options) {
             return std::unexpected(std::move(options).error());
-          }
-          if (!service.available()) {
-            return std::unexpected("screen capture is not available on this compositor");
-          }
-          if (service.overlayBusy()) {
-            return std::unexpected("a screenshot overlay is already active");
           }
           if (auto result = service.captureFullscreenTarget(args.joinedRemaining, *options); !result) {
             return std::unexpected(std::move(result).error());
@@ -182,7 +174,7 @@ namespace screenshot_ipc {
         }
     );
 
-    // The live annotator only needs screencopy when the user freezes the screen.
+    // The live annotator only needs capture support when the user freezes the screen.
     ipc.bind(
         pollen::desktop::cli::msg::annotate,
         [&service, &ipc, optionsFor](const IpcService::Args& args) -> IpcService::Result {
@@ -207,11 +199,9 @@ namespace screenshot_ipc {
     );
 
     ipc.bind(pollen::desktop::cli::msg::colorPick, [&service](const IpcService::Args&) -> IpcService::Result {
-      auto context = overlayContext(service);
-      if (!context) {
-        return std::unexpected(std::move(context).error());
+      if (auto started = service.beginColorPick(); !started) {
+        return std::unexpected(std::move(started).error());
       }
-      service.beginColorPick(**context);
       return {};
     });
   }

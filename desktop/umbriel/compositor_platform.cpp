@@ -183,7 +183,9 @@ wl_output* CompositorPlatform::preferredInteractiveOutput(std::chrono::milliseco
   return outs.empty() ? nullptr : outs.front().output;
 }
 
-void CompositorPlatform::probeFocusedOutput(std::function<void(wl_output*)> callback, std::chrono::milliseconds) {
+void CompositorPlatform::probeFocusedOutput(
+    const std::function<void(wl_output*)>& callback, std::chrono::milliseconds
+) {
   if (callback) {
     callback(preferredInteractiveOutput());
   }
@@ -278,8 +280,6 @@ std::optional<std::string> CompositorPlatform::focusedCompositorWindowId() const
 ext_foreign_toplevel_handle_v1* CompositorPlatform::extHandleForCompositorWindowId(std::string_view windowId) const {
   return m_toplevels.extHandleForIdentifier(windowId);
 }
-std::optional<std::string> CompositorPlatform::focusedExtToplevelIdentifier() const { return std::nullopt; }
-bool CompositorPlatform::hasExactExtToplevelIdentity() const noexcept { return true; }
 
 void CompositorPlatform::setWorkspaceChangeCallback(ChangeCallback callback) {
   m_workspaceChangeCallback = std::move(callback);

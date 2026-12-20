@@ -6,7 +6,7 @@
 #include "capture/annotation_popovers.h"
 #include "capture/annotation_toolbar.h"
 #include "capture/annotation_view.h"
-#include "capture/screencopy_capture.h"
+#include "capture/screenshot_image.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_dispatcher.h"

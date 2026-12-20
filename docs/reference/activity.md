@@ -66,19 +66,14 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `directory` | string | `""` | Output folder. |
 | `filename_pattern` | string | `""` | Time and date pattern for filenames without the extension. |
 | `format` | enum | `"png"` | File format for saved screenshots. Choose `png`, `jpeg`, `webp` or `jxl`. |
-| `freeze_screen` | bool | `true` | Freeze the desktop before region selection. |
+| `freeze_screen` | bool | `true` | Freeze the desktop before selecting a region or display. |
 | `pipe_command` | string | `""` | Command run with `/bin/sh -lc`, for annotators or uploaders (`swappy -f -`, `satty -f -`). |
 | `pipe_to_command` | bool | `false` | Pipe the PNG to `pipe_command` on stdin. |
 | `quality` | int | `90` | `1` to `100` for JPEG, WebP and JPEG XL. |
-| `region_border_width` | float | `2.0` | Border width around the selected region. |
-| `region_dim_opacity` | float | `0.65` | Opacity of the dimmed area around the region (`0.0` to `1.0`). |
-| `region_modifier` | enum | `"none"` | Key to hold while adjusting a capture area, such as `shift` or `space`. |
 | `remember_last_region` | bool | `false` | Pre-select the last region, also after a cancel. |
 | `save_to_file` | bool | `true` | Write captures to `directory`. |
 | `show_cursor` | bool | `false` | Initial Include Mouse Pointer choice. |
-| `show_region_dimensions` | bool | `true` | Show a size tooltip while resizing or moving. |
-| `show_region_hint` | bool | `true` | Show the confirm hint with keybinds. |
-| `skip_annotate_on_copy_save` | bool | `false` | Skip the annotation editor when using Copy or Save during region selection. |
+| `skip_annotate_on_copy_save` | bool | `false` | Bypass the editor when confirming a region with Ctrl+C or Ctrl+S. |
 
 ## `[calendar]`
 

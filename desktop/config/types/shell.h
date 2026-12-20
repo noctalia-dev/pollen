@@ -47,25 +47,6 @@ struct LauncherProviderConfig {
   bool operator==(const LauncherProviderConfig&) const = default;
 };
 
-// Modifier, or the Space key, that must be held to move/resize an already selected capture region.
-enum class ScreenshotRegionModifier : std::uint8_t {
-  None = 0,
-  Super = 1,
-  Ctrl = 2,
-  Alt = 3,
-  Shift = 4,
-  Space = 5,
-};
-
-constexpr EnumOption<ScreenshotRegionModifier> kScreenshotRegionModifiers[] = {
-    {ScreenshotRegionModifier::None, "none", "settings.options.screenshot.region-modifier.none"},
-    {ScreenshotRegionModifier::Super, "super", "settings.options.screenshot.region-modifier.super"},
-    {ScreenshotRegionModifier::Ctrl, "ctrl", "settings.options.screenshot.region-modifier.ctrl"},
-    {ScreenshotRegionModifier::Alt, "alt", "settings.options.screenshot.region-modifier.alt"},
-    {ScreenshotRegionModifier::Shift, "shift", "settings.options.screenshot.region-modifier.shift"},
-    {ScreenshotRegionModifier::Space, "space", "settings.options.screenshot.region-modifier.space"},
-};
-
 // File format for saved screenshots; clipboard copies and pipe commands always receive PNG.
 enum class ScreenshotFormat : std::uint8_t {
   Png = 0,
@@ -252,11 +233,6 @@ struct ShellConfig {
     bool appendModeSuffix = true;
     ScreenshotFormat format = ScreenshotFormat::Png;
     std::int32_t quality = 90; // 1..100; ignored for PNG, 100 = lossless WebP/JPEG XL
-    ScreenshotRegionModifier regionModifier = ScreenshotRegionModifier::None;
-    float regionBorderWidth = 2.0F;
-    float regionDimOpacity = 0.65F;
-    bool showRegionHint = true;
-    bool showRegionDimensions = true;
 
     bool operator==(const ScreenshotConfig&) const = default;
   };

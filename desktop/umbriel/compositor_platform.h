@@ -102,7 +102,7 @@ public:
   // compositors with no focus source, where focusedInteractiveOutput() is null.
   // The callback receives the probed output, or nullptr on timeout. Only one
   // probe runs at a time; a new call cancels any in-flight probe.
-  void probeFocusedOutput(std::function<void(wl_output*)> callback, std::chrono::milliseconds timeout);
+  void probeFocusedOutput(const std::function<void(wl_output*)>& callback, std::chrono::milliseconds timeout);
   // True when the probe's output (labwc places unpinned layer surfaces on the pointer's output) is a
   // better interactive target than focusedInteractiveOutput(), whose only source there is window focus.
   bool prefersOutputProbe() const noexcept;
@@ -143,15 +143,8 @@ public:
   void setToplevelChangeCallback(ChangeCallback callback);
   std::optional<std::string> compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const;
   std::optional<std::string> focusedCompositorWindowId() const;
-  // Live ext handle for a compositor window id (Hyprland mapping, or the committed ext identifier
-  // on compositors that publish one), nullptr when unknown.
+  // Live ext handle for an Umbriel window identifier, or nullptr if unavailable.
   ext_foreign_toplevel_handle_v1* extHandleForCompositorWindowId(std::string_view windowId) const;
-  // Focused window's ext-foreign-toplevel identifier. Separate from focusedCompositorWindowId(),
-  // whose values drive focus/close actions and the taskbar's active-window match.
-  std::optional<std::string> focusedExtToplevelIdentifier() const;
-  // True when the focused window can be named exactly, so a failed lookup means the join is
-  // still pending rather than that the title fallback should be tried.
-  bool hasExactExtToplevelIdentity() const noexcept;
 
   void setWorkspaceChangeCallback(ChangeCallback callback);
   void setOverviewChangeCallback(ChangeCallback callback);

@@ -208,14 +208,7 @@ void ScreenshotWidget::openCaptureMenu() {
   m_menuPopup->setShadowConfig(m_configService.config().shell.shadow);
   const auto options = outputOptions();
   m_menuPopup->setOnActivate([this, options](const ContextMenuControlEntry& entry) {
-    if (entry.id == 1) {
-      m_screenshots.captureFullscreenInteractive(m_renderContext, options);
-      return;
-    }
-    if (entry.id == 2) {
-      m_screenshots.beginRegionCapture(m_renderContext, options);
-      return;
-    }
+    m_screenshots.captureFromBar(entry.id == 2, options);
   });
 
   float absX = 0.0F;

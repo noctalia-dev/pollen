@@ -789,7 +789,6 @@ namespace capture {
     ScreencopyImage out{
         .width = outWidth,
         .height = outHeight,
-        .yInvert = false,
         .rgba = {},
     };
     out.rgba.resize(static_cast<std::size_t>(outWidth) * static_cast<std::size_t>(outHeight) * 4U);

@@ -188,13 +188,6 @@ namespace pollen {
           .desktopToken("JPEG", "jpeg")
           .desktopToken("WebP", "webp")
           .desktopToken("JPEG XL", "jxl");
-      shot.select("region_modifier", {"None", "Super", "Ctrl", "Alt", "Shift", "Space"})
-          .desktopToken("None", "none")
-          .desktopToken("Super", "super")
-          .desktopToken("Ctrl", "ctrl")
-          .desktopToken("Alt", "alt")
-          .desktopToken("Shift", "shift")
-          .desktopToken("Space", "space");
       Section audio{out, desktop, "sound", "desktop-sounds", "audio."};
       StringList themes{"freedesktop"};
       for (const auto& [id, name] : soundThemes()) {
@@ -523,16 +516,6 @@ namespace pollen {
             toggle("shell.screenshot.remember_last_region", "screenshots", "capture-area", O::Shell, false)
                 .desktopSync(),
             toggle("shell.screenshot.show_cursor", "screenshots", "capture", O::Shell, false).desktopSync(),
-            range(
-                "shell.screenshot.region_border_width", "screenshots", "capture-area", O::Shell, 200, 0, 2000, 50,
-                " × 0.01 px"
-            )
-                .desktopPercent(),
-            range("shell.screenshot.region_dim_opacity", "screenshots", "capture-area", O::Shell, 65, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("shell.screenshot.show_region_hint", "screenshots", "capture-area", O::Shell, true).desktopSync(),
-            toggle("shell.screenshot.show_region_dimensions", "screenshots", "capture-area", O::Shell, true)
-                .desktopSync(),
             toggle("shell.screenshot.annotate", "screenshots", "capture", O::Shell, false).desktopSync(),
             toggle("shell.screenshot.skip_annotate_on_copy_save", "screenshots", "capture", O::Shell, false)
                 .desktopSync(),
