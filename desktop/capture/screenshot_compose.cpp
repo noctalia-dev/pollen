@@ -329,4 +329,42 @@ namespace capture {
     return image;
   }
 
+  RegionCanvasSize
+  selectionCanvasSize(const WaylandConnection& wayland, int globalX0, int globalY0, int globalX1, int globalY1) {
+    // The saved file's dimensions: one touched output's crop passes through, several compose onto a
+    // uniform-density canvas. Odd transforms swap the mode axes relative to the oriented frame.
+    std::vector<RegionPieceRatio> coveredPieces;
+    for (const auto& output : wayland.outputs()) {
+      const int oLeft = output.logicalX;
+      const int oTop = output.logicalY;
+      const int oRight = output.logicalX + output.logicalWidth;
+      const int oBottom = output.logicalY + output.logicalHeight;
+      const int px0 = std::max(globalX0, oLeft);
+      const int py0 = std::max(globalY0, oTop);
+      const int px1 = std::min(globalX1, oRight);
+      const int py1 = std::min(globalY1, oBottom);
+      if (px1 <= px0 || py1 <= py0) {
+        continue;
+      }
+      const bool rotated = (output.effectiveTransform() & 1) != 0;
+      const int modeW = rotated ? output.height : output.width;
+      const int modeH = rotated ? output.width : output.height;
+      const double outputScale = output.configuredScale();
+      const double scaleX = devicePixelsPerLogicalUnit(modeW, output.logicalWidth, outputScale);
+      const double scaleY = devicePixelsPerLogicalUnit(modeH, output.logicalHeight, outputScale);
+      coveredPieces.push_back(
+          RegionPieceRatio{
+              .cropWidth = deviceSelectionExtent(px0 - oLeft, px1 - oLeft, scaleX, modeW),
+              .cropHeight = deviceSelectionExtent(py0 - oTop, py1 - oTop, scaleY, modeH),
+              .outputWidth = modeW,
+              .outputLogicalWidth = output.logicalWidth,
+              .outputHeight = modeH,
+              .outputLogicalHeight = output.logicalHeight,
+              .outputScale = outputScale,
+          }
+      );
+    }
+    return regionCanvasSize(globalX1 - globalX0, globalY1 - globalY0, coveredPieces);
+  }
+
 } // namespace capture

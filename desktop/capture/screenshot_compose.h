@@ -1,5 +1,6 @@
 #pragma once
 
+#include "capture/screenshot_geometry.h"
 #include "capture/screenshot_image.h"
 #include "capture/umbriel_screenshots.h"
 
@@ -53,5 +54,9 @@ namespace capture {
   // alternative image for the annotator to toggle.
   [[nodiscard]] ScreenshotImage
   screenshotFromNativeFrame(UmbrielScreenshots::Frame frame, bool showCursor, bool annotate);
+
+  // Pixel size of the file a selection over [globalX0, globalX1) x [globalY0, globalY1) produces.
+  [[nodiscard]] RegionCanvasSize
+  selectionCanvasSize(const WaylandConnection& wayland, int globalX0, int globalY0, int globalX1, int globalY1);
 
 } // namespace capture

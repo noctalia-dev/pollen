@@ -1,6 +1,9 @@
 #pragma once
 
+#include "capture/screencopy_capture.h"
+
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +26,11 @@ namespace capture {
   // while the id join is pending instead of falling back to the title join.
   [[nodiscard]] std::expected<ext_foreign_toplevel_handle_v1*, std::string>
   resolveFocusedWindow(CompositorPlatform& platform, WaylandConnection& wayland);
+
+  // The output under a global logical point; nullptr between outputs.
+  [[nodiscard]] wl_output* outputAtGlobalPoint(const WaylandConnection& wayland, double globalX, double globalY);
+  // Bounding box of every output in global logical coordinates.
+  [[nodiscard]] std::optional<LogicalRect> globalDesktopBounds(const WaylandConnection& wayland);
 
   // The window focused when an overlay opened (the overlay then takes focus), for its Window action.
   class RememberedWindow {

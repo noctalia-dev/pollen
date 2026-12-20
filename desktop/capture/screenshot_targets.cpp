@@ -121,6 +121,54 @@ namespace capture {
     return match.handle;
   }
 
+  wl_output* outputAtGlobalPoint(const WaylandConnection& wayland, double globalX, double globalY) {
+    for (const auto& out : wayland.outputs()) {
+      if (out.output == nullptr || out.logicalWidth <= 0 || out.logicalHeight <= 0) {
+        continue;
+      }
+      if (globalX >= static_cast<double>(out.logicalX)
+          && globalX < static_cast<double>(out.logicalX + out.logicalWidth)
+          && globalY >= static_cast<double>(out.logicalY)
+          && globalY < static_cast<double>(out.logicalY + out.logicalHeight)) {
+        return out.output;
+      }
+    }
+    return nullptr;
+  }
+
+  std::optional<LogicalRect> globalDesktopBounds(const WaylandConnection& wayland) {
+    bool any = false;
+    int minX = 0;
+    int minY = 0;
+    int maxX = 0;
+    int maxY = 0;
+    for (const auto& out : wayland.outputs()) {
+      if (out.output == nullptr || out.logicalWidth <= 0 || out.logicalHeight <= 0) {
+        continue;
+      }
+      const int x0 = out.logicalX;
+      const int y0 = out.logicalY;
+      const int x1 = out.logicalX + out.logicalWidth;
+      const int y1 = out.logicalY + out.logicalHeight;
+      if (!any) {
+        minX = x0;
+        minY = y0;
+        maxX = x1;
+        maxY = y1;
+        any = true;
+        continue;
+      }
+      minX = std::min(minX, x0);
+      minY = std::min(minY, y0);
+      maxX = std::max(maxX, x1);
+      maxY = std::max(maxY, y1);
+    }
+    if (!any) {
+      return std::nullopt;
+    }
+    return LogicalRect{.x = minX, .y = minY, .width = maxX - minX, .height = maxY - minY};
+  }
+
   void RememberedWindow::remember(CompositorPlatform& platform, WaylandConnection& wayland) {
     m_window = nullptr;
     m_error.clear();

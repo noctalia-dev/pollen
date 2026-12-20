@@ -395,6 +395,8 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     'capture/screenshot_image.cpp',
     'capture/screenshot_ipc.cpp',
     'capture/screenshot_region_badge.cpp',
+    'capture/screenshot_region_bars.cpp',
+    'capture/screenshot_region_frame.cpp',
     'capture/screenshot_region_gesture.cpp',
     'capture/screenshot_region_overlay.cpp',
     'capture/screenshot_service.cpp',
@@ -712,6 +714,19 @@ if build_tests
       ),
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_pipewire_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-region-drag',
+    executable(
+      'desktop-region-drag-test',
+      files('tests/region_drag_test.cpp', 'capture/screenshot_region_gesture.cpp') + toolkit_protocol_headers,
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
