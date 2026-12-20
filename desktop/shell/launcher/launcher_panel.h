@@ -24,9 +24,8 @@ class Label;
 class LauncherResultAdapter;
 class LauncherAppGridAdapter;
 class LauncherSectionsAdapter;
-class LauncherSidebar;
+class LauncherNavigation;
 class Renderer;
-class Segmented;
 class ScrollView;
 class VirtualGridView;
 class VirtualListView;
@@ -66,6 +65,8 @@ public:
 
   float preferredWidth() const override;
   float preferredHeight() const override;
+  bool fitsContentHeight() const noexcept override { return !m_scopedProviderId.empty(); }
+  float measureContentHeight(Renderer& renderer, float contentWidth) override;
   LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
   InputArea* initialFocusArea() const override;
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
@@ -156,12 +157,12 @@ private:
 
   Flex* m_container = nullptr;
   Input* m_input = nullptr;
-  Segmented* m_categoryFilter = nullptr;
+  LauncherNavigation* m_categoryFilter = nullptr;
   Flex* m_body = nullptr;
   Flex* m_resultsViewport = nullptr;
   Flex* m_launcherToolbar = nullptr;
-  Segmented* m_launcherNavigation = nullptr;
-  LauncherSidebar* m_startMenuSidebar = nullptr;
+  LauncherNavigation* m_launcherNavigation = nullptr;
+  LauncherNavigation* m_startMenuSidebar = nullptr;
   Label* m_startMenuHeading = nullptr;
   Image* m_launcherAvatar = nullptr;
   Glyph* m_launcherAvatarFallback = nullptr;
@@ -174,6 +175,7 @@ private:
   ScrollView* m_detailScroll = nullptr;
   Label* m_detailSubtitle = nullptr;
   Label* m_detailBody = nullptr;
+  Flex* m_emptyState = nullptr;
   Label* m_emptyLabel = nullptr;
   bool m_anyProviderLoading = false;
   std::unique_ptr<LauncherResultAdapter> m_listAdapter;
@@ -185,6 +187,7 @@ private:
   std::string m_resultProviderId;
   std::string m_scopedProviderId;
   std::string m_scopedPlaceholder;
+  std::size_t m_scopedResultCount = 0;
   ActiveCategoryType m_activeCategoryType = All;
   std::string m_activeCategory;
   std::vector<LauncherCategory> m_currentCategories;
@@ -195,7 +198,6 @@ private:
   bool m_hasPinnedApplications = false;
   bool m_categoryFilterRebuildPending = false;
   bool m_applyDefaultViewPending = false;
-  bool m_syncingLauncherNavigation = false;
   // Temporary reveal when Simple layout has shell.launcher.categories disabled.
   bool m_forceCategoryFilterVisible = false;
   std::size_t m_selectedIndex = 0;
