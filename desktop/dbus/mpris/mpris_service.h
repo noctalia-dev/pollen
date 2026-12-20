@@ -4,6 +4,7 @@
 #include "dbus/mpris/mpris_discovery.h"
 #include "dbus/mpris/mpris_metadata.h"
 #include "dbus/mpris/mpris_position.h"
+#include "dbus/mpris/mpris_snapshot.h"
 
 #include <chrono>
 #include <cstdint>

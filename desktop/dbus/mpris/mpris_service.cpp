@@ -28,10 +28,6 @@ namespace {
   constexpr auto kPropertiesDebounceWindow = std::chrono::milliseconds{120};
   constexpr auto kVolumeHoldWindow = std::chrono::milliseconds{800};
   constexpr auto kVolumeHoldMinIpcInterval = std::chrono::milliseconds{50};
-  constexpr auto kVolumeWriteGuard = std::chrono::milliseconds{400};
-  constexpr double kVolumeWriteGuardEpsilon = 0.02;
-  constexpr auto kMetadataStabilizeWindow = std::chrono::milliseconds{900};
-  constexpr double kPlaybackRateEpsilon = 0.0001;
   const sdbus::ObjectPath kMprisPath{"/org/mpris/MediaPlayer2"};
 
   constexpr Logger kLog("mpris");
@@ -487,7 +483,7 @@ bool MprisService::setVolume(const std::string& busName, double volume) {
     // An absolute set replaces the ramp target the echo guard compares against. The same value
     // relativeAdjustTarget just stored leaves the hold alone.
     auto& adjust = track(busName).relativeAdjust;
-    if (std::abs(static_cast<double>(adjust.target) - volume) > kVolumeWriteGuardEpsilon) {
+    if (std::abs(static_cast<double>(adjust.target) - volume) > mpris::kVolumeWriteGuardEpsilon) {
       adjust.target = static_cast<float>(volume);
       adjust.lastAt = std::chrono::steady_clock::now();
       adjust.gesture = 0;
@@ -977,20 +973,7 @@ void MprisService::applyPlayerSnapshot(
   }
 
   if (existing == m_players.end()) {
-    MprisPlayerInfo initial = info;
-    if (!hadPositionSignal) {
-      initial.positionUs = 0;
-    }
-    track(busName).trackSignature = logicalTrackSignature(initial);
-    track(busName).positionOffsetUs = 0;
-    track(busName).lastLogicalTrackChangeAt = now;
-    track(busName).lastPositionSampleAt = now;
-    track(busName).hasAuthoritativePositionSample = false;
-    track(busName).previousTrackRawPositionUs = {};
-    track(busName).pendingPositionCandidateUs = {};
-    track(busName).pendingPositionCandidateMatches = {};
-    track(busName).pendingPositionCandidateAt = {};
-    m_players.emplace(busName, std::move(initial));
+    m_players.emplace(busName, mpris::initialSnapshot(info, track(busName), hadPositionSignal, now));
     if (m_changeCallback) {
       m_changeCallback();
     }
@@ -1012,182 +995,9 @@ void MprisService::applyPlayerSnapshot(
 
   if (existing->second != info) {
     const MprisPlayerInfo previous_info = existing->second;
-
-    MprisPlayerInfo merged = info;
-    // Keep the previous art only while the same logical track refreshes its metadata.
-    const bool sameLogicalTrack = logicalTrackSignature(info) == logicalTrackSignature(previous_info);
-    if (sameLogicalTrack && merged.artUrl.empty() && !previous_info.artUrl.empty()) {
-      merged.artUrl = previous_info.artUrl;
-    }
-
-    const bool incomingSnapshotEmpty = merged.playbackStatus.empty()
-        && merged.trackId.empty()
-        && merged.title.empty()
-        && merged.artists.empty()
-        && merged.album.empty()
-        && merged.sourceUrl.empty()
-        && merged.artUrl.empty()
-        && merged.lengthUs == 0;
-    if (incomingSnapshotEmpty) {
-      merged = previous_info;
-    }
-
-    const bool previousStrong = mpris::hasStrongNowPlayingMetadata(previous_info) || !previous_info.artUrl.empty();
-    const bool incomingWeak = !mpris::hasStrongNowPlayingMetadata(info);
-    auto& lastStrongAt = track(busName).lastStrongMetadataUpdate;
-    const bool withinStabilizeWindow = lastStrongAt.has_value() && now - *lastStrongAt < kMetadataStabilizeWindow;
-    auto& lastSeekAt = track(busName).lastSeekCommandAt;
-    const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= mpris::kSeekPauseGraceWindow;
-
-    if (merged.playbackStatus == "Playing"
-        && previousStrong
-        && incomingWeak
-        && withinStabilizeWindow
-        && recentLocalSeek) {
-      const std::string incomingArtUrl = info.artUrl;
-      const std::string incomingSourceUrl = info.sourceUrl;
-      merged.trackId = previous_info.trackId;
-      merged.title = previous_info.title;
-      merged.artists = previous_info.artists;
-      merged.album = previous_info.album;
-      merged.sourceUrl = previous_info.sourceUrl;
-      merged.artUrl = previous_info.artUrl;
-      if (!incomingArtUrl.empty()) {
-        merged.artUrl = incomingArtUrl;
-      }
-      if (!incomingSourceUrl.empty()) {
-        merged.sourceUrl = incomingSourceUrl;
-      }
-    }
-
-    const std::string newSignature = logicalTrackSignature(merged);
-    auto& storedSignature = track(busName).trackSignature;
-    const std::string previousSignature =
-        storedSignature.has_value() ? *storedSignature : logicalTrackSignature(previous_info);
-
-    auto& offset = track(busName).positionOffsetUs;
-    if (!offset.has_value()) {
-      offset = 0;
-    }
-
-    const bool previousPositionAuthoritative = track(busName).hasAuthoritativePositionSample;
-
-    const bool logicalTrackChanged = !newSignature.empty() && previousSignature != newSignature;
-    const bool playbackStatusChanged = previous_info.playbackStatus != merged.playbackStatus;
-
-    if (!logicalTrackChanged
-        && merged.lengthUs == 0
-        && previous_info.lengthUs > 0
-        && merged.playbackStatus != "Stopped") {
-      merged.lengthUs = previous_info.lengthUs;
-    }
-
-    if (previousPositionAuthoritative
-        && !logicalTrackChanged
-        && !hadPositionSignal
-        && previous_info.playbackStatus == "Playing"
-        && merged.playbackStatus == "Paused"
-        && previous_info.canSeek) {
-      track(busName).recentNoSignalPauseAt = now;
-    } else if (merged.playbackStatus != "Paused") {
-      track(busName).recentNoSignalPauseAt = {};
-    }
-
-    bool preservedNormalizedPosition = false;
-    if (previousPositionAuthoritative
-        && !logicalTrackChanged
-        && !hadPositionSignal
-        && previous_info.playbackStatus != "Stopped"
-        && merged.playbackStatus != "Stopped"
-        && previous_info.positionUs != merged.positionUs) {
-      bool preservePreviousPosition = playbackStatusChanged;
-      if (!preservePreviousPosition) {
-        auto& lastSampleAt = track(busName).lastPositionSampleAt;
-        const std::int64_t elapsedSinceSampleUs = lastSampleAt.has_value()
-            ? std::chrono::duration_cast<std::chrono::microseconds>(now - *lastSampleAt).count()
-            : 0;
-        const double expandedRate = std::max(1.0, std::abs(previous_info.rate));
-        const auto scaledElapsedUs = mpris::scaleDurationUs(elapsedSinceSampleUs, expandedRate);
-        const std::int64_t rawDeltaUs = std::llabs(merged.positionUs - previous_info.positionUs);
-        const std::int64_t maxReasonableDeltaUs = std::max<std::int64_t>(5'000'000, scaledElapsedUs + 2'000'000);
-        preservePreviousPosition = rawDeltaUs > maxReasonableDeltaUs;
-        if (!preservePreviousPosition
-            && previous_info.playbackStatus == "Paused"
-            && merged.playbackStatus == "Paused") {
-          preservePreviousPosition = !recentLocalSeek && rawDeltaUs < mpris::kPausedSameTrackPositionJumpToleranceUs;
-        }
-      }
-
-      if (preservePreviousPosition) {
-        merged.positionUs = previous_info.positionUs;
-        preservedNormalizedPosition = true;
-      }
-    }
-    if (previousPositionAuthoritative
-        && !logicalTrackChanged
-        && !hadPositionSignal
-        && merged.positionUs == 0
-        && previous_info.positionUs > 0
-        && previous_info.playbackStatus != "Stopped"
-        && merged.playbackStatus != "Stopped") {
-      merged.positionUs = previous_info.positionUs;
-      preservedNormalizedPosition = true;
-    }
-    const bool rateChanged = std::abs(previous_info.rate - merged.rate) > kPlaybackRateEpsilon;
-    if (rateChanged
-        && previousPositionAuthoritative
-        && previous_info.playbackStatus == "Playing"
-        && merged.playbackStatus == "Playing"
-        && !logicalTrackChanged) {
-      merged.positionUs = projectedPositionUs(previous_info);
-      preservedNormalizedPosition = true;
-    }
-    if (logicalTrackChanged) {
-      const std::int64_t previousOffset = *offset;
-      const std::int64_t previousNormalized = std::max<std::int64_t>(0, previous_info.positionUs - previousOffset);
-      const std::int64_t previousRawPositionUs = std::max<std::int64_t>(0, previous_info.positionUs + previousOffset);
-      track(busName).previousTrackRawPositionUs = previousRawPositionUs;
-      offset = 0;
-      const bool looksLikePreviousTrackContinuation = merged.positionUs > 5'000'000
-          && previousNormalized > 5'000'000
-          && std::llabs(merged.positionUs - previousRawPositionUs) <= mpris::kPreviousTrackContinuationSlackUs;
-      if (looksLikePreviousTrackContinuation) {
-        offset = merged.positionUs;
-      }
-
-      track(busName).lastLogicalTrackChangeAt = now;
-      track(busName).hasAuthoritativePositionSample = false;
-      track(busName).recentNoSignalPauseAt = {};
-      track(busName).lastPositionSampleAt = now;
-      track(busName).pendingPositionCandidateUs = {};
-      track(busName).pendingPositionCandidateMatches = {};
-      track(busName).pendingPositionCandidateAt = {};
-    }
-
-    if (!preservedNormalizedPosition) {
-      const std::int64_t offsetUs = *offset;
-      merged.positionUs = std::max<std::int64_t>(0, merged.positionUs - offsetUs);
-    }
-    track(busName).trackSignature = newSignature;
-    if (hadPositionSignal) {
-      track(busName).hasAuthoritativePositionSample = true;
-    }
-    if (previous_info.positionUs != merged.positionUs
-        || previous_info.playbackStatus != merged.playbackStatus
-        || rateChanged) {
-      track(busName).lastPositionSampleAt = now;
-    }
-
-    // The debounced PropertiesChanged often reports the previous step. Keep the volume we just sent
-    // until the player echoes that value.
-    {
-      const auto& adjust = track(busName).relativeAdjust;
-      const bool recent = now - adjust.lastAt <= kVolumeWriteGuard;
-      if (recent && std::abs(merged.volume - static_cast<double>(adjust.target)) > kVolumeWriteGuardEpsilon) {
-        merged.volume = adjust.target;
-      }
-    }
-
+    const auto mergedSnapshot = mpris::mergeSnapshot(previous_info, info, track(busName), hadPositionSignal, now);
+    const MprisPlayerInfo& merged = mergedSnapshot.info;
+    const bool rateChanged = mergedSnapshot.rateChanged;
     existing->second = merged;
 
     const bool trackChanged = previous_info.title != merged.title

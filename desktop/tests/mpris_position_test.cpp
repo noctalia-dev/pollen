@@ -1,7 +1,9 @@
 #include "dbus/mpris/mpris_position.h"
+#include "dbus/mpris/mpris_snapshot.h"
 #include "test_check.h"
 
 #include <chrono>
+#include <cmath>
 
 namespace {
 
@@ -94,9 +96,41 @@ namespace {
     TEST_CHECK(withSignal.positionUs == 0);
   }
 
+  void testTrackChangeRebasesAndVolumeEchoIsHeld() {
+    const auto t0 = std::chrono::steady_clock::now();
+    mpris::PlayerTracking tracking;
+    MprisPlayerInfo first = playing();
+    first.trackId = "/track/1";
+    first.title = "One";
+    first.positionUs = 80'000'000;
+    const auto initial = mpris::initialSnapshot(first, tracking, true, t0);
+    TEST_CHECK(initial.positionUs == 80'000'000);
+    tracking.hasAuthoritativePositionSample = true;
+
+    // The player names the next track but still reports the old track's clock.
+    MprisPlayerInfo second = first;
+    second.trackId = "/track/2";
+    second.title = "Two";
+    second.positionUs = 81'000'000;
+    const auto merged = mpris::mergeSnapshot(initial, second, tracking, false, t0 + 1s);
+    TEST_CHECK(merged.info.title == "Two");
+    TEST_CHECK(merged.info.positionUs == 0);
+    TEST_CHECK(tracking.positionOffsetUs == 81'000'000);
+    TEST_CHECK(tracking.previousTrackRawPositionUs == 80'000'000);
+    TEST_CHECK(!tracking.hasAuthoritativePositionSample);
+
+    // A volume we just wrote survives a stale echo.
+    tracking.relativeAdjust = {.lastAt = t0 + 2s, .target = 0.4F, .gesture = 0};
+    MprisPlayerInfo echo = merged.info;
+    echo.volume = 0.9;
+    const auto held = mpris::mergeSnapshot(merged.info, echo, tracking, false, t0 + 2s + 100ms);
+    TEST_CHECK(std::abs(held.info.volume - 0.4) < 1e-6);
+  }
+
 } // namespace
 
 int main() {
+  testTrackChangeRebasesAndVolumeEchoIsHeld();
   testSteadyPlaybackAcceptsAndProjects();
   testImplausibleSampleAfterTrackChangeNeedsConfirmation();
   testPreviousTrackContinuationResetsToZero();
