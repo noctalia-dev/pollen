@@ -4,14 +4,14 @@
 #include "core/log.h"
 #include "core/timer_manager.h"
 #include "dbus/session_bus.h"
+#include "dbus/tray/tray_dbusmenu.h"
+#include "dbus/tray/tray_item_properties.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -69,488 +69,6 @@ namespace {
 
     auto retained = *callback;
     retained();
-  }
-
-  bool isGenericProcessName(std::string_view value) {
-    if (value.empty()) {
-      return true;
-    }
-    const auto lower = StringUtils::toLower(value);
-    return lower == "electron" || lower == "xdg-dbus-proxy";
-  }
-
-  std::string basenameFromPath(std::string value) {
-    if (value.empty()) {
-      return {};
-    }
-    if (const auto slash = value.find_last_of('/'); slash != std::string::npos && slash + 1 < value.size()) {
-      value = value.substr(slash + 1);
-    }
-    return value;
-  }
-
-  std::string processNameForPid(std::uint32_t pid) {
-    if (pid == 0) {
-      return {};
-    }
-
-    const std::filesystem::path procDir = std::filesystem::path("/proc") / std::to_string(pid);
-    std::string argv0;
-    {
-      std::ifstream cmdline(procDir / "cmdline", std::ios::binary);
-      std::getline(cmdline, argv0, '\0');
-      argv0 = basenameFromPath(StringUtils::trim(argv0));
-    }
-
-    std::error_code ec;
-    const auto exe = std::filesystem::read_symlink(procDir / "exe", ec);
-    if (!ec && !exe.empty()) {
-      auto exeName = exe.filename().string();
-      if (!isGenericProcessName(exeName) || argv0.empty()) {
-        return exeName;
-      }
-      return argv0;
-    }
-
-    std::ifstream comm(procDir / "comm");
-    std::string name;
-    if (std::getline(comm, name)) {
-      return StringUtils::trim(name);
-    }
-    return {};
-  }
-
-  std::vector<std::string> path_name_hints(std::string_view objectPath) {
-    std::vector<std::string> hints;
-    if (objectPath.empty()) {
-      return hints;
-    }
-
-    auto push = [&hints](std::string value) {
-      if (value.empty()) {
-        return;
-      }
-      value = StringUtils::toLower(value);
-      if (!std::ranges::contains(hints, value)) {
-        hints.push_back(std::move(value));
-      }
-    };
-
-    std::string tail(objectPath);
-    if (const auto slash = tail.find_last_of('/'); slash != std::string::npos && slash + 1 < tail.size()) {
-      tail = tail.substr(slash + 1);
-    }
-
-    push(tail);
-
-    std::string dashed = tail;
-    std::ranges::replace(dashed, '_', '-');
-    push(dashed);
-
-    std::string underscored = tail;
-    std::ranges::replace(underscored, '-', '_');
-    push(underscored);
-
-    for (const auto& suffix : {"_client", "-client", ".desktop"}) {
-      for (const auto& candidate : std::vector<std::string>{tail, dashed, underscored}) {
-        if (candidate.size() > std::char_traits<char>::length(suffix) && candidate.ends_with(suffix)) {
-          push(candidate.substr(0, candidate.size() - std::char_traits<char>::length(suffix)));
-        }
-      }
-    }
-
-    return hints;
-  }
-
-  std::string stripMnemonicUnderscores(std::string label) {
-    std::string out;
-    out.reserve(label.size());
-    for (std::size_t i = 0; i < label.size(); ++i) {
-      if (label[i] == '_') {
-        if (i + 1 < label.size() && label[i + 1] == '_') {
-          out.push_back('_');
-          ++i;
-        }
-        continue;
-      }
-      out.push_back(label[i]);
-    }
-    return out;
-  }
-
-  const sdbus::Variant*
-  findProperty(const std::map<std::string, sdbus::Variant>& properties, std::string_view propertyName) {
-    const auto it = properties.find(std::string(propertyName));
-    if (it == properties.end()) {
-      return nullptr;
-    }
-    return &it->second;
-  }
-
-  std::string get_item_property_string_from(
-      const std::map<std::string, sdbus::Variant>& properties, std::string_view propertyName, std::string fallback
-  ) {
-    const auto* value = findProperty(properties, propertyName);
-    if (value == nullptr) {
-      return fallback;
-    }
-    try {
-      return value->get<std::string>();
-    } catch (const sdbus::Error&) {
-    }
-    try {
-      return value->get<sdbus::ObjectPath>();
-    } catch (const sdbus::Error&) {
-    }
-    return fallback;
-  }
-
-  using IconPixmapTuple = std::tuple<std::int32_t, std::int32_t, std::vector<std::uint8_t>>;
-  using IconPixmapStruct = sdbus::Struct<std::int32_t, std::int32_t, std::vector<std::uint8_t>>;
-  using StatusNotifierTextTuple = std::tuple<std::string, std::vector<IconPixmapTuple>, std::string, std::string>;
-  using StatusNotifierTextStruct = sdbus::Struct<std::string, std::vector<IconPixmapStruct>, std::string, std::string>;
-  using DbusMenuLayout =
-      sdbus::Struct<std::int32_t, std::map<std::string, sdbus::Variant>, std::vector<sdbus::Variant>>;
-  using DbusMenuItemProperties = sdbus::Struct<std::int32_t, std::map<std::string, sdbus::Variant>>;
-
-  std::optional<std::string> stringFromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<std::string>();
-    } catch (const sdbus::Error&) {
-    }
-    return std::nullopt;
-  }
-
-  std::optional<bool> boolFromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<bool>();
-    } catch (const sdbus::Error&) {
-    }
-    return std::nullopt;
-  }
-
-  std::optional<std::int32_t> int32FromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<std::int32_t>();
-    } catch (const sdbus::Error&) {
-    }
-    try {
-      return static_cast<std::int32_t>(value.get<std::uint32_t>());
-    } catch (const sdbus::Error&) {
-    }
-    return std::nullopt;
-  }
-
-  bool hasInt32ChildrenInVariant(const sdbus::Variant& value) {
-    if (value.containsValueOfType<std::vector<std::int32_t>>()) {
-      return !value.get<std::vector<std::int32_t>>().empty();
-    }
-    if (value.containsValueOfType<std::vector<std::uint32_t>>()) {
-      return !value.get<std::vector<std::uint32_t>>().empty();
-    }
-    if (value.containsValueOfType<std::vector<sdbus::Variant>>()) {
-      return !value.get<std::vector<sdbus::Variant>>().empty();
-    }
-    return false;
-  }
-
-  std::vector<std::uint8_t> bytesFromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<std::vector<std::uint8_t>>();
-    } catch (const sdbus::Error&) {
-    }
-    return {};
-  }
-
-  void resetMenuEntryProperty(TrayMenuEntry& out, std::string_view property) {
-    if (property == "label") {
-      out.label.clear();
-    } else if (property == "icon-name") {
-      out.iconName.clear();
-    } else if (property == "icon-data") {
-      out.iconData.clear();
-    } else if (property == "enabled") {
-      out.enabled = true;
-    } else if (property == "visible") {
-      out.visible = true;
-    } else if (property == "type") {
-      out.separator = false;
-    } else if (property == "children-display") {
-      out.hasSubmenu = false;
-    } else if (property == "toggle-type") {
-      out.checkmark = false;
-      out.radio = false;
-    } else if (property == "toggle-state") {
-      out.toggleState = -1;
-    }
-  }
-
-  bool propertyRemoved(const std::vector<std::string>& removed, std::string_view property) {
-    return std::ranges::contains(removed, property);
-  }
-
-  void applyMenuEntryProperties(
-      TrayMenuEntry& out, const std::map<std::string, sdbus::Variant>& props, bool resetMissing = false,
-      const std::vector<std::string>& removed = {}
-  ) {
-    if (const auto it = props.find("label"); it != props.end()) {
-      if (const auto value = stringFromVariant(it->second); value.has_value()) {
-        out.label = stripMnemonicUnderscores(*value);
-      }
-    } else if (resetMissing || propertyRemoved(removed, "label")) {
-      resetMenuEntryProperty(out, "label");
-    }
-
-    if (const auto it = props.find("icon-name"); it != props.end()) {
-      if (const auto value = stringFromVariant(it->second); value.has_value()) {
-        out.iconName = *value;
-      }
-    } else if (resetMissing || propertyRemoved(removed, "icon-name")) {
-      resetMenuEntryProperty(out, "icon-name");
-    }
-
-    if (const auto it = props.find("icon-data"); it != props.end()) {
-      out.iconData = bytesFromVariant(it->second);
-    } else if (resetMissing || propertyRemoved(removed, "icon-data")) {
-      resetMenuEntryProperty(out, "icon-data");
-    }
-
-    if (const auto it = props.find("enabled"); it != props.end()) {
-      if (const auto value = boolFromVariant(it->second); value.has_value()) {
-        out.enabled = *value;
-      }
-    } else if (resetMissing || propertyRemoved(removed, "enabled")) {
-      resetMenuEntryProperty(out, "enabled");
-    }
-
-    if (const auto it = props.find("visible"); it != props.end()) {
-      if (const auto value = boolFromVariant(it->second); value.has_value()) {
-        out.visible = *value;
-      }
-    } else if (resetMissing || propertyRemoved(removed, "visible")) {
-      resetMenuEntryProperty(out, "visible");
-    }
-
-    if (const auto it = props.find("type"); it != props.end()) {
-      if (const auto value = stringFromVariant(it->second); value.has_value()) {
-        out.separator = (*value == "separator");
-      }
-    } else if (resetMissing || propertyRemoved(removed, "type")) {
-      resetMenuEntryProperty(out, "type");
-    }
-
-    if (const auto it = props.find("children-display"); it != props.end()) {
-      if (const auto value = stringFromVariant(it->second); value.has_value()) {
-        out.hasSubmenu = (*value == "submenu");
-      }
-    } else if (resetMissing || propertyRemoved(removed, "children-display")) {
-      resetMenuEntryProperty(out, "children-display");
-    }
-
-    // Some providers omit children-display but still populate children ids.
-    // Treat a non-empty children vector as submenu-capable to match qs behavior.
-    if (const auto it = props.find("children"); it != props.end() && hasInt32ChildrenInVariant(it->second)) {
-      out.hasSubmenu = true;
-    }
-
-    if (const auto it = props.find("toggle-type"); it != props.end()) {
-      if (const auto value = stringFromVariant(it->second); value.has_value()) {
-        out.checkmark = (*value == "checkmark");
-        out.radio = (*value == "radio");
-      }
-    } else if (resetMissing || propertyRemoved(removed, "toggle-type")) {
-      resetMenuEntryProperty(out, "toggle-type");
-    }
-
-    if (const auto it = props.find("toggle-state"); it != props.end()) {
-      if (const auto value = int32FromVariant(it->second); value.has_value()) {
-        out.toggleState = *value;
-      }
-    } else if (resetMissing || propertyRemoved(removed, "toggle-state")) {
-      resetMenuEntryProperty(out, "toggle-state");
-    }
-  }
-
-  TrayMenuEntry decodeMenuEntry(const DbusMenuLayout& entryLayout) {
-    TrayMenuEntry out;
-    out.id = std::get<0>(entryLayout);
-    const auto& props = std::get<1>(entryLayout);
-    applyMenuEntryProperties(out, props, true);
-
-    return out;
-  }
-
-  bool displayableMenuEntry(const TrayMenuEntry& entry) {
-    if (entry.id <= 0 || !entry.visible) {
-      return false;
-    }
-    if (entry.label.empty()
-        && !entry.separator
-        && !entry.hasSubmenu
-        && entry.iconName.empty()
-        && entry.iconData.empty()) {
-      return false;
-    }
-    return true;
-  }
-
-  const std::vector<std::string>& requestedMenuProperties() {
-    // Per dbusmenu protocol, an empty property list means "all available properties".
-    static const std::vector<std::string> kRequestedMenuProperties = {};
-    return kRequestedMenuProperties;
-  }
-
-  std::vector<std::int32_t> int32ListFromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<std::vector<std::int32_t>>();
-    } catch (const sdbus::Error&) {
-    }
-
-    try {
-      const auto unsignedValues = value.get<std::vector<std::uint32_t>>();
-      std::vector<std::int32_t> out;
-      out.reserve(unsignedValues.size());
-      for (const auto entry : unsignedValues) {
-        out.push_back(static_cast<std::int32_t>(entry));
-      }
-      return out;
-    } catch (const sdbus::Error&) {
-    }
-
-    try {
-      const auto variants = value.get<std::vector<sdbus::Variant>>();
-      std::vector<std::int32_t> out;
-      out.reserve(variants.size());
-      for (const auto& variant : variants) {
-        try {
-          out.push_back(variant.get<std::int32_t>());
-          continue;
-        } catch (const sdbus::Error&) {
-        }
-        try {
-          out.push_back(static_cast<std::int32_t>(variant.get<std::uint32_t>()));
-        } catch (const sdbus::Error&) {
-        }
-      }
-      return out;
-    } catch (const sdbus::Error&) {
-    }
-
-    return {};
-  }
-
-  std::vector<std::int32_t> childIdsFromLayoutProperties(const DbusMenuLayout& layout) {
-    const auto& props = std::get<1>(layout);
-    const auto it = props.find("children");
-    if (it == props.end()) {
-      return {};
-    }
-    return int32ListFromVariant(it->second);
-  }
-
-  std::vector<IconPixmapTuple> iconPixmapsFromVariant(const sdbus::Variant& value) {
-    try {
-      return value.get<std::vector<IconPixmapTuple>>();
-    } catch (const sdbus::Error&) {
-    }
-
-    try {
-      const auto structs = value.get<std::vector<IconPixmapStruct>>();
-      std::vector<IconPixmapTuple> out;
-      out.reserve(structs.size());
-      for (const auto& entry : structs) {
-        out.emplace_back(std::get<0>(entry), std::get<1>(entry), std::get<2>(entry));
-      }
-      return out;
-    } catch (const sdbus::Error&) {
-    }
-
-    try {
-      const auto single = value.get<IconPixmapTuple>();
-      return {single};
-    } catch (const sdbus::Error&) {
-    }
-
-    try {
-      const auto single = value.get<IconPixmapStruct>();
-      return {IconPixmapTuple{std::get<0>(single), std::get<1>(single), std::get<2>(single)}};
-    } catch (const sdbus::Error&) {
-    }
-
-    return {};
-  }
-
-  std::vector<IconPixmapTuple> get_icon_pixmaps_from(
-      const std::map<std::string, sdbus::Variant>& properties, std::string_view propertyName,
-      const std::vector<IconPixmapTuple>& fallback
-  ) {
-    const auto* value = findProperty(properties, propertyName);
-    if (value == nullptr) {
-      return fallback;
-    }
-    auto decoded = iconPixmapsFromVariant(*value);
-    if (!decoded.empty()) {
-      return decoded;
-    }
-    return fallback;
-  }
-
-  std::pair<std::string, std::string> get_status_notifier_text_from(
-      const std::map<std::string, sdbus::Variant>& properties, std::string fallbackTitle,
-      std::string fallbackDescription
-  ) {
-    const auto* value = findProperty(properties, "ToolTip");
-    if (value != nullptr) {
-      try {
-        const auto text = value->get<StatusNotifierTextTuple>();
-        return {std::get<2>(text), std::get<3>(text)};
-      } catch (const sdbus::Error&) {
-      }
-      try {
-        const auto text = value->get<StatusNotifierTextStruct>();
-        return {std::get<2>(text), std::get<3>(text)};
-      } catch (const sdbus::Error&) {
-      }
-    }
-
-    return {std::move(fallbackTitle), std::move(fallbackDescription)};
-  }
-
-  bool pickBestPixmap(
-      const std::vector<IconPixmapTuple>& pixmaps, std::vector<std::uint8_t>& outArgb, std::int32_t& outW,
-      std::int32_t& outH
-  ) {
-    auto bestIndex = static_cast<std::size_t>(-1);
-    std::int64_t bestArea = -1;
-
-    for (std::size_t i = 0; i < pixmaps.size(); ++i) {
-      const auto& [w, h, data] = pixmaps[i];
-      if (w <= 0 || h <= 0 || data.empty()) {
-        continue;
-      }
-      if (static_cast<std::size_t>(w * h * 4) > data.size()) {
-        continue;
-      }
-
-      const std::int64_t area = static_cast<std::int64_t>(w) * static_cast<std::int64_t>(h);
-      if (area > bestArea) {
-        bestArea = area;
-        bestIndex = i;
-      }
-    }
-
-    if (bestIndex == static_cast<std::size_t>(-1)) {
-      outArgb.clear();
-      outW = 0;
-      outH = 0;
-      return false;
-    }
-
-    const auto& [w, h, data] = pixmaps[bestIndex];
-    outW = w;
-    outH = h;
-    outArgb = data;
-    return true;
   }
 
   constexpr Logger kLog("tray");
@@ -889,11 +407,11 @@ bool TrayService::itemUsesDBusMenu(const std::string& itemId) const {
 
 namespace {
 
-  // Recursively decode a DbusMenuLayout into retained item + child-id maps.
+  // Recursively decode a tray::DbusMenuLayout into retained item + child-id maps.
   // Visibility is applied when entries are read for display, not while storing,
   // so later ItemsPropertiesUpdated patches can reveal previously hidden rows.
   void ingestLayoutNode(
-      const DbusMenuLayout& node, std::unordered_map<std::int32_t, TrayMenuEntry>& entriesById,
+      const tray::DbusMenuLayout& node, std::unordered_map<std::int32_t, TrayMenuEntry>& entriesById,
       std::unordered_map<std::int32_t, std::vector<std::int32_t>>& childrenByParent
   ) {
     const auto nodeId = std::get<0>(node);
@@ -903,8 +421,8 @@ namespace {
     childIds.reserve(children.size());
     for (const auto& childValue : children) {
       try {
-        const auto child = childValue.get<DbusMenuLayout>();
-        auto entry = decodeMenuEntry(child);
+        const auto child = childValue.get<tray::DbusMenuLayout>();
+        auto entry = tray::decodeMenuEntry(child);
         const auto entryId = entry.id;
         if (entryId > 0) {
           entriesById[entryId] = std::move(entry);
@@ -930,7 +448,7 @@ namespace {
     out.reserve(childrenIt->second.size());
     for (const auto childId : childrenIt->second) {
       const auto entryIt = entriesById.find(childId);
-      if (entryIt == entriesById.end() || !displayableMenuEntry(entryIt->second)) {
+      if (entryIt == entriesById.end() || !tray::displayableMenuEntry(entryIt->second)) {
         continue;
       }
       out.push_back(entryIt->second);
@@ -959,9 +477,10 @@ void TrayService::fetchMenuProperties(
     cache.proxy->callMethodAsync("GetGroupProperties")
         .onInterface(kMenuInterface)
         .withTimeout(std::chrono::milliseconds(1000))
-        .withArguments(entryIds, requestedMenuProperties())
+        .withArguments(entryIds, tray::requestedMenuProperties())
         .uponReplyInvoke([this, itemId, entryIds, callback = std::move(callback)](
-                             std::optional<sdbus::Error> error, const std::vector<DbusMenuItemProperties>& properties
+                             std::optional<sdbus::Error> error,
+                             const std::vector<tray::DbusMenuItemProperties>& properties
                          ) {
           auto replyCacheIt = m_menuCache.find(itemId);
           if (replyCacheIt == m_menuCache.end() || replyCacheIt->second.proxy == nullptr) {
@@ -987,12 +506,12 @@ void TrayService::fetchMenuProperties(
             TrayMenuEntry entry;
             entry.id = entryId;
             if (const auto propsIt = propertiesById.find(entryId); propsIt != propertiesById.end()) {
-              applyMenuEntryProperties(entry, propsIt->second, true);
+              tray::applyMenuEntryProperties(entry, propsIt->second, true);
             }
             // Note: This write is intentionally generation-agnostic. If the cache's generation has changed,
             // a new layout fetch will soon clear or overwrite entriesById. The caller checks generation before acting.
             replyCache.entriesById[entryId] = entry;
-            hasDisplayable = hasDisplayable || displayableMenuEntry(entry);
+            hasDisplayable = hasDisplayable || tray::displayableMenuEntry(entry);
           }
 
           callback(hasDisplayable);
@@ -1088,9 +607,9 @@ void TrayService::requestMenuLayoutAfterAboutToShow(
     cache.proxy->callMethodAsync("GetLayout")
         .onInterface(kMenuInterface)
         .withTimeout(std::chrono::milliseconds(2000))
-        .withArguments(parentId, static_cast<std::int32_t>(-1), requestedMenuProperties())
+        .withArguments(parentId, static_cast<std::int32_t>(-1), tray::requestedMenuProperties())
         .uponReplyInvoke([this, itemId, parentId, generation](
-                             std::optional<sdbus::Error> error, std::uint32_t revision, DbusMenuLayout layout
+                             std::optional<sdbus::Error> error, std::uint32_t revision, tray::DbusMenuLayout layout
                          ) {
           auto replyCacheIt = m_menuCache.find(itemId);
           if (replyCacheIt == m_menuCache.end() || replyCacheIt->second.proxy == nullptr) {
@@ -1135,7 +654,7 @@ void TrayService::requestMenuLayoutAfterAboutToShow(
           const bool needsPropertyFallback = after.empty();
           std::vector<std::int32_t> layoutChildIds;
           if (needsPropertyFallback) {
-            layoutChildIds = childIdsFromLayoutProperties(layout);
+            layoutChildIds = tray::childIdsFromLayoutProperties(layout);
           }
 
           replyCache.loadedParents.insert(parentId);
@@ -1338,7 +857,7 @@ void TrayService::ensureMenuCache(const std::string& itemId, const std::string& 
               entry.id = entryId;
             }
             const auto before = entry;
-            applyMenuEntryProperties(entry, std::get<1>(itemProperties), false);
+            tray::applyMenuEntryProperties(entry, std::get<1>(itemProperties), false);
             changed = changed || before != entry;
           }
 
@@ -1349,7 +868,7 @@ void TrayService::ensureMenuCache(const std::string& itemId, const std::string& 
               continue;
             }
             const auto before = entryIt->second;
-            applyMenuEntryProperties(entryIt->second, {}, false, std::get<1>(removedProperties));
+            tray::applyMenuEntryProperties(entryIt->second, {}, false, std::get<1>(removedProperties));
             changed = changed || before != entryIt->second;
           }
 
@@ -1836,7 +1355,7 @@ void TrayService::requestProcessNameForItem(const std::string& itemId, const std
             return;
           }
 
-          const auto processName = processNameForPid(pid);
+          const auto processName = tray::processNameForPid(pid);
           if (!processName.empty() && processName != itemIt->second.processName) {
             itemIt->second.processName = processName;
             emitChanged();
@@ -2043,7 +1562,7 @@ void TrayService::resolvePathOnlyItemProxy(const std::string& itemId) {
   }
 
   const auto objectPath = itemIt->second.objectPath;
-  const auto hints = path_name_hints(objectPath);
+  const auto hints = tray::pathNameHints(objectPath);
 
   try {
     m_dbusProxy->callMethodAsync("ListNames")
@@ -2222,33 +1741,32 @@ void TrayService::refreshItemMetadata(const std::string& itemId) {
               const auto& cur = currentItemIt->second;
               auto next = cur;
               // Use current values as fallback so transient DBus failures don't wipe data.
-              next.iconName = get_item_property_string_from(properties, "IconName", cur.iconName);
-              next.iconThemePath = get_item_property_string_from(properties, "IconThemePath", cur.iconThemePath);
-              next.overlayIconName = get_item_property_string_from(properties, "OverlayIconName", cur.overlayIconName);
-              next.attentionIconName =
-                  get_item_property_string_from(properties, "AttentionIconName", cur.attentionIconName);
-              next.menuObjectPath = get_item_property_string_from(properties, "Menu", cur.menuObjectPath);
-              next.itemName = get_item_property_string_from(properties, "Id", cur.itemName);
-              next.title = get_item_property_string_from(properties, "Title", cur.title);
+              next.iconName = tray::itemPropertyString(properties, "IconName", cur.iconName);
+              next.iconThemePath = tray::itemPropertyString(properties, "IconThemePath", cur.iconThemePath);
+              next.overlayIconName = tray::itemPropertyString(properties, "OverlayIconName", cur.overlayIconName);
+              next.attentionIconName = tray::itemPropertyString(properties, "AttentionIconName", cur.attentionIconName);
+              next.menuObjectPath = tray::itemPropertyString(properties, "Menu", cur.menuObjectPath);
+              next.itemName = tray::itemPropertyString(properties, "Id", cur.itemName);
+              next.title = tray::itemPropertyString(properties, "Title", cur.title);
               auto [statusNotifierTitle, statusNotifierDescription] =
-                  get_status_notifier_text_from(properties, cur.statusNotifierTitle, cur.statusNotifierDescription);
+                  tray::itemToolTipText(properties, cur.statusNotifierTitle, cur.statusNotifierDescription);
               next.statusNotifierTitle = std::move(statusNotifierTitle);
               next.statusNotifierDescription = std::move(statusNotifierDescription);
-              next.status = get_item_property_string_from(properties, "Status", cur.status);
+              next.status = tray::itemPropertyString(properties, "Status", cur.status);
               next.needsAttention = (StringUtils::toLower(next.status) == "needsattention");
 
               if (next.itemName == "chrome_status_icon_1" && !next.statusNotifierTitle.empty()) {
                 next.itemName = next.itemName + "::" + next.statusNotifierTitle;
               }
 
-              const auto iconPixmaps = get_icon_pixmaps_from(properties, "IconPixmap", {});
-              pickBestPixmap(iconPixmaps, next.iconArgb32, next.iconWidth, next.iconHeight);
+              const auto iconPixmaps = tray::itemIconPixmaps(properties, "IconPixmap", {});
+              tray::pickBestPixmap(iconPixmaps, next.iconArgb32, next.iconWidth, next.iconHeight);
 
-              const auto overlayPixmaps = get_icon_pixmaps_from(properties, "OverlayIconPixmap", {});
-              pickBestPixmap(overlayPixmaps, next.overlayArgb32, next.overlayWidth, next.overlayHeight);
+              const auto overlayPixmaps = tray::itemIconPixmaps(properties, "OverlayIconPixmap", {});
+              tray::pickBestPixmap(overlayPixmaps, next.overlayArgb32, next.overlayWidth, next.overlayHeight);
 
-              const auto attentionPixmaps = get_icon_pixmaps_from(properties, "AttentionIconPixmap", {});
-              pickBestPixmap(attentionPixmaps, next.attentionArgb32, next.attentionWidth, next.attentionHeight);
+              const auto attentionPixmaps = tray::itemIconPixmaps(properties, "AttentionIconPixmap", {});
+              tray::pickBestPixmap(attentionPixmaps, next.attentionArgb32, next.attentionWidth, next.attentionHeight);
 
               if (next == currentItemIt->second) {
                 // Menu path unchanged — make sure the cache/subscription exists (may not have
