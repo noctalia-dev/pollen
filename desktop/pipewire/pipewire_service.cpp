@@ -1,9 +1,6 @@
 #include "pipewire/pipewire_service.h"
 
-#include "config/config_service.h"
 #include "core/log.h"
-#include "ipc/ipc_arg_parse.h"
-#include "ipc/ipc_service.h"
 #include "pipewire/audio_media_class.h"
 #include "pipewire/audio_route_selection.h"
 #include "pipewire/pipewire_context.h"
@@ -53,7 +50,6 @@
 namespace {
 
   // Volume change thresholds.
-  constexpr auto kVolumeStepDefault = 0.05F;
   constexpr auto kVolumeChangeEpsilon = 0.0001F;
 
   // Held-key relative adjustment: accumulate a gesture-local target so async read-back echoes
@@ -2163,159 +2159,14 @@ void PipeWireService::moveProgramOutput(std::uint32_t programStreamId, std::uint
   clearProperty(kMetadataTargetNodeKey);
 }
 
-void PipeWireService::registerIpc(IpcService& ipc, const ConfigService& config) {
-  const auto maxVolume = [&config] { return maxAudioVolume(config.config().audio); };
-  const auto* parseVolumeValueError =
-      "error: invalid volume value (use percent like 65 or 65%, or normalized like 0.65)\n";
-  const auto* parseVolumeStepError = "error: invalid volume step (use percent like 5 or 5%, or normalized like 0.05)\n";
+void PipeWireService::stepVolume(float step, float direction, float maxVolume) {
+  if (const auto* sink = defaultSink(); sink != nullptr) {
+    setVolume(relativeAdjustTarget(direction >= 0.0F ? 1 : 2, step, direction, sink->volume, maxVolume));
+  }
+}
 
-  ipc.bind(
-      noctalia::cli::msg::volumeSet, [this, maxVolume, parseVolumeValueError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() != 1) {
-          return "error: volume-set requires <value>\n";
-        }
-        const auto* sink = defaultSink();
-        if (!sink) {
-          return "error: no default output\n";
-        }
-
-        const auto amount = noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!amount.has_value()) {
-          return parseVolumeValueError;
-        }
-
-        setVolume(std::clamp(*amount, 0.0F, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(
-      noctalia::cli::msg::volumeUp, [this, maxVolume, parseVolumeStepError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() > 1) {
-          return "error: volume-up accepts at most one optional [step]\n";
-        }
-        const auto* sink = defaultSink();
-        if (!sink) {
-          return "error: no default output\n";
-        }
-
-        const auto step = parts.empty() ? std::optional<float>(kVolumeStepDefault)
-                                        : noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!step.has_value()) {
-          return parseVolumeStepError;
-        }
-
-        setVolume(relativeAdjustTarget(1, *step, 1.0F, sink->volume, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(
-      noctalia::cli::msg::volumeDown, [this, maxVolume, parseVolumeStepError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() > 1) {
-          return "error: volume-down accepts at most one optional [step]\n";
-        }
-        const auto* sink = defaultSink();
-        if (!sink) {
-          return "error: no default output\n";
-        }
-
-        const auto step = parts.empty() ? std::optional<float>(kVolumeStepDefault)
-                                        : noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!step.has_value()) {
-          return parseVolumeStepError;
-        }
-
-        setVolume(relativeAdjustTarget(2, *step, -1.0F, sink->volume, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(noctalia::cli::msg::volumeMute, [this](const std::string&) -> std::string {
-    const auto* sink = defaultSink();
-    if (!sink) {
-      return "error: no default output\n";
-    }
-    setMuted(!sink->muted);
-    return "ok\n";
-  });
-
-  ipc.bind(
-      noctalia::cli::msg::micVolumeSet,
-      [this, maxVolume, parseVolumeValueError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() != 1) {
-          return "error: mic-volume-set requires <value>\n";
-        }
-        const auto* source = defaultSource();
-        if (!source) {
-          return "error: no default input\n";
-        }
-
-        const auto amount = noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!amount.has_value()) {
-          return parseVolumeValueError;
-        }
-
-        setMicVolume(std::clamp(*amount, 0.0F, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(
-      noctalia::cli::msg::micVolumeUp, [this, maxVolume, parseVolumeStepError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() > 1) {
-          return "error: mic-volume-up accepts at most one optional [step]\n";
-        }
-        const auto* source = defaultSource();
-        if (!source) {
-          return "error: no default input\n";
-        }
-
-        const auto step = parts.empty() ? std::optional<float>(kVolumeStepDefault)
-                                        : noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!step.has_value()) {
-          return parseVolumeStepError;
-        }
-
-        setMicVolume(relativeAdjustTarget(3, *step, 1.0F, source->volume, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(
-      noctalia::cli::msg::micVolumeDown,
-      [this, maxVolume, parseVolumeStepError](const std::string& args) -> std::string {
-        const auto parts = noctalia::ipc::splitWords(args);
-        if (parts.size() > 1) {
-          return "error: mic-volume-down accepts at most one optional [step]\n";
-        }
-        const auto* source = defaultSource();
-        if (!source) {
-          return "error: no default input\n";
-        }
-
-        const auto step = parts.empty() ? std::optional<float>(kVolumeStepDefault)
-                                        : noctalia::ipc::parseNormalizedOrPercent(parts[0], maxVolume() * 100.0F);
-        if (!step.has_value()) {
-          return parseVolumeStepError;
-        }
-
-        setMicVolume(relativeAdjustTarget(4, *step, -1.0F, source->volume, maxVolume()));
-        return "ok\n";
-      }
-  );
-
-  ipc.bind(noctalia::cli::msg::micMute, [this](const std::string&) -> std::string {
-    const auto* source = defaultSource();
-    if (!source) {
-      return "error: no default input\n";
-    }
-    setMicMuted(!source->muted);
-    return "ok\n";
-  });
+void PipeWireService::stepMicVolume(float step, float direction, float maxVolume) {
+  if (const auto* source = defaultSource(); source != nullptr) {
+    setMicVolume(relativeAdjustTarget(direction >= 0.0F ? 3 : 4, step, direction, source->volume, maxVolume));
+  }
 }

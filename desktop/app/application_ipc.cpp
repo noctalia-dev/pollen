@@ -20,6 +20,7 @@
 #include "launcher/session_provider.h"
 #include "launcher/wallpaper_provider.h"
 #include "launcher/window_provider.h"
+#include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "scripting/plugin_ipc.h"
@@ -767,7 +768,7 @@ void Application::initIpc() {
     mpris::registerIpc(m_ipcService, *m_mprisService);
   }
   if (m_pipewireService) {
-    m_pipewireService->registerIpc(m_ipcService, m_configService);
+    pipewire_ipc::registerIpc(m_ipcService, m_configService, *m_pipewireService);
   }
   if (m_easyEffectsService) {
     m_easyEffectsService->registerIpc(

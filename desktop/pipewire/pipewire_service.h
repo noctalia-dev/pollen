@@ -22,8 +22,6 @@ struct pw_loop;
 struct pw_registry;
 struct spa_hook;
 struct spa_dict;
-class ConfigService;
-class IpcService;
 class WirePlumberMixer;
 
 struct AudioNode {
@@ -141,8 +139,9 @@ public:
   void setProgramOutputMuted(std::uint32_t id, bool muted);
   void moveProgramOutput(std::uint32_t programStreamId, std::uint32_t targetSinkId);
 
-  // Registers audio-related IPC commands (set/raise/lower-volume, mute, set/raise/lower-mic-volume, mute-mic).
-  void registerIpc(IpcService& ipc, const ConfigService& config);
+  // Held-key relative step on the default sink/source: `direction` is +1 or -1, clamped to `maxVolume`.
+  void stepVolume(float step, float direction, float maxVolume);
+  void stepMicVolume(float step, float direction, float maxVolume);
 
   std::uint64_t changeSerial() const noexcept { return m_changeSerial; }
 
