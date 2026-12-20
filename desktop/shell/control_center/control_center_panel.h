@@ -92,6 +92,7 @@ public:
   void onClose() override;
   bool dismissTransientUi() override;
   bool isContextActive(std::string_view context) const override;
+  bool handleGlobalButton(std::uint32_t button, bool pressed) override;
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
   bool deferExternalRefresh() const override;
   bool deferPointerRelayout() const override;

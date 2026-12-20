@@ -42,6 +42,8 @@ public:
     (void)context;
     return false;
   }
+  // Unclaimed buttons reach the active panel before an outside press can dismiss it.
+  virtual bool handleGlobalButton(std::uint32_t /*button*/, bool /*pressed*/) { return false; }
   virtual bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) {
     (void)sym;
     (void)modifiers;

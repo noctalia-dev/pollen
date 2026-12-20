@@ -266,32 +266,7 @@ void ControlCenterPanel::create() {
     rootLayout->addChild(std::move(sidebar));
   }
 
-  // Child controls keep their own buttons. Unclaimed thumb presses bubble up here.
-  using noctalia::bar::Gesture;
-  std::uint32_t buttons = 0;
-  for (auto gesture : {Gesture::Back, Gesture::Forward}) {
-    for (auto button : noctalia::bar::buttonsForGesture(gesture)) {
-      buttons |= InputArea::buttonMask(button);
-    }
-  }
-  auto navigation = ui::inputArea({
-      .acceptedButtons = buttons,
-      .focusable = false,
-      .tabStop = false,
-      .onPress = [this](const InputArea::PointerData& data) {
-        if (!data.pressed) {
-          return;
-        }
-        const auto gesture = noctalia::bar::gestureForButton(data.button);
-        if (gesture == Gesture::Back) {
-          navigateHistory(-1);
-        } else if (gesture == Gesture::Forward) {
-          navigateHistory(1);
-        }
-      },
-  });
-  navigation->addChild(std::move(rootLayout));
-  setRoot(std::move(navigation));
+  setRoot(std::move(rootLayout));
 
   if (m_animations != nullptr) {
     root()->setAnimationManager(m_animations);
@@ -382,7 +357,6 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
     layoutFullSidebarWidth(renderer);
   }
 
-  root()->setFrameSize(width, height);
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
   if (m_outgoing) {
@@ -438,6 +412,19 @@ void ControlCenterPanel::onOpen(std::string_view context) { m_requestedTab = tab
 
 bool ControlCenterPanel::isContextActive(std::string_view context) const {
   return m_requestedTab == tabFromContext(context);
+}
+
+bool ControlCenterPanel::handleGlobalButton(std::uint32_t button, bool pressed) {
+  using noctalia::bar::Gesture;
+  const auto gesture = noctalia::bar::gestureForButton(button);
+  if (gesture != Gesture::Back && gesture != Gesture::Forward) {
+    return false;
+  }
+  if (pressed && !PanelManager::instance().inputDispatcher().pointerCaptured()) {
+    navigateHistory(gesture == Gesture::Back ? -1 : 1);
+  }
+  // Resizing can leave the pointer outside. Consume both edges even at the ends of history.
+  return true;
 }
 
 bool ControlCenterPanel::handleGlobalKey(

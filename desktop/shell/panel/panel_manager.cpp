@@ -640,6 +640,14 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     return;
   }
 
+  // Keep the initial click anchor and history when another widget on this bar changes the view.
+  const bool sameBar = request.output == m_output && request.sourceBarName == m_sourceBarName;
+  if (panelId == "control-center" && sameBar && !m_closing && isOpenPanel(panelId)) {
+    m_activePanel->onOpen(request.context);
+    refresh();
+    return;
+  }
+
   if (m_closeDesktopWidgetsEditor) {
     m_closeDesktopWidgetsEditor();
   }
@@ -1698,25 +1706,17 @@ void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest requ
   }
   // Treat a closing panel as closed: re-clicking while it animates out reopens it immediately.
   if (isOpen() && !m_closing && m_activePanelId == panelId) {
-    if (!request.context.empty() && m_activePanel != nullptr) {
-      if (m_activePanel->isContextActive(request.context)) {
-        closePanel();
-        return;
-      }
-      // Panels placed near the clicked widget must fully reopen so geometry
-      // and bar decoration track the new anchor.
-      if (request.hasAnchorPosition && openNearClickEnabled(m_activePanel, panelId, m_config)) {
-        openPanel(panelId, request);
-        return;
-      }
+    if (request.context.empty() || m_activePanel->isContextActive(request.context)) {
+      closePanel();
+      return;
+    }
+    if (!request.hasAnchorPosition || !openNearClickEnabled(m_activePanel, panelId, m_config)) {
       m_activePanel->onOpen(request.context);
       refresh();
       return;
     }
-    closePanel();
-  } else {
-    openPanel(panelId, request);
   }
+  openPanel(panelId, request);
 }
 
 void PanelManager::showPanel(const std::string& panelId, PanelOpenRequest request) {
@@ -1726,8 +1726,7 @@ void PanelManager::showPanel(const std::string& panelId, PanelOpenRequest reques
     }
     return;
   }
-  // A closing panel is treated as closed, so it comes back rather than finishing its exit.
-  if (isOpen() && !m_closing && m_activePanelId == panelId && m_activePanel != nullptr) {
+  if (isOpen() && !m_closing && m_activePanelId == panelId) {
     if (!request.context.empty() && !m_activePanel->isContextActive(request.context)) {
       m_activePanel->onOpen(request.context);
     }
@@ -1833,32 +1832,32 @@ bool PanelManager::onPointerEvent(const PointerEvent& event) {
     break;
   }
   case PointerEvent::Type::Button: {
-    bool pressed = event.pressed;
-
-    // Click outside panel closes it.
-    if (pressed && !m_pointerInside) {
-      closePanel();
+    if (!ignorePointer
+        && !m_closing
+        && !m_externalDialogActive
+        && m_activePanel->handleGlobalButton(event.button, event.pressed)) {
+      return true;
+    }
+    if (!m_pointerInside) {
+      if (event.pressed) {
+        closePanel();
+      }
       return false;
     }
-
-    if (m_pointerInside) {
-      if (ignorePointer) {
-        return true;
-      }
-      if (pressed
-          && event.surface == m_wlSurface
-          && m_inputDispatcher.hoveredArea() == nullptr
-          && m_activePanel != nullptr
-          && m_activePanel->dismissTransientUi()) {
-        refresh();
-        return true;
-      }
-
-      m_inputDispatcher.pointerButton(
-          static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, pressed, event.serial, event.time,
-          event.touch
-      );
+    if (ignorePointer) {
+      return true;
     }
+    if (event.pressed
+        && event.surface == m_wlSurface
+        && m_inputDispatcher.hoveredArea() == nullptr
+        && m_activePanel->dismissTransientUi()) {
+      refresh();
+      return true;
+    }
+    m_inputDispatcher.pointerButton(
+        static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, event.pressed, event.serial,
+        event.time, event.touch
+    );
     break;
   }
   case PointerEvent::Type::Axis: {
