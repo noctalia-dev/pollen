@@ -146,7 +146,7 @@ namespace {
   };
 
   void onClientInfo(void* data, const pw_client_info* info) {
-    auto* client = static_cast<PipeWireService::ClientData*>(data);
+    auto* client = static_cast<PipeWireClientData*>(data);
     client->service->onClientInfo(client->id, info);
   }
 
@@ -158,12 +158,12 @@ namespace {
 
   // Device events
   void onDeviceInfo(void* data, const pw_device_info* info) {
-    auto* dev = static_cast<PipeWireService::DeviceData*>(data);
+    auto* dev = static_cast<PipeWireDeviceData*>(data);
     dev->service->onDeviceInfo(dev->id, info);
   }
 
   void onDeviceParam(void* data, int, std::uint32_t id, std::uint32_t index, std::uint32_t next, const spa_pod* param) {
-    auto* dev = static_cast<PipeWireService::DeviceData*>(data);
+    auto* dev = static_cast<PipeWireDeviceData*>(data);
     dev->service->onDeviceParam(dev->id, id, index, next, param);
   }
 
@@ -175,12 +175,12 @@ namespace {
 
   // Node events.
   void onNodeInfo(void* data, const pw_node_info* info) {
-    auto* nd = static_cast<PipeWireService::NodeData*>(data);
+    auto* nd = static_cast<PipeWireNodeData*>(data);
     nd->service->onNodeInfo(nd->id, info);
   }
 
   void onNodeParam(void* data, int, std::uint32_t id, std::uint32_t index, std::uint32_t next, const spa_pod* param) {
-    auto* nd = static_cast<PipeWireService::NodeData*>(data);
+    auto* nd = static_cast<PipeWireNodeData*>(data);
     nd->service->onNodeParam(nd->id, id, index, next, param);
   }
 
@@ -297,7 +297,7 @@ namespace {
 
   bool isTruthyPipeWireProp(std::string_view value) { return value == "true" || value == "1"; }
 
-  bool applyStreamFilterPropsFromDict(PipeWireService::NodeData& nd, const spa_dict* props, bool mergeOnly) {
+  bool applyStreamFilterPropsFromDict(PipeWireNodeData& nd, const spa_dict* props, bool mergeOnly) {
     if (props == nullptr) {
       return false;
     }
@@ -388,7 +388,7 @@ namespace {
     return std::nullopt;
   }
 
-  bool applyClientPropsFromDict(PipeWireService::ClientData& client, const spa_dict* props) {
+  bool applyClientPropsFromDict(PipeWireClientData& client, const spa_dict* props) {
     if (props == nullptr) {
       return false;
     }
@@ -507,7 +507,7 @@ namespace {
     }
   }
 
-  void mergeParsedVolumesIntoNode(PipeWireService::NodeData& nd, const ParsedPropsVolumes& p) {
+  void mergeParsedVolumesIntoNode(PipeWireNodeData& nd, const ParsedPropsVolumes& p) {
     if (p.hasChannel) {
       nd.volume = p.channelVol;
       nd.channelCount = p.channelCount;
@@ -531,7 +531,7 @@ namespace {
     return -1.0F;
   }
 
-  bool shouldRejectVolumeWrite(const PipeWireService::NodeData& nd, float candidateVol) {
+  bool shouldRejectVolumeWrite(const PipeWireNodeData& nd, float candidateVol) {
     if (nd.lastWrittenVolume < 0.0F) {
       return false;
     }
@@ -542,7 +542,7 @@ namespace {
     return std::abs(candidateVol - nd.lastWrittenVolume) > kVolumeWriteGuardEpsilon;
   }
 
-  void confirmVolumeWrite(PipeWireService::NodeData& nd, float candidateVol) {
+  void confirmVolumeWrite(PipeWireNodeData& nd, float candidateVol) {
     if (nd.lastWrittenVolume < 0.0F) {
       return;
     }
@@ -551,7 +551,7 @@ namespace {
     }
   }
 
-  bool mergeIncomingVolumes(PipeWireService::NodeData& nd, const ParsedPropsVolumes& p) {
+  bool mergeIncomingVolumes(PipeWireNodeData& nd, const ParsedPropsVolumes& p) {
     const float candidate = resolvedVolume(p);
     if (candidate >= 0.0F && shouldRejectVolumeWrite(nd, candidate)) {
       return false;
@@ -575,12 +575,12 @@ namespace {
     return true;
   }
 
-  void upsertRoute(std::vector<PipeWireService::DeviceRouteData>& routes, PipeWireService::DeviceRouteData route) {
+  void upsertRoute(std::vector<PipeWireDeviceRoute>& routes, PipeWireDeviceRoute route) {
     const std::int32_t lookupIndex = route.index >= 0 ? route.index : -1;
     if (lookupIndex < 0) {
       return;
     }
-    const auto existing = std::ranges::find(routes, lookupIndex, &PipeWireService::DeviceRouteData::index);
+    const auto existing = std::ranges::find(routes, lookupIndex, &PipeWireDeviceRoute::index);
     if (existing == routes.end()) {
       routes.push_back(route);
       return;
@@ -669,11 +669,11 @@ namespace {
            });
   }
 
-  bool isMicrophoneSource(const PipeWireService::NodeData& nd) {
+  bool isMicrophoneSource(const PipeWireNodeData& nd) {
     return std::ranges::contains(kMicrophoneSourceClasses, nd.mediaClass);
   }
 
-  bool isAudioCaptureConsumer(const PipeWireService::NodeData& nd) {
+  bool isAudioCaptureConsumer(const PipeWireNodeData& nd) {
     return noctalia::pipewire::isPrivacyAudioCaptureConsumer({
         .mediaClass = nd.mediaClass,
         .linkGroup = nd.linkGroup,
@@ -682,15 +682,13 @@ namespace {
     });
   }
 
-  bool isCameraSource(const PipeWireService::NodeData& nd) {
-    return std::ranges::contains(kCameraSourceClasses, nd.mediaClass);
-  }
+  bool isCameraSource(const PipeWireNodeData& nd) { return std::ranges::contains(kCameraSourceClasses, nd.mediaClass); }
 
-  bool isVideoCaptureConsumer(const PipeWireService::NodeData& nd) {
+  bool isVideoCaptureConsumer(const PipeWireNodeData& nd) {
     return std::ranges::contains(kVideoCaptureConsumerClasses, nd.mediaClass);
   }
 
-  bool isScreenSource(const PipeWireService::NodeData& nd) {
+  bool isScreenSource(const PipeWireNodeData& nd) {
     if (!nd.mediaClass.contains("Video") || nd.mediaClass.contains("Audio")) {
       return false;
     }
@@ -705,7 +703,7 @@ namespace {
     return matchesScreenShareName(nd.name, true);
   }
 
-  std::string privacyAppName(const PipeWireService::NodeData& nd) {
+  std::string privacyAppName(const PipeWireNodeData& nd) {
     if (!nd.applicationName.empty()) {
       return nd.applicationName;
     }
@@ -719,7 +717,7 @@ namespace {
   }
 
   std::optional<PrivacyCaptureKind>
-  classifyPrivacyCapture(const PipeWireService::NodeData& source, const PipeWireService::NodeData& consumer) {
+  classifyPrivacyCapture(const PipeWireNodeData& source, const PipeWireNodeData& consumer) {
     if (isMicrophoneSource(source) && isAudioCaptureConsumer(consumer)) {
       return PrivacyCaptureKind::Microphone;
     }
@@ -737,18 +735,18 @@ namespace {
 
   // QEMU's libvirt PipeWire backend (node.name "qemu-system-<arch>") is a program stream that needs
   // special handling: it sets target.object and never sets application.name.
-  bool isQemuStreamNode(const PipeWireService::NodeData& nd) {
+  bool isQemuStreamNode(const PipeWireNodeData& nd) {
     return isProgramStreamClass(nd.mediaClass) && nd.name.starts_with("qemu-system-");
   }
 
-  bool hasProgramStreamIdentity(const PipeWireService::NodeData& nd) {
+  bool hasProgramStreamIdentity(const PipeWireNodeData& nd) {
     if (isQemuStreamNode(nd)) {
       return true;
     }
     return !nd.applicationName.empty() || !nd.applicationId.empty() || !nd.applicationBinary.empty();
   }
 
-  bool isProgramOutputNode(const PipeWireService::NodeData& nd) {
+  bool isProgramOutputNode(const PipeWireNodeData& nd) {
     // Match the "Streams" pavucontrol shows: Stream/Output/Audio without node.link-group /
     // node.passive (loopback and filter endpoints). Streams that pin a sink via target.object
     // (Telegram/OpenAL, etc.) stay visible when they have client/app identity; anonymous
@@ -1189,7 +1187,7 @@ std::string audioDeviceLabel(const AudioNode& node) { return !node.description.e
 
 void PipeWireService::onRegistryGlobal(std::uint32_t id, const char* type, std::uint32_t, const spa_dict* props) {
   if (std::strcmp(type, PW_TYPE_INTERFACE_Client) == 0) {
-    ClientData client;
+    PipeWireClientData client;
     client.service = this;
     client.id = id;
     applyClientPropsFromDict(client, props);
@@ -1217,7 +1215,7 @@ void PipeWireService::onRegistryGlobal(std::uint32_t id, const char* type, std::
   }
 
   if (std::strcmp(type, PW_TYPE_INTERFACE_Device) == 0) {
-    DeviceData device;
+    PipeWireDeviceData device;
     device.service = this;
     device.id = id;
     auto [it, inserted] = m_devices.insert_or_assign(id, std::move(device));
@@ -1238,7 +1236,7 @@ void PipeWireService::onRegistryGlobal(std::uint32_t id, const char* type, std::
   }
 
   if (std::strcmp(type, PW_TYPE_INTERFACE_Link) == 0) {
-    LinkData link;
+    PipeWireLinkData link;
     link.id = id;
     link.outputNodeId = parseUint32Or(dictGet(props, PW_KEY_LINK_OUTPUT_NODE));
     link.inputNodeId = parseUint32Or(dictGet(props, PW_KEY_LINK_INPUT_NODE));
@@ -1258,7 +1256,7 @@ void PipeWireService::onRegistryGlobal(std::uint32_t id, const char* type, std::
       return;
     }
 
-    auto nd = std::make_unique<NodeData>();
+    auto nd = std::make_unique<PipeWireNodeData>();
     nd->service = this;
     nd->id = id;
     nd->serial = parseUint64Or(dictGet(props, PW_KEY_OBJECT_SERIAL));
@@ -1328,7 +1326,7 @@ void PipeWireService::onRegistryGlobal(std::uint32_t id, const char* type, std::
     }
 
     m_nodes[id] = std::move(nd);
-    NodeData& stored = *m_nodes[id];
+    PipeWireNodeData& stored = *m_nodes[id];
     if (stored.mediaClass == "Audio/Sink" || stored.mediaClass == "Audio/Source") {
       m_pendingDefaultAudioDevicePropsEnum = true;
       rebuildState();
@@ -1600,7 +1598,7 @@ void PipeWireService::onNodeParam(
         spa_pod_get_id(&availProp->value, &routeAvailable);
       }
 
-      DeviceRouteData route;
+      PipeWireDeviceRoute route;
       route.index = routeIndex >= 0 ? routeIndex : -1;
       route.device = routeDevice;
       route.direction = routeDirection;
@@ -1780,7 +1778,7 @@ void PipeWireService::onDeviceParam(
     }
   }
 
-  DeviceRouteData route;
+  PipeWireDeviceRoute route;
   route.index = routeIndex >= 0 ? routeIndex : static_cast<std::int32_t>(index);
   route.device = routeDevice;
   route.direction = routeDirection;
@@ -1865,12 +1863,12 @@ void PipeWireService::onTargetObjectMetadata(std::uint32_t subject, const std::s
   rebuildState();
 }
 
-void PipeWireService::refreshNodeIdentity(NodeData& nd) {
+void PipeWireService::refreshNodeIdentity(PipeWireNodeData& nd) {
   const auto it = m_clients.find(nd.clientId);
   if (it == m_clients.end()) {
     return;
   }
-  const ClientData& client = it->second;
+  const PipeWireClientData& client = it->second;
   if ((nd.applicationName.empty()
        || nd.applicationName == "audio-src"
        || nd.applicationName == "audio-sink"
@@ -1932,7 +1930,7 @@ void PipeWireService::rebuildState() {
   AudioState next;
   PrivacyState nextPrivacy;
 
-  auto findNode = [this](std::uint32_t nodeId) -> const NodeData* {
+  auto findNode = [this](std::uint32_t nodeId) -> const PipeWireNodeData* {
     const auto it = m_nodes.find(nodeId);
     if (it == m_nodes.end() || it->second == nullptr) {
       return nullptr;
@@ -1960,7 +1958,7 @@ void PipeWireService::rebuildState() {
     return true;
   };
 
-  auto addLinkedAudioCapture = [&addCapture](const NodeData* node) {
+  auto addLinkedAudioCapture = [&addCapture](const PipeWireNodeData* node) {
     if (node == nullptr || !isAudioCaptureConsumer(*node)) {
       return false;
     }
@@ -1989,7 +1987,7 @@ void PipeWireService::rebuildState() {
     // SPA_DIRECTION_INPUT == 0, so `wantDir != 0` would wrongly exclude every Audio/Source; guard on the
     // media class being a device node instead (matches the isDeviceNode check used during route parsing).
     const bool isDeviceNode = nd->mediaClass == "Audio/Sink" || nd->mediaClass == "Audio/Source";
-    const DeviceData* device = nullptr;
+    const PipeWireDeviceData* device = nullptr;
     if (nd->deviceId != 0) {
       if (const auto devIt = m_devices.find(nd->deviceId); devIt != m_devices.end()) {
         device = &devIt->second;
@@ -2031,9 +2029,9 @@ void PipeWireService::rebuildState() {
     groupApplicationVolumeSinks(next);
   }
 
-  for (const LinkData& link : std::views::values(m_links)) {
-    const NodeData* source = findNode(link.outputNodeId);
-    const NodeData* consumer = findNode(link.inputNodeId);
+  for (const PipeWireLinkData& link : std::views::values(m_links)) {
+    const PipeWireNodeData* source = findNode(link.outputNodeId);
+    const PipeWireNodeData* consumer = findNode(link.inputNodeId);
     addLinkedAudioCapture(source);
     addLinkedAudioCapture(consumer);
 
@@ -2089,7 +2087,7 @@ void PipeWireService::groupApplicationVolumeSinks(AudioState& state) const {
   // Links describe the actual route. Multiple channels to one node are fine, multiple destinations
   // are ambiguous. Only fall back to a requested target for streams without links (e.g. suspended).
   std::unordered_map<std::uint32_t, std::uint32_t> targets;
-  for (const LinkData& link : std::views::values(m_links)) {
+  for (const PipeWireLinkData& link : std::views::values(m_links)) {
     auto [it, inserted] = targets.emplace(link.outputNodeId, link.inputNodeId);
     if (!inserted && it->second != link.inputNodeId) {
       it->second = 0;
@@ -2134,7 +2132,7 @@ void PipeWireService::groupApplicationVolumeSinks(AudioState& state) const {
       clientId = client;
       members.push_back(stream.id);
     }
-    if (members.empty() || std::ranges::any_of(std::views::values(m_links), [&](const LinkData& link) {
+    if (members.empty() || std::ranges::any_of(std::views::values(m_links), [&](const PipeWireLinkData& link) {
           return link.inputNodeId == sink.id && !std::ranges::contains(members, link.outputNodeId);
         })) {
       continue;
@@ -2160,13 +2158,13 @@ std::uint32_t PipeWireService::resolveTargetSink(const std::string& target, Nume
   return 0;
 }
 
-void PipeWireService::recomputeEffectiveMute(NodeData& nd) {
+void PipeWireService::recomputeEffectiveMute(PipeWireNodeData& nd) {
   const std::uint32_t wantDir = routeDirectionForMediaClass(nd.mediaClass);
   // SPA_DIRECTION_INPUT == 0, so guard on the media class rather than `wantDir != 0` (which would skip sources).
   const bool isDeviceNode = nd.mediaClass == "Audio/Sink" || nd.mediaClass == "Audio/Source";
-  const DeviceRouteData* nodeRoute =
+  const PipeWireDeviceRoute* nodeRoute =
       isDeviceNode ? activeAudioDeviceRoute(nd.routes, wantDir, kAnyProfileDevice) : nullptr;
-  const DeviceRouteData* deviceRoute = nullptr;
+  const PipeWireDeviceRoute* deviceRoute = nullptr;
   if (nd.deviceId != 0 && isDeviceNode) {
     const auto it = m_devices.find(nd.deviceId);
     if (it != m_devices.end()) {
@@ -2194,7 +2192,9 @@ void PipeWireService::recomputeEffectiveMute(NodeData& nd) {
   nd.muted = nd.swMute || routeMuted || deviceRouteMuted || monitorMuted;
 }
 
-void PipeWireService::applyVolumePropsFromDict(NodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict) {
+void PipeWireService::applyVolumePropsFromDict(
+    PipeWireNodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict
+) {
   if (props == nullptr) {
     return;
   }
@@ -2224,7 +2224,7 @@ void PipeWireService::applyVolumePropsFromDict(NodeData& nd, const spa_dict* pro
   recomputeEffectiveMute(nd);
 }
 
-void PipeWireService::noteVolumeWritten(NodeData& nd, float volume) {
+void PipeWireService::noteVolumeWritten(PipeWireNodeData& nd, float volume) {
   nd.lastWrittenVolume = volume;
   nd.volumeWriteGuardUntil = std::chrono::steady_clock::now() + kVolumeWriteGuardDuration;
 }

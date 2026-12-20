@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pipewire/audio_glyphs.h"
+#include "pipewire/pipewire_graph.h"
 #include "system/v4l2_camera.h"
 
 #include <chrono>
@@ -146,86 +147,6 @@ public:
   std::uint64_t changeSerial() const noexcept { return m_changeSerial; }
 
   // Called from C callbacks in the .cpp - must be public
-  struct DeviceRouteData {
-    std::int32_t index = -1;
-    std::int32_t device = -1;
-    std::uint32_t direction = 0;
-    std::int32_t priority = 0;
-    std::uint32_t available = SPA_PARAM_AVAILABILITY_unknown;
-    bool muted = false;
-  };
-  struct NodeData {
-    PipeWireService* service = nullptr;
-    std::uint32_t id = 0;
-    std::uint64_t serial = 0;
-    std::uint32_t clientId = 0;
-    std::string name;
-    std::string description;
-    std::string applicationName;
-    std::string applicationId;
-    std::string applicationBinary;
-    std::string streamTitle;
-    std::string mediaName;
-    std::string iconName;
-    std::string mediaClass;
-    std::string linkGroup;
-    std::string targetObject;
-    std::string nodeTarget;
-    bool nodePassive = false;
-    bool nodeVirtual = false;
-    bool streamCaptureSink = false;
-    bool streamClassificationReady = false;
-    bool hasReadablePropsParam = false;
-    bool hasReadableRouteParam = false;
-    float volume = 1.0F;
-    // Software / node-route mute from PipeWire props (SPA_PARAM_Props, node routes). For device nodes
-    // swMute mirrors the authoritative mixer-api mute.
-    bool swMute = false;
-    bool nodeRouteMute = false;
-    // Monitor-port mute (SPA_PROP_monitorMute). Route-less virtual sources such as EasyEffects'
-    // null-audio-sink capture from monitor ports, which ignore SPA_PROP_mute unless the node sets
-    // monitor.channel-volumes.
-    bool monitorMute = false;
-    // Effective mute for UI (includes device-route mute).
-    bool muted = false;
-    std::uint32_t channelCount = 0;
-    std::uint32_t deviceId = 0;
-    // Binds this node to the matching route.device from its card's ParamRoute table.
-    std::int32_t profileDevice = -1;
-    bool hasRoute = false;
-    std::int32_t routeIndex = -1;
-    std::int32_t routeDevice = -1;
-    std::uint32_t routeDirection = 0;
-    std::vector<DeviceRouteData> routes;
-    float lastWrittenVolume = -1.0F;
-    std::chrono::steady_clock::time_point volumeWriteGuardUntil;
-    struct pw_node* proxy = nullptr;
-    spa_hook* listener = nullptr;
-
-    const std::string& requestedTarget() const { return targetObject.empty() ? nodeTarget : targetObject; }
-  };
-  struct ClientData {
-    PipeWireService* service = nullptr;
-    std::uint32_t id = 0;
-    std::string name;
-    std::string appId;
-    std::string binary;
-    std::string iconName;
-    struct pw_client* proxy = nullptr;
-    spa_hook* listener = nullptr;
-  };
-  struct DeviceData {
-    PipeWireService* service = nullptr;
-    std::uint32_t id = 0;
-    struct pw_device* proxy = nullptr;
-    spa_hook* listener = nullptr;
-    std::vector<DeviceRouteData> routes;
-  };
-  struct LinkData {
-    std::uint32_t id = 0;
-    std::uint32_t outputNodeId = 0;
-    std::uint32_t inputNodeId = 0;
-  };
   void onCoreInfo(const struct pw_core_info* info);
   void onCoreDone(std::uint32_t id, int sequence);
   void onCoreError(std::uint32_t id, int sequence, int result, const char* message);
@@ -262,9 +183,9 @@ private:
   void pollCameraApps();
   enum class NumericTarget : std::uint8_t { ObjectSerial, NodeId };
   std::uint32_t resolveTargetSink(const std::string& target, NumericTarget numericTarget) const;
-  void refreshNodeIdentity(NodeData& nd);
-  void applyVolumePropsFromDict(NodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict = true);
-  void recomputeEffectiveMute(NodeData& nd);
+  void refreshNodeIdentity(PipeWireNodeData& nd);
+  void applyVolumePropsFromDict(PipeWireNodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict = true);
+  void recomputeEffectiveMute(PipeWireNodeData& nd);
   void setNodeVolume(std::uint32_t id, float volume);
   void setNodeMuted(std::uint32_t id, bool muted);
 
@@ -286,7 +207,7 @@ private:
   bool applyNodeVolume(std::uint32_t id, float volume);
   // Records a program-stream write so stale SPA_PARAM_Props echoes can be rejected until the daemon
   // confirms it. Device nodes are authoritative through mixer-api and skip this.
-  void noteVolumeWritten(NodeData& nd, float volume);
+  void noteVolumeWritten(PipeWireNodeData& nd, float volume);
 
   std::unordered_map<std::string, float> m_userAppVolumes;
 
@@ -310,13 +231,13 @@ private:
   std::chrono::steady_clock::time_point m_reconnectAt;
   std::chrono::milliseconds m_reconnectDelay{250};
 
-  std::unordered_map<std::uint32_t, std::unique_ptr<NodeData>> m_nodes;
-  std::unordered_map<std::uint32_t, ClientData> m_clients;
-  std::unordered_map<std::uint32_t, DeviceData> m_devices;
-  std::unordered_map<std::uint32_t, LinkData> m_links;
+  std::unordered_map<std::uint32_t, std::unique_ptr<PipeWireNodeData>> m_nodes;
+  std::unordered_map<std::uint32_t, PipeWireClientData> m_clients;
+  std::unordered_map<std::uint32_t, PipeWireDeviceData> m_devices;
+  std::unordered_map<std::uint32_t, PipeWireLinkData> m_links;
   std::vector<std::string> m_applicationVolumeSinks;
   // Explicit stream routes from the "default" metadata, keyed by subject node id. Held here rather
-  // than on NodeData: the metadata is authoritative and independent of node registration order,
+  // than on PipeWireNodeData: the metadata is authoritative and independent of node registration order,
   // while targetObject and nodeTarget are the node's own creation-time properties.
   std::unordered_map<std::uint32_t, std::string> m_metadataTargetObjects;
   std::vector<std::function<void()>> m_metadataCleanups;
