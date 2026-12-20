@@ -286,6 +286,7 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
     'dbus/tray/tray_dbusmenu.cpp',
     'dbus/tray/tray_item_properties.cpp',
     'dbus/tray/tray_menus.cpp',
+    'dbus/tray/tray_path_resolver.cpp',
     'dbus/tray/tray_service.cpp',
     'dbus/tray/tray_watcher.cpp',
     'notification/notification_display_name.cpp',
@@ -643,6 +644,25 @@ if build_tests
       ),
       include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-tray-decode',
+    executable(
+      'desktop-tray-decode-test',
+      files(
+        'tests/tray_decode_test.cpp',
+        'dbus/tray/tray_dbusmenu.cpp',
+        'dbus/tray/tray_item_properties.cpp',
+        'dbus/tray/tray_path_resolver.cpp',
+        'dbus/session_bus.cpp',
+      ),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_sdbus_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),

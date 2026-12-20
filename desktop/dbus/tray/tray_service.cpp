@@ -6,6 +6,7 @@
 #include "dbus/session_bus.h"
 #include "dbus/tray/tray_dbusmenu.h"
 #include "dbus/tray/tray_item_properties.h"
+#include "dbus/tray/tray_path_resolver.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -55,15 +56,6 @@ namespace {
       return {service.substr(0, slash), service.substr(slash)};
     }
     return {service, std::string(kDefaultItemPath)};
-  }
-
-  void invokeSharedCallback(const std::shared_ptr<std::function<void()>>& callback) {
-    if (callback == nullptr || !*callback) {
-      return;
-    }
-
-    auto retained = *callback;
-    retained();
   }
 
   constexpr Logger kLog("tray");
@@ -807,148 +799,28 @@ bool TrayService::isSignalFromItemOwner(const std::string& itemId, sdbus::IProxy
 }
 
 void TrayService::resolvePathOnlyItemProxy(const std::string& itemId) {
-  auto itemIt = m_items.find(itemId);
-  if (itemIt == m_items.end()) {
-    m_pathOnlyResolutionsInFlight.erase(itemId);
-    return;
-  }
-  if (itemIt->second.busName != "__path_only__") {
+  const auto itemIt = m_items.find(itemId);
+  if (itemIt == m_items.end() || itemIt->second.busName != "__path_only__") {
     m_pathOnlyResolutionsInFlight.erase(itemId);
     return;
   }
 
   const auto objectPath = itemIt->second.objectPath;
-  const auto hints = tray::pathNameHints(objectPath);
-
-  try {
-    m_dbusProxy->callMethodAsync("ListNames")
-        .onInterface(kDbusInterface)
-        .withTimeout(std::chrono::milliseconds(200))
-        .uponReplyInvoke([this, itemId, objectPath,
-                          hints](std::optional<sdbus::Error> error, const std::vector<std::string>& names) {
-          if (error.has_value()) {
-            kLog.debug("lazy path-only resolve failed to list dbus names path={} err={}", objectPath, error->what());
-            m_pathOnlyResolutionsInFlight.erase(itemId);
-            return;
-          }
-
-          constexpr std::size_t kMaxProbeAttempts = 16;
-          constexpr auto kProbeTimeout = std::chrono::milliseconds(80);
-
-          auto candidates = std::make_shared<std::vector<std::string>>();
-          candidates->reserve(std::min<std::size_t>(names.size(), kMaxProbeAttempts));
-
-          auto appendCandidate = [candidates](const std::string& candidate) {
-            if (!std::ranges::contains(*candidates, candidate)) {
-              candidates->push_back(candidate);
-            }
-          };
-
-          for (const auto& hint : hints) {
-            if (candidates->size() >= kMaxProbeAttempts) {
-              break;
-            }
-            for (const auto& candidate : names) {
-              if (candidates->size() >= kMaxProbeAttempts) {
-                break;
-              }
-              if (StringUtils::toLower(candidate).contains(hint)) {
-                appendCandidate(candidate);
-              }
-            }
-          }
-
-          for (const auto& candidate : names) {
-            if (candidates->size() >= kMaxProbeAttempts) {
-              break;
-            }
-            if (!candidate.empty() && candidate[0] == ':') {
-              appendCandidate(candidate);
-            }
-          }
-
-          auto index = std::make_shared<std::size_t>(0);
-          auto probeNext = std::make_shared<std::function<void()>>();
-          *probeNext = [this, itemId, objectPath, candidates, index, probeNext, kProbeTimeout] {
-            if (*index >= candidates->size()) {
-              kLog.debug(
-                  "could not resolve bus name for path-only tray item path={} probes={}", objectPath, candidates->size()
-              );
-              m_pathOnlyResolutionsInFlight.erase(itemId);
-              *probeNext = nullptr; // break self-cycle
-              return;
-            }
-
-            const auto candidate = (*candidates)[(*index)++];
-            if (!looks_like_dbus_name(candidate)) {
-              invokeSharedCallback(probeNext);
-              return;
-            }
-
-            // Note: This lambda captures 'this' without a lifetime guard. TrayService is application-lifetime,
-            // so this is safe in practice, but if that ever changes, a guard is needed to avoid use-after-free.
-            try {
-              auto probe = std::shared_ptr<sdbus::IProxy>(
-                  sdbus::createProxy(m_bus.connection(), sdbus::ServiceName{candidate}, sdbus::ObjectPath{objectPath})
-              );
-              probe->callMethodAsync("GetAll")
-                  .onInterface("org.freedesktop.DBus.Properties")
-                  .withTimeout(kProbeTimeout)
-                  .withArguments(kItemInterface)
-                  .uponReplyInvoke(
-                      [this, itemId, candidate, objectPath, probeNext, probe](
-                          std::optional<sdbus::Error> probeError, // NOLINT(performance-unnecessary-value-param)
-
-                          const std::map<std::string, sdbus::Variant>&
-                      ) {
-                        if (probeError.has_value()) {
-                          invokeSharedCallback(probeNext);
-                          return;
-                        }
-
-                        auto resolvedItemIt = m_items.find(itemId);
-                        if (resolvedItemIt == m_items.end()) {
-                          m_pathOnlyResolutionsInFlight.erase(itemId);
-                          *probeNext = nullptr;
-                          return;
-                        }
-
-                        resolvedItemIt->second.busName = candidate;
-                        auto [proxyIt, inserted] = m_itemProxies.emplace(
-                            itemId,
-                            sdbus::createProxy(
-                                m_bus.connection(), sdbus::ServiceName{candidate}, sdbus::ObjectPath{objectPath}
-                            )
-                        );
-                        if (!inserted) {
-                          proxyIt->second = sdbus::createProxy(
-                              m_bus.connection(), sdbus::ServiceName{candidate}, sdbus::ObjectPath{objectPath}
-                          );
-                        }
-
-                        attachItemProxySignals(itemId, *proxyIt->second);
-                        m_pathOnlyResolutionsInFlight.erase(itemId);
-                        refreshItemMetadata(itemId);
-                        emitChanged();
-                        *probeNext = nullptr; // break self-cycle on success
-                      }
-                  );
-            } catch (const sdbus::Error&) {
-              invokeSharedCallback(probeNext);
-            }
-          };
-
-          if (candidates->empty()) {
-            m_pathOnlyResolutionsInFlight.erase(itemId);
-            *probeNext = nullptr; // break self-cycle
-            return;
-          }
-          invokeSharedCallback(probeNext);
-        });
-  } catch (const sdbus::Error& e) {
-    kLog.debug("lazy path-only resolve dispatch failed path={} err={}", objectPath, e.what());
-    m_pathOnlyResolutionsInFlight.erase(itemId);
-  }
+  tray::resolvePathOnlyOwner(
+      m_bus, *m_dbusProxy, objectPath, [this, itemId, objectPath](std::optional<std::string> busName) {
+        m_pathOnlyResolutionsInFlight.erase(itemId);
+        const auto resolvedItemIt = m_items.find(itemId);
+        if (!busName.has_value() || resolvedItemIt == m_items.end()) {
+          return;
+        }
+        resolvedItemIt->second.busName = *busName;
+        m_itemProxies[itemId] =
+            sdbus::createProxy(m_bus.connection(), sdbus::ServiceName{*busName}, sdbus::ObjectPath{objectPath});
+        attachItemProxySignals(itemId, *m_itemProxies[itemId]);
+        refreshItemMetadata(itemId);
+        emitChanged();
+      }
+  );
 }
 
 bool TrayService::ensureItemProxy(const std::string& itemId) {
