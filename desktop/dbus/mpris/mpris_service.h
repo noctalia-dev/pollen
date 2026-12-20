@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "dbus/mpris/mpris_metadata.h"
 
 #include <chrono>
 #include <cstdint>
@@ -22,41 +23,6 @@ namespace sdbus {
   class IProxy;
   class Variant;
 } // namespace sdbus
-
-struct MprisPlayerInfo {
-  std::string busName;
-  std::string identity;
-  std::string desktopEntry;
-  std::string playbackStatus;
-  std::string trackId;
-  std::string title;
-  std::vector<std::string> artists;
-  std::string album;
-  std::string sourceUrl;
-  std::string artUrl;
-  std::string loopStatus{"None"};
-  bool shuffle{false};
-  double volume{1.0};
-  double rate{1.0};
-  int64_t positionUs{0};
-  int64_t lengthUs{0};
-  bool canControl{false};
-  bool canPlay{false};
-  bool canPause{false};
-  bool canGoNext{false};
-  bool canGoPrevious{false};
-  bool canSeek{false};
-
-  bool operator==(const MprisPlayerInfo&) const = default;
-};
-
-// Joins artist names with ", ".
-std::string joinedArtists(const std::vector<std::string>& artists);
-
-// Identity of the track a player is on, independent of the display strings that churn while a
-// player seeks or buffers. Prefers the track id plus a source URL normalized against playback
-// position parameters, and falls back to the metadata strings when there is no source URL.
-std::string logicalTrackSignature(const MprisPlayerInfo& info);
 
 class MprisService {
 public:
@@ -131,10 +97,6 @@ private:
   void clearPlayerState(const std::string& busName);
   void removePlayer(const std::string& busName);
   void removePlayerCacheEntry(const std::string& busName);
-  MprisPlayerInfo readPlayerInfoFromProperties(
-      const std::string& busName, const std::map<std::string, sdbus::Variant>& rootProps,
-      const std::map<std::string, sdbus::Variant>& playerProps
-  ) const;
   MprisPlayerInfo projectedPlayerInfo(const MprisPlayerInfo& player) const;
   std::int64_t projectedPositionUs(const MprisPlayerInfo& player) const;
   std::optional<std::string> chooseActivePlayer() const;

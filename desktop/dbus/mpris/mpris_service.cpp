@@ -22,18 +22,6 @@
 #include <unordered_set>
 #include <utility>
 
-std::string joinedArtists(const std::vector<std::string>& artists) {
-  if (artists.empty()) {
-    return {};
-  }
-  std::string joined = artists.front();
-  for (std::size_t i = 1; i < artists.size(); ++i) {
-    joined += ", ";
-    joined += artists[i];
-  }
-  return joined;
-}
-
 namespace {
 
   constexpr auto kDbusInterface = "org.freedesktop.DBus";
@@ -52,265 +40,15 @@ namespace {
       "error: invalid volume value (use percent like 65 or 65%, or normalized like 0.65)\n";
   constexpr auto kMediaVolumeUnsupportedOrNoActive = "error: no active player or volume unsupported\n";
   constexpr auto kMetadataStabilizeWindow = std::chrono::milliseconds{900};
+  constexpr double kPlaybackRateEpsilon = 0.0001;
   const sdbus::ServiceName kDbusName{"org.freedesktop.DBus"};
   const sdbus::ObjectPath kDbusPath{"/org/freedesktop/DBus"};
   const sdbus::ObjectPath kMprisPath{"/org/mpris/MediaPlayer2"};
 
   bool is_mpris_bus_name(std::string_view name) { return name.starts_with("org.mpris.MediaPlayer2."); }
 
-  bool is_valid_loop_status(std::string_view loop_status) {
-    return loop_status == "None" || loop_status == "Track" || loop_status == "Playlist";
-  }
-
-  std::string get_string_from_variant(const std::map<std::string, sdbus::Variant>& values, std::string_view key) {
-    const auto it = values.find(std::string{key});
-    if (it == values.end()) {
-      return {};
-    }
-
-    try {
-      return it->second.get<std::string>();
-    } catch (const sdbus::Error&) {
-      return {};
-    }
-  }
-
-  std::string get_object_path_from_variant(const std::map<std::string, sdbus::Variant>& values, std::string_view key) {
-    const auto it = values.find(std::string{key});
-    if (it == values.end()) {
-      return {};
-    }
-
-    try {
-      return it->second.get<sdbus::ObjectPath>();
-    } catch (const sdbus::Error&) {
-      try {
-        return it->second.get<std::string>();
-      } catch (const sdbus::Error&) {
-        return {};
-      }
-    }
-  }
-
-  std::vector<std::string>
-  get_string_array_from_variant(const std::map<std::string, sdbus::Variant>& values, std::string_view key) {
-    const auto it = values.find(std::string{key});
-    if (it == values.end()) {
-      return {};
-    }
-
-    try {
-      return it->second.get<std::vector<std::string>>();
-    } catch (const sdbus::Error&) {
-      return {};
-    }
-  }
-
-  int64_t get_int64_from_variant(const std::map<std::string, sdbus::Variant>& values, std::string_view key) {
-    const auto it = values.find(std::string{key});
-    if (it == values.end()) {
-      return 0;
-    }
-
-    try {
-      return it->second.get<int64_t>();
-    } catch (const sdbus::Error&) {
-      try {
-        const auto value = it->second.get<uint64_t>();
-        return value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) ? std::numeric_limits<int64_t>::max()
-                                                                                  : static_cast<int64_t>(value);
-      } catch (const sdbus::Error&) {
-        try {
-          return static_cast<int64_t>(it->second.get<int32_t>());
-        } catch (const sdbus::Error&) {
-          try {
-            return static_cast<int64_t>(it->second.get<uint32_t>());
-          } catch (const sdbus::Error&) {
-            return 0;
-          }
-        }
-      }
-    }
-  }
-
-  std::string get_string_from_props(const std::map<std::string, sdbus::Variant>& props, const char* key) {
-    auto it = props.find(key);
-    if (it == props.end()) {
-      return {};
-    }
-    try {
-      return it->second.get<std::string>();
-    } catch (const sdbus::Error&) {
-      return {};
-    }
-  }
-
-  std::string
-  get_string_from_props_or(const std::map<std::string, sdbus::Variant>& props, const char* key, const char* fallback) {
-    auto it = props.find(key);
-    if (it == props.end()) {
-      return fallback;
-    }
-    try {
-      return it->second.get<std::string>();
-    } catch (const sdbus::Error&) {
-      return fallback;
-    }
-  }
-
-  bool get_bool_from_props(const std::map<std::string, sdbus::Variant>& props, const char* key) {
-    auto it = props.find(key);
-    if (it == props.end()) {
-      return false;
-    }
-    try {
-      return it->second.get<bool>();
-    } catch (const sdbus::Error&) {
-      return false;
-    }
-  }
-
-  double get_double_from_props(const std::map<std::string, sdbus::Variant>& props, const char* key, double fallback) {
-    auto it = props.find(key);
-    if (it == props.end()) {
-      return fallback;
-    }
-    try {
-      return it->second.get<double>();
-    } catch (const sdbus::Error&) {
-      return fallback;
-    }
-  }
-
-  std::map<std::string, sdbus::Variant>
-  get_variant_map_from_props(const std::map<std::string, sdbus::Variant>& props, const char* key) {
-    auto it = props.find(key);
-    if (it == props.end()) {
-      return {};
-    }
-    try {
-      return it->second.get<std::map<std::string, sdbus::Variant>>();
-    } catch (const sdbus::Error&) {
-      return {};
-    }
-  }
-
-  [[maybe_unused]] std::string primary_artist(const std::vector<std::string>& artists) {
-    if (artists.empty()) {
-      return {};
-    }
-    return artists.front();
-  }
-
-  [[maybe_unused]] std::string joinKeys(const std::map<std::string, sdbus::Variant>& values) {
-    std::string out;
-    bool first = true;
-    for (const auto& [key, _] : values) {
-      if (!first) {
-        out += ", ";
-      }
-      first = false;
-      out += key;
-    }
-    return out;
-  }
-
-  bool hasStrongNowPlayingMetadata(const MprisPlayerInfo& info) {
-    // Track IDs/source URLs can exist during transient "loading" states where the
-    // user-visible metadata is still placeholder-only (e.g. app identity + logo).
-    // Treat metadata as strong only when actual now-playing fields are present.
-    return !info.title.empty() || !info.artists.empty() || !info.album.empty();
-  }
-
-  std::vector<std::string> normalizeArtists(std::vector<std::string> artists) {
-    std::erase_if(artists, [](const std::string& artist) { return StringUtils::trim(artist).empty(); });
-    return artists;
-  }
-
-  std::string normalizeTrackId(std::string trackId) {
-    if (trackId.ends_with("/NoTrack")) {
-      return {};
-    }
-    return trackId;
-  }
-
-  std::string canonicalTrackSourceUrl(std::string_view rawUrl) {
-    if (rawUrl.empty()) {
-      return {};
-    }
-
-    std::string url(rawUrl);
-    const auto fragmentPos = url.find('#');
-    if (fragmentPos != std::string::npos) {
-      url.resize(fragmentPos);
-    }
-
-    const auto queryPos = url.find('?');
-    if (queryPos == std::string::npos) {
-      return url;
-    }
-
-    std::string base = url.substr(0, queryPos);
-    const std::string query = url.substr(queryPos + 1);
-    std::vector<std::string> keptParams;
-    std::size_t start = 0;
-    while (start <= query.size()) {
-      const auto end = query.find('&', start);
-      const std::string_view param = end == std::string::npos ? std::string_view(query).substr(start)
-                                                              : std::string_view(query).substr(start, end - start);
-      if (!param.empty()) {
-        const auto equalsPos = param.find('=');
-        const std::string_view key = equalsPos == std::string::npos ? param : param.substr(0, equalsPos);
-        if (key != "t" && key != "start" && key != "time_continue") {
-          keptParams.emplace_back(param);
-        }
-      }
-      if (end == std::string::npos) {
-        break;
-      }
-      start = end + 1;
-    }
-
-    if (keptParams.empty()) {
-      return base;
-    }
-
-    std::string normalized = base + "?";
-    for (std::size_t i = 0; i < keptParams.size(); ++i) {
-      if (i > 0) {
-        normalized += '&';
-      }
-      normalized += keptParams[i];
-    }
-    return normalized;
-  }
-
-  constexpr double kMinPlaybackRate = -64.0;
-  constexpr double kMaxPlaybackRate = 64.0;
-  constexpr double kPlaybackRateEpsilon = 0.0001;
-
-  double sanitizeRate(double rawRate) {
-    if (!std::isfinite(rawRate)) {
-      return 1.0;
-    }
-    return std::clamp(rawRate, kMinPlaybackRate, kMaxPlaybackRate);
-  }
-
   std::int64_t scaleDurationUs(std::int64_t durationUs, double factor) {
     return static_cast<std::int64_t>(std::llround(static_cast<double>(durationUs) * factor));
-  }
-
-  // Some players report "infinite" stream duration as a sentinel near int64 max.
-  // Treat those as unknown length (0) so UI duration/progress stays sane.
-  int64_t sanitizeLengthUs(int64_t rawLengthUs) {
-    if (rawLengthUs <= 0) {
-      return 0;
-    }
-    constexpr int64_t kInfiniteLengthUsFloor = std::numeric_limits<int64_t>::max() / 1024;
-    if (rawLengthUs >= kInfiniteLengthUsFloor) {
-      return 0;
-    }
-    return rawLengthUs;
   }
 
   constexpr Logger kLog("mpris");
@@ -342,14 +80,6 @@ namespace {
   std::string normalizeFilterToken(std::string_view value) { return StringUtils::toLower(StringUtils::trim(value)); }
 
 } // namespace
-
-std::string logicalTrackSignature(const MprisPlayerInfo& info) {
-  const std::string canonicalSourceUrl = canonicalTrackSourceUrl(info.sourceUrl);
-  if (!canonicalSourceUrl.empty()) {
-    return std::format("{}\n{}", info.trackId, canonicalSourceUrl);
-  }
-  return std::format("{}\n{}\n{}\n{}", info.trackId, info.title, joinedArtists(info.artists), info.album);
-}
 
 MprisService::MprisService(SessionBus& bus)
     : m_bus(bus), m_dbusProxy(sdbus::createProxy(bus.connection(), kDbusName, kDbusPath)) {
@@ -1126,7 +856,7 @@ bool MprisService::setShuffleActive(bool shuffle) {
 }
 
 bool MprisService::setLoopStatus(const std::string& busName, const std::string& loopStatus) {
-  if (!is_valid_loop_status(loopStatus)) {
+  if (!mpris::isValidLoopStatus(loopStatus)) {
     return false;
   }
 
@@ -1539,90 +1269,86 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
             proxyLookup->second->callMethodAsync("GetAll")
                 .onInterface(kPropertiesInterface)
                 .withArguments(std::string{kMprisPlayerInterface})
-                .uponReplyInvoke(
-                    [this, aliveGuard, busName, hadPositionSignal, rootErr,
-                     rootProps = std::move(rootProps)](
-                        std::optional<sdbus::Error> playerErr, // NOLINT(performance-unnecessary-value-param)
+                .uponReplyInvoke([this, aliveGuard, busName, hadPositionSignal, rootErr,
+                                  rootProps = std::move(rootProps)](
+                                     std::optional<sdbus::Error>
+                                         playerErr, // NOLINT(performance-unnecessary-value-param)
 
-                        std::map<std::string, sdbus::Variant> playerProps
-                    ) {
-                      if (aliveGuard.expired()) {
-                        return;
+                                     std::map<std::string, sdbus::Variant> playerProps
+                                 ) {
+                  if (aliveGuard.expired()) {
+                    return;
+                  }
+
+                  const bool rootFailed = rootErr.has_value();
+                  const bool playerFailed = playerErr.has_value();
+                  const bool hadFullRefreshFailure = rootFailed && playerFailed;
+
+                  // Track full-properties fetch failures and give up after threshold.
+                  if (hadFullRefreshFailure) {
+                    int& failureCount = m_playerPropertiesFailures[busName];
+                    ++failureCount;
+
+                    if (failureCount == kPlayerPropertiesFailureThreshold) {
+                      kLog.warn("player properties refresh disabled after {} failures name={}", failureCount, busName);
+                      // Cancel the timer to stop polling this player
+                      if (auto it = m_positionResyncTimers.find(busName); it != m_positionResyncTimers.end()) {
+                        TimerManager::instance().cancel(it->second);
+                        m_positionResyncTimers.erase(it);
                       }
-
-                      const bool rootFailed = rootErr.has_value();
-                      const bool playerFailed = playerErr.has_value();
-                      const bool hadFullRefreshFailure = rootFailed && playerFailed;
-
-                      // Track full-properties fetch failures and give up after threshold.
-                      if (hadFullRefreshFailure) {
-                        int& failureCount = m_playerPropertiesFailures[busName];
-                        ++failureCount;
-
-                        if (failureCount == kPlayerPropertiesFailureThreshold) {
-                          kLog.warn(
-                              "player properties refresh disabled after {} failures name={}", failureCount, busName
-                          );
-                          // Cancel the timer to stop polling this player
-                          if (auto it = m_positionResyncTimers.find(busName); it != m_positionResyncTimers.end()) {
-                            TimerManager::instance().cancel(it->second);
-                            m_positionResyncTimers.erase(it);
-                          }
-                          return;
-                        }
-
-                        if (failureCount > kPlayerPropertiesFailureThreshold) {
-                          return;
-                        }
-
-                        if (failureCount > 1) {
-                          // Keep the first failure on the normal retry cadence before backing off.
-                          // Apply exponential backoff
-                          auto& backoff = m_playerPropertiesRefreshBackoffMs[busName];
-                          if (backoff.count() == 0) {
-                            backoff = kPositionRetryInitialBackoff;
-                          } else {
-                            backoff = std::min(backoff * 2, kPositionRetryMaxBackoff);
-                          }
-                          kLog.debug(
-                              "player properties refresh backoff failures={} interval={}ms name={}", failureCount,
-                              backoff.count(), busName
-                          );
-                        }
-                      }
-
-                      if (playerFailed) {
-                        if (rootFailed) {
-                          kLog.warn("player hydration failed (both interfaces) name={}", busName);
-                        } else {
-                          kLog.warn("player hydration failed (player interface) name={}", busName);
-                        }
-                        if (m_players.contains(busName)) {
-                          removePlayerCacheEntry(busName);
-                        }
-                        scheduleRecoveryDiscovery();
-                        return;
-                      }
-
-                      std::map<std::string, sdbus::Variant> effectiveRootProps;
-                      if (!rootFailed) {
-                        effectiveRootProps = rootProps;
-                      }
-
-                      std::map<std::string, sdbus::Variant> effectivePlayerProps;
-                      if (!playerFailed) {
-                        effectivePlayerProps = std::move(playerProps);
-                      }
-
-                      const MprisPlayerInfo info =
-                          readPlayerInfoFromProperties(busName, effectiveRootProps, effectivePlayerProps);
-                      if (!hasStrongNowPlayingMetadata(info)) {
-                        removePlayerCacheEntry(busName);
-                        return;
-                      }
-                      applyPlayerSnapshot(busName, info, hadPositionSignal, hadFullRefreshFailure);
+                      return;
                     }
-                );
+
+                    if (failureCount > kPlayerPropertiesFailureThreshold) {
+                      return;
+                    }
+
+                    if (failureCount > 1) {
+                      // Keep the first failure on the normal retry cadence before backing off.
+                      // Apply exponential backoff
+                      auto& backoff = m_playerPropertiesRefreshBackoffMs[busName];
+                      if (backoff.count() == 0) {
+                        backoff = kPositionRetryInitialBackoff;
+                      } else {
+                        backoff = std::min(backoff * 2, kPositionRetryMaxBackoff);
+                      }
+                      kLog.debug(
+                          "player properties refresh backoff failures={} interval={}ms name={}", failureCount,
+                          backoff.count(), busName
+                      );
+                    }
+                  }
+
+                  if (playerFailed) {
+                    if (rootFailed) {
+                      kLog.warn("player hydration failed (both interfaces) name={}", busName);
+                    } else {
+                      kLog.warn("player hydration failed (player interface) name={}", busName);
+                    }
+                    if (m_players.contains(busName)) {
+                      removePlayerCacheEntry(busName);
+                    }
+                    scheduleRecoveryDiscovery();
+                    return;
+                  }
+
+                  std::map<std::string, sdbus::Variant> effectiveRootProps;
+                  if (!rootFailed) {
+                    effectiveRootProps = rootProps;
+                  }
+
+                  std::map<std::string, sdbus::Variant> effectivePlayerProps;
+                  if (!playerFailed) {
+                    effectivePlayerProps = std::move(playerProps);
+                  }
+
+                  const MprisPlayerInfo info = mpris::readPlayerInfo(busName, effectiveRootProps, effectivePlayerProps);
+                  if (!mpris::hasStrongNowPlayingMetadata(info)) {
+                    removePlayerCacheEntry(busName);
+                    return;
+                  }
+                  applyPlayerSnapshot(busName, info, hadPositionSignal, hadFullRefreshFailure);
+                });
           } catch (const sdbus::Error& e) {
             kLog.warn("player query failed name={} err={}", busName, e.what());
             scheduleRecoveryDiscovery();
@@ -1676,7 +1402,7 @@ void MprisService::applyPlayerSnapshot(
       clearedPinnedPlayerPreference = true;
     }
   }
-  if (hasStrongNowPlayingMetadata(info)) {
+  if (mpris::hasStrongNowPlayingMetadata(info)) {
     m_lastStrongMetadataUpdate[busName] = now;
   }
 
@@ -1736,8 +1462,8 @@ void MprisService::applyPlayerSnapshot(
       merged = previous_info;
     }
 
-    const bool previousStrong = hasStrongNowPlayingMetadata(previous_info) || !previous_info.artUrl.empty();
-    const bool incomingWeak = !hasStrongNowPlayingMetadata(info);
+    const bool previousStrong = mpris::hasStrongNowPlayingMetadata(previous_info) || !previous_info.artUrl.empty();
+    const bool incomingWeak = !mpris::hasStrongNowPlayingMetadata(info);
     const auto strongIt = m_lastStrongMetadataUpdate.find(busName);
     const bool withinStabilizeWindow =
         strongIt != m_lastStrongMetadataUpdate.end() && now - strongIt->second < kMetadataStabilizeWindow;
@@ -2148,40 +1874,6 @@ void MprisService::dismissPlayer(const std::string& busName) {
   if (previousActive.has_value() && previousActive->busName == busName && m_changeCallback) {
     m_changeCallback();
   }
-}
-
-MprisPlayerInfo MprisService::readPlayerInfoFromProperties(
-    const std::string& busName, const std::map<std::string, sdbus::Variant>& rootProps,
-    const std::map<std::string, sdbus::Variant>& playerProps
-) const {
-  auto metadata = get_variant_map_from_props(playerProps, "Metadata");
-  std::string trackId = normalizeTrackId(get_object_path_from_variant(metadata, "mpris:trackid"));
-  std::vector<std::string> artists = normalizeArtists(get_string_array_from_variant(metadata, "xesam:artist"));
-
-  return MprisPlayerInfo{
-      .busName = busName,
-      .identity = get_string_from_props(rootProps, "Identity"),
-      .desktopEntry = get_string_from_props(rootProps, "DesktopEntry"),
-      .playbackStatus = get_string_from_props(playerProps, "PlaybackStatus"),
-      .trackId = std::move(trackId),
-      .title = get_string_from_variant(metadata, "xesam:title"),
-      .artists = std::move(artists),
-      .album = get_string_from_variant(metadata, "xesam:album"),
-      .sourceUrl = get_string_from_variant(metadata, "xesam:url"),
-      .artUrl = get_string_from_variant(metadata, "mpris:artUrl"),
-      .loopStatus = get_string_from_props_or(playerProps, "LoopStatus", "None"),
-      .shuffle = get_bool_from_props(playerProps, "Shuffle"),
-      .volume = get_double_from_props(playerProps, "Volume", 1.0),
-      .rate = sanitizeRate(get_double_from_props(playerProps, "Rate", 1.0)),
-      .positionUs = 0,
-      .lengthUs = sanitizeLengthUs(get_int64_from_variant(metadata, "mpris:length")),
-      .canControl = get_bool_from_props(playerProps, "CanControl"),
-      .canPlay = get_bool_from_props(playerProps, "CanPlay"),
-      .canPause = get_bool_from_props(playerProps, "CanPause"),
-      .canGoNext = get_bool_from_props(playerProps, "CanGoNext"),
-      .canGoPrevious = get_bool_from_props(playerProps, "CanGoPrevious"),
-      .canSeek = get_bool_from_props(playerProps, "CanSeek"),
-  };
 }
 
 float MprisService::relativeAdjustTarget(
