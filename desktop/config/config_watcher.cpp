@@ -7,7 +7,7 @@
 #include <system_error>
 #include <unordered_set>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   namespace {
 
@@ -201,4 +201,4 @@ namespace noctalia::config {
     return changes;
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

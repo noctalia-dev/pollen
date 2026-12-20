@@ -44,7 +44,7 @@ namespace {
 
 WallpaperPicker::WallpaperPicker(
     WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
-    noctalia::theme::ThemeService* themeService
+    pollen::desktop::theme::ThemeService* themeService
 )
     : m_wayland(wayland), m_config(config), m_thumbnails(thumbnails), m_scanner(scanner), m_themeService(themeService) {
 }
@@ -313,9 +313,11 @@ void WallpaperPicker::bindTile(Node& node, std::size_t index, bool selected, boo
   const auto& entry = m_visibleEntries[index];
   tile.setCellSize(tile.width(), tile.height());
   tile.setEntry(entry, *m_renderer);
-  tile.setCurrent(!entry.isDir && FileUtils::normalizeWallpaperPath(entry.absPath.string()) == m_current);
-  tile.setSelected(selected && InputDispatcher::keyboardModality());
-  tile.setHoveredVisual(hovered);
+  tile.setItemState({
+      .chosen = !entry.isDir && FileUtils::normalizeWallpaperPath(entry.absPath.string()) == m_current,
+      .target = selected,
+      .hovered = hovered,
+  });
 }
 
 void WallpaperPicker::onActivate(std::size_t index) {

@@ -23,7 +23,9 @@ namespace pollen {
           place(scene, std::move(shadow), x + left, y + top + 2);
         }
         auto block = box(focused ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHigh, width, height, r);
-        block->setBorder(itemStateBorder(focused, false, false), Style::borderWidth);
+        block->setBorder(
+            colorSpecFromRole(focused ? ColorRole::Primary : ColorRole::OutlineVariant), Style::borderWidth
+        );
         place(scene, std::move(block), x + left, y + top);
       };
       if (layout == "Stacking") {

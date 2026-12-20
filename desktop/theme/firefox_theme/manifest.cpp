@@ -3,10 +3,10 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 
-namespace noctalia::theme::firefox_theme::manifest {
+namespace pollen::desktop::theme::firefox_theme::manifest {
   namespace {
 
-    bool isNoctaliaDescription(std::string_view description) { return description == kDescription; }
+    bool isPollenDescription(std::string_view description) { return description == kDescription; }
 
   } // namespace
 
@@ -31,8 +31,8 @@ namespace noctalia::theme::firefox_theme::manifest {
       }
       if (const auto description = root.find("description"); description != root.end()
           && description->is_string()
-          && isNoctaliaDescription(description->get_ref<const std::string&>())) {
-        result.ownership = Ownership::Noctalia;
+          && isPollenDescription(description->get_ref<const std::string&>())) {
+        result.ownership = Ownership::Pollen;
       }
       return result;
     } catch (...) {
@@ -44,7 +44,7 @@ namespace noctalia::theme::firefox_theme::manifest {
   install(const std::filesystem::path& manifestPath, const std::filesystem::path& hostExecutable, std::string* error) {
     if (hostExecutable.empty() || !std::filesystem::is_regular_file(hostExecutable)) {
       if (error != nullptr) {
-        *error = "noctalia executable not found";
+        *error = "host executable not found";
       }
       return false;
     }
@@ -80,4 +80,4 @@ namespace noctalia::theme::firefox_theme::manifest {
     return true;
   }
 
-} // namespace noctalia::theme::firefox_theme::manifest
+} // namespace pollen::desktop::theme::firefox_theme::manifest

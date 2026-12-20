@@ -16,7 +16,7 @@ namespace pollen::desktop::cli {
           {},
           "<name>",
           "Color generation scheme",
-          noctalia::theme::kSchemeNames,
+          pollen::desktop::theme::kSchemeNames,
           "m3-tonal-spot",
           false,
           false

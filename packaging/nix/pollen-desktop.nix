@@ -16,6 +16,7 @@
   libxml2,
   md4c,
   libwebp,
+  jemalloc,
 }:
 stdenv.mkDerivation {
   pname = "pollen-desktop";
@@ -52,10 +53,12 @@ stdenv.mkDerivation {
     md4c
     libwebp
   ]
+  ++ lib.optional stdenv.hostPlatform.isGnu jemalloc
   ++ pollen-toolkit.uiDependencies;
   mesonFlags = [
     "-Dauto_features=disabled"
     "-Ddesktop=enabled"
+    (lib.mesonEnable "jemalloc" stdenv.hostPlatform.isGnu)
     "-Dtoolkit_libdir=${pollen-toolkit}/lib/pollen"
     "-Dtests=disabled"
   ];

@@ -1,10 +1,10 @@
 #include "shell/bar/widgets/privacy_widget_definition.h"
 
-const noctalia::bar::WidgetDefinition<PrivacyWidget::Options>& privacyWidgetDefinition() {
-  using noctalia::bar::field;
+const pollen::desktop::bar::WidgetDefinition<PrivacyWidget::Options>& privacyWidgetDefinition() {
+  using pollen::desktop::bar::field;
   using Options = PrivacyWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "privacy",
       .fields = {
           field<&Options::hideInactive>({

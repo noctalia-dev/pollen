@@ -8,10 +8,11 @@ _toolkit_test_dep = declare_dependency(
 )
 
 foreach _toolkit_test : [
-  'app_icon', 'cairo_text_renderer', 'collapsible', 'context_menu_control', 'damage_region', 'grid_item_cursor', 'i18n_language_tag', 'ico_decoder',
+  'action_overlay', 'app_icon', 'cairo_text_renderer', 'collapsible', 'context_menu_control', 'damage_region',
+  'grid_item_cursor', 'i18n_language_tag', 'ico_decoder',
   'image_file_loader_data_uri', 'image_resize', 'image_source_log', 'inotify', 'input_area', 'input_bidi',
   'input_composition', 'input_dispatcher', 'input_password_mode', 'input_paste', 'input_readline_shortcuts',
-  'jxl_decoder', 'log', 'selectable_label', 'stepper_input', 'string_utils', 'virtual_grid_view_contract',
+  'item_state', 'jxl_decoder', 'log', 'selectable_label', 'stepper_input', 'string_utils', 'virtual_grid_view_contract',
   'virtual_grid_view_gesture', 'wayland_input_rect', 'wayland_output_scale', 'webp_decoder',
 ]
   test(_toolkit_test,

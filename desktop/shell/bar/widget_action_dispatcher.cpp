@@ -8,7 +8,7 @@
 #include <array>
 #include <utility>
 
-namespace noctalia::bar {
+namespace pollen::desktop::bar {
 
   namespace {
 
@@ -83,4 +83,4 @@ namespace noctalia::bar {
     return false;
   }
 
-} // namespace noctalia::bar
+} // namespace pollen::desktop::bar

@@ -152,10 +152,10 @@ namespace pipewire_state {
     };
 
     auto addLinkedAudioCapture = [&addCapture](const PipeWireNodeData* node) {
-      if (node == nullptr || !noctalia::pipewire::isAudioCaptureConsumer(*node)) {
+      if (node == nullptr || !pollen::desktop::pipewire::isAudioCaptureConsumer(*node)) {
         return false;
       }
-      return addCapture(PrivacyCaptureKind::Microphone, node->id, noctalia::pipewire::privacyAppName(*node));
+      return addCapture(PrivacyCaptureKind::Microphone, node->id, pollen::desktop::pipewire::privacyAppName(*node));
     };
 
     for (const auto& [id, nd] : g.nodes) {
@@ -233,12 +233,13 @@ namespace pipewire_state {
         continue;
       }
 
-      const std::optional<PrivacyCaptureKind> kind = noctalia::pipewire::classifyPrivacyCapture(*source, *consumer);
+      const std::optional<PrivacyCaptureKind> kind =
+          pollen::desktop::pipewire::classifyPrivacyCapture(*source, *consumer);
       if (!kind.has_value()) {
         continue;
       }
 
-      addCapture(*kind, consumer->id, noctalia::pipewire::privacyAppName(*consumer));
+      addCapture(*kind, consumer->id, pollen::desktop::pipewire::privacyAppName(*consumer));
     }
 
     for (const auto& app : g.cameraApps) {

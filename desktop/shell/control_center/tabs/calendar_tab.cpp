@@ -250,7 +250,6 @@ void CalendarTab::doLayout(Renderer& renderer, float contentWidth, float bodyHei
 
   layoutMonths(renderer);
   m_rootLayout->layout(renderer);
-  calendar_view::layoutEventLinkOverlays(m_eventListState);
 }
 
 void CalendarTab::setActive(bool active) {
@@ -292,7 +291,6 @@ void CalendarTab::onClose() {
   m_eventsCard = nullptr;
   m_eventsTitle = nullptr;
   m_eventsScroll = nullptr;
-  m_eventListState.linkOverlays.clear();
 }
 
 void CalendarTab::cancelMonthSlide() {

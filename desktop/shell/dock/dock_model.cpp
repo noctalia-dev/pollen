@@ -5,7 +5,6 @@
 #include "icons/app_identity.h"
 #include "shell/dock/pinned_apps.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/internal_app_metadata.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 
@@ -171,7 +170,6 @@ namespace shell::dock {
     for (const auto& entry : itemEntries) {
       DockItemModel dockItem;
       dockItem.entry = entry;
-      internal_apps::applyMetadataToDesktopEntry(dockItem.entry);
       dockItem.idLower = StringUtils::toLower(entry.id);
       dockItem.startupWmClassLower = StringUtils::toLower(entry.startupWmClass);
 

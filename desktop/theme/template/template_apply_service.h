@@ -23,7 +23,7 @@
 class ConfigService;
 class IpcService;
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   class HookRunner;
 
@@ -57,7 +57,7 @@ namespace noctalia::theme {
     void registerIpc(IpcService& ipc);
 
   private:
-    // Template ids of one source (built-in or community) whose output Noctalia has put on
+    // Template ids of one source (built-in or community) whose output Pollen Desktop has put on
     // disk: the enabled ones plus the ones still owing an undo. Mirrors one key of
     // [theme_templates] in state.toml, so a disable survives a restart between queueing the
     // request and running its undo hook. Main thread only.
@@ -80,7 +80,7 @@ namespace noctalia::theme {
       // Cache state of each enabled community template, so one that finishes downloading
       // after an application is rendered by the next one.
       std::vector<std::string> communityCacheStates;
-      // Templates Noctalia has applied and that are no longer enabled: their undo hooks
+      // Templates Pollen Desktop has applied and that are no longer enabled: their undo hooks
       // run before this request's templates.
       std::vector<std::string> undoBuiltinIds;
       std::vector<std::string> undoCommunityIds;
@@ -92,7 +92,7 @@ namespace noctalia::theme {
     bool reapplyLast() const;
     ApplyRequest makeRequest(const GeneratedPalette& palette, std::string_view defaultMode) const;
     static bool sameInputs(const ApplyRequest& a, const ApplyRequest& b);
-    // Diffs `enabled` against the ids Noctalia has applied and returns the ids that still
+    // Diffs `enabled` against the ids Pollen Desktop has applied and returns the ids that still
     // owe an undo; ids newly owed are stamped with `generation`. Sets `newlyEnabled` when
     // `enabled` holds an id not applied before or still owed.
     [[nodiscard]] std::vector<std::string> syncAppliedIds(
@@ -143,4 +143,4 @@ namespace noctalia::theme {
     mutable std::unique_ptr<HookRunner> m_hookRunner;
   };
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

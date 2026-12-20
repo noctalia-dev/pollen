@@ -3,7 +3,6 @@
 #include "icons/app_identity.h"
 #include "icons/desktop_entry.h"
 #include "notification/notification.h"
-#include "system/internal_app_metadata.h"
 #include "util/string_utils.h"
 #include "util/uri.h"
 
@@ -113,9 +112,6 @@ namespace {
       if (auto name = nameFromDesktopKey(primary.substr(dot + 1))) {
         return *name;
       }
-    }
-    if (const auto meta = internal_apps::metadataForAppId(primary); meta.has_value()) {
-      return meta->displayName;
     }
     if (looksLikeTechnicalId(primary)) {
       return prettifyIdentifier(std::string(primary));

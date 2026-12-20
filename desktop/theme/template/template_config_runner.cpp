@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
     constexpr Logger kLog("template_config_runner");
@@ -655,4 +655,4 @@ namespace noctalia::theme {
     return ok;
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

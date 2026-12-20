@@ -17,6 +17,8 @@ meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PW
 
 Use the root `VERSION` for all packages. Desktop and Settings require that
 exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
+On glibc, Desktop links jemalloc when it is found; builds with
+`-Dauto_features=disabled` need `-Djemalloc=enabled` to keep it.
 
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same

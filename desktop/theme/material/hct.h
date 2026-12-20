@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   // CAM16 appearance of an sRGB color under the fixed HCT viewing conditions.
   struct Cam {
@@ -46,4 +46,4 @@ namespace noctalia::theme::material {
     [[nodiscard]] std::uint32_t tone(double t) const;
   };
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

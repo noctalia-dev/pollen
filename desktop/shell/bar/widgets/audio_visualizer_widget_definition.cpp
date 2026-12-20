@@ -1,10 +1,10 @@
 #include "shell/bar/widgets/audio_visualizer_widget_definition.h"
 
-const noctalia::bar::WidgetDefinition<AudioVisualizerWidget::Options>& audioVisualizerWidgetDefinition() {
-  using noctalia::bar::field;
+const pollen::desktop::bar::WidgetDefinition<AudioVisualizerWidget::Options>& audioVisualizerWidgetDefinition() {
+  using pollen::desktop::bar::field;
   using Options = AudioVisualizerWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "audio_visualizer",
       .fields = {
           field<&Options::width>({

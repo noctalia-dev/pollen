@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace noctalia::config::schema {
+namespace pollen::desktop::config::schema {
 
   namespace {
     // Plain string, but emitted only when non-empty (shell.lang).
@@ -156,7 +156,7 @@ namespace noctalia::config::schema {
     const Schema<ShellConfig::LauncherConfig>& shellLauncherSchema() {
       static const Schema<ShellConfig::LauncherConfig> s = {
           enumField(&ShellConfig::LauncherConfig::layout, "layout", ShellConfig::kLauncherLayouts),
-          field(&ShellConfig::LauncherConfig::width, "width", noctalia::config::schema::kLauncherWidthRange),
+          field(&ShellConfig::LauncherConfig::width, "width", pollen::desktop::config::schema::kLauncherWidthRange),
           enumField(
               &ShellConfig::LauncherConfig::searchPosition, "search_position", ShellConfig::kLauncherSearchPositions
           ),
@@ -436,4 +436,4 @@ namespace noctalia::config::schema {
     return s;
   }
 
-} // namespace noctalia::config::schema
+} // namespace pollen::desktop::config::schema

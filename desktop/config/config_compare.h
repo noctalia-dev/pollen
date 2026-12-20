@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   bool isWidgetSettingOverridePath(const std::vector<std::string>& path);
   bool isPluginSettingOverridePath(const std::vector<std::string>& path);
@@ -16,4 +16,4 @@ namespace noctalia::config {
 
   ConfigChangeSet computeConfigChangeSet(const Config& prev, const Config& next);
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

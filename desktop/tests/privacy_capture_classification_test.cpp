@@ -3,7 +3,7 @@
 
 namespace {
 
-  using noctalia::pipewire::classifyPrivacyCapture;
+  using pollen::desktop::pipewire::classifyPrivacyCapture;
 
   PipeWireNodeData node(std::string mediaClass, std::string name = {}) {
     PipeWireNodeData nd;
@@ -33,9 +33,9 @@ namespace {
   void testAppName() {
     auto nd = node("Stream/Input/Audio", "node-name");
     nd.description = "Description";
-    TEST_CHECK(noctalia::pipewire::privacyAppName(nd) == "Description");
+    TEST_CHECK(pollen::desktop::pipewire::privacyAppName(nd) == "Description");
     nd.applicationName = "Discord";
-    TEST_CHECK(noctalia::pipewire::privacyAppName(nd) == "Discord");
+    TEST_CHECK(pollen::desktop::pipewire::privacyAppName(nd) == "Discord");
   }
 
 } // namespace

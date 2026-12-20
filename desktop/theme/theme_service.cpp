@@ -26,7 +26,7 @@
 #include <system_error>
 #include <utility>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
 
@@ -38,7 +38,7 @@ namespace noctalia::theme {
     struct ResolvedTheme {
       GeneratedPalette generated;
       Palette palette;
-      // Resolved [theme].mode (apps) and the mode Noctalia itself runs in.
+      // Resolved [theme].mode (apps) and the mode Pollen Desktop itself runs in.
       std::string mode;
       std::string shellMode;
     };
@@ -638,4 +638,4 @@ namespace noctalia::theme {
     });
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

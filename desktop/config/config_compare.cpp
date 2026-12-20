@@ -11,7 +11,7 @@
 #include <variant>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   namespace {
 
@@ -266,8 +266,8 @@ namespace noctalia::config {
         resolved.widgetCapsuleOpacity = std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
       }
       if (ovr.widgetCapsuleBorderWidth) {
-        resolved.widgetCapsuleBorderWidth = noctalia::config::schema::applyRange(
-            *ovr.widgetCapsuleBorderWidth, noctalia::config::schema::kBarCapsuleBorderWidthRange
+        resolved.widgetCapsuleBorderWidth = pollen::desktop::config::schema::applyRange(
+            *ovr.widgetCapsuleBorderWidth, pollen::desktop::config::schema::kBarCapsuleBorderWidthRange
         );
       }
       if (ovr.hoverHighlight) {
@@ -432,4 +432,4 @@ namespace noctalia::config {
     };
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

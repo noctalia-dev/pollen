@@ -285,16 +285,17 @@ namespace {
   }
 
   bool dispatchBarDeadZoneGesture(
-      BarInstance& instance, noctalia::bar::Gesture gesture, float sx, float sy, CompositorPlatform* platform,
-      const noctalia::bar::WidgetActionDispatcher& dispatcher
+      BarInstance& instance, pollen::desktop::bar::Gesture gesture, float sx, float sy, CompositorPlatform* platform,
+      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     const auto* action = instance.deadZoneBindings.find(gesture);
     if (action == nullptr) {
       return false;
     }
 
-    if (action->kind == noctalia::bar::WidgetAction::Kind::Ipc && noctalia::bar::isAnchoredPanelVerb(action->verb)) {
-      const auto args = noctalia::bar::parsePanelVerbArgs(action->args);
+    if (action->kind == pollen::desktop::bar::WidgetAction::Kind::Ipc
+        && pollen::desktop::bar::isAnchoredPanelVerb(action->verb)) {
+      const auto args = pollen::desktop::bar::parsePanelVerbArgs(action->args);
       if (args.panelId.empty()) {
         kLog.error(
             "bar.{}.dead_zone.actions.{}: \"{}\" needs a panel id", instance.barConfig.name, gestureConfigKey(gesture),
@@ -315,12 +316,12 @@ namespace {
 
   bool handleBarDeadZoneButton(
       BarInstance& instance, float sx, float sy, std::uint32_t button, CompositorPlatform* platform,
-      const noctalia::bar::WidgetActionDispatcher& dispatcher
+      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     if (!isBarDeadZone(instance, sx, sy)) {
       return false;
     }
-    const auto gesture = noctalia::bar::gestureForButton(button);
+    const auto gesture = pollen::desktop::bar::gestureForButton(button);
     if (!gesture.has_value()) {
       return false;
     }
@@ -329,7 +330,7 @@ namespace {
 
   bool handleBarDeadZoneAxis(
       BarInstance& instance, float sx, float sy, const PointerEvent& event, CompositorPlatform* platform,
-      const noctalia::bar::WidgetActionDispatcher& dispatcher
+      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     if (!isBarDeadZone(instance, sx, sy)) {
       return false;
@@ -338,7 +339,7 @@ namespace {
     // Routed through a scene-less InputArea for detent accumulation. Cycle actions fire once per
     // gesture; other actions fire for every step, matching a widget's `scroll_repeat = "auto"`.
     instance.deadZoneAxisSink.setOnAxisHandler([&](const InputArea::PointerData& data) {
-      const auto gesture = noctalia::bar::gestureForScroll(data.axis, data.scrollSteps());
+      const auto gesture = pollen::desktop::bar::gestureForScroll(data.axis, data.scrollSteps());
       if (!gesture.has_value()) {
         return false;
       }
@@ -1653,7 +1654,7 @@ void Bar::reload() {
     if (outIt == outputs.end()) {
       return true;
     }
-    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return true;
     }
@@ -1697,7 +1698,7 @@ void Bar::reload() {
       return destroy();
     }
 
-    auto resolved = noctalia::config::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, *outIt);
     if (!resolved.enabled) {
       return destroy();
     }
@@ -2486,7 +2487,7 @@ void Bar::syncInstances() {
         return inst->outputName == output.name && inst->barIndex == barIdx;
       });
       if (!exists) {
-        auto resolved = noctalia::config::resolveForOutput(bars[barIdx], output);
+        auto resolved = pollen::desktop::config::resolveForOutput(bars[barIdx], output);
         if (!resolved.enabled) {
           continue;
         }
@@ -2521,7 +2522,7 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
   );
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = "noctalia-bar-" + barConfig.name,
+      .nameSpace = "pollen-bar-" + barConfig.name,
       .layer = restingBarLayer(barConfig),
       .anchor = anchor,
       .width = surfaceSpec.surfaceWidth,
@@ -2583,8 +2584,8 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
 
 void Bar::populateWidgets(BarInstance& instance) {
   instance.deadZoneBindings.resolve(
-      noctalia::bar::WidgetActionBindings::Inputs{
-          .widgetDefaults = noctalia::bar::deadZoneGestureDefaults(),
+      pollen::desktop::bar::WidgetActionBindings::Inputs{
+          .widgetDefaults = pollen::desktop::bar::deadZoneGestureDefaults(),
           .widgetActions = &instance.barConfig.deadZone.actions,
           .widgetContext = "bar." + instance.barConfig.name + ".dead_zone",
           .widgetName = instance.barConfig.name,
@@ -2593,7 +2594,7 @@ void Bar::populateWidgets(BarInstance& instance) {
   );
   {
     std::string summary;
-    for (const auto gesture : noctalia::bar::allGestures()) {
+    for (const auto gesture : pollen::desktop::bar::allGestures()) {
       const auto* action = instance.deadZoneBindings.find(gesture);
       if (action == nullptr) {
         continue;

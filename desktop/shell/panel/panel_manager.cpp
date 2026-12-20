@@ -67,7 +67,7 @@ namespace {
   }
 
   bool blurTraceEnabled() {
-    static const bool enabled = SysUtils::isEnvFlagOn("NOCTALIA_BLUR_TRACE");
+    static const bool enabled = SysUtils::isEnvFlagOn("POLLEN_DESKTOP_BLUR_TRACE");
     return enabled;
   }
 
@@ -178,7 +178,7 @@ namespace {
     }
 
     const auto resolve = [wlOutput](const BarConfig& bar) {
-      return wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
+      return wlOutput != nullptr ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
     };
     const auto runtimeConfig = [&](std::string_view name) -> std::optional<BarConfig> {
       if (!barConfigProvider || output == nullptr) {
@@ -233,7 +233,7 @@ namespace {
 
     std::size_t count = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled || resolved.position != position) {
         continue;
       }
@@ -254,7 +254,7 @@ namespace {
         (platform != nullptr && output != nullptr) ? platform->findOutputByWl(output) : nullptr;
     std::int32_t total = 0;
     for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? noctalia::config::resolveForOutput(bar, *wlOutput) : bar;
+      const BarConfig resolved = wlOutput != nullptr ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
       if (!resolved.enabled
           || !resolved.reserveSpace
           || resolved.name == excludedBarName
@@ -965,7 +965,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = "noctalia-panel",
+      .nameSpace = "pollen-panel",
       .layer = floatingPanelLayer,
       .anchor = standaloneAnchor,
       .width = requestedSurfaceWidth,
@@ -1268,7 +1268,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     }
 
     auto attachedConfig = LayerSurfaceConfig{
-        .nameSpace = "noctalia-attached-panel",
+        .nameSpace = "pollen-attached-panel",
         .layer = panelLayer,
         .anchor = attachedAnchor,
         .width = surfaceWidth,

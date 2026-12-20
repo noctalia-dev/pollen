@@ -98,7 +98,7 @@ namespace {
 
 } // namespace
 
-namespace noctalia::pipewire {
+namespace pollen::desktop::pipewire {
 
   bool isPrivacyAudioCaptureConsumer(const PrivacyAudioConsumerProperties& properties) {
     return properties.mediaClass == "Stream/Input/Audio"
@@ -148,4 +148,4 @@ namespace noctalia::pipewire {
     return std::nullopt;
   }
 
-} // namespace noctalia::pipewire
+} // namespace pollen::desktop::pipewire

@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
   namespace {
 
     std::string formatBound(double value) {
@@ -64,7 +64,7 @@ namespace noctalia::config {
         try {
           sidecar = toml::parse_file(settingsTomlPath);
           originsOut.record(settingsFile, sidecar);
-          noctalia::config::deepMerge(merged, sidecar);
+          pollen::desktop::config::deepMerge(merged, sidecar);
         } catch (const toml::parse_error& e) {
           sidecar.clear();
           diag.fatalAt(parseErrorOrigin(e, settingsFile), "syntax", std::string(e.description()), "config.syntax");
@@ -324,11 +324,11 @@ namespace noctalia::config {
             if (!gestureActions) {
               continue;
             }
-            if (!noctalia::bar::parseGestureKey(mapKey.str()).has_value()) {
+            if (!pollen::desktop::bar::parseGestureKey(mapKey.str()).has_value()) {
               reportError(entryPath, "unknown gesture");
               continue;
             }
-            if (auto action = noctalia::bar::parseWidgetAction(*value); !action.has_value()) {
+            if (auto action = pollen::desktop::bar::parseWidgetAction(*value); !action.has_value()) {
               reportError(entryPath, action.error());
             }
           }
@@ -883,4 +883,4 @@ namespace noctalia::config {
     return diag;
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

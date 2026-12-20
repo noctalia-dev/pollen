@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   // Parses TOML template configs, applies [config.custom_colors], renders outputs through
   // TemplateEngine, and executes pre/post hooks and post-actions.
@@ -27,4 +27,4 @@ namespace noctalia::theme {
     TemplateEngine::Options m_options;
   };
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

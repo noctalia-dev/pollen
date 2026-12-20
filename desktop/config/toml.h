@@ -9,7 +9,7 @@
 
 #include <string_view>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   inline toml::table* ensureTable(toml::table& parent, std::string_view key) {
     if (auto* existing = parent.get_as<toml::table>(key)) {
@@ -19,4 +19,4 @@ namespace noctalia::config {
     return it->second.as_table();
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

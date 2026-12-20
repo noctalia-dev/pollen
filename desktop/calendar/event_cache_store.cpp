@@ -146,7 +146,7 @@ namespace calendar {
     } else {
       base = "/tmp";
     }
-    return base / "noctalia" / "calendar" / "events.enc";
+    return base / "pollen" / "calendar" / "events.enc";
   }
 
   void EventCacheStore::setState(CachePersistenceState state) {

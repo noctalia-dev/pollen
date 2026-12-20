@@ -2,12 +2,12 @@
 
 #include "shell/bar/glyph_button_definition.h"
 
-const noctalia::bar::WidgetDefinition<ControlCenterWidget::Options>& controlCenterWidgetDefinition() {
+const pollen::desktop::bar::WidgetDefinition<ControlCenterWidget::Options>& controlCenterWidgetDefinition() {
   using Options = ControlCenterWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "control-center",
-      .fields = noctalia::bar::glyphButtonFields<Options>(),
+      .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
       .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;

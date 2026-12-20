@@ -12,9 +12,9 @@
 
 namespace security {
 
-  // V1 envelope: "NOCTALIAENC1" | version | algorithm | nonce | ciphertext and tag.
-  inline constexpr std::array<std::uint8_t, 12> EncryptedFileMagic = {
-      'N', 'O', 'C', 'T', 'A', 'L', 'I', 'A', 'E', 'N', 'C', '1',
+  // V1 envelope: "POLLENENC1" | version | algorithm | nonce | ciphertext and tag.
+  inline constexpr std::array<std::uint8_t, 10> EncryptedFileMagic = {
+      'P', 'O', 'L', 'L', 'E', 'N', 'E', 'N', 'C', '1',
   };
   inline constexpr std::uint8_t EncryptedFileFormatVersion = 1;
   inline constexpr std::uint8_t EncryptedFileAlgorithmXChaCha20Poly1305 = 1;

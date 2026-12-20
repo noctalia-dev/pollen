@@ -164,12 +164,12 @@ namespace sysmon {
     bool ready() const { return !m_devices.empty(); }
     // The first scan only baselines the counters, so name the source before it can report a value.
     std::string usageSource() const;
-    std::optional<noctalia::system::intel_gpu::UsageReading> readUsage();
-    std::optional<noctalia::system::intel_gpu::VramReading> readVram() const;
+    std::optional<pollen::desktop::system::intel_gpu::UsageReading> readUsage();
+    std::optional<pollen::desktop::system::intel_gpu::VramReading> readVram() const;
 
   private:
-    std::vector<noctalia::system::intel_gpu::Device> m_devices;
-    std::unordered_map<std::string, noctalia::system::intel_gpu::UsageSampler> m_samplers;
+    std::vector<pollen::desktop::system::intel_gpu::Device> m_devices;
+    std::unordered_map<std::string, pollen::desktop::system::intel_gpu::UsageSampler> m_samplers;
   };
 
 } // namespace sysmon

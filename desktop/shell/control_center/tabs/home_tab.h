@@ -4,6 +4,7 @@
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/shortcut_grid.h"
 #include "shell/control_center/tab.h"
+#include "ui/item_state.h"
 
 #include <array>
 #include <unordered_set>
@@ -79,7 +80,7 @@ private:
     Node* blurredTrack = nullptr;
     Overlay playback;
     std::array<Level, 2> levels{};
-    std::vector<std::pair<Flex*, Button*>> links;
+    std::vector<std::pair<Flex*, InputArea*>> links;
   };
 
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
@@ -91,7 +92,7 @@ private:
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const { return !m_tabTitle(tab).empty(); }
   bool narrow() const;
-  InputArea* link(Flex& row, std::string_view tab);
+  InputArea* link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill = clearColorSpec());
   void syncGlance();
   void syncUptime();
   void syncMedia(Renderer& renderer);

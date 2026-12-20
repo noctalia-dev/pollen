@@ -67,13 +67,14 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 
 ### State colors
 
-Never invent custom hover, selection or focus colors in an app. Use the shared helpers in `toolkit/ui/palette.h`:
+Use palette roles for state colors. Alpha is for transparency, such as fading content or showing the desktop through a panel, not for inventing new colors. Ordinary controls such as buttons own their hover and focus visuals.
 
-- Reserve solid hover fills for regular buttons. On rows, tiles, cards and thumbnails, keep the fill and text colors unchanged on hover. Use `itemStateBorder(chosen, focused, hovered)` at `Style::borderWidth` for the outline.
-- For clickable `Box` cards and rows, use `addActionOverlay` in `toolkit/ui/action_overlay.h`. In virtualized lists and grids, use the existing hover state to draw the same outline.
-- For a persistent choice, `itemStateColors(chosen, false, rest)` supplies the `PrimaryContainer`/`OnPrimaryContainer` pair.
-- Highlighted list row (where Enter activates the item): `highlightedItemColors()` (`SecondaryContainer`/`OnSecondaryContainer`).
-- Keyboard focus: `focusRingColorSpec()` (`Secondary`) border at `Style::focusRingWidth`, drawn on top so it stays visible on every fill.
+For rows, tiles, cards and thumbnails, the application decides which items are chosen, targeted and hovered. The toolkit paints them:
+
+- The item under the pointer and the item Enter activates share `Hover` and `OnHover`, the same colors regular controls use on hover. Only the Enter target gets the strong focus ring. Moving the pointer need not move the target.
+- A saved choice or selection rests on `PrimaryContainer` and `OnPrimaryContainer`; under the pointer or Enter target it looks like any other item. When a checkmark already marks the choice, leave `chosen` out of the painted state so the item is not framed twice. When a grid decoration already paints the selection, use `ChoiceSurface::Decoration` to leave the item background clear.
+- Use `addActionOverlay` for fixed cards or `ui::actionItem` for content-sized actions (`toolkit/ui/action_overlay.h`). In a virtualized view or an item with its own input handling, call `applyItemState` from `toolkit/ui/item_state.h` with the complete state, including when reusing an idle row.
+- List the labels and glyphs that sit directly on the fill as `ItemPart`s with their resting roles. Use the returned foreground for symbolic icons. Leave thumbnails, swatches, badges with their own background and nested controls out.
 
 ## Decisions
 

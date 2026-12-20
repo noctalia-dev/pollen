@@ -4,6 +4,7 @@
 #include "i18n/i18n.h"
 #include "render/text/glyph_registry.h"
 #include "ui/builders.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
@@ -59,10 +60,7 @@ public:
         .align = FlexAlign::Center,
         .justify = FlexJustify::Center,
         .padding = 0.0F,
-        .configure = [this](Flex& flex) {
-          flex.setStyleRadius(Style::radiusMd, m_chromeScale);
-          flex.clearBorder();
-        },
+        .configure = [this](Flex& flex) { flex.setStyleRadius(Style::radiusMd, m_chromeScale); },
     });
     tile->addChild(
         ui::glyph({
@@ -85,12 +83,9 @@ public:
     auto* glyph = static_cast<Glyph*>(flex->userData());
 
     // A click picks the glyph and Apply acts on it, so the highlight is chosen; arrow keys move that choice.
-    const auto state = itemStateColors(selected, hovered, {clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)});
-    flex->setFill(state.fill);
-    if (glyph != nullptr) {
-      glyph->setColor(state.label);
-      glyph->setGlyph(entry.name);
-    }
+    const ItemPart parts[] = {{glyph}};
+    applyItemState(*flex, {.chosen = selected, .hovered = hovered}, parts, {.scale = m_chromeScale});
+    glyph->setGlyph(entry.name);
   }
 
   void rebuildVisible(std::string_view filter, std::string_view category) {

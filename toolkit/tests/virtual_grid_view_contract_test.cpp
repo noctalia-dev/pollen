@@ -93,8 +93,15 @@ namespace {
 
   class Adapter final : public VirtualGridAdapter {
   public:
+    struct Binding {
+      std::size_t index;
+      bool target;
+      bool hovered;
+      bool operator==(const Binding&) const = default;
+    };
+    std::vector<Binding> bindings;
     std::size_t count = 1000;
-    std::size_t created = 0, bound = 0, released = 0, cancelled = 0, activations = 0;
+    std::size_t created = 0, released = 0, cancelled = 0, activations = 0;
     std::size_t decorationCount = 0;
     bool narrowHit = false, background = false, current = true;
     std::map<Node*, bool> visible;
@@ -106,9 +113,9 @@ namespace {
       ++created;
       return std::make_unique<Node>();
     }
-    void bindTile(Node&, std::size_t index, bool, bool) override {
+    void bindTile(Node&, std::size_t index, bool target, bool hovered) override {
       TEST_CHECK(index < count);
-      ++bound;
+      bindings.push_back({index, target, hovered});
     }
     void setTileVisible(Node& tile, bool value) override { visible[&tile] = value; }
     void releaseTile(Node& tile, Renderer&) override {
@@ -158,9 +165,9 @@ namespace {
     TEST_CHECK(adapter.decorationCount == 1 && adapter.decoration.itemCount <= adapter.created);
     TEST_CHECK(std::ranges::any_of(adapter.visible, [](const auto& pair) { return !pair.second; }));
     const auto created = adapter.created;
-    const auto bound = adapter.bound;
+    adapter.bindings.clear();
     layout(grid, renderer);
-    TEST_CHECK(adapter.bound == bound);
+    TEST_CHECK(adapter.bindings.empty());
     grid.scrollToIndex(90, true, 7);
     layout(grid, renderer);
     TEST_CHECK(grid.firstVisibleIndex() == 90);
@@ -209,6 +216,48 @@ namespace {
     grid.setAdapter(nullptr);
     layout(grid, renderer);
     TEST_CHECK(!grid.firstVisibleIndex() && !grid.itemRect(0));
+  }
+
+  void targetAndHover(Renderer& renderer) {
+    Adapter adapter;
+    VirtualGridView grid;
+    grid.setAdapter(&adapter);
+    grid.setColumns(1);
+    grid.setSquareCells(false);
+    grid.setCellHeight(40);
+    grid.setRowGap(0);
+    grid.setOverscanRows(0);
+    layout(grid, renderer);
+    grid.setSelectedIndex(0);
+    layout(grid, renderer);
+
+    adapter.bindings.clear();
+    grid.focusArea()->dispatchMotion(10, 50);
+    layout(grid, renderer);
+    TEST_CHECK(grid.selectedIndex() == 0);
+    TEST_CHECK(adapter.bindings == std::vector<Adapter::Binding>{{1, false, true}});
+
+    // An asynchronous thumbnail refresh must preserve both states.
+    adapter.bindings.clear();
+    grid.notifyDataChanged();
+    layout(grid, renderer);
+    TEST_CHECK(std::ranges::contains(adapter.bindings, Adapter::Binding{0, true, false}));
+    TEST_CHECK(std::ranges::contains(adapter.bindings, Adapter::Binding{1, false, true}));
+
+    const auto created = adapter.created;
+    adapter.bindings.clear();
+    grid.scrollToIndex(100, true);
+    layout(grid, renderer);
+    TEST_CHECK(grid.firstVisibleIndex() == 100 && grid.selectedIndex() == 0);
+    TEST_CHECK(adapter.created == created);
+    TEST_CHECK(std::ranges::contains(adapter.bindings, Adapter::Binding{100, false, false}));
+    TEST_CHECK(std::ranges::none_of(adapter.bindings, [](const auto& b) { return b.target || b.hovered; }));
+
+    adapter.bindings.clear();
+    grid.scrollToIndex(0, true);
+    layout(grid, renderer);
+    TEST_CHECK(std::ranges::contains(adapter.bindings, Adapter::Binding{0, true, false}));
+    TEST_CHECK(std::ranges::contains(adapter.bindings, Adapter::Binding{1, false, false}));
   }
 
   void areaAndDrag(Renderer& renderer) {
@@ -302,6 +351,7 @@ int main() {
   try {
     ViewportRenderer renderer;
     resourceAndGeometry(renderer);
+    targetAndHover(renderer);
     areaAndDrag(renderer);
     horizontalReveal(renderer);
   } catch (const std::exception& error) {

@@ -7,7 +7,7 @@
 namespace {
 
   void testInsertFindErase() {
-    using namespace noctalia::config;
+    using namespace pollen::desktop::config;
     toml::table root;
     auto& bar = *root.insert_or_assign("bar", toml::table{}).first->second.as_table();
     auto& main = *bar.insert_or_assign("main", toml::table{}).first->second.as_table();
@@ -38,7 +38,7 @@ namespace {
   }
 
   void testPruneWithoutPreserve() {
-    using namespace noctalia::config;
+    using namespace pollen::desktop::config;
     toml::table root;
     auto& theme = *root.insert_or_assign("theme", toml::table{}).first->second.as_table();
     insertOverrideValue(theme, "mode", ConfigOverrideValue{std::string{"dark"}});

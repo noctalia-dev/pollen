@@ -331,7 +331,7 @@ void Wallpaper::onGpuResourcesInvalidated() {
 
 bool Wallpaper::initialize(
     WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext, SharedTextureCache* textureCache,
-    noctalia::theme::ThemeService* themeService
+    pollen::desktop::theme::ThemeService* themeService
 ) {
   m_wayland = &wayland;
   m_config = config;
@@ -1072,7 +1072,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
   instance->description = output.description;
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = "noctalia-wallpaper",
+      .nameSpace = "pollen-wallpaper",
       .layer = LayerShellLayer::Background,
       .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
       .width = 0,

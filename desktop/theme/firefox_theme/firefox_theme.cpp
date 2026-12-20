@@ -26,7 +26,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
   namespace {
 
     namespace css = firefox_theme::css;
@@ -34,7 +34,7 @@ namespace noctalia::theme {
     namespace settings = firefox_theme::settings;
 
     // Wire names required by the Pywalfox Firefox/Thunderbird extension.
-    constexpr std::string_view kHostVersion = "noctalia-2.9.0-compat";
+    constexpr std::string_view kHostVersion = "pollen-2.9.0-compat";
 
     constexpr std::string_view kActionVersion = "debug:version";
     constexpr std::string_view kActionColors = "action:colors";
@@ -104,9 +104,9 @@ namespace noctalia::theme {
     // reach all Firefox profiles, not only the process that owns the Unix socket.
     std::filesystem::path commandNotifyDir() {
       if (const char* runtime = std::getenv("XDG_RUNTIME_DIR"); runtime != nullptr && runtime[0] != '\0') {
-        return std::filesystem::path(runtime) / "noctalia" / "firefox-theme";
+        return std::filesystem::path(runtime) / "pollen" / "firefox-theme";
       }
-      return std::filesystem::temp_directory_path() / ("noctalia-firefox-theme-" + std::to_string(::getuid()));
+      return std::filesystem::temp_directory_path() / ("pollen-firefox-theme-" + std::to_string(::getuid()));
     }
 
     std::filesystem::path commandNotifyPath() { return commandNotifyDir() / "command"; }
@@ -187,20 +187,7 @@ namespace noctalia::theme {
       return home / ".mozilla" / "native-messaging-hosts" / "pywalfox.json";
     }
 
-    std::filesystem::path resolveNoctaliaExecutable() {
-      std::string self = selfExePath();
-      if (!self.empty()) {
-        return self;
-      }
-#ifdef NOCTALIA_INSTALL_PREFIX
-      auto installed = std::filesystem::path(NOCTALIA_INSTALL_PREFIX) / "bin" / "noctalia";
-      std::error_code ec;
-      if (std::filesystem::is_regular_file(installed, ec)) {
-        return installed;
-      }
-#endif
-      return {};
-    }
+    std::filesystem::path resolveHostExecutable() { return selfExePath(); }
 
     bool installManifest(const std::filesystem::path& hostExecutable, std::string* error) {
       const auto manifest = userManifestPath();
@@ -234,12 +221,12 @@ namespace noctalia::theme {
       return true;
     }
 
-    // Install only when absent or already owned by noctalia — never clobber a foreign host.
-    bool ensureManifestOwnedByNoctalia(std::string* error, std::string* warning) {
-      const auto host = resolveNoctaliaExecutable();
+    // Install only when absent or already owned by Pollen — never clobber a foreign host.
+    bool ensureManifestOwnedByPollen(std::string* error, std::string* warning) {
+      const auto host = resolveHostExecutable();
       if (host.empty()) {
         if (error != nullptr) {
-          *error = "noctalia executable not found";
+          *error = "host executable not found";
         }
         return false;
       }
@@ -568,7 +555,7 @@ namespace noctalia::theme {
 
     std::string ensureError;
     std::string ensureWarning;
-    if (!ensureManifestOwnedByNoctalia(&ensureError, &ensureWarning)) {
+    if (!ensureManifestOwnedByPollen(&ensureError, &ensureWarning)) {
       result.error = ensureError;
       return result;
     }
@@ -713,7 +700,7 @@ namespace noctalia::theme {
       return runFirefoxNativeMessagingHost();
     }
     if (action == "install") {
-      const auto host = resolveNoctaliaExecutable();
+      const auto host = resolveHostExecutable();
       std::string err;
       if (!installManifest(host, &err)) {
         std::println(stderr, "install failed: {}", err);
@@ -753,4 +740,4 @@ namespace noctalia::theme {
     return 1;
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

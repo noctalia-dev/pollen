@@ -20,6 +20,7 @@
 #include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
@@ -359,7 +360,8 @@ namespace {
         std::string imageSource, const ClipboardThumbnailer::Thumbnail* thumbnail
     ) {
       m_isImage = entry.isImage();
-      m_pinned = entry.pinned;
+      m_pinGlyph->setVisible(entry.pinned);
+      m_pinGlyph->setParticipatesInLayout(entry.pinned);
       setVisible(true);
       setEnabled(true);
       setSize(width, height);
@@ -392,7 +394,16 @@ namespace {
         m_colorSwatch->setParticipatesInLayout(isColor);
       }
       refreshThumbnail(renderer);
-      applyVisualState(selected, hovered);
+      const ItemPart parts[] = {
+          {m_title},
+          {m_meta, ColorRole::OnSurfaceVariant},
+          {m_glyph, ColorRole::OnSurfaceVariant},
+          {m_pinGlyph, ColorRole::Primary}
+      };
+      applyItemState(
+          *m_background, {.target = selected, .hovered = hovered}, parts,
+          {.restFill = m_listItemBackground.value_or(clearColorSpec()), .scale = m_scale}
+      );
       layout(renderer);
     }
 
@@ -452,7 +463,7 @@ namespace {
         m_colorSwatch->setSize(swatchPx, swatchPx);
       }
       if (m_title != nullptr && m_meta != nullptr) {
-        const float pinW = m_pinned ? kListPinGlyphSize * m_scale + Style::spaceMd * m_scale : 0.0F;
+        const float pinW = m_pinGlyph->visible() ? kListPinGlyphSize * m_scale + Style::spaceMd * m_scale : 0.0F;
         const float textWidth =
             std::max(0.0F, rowW - thumbPx - pinW - Style::spaceMd * m_scale - Style::spaceSm * m_scale * 2.0F);
         m_title->setMaxWidth(textWidth);
@@ -460,36 +471,6 @@ namespace {
       }
 
       InputArea::doLayout(renderer);
-    }
-
-    void applyVisualState(bool selected, bool hovered) {
-      if (m_background == nullptr || m_glyph == nullptr || m_title == nullptr || m_meta == nullptr) {
-        return;
-      }
-
-      // The selected entry is the keyboard cursor (Enter or a click on it pastes): highlighted fill under the ring.
-      const auto colors = selected
-          ? highlightedItemColors()
-          : ItemStateColors{m_listItemBackground.value_or(clearColorSpec()), colorSpecFromRole(ColorRole::OnSurface)};
-      m_background->setFill(colors.fill);
-      const bool focused = selected && InputDispatcher::keyboardModality();
-      if (focused || hovered) {
-        m_background->setBorder(
-            itemStateBorder(false, focused, hovered), (focused ? Style::focusRingWidth : Style::borderWidth) * m_scale
-        );
-      } else {
-        m_background->clearBorder();
-      }
-
-      const auto secondary = selected ? colors.label : colorSpecFromRole(ColorRole::OnSurfaceVariant);
-      m_glyph->setColor(secondary);
-      m_title->setColor(colors.label);
-      m_meta->setColor(secondary);
-      if (m_pinGlyph != nullptr) {
-        m_pinGlyph->setVisible(m_pinned);
-        m_pinGlyph->setParticipatesInLayout(m_pinned);
-        m_pinGlyph->setColor(selected ? colors.label : colorSpecFromRole(ColorRole::Primary));
-      }
     }
 
     float m_scale = 1.0F;
@@ -504,7 +485,6 @@ namespace {
     Label* m_title = nullptr;
     Label* m_meta = nullptr;
     bool m_isImage = false;
-    bool m_pinned = false;
     std::string m_imageSource;
     const ClipboardThumbnailer::Thumbnail* m_thumbnail = nullptr;
     bool m_thumbnailApplied = false;

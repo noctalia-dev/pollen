@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace noctalia::theme::custom {
+namespace pollen::desktop::theme::custom {
 
   namespace {
 
@@ -487,4 +487,4 @@ namespace noctalia::theme::custom {
     return extractPaletteImpl(rgb112, scheme, k);
   }
 
-} // namespace noctalia::theme::custom
+} // namespace pollen::desktop::theme::custom

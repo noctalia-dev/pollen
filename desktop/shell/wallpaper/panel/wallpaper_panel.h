@@ -15,7 +15,7 @@ class Input;
 class Label;
 class WaylandConnection;
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
   class ThemeService;
 }
 
@@ -28,7 +28,7 @@ public:
 
   WallpaperPicker(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
-      noctalia::theme::ThemeService* themeService
+      pollen::desktop::theme::ThemeService* themeService
   );
   std::unique_ptr<Flex> createHeaderActions() override;
   std::unique_ptr<Flex> create() override;
@@ -63,7 +63,7 @@ private:
   ConfigService* m_config;
   ThumbnailService* m_thumbnails;
   WallpaperScanner* m_scanner;
-  noctalia::theme::ThemeService* m_themeService;
+  pollen::desktop::theme::ThemeService* m_themeService;
   Renderer* m_renderer = nullptr;
   Flex* m_root = nullptr;
   Flex* m_options = nullptr;
@@ -88,7 +88,7 @@ class WallpaperPanel final : public Panel {
 public:
   WallpaperPanel(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
-      noctalia::theme::ThemeService* themeService
+      pollen::desktop::theme::ThemeService* themeService
   )
       : m_config(config), m_picker(wayland, config, thumbnails, scanner, themeService) {}
   void create() override;

@@ -412,8 +412,8 @@ bool ControlCenterPanel::isContextActive(std::string_view context) const {
 }
 
 bool ControlCenterPanel::handleGlobalButton(std::uint32_t button, bool pressed) {
-  using noctalia::bar::Gesture;
-  const auto gesture = noctalia::bar::gestureForButton(button);
+  using pollen::desktop::bar::Gesture;
+  const auto gesture = pollen::desktop::bar::gestureForButton(button);
   if (gesture != Gesture::Back && gesture != Gesture::Forward) {
     return false;
   }

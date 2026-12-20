@@ -9,7 +9,7 @@
 #include <vector>
 
 // Pure color, string, and expression filter functions used by TemplateEngine.
-namespace noctalia::theme::filters {
+namespace pollen::desktop::theme::filters {
 
   struct RichColor {
     Color color;
@@ -33,4 +33,4 @@ namespace noctalia::theme::filters {
   RichColor applyColorArgFilter(RichColor value, const std::string& name, const std::optional<std::string>& arg);
   RichColor applyColorFilter(RichColor color, const std::string& name, const std::optional<std::string>& arg);
 
-} // namespace noctalia::theme::filters
+} // namespace pollen::desktop::theme::filters

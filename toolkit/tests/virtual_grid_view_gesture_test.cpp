@@ -8,14 +8,18 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "tests/test_check.h"
+#include "ui/controls/box.h"
 #include "ui/controls/virtual_grid_view.h"
+#include "ui/item_state.h"
 #include "ui/style.h"
 
+#include <array>
 #include <cstddef>
 #include <linux/input-event-codes.h>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -48,31 +52,51 @@ namespace {
   // can tell a reorder drag from an activation on release.
   class RecordingAdapter final : public VirtualGridAdapter {
   public:
-    std::size_t itemCount() const override { return 4; }
-    [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<Node>(); }
-    void bindTile(Node&, std::size_t, bool, bool) override {}
+    std::size_t itemCount() const override { return tiles.size(); }
+    [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<Box>(); }
+    void bindTile(Node& node, std::size_t index, bool selected, bool hovered) override {
+      auto& tile = static_cast<Box&>(node);
+      tiles.at(index) = &tile;
+      applyItemState(tile, {.target = selected, .hovered = hovered, .dropTarget = dropIndex == index});
+    }
 
     bool onPointerPress(std::size_t index, float, float, float, float) override {
       presses.push_back(index);
+      clickIndex = index;
       return true;
     }
 
     bool onPointerDrag(std::optional<std::size_t> index, float, float, float, float) override {
       drags.push_back(index);
-      return false;
+      clickIndex.reset();
+      return std::exchange(dropIndex, index) != index;
     }
 
     PointerReleaseResult onPointerRelease(std::optional<std::size_t> index) override {
       releases.push_back(index);
-      return {};
+      return {
+          .rebind = std::exchange(dropIndex, std::nullopt).has_value(),
+          .activateIndex = std::exchange(clickIndex, std::nullopt),
+      };
     }
+
+    void onPointerCancel() override {
+      clickIndex.reset();
+      dropIndex.reset();
+    }
+
+    void onActivate(std::size_t index) override { activations.push_back(index); }
 
     void reset() {
       presses.clear();
       drags.clear();
       releases.clear();
+      activations.clear();
     }
 
+    std::array<Box*, 4> tiles{};
+    std::optional<std::size_t> clickIndex, dropIndex;
+    std::vector<std::size_t> activations;
     std::vector<std::size_t> presses;
     std::vector<std::optional<std::size_t>> drags;
     std::vector<std::optional<std::size_t>> releases;
@@ -185,6 +209,24 @@ int main() {
     area->dispatchPress(10.0F, 10.0F + threshold - 0.5F, BTN_LEFT, false);
     TEST_CHECK(adapter.drags.empty());
     TEST_CHECK(adapter.releases.size() == 1);
+  }
+
+  {
+    // Cancelling while the pointer stays put must erase the drop ring without activating either item.
+    adapter.reset();
+    area->dispatchPress(10, 10, BTN_LEFT, true);
+    area->dispatchMotion(10, kCellHeight + 10);
+    grid.layout(renderer);
+    TEST_CHECK(adapter.tiles[1]->style().borderWidth == Style::focusRingWidth);
+    area->dispatchCancel();
+    grid.layout(renderer);
+    TEST_CHECK(adapter.tiles[1]->style().borderWidth == 0);
+    area->dispatchPress(10, kCellHeight + 10, BTN_LEFT, false);
+    TEST_CHECK(adapter.releases.empty() && adapter.activations.empty());
+
+    area->dispatchPress(10, kCellHeight + 10, BTN_LEFT, true);
+    area->dispatchPress(10, kCellHeight + 10, BTN_LEFT, false);
+    TEST_CHECK(adapter.activations == std::vector<std::size_t>{1});
   }
 
   return 0;

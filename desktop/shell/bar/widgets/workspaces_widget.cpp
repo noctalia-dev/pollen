@@ -10,7 +10,6 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
@@ -1373,7 +1372,6 @@ void WorkspacesWidget::syncActiveWindowIcon(Renderer& renderer, Item& item) {
                 .appId = active->appId,
                 .windowIcon = active->icon.name,
                 .windowPixels = active->icon.pixels,
-                .bundledIcon = internal_apps::iconPathForAppId(active->appId),
                 .source = m_configService.config().shell.appIconSource,
             },
             static_cast<int>(std::round(focusedPillIconSize() * std::max(1.0F, renderer.renderScale())))

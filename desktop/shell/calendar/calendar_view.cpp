@@ -3,13 +3,13 @@
 #include "calendar/calendar_types.h"
 #include "core/deferred_call.h"
 #include "core/ui_phase.h"
-#include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "net/url_open.h"
 #include "render/core/color.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "time/time_format.h"
+#include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
@@ -436,18 +436,16 @@ namespace calendar_view {
 
     // Row at the top of the list: "Show N past events" / "Hide N past events"; clicking flips state->showHiddenPast.
     // Left-aligned with no resting fill so it reads like the event rows below it.
-    std::unique_ptr<Flex> buildHiddenPastToggle(const EventListBuildOptions& options, int count, bool expanded) {
+    std::unique_ptr<InputArea> buildHiddenPastToggle(const EventListBuildOptions& options, int count, bool expanded) {
       const float scale = options.scale;
       const std::string text = i18n::trp(
           expanded ? "control-center.calendar.hide-past-events" : "control-center.calendar.show-past-events",
           static_cast<long>(count)
       );
-      Flex* chip = nullptr;
       Label* label = nullptr;
       Glyph* glyph = nullptr;
       auto node = ui::row(
-          {.out = &chip,
-           .align = FlexAlign::Center,
+          {.align = FlexAlign::Center,
            .justify = FlexJustify::Start,
            .gap = Style::spaceSm * scale,
            .paddingV = Style::spaceXs * scale,
@@ -470,34 +468,18 @@ namespace calendar_view {
           })
       );
 
-      auto area = ui::inputArea({});
-      area->setParticipatesInLayout(false);
-      area->setZIndex(1);
-      area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-      const auto setHovered = [chip, label, glyph, requestRedraw = options.requestRedraw](bool hovered) {
-        if (hovered) {
-          chip->setFill(colorSpecFromRole(ColorRole::Hover));
-        } else {
-          chip->clearFill();
-        }
-        const ColorSpec color = colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant);
-        label->setColor(color);
-        glyph->setColor(color);
-        if (requestRedraw) {
-          requestRedraw();
-        }
-      };
-      area->setOnEnter([setHovered](const InputArea::PointerData&) { setHovered(true); });
-      area->setOnLeave([setHovered] { setHovered(false); });
-      area->setOnClick([state = options.state, toggle = options.onToggleHiddenPast](const InputArea::PointerData&) {
-        state->showHiddenPast = !state->showHiddenPast;
-        if (toggle) {
-          toggle();
-        }
-      });
-      options.state->linkOverlays.push_back({.row = chip, .area = area.get()});
-      chip->addChild(std::move(area));
-      return node;
+      return ui::actionItem(
+          std::move(node),
+          [state = options.state, toggle = options.onToggleHiddenPast] {
+            state->showHiddenPast = !state->showHiddenPast;
+            if (toggle) {
+              toggle();
+            }
+          },
+          {.style = {.scale = scale},
+           .parts = {{glyph, ColorRole::OnSurfaceVariant}, {label, ColorRole::OnSurfaceVariant}},
+           .requestRedraw = options.requestRedraw}
+      );
     }
 
   } // namespace
@@ -511,9 +493,6 @@ namespace calendar_view {
     content->setDirection(FlexDirection::Vertical);
     content->setAlign(FlexAlign::Stretch);
     content->setGap(Style::spaceSm * options.scale);
-    if (options.state != nullptr) {
-      options.state->linkOverlays.clear();
-    }
     while (!content->children().empty()) {
       content->removeChild(content->children().front().get());
     }
@@ -560,7 +539,7 @@ namespace calendar_view {
         }
         hasEvents = true;
         const std::string& link = event.url.empty() ? event.webUrl : event.url;
-        const bool hasLink = options.state != nullptr && !link.empty();
+        const bool hasLink = !link.empty();
         const float timeMaxWidth =
             hasLink ? std::max(40.0F, textMaxWidth - linkGlyphSize - linkGlyphGap) : textMaxWidth;
         const float eventAlpha = eventPassed(event, now) ? kPassedEventAlpha : 1.0F;
@@ -588,7 +567,7 @@ namespace calendar_view {
             .text = timeText,
             .fontSize = Style::fontSizeCaption * options.scale,
             .fontFamily = options.fontFamily,
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant, eventAlpha),
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
             .maxWidth = timeMaxWidth,
             .maxLines = 1,
         });
@@ -600,20 +579,23 @@ namespace calendar_view {
                   .out = &linkGlyph,
                   .glyph = "external-link",
                   .glyphSize = linkGlyphSize,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant, eventAlpha),
+                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .flexGrow = 0.0F,
               })
           );
         }
 
         auto details = ui::column(
-            {.align = FlexAlign::Start, .gap = Style::spaceXs * 0.5F * options.scale, .flexGrow = 1.0F},
+            {.align = FlexAlign::Start,
+             .gap = Style::spaceXs * 0.5F * options.scale,
+             .flexGrow = 1.0F,
+             .opacity = eventAlpha},
             ui::label({
                 .out = &titleLabel,
                 .text = event.title.empty() ? i18n::tr("control-center.calendar.events") : event.title,
                 .fontSize = Style::fontSizeBody * options.scale,
                 .fontFamily = options.fontFamily,
-                .color = colorSpecFromRole(ColorRole::OnSurface, eventAlpha),
+                .color = colorSpecFromRole(ColorRole::OnSurface),
                 .maxWidth = textMaxWidth,
                 .maxLines = 3,
             }),
@@ -626,16 +608,15 @@ namespace calendar_view {
                   .text = event.location,
                   .fontSize = Style::fontSizeCaption * options.scale,
                   .fontFamily = options.fontFamily,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant, eventAlpha),
+                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                   .maxWidth = textMaxWidth,
                   .maxLines = 2,
               })
           );
         }
 
-        Flex* eventRow = nullptr;
-        auto eventRowNode = ui::row(
-            {.out = &eventRow, .align = FlexAlign::Stretch, .gap = rowGap},
+        auto eventRow = ui::row(
+            {.align = FlexAlign::Stretch, .gap = rowGap},
             ui::box({
                 .fill = eventColor(event, eventAlpha),
                 .radius = dotWidth * 0.5F,
@@ -644,52 +625,32 @@ namespace calendar_view {
             }),
             std::move(details)
         );
-        if (hasLink && eventRow != nullptr) {
-          auto area = ui::inputArea({});
-          area->setParticipatesInLayout(false);
-          area->setZIndex(1);
-          area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-          area->setTooltip(link);
-
-          Flex* row = eventRow;
-          row->setStyleRadius(Style::radiusSm, options.scale);
-          const auto setHovered = [row, titleLabel, timeLabel, locationLabel, linkGlyph, eventAlpha,
-                                   requestRedraw = options.requestRedraw](bool hovered) {
-            if (hovered) {
-              row->setFill(colorSpecFromRole(ColorRole::Hover));
-            } else {
-              row->clearFill();
-            }
-            const ColorSpec titleColor =
-                colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurface, eventAlpha);
-            const ColorSpec detailColor =
-                colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant, eventAlpha);
-            titleLabel->setColor(titleColor);
-            timeLabel->setColor(detailColor);
-            if (locationLabel != nullptr) {
-              locationLabel->setColor(detailColor);
-            }
-            linkGlyph->setColor(detailColor);
-            if (requestRedraw) {
-              requestRedraw();
-            }
-          };
-          area->setOnEnter([setHovered](const InputArea::PointerData&) { setHovered(true); });
-          area->setOnLeave([setHovered] { setHovered(false); });
-          area->setOnClick([platform = options.platform, url = link](const InputArea::PointerData&) {
-            // The token request dispatches Wayland events, which can destroy the input dispatcher running this click.
-            DeferredCall::callLater([platform, url] {
-              const std::string token = platform != nullptr
-                  ? platform->requestActivationToken(platform->lastPointerSurface())
-                  : std::string{};
-              (void)net::openInBrowser(url, token);
-            });
-          });
-
-          options.state->linkOverlays.push_back({.row = row, .area = area.get()});
-          eventRow->addChild(std::move(area));
+        if (!hasLink) {
+          content->addChild(std::move(eventRow));
+          continue;
         }
-        content->addChild(std::move(eventRowNode));
+        eventRow->setStyleRadius(Style::radiusSm, options.scale);
+        auto area = ui::actionItem(
+            std::move(eventRow),
+            [platform = options.platform, url = link] {
+              // Requesting the token dispatches Wayland events and can destroy the input dispatcher.
+              DeferredCall::callLater([platform, url] {
+                const std::string token = platform != nullptr
+                    ? platform->requestActivationToken(platform->lastPointerSurface())
+                    : std::string{};
+                (void)net::openInBrowser(url, token);
+              });
+            },
+            {.style = {.scale = options.scale},
+             .parts =
+                 {{titleLabel},
+                  {timeLabel, ColorRole::OnSurfaceVariant},
+                  {locationLabel, ColorRole::OnSurfaceVariant},
+                  {linkGlyph, ColorRole::OnSurfaceVariant}},
+             .requestRedraw = options.requestRedraw}
+        );
+        area->setTooltip(link);
+        content->addChild(std::move(area));
       }
     }
 
@@ -703,16 +664,6 @@ namespace calendar_view {
               .maxLines = 1,
           })
       );
-    }
-  }
-
-  void layoutEventLinkOverlays(const EventListState& state) {
-    for (const auto& [row, area] : state.linkOverlays) {
-      if (row == nullptr || area == nullptr) {
-        continue;
-      }
-      area->setPosition(0.0F, 0.0F);
-      area->setFrameSize(row->width(), row->height());
     }
   }
 

@@ -82,7 +82,7 @@ namespace capture {
   )
       : m_wayland(wayland), m_renderContext(renderContext), m_output(output.output) {
     auto config = LayerSurfaceConfig{
-        .nameSpace = "noctalia-annotate",
+        .nameSpace = "pollen-annotate",
         .layer = LayerShellLayer::Overlay,
         .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
         .width = 0,

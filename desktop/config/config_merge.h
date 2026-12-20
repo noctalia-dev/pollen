@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   // Result of merging all config-dir files, including any pulled in via [include].
   struct [[nodiscard]] MergeResult {
@@ -51,4 +51,4 @@ namespace noctalia::config {
 
   MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::string> systemConfigDirs);
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

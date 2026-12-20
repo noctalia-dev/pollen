@@ -200,8 +200,8 @@ void Application::initIpc() {
           return std::string(args.value(flag));
         };
         auto icon = optionalText("--icon");
-        if (icon && !icon->starts_with("noctalia-glyph:") && !icon->contains('/') && !icon->starts_with("file:")) {
-          icon->insert(0, "noctalia-glyph:");
+        if (icon && !icon->starts_with("pollen-glyph:") && !icon->contains('/') && !icon->starts_with("file:")) {
+          icon->insert(0, "pollen-glyph:");
         }
 
         m_notificationManager.addInternal(
@@ -374,7 +374,7 @@ void Application::initIpc() {
   }
   m_ipcService.bind(
       pollen::desktop::cli::msg::keyboardBacklightOsd, [this](const IpcService::Args& args) -> IpcService::Result {
-        const auto value = noctalia::ipc::parseNormalizedOrPercent(args.positionals[0]);
+        const auto value = pollen::desktop::ipc::parseNormalizedOrPercent(args.positionals[0]);
         if (!value.has_value()) {
           return std::unexpected(
               "invalid keyboard backlight value (use percent like 65 or 65%, or normalized like 0.65)"
@@ -386,7 +386,7 @@ void Application::initIpc() {
   );
   m_ipcService.bind(
       pollen::desktop::cli::msg::brightnessOsd, [this](const IpcService::Args& args) -> IpcService::Result {
-        const auto value = noctalia::ipc::parseNormalizedOrPercent(args.positionals[0]);
+        const auto value = pollen::desktop::ipc::parseNormalizedOrPercent(args.positionals[0]);
         if (!value.has_value()) {
           return std::unexpected("invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)");
         }
@@ -404,7 +404,7 @@ void Application::initIpc() {
     }
     float volume = sink->volume;
     if (!args.positionals.empty()) {
-      const auto value = noctalia::ipc::parseNormalizedOrPercent(
+      const auto value = pollen::desktop::ipc::parseNormalizedOrPercent(
           args.positionals[0], maxAudioVolume(m_configService.config().audio) * 100.0F
       );
       if (!value.has_value()) {
@@ -426,7 +426,7 @@ void Application::initIpc() {
         }
         float volume = source->volume;
         if (!args.positionals.empty()) {
-          const auto value = noctalia::ipc::parseNormalizedOrPercent(
+          const auto value = pollen::desktop::ipc::parseNormalizedOrPercent(
               args.positionals[0], maxAudioVolume(m_configService.config().audio) * 100.0F
           );
           if (!value.has_value()) {
@@ -528,17 +528,17 @@ void Application::initIpc() {
   namespace ipc = pollen::desktop::ipc;
   m_ipcService.bindRequest(ipc::cmd::palettes, [](const nlohmann::json&) -> IpcService::Result {
     nlohmann::json out = nlohmann::json::array();
-    for (const auto& entry : noctalia::theme::builtinPalettes()) {
+    for (const auto& entry : pollen::desktop::theme::builtinPalettes()) {
       out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "builtin"}});
     }
-    for (const auto& entry : noctalia::theme::availableCustomPalettes()) {
+    for (const auto& entry : pollen::desktop::theme::availableCustomPalettes()) {
       out.push_back({{"id", entry.name}, {"name", entry.name}, {"source", "custom"}});
     }
     return out;
   });
   m_ipcService.bindRequest(ipc::cmd::templates, [](const nlohmann::json&) -> IpcService::Result {
     std::string err;
-    const auto entries = noctalia::theme::loadBuiltinTemplateInfo(&err);
+    const auto entries = pollen::desktop::theme::loadBuiltinTemplateInfo(&err);
     if (!err.empty()) {
       return std::unexpected(err);
     }

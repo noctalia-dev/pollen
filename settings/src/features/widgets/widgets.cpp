@@ -8,6 +8,7 @@
 #include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
+#include "ui/item_state.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -368,16 +369,25 @@ namespace pollen {
         drag->setDirection(FlexDirection::Horizontal);
         drag->setAlign(FlexAlign::Center);
         drag->setGap(Style::spaceXs);
+        drag->setStyleRadius(Style::radiusMd);
         drag->setFlexGrow(1);
         drag->setDragType("bar-widget");
         drag->setPayload(key + "|" + std::to_string(i));
         drag->setPreviewAncestor(1);
         drag->setTooltip(i18n::tr("settings.widgets.drag"));
         drag->setOnClick([this, name] { beginEditor(name); });
-        drag->addChild(icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
-        drag->addChild(icon(glyph, Style::fontSizeTitle, ColorRole::Primary));
+        auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
+        auto mark = icon(glyph, Style::fontSizeTitle);
         auto label = text(widgetTitle, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
         label->setFlexGrow(1);
+        const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), label = label.get()] {
+          const ItemPart parts[] = {{grip, ColorRole::OnSurfaceVariant}, {mark, ColorRole::Primary}, {label}};
+          applyItemState<Flex>(*source, {.hovered = source->inputArea()->hovered()}, parts);
+        };
+        drag->inputArea()->setOnEnter([paint](const auto&) { paint(); });
+        drag->inputArea()->setOnLeave(paint);
+        drag->addChild(std::move(grip));
+        drag->addChild(std::move(mark));
         drag->addChild(std::move(label));
         cell->addChild(std::move(drag));
         auto config =

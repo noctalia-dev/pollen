@@ -221,7 +221,7 @@ void Application::syncNotificationDaemon() {
     m_notificationPollSource.setDbusService(nullptr);
     m_notificationDaemonInitFailed = true;
     m_notificationManager.addInternal(
-        "Noctalia", i18n::tr("notifications.internal.dbus-disabled"), ownerError.what(), Urgency::Low
+        "Pollen Desktop", i18n::tr("notifications.internal.dbus-disabled"), ownerError.what(), Urgency::Low
     );
   }
 }
@@ -442,7 +442,8 @@ void Application::initServices() {
   // can now be reported with a translated message.
   if (m_earlySessionBusError.has_value()) {
     m_notificationManager.addInternal(
-        "Noctalia", i18n::tr("notifications.internal.session-bus-unavailable"), *m_earlySessionBusError, Urgency::Low
+        "Pollen Desktop", i18n::tr("notifications.internal.session-bus-unavailable"), *m_earlySessionBusError,
+        Urgency::Low
     );
     m_earlySessionBusError.reset();
   }
@@ -520,7 +521,7 @@ void Application::initStyleThemeAndWayland() {
 
   // Apply theme before any UI constructs palette-dependent scene nodes.
   auto syncScriptApiWallpaperDirectory = [this] {
-    // Wallpapers are a shell surface, so they follow Noctalia's own mode.
+    // Wallpapers are a shell surface, so they follow Pollen Desktop's own mode.
     const ThemeMode mode = m_themeService.isLightMode() ? ThemeMode::Light : ThemeMode::Dark;
     m_scriptApi.setWallpaperDirectory(
         wallpaper::resolveGlobalWallpaperDirectory(m_configService.config().wallpaper, mode)
@@ -642,9 +643,10 @@ void Application::initStyleThemeAndWayland() {
   m_templateApplyService.setWarningCallback([](std::string_view /*warning*/) {});
 
   m_themeService.setResolvedCallback([this, lastResolvedThemeMode = std::optional<std::string>{},
-                                      lastGeneratedPalette = std::optional<noctalia::theme::GeneratedPalette>{},
+                                      lastGeneratedPalette = std::optional<pollen::desktop::theme::GeneratedPalette>{},
                                       syncScriptApiWallpaperDirectory](
-                                         const noctalia::theme::GeneratedPalette& generated, std::string_view mode
+                                         const pollen::desktop::theme::GeneratedPalette& generated,
+                                         std::string_view mode
                                      ) mutable {
     if (m_desktopIpcServer) {
       m_desktopIpcServer->paletteChanged();
@@ -661,9 +663,9 @@ void Application::initStyleThemeAndWayland() {
     if (previousMode.has_value() && *previousMode != resolvedMode) {
       m_hookManager.fire(
           HookKind::ThemeModeChanged,
-          {{"NOCTALIA_THEME_MODE", resolvedMode},
-           {"NOCTALIA_THEME_MODE_PREVIOUS", *previousMode},
-           {"NOCTALIA_THEME_MODE_CONFIGURED", configuredMode}}
+          {{"POLLEN_DESKTOP_THEME_MODE", resolvedMode},
+           {"POLLEN_DESKTOP_THEME_MODE_PREVIOUS", *previousMode},
+           {"POLLEN_DESKTOP_THEME_MODE_CONFIGURED", configuredMode}}
       );
     }
   });
@@ -965,7 +967,8 @@ void Application::initAuxServicesAndHooks() {
     }
     const auto fireWallpaperChangedHook = [this](const std::string& path, const std::string& connector) {
       m_hookManager.fire(
-          HookKind::WallpaperChanged, {{"NOCTALIA_WALLPAPER_PATH", path}, {"NOCTALIA_WALLPAPER_CONNECTOR", connector}}
+          HookKind::WallpaperChanged,
+          {{"POLLEN_DESKTOP_WALLPAPER_PATH", path}, {"POLLEN_DESKTOP_WALLPAPER_CONNECTOR", connector}}
       );
     };
     if (wallpaperChanges.empty()) {
@@ -1072,7 +1075,7 @@ void Application::initSystemBusServices() {
             m_pluginServiceHost.onSleepChanged(true);
             // The readiness hook releases the delay inhibit after the revealed lock frames are acknowledged.
             if (m_skipLockOnNextSleep) {
-              // Noctalia-initiated suspend: skip lock-before-sleep (plain Suspend or already locked).
+              // Pollen Desktop-initiated suspend: skip lock-before-sleep (plain Suspend or already locked).
               m_skipLockOnNextSleep = false;
               m_releaseSleepDelayWhenLocked = false;
               if (m_logindService != nullptr) {
@@ -1695,7 +1698,7 @@ void Application::initSessionBusServices() {
       m_mprisService.reset();
       m_scriptApi.setMediaPlayer(nullptr);
       m_notificationManager.addInternal(
-          "Noctalia", i18n::tr("notifications.internal.mpris-disabled"), e.what(), Urgency::Low
+          "Pollen Desktop", i18n::tr("notifications.internal.mpris-disabled"), e.what(), Urgency::Low
       );
     }
 

@@ -28,7 +28,6 @@
 #include "shell/switcher/window_switcher_tile.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/layer_surface.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -109,7 +108,6 @@ namespace {
       AppIconSource iconSource
   ) {
     auto desktop = app_identity::resolveRunningDesktopEntry(entry.appId, desktopEntries());
-    internal_apps::applyMetadataToDesktopEntry(desktop);
     entry.appLabel = desktop.name.empty() ? entry.appId : desktop.name;
     entry.icon = iconResolver.resolveAppIcon(
         {
@@ -117,7 +115,6 @@ namespace {
             .desktopIcon = desktop.icon,
             .windowIcon = customIconName,
             .windowPixels = customIconPixels,
-            .bundledIcon = internal_apps::iconPathForAppId(entry.appId),
             .source = iconSource,
         },
         iconSize
@@ -1688,7 +1685,7 @@ void WindowSwitcher::ensureSurface() {
   inst->uiLayoutScale = shellUiScale(m_config);
 
   auto config = LayerSurfaceConfig{
-      .nameSpace = "noctalia-window-switcher",
+      .nameSpace = "pollen-window-switcher",
       .layer = LayerShellLayer::Overlay,
       .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
       .width = 0,

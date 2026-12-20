@@ -24,7 +24,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
 
@@ -870,4 +870,4 @@ namespace noctalia::theme {
     return out;
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

@@ -134,7 +134,9 @@ PipeWireService::PipeWireService() {
 
   m_context = pw_context_new(
       m_loop,
-      pw_properties_new(noctalia::pipewire::kContextRtModuleKey, noctalia::pipewire::kContextRtModuleDisabled, nullptr),
+      pw_properties_new(
+          pollen::desktop::pipewire::kContextRtModuleKey, pollen::desktop::pipewire::kContextRtModuleDisabled, nullptr
+      ),
       0
   );
   if (m_context == nullptr) {
@@ -275,15 +277,15 @@ void PipeWireService::announceConnection() {
 
 void PipeWireService::onCoreError(std::uint32_t id, int sequence, int result, const char* message) {
   const char* const detail = message != nullptr ? message : "unknown";
-  switch (noctalia::pipewire::classifyError(id, result)) {
-  case noctalia::pipewire::ErrorDisposition::Reconnect:
+  switch (pollen::desktop::pipewire::classifyError(id, result)) {
+  case pollen::desktop::pipewire::ErrorDisposition::Reconnect:
     kLog.warn("core connection error seq={} result={} ({}): {}", sequence, result, spa_strerror(result), detail);
     m_connectionLossPending = true;
     return;
-  case noctalia::pipewire::ErrorDisposition::StaleObject:
+  case pollen::desktop::pipewire::ErrorDisposition::StaleObject:
     kLog.debug("request target {} seq={} no longer available: {}", id, sequence, detail);
     return;
-  case noctalia::pipewire::ErrorDisposition::Report:
+  case pollen::desktop::pipewire::ErrorDisposition::Report:
     break;
   }
 

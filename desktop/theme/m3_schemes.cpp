@@ -21,7 +21,7 @@
 // dominant colourful seed, build a DynamicScheme, then resolve the Material 3
 // color roles from it. Seed extraction follows matugen's quantize + score order.
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
 
@@ -352,4 +352,4 @@ namespace noctalia::theme {
     return out;
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

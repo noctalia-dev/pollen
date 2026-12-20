@@ -2,6 +2,7 @@ option('toolkit', type: 'boolean', value: false, description: 'Build the toolkit
 option('toolkit_libdir', type: 'string', value: '', description: 'Link to the private toolkit built from this release')
 option('settings', type: 'feature', value: 'auto', description: 'Build Pollen Settings')
 option('desktop', type: 'feature', value: 'auto', description: 'Build Pollen Desktop')
+option('jemalloc', type: 'feature', value: 'auto', description: 'Link Pollen Desktop with jemalloc (glibc only)')
 option('tests', type: 'feature', value: 'auto', description: 'Define the unit tests (auto: on); they build only for meson test')
 option(
   'system_libraries',

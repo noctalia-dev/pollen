@@ -27,8 +27,8 @@ class NotificationManager;
 // Diagnostics a caller already computed for an override mutation, so validation does not merge
 // and validate the same tables again. Null members are computed on demand.
 struct OverrideDiagnostics {
-  const noctalia::config::schema::Diagnostics* baseline = nullptr;  // for the persisted overrides
-  const noctalia::config::schema::Diagnostics* candidate = nullptr; // for the candidate table
+  const pollen::desktop::config::schema::Diagnostics* baseline = nullptr;  // for the persisted overrides
+  const pollen::desktop::config::schema::Diagnostics* candidate = nullptr; // for the candidate table
 };
 
 class ConfigService {
@@ -74,8 +74,7 @@ public:
   bool setStateStringArray(std::string_view owner, std::string_view key, const std::vector<std::string>& value);
   std::optional<std::string> stateString(std::string_view owner, std::string_view key) const;
 
-  // The optional label is used only for opt-in reload profiling (NOCTALIA_PROFILE);
-  // unlabeled subscribers are reported by registration index.
+  // The optional label names the subscriber; nothing reads it since reload profiling was not ported.
   void addReloadCallback(ReloadCallback callback, std::string_view label = {});
   void setNotificationManager(NotificationManager* manager);
   void checkReload();
@@ -87,7 +86,7 @@ public:
   applyOverridesJson(const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll);
 
   // App-managed wallpaper paths in the desktop overrides.
-  const noctalia::config::WallpaperState& wallpaper() const noexcept { return m_wallpaperState; }
+  const pollen::desktop::config::WallpaperState& wallpaper() const noexcept { return m_wallpaperState; }
   void setWallpaperPath(
       const std::optional<std::string>& connectorName, const std::string& path,
       const std::vector<std::string>& allConnectors = {}
@@ -148,7 +147,7 @@ private:
   void applyPendingWatchReload();
   static Config makeDefaultConfig();
   std::optional<Config> configForOverrides(const toml::table& overrides) const;
-  noctalia::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
+  pollen::desktop::config::schema::Diagnostics diagnosticsForOverrides(const toml::table& overrides) const;
   // Rejects a candidate that adds errors compared to the persisted overrides.
   bool validateOverrideMutation(const toml::table& candidateOverrides, const OverrideDiagnostics& known = {});
   bool overridePathEffectiveInTable(
@@ -168,13 +167,13 @@ private:
   // the on-screen notification puts the location in its title and the text in
   // its body. `message` is "<dotted.path>: <problem>" and never carries a location.
   struct ConfigProblem {
-    noctalia::config::schema::SourceOrigin origin;
+    pollen::desktop::config::schema::SourceOrigin origin;
     std::string message;
 
     bool empty() const { return message.empty(); }
     // Single-line form for logs and the settings status banner.
     std::string flatten(std::string_view baseDir) const { return origin.prefixedShort(baseDir, message); }
-    static ConfigProblem from(const noctalia::config::schema::Diagnostics::Entry& entry) {
+    static ConfigProblem from(const pollen::desktop::config::schema::Diagnostics::Entry& entry) {
       return ConfigProblem{entry.origin, entry.path + ": " + entry.message};
     }
   };
@@ -203,7 +202,7 @@ private:
   toml::table m_persistedOverridesTable;
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
-  noctalia::config::WallpaperState m_wallpaperState;
+  pollen::desktop::config::WallpaperState m_wallpaperState;
   mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 
   ConfigProblem m_overridesParseError;
@@ -211,7 +210,7 @@ private:
   uint32_t m_configErrorNotificationId = 0; // ID of the active config-error notification, 0 if none
   NotificationManager* m_notificationManager = nullptr;
 
-  noctalia::config::ConfigWatcher m_watcher;
+  pollen::desktop::config::ConfigWatcher m_watcher;
   // Watch events are coalesced into one reload after a short quiet period.
   Timer m_watchReloadTimer;
   bool m_pendingConfigReload = false;

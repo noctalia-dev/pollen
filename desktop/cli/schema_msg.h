@@ -17,7 +17,7 @@ namespace pollen::desktop::cli {
       Positional{"name", {}, kBuiltinPaletteNames, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetWallpaperPositionals{
-      Positional{"name", {}, noctalia::theme::kSchemeNames, true, false, false},
+      Positional{"name", {}, pollen::desktop::theme::kSchemeNames, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetCommunityPositionals{
       Positional{"name", {}, {}, true, false, false},

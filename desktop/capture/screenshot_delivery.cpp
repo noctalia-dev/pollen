@@ -23,7 +23,7 @@
 namespace {
 
   constexpr Logger kLog("screenshot");
-  constexpr const char* kScreenshotPathEnv = "NOCTALIA_SCREENSHOT_PATH";
+  constexpr const char* kScreenshotPathEnv = "POLLEN_DESKTOP_SCREENSHOT_PATH";
 
   using capture::ScreenshotOutputOptions;
 
@@ -481,7 +481,7 @@ namespace capture {
     }
     m_notifications.addOrReplace(
         NotificationRequest{
-            .appName = "Noctalia",
+            .appName = "Pollen Desktop",
             .summary = "Screenshot saved",
             .body = path.filename().string(),
             .origin = NotificationOrigin::Internal,
@@ -501,7 +501,7 @@ namespace capture {
                     deleteSavedScreenshot(path, clipboardCopy);
                   }
                 },
-            .icon = std::string("noctalia-glyph:screenshot"),
+            .icon = std::string("pollen-glyph:screenshot"),
             .actionIcons = true,
             .preview = std::move(preview),
         }
@@ -532,7 +532,7 @@ namespace capture {
   }
 
   void ScreenshotDelivery::notifyError(const std::string& message) {
-    m_notifications.addInternal("Noctalia", "Screenshot failed", message, Urgency::Critical);
+    m_notifications.addInternal("Pollen Desktop", "Screenshot failed", message, Urgency::Critical);
   }
 
   void ScreenshotDelivery::deliverColor(const PickedColor& color) {
@@ -541,14 +541,14 @@ namespace capture {
       kLog.warn("color pick clipboard copy failed");
       // The body still carries the value so the pick is not lost.
       m_notifications.addInternal(
-          "Noctalia", i18n::tr("bar.color-picker.copy-failed"), std::move(hex), Urgency::Critical,
+          "Pollen Desktop", i18n::tr("bar.color-picker.copy-failed"), std::move(hex), Urgency::Critical,
           kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
       );
       return;
     }
     m_notifications.addInternal(
-        "Noctalia", i18n::tr("bar.color-picker.copied"), std::move(hex), Urgency::Low, kDefaultNotificationTimeout,
-        std::nullopt, colorDiscImage(color)
+        "Pollen Desktop", i18n::tr("bar.color-picker.copied"), std::move(hex), Urgency::Low,
+        kDefaultNotificationTimeout, std::nullopt, colorDiscImage(color)
     );
   }
 

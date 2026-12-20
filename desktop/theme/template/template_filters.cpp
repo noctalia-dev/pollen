@@ -32,7 +32,7 @@ namespace {
 
 } // namespace
 
-namespace noctalia::theme::filters {
+namespace pollen::desktop::theme::filters {
 
   std::string formatColor(const RichColor& color, std::string_view formatType) {
     if (formatType == "hex") {
@@ -319,4 +319,4 @@ namespace noctalia::theme::filters {
     return color;
   }
 
-} // namespace noctalia::theme::filters
+} // namespace pollen::desktop::theme::filters

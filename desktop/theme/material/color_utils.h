@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   // sRGB component (0..255) to linear RGB on a 0..100 scale.
   [[nodiscard]] double linearized(int component);
@@ -41,4 +41,4 @@ namespace noctalia::theme::material {
   [[nodiscard]] double diffDegrees(double a, double b);
   [[nodiscard]] double rotationDirection(double from, double to);
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

@@ -14,7 +14,7 @@
 namespace settings {
 
   namespace {
-    namespace schema = noctalia::config::schema;
+    namespace schema = pollen::desktop::config::schema;
     using i18n::tr;
   } // namespace
 

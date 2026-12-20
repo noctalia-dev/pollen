@@ -145,11 +145,13 @@ namespace pollen {
     auto name = text(displayName(m_model), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
     name->setMaxWidth(width - 108);
     m_sidebarName = place(*tile, std::move(name), 70, 18);
-    place(*tile, text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant), 70, 40);
-    place(*tile, icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant), width - 32, 31);
+    auto* edit = place(*tile, text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption), 70, 40);
+    auto* chevron = place(*tile, icon("chevron-right", Style::fontSizeBody), width - 32, 31);
     addActionOverlay(
         *tile, [this] { navigate({"personal", "profile"}); },
-        {.selected = isProfilePage(m_location.page), .borderAtRest = false}
+        {.chosen = isProfilePage(m_location.page),
+         .style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
+         .parts = {{m_sidebarName}, {edit, ColorRole::OnSurfaceVariant}, {chevron, ColorRole::OnSurfaceVariant}}}
     );
     place(sidebar, std::move(tile), 0, top);
   }
@@ -213,11 +215,10 @@ namespace pollen {
       }
       portraitSlot->addChild(avatar(46, item));
       place(*tile, std::move(portraitSlot), 18.5F, 10);
-      auto caption =
-          text(optionLabel(item), Style::fontSizeCaption, active ? ColorRole::Primary : ColorRole::OnSurface);
+      auto caption = text(optionLabel(item), Style::fontSizeCaption);
       caption->setMinWidth(83);
       caption->setTextAlign(TextAlign::Center);
-      place(*tile, std::move(caption), 0, 65);
+      auto* label = place(*tile, std::move(caption), 0, 65);
       addActionOverlay(
           *tile,
           [this, item] {
@@ -227,7 +228,7 @@ namespace pollen {
               change(setting("profile.portrait"), item);
             }
           },
-          {.selected = active}
+          {.chosen = active, .parts = {{label}}}
       );
       options->addChild(std::move(tile));
     }
@@ -254,14 +255,20 @@ namespace pollen {
     copy->setFlexGrow(1);
     auto title = text(p.title(), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold);
     title->setMaxWidth(w - 114);
-    copy->addChild(std::move(title));
     auto desc = text(p.summary(), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
     desc->setMaxWidth(w - 114);
+    auto chevron = icon("chevron-right", Style::fontSizeTitle);
+    ActionOverlayOptions options{
+        .parts = {
+            {title.get()}, {desc.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}
+        }
+    };
+    copy->addChild(std::move(title));
     copy->addChild(std::move(desc));
     line->addChild(std::move(copy));
-    line->addChild(icon("chevron-right", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+    line->addChild(std::move(chevron));
     place(*tile, std::move(line), 0, 0);
-    addActionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); });
+    addActionOverlay(*tile, [this, loc = Location{p.domain, p.id}] { navigate(loc); }, std::move(options));
     parent.addChild(std::move(tile));
   }
 
@@ -409,21 +416,27 @@ namespace pollen {
           + p.title()
           + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
       auto line = box(ColorRole::SurfaceContainerLow, w, 58, Style::radiusMd);
-      place(*line, icon(p.icon, Style::fontSizeHeader), 12, 19);
+      auto* glyph = place(*line, icon(p.icon, Style::fontSizeHeader), 12, 19);
       auto label = text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
       label->setMaxWidth(std::max(0.F, w - 76));
-      place(*line, std::move(label), 44, 10);
-      auto sub = text(caption, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+      auto* name = place(*line, std::move(label), 44, 10);
+      auto sub = text(caption, Style::fontSizeCaption);
       sub->setMaxWidth(std::max(0.F, w - 76));
-      place(*line, std::move(sub), 44, 31);
-      place(*line, icon("chevron-right", Style::fontSizeTitle, ColorRole::OnSurfaceVariant), w - 28, 21);
+      auto* detail = place(*line, std::move(sub), 44, 31);
+      auto* chevron = place(*line, icon("chevron-right", Style::fontSizeTitle), w - 28, 21);
       addActionOverlay(
           *line,
           [this, loc = Location{p.domain, p.id}, id = hit.settingId, query = hit.keybindQuery] {
             m_keybinds.setFilter(query);
             navigate(loc, id);
           },
-          {.borderAtRest = false}
+          {.style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
+           .parts = {
+               {glyph, ColorRole::Primary},
+               {name},
+               {detail, ColorRole::OnSurfaceVariant},
+               {chevron, ColorRole::OnSurfaceVariant}
+           }}
       );
       list->addChild(std::move(line));
       if (i + 1 < count) {
@@ -580,27 +593,25 @@ namespace pollen {
       for (std::size_t i = start; i < std::min(start + cols, def.choices.size()); ++i) {
         const auto& mode = def.choices[i];
         const bool active = mode == current;
-        auto tile =
-            box(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerLow, tileW, 161, Style::radiusLg);
+        auto tile = box(ColorRole::SurfaceContainerLow, tileW, 161, Style::radiusLg);
         auto slot = ui::box({.styleRadius = Style::radiusLg, .width = tileW - 20, .height = 89});
         slot->addChild(layoutPreview(m_model, mode, slot->width(), slot->height()));
         m_layoutPreviews.emplace_back(slot.get(), mode);
         place(*tile, std::move(slot), 10, 10);
-        place(
-            *tile,
-            text(
-                optionLabel(mode), Style::fontSizeTitle, active ? ColorRole::Primary : ColorRole::OnSurface,
-                FontWeight::SemiBold
-            ),
-            11, 108
+        auto* label = place(
+            *tile, text(optionLabel(mode), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold), 11, 108
         );
+        Glyph* check = nullptr;
         if (active) {
-          place(*tile, icon("circle-check-filled", Style::fontSizeTitle * 1.125F), tileW - 28, 108);
+          check = place(*tile, icon("circle-check-filled", Style::fontSizeTitle * 1.125F), tileW - 28, 108);
         }
         auto desc =
             text(layoutDescription(mode), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
         desc->setMaxWidth(tileW - 22);
-        place(*tile, std::move(desc), 11, 132);
+        auto* detail = place(*tile, std::move(desc), 11, 132);
+        ActionOverlayOptions options{
+            .chosen = active, .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {check, ColorRole::Primary}}
+        };
         if (controlEnabled(def)) {
           addActionOverlay(
               *tile,
@@ -609,9 +620,10 @@ namespace pollen {
                 m_expandedGroups["layout"].insert(StringUtils::toLower(mode) + "-layout");
                 change(setting("layout.mode"), mode);
               },
-              {.selected = active}
+              std::move(options)
           );
         } else {
+          applyItemState(*tile, {.chosen = active, .enabled = false}, options.parts, options.style);
           tile->setOpacity(Style::disabledAlpha);
         }
         band->addChild(std::move(tile));
@@ -671,29 +683,24 @@ namespace pollen {
       place(*tile, std::move(mark), 14, 17);
       auto name = text(app.name, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0);
       name->setMaxWidth(w - 124);
-      place(*tile, std::move(name), 70, 12);
+      auto* label = place(*tile, std::move(name), 70, 12);
       auto desc = text(
           i18n::tr(app.descriptionKey) + (id == old.id ? " · " + i18n::tr("settings.apps.current") : ""),
           Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       );
       desc->setMaxWidth(w - 124);
-      place(*tile, std::move(desc), 70, 39);
+      auto* detail = place(*tile, std::move(desc), 70, 39);
       const bool selected = id == m_appCandidate;
-      place(
-          *tile,
-          icon(
-              selected ? "circle-check-filled" : "circle", Style::fontSizeHeader * 1.1F,
-              selected ? ColorRole::Primary : ColorRole::OnSurfaceVariant
-          ),
-          w - 40, 27
-      );
+      auto* radio =
+          place(*tile, icon(selected ? "circle-check-filled" : "circle", Style::fontSizeHeader * 1.1F), w - 40, 27);
       addActionOverlay(
           *tile,
           [this, id] {
             m_appCandidate = id;
             requestBody(true);
           },
-          {.selected = selected}
+          {.chosen = selected,
+           .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {radio, ColorRole::OnSurfaceVariant}}}
       );
       content.addChild(std::move(tile));
     }

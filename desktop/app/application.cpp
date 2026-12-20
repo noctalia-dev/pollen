@@ -57,14 +57,14 @@
 #include <chrono>
 #include <cstring>
 #include <malloc.h>
-#ifdef NOCTALIA_USE_JEMALLOC
+#ifdef POLLEN_USE_JEMALLOC
 #include <jemalloc/jemalloc.h>
 #endif
 #include <string_view>
 
-#ifdef NOCTALIA_USE_JEMALLOC
-#define NOCTALIA_STRINGIFY_HELPER(x) #x
-#define NOCTALIA_STRINGIFY(x) NOCTALIA_STRINGIFY_HELPER(x)
+#ifdef POLLEN_USE_JEMALLOC
+#define POLLEN_STRINGIFY_HELPER(x) #x
+#define POLLEN_STRINGIFY(x) POLLEN_STRINGIFY_HELPER(x)
 #endif
 
 std::atomic<bool> Application::s_shutdownRequested{false};
@@ -149,7 +149,7 @@ Application::~Application() {
 void Application::run(const std::function<void()>& startupReadyCallback) {
   initLogFile();
   initLogLevelFromEnvironment();
-  kLog.info("noctalia {}", noctalia::build_info::displayVersion());
+  kLog.info("pollen-desktop {}", pollen::desktop::build_info::displayVersion());
   // Claim the tray watcher name first. The tray UI itself is wired up later.
   // Item callbacks run from deferred work on the main loop, after the shell
   // is initialized.
@@ -210,10 +210,10 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
 
 #ifdef __GLIBC__
   runStartupPhase("allocator_trim", [] {
-#ifdef NOCTALIA_USE_JEMALLOC
+#ifdef POLLEN_USE_JEMALLOC
     // jemalloc exports no malloc_trim; purge unused pages in every arena.
     const int purgeResult =
-        mallctl("arena." NOCTALIA_STRINGIFY(MALLCTL_ARENAS_ALL) ".purge", nullptr, nullptr, nullptr, 0);
+        mallctl("arena." POLLEN_STRINGIFY(MALLCTL_ARENAS_ALL) ".purge", nullptr, nullptr, nullptr, 0);
     if (purgeResult != 0) {
       kLog.warn("failed to purge jemalloc arenas: {}", std::strerror(purgeResult));
     }

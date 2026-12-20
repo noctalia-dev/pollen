@@ -106,7 +106,7 @@ struct WirePlumberMixer::Impl {
     core = wp_core_new(
         context, nullptr,
         wp_properties_new(
-            noctalia::pipewire::kContextRtModuleKey, noctalia::pipewire::kContextRtModuleDisabled, nullptr
+            pollen::desktop::pipewire::kContextRtModuleKey, pollen::desktop::pipewire::kContextRtModuleDisabled, nullptr
         )
     );
     if (core == nullptr) {
