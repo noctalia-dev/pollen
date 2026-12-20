@@ -4,7 +4,7 @@
 #include "capture/screenshot_delivery.h"
 #include "capture/screenshot_geometry.h"
 #include "capture/screenshot_region_overlay.h"
-#include "config/color_spec.h"
+#include "capture/screenshot_state.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -41,7 +40,6 @@
 #include <format>
 #include <fstream>
 #include <gio/gio.h>
-#include <nlohmann/json.hpp>
 #include <sstream>
 #include <unistd.h>
 #include <utility>
@@ -49,20 +47,6 @@
 namespace {
 
   constexpr Logger kLog("screenshot");
-  constexpr const char* kStateOwner = "screenshot";
-  constexpr const char* kLastRegionKey = "last_region";
-  constexpr const char* kAnnotateStateOwner = "annotate";
-  constexpr const char* kBackdropStateKey = "backdrop";
-
-  std::optional<double> parseDouble(std::string_view text) {
-    double value = 0.0;
-    const auto* end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, value);
-    if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(value)) {
-      return std::nullopt;
-    }
-    return value;
-  }
 
   std::uint32_t regionModifierMask(ScreenshotRegionModifier modifier) {
     switch (modifier) {
@@ -79,60 +63,6 @@ namespace {
       return 0;
     }
     return 0;
-  }
-
-  std::optional<capture::AnnotationColor> parseAnnotationColor(std::string_view text) {
-    std::array<float, 4> channels{};
-    std::size_t index = 0;
-    std::size_t start = 0;
-    while (index < channels.size()) {
-      const std::size_t comma = text.find(',', start);
-      const std::string_view field = text.substr(start, comma == std::string_view::npos ? comma : comma - start);
-      const auto parsed = parseDouble(field);
-      if (!parsed.has_value()) {
-        return std::nullopt;
-      }
-      channels[index] = std::clamp(static_cast<float>(*parsed), 0.0F, 1.0F);
-      ++index;
-      if (comma == std::string_view::npos) {
-        break;
-      }
-      start = comma + 1;
-    }
-    if (index != channels.size()) {
-      return std::nullopt;
-    }
-    return capture::AnnotationColor{
-        .r = channels[0],
-        .g = channels[1],
-        .b = channels[2],
-        .a = channels[3],
-    };
-  }
-
-  std::string encodeRegion(const LogicalRect& region) {
-    return std::format("{},{},{},{}", region.x, region.y, region.width, region.height);
-  }
-
-  std::optional<LogicalRect> parseRegion(std::string_view text) {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    std::istringstream input{std::string(text)};
-    char firstSeparator = 0;
-    char secondSeparator = 0;
-    char thirdSeparator = 0;
-    if (!(input >> x >> firstSeparator >> y >> secondSeparator >> width >> thirdSeparator >> height)
-        || firstSeparator != ','
-        || secondSeparator != ','
-        || thirdSeparator != ',') {
-      return std::nullopt;
-    }
-    if (width < 2 || height < 2) {
-      return std::nullopt;
-    }
-    return LogicalRect{.x = x, .y = y, .width = width, .height = height};
   }
 
   // Decoded file pixels stand in for a capture: straight RGBA, no cursor variant.
@@ -311,28 +241,6 @@ ScreenshotService::ScreenshotService(
       }) {}
 
 ScreenshotService::~ScreenshotService() = default;
-
-void ScreenshotService::rememberRegion(const LogicalRect& region) {
-  if (region.width < 2 || region.height < 2) {
-    return;
-  }
-  m_configService.setStateString(kStateOwner, kLastRegionKey, encodeRegion(region));
-}
-
-std::optional<LogicalRect> ScreenshotService::loadRememberedRegion() const {
-  const auto text = m_configService.stateString(kStateOwner, kLastRegionKey);
-  if (!text.has_value()) {
-    return std::nullopt;
-  }
-  auto region = parseRegion(*text);
-  if (!region.has_value()) {
-    return std::nullopt;
-  }
-  if (capture::intersectGlobalRegion(m_wayland, *region).empty()) {
-    return std::nullopt;
-  }
-  return region;
-}
 
 bool ScreenshotService::available() const noexcept { return m_capture.available(); }
 
@@ -812,7 +720,7 @@ void ScreenshotService::ensureRegionOverlay() {
           if (m_regionOverlay != nullptr) {
             if (auto abandoned = m_regionOverlay->takeAbandonedRegion();
                 abandoned.has_value() && m_regionOutputOptions.rememberLastRegion) {
-              rememberRegion(*abandoned);
+              capture::rememberRegion(m_configService, *abandoned);
             }
             m_regionOverlay->setFrozenScreenshots({});
           }
@@ -840,7 +748,7 @@ void ScreenshotService::ensureRegionOverlay() {
         }
 
         if (m_regionOutputOptions.rememberLastRegion) {
-          rememberRegion(*region);
+          capture::rememberRegion(m_configService, *region);
         }
 
         capture::ScreenshotOutputOptions options = m_regionOutputOptions;
@@ -1066,68 +974,6 @@ void ScreenshotService::cancelRegionCapture() {
   }
 }
 
-capture::AnnotationToolState ScreenshotService::loadAnnotationToolState() const {
-  capture::AnnotationToolState state = capture::defaultAnnotationToolState();
-  if (const auto tool = m_configService.stateString(kAnnotateStateOwner, "tool"); tool.has_value()) {
-    if (const auto parsed = capture::annotationToolFromName(*tool); parsed.has_value()) {
-      state.tool = *parsed;
-    }
-  }
-  if (const auto fill = m_configService.stateString(kAnnotateStateOwner, "fill"); fill.has_value()) {
-    if (const auto parsed = capture::annotationFillModeFromName(*fill); parsed.has_value()) {
-      state.fill = *parsed;
-    }
-  }
-  if (const auto encoded = m_configService.stateString(kAnnotateStateOwner, "toolbar_positions"); encoded.has_value()) {
-    const nlohmann::json positions = nlohmann::json::parse(*encoded, nullptr, false);
-    bool invalid = !positions.is_object();
-    if (positions.is_object()) {
-      for (const auto& [outputName, position] : positions.items()) {
-        if (outputName.empty() || !position.is_object()) {
-          invalid = true;
-          continue;
-        }
-        const auto x = position.find("x");
-        const auto y = position.find("y");
-        if (x == position.end() || y == position.end() || !x->is_number() || !y->is_number()) {
-          invalid = true;
-          continue;
-        }
-        const double parsedX = x->get<double>();
-        const double parsedY = y->get<double>();
-        if (!std::isfinite(parsedX) || !std::isfinite(parsedY)) {
-          invalid = true;
-          continue;
-        }
-        state.toolbarPositions.insert_or_assign(outputName, capture::AnnotationPoint{.x = parsedX, .y = parsedY});
-      }
-    }
-    if (invalid) {
-      kLog.warn("invalid annotation toolbar position state");
-    }
-  }
-  for (std::size_t i = 0; i < capture::kAnnotationToolCount; ++i) {
-    const std::string name(capture::annotationToolName(static_cast<capture::AnnotationTool>(i)));
-    if (const auto width = m_configService.stateString(kAnnotateStateOwner, std::format("width_{}", name));
-        width.has_value()) {
-      if (const auto parsed = parseDouble(*width); parsed.has_value()) {
-        state.width[i] = *parsed;
-      }
-    }
-    if (const auto color = m_configService.stateString(kAnnotateStateOwner, std::format("color_{}", name));
-        color.has_value()) {
-      if (const auto parsed = parseAnnotationColor(*color); parsed.has_value()) {
-        state.color[i] = *parsed;
-      }
-    }
-  }
-  return state;
-}
-
-void ScreenshotService::persistAnnotationToolState(std::string_view key, std::string_view value) {
-  m_configService.setStateString(kAnnotateStateOwner, key, value);
-}
-
 void ScreenshotService::ensureAnnotationOverlay() {
   if (m_regionRenderContext == nullptr) {
     m_regionRenderContext = PanelManager::instance().renderContext();
@@ -1140,7 +986,7 @@ void ScreenshotService::ensureAnnotationOverlay() {
   }
   m_annotationOverlay->initialize(m_wayland, m_regionRenderContext);
   m_annotationOverlay->setStateSetter([this](std::string_view key, std::string_view value) {
-    persistAnnotationToolState(key, value);
+    capture::persistAnnotationToolState(m_configService, key, value);
   });
   m_annotationOverlay->setFailureCallback([this](const std::string& message) {
     m_pendingDelivery.reset();
@@ -1151,7 +997,7 @@ void ScreenshotService::ensureAnnotationOverlay() {
     endAnnotationSession();
   });
   m_annotationOverlay->setBackdropChangedCallback([this](const capture::ScreenshotBackdropSettings& backdrop) {
-    persistScreenshotBackdrop(backdrop);
+    capture::persistScreenshotBackdrop(m_configService, backdrop);
   });
   m_annotationOverlay->setFeedbackCallback([this](const std::string& message) { notifyError(message); });
   m_annotationOverlay->setFreezeCallback([this] {
@@ -1288,7 +1134,7 @@ void ScreenshotService::beginAnnotation(
     return;
   }
   rememberAnnotationCaptureTarget();
-  m_annotationOverlay->setToolState(loadAnnotationToolState());
+  m_annotationOverlay->setToolState(capture::loadAnnotationToolState(m_configService));
   m_annotationOverlay->setCursorVisible(options.showCursor);
 
   if (freezeFirst) {
@@ -1393,9 +1239,9 @@ void ScreenshotService::beginImageAnnotation(
   }
   m_pendingDelivery = PendingDelivery{.options = options, .destPath = std::move(destPath)};
   endAnnotationSession();
-  m_annotationOverlay->setToolState(loadAnnotationToolState());
+  m_annotationOverlay->setToolState(capture::loadAnnotationToolState(m_configService));
   m_annotationOverlay->setCursorVisible(options.showCursor);
-  m_annotationOverlay->setScreenshotBackdrop(loadScreenshotBackdrop());
+  m_annotationOverlay->setScreenshotBackdrop(capture::loadScreenshotBackdrop(m_configService));
   m_annotationOverlay->beginImage(std::move(image), preferredCaptureOutput());
 }
 
@@ -1617,67 +1463,6 @@ void ScreenshotService::applyEditorBackdrop(capture::ScreenshotOutputOptions& op
 }
 
 // The editor's backdrop lives in the annotate state, next to its tool preferences.
-void ScreenshotService::persistScreenshotBackdrop(const capture::ScreenshotBackdropSettings& backdrop) {
-  const nlohmann::json json = {
-      {"enabled", backdrop.enabled},
-      {"gradient", backdrop.gradient},
-      {"gradient_start", colorSpecToConfigString(backdrop.gradientStart)},
-      {"gradient_end", colorSpecToConfigString(backdrop.gradientEnd)},
-      {"gradient_angle", backdrop.gradientAngle},
-      {"padding", backdrop.padding},
-      {"corner_radius", backdrop.cornerRadius},
-      {"shadow", backdrop.shadow},
-      {"shadow_color", colorSpecToConfigString(backdrop.shadowColor)},
-      {"shadow_opacity", backdrop.shadowOpacity},
-      {"shadow_blur", backdrop.shadowBlur},
-      {"shadow_offset_x", backdrop.shadowOffsetX},
-      {"shadow_offset_y", backdrop.shadowOffsetY},
-  };
-  persistAnnotationToolState(kBackdropStateKey, json.dump());
-}
-
-capture::ScreenshotBackdropSettings ScreenshotService::loadScreenshotBackdrop() const {
-  capture::ScreenshotBackdropSettings backdrop;
-  const auto text = m_configService.stateString(kAnnotateStateOwner, kBackdropStateKey);
-  if (!text.has_value()) {
-    return backdrop;
-  }
-  const nlohmann::json json = nlohmann::json::parse(*text, nullptr, false);
-  if (!json.is_object()) {
-    return backdrop;
-  }
-  const auto read = [&json](const char* key, auto& out) {
-    if (const auto it = json.find(key); it != json.end()) {
-      try {
-        out = it->get<std::remove_reference_t<decltype(out)>>();
-      } catch (const nlohmann::json::exception&) {
-      }
-    }
-  };
-  const auto readColor = [&json](const char* key, ColorSpec& out) {
-    if (const auto it = json.find(key); it != json.end() && it->is_string()) {
-      try {
-        out = colorSpecFromConfigString(it->get<std::string>());
-      } catch (const std::exception&) {
-      }
-    }
-  };
-  read("enabled", backdrop.enabled);
-  read("gradient", backdrop.gradient);
-  readColor("gradient_start", backdrop.gradientStart);
-  readColor("gradient_end", backdrop.gradientEnd);
-  read("gradient_angle", backdrop.gradientAngle);
-  read("padding", backdrop.padding);
-  read("corner_radius", backdrop.cornerRadius);
-  read("shadow", backdrop.shadow);
-  readColor("shadow_color", backdrop.shadowColor);
-  read("shadow_opacity", backdrop.shadowOpacity);
-  read("shadow_blur", backdrop.shadowBlur);
-  read("shadow_offset_x", backdrop.shadowOffsetX);
-  read("shadow_offset_y", backdrop.shadowOffsetY);
-  return backdrop;
-}
-
 // One capture on its way out: the worker fills size and PNG, the main thread records the clipboard result.
 void ScreenshotService::onCaptureComplete(
     std::optional<capture::ScreenshotImage> image, const std::string& error,
@@ -1721,6 +1506,14 @@ void ScreenshotService::annotateSavedScreenshot(const std::filesystem::path& pat
 }
 
 void ScreenshotService::notifyError(const std::string& message) { m_delivery.notifyError(message); }
+
+std::optional<LogicalRect> ScreenshotService::loadRememberedRegion() const {
+  const auto region = capture::loadRememberedRegion(m_configService);
+  if (!region.has_value() || capture::intersectGlobalRegion(m_wayland, *region).empty()) {
+    return std::nullopt;
+  }
+  return region;
+}
 
 void ScreenshotService::setSoundPlayer(SoundPlayer* soundPlayer) { m_soundPlayer = soundPlayer; }
 

@@ -138,8 +138,6 @@ private:
       capture::ScreenshotImage image, const capture::ScreenshotOutputOptions& options,
       std::optional<std::filesystem::path> destPath
   );
-  capture::AnnotationToolState loadAnnotationToolState() const;
-  void persistAnnotationToolState(std::string_view key, std::string_view value);
   void deliverFrozenRegion(LogicalRect region, wl_output* output, const capture::ScreenshotOutputOptions& options);
   void deliverFrozenGlobalRegion(LogicalRect globalRegion, const capture::ScreenshotOutputOptions& options);
   void captureGlobalRegion(LogicalRect globalRegion, const capture::ScreenshotOutputOptions& options);
@@ -152,8 +150,6 @@ private:
       std::optional<std::filesystem::path> destPath
   );
   void applyEditorBackdrop(capture::ScreenshotOutputOptions& options) const;
-  void persistScreenshotBackdrop(const capture::ScreenshotBackdropSettings& backdrop);
-  capture::ScreenshotBackdropSettings loadScreenshotBackdrop() const;
   void onCaptureComplete(
       std::optional<capture::ScreenshotImage> image, const std::string& error,
       const capture::ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath
@@ -171,7 +167,6 @@ private:
   ) const;
   void annotateSavedScreenshot(const std::filesystem::path& path);
   void notifyError(const std::string& message);
-  void rememberRegion(const LogicalRect& region);
   std::optional<LogicalRect> loadRememberedRegion() const;
   void playCaptureSound();
 
