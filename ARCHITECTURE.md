@@ -33,7 +33,7 @@ Every package is built from one source release at one version. Programs that are
 - `luciole-drives` is a small daemon that watches, mounts, unmounts and safely removes drives. It ships in `luciole` and shares its drive code, which goes through GIO and GVfs, with UDisks2 behind them; Luciole browses drives and unlocks encrypted volumes, and works without Pollen. `pollen-desktop` shows the bar widget, drive menu and notifications, and keeps GVfs and UDisks2 out of its own dependencies.
 - Drives are not mounted automatically by default. Notifications cover a new drive, a safe removal and errors; startup and ordinary changes stay quiet.
 - The polkit agent is its own process, `pollen-polkit`. A password prompt stays apart from `pollen-desktop` and its plugins, and a crash in one does not take down the other.
-- Theme colors are computed by `pollen-theme`, a run-once program shipped in `pollen-desktop`.
+- `pollen-theme`, a run-once program shipped in `pollen-desktop`, computes colors for every palette source, renders templates and runs their hooks. `pollen-desktop` requests both light and dark colors as JSON, selects the mode and animates transitions.
 
 ### Ownership
 

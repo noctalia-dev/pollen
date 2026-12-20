@@ -9,7 +9,7 @@
 namespace pollen::desktop::theme {
 
   // Color generation strategies. The first five are Material Design 3 schemes
-  // (TonalPalette + tone tables, see theme/material/).
+  // (TonalPalette + tone tables, see theme/generator/material/).
   // The last five are custom HSL-space generators with very different
   // aesthetics — they are not Material You and will produce different output.
   enum class Scheme {

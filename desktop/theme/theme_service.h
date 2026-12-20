@@ -9,6 +9,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -64,61 +65,42 @@ namespace pollen::desktop::theme {
     [[nodiscard]] bool saveWallpaperPaletteAsCustom(std::string* paletteNameOut, std::string* errorOut = nullptr);
 
   private:
-    // Identifies one wallpaper palette generation. mtime makes an edited wallpaper at the
-    // same path re-decode; 0 means the stat failed and the result must not be cached.
-    struct WallpaperPaletteKey {
-      std::string path;
-      std::string schemeName;
+    // Both modes come back together, so changing mode never needs another process.
+    struct PaletteKey {
+      PaletteSource source = PaletteSource::Builtin;
+      std::string name = "Pollen";
       Scheme scheme = Scheme::Content;
-      std::int64_t mtimeNs = 0;
+      std::filesystem::file_time_type modified{};
+      bool standardTerminal = false;
+      bool pureBlack = false;
+      bool highContrast = false;
 
-      bool operator==(const WallpaperPaletteKey&) const = default;
+      bool operator==(const PaletteKey&) const = default;
     };
 
-    struct WallpaperLookup {
-      std::optional<GeneratedPalette> generated;
-      // The palette is being generated off the main thread; keep the current one until it lands.
-      bool pending = false;
-    };
-
+    PaletteKey paletteKey() const;
+    static std::optional<GeneratedPalette> generatePalette(const PaletteKey& key);
     void resolveAndSet(bool animate);
-    std::optional<WallpaperPaletteKey>
-    wallpaperPaletteKey(const ThemeConfig& cfg, const std::string& wallpaperPath) const;
-    bool wallpaperCacheMatches(const WallpaperPaletteKey& key) const;
-    void storeWallpaperCache(const WallpaperPaletteKey& key, const GeneratedPalette& generated);
-    // Decodes on the calling thread; for startup and the explicit save action.
-    std::optional<GeneratedPalette> resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
-    // Serves the memoized palette, or queues a background decode and reports it pending.
-    WallpaperLookup lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
-    void requestWallpaperPalette(const WallpaperPaletteKey& key);
-    void wallpaperWorkerLoop();
-    void onWallpaperPaletteDecoded(const WallpaperPaletteKey& key, std::optional<GeneratedPalette> generated);
+    void requestPalette(const PaletteKey& key);
+    void paletteWorkerLoop();
     void queueResolvedCallback(const GeneratedPalette& generated, std::string_view mode);
     void flushResolvedCallback(bool defer);
     void startTransition(const Palette& target);
     void finishTransition(bool deferResolvedCallback);
     void tickTransition();
-    void startCommunityDownload(const std::string& name);
     void rescheduleAutoTimer();
     bool hasAutoMode() const noexcept;
 
     ConfigService& m_config;
-    std::string m_inflightCommunityName;
-
-    // Memoized wallpaper palette (see resolveWallpaperGenerated); any key mismatch re-decodes.
-    std::optional<GeneratedPalette> m_wallpaperCacheGenerated;
-    WallpaperPaletteKey m_wallpaperCacheKey;
-
-    // Main thread: the decode whose result is still wanted, and the last key that failed so a
-    // broken file falls back to the builtin palette instead of re-queueing forever.
-    std::optional<WallpaperPaletteKey> m_wallpaperRequested;
-    std::optional<WallpaperPaletteKey> m_wallpaperFailed;
-    // Single decode worker; only the newest queued request survives.
-    std::mutex m_wallpaperWorkerMutex;
-    std::condition_variable m_wallpaperWorkerCv;
-    std::optional<WallpaperPaletteKey> m_wallpaperQueued;
-    bool m_wallpaperWorkerShutdown = false;
-    std::thread m_wallpaperWorker;
+    std::optional<GeneratedPalette> m_cachedPalette;
+    PaletteKey m_cachedKey;
+    std::optional<PaletteKey> m_requested;
+    std::optional<PaletteKey> m_failed;
+    std::mutex m_workerMutex;
+    std::condition_variable m_workerCv;
+    std::optional<PaletteKey> m_queued;
+    bool m_shutdown = false;
+    std::thread m_worker;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 
     ChangeCallback m_changeCallback;

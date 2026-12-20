@@ -12,10 +12,9 @@
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
-#include "theme/fixed_palette_json.h"
-#include "theme/palette_transform.h"
 #include "theme/scheme.h"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -34,16 +33,6 @@ namespace pollen::desktop::theme {
 
     constexpr float kTransitionDurationMs = 400.0F;
     constexpr std::chrono::milliseconds kTransitionTick{8};
-
-    struct ResolvedTheme {
-      GeneratedPalette generated;
-      Palette palette;
-      // Resolved [theme].mode (apps) and the mode Pollen Desktop itself runs in.
-      std::string mode;
-      std::string shellMode;
-    };
-
-    std::string resolvePollenThemeExe() { return process::resolveSiblingExecutable("pollen-theme"); }
 
     std::optional<uint32_t> parseHexArgb(std::string_view hex) {
       if (hex.size() != 7 || hex.front() != '#') {
@@ -74,65 +63,9 @@ namespace pollen::desktop::theme {
         }
         out.insert_or_assign(key, *parsed);
       }
-      return !out.empty();
-    }
-
-    // Pure and thread-safe: runs on the wallpaper palette worker via pollen-theme.
-    // Requests raw colors only (no transform flags) so callers never apply transforms twice.
-    std::optional<GeneratedPalette> decodeWallpaperPalette(const std::string& path, Scheme scheme) {
-      constexpr std::size_t kMaxOutputBytes = 256 * 1024;
-      const std::vector<std::string> args{
-          resolvePollenThemeExe(), path, "--scheme", std::string(schemeToString(scheme)), "--both",
-      };
-      const auto res = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(10), kMaxOutputBytes);
-      if (!res || res.outTruncated) {
-        kLog.warn(
-            "pollen-theme failed for '{}' (exit={}, truncated={}): {}", path, res.exitCode, res.outTruncated, res.err
-        );
-        return std::nullopt;
-      }
-      const auto doc = nlohmann::json::parse(res.out, nullptr, false);
-      if (doc.is_discarded() || !doc.is_object() || !doc.contains("dark") || !doc.contains("light")) {
-        kLog.warn("pollen-theme returned invalid JSON for '{}'", path);
-        return std::nullopt;
-      }
-      GeneratedPalette generated;
-      if (!parseTokenMap(doc["dark"], generated.dark) || !parseTokenMap(doc["light"], generated.light)) {
-        kLog.warn("pollen-theme returned incomplete token map for '{}'", path);
-        return std::nullopt;
-      }
-      return generated;
-    }
-
-    ResolvedTheme resolveBuiltin(const ThemeConfig& cfg, std::string_view mode, std::string_view shellMode) {
-      const auto* palette = findBuiltinPalette(cfg.builtinPalette);
-      if (palette == nullptr) {
-        kLog.warn("unknown builtin palette '{}', falling back to Pollen", cfg.builtinPalette);
-        palette = findBuiltinPalette("Pollen");
-      }
-      const GeneratedPalette generated = expandBuiltinPalette(*palette);
-      return {
-          .generated = generated,
-          .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
-          .mode = std::string(mode),
-          .shellMode = std::string(shellMode),
-      };
-    }
-
-    ResolvedTheme
-    makeResolvedFromParsed(const ParsedPaletteFile& parsed, std::string_view mode, std::string_view shellMode) {
-      BuiltinPalette bp{
-          .name = "community",
-          .dark = parsed.dark,
-          .light = parsed.light,
-      };
-      const GeneratedPalette generated = expandBuiltinPalette(bp);
-      return {
-          .generated = generated,
-          .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
-          .mode = std::string(mode),
-          .shellMode = std::string(shellMode),
-      };
+      return std::ranges::all_of(kColorRoleTokens, [&](const auto& role) {
+        return out.contains(std::string(role.token));
+      });
     }
 
     std::string_view colorSchemeValue(const ThemeConfig& theme) {
@@ -151,21 +84,18 @@ namespace pollen::desktop::theme {
 
   } // namespace
 
-  ThemeService::ThemeService(ConfigService& config) : m_config(config) {
-    // Shown until the configured theme resolves.
-    setPalette(mapGeneratedPaletteMode(expandBuiltinPalette(*findBuiltinPalette("Pollen")).dark));
-  }
+  ThemeService::ThemeService(ConfigService& config) : m_config(config) {}
 
   ThemeService::~ThemeService() {
     m_alive.reset();
     {
-      std::scoped_lock lock(m_wallpaperWorkerMutex);
-      m_wallpaperWorkerShutdown = true;
-      m_wallpaperQueued.reset();
+      std::scoped_lock lock(m_workerMutex);
+      m_shutdown = true;
+      m_queued.reset();
     }
-    m_wallpaperWorkerCv.notify_all();
-    if (m_wallpaperWorker.joinable()) {
-      m_wallpaperWorker.join();
+    m_workerCv.notify_one();
+    if (m_worker.joinable()) {
+      m_worker.join();
     }
   }
 
@@ -260,128 +190,119 @@ namespace pollen::desktop::theme {
     m_resolvedCallback(generated, mode);
   }
 
-  void ThemeService::startCommunityDownload(const std::string& /*name*/) {}
-
-  std::optional<ThemeService::WallpaperPaletteKey>
-  ThemeService::wallpaperPaletteKey(const ThemeConfig& cfg, const std::string& wallpaperPath) const {
-    if (wallpaperPath.empty()) {
-      kLog.warn("wallpaper theme requested but no wallpaper path set");
-      return std::nullopt;
+  ThemeService::PaletteKey ThemeService::paletteKey() const {
+    const auto& cfg = m_config.config().theme;
+    PaletteKey key;
+    key.pureBlack = cfg.pureBlackDark;
+    key.highContrast = m_config.config().accessibility.highContrast;
+    if (findBuiltinPalette(cfg.builtinPalette)) {
+      key.name = cfg.builtinPalette;
     }
-    auto scheme = schemeFromString(cfg.wallpaperScheme);
-    if (!scheme.has_value()) {
-      kLog.warn("unknown wallpaper scheme '{}', falling back to m3-content", cfg.wallpaperScheme);
-      scheme = Scheme::Content;
+    if (cfg.source != PaletteSource::Wallpaper && cfg.source != PaletteSource::Custom) {
+      return key;
+    }
+
+    const bool wallpaper = cfg.source == PaletteSource::Wallpaper;
+    const std::string name = wallpaper ? m_config.wallpaper().palettePath() : cfg.customPalette;
+    if (name.empty()) {
+      return key;
     }
     std::error_code ec;
-    const auto writeTime = std::filesystem::last_write_time(wallpaperPath, ec);
-    return WallpaperPaletteKey{
-        .path = wallpaperPath,
-        .schemeName = cfg.wallpaperScheme,
-        .scheme = *scheme,
-        .mtimeNs = ec ? 0 : static_cast<std::int64_t>(writeTime.time_since_epoch().count()),
-    };
-  }
-
-  bool ThemeService::wallpaperCacheMatches(const WallpaperPaletteKey& key) const {
-    return key.mtimeNs != 0 && m_wallpaperCacheGenerated.has_value() && m_wallpaperCacheKey == key;
-  }
-
-  void ThemeService::storeWallpaperCache(const WallpaperPaletteKey& key, const GeneratedPalette& generated) {
-    if (key.mtimeNs == 0) {
-      return;
+    const auto modified =
+        std::filesystem::last_write_time(wallpaper ? std::filesystem::path(name) : customPalettePath(name), ec);
+    if (ec) {
+      kLog.warn("cannot read theme source '{}': {}", name, ec.message());
+      return key;
     }
-    m_wallpaperCacheGenerated = generated;
-    m_wallpaperCacheKey = key;
+    key.source = cfg.source;
+    key.name = name;
+    key.modified = modified;
+    if (wallpaper) {
+      key.scheme = schemeFromString(cfg.wallpaperScheme).value_or(Scheme::Content);
+      key.standardTerminal = cfg.terminalColors == TerminalColors::Standard;
+    }
+    return key;
   }
 
-  std::optional<GeneratedPalette>
-  ThemeService::resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath) {
-    const auto key = wallpaperPaletteKey(cfg, wallpaperPath);
-    if (!key) {
+  std::optional<GeneratedPalette> ThemeService::generatePalette(const PaletteKey& key) {
+    std::vector<std::string> args{process::resolveSiblingExecutable("pollen-theme"), "--both"};
+    if (key.source == PaletteSource::Wallpaper) {
+      args.insert(args.end(), {key.name, "--scheme", std::string(schemeToString(key.scheme))});
+      if (key.standardTerminal) {
+        args.insert(args.end(), {"--terminal-colors", "standard"});
+      }
+    } else {
+      args.insert(args.end(), {key.source == PaletteSource::Custom ? "--custom" : "--builtin", key.name});
+    }
+    if (key.pureBlack) {
+      args.emplace_back("--pure-black");
+    }
+    if (key.highContrast) {
+      args.emplace_back("--high-contrast");
+    }
+    const auto res = process::runSyncWithTimeoutAndOutputLimit(args, std::chrono::seconds(10), 256 * 1024);
+    if (!res || res.outTruncated) {
+      kLog.warn(
+          "pollen-theme failed for '{}' (exit={}, truncated={}): {}", key.name, res.exitCode, res.outTruncated, res.err
+      );
       return std::nullopt;
     }
-    if (wallpaperCacheMatches(*key)) {
-      return m_wallpaperCacheGenerated;
-    }
-    auto generated = decodeWallpaperPalette(key->path, key->scheme);
-    if (generated) {
-      storeWallpaperCache(*key, *generated);
+    const auto doc = nlohmann::json::parse(res.out, nullptr, false);
+    GeneratedPalette generated;
+    if (!doc.contains("dark")
+        || !doc.contains("light")
+        || !parseTokenMap(doc["dark"], generated.dark)
+        || !parseTokenMap(doc["light"], generated.light)) {
+      kLog.warn("pollen-theme returned incomplete colors for '{}'", key.name);
+      return std::nullopt;
     }
     return generated;
   }
 
-  ThemeService::WallpaperLookup
-  ThemeService::lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath) {
-    const auto key = wallpaperPaletteKey(cfg, wallpaperPath);
-    if (!key) {
-      return {};
-    }
-    if (wallpaperCacheMatches(*key)) {
-      return {.generated = m_wallpaperCacheGenerated};
-    }
-    // An unstat-able file cannot be cached or decoded safely on the UI thread.
-    if (key->mtimeNs == 0) {
-      return {};
-    }
-    if (m_wallpaperFailed == key) {
-      return {};
-    }
-    requestWallpaperPalette(*key);
-    return {.pending = true};
-  }
-
-  void ThemeService::requestWallpaperPalette(const WallpaperPaletteKey& key) {
-    if (m_wallpaperRequested == key) {
+  void ThemeService::requestPalette(const PaletteKey& key) {
+    if (m_requested == key) {
       return;
     }
-    m_wallpaperRequested = key;
+    m_requested = key;
     {
-      std::scoped_lock lock(m_wallpaperWorkerMutex);
-      m_wallpaperQueued = key;
+      std::scoped_lock lock(m_workerMutex);
+      m_queued = key;
     }
-    if (!m_wallpaperWorker.joinable()) {
-      m_wallpaperWorker = std::thread([this] { wallpaperWorkerLoop(); });
+    if (!m_worker.joinable()) {
+      m_worker = std::thread([this] { paletteWorkerLoop(); });
     }
-    m_wallpaperWorkerCv.notify_one();
+    m_workerCv.notify_one();
   }
 
-  void ThemeService::wallpaperWorkerLoop() {
+  void ThemeService::paletteWorkerLoop() {
     const std::weak_ptr<bool> alive = m_alive;
     while (true) {
-      WallpaperPaletteKey key;
+      PaletteKey key;
       {
-        std::unique_lock lock(m_wallpaperWorkerMutex);
-        m_wallpaperWorkerCv.wait(lock, [this] { return m_wallpaperWorkerShutdown || m_wallpaperQueued.has_value(); });
-        if (m_wallpaperWorkerShutdown) {
+        std::unique_lock lock(m_workerMutex);
+        m_workerCv.wait(lock, [this] { return m_shutdown || m_queued.has_value(); });
+        if (m_shutdown) {
           return;
         }
-        key = std::move(*m_wallpaperQueued);
-        m_wallpaperQueued.reset();
+        key = std::move(*m_queued);
+        m_queued.reset();
       }
-      auto generated = decodeWallpaperPalette(key.path, key.scheme);
+      auto generated = generatePalette(key);
       DeferredCall::callLater([this, alive, key = std::move(key), generated = std::move(generated)] mutable {
-        if (alive.expired()) {
+        if (alive.expired() || m_requested != key) {
           return;
         }
-        onWallpaperPaletteDecoded(key, std::move(generated));
+        m_requested.reset();
+        if (generated) {
+          m_cachedKey = key;
+          m_cachedPalette = std::move(generated);
+        } else if (key.source != PaletteSource::Builtin) {
+          m_failed = key;
+        } else {
+          return;
+        }
+        resolveAndSet(true);
       });
-    }
-  }
-
-  void
-  ThemeService::onWallpaperPaletteDecoded(const WallpaperPaletteKey& key, std::optional<GeneratedPalette> generated) {
-    if (m_wallpaperRequested != key) {
-      return; // superseded by a newer wallpaper or scheme
-    }
-    m_wallpaperRequested.reset();
-    if (generated) {
-      storeWallpaperCache(key, *generated);
-    } else {
-      m_wallpaperFailed = key;
-    }
-    if (m_config.config().theme.source == PaletteSource::Wallpaper) {
-      resolveAndSet(/*animate=*/true);
     }
   }
 
@@ -402,71 +323,50 @@ namespace pollen::desktop::theme {
     const std::string mode = modeName(cfg.mode);
     const std::string shellMode = modeName(shellThemeMode(cfg));
 
-    std::optional<ResolvedTheme> resolved;
-    if (cfg.source == PaletteSource::Custom && !cfg.customPalette.empty()) {
-      const auto path = customPalettePath(cfg.customPalette);
-      if (std::filesystem::exists(path)) {
-        if (auto parsed = parsePaletteFile(path)) {
-          resolved = makeResolvedFromParsed(*parsed, mode, shellMode);
+    auto key = paletteKey();
+    if (m_failed == key) {
+      key = PaletteKey{
+          .name = findBuiltinPalette(cfg.builtinPalette) ? cfg.builtinPalette : "Pollen",
+          .pureBlack = key.pureBlack,
+          .highContrast = key.highContrast
+      };
+    }
+    if (!m_cachedPalette || m_cachedKey != key) {
+      if (animate || key.source == PaletteSource::Wallpaper) {
+        if (!animate) {
+          // Show the default while the worker decodes the first wallpaper.
+          if (const auto initial = generatePalette({})) {
+            setPalette(mapGeneratedPaletteMode(initial->dark));
+          }
         }
-      }
-      if (!resolved.has_value()) {
-        kLog.warn("custom palette '{}' not found or invalid; falling back to builtin", cfg.customPalette);
-      }
-    } else if (cfg.source == PaletteSource::Wallpaper) {
-      const std::string wallpaperPath = m_config.wallpaper().palettePath();
-      WallpaperLookup lookup = lookupWallpaperGenerated(cfg, wallpaperPath);
-      if (lookup.pending) {
+        requestPalette(key);
         rescheduleAutoTimer();
         return;
       }
-      if (lookup.generated) {
-        // Applied after the wallpaper cache, which stores the palette-style colors, so toggling
-        // terminal_colors never needs a regeneration.
-        if (cfg.terminalColors == TerminalColors::Standard) {
-          applyStandardTerminalColors(*lookup.generated);
-        }
-        const GeneratedPalette& generated = *lookup.generated;
-        resolved = ResolvedTheme{
-            .generated = generated,
-            .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
-            .mode = mode,
-            .shellMode = shellMode,
-        };
+      m_cachedPalette = generatePalette(key);
+      if (!m_cachedPalette && key.source == PaletteSource::Custom) {
+        m_failed = key;
+        resolveAndSet(false);
+        return;
       }
-    }
-    if (!resolved.has_value()) {
-      resolved = resolveBuiltin(cfg, mode, shellMode);
-    }
-
-    // Every source funnels through here, so the transform covers wallpaper-generated,
-    // builtin, community and custom palettes alike. It runs after the wallpaper cache,
-    // which keeps storing the untransformed palette, so toggling this cannot serve a stale one.
-    if (cfg.pureBlackDark) {
-      applyPureBlackDark(resolved->generated);
-    }
-    if (m_config.config().accessibility.highContrast) {
-      applyHighContrast(resolved->generated);
-    }
-
-    if (cfg.pureBlackDark || m_config.config().accessibility.highContrast) {
-      if (resolved->shellMode != "light") {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.dark);
-      } else {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.light);
+      if (!m_cachedPalette) {
+        kLog.error("unable to load the startup palette from pollen-theme");
+        return;
       }
+      m_cachedKey = key;
     }
-
-    queueResolvedCallback(resolved->generated, resolved->mode);
-    m_isLightMode = resolved->mode == "light";
-    m_isShellLightMode = resolved->shellMode == "light";
+    m_requested.reset();
+    const auto target = mapGeneratedPaletteMode(shellMode == "light" ? m_cachedPalette->light : m_cachedPalette->dark);
+    queueResolvedCallback(*m_cachedPalette, mode);
+    m_isLightMode = mode == "light";
+    m_isShellLightMode = shellMode == "light";
 
     if (animate) {
       setResolvedThemeLight(m_isShellLightMode);
       notifyShellAppIconColorizationChanged();
-      startTransition(resolved->palette);
+      startTransition(target);
     } else {
-      if (m_transitionAnimId == 0 && palette == resolved->palette) {
+      if (m_transitionAnimId == 0 && palette == target) {
         flushResolvedCallback(/*defer=*/false);
         rescheduleAutoTimer();
         return;
@@ -478,7 +378,7 @@ namespace pollen::desktop::theme {
       m_transitionTimer.stop();
       setResolvedThemeLight(m_isShellLightMode);
       notifyShellAppIconColorizationChanged();
-      setPalette(resolved->palette);
+      setPalette(target);
       if (m_changeCallback) {
         m_changeCallback();
       }
@@ -576,21 +476,27 @@ namespace pollen::desktop::theme {
       return fail("palette source is not wallpaper");
     }
 
-    const std::string wallpaperPath = m_config.wallpaper().palettePath();
-    auto generated = resolveWallpaperGenerated(cfg, wallpaperPath);
-    if (!generated) {
-      return fail("failed to generate palette from wallpaper");
+    auto key = paletteKey();
+    if (key.source != PaletteSource::Wallpaper) {
+      return fail("wallpaper unavailable");
     }
-    if (cfg.terminalColors == TerminalColors::Standard) {
-      applyStandardTerminalColors(*generated);
+    // Export the base colors, not the display-only accessibility and dark surface transforms.
+    key.pureBlack = false;
+    key.highContrast = false;
+    std::optional<GeneratedPalette> exported;
+    if (!m_cachedPalette || m_cachedKey != key) {
+      exported = generatePalette(key);
+      if (!exported) {
+        return fail("failed to generate palette from wallpaper");
+      }
     }
 
-    const std::string name = allocateCustomPaletteName(wallpaperPath, cfg.wallpaperScheme);
+    const std::string name = allocateCustomPaletteName(key.name, cfg.wallpaperScheme);
     if (name.empty()) {
       return fail("failed to allocate custom palette name");
     }
 
-    if (!saveCustomPaletteFromGenerated(name, *generated, errorOut)) {
+    if (!saveCustomPaletteFromGenerated(name, exported ? *exported : *m_cachedPalette, errorOut)) {
       return false;
     }
 

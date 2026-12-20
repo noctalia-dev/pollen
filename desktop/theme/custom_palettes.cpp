@@ -294,19 +294,17 @@ namespace pollen::desktop::theme {
       return fail("config directory unavailable");
     }
 
-    GeneratedPalette copy = palette;
-    synthesizeTerminalPaletteTokens(copy);
-    if (copy.dark.empty() && copy.light.empty()) {
+    if (palette.dark.empty() && palette.light.empty()) {
       return fail("generated palette is empty");
     }
 
     nlohmann::ordered_json root = nlohmann::ordered_json::object();
     root[std::string(kPaletteVersionJsonKey)] = kPaletteFormatVersion;
-    if (!copy.dark.empty()) {
-      root["dark"] = fixedPaletteModeToJson(copy.dark);
+    if (!palette.dark.empty()) {
+      root["dark"] = fixedPaletteModeToJson(palette.dark);
     }
-    if (!copy.light.empty()) {
-      root["light"] = fixedPaletteModeToJson(copy.light);
+    if (!palette.light.empty()) {
+      root["light"] = fixedPaletteModeToJson(palette.light);
     }
 
     std::error_code ec;

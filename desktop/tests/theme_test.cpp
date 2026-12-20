@@ -2,10 +2,10 @@
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
-#include "theme/palette_generator.h"
-#include "theme/palette_transform.h"
+#include "theme/generator/palette_generator.h"
+#include "theme/generator/palette_transform.h"
+#include "theme/generator/template/template_engine.h"
 #include "theme/scheme.h"
-#include "theme/template/template_engine.h"
 
 #include <cstdint>
 #include <string>

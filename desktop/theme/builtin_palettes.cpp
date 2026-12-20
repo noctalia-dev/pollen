@@ -1098,11 +1098,4 @@ namespace pollen::desktop::theme {
     return nullptr;
   }
 
-  GeneratedPalette expandBuiltinPalette(const BuiltinPalette& palette) {
-    auto generated = expandFixedPalettes(palette.dark.palette, palette.light.palette);
-    applyTerminalPalette(generated.dark, palette.dark.terminal);
-    applyTerminalPalette(generated.light, palette.light.terminal);
-    return generated;
-  }
-
 } // namespace pollen::desktop::theme

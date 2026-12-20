@@ -21,6 +21,5 @@ namespace pollen::desktop::theme {
   std::span<const BuiltinPalette> builtinPalettes();
 
   const BuiltinPalette* findBuiltinPalette(std::string_view name);
-  GeneratedPalette expandBuiltinPalette(const BuiltinPalette& palette);
 
 } // namespace pollen::desktop::theme

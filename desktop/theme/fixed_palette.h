@@ -130,24 +130,8 @@ namespace pollen::desktop::theme {
       {"on_hover", &FixedPalette::onHover},
   }};
 
-  TokenMap expandFixedPaletteMode(const FixedPalette& palette, bool isDark);
-  GeneratedPalette expandFixedPalettes(const FixedPalette& dark, const FixedPalette& light);
-  // Inverse of expandFixedPaletteMode(): reads the source colors back out of a token set.
   FixedPalette fixedPaletteFromTokens(const TokenMap& tokens);
   ::Palette mapGeneratedPaletteMode(const TokenMap& tokens);
-
-  // Wallpaper schemes have no hover role of their own: hover uses the muted tertiary container,
-  // so it stays calmer than the accent.
-  void setGeneratedHoverTokens(GeneratedPalette& palette);
-
-  void applyTerminalPalette(TokenMap& tokens, const TerminalPalette& terminal);
-  // Fills missing terminal tokens from the scheme roles, so ANSI colors look like the palette.
-  void synthesizeTerminalPaletteTokens(TokenMap& tokens);
-  void synthesizeTerminalPaletteTokens(GeneratedPalette& palette);
-  // Replaces the six chromatic ANSI colors (normal and bright) with canonical hues nudged
-  // toward primary, so red, green and yellow keep their meaning.
-  void applyStandardTerminalColors(TokenMap& tokens);
-  void applyStandardTerminalColors(GeneratedPalette& palette);
   TerminalPalette terminalPaletteFromTokens(const TokenMap& tokens);
 
 } // namespace pollen::desktop::theme

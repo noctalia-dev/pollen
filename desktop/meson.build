@@ -90,48 +90,22 @@ _desktop_wlr_ls_c = custom_target('desktop-wlr-layer-shell-unstable-v1-client-so
 _desktop_protocol_sources += _desktop_wlr_ls_c
 desktop_protocol_headers += _desktop_wlr_ls_h
 
-_desktop_theme_sources = files(
-  'config/atomic_file.cpp',
+_desktop_process_lib = static_library('pollen-desktop-process',
   'system/process/process.cpp',
   'system/process/process_discovery.cpp',
   'system/process/process_systemd.cpp',
-  'theme/builtin_palettes.cpp',
-  'theme/builtin_templates.cpp',
-  'theme/color.cpp',
-  'theme/contrast.cpp',
-  'theme/custom_palettes.cpp',
-  'theme/custom/palette_extractor.cpp',
-  'theme/custom_schemes.cpp',
-  'theme/fixed_palette.cpp',
-  'theme/fixed_palette_json.cpp',
-  'theme/hook_runner.cpp',
-  'theme/image_loader.cpp',
-  'theme/json_output.cpp',
-  'theme/kde_color_scheme.cpp',
-  'theme/material/color_utils.cpp',
-  'theme/material/dynamic_scheme.cpp',
-  'theme/material/hct.cpp',
-  'theme/material/quantize_wu.cpp',
-  'theme/m3_schemes.cpp',
-  'theme/palette_generator.cpp',
-  'theme/palette_transform.cpp',
-  'theme/scheme.cpp',
-  'theme/template/template_engine.cpp',
-  'theme/template/template_filters.cpp',
-  'theme/template/template_config_runner.cpp',
-)
-
-_desktop_theme_lib = static_library('pollen-theme-core',
-  _desktop_theme_sources,
   include_directories: _desktop_include,
-  dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
+  dependencies: [toolkit_dep, _desktop_sdbus_dep],
   cpp_args: pollen_cpp_args,
 )
 
+subdir('theme')
+
+# Keep the helper beside pollen-desktop in the build tree as well as at installation.
 pollen_theme_exe = executable('pollen-theme',
-  'theme/main.cpp',
+  'theme/generator/main.cpp',
   include_directories: _desktop_include,
-  link_with: _desktop_theme_lib,
+  link_with: _theme_generator_lib,
   dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
   cpp_args: pollen_cpp_args,
   install: true,
@@ -524,16 +498,6 @@ _desktop_config_schema_lib = static_library('pollen-desktop-config-schema',
 
 subdir('shell')
 
-_desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
-  files(
-    'theme/theme_service.cpp',
-    'theme/template/template_apply_service.cpp',
-  ),
-  include_directories: _desktop_include,
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
-  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
-)
-
 # The calculator's libqalculate side, loaded by MathProvider only while the launcher calculates (launcher/calc_engine.h).
 # It installs in the desktop's own private directory: the toolkit's may belong to a separately installed package.
 _desktop_module_dir = get_option('prefix') / get_option('libdir') / 'pollen-desktop'
@@ -577,7 +541,6 @@ pollen_desktop_exe = executable('pollen-desktop',
     _desktop_config_lib,
     _desktop_umbriel_lib,
     _desktop_theme_service_lib,
-    _desktop_theme_lib,
   ],
   dependencies: [
     toolkit_dep,
@@ -613,7 +576,7 @@ if build_tests
   test('desktop-theme',
     executable('desktop-theme-test', 'tests/theme_test.cpp',
       include_directories: include_directories('.', '../toolkit/tests'),
-      link_with: _desktop_theme_lib,
+      link_with: _theme_generator_lib,
       dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
@@ -646,7 +609,6 @@ if build_tests
         _desktop_config_lib,
         _desktop_umbriel_lib,
         _desktop_theme_service_lib,
-        _desktop_theme_lib,
       ],
       dependencies: [
         toolkit_dep,
