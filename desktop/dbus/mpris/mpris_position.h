@@ -80,6 +80,10 @@ namespace mpris {
       const MprisPlayerInfo& player, PlayerTracking& tracking, std::int64_t rawPositionUs, TimePoint now
   );
 
+  // Applies a Seeked signal to `tracking`; returns the new position, or nullopt to ignore it.
+  [[nodiscard]] std::optional<std::int64_t>
+  evaluateSeeked(const MprisPlayerInfo& player, PlayerTracking& tracking, std::int64_t posUs, TimePoint now);
+
   // Position to show at `now`: the last accepted sample advanced by playback rate while playing,
   // clamped to the track length.
   [[nodiscard]] std::int64_t

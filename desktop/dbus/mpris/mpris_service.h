@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "dbus/mpris/mpris_active_policy.h"
 #include "dbus/mpris/mpris_discovery.h"
 #include "dbus/mpris/mpris_metadata.h"
 #include "dbus/mpris/mpris_position.h"
@@ -97,11 +98,11 @@ private:
   MprisPlayerInfo projectedPlayerInfo(const MprisPlayerInfo& player) const;
   std::int64_t projectedPositionUs(const MprisPlayerInfo& player) const;
   std::optional<std::string> chooseActivePlayer() const;
-  bool isBlacklisted(const MprisPlayerInfo& player) const;
   std::function<void(std::optional<sdbus::Error>)> makeAsyncReplyHandler(std::string op, std::string busName);
-  std::function<void(std::optional<sdbus::Error>)>
-  makeAsyncReplyHandler(std::string op, std::string busName, std::string_view method);
-  [[nodiscard]] bool callPlayerMethod(const std::string& busName, const char* methodName);
+  // Calls a transport method the player advertises; `resumes` clears the stopped marker first.
+  [[nodiscard]] bool invokeControl(const std::string& busName, const char* methodName, bool resumes = false);
+  [[nodiscard]] bool
+  setPlayerProperty(const std::string& busName, const char* property, sdbus::Variant value, const char* op);
   bool canInvoke(const MprisPlayerInfo& player, const char* methodName) const;
   void dismissPlayer(const std::string& busName);
 
@@ -121,10 +122,7 @@ private:
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_playerProxies;
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
-  std::unordered_set<std::string> m_stoppedPlayers;
-  std::string m_lastActivePlayer;
-  std::optional<std::string> m_pinnedPlayerPreference;
-  std::vector<std::string> m_blacklist;
+  mpris::ActivePlayerPolicy m_policy;
   std::function<void()> m_changeCallback;
   std::function<void()> m_positionSampleCallback;
   // Last: destroyed first, so no bus callback reaches a half-destroyed service.

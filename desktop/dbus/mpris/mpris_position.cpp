@@ -14,6 +14,11 @@ namespace {
   constexpr std::int64_t kStaleRebaseClearSlackUs = 5000000;
   constexpr auto kInitialPositionProjectionGraceWindow = std::chrono::milliseconds{1250};
   constexpr std::int64_t kInitialPositionProjectionGraceCeilingUs = 5000000;
+  constexpr std::int64_t kTrackLengthPositionSlackUs = 5000000;
+
+  bool isPlausibleTrackPosition(std::int64_t positionUs, std::int64_t lengthUs) {
+    return lengthUs <= 0 || positionUs <= lengthUs + kTrackLengthPositionSlackUs;
+  }
 
 } // namespace
 
@@ -220,6 +225,50 @@ namespace mpris {
       projectedUs = std::max<std::int64_t>(0, projectedUs);
     }
     return projectedUs;
+  }
+
+  std::optional<std::int64_t>
+  evaluateSeeked(const MprisPlayerInfo& player, PlayerTracking& t, std::int64_t posUs, TimePoint now) {
+    auto& offset = t.positionOffsetUs;
+    std::int64_t offsetUs = offset.has_value() ? *offset : 0;
+    std::int64_t normalizedUs = std::max<std::int64_t>(0, posUs - offsetUs);
+    const std::int64_t previousPosUs = player.positionUs;
+    auto& previousTrackRaw = t.previousTrackRawPositionUs;
+    const bool looksLikePreviousTrackContinuation =
+        previousTrackRaw.has_value() && std::llabs(posUs - *previousTrackRaw) <= kPreviousTrackContinuationSlackUs;
+
+    if (looksLikePreviousTrackContinuation) {
+      return std::nullopt;
+    }
+
+    if (offsetUs > 0) {
+      offset = 0;
+      offsetUs = 0;
+      normalizedUs = std::max<std::int64_t>(0, posUs);
+    }
+
+    if (!isPlausibleTrackPosition(normalizedUs, player.lengthUs)) {
+      return std::nullopt;
+    }
+
+    if (player.playbackStatus == "Paused" && normalizedUs > 0) {
+      auto& pauseAt = t.recentNoSignalPauseAt;
+      const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= kNoSignalPauseRecoveryWindow;
+      auto& lastSeekAt = t.lastSeekCommandAt;
+      const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
+      const std::int64_t pausedJumpUs = std::llabs(normalizedUs - previousPosUs);
+      if (recoveringRecentPause && !recentLocalSeek && pausedJumpUs >= kPauseRecoveryMinJumpUs) {
+        pauseAt.reset();
+      }
+    }
+
+    t.hasAuthoritativePositionSample = true;
+    t.lastPositionSampleAt = now;
+    t.previousTrackRawPositionUs = {};
+    t.pendingPositionCandidateUs = {};
+    t.pendingPositionCandidateMatches = {};
+    t.pendingPositionCandidateAt = {};
+    return normalizedUs;
   }
 
 } // namespace mpris
