@@ -1,68 +1,38 @@
 #include "capture/annotation_overlay.h"
 
-#include "capture/annotation_backdrop_panel.h"
-#include "capture/annotation_backdrop_preview.h"
 #include "capture/annotation_keymap.h"
-#include "capture/annotation_popovers.h"
 #include "capture/annotation_raster.h"
 #include "capture/annotation_surface.h"
-#include "capture/annotation_toolbar.h"
 #include "capture/annotation_view.h"
 #include "core/deferred_call.h"
-#include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
-#include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
-#include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
-#include "render/animation/animation_manager.h"
-#include "render/core/color.h"
 #include "render/core/renderer.h"
-#include "render/core/texture_manager.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
-#include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_surface.h"
-#include "ui/builders.h"
-#include "ui/controls/box.h"
-#include "ui/controls/button.h"
 #include "ui/controls/flex.h"
-#include "ui/controls/image.h"
-#include "ui/controls/input.h"
-#include "ui/controls/label.h"
-#include "ui/controls/segmented.h"
-#include "ui/controls/separator.h"
-#include "ui/controls/slider.h"
-#include "ui/controls/toggle.h"
-#include "ui/palette.h"
-#include "ui/style.h"
-#include "util/string_utils.h"
-#include "wayland/text_input_service.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
 #include <algorithm>
-#include <cairo.h>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <linux/input-event-codes.h>
 #include <nlohmann/json.hpp>
 #include <utility>
+#include <wayland-client-protocol.h>
 
 namespace capture {
   namespace {
 
     constexpr Logger kLog("annotate");
 
-    constexpr float kCropDimOpacity = 0.65F;
-    constexpr float kCropFrameWidth = 2.0F;
-    constexpr float kImageSurroundAlpha = 0.85F;
-    constexpr double kDirtyPadding = 2.0;
     // Zoom multiplier applied per Ctrl+wheel notch.
     constexpr double kWheelZoomStep = 1.25;
     // Zoom multiplier per toolbar zoom-in / zoom-out click.
@@ -119,10 +89,10 @@ namespace capture {
     for (std::size_t i = 0; i < kAnnotationToolCount; ++i) {
       m_tools.width[i] = clampAnnotationToolWidth(static_cast<AnnotationTool>(i), m_tools.width[i]);
     }
-    m_toolbarPositions.clear();
+    m_toolbarDock.forgetAll();
     for (auto& inst : m_instances) {
       if (inst != nullptr) {
-        positionToolbar(*inst);
+        m_toolbarDock.place(*inst, m_wayland, m_tools.toolbarPositions);
       }
     }
   }
@@ -241,12 +211,12 @@ namespace capture {
     if (!m_active) {
       return;
     }
-    syncToolbarPositionsForConnectedOutputs();
+    m_toolbarDock.syncSaved(m_wayland, m_tools.toolbarPositions);
     if (m_text.surface() != nullptr && m_wayland->findOutputByWl(m_text.surface()->output()) == nullptr) {
       m_text.cancel();
     }
     const auto outputGone = [this](const auto& entry) { return m_wayland->findOutputByWl(entry.first) == nullptr; };
-    std::erase_if(m_toolbarPositions, outputGone);
+    m_toolbarDock.forgetMissingOutputs(*m_wayland);
     std::erase_if(m_documents, outputGone);
     if (m_mode == AnnotationMode::Image) {
       if (m_wayland->findOutputByWl(m_imageOutput) == nullptr) {
@@ -324,7 +294,7 @@ namespace capture {
     m_instances.clear();
     m_gesture.reset();
     m_panInstance = nullptr;
-    m_toolbarDragInstance = nullptr;
+    m_toolbarDock.endDrag();
     clearBlurCache();
   }
 
@@ -471,7 +441,7 @@ namespace capture {
 
     // The toolbar is measured first because the Image-mode canvas centers below it.
     auto toolbar = inst.toolbar.build(toolbarActions(inst), toolbarState(inst));
-    positionToolbar(inst);
+    m_toolbarDock.place(inst, m_wayland, m_tools.toolbarPositions);
     toolbar->layout(renderer);
     auto backdropPanel =
         inst.backdropPanel.build(m_backdrop, [this](const AnnotationBackdropPanel::Edit& edit) { editBackdrop(edit); });
@@ -497,7 +467,7 @@ namespace capture {
     });
     inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, nullptr);
     capturePanel->layout(renderer);
-    positionToolbar(inst);
+    m_toolbarDock.place(inst, m_wayland, m_tools.toolbarPositions);
     inst.layoutCanvas(m_mode == AnnotationMode::Image ? &m_image.image : nullptr, m_backdropLayoutPadding);
 
     if (!inst.allocateLayers(renderer)) {
@@ -555,7 +525,7 @@ namespace capture {
         next->setTooltipPlacement(toolbarCenterY <= surfaceCenterY ? TooltipPlacement::Below : TooltipPlacement::Above);
       }
       TooltipManager::instance().onHoverChange(
-          m_toolbarDragInstance != nullptr ? nullptr : next, instPtr->layer().layerSurface(), instPtr->output()
+          m_toolbarDock.dragging() ? nullptr : next, instPtr->layer().layerSurface(), instPtr->output()
       );
     });
     inst.finishScene(documentFor(inst).crop());
@@ -622,17 +592,12 @@ namespace capture {
         .dragHandle =
             [this, instPtr](bool pressed) {
               if (pressed) {
-                beginToolbarDrag(*instPtr);
-              } else if (m_toolbarDragInstance == instPtr) {
-                m_toolbarDragInstance = nullptr;
+                m_toolbarDock.beginDrag(*instPtr);
+              } else {
+                m_toolbarDock.endDrag(instPtr);
               }
             },
-        .dragHandleCancelled =
-            [this, instPtr] {
-              if (m_toolbarDragInstance == instPtr) {
-                m_toolbarDragInstance = nullptr;
-              }
-            },
+        .dragHandleCancelled = [this, instPtr] { m_toolbarDock.endDrag(instPtr); },
         .close = [this] { closeOverlay(); },
         .undo = [this] { undo(); },
         .redo = [this] { redo(); },
@@ -668,7 +633,7 @@ namespace capture {
     inst.strokePanel.refresh(m_tools, m_openPanel == AnnotationPanel::Stroke, renderer);
     inst.zoomPanel.refresh(inst.view().zoom, m_openPanel == AnnotationPanel::Zoom, renderer);
     inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, renderer);
-    positionToolbar(inst);
+    m_toolbarDock.place(inst, m_wayland, m_tools.toolbarPositions);
   }
 
   void AnnotationOverlay::applySizePreset(std::size_t index) {
@@ -683,72 +648,6 @@ namespace capture {
         m_tools.color[annotationToolIndex(AnnotationTool::Text)]
     );
     requestRedrawAll();
-  }
-
-  // Default placement is centered under the top edge. Each output keeps its own dragged spot,
-  // clamped so it stays reachable when that output resizes.
-  void AnnotationOverlay::positionToolbar(AnnotationSurface& inst) {
-    if (inst.toolbar.root() == nullptr) {
-      return;
-    }
-    const WaylandOutput* output = m_wayland != nullptr ? m_wayland->findOutputByWl(inst.output()) : nullptr;
-    auto positionIt = m_toolbarPositions.find(inst.output());
-    if (positionIt == m_toolbarPositions.end() && output != nullptr && !output->connectorName.empty()) {
-      const auto savedIt = m_tools.toolbarPositions.find(output->connectorName);
-      if (savedIt != m_tools.toolbarPositions.end()) {
-        positionIt = m_toolbarPositions.emplace(inst.output(), savedIt->second).first;
-      }
-    }
-    const bool remembered = positionIt != m_toolbarPositions.end();
-    const auto placed = inst.placeToolbar(remembered ? std::optional(positionIt->second) : std::nullopt);
-    if (!placed.has_value() || !remembered) {
-      return;
-    }
-    positionIt->second = *placed;
-    if (output != nullptr && !output->connectorName.empty()) {
-      m_tools.toolbarPositions.insert_or_assign(output->connectorName, positionIt->second);
-    }
-  }
-
-  void AnnotationOverlay::syncToolbarPositionsForConnectedOutputs() {
-    if (m_wayland == nullptr) {
-      return;
-    }
-    for (const auto& [outputHandle, position] : m_toolbarPositions) {
-      const WaylandOutput* output = m_wayland->findOutputByWl(outputHandle);
-      if (output != nullptr && !output->connectorName.empty()) {
-        m_tools.toolbarPositions.insert_or_assign(output->connectorName, position);
-      }
-    }
-  }
-
-  // The grab is anchored in surface coordinates rather than as a delta inside the handle,
-  // because a toolbar relayout moves the handle out from under the pointer mid-drag.
-  void AnnotationOverlay::beginToolbarDrag(AnnotationSurface& inst) {
-    const Flex* toolbar = inst.toolbar.root();
-    if (toolbar == nullptr) {
-      return;
-    }
-    m_toolbarDragInstance = &inst;
-    TooltipManager::instance().forceDestroy();
-    m_toolbarGrabX = static_cast<float>(m_pointerX) - toolbar->x();
-    m_toolbarGrabY = static_cast<float>(m_pointerY) - toolbar->y();
-  }
-
-  void AnnotationOverlay::dragToolbarTo(double surfaceX, double surfaceY) {
-    if (m_toolbarDragInstance == nullptr) {
-      return;
-    }
-    AnnotationSurface& inst = *m_toolbarDragInstance;
-    m_toolbarPositions.insert_or_assign(
-        inst.output(),
-        AnnotationPoint{
-            .x = surfaceX - static_cast<double>(m_toolbarGrabX),
-            .y = surfaceY - static_cast<double>(m_toolbarGrabY),
-        }
-    );
-    positionToolbar(inst);
-    inst.layer().requestRedraw();
   }
 
   // The active layer shows the gesture's annotation, with the text preedit and caret while editing.
@@ -794,11 +693,8 @@ namespace capture {
 
     const bool onTarget = event.surface != nullptr && event.surface == target->layer().wlSurface();
 
-    // Surface-local pointer position, kept for the toolbar drag which needs an absolute
-    // anchor rather than the handle-relative deltas a relayout invalidates.
     if (event.type != PointerEvent::Type::Leave) {
-      m_pointerX = event.sx;
-      m_pointerY = event.sy;
+      m_toolbarDock.trackPointer(event.sx, event.sy);
     }
 
     switch (event.type) {
@@ -820,8 +716,8 @@ namespace capture {
         target->pointerInside = true;
       }
       if (onTarget || target->pointerInside) {
-        if (m_toolbarDragInstance != nullptr) {
-          dragToolbarTo(event.sx, event.sy);
+        if (m_toolbarDock.dragging()) {
+          m_toolbarDock.dragTo(event.sx, event.sy, m_wayland, m_tools.toolbarPositions);
           return true;
         }
         target->input().pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
@@ -1257,7 +1153,7 @@ namespace capture {
     }
     m_stateSetter("tool", annotationToolName(m_tools.tool));
     m_stateSetter("fill", annotationFillModeName(m_tools.fill));
-    syncToolbarPositionsForConnectedOutputs();
+    m_toolbarDock.syncSaved(m_wayland, m_tools.toolbarPositions);
     nlohmann::json toolbarPositions = nlohmann::json::object();
     for (const auto& [outputName, position] : m_tools.toolbarPositions) {
       toolbarPositions[outputName] = {{"x", position.x}, {"y", position.y}};

@@ -4,6 +4,7 @@
 #include "capture/annotation_gesture.h"
 #include "capture/annotation_text_edit.h"
 #include "capture/annotation_toolbar.h"
+#include "capture/annotation_toolbar_dock.h"
 #include "capture/annotation_tools.h"
 #include "capture/screenshot_backdrop.h"
 #include "capture/screenshot_image.h"
@@ -102,10 +103,6 @@ namespace capture {
     void refreshToolbar(AnnotationSurface& instance, Renderer* renderer);
     AnnotationToolbar::Actions toolbarActions(AnnotationSurface& instance);
     AnnotationToolbar::State toolbarState(const AnnotationSurface& instance);
-    void positionToolbar(AnnotationSurface& instance);
-    void syncToolbarPositionsForConnectedOutputs();
-    void beginToolbarDrag(AnnotationSurface& instance);
-    void dragToolbarTo(double surfaceX, double surfaceY);
     void applyCanvasView(AnnotationSurface& instance);
     void zoomViewTo(AnnotationSurface& instance, double anchorX, double anchorY, double factor);
     void zoomViewByButton(AnnotationSurface& instance, double factor);
@@ -177,15 +174,7 @@ namespace capture {
 
     AnnotationTextEdit m_text;
 
-    // Last surface-local pointer position, the anchor the toolbar drag works from.
-    double m_pointerX = 0.0;
-    double m_pointerY = 0.0;
-
-    // Runtime positions use wl_output identity so unnamed outputs remain independent while active.
-    std::unordered_map<wl_output*, AnnotationPoint> m_toolbarPositions;
-    AnnotationSurface* m_toolbarDragInstance = nullptr;
-    float m_toolbarGrabX = 0.0F;
-    float m_toolbarGrabY = 0.0F;
+    AnnotationToolbarDock m_toolbarDock;
     AnnotationPanel m_openPanel = AnnotationPanel::None;
 
     BackdropConfig m_backdrop;
