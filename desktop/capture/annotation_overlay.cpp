@@ -4,6 +4,7 @@
 #include "capture/annotation_backdrop_preview.h"
 #include "capture/annotation_popovers.h"
 #include "capture/annotation_raster.h"
+#include "capture/annotation_surface.h"
 #include "capture/annotation_toolbar.h"
 #include "capture/annotation_view.h"
 #include "core/deferred_call.h"
@@ -71,39 +72,6 @@ namespace capture {
     // Zoom multiplier per toolbar zoom-in / zoom-out click.
     constexpr double kToolbarZoomStep = 1.5;
 
-    void clearCairoRect(cairo_t* cr, double x, double y, double width, double height) {
-      cairo_save(cr);
-      cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-      cairo_rectangle(cr, x, y, width, height);
-      cairo_fill(cr);
-      cairo_restore(cr);
-    }
-
-    // Grows a logical rect by the dirty padding and converts it to whole device pixels
-    // clamped to the surface.
-    AnnotationRect toDeviceRect(const AnnotationRect& logical, double scale, int deviceWidth, int deviceHeight) {
-      if (logical.width <= 0.0 || logical.height <= 0.0) {
-        return AnnotationRect{};
-      }
-      const double left = std::floor((logical.x - kDirtyPadding) * scale);
-      const double top = std::floor((logical.y - kDirtyPadding) * scale);
-      const double right = std::ceil((logical.x + logical.width + kDirtyPadding) * scale);
-      const double bottom = std::ceil((logical.y + logical.height + kDirtyPadding) * scale);
-      const double clampedLeft = std::clamp(left, 0.0, static_cast<double>(deviceWidth));
-      const double clampedTop = std::clamp(top, 0.0, static_cast<double>(deviceHeight));
-      const double clampedRight = std::clamp(right, 0.0, static_cast<double>(deviceWidth));
-      const double clampedBottom = std::clamp(bottom, 0.0, static_cast<double>(deviceHeight));
-      if (clampedRight <= clampedLeft || clampedBottom <= clampedTop) {
-        return AnnotationRect{};
-      }
-      return AnnotationRect{
-          .x = clampedLeft,
-          .y = clampedTop,
-          .width = clampedRight - clampedLeft,
-          .height = clampedBottom - clampedTop,
-      };
-    }
-
     void appendUtf8(std::string& out, std::uint32_t codepoint) {
       if (codepoint < 0x80U) {
         out.push_back(static_cast<char>(codepoint));
@@ -133,59 +101,6 @@ namespace capture {
     }
 
   } // namespace
-
-  struct AnnotationOverlay::Instance {
-    wl_output* output = nullptr;
-    std::unique_ptr<LayerSurface> surface;
-    // sceneRoot must be destroyed before `animations`: ~Node() calls cancelForOwner().
-    AnimationManager animations;
-    std::unique_ptr<Node> sceneRoot;
-    InputDispatcher inputDispatcher;
-
-    InputArea* canvas = nullptr;
-    Box* surround = nullptr;
-    Image* backdrop = nullptr;
-    Image* committedLayer = nullptr;
-    Image* activeLayer = nullptr;
-    Box* dimTop = nullptr;
-    Box* dimBottom = nullptr;
-    Box* dimLeft = nullptr;
-    Box* dimRight = nullptr;
-    Box* cropFrame = nullptr;
-    AnnotationToolbar toolbar;
-    AnnotationStrokePanel strokePanel;
-    AnnotationZoomPanel zoomPanel;
-    AnnotationCapturePanel capturePanel;
-
-    AnnotationBackdropPanel backdropPanel;
-    AnnotationBackdropPreview backdropPreview;
-    Box* imageOutline = nullptr;
-
-    TextureHandle committedTexture{};
-    TextureHandle activeTexture{};
-    cairo_surface_t* committedSurface = nullptr;
-    cairo_surface_t* activeSurface = nullptr;
-    cairo_surface_t* backgroundSurface = nullptr;
-
-    std::optional<AnnotationRect> committedDirty;
-    std::optional<AnnotationRect> activeDirty;
-    AnnotationRect activePainted{};
-    std::optional<AnnotationRect> pendingActiveBounds;
-    bool pendingActiveFullRedraw = false;
-    bool committedNeedsFullRedraw = true;
-    std::uint64_t renderedGeneration = 0;
-
-    AnnotationRect canvasRect{};
-    // Display lens over the fitted canvas: zoom + pan affect only where the canvas is shown
-    // and how surface points map to canvas points (annotation_view.h).
-    ViewTransform view{};
-    double canvasScale = 1.0;
-    int deviceWidth = 0;
-    int deviceHeight = 0;
-    float scale = 1.0F;
-    const ScreencopyImage* backdropImage = nullptr;
-    bool pointerInside = false;
-  };
 
   AnnotationOverlay::AnnotationOverlay() = default;
 
@@ -250,7 +165,7 @@ namespace capture {
     // so a view that made sense in one mode must not leak into the other.
     for (auto& inst : m_instances) {
       if (inst != nullptr) {
-        inst->view = ViewTransform{};
+        inst->setView(ViewTransform{}, false);
         applyCanvasView(*inst);
       }
     }
@@ -263,7 +178,7 @@ namespace capture {
       return m_image.canToggleCursor() ? m_cursorVisible : m_image.cursorVisible;
     }
     if (m_mode == AnnotationMode::Frozen && !m_instances.empty()) {
-      const Instance* target = m_instances.front().get();
+      const AnnotationSurface* target = m_instances.front().get();
       for (const auto& inst : m_instances) {
         if (inst != nullptr && inst->pointerInside) {
           target = inst.get();
@@ -357,7 +272,7 @@ namespace capture {
       return;
     }
     syncToolbarPositionsForConnectedOutputs();
-    if (m_textInstance != nullptr && m_wayland->findOutputByWl(m_textInstance->output) == nullptr) {
+    if (m_textInstance != nullptr && m_wayland->findOutputByWl(m_textInstance->output()) == nullptr) {
       cancelTextEdit();
     }
     const auto outputGone = [this](const auto& entry) { return m_wayland->findOutputByWl(entry.first) == nullptr; };
@@ -381,14 +296,14 @@ namespace capture {
       return m_instances.empty();
     }
     if (m_mode == AnnotationMode::Image) {
-      return m_instances.size() == 1 && m_instances.front()->output == m_imageOutput;
+      return m_instances.size() == 1 && m_instances.front()->output() == m_imageOutput;
     }
     const auto& outputs = m_wayland->outputs();
     if (m_instances.size() != outputs.size()) {
       return false;
     }
     for (std::size_t i = 0; i < outputs.size(); ++i) {
-      if (m_instances[i] == nullptr || m_instances[i]->output != outputs[i].output) {
+      if (m_instances[i] == nullptr || m_instances[i]->output() != outputs[i].output) {
         return false;
       }
     }
@@ -411,38 +326,14 @@ namespace capture {
       if (m_mode == AnnotationMode::Image && output.output != m_imageOutput) {
         continue;
       }
-
-      auto inst = std::make_unique<Instance>();
-      inst->output = output.output;
-
-      auto config = LayerSurfaceConfig{
-          .nameSpace = "noctalia-annotate",
-          .layer = LayerShellLayer::Overlay,
-          .anchor = LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right,
-          .width = 0,
-          .height = 0,
-          .exclusiveZone = -1,
-          .keyboard = LayerShellKeyboard::Exclusive,
-          .defaultWidth = static_cast<std::uint32_t>(output.logicalWidth),
-          .defaultHeight = static_cast<std::uint32_t>(output.logicalHeight),
-      };
-
-      inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(config));
-      auto* instPtr = inst.get();
-      inst->surface->setRenderContext(m_renderContext);
-      inst->surface->setAnimationManager(&inst->animations);
-      inst->surface->setConfigureCallback([instPtr](std::uint32_t /*width*/, std::uint32_t /*height*/) {
-        instPtr->surface->requestLayout();
-      });
-      inst->surface->setPrepareFrameCallback([this, instPtr](bool needsUpdate, bool needsLayout) {
-        prepareFrame(*instPtr, needsUpdate, needsLayout);
-      });
-
-      if (!inst->surface->initialize(output.output)) {
+      auto inst =
+          std::make_unique<AnnotationSurface>(*m_wayland, m_renderContext, output, [this](AnnotationSurface& surface) {
+            prepareFrame(surface);
+          });
+      if (!inst->initialize()) {
         kLog.warn("failed to initialize annotation overlay on {}", output.connectorName);
         continue;
       }
-
       m_documents.try_emplace(output.output);
       m_instances.push_back(std::move(inst));
     }
@@ -460,33 +351,6 @@ namespace capture {
       // A tooltip is an xdg_popup on one of these layer surfaces and must not outlive it.
       TooltipManager::instance().forceDestroy();
     }
-    for (auto& inst : m_instances) {
-      if (inst == nullptr) {
-        continue;
-      }
-      if (inst->surface != nullptr && m_renderContext != nullptr) {
-        Renderer& renderer = inst->surface->renderTarget().renderer();
-        if (inst->backdrop != nullptr) {
-          inst->backdrop->clear(renderer);
-        }
-        renderer.textureManager().unload(inst->committedTexture);
-        renderer.textureManager().unload(inst->activeTexture);
-      }
-      if (inst->committedSurface != nullptr) {
-        cairo_surface_destroy(inst->committedSurface);
-        inst->committedSurface = nullptr;
-      }
-      if (inst->activeSurface != nullptr) {
-        cairo_surface_destroy(inst->activeSurface);
-        inst->activeSurface = nullptr;
-      }
-      if (inst->backgroundSurface != nullptr) {
-        cairo_surface_destroy(inst->backgroundSurface);
-        inst->backgroundSurface = nullptr;
-      }
-      inst->inputDispatcher.setSceneRoot(nullptr);
-      inst->animations.cancelAll();
-    }
     m_instances.clear();
     m_gestureInstance = nullptr;
     m_gestureActive = false;
@@ -499,7 +363,7 @@ namespace capture {
     clearBlurCache();
   }
 
-  const ScreenshotImage* AnnotationOverlay::screenshot(const Instance& instance) const {
+  const ScreenshotImage* AnnotationOverlay::screenshot(const AnnotationSurface& instance) const {
     switch (m_mode) {
     case AnnotationMode::Live:
       return nullptr;
@@ -509,14 +373,14 @@ namespace capture {
       break;
     }
     for (const auto& frozen : m_frozen) {
-      if (frozen.output == instance.output) {
+      if (frozen.output == instance.output()) {
         return &frozen.image;
       }
     }
     return nullptr;
   }
 
-  const ScreencopyImage* AnnotationOverlay::background(const Instance& instance) const {
+  const ScreencopyImage* AnnotationOverlay::background(const AnnotationSurface& instance) const {
     const ScreenshotImage* image = screenshot(instance);
     if (image == nullptr) {
       return nullptr;
@@ -525,7 +389,7 @@ namespace capture {
     return chosen.rgba.empty() ? nullptr : &chosen;
   }
 
-  const char* AnnotationOverlay::cursorTooltipKey(const Instance& instance) const {
+  const char* AnnotationOverlay::cursorTooltipKey(const AnnotationSurface& instance) const {
     if (m_mode == AnnotationMode::Live) {
       return "bar.annotate.cursor-live";
     }
@@ -554,20 +418,20 @@ namespace capture {
     return (m_viewRevision << 32U) + generations;
   }
 
-  AnnotationDocument& AnnotationOverlay::documentFor(const Instance& instance) {
-    return m_documents.try_emplace(instance.output).first->second;
+  AnnotationDocument& AnnotationOverlay::documentFor(const AnnotationSurface& instance) {
+    return m_documents.try_emplace(instance.output()).first->second;
   }
 
-  AnnotationOverlay::Instance* AnnotationOverlay::instanceForSurface(const void* surface) {
+  AnnotationSurface* AnnotationOverlay::instanceForSurface(const void* surface) {
     for (auto& inst : m_instances) {
-      if (inst != nullptr && inst->surface != nullptr && inst->surface->wlSurface() == surface) {
+      if (inst != nullptr && inst->layer().wlSurface() == surface) {
         return inst.get();
       }
     }
     return nullptr;
   }
 
-  AnnotationOverlay::Instance* AnnotationOverlay::exportTarget() {
+  AnnotationSurface* AnnotationOverlay::exportTarget() {
     for (auto& inst : m_instances) {
       if (inst != nullptr && inst->pointerInside) {
         return inst.get();
@@ -580,17 +444,17 @@ namespace capture {
   // an update request; a plain redraw would present the previous frame's textures unchanged.
   void AnnotationOverlay::requestRedrawAll() {
     for (auto& inst : m_instances) {
-      if (inst != nullptr && inst->surface != nullptr) {
-        inst->surface->requestUpdateOnly();
+      if (inst != nullptr) {
+        inst->layer().requestUpdateOnly();
       }
     }
   }
 
   void AnnotationOverlay::requestFullRefresh() {
     for (auto& inst : m_instances) {
-      if (inst != nullptr && inst->surface != nullptr) {
-        inst->surface->requestLayout();
-        inst->surface->requestUpdateOnly();
+      if (inst != nullptr) {
+        inst->layer().requestLayout();
+        inst->layer().requestUpdateOnly();
       }
     }
   }
@@ -611,165 +475,33 @@ namespace capture {
     });
   }
 
-  void AnnotationOverlay::layoutCanvas(Instance& inst) {
-    const auto surfaceW = static_cast<double>(inst.surface->width());
-    const auto surfaceH = static_cast<double>(inst.surface->height());
-
-    if (m_mode != AnnotationMode::Image) {
-      inst.canvasRect = AnnotationRect{.x = 0.0, .y = 0.0, .width = surfaceW, .height = surfaceH};
-      inst.canvasScale = std::max(0.1, static_cast<double>(inst.scale));
-      inst.deviceWidth = static_cast<int>(inst.surface->bufferWidthFor(inst.surface->width()));
-      inst.deviceHeight = static_cast<int>(inst.surface->bufferHeightFor(inst.surface->height()));
-      clampView(inst);
-      return;
-    }
-
-    // The capture shows at 1:1 device pixels when it fits below the toolbar, scaled down otherwise.
-    // Anchored to the toolbar's default band, not its dragged position, so moving the toolbar
-    // never reflows the canvas underneath it.
-    const Flex* toolbar = inst.toolbar.root();
-    const double toolbarHeight = toolbar != nullptr ? static_cast<double>(toolbar->height()) : 0.0;
-    const double areaTop = Style::spaceMd + toolbarHeight + Style::spaceLg;
-    const double availableWidth = std::max(1.0, surfaceW - (2.0 * Style::spaceLg));
-    const double availableHeight = std::max(1.0, surfaceH - areaTop - Style::spaceLg);
-    const auto imageWidth = static_cast<double>(m_image.image.width);
-    const auto imageHeight = static_cast<double>(m_image.image.height);
-    // Room for the backdrop frame, so its preview stays on screen around a large capture.
-    const double frame = 2.0 * static_cast<double>(m_backdropLayoutPadding);
-    const double fitScale = std::max(
-        {0.1, static_cast<double>(inst.scale), (imageWidth + frame) / availableWidth,
-         (imageHeight + frame) / availableHeight}
-    );
-    const double displayWidth = imageWidth / fitScale;
-    const double displayHeight = imageHeight / fitScale;
-
-    inst.canvasRect = AnnotationRect{
-        .x = (surfaceW - displayWidth) * 0.5,
-        .y = areaTop + ((availableHeight - displayHeight) * 0.5),
-        .width = displayWidth,
-        .height = displayHeight,
-    };
-    inst.canvasScale = fitScale;
-    inst.deviceWidth = m_image.image.width;
-    inst.deviceHeight = m_image.image.height;
-    // A relayout keeps the user's zoom, but the pan must stay reachable in the new viewport.
-    clampView(inst);
-  }
-
-  // Re-places the canvas nodes for the current view transform without rebuilding the scene:
-  // annotation textures stay in canvas space and are simply displayed scaled.
-  void AnnotationOverlay::applyCanvasView(Instance& inst) {
-    const AnnotationRect v = viewRect(inst.view, inst.canvasRect);
-    const auto x = static_cast<float>(v.x);
-    const auto y = static_cast<float>(v.y);
-    const auto width = static_cast<float>(v.width);
-    const auto height = static_cast<float>(v.height);
-    for (Image* layer : {inst.backdrop, inst.committedLayer, inst.activeLayer}) {
-      if (layer != nullptr) {
-        layer->setSize(width, height);
-        layer->setPosition(x, y);
-      }
-    }
-    if (inst.imageOutline != nullptr) {
-      inst.imageOutline->setSize(width, height);
-      inst.imageOutline->setPosition(x, y);
-    }
-    updateCropVisuals(inst);
+  void AnnotationOverlay::applyCanvasView(AnnotationSurface& inst) {
+    inst.applyView(documentFor(inst).crop());
     if (m_textInstance == &inst) {
       syncTextInputState();
     }
-    if (inst.surface == nullptr || inst.sceneRoot == nullptr) {
-      return;
-    }
-    // Backdrop preview texture work stays in prepareFrame (updateBackdropPreview there),
-    // which runs under the RenderContext's makeCurrent; input paths must not upload textures.
-    if (inst.sceneRoot->layoutDirty()) {
-      inst.surface->requestLayout();
-    } else {
-      inst.surface->requestRedraw();
-    }
   }
 
-  void AnnotationOverlay::clampView(Instance& inst) {
-    if (inst.surface == nullptr) {
-      return;
-    }
-    inst.view = clampViewPan(
-        inst.view, inst.canvasRect, static_cast<double>(inst.surface->width()),
-        static_cast<double>(inst.surface->height())
-    );
-  }
-
-  void AnnotationOverlay::zoomViewTo(Instance& inst, double anchorX, double anchorY, double factor) {
-    if (inst.surface == nullptr) {
-      return;
-    }
-    inst.view = zoomViewAt(inst.view, inst.canvasRect, anchorX, anchorY, factor);
-    clampView(inst);
+  void AnnotationOverlay::zoomViewTo(AnnotationSurface& inst, double anchorX, double anchorY, double factor) {
+    inst.zoomAt(anchorX, anchorY, factor);
     applyCanvasView(inst);
   }
 
-  void AnnotationOverlay::zoomViewByButton(Instance& inst, double factor) {
-    if (inst.surface == nullptr) {
-      return;
-    }
-    // Anchor at the on-screen center of the canvas so the visible area expands in place.
-    const AnnotationRect v = viewRect(inst.view, inst.canvasRect);
-    const auto surfaceW = static_cast<double>(inst.surface->width());
-    const auto surfaceH = static_cast<double>(inst.surface->height());
-    const double left = std::clamp(v.x, 0.0, surfaceW);
-    const double right = std::clamp(v.x + v.width, 0.0, surfaceW);
-    const double top = std::clamp(v.y, 0.0, surfaceH);
-    const double bottom = std::clamp(v.y + v.height, 0.0, surfaceH);
-    const double anchorX = right > left ? (left + right) * 0.5 : surfaceW * 0.5;
-    const double anchorY = bottom > top ? (top + bottom) * 0.5 : surfaceH * 0.5;
-    zoomViewTo(inst, anchorX, anchorY, factor);
-  }
-
-  void AnnotationOverlay::resetView(Instance& inst) {
-    inst.view = ViewTransform{};
-    clampView(inst);
+  void AnnotationOverlay::zoomViewByButton(AnnotationSurface& inst, double factor) {
+    inst.zoomByStep(factor);
     applyCanvasView(inst);
   }
 
-  void AnnotationOverlay::buildScene(Instance& inst) {
-    Renderer& renderer = inst.surface->renderTarget().renderer();
+  void AnnotationOverlay::resetView(AnnotationSurface& inst) {
+    inst.setView(ViewTransform{}, true);
+    applyCanvasView(inst);
+  }
+
+  void AnnotationOverlay::buildScene(AnnotationSurface& inst) {
+    Renderer& renderer = inst.layer().renderTarget().renderer();
     UiPhaseScope layoutPhase(UiPhase::Layout);
 
-    if (inst.backdrop != nullptr) {
-      inst.backdrop->clear(renderer);
-    }
-    renderer.textureManager().unload(inst.committedTexture);
-    renderer.textureManager().unload(inst.activeTexture);
-    for (cairo_surface_t** surface : {&inst.committedSurface, &inst.activeSurface, &inst.backgroundSurface}) {
-      if (*surface != nullptr) {
-        cairo_surface_destroy(*surface);
-        *surface = nullptr;
-      }
-    }
-    clearBlurCache();
-
-    inst.canvas = nullptr;
-    inst.surround = nullptr;
-    inst.backdrop = nullptr;
-    inst.committedLayer = nullptr;
-    inst.activeLayer = nullptr;
-    inst.dimTop = inst.dimBottom = inst.dimLeft = inst.dimRight = inst.cropFrame = nullptr;
-    inst.toolbar = {};
-    inst.strokePanel = {};
-    inst.zoomPanel = {};
-    inst.capturePanel = {};
-    inst.backdropPreview.reset(renderer);
-    inst.backdropPanel = {};
-    inst.imageOutline = nullptr;
-    inst.activePainted = AnnotationRect{};
-    inst.committedDirty.reset();
-    inst.activeDirty.reset();
-
-    inst.scale = inst.surface->effectiveBufferScale();
-    const auto surfaceW = static_cast<float>(inst.surface->width());
-    const auto surfaceH = static_cast<float>(inst.surface->height());
-    inst.sceneRoot = ui::node({.width = surfaceW, .height = surfaceH});
+    Node& root = inst.beginScene(renderer);
     auto* instPtr = &inst;
 
     // The toolbar is measured first because the Image-mode canvas centers below it.
@@ -792,7 +524,7 @@ namespace capture {
         .zoomIn = [this, instPtr] { zoomViewByButton(*instPtr, kToolbarZoomStep); },
         .reset = [this, instPtr] { resetView(*instPtr); },
     });
-    inst.zoomPanel.refresh(inst.view.zoom, m_openPanel == AnnotationPanel::Zoom, nullptr);
+    inst.zoomPanel.refresh(inst.view().zoom, m_openPanel == AnnotationPanel::Zoom, nullptr);
     zoomPanel->layout(renderer);
     auto capturePanel = inst.capturePanel.build({
         .captureRegion = [this] { requestCaptureRegion(); },
@@ -801,124 +533,15 @@ namespace capture {
     inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, nullptr);
     capturePanel->layout(renderer);
     positionToolbar(inst);
-    layoutCanvas(inst);
+    inst.layoutCanvas(m_mode == AnnotationMode::Image ? &m_image.image : nullptr, m_backdropLayoutPadding);
 
-    const int deviceWidth = std::max(1, inst.deviceWidth);
-    const int deviceHeight = std::max(1, inst.deviceHeight);
-    inst.committedSurface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, deviceWidth, deviceHeight);
-    inst.activeSurface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, deviceWidth, deviceHeight);
-    inst.committedTexture = renderer.textureManager().createEmpty(
-        deviceWidth, deviceHeight, TextureDataFormat::Rgba, TextureFilter::Linear
-    );
-    inst.activeTexture = renderer.textureManager().createEmpty(
-        deviceWidth, deviceHeight, TextureDataFormat::Rgba, TextureFilter::Linear
-    );
-    if (cairo_surface_status(inst.committedSurface) != CAIRO_STATUS_SUCCESS
-        || cairo_surface_status(inst.activeSurface) != CAIRO_STATUS_SUCCESS
-        || !inst.committedTexture.valid()
-        || !inst.activeTexture.valid()) {
-      inst.sceneRoot.reset();
+    if (!inst.allocateLayers(renderer)) {
+      inst.dropScene();
       abortWithError(i18n::tr("bar.screenshot.overlay-alloc-failed"));
       return;
     }
 
-    const ScreencopyImage* bg = background(inst);
-    if (bg != nullptr) {
-      inst.backgroundSurface = frozenToCairo(*bg);
-    }
-    inst.backdropImage = bg;
-
-    const AnnotationRect canvasView = viewRect(inst.view, inst.canvasRect);
-    const auto canvasX = static_cast<float>(canvasView.x);
-    const auto canvasY = static_cast<float>(canvasView.y);
-    const auto canvasW = static_cast<float>(canvasView.width);
-    const auto canvasH = static_cast<float>(canvasView.height);
-
-    auto canvas = ui::inputArea({
-        .acceptedButtons = InputArea::buttonMask(BTN_LEFT),
-        .cursorShape = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR,
-        .focusable = true,
-        .width = surfaceW,
-        .height = surfaceH,
-    });
-
-    if (m_mode == AnnotationMode::Image) {
-      auto surround = ui::box({
-          .fill = colorSpecFromRole(ColorRole::Surface),
-          .width = surfaceW,
-          .height = surfaceH,
-          .opacity = kImageSurroundAlpha,
-          .configure = [](Box& box) { box.setPosition(0.0F, 0.0F); },
-      });
-      inst.surround = static_cast<Box*>(canvas->addChild(std::move(surround)));
-      inst.backdropPreview.attach(*canvas);
-    }
-
-    if (bg != nullptr) {
-      auto backdrop = ui::image({.fit = ImageFit::Stretch, .width = canvasW, .height = canvasH});
-      if (!backdrop->setSourceRaw(
-              renderer, bg->rgba.data(), bg->rgba.size(), bg->width, bg->height, bg->width * 4, PixmapFormat::RGBA,
-              false
-          )) {
-        kLog.warn("failed to upload annotation backdrop");
-      }
-      backdrop->setFit(ImageFit::Stretch);
-      backdrop->setSize(canvasW, canvasH);
-      backdrop->setPosition(canvasX, canvasY);
-      inst.backdrop = static_cast<Image*>(canvas->addChild(std::move(backdrop)));
-    }
-
-    const auto makeLayer = [&](const TextureHandle& handle) {
-      auto layer = ui::image({.fit = ImageFit::Stretch, .width = canvasW, .height = canvasH});
-      layer->setExternalTexture(renderer, handle);
-      layer->setFit(ImageFit::Stretch);
-      layer->setSize(canvasW, canvasH);
-      layer->setPosition(canvasX, canvasY);
-      return static_cast<Image*>(canvas->addChild(std::move(layer)));
-    };
-    inst.committedLayer = makeLayer(inst.committedTexture);
-    inst.activeLayer = makeLayer(inst.activeTexture);
-
-    if (m_mode == AnnotationMode::Image) {
-      // Box borders paint inward without changing the canvas or exported pixels.
-      inst.imageOutline = static_cast<Box*>(canvas->addChild(
-          ui::box({
-              .fill = fixedColorSpec(rgba(0.0F, 0.0F, 0.0F, 0.0F)),
-              .border = colorSpecFromRole(ColorRole::OutlineVariant),
-              .borderWidth = Style::borderWidth,
-              .radius = 0.0F,
-              .width = canvasW,
-              .height = canvasH,
-              .configure = [canvasX, canvasY](Box& box) { box.setPosition(canvasX, canvasY); },
-          })
-      ));
-    }
-
-    const auto makeDimStrip = [&] {
-      auto strip = ui::box({
-          // Fixed black scrim so the cropped-away area darkens under every theme.
-          .fill = fixedColorSpec(rgba(0.0F, 0.0F, 0.0F, 1.0F)),
-          .width = 0.0F,
-          .height = 0.0F,
-          .opacity = kCropDimOpacity,
-          .visible = false,
-          .configure = [](Box& box) { box.setPosition(0.0F, 0.0F); },
-      });
-      return static_cast<Box*>(canvas->addChild(std::move(strip)));
-    };
-    inst.dimTop = makeDimStrip();
-    inst.dimBottom = makeDimStrip();
-    inst.dimLeft = makeDimStrip();
-    inst.dimRight = makeDimStrip();
-
-    Color frameColor = colorForRole(ColorRole::Primary);
-    frameColor.a = 1.0F;
-    auto cropFrame = ui::box({
-        .visible = false,
-        .configure = [frameColor](Box& box) { box.setBorder(fixedColorSpec(frameColor), kCropFrameWidth); },
-    });
-    inst.cropFrame = static_cast<Box*>(canvas->addChild(std::move(cropFrame)));
-
+    auto canvas = inst.buildCanvas(renderer, background(inst), m_mode == AnnotationMode::Image);
     canvas->setOnPress([this, instPtr](const InputArea::PointerData& data) {
       if (data.button != BTN_LEFT) {
         return;
@@ -945,132 +568,90 @@ namespace capture {
       return true;
     });
 
-    inst.canvas = canvas.get();
-    inst.sceneRoot->addChild(std::move(canvas));
-    inst.sceneRoot->addChild(std::move(toolbar));
-    inst.sceneRoot->addChild(std::move(backdropPanel));
-    inst.sceneRoot->addChild(std::move(strokePanel));
-    inst.sceneRoot->addChild(std::move(zoomPanel));
-    inst.sceneRoot->addChild(std::move(capturePanel));
+    root.addChild(std::move(canvas));
+    root.addChild(std::move(toolbar));
+    root.addChild(std::move(backdropPanel));
+    root.addChild(std::move(strokePanel));
+    root.addChild(std::move(zoomPanel));
+    root.addChild(std::move(capturePanel));
 
-    inst.surface->setSceneRoot(inst.sceneRoot.get());
-    inst.inputDispatcher.setSceneRoot(inst.sceneRoot.get());
-    inst.inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
+    inst.input().setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
       if (m_wayland != nullptr) {
         m_wayland->setCursorShape(serial, shape);
       }
     });
     // Toolbar tooltips are xdg_popups parented to this layer surface, and they must die
     // before it does; destroySurfaces() force-destroys them.
-    inst.inputDispatcher.setHoverChangeCallback([this, instPtr](InputArea* /*old*/, InputArea* next) {
-      if (instPtr->surface != nullptr) {
-        if (const Flex* bar = instPtr->toolbar.root(); next != nullptr && bar != nullptr) {
-          // Open toward the roomier half of the output so the popup stays clear of the movable toolbar.
-          const float toolbarCenterY = bar->y() + (bar->height() * 0.5F);
-          const float surfaceCenterY = static_cast<float>(instPtr->surface->height()) * 0.5F;
-          next->setTooltipPlacement(
-              toolbarCenterY <= surfaceCenterY ? TooltipPlacement::Below : TooltipPlacement::Above
-          );
-        }
-        TooltipManager::instance().onHoverChange(
-            m_toolbarDragInstance != nullptr ? nullptr : next, instPtr->surface->layerSurface(), instPtr->output
-        );
+    inst.input().setHoverChangeCallback([this, instPtr](InputArea* /*old*/, InputArea* next) {
+      if (const Flex* bar = instPtr->toolbar.root(); next != nullptr && bar != nullptr) {
+        // Open toward the roomier half of the output so the popup stays clear of the movable toolbar.
+        const float toolbarCenterY = bar->y() + (bar->height() * 0.5F);
+        const float surfaceCenterY = static_cast<float>(instPtr->layer().height()) * 0.5F;
+        next->setTooltipPlacement(toolbarCenterY <= surfaceCenterY ? TooltipPlacement::Below : TooltipPlacement::Above);
       }
+      TooltipManager::instance().onHoverChange(
+          m_toolbarDragInstance != nullptr ? nullptr : next, instPtr->layer().layerSurface(), instPtr->output()
+      );
     });
-    inst.inputDispatcher.setFocus(inst.canvas);
+    inst.finishScene(documentFor(inst).crop());
     if (m_textInstance == &inst) {
       syncTextInputState();
     }
-
-    inst.committedNeedsFullRedraw = true;
-    // createEmpty leaves texture contents undefined, and drivers hand back recycled memory, so
-    // an unwritten layer shows whatever the last session drew. The committed layer is covered
-    // by its full redraw below; the active layer needs its cleared surface pushed once.
-    inst.activeDirty = AnnotationRect{
-        .x = 0.0,
-        .y = 0.0,
-        .width = static_cast<double>(inst.deviceWidth),
-        .height = static_cast<double>(inst.deviceHeight),
-    };
-    updateCropVisuals(inst);
     if (m_gestureActive && m_gestureInstance == &inst) {
       redrawActive(inst);
     }
   }
 
-  void AnnotationOverlay::prepareFrame(Instance& inst, bool /*needsUpdate*/, bool /*needsLayout*/) {
-    if (!m_active || m_renderContext == nullptr || inst.surface == nullptr) {
+  void AnnotationOverlay::prepareFrame(AnnotationSurface& inst) {
+    if (!m_active || m_renderContext == nullptr) {
       return;
     }
-    const auto width = inst.surface->width();
-    const auto height = inst.surface->height();
+    const auto width = inst.layer().width();
+    const auto height = inst.layer().height();
     if (width == 0 || height == 0) {
       return;
     }
 
     // A surface whose EGL context cannot be made current would paint nothing while still
     // eating input, so tear down and report instead of spinning.
-    if (!m_renderContext->makeCurrent(inst.surface->renderTarget())) {
+    if (!m_renderContext->makeCurrent(inst.layer().renderTarget())) {
       abortWithError(i18n::tr("bar.screenshot.overlay-alloc-failed"));
       return;
     }
-    Renderer& renderer = inst.surface->renderTarget().renderer();
+    Renderer& renderer = inst.layer().renderTarget().renderer();
 
-    const float scale = inst.surface->effectiveBufferScale();
-    const bool needsBuild = inst.sceneRoot == nullptr
-        || static_cast<std::uint32_t>(std::round(inst.sceneRoot->width())) != width
-        || static_cast<std::uint32_t>(std::round(inst.sceneRoot->height())) != height
-        || std::abs(inst.scale - scale) > 0.001F;
+    const float scale = inst.layer().effectiveBufferScale();
+    const Node* root = inst.sceneRoot();
+    const bool needsBuild = root == nullptr
+        || static_cast<std::uint32_t>(std::round(root->width())) != width
+        || static_cast<std::uint32_t>(std::round(root->height())) != height
+        || std::abs(inst.bufferScale() - scale) > 0.001F;
     if (needsBuild) {
       buildScene(inst);
-      if (inst.sceneRoot == nullptr) {
+      if (inst.sceneRoot() == nullptr) {
         return;
       }
     }
 
     AnnotationDocument& doc = documentFor(inst);
-
     // Toggling the cursor swaps the whole backdrop, and Blur samples it, so both re-upload.
-    const ScreencopyImage* bg = background(inst);
-    if (bg != inst.backdropImage) {
-      if (bg != nullptr && inst.backdrop != nullptr) {
-        inst.backdrop->clear(renderer);
-        if (!inst.backdrop->setSourceRaw(
-                renderer, bg->rgba.data(), bg->rgba.size(), bg->width, bg->height, bg->width * 4, PixmapFormat::RGBA,
-                false
-            )) {
-          kLog.warn("failed to re-upload annotation backdrop");
-        }
-        inst.backdrop->setFit(ImageFit::Stretch);
-        const AnnotationRect canvasView = viewRect(inst.view, inst.canvasRect);
-        inst.backdrop->setSize(static_cast<float>(canvasView.width), static_cast<float>(canvasView.height));
-        inst.backdrop->setPosition(static_cast<float>(canvasView.x), static_cast<float>(canvasView.y));
-        if (inst.backgroundSurface != nullptr) {
-          cairo_surface_destroy(inst.backgroundSurface);
-        }
-        inst.backgroundSurface = frozenToCairo(*bg);
-        clearBlurCache();
-        inst.committedNeedsFullRedraw = true;
-        inst.pendingActiveFullRedraw = true;
-      }
-      inst.backdropImage = bg;
-    }
+    inst.swapBackground(renderer, background(inst));
 
     const bool gestureHere = m_gestureActive && m_gestureInstance == &inst;
-    if (inst.committedNeedsFullRedraw || (!gestureHere && inst.renderedGeneration != doc.generation())) {
-      redrawCommitted(inst);
+    if (inst.committedStale(doc.generation(), gestureHere)) {
+      inst.redrawCommitted(doc, m_gestureInstance == &inst ? m_moveIndex : std::nullopt);
     }
-    if (inst.pendingActiveFullRedraw) {
-      redrawActive(inst);
-    } else if (inst.pendingActiveBounds.has_value()) {
-      redrawActive(inst, inst.pendingActiveBounds);
+    if (inst.activeRedrawPending()) {
+      redrawActive(inst, inst.pendingActiveBounds());
     }
-    uploadDirty(inst, renderer);
-    updateBackdropPreview(inst, renderer);
+    inst.uploadDirty(renderer);
+    if (m_mode == AnnotationMode::Image) {
+      inst.updateBackdropPreview(renderer, resolveScreenshotBackdrop(m_backdrop));
+    }
     refreshToolbar(inst, &renderer);
   }
 
-  AnnotationToolbar::Actions AnnotationOverlay::toolbarActions(Instance& inst) {
+  AnnotationToolbar::Actions AnnotationOverlay::toolbarActions(AnnotationSurface& inst) {
     auto* instPtr = &inst;
     return {
         .dragHandle =
@@ -1099,7 +680,7 @@ namespace capture {
     };
   }
 
-  AnnotationToolbar::State AnnotationOverlay::toolbarState(const Instance& inst) {
+  AnnotationToolbar::State AnnotationOverlay::toolbarState(const AnnotationSurface& inst) {
     const AnnotationDocument& doc = documentFor(inst);
     return {
         .mode = m_mode,
@@ -1113,14 +694,14 @@ namespace capture {
     };
   }
 
-  void AnnotationOverlay::refreshToolbar(Instance& inst, Renderer* renderer) {
+  void AnnotationOverlay::refreshToolbar(AnnotationSurface& inst, Renderer* renderer) {
     if (inst.toolbar.root() == nullptr) {
       return;
     }
     inst.toolbar.refresh(toolbarState(inst), renderer);
     inst.backdropPanel.refresh(m_backdrop, backdropPanelOpen(), renderer);
     inst.strokePanel.refresh(m_tools, m_openPanel == AnnotationPanel::Stroke, renderer);
-    inst.zoomPanel.refresh(inst.view.zoom, m_openPanel == AnnotationPanel::Zoom, renderer);
+    inst.zoomPanel.refresh(inst.view().zoom, m_openPanel == AnnotationPanel::Zoom, renderer);
     inst.capturePanel.refresh(m_openPanel == AnnotationPanel::Capture, renderer);
     positionToolbar(inst);
   }
@@ -1138,47 +719,27 @@ namespace capture {
 
   // Default placement is centered under the top edge. Each output keeps its own dragged spot,
   // clamped so it stays reachable when that output resizes.
-  void AnnotationOverlay::positionToolbar(Instance& inst) {
-    Flex* toolbar = inst.toolbar.root();
-    if (toolbar == nullptr || inst.surface == nullptr) {
+  void AnnotationOverlay::positionToolbar(AnnotationSurface& inst) {
+    if (inst.toolbar.root() == nullptr) {
       return;
     }
-    const auto surfaceW = static_cast<float>(inst.surface->width());
-    const auto surfaceH = static_cast<float>(inst.surface->height());
-    const float width = toolbar->width();
-    const float height = toolbar->height();
-    const float maxX = std::max(kAnnotationPanelEdgeMargin, surfaceW - width - kAnnotationPanelEdgeMargin);
-    const float maxY = std::max(kAnnotationPanelEdgeMargin, surfaceH - height - kAnnotationPanelEdgeMargin);
-
-    const WaylandOutput* output = m_wayland != nullptr ? m_wayland->findOutputByWl(inst.output) : nullptr;
-    auto positionIt = m_toolbarPositions.find(inst.output);
+    const WaylandOutput* output = m_wayland != nullptr ? m_wayland->findOutputByWl(inst.output()) : nullptr;
+    auto positionIt = m_toolbarPositions.find(inst.output());
     if (positionIt == m_toolbarPositions.end() && output != nullptr && !output->connectorName.empty()) {
       const auto savedIt = m_tools.toolbarPositions.find(output->connectorName);
       if (savedIt != m_tools.toolbarPositions.end()) {
-        positionIt = m_toolbarPositions.emplace(inst.output, savedIt->second).first;
+        positionIt = m_toolbarPositions.emplace(inst.output(), savedIt->second).first;
       }
     }
-
-    float x = std::max(Style::spaceMd, (surfaceW - width) * 0.5F);
-    float y = Style::spaceMd;
-    if (positionIt != m_toolbarPositions.end()) {
-      x = static_cast<float>(positionIt->second.x);
-      y = static_cast<float>(positionIt->second.y);
+    const bool remembered = positionIt != m_toolbarPositions.end();
+    const auto placed = inst.placeToolbar(remembered ? std::optional(positionIt->second) : std::nullopt);
+    if (!placed.has_value() || !remembered) {
+      return;
     }
-    x = std::clamp(x, kAnnotationPanelEdgeMargin, maxX);
-    y = std::clamp(y, kAnnotationPanelEdgeMargin, maxY);
-    toolbar->setPosition(x, y);
-
-    if (positionIt != m_toolbarPositions.end()) {
-      positionIt->second = AnnotationPoint{.x = static_cast<double>(x), .y = static_cast<double>(y)};
-      if (output != nullptr && !output->connectorName.empty()) {
-        m_tools.toolbarPositions.insert_or_assign(output->connectorName, positionIt->second);
-      }
+    positionIt->second = *placed;
+    if (output != nullptr && !output->connectorName.empty()) {
+      m_tools.toolbarPositions.insert_or_assign(output->connectorName, positionIt->second);
     }
-    inst.backdropPanel.position(*toolbar, surfaceW, surfaceH);
-    inst.strokePanel.position(*toolbar, inst.toolbar.anchor(AnnotationPanel::Stroke), surfaceW, surfaceH);
-    inst.zoomPanel.position(*toolbar, inst.toolbar.anchor(AnnotationPanel::Zoom), surfaceW, surfaceH);
-    inst.capturePanel.position(*toolbar, inst.toolbar.anchor(AnnotationPanel::Capture), surfaceW, surfaceH);
   }
 
   void AnnotationOverlay::syncToolbarPositionsForConnectedOutputs() {
@@ -1195,7 +756,7 @@ namespace capture {
 
   // The grab is anchored in surface coordinates rather than as a delta inside the handle,
   // because a toolbar relayout moves the handle out from under the pointer mid-drag.
-  void AnnotationOverlay::beginToolbarDrag(Instance& inst) {
+  void AnnotationOverlay::beginToolbarDrag(AnnotationSurface& inst) {
     const Flex* toolbar = inst.toolbar.root();
     if (toolbar == nullptr) {
       return;
@@ -1210,258 +771,46 @@ namespace capture {
     if (m_toolbarDragInstance == nullptr) {
       return;
     }
-    Instance& inst = *m_toolbarDragInstance;
+    AnnotationSurface& inst = *m_toolbarDragInstance;
     m_toolbarPositions.insert_or_assign(
-        inst.output,
+        inst.output(),
         AnnotationPoint{
             .x = surfaceX - static_cast<double>(m_toolbarGrabX),
             .y = surfaceY - static_cast<double>(m_toolbarGrabY),
         }
     );
     positionToolbar(inst);
-    if (inst.surface != nullptr) {
-      inst.surface->requestRedraw();
-    }
+    inst.layer().requestRedraw();
   }
 
-  void AnnotationOverlay::markCommittedDirty(Instance& inst, const AnnotationRect& logicalBounds) {
-    const AnnotationRect device = toDeviceRect(logicalBounds, inst.canvasScale, inst.deviceWidth, inst.deviceHeight);
-    if (device.width <= 0.0) {
-      return;
-    }
-    inst.committedDirty = inst.committedDirty.has_value() ? unionRect(*inst.committedDirty, device) : device;
-  }
-
-  void AnnotationOverlay::markActiveDirty(Instance& inst, const AnnotationRect& logicalBounds) {
-    const AnnotationRect device = toDeviceRect(logicalBounds, inst.canvasScale, inst.deviceWidth, inst.deviceHeight);
-    if (device.width <= 0.0) {
-      return;
-    }
-    inst.activeDirty = inst.activeDirty.has_value() ? unionRect(*inst.activeDirty, device) : device;
-  }
-
-  void AnnotationOverlay::redrawCommitted(Instance& inst) {
-    if (inst.committedSurface == nullptr) {
-      return;
-    }
-    AnnotationDocument& doc = documentFor(inst);
-    const std::optional<std::size_t> skipIndex =
-        (m_gestureInstance == &inst) ? m_moveIndex : std::optional<std::size_t>{};
-
-    cairo_t* cr = cairo_create(inst.committedSurface);
-    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-    cairo_paint(cr);
-    cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-    cairo_scale(cr, inst.canvasScale, inst.canvasScale);
-    renderAnnotations(cr, doc.annotations(), inst.backgroundSurface, inst.canvasScale, skipIndex);
-    cairo_destroy(cr);
-
-    inst.committedDirty = AnnotationRect{
-        .x = 0.0,
-        .y = 0.0,
-        .width = static_cast<double>(inst.deviceWidth),
-        .height = static_cast<double>(inst.deviceHeight),
-    };
-    inst.committedNeedsFullRedraw = false;
-    inst.renderedGeneration = doc.generation();
-  }
-
-  void AnnotationOverlay::foldIntoCommitted(Instance& inst, const Annotation& annotation) {
-    if (inst.committedSurface == nullptr) {
-      return;
-    }
-    const AnnotationRect bounds = annotationBounds(annotation);
-    cairo_t* cr = cairo_create(inst.committedSurface);
-    cairo_scale(cr, inst.canvasScale, inst.canvasScale);
-    cairo_rectangle(
-        cr, bounds.x - kDirtyPadding, bounds.y - kDirtyPadding, bounds.width + (2.0 * kDirtyPadding),
-        bounds.height + (2.0 * kDirtyPadding)
-    );
-    cairo_clip(cr);
-    renderAnnotation(cr, annotation, inst.backgroundSurface, inst.canvasScale);
-    cairo_destroy(cr);
-    markCommittedDirty(inst, bounds);
-  }
-
-  void AnnotationOverlay::queueActiveRedraw(Instance& inst, std::optional<AnnotationRect> changedBounds) {
-    if (!changedBounds.has_value()) {
-      inst.pendingActiveFullRedraw = true;
-      inst.pendingActiveBounds.reset();
-      return;
-    }
-    if (!inst.pendingActiveFullRedraw) {
-      inst.pendingActiveBounds =
-          inst.pendingActiveBounds.has_value() ? unionRect(*inst.pendingActiveBounds, *changedBounds) : changedBounds;
-    }
-  }
-
-  void AnnotationOverlay::redrawActive(Instance& inst, std::optional<AnnotationRect> changedBounds) {
-    if (inst.activeSurface == nullptr) {
-      return;
-    }
-    inst.pendingActiveFullRedraw = false;
-    inst.pendingActiveBounds.reset();
-
-    cairo_t* cr = cairo_create(inst.activeSurface);
-    std::optional<AnnotationRect> changedDevice;
-    if (changedBounds.has_value()) {
-      changedDevice = toDeviceRect(*changedBounds, inst.canvasScale, inst.deviceWidth, inst.deviceHeight);
-      if (changedDevice->width <= 0.0 || changedDevice->height <= 0.0) {
-        cairo_destroy(cr);
-        return;
-      }
-      clearCairoRect(cr, changedDevice->x, changedDevice->y, changedDevice->width, changedDevice->height);
-      cairo_rectangle(cr, changedDevice->x, changedDevice->y, changedDevice->width, changedDevice->height);
-      cairo_clip(cr);
-    } else if (inst.activePainted.width > 0.0 && inst.activePainted.height > 0.0) {
-      clearCairoRect(
-          cr, inst.activePainted.x, inst.activePainted.y, inst.activePainted.width, inst.activePainted.height
-      );
-      markActiveDirty(
-          inst,
-          AnnotationRect{
-              .x = inst.activePainted.x / inst.canvasScale,
-              .y = inst.activePainted.y / inst.canvasScale,
-              .width = inst.activePainted.width / inst.canvasScale,
-              .height = inst.activePainted.height / inst.canvasScale,
-          }
-      );
-    }
-
-    AnnotationRect bounds{};
+  // The active layer shows the gesture's annotation, with the text preedit and caret while editing.
+  void AnnotationOverlay::redrawActive(AnnotationSurface& inst, std::optional<AnnotationRect> changedBounds) {
+    const Annotation* target = nullptr;
+    std::optional<Annotation> preview;
+    std::optional<AnnotationRect> caret;
     if (m_gestureActive && m_gestureInstance == &inst) {
       AnnotationDocument& doc = documentFor(inst);
-      const Annotation* target = nullptr;
       if (m_moveIndex.has_value() && *m_moveIndex < doc.annotations().size()) {
         target = &doc.annotations()[*m_moveIndex];
       } else {
         target = doc.active();
       }
-      if (target != nullptr) {
-        const bool editingText = m_textIndex.has_value() && m_textInstance == &inst;
-        std::optional<Annotation> preview;
-        if (editingText && !m_textPreedit.empty()) {
+      const bool editingText = m_textIndex.has_value() && m_textInstance == &inst;
+      if (target != nullptr && editingText) {
+        if (!m_textPreedit.empty()) {
           preview = textEditPreview(*target);
           target = &*preview;
         }
-        bounds = annotationBounds(*target);
-        cairo_save(cr);
-        cairo_scale(cr, inst.canvasScale, inst.canvasScale);
-        renderAnnotation(cr, *target, inst.backgroundSurface, inst.canvasScale);
-        if (editingText && (m_textPreedit.empty() || m_textPreeditCursor >= 0)) {
-          const AnnotationRect caret = textEditCaret(*target);
-          cairo_set_source_rgba(cr, target->stroke.r, target->stroke.g, target->stroke.b, target->stroke.a);
-          cairo_rectangle(cr, caret.x, caret.y, caret.width, caret.height);
-          cairo_fill(cr);
-          bounds = unionRect(bounds, caret);
-        }
-        cairo_restore(cr);
-      }
-    }
-    cairo_destroy(cr);
-
-    const AnnotationRect device = toDeviceRect(bounds, inst.canvasScale, inst.deviceWidth, inst.deviceHeight);
-    inst.activePainted = device;
-    if (changedDevice.has_value()) {
-      if (changedDevice->width > 0.0 && changedDevice->height > 0.0) {
-        inst.activeDirty = inst.activeDirty.has_value() ? unionRect(*inst.activeDirty, *changedDevice) : *changedDevice;
-      }
-    } else if (device.width > 0.0) {
-      inst.activeDirty = inst.activeDirty.has_value() ? unionRect(*inst.activeDirty, device) : device;
-    }
-  }
-
-  void AnnotationOverlay::uploadDirty(Instance& inst, Renderer& renderer) {
-    const auto upload = [&](std::optional<AnnotationRect>& dirty, cairo_surface_t* surface, TextureHandle& texture,
-                            Image* layer) {
-      if (!dirty.has_value()) {
-        return;
-      }
-      const AnnotationRect rect = *dirty;
-      dirty.reset();
-      if (surface == nullptr || !texture.valid()) {
-        return;
-      }
-      const int x = static_cast<int>(rect.x);
-      const int y = static_cast<int>(rect.y);
-      const int width = static_cast<int>(rect.width);
-      const int height = static_cast<int>(rect.height);
-      if (width <= 0 || height <= 0) {
-        return;
-      }
-      copyArgb32RectToRgba(surface, x, y, width, height, m_uploadScratch);
-      if (m_uploadScratch.empty()) {
-        return;
-      }
-      if (!renderer.textureManager().updateSubImage(
-              texture, m_uploadScratch.data(), x, y, width, height, TextureDataFormat::Rgba
-          )) {
-        kLog.warn("annotation layer upload failed");
-        return;
-      }
-      if (layer != nullptr) {
-        layer->markPaintDirty();
-      }
-    };
-
-    upload(inst.committedDirty, inst.committedSurface, inst.committedTexture, inst.committedLayer);
-    upload(inst.activeDirty, inst.activeSurface, inst.activeTexture, inst.activeLayer);
-  }
-
-  void AnnotationOverlay::updateCropVisuals(Instance& inst) {
-    if (inst.dimTop == nullptr) {
-      return;
-    }
-    const auto crop = documentFor(inst).crop();
-    const auto hide = [&] {
-      for (Box* box : {inst.dimTop, inst.dimBottom, inst.dimLeft, inst.dimRight, inst.cropFrame}) {
-        if (box != nullptr) {
-          box->setVisible(false);
+        if (m_textPreedit.empty() || m_textPreeditCursor >= 0) {
+          caret = textEditCaret(*target);
         }
       }
-    };
-    if (!crop.has_value() || crop->width <= 0.0 || crop->height <= 0.0) {
-      hide();
-      return;
     }
+    inst.paintActive(target, caret, changedBounds);
+  }
 
-    const AnnotationRect canvasView = viewRect(inst.view, inst.canvasRect);
-    const auto left = static_cast<float>(canvasView.x);
-    const auto top = static_cast<float>(canvasView.y);
-    const auto right = static_cast<float>(canvasView.x + canvasView.width);
-    const auto bottom = static_cast<float>(canvasView.y + canvasView.height);
-    const AnnotationPoint holeStart = canvasToSurface(inst.view, inst.canvasRect, {.x = crop->x, .y = crop->y});
-    const AnnotationPoint holeEnd =
-        canvasToSurface(inst.view, inst.canvasRect, {.x = crop->x + crop->width, .y = crop->y + crop->height});
-    const float holeX0 = std::clamp(static_cast<float>(holeStart.x), left, right);
-    const float holeY0 = std::clamp(static_cast<float>(holeStart.y), top, bottom);
-    const float holeX1 = std::clamp(static_cast<float>(holeEnd.x), left, right);
-    const float holeY1 = std::clamp(static_cast<float>(holeEnd.y), top, bottom);
-    if (holeX1 <= holeX0 || holeY1 <= holeY0) {
-      hide();
-      return;
-    }
-
-    inst.dimTop->setVisible(true);
-    inst.dimTop->setPosition(left, top);
-    inst.dimTop->setSize(right - left, holeY0 - top);
-    inst.dimBottom->setVisible(true);
-    inst.dimBottom->setPosition(left, holeY1);
-    inst.dimBottom->setSize(right - left, bottom - holeY1);
-    inst.dimLeft->setVisible(true);
-    inst.dimLeft->setPosition(left, holeY0);
-    inst.dimLeft->setSize(holeX0 - left, holeY1 - holeY0);
-    inst.dimRight->setVisible(true);
-    inst.dimRight->setPosition(holeX1, holeY0);
-    inst.dimRight->setSize(right - holeX1, holeY1 - holeY0);
-
-    if (inst.cropFrame != nullptr) {
-      inst.cropFrame->setVisible(true);
-      inst.cropFrame->setPosition(holeX0 - kCropFrameWidth, holeY0 - kCropFrameWidth);
-      inst.cropFrame->setSize(
-          (holeX1 - holeX0) + (kCropFrameWidth * 2.0F), (holeY1 - holeY0) + (kCropFrameWidth * 2.0F)
-      );
-    }
+  void AnnotationOverlay::updateCropVisuals(AnnotationSurface& inst) {
+    inst.updateCropVisuals(documentFor(inst).crop());
   }
 
   bool AnnotationOverlay::onPointerEvent(const PointerEvent& event) {
@@ -1469,7 +818,7 @@ namespace capture {
       return false;
     }
 
-    Instance* target = instanceForSurface(event.surface);
+    AnnotationSurface* target = instanceForSurface(event.surface);
     if (target == nullptr) {
       for (auto& inst : m_instances) {
         if (inst != nullptr && inst->pointerInside) {
@@ -1482,8 +831,7 @@ namespace capture {
       return false;
     }
 
-    const bool onTarget =
-        event.surface != nullptr && target->surface != nullptr && event.surface == target->surface->wlSurface();
+    const bool onTarget = event.surface != nullptr && event.surface == target->layer().wlSurface();
 
     // Surface-local pointer position, kept for the toolbar drag which needs an absolute
     // anchor rather than the handle-relative deltas a relayout invalidates.
@@ -1496,13 +844,13 @@ namespace capture {
     case PointerEvent::Type::Enter:
       if (onTarget) {
         target->pointerInside = true;
-        target->inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
+        target->input().pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
       }
       return onTarget;
     case PointerEvent::Type::Leave:
       if (onTarget || target->pointerInside) {
         target->pointerInside = false;
-        target->inputDispatcher.pointerLeave();
+        target->input().pointerLeave();
         return true;
       }
       return false;
@@ -1515,7 +863,7 @@ namespace capture {
           dragToolbarTo(event.sx, event.sy);
           return true;
         }
-        target->inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
+        target->input().pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
         return true;
       }
       return false;
@@ -1526,14 +874,14 @@ namespace capture {
       if (!onTarget && !target->pointerInside) {
         return false;
       }
-      return target->inputDispatcher.pointerButton(
+      return target->input().pointerButton(
           static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, event.pressed, event.serial,
           event.time, event.touch
       );
     }
     case PointerEvent::Type::Axis:
       if (onTarget || target->pointerInside) {
-        return target->inputDispatcher.pointerAxis(
+        return target->input().pointerAxis(
             static_cast<float>(event.sx), static_cast<float>(event.sy), event.axis, event.axisSource, event.axisValue,
             event.axisDiscrete, event.axisValue120, event.axisLines
         );
@@ -1544,7 +892,7 @@ namespace capture {
     return false;
   }
 
-  void AnnotationOverlay::onCanvasPress(Instance& inst, double localX, double localY, bool pressed) {
+  void AnnotationOverlay::onCanvasPress(AnnotationSurface& inst, double localX, double localY, bool pressed) {
     if (!pressed) {
       if (m_panInstance != nullptr) {
         m_panInstance = nullptr;
@@ -1564,8 +912,8 @@ namespace capture {
       m_panInstance = &inst;
       m_panAnchorX = localX;
       m_panAnchorY = localY;
-      m_panStartX = inst.view.panX;
-      m_panStartY = inst.view.panY;
+      m_panStartX = inst.view().panX;
+      m_panStartY = inst.view().panY;
       return;
     }
 
@@ -1579,8 +927,8 @@ namespace capture {
       commitTextEdit();
     }
 
-    const AnnotationPoint point = surfaceToCanvas(inst.view, inst.canvasRect, {.x = localX, .y = localY});
-    if (point.x < 0.0 || point.y < 0.0 || point.x > inst.canvasRect.width || point.y > inst.canvasRect.height) {
+    const AnnotationPoint point = inst.toCanvas(localX, localY);
+    if (point.x < 0.0 || point.y < 0.0 || point.x > inst.canvasRect().width || point.y > inst.canvasRect().height) {
       return;
     }
 
@@ -1600,7 +948,7 @@ namespace capture {
     switch (tool) {
     case AnnotationTool::Move: {
       // Screen-space hit tolerance stays constant regardless of zoom.
-      const auto hit = doc.hitTest(point, kMoveHitTolerance / inst.view.zoom);
+      const auto hit = doc.hitTest(point, kMoveHitTolerance / inst.view().zoom);
       if (!hit.has_value()) {
         m_gestureInstance = nullptr;
         return;
@@ -1608,7 +956,7 @@ namespace capture {
       doc.beginInteraction();
       m_moveIndex = hit;
       m_gestureActive = true;
-      inst.committedNeedsFullRedraw = true;
+      inst.invalidateCommitted();
       redrawActive(inst);
       break;
     }
@@ -1616,7 +964,7 @@ namespace capture {
       doc.beginInteraction();
       m_gestureActive = true;
       if (doc.eraseAlong(point, point, width / 2.0) > 0) {
-        inst.committedNeedsFullRedraw = true;
+        inst.invalidateCommitted();
       }
       break;
     case AnnotationTool::Crop:
@@ -1624,7 +972,7 @@ namespace capture {
       m_cropDragging = true;
       m_cropStart = point;
       doc.setCrop(std::nullopt);
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
       updateCropVisuals(inst);
       break;
     case AnnotationTool::Text: {
@@ -1643,7 +991,7 @@ namespace capture {
       m_textInstance = &inst;
       m_textIndex = doc.annotations().size() - 1;
       if (auto* service = m_wayland->textInputService(); service != nullptr) {
-        service->setFocusedClient(inst.surface->wlSurface(), this);
+        service->setFocusedClient(inst.layer().wlSurface(), this);
       }
       redrawActive(inst);
       break;
@@ -1666,9 +1014,9 @@ namespace capture {
               .text = std::to_string(count + 1),
           }
       );
-      foldIntoCommitted(inst, added);
+      inst.foldIntoCommitted(added);
       doc.endInteraction();
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
       m_gestureActive = false;
       m_gestureInstance = nullptr;
       break;
@@ -1703,16 +1051,19 @@ namespace capture {
     }
     }
 
-    if (inst.surface != nullptr) {
-      inst.surface->requestUpdateOnly();
-    }
+    inst.layer().requestUpdateOnly();
   }
 
-  void AnnotationOverlay::onCanvasMotion(Instance& inst, double localX, double localY) {
-    if (m_panInstance == &inst && inst.surface != nullptr) {
-      inst.view.panX = m_panStartX + (localX - m_panAnchorX);
-      inst.view.panY = m_panStartY + (localY - m_panAnchorY);
-      clampView(inst);
+  void AnnotationOverlay::onCanvasMotion(AnnotationSurface& inst, double localX, double localY) {
+    if (m_panInstance == &inst) {
+      inst.setView(
+          ViewTransform{
+              .zoom = inst.view().zoom,
+              .panX = m_panStartX + (localX - m_panAnchorX),
+              .panY = m_panStartY + (localY - m_panAnchorY),
+          },
+          true
+      );
       applyCanvasView(inst);
       return;
     }
@@ -1720,17 +1071,17 @@ namespace capture {
       return;
     }
     AnnotationDocument& doc = documentFor(inst);
-    const AnnotationPoint point = surfaceToCanvas(inst.view, inst.canvasRect, {.x = localX, .y = localY});
+    const AnnotationPoint point = inst.toCanvas(localX, localY);
 
     if (m_moveIndex.has_value()) {
       doc.offset(*m_moveIndex, point.x - m_gestureLast.x, point.y - m_gestureLast.y);
       m_gestureLast = point;
       m_moved = true;
-      inst.committedNeedsFullRedraw = true;
-      queueActiveRedraw(inst, std::nullopt);
+      inst.invalidateCommitted();
+      inst.queueActiveRedraw(std::nullopt);
     } else if (m_tools.tool == AnnotationTool::Eraser) {
       if (doc.eraseAlong(m_gestureLast, point, m_tools.width[annotationToolIndex(AnnotationTool::Eraser)] / 2.0) > 0) {
-        inst.committedNeedsFullRedraw = true;
+        inst.invalidateCommitted();
       }
       m_gestureLast = point;
     } else if (m_cropDragging) {
@@ -1742,7 +1093,7 @@ namespace capture {
               .height = std::abs(point.y - m_cropStart.y),
           }
       );
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
       m_gestureLast = point;
       updateCropVisuals(inst);
     } else {
@@ -1778,19 +1129,17 @@ namespace capture {
       }
       doc.touch();
       m_gestureLast = point;
-      queueActiveRedraw(inst, changedBounds);
+      inst.queueActiveRedraw(changedBounds);
     }
 
-    if (inst.surface != nullptr) {
-      inst.surface->requestUpdateOnly();
-    }
+    inst.layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::finishGesture() {
     if (!m_gestureActive || m_gestureInstance == nullptr) {
       return;
     }
-    Instance& inst = *m_gestureInstance;
+    AnnotationSurface& inst = *m_gestureInstance;
     AnnotationDocument& doc = documentFor(inst);
 
     if (m_textIndex.has_value()) {
@@ -1807,7 +1156,7 @@ namespace capture {
       m_moveIndex.reset();
       m_gestureActive = false;
       m_gestureInstance = nullptr;
-      inst.committedNeedsFullRedraw = true;
+      inst.invalidateCommitted();
       redrawActive(inst);
     } else if (m_cropDragging) {
       m_cropDragging = false;
@@ -1816,7 +1165,7 @@ namespace capture {
       if (const auto crop = doc.crop(); crop.has_value() && (crop->width < 2.0 || crop->height < 2.0)) {
         doc.setCrop(std::nullopt);
       }
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
       updateCropVisuals(inst);
     } else if (m_tools.tool == AnnotationTool::Eraser) {
       doc.endInteraction();
@@ -1828,25 +1177,23 @@ namespace capture {
             && simplifyFreehandPoints(active->points, kFreehandSimplifyTolerance)) {
           doc.touch();
         }
-        foldIntoCommitted(inst, *active);
+        inst.foldIntoCommitted(*active);
       }
       doc.endInteraction();
       m_gestureActive = false;
       m_gestureInstance = nullptr;
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
       redrawActive(inst);
     }
 
-    if (inst.surface != nullptr) {
-      inst.surface->requestUpdateOnly();
-    }
+    inst.layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::commitTextEdit() {
     if (!m_textIndex.has_value() || m_textInstance == nullptr) {
       return;
     }
-    Instance& inst = *m_textInstance;
+    AnnotationSurface& inst = *m_textInstance;
     AnnotationDocument& doc = documentFor(inst);
     Annotation* target = doc.active();
     const bool discard = target == nullptr || target->text.empty();
@@ -1857,23 +1204,21 @@ namespace capture {
     if (discard) {
       doc.discardInteraction();
     } else {
-      foldIntoCommitted(inst, *target);
+      inst.foldIntoCommitted(*target);
       doc.endInteraction();
     }
     m_gestureActive = false;
     m_gestureInstance = nullptr;
-    inst.renderedGeneration = doc.generation();
+    inst.markCommittedCurrent(doc.generation());
     redrawActive(inst);
-    if (inst.surface != nullptr) {
-      inst.surface->requestUpdateOnly();
-    }
+    inst.layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::cancelTextEdit() {
     if (!m_textIndex.has_value() || m_textInstance == nullptr) {
       return;
     }
-    Instance& inst = *m_textInstance;
+    AnnotationSurface& inst = *m_textInstance;
     AnnotationDocument& doc = documentFor(inst);
     clearTextInput();
     m_textIndex.reset();
@@ -1881,11 +1226,9 @@ namespace capture {
     doc.discardInteraction();
     m_gestureActive = false;
     m_gestureInstance = nullptr;
-    inst.renderedGeneration = doc.generation();
+    inst.markCommittedCurrent(doc.generation());
     redrawActive(inst);
-    if (inst.surface != nullptr) {
-      inst.surface->requestUpdateOnly();
-    }
+    inst.layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::clearTextInput() {
@@ -1919,10 +1262,10 @@ namespace capture {
     if (m_textInstance == nullptr || !m_textIndex.has_value()) {
       return {};
     }
-    const Instance& inst = *m_textInstance;
-    const Annotation& target = m_documents.at(inst.output).annotations()[*m_textIndex];
+    const AnnotationSurface& inst = *m_textInstance;
+    const Annotation& target = m_documents.at(inst.output()).annotations()[*m_textIndex];
     const AnnotationRect caret = textEditCaret(textEditPreview(target));
-    const AnnotationPoint position = canvasToSurface(inst.view, inst.canvasRect, {.x = caret.x, .y = caret.y});
+    const AnnotationPoint position = inst.toSurface({.x = caret.x, .y = caret.y});
     const auto cursor = static_cast<std::int32_t>(target.text.size());
     return {
         .surroundingText = target.text,
@@ -1930,8 +1273,8 @@ namespace capture {
         .anchor = cursor,
         .cursorRectX = static_cast<std::int32_t>(std::floor(position.x)),
         .cursorRectY = static_cast<std::int32_t>(std::floor(position.y)),
-        .cursorRectWidth = static_cast<std::int32_t>(std::ceil(caret.width * inst.view.zoom)),
-        .cursorRectHeight = static_cast<std::int32_t>(std::ceil(caret.height * inst.view.zoom)),
+        .cursorRectWidth = static_cast<std::int32_t>(std::ceil(caret.width * inst.view().zoom)),
+        .cursorRectHeight = static_cast<std::int32_t>(std::ceil(caret.height * inst.view().zoom)),
     };
   }
 
@@ -1986,14 +1329,14 @@ namespace capture {
   }
 
   void AnnotationOverlay::refreshTextEdit(bool committedChanged) {
-    Instance& inst = *m_textInstance;
+    AnnotationSurface& inst = *m_textInstance;
     if (committedChanged) {
       AnnotationDocument& doc = documentFor(inst);
       doc.touch();
-      inst.renderedGeneration = doc.generation();
+      inst.markCommittedCurrent(doc.generation());
     }
-    queueActiveRedraw(inst, std::nullopt);
-    inst.surface->requestUpdateOnly();
+    inst.queueActiveRedraw(std::nullopt);
+    inst.layer().requestUpdateOnly();
   }
 
   bool AnnotationOverlay::handleTextKey(const KeyboardEvent& event) {
@@ -2117,7 +1460,7 @@ namespace capture {
     }
     // On niri an older exclusive panel such as the launcher keeps the keyboard under the editor;
     // the keys still belong to the editor, on the instance the export would use (#4641).
-    Instance* keyboardInst = instanceForSurface(m_wayland->lastKeyboardSurface());
+    AnnotationSurface* keyboardInst = instanceForSurface(m_wayland->lastKeyboardSurface());
     if (keyboardInst == nullptr) {
       keyboardInst = exportTarget();
     }
@@ -2127,20 +1470,18 @@ namespace capture {
 
     // A focused backdrop value box takes the keyboard; Escape hands focus back to the canvas, which
     // commits the box like clicking elsewhere.
-    if (keyboardInst->backdropPanel.inputFocused(keyboardInst->inputDispatcher)) {
-      Instance& inst = *keyboardInst;
+    if (keyboardInst->backdropPanel.inputFocused(keyboardInst->input())) {
+      AnnotationSurface& inst = *keyboardInst;
       if (event.pressed && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
-        inst.inputDispatcher.setFocus(inst.canvas);
+        inst.input().setFocus(inst.canvas());
       } else {
-        inst.inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
+        inst.input().keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
       }
-      if (inst.surface != nullptr
-          && inst.sceneRoot != nullptr
-          && (inst.sceneRoot->paintDirty() || inst.sceneRoot->layoutDirty())) {
-        if (inst.sceneRoot->layoutDirty()) {
-          inst.surface->requestLayout();
+      if (inst.sceneRoot() != nullptr && (inst.sceneRoot()->paintDirty() || inst.sceneRoot()->layoutDirty())) {
+        if (inst.sceneRoot()->layoutDirty()) {
+          inst.layer().requestLayout();
         } else {
-          inst.surface->requestRedraw();
+          inst.layer().requestRedraw();
         }
       }
       return true;
@@ -2163,29 +1504,25 @@ namespace capture {
         return true;
       }
       if (m_gestureActive && m_gestureInstance != nullptr) {
-        Instance* inst = m_gestureInstance;
+        AnnotationSurface* inst = m_gestureInstance;
         AnnotationDocument& doc = documentFor(*inst);
         m_gestureActive = false;
         m_gestureInstance = nullptr;
         m_moveIndex.reset();
         m_cropDragging = false;
         doc.discardInteraction();
-        inst->committedNeedsFullRedraw = true;
+        inst->invalidateCommitted();
         redrawActive(*inst);
         updateCropVisuals(*inst);
-        if (inst->surface != nullptr) {
-          inst->surface->requestUpdateOnly();
-        }
+        inst->layer().requestUpdateOnly();
         return true;
       }
-      if (Instance* inst = exportTarget(); inst != nullptr && documentFor(*inst).crop().has_value()) {
+      if (AnnotationSurface* inst = exportTarget(); inst != nullptr && documentFor(*inst).crop().has_value()) {
         AnnotationDocument& doc = documentFor(*inst);
         doc.setCrop(std::nullopt);
-        inst->renderedGeneration = doc.generation();
+        inst->markCommittedCurrent(doc.generation());
         updateCropVisuals(*inst);
-        if (inst->surface != nullptr) {
-          inst->surface->requestUpdateOnly();
-        }
+        inst->layer().requestUpdateOnly();
         return true;
       }
       closeOverlay();
@@ -2261,7 +1598,7 @@ namespace capture {
     if (!m_textIndex.has_value() || m_textInstance == nullptr) {
       return;
     }
-    Instance& inst = *m_textInstance;
+    AnnotationSurface& inst = *m_textInstance;
     AnnotationDocument& doc = documentFor(inst);
     Annotation* target = doc.active();
     if (target == nullptr || target->tool != AnnotationTool::Text) {
@@ -2314,15 +1651,13 @@ namespace capture {
     if (m_gestureActive) {
       return;
     }
-    Instance* inst = exportTarget();
+    AnnotationSurface* inst = exportTarget();
     if (inst == nullptr || !documentFor(*inst).undo()) {
       return;
     }
-    inst->committedNeedsFullRedraw = true;
+    inst->invalidateCommitted();
     updateCropVisuals(*inst);
-    if (inst->surface != nullptr) {
-      inst->surface->requestUpdateOnly();
-    }
+    inst->layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::redo() {
@@ -2330,15 +1665,13 @@ namespace capture {
     if (m_gestureActive) {
       return;
     }
-    Instance* inst = exportTarget();
+    AnnotationSurface* inst = exportTarget();
     if (inst == nullptr || !documentFor(*inst).redo()) {
       return;
     }
-    inst->committedNeedsFullRedraw = true;
+    inst->invalidateCommitted();
     updateCropVisuals(*inst);
-    if (inst->surface != nullptr) {
-      inst->surface->requestUpdateOnly();
-    }
+    inst->layer().requestUpdateOnly();
   }
 
   void AnnotationOverlay::requestFreeze() {
@@ -2374,7 +1707,7 @@ namespace capture {
     DeferredCall::callLater([onCaptureWindow] { onCaptureWindow(); });
   }
 
-  void AnnotationOverlay::toggleCursor(Instance* instance) {
+  void AnnotationOverlay::toggleCursor(AnnotationSurface* instance) {
     if (!m_active) {
       return;
     }
@@ -2406,7 +1739,7 @@ namespace capture {
     if (m_textIndex.has_value()) {
       commitTextEdit();
     }
-    Instance* inst = exportTarget();
+    AnnotationSurface* inst = exportTarget();
     if (inst == nullptr) {
       return;
     }
@@ -2418,7 +1751,7 @@ namespace capture {
       return;
     }
 
-    ScreencopyImage image = composeExport(*bg, inst->canvasRect.width, inst->canvasRect.height, documentFor(*inst));
+    ScreencopyImage image = composeExport(*bg, inst->canvasRect().width, inst->canvasRect().height, documentFor(*inst));
     if (image.rgba.empty()) {
       if (m_onFailure) {
         m_onFailure(i18n::tr("bar.screenshot.annotate-export-failed"));
@@ -2436,32 +1769,6 @@ namespace capture {
       return;
     }
     DeferredCall::callLater([this] { cancel(); });
-  }
-
-  // Image mode only; the preview owns the frame, the canvas layers take its corner radius.
-  void AnnotationOverlay::updateBackdropPreview(Instance& inst, Renderer& renderer) {
-    if (m_mode != AnnotationMode::Image || inst.deviceWidth <= 0 || inst.deviceHeight <= 0) {
-      return;
-    }
-    const std::optional<ScreenshotBackdrop> backdrop = resolveScreenshotBackdrop(m_backdrop);
-
-    const float maxRadius = static_cast<float>(std::min(inst.deviceWidth, inst.deviceHeight)) * 0.5F;
-    const float radius = backdrop.has_value() ? std::clamp(static_cast<float>(backdrop->cornerRadius), 0.0F, maxRadius)
-            / static_cast<float>(inst.canvasScale)
-            * static_cast<float>(inst.view.zoom)
-                                              : 0.0F;
-    for (Image* layer : {inst.backdrop, inst.committedLayer, inst.activeLayer}) {
-      if (layer != nullptr) {
-        layer->setRadius(radius);
-      }
-    }
-    if (inst.imageOutline != nullptr) {
-      inst.imageOutline->setVisible(!backdrop.has_value());
-    }
-    inst.backdropPreview.update(
-        renderer, backdrop, viewRect(inst.view, inst.canvasRect), inst.deviceWidth, inst.deviceHeight, inst.canvasScale,
-        inst.scale
-    );
   }
 
   bool AnnotationOverlay::backdropPanelOpen() const {

@@ -28,6 +28,8 @@ struct wl_output;
 
 namespace capture {
 
+  class AnnotationSurface;
+
   class AnnotationOverlay : private TextInputClient {
   public:
     // Returns false when the request was not taken, so Done leaves the editor open.
@@ -87,50 +89,41 @@ namespace capture {
     bool onKeyboardEvent(const KeyboardEvent& event);
 
   private:
-    struct Instance;
-
     void ensureSurfaces();
     void destroySurfaces();
     bool surfacesMatchOutputs() const;
-    void prepareFrame(Instance& instance, bool needsUpdate, bool needsLayout);
-    void buildScene(Instance& instance);
-    void updateBackdropPreview(Instance& instance, Renderer& renderer);
+    void prepareFrame(AnnotationSurface& instance);
+    void buildScene(AnnotationSurface& instance);
     void togglePanel(AnnotationPanel panel);
     bool closePopovers();
     void editBackdrop(const std::function<void(BackdropConfig&)>& edit);
     bool backdropPanelOpen() const;
-    void refreshToolbar(Instance& instance, Renderer* renderer);
-    AnnotationToolbar::Actions toolbarActions(Instance& instance);
-    AnnotationToolbar::State toolbarState(const Instance& instance);
-    void positionToolbar(Instance& instance);
+    void refreshToolbar(AnnotationSurface& instance, Renderer* renderer);
+    AnnotationToolbar::Actions toolbarActions(AnnotationSurface& instance);
+    AnnotationToolbar::State toolbarState(const AnnotationSurface& instance);
+    void positionToolbar(AnnotationSurface& instance);
     void syncToolbarPositionsForConnectedOutputs();
-    void beginToolbarDrag(Instance& instance);
+    void beginToolbarDrag(AnnotationSurface& instance);
     void dragToolbarTo(double surfaceX, double surfaceY);
-    void applyCanvasView(Instance& instance);
-    void zoomViewTo(Instance& instance, double anchorX, double anchorY, double factor);
-    void zoomViewByButton(Instance& instance, double factor);
-    void resetView(Instance& instance);
-    void clampView(Instance& instance);
+    void applyCanvasView(AnnotationSurface& instance);
+    void zoomViewTo(AnnotationSurface& instance, double anchorX, double anchorY, double factor);
+    void zoomViewByButton(AnnotationSurface& instance, double factor);
+    void resetView(AnnotationSurface& instance);
     void applySizePreset(std::size_t index);
-    void layoutCanvas(Instance& instance);
-    void redrawCommitted(Instance& instance);
-    void redrawActive(Instance& instance, std::optional<AnnotationRect> changedBounds = std::nullopt);
-    void queueActiveRedraw(Instance& instance, std::optional<AnnotationRect> changedBounds);
-    void uploadDirty(Instance& instance, Renderer& renderer);
-    void foldIntoCommitted(Instance& instance, const Annotation& annotation);
+    void redrawActive(AnnotationSurface& instance, std::optional<AnnotationRect> changedBounds = std::nullopt);
     void abortWithError(const std::string& message);
 
-    const ScreenshotImage* screenshot(const Instance& instance) const;
-    const char* cursorTooltipKey(const Instance& instance) const;
-    const ScreencopyImage* background(const Instance& instance) const;
-    AnnotationDocument& documentFor(const Instance& instance);
-    Instance* instanceForSurface(const void* surface);
-    Instance* exportTarget();
+    const ScreenshotImage* screenshot(const AnnotationSurface& instance) const;
+    const char* cursorTooltipKey(const AnnotationSurface& instance) const;
+    const ScreencopyImage* background(const AnnotationSurface& instance) const;
+    AnnotationDocument& documentFor(const AnnotationSurface& instance);
+    AnnotationSurface* instanceForSurface(const void* surface);
+    AnnotationSurface* exportTarget();
     void requestRedrawAll();
     void requestFullRefresh();
 
-    void onCanvasPress(Instance& instance, double x, double y, bool pressed);
-    void onCanvasMotion(Instance& instance, double x, double y);
+    void onCanvasPress(AnnotationSurface& instance, double x, double y, bool pressed);
+    void onCanvasMotion(AnnotationSurface& instance, double x, double y);
     void finishGesture();
     void commitTextEdit();
     void cancelTextEdit();
@@ -159,13 +152,11 @@ namespace capture {
     void requestFreeze();
     void requestCaptureRegion();
     void requestCaptureWindow();
-    void toggleCursor(Instance* instance = nullptr);
+    void toggleCursor(AnnotationSurface* instance = nullptr);
     void closeOverlay();
     void persistToolState();
 
-    void markActiveDirty(Instance& instance, const AnnotationRect& logicalBounds);
-    void markCommittedDirty(Instance& instance, const AnnotationRect& logicalBounds);
-    void updateCropVisuals(Instance& instance);
+    void updateCropVisuals(AnnotationSurface& instance);
 
     WaylandConnection* m_wayland = nullptr;
     RenderContext* m_renderContext = nullptr;
@@ -179,7 +170,7 @@ namespace capture {
     StateSetter m_stateSetter;
     BackdropChangedCallback m_onBackdropChanged;
 
-    std::vector<std::unique_ptr<Instance>> m_instances;
+    std::vector<std::unique_ptr<AnnotationSurface>> m_instances;
     std::unordered_map<wl_output*, AnnotationDocument> m_documents;
     std::vector<FrozenScreenshot> m_frozen;
     ScreenshotImage m_image;
@@ -191,7 +182,7 @@ namespace capture {
     bool m_cursorVisible = false;
 
     // One gesture at a time, owned by the instance the press landed on.
-    Instance* m_gestureInstance = nullptr;
+    AnnotationSurface* m_gestureInstance = nullptr;
     bool m_gestureActive = false;
     AnnotationPoint m_gestureStart{};
     AnnotationPoint m_gestureLast{};
@@ -201,13 +192,13 @@ namespace capture {
     AnnotationPoint m_cropStart{};
 
     // Ctrl+drag pans the view transform, anchored at the press in surface coordinates.
-    Instance* m_panInstance = nullptr;
+    AnnotationSurface* m_panInstance = nullptr;
     double m_panAnchorX = 0.0;
     double m_panAnchorY = 0.0;
     double m_panStartX = 0.0;
     double m_panStartY = 0.0;
 
-    Instance* m_textInstance = nullptr;
+    AnnotationSurface* m_textInstance = nullptr;
     std::optional<std::size_t> m_textIndex;
     TextInputService* m_textInputService = nullptr;
     std::string m_textPreedit;
@@ -219,7 +210,7 @@ namespace capture {
 
     // Runtime positions use wl_output identity so unnamed outputs remain independent while active.
     std::unordered_map<wl_output*, AnnotationPoint> m_toolbarPositions;
-    Instance* m_toolbarDragInstance = nullptr;
+    AnnotationSurface* m_toolbarDragInstance = nullptr;
     float m_toolbarGrabX = 0.0F;
     float m_toolbarGrabY = 0.0F;
     AnnotationPanel m_openPanel = AnnotationPanel::None;
@@ -231,8 +222,6 @@ namespace capture {
     // Padding the Image-mode canvas was fitted around. Fixed for the session because the document
     // stores annotations in canvas coordinates, so the canvas must not resize under them.
     int m_backdropLayoutPadding = 0;
-
-    std::vector<std::uint8_t> m_uploadScratch;
   };
 
 } // namespace capture
