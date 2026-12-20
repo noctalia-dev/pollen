@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   struct GeneratedPalette;
 
@@ -68,4 +68,4 @@ namespace noctalia::theme {
     Options m_options;
   };
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

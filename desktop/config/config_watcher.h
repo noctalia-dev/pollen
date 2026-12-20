@@ -8,7 +8,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   // inotify watches for hot reload: the config dir, the overrides file's dir, symlink targets of
   // both, and directories holding [include]d files. Reports which side changed; the caller owns
@@ -49,4 +49,4 @@ namespace noctalia::config {
     std::unordered_map<std::string, int> m_includeDirWatches;
   };
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

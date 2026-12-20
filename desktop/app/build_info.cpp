@@ -1,14 +1,14 @@
 #include "app/build_info.h"
 
-#ifndef NOCTALIA_GIT_REVISION
-#define NOCTALIA_GIT_REVISION "pollen"
+#ifndef POLLEN_GIT_REVISION
+#define POLLEN_GIT_REVISION "pollen"
 #endif
 
-namespace noctalia::build_info {
+namespace pollen::desktop::build_info {
 
   std::string_view version() noexcept { return POLLEN_VERSION; }
 
-  std::string_view revision() noexcept { return NOCTALIA_GIT_REVISION; }
+  std::string_view revision() noexcept { return POLLEN_GIT_REVISION; }
 
   std::string displayVersion() {
     std::string label = "v";
@@ -24,4 +24,4 @@ namespace noctalia::build_info {
     return label;
   }
 
-} // namespace noctalia::build_info
+} // namespace pollen::desktop::build_info

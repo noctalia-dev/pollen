@@ -79,7 +79,7 @@ void ConfigService::setPluginEnabled(std::string_view pluginId, bool enabled) {
   for (const auto& plugin : next) {
     enabledArray.push_back(plugin);
   }
-  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = pollen::desktop::config::ensureTable(m_overridesTable, "plugins");
   pluginsTbl->insert_or_assign("enabled", std::move(enabledArray));
 
   if (!writeOverridesToFile()) {
@@ -107,7 +107,7 @@ void ConfigService::addPluginSource(const PluginSourceConfig& source) {
     return entry;
   };
 
-  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = pollen::desktop::config::ensureTable(m_overridesTable, "plugins");
   auto* arr = pluginsTbl->get_as<toml::array>("source");
   bool sourceWritten = false;
   if (arr == nullptr) {
@@ -191,7 +191,7 @@ void ConfigService::setThemeMode(ThemeMode mode) {
     return;
   }
 
-  auto* themeTbl = noctalia::config::ensureTable(m_overridesTable, "theme");
+  auto* themeTbl = pollen::desktop::config::ensureTable(m_overridesTable, "theme");
   themeTbl->insert_or_assign("mode", std::string(enumToKey(kThemeModes, mode)));
 
   if (!writeOverridesToFile()) {
@@ -216,25 +216,25 @@ bool ConfigService::setThemeColorScheme(PaletteSource source, std::string_view v
 
   switch (source) {
   case PaletteSource::Builtin:
-    if (noctalia::theme::findBuiltinPalette(value) == nullptr) {
+    if (pollen::desktop::theme::findBuiltinPalette(value) == nullptr) {
       return false;
     }
     break;
   case PaletteSource::Wallpaper:
-    if (!noctalia::theme::schemeFromString(value)) {
+    if (!pollen::desktop::theme::schemeFromString(value)) {
       return false;
     }
     break;
   case PaletteSource::Community:
     break;
   case PaletteSource::Custom:
-    if (!std::filesystem::exists(noctalia::theme::customPalettePath(value))) {
+    if (!std::filesystem::exists(pollen::desktop::theme::customPalettePath(value))) {
       return false;
     }
     break;
   }
 
-  auto* themeTbl = noctalia::config::ensureTable(m_overridesTable, "theme");
+  auto* themeTbl = pollen::desktop::config::ensureTable(m_overridesTable, "theme");
   themeTbl->insert_or_assign("source", std::string(enumToKey(kPaletteSources, source)));
 
   switch (source) {
@@ -267,7 +267,7 @@ void ConfigService::setDockEnabled(bool enabled) {
     return;
   }
 
-  auto* dockTbl = noctalia::config::ensureTable(m_overridesTable, "dock");
+  auto* dockTbl = pollen::desktop::config::ensureTable(m_overridesTable, "dock");
   const auto existing = (*dockTbl)["enabled"].value<bool>();
   if (existing.has_value() && *existing == enabled && m_config.dock.enabled == enabled) {
     return;
@@ -289,7 +289,7 @@ void ConfigService::setPluginsAutoUpdate(PluginAutoUpdateMode mode) {
     return;
   }
 
-  auto* pluginsTbl = noctalia::config::ensureTable(m_overridesTable, "plugins");
+  auto* pluginsTbl = pollen::desktop::config::ensureTable(m_overridesTable, "plugins");
   const auto existingKey = (*pluginsTbl)["auto_update"].value<std::string>();
   const auto existingMode = existingKey.has_value() ? enumFromKey(kPluginAutoUpdateModes, *existingKey) : std::nullopt;
   if (existingMode.has_value() && *existingMode == mode && m_config.plugins.autoUpdate == mode) {
@@ -324,7 +324,7 @@ namespace {
       if (widget.id.empty() || widget.type.empty()) {
         continue;
       }
-      widgetTable.insert_or_assign(widget.id, noctalia::config::desktopWidgetTable(widget));
+      widgetTable.insert_or_assign(widget.id, pollen::desktop::config::desktopWidgetTable(widget));
       widgetOrder.push_back(widget.id);
     }
     sectionTbl.insert_or_assign("widget", std::move(widgetTable));
@@ -339,7 +339,7 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWi
   }
 
   toml::table next = m_overridesTable;
-  auto* desktopWidgetsTbl = noctalia::config::ensureTable(next, "desktop_widgets");
+  auto* desktopWidgetsTbl = pollen::desktop::config::ensureTable(next, "desktop_widgets");
   if (desktopWidgetsTbl == nullptr) {
     return false;
   }
@@ -355,7 +355,7 @@ bool ConfigService::setLockscreenWidgetsState(const LockscreenWidgetsConfig& loc
   }
 
   toml::table next = m_overridesTable;
-  auto* sectionTbl = noctalia::config::ensureTable(next, "lockscreen_widgets");
+  auto* sectionTbl = pollen::desktop::config::ensureTable(next, "lockscreen_widgets");
   if (sectionTbl == nullptr) {
     return false;
   }
@@ -370,15 +370,15 @@ bool ConfigService::hasOverride(const std::vector<std::string>& path) const {
   if (path.empty()) {
     return false;
   }
-  return noctalia::config::findOverrideNode(m_overridesTable, path) != nullptr;
+  return pollen::desktop::config::findOverrideNode(m_overridesTable, path) != nullptr;
 }
 
 bool ConfigService::hasEffectiveOverride(const std::vector<std::string>& path) const {
-  if (path.empty() || noctalia::config::findOverrideNode(m_overridesTable, path) == nullptr) {
+  if (path.empty() || pollen::desktop::config::findOverrideNode(m_overridesTable, path) == nullptr) {
     return false;
   }
 
-  const std::string key = noctalia::config::overridePathKey(path);
+  const std::string key = pollen::desktop::config::overridePathKey(path);
   if (const auto it = m_effectiveOverrideCache.find(key); it != m_effectiveOverrideCache.end()) {
     return it->second;
   }
@@ -466,7 +466,7 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       continue;
     }
     if (reconciled == base) {
-      noctalia::config::eraseOverridePath(candidate, path, overridePreserveDepthForPath(path));
+      pollen::desktop::config::eraseOverridePath(candidate, path, overridePreserveDepthForPath(path));
       continue;
     }
     toml::table* scopeTable = &candidate;
@@ -474,16 +474,17 @@ void ConfigService::reconcileCapsuleGroupOverrides(toml::table& candidate) const
       scopeTable = scopeTable->get_as<toml::table>(path[i]);
     }
     if (scopeTable != nullptr) {
-      noctalia::config::insertOverrideValue(*scopeTable, "capsule_group", reconciled);
+      pollen::desktop::config::insertOverrideValue(*scopeTable, "capsule_group", reconciled);
     }
   }
 }
 
 std::optional<Config> ConfigService::configForOverrides(const toml::table& overrides) const {
   Config parsed;
-  noctalia::config::seedBuiltinWidgets(parsed);
+  pollen::desktop::config::seedBuiltinWidgets(parsed);
 
-  auto mergeResult = noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs());
+  auto mergeResult =
+      pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   toml::table merged = std::move(mergeResult.merged);
   if (!mergeResult.firstError.empty()) {
     kLog.warn(
@@ -492,7 +493,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
     );
   }
 
-  noctalia::config::deepMerge(merged, overrides);
+  pollen::desktop::config::deepMerge(merged, overrides);
   if (mergeResult.loadedFiles.empty() && overrides.empty()) {
     parsed.idle.behaviors = defaultIdleBehaviors();
     parsed.bars.push_back(BarConfig{});
@@ -502,7 +503,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   }
 
   try {
-    noctalia::config::parseConfigTable(merged, parsed, false, false);
+    pollen::desktop::config::parseConfigTable(merged, parsed, false, false);
   } catch (const std::exception& e) {
     kLog.warn("effective override comparison parse failed: {}", e.what());
     return std::nullopt;
@@ -510,11 +511,13 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
   return parsed;
 }
 
-noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(const toml::table& overrides) const {
-  auto mergeResult = noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs());
+pollen::desktop::config::schema::Diagnostics
+ConfigService::diagnosticsForOverrides(const toml::table& overrides) const {
+  auto mergeResult =
+      pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   toml::table merged = std::move(mergeResult.merged);
-  noctalia::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
-  noctalia::config::schema::Diagnostics diagnostics;
+  pollen::desktop::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
+  pollen::desktop::config::schema::Diagnostics diagnostics;
   if (!mergeResult.firstError.empty()) {
     diagnostics.fatalAt(std::move(mergeResult.firstErrorOrigin), "syntax", mergeResult.firstError, "config.syntax");
   }
@@ -522,10 +525,10 @@ noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(con
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), overrides);
   }
-  noctalia::config::deepMerge(merged, overrides);
+  pollen::desktop::config::deepMerge(merged, overrides);
   origins.annotate(diagnostics);
 
-  auto semantic = noctalia::config::validateMergedConfig(merged, origins);
+  auto semantic = pollen::desktop::config::validateMergedConfig(merged, origins);
   diagnostics.entries.insert(
       diagnostics.entries.end(), std::make_move_iterator(semantic.entries.begin()),
       std::make_move_iterator(semantic.entries.end())
@@ -534,7 +537,7 @@ noctalia::config::schema::Diagnostics ConfigService::diagnosticsForOverrides(con
 }
 
 bool ConfigService::validateOverrideMutation(const toml::table& candidateOverrides, const OverrideDiagnostics& known) {
-  using noctalia::config::schema::Diagnostics;
+  using pollen::desktop::config::schema::Diagnostics;
   m_lastMutationError.clear();
   if (!m_overridesParseError.empty()) {
     m_lastMutationError = m_overridesParseError.flatten(m_configDir);
@@ -576,7 +579,7 @@ bool ConfigService::validateOverrideMutation(const toml::table& candidateOverrid
 bool ConfigService::overridePathEffectiveInTable(
     const std::vector<std::string>& path, const toml::table& overrides, const Config* parsedWith
 ) const {
-  if (path.empty() || noctalia::config::findOverrideNode(overrides, path) == nullptr) {
+  if (path.empty() || pollen::desktop::config::findOverrideNode(overrides, path) == nullptr) {
     return false;
   }
 
@@ -590,21 +593,21 @@ bool ConfigService::overridePathEffectiveInTable(
   }
 
   toml::table withoutTable = overrides;
-  noctalia::config::eraseOverridePath(withoutTable, path, overridePreserveDepthForPath(path));
+  pollen::desktop::config::eraseOverridePath(withoutTable, path, overridePreserveDepthForPath(path));
   auto withoutOverride = configForOverrides(withoutTable);
   if (!withoutOverride.has_value()) {
     return true;
   }
 
-  if (noctalia::config::isWidgetSettingOverridePath(path)) {
+  if (pollen::desktop::config::isWidgetSettingOverridePath(path)) {
     return settings::widgetSettingOverrideIsEffective(path[1], path[2], *parsedWith, *withoutOverride);
   }
 
-  if (noctalia::config::isPluginSettingOverridePath(path)) {
+  if (pollen::desktop::config::isPluginSettingOverridePath(path)) {
     return settings::pluginSettingOverrideIsEffective(path[1], path[2], *parsedWith, *withoutOverride);
   }
 
-  return !noctalia::config::configEqual(*parsedWith, *withoutOverride);
+  return !pollen::desktop::config::configEqual(*parsedWith, *withoutOverride);
 }
 
 bool ConfigService::isOverrideOnlyBar(std::string_view name) const {
@@ -643,7 +646,7 @@ bool ConfigService::validateOverride(
   toml::table candidate = m_overridesTable;
   toml::table* table = &candidate;
   for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-    table = noctalia::config::ensureTable(*table, path[i]);
+    table = pollen::desktop::config::ensureTable(*table, path[i]);
     if (table == nullptr) {
       if (error != nullptr) {
         *error = "setting path conflicts with a non-table value";
@@ -651,11 +654,11 @@ bool ConfigService::validateOverride(
       return false;
     }
   }
-  noctalia::config::insertOverrideValue(*table, path.back(), value);
+  pollen::desktop::config::insertOverrideValue(*table, path.back(), value);
   const auto candidateDiagnostics = diagnosticsForOverrides(candidate);
-  const std::string settingPath = noctalia::config::overridePathKey(path);
+  const std::string settingPath = pollen::desktop::config::overridePathKey(path);
   const auto fieldError = std::ranges::find_if(candidateDiagnostics.entries, [&](const auto& entry) {
-    return entry.severity == noctalia::config::schema::Diagnostics::Severity::Error && entry.path == settingPath;
+    return entry.severity == pollen::desktop::config::schema::Diagnostics::Severity::Error && entry.path == settingPath;
   });
   if (fieldError != candidateDiagnostics.entries.end()) {
     m_lastMutationError = fieldError->describeShort(m_configDir);
@@ -708,9 +711,9 @@ bool ConfigService::mutateOverrides(
   }
 
   const auto erasePath = [this](toml::table& table, const std::vector<std::string>& path) {
-    const bool erased = noctalia::config::eraseOverridePath(table, path, overridePreserveDepthForPath(path));
+    const bool erased = pollen::desktop::config::eraseOverridePath(table, path, overridePreserveDepthForPath(path));
     if (erased && path.size() == 2 && path[0] == "idle" && path[1] == "behavior") {
-      noctalia::config::eraseOverridePath(table, {"idle", "behavior_order"}, overridePreserveDepthForPath(path));
+      pollen::desktop::config::eraseOverridePath(table, {"idle", "behavior_order"}, overridePreserveDepthForPath(path));
     }
     return erased;
   };
@@ -732,13 +735,13 @@ bool ConfigService::mutateOverrides(
 
     toml::table* table = &next;
     for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-      table = noctalia::config::ensureTable(*table, path[i]);
+      table = pollen::desktop::config::ensureTable(*table, path[i]);
       if (table == nullptr) {
         return false;
       }
     }
 
-    noctalia::config::insertOverrideValue(*table, path.back(), value);
+    pollen::desktop::config::insertOverrideValue(*table, path.back(), value);
   }
 
   // An override that now matches the merged config carries no information; drop it so the file only

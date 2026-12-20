@@ -27,7 +27,7 @@
 
 namespace {
 
-  using namespace noctalia::theme;
+  using namespace pollen::desktop::theme;
   using json = nlohmann::json;
 
   void printUsage() {

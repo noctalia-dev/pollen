@@ -19,7 +19,7 @@ namespace settings {
 
   namespace {
 
-    namespace schema = noctalia::config::schema;
+    namespace schema = pollen::desktop::config::schema;
 
     bool widgetSettingValuesEqual(const WidgetSettingValue& a, const WidgetSettingValue& b) {
       const auto numericValue = [](const WidgetSettingValue& value) -> std::optional<double> {

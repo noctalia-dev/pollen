@@ -7,7 +7,7 @@
 namespace {
 
   void testPathsAndPersistence() {
-    noctalia::config::WallpaperState state;
+    pollen::desktop::config::WallpaperState state;
     toml::table table;
 
     // Global wallpaper change writes default, last, and every connector.
@@ -33,7 +33,7 @@ namespace {
     TEST_CHECK(state.palettePath() == "/wall/b.png");
 
     // Reloading into a fresh WallpaperState preserves every path.
-    noctalia::config::WallpaperState reloaded;
+    pollen::desktop::config::WallpaperState reloaded;
     reloaded.loadFromTable(table);
     TEST_CHECK(reloaded.pathFor("DP-1") == "/wall/b.png");
     TEST_CHECK(reloaded.pathFor("eDP-1") == "/wall/a.png");

@@ -148,7 +148,7 @@ namespace pollen::desktop::cli {
 
     void appendBashWords(std::string& output, std::string_view words, unsigned indent) {
       output.append(indent, ' ');
-      output.append("_noctalia_complete_words ");
+      output.append("_pollen_desktop_complete_words ");
       output.append(bashAnsiQuote(words));
       output.push_back('\n');
     }
@@ -209,30 +209,30 @@ namespace pollen::desktop::cli {
   std::string generateBash(const Command& root) {
     const auto states = collectStates(root);
     std::string output =
-        "# bash completion for noctalia; generated from the live CLI schema\n"
-        "_noctalia_complete_words() {\n"
+        "# bash completion for pollen-desktop; generated from the live CLI schema\n"
+        "_pollen_desktop_complete_words() {\n"
         "  local words=\"$1\"\n"
         "  local IFS=$'\\n'\n"
         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
         "}\n\n"
-        "_noctalia_plugins_enabled() {\n"
+        "_pollen_desktop_plugins_enabled() {\n"
         "  local words=\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | .id' 2>/dev/null)\"\n"
         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
         "}\n\n"
-        "_noctalia_plugins_disabled() {\n"
+        "_pollen_desktop_plugins_disabled() {\n"
         "  local words=\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled | not) | .id' "
         "2>/dev/null)\"\n"
         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
         "}\n\n"
-        "_noctalia_plugin_prefix() {\n"
+        "_pollen_desktop_plugin_prefix() {\n"
         "  local words=\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | .id + \":\"' "
         "2>/dev/null)\"\n"
         "  compopt -o nospace 2>/dev/null\n"
         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
         "}\n\n"
-        "_noctalia_completions() {\n"
+        "_pollen_desktop_completions() {\n"
         "  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
-        "  local path=noctalia\n"
+        "  local path=pollen-desktop\n"
         "  local depth=1\n"
         "  local i token\n"
         "  for ((i=1; i<COMP_CWORD; ++i)); do\n"
@@ -343,7 +343,7 @@ namespace pollen::desktop::cli {
         output.append(")\n");
         if (!positional.runtimeProvider.empty()) {
           output.append(10, ' ');
-          output.append("_noctalia_");
+          output.append("_pollen_desktop_");
           output.append(positional.runtimeProvider);
           output.append("\n");
         } else if (positional.choices.empty()) {
@@ -361,7 +361,7 @@ namespace pollen::desktop::cli {
         const Positional& positional = command.positionals.back();
         if (!positional.runtimeProvider.empty()) {
           output.append(10, ' ');
-          output.append("_noctalia_");
+          output.append("_pollen_desktop_");
           output.append(positional.runtimeProvider);
           output.append("\n");
         } else if (positional.choices.empty()) {
@@ -372,14 +372,14 @@ namespace pollen::desktop::cli {
       }
       output.append("          ;;\n      esac\n      ;;\n");
     }
-    output.append("  esac\n}\n\ncomplete -F _noctalia_completions noctalia\n");
+    output.append("  esac\n}\n\ncomplete -F _pollen_desktop_completions pollen-desktop\n");
     return output;
   }
 
   std::string generateZsh(const Command& root) {
     const auto states = collectStates(root);
-    std::string output = "#compdef noctalia\n# generated from the live CLI schema\n\n"
-                         "_noctalia_plugins_enabled() {\n"
+    std::string output = "#compdef pollen-desktop\n# generated from the live CLI schema\n\n"
+                         "_pollen_desktop_plugins_enabled() {\n"
                          "  local -a plugins\n"
                          "  plugins=(${(f)\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | "
                          ".id' 2>/dev/null)\"})\n"
@@ -389,7 +389,7 @@ namespace pollen::desktop::cli {
                          "    _message 'no enabled plugins found'\n"
                          "  fi\n"
                          "}\n\n"
-                         "_noctalia_plugins_disabled() {\n"
+                         "_pollen_desktop_plugins_disabled() {\n"
                          "  local -a plugins\n"
                          "  plugins=(${(f)\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled | "
                          "not) | .id' 2>/dev/null)\"})\n"
@@ -399,7 +399,7 @@ namespace pollen::desktop::cli {
                          "    _message 'no disabled plugins found'\n"
                          "  fi\n"
                          "}\n\n"
-                         "_noctalia_plugin_prefix() {\n"
+                         "_pollen_desktop_plugin_prefix() {\n"
                          "  local -a plugins\n"
                          "  plugins=(${(f)\"$(pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | "
                          ".id + \":\"' 2>/dev/null)\"})\n"
@@ -412,7 +412,7 @@ namespace pollen::desktop::cli {
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
-      output.append("_noctalia_");
+      output.append("_pollen_desktop_");
       output.append(stateId(state.path));
       output.append("() {\n  local context state state_descr line\n  typeset -A opt_args\n");
 
@@ -443,7 +443,7 @@ namespace pollen::desktop::cli {
           childPath.push_back(child.name);
           output.append("        ");
           output.append(child.name);
-          output.append(") _noctalia_");
+          output.append(") _pollen_desktop_");
           output.append(stateId(childPath));
           output.append(" ;;\n");
         }
@@ -461,7 +461,7 @@ namespace pollen::desktop::cli {
           spec.push_back(':');
 
           if (!positional.runtimeProvider.empty()) {
-            spec.append("_noctalia_").append(positional.runtimeProvider);
+            spec.append("_pollen_desktop_").append(positional.runtimeProvider);
           } else if (positional.choices.empty()) {
             spec.append("_files");
           } else {
@@ -479,17 +479,17 @@ namespace pollen::desktop::cli {
       output.append("}\n\n");
     }
 
-    output.append("_noctalia() { _noctalia_");
+    output.append("_pollen_desktop() { _pollen_desktop_");
     output.append(stateId(states.front().path));
-    output.append(" }\n\n_noctalia \"$@\"\n");
+    output.append(" }\n\n_pollen_desktop \"$@\"\n");
     return output;
   }
 
   std::string generateFish(const Command& root) {
     const auto states = collectStates(root);
     std::string output =
-        "# fish completion for noctalia; generated from the live CLI schema\n"
-        "function __noctalia_path_prefix\n"
+        "# fish completion for pollen-desktop; generated from the live CLI schema\n"
+        "function __pollen_desktop_path_prefix\n"
         "    set -l tokens (commandline -opc)\n"
         "    if test (count $tokens) -gt 0\n"
         "        set -e tokens[1]\n"
@@ -502,7 +502,7 @@ namespace pollen::desktop::cli {
         "    end\n"
         "    return 0\n"
         "end\n\n"
-        "function __noctalia_exact_path\n"
+        "function __pollen_desktop_exact_path\n"
         "    set -l tokens (commandline -opc)\n"
         "    if test (count $tokens) -gt 0\n"
         "        set -e tokens[1]\n"
@@ -518,7 +518,7 @@ namespace pollen::desktop::cli {
         "    end\n"
         "    return 0\n"
         "end\n\n"
-        "function __noctalia_at_pos\n"
+        "function __pollen_desktop_at_pos\n"
         "    set -l wanted $argv[1]\n"
         "    set -e argv[1]\n"
         "    set -l tokens (commandline -opc)\n"
@@ -539,27 +539,29 @@ namespace pollen::desktop::cli {
         "    end\n"
         "    test $seen -eq $wanted\n"
         "end\n\n"
-        "function __noctalia_plugins_enabled\n"
+        "function __pollen_desktop_plugins_enabled\n"
         "    pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | .id' 2>/dev/null\n"
         "end\n\n"
-        "function __noctalia_plugins_disabled\n"
+        "function __pollen_desktop_plugins_disabled\n"
         "    pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled | not) | .id' 2>/dev/null\n"
         "end\n\n"
-        "function __noctalia_plugin_prefix\n"
+        "function __pollen_desktop_plugin_prefix\n"
         "    pollen-msg plugins list 2>/dev/null | jq -r '.[] | select(.enabled) | .id + \":\"' 2>/dev/null\n"
         "end\n\n";
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
       const std::string path = pathArgs(state.path);
-      const std::string exactCondition = path.empty() ? "__noctalia_exact_path" : "__noctalia_exact_path " + path;
-      const std::string prefixCondition = path.empty() ? "__noctalia_path_prefix" : "__noctalia_path_prefix " + path;
+      const std::string exactCondition =
+          path.empty() ? "__pollen_desktop_exact_path" : "__pollen_desktop_exact_path " + path;
+      const std::string prefixCondition =
+          path.empty() ? "__pollen_desktop_path_prefix" : "__pollen_desktop_path_prefix " + path;
 
       for (const Command& child : command.subcommands) {
         if (child.hidden) {
           continue;
         }
-        output.append("complete -c noctalia -n ");
+        output.append("complete -c pollen-desktop -n ");
         output.append(StringUtils::shellQuote(exactCondition));
         output.append(" -f -a ");
         output.append(StringUtils::shellQuote(child.name));
@@ -571,7 +573,7 @@ namespace pollen::desktop::cli {
       }
 
       for (const Flag& flag : command.flags) {
-        output.append("complete -c noctalia -n ");
+        output.append("complete -c pollen-desktop -n ");
         output.append(StringUtils::shellQuote(prefixCondition));
         if (!flag.shortName.empty()) {
           output.append(" -s ");
@@ -596,7 +598,7 @@ namespace pollen::desktop::cli {
         }
         output.push_back('\n');
       }
-      output.append("complete -c noctalia -n ");
+      output.append("complete -c pollen-desktop -n ");
       output.append(StringUtils::shellQuote(prefixCondition));
       output.append(" -s h -l help -d 'Show this help message'\n");
 
@@ -606,17 +608,17 @@ namespace pollen::desktop::cli {
           continue;
         }
 
-        std::string condition = "__noctalia_at_pos " + std::to_string(i);
+        std::string condition = "__pollen_desktop_at_pos " + std::to_string(i);
         if (!path.empty()) {
           condition.push_back(' ');
           condition.append(path);
         }
-        output.append("complete -c noctalia -n ");
+        output.append("complete -c pollen-desktop -n ");
         output.append(StringUtils::shellQuote(condition));
         output.append(" -f -a ");
 
         if (!positional.runtimeProvider.empty()) {
-          std::string call = "(__noctalia_" + std::string(positional.runtimeProvider) + ")";
+          std::string call = "(__pollen_desktop_" + std::string(positional.runtimeProvider) + ")";
           output.append(StringUtils::shellQuote(call));
         } else {
           output.append(StringUtils::shellQuote(fishChoiceList(positional.choices)));
@@ -634,7 +636,8 @@ namespace pollen::desktop::cli {
 
   int runCompletionsCli(int argc, char* argv[]) {
     auto parsed = parseOrReport(
-        kCompletionsCmd, "noctalia completions", std::span<char* const>{argv + 2, static_cast<std::size_t>(argc - 2)}
+        kCompletionsCmd, "pollen-desktop completions",
+        std::span<char* const>{argv + 2, static_cast<std::size_t>(argc - 2)}
     );
     if (!parsed) {
       return 1;

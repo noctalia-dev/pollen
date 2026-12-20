@@ -35,7 +35,7 @@ class WallpaperScanner;
 class WeatherService;
 class GammaService;
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
   class ThemeService;
 }
 namespace scripting {
@@ -63,7 +63,7 @@ struct ControlCenterServices {
   SystemMonitorService* sysmon = nullptr;
   ScreenTimeService* screenTime = nullptr;
   GammaService* nightLight = nullptr;
-  noctalia::theme::ThemeService* theme = nullptr;
+  pollen::desktop::theme::ThemeService* theme = nullptr;
   IdleInhibitor* idleInhibitor = nullptr;
   DependencyService* dependencies = nullptr;
   CompositorPlatform* platform = nullptr;

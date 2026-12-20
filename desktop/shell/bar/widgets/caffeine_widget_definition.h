@@ -4,4 +4,4 @@
 
 #include <variant>
 
-const noctalia::bar::WidgetDefinition<std::monostate>& caffeineWidgetDefinition();
+const pollen::desktop::bar::WidgetDefinition<std::monostate>& caffeineWidgetDefinition();

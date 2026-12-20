@@ -366,9 +366,9 @@ namespace scripting {
     // The manifest keeps gesture bindings as raw strings; the bar parses them when it builds the widget.
     for (const auto& entry : manifest->entries) {
       for (const auto& [gesture, action] : entry.widgetActions) {
-        if (!noctalia::bar::parseGestureKey(gesture).has_value()) {
+        if (!pollen::desktop::bar::parseGestureKey(gesture).has_value()) {
           addManifestProblem(std::format("widget entry '{}': actions.{} is not a gesture", entry.id, gesture));
-        } else if (const auto parsed = noctalia::bar::parseWidgetAction(action); !parsed.has_value()) {
+        } else if (const auto parsed = pollen::desktop::bar::parseWidgetAction(action); !parsed.has_value()) {
           addManifestProblem(std::format("widget entry '{}': actions.{}: {}", entry.id, gesture, parsed.error()));
         }
       }
@@ -545,7 +545,7 @@ namespace scripting {
 
 } // namespace scripting
 
-namespace noctalia::plugins {
+namespace pollen::desktop::plugins {
   namespace cli = pollen::desktop::cli;
   namespace {
 
@@ -675,17 +675,17 @@ namespace noctalia::plugins {
 
   int runCli(int argc, char* argv[]) {
     if (argc < 3) {
-      std::print(stderr, "{}", cli::renderHelp(cli::kPluginsCmd, "noctalia plugins"));
+      std::print(stderr, "{}", cli::renderHelp(cli::kPluginsCmd, "pollen-desktop plugins"));
       return 1;
     }
     const char* command = argv[2];
     if (std::strcmp(command, "--help") == 0 || std::strcmp(command, "-h") == 0) {
-      std::print("{}", cli::renderHelp(cli::kPluginsCmd, "noctalia plugins"));
+      std::print("{}", cli::renderHelp(cli::kPluginsCmd, "pollen-desktop plugins"));
       return 0;
     }
     if (std::strcmp(command, "lint") == 0) {
       auto parsed = cli::parseOrReport(
-          cli::kPluginsLintCmd, "noctalia plugins lint",
+          cli::kPluginsLintCmd, "pollen-desktop plugins lint",
           std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
       );
       if (!parsed) {
@@ -697,8 +697,8 @@ namespace noctalia::plugins {
       return runLint(*parsed);
     }
     std::println(stderr, "error: unknown command: {}", command);
-    std::println(stderr, "Run 'noctalia plugins --help' for usage.");
+    std::println(stderr, "Run 'pollen-desktop plugins --help' for usage.");
     return 1;
   }
 
-} // namespace noctalia::plugins
+} // namespace pollen::desktop::plugins

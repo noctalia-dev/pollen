@@ -15,6 +15,14 @@ _desktop_xml_dep = dependency('libxml-2.0', include_type: 'system')
 _desktop_md4c_dep = dependency('md4c')
 _desktop_webp_dep = dependency('libwebp')
 
+# jemalloc keeps the long-running desktop's heap compact; it is only supported on glibc.
+_desktop_jemalloc_dep = dependency('', required: false)
+if cpp.get_define('__GLIBC__', prefix: '#include <features.h>') != ''
+  _desktop_jemalloc_dep = dependency('jemalloc', required: get_option('jemalloc'))
+elif get_option('jemalloc').enabled()
+  error('jemalloc requires glibc')
+endif
+
 _desktop_include = include_directories('.')
 
 # ── Wayland protocols for pollen-desktop ──────────────────────────────────────
@@ -344,7 +352,6 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
     'system/gamma_service.cpp',
     'system/hardware_info.cpp',
     'system/intel_gpu.cpp',
-    'system/internal_app_metadata.cpp',
     'system/keyboard_backlight_service.cpp',
     'system/location_service.cpp',
     'system/lock_keys_service.cpp',
@@ -599,8 +606,10 @@ pollen_desktop_exe = executable('pollen-desktop',
     _desktop_xml_dep,
     _desktop_md4c_dep,
     _desktop_webp_dep,
+    _desktop_jemalloc_dep,
   ],
-  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DNOCTALIA_GIT_REVISION="pollen"'],
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"']
+    + (_desktop_jemalloc_dep.found() ? ['-DPOLLEN_USE_JEMALLOC=1'] : []),
   link_depends: pollen_theme_exe,
   install: true,
   install_rpath: toolkit_install_dir,
@@ -666,7 +675,7 @@ if build_tests
         _desktop_md4c_dep,
         _desktop_webp_dep,
       ],
-      cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DNOCTALIA_GIT_REVISION="pollen"'],
+      cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"'],
       build_by_default: false,
     ),
     args: build_settings ? [_settings_schema_client] : [],

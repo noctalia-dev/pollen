@@ -498,7 +498,7 @@ void PipeWireGraph::onNodeInfo(std::uint32_t id, const pw_node_info* info) {
   // Update name/description from props if available
   auto& nd = *it->second;
   const bool wasProgramStream = pipewire_state::isProgramStreamClass(nd.mediaClass);
-  const bool wasPrivacyCandidate = noctalia::pipewire::isPrivacyCandidateClass(nd.mediaClass);
+  const bool wasPrivacyCandidate = pollen::desktop::pipewire::isPrivacyCandidateClass(nd.mediaClass);
   bool filterPropsChanged = false;
   bool groupingKeyChanged = false;
   bool profileDeviceChanged = false;
@@ -582,7 +582,7 @@ void PipeWireGraph::onNodeInfo(std::uint32_t id, const pw_node_info* info) {
   }
 
   const bool isStream = pipewire_state::isProgramStreamClass(nd.mediaClass);
-  const bool isPrivacyCandidate = noctalia::pipewire::isPrivacyCandidateClass(nd.mediaClass);
+  const bool isPrivacyCandidate = pollen::desktop::pipewire::isPrivacyCandidateClass(nd.mediaClass);
   const bool wasStreamReady = nd.streamClassificationReady;
   if (isStream) {
     nd.streamClassificationReady = true;

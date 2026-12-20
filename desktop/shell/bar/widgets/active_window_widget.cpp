@@ -5,7 +5,6 @@
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/palette.h"
@@ -247,7 +246,6 @@ void ActiveWindowWidget::syncState(Renderer& renderer) {
             .appId = appId,
             .windowIcon = m_windowIcon.name,
             .windowPixels = m_windowIcon.pixels,
-            .bundledIcon = internal_apps::iconPathForAppId(appId),
             .source = m_config.config().shell.appIconSource,
         },
         static_cast<int>(std::round(static_cast<float>(size) * std::max(1.0F, m_lastIconRenderScale)))

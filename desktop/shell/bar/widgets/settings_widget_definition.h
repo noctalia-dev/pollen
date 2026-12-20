@@ -3,4 +3,4 @@
 #include "shell/bar/widget_definition.h"
 #include "shell/bar/widgets/settings_widget.h"
 
-const noctalia::bar::WidgetDefinition<SettingsWidget::Options>& settingsWidgetDefinition();
+const pollen::desktop::bar::WidgetDefinition<SettingsWidget::Options>& settingsWidgetDefinition();

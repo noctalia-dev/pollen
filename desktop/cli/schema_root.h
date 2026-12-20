@@ -20,8 +20,8 @@ namespace pollen::desktop::cli {
       "Generate shell completion scripts",
       "Generate a completion script from the live CLI schema.\n\n"
       "Examples:\n"
-      "  source <(noctalia completions bash)\n"
-      "  noctalia completions fish > ~/.config/fish/completions/noctalia.fish",
+      "  source <(pollen-desktop completions bash)\n"
+      "  pollen-desktop completions fish > ~/.config/fish/completions/pollen-desktop.fish",
       {},
       {},
       kCompletionsPositionals,
@@ -39,10 +39,10 @@ namespace pollen::desktop::cli {
   };
 
   inline constexpr Command kRootCmd{
-      "noctalia",
-      "A sleek, customizable desktop shell crafted for Wayland",
+      "pollen-desktop",
+      "The Pollen desktop UI",
       {},
-      "For more information and documentation, visit:\n  https://noctalia.dev",
+      "For more information and documentation, visit:\n  https://pollendesktop.com",
       kRootFlags,
       {},
       kRootSubcommands,

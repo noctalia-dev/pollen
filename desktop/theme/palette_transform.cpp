@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
 
@@ -94,4 +94,4 @@ namespace noctalia::theme {
     }
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

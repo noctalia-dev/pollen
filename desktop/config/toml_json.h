@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   // TOML <-> JSON bridging for the config IPC (`config-dump`, `config-overrides`).
   [[nodiscard]] nlohmann::json tomlNodeToJson(const toml::node& node);
@@ -24,4 +24,4 @@ namespace noctalia::config {
   // Removes the value at `parts[index..]` and prunes tables left empty.
   void unsetTomlDotted(toml::table& table, const std::vector<std::string>& parts, std::size_t index = 0);
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

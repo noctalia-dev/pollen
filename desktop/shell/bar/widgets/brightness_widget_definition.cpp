@@ -2,15 +2,15 @@
 
 #include "shell/bar/glyph_value_definition.h"
 
-const noctalia::bar::WidgetDefinition<BrightnessWidget::Options>& brightnessWidgetDefinition() {
-  using noctalia::bar::field;
-  using noctalia::bar::glyphPositionField;
-  using noctalia::bar::peekDelayField;
-  using noctalia::bar::peekField;
-  using noctalia::bar::whenAllTrue;
+const pollen::desktop::bar::WidgetDefinition<BrightnessWidget::Options>& brightnessWidgetDefinition() {
+  using pollen::desktop::bar::field;
+  using pollen::desktop::bar::glyphPositionField;
+  using pollen::desktop::bar::peekDelayField;
+  using pollen::desktop::bar::peekField;
+  using pollen::desktop::bar::whenAllTrue;
   using Options = BrightnessWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "brightness",
       .fields =
           {

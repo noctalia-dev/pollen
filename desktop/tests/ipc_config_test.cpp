@@ -107,13 +107,13 @@ int main(int argc, char** argv) {
   TEST_CHECK(!commands.dispatch({{"cmd", "action"}, {"command", "config-reload"}}));
 
   // Widget gestures and socket calls must preserve literal text, not evaluate it twice.
-  auto binding = noctalia::bar::parseWidgetAction(R"(config-set theme.mode "'light'")");
+  auto binding = pollen::desktop::bar::parseWidgetAction(R"(config-set theme.mode "'light'")");
   TEST_CHECK(binding);
-  noctalia::bar::WidgetActionDispatcher gestures;
+  pollen::desktop::bar::WidgetActionDispatcher gestures;
   gestures.setIpcService(&commands);
   TEST_CHECK(gestures.run(*binding, {}));
   TEST_CHECK(commands.dispatch({{"cmd", "config-get"}, {"args", {"theme.mode"}}}) == json("light"));
-  TEST_CHECK(!noctalia::bar::parseWidgetAction("config-set theme.mode 'unterminated"));
+  TEST_CHECK(!pollen::desktop::bar::parseWidgetAction("config-set theme.mode 'unterminated"));
   TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
 
   constexpr std::string_view captureArgs[] = {"--directory", "My shots", "--filename-pattern", "", "--quality=100",

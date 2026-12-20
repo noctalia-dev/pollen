@@ -23,7 +23,6 @@
 #include "shell/panel/panel_manager.h"
 #include "shell/profile/avatar_path.h"
 #include "system/distro_info.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/image.h"
@@ -1481,7 +1480,7 @@ float LauncherPanel::preferredWidth() const {
   const float browserWidth = m_config != nullptr ? static_cast<float>(m_config->config().shell.launcher.width)
                                                  : static_cast<float>(ShellConfig::LauncherConfig::kDefaultWidth);
   return scaled(
-      usesBrowserLayout() ? browserWidth : static_cast<float>(*noctalia::config::schema::kLauncherWidthRange.min)
+      usesBrowserLayout() ? browserWidth : static_cast<float>(*pollen::desktop::config::schema::kLauncherWidthRange.min)
   );
 }
 
@@ -2836,7 +2835,6 @@ void LauncherPanel::onInputChanged(const std::string& text) {
     if (result.appId) {
       AppIconRequest request{
           .appId = *result.appId,
-          .bundledIcon = internal_apps::iconPathForAppId(*result.appId),
           .source = m_config ? m_config->config().shell.appIconSource : AppIconSource::DESKTOP,
       };
       if (result.desktopEntryPath.empty()) {

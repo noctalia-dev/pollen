@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   // Dotted form of an override path ("bar.main.height"), used as a cache/diagnostic key.
   [[nodiscard]] std::string overridePathKey(const std::vector<std::string>& path);
@@ -24,4 +24,4 @@ namespace noctalia::config {
   // Erases `path` and prunes parent tables left empty, keeping the first `preserveDepth` levels.
   bool eraseOverridePath(toml::table& root, const std::vector<std::string>& path, std::size_t preserveDepth = 0);
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

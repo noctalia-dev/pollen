@@ -65,7 +65,7 @@ namespace {
     const float baseRadius = Style::radiusMd * (iconSize / kNotificationIconReferenceSize);
     return std::min(iconSize * 0.5F, Style::scaledRadius(baseRadius, localScale));
   }
-  constexpr std::string_view kNoctaliaGlyphIconPrefix = "noctalia-glyph:";
+  constexpr std::string_view kPollenGlyphIconPrefix = "pollen-glyph:";
   constexpr float kIconTextGap = Style::spaceSm;
   constexpr float kActionGap = Style::spaceXs;
   constexpr float kActionRowGap = Style::spaceSm;
@@ -2419,7 +2419,7 @@ void NotificationToast::ensureSurfaces() {
     inst->output = output.output;
 
     auto surfaceConfig = LayerSurfaceConfig{
-        .nameSpace = "noctalia-notification",
+        .nameSpace = "pollen-notification",
         .layer = layer == "overlay" ? LayerShellLayer::Overlay : LayerShellLayer::Top,
         .anchor = anchor,
         .width = surfaceWidth,
@@ -2714,10 +2714,10 @@ InputArea* NotificationToast::buildCard(
   Image* fileIcon = nullptr;
   if (entry.icon.has_value()) {
     const std::string& rawIcon = *entry.icon;
-    if (rawIcon.size() > kNoctaliaGlyphIconPrefix.size()
-        && std::string_view(rawIcon.data(), kNoctaliaGlyphIconPrefix.size()) == kNoctaliaGlyphIconPrefix) {
+    if (rawIcon.size() > kPollenGlyphIconPrefix.size()
+        && std::string_view(rawIcon.data(), kPollenGlyphIconPrefix.size()) == kPollenGlyphIconPrefix) {
       const std::string_view glyphName(
-          rawIcon.data() + kNoctaliaGlyphIconPrefix.size(), rawIcon.size() - kNoctaliaGlyphIconPrefix.size()
+          rawIcon.data() + kPollenGlyphIconPrefix.size(), rawIcon.size() - kPollenGlyphIconPrefix.size()
       );
       if (!glyphName.empty()) {
         iconSlot->addChild(
@@ -3339,8 +3339,8 @@ std::string NotificationToast::resolveNotificationIconPath(const PopupEntry& ent
   if (!entry.icon.has_value() || entry.icon->empty()) {
     return {};
   }
-  if (entry.icon->size() > kNoctaliaGlyphIconPrefix.size()
-      && std::string_view(entry.icon->data(), kNoctaliaGlyphIconPrefix.size()) == kNoctaliaGlyphIconPrefix) {
+  if (entry.icon->size() > kPollenGlyphIconPrefix.size()
+      && std::string_view(entry.icon->data(), kPollenGlyphIconPrefix.size()) == kPollenGlyphIconPrefix) {
     return {};
   }
 

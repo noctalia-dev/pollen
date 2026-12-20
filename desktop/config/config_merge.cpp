@@ -12,7 +12,7 @@
 #include <system_error>
 #include <utility>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   namespace {
 
@@ -293,4 +293,4 @@ namespace noctalia::config {
     }
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

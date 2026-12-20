@@ -11,7 +11,6 @@
 #include "render/scene/tooltip_content.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/panel/panel_manager.h"
-#include "system/internal_app_metadata.h"
 #include "system/screen_time_service.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
@@ -1226,7 +1225,6 @@ std::string ScreenTimeTab::resolveIconPath(const std::string& appKey) const {
       .resolveAppIcon(
           {
               .appId = baseKey,
-              .bundledIcon = internal_apps::iconPathForAppId(baseKey),
           },
           targetPx
       )

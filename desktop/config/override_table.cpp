@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <type_traits>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   namespace {
 
@@ -329,4 +329,4 @@ namespace noctalia::config {
     return true;
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

@@ -31,7 +31,7 @@ namespace {
     if (endpointNode(service, endpoint) == nullptr) {
       return std::unexpected(endpoint.missing);
     }
-    const auto amount = noctalia::ipc::parseNormalizedOrPercent(value, maxVolume * 100.0F);
+    const auto amount = pollen::desktop::ipc::parseNormalizedOrPercent(value, maxVolume * 100.0F);
     if (!amount) {
       return std::unexpected("invalid volume value (use percent like 65 or 65%, or normalized like 0.65)");
     }
@@ -48,7 +48,7 @@ namespace {
     }
     const auto step = args.positionals.empty()
         ? std::optional<float>(kVolumeStepDefault)
-        : noctalia::ipc::parseNormalizedOrPercent(args.positionals.front(), maxVolume * 100.0F);
+        : pollen::desktop::ipc::parseNormalizedOrPercent(args.positionals.front(), maxVolume * 100.0F);
     if (!step) {
       return std::unexpected("invalid volume step (use percent like 5 or 5%, or normalized like 0.05)");
     }

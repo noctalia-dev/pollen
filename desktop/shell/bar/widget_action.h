@@ -15,7 +15,7 @@
 
 struct WidgetConfig;
 
-namespace noctalia::bar {
+namespace pollen::desktop::bar {
 
   // Reserved first tokens in the action grammar.
   inline constexpr std::string_view kExecVerb = "exec";
@@ -89,4 +89,4 @@ namespace noctalia::bar {
   // Reads an `actions` sub-table off a widget config entry, or nullptr when absent.
   const WidgetActionBindings::ActionTable* findActionTable(const WidgetConfig* config);
 
-} // namespace noctalia::bar
+} // namespace pollen::desktop::bar

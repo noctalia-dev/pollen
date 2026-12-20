@@ -121,11 +121,13 @@ namespace {
     return std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
   }
 
-  noctalia::system::cpu_temp::ProbeResult readCpuTempSensor(const SystemConfig::MonitorConfig& config) {
+  pollen::desktop::system::cpu_temp::ProbeResult readCpuTempSensor(const SystemConfig::MonitorConfig& config) {
     try {
-      return noctalia::system::cpu_temp::read("/sys/class/hwmon", "/sys/class/thermal", config.cpuTempSensorPath);
+      return pollen::desktop::system::cpu_temp::read(
+          "/sys/class/hwmon", "/sys/class/thermal", config.cpuTempSensorPath
+      );
     } catch (...) {
-      return noctalia::system::cpu_temp::ProbeResult{
+      return pollen::desktop::system::cpu_temp::ProbeResult{
           .reading = std::nullopt, .error = "CPU temperature sensor scan failed"
       };
     }
@@ -387,7 +389,7 @@ void SystemMonitorService::stop() {
 
 void SystemMonitorService::logDetectedSources() {
   const SystemConfig::MonitorConfig pollCfg = pollConfig();
-  const auto cpu = noctalia::system::cpu_stat::readTotals();
+  const auto cpu = pollen::desktop::system::cpu_stat::readTotals();
   const auto mem = sysmon::readMemoryKb();
   const auto net = sysmon::readNetBytes();
   const auto load = sysmon::readLoadAvg();
@@ -418,12 +420,12 @@ void SystemMonitorService::logDetectedSources() {
 void SystemMonitorService::samplingLoop() {
   using Clock = std::chrono::steady_clock;
 
-  namespace cpu_stat = noctalia::system::cpu_stat;
+  namespace cpu_stat = pollen::desktop::system::cpu_stat;
 
   auto prevCpu = cpu_stat::readTotals();
   std::optional<std::vector<cpu_stat::Totals>> prevCpuCores;
   bool cpuCoresWasEnabled = false;
-  noctalia::system::cpu_freq::Reader cpuFreqReader;
+  pollen::desktop::system::cpu_freq::Reader cpuFreqReader;
   auto nextCpu = Clock::now();
   auto nextCpuCores = Clock::now();
   auto nextGpu = Clock::now();

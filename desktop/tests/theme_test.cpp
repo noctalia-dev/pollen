@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-using namespace noctalia::theme;
+using namespace pollen::desktop::theme;
 
 static void testBuiltinTemplatesMinimalAndHookFree() {
   std::string err;

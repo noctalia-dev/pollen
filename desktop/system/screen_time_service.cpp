@@ -4,7 +4,6 @@
 #include "icons/app_identity.h"
 #include "icons/desktop_entry.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/internal_app_metadata.h"
 #include "time/time_format.h"
 #include "umbriel/compositor_platform.h"
 #include "util/file_utils.h"
@@ -98,10 +97,6 @@ namespace {
     if (baseKey.empty()) {
       return true;
     }
-    if (internal_apps::appDefinitionForAppId(baseKey) != nullptr) {
-      return true;
-    }
-
     const std::string lower = StringUtils::toLower(baseKey);
     if (lower.starts_with("dev.noctalia.")) {
       return true;
@@ -180,7 +175,6 @@ namespace {
 
     std::string baseKey = canonicalAppKey(appKey);
     auto entry = app_identity::resolveRunningDesktopEntry(baseKey, desktopEntries());
-    internal_apps::applyMetadataToDesktopEntry(entry);
     if (!entry.name.empty()) {
       return entry.name;
     }

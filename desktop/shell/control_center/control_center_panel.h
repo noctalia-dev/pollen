@@ -55,7 +55,7 @@ class Wallpaper;
 class WeatherService;
 class ClipboardService;
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
   class ThemeService;
 }
 namespace scripting {

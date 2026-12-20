@@ -17,7 +17,6 @@
 #include "shell/tooltip/tooltip_placement.h"
 #include "shell/wayland/layer_surface.h"
 #include "shell/wayland/wayland_toplevels.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/palette.h"
@@ -582,7 +581,6 @@ namespace shell::dock {
               .desktopIcon = model.entry.icon,
               .windowIcon = model.customIconName,
               .windowPixels = model.customIconPixels,
-              .bundledIcon = internal_apps::iconPathForAppId(model.entry.id),
               .source = deps.model.config.config().shell.appIconSource,
           },
           iconDecodeTarget

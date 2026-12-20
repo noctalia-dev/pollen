@@ -139,11 +139,11 @@ namespace calendar {
   std::string_view CalendarCredentialStore::label(CredentialKind kind) {
     switch (kind) {
     case CredentialKind::Password:
-      return "Noctalia calendar password";
+      return "Pollen Desktop calendar password";
     case CredentialKind::RefreshToken:
-      return "Noctalia calendar refresh token";
+      return "Pollen Desktop calendar refresh token";
     }
-    return "Noctalia calendar credential";
+    return "Pollen Desktop calendar credential";
   }
 
   CredentialState CalendarCredentialStore::stateForStatus(security::SecretStoreStatus status) {

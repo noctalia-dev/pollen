@@ -4,7 +4,7 @@
 
 #include <array>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   namespace {
 
@@ -217,4 +217,4 @@ namespace noctalia::theme::material {
     return out;
   }
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

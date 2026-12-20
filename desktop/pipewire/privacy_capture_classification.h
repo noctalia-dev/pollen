@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace noctalia::pipewire {
+namespace pollen::desktop::pipewire {
 
   struct PrivacyAudioConsumerProperties {
     std::string_view mediaClass;
@@ -30,4 +30,4 @@ namespace noctalia::pipewire {
   std::optional<PrivacyCaptureKind>
   classifyPrivacyCapture(const PipeWireNodeData& source, const PipeWireNodeData& consumer);
 
-} // namespace noctalia::pipewire
+} // namespace pollen::desktop::pipewire

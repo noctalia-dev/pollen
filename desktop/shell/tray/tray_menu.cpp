@@ -100,7 +100,7 @@ namespace {
     for (const auto& base : config->config().bars) {
       BarConfig resolved = base;
       if (wlOutput != nullptr) {
-        resolved = noctalia::config::resolveForOutput(base, *wlOutput);
+        resolved = pollen::desktop::config::resolveForOutput(base, *wlOutput);
       }
       if (!resolved.enabled) {
         continue;

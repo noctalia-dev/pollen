@@ -2,7 +2,7 @@
 
 #include "config/config_merge.h"
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   nlohmann::json tomlNodeToJson(const toml::node& node) {
     if (const auto* tbl = node.as_table()) {
@@ -188,4 +188,4 @@ namespace noctalia::config {
     }
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   enum class Variant : std::uint8_t { TonalSpot, Content, FruitSalad, Rainbow, Monochrome };
 
@@ -27,4 +27,4 @@ namespace noctalia::theme::material {
   // The 49 Material 3 color roles at standard contrast, keyed by snake_case token name.
   [[nodiscard]] std::unordered_map<std::string, std::uint32_t> materialTokens(const DynamicScheme& scheme);
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

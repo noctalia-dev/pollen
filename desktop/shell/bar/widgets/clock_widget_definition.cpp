@@ -1,10 +1,10 @@
 #include "shell/bar/widgets/clock_widget_definition.h"
 
-const noctalia::bar::WidgetDefinition<ClockWidget::Options>& clockWidgetDefinition() {
-  using noctalia::bar::field;
+const pollen::desktop::bar::WidgetDefinition<ClockWidget::Options>& clockWidgetDefinition() {
+  using pollen::desktop::bar::field;
   using Options = ClockWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "clock",
       .fields = {
           field<&Options::format>({

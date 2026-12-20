@@ -17,7 +17,7 @@ namespace mpris {
         if (parts.size() != 2) {
           return std::unexpected("media volume-set requires <value>");
         }
-        const auto amount = noctalia::ipc::parseNormalizedOrPercent(parts[1]);
+        const auto amount = pollen::desktop::ipc::parseNormalizedOrPercent(parts[1]);
         if (!amount) {
           return std::unexpected("invalid volume value (use percent like 65 or 65%, or normalized like 0.65)");
         }
@@ -28,7 +28,7 @@ namespace mpris {
       }
       if (action == "volume-up" || action == "volume-down") {
         const auto step =
-            parts.size() == 1 ? std::optional<float>(0.05F) : noctalia::ipc::parseNormalizedOrPercent(parts[1]);
+            parts.size() == 1 ? std::optional<float>(0.05F) : pollen::desktop::ipc::parseNormalizedOrPercent(parts[1]);
         if (!step) {
           return std::unexpected("invalid volume step (use percent like 5 or 5%, or normalized like 0.05)");
         }

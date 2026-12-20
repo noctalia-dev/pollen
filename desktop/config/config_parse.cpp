@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   namespace {
 
@@ -23,12 +23,12 @@ namespace noctalia::config {
 
     template <typename T>
     void readConfigSection(
-        const toml::table& table, T& target, const noctalia::config::schema::Schema<T>& sectionSchema,
-        std::string_view path, noctalia::config::schema::Diagnostics& diagnostics
+        const toml::table& table, T& target, const pollen::desktop::config::schema::Schema<T>& sectionSchema,
+        std::string_view path, pollen::desktop::config::schema::Diagnostics& diagnostics
     ) {
       T candidate = target;
       try {
-        noctalia::config::schema::readInto(table, candidate, sectionSchema, path, diagnostics);
+        pollen::desktop::config::schema::readInto(table, candidate, sectionSchema, path, diagnostics);
         target = std::move(candidate);
       } catch (const std::exception& e) {
         diagnostics.error(std::string(path), e.what());
@@ -168,7 +168,7 @@ namespace noctalia::config {
       }
       if (const auto* settingsTable = widgetTable["settings"].as_table()) {
         for (const auto& [key, value] : *settingsTable) {
-          if (auto parsed = noctalia::config::readWidgetSettingValue(value); parsed.has_value()) {
+          if (auto parsed = pollen::desktop::config::readWidgetSettingValue(value); parsed.has_value()) {
             widget.settings.emplace(std::string(key.str()), std::move(*parsed));
           }
         }
@@ -317,7 +317,7 @@ namespace noctalia::config {
         }
 
         const std::string widgetName(name.str());
-        WidgetConfig wc = noctalia::config::readBarWidgetConfig(widgetName, *entryTbl, config);
+        WidgetConfig wc = pollen::desktop::config::readBarWidgetConfig(widgetName, *entryTbl, config);
 
         try {
           validateWidgetSettings(widgetName, wc);
@@ -454,7 +454,7 @@ namespace noctalia::config {
         }
         auto& bucket = config.plugins.pluginSettings[std::string(pluginId.str())];
         for (const auto& [key, value] : *perPlugin) {
-          if (auto parsed = noctalia::config::readWidgetSettingValue(value); parsed.has_value()) {
+          if (auto parsed = pollen::desktop::config::readWidgetSettingValue(value); parsed.has_value()) {
             bucket[std::string(key.str())] = std::move(*parsed);
           }
         }
@@ -495,4 +495,4 @@ namespace noctalia::config {
     }
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

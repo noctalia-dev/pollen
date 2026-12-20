@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   void WallpaperState::clear() {
     m_defaultPath.clear();
@@ -45,7 +45,7 @@ namespace noctalia::config {
     if (hasConfigured()) {
       return {};
     }
-    const auto path = paths::assetPath("noctalia-wallpaper.png");
+    const auto path = paths::assetPath("pollen-wallpaper.png");
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) {
       return {};
@@ -130,4 +130,4 @@ namespace noctalia::config {
     m_lastPath = path;
   }
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

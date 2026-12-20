@@ -2,12 +2,12 @@
 
 #include "shell/bar/glyph_button_definition.h"
 
-const noctalia::bar::WidgetDefinition<SettingsWidget::Options>& settingsWidgetDefinition() {
+const pollen::desktop::bar::WidgetDefinition<SettingsWidget::Options>& settingsWidgetDefinition() {
   using Options = SettingsWidget::Options;
 
-  static const noctalia::bar::WidgetDefinition<Options> definition{
+  static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "settings",
-      .fields = noctalia::bar::glyphButtonFields<Options>(),
+      .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
       .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;

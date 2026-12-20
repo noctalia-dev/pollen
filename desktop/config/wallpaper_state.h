@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace noctalia::config {
+namespace pollen::desktop::config {
 
   // Default, last and per-connector wallpaper paths from the merged config and overrides.
   class WallpaperState {
@@ -41,4 +41,4 @@ namespace noctalia::config {
     std::unordered_map<std::string, std::string> m_monitorPaths;
   };
 
-} // namespace noctalia::config
+} // namespace pollen::desktop::config

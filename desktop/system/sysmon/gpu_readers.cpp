@@ -327,19 +327,19 @@ namespace sysmon {
   }
 
   IntelGpuReader::IntelGpuReader() {
-    m_devices = noctalia::system::intel_gpu::findDevices();
+    m_devices = pollen::desktop::system::intel_gpu::findDevices();
     // A discrete card is the one that reports VRAM; order it ahead of an integrated GPU so the
     // stats describe the card the user cares about.
-    std::ranges::stable_partition(m_devices, [](const noctalia::system::intel_gpu::Device& device) {
-      return noctalia::system::intel_gpu::readVram(device).has_value();
+    std::ranges::stable_partition(m_devices, [](const pollen::desktop::system::intel_gpu::Device& device) {
+      return pollen::desktop::system::intel_gpu::readVram(device).has_value();
     });
   }
 
   std::string IntelGpuReader::usageSource() const {
-    return m_devices.empty() ? std::string{} : noctalia::system::intel_gpu::usageSource(m_devices.front());
+    return m_devices.empty() ? std::string{} : pollen::desktop::system::intel_gpu::usageSource(m_devices.front());
   }
 
-  std::optional<noctalia::system::intel_gpu::UsageReading> IntelGpuReader::readUsage() {
+  std::optional<pollen::desktop::system::intel_gpu::UsageReading> IntelGpuReader::readUsage() {
     for (const auto& device : m_devices) {
       if (const auto reading = m_samplers[device.pciSlot].sample(device); reading.has_value()) {
         return reading;
@@ -348,9 +348,9 @@ namespace sysmon {
     return std::nullopt;
   }
 
-  std::optional<noctalia::system::intel_gpu::VramReading> IntelGpuReader::readVram() const {
+  std::optional<pollen::desktop::system::intel_gpu::VramReading> IntelGpuReader::readVram() const {
     for (const auto& device : m_devices) {
-      if (const auto reading = noctalia::system::intel_gpu::readVram(device); reading.has_value()) {
+      if (const auto reading = pollen::desktop::system::intel_gpu::readVram(device); reading.has_value()) {
         return reading;
       }
     }

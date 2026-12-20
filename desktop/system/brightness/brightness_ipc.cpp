@@ -161,7 +161,7 @@ namespace brightness {
         [&service, applyToTargets](const IpcService::Args& args) -> IpcService::Result {
           const auto& parts = args.positionals;
           const auto target = parts.size() == 2 ? parts.front() : "current";
-          const auto amount = noctalia::ipc::parseNormalizedOrPercent(parts.back());
+          const auto amount = pollen::desktop::ipc::parseNormalizedOrPercent(parts.back());
           if (!amount) {
             return std::unexpected("invalid brightness value (use percent like 65 or 65%, or normalized like 0.65)");
           }
@@ -179,7 +179,7 @@ namespace brightness {
         std::string_view target = "current";
         std::optional<float> step = kDefaultBrightnessStep;
         if (parts.size() == 1) {
-          const auto maybeStep = noctalia::ipc::parseNormalizedOrPercent(parts[0]);
+          const auto maybeStep = pollen::desktop::ipc::parseNormalizedOrPercent(parts[0]);
           if (maybeStep.has_value()) {
             step = maybeStep;
           } else {
@@ -187,7 +187,7 @@ namespace brightness {
           }
         } else if (parts.size() == 2) {
           target = parts[0];
-          step = noctalia::ipc::parseNormalizedOrPercent(parts[1]);
+          step = pollen::desktop::ipc::parseNormalizedOrPercent(parts[1]);
         }
 
         if (!step.has_value()) {

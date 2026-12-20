@@ -50,7 +50,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace schema = noctalia::config::schema;
+namespace schema = pollen::desktop::config::schema;
 
 namespace {
 
@@ -88,7 +88,7 @@ namespace {
   }
 
   void restoreInvalidComponents(
-      Config& candidate, const Config& active, const noctalia::config::schema::Diagnostics& diagnostics
+      Config& candidate, const Config& active, const pollen::desktop::config::schema::Diagnostics& diagnostics
   ) {
     const auto restorePlacementWidget = [](std::vector<DesktopWidgetState>& candidateWidgets,
                                            const std::vector<DesktopWidgetState>& activeWidgets,
@@ -107,8 +107,8 @@ namespace {
     };
 
     for (const auto& entry : diagnostics.entries) {
-      if (entry.severity != noctalia::config::schema::Diagnostics::Severity::Error
-          || entry.recoveryScope != noctalia::config::schema::Diagnostics::RecoveryScope::Component) {
+      if (entry.severity != pollen::desktop::config::schema::Diagnostics::Severity::Error
+          || entry.recoveryScope != pollen::desktop::config::schema::Diagnostics::RecoveryScope::Component) {
         continue;
       }
       if (const auto barId = componentOwnerId(entry.ownerPath, "widget.")) {
@@ -297,7 +297,7 @@ bool ConfigService::clearStateOwner(std::string_view owner) { return m_stateStor
 
 Config ConfigService::makeDefaultConfig() {
   Config config;
-  noctalia::config::seedBuiltinWidgets(config);
+  pollen::desktop::config::seedBuiltinWidgets(config);
   config.idle.behaviors = defaultIdleBehaviors();
   config.bars.push_back(BarConfig{});
   config.controlCenter.shortcuts = defaultControlCenterShortcuts();
@@ -381,7 +381,7 @@ void ConfigService::loadOverridesFromFile() {
     m_overridesTable = toml::parse_file(m_overridesPath);
     m_persistedOverridesTable = m_overridesTable;
   } catch (const toml::parse_error& e) {
-    auto origin = noctalia::config::parseErrorOrigin(e, std::filesystem::path(m_overridesPath));
+    auto origin = pollen::desktop::config::parseErrorOrigin(e, std::filesystem::path(m_overridesPath));
     kLog.warn("{}", origin.prefixed(e.description()));
     m_overridesParseError = ConfigProblem{std::move(origin), std::string(e.description())};
     m_overridesTable = toml::table{};
@@ -415,24 +415,25 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
   std::string title = located ? problem.origin.shortFormat(m_configDir) : std::string("Config error");
   std::string body = located ? "Error: " + problem.message : std::move(problem.message);
   m_configErrorNotificationId =
-      m_notificationManager->addInternal("Noctalia", std::move(title), std::move(body), Urgency::Critical, 0);
+      m_notificationManager->addInternal("Pollen Desktop", std::move(title), std::move(body), Urgency::Critical, 0);
 }
 
 void ConfigService::loadAll() {
   m_effectiveOverrideCache.clear();
 
   Config nextConfig;
-  noctalia::config::seedBuiltinWidgets(nextConfig);
+  pollen::desktop::config::seedBuiltinWidgets(nextConfig);
 
-  auto mergeResult = noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs());
+  auto mergeResult =
+      pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   toml::table merged = std::move(mergeResult.merged);
   std::string firstError = std::move(mergeResult.firstError);
-  const noctalia::config::schema::SourceOrigin firstErrorOrigin = std::move(mergeResult.firstErrorOrigin);
+  const pollen::desktop::config::schema::SourceOrigin firstErrorOrigin = std::move(mergeResult.firstErrorOrigin);
   m_includeLoadedFiles = std::move(mergeResult.loadedFiles);
   m_includeDirs = std::move(mergeResult.watchedDirs);
 
   // Recorded after the config dir so the sidecar wins, matching the deepMerge below.
-  noctalia::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
+  pollen::desktop::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), m_overridesTable);
   }
@@ -465,7 +466,7 @@ void ConfigService::loadAll() {
   }
 
   toml::table effectiveOverrides = m_overridesTable;
-  noctalia::config::deepMerge(merged, effectiveOverrides);
+  pollen::desktop::config::deepMerge(merged, effectiveOverrides);
 
   if (firstError.empty() && m_includeLoadedFiles.empty() && m_overridesTable.empty()) {
     kLog.info("no config files found, using defaults");
@@ -490,7 +491,7 @@ void ConfigService::loadAll() {
   schema::Diagnostics diagnostics;
   if (semanticError.empty()) {
     try {
-      diagnostics = noctalia::config::validateMergedConfig(merged, origins);
+      diagnostics = pollen::desktop::config::validateMergedConfig(merged, origins);
       std::size_t errorCount = 0;
       for (const auto& entry : diagnostics.entries) {
         if (entry.severity == schema::Diagnostics::Severity::Error) {
@@ -519,7 +520,7 @@ void ConfigService::loadAll() {
   }
   if (semanticError.empty()) {
     try {
-      noctalia::config::parseConfigTable(merged, nextConfig, true, false);
+      pollen::desktop::config::parseConfigTable(merged, nextConfig, true, false);
       restoreInvalidComponents(nextConfig, m_config, diagnostics);
     } catch (const std::exception& e) {
       semanticError.origin = {};
@@ -529,7 +530,7 @@ void ConfigService::loadAll() {
   }
 
   if (semanticError.empty()) {
-    m_lastChange = noctalia::config::computeConfigChangeSet(m_config, nextConfig);
+    m_lastChange = pollen::desktop::config::computeConfigChangeSet(m_config, nextConfig);
     m_config = std::move(nextConfig);
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
@@ -584,7 +585,7 @@ void ConfigService::registerIpc(IpcService& ipc) {
 
   ipc.bind(pollen::desktop::cli::msg::configReload, [this](const IpcService::Args&) -> IpcService::Result {
     forceReload();
-    return nlohmann::json{{"effective", noctalia::config::tomlTableToJson(*m_configTable)}};
+    return nlohmann::json{{"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)}};
   });
 
   ipc.bind(pollen::desktop::cli::msg::configGet, [this](const IpcService::Args& args) -> IpcService::Result {
@@ -593,7 +594,7 @@ void ConfigService::registerIpc(IpcService& ipc) {
     if (!node) {
       return std::unexpected(std::format("path not found: {}", path));
     }
-    return noctalia::config::tomlNodeToJson(*node.node());
+    return pollen::desktop::config::tomlNodeToJson(*node.node());
   });
 
   ipc.bind(pollen::desktop::cli::msg::configSet, [this](const IpcService::Args& args) -> IpcService::Result {
@@ -602,7 +603,7 @@ void ConfigService::registerIpc(IpcService& ipc) {
       return std::unexpected(std::move(delta.error()));
     }
     auto candidateOverrides = m_overridesTable;
-    noctalia::config::deepMerge(candidateOverrides, *delta);
+    pollen::desktop::config::deepMerge(candidateOverrides, *delta);
     if (auto result = applyIpcOverrides(std::move(candidateOverrides)); !result) {
       return std::unexpected(std::move(result.error()));
     }
@@ -611,11 +612,12 @@ void ConfigService::registerIpc(IpcService& ipc) {
 }
 
 nlohmann::json ConfigService::configDumpJson() const {
-  auto mergeResult = noctalia::config::mergeConfigWithIncludes(m_configDir, noctalia::config::systemConfigDirs());
+  auto mergeResult =
+      pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
   return nlohmann::json{
-      {"base", noctalia::config::tomlTableToJson(mergeResult.merged)},
-      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
-      {"effective", noctalia::config::tomlTableToJson(*m_configTable)},
+      {"base", pollen::desktop::config::tomlTableToJson(mergeResult.merged)},
+      {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
+      {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
       {"overrides_path", m_overridesPath},
   };
 }
@@ -631,11 +633,11 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       if (!item.is_string()) {
         return std::unexpected("'unset' entries must be strings");
       }
-      auto parts = noctalia::config::splitConfigPath(item.get_ref<const std::string&>());
+      auto parts = pollen::desktop::config::splitConfigPath(item.get_ref<const std::string&>());
       if (!parts) {
         return std::unexpected(parts.error());
       }
-      noctalia::config::unsetTomlDotted(candidateOverrides, *parts, 0);
+      pollen::desktop::config::unsetTomlDotted(candidateOverrides, *parts, 0);
     }
   }
   if (!set.is_null()) {
@@ -643,7 +645,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       return std::unexpected("'set' must be an object");
     }
     for (const auto& [key, val] : set.items()) {
-      if (auto res = noctalia::config::setTomlDotted(candidateOverrides, key, val); !res) {
+      if (auto res = pollen::desktop::config::setTomlDotted(candidateOverrides, key, val); !res) {
         return std::unexpected(res.error());
       }
     }
@@ -653,8 +655,8 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
     return std::unexpected(std::move(result.error()));
   }
   return nlohmann::json{
-      {"overrides", noctalia::config::tomlTableToJson(m_overridesTable)},
-      {"effective", noctalia::config::tomlTableToJson(*m_configTable)},
+      {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
+      {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
   };
 }
 

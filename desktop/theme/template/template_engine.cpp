@@ -32,7 +32,7 @@
 #include <variant>
 #include <vector>
 
-namespace noctalia::theme {
+namespace pollen::desktop::theme {
 
   namespace {
 
@@ -900,4 +900,4 @@ namespace noctalia::theme {
     return EngineImpl(m_themeData, m_options).renderFile(inputPath, outputPath);
   }
 
-} // namespace noctalia::theme
+} // namespace pollen::desktop::theme

@@ -7,7 +7,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   namespace {
 
@@ -358,4 +358,4 @@ namespace noctalia::theme::material {
 
   std::uint32_t TonalPalette::tone(double t) const { return solveToArgb(hue, chroma, t); }
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

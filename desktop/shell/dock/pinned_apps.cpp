@@ -1,7 +1,6 @@
 #include "shell/dock/pinned_apps.h"
 
 #include "core/log.h"
-#include "system/internal_app_metadata.h"
 
 #include <algorithm>
 
@@ -50,7 +49,6 @@ namespace shell::dock::pinned_apps {
         kLog.debug("pinned app not found: {}", pinnedId);
         return placeholderEntry(pinnedId);
       }();
-      internal_apps::applyMetadataToDesktopEntry(entry);
       resolved.push_back(std::move(entry));
     }
 

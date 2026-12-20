@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace noctalia::ipc {
+namespace pollen::desktop::ipc {
 
   inline std::optional<float> parseNormalizedOrPercent(std::string_view token, float maxPercent = 100.0F) {
     std::string value(token);
@@ -42,4 +42,4 @@ namespace noctalia::ipc {
     return std::nullopt;
   }
 
-} // namespace noctalia::ipc
+} // namespace pollen::desktop::ipc

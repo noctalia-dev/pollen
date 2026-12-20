@@ -907,7 +907,7 @@ namespace {
     if (auto* host = hostForState(L)) {
       host->scriptNotifyInfo(title, body, std::move(actions));
     } else {
-      notify::info("Noctalia", title, body);
+      notify::info("Pollen Desktop", title, body);
     }
     return 0;
   }
@@ -919,7 +919,7 @@ namespace {
     if (auto* host = hostForState(L)) {
       host->scriptNotifyError(title, body, std::move(actions));
     } else {
-      notify::error("Noctalia", title, body);
+      notify::error("Pollen Desktop", title, body);
     }
     return 0;
   }
@@ -3654,7 +3654,7 @@ void LuauHost::scriptNotifyInfo(std::string title, std::string body, scripting::
     );
     return;
   }
-  notify::info("Noctalia", title, body);
+  notify::info("Pollen Desktop", title, body);
 }
 
 void LuauHost::scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
@@ -3669,7 +3669,7 @@ void LuauHost::scriptNotifyError(std::string title, std::string body, scripting:
     );
     return;
   }
-  notify::error("Noctalia", title, body);
+  notify::error("Pollen Desktop", title, body);
 }
 
 void LuauHost::scriptOpenPath(std::string path) {

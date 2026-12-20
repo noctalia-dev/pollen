@@ -1,7 +1,6 @@
 #include "shell/wayland/wayland_toplevels.h"
 
 #include "icons/app_identity.h"
-#include "system/internal_app_metadata.h"
 #include "util/string_utils.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
@@ -65,16 +64,6 @@ namespace {
       .closed = handleClosed,
       .parent = handleParent,
   };
-
-  std::string effectiveAppId(const std::string& appId, const std::string& title) {
-    if (!appId.empty()) {
-      return appId;
-    }
-    if (const auto* app = internal_apps::appDefinitionForWindowTitle(title); app != nullptr) {
-      return std::string(app->appId);
-    }
-    return {};
-  }
 
 } // namespace
 
@@ -309,9 +298,8 @@ std::vector<std::string> WaylandToplevels::allAppIds(wl_output* outputFilter) co
   std::vector<std::string> ids;
   ids.reserve(ordered.size());
   for (const auto* state : ordered) {
-    const auto appId = effectiveAppId(state->appId, state->title);
-    if (!appId.empty()) {
-      ids.push_back(appId);
+    if (!state->appId.empty()) {
+      ids.push_back(state->appId);
     }
   }
   return ids;
@@ -331,7 +319,7 @@ std::vector<ToplevelInfo> WaylandToplevels::windowsForApp(
     if (!matchesOutputFilter(state, outputFilter)) {
       continue;
     }
-    const auto appId = effectiveAppId(state.appId, state.title);
+    const auto& appId = state.appId;
     if (appId.empty()) {
       continue;
     }
@@ -379,7 +367,7 @@ std::vector<ToplevelInfo> WaylandToplevels::windowsWithoutAppId(wl_output* outpu
     if (!matchesOutputFilter(state, outputFilter)) {
       continue;
     }
-    if (!effectiveAppId(state.appId, state.title).empty()) {
+    if (!state.appId.empty()) {
       continue;
     }
     orphans.push_back(

@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-namespace noctalia::theme::material {
+namespace pollen::desktop::theme::material {
 
   namespace {
 
@@ -188,4 +188,4 @@ namespace noctalia::theme::material {
 
   double rotationDirection(double from, double to) { return sanitizeDegrees(to - from) <= 180.0 ? 1.0 : -1.0; }
 
-} // namespace noctalia::theme::material
+} // namespace pollen::desktop::theme::material

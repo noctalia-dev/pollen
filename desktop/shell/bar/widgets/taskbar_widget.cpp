@@ -16,7 +16,6 @@
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/wayland_toplevels.h"
 #include "system/desktop_entry_launch.h"
-#include "system/internal_app_metadata.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/context_menu_popup.h"
@@ -1182,7 +1181,6 @@ void TaskbarWidget::buildTaskButtons(Renderer& renderer) {
             .desktopIcon = task.desktopIcon,
             .windowIcon = windowCount == 1 ? std::string_view(task.windowIcon) : std::string_view{},
             .windowPixels = windowCount == 1 ? task.iconPixels : nullptr,
-            .bundledIcon = internal_apps::iconPathForAppId(task.appId),
             .source = m_configService.config().shell.appIconSource,
             .preferSymbolic = m_configOptions.preferSymbolicIcons,
         },
@@ -1944,7 +1942,6 @@ void TaskbarWidget::updateModels() {
   std::vector<TaskModel> nextTasks;
   std::unordered_set<std::uintptr_t> processedHandles;
   for (auto& run : resolvedRunning) {
-    internal_apps::applyMetadataToDesktopEntry(run.entry);
     const std::string idLower = run.runningLower;
     const std::string startupLower =
         !run.entry.startupWmClass.empty() ? StringUtils::toLower(run.entry.startupWmClass) : run.runningLower;

@@ -25,55 +25,61 @@ struct SystemConfig {
     float networkPollSeconds = 3.0F;
     float diskPollSeconds = 10.0F;
     double cpuUsageActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuUsage).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuUsage).activityDefault;
     double cpuUsageCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuUsage).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuUsage).criticalDefault;
     double cpuTempActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuTemp).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuTemp).activityDefault;
     double cpuTempCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuTemp).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuTemp).criticalDefault;
     double cpuFreqActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuFreq).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuFreq).activityDefault;
     double cpuFreqCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::CpuFreq).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::CpuFreq).criticalDefault;
     double gpuTempActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuTemp).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuTemp).activityDefault;
     double gpuTempCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuTemp).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuTemp).criticalDefault;
     double gpuUsageActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuUsage).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuUsage).activityDefault;
     double gpuUsageCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuUsage).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuUsage).criticalDefault;
     double gpuVramActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuVram).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuVram).activityDefault;
     double gpuVramCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::GpuVram).criticalDefault;
-    double ramPctActivityThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::RamPct).activityDefault;
-    double ramPctCriticalThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::RamPct).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::GpuVram).criticalDefault;
+    double ramPctActivityThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::RamPct).activityDefault;
+    double ramPctCriticalThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::RamPct).criticalDefault;
     double swapPctActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::SwapPct).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::SwapPct).activityDefault;
     double swapPctCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::SwapPct).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::SwapPct).criticalDefault;
     double diskUsedPctActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskUsedPct).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskUsedPct).activityDefault;
     double diskUsedPctCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskUsedPct).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskUsedPct).criticalDefault;
     double diskUsedActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskUsed).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskUsed).activityDefault;
     double diskUsedCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskUsed).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskUsed).criticalDefault;
     double diskFreePctActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskFreePct).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskFreePct).activityDefault;
     double diskFreePctCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskFreePct).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskFreePct).criticalDefault;
     double diskFreeActivityThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskFree).activityDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskFree).activityDefault;
     double diskFreeCriticalThreshold =
-        noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::DiskFree).criticalDefault;
-    double netRxActivityThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::NetRx).activityDefault;
-    double netRxCriticalThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::NetRx).criticalDefault;
-    double netTxActivityThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::NetTx).activityDefault;
-    double netTxCriticalThreshold = noctalia::sysmon::thresholdProfile(noctalia::sysmon::Stat::NetTx).criticalDefault;
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::DiskFree).criticalDefault;
+    double netRxActivityThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::NetRx).activityDefault;
+    double netRxCriticalThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::NetRx).criticalDefault;
+    double netTxActivityThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::NetTx).activityDefault;
+    double netTxCriticalThreshold =
+        pollen::desktop::sysmon::thresholdProfile(pollen::desktop::sysmon::Stat::NetTx).criticalDefault;
 
     bool operator==(const MonitorConfig&) const = default;
   };
