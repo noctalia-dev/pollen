@@ -302,6 +302,7 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
     'pipewire/pipewire_ipc.cpp',
     'pipewire/pipewire_props.cpp',
     'pipewire/pipewire_service.cpp',
+    'pipewire/pipewire_state.cpp',
     'pipewire/pipewire_spectrum.cpp',
     'pipewire/privacy_capture_classification.cpp',
     'pipewire/privacy_filter.cpp',
@@ -677,6 +678,26 @@ if build_tests
     executable(
       'desktop-privacy-classification-test',
       files('tests/privacy_capture_classification_test.cpp', 'pipewire/privacy_capture_classification.cpp'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_pipewire_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-pipewire-state',
+    executable(
+      'desktop-pipewire-state-test',
+      files(
+        'tests/pipewire_state_test.cpp',
+        'pipewire/pipewire_state.cpp',
+        'pipewire/pipewire_props.cpp',
+        'pipewire/audio_route_selection.cpp',
+        'pipewire/privacy_capture_classification.cpp',
+        'system/v4l2_camera.cpp',
+      ),
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_pipewire_dep],
       cpp_args: pollen_cpp_args,

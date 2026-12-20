@@ -177,11 +177,8 @@ private:
   void enumDefaultAudioDeviceParams();
 
   void rebuildState();
-  void groupApplicationVolumeSinks(AudioState& state) const;
   void requestCameraScan(std::chrono::steady_clock::time_point now);
   void pollCameraApps();
-  enum class NumericTarget : std::uint8_t { ObjectSerial, NodeId };
-  std::uint32_t resolveTargetSink(const std::string& target, NumericTarget numericTarget) const;
   void refreshNodeIdentity(PipeWireNodeData& nd);
   void applyVolumePropsFromDict(PipeWireNodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict = true);
   void recomputeEffectiveMute(PipeWireNodeData& nd);
