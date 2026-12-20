@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
+#include <nlohmann/json.hpp>
 
 namespace capture {
   namespace {
@@ -22,6 +24,24 @@ namespace capture {
     }
     state.color[annotationToolIndex(AnnotationTool::Highlighter)] = kAnnotationSwatches[1].color;
     return state;
+  }
+
+  void writeAnnotationToolState(
+      const AnnotationToolState& state, const std::function<void(std::string_view key, std::string_view value)>& set
+  ) {
+    set("tool", annotationToolName(state.tool));
+    set("fill", annotationFillModeName(state.fill));
+    nlohmann::json toolbarPositions = nlohmann::json::object();
+    for (const auto& [outputName, position] : state.toolbarPositions) {
+      toolbarPositions[outputName] = {{"x", position.x}, {"y", position.y}};
+    }
+    set("toolbar_positions", toolbarPositions.dump());
+    for (std::size_t i = 0; i < kAnnotationToolCount; ++i) {
+      const std::string name(annotationToolName(static_cast<AnnotationTool>(i)));
+      set(std::format("width_{}", name), std::format("{}", state.width[i]));
+      const AnnotationColor& color = state.color[i];
+      set(std::format("color_{}", name), std::format("{},{},{},{}", color.r, color.g, color.b, color.a));
+    }
   }
 
   std::string_view annotationFillModeName(AnnotationFillMode mode) noexcept {

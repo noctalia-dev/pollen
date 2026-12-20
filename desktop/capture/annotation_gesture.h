@@ -32,6 +32,8 @@ namespace capture {
         AnnotationPoint point, bool shiftHeld
     );
     void release(AnnotationDocument& document, const AnnotationToolState& tools);
+    // Escape: drops the half-made change and repaints.
+    void cancel(AnnotationDocument& document);
     // Forgets the gesture; the caller settles its document interaction.
     void reset() noexcept;
 

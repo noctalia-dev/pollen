@@ -29,6 +29,19 @@ namespace capture {
     m_cropDragging = false;
   }
 
+  void AnnotationGesture::cancel(AnnotationDocument& document) {
+    if (!active()) {
+      return;
+    }
+    AnnotationSurface& surface = *m_surface;
+    reset();
+    document.discardInteraction();
+    surface.invalidateCommitted();
+    m_redrawActive(surface);
+    surface.updateCropVisuals(document.crop());
+    surface.layer().requestUpdateOnly();
+  }
+
   const Annotation* AnnotationGesture::target(AnnotationDocument& document) const {
     if (m_moveIndex.has_value() && *m_moveIndex < document.annotations().size()) {
       return &document.annotations()[*m_moveIndex];

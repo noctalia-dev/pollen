@@ -1,12 +1,14 @@
 #include "capture/annotation_surface.h"
 
 #include "capture/annotation_raster.h"
+#include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "render/core/color.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
+#include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
@@ -15,6 +17,7 @@
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/wayland_connection.h"
+#include "wayland/wayland_seat.h"
 
 #include <algorithm>
 #include <cmath>
@@ -77,7 +80,7 @@ namespace capture {
       WaylandConnection& wayland, RenderContext* renderContext, const WaylandOutput& output,
       std::function<void(AnnotationSurface&)> prepareFrame
   )
-      : m_renderContext(renderContext), m_output(output.output) {
+      : m_wayland(wayland), m_renderContext(renderContext), m_output(output.output) {
     auto config = LayerSurfaceConfig{
         .nameSpace = "noctalia-annotate",
         .layer = LayerShellLayer::Overlay,
@@ -121,6 +124,68 @@ namespace capture {
   }
 
   bool AnnotationSurface::initialize() { return m_surface->initialize(m_output); }
+
+  bool AnnotationSurface::dispatchPointer(const PointerEvent& event, bool onTarget, bool toolbarDragging) {
+    const auto x = static_cast<float>(event.sx);
+    const auto y = static_cast<float>(event.sy);
+    switch (event.type) {
+    case PointerEvent::Type::Enter:
+      if (onTarget) {
+        pointerInside = true;
+        m_input.pointerEnter(x, y, event.serial);
+      }
+      return onTarget;
+    case PointerEvent::Type::Leave:
+      if (onTarget || pointerInside) {
+        pointerInside = false;
+        m_input.pointerLeave();
+        return true;
+      }
+      return false;
+    case PointerEvent::Type::Motion:
+      if (onTarget) {
+        pointerInside = true;
+      }
+      if (onTarget || pointerInside) {
+        if (!toolbarDragging) {
+          m_input.pointerMotion(x, y, 0);
+        }
+        return true;
+      }
+      return false;
+    case PointerEvent::Type::Button:
+      if (onTarget) {
+        pointerInside = true;
+      }
+      if (!onTarget && !pointerInside) {
+        return false;
+      }
+      return m_input.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
+    case PointerEvent::Type::Axis:
+      if (onTarget || pointerInside) {
+        return m_input.pointerAxis(
+            x, y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines
+        );
+      }
+      return false;
+    }
+    return false;
+  }
+
+  void AnnotationSurface::sendKeyToFocusedInput(const KeyboardEvent& event) {
+    if (event.pressed && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
+      m_input.setFocus(m_canvas);
+    } else {
+      m_input.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
+    }
+    if (m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty())) {
+      if (m_sceneRoot->layoutDirty()) {
+        m_surface->requestLayout();
+      } else {
+        m_surface->requestRedraw();
+      }
+    }
+  }
 
   void AnnotationSurface::releaseRaster(Renderer& renderer) {
     if (m_backdrop != nullptr) {
@@ -328,9 +393,24 @@ namespace capture {
     return canvas;
   }
 
-  void AnnotationSurface::finishScene(std::optional<AnnotationRect> crop) {
+  void AnnotationSurface::finishScene(std::optional<AnnotationRect> crop, std::function<bool()> toolbarDragging) {
     m_surface->setSceneRoot(m_sceneRoot.get());
     m_input.setSceneRoot(m_sceneRoot.get());
+    m_input.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
+      m_wayland.setCursorShape(serial, shape);
+    });
+    // Toolbar tooltips are xdg_popups parented to this layer surface, and they must die
+    // before it does; the overlay force-destroys them on teardown.
+    m_input.setHoverChangeCallback([this,
+                                    toolbarDragging = std::move(toolbarDragging)](InputArea* /*old*/, InputArea* next) {
+      if (const Flex* bar = toolbar.root(); next != nullptr && bar != nullptr) {
+        // Open toward the roomier half of the output so the popup stays clear of the movable toolbar.
+        const float toolbarCenterY = bar->y() + (bar->height() * 0.5F);
+        const float surfaceCenterY = static_cast<float>(m_surface->height()) * 0.5F;
+        next->setTooltipPlacement(toolbarCenterY <= surfaceCenterY ? TooltipPlacement::Below : TooltipPlacement::Above);
+      }
+      TooltipManager::instance().onHoverChange(toolbarDragging() ? nullptr : next, m_surface->layerSurface(), m_output);
+    });
     m_input.setFocus(m_canvas);
 
     m_committedNeedsFullRedraw = true;
@@ -344,6 +424,13 @@ namespace capture {
         .height = static_cast<double>(m_deviceHeight),
     };
     updateCropVisuals(crop);
+  }
+
+  bool AnnotationSurface::sceneCurrent() const {
+    return m_sceneRoot != nullptr
+        && static_cast<std::uint32_t>(std::round(m_sceneRoot->width())) == m_surface->width()
+        && static_cast<std::uint32_t>(std::round(m_sceneRoot->height())) == m_surface->height()
+        && std::abs(m_scale - m_surface->effectiveBufferScale()) <= 0.001F;
   }
 
   std::optional<AnnotationPoint> AnnotationSurface::placeToolbar(std::optional<AnnotationPoint> requested) {
@@ -390,6 +477,17 @@ namespace capture {
 
   void AnnotationSurface::zoomAt(double anchorX, double anchorY, double factor) {
     m_view = zoomViewAt(m_view, m_canvasRect, anchorX, anchorY, factor);
+    clampView();
+  }
+
+  void AnnotationSurface::beginPan(double surfaceX, double surfaceY) {
+    m_panAnchor = AnnotationPoint{.x = surfaceX, .y = surfaceY};
+    m_panStart = AnnotationPoint{.x = m_view.panX, .y = m_view.panY};
+  }
+
+  void AnnotationSurface::panTo(double surfaceX, double surfaceY) {
+    m_view.panX = m_panStart.x + (surfaceX - m_panAnchor.x);
+    m_view.panY = m_panStart.y + (surfaceY - m_panAnchor.y);
     clampView();
   }
 

@@ -22,9 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <linux/input-event-codes.h>
-#include <nlohmann/json.hpp>
 #include <utility>
 #include <wayland-client-protocol.h>
 
@@ -445,25 +443,7 @@ namespace capture {
     root.addChild(std::move(zoomPanel));
     root.addChild(std::move(capturePanel));
 
-    inst.input().setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-      if (m_wayland != nullptr) {
-        m_wayland->setCursorShape(serial, shape);
-      }
-    });
-    // Toolbar tooltips are xdg_popups parented to this layer surface, and they must die
-    // before it does; destroySurfaces() force-destroys them.
-    inst.input().setHoverChangeCallback([this, instPtr](InputArea* /*old*/, InputArea* next) {
-      if (const Flex* bar = instPtr->toolbar.root(); next != nullptr && bar != nullptr) {
-        // Open toward the roomier half of the output so the popup stays clear of the movable toolbar.
-        const float toolbarCenterY = bar->y() + (bar->height() * 0.5F);
-        const float surfaceCenterY = static_cast<float>(instPtr->layer().height()) * 0.5F;
-        next->setTooltipPlacement(toolbarCenterY <= surfaceCenterY ? TooltipPlacement::Below : TooltipPlacement::Above);
-      }
-      TooltipManager::instance().onHoverChange(
-          m_toolbarDock.dragging() ? nullptr : next, instPtr->layer().layerSurface(), instPtr->output()
-      );
-    });
-    inst.finishScene(documentFor(inst).crop());
+    inst.finishScene(documentFor(inst).crop(), [this] { return m_toolbarDock.dragging(); });
     if (m_text.surface() == &inst) {
       m_text.syncInputState();
     }
@@ -490,13 +470,7 @@ namespace capture {
     }
     Renderer& renderer = inst.layer().renderTarget().renderer();
 
-    const float scale = inst.layer().effectiveBufferScale();
-    const Node* root = inst.sceneRoot();
-    const bool needsBuild = root == nullptr
-        || static_cast<std::uint32_t>(std::round(root->width())) != width
-        || static_cast<std::uint32_t>(std::round(root->height())) != height
-        || std::abs(inst.bufferScale() - scale) > 0.001F;
-    if (needsBuild) {
+    if (!inst.sceneCurrent()) {
       buildScene(inst);
       if (inst.sceneRoot() == nullptr) {
         return;
@@ -578,10 +552,7 @@ namespace capture {
     const AnnotationTool tool = m_tools.tool;
     m_tools.width[annotationToolIndex(tool)] =
         clampAnnotationToolWidth(tool, annotationToolDefaultWidth(tool) * kAnnotationSizePresets[index]);
-    m_text.restyle(
-        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
-        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
-    );
+    restyleText();
     requestRedrawAll();
   }
 
@@ -632,56 +603,12 @@ namespace capture {
       m_toolbarDock.trackPointer(event.sx, event.sy);
     }
 
-    switch (event.type) {
-    case PointerEvent::Type::Enter:
-      if (onTarget) {
-        target->pointerInside = true;
-        target->input().pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
-      }
-      return onTarget;
-    case PointerEvent::Type::Leave:
-      if (onTarget || target->pointerInside) {
-        target->pointerInside = false;
-        target->input().pointerLeave();
-        return true;
-      }
-      return false;
-    case PointerEvent::Type::Motion:
-      if (onTarget) {
-        target->pointerInside = true;
-      }
-      if (onTarget || target->pointerInside) {
-        if (m_toolbarDock.dragging()) {
-          m_toolbarDock.dragTo(event.sx, event.sy, m_wayland, m_tools.toolbarPositions);
-          return true;
-        }
-        target->input().pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), 0);
-        return true;
-      }
-      return false;
-    case PointerEvent::Type::Button: {
-      if (onTarget) {
-        target->pointerInside = true;
-      }
-      if (!onTarget && !target->pointerInside) {
-        return false;
-      }
-      return target->input().pointerButton(
-          static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, event.pressed, event.serial,
-          event.time, event.touch
-      );
+    const bool dragging = m_toolbarDock.dragging();
+    const bool handled = target->dispatchPointer(event, onTarget, dragging);
+    if (handled && dragging && event.type == PointerEvent::Type::Motion) {
+      m_toolbarDock.dragTo(event.sx, event.sy, m_wayland, m_tools.toolbarPositions);
     }
-    case PointerEvent::Type::Axis:
-      if (onTarget || target->pointerInside) {
-        return target->input().pointerAxis(
-            static_cast<float>(event.sx), static_cast<float>(event.sy), event.axis, event.axisSource, event.axisValue,
-            event.axisDiscrete, event.axisValue120, event.axisLines
-        );
-      }
-      return false;
-    }
-
-    return false;
+    return handled;
   }
 
   void AnnotationOverlay::onCanvasPress(AnnotationSurface& inst, double localX, double localY, bool pressed) {
@@ -702,10 +629,7 @@ namespace capture {
         requestRedrawAll();
       }
       m_panInstance = &inst;
-      m_panAnchorX = localX;
-      m_panAnchorY = localY;
-      m_panStartX = inst.view().panX;
-      m_panStartY = inst.view().panY;
+      inst.beginPan(localX, localY);
       return;
     }
 
@@ -731,14 +655,7 @@ namespace capture {
 
   void AnnotationOverlay::onCanvasMotion(AnnotationSurface& inst, double localX, double localY) {
     if (m_panInstance == &inst) {
-      inst.setView(
-          ViewTransform{
-              .zoom = inst.view().zoom,
-              .panX = m_panStartX + (localX - m_panAnchorX),
-              .panY = m_panStartY + (localY - m_panAnchorY),
-          },
-          true
-      );
+      inst.panTo(localX, localY);
       applyCanvasView(inst);
       return;
     }
@@ -775,19 +692,7 @@ namespace capture {
     // A focused backdrop value box takes the keyboard; Escape hands focus back to the canvas, which
     // commits the box like clicking elsewhere.
     if (keyboardInst->backdropPanel.inputFocused(keyboardInst->input())) {
-      AnnotationSurface& inst = *keyboardInst;
-      if (event.pressed && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
-        inst.input().setFocus(inst.canvas());
-      } else {
-        inst.input().keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit);
-      }
-      if (inst.sceneRoot() != nullptr && (inst.sceneRoot()->paintDirty() || inst.sceneRoot()->layoutDirty())) {
-        if (inst.sceneRoot()->layoutDirty()) {
-          inst.layer().requestLayout();
-        } else {
-          inst.layer().requestRedraw();
-        }
-      }
+      keyboardInst->sendKeyToFocusedInput(event);
       return true;
     }
 
@@ -805,14 +710,7 @@ namespace capture {
         return true;
       }
       if (m_gesture.active()) {
-        AnnotationSurface* inst = m_gesture.surface();
-        AnnotationDocument& doc = documentFor(*inst);
-        m_gesture.reset();
-        doc.discardInteraction();
-        inst->invalidateCommitted();
-        redrawActive(*inst);
-        updateCropVisuals(*inst);
-        inst->layer().requestUpdateOnly();
+        m_gesture.cancel(documentFor(*m_gesture.surface()));
         return true;
       }
       if (AnnotationSurface* inst = exportTarget(); inst != nullptr && documentFor(*inst).crop().has_value()) {
@@ -911,21 +809,20 @@ namespace capture {
 
   void AnnotationOverlay::setToolColor(AnnotationColor color) {
     m_tools.color[annotationToolIndex(m_tools.tool)] = color;
-    m_text.restyle(
-        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
-        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
-    );
+    restyleText();
     requestRedrawAll();
   }
 
   void AnnotationOverlay::adjustToolWidth(double delta) {
     const std::size_t index = annotationToolIndex(m_tools.tool);
     m_tools.width[index] = clampAnnotationToolWidth(m_tools.tool, m_tools.width[index] + delta);
-    m_text.restyle(
-        m_tools.width[annotationToolIndex(AnnotationTool::Text)],
-        m_tools.color[annotationToolIndex(AnnotationTool::Text)]
-    );
+    restyleText();
     requestRedrawAll();
+  }
+
+  void AnnotationOverlay::restyleText() {
+    const std::size_t text = annotationToolIndex(AnnotationTool::Text);
+    m_text.restyle(m_tools.width[text], m_tools.color[text]);
   }
 
   void AnnotationOverlay::cycleFill(bool forward) {
@@ -1086,20 +983,8 @@ namespace capture {
     if (!m_stateSetter) {
       return;
     }
-    m_stateSetter("tool", annotationToolName(m_tools.tool));
-    m_stateSetter("fill", annotationFillModeName(m_tools.fill));
     m_toolbarDock.syncSaved(m_wayland, m_tools.toolbarPositions);
-    nlohmann::json toolbarPositions = nlohmann::json::object();
-    for (const auto& [outputName, position] : m_tools.toolbarPositions) {
-      toolbarPositions[outputName] = {{"x", position.x}, {"y", position.y}};
-    }
-    m_stateSetter("toolbar_positions", toolbarPositions.dump());
-    for (std::size_t i = 0; i < kAnnotationToolCount; ++i) {
-      const std::string name(annotationToolName(static_cast<AnnotationTool>(i)));
-      m_stateSetter(std::format("width_{}", name), std::format("{}", m_tools.width[i]));
-      const AnnotationColor& color = m_tools.color[i];
-      m_stateSetter(std::format("color_{}", name), std::format("{},{},{},{}", color.r, color.g, color.b, color.a));
-    }
+    writeAnnotationToolState(m_tools, m_stateSetter);
   }
 
 } // namespace capture

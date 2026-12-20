@@ -27,6 +27,8 @@ class Node;
 class RenderContext;
 class Renderer;
 class WaylandConnection;
+struct KeyboardEvent;
+struct PointerEvent;
 struct WaylandOutput;
 struct wl_output;
 
@@ -58,6 +60,14 @@ namespace capture {
     // Buffer scale the current scene was built for.
     [[nodiscard]] float bufferScale() const noexcept { return m_scale; }
 
+    // Routes a pointer event that landed on this surface (`onTarget`) or continues a stream it
+    // holds. A motion while the toolbar is being dragged is claimed but not dispatched. Returns
+    // whether the surface took the event.
+    bool dispatchPointer(const PointerEvent& event, bool onTarget, bool toolbarDragging);
+    // Keys for a focused panel input; Escape hands focus back to the canvas, which commits the
+    // input like clicking elsewhere.
+    void sendKeyToFocusedInput(const KeyboardEvent& event);
+
     // Scene rebuild, in order: beginScene, the overlay builds the toolbar and panels into the
     // root and places the toolbar, layoutCanvas, allocateLayers, buildCanvas, finishScene.
     Node& beginScene(Renderer& renderer);
@@ -70,7 +80,10 @@ namespace capture {
     // adds the surround, backdrop preview and outline.
     [[nodiscard]] std::unique_ptr<InputArea>
     buildCanvas(Renderer& renderer, const ScreencopyImage* background, bool imageMode);
-    void finishScene(std::optional<AnnotationRect> crop);
+    // `toolbarDragging` keeps toolbar tooltips away while the toolbar moves.
+    void finishScene(std::optional<AnnotationRect> crop, std::function<bool()> toolbarDragging);
+    // False when the surface size or scale changed since the scene was built.
+    [[nodiscard]] bool sceneCurrent() const;
 
     // Places the toolbar at `requested` (centered under the top edge without one), clamped onto
     // the surface, and drops the panels from it. Returns where it landed, or nothing before the
@@ -87,6 +100,9 @@ namespace capture {
     }
     void setView(const ViewTransform& view, bool clampPan);
     void zoomAt(double anchorX, double anchorY, double factor);
+    // Ctrl+drag panning, anchored at the press in surface coordinates.
+    void beginPan(double surfaceX, double surfaceY);
+    void panTo(double surfaceX, double surfaceY);
     // Zooms around the on-screen center of the canvas so the visible area expands in place.
     void zoomByStep(double factor);
     // Re-places the canvas nodes for the current view without rebuilding the scene: annotation
@@ -136,6 +152,7 @@ namespace capture {
     void markActiveDirty(const AnnotationRect& logicalBounds);
     void releaseRaster(Renderer& renderer);
 
+    WaylandConnection& m_wayland;
     RenderContext* m_renderContext = nullptr;
     wl_output* m_output = nullptr;
     std::unique_ptr<LayerSurface> m_surface;
@@ -175,6 +192,8 @@ namespace capture {
     // Display lens over the fitted canvas: zoom + pan affect only where the canvas is shown
     // and how surface points map to canvas points (annotation_view.h).
     ViewTransform m_view{};
+    AnnotationPoint m_panAnchor{};
+    AnnotationPoint m_panStart{};
     double m_canvasScale = 1.0;
     int m_deviceWidth = 0;
     int m_deviceHeight = 0;

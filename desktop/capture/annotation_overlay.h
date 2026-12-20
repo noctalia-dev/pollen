@@ -126,6 +126,7 @@ namespace capture {
     void setToolColor(AnnotationColor color);
     void adjustToolWidth(double delta);
     void cycleFill(bool forward = true);
+    void restyleText();
     void undo();
     void redo();
     void requestExport(AnnotationExport action);
@@ -159,12 +160,8 @@ namespace capture {
 
     AnnotationGesture m_gesture;
 
-    // Ctrl+drag pans the view transform, anchored at the press in surface coordinates.
+    // The surface a Ctrl+drag pan runs on.
     AnnotationSurface* m_panInstance = nullptr;
-    double m_panAnchorX = 0.0;
-    double m_panAnchorY = 0.0;
-    double m_panStartX = 0.0;
-    double m_panStartY = 0.0;
 
     AnnotationTextEdit m_text;
 

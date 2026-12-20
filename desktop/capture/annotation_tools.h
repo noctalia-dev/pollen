@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -75,6 +76,12 @@ namespace capture {
   inline constexpr std::size_t kDefaultAnnotationSizePreset = 1;
 
   AnnotationToolState defaultAnnotationToolState();
+
+  // Writes the state as the remembered-tools entries: tool, fill, toolbar positions and each tool's
+  // width and color.
+  void writeAnnotationToolState(
+      const AnnotationToolState& state, const std::function<void(std::string_view key, std::string_view value)>& set
+  );
 
   std::string_view annotationFillModeName(AnnotationFillMode mode) noexcept;
   std::optional<AnnotationFillMode> annotationFillModeFromName(std::string_view name) noexcept;
