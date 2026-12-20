@@ -38,7 +38,7 @@ foreach _desktop_p : [
     wayland_protocols_dir / 'staging/ext-workspace/ext-workspace-v1.xml'],
   ['idle-inhibit-unstable-v1',
     wayland_protocols_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml'],
-  ['umbriel-screenshot-v1', files('protocols/umbriel-screenshot-v1.xml')],
+  ['umbriel-screenshot-v2', files('protocols/umbriel-screenshot-v2.xml')],
   ['umbriel-toplevel-icon-v1', files('protocols/umbriel-toplevel-icon-v1.xml')],
   ['virtual-keyboard-unstable-v1', files('protocols/virtual-keyboard-unstable-v1.xml')],
   ['wlr-data-control-unstable-v1', files('protocols/wlr-data-control-unstable-v1.xml')],

@@ -22,7 +22,7 @@ For a keyboard shortcut that opens the editor, bind `spawn pollen-msg screenshot
 
 Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. Drag inside the box to move it or drag an edge to resize it.
 
-On compositors without native region capture, Pollen draws the selector. The region modifier, border and dimming settings apply to Pollen’s selector.
+If the compositor doesn’t offer `umbriel-screenshot-v2`, Pollen draws its own selector. The region modifier, border and dimming settings apply to Pollen’s selector.
 
 ## Choose a screen
 
