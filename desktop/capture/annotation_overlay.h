@@ -94,14 +94,11 @@ namespace capture {
     void prepareFrame(Instance& instance, bool needsUpdate, bool needsLayout);
     void buildScene(Instance& instance);
     [[nodiscard]] std::unique_ptr<Flex> buildToolbar(Instance& instance);
-    [[nodiscard]] std::unique_ptr<Flex> buildBackdropPanel(Instance& instance);
-    void refreshBackdropPanel(Instance& instance, Renderer* renderer);
-    void positionBackdropPanel(Instance& instance);
     void updateBackdropPreview(Instance& instance, Renderer& renderer);
     void togglePanel(AnnotationPanel panel);
     bool closePopovers();
     void editBackdrop(const std::function<void(BackdropConfig&)>& edit);
-    bool backdropPanelInputFocused(const Instance& instance) const;
+    bool backdropPanelOpen() const;
     void refreshToolbar(Instance& instance, Renderer* renderer);
     void positionToolbar(Instance& instance);
     void syncToolbarPositionsForConnectedOutputs();

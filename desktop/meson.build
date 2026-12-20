@@ -379,6 +379,8 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
 
 _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle-launcher',
   files(
+    'capture/annotation_backdrop_panel.cpp',
+    'capture/annotation_backdrop_preview.cpp',
     'capture/annotation_document.cpp',
     'capture/annotation_overlay.cpp',
     'capture/annotation_popovers.cpp',
