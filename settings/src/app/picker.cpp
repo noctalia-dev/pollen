@@ -2,10 +2,8 @@
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
-#include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
-#include "ui/controls/virtual_grid_view.h"
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -118,9 +116,6 @@ namespace pollen {
     } else if (scratchpad) {
       header->addChild(icon("layers-subtract", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.scratchpads.choose");
-    } else if (const auto* files = activeFiles()) {
-      header->addChild(icon("folder", Style::fontSizeHeader * 1.15F));
-      title = files->field->title();
     } else {
       header->addChild(icon("apps", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.widgets.add");
@@ -141,8 +136,6 @@ namespace pollen {
       m_display.addConfirmation(*dialog);
     } else if (scratchpad) {
       addScratchpadPicker(*dialog);
-    } else if (activeFiles()) {
-      addFilePicker(*dialog);
     } else {
       m_widgets.addPicker(*dialog);
     }
@@ -389,116 +382,6 @@ namespace pollen {
     m_pickerResults->requestScrollToOffset(0);
   }
 
-  namespace {
-    bool accepts(PathKind kind, const fs::path& path) {
-      const auto ext = StringUtils::toLower(path.extension().string());
-      if (kind == PathKind::Palette) {
-        return ext == ".json";
-      }
-      static constexpr std::string_view images[]{".png", ".jpg", ".jpeg", ".webp", ".jxl",
-                                                 ".bmp", ".gif", ".svg",  ".tga"};
-      return kind == PathKind::Image && std::ranges::contains(images, ext);
-    }
-
-    struct Item {
-      fs::path path;
-      bool folder;
-    };
-
-    struct FileTile final : Box {
-      Glyph* glyph;
-      Image* thumbnail;
-      Label* caption;
-      fs::path loaded;
-
-      FileTile() {
-        setRadius(Style::radiusLg);
-        glyph = place(*this, icon("folder", Style::fontSizeHeader * 1.6F), 0, 17);
-        thumbnail = place(*this, ui::image({.radius = Style::radiusMd, .width = 78, .height = 56}), 0, 5);
-        auto label = text("", Style::fontSizeCaption);
-        label->setTextAlign(TextAlign::Center);
-        caption = place(*this, std::move(label), 5, 69);
-      }
-    };
-
-    // The adapter outlives the grid. Only visible tiles request image decodes.
-    class FileGrid final : private VirtualGridAdapter, public VirtualGridView {
-    public:
-      FileGrid(Renderer& renderer, std::vector<Item> items, bool images, std::function<void(fs::path)> activate)
-          : m_renderer(renderer), m_items(std::move(items)), m_images(images), m_activate(std::move(activate)) {
-        setAdapter(this);
-        setColumns(4);
-        setCellHeight(96);
-        setColumnGap(5);
-        setRowGap(5);
-        setItemCursorShape(4);
-        focusArea()->setFocusable(true);
-        focusArea()->setTabStop(true);
-        focusArea()->setOnKeyDown([this](const auto& key) {
-          if (!key.pressed || m_items.empty()) {
-            return;
-          }
-          const auto index = selectedIndex().value_or(0);
-          if (KeySymbol::isEnterOrSpace(key.sym)) {
-            onActivate(index);
-          } else if (KeySymbol::isLeft(key.sym) && index) {
-            setSelectedIndex(index - 1);
-          } else if (KeySymbol::isRight(key.sym) && index + 1 < m_items.size()) {
-            setSelectedIndex(index + 1);
-          } else if (KeySymbol::isUp(key.sym)) {
-            setSelectedIndex(verticalIndex(index, -1));
-          } else if (KeySymbol::isDown(key.sym)) {
-            setSelectedIndex(verticalIndex(index, 1));
-          }
-        });
-      }
-
-      ~FileGrid() override { setAdapter(nullptr); }
-
-    private:
-      std::size_t itemCount() const override { return m_items.size(); }
-
-      std::unique_ptr<Node> createTile() override { return std::make_unique<FileTile>(); }
-
-      void onActivate(std::size_t i) override { m_activate(m_items.at(i).path); }
-
-      std::string itemTooltip(std::size_t i) const override { return m_items.at(i).path.filename().string(); }
-
-      void bindTile(Node& node, std::size_t i, bool selected, bool hovered) override {
-        auto& tile = static_cast<FileTile&>(node);
-        const auto& item = m_items.at(i);
-        const auto colors =
-            itemStateColors(selected, hovered, {clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)});
-        tile.setFill(colors.fill);
-        tile.caption->setColor(colors.label);
-        tile.glyph->setColor(selected || hovered ? colors.label : colorSpecFromRole(ColorRole::Primary));
-        tile.glyph->setGlyph(item.folder ? "folder" : m_images ? "photo" : "file");
-        tile.glyph->setPosition((tile.width() - 32) / 2, 17);
-        const bool preview = m_images && !item.folder;
-        tile.thumbnail->setVisible(preview);
-        tile.thumbnail->setPosition((tile.width() - 78) / 2, 5);
-        tile.glyph->setVisible(!preview);
-        if (tile.loaded != item.path) {
-          tile.thumbnail->clear(m_renderer);
-          if (preview) {
-            tile.thumbnail->setSourceFile(
-                m_renderer, item.path.string(), {.targetSize = 78, .symbolicColor = std::nullopt}
-            );
-          }
-          tile.loaded = item.path;
-        }
-        tile.caption->setText(item.path.filename().string());
-        tile.caption->setMinWidth(tile.width() - 10);
-        tile.caption->setMaxWidth(tile.width() - 10);
-      }
-
-      Renderer& m_renderer;
-      std::vector<Item> m_items;
-      bool m_images;
-      std::function<void(fs::path)> m_activate;
-    };
-  } // namespace
-
   void SettingsWindow::applyPath(const Setting& field, const std::string& path) {
     if (!m_model.set(field, path)) {
       return;
@@ -559,145 +442,20 @@ namespace pollen {
       const auto pictures = FileUtils::defaultPicturesDirectory();
       path = field.path == PathKind::Image && fs::is_directory(pictures, ec) ? pictures : fs::path(g_get_home_dir());
     }
-    m_modal = FilePicker{&field, path, false, {}};
-    m_pickerDirty = true;
-    m_surface.requestLayout();
-  }
-
-  void SettingsWindow::browseTo(fs::path path) {
-    auto* files = activeFiles();
-    if (!files) {
-      return;
+    FileChooser::Options options{
+        .title = field.title(), .startDirectory = std::move(path), .directory = field.path == PathKind::Directory
+    };
+    if (field.path == PathKind::Image) {
+      options.extensions = {".png", ".jpg", ".jpeg", ".webp", ".jxl", ".bmp", ".gif", ".svg", ".tga"};
+    } else if (field.path == PathKind::Palette) {
+      options.extensions = {".json"};
     }
-    auto& browser = *files;
-    path = FileUtils::expandUserPath(path.string());
-    if (path.is_relative()) {
-      path = browser.directory / path;
-    }
-    std::error_code ec;
-    browser.error.clear();
-    if (fs::is_directory(path, ec) && access(path.c_str(), R_OK | X_OK) == 0) {
-      browser.directory = fs::canonical(path, ec);
-      if (ec) {
-        browser.directory = std::move(path);
-      }
-    } else if (accepts(browser.field->path, path) && fs::is_regular_file(path, ec) && access(path.c_str(), R_OK) == 0) {
-      applyPath(*browser.field, path.string());
-      closePicker();
-      return;
-    } else {
-      browser.error = i18n::tr("settings.picker.open-error");
-    }
-    m_pickerDirty = true;
-    m_surface.requestLayout();
-  }
-
-  void SettingsWindow::addFilePicker(Box& dialog) {
-    const auto& browser = *activeFiles();
-    const auto kind = browser.field->path;
-    const float w = dialog.width(), h = dialog.height();
-    auto toolbar = row(Style::spaceXs);
-    auto up = button("", "arrow-up", [this] {
-      if (const auto* files = activeFiles()) {
-        browseTo(files->directory.parent_path());
+    m_fileChooser.open(std::move(options), [this, &field](const FileChooser::Result& result) {
+      if (result.status == FileChooser::Status::Selected) {
+        applyPath(field, result.path.string());
+      } else if (result.status == FileChooser::Status::Failed) {
+        feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
       }
     });
-    up->setEnabled(browser.directory.has_relative_path());
-    up->setTooltip(i18n::tr("settings.picker.parent"));
-    toolbar->addChild(std::move(up));
-    auto home = button("", "home", [this] { browseTo(g_get_home_dir()); });
-    home->setTooltip(i18n::tr("settings.picker.home"));
-    toolbar->addChild(std::move(home));
-    const auto pictures = FileUtils::defaultPicturesDirectory();
-    auto photos = button("", "photo", [this, pictures] { browseTo(pictures); });
-    photos->setTooltip(i18n::tr("settings.picker.pictures"));
-    std::error_code ec;
-    photos->setEnabled(fs::is_directory(pictures, ec));
-    toolbar->addChild(std::move(photos));
-    toolbar->addChild(
-        ui::input({
-            .out = &m_pickerSearch,
-            .value = browser.directory.string(),
-            .fontSize = Style::fontSizeCaption,
-            .width = w - 208,
-            .height = Style::controlHeight,
-            .onSubmit = [this](const std::string& value) { browseTo(value); },
-            .configure = [](Input& control) { control.setSubmitOnEnter(true); },
-        })
-    );
-    auto hidden = button("", browser.hidden ? "eye" : "eye-off", [this] {
-      if (auto* files = activeFiles()) {
-        files->hidden = !files->hidden;
-        m_pickerDirty = true;
-        m_surface.requestLayout();
-      }
-    });
-    hidden->setTooltip(
-        browser.hidden ? i18n::tr("settings.picker.hide-hidden") : i18n::tr("settings.picker.show-hidden")
-    );
-    hidden->setSelected(browser.hidden);
-    toolbar->addChild(std::move(hidden));
-    place(dialog, std::move(toolbar), 16, 60);
-
-    std::vector<Item> items;
-    for (fs::directory_iterator it(browser.directory, ec), end; !ec && it != end; it.increment(ec)) {
-      const auto& file = *it;
-      const auto name = file.path().filename().string();
-      if ((!browser.hidden && name.starts_with('.')) || !g_utf8_validate(name.c_str(), -1, nullptr)) {
-        continue;
-      }
-      std::error_code error;
-      const bool folder = file.is_directory(error);
-      if (folder || (accepts(kind, file.path()) && file.is_regular_file(error))) {
-        items.push_back({file.path(), folder});
-      }
-    }
-    std::ranges::sort(items, [](const Item& a, const Item& b) {
-      return a.folder != b.folder ? a.folder : a.path < b.path;
-    });
-    if (items.empty()) {
-      auto message = text(
-          ec ? i18n::tr("settings.picker.read-error")
-              : kind == PathKind::Directory ? i18n::tr("settings.picker.no-folders")
-                                            : i18n::tr("settings.picker.no-files"),
-          Style::fontSizeBody, ColorRole::OnSurfaceVariant
-      );
-      message->setMinWidth(w);
-      message->setTextAlign(TextAlign::Center);
-      place(dialog, std::move(message), 0, h * .5F);
-    } else {
-      auto grid = std::make_unique<FileGrid>(
-          m_surface.renderTarget().renderer(), std::move(items), kind == PathKind::Image,
-          [this](fs::path target) { browseTo(std::move(target)); }
-      );
-      grid->setSize(w - 32, h - 175);
-      place(dialog, std::move(grid), 16, 110);
-    }
-    auto footer = row(Style::spaceSm);
-    footer->setSize(w - 32, Style::controlHeight);
-    const auto hint = kind == PathKind::Image ? i18n::tr("settings.picker.image")
-        : kind == PathKind::Palette           ? i18n::tr("settings.picker.palette")
-                                              : i18n::tr("settings.picker.current");
-    footer->addChild(text(
-        browser.error.empty() ? hint : browser.error, Style::fontSizeCaption,
-        browser.error.empty() ? ColorRole::OnSurfaceVariant : ColorRole::Error
-    ));
-    footer->addChild(ui::spacer());
-    footer->addChild(button(i18n::tr("common.cancel"), "", [this] { closePicker(); }, ButtonVariant::Outline));
-    if (kind == PathKind::Directory) {
-      auto use = button(
-          i18n::tr("settings.picker.select"), "check",
-          [this] {
-            if (const auto* files = activeFiles()) {
-              applyPath(*files->field, files->directory.string());
-              closePicker();
-            }
-          },
-          ButtonVariant::Primary
-      );
-      use->setEnabled(!ec);
-      footer->addChild(std::move(use));
-    }
-    place(dialog, std::move(footer), 16, h - 53);
   }
 } // namespace pollen

@@ -348,36 +348,18 @@ Wallpaper::~Wallpaper() {
   }
 }
 
-const WallpaperInstance* Wallpaper::currentInstance() const {
-  const WallpaperInstance* firstAvailable = nullptr;
-  for (const auto& inst : m_instances) {
-    const TextureHandle texture = inst->currentImage.texture();
-    if (!texture.valid() || inst->currentPath.empty()) {
+Wallpaper::Preview Wallpaper::preview(wl_output* output) const {
+  for (const auto& instance : m_instances) {
+    if (output && instance->output != output) {
       continue;
     }
-    if (texture.sourceWidth > texture.sourceHeight) {
-      return inst.get();
+    Preview result{.texture = instance->currentImage.texture()};
+    if (instance->currentSourceKind == WallpaperSourceKind::Color && !instance->currentPath.empty()) {
+      result.background = instance->currentColor;
+    } else if (instance->fillNode) {
+      result.background = instance->fillNode->style().fill;
     }
-    if (firstAvailable == nullptr) {
-      firstAvailable = inst.get();
-    }
-  }
-  return firstAvailable;
-}
-
-TextureHandle Wallpaper::currentTexture() const {
-  const WallpaperInstance* inst = currentInstance();
-  return inst != nullptr ? inst->currentImage.texture() : TextureHandle{};
-}
-
-std::string Wallpaper::currentPath() const {
-  if (const WallpaperInstance* inst = currentInstance(); inst != nullptr) {
-    return inst->currentPath;
-  }
-  // No instance shows an image (e.g. every output is owned by an external source such
-  // as mpvpaper): report the wallpaper the palette is built from.
-  if (m_wallpaperEnabled && m_config != nullptr) {
-    return m_config->getPaletteWallpaperPath();
+    return result;
   }
   return {};
 }
@@ -920,7 +902,7 @@ void Wallpaper::setAutomationGate(std::function<bool()> gate) { m_automationGate
 bool Wallpaper::automationAllowed() const noexcept { return !m_automationGate || m_automationGate(); }
 
 ThemeMode Wallpaper::directoryThemeMode() const noexcept {
-  const ThemeMode configured = m_config != nullptr ? shellThemeMode(m_config->activeTheme()) : ThemeMode::Dark;
+  const ThemeMode configured = m_config != nullptr ? shellThemeMode(m_config->config().theme) : ThemeMode::Dark;
   const bool isLight = m_themeService != nullptr ? m_themeService->isLightMode() : configured == ThemeMode::Light;
   return wallpaper::effectiveThemeMode(configured, isLight);
 }

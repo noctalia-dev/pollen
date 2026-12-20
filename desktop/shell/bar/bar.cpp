@@ -254,8 +254,8 @@ namespace {
 
   // The dead zone has no widget to anchor to, so a panel action anchors at the pointer instead.
   void openPanelAtBarPointer(
-      BarInstance& instance, float sx, float sy, CompositorPlatform* platform, std::string_view sourceBarName,
-      std::string_view panelId, std::string_view context, bool toggle
+      BarInstance& instance, float sx, float sy, CompositorPlatform* platform, std::string_view panelId,
+      std::string_view context, bool toggle
   ) {
     auto& panelManager = PanelManager::instance();
     if (toggle && panelManager.isOpenPanel(panelId)) {
@@ -272,17 +272,19 @@ namespace {
         anchorY += surfaceY;
       }
     }
-    panelManager.openPanel(
-        std::string(panelId),
-        PanelOpenRequest{
-            .output = instance.output,
-            .anchorX = anchorX,
-            .anchorY = anchorY,
-            .hasAnchorPosition = true,
-            .context = context,
-            .sourceBarName = sourceBarName,
-        }
-    );
+    const PanelOpenRequest request{
+        .output = instance.output,
+        .anchorX = anchorX,
+        .anchorY = anchorY,
+        .hasAnchorPosition = true,
+        .context = context,
+        .sourceBarName = instance.barConfig.name,
+    };
+    if (panelId == "control-center") {
+      panelManager.showPanel("control-center", request);
+    } else {
+      panelManager.openPanel(std::string(panelId), request);
+    }
   }
 
   bool dispatchBarDeadZoneGesture(
@@ -304,8 +306,7 @@ namespace {
         return false;
       }
       openPanelAtBarPointer(
-          instance, sx, sy, platform, instance.barConfig.name, args.panelId, args.panelContext,
-          action->verb == "panel-toggle"
+          instance, sx, sy, platform, args.panelId, args.panelContext, action->verb == "panel-toggle"
       );
       return true;
     }
@@ -3879,9 +3880,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
         const auto sx = static_cast<float>(event.sx);
         const auto sy = static_cast<float>(event.sy);
         if (!handleBarDeadZoneButton(*targetInstance, sx, sy, event.button, m_platform, m_actionDispatcher)) {
-          openPanelAtBarPointer(
-              *targetInstance, sx, sy, m_platform, targetInstance->barConfig.name, "control-center", "home", true
-          );
+          openPanelAtBarPointer(*targetInstance, sx, sy, m_platform, "control-center", "home", false);
         }
         return true;
       }

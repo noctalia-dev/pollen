@@ -18,12 +18,6 @@
   <circle cx="180" cy="41" r="8" class="ink" opacity="1"/>
   <circle cx="140" cy="62" r="8" class="shade" opacity="1"/>
   <circle cx="140" cy="62" r="8" class="stroke-ink"/>
-  <g transform="translate(201 73) rotate(39)">
-  <path class="ink stroke-glow" d="M-7 -13 Q-6 -44 -3 -68 A3 3 0 0 1 3 -68 Q6 -44 7 -13Z"/>
-  <rect x="-8" y="-14" width="16" height="14" rx="3" class="base stroke-glow"/>
-  <path d="M-7 -7 L7 -7" class="stroke-glow" stroke-width="2" opacity="1"/>
-  <path class="ink stroke-glow" d="M-6 0 C-22 13 -7 22 -6 33 C9 24 16 11 6 0Z"/>
-  </g>
   <path transform="translate(75 38)" class="glow" d="M0 -6 Q1 -1 6 0 Q1 1 0 6 Q-1 1 -6 0 Q-1 -1 0 -6Z"/>
   <path transform="translate(252 76)" class="glow" d="M0 -7 Q1 -1 7 0 Q1 1 0 7 Q-1 1 -7 0 Q-1 -1 0 -7Z"/>
 </svg>

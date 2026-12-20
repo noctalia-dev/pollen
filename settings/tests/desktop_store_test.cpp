@@ -48,7 +48,13 @@ namespace {
         {"notification", {{"width", 400}}},
         {"audio", {{"sound_theme", "freedesktop"}, {"spectrum_frame_rate", 120}}},
         {"desktop_widgets", {{"grid", {{"visible", false}, {"cell_size", 32}}}}},
-        {"control_center", {{"width", 800}, {"sidebar", "full"}, {"calendar", {{"show_events_card", false}}}}},
+        {"control_center",
+         {{"width", 800},
+          {"sidebar", "full"},
+          {"show_shortcut_labels", true},
+          {"show_session_button", false},
+          {"show_avatar_border", false},
+          {"calendar", {{"show_events_card", false}}}}},
         {"shell",
          {{"corner_radius_scale", 1.25},
           {"font_family", "Inter"},
@@ -186,7 +192,7 @@ namespace {
         }
         std::string buf;
         char chunk[4096];
-        while (buf.find('\n') == std::string::npos) {
+        while (!buf.contains('\n')) {
           const auto n = ::read(fd, chunk, sizeof(chunk));
           if (n <= 0) {
             break;
@@ -209,6 +215,10 @@ int main() {
   MockDesktopServer server;
   Store store(server.socketPath);
   Model model;
+
+  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Hidden");
+  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar_section")) == "Hidden");
+  TEST_CHECK(!std::get<bool>(model.get("control_center.show_shortcut_labels")));
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
   TEST_CHECK(store.load(model).has_value());
@@ -240,6 +250,13 @@ int main() {
   TEST_CHECK(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
   TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
 
+  TEST_CHECK(std::get<bool>(model.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(!std::get<bool>(model.get("control_center.show_session_button")));
+  TEST_CHECK(!std::get<bool>(model.get("control_center.show_avatar_border")));
+  TEST_CHECK(model.set(setting("control_center.show_shortcut_labels"), false));
+  TEST_CHECK(store.save(model, "control_center.show_shortcut_labels").has_value());
+  TEST_CHECK(server.overrides["control_center"]["show_shortcut_labels"] == false);
+
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
   TEST_CHECK(store.save(model, "theme.pure_black_dark").has_value());
@@ -266,6 +283,10 @@ int main() {
   TEST_CHECK(std::get<std::string>(reopened.get("theme.source")) == "Built-in");
   TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
+
+  TEST_CHECK(!std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(reopenedStore.resetPage(reopened, "panels").has_value());
+  TEST_CHECK(std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
   TEST_CHECK(reopenedStore.resetPage(reopened, "appearance").has_value());
@@ -299,7 +320,7 @@ int main() {
       }
     }
   }
-  TEST_CHECK(syncedCount == 58);
+  TEST_CHECK(syncedCount == 61);
 
   return 0;
 }

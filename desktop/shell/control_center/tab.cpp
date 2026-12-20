@@ -2,14 +2,60 @@
 
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
+#include "ui/controls/scroll_view.h"
 
 #include <memory>
 #include <utility>
 
 namespace control_center {
 
+  std::unique_ptr<Button> iconButton(float scale, std::string glyph, std::function<void()> action, Button** out) {
+    return ui::button(
+        {.out = out,
+         .glyph = std::move(glyph),
+         .glyphSize = 20 * scale,
+         .controlHeight = 32 * scale,
+         .variant = ButtonVariant::Ghost,
+         .padding = 0,
+         .styleRadius = Style::radiusMd,
+         .styleRadiusScale = scale,
+         .width = 32 * scale,
+         .height = 32 * scale,
+         .onClick = std::move(action)}
+    );
+  }
+
+  std::unique_ptr<Slider> volumeSlider(
+      float scale, Slider** out, double maximum, std::function<void(double)> onChange, std::function<void()> onDragEnd
+  ) {
+    return ui::slider(
+        {.out = out,
+         .minValue = 0,
+         .maxValue = maximum,
+         .step = 0.01,
+         .trackHeight = 5 * scale,
+         .thumbSize = 13 * scale,
+         .controlHeight = 32 * scale,
+         .wheelAdjustEnabled = true,
+         .flexGrow = 1.0F,
+         .onValueChanged = std::move(onChange),
+         .onDragEnd = std::move(onDragEnd)}
+    );
+  }
+
+  void configureHeaderButton(Button& button, float scale) {
+    button.setVariant(ButtonVariant::Ghost);
+    button.setGlyphSize(Style::fontSizeHeader * scale);
+    button.setMinWidth(Style::controlHeightSm * scale);
+    button.setMinHeight(Style::controlHeightSm * scale);
+    button.setPadding(Style::spaceXs * scale);
+    button.setStyleRadius(Style::radiusMd, scale);
+  }
+
   void applySectionCardStyle(Flex& card, float scale, float fillOpacity) {
-    card.setCardStyle(scale, fillOpacity);
+    card.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, fillOpacity));
+    card.setStyleRadius(Style::radiusLg, scale);
+    card.clearBorder();
     card.setDirection(FlexDirection::Vertical);
     card.setAlign(FlexAlign::Stretch);
     card.setGap(Style::spaceSm * scale);
@@ -101,3 +147,8 @@ namespace control_center {
 } // namespace control_center
 
 std::unique_ptr<Flex> Tab::createHeaderActions() { return nullptr; }
+
+float Tab::scrollContentHeight() const noexcept {
+  const auto* scroll = sizingScroll();
+  return scroll ? scroll->content()->height() : 0.0F;
+}

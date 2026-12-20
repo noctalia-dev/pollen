@@ -4,6 +4,7 @@
 #include "system/app_identity.h"
 #include "system/desktop_entry.h"
 #include "system/internal_app_metadata.h"
+#include "util/string_utils.h"
 
 #include <cctype>
 #include <optional>
@@ -117,6 +118,27 @@ std::string notificationDisplayAppName(const Notification& notification) {
     return notification.appName;
   }
   return resolveFromKeys(notification.appName, notification.desktopEntry);
+}
+
+std::string notificationGroupIcon(const Notification& n) {
+  // Only a named app icon is stable. Clients also send avatars as pixels, URLs or temporary files.
+  if (n.iconIsAppIcon && n.icon && !n.icon->empty() && n.icon->find_first_of("/:") == std::string::npos) {
+    return *n.icon;
+  }
+  const auto entry = findNotificationDesktopEntry(n.desktopEntry.value_or(n.appName));
+  return entry ? entry->icon : std::string{};
+}
+
+std::string notificationGroupKey(const Notification& n) {
+  auto app = n.desktopEntry ? normalizeDesktopKey(*n.desktopEntry) : std::string{};
+  if (app.empty()) {
+    app = StringUtils::trim(n.appName);
+  }
+  if (app.empty()) {
+    return "id:" + std::to_string(n.id);
+  }
+
+  return StringUtils::toLower(app) + '\0' + notificationGroupIcon(n);
 }
 
 std::optional<DesktopEntry> findNotificationDesktopEntry(std::string_view key) {

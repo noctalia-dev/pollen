@@ -66,7 +66,6 @@ private:
   bool m_active = false;
 
   Flex* m_rootLayout = nullptr;
-  Flex* m_mediaColumn = nullptr;
   Flex* m_visualizerColumn = nullptr;
   Flex* m_visualizerBody = nullptr;
   AudioVisualizer* m_visualizerSpectrum = nullptr;
@@ -74,13 +73,13 @@ private:
   bool m_showVisualizer = true;
   Image* m_artwork = nullptr;
   Flex* m_artworkRow = nullptr;
-  Flex* m_nowCard = nullptr;
-  Flex* m_mediaStack = nullptr;
   Button* m_playerMenuButton = nullptr;
   std::unique_ptr<ContextMenuPopup> m_playerMenuPopup;
   Label* m_trackTitle = nullptr;
   Label* m_trackArtist = nullptr;
   Label* m_trackAlbum = nullptr;
+  Label* m_elapsed = nullptr;
+  Label* m_duration = nullptr;
   Slider* m_progressSlider = nullptr;
   Button* m_prevButton = nullptr;
   Button* m_playPauseButton = nullptr;

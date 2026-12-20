@@ -31,7 +31,6 @@
 #include "shell/control_center/control_center_panel.h"
 #include "shell/dialog_popup_settings.h"
 #include "shell/dialogs/color_picker_dialog.h"
-#include "shell/dialogs/file_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
@@ -132,7 +131,6 @@ void Application::refreshFontConsumers() {
   m_trayMenu.onFontChanged();
   m_colorPickerDialogPopup.requestLayout();
   m_glyphPickerDialogPopup.requestLayout();
-  m_fileDialogPopup.requestLayout();
   m_searchPickerDialogPopup.requestLayout();
   scheduleGreeterAutoSync();
 }
@@ -174,9 +172,6 @@ void Application::initInputDispatch() {
       return;
     }
     if (m_glyphPickerDialogPopup.onPointerEvent(event)) {
-      return;
-    }
-    if (m_fileDialogPopup.onPointerEvent(event)) {
       return;
     }
     if (m_searchPickerDialogPopup.onPointerEvent(event)) {
@@ -231,10 +226,6 @@ void Application::initInputDispatch() {
     }
     if (m_glyphPickerDialogPopup.isOpen()) {
       m_glyphPickerDialogPopup.onKeyboardEvent(event);
-      return;
-    }
-    if (m_fileDialogPopup.isOpen()) {
-      m_fileDialogPopup.onKeyboardEvent(event);
       return;
     }
     if (m_searchPickerDialogPopup.isOpen()) {
@@ -350,12 +341,14 @@ void Application::initPanelManagerAndPanels() {
       .platform = &m_compositorPlatform,
       .ipc = &m_ipcService,
       .wallpaper = &m_wallpaper,
+      .wallpaperScanner = &m_wallpaperScanner,
       .calendar = &m_calendarService,
       .scriptApi = &m_scriptApi,
       .fileWatcher = &m_fileWatcher,
       .clipboard = &m_clipboardService,
       .accounts = m_accountsService.get(),
       .thumbnails = &m_thumbnailService,
+      .session = &m_sessionActionRunner,
   });
   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
   m_panelManager.registerPanel("control-center", std::move(controlCenterPanel));
@@ -506,7 +499,7 @@ void Application::initNotificationAndOsd() {
         return runIdleAction(action);
       }
   );
-  m_idleManager.setLiveIdleChangeCallback([this] {});
+  m_idleManager.setLiveIdleChangeCallback([] {});
   m_idleManager.reload(m_configService.config().idle);
   try {
     m_screenSaverService = std::make_unique<ScreenSaverService>(m_systemBus.get());
@@ -654,8 +647,8 @@ void Application::initBarDockAndLayout() {
   const auto dialogSettings = dialogPopupSettings(m_configService);
   m_colorPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
   m_glyphPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
-  m_fileDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts, m_thumbnailService);
   m_searchPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
+  ColorPickerDialog::setPresenter(&m_colorPickerDialogPopup);
   SearchPickerDialog::setPopup(&m_searchPickerDialogPopup);
 }
 
@@ -734,7 +727,6 @@ void Application::initWidgetControllersAndCallbacks() {
         m_trayMenu.onFontChanged();
         m_colorPickerDialogPopup.requestLayout();
         m_glyphPickerDialogPopup.requestLayout();
-        m_fileDialogPopup.requestLayout();
         m_searchPickerDialogPopup.requestLayout();
         scheduleGreeterAutoSync();
       },

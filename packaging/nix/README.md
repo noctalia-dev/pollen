@@ -1,12 +1,21 @@
 # Nix packaging
 
-Both packages use the repository [version](../../VERSION).
+All packages use the repository [version](../../VERSION).
 
 ## Build and run
 
 From the repository root, `nix build .#pollen-toolkit` builds the library
-alone. `nix build .#pollen-settings` builds Settings against that library.
-Run the prototype with `nix run .#pollen-settings`.
+alone. Build the apps with `nix build .#pollen-settings` or
+`nix build .#pollen-desktop`. Both link against the toolkit.
+
+A local flake only includes files Git knows about. Add new source files
+from the repository root so you include changes in sibling components.
+
+Run Settings with `nix run .#pollen-settings` or Desktop with
+`nix run .#pollen-desktop`. For [local development](../../desktop/README.md#running-locally),
+use `just run` in the component directory for incremental builds. The
+desktop-only shell uses `build-desktop-debug/` and the full shell uses
+`build-debug/`. Release builds have their own directories too.
 
 ## Install Settings on NixOS
 
@@ -41,8 +50,8 @@ Two NixOS modules are still pending. Keeping them separate lets users
 start Pollen from another login manager.
 
 - `services.desktopManager.pollen` would register the Wayland session,
-  user services and portal configuration. It needs packages for Umbriel,
-  the desktop shell, the session and the portal.
+  user services and portal configuration. It still needs packages for
+  Umbriel, the session and the portal.
 - `services.displayManager.pollen-greeter` would configure greetd to start
   the login screen. It needs the greeter package and the command to
   launch it under Umbriel.

@@ -37,7 +37,6 @@ class HttpClient;
 class IdleInhibitor;
 class IpcService;
 class InputArea;
-class Label;
 class MprisService;
 class Node;
 class RovingListNavHost;
@@ -97,9 +96,12 @@ public:
   bool deferExternalRefresh() const override;
   bool deferPointerRelayout() const override;
   float preferredWidth() const override;
-  float preferredHeight() const override { return scaled(520.0F); }
+  float preferredHeight() const override;
+  std::optional<LayoutSize> fittedCardSize() const override;
+  bool hasOutgoingView() const noexcept override { return m_outgoing != nullptr; }
+  bool fitsContentHeight() const noexcept override;
+  float measureContentHeight(Renderer& renderer, float contentWidth) override;
   PanelPlacement panelPlacement() const noexcept override;
-  bool showsSidebar() const noexcept { return m_showSidebar; }
 
 private:
   void onPanelCardOpacityChanged(float opacity) override;
@@ -108,6 +110,7 @@ private:
 
   enum class TabId : std::uint8_t {
     Home,
+    Wallpaper,
     Media,
     Audio,
     Monitor,
@@ -132,6 +135,7 @@ private:
   static constexpr std::size_t kTabCount = static_cast<std::size_t>(TabId::Count);
   static constexpr std::array<TabMeta, kTabCount> kTabs{{
       {TabId::Home, "home", "control-center.tabs.home", "home"},
+      {TabId::Wallpaper, "wallpaper", "wallpaper.panel.title", "photo"},
       {TabId::Media, "media", "control-center.tabs.media", "disc"},
       {TabId::Audio, "audio", "control-center.tabs.audio", "volume"},
       {TabId::Monitor, "monitor", "control-center.tabs.monitor", "device-desktop"},
@@ -145,21 +149,18 @@ private:
       {TabId::ScreenTime, "screen-time", "control-center.tabs.screen-time", "hourglass"},
   }};
 
-  void selectTab(TabId tab, bool animated = false);
+  LayoutSize viewSize(TabId tab) const;
+  void navigateHistory(int direction);
+  void loadTab(TabId tab);
+  void createContent();
+  void finishTransition();
   void selectAdjacentVisibleTab(int direction);
   void cycleVisibleTabs(int direction);
   void wireSidebarScroll(InputArea* area);
   void scrollFocusedInputIntoView(InputArea* area) override;
   void scrollSidebarNodeIntoView(const Node* node);
   void scheduleMprisRefreshFor(TabId tab);
-  void updateTabChrome(TabId tab);
-  void applyTabContainerVisibility(TabId activeTab);
-  void layoutTabContainers(float bodyWidth, float bodyHeight);
   void layoutFullSidebarWidth(Renderer& renderer);
-  void resetTabContainerTransforms();
-  void startTabTransition(TabId from, TabId to);
-  void finishTabTransition();
-  void applyTabTransitionLayout();
   int visibleTabOrdinal(TabId tab) const;
   void syncTabVisibility();
   bool isTabFeatureAvailable(TabId tab) const;
@@ -172,7 +173,7 @@ private:
   ControlCenterSidebarMode sidebarModeForOpen(std::string_view context) const;
   static std::size_t tabIndex(TabId id);
 
-  // Tab instances (long-lived, survive panel open/close cycles)
+  // Controllers can receive service callbacks even when their widgets are unloaded.
   std::array<std::unique_ptr<Tab>, kTabCount> m_tabs;
 
   // Panel UI structure (rebuilt each create(), nulled in onClose())
@@ -184,14 +185,14 @@ private:
   InputArea* m_sidebarScrollArea = nullptr;
   Flex* m_content = nullptr;
   InputArea* m_contentDismissArea = nullptr;
-  Flex* m_contentHeader = nullptr;
-  Flex* m_contentHeaderActions = nullptr;
-  Label* m_contentTitle = nullptr;
-  Button* m_closeButton = nullptr;
   Flex* m_tabBodies = nullptr;
   std::array<Button*, kTabCount> m_tabButtons{};
-  std::array<Flex*, kTabCount> m_tabContainers{};
-  std::array<Flex*, kTabCount> m_tabHeaderActions{};
+  Flex* m_body = nullptr;
+  Flex* m_outgoing = nullptr;
+  TabId m_previousTab = TabId::Home;
+  std::vector<TabId> m_history{TabId::Home};
+  std::size_t m_historyIndex = 0;
+  TabId m_requestedTab = TabId::Home;
   TabId m_activeTab = TabId::Home;
   bool m_activeTabForced = false;
   ConfigService* m_config = nullptr;
@@ -203,10 +204,4 @@ private:
   bool m_hasPowerServices = false;
   bool m_mprisRefreshScheduled = false;
   std::chrono::steady_clock::time_point m_lastMprisRefreshAt;
-  AnimationManager::Id m_tabTransitionAnimId = 0;
-  TabId m_tabTransitionOutgoing = TabId::Home;
-  float m_tabTransitionProgress = 1.0F;
-  int m_tabTransitionDirection = 1;
-  bool m_tabTransitionActive = false;
-  bool m_firstOpenAfterCreate = false;
 };

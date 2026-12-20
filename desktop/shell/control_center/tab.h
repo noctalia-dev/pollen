@@ -15,9 +15,18 @@ class Label;
 class Node;
 enum class ButtonVariant : std::uint8_t;
 class Renderer;
+class ScrollView;
+class Slider;
 
 namespace control_center {
 
+  std::unique_ptr<Button>
+  iconButton(float scale, std::string glyph, std::function<void()> action, Button** out = nullptr);
+  std::unique_ptr<Slider> volumeSlider(
+      float scale, Slider** out, double maximum, std::function<void(double)> onChange,
+      std::function<void()> onDragEnd = {}
+  );
+  void configureHeaderButton(Button& button, float scale);
   void applySectionCardStyle(Flex& card, float scale = 1.0F, float fillOpacity = 1.0F);
   Label* addTitle(Flex& parent, const std::string& text, float scale = 1.0F);
 
@@ -50,6 +59,10 @@ public:
   // Optional trailing header actions shown in the shared control-center header
   // while this tab is active.
   virtual std::unique_ptr<Flex> createHeaderActions();
+
+  // The host can fit a list to its measured rows while keeping the surrounding controls in place.
+  virtual const ScrollView* sizingScroll() const noexcept { return nullptr; }
+  virtual float scrollContentHeight() const noexcept;
 
   // Called by ControlCenterPanel::layout() with the available content dimensions.
   void layout(Renderer& renderer, float contentWidth, float bodyHeight) {

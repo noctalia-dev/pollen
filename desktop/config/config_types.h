@@ -1795,21 +1795,6 @@ constexpr EnumOption<TerminalColors> kTerminalColorsOptions[] = {
     {TerminalColors::Standard, "standard", "settings.options.theme.terminal-colors.standard"},
 };
 
-struct WallpaperFavorite {
-  std::string path; // Expanded and normalized; the identity used for matching.
-  // Path as written in config (may contain ~ or $VAR), written back on save so favorites stay portable.
-  // Empty for favorites added at runtime.
-  std::string configuredPath;
-  std::optional<ThemeMode> themeMode;
-  std::optional<PaletteSource> paletteSource;
-  std::string builtinPalette;
-  std::string communityPalette;
-  std::string customPalette;
-  std::string wallpaperScheme;
-
-  bool operator==(const WallpaperFavorite&) const = default;
-};
-
 enum class ControlCenterSidebarMode : std::uint8_t {
   Full = 0,
   Compact = 1,
@@ -1929,10 +1914,10 @@ struct ControlCenterConfig {
 
   std::vector<ShortcutConfig> shortcuts;
   std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
-  ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::Compact;
-  ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::Compact;
-  std::int32_t width = kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
-  bool showShortcutLabels = true;
+  ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::None;
+  ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::None;
+  std::int32_t width = kDefaultWidth; // reference width for the control center views
+  bool showShortcutLabels = false;
   bool showSessionButton = true;
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;

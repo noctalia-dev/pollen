@@ -1029,9 +1029,6 @@ namespace pollen {
               toggle("shell.panel.list_item_background", "panels", "effects", O::Shell, false),
               stepper("shell.panel.floating_offset", "panels", "effects", O::Shell, 8, 0, 100, 1, "px"),
               toggle("shell.panel.wallpaper_show_names", "wallpaper", "wallpaper-picker", O::Shell, true),
-              toggle("control_center.show_shortcut_labels", "panels", "home", O::Shell, true),
-              toggle("control_center.show_session_button", "panels", "home", O::Shell, true),
-              toggle("control_center.show_avatar_border", "panels", "home", O::Shell, true),
               toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
               stepper("shell.session.grid_columns", "power", "session-panel", O::Shell, 3, 1, 5, 1, "")
                   .showWhen("shell.session.grid"),

@@ -11,7 +11,7 @@ references:
 
 # Choose a file from another app
 
-When an app asks for a file, you may see Luciole’s **Open** or **Save** window. You can browse folders there just as you do in the [file manager](files.md).
+Settings and the desktop use your session’s file picker for files and folders. Depending on your session, you may see Luciole’s **Open** or **Save** window. You can browse folders there just as you do in the [file manager](files.md).
 
 ## Go straight to a folder
 

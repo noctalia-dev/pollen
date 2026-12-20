@@ -1481,8 +1481,6 @@ void ConfigService::loadAll() {
     m_defaultWallpaperPath.clear();
     m_lastWallpaperPath.clear();
     m_monitorWallpaperPaths.clear();
-    m_wallpaperFavorites.clear();
-    m_activeTheme = m_config.theme;
     setConfigParseError(m_overridesParseError);
     m_configTable = std::make_shared<const toml::table>(config_export::serialize(m_config));
     refreshIncludeWatches();
@@ -1540,9 +1538,6 @@ void ConfigService::loadAll() {
     m_configFileDockMonitorOverrideNames = std::move(configFileDockMonitorOverrideNames);
     m_configFileCalendarAccountNames = std::move(configFileCalendarAccountNames);
     extractWallpaperFromTable(merged);
-    ThemeConfig activeTheme = themeForWallpaper(getPaletteWallpaperPath());
-    m_lastChange.theme = m_lastChange.theme || m_activeTheme != activeTheme;
-    m_activeTheme = std::move(activeTheme);
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
@@ -1553,8 +1548,6 @@ void ConfigService::loadAll() {
     m_defaultWallpaperPath.clear();
     m_lastWallpaperPath.clear();
     m_monitorWallpaperPaths.clear();
-    m_wallpaperFavorites.clear();
-    m_activeTheme = m_config.theme;
   } else {
     // Parse error with a usable previous config retained: fan out conservatively.
     m_lastChange = ConfigChangeSet{};

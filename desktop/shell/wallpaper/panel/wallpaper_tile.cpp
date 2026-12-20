@@ -1,8 +1,5 @@
 #include "shell/wallpaper/panel/wallpaper_tile.h"
 
-#include "config/config_types.h"
-#include "cursor-shape-v1-client-protocol.h"
-#include "render/animation/animation_manager.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/renderer.h"
 #include "ui/builders.h"
@@ -17,101 +14,8 @@
 #include <memory>
 #include <utility>
 
-namespace {
-
-  bool parseColorWallpaperPath(std::string_view path, Color& out) {
-    constexpr std::string_view kPrefix = "color:";
-    if (!path.starts_with(kPrefix)) {
-      return false;
-    }
-    return tryParseHexColor(path.substr(kPrefix.size()), out);
-  }
-
-  float overlayControlSize(float contentScale) { return Style::controlHeightSm * contentScale; }
-
-  // Star hit box sits flush in the thumbnail's top-right corner, glyph centered inside it.
-  float starButtonSize(float contentScale) { return overlayControlSize(contentScale); }
-
-  float starShadowOffset(float contentScale) { return std::max(0.5F, 1.0F * contentScale); }
-
-  // Theme-mode badge: a snug pill around its caption-sized glyph.
-  float modeBadgeSize(float contentScale) { return (Style::fontSizeCaption + Style::spaceXs * 2.0F) * contentScale; }
-
-  float activeThumbScale(bool selected, bool current, bool hovered) {
-    if (selected || current) {
-      return 1.04F;
-    }
-    if (hovered) {
-      return 1.025F;
-    }
-    return 1.0F;
-  }
-
-  void applyStarGlyphStyle(Glyph* glyph, const ColorSpec& fill, float contentScale) {
-    if (glyph == nullptr) {
-      return;
-    }
-    glyph->setColor(fill);
-    const float offset = starShadowOffset(contentScale);
-    glyph->setShadow(colorSpecFromRole(ColorRole::Shadow, 0.58F), 0.0F, offset);
-  }
-
-  bool starRegionContains(float cellWidth, float /*cellHeight*/, float contentScale, float localX, float localY) {
-    const float padding = Style::spaceXs * contentScale;
-    const float frameWidth = std::max(0.0F, cellWidth - padding * 2.0F);
-    const float btnSize = starButtonSize(contentScale);
-    const float starX = padding + frameWidth - btnSize;
-    const float starY = padding;
-    return localX >= starX && localX < starX + btnSize && localY >= starY && localY < starY + btnSize;
-  }
-
-} // namespace
-
-bool WallpaperTile::hitTestStarRegion(
-    float cellWidth, float cellHeight, float contentScale, float localX, float localY
-) noexcept {
-  return starRegionContains(cellWidth, cellHeight, contentScale, localX, localY);
-}
-
-TooltipAnchorInsets
-WallpaperTile::starTooltipAnchorInsets(float cellWidth, float cellHeight, float contentScale) noexcept {
-  const float padding = Style::spaceXs * contentScale;
-  const float btnSize = starButtonSize(contentScale);
-  return TooltipAnchorInsets{
-      .top = padding,
-      .right = padding,
-      .bottom = std::max(0.0F, cellHeight - padding - btnSize),
-      .left = std::max(0.0F, cellWidth - padding - btnSize),
-  };
-}
-
 WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentScale)
     : m_cellWidth(cellWidth), m_cellHeight(cellHeight), m_contentScale(contentScale) {
-  setAcceptedButtons(InputArea::buttonMask(BTN_LEFT));
-  setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-  setOnClick([this](const InputArea::PointerData&) {
-    if (m_hasEntry && m_onClick) {
-      m_onClick(m_entry);
-    }
-  });
-  setOnMotion([this](const InputArea::PointerData&) {
-    if (m_hasEntry && m_onMotion) {
-      m_onMotion();
-    }
-  });
-  setOnEnter([this](const InputArea::PointerData&) {
-    if (m_hasEntry && m_onEnter) {
-      m_onEnter();
-    }
-  });
-  setOnLeave([this] {
-    if (m_hasEntry && m_onLeave) {
-      m_onLeave();
-    }
-  });
-
-  const float badgeSize = modeBadgeSize(m_contentScale);
-
   auto layout = ui::column({
       .out = &m_layout,
       .align = FlexAlign::Center,
@@ -158,33 +62,21 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   );
 
   m_thumbHost->addChild(
-      ui::glyph({
-          .out = &m_starGlyph,
-          .glyph = "star",
-          .glyphSize = Style::fontSizeBody * m_contentScale,
-          .color = colorSpecFromRole(ColorRole::OnSurface),
-          .participatesInLayout = false,
-      })
+      ui::column(
+          {.out = &m_check,
+           .align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .fill = colorSpecFromRole(ColorRole::Primary),
+           .radius = 12 * m_contentScale,
+           .width = 24 * m_contentScale,
+           .height = 24 * m_contentScale,
+           .visible = false,
+           .participatesInLayout = false},
+          ui::glyph(
+              {.glyph = "check", .glyphSize = 16 * m_contentScale, .color = colorSpecFromRole(ColorRole::OnPrimary)}
+          )
+      )
   );
-
-  applyStarVisualState();
-
-  m_thumbHost->addChild(
-      ui::button({
-          .out = &m_modeBadge,
-          .glyph = "sun",
-          .glyphSize = Style::fontSizeCaption * m_contentScale,
-          .variant = ButtonVariant::Primary,
-          .minWidth = badgeSize,
-          .minHeight = badgeSize,
-          .padding = Style::spaceXs * m_contentScale * 0.5F,
-          .styleRadius = Style::radiusSm,
-          .styleRadiusScale = m_contentScale,
-          .visible = false,
-          .participatesInLayout = false,
-      })
-  );
-
   m_layout->addChild(
       ui::label({
           .out = &m_label,
@@ -197,10 +89,7 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
   setCellSize(cellWidth, cellHeight);
 }
 
-WallpaperTile::~WallpaperTile() {
-  cancelThumbScaleAnimation();
-  releaseThumbnail();
-}
+WallpaperTile::~WallpaperTile() { releaseThumbnail(); }
 
 void WallpaperTile::setThumbnailService(ThumbnailService* service) {
   if (m_thumbnails == service) {
@@ -221,28 +110,11 @@ void WallpaperTile::layoutThumbOverlays() {
 
   const float w = m_thumbFrameWidth;
   const float h = m_thumbFrameHeight;
+  m_check->setPosition(w - 32 * m_contentScale, h - 32 * m_contentScale);
 
   if (m_thumb != nullptr) {
     m_thumb->setPosition(0.0F, 0.0F);
     m_thumb->setFrameSize(w, h);
-  }
-
-  if (m_starGlyph != nullptr) {
-    const float hitSize = starButtonSize(m_contentScale);
-    const float glyphW = m_starGlyph->width() > 0.0F ? m_starGlyph->width() : hitSize;
-    const float glyphH = m_starGlyph->height() > 0.0F ? m_starGlyph->height() : hitSize;
-    m_starGlyph->setPosition(
-        std::round(w - hitSize + (hitSize - glyphW) * 0.5F), std::round((hitSize - glyphH) * 0.5F)
-    );
-  }
-
-  if (m_modeBadge != nullptr) {
-    const float btnW = m_modeBadge->width() > 0.0F ? m_modeBadge->width() : modeBadgeSize(m_contentScale);
-    const float btnH = m_modeBadge->height() > 0.0F ? m_modeBadge->height() : btnW;
-    // Center the badge on the same corner offset as the star so both overlays mirror each other.
-    const float cornerBox = starButtonSize(m_contentScale);
-    m_modeBadge->setPosition(std::round((cornerBox - btnW) * 0.5F), std::round(h - btnH - (cornerBox - btnH) * 0.5F));
-    m_modeBadge->setSize(btnW, btnH);
   }
 
   if (m_folderGlyph != nullptr) {
@@ -304,14 +176,11 @@ void WallpaperTile::setCellSize(float cellWidth, float cellHeight) {
 }
 
 void WallpaperTile::doLayout(Renderer& renderer) {
-  InputArea::doLayout(renderer);
-  if (m_starGlyph != nullptr) {
-    m_starGlyph->measure(renderer);
+  Node::doLayout(renderer);
+  if (m_current) {
+    m_check->layout(renderer);
   }
   layoutThumbOverlays();
-  if (m_modeBadge != nullptr) {
-    m_modeBadge->layout(renderer);
-  }
 }
 
 void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
@@ -330,85 +199,17 @@ void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
 
   m_entry = entry;
   m_hasEntry = true;
-  m_missingFile = false;
   setVisible(true);
-
-  m_label->setText(entry.name);
-
-  if (m_starGlyph != nullptr) {
-    m_starGlyph->setVisible(!entry.isDir);
-  }
-
+  m_label->setText(entry.isDir ? entry.name : entry.absPath.stem().string());
+  m_folderGlyph->setVisible(entry.isDir);
+  m_loadingGlyph->setVisible(false);
+  m_thumbPath = pathString;
   if (entry.isDir) {
     m_thumb->clear(renderer);
     m_thumb->setVisible(false);
-    m_loadingThumbnail = false;
-    if (m_thumbHost != nullptr) {
-      m_thumbHost->setFill(clearColorSpec());
-    }
-    if (m_folderGlyph != nullptr) {
-      m_folderGlyph->setVisible(true);
-    }
-    if (m_loadingGlyph != nullptr) {
-      m_loadingGlyph->setVisible(false);
-    }
-    if (m_modeBadge != nullptr) {
-      m_modeBadge->setVisible(false);
-    }
-    applyVisualState();
-    layoutThumbOverlays();
-    return;
+  } else {
+    refreshThumbnail(renderer);
   }
-
-  if (m_folderGlyph != nullptr) {
-    m_folderGlyph->setVisible(false);
-  }
-  if (m_loadingGlyph != nullptr) {
-    m_loadingGlyph->setVisible(false);
-  }
-
-  Color colorFill;
-  if (parseColorWallpaperPath(pathString, colorFill)) {
-    m_thumbPath.clear();
-    m_thumb->clear(renderer);
-    m_thumb->setVisible(false);
-    m_loadingThumbnail = false;
-    if (m_thumbHost != nullptr) {
-      m_thumbHost->setFill(fixedColorSpec(colorFill));
-    }
-    applyVisualState();
-    layoutThumbOverlays();
-    return;
-  }
-
-  if (m_thumbHost != nullptr) {
-    m_thumbHost->setFill(clearColorSpec());
-  }
-  m_thumb->setVisible(true);
-  m_thumbPath = pathString;
-
-  std::error_code ec;
-  if (!pathString.empty() && !std::filesystem::exists(entry.absPath, ec)) {
-    m_missingFile = true;
-    m_thumb->clear(renderer);
-    m_thumb->setVisible(false);
-    if (m_loadingGlyph != nullptr) {
-      m_loadingGlyph->setVisible(true);
-      m_loadingGlyph->setGlyph("photo-off");
-    }
-    applyVisualState();
-    layoutThumbOverlays();
-    return;
-  }
-
-  if (m_thumbnails == nullptr) {
-    m_thumb->clear(renderer);
-    applyVisualState();
-    layoutThumbOverlays();
-    return;
-  }
-
-  refreshThumbnail(renderer);
   applyVisualState();
   layoutThumbOverlays();
 }
@@ -439,14 +240,12 @@ void WallpaperTile::refreshThumbnail(Renderer& renderer) {
 
   const TextureHandle handle = m_thumbnails->peek(m_thumbPath, m_thumbTargetPx);
   if (handle.id != 0) {
-    m_loadingThumbnail = false;
     m_thumb->setExternalTexture(renderer, handle);
     m_thumb->setVisible(true);
     if (m_loadingGlyph != nullptr) {
       m_loadingGlyph->setVisible(false);
     }
   } else {
-    m_loadingThumbnail = true;
     m_thumb->clear(renderer);
     m_thumb->setVisible(false);
     if (m_loadingGlyph != nullptr) {
@@ -488,31 +287,6 @@ void WallpaperTile::setCurrent(bool current) {
   applyVisualState();
 }
 
-void WallpaperTile::setOnStarClick(std::function<void(const WallpaperEntry&)> callback) {
-  m_onStarClick = std::move(callback);
-}
-
-void WallpaperTile::setFavoriteState(bool favorited, std::optional<ThemeMode> themeModeBadge) {
-  m_favorited = favorited;
-  m_themeModeBadge = themeModeBadge;
-  if (m_starGlyph != nullptr) {
-    m_starGlyph->setVisible(m_hasEntry && !m_entry.isDir);
-  }
-  if (m_modeBadge != nullptr) {
-    if (themeModeBadge == ThemeMode::Light) {
-      m_modeBadge->setGlyph("sun");
-      m_modeBadge->setVisible(true);
-    } else if (themeModeBadge == ThemeMode::Dark) {
-      m_modeBadge->setGlyph("moon");
-      m_modeBadge->setVisible(true);
-    } else {
-      m_modeBadge->setVisible(false);
-    }
-  }
-  applyStarVisualState();
-  applyVisualState();
-  layoutThumbOverlays();
-}
 void WallpaperTile::setHoveredVisual(bool hovered) {
   if (m_hoveredVisual == hovered) {
     return;
@@ -521,103 +295,16 @@ void WallpaperTile::setHoveredVisual(bool hovered) {
   applyVisualState();
 }
 
-void WallpaperTile::setStarHovered(bool hovered) {
-  if (m_starHoveredVisual == hovered) {
-    return;
-  }
-  m_starHoveredVisual = hovered;
-  applyStarVisualState();
-}
-
-void WallpaperTile::applyThumbScale(float scale) {
-  m_thumbScale = scale;
-  if (m_thumbHost != nullptr) {
-    m_thumbHost->setScale(scale);
-  }
-}
-
-void WallpaperTile::animateThumbScale(float targetScale) {
-  if (std::abs(m_thumbScaleTarget - targetScale) <= 0.001F) {
-    return;
-  }
-
-  m_thumbScaleTarget = targetScale;
-  if (m_thumbHost == nullptr) {
-    m_thumbScale = targetScale;
-    return;
-  }
-
-  if (m_thumbScaleAnimId != 0 && animationManager() != nullptr) {
-    animationManager()->cancel(m_thumbScaleAnimId);
-    m_thumbScaleAnimId = 0;
-  }
-
-  if (std::abs(m_thumbScale - targetScale) <= 0.001F || animationManager() == nullptr) {
-    applyThumbScale(targetScale);
-    return;
-  }
-
-  m_thumbScaleAnimId = animationManager()->animate(
-      m_thumbScale, targetScale, Style::animFast, Easing::EaseOutCubic, [this](float value) { applyThumbScale(value); },
-      [this] { m_thumbScaleAnimId = 0; }, this
-  );
-  markPaintDirty();
-}
-
-void WallpaperTile::cancelThumbScaleAnimation() {
-  if (m_thumbScaleAnimId != 0 && animationManager() != nullptr) {
-    animationManager()->cancel(m_thumbScaleAnimId);
-  }
-  m_thumbScaleAnimId = 0;
-}
-
-void WallpaperTile::applyStarVisualState() {
-  if (m_starGlyph == nullptr) {
-    return;
-  }
-
-  if (m_favorited) {
-    m_starGlyph->setGlyph("star-filled");
-    applyStarGlyphStyle(m_starGlyph, colorSpecFromRole(ColorRole::Primary), m_contentScale);
-  } else if (m_starHoveredVisual) {
-    m_starGlyph->setGlyph("star");
-    applyStarGlyphStyle(m_starGlyph, colorSpecFromRole(ColorRole::Primary), m_contentScale);
-  } else {
-    m_starGlyph->setGlyph("star");
-    // High-contrast overlay on arbitrary thumbnails: no pill/background, just fill + shadow.
-    applyStarGlyphStyle(m_starGlyph, fixedColorSpec(rgba(1.0F, 1.0F, 1.0F, 0.94F)), m_contentScale);
-  }
-}
-
 void WallpaperTile::applyVisualState() {
-  if (m_thumbHost == nullptr || m_thumb == nullptr) {
-    return;
-  }
-  const bool active = m_selected || m_hoveredVisual || m_current;
-  setOpacity(m_missingFile ? 0.45F : 1.0F);
-  setZIndex((m_selected || m_current) ? 2 : (m_hoveredVisual ? 1 : 0));
-  animateThumbScale(activeThumbScale(m_selected, m_current, m_hoveredVisual));
-  m_thumb->setTint(active ? rgba(1.0F, 1.0F, 1.0F, 1.0F) : rgba(0.5F, 0.5F, 0.5F, 1.0F));
-
-  auto outlineWidth = Style::borderWidth;
-  if (m_selected || m_current || m_hoveredVisual) {
-    outlineWidth = Style::emphasizedBorderWidth;
-  }
-
-  // `m_selected` is the keyboard cursor, `m_current` the applied wallpaper. The border stays
-  // emphasized so it reads over a busy thumbnail.
-  const ColorSpec borderColor = itemStateBorder(m_current, m_selected, m_hoveredVisual);
-  ColorSpec labelColor =
-      m_current ? colorSpecFromRole(ColorRole::Primary) : colorSpecFromRole(ColorRole::OnSurfaceVariant);
-  ColorSpec frameBg = colorSpecFromRole(ColorRole::SurfaceContainer);
-  m_label->setColor(labelColor);
-
-  m_thumbHost->setFill(frameBg);
+  m_check->setVisible(m_current);
+  m_label->setColor(colorSpecFromRole(m_current ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
+  m_thumbHost->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
+  const auto border = itemStateBorder(false, m_selected, m_hoveredVisual);
+  const float width = (m_selected || m_hoveredVisual) ? Style::emphasizedBorderWidth : 0.0F;
   if (m_entry.isDir) {
-    m_thumbHost->setBorder(borderColor, outlineWidth);
-    m_thumb->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), outlineWidth);
+    m_thumbHost->setBorder(border, width);
   } else {
     m_thumbHost->clearBorder();
-    m_thumb->setBorder(borderColor, outlineWidth);
   }
+  m_thumb->setBorder(border, width);
 }

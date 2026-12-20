@@ -13,8 +13,6 @@
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/control_center/control_center_panel.h"
-#include "shell/panel/panel_button_style.h"
 #include "shell/panel/panel_manager.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
@@ -125,8 +123,6 @@ namespace {
     });
   }
 
-  std::string normalizeLocalIconPath(std::string_view iconValue) { return uri::normalizeFileUrl(iconValue); }
-
   std::string resolveHistoryIconPath(const Notification& n, IconResolver& resolver, int targetSize) {
     if (!n.icon.has_value() || n.icon->empty()) {
       return {};
@@ -146,7 +142,7 @@ namespace {
       return {};
     }
 
-    std::string localPath = normalizeLocalIconPath(iconValue);
+    std::string localPath = uri::normalizeFileUrl(iconValue);
     if (!localPath.empty() && localPath.front() == '/') {
       if (access(localPath.c_str(), R_OK) == 0) {
         return localPath;
@@ -163,6 +159,7 @@ namespace {
 
   void applyNotificationCardStyle(Flex& card, float scale, float fillOpacity) {
     applySectionCardStyle(card, scale, fillOpacity);
+    card.clearFill();
   }
 
   std::string relativeMetaLine(const Notification& n) {
@@ -359,15 +356,6 @@ namespace {
     return revision;
   }
 
-  std::string getNotificationGroupKey(const Notification& notification) {
-    std::string name = StringUtils::trim(notificationDisplayAppName(notification));
-    if (!name.empty()) {
-      return name;
-    }
-    // ungrouped fallback. Each notification gets its own fallback
-    return "id:" + std::to_string(notification.id);
-  }
-
   struct NotificationGroup {
     std::string groupKey;
     std::string appName;
@@ -449,7 +437,7 @@ namespace {
       ));
 
       m_expand = static_cast<Button*>(m_headerActions->addChild(makeActionButton("chevron-down", scale)));
-      m_dismiss = static_cast<Button*>(m_headerActions->addChild(makeActionButton("trash", scale)));
+      m_dismiss = static_cast<Button*>(m_headerActions->addChild(makeActionButton("close", scale)));
 
       m_summary = static_cast<Label*>(m_card->addChild(
           ui::label({
@@ -517,35 +505,26 @@ namespace {
         m_card->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh, m_fillOpacity));
         m_iconSlot->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh, m_fillOpacity));
       } else {
-        m_card->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, m_fillOpacity));
+        m_card->clearFill();
         m_iconSlot->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, m_fillOpacity));
       }
 
       const float iconPx = kHistoryIconSize * m_scale;
       m_iconSlot->setSize(iconPx, iconPx);
 
-      m_image->setAppIconColorization(
-          entry.notification.iconIsAppIcon && !entry.notification.imageData.has_value() ? iconTint : std::nullopt
-      );
-      bindIcon(renderer, entry, iconResolver);
+      const bool header = item.kind == NotificationDisplayItemKind::GroupHeader;
+      const bool group = header || item.kind == NotificationDisplayItemKind::CollapsedGroup;
+      const bool appIcon = group || (entry.notification.iconIsAppIcon && !entry.notification.imageData);
+      m_image->setAppIconColorization(appIcon ? iconTint : std::nullopt);
+      bindIcon(renderer, entry, iconResolver, group);
 
-      if (item.kind == NotificationDisplayItemKind::GroupHeader) {
-        m_badge->setVisible(true);
-        m_badge->setParticipatesInLayout(true);
+      m_badge->setVisible(group);
+      m_badge->setParticipatesInLayout(group);
+      if (group) {
         m_badgeLabel->setText(std::to_string(item.totalCount));
         m_badgeLabel->measure(renderer);
-        m_meta->setText(item.appName);
-      } else if (item.kind == NotificationDisplayItemKind::CollapsedGroup) {
-        m_badge->setVisible(true);
-        m_badge->setParticipatesInLayout(true);
-        m_badgeLabel->setText(std::to_string(item.totalCount));
-        m_badgeLabel->measure(renderer);
-        m_meta->setText(item.appName + " • " + relativeMetaLine(entry.notification));
-      } else {
-        m_badge->setVisible(false);
-        m_badge->setParticipatesInLayout(false);
-        m_meta->setText(metrics.metaLine);
       }
+      m_meta->setText(metrics.metaLine);
 
       m_meta->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
       m_meta->setMaxWidth(metrics.metaTextWidth);
@@ -664,7 +643,7 @@ namespace {
       m_fallback->setVisible(true);
     }
 
-    void bindIcon(Renderer& renderer, const NotificationHistoryEntry& entry, IconResolver& iconResolver) {
+    void bindIcon(Renderer& renderer, const NotificationHistoryEntry& entry, IconResolver& iconResolver, bool group) {
       m_renderer = &renderer;
       const float iconPx = kHistoryIconSize * m_scale;
       const float iconRadius = notificationIconRadius(iconPx, m_scale);
@@ -675,7 +654,7 @@ namespace {
       m_image->setFit(ImageFit::Cover);
 
       const int targetSize = static_cast<int>(std::round(iconPx));
-      if (entry.notification.imageData.has_value()) {
+      if (!group && entry.notification.imageData.has_value()) {
         const auto& image = *entry.notification.imageData;
         if (image.width > 0 && image.height > 0 && !image.data.empty()) {
           const bool validImageMetadata = image.bitsPerSample == 8
@@ -698,9 +677,8 @@ namespace {
         }
       }
 
-      // Fallback: if no snapshot pixels are available, load from the live icon path.
-      // This avoids showing stale HyprCap screenshots when the file gets overwritten later.
-      const std::string iconPath = resolveHistoryIconPath(entry.notification, iconResolver, targetSize);
+      const std::string iconPath = group ? iconResolver.resolve(notificationGroupIcon(entry.notification), targetSize)
+                                         : resolveHistoryIconPath(entry.notification, iconResolver, targetSize);
       if (!iconPath.empty()) {
         m_image->setSourceFile(renderer, iconPath, {.targetSize = targetSize});
         // Keep the image while it loads; the ready callback swaps in the fallback if the decode fails.
@@ -850,6 +828,8 @@ NotificationsTab::NotificationsTab(
 
 NotificationsTab::~NotificationsTab() = default;
 
+const ScrollView* NotificationsTab::sizingScroll() const noexcept { return m_list ? &m_list->scrollView() : nullptr; }
+
 std::unique_ptr<Flex> NotificationsTab::create() {
   const float scale = contentScale();
   auto tab = ui::column({
@@ -952,14 +932,9 @@ std::unique_ptr<Flex> NotificationsTab::createHeaderActions() {
       },
       ui::button({
           .out = &m_clearAllButton,
-          .glyph = "trash",
-          .tooltip = i18n::tr("control-center.notifications.clear-all"),
+          .text = i18n::tr("control-center.notifications.clear-all"),
+          .variant = ButtonVariant::Ghost,
           .onClick = [this] { clearAllNotifications(); },
-          .configure =
-              [scale](Button& button) {
-                panel_button_style::configureHeaderIconButton(button, scale);
-                button.setVariant(ButtonVariant::Destructive);
-              },
       }),
       ui::button({
           .out = &m_dndButton,
@@ -968,7 +943,7 @@ std::unique_ptr<Flex> NotificationsTab::createHeaderActions() {
           .tooltip =
               i18n::tr(dndEnabled ? "control-center.notifications.dnd-off" : "control-center.notifications.dnd-on"),
           .onClick = [this] { toggleDoNotDisturb(); },
-          .configure = [scale](Button& button) { panel_button_style::configureHeaderIconButton(button, scale); },
+          .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
       })
   );
 }
@@ -1170,12 +1145,7 @@ void NotificationsTab::clearAllNotifications() {
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
   }
-  auto* panel = dynamic_cast<ControlCenterPanel*>(PanelManager::instance().activePanel());
-  if (panel != nullptr && !panel->showsSidebar()) {
-    PanelManager::instance().close();
-  } else {
-    PanelManager::instance().refresh();
-  }
+  PanelManager::instance().refresh();
 }
 
 void NotificationsTab::toggleDoNotDisturb() {
@@ -1232,7 +1202,7 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
 
   std::vector<std::pair<uint32_t, bool>> toRemove;
   for (const auto& entry : m_notifications->history()) {
-    if (matchesHistoryFilter(entry, m_filterIndex) && getNotificationGroupKey(entry.notification) == key) {
+    if (matchesHistoryFilter(entry, m_filterIndex) && notificationGroupKey(entry.notification) == key) {
       toRemove.emplace_back(entry.notification.id, entry.active);
     }
   }
@@ -1246,7 +1216,7 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
   }
 
   const bool hasRemaining = std::ranges::any_of(m_notifications->history(), [&](const auto& e) {
-    return getNotificationGroupKey(e.notification) == key;
+    return notificationGroupKey(e.notification) == key;
   });
   if (!hasRemaining) {
     m_expandedGroupKeys.erase(key);
@@ -1357,7 +1327,7 @@ bool NotificationsTab::refreshDataSnapshot() {
         if (!matchesHistoryFilter(historyEntry, m_filterIndex)) {
           continue;
         }
-        std::string key = getNotificationGroupKey(historyEntry.notification);
+        std::string key = notificationGroupKey(historyEntry.notification);
         auto it = groupIndexMap.find(key);
         if (it == groupIndexMap.end()) {
           groupIndexMap[key] = groups.size();

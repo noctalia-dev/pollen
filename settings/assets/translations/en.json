@@ -1195,21 +1195,9 @@
     },
     "picker": {
       "browse": "Browse…",
-      "current": "Select the current folder",
       "file-path": "File path",
       "folder-path": "Folder path",
-      "hide-hidden": "Hide hidden files",
-      "home": "Home folder",
-      "image": "Choose an image",
-      "no-files": "No matching files",
-      "no-folders": "No subfolders",
-      "open-error": "That location can’t be opened.",
-      "palette": "Choose a JSON palette",
-      "parent": "Parent folder (Alt+Up)",
-      "pictures": "Pictures",
-      "read-error": "Cannot read this folder.",
-      "select": "Select folder",
-      "show-hidden": "Show hidden files"
+      "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually."
     },
     "profile": {
       "edit": "Edit profile",
@@ -2177,15 +2165,15 @@
           "label": "Quick controls"
         },
         "show-avatar-border": {
-          "description": "Show the accent ring around the Home tab avatar.",
+          "description": "Show a border around your picture in Control Center.",
           "label": "Show avatar border"
         },
         "show-session-button": {
-          "description": "Show the session-actions button in the Home tab header.",
-          "label": "Show header session button"
+          "description": "Show lock and power buttons in Control Center.",
+          "label": "Show session controls"
         },
         "show-shortcut-labels": {
-          "description": "Display text labels under shortcut icons in the home tab.",
+          "description": "Show names below the shortcuts on Home.",
           "label": "Show shortcut labels"
         },
         "sidebar": {
@@ -3768,7 +3756,7 @@
           "label": "Follow focused output"
         },
         "group-by-app": {
-          "description": "Keep related notifications together.",
+          "description": "Keep messages together when the app icon is the same, even across different senders.",
           "label": "Group notifications by app"
         },
         "history-retention-hours": {
@@ -4662,7 +4650,7 @@
           }
         },
         "show-close-buttons": {
-          "description": "Show close buttons on panels, notification toasts, popups, dialogs, and the settings window.",
+          "description": "Show close buttons on notification toasts, popups, dialogs and the settings window.",
           "label": "Show close buttons"
         },
         "show-location": {

@@ -8,7 +8,7 @@ label: Wallpaper and colors
 
 # Wallpaper, colors and templates
 
-Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colors.md). A favorite picture can override your usual palette while it is active.
+Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colors.md). The theme applies across wallpapers. If the wallpaper supplies the palette, changing the picture updates its colors.
 
 ## `[wallpaper]`
 
@@ -42,16 +42,6 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | `order` | enum | `"random"` | Pick images at random or cycle through them alphabetically. |
 | `pause_on_fullscreen` | bool | `false` | Hold rotation while any window is fullscreen. A due switch happens when it leaves fullscreen. |
 | `recursive` | bool | `false` | Include subfolders when picking. |
-
-## `[[wallpaper.favorite]]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `builtin_palette` | string |  | Palette name when `palette_source = "builtin"`. |
-| `palette_source` | enum |  | Use a particular palette source while this favorite is active. |
-| `path` | string |  | Image path or `color:#RRGGBB`. |
-| `theme_mode` | enum |  | Use `auto`, `light` or `dark` while this favorite is active. |
-| `wallpaper_scheme` | string |  | Scheme when `palette_source = "wallpaper"`, for example `m3-content`. |
 
 ## `[backdrop]`
 

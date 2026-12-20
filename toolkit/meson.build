@@ -125,6 +125,7 @@ _toolkit_cpp_args = [
 _toolkit_sources = files(
   'core/application_identity.cpp',
   'core/deferred_call.cpp',
+  'core/files/file_chooser.cpp',
   'core/files/file_watcher.cpp',
   'core/files/resource_paths.cpp',
   'core/inotify/inotify.cpp',

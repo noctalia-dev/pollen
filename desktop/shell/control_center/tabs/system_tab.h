@@ -11,6 +11,7 @@ class Flex;
 class Glyph;
 class Graph;
 class Label;
+class ProgressBar;
 class SystemMonitorService;
 
 class SystemTab : public Tab {
@@ -60,11 +61,6 @@ private:
   Flex* m_gpuCard = nullptr;
   Flex* m_netCard = nullptr;
 
-  Flex* m_cpuLegend = nullptr;
-  Flex* m_ramLegend = nullptr;
-  Flex* m_gpuLegend = nullptr;
-  Flex* m_netLegend = nullptr;
-
   Glyph* m_cpuPctIcon = nullptr;
   Label* m_cpuPctLabel = nullptr;
   Glyph* m_cpuTempIcon = nullptr;
@@ -85,15 +81,12 @@ private:
   Glyph* m_txIcon = nullptr;
   Label* m_txLabel = nullptr;
 
-  // System card: cpu, gpu, distro, kernel, wm, uptime + os age
-  static constexpr int kSystemLines = 6;
-  Label* m_systemLines[kSystemLines] = {};
-
-  // Resources card: load, memory, swap (hidden when no swap), then up to four discovered physical disks.
-  static constexpr int kResourcesLines = 2;
-  Label* m_resourcesLines[kResourcesLines] = {};
-  Flex* m_swapRow = nullptr;
-  Label* m_swapLabel = nullptr;
-  std::vector<std::string> m_diskMountPoints;
-  std::vector<Label*> m_diskLabels;
+  Label* m_uptime = nullptr;
+  Label* m_gpuEmpty = nullptr;
+  struct Disk {
+    std::string path;
+    Label* usage = nullptr;
+    ProgressBar* bar = nullptr;
+  };
+  std::vector<Disk> m_disks;
 };

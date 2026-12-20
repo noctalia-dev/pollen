@@ -208,6 +208,8 @@ public:
 
   void setOnSelectionChanged(std::function<void(std::optional<std::size_t>)> callback);
 
+  // Height of the rows alone, before the canvas expands to cover the viewport.
+  float virtualHeight() const noexcept { return m_virtualHeight; }
   ScrollView& scrollView() noexcept { return *m_scroll; }
   void cancelPointerGesture();
   void scrollDuringDrag(float delta) {

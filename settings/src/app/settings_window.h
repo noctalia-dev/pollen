@@ -3,6 +3,7 @@
 #include "app/notice.h"
 #include "backends/desktop/store.h"
 #include "backends/umbriel/store.h"
+#include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
@@ -109,8 +110,6 @@ namespace pollen {
     void closePicker();
     void buildPicker(Renderer& renderer);
     void openFilePicker(const Setting& field);
-    void addFilePicker(Box& dialog);
-    void browseTo(std::filesystem::path path);
     void applyPath(const Setting& field, const std::string& path);
     std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
     void addCollection(Flex& content, Collection& collection);
@@ -168,12 +167,7 @@ namespace pollen {
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
-    struct FilePicker {
-      const Setting* field = nullptr;
-      std::filesystem::path directory;
-      bool hidden = false;
-      std::string error;
-    };
+    FileChooser m_fileChooser;
     struct WidgetPicker {
       std::string target;
     };
@@ -187,11 +181,9 @@ namespace pollen {
       bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
       bool editing() const { return view == View::Keybind || view == View::Text; }
     };
-    using Modal = std::variant<
-        std::monostate, WidgetPicker, FilePicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal>;
+    using Modal =
+        std::variant<std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal>;
     Modal m_modal;
-    FilePicker* activeFiles() { return std::get_if<FilePicker>(&m_modal); }
-    const FilePicker* activeFiles() const { return std::get_if<FilePicker>(&m_modal); }
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
     const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
     WidgetPicker* activeWidgetPicker() { return std::get_if<WidgetPicker>(&m_modal); }

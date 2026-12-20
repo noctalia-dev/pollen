@@ -122,19 +122,23 @@ namespace pollen {
       }
       Section center{out, desktop, "panels", "control-center", "control_center."};
       center.slider("width", 700, 600, 1200, 10, " px").desktopSync();
-      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"})
-          .desktopToken("Icons only", "compact")
-          .desktopToken("Icons and labels", "full")
-          .desktopToken("Hidden", "none");
-      center.segments("sidebar_section", {"Icons only", "Icons and labels", "Hidden"})
-          .desktopToken("Icons only", "compact")
-          .desktopToken("Icons and labels", "full")
-          .desktopToken("Hidden", "none");
-      const StringList tabs{"Wi-Fi", "Bluetooth", "Keep awake", "Night light", "Notifications", "Power profile"};
-      center.items("shortcuts", tabs, tabs);
+      for (const auto* key : {"sidebar", "sidebar_section"}) {
+        center.segments(key, {"Icons only", "Icons and labels", "Hidden"}, 2)
+            .desktopToken("Icons only", "compact")
+            .desktopToken("Icons and labels", "full")
+            .desktopToken("Hidden", "none");
+      }
+      const StringList shortcuts{"Wi-Fi", "Bluetooth", "Notifications", "Night light", "Keep awake"};
+      auto choices = shortcuts;
+      choices.emplace_back("Power profile");
+      center.items("shortcuts", shortcuts, std::move(choices));
       center.checks("hidden_tabs", {}, {"Audio", "Network", "Bluetooth", "Media", "Calendar"}).invert();
       center.flag("calendar.show_events_card", true).desktopSync();
       center.flag("media.show_visualizer", true).desktopSync();
+      center.group = "home";
+      center.flag("show_shortcut_labels").desktopSync();
+      center.flag("show_session_button", true).desktopSync();
+      center.flag("show_avatar_border", true).desktopSync();
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
       launcher.slider("width", 760, 560, 1100, 10, " px").desktopSync();
       launcher.segments("search_position", {"Bottom", "Top"})

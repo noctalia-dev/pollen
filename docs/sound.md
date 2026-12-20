@@ -15,14 +15,16 @@ Open **Control Center → Audio** to choose where you hear sound and which micro
 ## Switch to headphones
 
 1. Plug in your headphones or [connect them over Bluetooth](bluetooth.md).
-2. In **Audio**, find the output devices and select your headphones.
+2. In **Audio**, click **Output** and choose your headphones.
 3. Play something, check that the output is unmuted and adjust the volume.
 
-A headset can appear twice, once as headphones and once as a microphone. If you want to keep using your laptop’s microphone, leave it selected under input devices.
+A headset can appear twice, once as headphones and once as a microphone. If you want to keep using your laptop’s microphone, select it under **Input**.
 
 ## Turn down one app
 
-Start playing sound in the app, then find it under **Application Volumes**. Move its slider to change that app alone. This is useful when you want to hear a call over quiet music.
+Start playing sound in the app, then find it under **Applications**. Move its slider to change that app alone or click its speaker icon to mute it.
+
+To send an app to a different output, click the headphones icon beside its name. Choose **Default device** to make it follow the system output again.
 
 For playback controls, open **Control Center → Media**. If several players are running, find the one showing the song or video you want to pause.
 

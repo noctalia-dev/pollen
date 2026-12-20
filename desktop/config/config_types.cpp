@@ -55,7 +55,7 @@ namespace {
 
 std::vector<ShortcutConfig> defaultControlCenterShortcuts() {
   return {
-      {"wifi"}, {"bluetooth"}, {"caffeine"}, {"nightlight"}, {"notification"}, {"power_profile"},
+      {"wifi"}, {"bluetooth"}, {"notification"}, {"nightlight"}, {"caffeine"},
   };
 }
 

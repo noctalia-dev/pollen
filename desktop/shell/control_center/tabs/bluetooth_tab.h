@@ -26,6 +26,7 @@ public:
   ~BluetoothTab() override;
 
   std::unique_ptr<Flex> create() override;
+  const ScrollView* sizingScroll() const noexcept override { return m_listScroll; }
   std::unique_ptr<Flex> createHeaderActions() override;
   void onClose() override;
   void setActive(bool active) override;

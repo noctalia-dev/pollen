@@ -356,7 +356,7 @@ namespace noctalia::theme {
   TemplateApplyService::ApplyRequest
   TemplateApplyService::makeRequest(const GeneratedPalette& palette, std::string_view defaultMode) const {
     const Config& config = m_config.config();
-    const ThemeConfig& theme = m_config.activeTheme();
+    const ThemeConfig& theme = m_config.config().theme;
     std::vector<std::string> communityCacheStates;
     communityCacheStates.resize(theme.templates.enableCommunityTemplates ? theme.templates.communityIds.size() : 0U);
     return ApplyRequest{
@@ -444,15 +444,15 @@ namespace noctalia::theme {
         request.defaultMode.empty() ? "dark" : request.defaultMode,
     };
     if (!request.schemeType.empty()) {
-      args.push_back("--scheme-type");
+      args.emplace_back("--scheme-type");
       args.push_back(request.schemeType);
     }
     if (!request.imagePath.empty()) {
-      args.push_back("--image-path");
+      args.emplace_back("--image-path");
       args.push_back(request.imagePath);
     }
     if (!request.force) {
-      args.push_back("--skip-hooks-when-unchanged");
+      args.emplace_back("--skip-hooks-when-unchanged");
     }
     if (request.configTable != nullptr) {
       const auto configTablePath = tmp.path / "config-table.toml";
@@ -460,13 +460,13 @@ namespace noctalia::theme {
       cfgBuf << *request.configTable;
       std::ofstream out(configTablePath);
       out << cfgBuf.str();
-      args.push_back("--config-table");
+      args.emplace_back("--config-table");
       args.push_back(configTablePath.string());
     }
     if (wantBuiltin) {
-      args.push_back("--apply-templates");
+      args.emplace_back("--apply-templates");
       for (const auto& id : request.templates.builtinIds) {
-        args.push_back("--builtin-id");
+        args.emplace_back("--builtin-id");
         args.push_back(id);
       }
     }
@@ -477,10 +477,10 @@ namespace noctalia::theme {
       std::ofstream out(userTomlPath);
       out << tomlBuf.str();
       if (const std::string configDir = FileUtils::configDir(); !configDir.empty()) {
-        args.push_back("--base-dir");
+        args.emplace_back("--base-dir");
         args.push_back(configDir);
       }
-      args.push_back("--config");
+      args.emplace_back("--config");
       args.push_back(userTomlPath.string());
     }
 

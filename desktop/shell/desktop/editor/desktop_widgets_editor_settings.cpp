@@ -6,11 +6,9 @@
 #include "render/scene/input_area.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "shell/desktop/editor/desktop_widgets_editor.h"
-#include "shell/dialogs/file_dialog.h"
 #include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/lockscreen/lockscreen_login_box.h"
 #include "shell/settings/color_spec_picker.h"
-#include "shell/settings/path_browse.h"
 #include "shell/settings/settings_content_common.h"
 #include "shell/wayland/layer_surface.h"
 #include "system/directory_scanner.h"
@@ -534,7 +532,7 @@ namespace {
   }
 
   std::unique_ptr<Flex> makePathPickerRow(
-      std::string_view labelText, const std::string& key, const std::string& value, PathBrowseKind kind,
+      std::string_view labelText, const std::string& key, const std::string& value, bool selectFolder,
       std::vector<std::string> extensions, DesktopWidgetsEditor* editor
   ) {
     Input* inputPtr = nullptr;
@@ -545,7 +543,6 @@ namespace {
         .flexGrow = 1.0F,
         .onChange = [editor, key](const std::string& path) { editor->applySettingChange(key, path); },
     });
-    const bool selectFolder = kind == PathBrowseKind::Folder;
     auto browse = ui::button({
         .glyph = selectFolder ? "folder" : "file-text",
         .glyphSize = Style::fontSizeBody,
@@ -554,24 +551,17 @@ namespace {
         .minHeight = Style::controlHeightSm,
         .paddingV = Style::spaceXs,
         .paddingH = Style::spaceSm,
-        .onClick = [editor, key, inputPtr, kind, selectFolder, extensions = std::move(extensions)] {
-          FileDialogOptions options;
-          options.mode = selectFolder ? FileDialogMode::SelectFolder : FileDialogMode::Open;
-          options.defaultViewMode = FileDialogViewMode::List;
-          options.title = selectFolder ? i18n::tr("settings.controls.path-browse.folder-title")
-                                       : i18n::tr("settings.controls.path-browse.file-title");
-          if (!selectFolder) {
-            options.extensions = extensions;
-          }
-          applyPathDialogStartValue(options, inputPtr->value(), kind);
-          (void)FileDialog::open(
-              std::move(options), [editor, key, inputPtr](std::optional<std::filesystem::path> result) {
-                if (!result.has_value()) {
-                  return;
-                }
-                inputPtr->setValue(result->string());
-                editor->applySettingChange(key, result->string());
-              }
+        .onClick = [editor, key, inputPtr, selectFolder, extensions = std::move(extensions)] {
+          const std::filesystem::path path(inputPtr->value());
+          editor->choosePath(
+              key,
+              {.title = i18n::tr(
+                   selectFolder ? "settings.controls.path-browse.folder-title"
+                                : "settings.controls.path-browse.file-title"
+               ),
+               .startDirectory = selectFolder ? path : path.parent_path(),
+               .directory = selectFolder,
+               .extensions = selectFolder ? std::vector<std::string>{} : extensions}
           );
         },
     });
@@ -595,15 +585,11 @@ namespace {
             .variant = ButtonVariant::Default,
             .flexGrow = 1.0F,
             .onClick = [editor, key] {
-              FileDialogOptions options;
-              options.mode = FileDialogMode::Open;
-              options.title = i18n::tr("desktop-widgets.editor.dialogs.select-sticker-image");
-              options.extensions = DirectoryScanner::imageExtensionFilter(true);
-              (void)FileDialog::open(std::move(options), [editor, key](std::optional<std::filesystem::path> result) {
-                if (result) {
-                  editor->applySettingChange(key, result->string());
-                }
-              });
+              editor->choosePath(
+                  key,
+                  {.title = i18n::tr("desktop-widgets.editor.dialogs.select-sticker-image"),
+                   .extensions = DirectoryScanner::imageExtensionFilter(true)}
+              );
             },
         })
     );
@@ -766,10 +752,9 @@ namespace {
       case settings::WidgetControlKind::Folder: {
         const auto* defVal = std::get_if<std::string>(&spec.schema.defaultValue);
         const std::string fallback = defVal != nullptr ? *defVal : std::string{};
-        const PathBrowseKind kind =
-            spec.control == settings::WidgetControlKind::Folder ? PathBrowseKind::Folder : PathBrowseKind::File;
         content.addChild(makePathPickerRow(
-            label, spec.schema.key, getStr(s, spec.schema.key, fallback), kind, spec.extensions, editor
+            label, spec.schema.key, getStr(s, spec.schema.key, fallback),
+            spec.control == settings::WidgetControlKind::Folder, spec.extensions, editor
         ));
         break;
       }
@@ -865,6 +850,14 @@ namespace {
   }
 
 } // namespace
+
+void DesktopWidgetsEditor::choosePath(const std::string& key, FileChooser::Options options) {
+  m_fileChooser.open(std::move(options), [this, key, id = m_selectedWidgetId](FileChooser::Result result) {
+    if (result.status == FileChooser::Status::Selected && m_selectedWidgetId == id) {
+      applySettingChange(key, result.path.string());
+    }
+  });
+}
 
 void DesktopWidgetsEditor::applySettingChange(const std::string& key, WidgetSettingValue value) {
   deferEditorMutation([this, key, value = std::move(value)] {

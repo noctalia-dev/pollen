@@ -2,7 +2,7 @@
 
 _desktop_toml_dep = dependency('tomlplusplus')
 _desktop_json_dep = dependency('nlohmann_json')
-_desktop_sdbus_dep = dependency('sdbus-c++')
+_desktop_sdbus_dep = dependency('sdbus-c++', version: '>=2.0')
 _desktop_curl_dep = dependency('libcurl')
 _desktop_ical_dep = dependency('libical')
 _desktop_secret_dep = dependency('libsecret-1', include_type: 'system')
@@ -548,6 +548,16 @@ if build_tests
       build_by_default: false,
     ),
     env: toolkit_env + _desktop_env,
+  )
+  test('desktop-notification-history',
+    executable('desktop-notification-history-test', 'tests/notification_history_test.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      link_with: [_desktop_media_system_lib, _desktop_services_lib, _desktop_config_lib],
+      dependencies: [toolkit_dep, _desktop_webp_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
   )
   test('desktop-ipc-config',
     executable('desktop-ipc-config-test',

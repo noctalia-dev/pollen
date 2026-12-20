@@ -4,7 +4,7 @@
   pollen-toolkit,
   tomlplusplus,
   nlohmann_json,
-  sdbus-cpp,
+  sdbus-cpp_2,
   curl,
   libical,
   libsecret,
@@ -38,7 +38,7 @@ stdenv.mkDerivation {
     pollen-toolkit
     tomlplusplus
     nlohmann_json
-    sdbus-cpp
+    sdbus-cpp_2
     curl
     libical
     libsecret

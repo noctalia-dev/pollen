@@ -31,8 +31,7 @@ struct DialogPopupSettings {
 };
 using DialogPopupSettingsProvider = std::function<DialogPopupSettings()>;
 
-// Shared base for the three xdg_popup-backed dialog popups (GlyphPicker,
-// ColorPicker, FileDialog). Owns the PopupSurface, the scene scaffolding
+// Shared host for xdg_popup-backed dialogs. Owns the scene scaffolding
 // (sceneRoot + bg + content node), the InputDispatcher, the animation
 // manager, and all the boilerplate around prepareFrame / pointer event
 // dispatch / pointer mapping / popup parent attach. Subclasses provide only
@@ -88,10 +87,6 @@ protected:
   );
 
   // Build the PopupSurface, attach to the host, run xdg_popup initialize.
-  // Subclass `openXxx()` calls this after constructing any pre-buildScene
-  // state it needs (e.g. FileDialog constructs `m_dialog` first so it can
-  // query `preferredWidth/Height`). Returns true on success; on failure,
-  // automatically calls `destroyPopup()`.
   [[nodiscard]] bool openPopup(std::uint32_t width, std::uint32_t height);
 
   // Build the PopupSurface as a child of an xdg parent. Uses the same scene/
@@ -141,48 +136,11 @@ protected:
   /// laying out sheet nodes so measurements use the updated inner size.
   void syncSceneGeometryFromSurface();
 
-  // ── Hooks ────────────────────────────────────────────────────────
-  //
-  // Pure virtual:
-  //   populateContent  : add the sheet to `contentParent`. Wire the sheet's
-  //                      onCancel/onApply callbacks here. For the FileDialog
-  //                      pattern (sheet constructed earlier in openXxx),
-  //                      this is where create()/onOpen()/releaseRoot()
-  //                      happen.
-  //   layoutSheet      : run the sheet's layout pass at the given content
-  //                      width/height (already after padding). Glyph/Color:
-  //                      `m_sheet->setSize(w,h); m_sheet->layout(*ctx);`.
-  //                      File: `m_dialog->layout(*ctx, w, h);`.
-  //   cancelToFacade   : invoke `XxxDialog::cancelIfPending()` (or the
-  //                      facade-specific equivalent).
-  //   initialFocusArea : InputArea to focus after buildScene; nullptr if
-  //                      the sheet does not request initial focus.
-  //
-  // Optional (defaulted):
-  //   computePadding   : padding around the content node, in logical px.
-  //                      Default is `uiScale * 12.0F`. FileDialog overrides
-  //                      to derive from `m_dialog->hasDecoration()` and
-  //                      `m_dialog->contentScale()`.
-  //   runUpdatePhase   : hook for the prepareFrame Update phase. Default
-  //                      no-op. FileDialog overrides to run
-  //                      `m_dialog->update(*ctx)` inside a UiPhaseScope
-  //                      (the base wraps the call in the phase scope).
-  //   preDispatchKeyboard : called before InputDispatcher dispatch.
-  //                      Returns true to short-circuit. FileDialog
-  //                      overrides to forward to
-  //                      `m_dialog->handleGlobalKey(...)`.
-  //   onSheetClose     : called inside `destroyPopup()` after the parent
-  //                      attach has been ended and before the scene tree is
-  //                      reset. Default no-op. FileDialog overrides to
-  //                      `m_dialog->onClose()` and reset its `unique_ptr`.
   virtual void populateContent(Node* contentParent, std::uint32_t width, std::uint32_t height) = 0;
   virtual void layoutSheet(float contentWidth, float contentHeight) = 0;
   virtual void cancelToFacade() = 0;
   virtual InputArea* initialFocusArea() = 0;
 
-  virtual float computePadding(float scale) const { return scale * 12.0F; }
-  virtual void runUpdatePhase() {}
-  virtual bool preDispatchKeyboard(const KeyboardEvent& /*event*/) { return false; }
   virtual void onSheetClose() {}
 
   // Owned shared state. Subclasses don't manipulate these directly outside
@@ -208,7 +166,7 @@ protected:
   bool m_closeRequestedDuringOpen = false;
 
 private:
-  // Tear down any popup parented to this one (e.g. a glyph/color/file picker
+  // Tear down any popup parented to this one (e.g. a glyph/color picker
   // opened from inside this popup) before this surface is destroyed. xdg-shell
   // requires popups be destroyed topmost-first. Resolved via the active-host
   // registry because the child may be an app-owned singleton this popup has no

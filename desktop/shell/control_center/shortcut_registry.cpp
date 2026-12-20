@@ -60,6 +60,7 @@ namespace {
       }
       return network_display::wifiGlyphForState(m_svc->state());
     }
+    bool enabled() const override { return m_svc != nullptr && m_svc->available(); }
     bool isToggle() const override { return true; }
     bool active() const override { return m_svc != nullptr && m_svc->state().wirelessEnabled; }
     void onClick() override {
@@ -82,6 +83,7 @@ namespace {
     static constexpr std::string_view kIconOff = "bluetooth-off";
     std::string_view iconOn() const override { return kIconOn; }
     std::string_view iconOff() const override { return kIconOff; }
+    bool enabled() const override { return m_svc != nullptr && m_svc->state().adapterPresent; }
     bool isToggle() const override { return true; }
     bool active() const override { return m_svc != nullptr && m_svc->state().powered; }
     void onClick() override {
@@ -100,7 +102,7 @@ namespace {
     NightlightShortcut(GammaService* svc, CompositorPlatform* platform) : m_svc(svc), m_platform(platform) {}
     std::string_view id() const override { return "nightlight"; }
     std::string defaultLabel() const override { return i18n::tr("control-center.shortcuts.nightlight"); }
-    bool enabled() const override { return m_platform != nullptr && m_platform->hasGammaControl(); }
+    bool enabled() const override { return m_svc != nullptr && m_platform != nullptr && m_platform->hasGammaControl(); }
     std::string displayLabel() const override {
       if (m_svc == nullptr) {
         return defaultLabel();
@@ -152,6 +154,7 @@ namespace {
     static constexpr std::string_view kIconOff = "bell";
     std::string_view iconOn() const override { return kIconOn; }
     std::string_view iconOff() const override { return kIconOff; }
+    bool enabled() const override { return m_svc != nullptr; }
     bool isToggle() const override { return true; }
     bool active() const override { return m_svc != nullptr && m_svc->doNotDisturb(); }
     void onClick() override {
@@ -208,6 +211,7 @@ namespace {
     static constexpr std::string_view kIconOff = "caffeine-off";
     std::string_view iconOn() const override { return kIconOn; }
     std::string_view iconOff() const override { return kIconOff; }
+    bool enabled() const override { return m_svc != nullptr && m_svc->available(); }
     bool isToggle() const override { return true; }
     bool active() const override { return m_svc != nullptr && m_svc->enabled(); }
     void onClick() override {
@@ -451,7 +455,7 @@ namespace {
     static constexpr std::string_view kIcon = "wallpaper-selector";
     std::string_view iconOn() const override { return kIcon; }
     std::string_view iconOff() const override { return kIcon; }
-    void onClick() override { PanelManager::instance().togglePanel("wallpaper"); }
+    void onClick() override { openTab("wallpaper"); }
   };
 
   class SessionShortcut final : public Shortcut {

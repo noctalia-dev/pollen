@@ -24,6 +24,7 @@ enum class WallpaperTransitionDirection;
 struct WallpaperInstance;
 struct PointerEvent;
 struct WaylandOutput;
+struct wl_output;
 struct wl_surface;
 
 namespace noctalia::theme {
@@ -64,11 +65,11 @@ public:
   bool ownsSurface(wl_surface* surface) const noexcept;
   bool onPointerEvent(const PointerEvent& event);
 
-  // Prefer a landscape image; otherwise use the first available image.
-  TextureHandle currentTexture() const;
-  // Path of currentTexture(); when no instance shows an image while wallpaper is enabled,
-  // falls back to the palette wallpaper path so consumers still show what drives colors.
-  std::string currentPath() const;
+  struct Preview {
+    TextureHandle texture;
+    Color background = rgba(0, 0, 0, 0);
+  };
+  Preview preview(wl_output* output) const;
   // True while any output decodes an incoming wallpaper or runs its transition.
   [[nodiscard]] bool changeInProgress() const;
 
@@ -96,7 +97,6 @@ private:
     Unavailable, // wallpaper disabled, target unknown, or no candidate images
   };
 
-  const WallpaperInstance* currentInstance() const;
   bool isConnectorKnown(std::string_view connector) const;
   // Persist a resolved image path to a single connector, or to every connected
   // output plus the default when no connector is given.

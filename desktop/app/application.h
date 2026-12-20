@@ -42,7 +42,6 @@
 #include "shell/bar/bar.h"
 #include "shell/desktop/desktop_widgets_controller.h"
 #include "shell/dialogs/color_picker_dialog_popup.h"
-#include "shell/dialogs/file_dialog_popup.h"
 #include "shell/dialogs/glyph_picker_dialog_popup.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/dialogs/search_picker_popup.h"
@@ -260,7 +259,7 @@ private:
   ConfigService m_configService;
   HttpClient m_httpClient;
   FileWatcher m_fileWatcher;
-  noctalia::theme::ThemeService m_themeService{m_configService, m_httpClient};
+  noctalia::theme::ThemeService m_themeService{m_configService};
   noctalia::theme::TemplateApplyService m_templateApplyService{m_configService};
   scripting::ScriptApiContext m_scriptApi;
   std::function<void()> m_syncScriptApiOutputs;
@@ -392,7 +391,6 @@ private:
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;
-  FileDialogPopup m_fileDialogPopup;
   SearchPickerPopup m_searchPickerDialogPopup;
 
   // Poll sources (must outlive MainLoop)

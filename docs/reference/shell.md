@@ -68,7 +68,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `settings_window_translucent` | bool | `false` | Draw the Settings window background translucent. |
 | `setup_wizard_enabled` | bool | `true` | When `false`, the setup wizard never opens on startup, even if `.setup-complete` is missing. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
-| `show_close_buttons` | bool | `true` | Show close buttons on panels, toasts, popups, dialogs, sheets and the Settings window. |
+| `show_close_buttons` | bool | `true` | Show close buttons on toasts, popups, dialogs, sheets and the Settings window. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
 | `telemetry_enabled` | bool | `false` | Send an anonymous usage report at startup. |
 | `time_format` | string | `"{:%H:%M}"` | Time format for the calendar, Home tab and lock screen. |

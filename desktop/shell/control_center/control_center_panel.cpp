@@ -6,12 +6,14 @@
 #include "dbus/mpris/mpris_service.h"
 #include "i18n/i18n.h"
 #include "notification/notification_manager.h"
+#include "render/animation/motion_service.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
+#include "shell/bar/widget_gesture.h"
 #include "shell/control_center/tabs/screen_time_tab.h"
-#include "shell/panel/panel_button_style.h"
 #include "shell/panel/panel_manager.h"
+#include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "system/dependency_service.h"
 #include "system/easyeffects_service.h"
 #include "system/screen_time_service.h"
@@ -26,8 +28,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <wayland-client-protocol.h>
 
@@ -53,6 +58,9 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_notificationManager = services.notifications;
   m_dependencies = services.dependencies;
   m_tabs[tabIndex(TabId::Home)] = std::make_unique<HomeTab>(services);
+  m_tabs[tabIndex(TabId::Wallpaper)] = std::make_unique<WallpaperPicker>(
+      wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
+  );
   m_tabs[tabIndex(TabId::Media)] = std::make_unique<MediaTab>(
       services.mpris, services.httpClient, services.spectrum, services.config, wayland,
       PanelManager::instance().renderContext()
@@ -74,22 +82,62 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_tabs[tabIndex(TabId::ScreenTime)] = std::make_unique<ScreenTimeTab>(services.screenTime, services.config);
   m_tabs[tabIndex(TabId::Power)] = std::make_unique<PowerTab>(services.upower, services.powerProfiles);
   m_tabButtons.fill(nullptr);
-  m_tabContainers.fill(nullptr);
-  m_tabHeaderActions.fill(nullptr);
+}
+
+LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
+  const float base =
+      m_config ? static_cast<float>(m_config->config().controlCenter.width) : ControlCenterConfig::kDefaultWidth;
+  const auto mode = sidebarModeForOpen(pendingOpenContext());
+  const float sidebar = mode == ControlCenterSidebarMode::Full ? 180.0F
+      : mode == ControlCenterSidebarMode::Compact              ? 72.0F
+                                                               : 0.0F;
+  const auto size = [this, sidebar](float width, float height) {
+    return LayoutSize{scaled(width + sidebar), scaled(height)};
+  };
+  switch (tab) {
+  case TabId::Home:
+    return size(base + 24, 404);
+  case TabId::Wallpaper:
+    return size(base + 160, 568);
+  case TabId::Calendar:
+    return size(base + 142, 502);
+  case TabId::System:
+    return size(base + 232, 578);
+  case TabId::Notifications:
+    return size(base, 500);
+  case TabId::Media:
+    return size(std::max(560.0F, base - 88), 400);
+  default:
+    return size(base, 520);
+  }
 }
 
 float ControlCenterPanel::preferredWidth() const {
-  const float fullSize = m_config != nullptr ? static_cast<float>(m_config->config().controlCenter.width)
-                                             : static_cast<float>(ControlCenterConfig::kDefaultWidth);
-  switch (sidebarModeForOpen(pendingOpenContext())) {
-  case ControlCenterSidebarMode::Full:
-    return fullSize * m_contentScale;
-  case ControlCenterSidebarMode::None:
-    return fullSize * 0.75F * m_contentScale;
-  default:
-  case ControlCenterSidebarMode::Compact:
-    return fullSize * 0.85F * m_contentScale;
+  return std::ranges::max(kTabs | std::views::transform([this](auto tab) { return viewSize(tab.id).width; }));
+}
+
+float ControlCenterPanel::preferredHeight() const {
+  return std::ranges::max(kTabs | std::views::transform([this](auto tab) { return viewSize(tab.id).height; }));
+}
+
+std::optional<LayoutSize> ControlCenterPanel::fittedCardSize() const { return viewSize(m_activeTab); }
+
+bool ControlCenterPanel::fitsContentHeight() const noexcept {
+  return m_body && m_tabs[tabIndex(m_activeTab)]->sizingScroll();
+}
+
+float ControlCenterPanel::measureContentHeight(Renderer&, float) {
+  const auto& view = *m_tabs[tabIndex(m_activeTab)];
+  const auto* scroll = view.sizingScroll();
+  const float minimum = scaled(m_activeTab == TabId::Notifications ? 220.0F : 260.0F) - 2 * scaled(Style::panelPadding);
+  // A virtual list may be hidden behind its empty state. Ignore the previous list's cached rows.
+  for (const Node* node = scroll; node && node != m_body; node = node->parent()) {
+    if (!node->visible()) {
+      return minimum;
+    }
   }
+  const float fixed = m_rootLayout->height() - scroll->contentViewportHeight();
+  return std::max(minimum, fixed + view.scrollContentHeight());
 }
 
 PanelPlacement ControlCenterPanel::panelPlacement() const noexcept {
@@ -106,11 +154,6 @@ void ControlCenterPanel::create() {
   const ControlCenterSidebarMode sidebarMode = sidebarModeForOpen(pendingOpenContext());
   m_compact = sidebarMode == ControlCenterSidebarMode::Compact;
   m_showSidebar = sidebarMode != ControlCenterSidebarMode::None;
-
-  for (auto& tab : m_tabs) {
-    tab->setContentScale(scale);
-    tab->setPanelCardOpacity(panelCardOpacity());
-  }
 
   auto rootLayout = ui::row({
       .out = &m_rootLayout,
@@ -130,9 +173,6 @@ void ControlCenterPanel::create() {
         .configure = [this, scale](Flex& column) {
           column.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, panelCardOpacity()));
           column.setStyleRadius(Style::radiusXl, scale);
-          if (Style::cardBordersEnabled()) {
-            column.setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
-          }
         },
     });
 
@@ -183,7 +223,7 @@ void ControlCenterPanel::create() {
     for (const auto& tab : kTabs) {
       const std::size_t idx = tabIndex(tab.id);
       const auto onClick = [this, id = tab.id] {
-        selectTab(id, true);
+        m_requestedTab = id;
         PanelManager::instance().refresh();
       };
       sidebarNav->addChild(
@@ -204,6 +244,7 @@ void ControlCenterPanel::create() {
               .styleRadiusScale = scale,
               .onClick = onClick,
               .configure = [this, scale](Button& button) {
+                button.setHoverSuppressed(true);
                 if (button.label() != nullptr) {
                   button.label()->setFontWeight(FontWeight::Bold);
                   button.label()->setFontSize(Style::fontSizeBody * scale);
@@ -225,6 +266,44 @@ void ControlCenterPanel::create() {
     rootLayout->addChild(std::move(sidebar));
   }
 
+  // Child controls keep their own buttons. Unclaimed thumb presses bubble up here.
+  using noctalia::bar::Gesture;
+  std::uint32_t buttons = 0;
+  for (auto gesture : {Gesture::Back, Gesture::Forward}) {
+    for (auto button : noctalia::bar::buttonsForGesture(gesture)) {
+      buttons |= InputArea::buttonMask(button);
+    }
+  }
+  auto navigation = ui::inputArea({
+      .acceptedButtons = buttons,
+      .focusable = false,
+      .tabStop = false,
+      .onPress = [this](const InputArea::PointerData& data) {
+        if (!data.pressed) {
+          return;
+        }
+        const auto gesture = noctalia::bar::gestureForButton(data.button);
+        if (gesture == Gesture::Back) {
+          navigateHistory(-1);
+        } else if (gesture == Gesture::Forward) {
+          navigateHistory(1);
+        }
+      },
+  });
+  navigation->addChild(std::move(rootLayout));
+  setRoot(std::move(navigation));
+
+  if (m_animations != nullptr) {
+    root()->setAnimationManager(m_animations);
+  }
+
+  if (m_dependencies != nullptr) {
+    m_dependencies->rescan();
+  }
+}
+
+void ControlCenterPanel::createContent() {
+  const float scale = contentScale();
   auto content = ui::column({
       .out = &m_content,
       .align = FlexAlign::Stretch,
@@ -246,52 +325,32 @@ void ControlCenterPanel::create() {
   });
   m_contentDismissArea = static_cast<InputArea*>(content->addChild(std::move(dismissArea)));
 
-  auto header = ui::row({
-      .out = &m_contentHeader,
-      .align = FlexAlign::Center,
-      .justify = FlexJustify::SpaceBetween,
-      .gap = Style::spaceSm * scale,
-  });
-
-  header->addChild(
-      ui::label({
-          .out = &m_contentTitle,
-          .text = i18n::tr("control-center.tabs.home"),
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::Bold,
-          .color = colorSpecFromRole(ColorRole::Primary),
-          .flexGrow = 1.0F,
-      })
-  );
-
-  auto headerActions = ui::row({
-      .out = &m_contentHeaderActions,
-      .align = FlexAlign::Center,
-      .gap = Style::spaceSm * scale,
-  });
-
-  for (std::size_t i = 0; i < kTabCount; ++i) {
-    auto actions = m_tabs[i]->createHeaderActions();
-    m_tabHeaderActions[i] = actions.get();
-    if (actions != nullptr) {
-      actions->setVisible(false);
-      m_contentHeaderActions->addChild(std::move(actions));
-    }
-  }
-
-  if (Style::closeButtonsEnabled()) {
-    m_contentHeaderActions->addChild(
+  if (m_activeTab != TabId::Home) {
+    const auto* const meta = std::ranges::find(kTabs, m_activeTab, &TabMeta::id);
+    auto header = ui::row(
+        {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
         ui::button({
-            .out = &m_closeButton,
-            .glyph = "close",
-            .onClick = [] { PanelManager::instance().close(); },
-            .configure = [scale](Button& button) { panel_button_style::configureHeaderIconButton(button, scale); },
+            .glyph = Style::rtl() ? "arrow-right" : "arrow-left",
+            .glyphSize = Style::fontSizeHeader * scale,
+            .variant = ButtonVariant::Ghost,
+            .tooltip = i18n::tr("control-center.back"),
+            .onClick = [this] { navigateHistory(-1); },
+        }),
+        ui::label({
+            .text = i18n::tr(m_activeTab == TabId::Media ? "control-center.media.now-playing" : meta->titleKey),
+            .fontSize = Style::fontSizeHeader * scale,
+            .fontWeight = FontWeight::Bold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxLines = 1,
+            .flexGrow = 1.0F,
         })
     );
+    if (auto actions = m_tabs[tabIndex(m_activeTab)]->createHeaderActions()) {
+      header->addChild(std::move(actions));
+    }
+    content->addChild(std::move(header));
+    content->addChild(ui::separator({}));
   }
-  header->addChild(std::move(headerActions));
-
-  content->addChild(std::move(header));
 
   auto bodies = ui::column({
       .out = &m_tabBodies,
@@ -301,33 +360,13 @@ void ControlCenterPanel::create() {
       .flexGrow = 1.0F,
   });
 
-  for (std::size_t i = 0; i < kTabCount; ++i) {
-    auto container = m_tabs[i]->create();
-    container->setFlexGrow(1.0F);
-    container->setParticipatesInLayout(false);
-    container->setVisible(false);
-    m_tabContainers[i] = container.get();
-    m_tabBodies->addChild(std::move(container));
-  }
-
   content->addChild(std::move(bodies));
-  rootLayout->addChild(std::move(content));
-  setRoot(std::move(rootLayout));
-
-  if (m_animations != nullptr) {
-    root()->setAnimationManager(m_animations);
-  }
-
-  syncTabVisibility();
-  m_firstOpenAfterCreate = true;
-  selectTab(m_activeTab);
+  m_rootLayout->addChild(std::move(content));
 }
 
 void ControlCenterPanel::onPanelCardOpacityChanged(float opacity) {
-  for (auto& tab : m_tabs) {
-    if (tab != nullptr) {
-      tab->setPanelCardOpacity(opacity);
-    }
+  if (m_body) {
+    m_tabs[tabIndex(m_activeTab)]->setPanelCardOpacity(opacity);
   }
   if (m_sidebar != nullptr) {
     m_sidebar->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, opacity));
@@ -343,11 +382,15 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
     layoutFullSidebarWidth(renderer);
   }
 
+  root()->setFrameSize(width, height);
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
+  if (m_outgoing) {
+    // Keep the previous view at its original size while the card changes shape.
+    const float offset = std::round((m_content->width() - m_outgoing->width()) * 0.5F);
+    m_outgoing->setPosition(m_content->x() + offset, m_content->y());
+  }
 
-  const float contentInnerWidth =
-      std::max(0.0F, m_content->width() - (m_content->paddingLeft() + m_content->paddingRight()));
   const float bodyWidth = m_tabBodies->width();
   const float bodyHeight = m_tabBodies->height();
   const float bodyContentHeight = tabContentHeight(bodyHeight);
@@ -362,69 +405,39 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
     m_contentDismissArea->setFrameSize(m_content->width(), m_content->height());
   }
 
-  if (m_contentHeader != nullptr) {
-    m_contentHeader->setSize(contentInnerWidth, 0.0F);
+  if (m_body) {
+    m_body->setSize(bodyWidth, bodyContentHeight);
+    m_tabs[tabIndex(m_activeTab)]->layout(renderer, bodyWidth, bodyContentHeight);
   }
-
-  if (m_contentTitle != nullptr) {
-    const float actionsWidth = m_contentHeaderActions != nullptr ? m_contentHeaderActions->width() : 0.0F;
-    const float headerGap = m_contentHeader != nullptr ? m_contentHeader->gap() : 0.0F;
-    const float titleWidth = std::max(0.0F, contentInnerWidth - actionsWidth - headerGap);
-    m_contentTitle->setMaxWidth(titleWidth);
-  }
-
-  for (auto* container : m_tabContainers) {
-    if (container != nullptr && container->visible()) {
-      container->setSize(bodyWidth, bodyContentHeight);
-    }
-  }
-
-  layoutTabContainers(bodyWidth, bodyHeight);
-
-  const auto layoutTab = [this, bodyWidth, bodyContentHeight, &renderer](TabId tabId) {
-    const std::size_t idx = tabIndex(tabId);
-    if (m_tabs[idx] == nullptr || m_tabContainers[idx] == nullptr || !m_tabContainers[idx]->visible()) {
-      return;
-    }
-    m_tabs[idx]->layout(renderer, bodyWidth, bodyContentHeight);
-  };
-
-  if (m_tabTransitionActive) {
-    layoutTab(m_tabTransitionOutgoing);
-  }
-  layoutTab(m_activeTab);
 }
 
 void ControlCenterPanel::doUpdate(Renderer& renderer) {
-  if (!isTabFeatureAvailable(m_activeTab) || (!m_activeTabForced && !isTabVisible(m_activeTab))) {
-    selectTab(firstVisibleTab());
-  } else {
-    syncTabVisibility();
+  // Navigation can originate in a button inside the outgoing view. Swap its
+  // subtree here, after dispatch and with the panel render context current.
+  if (!isTabFeatureAvailable(m_requestedTab)
+      || (m_requestedTab == m_activeTab && m_body && !m_activeTabForced && !isTabVisible(m_activeTab))) {
+    m_requestedTab = firstVisibleTab();
   }
-  const std::size_t activeIdx = tabIndex(m_activeTab);
-  if (m_tabs[activeIdx] != nullptr) {
-    m_tabs[activeIdx]->update(renderer);
+  if (m_outgoing && m_outgoing->opacity() <= 0.0F) {
+    finishTransition();
   }
+  if (!m_body || m_activeTab != m_requestedTab) {
+    loadTab(m_requestedTab);
+  }
+  syncTabVisibility();
+  m_tabs[tabIndex(m_activeTab)]->update(renderer);
 }
 
 void ControlCenterPanel::onFrameTick(float deltaMs, Renderer& renderer) {
-  const std::size_t activeIdx = tabIndex(m_activeTab);
-  if (m_tabs[activeIdx] != nullptr) {
-    m_tabs[activeIdx]->onFrameTick(deltaMs, renderer);
+  if (m_body) {
+    m_tabs[tabIndex(m_activeTab)]->onFrameTick(deltaMs, renderer);
   }
 }
 
-void ControlCenterPanel::onOpen(std::string_view context) {
-  if (m_dependencies != nullptr) {
-    m_dependencies->rescan();
-  }
-  const bool animateTabSwitch = !m_firstOpenAfterCreate;
-  m_firstOpenAfterCreate = false;
-  selectTab(tabFromContext(context), animateTabSwitch);
-}
+void ControlCenterPanel::onOpen(std::string_view context) { m_requestedTab = tabFromContext(context); }
 
 bool ControlCenterPanel::isContextActive(std::string_view context) const {
-  return m_activeTab == tabFromContext(context);
+  return m_requestedTab == tabFromContext(context);
 }
 
 bool ControlCenterPanel::handleGlobalKey(
@@ -460,16 +473,16 @@ bool ControlCenterPanel::handleGlobalKey(
 }
 
 void ControlCenterPanel::onClose() {
-  if (m_tabTransitionAnimId != 0 && m_animations != nullptr) {
-    m_animations->cancel(m_tabTransitionAnimId);
-    m_tabTransitionAnimId = 0;
+  finishTransition();
+  if (m_body) {
+    auto& view = *m_tabs[tabIndex(m_activeTab)];
+    view.setActive(false);
+    view.onClose();
+    m_body = nullptr;
   }
-  m_tabTransitionActive = false;
-  m_activeTab = TabId::Home;
-  for (auto& tab : m_tabs) {
-    tab->setActive(false);
-    tab->onClose();
-  }
+  m_activeTab = m_requestedTab = TabId::Home;
+  m_history.resize(1);
+  m_historyIndex = 0;
   m_rootLayout = nullptr;
   m_sidebar = nullptr;
   m_sidebarScrollView = nullptr;
@@ -478,18 +491,18 @@ void ControlCenterPanel::onClose() {
   m_sidebarScrollArea = nullptr;
   m_content = nullptr;
   m_contentDismissArea = nullptr;
-  m_contentHeader = nullptr;
-  m_contentHeaderActions = nullptr;
-  m_contentTitle = nullptr;
-  m_closeButton = nullptr;
   m_tabBodies = nullptr;
   m_tabButtons.fill(nullptr);
-  m_tabContainers.fill(nullptr);
-  m_tabHeaderActions.fill(nullptr);
   clearReleasedRoot();
 }
 
 bool ControlCenterPanel::deferExternalRefresh() const {
+  if (!m_body || m_requestedTab != m_activeTab) {
+    return false;
+  }
+  if (m_activeTab == TabId::Home) {
+    return static_cast<const HomeTab*>(m_tabs[tabIndex(TabId::Home)].get())->dragging();
+  }
   if (m_activeTab != TabId::Audio) {
     return false;
   }
@@ -560,7 +573,8 @@ std::vector<ControlCenterPanel::LauncherTabEntry> ControlCenterPanel::visibleTab
   std::vector<LauncherTabEntry> out;
   out.reserve(kTabCount - 1);
   for (const auto& meta : kTabs) {
-    if (meta.id == TabId::Home || !isTabVisible(meta.id)) {
+    // The launcher already lists the standalone wallpaper picker.
+    if (meta.id == TabId::Home || meta.id == TabId::Wallpaper || !isTabVisible(meta.id)) {
       continue;
     }
     out.push_back({.key = meta.key, .titleKey = meta.titleKey, .glyph = meta.glyph});
@@ -588,105 +602,10 @@ ControlCenterPanel::TabId ControlCenterPanel::firstVisibleTab() const {
 
 void ControlCenterPanel::syncTabVisibility() {
   for (const auto& meta : kTabs) {
-    const std::size_t idx = tabIndex(meta.id);
-    const bool visible = isTabShown(meta.id);
-    if (m_tabButtons[idx] != nullptr) {
-      m_tabButtons[idx]->setVisible(visible);
+    if (auto* button = m_tabButtons[tabIndex(meta.id)]) {
+      button->setVisible(isTabShown(meta.id));
+      button->setSelected(meta.id == m_activeTab);
     }
-    if (!visible) {
-      if (m_tabContainers[idx] != nullptr) {
-        m_tabContainers[idx]->setVisible(false);
-      }
-      if (m_tabHeaderActions[idx] != nullptr) {
-        m_tabHeaderActions[idx]->setVisible(false);
-      }
-    }
-  }
-}
-
-void ControlCenterPanel::updateTabChrome(TabId tab) {
-  for (const auto& meta : kTabs) {
-    const std::size_t idx = tabIndex(meta.id);
-    const bool tabEnabled = isTabShown(meta.id);
-    if (m_tabs[idx] != nullptr) {
-      m_tabs[idx]->setActive(tabEnabled && meta.id == tab);
-    }
-    if (m_tabButtons[idx] != nullptr) {
-      m_tabButtons[idx]->setVisible(tabEnabled);
-      m_tabButtons[idx]->setSelected(meta.id == tab);
-    }
-    if (meta.id == tab && m_contentTitle != nullptr) {
-      m_contentTitle->setText(i18n::tr(meta.titleKey));
-    }
-    if (m_tabHeaderActions[idx] != nullptr) {
-      m_tabHeaderActions[idx]->setVisible(tabEnabled && meta.id == tab);
-    }
-  }
-
-  if (m_contentTitle != nullptr) {
-    m_contentTitle->setVisible(true);
-  }
-  if (m_contentHeaderActions != nullptr) {
-    m_contentHeaderActions->setVisible(true);
-  }
-  if (m_sidebarNav != nullptr) {
-    m_sidebarNav->notifyExternalSelectionChanged();
-  }
-}
-
-void ControlCenterPanel::applyTabContainerVisibility(TabId activeTab) {
-  for (const auto& meta : kTabs) {
-    const std::size_t idx = tabIndex(meta.id);
-    const bool tabEnabled = isTabShown(meta.id);
-    if (m_tabContainers[idx] != nullptr) {
-      m_tabContainers[idx]->setVisible(tabEnabled && meta.id == activeTab);
-    }
-  }
-}
-
-void ControlCenterPanel::layoutTabContainers(float bodyWidth, float bodyHeight) {
-  const float travel = bodyHeight > 0.0F ? bodyHeight : 0.0F;
-  const float contentHeight = tabContentHeight(bodyHeight);
-  for (std::size_t i = 0; i < kTabCount; ++i) {
-    auto* container = m_tabContainers[i];
-    if (container == nullptr || !container->visible()) {
-      continue;
-    }
-
-    container->setSize(bodyWidth, contentHeight);
-
-    float offsetY = 0.0F;
-    float opacity = 1.0F;
-    const auto tabId = static_cast<TabId>(i);
-    if (m_tabTransitionActive && travel > 0.0F) {
-      const auto direction = static_cast<float>(m_tabTransitionDirection);
-      if (tabId == m_tabTransitionOutgoing) {
-        offsetY = -direction * travel * m_tabTransitionProgress;
-        opacity = 1.0F - 0.3F * m_tabTransitionProgress;
-      } else if (tabId == m_activeTab) {
-        offsetY = direction * travel * (1.0F - m_tabTransitionProgress);
-        opacity = 0.7F + 0.3F * m_tabTransitionProgress;
-      }
-    }
-
-    container->setPosition(0.0F, offsetY);
-    container->setOpacity(opacity);
-    if (m_tabTransitionActive) {
-      container->setZIndex(tabId == m_activeTab ? 1 : 0);
-    } else {
-      container->setZIndex(0);
-    }
-  }
-}
-
-void ControlCenterPanel::resetTabContainerTransforms() {
-  for (auto* container : m_tabContainers) {
-    if (container == nullptr) {
-      continue;
-    }
-    container->setPosition(0.0F, 0.0F);
-    container->setOpacity(1.0F);
-    container->setZIndex(0);
   }
 }
 
@@ -702,65 +621,6 @@ int ControlCenterPanel::visibleTabOrdinal(TabId tab) const {
     ++ordinal;
   }
   return 0;
-}
-
-void ControlCenterPanel::applyTabTransitionLayout() {
-  if (m_tabBodies == nullptr) {
-    return;
-  }
-  layoutTabContainers(m_tabBodies->width(), m_tabBodies->height());
-}
-
-void ControlCenterPanel::startTabTransition(TabId from, TabId to) {
-  if (m_animations == nullptr || m_tabBodies == nullptr) {
-    applyTabContainerVisibility(to);
-    resetTabContainerTransforms();
-    return;
-  }
-
-  m_tabTransitionActive = true;
-  m_tabTransitionOutgoing = from;
-  m_tabTransitionProgress = 0.0F;
-
-  const int fromOrdinal = visibleTabOrdinal(from);
-  const int toOrdinal = visibleTabOrdinal(to);
-  m_tabTransitionDirection = toOrdinal >= fromOrdinal ? 1 : -1;
-
-  for (const auto& meta : kTabs) {
-    const std::size_t idx = tabIndex(meta.id);
-    if (m_tabContainers[idx] == nullptr || !isTabVisible(meta.id)) {
-      continue;
-    }
-    const bool show = meta.id == from || meta.id == to;
-    m_tabContainers[idx]->setVisible(show);
-  }
-
-  applyTabTransitionLayout();
-  PanelManager::instance().requestLayout();
-  PanelManager::instance().requestRedraw();
-  PanelManager::instance().requestFrameTick();
-
-  m_tabTransitionAnimId = m_animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float progress) {
-        m_tabTransitionProgress = progress;
-        applyTabTransitionLayout();
-        PanelManager::instance().requestRedraw();
-      },
-      [this] {
-        m_tabTransitionAnimId = 0;
-        finishTabTransition();
-        PanelManager::instance().requestLayout();
-        PanelManager::instance().requestRedraw();
-      },
-      m_tabBodies
-  );
-}
-
-void ControlCenterPanel::finishTabTransition() {
-  m_tabTransitionActive = false;
-  resetTabContainerTransforms();
-  applyTabContainerVisibility(m_activeTab);
 }
 
 void ControlCenterPanel::wireSidebarScroll(InputArea* area) {
@@ -794,7 +654,7 @@ void ControlCenterPanel::selectAdjacentVisibleTab(int direction) {
     }
     if (ordinal == targetOrdinal) {
       if (meta.id != m_activeTab) {
-        selectTab(meta.id, true);
+        m_requestedTab = meta.id;
         PanelManager::instance().refresh();
       }
       return;
@@ -822,36 +682,90 @@ void ControlCenterPanel::cycleVisibleTabs(int direction) {
   selectAdjacentVisibleTab(targetOrdinal - activeOrdinal);
 }
 
-void ControlCenterPanel::selectTab(TabId tab, bool animated) {
-  if (!isTabFeatureAvailable(tab)) {
-    tab = firstVisibleTab();
+void ControlCenterPanel::finishTransition() {
+  if (!m_outgoing) {
+    return;
   }
-  m_activeTabForced = !isTabVisible(tab);
+  if (m_animations) {
+    m_animations->cancelForOwner(m_outgoing);
+  }
+  m_tabs[tabIndex(m_previousTab)]->onClose();
+  m_rootLayout->removeChild(m_outgoing);
+  m_outgoing = nullptr;
+}
 
-  const TabId previousTab = m_activeTab;
-  const bool tabChanged = tab != previousTab;
+void ControlCenterPanel::navigateHistory(int direction) {
+  for (auto i = static_cast<std::ptrdiff_t>(m_historyIndex) + direction; i >= 0 && i < std::ssize(m_history);
+       i += direction) {
+    const auto index = static_cast<std::size_t>(i);
+    const auto tab = m_history[index];
+    if (tab != m_requestedTab && isTabFeatureAvailable(tab)) {
+      m_historyIndex = index;
+      m_requestedTab = tab;
+      PanelManager::instance().refresh();
+      return;
+    }
+  }
+}
 
-  if (m_tabTransitionAnimId != 0 && m_animations != nullptr) {
-    m_animations->cancel(m_tabTransitionAnimId);
-    m_tabTransitionAnimId = 0;
-    finishTabTransition();
+void ControlCenterPanel::loadTab(TabId tab) {
+  // Going back or forward already moved the cursor. Only a new visit replaces the forward history.
+  if (m_history[m_historyIndex] != tab) {
+    m_history.resize(m_historyIndex + 1);
+    m_history.push_back(tab);
+    ++m_historyIndex;
+  }
+  finishTransition();
+  if (m_body) {
+    auto& input = PanelManager::instance().inputDispatcher();
+    // Hit testing moves to the incoming view. Keep the outgoing button highlighted until it fades out.
+    if (auto* area = input.hoveredArea(); isNodeInSubtree(area, m_content)) {
+      if (auto* button = dynamic_cast<Button*>(area->parent())) {
+        button->setHoveredVisual(true);
+      }
+    }
+    if (!m_sidebarNav || input.focusedArea() != m_sidebarNav->focusArea()) {
+      input.setFocus(nullptr);
+    }
+    m_tabs[tabIndex(m_activeTab)]->setActive(false);
+    m_previousTab = m_activeTab;
+    m_outgoing = m_content;
+    m_outgoing->setParticipatesInLayout(false);
+    m_outgoing->setHitTestVisible(false);
+    m_outgoing->setExcludeSubtreeFromTabOrder(true);
+    m_outgoing->setOpacity(1.0F);
   }
 
   m_activeTab = tab;
-  if (tab == TabId::Notifications && m_notificationManager != nullptr) {
+  m_activeTabForced = !isTabVisible(tab);
+  if (tab == TabId::Notifications && m_notificationManager) {
     m_notificationManager->markNotificationHistorySeen();
   }
-
-  updateTabChrome(tab);
-
-  if (tabChanged && animated && m_animations != nullptr && m_tabBodies != nullptr) {
-    startTabTransition(previousTab, tab);
+  auto& view = *m_tabs[tabIndex(tab)];
+  view.setContentScale(contentScale());
+  view.setPanelCardOpacity(panelCardOpacity());
+  createContent();
+  if (m_outgoing && m_animations && MotionService::instance().enabled()) {
+    m_content->setOpacity(0.0F);
+    m_animations->animate(
+        0.0F, 1.0F, Style::animNormal + Style::animFast, Easing::EaseInOutQuad,
+        [incoming = m_content, outgoing = m_outgoing](float progress) {
+          outgoing->setOpacity(1.0F - progress);
+          incoming->setOpacity(progress);
+        },
+        [] { PanelManager::instance().refreshPanel("control-center"); }, m_outgoing
+    );
   } else {
-    m_tabTransitionActive = false;
-    applyTabContainerVisibility(tab);
-    resetTabContainerTransforms();
+    finishTransition();
   }
-
+  auto body = view.create();
+  body->setParticipatesInLayout(false);
+  m_body = body.get();
+  m_tabBodies->addChild(std::move(body));
+  view.setActive(true);
+  if (m_sidebarNav) {
+    m_sidebarNav->notifyExternalSelectionChanged();
+  }
   scheduleMprisRefreshFor(tab);
 }
 
@@ -887,7 +801,7 @@ bool ControlCenterPanel::isDirectSectionOpenContext(std::string_view context) co
 
 ControlCenterSidebarMode ControlCenterPanel::sidebarModeForOpen(std::string_view context) const {
   if (m_config == nullptr) {
-    return ControlCenterSidebarMode::Compact;
+    return ControlCenterSidebarMode::None;
   }
   const auto& cc = m_config->config().controlCenter;
   return isDirectSectionOpenContext(context) ? cc.sidebarSectionMode : cc.sidebarMode;
@@ -953,21 +867,17 @@ void ControlCenterPanel::scrollSidebarNodeIntoView(const Node* node) {
 }
 
 void ControlCenterPanel::scrollFocusedInputIntoView(InputArea* area) {
-  if (area == nullptr) {
+  // Pointer focus precedes hit testing within a grid. Scrolling here would move the tile under the click.
+  if (!area || !InputDispatcher::keyboardModality()) {
     return;
   }
 
-  if (m_sidebarScrollView != nullptr && m_sidebarScrollView->content() != nullptr) {
-    for (const Node* node = area; node != nullptr; node = node->parent()) {
-      if (node == m_sidebarScrollView->content()) {
-        scrollNodeIntoScrollView(*m_sidebarScrollView, &m_sidebarScrollState, *area, Style::spaceXs * contentScale());
-        PanelManager::instance().requestLayout();
-        return;
-      }
-    }
+  if (m_sidebarScrollView && isNodeInSubtree(area, m_sidebarScrollView->content())) {
+    scrollSidebarNodeIntoView(area);
+    return;
   }
-
-  if (ScrollView* scrollView = findEnclosingScrollView(area)) {
+  if (auto* scrollView = findEnclosingScrollView(area);
+      scrollView && area->height() < scrollView->contentViewportHeight()) {
     scrollNodeIntoScrollView(*scrollView, nullptr, *area, Style::spaceMd * contentScale());
     PanelManager::instance().requestLayout();
   }

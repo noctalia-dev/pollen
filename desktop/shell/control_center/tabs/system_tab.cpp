@@ -18,7 +18,7 @@ using namespace control_center;
 
 namespace {
 
-  constexpr float kGraphLineWidth = 0.75F;
+  constexpr float kGraphLineWidth = 1.3F;
   constexpr float kGraphFillOpacity = 0.15F;
   constexpr double kNetMinScaleBps = 10000.0;
   constexpr std::size_t kMaxDiskRows = 4;
@@ -61,7 +61,7 @@ namespace {
         ui::glyph({
             .out = outIcon,
             .glyph = glyphName,
-            .glyphSize = Style::fontSizeCaption * scale,
+            .glyphSize = Style::fontSizeBody * scale,
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
@@ -74,24 +74,10 @@ namespace {
     parent.addChild(
         ui::label({
             .out = &ptr,
-            .fontSize = Style::fontSizeCaption * scale,
+            .fontSize = Style::fontSizeBody * scale,
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
         })
     );
-    return ptr;
-  }
-
-  // Legend row sits below the graph and centers its icon+value groups so wide
-  // stats get the full card width instead of competing with the title.
-  Flex* makeLegendRow(Flex& parent, float scale) {
-    Flex* ptr = nullptr;
-    auto row = ui::row({
-        .out = &ptr,
-        .align = FlexAlign::Center,
-        .justify = FlexJustify::Center,
-        .gap = Style::spaceMd * scale,
-    });
-    parent.addChild(std::move(row));
     return ptr;
   }
 
@@ -117,91 +103,13 @@ namespace {
     return FormatUnits::formatBinaryBytesAsGib(*stats.gpuVramUsedBytes);
   }
 
-  // Resource row: glyph + name (grows, left) + value (natural width, right-aligned).
-  // A non-empty tooltip is attached to the row's text (labels opt out of hit-testing by default).
-  Label* addResourceRow(
-      Flex& card, const char* glyphName, const std::string& name, float scale, Flex** outRow = nullptr,
-      const std::string& tooltip = {}
-  ) {
-    Label* value = nullptr;
-    Label* nameLabel = nullptr;
-    Flex* row = nullptr;
-    card.addChild(
-        ui::row(
-            {.out = &row, .align = FlexAlign::Center, .gap = Style::spaceXs * scale},
-            ui::glyph({
-                .glyph = glyphName,
-                .glyphSize = Style::fontSizeMini * scale,
-                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-            }),
-            ui::label({
-                .out = &nameLabel,
-                .text = name,
-                .fontSize = Style::fontSizeMini * scale,
-                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                .maxLines = 1,
-                .flexGrow = 1.0F,
-            }),
-            ui::label({
-                .out = &value,
-                .fontSize = Style::fontSizeMini * scale,
-                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                .maxLines = 1,
-            })
-        )
-    );
-    if (!tooltip.empty()) {
-      for (Label* label : {nameLabel, value}) {
-        if (label != nullptr) {
-          label->setTooltip(tooltip);
-        }
-      }
+  int graphSamples(const SystemMonitorService& monitor) {
+    const auto interval = monitor.historySampleInterval();
+    if (interval <= std::chrono::steady_clock::duration::zero()) {
+      return SystemMonitorService::kHistorySize;
     }
-    if (outRow != nullptr) {
-      *outRow = row;
-    }
-    return value;
+    return std::clamp(static_cast<int>(std::chrono::seconds(60) / interval), 4, SystemMonitorService::kHistorySize);
   }
-
-  Flex* makeInfoCard(
-      Flex& parent, const std::string& title, float scale, float grow, float fillOpacity, Label** outLines,
-      int lineCount, const char* const* glyphs
-  ) {
-    auto card = ui::column({
-        .flexGrow = grow,
-        .configure = [scale, fillOpacity](Flex& section) {
-          applySectionCardStyle(section, scale, fillOpacity);
-          section.setGap(Style::spaceXs * scale);
-        },
-    });
-
-    addTitle(*card, title, scale);
-
-    for (int i = 0; i < lineCount; ++i) {
-      card->addChild(
-          ui::row(
-              {.align = FlexAlign::Center, .gap = Style::spaceXs * scale},
-              ui::glyph({
-                  .glyph = glyphs[i],
-                  .glyphSize = Style::fontSizeMini * scale,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              }),
-              ui::label({
-                  .out = &outLines[i],
-                  .fontSize = Style::fontSizeMini * scale,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                  .maxLines = 1,
-                  .flexGrow = 1.0F,
-              })
-          )
-      );
-    }
-
-    auto* ptr = card.get();
-    parent.addChild(std::move(card));
-    return ptr;
-  }
-
 } // namespace
 
 SystemTab::SystemTab(SystemMonitorService* monitor) : m_monitor(monitor) {}
@@ -217,7 +125,35 @@ std::unique_ptr<Flex> SystemTab::create() {
       .gap = Style::spaceMd * sc,
   });
 
-  // --- Graph grid ---
+  tab->addChild(
+      ui::row(
+          {.align = FlexAlign::Center, .gap = scaled(14), .padding = scaled(6)},
+          ui::glyph({.glyph = "device-desktop", .glyphSize = scaled(20)}),
+          ui::label(
+              {.text = std::format("{}@{}", sessionUserName(), hostName()),
+               .fontSize = scaled(16),
+               .fontWeight = FontWeight::Bold,
+               .maxWidth = scaled(250),
+               .maxLines = 1}
+          ),
+          ui::label(
+              {.text = distroLabel(),
+               .fontSize = scaled(14),
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .maxLines = 1,
+               .configure = [](Label& label) { label.setTooltip(kernelLabel()); }}
+          ),
+          ui::label(
+              {.text = compositorLabel(),
+               .fontSize = scaled(14),
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .maxLines = 1,
+               .flexGrow = 1.0F}
+          ),
+          ui::glyph({.glyph = "clock", .glyphSize = scaled(18)}), ui::label({.out = &m_uptime, .fontSize = scaled(14)})
+      )
+  );
+
   // Row 1: CPU, Memory
   {
     auto row = ui::row({
@@ -234,10 +170,8 @@ std::unique_ptr<Flex> SystemTab::create() {
           .configure = [sc, opacity = panelCardOpacity()](Flex& section) { applyGraphCardStyle(section, sc, opacity); },
       });
 
-      makeHeaderRow(*card, i18n::tr("control-center.system.titles.cpu"), sc);
+      auto* legend = makeHeaderRow(*card, i18n::tr("control-center.system.titles.cpu"), sc);
       m_cpuGraph = addGraph(*card);
-      auto* legend = makeLegendRow(*card, sc);
-      m_cpuLegend = legend;
       auto* cpuPctGroup = makeIconLabel(*legend, "cpu-usage", sc, &m_cpuPctIcon);
       m_cpuPctLabel = makeValueLabel(*cpuPctGroup, sc);
       auto* cpuTempGroup = makeIconLabel(*legend, "cpu-temperature", sc, &m_cpuTempIcon);
@@ -254,10 +188,8 @@ std::unique_ptr<Flex> SystemTab::create() {
           .configure = [sc, opacity = panelCardOpacity()](Flex& section) { applyGraphCardStyle(section, sc, opacity); },
       });
 
-      makeHeaderRow(*card, i18n::tr("control-center.system.titles.memory"), sc);
+      auto* legend = makeHeaderRow(*card, i18n::tr("control-center.system.titles.memory"), sc);
       m_ramGraph = addGraph(*card);
-      auto* legend = makeLegendRow(*card, sc);
-      m_ramLegend = legend;
       auto* ramGroup = makeIconLabel(*legend, "memory", sc, &m_ramIcon);
       m_ramLabel = makeValueLabel(*ramGroup, sc);
 
@@ -267,7 +199,7 @@ std::unique_ptr<Flex> SystemTab::create() {
     tab->addChild(std::move(row));
   }
 
-  // Row 2: GPU (optional), Network
+  // Row 2: GPU, Network
   {
     auto row = ui::row({
         .align = FlexAlign::Stretch,
@@ -280,14 +212,20 @@ std::unique_ptr<Flex> SystemTab::create() {
       auto card = ui::column({
           .out = &m_gpuCard,
           .flexGrow = 1.0F,
-          .visible = false,
           .configure = [sc, opacity = panelCardOpacity()](Flex& section) { applyGraphCardStyle(section, sc, opacity); },
       });
 
-      makeHeaderRow(*card, i18n::tr("control-center.system.titles.gpu"), sc);
+      auto* legend = makeHeaderRow(*card, i18n::tr("control-center.system.titles.gpu"), sc);
       m_gpuGraph = addGraph(*card);
-      auto* legend = makeLegendRow(*card, sc);
-      m_gpuLegend = legend;
+      m_gpuGraph->setVisible(false);
+      card->addChild(
+          ui::label(
+              {.out = &m_gpuEmpty,
+               .text = i18n::tr("control-center.system.gpu-unavailable"),
+               .fontSize = scaled(14),
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+          )
+      );
       m_gpuUsageGroup = makeIconLabel(*legend, "gpu-usage", sc, &m_gpuUsageIcon);
       m_gpuUsageLabel = makeValueLabel(*m_gpuUsageGroup, sc);
       m_gpuUsageGroup->setVisible(false);
@@ -309,10 +247,8 @@ std::unique_ptr<Flex> SystemTab::create() {
           .configure = [sc, opacity = panelCardOpacity()](Flex& section) { applyGraphCardStyle(section, sc, opacity); },
       });
 
-      makeHeaderRow(*card, i18n::tr("control-center.system.titles.network"), sc);
+      auto* legend = makeHeaderRow(*card, i18n::tr("control-center.system.titles.network"), sc);
       m_netGraph = addGraph(*card);
-      auto* legend = makeLegendRow(*card, sc);
-      m_netLegend = legend;
       auto* rxGroup = makeIconLabel(*legend, "download-speed", sc, &m_rxIcon);
       m_rxLabel = makeValueLabel(*rxGroup, sc);
       auto* txGroup = makeIconLabel(*legend, "upload-speed", sc, &m_txIcon);
@@ -324,75 +260,43 @@ std::unique_ptr<Flex> SystemTab::create() {
     tab->addChild(std::move(row));
   }
 
-  // --- Info row: System, Resources ---
-  {
-    auto row = ui::row({
-        .align = FlexAlign::Stretch,
-        .gap = Style::spaceMd * sc,
-    });
-    static constexpr const char* kSystemGlyphs[] = {"cpu-usage",        "video",      "device-desktop",
-                                                    "layers-intersect", "app-window", "clock"};
-    makeInfoCard(
-        *row, i18n::tr("control-center.system.titles.system"), sc, 1.0F, panelCardOpacity(), m_systemLines,
-        kSystemLines, kSystemGlyphs
+  auto mounts = physicalDiskMountPoints();
+  if (mounts.size() > kMaxDiskRows) {
+    mounts.resize(kMaxDiskRows);
+  }
+  if (!mounts.empty()) {
+    tab->addChild(ui::separator({}));
+  }
+  for (const auto& path : mounts) {
+    auto& disk = m_disks.emplace_back(Disk{path});
+    tab->addChild(
+        ui::row(
+            {.align = FlexAlign::Center, .gap = scaled(14), .paddingH = scaled(6)},
+            ui::glyph({.glyph = "storage", .glyphSize = scaled(18)}),
+            ui::label(
+                {.text = path == "/" ? i18n::tr("control-center.system.storage") : path,
+                 .fontSize = scaled(14),
+                 .fontWeight = FontWeight::SemiBold,
+                 .minWidth = scaled(110),
+                 .maxWidth = scaled(110),
+                 .maxLines = 1,
+                 .ellipsize = TextEllipsize::Start,
+                 .configure = [&path](Label& label) { label.setTooltip(path); }}
+            ),
+            ui::progressBar(
+                {.out = &disk.bar,
+                 .fill = colorSpecFromRole(ColorRole::Primary),
+                 .track = colorSpecFromRole(ColorRole::OnSurface, 0.2F),
+                 .radius = scaled(4),
+                 .progress = 0,
+                 .height = scaled(7),
+                 .flexGrow = 1.0F}
+            ),
+            ui::label(
+                {.out = &disk.usage, .fontSize = scaled(14), .minWidth = scaled(150), .textAlign = TextAlign::End}
+            )
+        )
     );
-
-    auto* resourcesCard = makeInfoCard(
-        *row, i18n::tr("control-center.system.titles.resources"), sc, 1.0F, panelCardOpacity(), nullptr, 0, nullptr
-    );
-
-    // Named rows with right-aligned values: load, RAM, then swap (hidden in doUpdate when absent).
-    m_resourcesLines[0] = addResourceRow(
-        *resourcesCard, "activity", i18n::tr("control-center.system.labels.load"), sc, nullptr,
-        i18n::tr("control-center.system.tooltips.load")
-    );
-    m_resourcesLines[1] = addResourceRow(*resourcesCard, "memory", i18n::tr("control-center.system.labels.ram"), sc);
-    m_swapLabel = addResourceRow(
-        *resourcesCard, "arrows-exchange", i18n::tr("control-center.system.labels.swap"), sc, &m_swapRow
-    );
-
-    // Up to four physical disks, discovered automatically (root first). Usage refreshes in doUpdate.
-    m_diskMountPoints = physicalDiskMountPoints();
-    if (m_diskMountPoints.size() > kMaxDiskRows) {
-      m_diskMountPoints.resize(kMaxDiskRows);
-    }
-    m_diskLabels.clear();
-    m_diskLabels.reserve(m_diskMountPoints.size());
-    // Mount path and usage are separate labels: the path grows and ellipsizes when long,
-    // while the usage column keeps its natural width so it is never truncated. The full
-    // mount path is recoverable via the path label's tooltip.
-    for (const auto& mountPoint : m_diskMountPoints) {
-      Label* usageLabel = nullptr;
-      resourcesCard->addChild(
-          ui::row(
-              {.align = FlexAlign::Center, .gap = Style::spaceXs * sc},
-              ui::glyph({
-                  .glyph = "storage",
-                  .glyphSize = Style::fontSizeMini * sc,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              }),
-              ui::label({
-                  .text = mountPoint,
-                  .fontSize = Style::fontSizeMini * sc,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                  .maxLines = 1,
-                  // Ellipsize from the start so the identifying tail stays visible ("…/long/mount/point").
-                  .ellipsize = TextEllipsize::Start,
-                  .flexGrow = 1.0F,
-                  .configure = [mountPoint](Label& label) { label.setTooltip(mountPoint); },
-              }),
-              ui::label({
-                  .out = &usageLabel,
-                  .fontSize = Style::fontSizeMini * sc,
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                  .maxLines = 1,
-              })
-          )
-      );
-      m_diskLabels.push_back(usageLabel);
-    }
-
-    tab->addChild(std::move(row));
   }
 
   return tab;
@@ -414,6 +318,13 @@ void SystemTab::retainStats(bool retain) {
     return;
   }
   m_statsRetained = retain;
+  for (const auto& disk : m_disks) {
+    if (retain) {
+      m_monitor->retainDiskPath(disk.path);
+    } else {
+      m_monitor->releaseDiskPath(disk.path);
+    }
+  }
 
   if (retain) {
     m_monitor->retainCpuTemp();
@@ -438,10 +349,6 @@ void SystemTab::onClose() {
   m_ramCard = nullptr;
   m_gpuCard = nullptr;
   m_netCard = nullptr;
-  m_cpuLegend = nullptr;
-  m_ramLegend = nullptr;
-  m_gpuLegend = nullptr;
-  m_netLegend = nullptr;
   m_cpuPctIcon = nullptr;
   m_cpuPctLabel = nullptr;
   m_cpuTempIcon = nullptr;
@@ -461,16 +368,9 @@ void SystemTab::onClose() {
   m_rxLabel = nullptr;
   m_txIcon = nullptr;
   m_txLabel = nullptr;
-  for (auto& l : m_systemLines) {
-    l = nullptr;
-  }
-  for (auto& l : m_resourcesLines) {
-    l = nullptr;
-  }
-  m_swapRow = nullptr;
-  m_swapLabel = nullptr;
-  m_diskLabels.clear();
-  m_diskMountPoints.clear();
+  m_uptime = nullptr;
+  m_gpuEmpty = nullptr;
+  m_disks.clear();
   m_graphInitialized = false;
   m_gpuVisible = false;
   m_lastSampleAt = {};
@@ -529,29 +429,22 @@ void SystemTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeigh
 
   const float cardPadH = kGraphCardPadH * sc * 2.0F;
 
-  auto sizeGraph = [&](Graph* g, Flex* card, Flex* legend) {
+  auto sizeGraph = [&](Graph* g, Flex* card) {
     if (g == nullptr || card == nullptr || !card->visible()) {
       return;
     }
     const float graphW = std::max(0.0F, card->width() - cardPadH);
-    const float usedAbove = g->y() - card->y();
-    const float bottomPad = kGraphCardPadV * sc;
-    // Reserve room for the legend that now sits below the graph (plus the card gap above it).
-    float usedBelow = bottomPad;
-    if (legend != nullptr && legend->visible() && legend->height() > 0.0F) {
-      usedBelow += legend->height() + Style::spaceXs * sc;
-    }
-    const float graphH = std::max(0.0F, card->height() - usedAbove - usedBelow);
+    const float graphH = std::max(0.0F, card->height() - g->y() - kGraphCardPadV * sc);
     g->setSize(graphW, graphH);
     g->setLineWidth(kGraphLineWidth * sc);
   };
 
-  sizeGraph(m_cpuGraph, m_cpuCard, m_cpuLegend);
-  sizeGraph(m_ramGraph, m_ramCard, m_ramLegend);
+  sizeGraph(m_cpuGraph, m_cpuCard);
+  sizeGraph(m_ramGraph, m_ramCard);
   if (m_gpuVisible) {
-    sizeGraph(m_gpuGraph, m_gpuCard, m_gpuLegend);
+    sizeGraph(m_gpuGraph, m_gpuCard);
   }
-  sizeGraph(m_netGraph, m_netCard, m_netLegend);
+  sizeGraph(m_netGraph, m_netCard);
 
   m_root->layout(renderer);
 }
@@ -658,7 +551,7 @@ void SystemTab::updateGraphs(Renderer& renderer) {
     return;
   }
 
-  const auto hist = m_monitor->history();
+  const auto hist = m_monitor->history(graphSamples(*m_monitor));
   if (hist.size() < 4) {
     return;
   }
@@ -788,7 +681,8 @@ void SystemTab::updateGraphs(Renderer& renderer) {
 
 void SystemTab::updateGpuVisibility() {
   if (m_gpuCard != nullptr) {
-    m_gpuCard->setVisible(m_gpuVisible);
+    m_gpuEmpty->setVisible(!m_gpuVisible);
+    m_gpuGraph->setVisible(m_gpuVisible);
   }
   PanelManager::instance().requestLayout();
 }
@@ -856,9 +750,7 @@ void SystemTab::syncLabels() {
     }
   }
   if (m_ramLabel != nullptr) {
-    m_ramLabel->setText(
-        FormatUnits::formatBinaryMibAsGib(stats.ramUsedMb) + std::format(" · {:.0F}%", stats.ramUsagePercent)
-    );
+    m_ramLabel->setText(std::format("{:.0F}%  {}", stats.ramUsagePercent, formatMemoryUsedTotal(stats)));
   }
   if (m_rxLabel != nullptr) {
     m_rxLabel->setText(FormatUnits::formatDecimalBytesPerSecond(stats.netRxBytesPerSec));
@@ -867,52 +759,30 @@ void SystemTab::syncLabels() {
     m_txLabel->setText(FormatUnits::formatDecimalBytesPerSecond(stats.netTxBytesPerSec));
   }
 
-  // System info
-
-  if (m_systemLines[0] != nullptr) {
-    m_systemLines[0]->setText(cpuModelName());
+  if (const auto uptime = systemUptime()) {
+    m_uptime->setText(formatDuration(*uptime));
   }
-  if (m_systemLines[1] != nullptr) {
-    m_systemLines[1]->setText(gpuLabel());
-  }
-  if (m_systemLines[2] != nullptr) {
-    m_systemLines[2]->setText(distroLabel());
-  }
-  if (m_systemLines[3] != nullptr) {
-    m_systemLines[3]->setText(kernelLabel());
-  }
-  if (m_systemLines[4] != nullptr) {
-    m_systemLines[4]->setText(compositorLabel());
-  }
-  if (m_systemLines[5] != nullptr) {
-    const auto uptime = systemUptime();
-    const std::string uptimeText =
-        uptime.has_value() ? formatDuration(*uptime) : i18n::tr("control-center.system.unknown");
-    m_systemLines[5]->setText(
-        i18n::tr("control-center.system.uptime-prefix", "uptime", uptimeText, "osAge", osAgeLabel())
+  m_cpuPctLabel->setTooltip(
+      std::format(
+          "{} · {} {:.2f} / {:.2f} / {:.2f}", cpuModelName(), i18n::tr("control-center.system.labels.load"),
+          stats.loadAvg1, stats.loadAvg5, stats.loadAvg15
+      )
+  );
+  m_gpuUsageLabel->setTooltip(gpuLabel());
+  if (stats.swapTotalMb > 0) {
+    m_ramLabel->setTooltip(
+        i18n::tr("control-center.system.labels.swap")
+        + " "
+        + FormatUnits::formatBinaryMibUsageAsGib(stats.swapUsedMb, stats.swapTotalMb)
     );
   }
-
-  // Resources info
-  if (m_resourcesLines[0] != nullptr) {
-    m_resourcesLines[0]->setText(
-        std::format("{:.2F} / {:.2F} / {:.2F}", stats.loadAvg1, stats.loadAvg5, stats.loadAvg15)
+  for (const auto& disk : m_disks) {
+    const auto total = static_cast<double>(m_monitor->diskTotalBytes(disk.path));
+    const auto available = static_cast<double>(m_monitor->diskAvailBytes(disk.path));
+    disk.usage->setText(
+        total > 0 ? FormatUnits::formatDecimalBytesUsage(std::max(0.0, total - available), total) : "—"
     );
-  }
-  if (m_resourcesLines[1] != nullptr) {
-    m_resourcesLines[1]->setText(formatMemoryUsedTotal(stats));
-  }
-  if (m_swapRow != nullptr) {
-    const bool hasSwap = stats.swapTotalMb > 0;
-    m_swapRow->setVisible(hasSwap);
-    if (hasSwap && m_swapLabel != nullptr) {
-      m_swapLabel->setText(FormatUnits::formatBinaryMibUsageAsGib(stats.swapUsedMb, stats.swapTotalMb));
-    }
-  }
-  for (std::size_t i = 0; i < m_diskLabels.size(); ++i) {
-    if (m_diskLabels[i] != nullptr) {
-      m_diskLabels[i]->setText(diskUsageLabel(m_diskMountPoints[i]));
-    }
+    disk.bar->setProgress(m_monitor->diskUsagePercent(disk.path) / 100.0F);
   }
 }
 

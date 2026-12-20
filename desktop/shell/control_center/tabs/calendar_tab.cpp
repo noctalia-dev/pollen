@@ -10,10 +10,8 @@
 #include "render/scene/input_area.h"
 #include "shell/calendar/calendar_view.h"
 #include "shell/control_center/tab.h"
-#include "shell/panel/panel_button_style.h"
 #include "shell/panel/panel_manager.h"
 #include "system/desktop_entry_launch.h"
-#include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
@@ -40,10 +38,6 @@ namespace {
   constexpr float kCalendarWeekColumnRatio = 0.55F;
   constexpr float kCalendarWeekColumnMinFontScale = 1.45F;
 
-  std::string formatShellDate(const ConfigService* config) {
-    const char* format = config != nullptr ? config->config().shell.dateFormat.c_str() : "%A, %x";
-    return formatLocalTime(format);
-  }
 } // namespace
 
 CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, CompositorPlatform* platform)
@@ -52,9 +46,8 @@ CalendarTab::CalendarTab(ConfigService* config, CalendarService* calendar, Compo
 std::unique_ptr<Flex> CalendarTab::create() {
   const float scale = contentScale();
 
-  if (m_calendar != nullptr && !m_changeCallbackRegistered) {
-    m_changeCallbackRegistered = true;
-    (void)m_calendar->addChangeCallback([this] {
+  if (m_calendar != nullptr) {
+    m_changeCallback = m_calendar->addChangeCallback([this] {
       m_eventsDirty = true;
       PanelManager::instance().refresh();
     });
@@ -82,43 +75,16 @@ std::unique_ptr<Flex> CalendarTab::create() {
     if (steps == 0.0F) {
       return;
     }
-    changeMonthBy(steps > 0.0F ? 1 : -1);
+    scrollToMonth(m_targetMonth + (steps > 0.0F ? 1 : -1));
   });
   m_calendarArea = calendarArea.get();
 
   auto calendarCard = ui::column({
       .out = &m_card,
-      .gap = Style::spaceMd * scale,
-      .configure = [scale, opacity = panelCardOpacity()](Flex& card) {
-        control_center::applySectionCardStyle(card, scale, opacity);
-      },
+      .align = FlexAlign::Stretch,
+      .gap = kCalendarGridGap * scale,
+      .padding = Style::spaceSm * scale,
   });
-
-  calendarCard->addChild(
-      ui::label({
-          .out = &m_todayLabel,
-          .text = formatShellDate(m_config),
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::Medium,
-          .color = colorSpecFromRole(ColorRole::Secondary),
-          .maxLines = 1,
-          .configure = [this](Label& label) {
-            label.setHitTestVisible(true);
-            label.setOnClick([this](const InputArea::PointerData&) {
-              const calendar_view::State state = calendar_view::stateForOffset(m_monthOffset);
-              const bool focusedOnToday = m_monthOffset == 0
-                  && m_selectedYear == state.current.year
-                  && m_selectedMonth == state.current.month
-                  && m_selectedDay == state.current.day;
-              if (focusedOnToday) {
-                return;
-              }
-              focusToday();
-              PanelManager::instance().refresh();
-            });
-          },
-      })
-  );
 
   auto header = ui::row({
       .out = &m_header,
@@ -136,21 +102,24 @@ std::unique_ptr<Flex> CalendarTab::create() {
           .variant = ButtonVariant::Ghost,
           .minWidth = kCalendarNavButtonSize * scale,
           .minHeight = kCalendarNavButtonSize * scale,
-          .onClick = [this] { changeMonthBy(-1); },
+          .onClick = [this] { scrollToMonth(m_targetMonth - 1); },
       })
   );
   header->addChild(std::move(previousSlot));
 
-  auto monthWrap = ui::column(
-      {.out = &m_monthWrap, .align = FlexAlign::Center, .justify = FlexJustify::Center, .flexGrow = 1.0F},
-      ui::label({
-          .out = &m_monthLabel,
-          .fontSize = (Style::fontSizeTitle + Style::spaceXs) * scale,
-          .fontWeight = FontWeight::Bold,
-          .color = colorSpecFromRole(ColorRole::OnSurface),
-          .maxLines = 1,
-      })
-  );
+  auto monthWrap = ui::column({.out = &m_monthWrap, .clipChildren = true, .flexGrow = 1.0F});
+  for (auto& page : m_pages) {
+    monthWrap->addChild(
+        ui::label({
+            .out = &page.title,
+            .fontSize = (Style::fontSizeTitle + Style::spaceXs) * scale,
+            .fontWeight = FontWeight::Bold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxLines = 1,
+            .participatesInLayout = false,
+        })
+    );
+  }
   header->addChild(std::move(monthWrap));
 
   auto nextSlot = ui::row(
@@ -161,7 +130,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
           .variant = ButtonVariant::Ghost,
           .minWidth = kCalendarNavButtonSize * scale,
           .minHeight = kCalendarNavButtonSize * scale,
-          .onClick = [this] { changeMonthBy(1); },
+          .onClick = [this] { scrollToMonth(m_targetMonth + 1); },
       })
   );
   header->addChild(std::move(nextSlot));
@@ -172,32 +141,33 @@ std::unique_ptr<Flex> CalendarTab::create() {
       .out = &m_gridViewport,
       .align = FlexAlign::Stretch,
       .gap = 0.0F,
+      .clipChildren = true,
       .flexGrow = 1.0F,
-      .configure = [](Flex& viewport) { viewport.setClipChildren(true); },
   });
-
-  auto grid = ui::column({
-      .out = &m_grid,
-      .align = FlexAlign::Stretch,
-      .gap = kCalendarGridGap * scale,
-      .configure = [](Flex& layer) { layer.setParticipatesInLayout(false); },
-  });
-  gridViewport->addChild(std::move(grid));
+  for (auto& page : m_pages) {
+    gridViewport->addChild(
+        ui::column({
+            .out = &page.grid,
+            .align = FlexAlign::Stretch,
+            .gap = kCalendarGridGap * scale,
+            .participatesInLayout = false,
+        })
+    );
+  }
   calendarCard->addChild(std::move(gridViewport));
   calendarArea->addChild(std::move(calendarCard));
   tab->addChild(std::move(calendarArea));
 
   auto eventsCard = ui::column(
       {.out = &m_eventsCard,
-       .gap = Style::spaceSm * scale,
-       .flexGrow = 2.0F,
-       .configure = [scale, opacity = panelCardOpacity()](
-                        Flex& card
-                    ) { control_center::applySectionCardStyle(card, scale, opacity); }},
+       .align = FlexAlign::Stretch,
+       .gap = Style::spaceMd * scale,
+       .padding = Style::spaceMd * scale,
+       .flexGrow = 2.0F},
       ui::label({
           .out = &m_eventsTitle,
           .text = i18n::tr("control-center.calendar.events"),
-          .fontSize = Style::fontSizeTitle * scale,
+          .fontSize = Style::fontSizeHeader * scale,
           .fontWeight = FontWeight::Bold,
           .color = colorSpecFromRole(ColorRole::OnSurface),
           .maxLines = 1,
@@ -227,13 +197,22 @@ std::unique_ptr<Flex> CalendarTab::createHeaderActions() {
           .align = FlexAlign::Center,
           .gap = Style::spaceSm * scale,
       },
+      ui::button(
+          {.text = i18n::tr("control-center.calendar.today"),
+           .variant = ButtonVariant::Ghost,
+           .onClick =
+               [this] {
+                 m_selected = {};
+                 scrollToMonth(0);
+               }}
+      ),
       ui::button({
           .out = &m_toggleEventsCardButton,
           .glyph = m_showEventsCard ? "calendar-event" : "calendar-off",
           .selected = m_showEventsCard,
           .tooltip = i18n::tr("control-center.calendar.toggle-events-card"),
           .onClick = [this] { toggleEventsCard(); },
-          .configure = [scale](Button& button) { panel_button_style::configureHeaderIconButton(button, scale); },
+          .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
       })
   );
 }
@@ -250,70 +229,39 @@ void CalendarTab::doLayout(Renderer& renderer, float contentWidth, float bodyHei
 
   const float innerWidth = std::max(0.0F, m_card->width() - (m_card->paddingLeft() + m_card->paddingRight()));
   const float innerHeight = std::max(0.0F, m_card->height() - (m_card->paddingTop() + m_card->paddingBottom()));
-  const calendar_view::State state = calendar_view::stateForOffset(m_monthOffset);
-
-  // Default the selection to today until the user picks a day.
-  if (m_selectedDay < 0) {
-    m_selectedYear = state.current.year;
-    m_selectedMonth = state.current.month;
-    m_selectedDay = state.current.day;
+  const auto today = calendar_view::stateForOffset(0).current;
+  if (!m_selected.valid()) {
+    m_selected = today;
+    m_eventsDirty = true;
   }
 
   const bool sizeChanged = std::abs(innerWidth - m_lastInnerWidth) >= kCalendarLayoutEpsilon
       || std::abs(innerHeight - m_lastInnerHeight) >= kCalendarLayoutEpsilon;
-  const bool displayChanged = state.displayYear != m_lastDisplayYear || state.displayMonth != m_lastDisplayMonth;
-  const bool todayChanged = state.current.year != m_lastCurrentYear
-      || state.current.month != m_lastCurrentMonth
-      || state.current.day != m_lastToday;
-
-  if (m_monthSlideAnimId != 0 && !m_startMonthSlideIn) {
-    m_rootLayout->layout(renderer);
-    calendar_view::layoutEventLinkOverlays(m_eventListState);
-    return;
-  }
-
-  if (!sizeChanged && !displayChanged && !todayChanged && !m_eventsDirty && !m_startMonthSlideIn) {
-    return;
-  }
-  m_eventsDirty = false;
-
-  m_lastInnerWidth = innerWidth;
-  m_lastInnerHeight = innerHeight;
-  m_lastDisplayYear = state.displayYear;
-  m_lastDisplayMonth = state.displayMonth;
-  m_lastCurrentYear = state.current.year;
-  m_lastCurrentMonth = state.current.month;
-  m_lastToday = state.current.day;
-
-  rebuild();
-  if (m_grid != nullptr) {
-    if (m_monthSlideAnimId == 0 && !m_startMonthSlideIn) {
-      m_grid->setPosition(0.0F, 0.0F);
-      m_grid->setOpacity(1.0F);
+  if (sizeChanged || today != m_lastToday || m_eventsDirty) {
+    m_lastInnerWidth = innerWidth;
+    m_lastInnerHeight = innerHeight;
+    m_lastToday = today;
+    m_eventsDirty = false;
+    for (auto& page : m_pages) {
+      page.offset.reset();
     }
-    m_grid->layout(renderer);
+    rebuildEventList(contentScale());
   }
-  if (m_startMonthSlideIn && m_gridViewport != nullptr) {
-    m_startMonthSlideIn = false;
-    beginSlideIn();
-  }
+
+  layoutMonths(renderer);
   m_rootLayout->layout(renderer);
   calendar_view::layoutEventLinkOverlays(m_eventListState);
 }
 
-void CalendarTab::doUpdate(Renderer& renderer) {
-  (void)renderer;
-  if (m_todayLabel != nullptr) {
-    m_todayLabel->setText(formatShellDate(m_config));
-  }
-}
-
 void CalendarTab::setActive(bool active) {
   if (!active) {
+    cancelMonthSlide();
     m_eventFadeTimer.stop();
     return;
   }
-  focusToday();
+  m_targetMonth = 0;
+  m_monthPosition = 0.0F;
+  m_selected = {};
   if (!m_eventFadeTimer.active()) {
     m_eventFadeTimer.startRepeating(std::chrono::minutes{1}, [this] {
       m_eventsDirty = true;
@@ -322,19 +270,11 @@ void CalendarTab::setActive(bool active) {
   }
 }
 
-void CalendarTab::focusToday() {
-  cancelMonthSlide();
-  const calendar_view::State state = calendar_view::stateForOffset(0);
-  m_monthOffset = 0;
-  m_selectedYear = state.current.year;
-  m_selectedMonth = state.current.month;
-  m_selectedDay = state.current.day;
-  m_lastDisplayYear = std::numeric_limits<int>::min();
-  m_lastDisplayMonth = -1;
-  m_eventsDirty = true;
-}
-
 void CalendarTab::onClose() {
+  if (m_calendar && m_changeCallback) {
+    m_calendar->removeChangeCallback(m_changeCallback);
+    m_changeCallback = 0;
+  }
   m_eventFadeTimer.stop();
   cancelMonthSlide();
   m_rootLayout = nullptr;
@@ -344,150 +284,86 @@ void CalendarTab::onClose() {
   m_previousSlot = nullptr;
   m_nextSlot = nullptr;
   m_monthWrap = nullptr;
-  m_todayLabel = nullptr;
-  m_monthLabel = nullptr;
   m_previousButton = nullptr;
   m_nextButton = nullptr;
   m_toggleEventsCardButton = nullptr;
   m_gridViewport = nullptr;
-  m_grid = nullptr;
+  m_pages = {};
   m_eventsCard = nullptr;
   m_eventsTitle = nullptr;
   m_eventsScroll = nullptr;
   m_eventListState.linkOverlays.clear();
-  m_selectedYear = std::numeric_limits<int>::min();
-  m_selectedMonth = -1;
-  m_selectedDay = -1;
-  focusToday();
-  m_eventsDirty = false;
-  m_lastInnerWidth = -1.0F;
-  m_lastInnerHeight = -1.0F;
-  m_lastCurrentYear = std::numeric_limits<int>::min();
-  m_lastCurrentMonth = -1;
-  m_lastToday = -1;
-}
-
-void CalendarTab::changeMonthBy(int delta) {
-  if (delta == 0) {
-    return;
-  }
-
-  cancelMonthSlide();
-
-  AnimationManager* animations = m_gridViewport != nullptr ? m_gridViewport->animationManager() : nullptr;
-  if (animations == nullptr || m_grid == nullptr) {
-    m_monthOffset += delta;
-    m_lastDisplayYear = std::numeric_limits<int>::min();
-    m_lastDisplayMonth = -1;
-    PanelManager::instance().refresh();
-    return;
-  }
-
-  beginSlideOut(delta);
 }
 
 void CalendarTab::cancelMonthSlide() {
-  if (m_monthSlideAnimId != 0 && m_gridViewport != nullptr) {
-    if (AnimationManager* animations = m_gridViewport->animationManager(); animations != nullptr) {
-      animations->cancel(m_monthSlideAnimId);
+  if (m_monthSlideAnimId != 0 && m_gridViewport && m_gridViewport->animationManager()) {
+    m_gridViewport->animationManager()->cancel(m_monthSlideAnimId);
+  }
+  m_monthSlideAnimId = 0;
+}
+
+void CalendarTab::scrollToMonth(int offset) {
+  cancelMonthSlide();
+  m_targetMonth = offset;
+  const auto target = static_cast<float>(offset);
+  auto* animations = m_gridViewport->animationManager();
+  if (!animations || m_monthPosition == target) {
+    m_monthPosition = target;
+    PanelManager::instance().requestLayout();
+    return;
+  }
+
+  // Scroll from the visible position, even if an earlier click is still in flight.
+  const float distance = std::abs(target - m_monthPosition);
+  const float duration = Style::animFast * (1.0F + 0.5F * std::min(distance, 4.0F));
+  m_monthSlideAnimId = animations->animate(
+      0.0F, 1.0F, duration, Easing::EaseInOutQuad,
+      [this, from = m_monthPosition, target](float t) {
+        m_monthPosition = std::lerp(from, target, t);
+        PanelManager::instance().requestLayout();
+      },
+      {}, m_gridViewport
+  );
+  PanelManager::instance().requestFrameTick();
+}
+
+void CalendarTab::layoutMonths(Renderer& renderer) {
+  const bool moving = m_monthPosition != static_cast<float>(m_targetMonth);
+  m_gridViewport->setHitTestVisible(!moving);
+  m_gridViewport->setExcludeSubtreeFromTabOrder(moving);
+
+  // Adjacent months alternate slots so only the page entering the viewport needs building.
+  const int first = static_cast<int>(std::floor(m_monthPosition));
+  const int last = static_cast<int>(std::ceil(m_monthPosition));
+  for (int offset = first; offset <= first + 1; ++offset) {
+    auto& page = m_pages[offset % 2 == 0 ? 0 : 1];
+    const bool visible = offset <= last;
+    page.grid->setVisible(visible);
+    page.title->setVisible(visible);
+    if (!visible) {
+      continue;
     }
-    m_monthSlideAnimId = 0;
-  }
-  m_pendingMonthDelta = 0;
-  m_startMonthSlideIn = false;
-  if (m_grid != nullptr) {
-    m_grid->setPosition(0.0F, 0.0F);
-    m_grid->setOpacity(1.0F);
-  }
-}
+    if (page.offset != offset) {
+      rebuildMonth(page, offset);
+      page.grid->layout(renderer);
+      page.title->measure(renderer);
+      page.offset = offset;
+    }
 
-void CalendarTab::applyMonthSlide(float progress, bool slidingIn) {
-  if (m_grid == nullptr || m_gridViewport == nullptr) {
-    return;
-  }
-
-  const float travel = m_gridViewport->width();
-  if (travel <= 0.0F) {
-    return;
-  }
-
-  const auto direction = static_cast<float>(m_monthSlideDirection);
-  if (slidingIn) {
-    m_grid->setPosition(direction * travel * (1.0F - progress), 0.0F);
-    m_grid->setOpacity(0.7F + 0.3F * progress);
-  } else {
-    m_grid->setPosition(-direction * travel * progress, 0.0F);
-    m_grid->setOpacity(1.0F - 0.3F * progress);
+    const float shift = (static_cast<float>(offset) - m_monthPosition) * (Style::rtl() ? -1.0F : 1.0F);
+    page.grid->setPosition(std::round(shift * m_gridViewport->width()), 0.0F);
+    page.title->setPosition(
+        std::round((m_monthWrap->width() - page.title->width()) * 0.5F + shift * m_monthWrap->width()),
+        std::round((m_monthWrap->height() - page.title->height()) * 0.5F)
+    );
   }
 }
 
-void CalendarTab::beginSlideOut(int delta) {
-  AnimationManager* animations = m_gridViewport != nullptr ? m_gridViewport->animationManager() : nullptr;
-  if (animations == nullptr || m_grid == nullptr) {
-    m_monthOffset += delta;
-    m_lastDisplayYear = std::numeric_limits<int>::min();
-    m_lastDisplayMonth = -1;
-    PanelManager::instance().refresh();
-    return;
-  }
-
-  m_monthSlideDirection = delta > 0 ? 1 : -1;
-  m_pendingMonthDelta = delta;
-
-  PanelManager::instance().requestFrameTick();
-  m_monthSlideAnimId = animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animFast), Easing::EaseOutCubic,
-      [this](float progress) {
-        applyMonthSlide(progress, false);
-        PanelManager::instance().requestRedraw();
-      },
-      [this] {
-        m_monthSlideAnimId = 0;
-        m_monthOffset += m_pendingMonthDelta;
-        m_pendingMonthDelta = 0;
-        m_lastDisplayYear = std::numeric_limits<int>::min();
-        m_lastDisplayMonth = -1;
-        m_startMonthSlideIn = true;
-        PanelManager::instance().refresh();
-      },
-      m_gridViewport
-  );
-}
-
-void CalendarTab::beginSlideIn() {
-  AnimationManager* animations = m_gridViewport != nullptr ? m_gridViewport->animationManager() : nullptr;
-  if (animations == nullptr || m_grid == nullptr) {
-    return;
-  }
-
-  applyMonthSlide(0.0F, true);
-  PanelManager::instance().requestFrameTick();
-  m_monthSlideAnimId = animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animFast), Easing::EaseOutCubic,
-      [this](float progress) {
-        applyMonthSlide(progress, true);
-        PanelManager::instance().requestRedraw();
-      },
-      [this] {
-        m_monthSlideAnimId = 0;
-        if (m_grid != nullptr) {
-          m_grid->setPosition(0.0F, 0.0F);
-          m_grid->setOpacity(1.0F);
-        }
-      },
-      m_gridViewport
-  );
-}
-
-void CalendarTab::rebuild() {
-  uiAssertNotRendering("CalendarTab::rebuild");
-  if (m_grid == nullptr || m_monthLabel == nullptr || m_card == nullptr) {
-    return;
-  }
-
+void CalendarTab::rebuildMonth(MonthPage& page, int offset) {
+  uiAssertNotRendering("CalendarTab::rebuildMonth");
   const float scale = contentScale();
-  const float innerWidth = std::max(0.0F, m_card->width() - (m_card->paddingLeft() + m_card->paddingRight()));
-  const float innerHeight = std::max(0.0F, m_card->height() - (m_card->paddingTop() + m_card->paddingBottom()));
+  const float innerWidth = m_lastInnerWidth;
+  const float innerHeight = m_lastInnerHeight;
   const float navWidth = kCalendarNavButtonSize * scale * 2.0F + Style::spaceSm * scale * 2.0F;
   const float monthWidth = std::max(0.0F, innerWidth - navWidth);
   const float gridHeightAvailable =
@@ -544,18 +420,13 @@ void CalendarTab::rebuild() {
   if (m_monthWrap != nullptr) {
     m_monthWrap->setSize(monthWidth, kCalendarHeaderHeight * scale);
   }
-  m_monthLabel->setMaxWidth(monthWidth);
-  if (m_todayLabel != nullptr) {
-    m_todayLabel->setText(formatShellDate(m_config));
-    m_todayLabel->setMaxWidth(innerWidth);
-  }
-
+  page.title->setMaxWidth(monthWidth);
   calendar_view::rebuildMonth({
-      .grid = *m_grid,
-      .monthLabel = *m_monthLabel,
+      .grid = *page.grid,
+      .monthLabel = *page.title,
       .snapshot = m_calendar != nullptr ? &m_calendar->snapshot() : nullptr,
-      .selected = {.year = m_selectedYear, .month = m_selectedMonth, .day = m_selectedDay},
-      .monthOffset = m_monthOffset,
+      .selected = m_selected,
+      .monthOffset = offset,
       .showWeekNumbers = m_showWeekNumbers,
       .scale = scale,
       .layout =
@@ -574,12 +445,10 @@ void CalendarTab::rebuild() {
           },
       .onDateSelected =
           [this](calendar_view::Date date, int monthShift) {
-            m_selectedYear = date.year;
-            m_selectedMonth = date.month;
-            m_selectedDay = date.day;
+            m_selected = date;
             m_eventsDirty = true;
             if (monthShift != 0) {
-              changeMonthBy(monthShift);
+              scrollToMonth(m_targetMonth + monthShift);
             } else {
               PanelManager::instance().refresh();
             }
@@ -592,10 +461,7 @@ void CalendarTab::rebuild() {
           },
   });
 
-  if (m_gridViewport != nullptr) {
-    m_gridViewport->setSize(innerWidth, m_grid->height());
-  }
-  rebuildEventList(scale);
+  m_gridViewport->setSize(innerWidth, page.grid->height());
 }
 
 void CalendarTab::rebuildEventList(float scale) {
@@ -608,7 +474,7 @@ void CalendarTab::rebuildEventList(float scale) {
       .scroll = *m_eventsScroll,
       .title = m_eventsTitle,
       .snapshot = m_calendar != nullptr ? &m_calendar->snapshot() : nullptr,
-      .selected = {.year = m_selectedYear, .month = m_selectedMonth, .day = m_selectedDay},
+      .selected = m_selected,
       .scale = scale,
       .showEventsLocation = m_showEventsLocation,
       .dateFormat = calendarConfig.eventDateFormat,
