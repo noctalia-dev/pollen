@@ -1,6 +1,6 @@
 #pragma once
 
-#include "capture/screencopy_capture.h"
+#include "capture/screenshot_image.h"
 #include "render/core/color.h"
 #include "ui/palette.h"
 

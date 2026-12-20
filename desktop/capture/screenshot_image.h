@@ -1,11 +1,27 @@
 #pragma once
 
-#include "capture/screencopy_capture.h"
-
 #include <cstdint>
 #include <optional>
+#include <vector>
+
+struct wl_output;
+
+struct LogicalRect {
+  int x = 0;
+  int y = 0;
+  int width = 0;
+  int height = 0;
+};
+
+struct ScreencopyImage {
+  int width = 0;
+  int height = 0;
+  std::vector<std::uint8_t> rgba;
+};
 
 namespace capture {
+
+  enum class ConfirmAction : std::uint8_t { None, ForceClipboard, ForceSave };
 
   enum class CursorToggleStatus : std::uint8_t { Available, NotCaptured, CaptureFailed };
 
@@ -29,10 +45,13 @@ namespace capture {
     ScreenshotImage image;
   };
 
-  struct CapturedCursor;
-
-  std::optional<ScreenshotImage>
-  cropScreenshotImage(const ScreenshotImage& source, int logicalWidth, int logicalHeight, LogicalRect region);
+  struct CapturedCursor {
+    bool visible = false;
+    ScreencopyImage image;
+    // Top left in the final, upright image. A cursor can be partially outside the frame.
+    int x = 0;
+    int y = 0;
+  };
 
   ScreenshotImage
   composeCapturedCursor(ScreencopyImage background, CapturedCursor cursor, bool retainBackground = true);

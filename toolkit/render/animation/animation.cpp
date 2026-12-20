@@ -1,6 +1,7 @@
 #include "render/animation/animation.h"
 
 #include <algorithm>
+#include <cmath>
 
 float applyEasing(Easing easing, float t) {
   t = std::clamp(t, 0.0F, 1.0F);
@@ -40,6 +41,14 @@ float applyEasing(Easing easing, float t) {
     constexpr float c3 = c1 + 1.0F;
     const float f = t - 1.0F;
     return 1.0F + c3 * f * f * f + c1 * f * f;
+  }
+
+  case Easing::CriticallyDampedSpring: {
+    // A unit step from rest settles within 0.01% after 12 time constants.
+    // Normalize the last bit of travel so the final frame reaches the target exactly.
+    constexpr double duration = 12.0;
+    const auto response = [](double x) { return 1.0 - (1.0 + x) * std::exp(-x); };
+    return static_cast<float>(response(duration * t) / response(duration));
   }
   }
 

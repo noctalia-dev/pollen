@@ -4184,6 +4184,16 @@
           "label": "Skip target-change confirmation"
         }
       },
+      "screenshot": {
+        "show-region-dimensions": {
+          "description": "Show the selection size in pixels.",
+          "label": "Show region dimensions"
+        },
+        "show-region-hint": {
+          "description": "Show keyboard shortcuts and instructions while selecting a region.",
+          "label": "Show region hint"
+        }
+      },
       "shell": {
         "animation": {
           "enabled": {
@@ -4563,18 +4573,6 @@
             "description": "Compression quality for JPEG, WebP, and JPEG XL files; 100 saves WebP and JPEG XL losslessly.",
             "label": "Quality"
           },
-          "region-border-width": {
-            "description": "Width of the border around the selected region.",
-            "label": "Region border width"
-          },
-          "region-dim-opacity": {
-            "description": "Opacity of the darkened area around the selected region.",
-            "label": "Region dim opacity"
-          },
-          "region-modifier": {
-            "description": "Hold this key while dragging to move or resize the selected area.",
-            "label": "Adjust selection"
-          },
           "remember-last-region": {
             "description": "Pre-select the last region (including after cancel) on the next region screenshot.",
             "label": "Remember last region"
@@ -4587,16 +4585,8 @@
             "description": "Include the mouse pointer in screenshots.",
             "label": "Show cursor"
           },
-          "show-region-dimensions": {
-            "description": "Show the size badge while resizing or moving a region.",
-            "label": "Show region dimensions"
-          },
-          "show-region-hint": {
-            "description": "Show the confirm hint with keybinds (Copy, Save, Cancel) while confirming a region.",
-            "label": "Show region hint"
-          },
           "skip-annotate-on-copy-save": {
-            "description": "Copy and Save in the region overlay deliver immediately; Enter and Space still open the editor.",
+            "description": "Use Ctrl+C or Ctrl+S to copy or save directly. Enter and Space still open the editor when enabled.",
             "label": "Skip editor on copy or save"
           }
         },

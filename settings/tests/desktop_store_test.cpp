@@ -60,7 +60,7 @@ namespace {
           {"font_family", "Inter"},
           {"font_size", 16},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
-          {"screenshot", {{"format", "webp"}, {"region_modifier", "alt"}}}}},
+          {"screenshot", {{"format", "webp"}, {"confirm_region", true}, {"skip_annotate_on_copy_save", true}}}}},
         {"system",
          {{"monitor",
            {{"cpu_poll_seconds", 5.0},
@@ -247,7 +247,8 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
   TEST_CHECK(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
-  TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "Alt");
+  TEST_CHECK(std::get<bool>(model.get("shell.screenshot.confirm_region")));
+  TEST_CHECK(std::get<bool>(model.get("shell.screenshot.skip_annotate_on_copy_save")));
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");

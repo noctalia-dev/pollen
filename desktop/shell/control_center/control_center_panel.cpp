@@ -386,7 +386,7 @@ void ControlCenterPanel::doUpdate(Renderer& renderer) {
       || (m_requestedTab == m_activeTab && m_body && !m_activeTabForced && !isTabVisible(m_activeTab))) {
     m_requestedTab = firstVisibleTab();
   }
-  if (m_outgoing && m_outgoing->opacity() <= 0.0F) {
+  if (m_transition && m_transition->phase == ViewTransition::Phase::Finished) {
     finishTransition();
   }
   if (!m_body || m_activeTab != m_requestedTab) {
@@ -660,15 +660,16 @@ void ControlCenterPanel::cycleVisibleTabs(int direction) {
 }
 
 void ControlCenterPanel::finishTransition() {
-  if (!m_outgoing) {
+  if (!m_transition) {
     return;
   }
+  auto* outgoing = &m_transition->outgoing;
   if (m_animations) {
-    m_animations->cancelForOwner(m_outgoing);
+    m_animations->cancelForOwner(outgoing);
   }
   m_tabs[tabIndex(m_previousTab)]->onClose();
-  m_rootLayout->removeChild(m_outgoing);
-  m_outgoing = nullptr;
+  m_transition.reset();
+  m_rootLayout->removeChild(outgoing);
 }
 
 void ControlCenterPanel::navigateHistory(int direction) {
@@ -693,9 +694,10 @@ void ControlCenterPanel::loadTab(TabId tab) {
     ++m_historyIndex;
   }
   finishTransition();
+  auto* outgoing = m_content;
   if (m_body) {
     auto& input = PanelManager::instance().inputDispatcher();
-    // Hit testing moves to the incoming view. Keep the outgoing button highlighted until it fades out.
+    // Keep the outgoing button highlighted until it fades out.
     if (auto* area = input.hoveredArea(); isNodeInSubtree(area, m_content)) {
       if (auto* button = dynamic_cast<Button*>(area->parent())) {
         button->setHoveredVisual(true);
@@ -706,11 +708,9 @@ void ControlCenterPanel::loadTab(TabId tab) {
     }
     m_tabs[tabIndex(m_activeTab)]->setActive(false);
     m_previousTab = m_activeTab;
-    m_outgoing = m_content;
-    m_outgoing->setParticipatesInLayout(false);
-    m_outgoing->setHitTestVisible(false);
-    m_outgoing->setExcludeSubtreeFromTabOrder(true);
-    m_outgoing->setOpacity(1.0F);
+    outgoing->setParticipatesInLayout(false);
+    outgoing->setHitTestVisible(false);
+    outgoing->setExcludeSubtreeFromTabOrder(true);
   }
 
   m_activeTab = tab;
@@ -722,18 +722,15 @@ void ControlCenterPanel::loadTab(TabId tab) {
   view.setContentScale(contentScale());
   view.setPanelCardOpacity(panelCardOpacity());
   createContent();
-  if (m_outgoing && m_animations && MotionService::instance().enabled()) {
-    m_content->setOpacity(0.0F);
-    m_animations->animate(
-        0.0F, 1.0F, Style::animNormal + Style::animFast, Easing::EaseInOutQuad,
-        [incoming = m_content, outgoing = m_outgoing](float progress) {
-          outgoing->setOpacity(1.0F - progress);
-          incoming->setOpacity(progress);
-        },
-        [] { PanelManager::instance().refreshPanel("control-center"); }, m_outgoing
-    );
-  } else {
-    finishTransition();
+  if (outgoing) {
+    m_transition.emplace(*outgoing, *m_content);
+    if (m_animations && MotionService::instance().enabled()) {
+      m_content->setOpacity(0.0F);
+      m_content->setHitTestVisible(false);
+      m_content->setExcludeSubtreeFromTabOrder(true);
+    } else {
+      finishTransition();
+    }
   }
   auto body = view.create();
   body->setParticipatesInLayout(false);

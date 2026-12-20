@@ -72,14 +72,10 @@
     },
     "color-picker": {
       "copied": "Color copied",
-      "copy-failed": "Could not copy color",
-      "hint": "Click, {pick} or Space to copy · Scroll to zoom · {move} move one pixel (Shift: 10) · {cancel} to cancel"
+      "copy-failed": "Could not copy color"
     },
     "screenshot": {
       "annotate-export-failed": "Failed to build the annotated image",
-      "choose-display": "Choose display",
-      "confirm-region": "{copy} to copy · {save} to save · Enter or Space for defaults · {cancel} to cancel · Drag to reselect",
-      "confirm-region-space": "{copy} to copy · {save} to save · Enter for defaults · {cancel} to cancel · Drag to reselect · Hold Space to move",
       "fullscreen": "Full screen",
       "overlay-alloc-failed": "Could not display the screenshot overlay (GPU out of video memory?)",
       "region": "Select region"
@@ -1377,14 +1373,6 @@
           "jxl": "JPEG XL",
           "png": "PNG",
           "webp": "WebP"
-        },
-        "region-modifier": {
-          "alt": "Alt",
-          "ctrl": "Ctrl",
-          "none": "None",
-          "shift": "Shift",
-          "space": "Space",
-          "super": "Super"
         }
       },
       "shell": {
@@ -3384,18 +3372,6 @@
           "description": "Compression quality for JPEG, WebP, and JPEG XL files; 100 saves WebP and JPEG XL losslessly",
           "label": "Quality"
         },
-        "screenshot-region-border-width": {
-          "description": "Width of the border around the selected region",
-          "label": "Region Border Width"
-        },
-        "screenshot-region-dim-opacity": {
-          "description": "Opacity of the darkened area around the selected region",
-          "label": "Region Dim Opacity"
-        },
-        "screenshot-region-modifier": {
-          "description": "Modifier to move or resize a selected region: left-drag to move, right-drag to resize from the outer thirds (corners resize both axes). None (default) keeps the plain drag-to-adjust behavior. With Space, only Enter confirms the region",
-          "label": "Move/Resize Modifier"
-        },
         "screenshot-remember-last-region": {
           "description": "Pre-select the last region (including after cancel) on the next region screenshot",
           "label": "Remember Last Region"
@@ -3408,16 +3384,8 @@
           "description": "Include the mouse pointer in screenshots",
           "label": "Show Cursor"
         },
-        "screenshot-show-region-dimensions": {
-          "description": "Show the size badge while resizing or moving a region",
-          "label": "Show Region Dimensions"
-        },
-        "screenshot-show-region-hint": {
-          "description": "Show the confirm hint with keybinds (Copy, Save, Cancel) while confirming a region",
-          "label": "Show Region Hint"
-        },
         "screenshot-skip-annotate-on-copy-save": {
-          "description": "Copy and Save in the region overlay deliver immediately; Enter and Space still open the editor",
+          "description": "Copy or save directly with Ctrl+C or Ctrl+S. Enter and Space still open the editor when enabled.",
           "label": "Skip Editor on Copy or Save"
         },
         "settings-expand-all-groups": {

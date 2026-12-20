@@ -1,8 +1,8 @@
 #pragma once
 
 #include "capture/annotation_overlay.h"
-#include "capture/screencopy_capture.h"
 #include "capture/screenshot_backdrop.h"
+#include "capture/screenshot_image.h"
 
 #include <optional>
 #include <string_view>
