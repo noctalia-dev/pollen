@@ -27,7 +27,12 @@ namespace pollen {
       // Repaint without replacing focused controls or touching their pending edits.
       m_desktop.setPalette(std::move(changes.palette));
       m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
-      m_surface.requestRedraw();
+      if (m_location.page.empty() && m_query.empty()) {
+        // Category banners bake the palette into a texture when the hub is built.
+        requestBody(true);
+      } else {
+        m_surface.requestRedraw();
+      }
       // An older in-flight snapshot must not restore the previous palette.
       changes.config |= m_refresh && m_desktopDirty;
     }
