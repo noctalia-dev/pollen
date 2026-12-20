@@ -257,6 +257,7 @@ _desktop_services_lib = static_library('pollen-desktop-services',
 _desktop_media_system_lib = static_library('pollen-desktop-media-system',
   files(
     'dbus/mpris/mpris_art.cpp',
+    'dbus/mpris/mpris_ipc.cpp',
     'dbus/mpris/mpris_metadata.cpp',
     'dbus/mpris/mpris_service.cpp',
     'dbus/network/external_ip_service.cpp',

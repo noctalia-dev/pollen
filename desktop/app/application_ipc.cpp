@@ -5,6 +5,7 @@
 #include "config/config_types.h"
 #include "core/log.h"
 #include "dbus/bluetooth/bluetooth_service.h"
+#include "dbus/mpris/mpris_ipc.h"
 #include "dbus/mpris/mpris_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/notification/notification_service.h"
@@ -763,7 +764,7 @@ void Application::initIpc() {
     }
   }
   if (m_mprisService) {
-    m_mprisService->registerIpc(m_ipcService);
+    mpris::registerIpc(m_ipcService, *m_mprisService);
   }
   if (m_pipewireService) {
     m_pipewireService->registerIpc(m_ipcService, m_configService);

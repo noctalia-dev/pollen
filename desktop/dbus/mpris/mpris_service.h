@@ -16,7 +16,6 @@
 #include <vector>
 
 class SessionBus;
-class IpcService;
 
 namespace sdbus {
   class Error;
@@ -32,7 +31,11 @@ public:
   std::vector<MprisPlayerInfo> listPlayers() const;
   std::optional<MprisPlayerInfo> activePlayer() const;
   void refreshPlayers();
-  void registerIpc(IpcService& ipc);
+  // Switches the active player to the next (+1) or previous (-1) one, pinning it.
+  bool cycleActivePlayer(int direction);
+  // Relative volume step on the active player; a held key or wheel accelerates through a
+  // gesture-local target instead of the echoed read-back.
+  bool adjustVolumeActive(float step, float direction);
 
   bool playPause(const std::string& busName);
   bool play(const std::string& busName);
@@ -100,7 +103,6 @@ private:
   MprisPlayerInfo projectedPlayerInfo(const MprisPlayerInfo& player) const;
   std::int64_t projectedPositionUs(const MprisPlayerInfo& player) const;
   std::optional<std::string> chooseActivePlayer() const;
-  bool cycleActivePlayer(int direction);
   bool isBlacklisted(const MprisPlayerInfo& player) const;
   std::function<void(std::optional<sdbus::Error>)> makeAsyncReplyHandler(std::string op, std::string busName);
   std::function<void(std::optional<sdbus::Error>)>
