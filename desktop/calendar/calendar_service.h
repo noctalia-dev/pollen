@@ -3,6 +3,7 @@
 #include "calendar/caldav_client.h"
 #include "calendar/calendar_credential_store.h"
 #include "calendar/calendar_types.h"
+#include "calendar/event_cache_store.h"
 #include "calendar/google_client.h"
 #include "calendar/google_oauth.h"
 #include "calendar/sync_failure.h"
@@ -40,16 +41,7 @@ public:
   using ChangeCallback = std::function<void()>;
   using ChangeCallbackId = std::uint64_t;
   enum class ConnectState : std::uint8_t { Idle, Pending, Success, Failed };
-  enum class CachePersistenceState : std::uint8_t {
-    Opening,
-    Ready,
-    Unavailable,
-    Cancelled,
-    DeniedOrLocked,
-    MissingKey,
-    RecoveryRequired,
-    BackendError,
-  };
+  using CachePersistenceState = calendar::CachePersistenceState;
   enum class CredentialOperationResult : std::uint8_t {
     Success,
     MissingCredential,
@@ -126,8 +118,8 @@ public:
   std::string accountStatusText(const CalendarConfig::Account& account) const;
   // Changes whenever an account's status does, so a view can refresh only then.
   std::uint64_t syncStatusRevision() const noexcept { return m_syncStatusRevision; }
-  CachePersistenceState cachePersistenceState() const noexcept { return m_cachePersistenceState; }
-  bool cacheMigrationPending() const noexcept { return m_cacheMigrationPending; }
+  CachePersistenceState cachePersistenceState() const noexcept { return m_cacheStore.state(); }
+  bool cacheMigrationPending() const noexcept { return m_cacheStore.migrationPending(); }
   bool hasEncryptedCache() const;
 
 private:
@@ -183,13 +175,6 @@ private:
   void clearGoogleSession(const std::string& accountId);
   static CredentialOperationResult operationResult(security::SecretStoreStatus status);
 
-  [[nodiscard]] bool loadCache();
-  [[nodiscard]] bool parseCache(std::span<const std::uint8_t> contents);
-  void saveCache();
-  static std::filesystem::path cacheFilePath();
-  static std::filesystem::path legacyCacheFilePath();
-  void setCachePersistenceState(CachePersistenceState state, bool migrationPending);
-
   ConfigService& m_configService;
   HttpClient& m_httpClient;
   NotificationManager* m_notifications = nullptr;
@@ -202,7 +187,7 @@ private:
   calendar::GoogleClient m_google;
   calendar::CalendarCredentialStore m_credentials;
   security::StorageKeyProvider& m_storageKeyProvider;
-  std::optional<security::SecureKey> m_cacheKey;
+  calendar::EventCacheStore m_cacheStore;
 
   struct GoogleSession {
     std::string accessToken;
@@ -219,9 +204,6 @@ private:
   std::uint64_t m_runningRefreshGeneration = 0;
   bool m_credentialsInitialized = false;
   bool m_initialized = false;
-  bool m_cacheWritable = false;
-  CachePersistenceState m_cachePersistenceState = CachePersistenceState::Opening;
-  bool m_cacheMigrationPending = false;
   std::size_t m_pendingAccounts = 0;
   bool m_googleCredentialLockedNotificationShown = false;
   std::map<std::string, calendar::SyncFailure> m_lastFailures;
