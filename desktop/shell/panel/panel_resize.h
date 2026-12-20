@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/animation/animation_manager.h"
 #include "render/animation/motion_service.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
@@ -8,6 +9,7 @@
 #include "ui/style.h"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -30,21 +32,61 @@ namespace panel_resize {
 
   // A data refresh can recycle the old rows before we know the new height.
   inline std::unique_ptr<Node>
-  beforeUpdate(RenderContext& context, const RenderTarget& target, const Panel& panel, const Node& content) {
+  beforeUpdate(RenderContext& context, const RenderTarget& target, Panel& panel, const Node& content) {
     if (!panel.root()
         || !content.layoutDirty()
         || !panel.fitsContentHeight()
-        || panel.outgoingView()
+        || panel.viewTransition()
         || !MotionService::instance().enabled()) {
       return {};
     }
     return context.snapshot(target, content);
   }
 
+  inline AnimationManager::Id animateViewChange(
+      AnimationManager& animations, Panel::ViewTransition& views, std::function<void(float)> resize,
+      std::function<void()> refresh
+  ) {
+    // Let the old text disappear in place. Start revealing the new view as soon as the card moves.
+    constexpr float resizeMs = Style::animNormal + Style::animFast;
+    constexpr float revealMs = Style::animNormal;
+    const float opacity = views.outgoing.opacity();
+    const float fadeMs = Style::animFast * opacity;
+    views.phase = Panel::ViewTransition::Phase::Running;
+    return animations.animate(
+        0.0F, fadeMs + resizeMs, fadeMs + resizeMs, Easing::Linear,
+        [&views, opacity, fadeMs, resize = std::move(resize), refresh](float elapsed) {
+          if (elapsed < fadeMs) {
+            views.outgoing.setOpacity(opacity * (1.0F - applyEasing(Easing::EaseInQuad, elapsed / fadeMs)));
+            return;
+          }
+          views.outgoing.setOpacity(0.0F);
+          const float time = elapsed - fadeMs;
+          resize(applyEasing(Easing::CriticallyDampedSpring, time / resizeMs));
+          views.incoming.setOpacity(applyEasing(Easing::EaseOutQuad, time / revealMs));
+          // A second click during fade-out must not activate a control hidden under the old view.
+          if (time > 0.0F && !views.incoming.hitTestVisible()) {
+            views.incoming.setHitTestVisible(true);
+            views.incoming.setExcludeSubtreeFromTabOrder(false);
+            refresh();
+          }
+        },
+        [&views, refresh] {
+          views.phase = Panel::ViewTransition::Phase::Finished;
+          refresh();
+        },
+        &views.outgoing
+    );
+  }
+
   // Reveal the new rows from the top while the card clips the old ones from below.
   // Only the live tree handles input, even when a click interrupts the collapse.
   class Collapse final : public Node {
   public:
+    static Collapse* attach(Node& parent, Node& live, std::unique_ptr<Node> previous) {
+      return static_cast<Collapse*>(parent.addChild(std::make_unique<Collapse>(live, std::move(previous))));
+    }
+
     Collapse(Node& live, std::unique_ptr<Node> previous) : m_live(live), m_opacity(live.opacity()) {
       setHitTestVisible(false);
       setParticipatesInLayout(false);

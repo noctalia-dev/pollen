@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -67,8 +68,19 @@ public:
   // A panel with multiple views can reserve its largest surface via preferredWidth/Height
   // and request a smaller card (including padding) for the current view.
   virtual std::optional<LayoutSize> fittedCardSize() const { return std::nullopt; }
-  // The previous view stays at its original surface position during a crossfade.
-  virtual Node* outgoingView() const noexcept { return nullptr; }
+  // The panel keeps both views alive while the host animates their shared card.
+  struct ViewTransition {
+    Node& outgoing;
+    Node& incoming;
+    enum class Phase : std::uint8_t { Pending, Running, Finished };
+    Phase phase = Phase::Pending;
+
+    // Both views share the destination root. Keep the old view fixed on the surface.
+    void preservePosition(LayoutRect from, LayoutRect to) {
+      outgoing.setPosition(outgoing.x() + from.x - to.x, outgoing.y() + from.y - to.y);
+    }
+  };
+  virtual ViewTransition* viewTransition() noexcept { return nullptr; }
   // Content-fitted height: the panel shows at its content's height plus padding, up to
   // preferredHeight(), which becomes the maximum. The surface is sized for that maximum
   // once at open and only the visible card inside it follows the content, because

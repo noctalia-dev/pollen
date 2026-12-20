@@ -2894,7 +2894,7 @@ void PanelManager::placePanelChrome() {
     m_contentNode->setFrameSize(innerW, innerH);
     if (hasTarget && m_activePanel->root()) {
       const auto target = m_contentFit.bounds(m_contentFit.x.target, m_contentFit.y.target);
-      m_activePanel->root()->setPosition(target.x - panelX, m_activePanel->outgoingView() ? target.y - panelY : 0.0F);
+      m_activePanel->root()->setPosition(target.x - panelX, m_activePanel->viewTransition() ? target.y - panelY : 0.0F);
     }
   }
 }
@@ -2912,42 +2912,41 @@ void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, st
     const auto [w, h] = panel_resize::measure(
         *m_activePanel, renderer, static_cast<float>(fit.x.extent), static_cast<float>(fit.y.extent)
     );
-    if (fit.x.target != w || fit.y.target != h) {
+    auto* views = m_activePanel->viewTransition();
+    const bool switching = views && views->phase == Panel::ViewTransition::Phase::Pending;
+    if (fit.x.target != w || fit.y.target != h || switching) {
       const float fromW = m_panelVisual.width;
       const float fromH = m_panelVisual.height;
-      auto* outgoing = m_activePanel->outgoingView();
-      if (outgoing) {
-        // Both views share the destination root. Preserve the old view's surface coordinates.
-        const auto old = fit.bounds(fit.x.target, fit.y.target);
-        const auto next = fit.bounds(w, h);
-        outgoing->setPosition(outgoing->x() + old.x - next.x, outgoing->y() + old.y - next.y);
+      if (views) {
+        views->preservePosition(fit.bounds(fit.x.target, fit.y.target), fit.bounds(w, h));
       }
       // Layout-only frames follow controls that already animate their own height.
-      const bool animateHeight = outgoing || contentUpdated;
-      const bool animate = fit.y.target != 0 && (w != fromW || (h != fromH && animateHeight));
+      const bool animate = fit.y.target != 0 && (w != fromW || (h != fromH && contentUpdated));
       fit.x.target = w;
       fit.y.target = h;
-      m_animations.cancel(fit.animation);
-      finishCollapse();
-      if (!animate) {
-        setCardSize(w, h);
-      } else {
-        placePanelChrome();
-        if (previous && w == fromW && h < fromH && !outgoing) {
-          auto collapse = std::make_unique<panel_resize::Collapse>(*m_activePanel->root(), std::move(previous));
-          fit.collapse = collapse.get();
-          m_contentNode->addChild(std::move(collapse));
+      placePanelChrome();
+      if (!views || switching) {
+        m_animations.cancel(fit.animation);
+        finishCollapse();
+        const auto resize = [this, fromW, fromH](float t) {
+          setCardSize(std::lerp(fromW, m_contentFit.x.target, t), std::lerp(fromH, m_contentFit.y.target, t));
+          if (m_contentFit.collapse) {
+            m_contentFit.collapse->apply(t);
+          }
+        };
+        if (views) {
+          fit.animation = panel_resize::animateViewChange(m_animations, *views, resize, [this] { refresh(); });
+        } else if (animate) {
+          if (previous && w == fromW && h < fromH) {
+            fit.collapse = panel_resize::Collapse::attach(*m_contentNode, *m_activePanel->root(), std::move(previous));
+          }
+          fit.animation = m_animations.animate(
+              0, 1, Style::animNormal + Style::animFast, Easing::EaseInOutQuad, resize, [this] { finishCollapse(); },
+              m_sceneRoot.get()
+          );
+        } else {
+          setCardSize(w, h);
         }
-        fit.animation = m_animations.animate(
-            0, 1, Style::animNormal + Style::animFast, Easing::EaseInOutQuad,
-            [this, fromW, fromH, w, h](float t) {
-              setCardSize(std::lerp(fromW, w, t), std::lerp(fromH, h, t));
-              if (m_contentFit.collapse) {
-                m_contentFit.collapse->apply(t);
-              }
-            },
-            [this] { finishCollapse(); }, m_sceneRoot.get()
-        );
       }
     }
   }

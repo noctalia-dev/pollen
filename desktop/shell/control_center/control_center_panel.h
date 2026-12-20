@@ -98,7 +98,7 @@ public:
   float preferredWidth() const override;
   float preferredHeight() const override;
   std::optional<LayoutSize> fittedCardSize() const override;
-  Node* outgoingView() const noexcept override { return m_outgoing; }
+  ViewTransition* viewTransition() noexcept override { return m_transition ? &*m_transition : nullptr; }
   bool fitsContentHeight() const noexcept override;
   float measureContentHeight(Renderer& renderer, float contentWidth) override;
   PanelPlacement panelPlacement() const noexcept override;
@@ -186,7 +186,7 @@ private:
   Flex* m_tabBodies = nullptr;
   std::array<Button*, kTabCount> m_tabButtons{};
   Flex* m_body = nullptr;
-  Node* m_outgoing = nullptr;
+  std::optional<ViewTransition> m_transition;
   TabId m_previousTab = TabId::Home;
   std::vector<TabId> m_history{TabId::Home};
   std::size_t m_historyIndex = 0;
