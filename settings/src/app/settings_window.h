@@ -69,6 +69,7 @@ namespace pollen {
     void rebuildChrome();
     void rebuildBody();
     void updateActions();
+    bool canResetPage() const;
     void addLayoutPicker(Flex& content);
     void appPicker(Flex& content);
     void beginAppPicker(const Setting& setting);
@@ -90,6 +91,8 @@ namespace pollen {
       std::function<void()> retry;   // Shows a Retry button when set.
       std::function<void()> discard; // Shows a Discard button when set.
     };
+    void loadDesktop();
+    void saveDesktop();
     std::vector<Problem> problems();
     // Places one error panel listing `problems` and returns its height, 0 when there are none.
     float addProblems(float left, float top, const std::vector<Problem>& problems);
@@ -153,6 +156,7 @@ namespace pollen {
     Model m_model;
     umbriel::Store m_umbriel;
     desktop::Store m_desktop;
+    std::optional<Problem> m_desktopProblem;
     std::optional<UmbrielOperation> m_umbrielFailure;
     AnimationManager m_animations;
     DragDropController m_widgetDrag;

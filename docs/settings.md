@@ -24,6 +24,8 @@ Pages with several groups let you open more than one at a time. Search opens the
 
 Settings picks up changes to your Umbriel configuration and connected displays while it is open. Finish editing a rule or shortcut and keep or discard pending display changes to see the latest values.
 
+If the desktop can’t save a change, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.
+
 ## If you can’t find an option
 
 Turn off **Overridden** to include settings you haven’t changed. Turn on **Advanced** to see more options. Clear the search box when you want to browse by category again.

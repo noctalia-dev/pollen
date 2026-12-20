@@ -78,7 +78,7 @@ namespace pollen {
               .desktopSync(),
           range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
               .desktopPercent(),
-          fontFamily("shell.font_family", "appearance", "typography", O::Shell, "Inter")
+          fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
               .effect(Effect::Font)
               .emptyLabel("settings.options.system-default")
               .desktopSync(),
@@ -117,7 +117,7 @@ namespace pollen {
               .showWhen("wallpaper.automation.enabled")
               .desktopToken("Random", "random")
               .desktopToken("Alphabetical", "alphabetical"),
-          range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 0, 3000, 100, " ms")
+          range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 100, 30000, 100, " ms")
               .desktopSync(),
 
       };

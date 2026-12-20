@@ -69,9 +69,38 @@ namespace pollen {
     return i18n::tr("settings.window.save-failed");
   }
 
+  void SettingsWindow::loadDesktop() {
+    if (auto result = m_desktop.load(m_model); !result) {
+      logWarn("Desktop settings load: {}", result.error());
+      m_desktopProblem = Problem{i18n::tr("settings.window.desktop-load-failed"), [this] { loadDesktop(); }, {}};
+    } else {
+      m_desktopProblem.reset();
+    }
+    synchronizeTheme();
+    changeFont();
+  }
+
+  void SettingsWindow::saveDesktop() {
+    if (auto result = m_desktop.save(m_model); !result) {
+      logError("Desktop settings save: {}", result.error());
+      m_desktopProblem = Problem{
+          i18n::tr("settings.window.desktop-save-failed"), [this] { saveDesktop(); }, [this] { loadDesktop(); }
+      };
+    } else if (m_desktopProblem) {
+      m_desktopProblem.reset();
+    } else {
+      return;
+    }
+    m_chromeDirty = true;
+    requestBody(true);
+  }
+
   // Each backend appends its own entries; Umbriel reports at most one.
   std::vector<SettingsWindow::Problem> SettingsWindow::problems() {
     std::vector<Problem> result;
+    if (m_desktopProblem) {
+      result.push_back(*m_desktopProblem);
+    }
     if (m_umbrielFailure == UmbrielOperation::Save) {
       result.push_back(
           {umbrielErrorText(UmbrielOperation::Save), [this] { syncUmbriel(UmbrielOperation::Save); },
@@ -126,10 +155,8 @@ namespace pollen {
       if (m_model.collections.contains(field.page)) {
         requestBody(true);
       }
-    } else if (desktop::Store::isSyncedKey(field.id) && m_desktop.available()) {
-      if (auto saved = m_desktop.save(m_model, field.id); !saved) {
-        logError("Desktop settings save ({}): {}", field.id, saved.error());
-      }
+    } else if (field.desktop.synced && !m_desktopProblem) {
+      saveDesktop();
     }
   }
 

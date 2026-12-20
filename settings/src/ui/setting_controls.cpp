@@ -280,7 +280,7 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
-    if (s.usesUmbriel() && !m_umbriel.writable()) {
+    if ((s.desktop.synced && m_desktopProblem) || (s.usesUmbriel() && !m_umbriel.writable())) {
       return false;
     }
     if (m_model.editingRule(s)) {
@@ -543,7 +543,7 @@ namespace pollen {
     }
     case Control::Range: {
       std::function<void()> onCommit;
-      if (s.owner == Owner::Compositor) {
+      if (s.usesUmbriel() || s.desktop.synced) {
         onCommit = [this, &s] {
           commitSetting(s);
           if (m_model.hasDependents(s.id)) {
@@ -666,7 +666,7 @@ namespace pollen {
         input->setOnChange([this, &s](const std::string& text) { m_model.set(s, text); });
         return input;
       }
-      if (s.owner == Owner::Compositor) {
+      if (s.usesUmbriel() || s.desktop.synced) {
         input->setSubmitOnEnter(true);
         input->setSubmitOnFocusLoss(true);
         auto* box = input.get();

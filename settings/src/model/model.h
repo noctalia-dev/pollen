@@ -199,6 +199,11 @@ namespace pollen {
     KeybindStore keybinds;
     StringList animationCurves;
     SettingsRegistry registry;
+    struct DesktopState {
+      Value saved;
+      bool overridden;
+    };
+    std::map<std::string, DesktopState, std::less<>> desktopState;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);

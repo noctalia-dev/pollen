@@ -94,6 +94,7 @@ namespace pollen::parts {
           .enabled = active,
           .width = Style::sliderDefaultWidth,
           .height = Style::controlHeight,
+          .onDragEnd = onCommit,
       });
       auto low = number(field, [ptr = slider.get()](double v) {
         ptr->setLowValue(v);

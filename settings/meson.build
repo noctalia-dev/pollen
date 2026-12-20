@@ -44,7 +44,7 @@ _settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp
 executable('pollen-settings',
   'src/main.cpp', 'src/model/profile.cpp',
   'src/platform/clipboard.cpp', 'src/platform/decoration.cpp', 'src/platform/shortcut_inhibit.cpp', 'src/platform/keybind_capture.cpp',
-  'src/app/settings_window.cpp', 'src/app/input.cpp', 'src/app/umbriel.cpp', 'src/app/picker.cpp',
+  'src/app/settings_window.cpp', 'src/app/input.cpp', 'src/app/config_sync.cpp', 'src/app/picker.cpp',
   'src/ui/setting_controls.cpp',
   'src/features/pages/pages.cpp', 'src/features/pages/preview.cpp', 'src/features/pages/banner.cpp',
   'src/features/displays/displays.cpp', 'src/features/widgets/widgets.cpp',

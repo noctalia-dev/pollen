@@ -9,7 +9,6 @@
 
 namespace pollen::desktop::ipc {
   std::string socketPath();
-  std::string availableSocketPath();
 
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;

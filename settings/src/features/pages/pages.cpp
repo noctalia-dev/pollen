@@ -19,6 +19,11 @@
 namespace pollen {
   using namespace parts;
 
+  bool SettingsWindow::canResetPage() const {
+    return (!m_desktopProblem || !desktop::Store::hasSyncedKeysForPage(m_location.page))
+        && m_model.changedCount(m_location.page) > 0;
+  }
+
   void SettingsWindow::resetCurrentPage(std::string_view target) {
     const bool resetUmbriel = m_umbriel.writable() && page(m_location.page).umbrielFields() != UmbrielFields::None;
     if (!m_model.resetPage(m_location.page, target, m_umbriel.writable())) {
@@ -28,6 +33,14 @@ namespace pollen {
            [this](std::string_view name) { resetCurrentPage(name); }}
       );
       return;
+    }
+    bool ok = true;
+    if (desktop::Store::hasSyncedKeysForPage(m_location.page)) {
+      if (auto reset = m_desktop.resetPage(m_model, m_location.page); !reset) {
+        logError("Desktop settings reset: {}", reset.error());
+        feedback(i18n::tr("settings.window.desktop-reset-failed"), Notice::Warning);
+        ok = false;
+      }
     }
     std::uint16_t effects = 0;
     for (const auto& s : settings()) {
@@ -51,12 +64,8 @@ namespace pollen {
       requestBody(true);
       return;
     }
-    bool ok = !resetUmbriel || syncUmbriel(UmbrielOperation::Save);
-    if (m_desktop.available() && desktop::Store::hasSyncedKeysForPage(m_location.page)) {
-      if (auto reset = m_desktop.resetPage(m_model, m_location.page); !reset) {
-        logError("Desktop settings reset: {}", reset.error());
-        ok = false;
-      }
+    if (resetUmbriel && !syncUmbriel(UmbrielOperation::Save)) {
+      ok = false;
     }
     if (ok) {
       feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
@@ -84,7 +93,7 @@ namespace pollen {
           i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost,
           Style::controlHeightSm
       );
-      reset->setEnabled(m_model.changedCount(m_location.page) > 0);
+      reset->setEnabled(canResetPage());
       m_resetButton = reset.get();
       titleRow->addChild(std::move(reset));
     }

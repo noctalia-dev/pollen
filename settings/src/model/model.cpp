@@ -317,6 +317,11 @@ namespace pollen {
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
     }
+    if (s.desktop.synced) {
+      if (auto it = desktopState.find(s.id); it != desktopState.end()) {
+        return it->second.overridden || get(s) != it->second.saved;
+      }
+    }
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
     }
@@ -385,6 +390,10 @@ namespace pollen {
             registry.reset("animation.enabled");
             set(setting("shell.animation.enabled"), true);
           }
+          continue;
+        }
+        // The desktop supplies inherited values only after accepting the reset.
+        if (s.desktop.synced && desktopState.contains(s.id)) {
           continue;
         }
         auto initial = m_initialProfile.find(s.id);

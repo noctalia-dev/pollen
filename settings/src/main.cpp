@@ -242,7 +242,6 @@ int main(int argc, char** argv) {
     shared.initialize(connection.display());
     RenderContext render;
     render.initialize(shared);
-    render.setTextFontFamily("Inter");
     codecs::installImageDecoder();
     AsyncTextureCache images;
     images.initialize(&shared);

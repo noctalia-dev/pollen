@@ -82,15 +82,9 @@ namespace pollen {
             out, lock ? Owner::Greeter : desktop, lock ? "login" : "desktop-widgets", "widget-grid",
             lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid."
         };
-        if (!lock) {
-          grid.flag("visible", true).desktopSync();
-          grid.number("cell_size", 16, 1, 128, " px").desktopSync();
-          grid.number("major_interval", 4, 1, 32, {}).desktopSync();
-        } else {
-          grid.flag("visible", true);
-          grid.number("cell_size", 16, 1, 128, " px");
-          grid.number("major_interval", 4, 1, 32, {});
-        }
+        grid.flag("visible", true).desktop.synced = !lock;
+        grid.number("cell_size", 16, 8, 256, " px").desktop.synced = !lock;
+        grid.number("major_interval", 4, 1, 16, {}).desktop.synced = !lock;
       }
     }
 
@@ -245,7 +239,7 @@ namespace pollen {
       for (const auto& [key, label, active, critical] :
            std::initializer_list<std::tuple<std::string, std::string, int, int>>{
                {"cpu_usage", "cpu-usage", 50, 90},
-               {"gpu_usage", "gpu-usage", 50, 90},
+               {"gpu_usage", "gpu-usage", 50, 95},
                {"gpu_vram", "graphics-memory", 50, 90},
                {"ram_pct", "memory", 60, 90},
                {"swap_pct", "swap", 20, 80},

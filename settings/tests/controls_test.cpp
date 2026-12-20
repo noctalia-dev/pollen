@@ -147,7 +147,8 @@ namespace {
     Model model;
     const auto& low = setting("system.monitor.cpu_usage_activity_threshold");
     const auto& high = setting("system.monitor.cpu_usage_critical_threshold");
-    auto row = parts::sliderControl(model, low, &high, true, [] {});
+    int commits = 0;
+    auto row = parts::sliderControl(model, low, &high, true, [] {}, [&] { ++commits; });
     auto& slider = child<RangeSlider>(*row, 0);
     auto& activity = child<Input>(*row, 1);
     auto& critical = child<Input>(*row, 3);
@@ -156,6 +157,9 @@ namespace {
     slider.setLowValue(25);
     submit(critical, "20");
     TEST_CHECK(critical.value() == "25" && std::get<int>(model.get(high)) == 25);
+    TEST_CHECK(commits == 2);
+    dynamic_cast<InputArea&>(*slider.children().back()).dispatchKey(XKB_KEY_Home, 0, 0, true);
+    TEST_CHECK(commits == 3 && std::get<int>(model.get(low)) == 0);
   }
 
   void registeredSliders() {
@@ -216,6 +220,7 @@ namespace {
         TEST_CHECK(model.set(field, std::move(next)));
       });
     };
+    TEST_CHECK(model.set(setting("shell.font_family"), std::string("Inter")));
     auto shell = select(setting("shell.font_family"));
     TEST_CHECK(shell->selectedText() == "Inter");
     shell->setSelectedIndex(0);

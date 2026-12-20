@@ -5,7 +5,6 @@
 
 #include <cstdlib>
 #include <optional>
-#include <sys/stat.h>
 
 namespace pollen::desktop::ipc {
   namespace {
@@ -63,12 +62,6 @@ namespace pollen::desktop::ipc {
     const char* display = std::getenv("WAYLAND_DISPLAY");
     const std::string_view wayland = (display && *display) ? display : "wayland-0";
     return std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
-  }
-
-  std::string availableSocketPath() {
-    const auto path = socketPath();
-    struct stat info{};
-    return stat(path.c_str(), &info) == 0 && S_ISSOCK(info.st_mode) ? path : std::string{};
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {

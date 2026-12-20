@@ -97,11 +97,9 @@ namespace pollen::desktop {
     }
   } // namespace
 
-  Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::availableSocketPath() : std::move(socket)) {}
+  Store::Store(std::string socket) : m_socket(socket.empty() ? ipc::socketPath() : std::move(socket)) {}
 
   ipc::Deadline Store::deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
-
-  bool Store::isSyncedKey(std::string_view key) { return setting(key).desktop.synced; }
 
   bool Store::hasSyncedKeysForPage(std::string_view pageId) {
     return std::ranges::any_of(settings(), [pageId](const Setting& field) {
@@ -142,27 +140,17 @@ namespace pollen::desktop {
     return names;
   }
 
-  std::expected<void, std::string> Store::hydrate(Model& model, const nlohmann::json& reply) {
-    const auto baseIt = reply.find("base");
-    const auto overridesIt = reply.find("overrides");
-    const auto effectiveIt = reply.find("effective");
-    if (effectiveIt == reply.end() || !effectiveIt->is_object()) {
-      return std::unexpected("pollen-desktop config-dump missing effective object");
-    }
-    m_base = (baseIt != reply.end() && baseIt->is_object()) ? *baseIt : nlohmann::json::object();
-    m_overridden.clear();
+  void Store::hydrate(Model& model, const nlohmann::json& reply, std::string_view page) {
+    const auto& effective = reply.at("effective");
+    const auto& overrides = reply.at("overrides");
     for (const Setting& field : settings()) {
-      if (!field.desktop.synced) {
+      if (!field.desktop.synced || (!page.empty() && page != field.page)) {
         continue;
       }
-      if (overridesIt != reply.end() && lookupPath(*overridesIt, field.id) != nullptr) {
-        m_overridden.emplace(field.id);
-      }
-      const auto* val = lookupPath(*effectiveIt, field.id);
-      if (val == nullptr) {
-        continue;
-      }
-      if (val->is_string()) {
+      const auto* val = lookupPath(effective, field.id);
+      if (!val) {
+        model.set(field, field.initial);
+      } else if (val->is_string()) {
         const auto s = val->get<std::string>();
         if (!field.desktop.tokens.empty()) {
           if (const auto ui = fromWireToken(s, field.desktop)) {
@@ -184,8 +172,10 @@ namespace pollen::desktop {
           model.set(field, *rounded);
         }
       }
+      model.desktopState.insert_or_assign(
+          field.id, Model::DesktopState{model.get(field), lookupPath(overrides, field.id) != nullptr}
+      );
     }
-    return {};
   }
 
   std::expected<void, std::string> Store::load(Model& model) {
@@ -193,36 +183,41 @@ namespace pollen::desktop {
     if (!dumped) {
       return std::unexpected(dumped.error());
     }
-    return hydrate(model, *dumped);
+    m_base = std::move(dumped->at("base"));
+    hydrate(model, *dumped);
+    return {};
   }
 
-  std::expected<void, std::string> Store::save(const Model& model, std::string_view key) {
-    const Setting& field = setting(key);
-    if (!field.desktop.synced) {
+  std::expected<void, std::string> Store::save(Model& model) {
+    nlohmann::json set, unset;
+    for (const auto& field : settings()) {
+      if (!field.desktop.synced) {
+        continue;
+      }
+      const auto& state = model.desktopState.at(field.id);
+      const auto& value = model.get(field);
+      if (value == state.saved) {
+        continue;
+      }
+      auto encoded = valueToJson(value, field.desktop);
+      if (encoded.is_null()) {
+        return std::unexpected("unsupported setting value type for " + field.id);
+      }
+      const auto* base = lookupPath(m_base, field.id);
+      if (base && matchesJson(*base, encoded)) {
+        unset.push_back(field.id);
+      } else {
+        set[field.id] = std::move(encoded);
+      }
+    }
+    if (set.empty() && unset.empty()) {
       return {};
     }
-    const auto encoded = valueToJson(model.get(field), field.desktop);
-    if (encoded.is_null()) {
-      return std::unexpected("unsupported setting value type for " + std::string(key));
+    auto result = applyOverrides(set, unset);
+    if (!result) {
+      return std::unexpected(result.error());
     }
-    const auto* baseVal = lookupPath(m_base, key);
-    const bool matchesBase = baseVal != nullptr && matchesJson(*baseVal, encoded);
-    if (matchesBase) {
-      if (!m_overridden.contains(key)) {
-        return {};
-      }
-      auto res = applyOverrides(nlohmann::json(), nlohmann::json::array({std::string(key)}), false);
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-      m_overridden.erase(m_overridden.find(key));
-      return {};
-    }
-    auto res = applyOverrides(nlohmann::json{{std::string(key), encoded}}, nlohmann::json(), false);
-    if (!res) {
-      return std::unexpected(res.error());
-    }
-    m_overridden.emplace(key);
+    hydrate(model, *result);
     return {};
   }
 
@@ -240,7 +235,8 @@ namespace pollen::desktop {
     if (!res) {
       return std::unexpected(res.error());
     }
-    return hydrate(model, *res);
+    hydrate(model, *res, pageId);
+    return {};
   }
 
 } // namespace pollen::desktop

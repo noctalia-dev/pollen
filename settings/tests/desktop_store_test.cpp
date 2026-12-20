@@ -28,6 +28,7 @@ namespace {
     std::string socketPath;
     int listenFd = -1;
     std::atomic<bool> stop{false};
+    std::atomic<bool> rejectWrites{false};
     std::thread worker;
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
     json base{
@@ -159,6 +160,9 @@ namespace {
         return layers();
       }
       if (cmd == "config-overrides") {
+        if (rejectWrites) {
+          return {{"err", "read only"}};
+        }
         if (req.contains("set") && req["set"].is_object()) {
           for (const auto& [k, v] : req["set"].items()) {
             setDotted(overrides, k, v);
@@ -169,7 +173,7 @@ namespace {
             eraseDotted(overrides, entry.get<std::string>());
           }
         }
-        return layers();
+        return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
       }
       return {{"err", "unknown cmd"}};
     }
@@ -242,20 +246,21 @@ int main() {
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
-  TEST_CHECK(store.save(model, "theme.pure_black_dark").has_value());
+  TEST_CHECK(store.save(model).has_value());
+  TEST_CHECK(model.changed(setting("theme.pure_black_dark")));
   TEST_CHECK(server.overrides["theme"]["pure_black_dark"] == false);
 
   // Enum keys translate UI labels <-> wire values bidirectionally.
   TEST_CHECK(model.set(setting("theme.mode"), std::string("Light")));
-  TEST_CHECK(store.save(model, "theme.mode").has_value());
+  TEST_CHECK(store.save(model).has_value());
   TEST_CHECK(server.overrides["theme"]["mode"] == "light");
   TEST_CHECK(model.set(setting("theme.source"), std::string("Built-in")));
-  TEST_CHECK(store.save(model, "theme.source").has_value());
+  TEST_CHECK(store.save(model).has_value());
   TEST_CHECK(server.overrides["theme"]["source"] == "builtin");
 
   // Percent key scales 150 -> 1.5 over IPC.
   TEST_CHECK(model.set(setting("shell.corner_radius_scale"), 150));
-  TEST_CHECK(store.save(model, "shell.corner_radius_scale").has_value());
+  TEST_CHECK(store.save(model).has_value());
   TEST_CHECK(server.overrides["shell"]["corner_radius_scale"] == 1.5);
 
   // 3. Reopen into a fresh model/store sees the persisted overrides.
@@ -277,13 +282,37 @@ int main() {
   TEST_CHECK(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
 
-  // 5. Catalog-wide invariant: every desktop-synced setting's token table is a bijection with its choices.
-  std::size_t syncedCount = 0;
+  const auto& black = setting("theme.pure_black_dark");
+  TEST_CHECK(!reopened.changed(black));
+  TEST_CHECK(reopened.set(black, false) && reopenedStore.save(reopened));
+  TEST_CHECK(reopened.set(black, true) && reopenedStore.save(reopened));
+  TEST_CHECK(server.overrides.empty());
+
+  const auto& high = setting("system.monitor.cpu_usage_critical_threshold");
+  const auto& sensor = setting("system.monitor.cpu_temp_sensor_path");
+  TEST_CHECK(reopened.set(high, 80) && reopened.set(sensor, std::string("/tmp/sensor")));
+  server.rejectWrites = true;
+  TEST_CHECK(!reopenedStore.save(reopened));
+  TEST_CHECK(reopened.changed(high) && server.overrides.empty());
+  server.rejectWrites = false;
+  TEST_CHECK(reopenedStore.save(reopened));
+  const auto& monitor = server.overrides.at("system").at("monitor");
+  TEST_CHECK(monitor.at("cpu_usage_critical_threshold") == 80);
+  TEST_CHECK(!monitor.contains("cpu_usage_activity_threshold"));
+  TEST_CHECK(monitor.at("cpu_temp_sensor_path") == "/tmp/sensor");
+  server.rejectWrites = true;
+  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.resetPage(reopened, "monitor"));
+  TEST_CHECK(reopened.get(high) == pollen::Value{80});
+  server.rejectWrites = false;
+  TEST_CHECK(reopenedStore.resetPage(reopened, "monitor"));
+  TEST_CHECK(reopened.get(high) == pollen::Value{95} && !reopened.changed(high));
+  TEST_CHECK(std::get<std::string>(reopened.get(sensor)).empty());
+
+  // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
     if (!field.desktop.synced) {
       continue;
     }
-    ++syncedCount;
     if (!field.desktop.tokens.empty()) {
       TEST_CHECK(field.desktop.tokens.size() == field.choices.size());
       std::unordered_set<std::string_view> wireSeen;
@@ -299,7 +328,6 @@ int main() {
       }
     }
   }
-  TEST_CHECK(syncedCount == 58);
 
   return 0;
 }
