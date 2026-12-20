@@ -1,6 +1,7 @@
 #include "dbus/bluetooth/bluetooth_service.h"
 
 #include "core/log.h"
+#include "dbus/bluetooth/bluetooth_props.h"
 #include "dbus/system_bus.h"
 #include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
@@ -33,7 +34,7 @@ namespace {
   constexpr auto kObjectManagerInterface = "org.freedesktop.DBus.ObjectManager";
   constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
 
-  using InterfaceProps = std::map<std::string, sdbus::Variant>;
+  using bluetooth::InterfaceProps;
   using ObjectInterfaces = std::map<std::string, InterfaceProps>;
   using ManagedObjects = std::map<sdbus::ObjectPath, ObjectInterfaces>;
 
@@ -44,219 +45,8 @@ namespace {
     return "error: " + std::string(command) + " takes no arguments\n";
   }
 
-  template <typename T> std::optional<T> variantGet(const sdbus::Variant& value) {
-    try {
-      return value.get<T>();
-    } catch (const sdbus::Error&) {
-      return std::nullopt;
-    }
-  }
-
-  BluetoothDeviceKind classifyIcon(std::string_view icon) {
-    // See https://specifications.freedesktop.org/icon-naming-spec/latest/
-    // BlueZ uses names like "audio-headset", "input-mouse", "phone", "computer".
-    if (icon == "audio-headset") {
-      return BluetoothDeviceKind::Headset;
-    }
-    if (icon == "audio-headphones") {
-      return BluetoothDeviceKind::Headphones;
-    }
-    if (icon == "audio-card" || icon == "audio-speakers") {
-      return BluetoothDeviceKind::Speaker;
-    }
-    if (icon == "input-mouse") {
-      return BluetoothDeviceKind::Mouse;
-    }
-    if (icon == "input-keyboard") {
-      return BluetoothDeviceKind::Keyboard;
-    }
-    if (icon == "input-gaming") {
-      return BluetoothDeviceKind::Gamepad;
-    }
-    if (icon == "phone") {
-      return BluetoothDeviceKind::Phone;
-    }
-    if (icon == "computer") {
-      return BluetoothDeviceKind::Computer;
-    }
-    if (icon == "video-display") {
-      return BluetoothDeviceKind::Tv;
-    }
-    return BluetoothDeviceKind::Unknown;
-  }
-
-  BluetoothDeviceKind classifyClass(std::uint32_t cod) {
-    // Bluetooth Class of Device: bits 8-12 are Major Device Class.
-    const std::uint32_t major = (cod >> 8) & 0x1FU;
-    const std::uint32_t minor = (cod >> 2) & 0x3FU;
-    switch (major) {
-    case 0x01: // Computer
-      return BluetoothDeviceKind::Computer;
-    case 0x02: // Phone
-      return BluetoothDeviceKind::Phone;
-    case 0x04: // Audio/Video
-      switch (minor) {
-      case 0x01: // Wearable headset
-      case 0x02: // Hands-free
-        return BluetoothDeviceKind::Headset;
-      case 0x06:
-        return BluetoothDeviceKind::Headphones;
-      case 0x05: // Loudspeaker
-      case 0x07: // Portable audio
-        return BluetoothDeviceKind::Speaker;
-      case 0x04:
-        return BluetoothDeviceKind::Microphone;
-      case 0x0A: // Video display/loudspeaker
-      case 0x0B: // Video display/conferencing
-        return BluetoothDeviceKind::Tv;
-      default:
-        return BluetoothDeviceKind::Headphones;
-      }
-    case 0x05: // Peripheral
-      switch (minor & 0x0FU) {
-      case 0x01:
-        return BluetoothDeviceKind::Keyboard;
-      case 0x02:
-        return BluetoothDeviceKind::Mouse;
-      default:
-        return BluetoothDeviceKind::Unknown;
-      }
-    case 0x07: // Wearable
-      return BluetoothDeviceKind::Watch;
-    case 0x08: // Toy / Gamepad
-      return BluetoothDeviceKind::Gamepad;
-    default:
-      return BluetoothDeviceKind::Unknown;
-    }
-  }
-
   void applyRfkillState(BluetoothState& out) {
     out.rfkillSoftBlocked = isRfkillSoftBlocked(RfkillDeviceType::Bluetooth);
-  }
-
-  void readAdapterProps(const InterfaceProps& props, BluetoothState& out) {
-    out.adapterPresent = true;
-    if (auto it = props.find("Powered"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.powered = *v;
-      }
-    }
-    bool powerStateBlocked = false;
-    if (auto it = props.find("PowerState"); it != props.end()) {
-      if (auto v = variantGet<std::string>(it->second)) {
-        powerStateBlocked = (*v == "off-blocked");
-      }
-    }
-    if (auto it = props.find("Discoverable"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.discoverable = *v;
-      }
-    }
-    if (auto it = props.find("Pairable"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.pairable = *v;
-      }
-    }
-    if (auto it = props.find("Discovering"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.discovering = *v;
-      }
-    }
-    if (auto it = props.find("Alias"); it != props.end()) {
-      if (auto v = variantGet<std::string>(it->second)) {
-        out.adapterName = std::move(*v);
-      }
-    } else if (auto nameIt = props.find("Name"); nameIt != props.end()) {
-      if (auto v = variantGet<std::string>(nameIt->second)) {
-        out.adapterName = std::move(*v);
-      }
-    }
-    applyRfkillState(out);
-    out.rfkillSoftBlocked = out.rfkillSoftBlocked || powerStateBlocked;
-  }
-
-  void mergeDeviceProps(const InterfaceProps& props, BluetoothDeviceInfo& out) {
-    if (auto it = props.find("Address"); it != props.end()) {
-      if (auto v = variantGet<std::string>(it->second)) {
-        out.address = std::move(*v);
-      }
-    }
-    if (auto it = props.find("Alias"); it != props.end()) {
-      if (auto v = variantGet<std::string>(it->second)) {
-        out.alias = std::move(*v);
-      }
-    }
-    if (out.alias.empty()) {
-      if (auto it = props.find("Name"); it != props.end()) {
-        if (auto v = variantGet<std::string>(it->second)) {
-          out.alias = std::move(*v);
-        }
-      }
-    }
-    if (auto it = props.find("Paired"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.paired = *v;
-      }
-    }
-    if (auto it = props.find("Trusted"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.trusted = *v;
-      }
-    }
-    if (auto it = props.find("Connected"); it != props.end()) {
-      if (auto v = variantGet<bool>(it->second)) {
-        out.connected = *v;
-        if (out.connected) {
-          out.connecting = false;
-        } else {
-          out.hasBattery = false;
-          out.batteryPercent = 0;
-          out.batteryFromUPower = false;
-        }
-      }
-    }
-    if (auto it = props.find("RSSI"); it != props.end()) {
-      if (auto v = variantGet<std::int16_t>(it->second)) {
-        out.rssi = *v;
-        out.hasRssi = true;
-      }
-    }
-    BluetoothDeviceKind kindFromIcon = BluetoothDeviceKind::Unknown;
-    if (auto it = props.find("Icon"); it != props.end()) {
-      if (auto v = variantGet<std::string>(it->second)) {
-        kindFromIcon = classifyIcon(*v);
-      }
-    }
-    if (kindFromIcon != BluetoothDeviceKind::Unknown) {
-      out.kind = kindFromIcon;
-    } else if (auto it = props.find("Class"); it != props.end()) {
-      if (auto v = variantGet<std::uint32_t>(it->second)) {
-        const auto kindFromCod = classifyClass(*v);
-        if (kindFromCod != BluetoothDeviceKind::Unknown) {
-          out.kind = kindFromCod;
-        }
-      }
-    }
-    if (out.alias.empty()) {
-      out.alias = out.address.empty() ? i18n::tr("control-center.bluetooth.unknown-device") : out.address;
-    }
-  }
-
-  void mergeBatteryProps(const InterfaceProps& props, BluetoothDeviceInfo& out) {
-    if (!out.connected) {
-      out.hasBattery = false;
-      out.batteryPercent = 0;
-      out.batteryFromUPower = false;
-      return;
-    }
-    if (auto it = props.find("Percentage"); it != props.end()) {
-      if (auto v = variantGet<std::uint8_t>(it->second)) {
-        out.hasBattery = true;
-        // BlueZ's own reading wins over UPower.
-        out.batteryPercent = *v;
-        out.batteryFromUPower = false;
-      }
-    }
   }
 
 } // namespace
@@ -311,7 +101,7 @@ struct BluetoothService::Impl {
     }
     if (auto it = interfaces.find(kBatteryInterface); it != interfaces.end()) {
       if (auto* dev = self.findDevice(path)) {
-        mergeBatteryProps(it->second, *dev);
+        bluetooth::mergeBatteryProps(it->second, *dev);
         devicesDirty = true;
       }
       ensureObjectProxy(path);
@@ -361,7 +151,7 @@ struct BluetoothService::Impl {
   onPropertiesChanged(const std::string& objectPath, const std::string& interfaceName, const InterfaceProps& changed) {
     if (interfaceName == kAdapterInterface && objectPath == adapterPath) {
       BluetoothState next = self.m_state;
-      readAdapterProps(changed, next);
+      bluetooth::readAdapterProps(changed, isRfkillSoftBlocked(RfkillDeviceType::Bluetooth), next);
       next.adapterPresent = true;
       const bool poweredChanged = next.powered != self.m_state.powered;
       BluetoothStateChangeOrigin origin = BluetoothStateChangeOrigin::External;
@@ -385,7 +175,7 @@ struct BluetoothService::Impl {
     if (interfaceName == kDeviceInterface) {
       if (auto* dev = self.findDevice(objectPath)) {
         BluetoothDeviceInfo updated = *dev;
-        mergeDeviceProps(changed, updated);
+        bluetooth::mergeDeviceProps(changed, updated);
         if (updated != *dev) {
           // The flip is read before the move overwrites the previous value; a Connected entry in
           // the changed dict that matches the cached value (redundant BlueZ signal) stays silent.
@@ -402,7 +192,7 @@ struct BluetoothService::Impl {
     if (interfaceName == kBatteryInterface) {
       if (auto* dev = self.findDevice(objectPath)) {
         BluetoothDeviceInfo updated = *dev;
-        mergeBatteryProps(changed, updated);
+        bluetooth::mergeBatteryProps(changed, updated);
         if (updated != *dev) {
           *dev = std::move(updated);
           self.emitDevices();
@@ -421,18 +211,18 @@ struct BluetoothService::Impl {
     }
     ensureObjectProxy(path);
     BluetoothState next{};
-    readAdapterProps(props, next);
+    bluetooth::readAdapterProps(props, isRfkillSoftBlocked(RfkillDeviceType::Bluetooth), next);
     self.m_state = std::move(next);
   }
 
   void adoptDevice(const sdbus::ObjectPath& path, const InterfaceProps& props) {
     if (auto* existing = self.findDevice(path)) {
-      mergeDeviceProps(props, *existing);
+      bluetooth::mergeDeviceProps(props, *existing);
       return;
     }
     BluetoothDeviceInfo info;
     info.path = path;
-    mergeDeviceProps(props, info);
+    bluetooth::mergeDeviceProps(props, info);
     self.m_devices.push_back(std::move(info));
   }
 
@@ -448,7 +238,7 @@ struct BluetoothService::Impl {
         ensureObjectProxy(path);
         if (auto battIt = interfaces.find(kBatteryInterface); battIt != interfaces.end()) {
           if (auto* dev = self.findDevice(path)) {
-            mergeBatteryProps(battIt->second, *dev);
+            bluetooth::mergeBatteryProps(battIt->second, *dev);
           }
         }
       }
