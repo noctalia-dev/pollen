@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "dbus/mpris/mpris_discovery.h"
 #include "dbus/mpris/mpris_metadata.h"
+#include "dbus/mpris/mpris_position.h"
 
 #include <chrono>
 #include <cstdint>
@@ -110,44 +111,13 @@ private:
   float relativeAdjustTarget(
       const std::string& busName, int gesture, float baseStep, float direction, float current, float maxVolume
   );
-  struct RelativeAdjust {
-    std::chrono::steady_clock::time_point lastAt;
-    float target = 0.0F;
-    int gesture = 0;
-  };
-
-  // Per-player bookkeeping for position tracking, property refresh and volume writes, keyed by
-  // bus name alongside m_players and dropped with it in clearPlayerState().
-  struct PlayerTracking {
-    using TimePoint = std::chrono::steady_clock::time_point;
-    std::optional<std::string> trackSignature;
-    std::optional<std::int64_t> positionOffsetUs;
-    TimerManager::TimerId positionResyncTimer = 0;
-    TimerManager::TimerId propertiesRefreshTimer = 0;
-    bool pendingPositionSignalRefresh = false;
-    bool hasAuthoritativePositionSample = false;
-    std::optional<TimePoint> lastLogicalTrackChangeAt;
-    std::optional<std::int64_t> previousTrackRawPositionUs;
-    std::optional<TimePoint> lastSeekCommandAt;
-    std::optional<TimePoint> recentNoSignalPauseAt;
-    std::optional<std::int64_t> pendingPositionCandidateUs;
-    int pendingPositionCandidateMatches = 0;
-    std::optional<TimePoint> pendingPositionCandidateAt;
-    std::optional<TimePoint> lastPositionSampleAt;
-    std::optional<TimePoint> lastPropertiesUpdate;
-    std::optional<TimePoint> lastPlayingUpdate;
-    std::optional<TimePoint> lastStrongMetadataUpdate;
-    int propertiesFailures = 0;
-    std::chrono::milliseconds propertiesRefreshBackoff{0}; // 0 until the first backed-off failure
-    RelativeAdjust relativeAdjust;
-  };
-  PlayerTracking& track(const std::string& busName) { return m_tracking[busName]; }
-  const PlayerTracking& track(const std::string& busName) const {
-    static const PlayerTracking kNone;
+  mpris::PlayerTracking& track(const std::string& busName) { return m_tracking[busName]; }
+  const mpris::PlayerTracking& track(const std::string& busName) const {
+    static const mpris::PlayerTracking kNone;
     const auto it = m_tracking.find(busName);
     return it != m_tracking.end() ? it->second : kNone;
   }
-  std::unordered_map<std::string, PlayerTracking> m_tracking;
+  std::unordered_map<std::string, mpris::PlayerTracking> m_tracking;
 
   SessionBus& m_bus;
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);

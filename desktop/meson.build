@@ -260,6 +260,7 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
     'dbus/mpris/mpris_discovery.cpp',
     'dbus/mpris/mpris_ipc.cpp',
     'dbus/mpris/mpris_metadata.cpp',
+    'dbus/mpris/mpris_position.cpp',
     'dbus/mpris/mpris_service.cpp',
     'dbus/network/external_ip_service.cpp',
     'dbus/network/inetwork_service.cpp',
@@ -636,6 +637,19 @@ if build_tests
       ),
       include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
+    'desktop-mpris-position',
+    executable(
+      'desktop-mpris-position-test',
+      files('tests/mpris_position_test.cpp', 'dbus/mpris/mpris_position.cpp'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),

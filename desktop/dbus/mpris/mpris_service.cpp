@@ -34,10 +34,6 @@ namespace {
   constexpr double kPlaybackRateEpsilon = 0.0001;
   const sdbus::ObjectPath kMprisPath{"/org/mpris/MediaPlayer2"};
 
-  std::int64_t scaleDurationUs(std::int64_t durationUs, double factor) {
-    return static_cast<std::int64_t>(std::llround(static_cast<double>(durationUs) * factor));
-  }
-
   constexpr Logger kLog("mpris");
   constexpr auto kPositionRetryInterval = std::chrono::milliseconds{1000};
   constexpr auto kPositionCandidateRetryInterval = std::chrono::milliseconds{250};
@@ -45,20 +41,7 @@ namespace {
   constexpr auto kPositionRetryMaxBackoff = std::chrono::milliseconds{30'000};
   // Threshold for consecutive failures while fetching full player properties in addOrRefreshPlayer.
   constexpr int kPlayerPropertiesFailureThreshold = 5;
-  constexpr auto kRecentTrackChangeGuardWindow = std::chrono::milliseconds{8000};
-  constexpr auto kRecentTrackChangeSlack = std::chrono::milliseconds{750};
-  constexpr auto kPositionCandidateMatchWindow = std::chrono::milliseconds{2500};
-  constexpr std::int64_t kPositionCandidateToleranceUs = 1500000;
-  constexpr std::int64_t kPositionCandidateMinProgressUs = 250000;
-  constexpr auto kSeekPauseGraceWindow = std::chrono::milliseconds{1500};
-  constexpr std::int64_t kPausedSameTrackPositionJumpToleranceUs = 3000000;
-  constexpr auto kNoSignalPauseRecoveryWindow = std::chrono::milliseconds{6000};
-  constexpr std::int64_t kStaleRebaseClearSlackUs = 5000000;
-  constexpr std::int64_t kPreviousTrackContinuationSlackUs = 15000000;
-  constexpr std::int64_t kPauseRecoveryMinJumpUs = 10000000;
   constexpr std::int64_t kTrackLengthPositionSlackUs = 5000000;
-  constexpr auto kInitialPositionProjectionGraceWindow = std::chrono::milliseconds{1250};
-  constexpr std::int64_t kInitialPositionProjectionGraceCeilingUs = 5000000;
 
   bool isPlausibleTrackPosition(std::int64_t positionUs, std::int64_t lengthUs) {
     return lengthUs <= 0 || positionUs <= lengthUs + kTrackLengthPositionSlackUs;
@@ -173,191 +156,28 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
   if (playerIt == m_players.end()) {
     return;
   }
+  auto& player = playerIt->second;
+  const auto result =
+      mpris::evaluatePositionSample(player, track(busName), rawPositionUs, std::chrono::steady_clock::now());
 
-  const auto now = std::chrono::steady_clock::now();
-  auto& lastSeekAt = track(busName).lastSeekCommandAt;
-  const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
-  auto& offset = track(busName).positionOffsetUs;
-  std::int64_t offsetUs = offset.has_value() ? *offset : 0;
-  std::int64_t normalizedUs = std::max<std::int64_t>(0, rawPositionUs - offsetUs);
-  const bool hadAuthoritativeSample = track(busName).hasAuthoritativePositionSample;
-  auto& trackChangeAt = track(busName).lastLogicalTrackChangeAt;
-  const bool guardingRecentTrackChange =
-      trackChangeAt.has_value() && now - *trackChangeAt < kRecentTrackChangeGuardWindow;
-  const std::int64_t elapsedSinceTrackChangeUs = trackChangeAt.has_value()
-      ? std::chrono::duration_cast<std::chrono::microseconds>(now - *trackChangeAt).count()
-      : 0;
-  const double currentRate = playerIt->second.rate;
-  const double absRate = std::abs(currentRate);
-  const double expandedRate = std::max(1.0, absRate);
-  const auto maxPlausibleTrackPositionUs = scaleDurationUs(elapsedSinceTrackChangeUs, expandedRate)
-      + std::chrono::duration_cast<std::chrono::microseconds>(kRecentTrackChangeSlack).count();
-  auto& previousTrackRaw = track(busName).previousTrackRawPositionUs;
-  const bool hasPreviousTrackContext = previousTrackRaw.has_value();
-  const bool looksLikePreviousTrackContinuation =
-      hasPreviousTrackContext && std::llabs(rawPositionUs - *previousTrackRaw) <= kPreviousTrackContinuationSlackUs;
-
-  if (offsetUs > 0 && !hasPreviousTrackContext && rawPositionUs + kStaleRebaseClearSlackUs < offsetUs) {
-    offset = 0;
-    offsetUs = 0;
-    normalizedUs = rawPositionUs;
+  if (result.retry != mpris::SampleRetry::None && shouldRetryPropertiesRefresh(busName)) {
+    const bool candidate = result.retry == mpris::SampleRetry::Candidate;
+    schedulePositionRefreshRetry(
+        busName, candidate ? kPositionCandidateRetryInterval : kPositionRetryInterval, !candidate
+    );
   }
-
-  if (!hadAuthoritativeSample
-      && trackChangeAt.has_value()
-      && offsetUs > 0
-      && rawPositionUs + kStaleRebaseClearSlackUs < offsetUs) {
-    offset = 0;
-    normalizedUs = rawPositionUs;
-  }
-
-  if (!hadAuthoritativeSample
-      && trackChangeAt.has_value()
-      && playerIt->second.playbackStatus != "Stopped"
-      && rawPositionUs > 5'000'000
-      && normalizedUs > maxPlausibleTrackPositionUs
-      && looksLikePreviousTrackContinuation) {
-    offset = rawPositionUs;
-    if (playerIt->second.positionUs != 0) {
-      playerIt->second.positionUs = 0;
-      if (notifyChange && m_changeCallback) {
-        m_changeCallback();
-      }
-    }
-    if (playerIt->second.playbackStatus != "Stopped" && shouldRetryPropertiesRefresh(busName)) {
-      schedulePositionRefreshRetry(busName, kPositionRetryInterval, true);
-    }
+  if (result.action == mpris::SampleAction::Ignore) {
     return;
   }
 
-  bool authoritativeSample = false;
-  if (normalizedUs > 0) {
-    if (guardingRecentTrackChange) {
-      authoritativeSample = normalizedUs <= maxPlausibleTrackPositionUs;
-    } else {
-      authoritativeSample = true;
-    }
-  } else if (playerIt->second.playbackStatus != "Playing") {
-    authoritativeSample = hadAuthoritativeSample;
-  }
-
-  if (!authoritativeSample
-      && !hadAuthoritativeSample
-      && trackChangeAt.has_value()
-      && playerIt->second.playbackStatus != "Stopped"
-      && normalizedUs > maxPlausibleTrackPositionUs
-      && rawPositionUs > 5'000'000
-      && hasPreviousTrackContext
-      && !looksLikePreviousTrackContinuation) {
-    authoritativeSample = true;
-  }
-
-  if (!track(busName).pendingPositionSignalRefresh
-      && normalizedUs == 0
-      && playerIt->second.positionUs > 0
-      && playerIt->second.playbackStatus != "Stopped") {
-    return;
-  }
-
-  if (hadAuthoritativeSample && playerIt->second.playbackStatus == "Paused" && normalizedUs > 0) {
-    auto& pauseAt = track(busName).recentNoSignalPauseAt;
-    const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= kNoSignalPauseRecoveryWindow;
-    const std::int64_t pausedJumpUs = std::llabs(normalizedUs - playerIt->second.positionUs);
-    if (recoveringRecentPause) {
-      if (recentLocalSeek) {
-        // A paused seek can legitimately jump without implying playback resumed.
-      } else if (pausedJumpUs < kPauseRecoveryMinJumpUs) {
-        return;
-      } else {
-        pauseAt.reset();
-      }
-    } else if (!recentLocalSeek && pausedJumpUs < kPausedSameTrackPositionJumpToleranceUs) {
-      return;
-    }
-  }
-
-  if (!hadAuthoritativeSample && !authoritativeSample && normalizedUs > 0) {
-    auto& candidate = track(busName).pendingPositionCandidateUs;
-    auto& candidateAt = track(busName).pendingPositionCandidateAt;
-    const bool candidateFresh = candidateAt.has_value() && now - *candidateAt <= kPositionCandidateMatchWindow;
-
-    const auto candidateToleranceUs = (playerIt->second.playbackStatus == "Playing")
-        ? scaleDurationUs(kPositionCandidateToleranceUs, expandedRate)
-        : kPositionCandidateToleranceUs;
-
-    bool candidateMatches =
-        candidate.has_value() && candidateFresh && std::llabs(*candidate - normalizedUs) <= candidateToleranceUs;
-
-    if (candidateMatches && playerIt->second.playbackStatus == "Playing") {
-      const auto elapsedSinceCandidateUs =
-          std::chrono::duration_cast<std::chrono::microseconds>(now - *candidateAt).count();
-      const std::int64_t directionalProgressUs =
-          (currentRate >= 0.0) ? (normalizedUs - *candidate) : (*candidate - normalizedUs);
-      const auto maxExpectedProgressUs = scaleDurationUs(elapsedSinceCandidateUs, expandedRate)
-          + std::chrono::duration_cast<std::chrono::microseconds>(kRecentTrackChangeSlack).count();
-      const auto minExpectedProgressUs = scaleDurationUs(kPositionCandidateMinProgressUs, std::min(1.0, absRate));
-
-      if (directionalProgressUs >= 0 && directionalProgressUs < minExpectedProgressUs) {
-        // Media is progressing in the expected direction, but hasn't accumulated enough delta yet (e.g. slow playback).
-        if (shouldRetryPropertiesRefresh(busName)) {
-          schedulePositionRefreshRetry(busName, kPositionCandidateRetryInterval, false);
-        }
-        return;
-      }
-
-      candidateMatches =
-          directionalProgressUs >= minExpectedProgressUs && directionalProgressUs <= maxExpectedProgressUs;
-    }
-
-    if (!candidateMatches) {
-      track(busName).pendingPositionCandidateUs = normalizedUs;
-      track(busName).pendingPositionCandidateMatches = 0;
-      track(busName).pendingPositionCandidateAt = now;
-      if (playerIt->second.playbackStatus == "Playing" && shouldRetryPropertiesRefresh(busName)) {
-        schedulePositionRefreshRetry(busName, kPositionCandidateRetryInterval, false);
-      }
-      return;
-    }
-
-    if (guardingRecentTrackChange && playerIt->second.playbackStatus == "Playing") {
-      int& matchCount = track(busName).pendingPositionCandidateMatches;
-      ++matchCount;
-      if (matchCount < 2) {
-        track(busName).pendingPositionCandidateUs = normalizedUs;
-        track(busName).pendingPositionCandidateAt = now;
-        if (shouldRetryPropertiesRefresh(busName)) {
-          schedulePositionRefreshRetry(busName, kPositionCandidateRetryInterval, false);
-        }
-        return;
-      }
-    }
-
-    authoritativeSample = true;
-  }
-
-  if (!authoritativeSample) {
-    const bool hasAuthoritativeSample = track(busName).hasAuthoritativePositionSample;
-    if (playerIt->second.playbackStatus == "Playing"
-        && !hasAuthoritativeSample
-        && shouldRetryPropertiesRefresh(busName)) {
-      schedulePositionRefreshRetry(busName, kPositionRetryInterval, true);
-    }
-    return;
-  }
-
-  if (playerIt->second.positionUs != normalizedUs) {
-    playerIt->second.positionUs = normalizedUs;
+  const std::int64_t positionUs = result.action == mpris::SampleAction::Accept ? result.positionUs : 0;
+  if (player.positionUs != positionUs) {
+    player.positionUs = positionUs;
     if (notifyChange && m_changeCallback) {
       m_changeCallback();
     }
   }
-
-  track(busName).lastPositionSampleAt = now;
-  track(busName).hasAuthoritativePositionSample = true;
-  track(busName).pendingPositionCandidateUs = {};
-  track(busName).pendingPositionCandidateMatches = {};
-  track(busName).pendingPositionCandidateAt = {};
-  if (m_positionSampleCallback) {
+  if (result.action == mpris::SampleAction::Accept && m_positionSampleCallback) {
     m_positionSampleCallback();
   }
 }
@@ -369,46 +189,7 @@ MprisPlayerInfo MprisService::projectedPlayerInfo(const MprisPlayerInfo& player)
 }
 
 std::int64_t MprisService::projectedPositionUs(const MprisPlayerInfo& player) const {
-  if (player.playbackStatus == "Stopped") {
-    return 0;
-  }
-
-  const bool hasAuthoritativeSample = track(player.busName).hasAuthoritativePositionSample;
-  std::int64_t projectedUs = std::max<std::int64_t>(0, player.positionUs);
-  if (!hasAuthoritativeSample && player.playbackStatus == "Playing") {
-    projectedUs = 0;
-  }
-
-  if (player.playbackStatus == "Playing" && hasAuthoritativeSample) {
-    if (auto& lastSampleAt = track(player.busName).lastPositionSampleAt; lastSampleAt.has_value()) {
-      auto& trackChangeAt = track(player.busName).lastLogicalTrackChangeAt;
-      const bool inInitialTrackWindow = trackChangeAt.has_value()
-          && std::chrono::steady_clock::now() - *trackChangeAt <= kRecentTrackChangeGuardWindow;
-      const bool suppressInitialProjection = inInitialTrackWindow
-          && projectedUs <= kInitialPositionProjectionGraceCeilingUs
-          && std::chrono::steady_clock::now() - *lastSampleAt <= kInitialPositionProjectionGraceWindow;
-      if (suppressInitialProjection) {
-        if (player.lengthUs > 0) {
-          return std::clamp<std::int64_t>(projectedUs, 0, player.lengthUs);
-        }
-        return projectedUs;
-      }
-
-      const auto elapsedUs =
-          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - *lastSampleAt)
-              .count();
-      if (elapsedUs > 0) {
-        projectedUs += scaleDurationUs(elapsedUs, player.rate);
-      }
-    }
-  }
-
-  if (player.lengthUs > 0) {
-    projectedUs = std::clamp<std::int64_t>(projectedUs, 0, player.lengthUs);
-  } else {
-    projectedUs = std::max<std::int64_t>(0, projectedUs);
-  }
-  return projectedUs;
+  return mpris::projectPositionUs(player, track(player.busName), std::chrono::steady_clock::now());
 }
 
 void MprisService::refreshPlayers() {
@@ -993,8 +774,8 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
       std::int64_t normalizedUs = std::max<std::int64_t>(0, posUs - offsetUs);
       const std::int64_t previousPosUs = playerIt->second.positionUs;
       auto& previousTrackRaw = track(busName).previousTrackRawPositionUs;
-      const bool looksLikePreviousTrackContinuation =
-          previousTrackRaw.has_value() && std::llabs(posUs - *previousTrackRaw) <= kPreviousTrackContinuationSlackUs;
+      const bool looksLikePreviousTrackContinuation = previousTrackRaw.has_value()
+          && std::llabs(posUs - *previousTrackRaw) <= mpris::kPreviousTrackContinuationSlackUs;
 
       if (looksLikePreviousTrackContinuation) {
         return;
@@ -1012,11 +793,11 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
 
       if (playerIt->second.playbackStatus == "Paused" && normalizedUs > 0) {
         auto& pauseAt = track(busName).recentNoSignalPauseAt;
-        const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= kNoSignalPauseRecoveryWindow;
+        const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= mpris::kNoSignalPauseRecoveryWindow;
         auto& lastSeekAt = track(busName).lastSeekCommandAt;
-        const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
+        const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= mpris::kSeekPauseGraceWindow;
         const std::int64_t pausedJumpUs = std::llabs(normalizedUs - previousPosUs);
-        if (recoveringRecentPause && !recentLocalSeek && pausedJumpUs >= kPauseRecoveryMinJumpUs) {
+        if (recoveringRecentPause && !recentLocalSeek && pausedJumpUs >= mpris::kPauseRecoveryMinJumpUs) {
           pauseAt.reset();
         }
       }
@@ -1256,7 +1037,7 @@ void MprisService::applyPlayerSnapshot(
     auto& lastStrongAt = track(busName).lastStrongMetadataUpdate;
     const bool withinStabilizeWindow = lastStrongAt.has_value() && now - *lastStrongAt < kMetadataStabilizeWindow;
     auto& lastSeekAt = track(busName).lastSeekCommandAt;
-    const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
+    const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= mpris::kSeekPauseGraceWindow;
 
     if (merged.playbackStatus == "Playing"
         && previousStrong
@@ -1326,14 +1107,14 @@ void MprisService::applyPlayerSnapshot(
             ? std::chrono::duration_cast<std::chrono::microseconds>(now - *lastSampleAt).count()
             : 0;
         const double expandedRate = std::max(1.0, std::abs(previous_info.rate));
-        const auto scaledElapsedUs = scaleDurationUs(elapsedSinceSampleUs, expandedRate);
+        const auto scaledElapsedUs = mpris::scaleDurationUs(elapsedSinceSampleUs, expandedRate);
         const std::int64_t rawDeltaUs = std::llabs(merged.positionUs - previous_info.positionUs);
         const std::int64_t maxReasonableDeltaUs = std::max<std::int64_t>(5'000'000, scaledElapsedUs + 2'000'000);
         preservePreviousPosition = rawDeltaUs > maxReasonableDeltaUs;
         if (!preservePreviousPosition
             && previous_info.playbackStatus == "Paused"
             && merged.playbackStatus == "Paused") {
-          preservePreviousPosition = !recentLocalSeek && rawDeltaUs < kPausedSameTrackPositionJumpToleranceUs;
+          preservePreviousPosition = !recentLocalSeek && rawDeltaUs < mpris::kPausedSameTrackPositionJumpToleranceUs;
         }
       }
 
@@ -1369,7 +1150,7 @@ void MprisService::applyPlayerSnapshot(
       offset = 0;
       const bool looksLikePreviousTrackContinuation = merged.positionUs > 5'000'000
           && previousNormalized > 5'000'000
-          && std::llabs(merged.positionUs - previousRawPositionUs) <= kPreviousTrackContinuationSlackUs;
+          && std::llabs(merged.positionUs - previousRawPositionUs) <= mpris::kPreviousTrackContinuationSlackUs;
       if (looksLikePreviousTrackContinuation) {
         offset = merged.positionUs;
       }
