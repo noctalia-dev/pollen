@@ -19,6 +19,9 @@ namespace pollen {
   struct WidgetsHost {
     Model& model;
     DragDropController& dragController;
+    std::function<bool()> canEditDesktop;
+    std::function<bool()> saveDesktop;
+    std::function<void()> clearFocus;
     std::function<void()> requestBody;
     std::function<void()> markChromeDirty;
     std::function<void()> requestLayout;
@@ -57,14 +60,12 @@ namespace pollen {
 
     void resetSurfaceState();
 
-    const std::string& editor() const { return m_editor; }
-    bool editing() const { return !m_editor.empty(); }
+    bool editing() const { return !m_host.model.selectedWidget().empty(); }
 
   private:
     void selectType(std::string type);
 
     WidgetsHost m_host;
-    std::string m_editor;
     std::string m_surfaceNameDraft;
     bool m_addBar = false;
     bool m_renameBar = false;

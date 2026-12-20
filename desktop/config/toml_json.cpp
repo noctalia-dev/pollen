@@ -174,18 +174,4 @@ namespace pollen::desktop::config {
     return {};
   }
 
-  void unsetTomlDotted(toml::table& table, const std::vector<std::string>& parts, std::size_t index) {
-    const auto& part = parts[index];
-    if (index + 1 == parts.size()) {
-      table.erase(part);
-      return;
-    }
-    if (auto* child = table[part].as_table()) {
-      unsetTomlDotted(*child, parts, index + 1);
-      if (child->empty()) {
-        table.erase(part);
-      }
-    }
-  }
-
 } // namespace pollen::desktop::config

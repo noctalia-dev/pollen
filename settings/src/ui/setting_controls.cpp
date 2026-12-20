@@ -1,4 +1,5 @@
 #include "app/settings_window.h"
+#include "catalog/value_codec.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "ui/controls/collapsible.h"
@@ -11,7 +12,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <ranges>
 
 namespace pollen {
@@ -56,13 +56,6 @@ namespace pollen {
       return groups;
     }
 
-    int parseLengthValue(std::string_view spec) {
-      int n = 0;
-      const auto digits = spec.ends_with('%') ? spec.substr(0, spec.size() - 1) : spec;
-      std::from_chars(digits.data(), digits.data() + digits.size(), n);
-      return n;
-    }
-
   } // namespace
 
   void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all) {
@@ -91,7 +84,7 @@ namespace pollen {
       m_expandedGroups.clear();
       m_expandAllGroups = expandAll;
     }
-    const auto key = m_widgets.editing() ? "widget." + m_widgets.editor() : m_location.page;
+    const auto key = m_widgets.editing() ? "widget." + m_model.selectedWidget() : m_location.page;
     auto [it, fresh] = m_expandedGroups.try_emplace(key);
     auto& expanded = it->second;
     for (auto& group : groups) {
@@ -230,14 +223,19 @@ namespace pollen {
           Style::fontSizeCaption, ColorRole::OnSurfaceVariant
       ));
       if (!m_model.inherited(s)) {
-        status->addChild(button(
+        auto inherit = button(
             i18n::tr("settings.controls.inherit"), "refresh",
             [this, &s] {
+              if (s.storage == Storage::Bar && !canEditDesktop()) {
+                return;
+              }
               m_model.resetInherited(s);
-              requestBody(true);
+              commitSetting(s);
             },
             ButtonVariant::Ghost, 24
-        ));
+        );
+        inherit->setEnabled(s.storage == Storage::Dock || (canEditDesktop() && m_model.canResetInherited(s)));
+        status->addChild(std::move(inherit));
       }
       copy->addChild(std::move(status));
     }
@@ -276,9 +274,7 @@ namespace pollen {
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
-    if (!m_model.supported(s)
-        || (s.usesDesktop() && (m_desktopFailure || !m_desktop.writable()))
-        || (s.usesUmbriel() && !m_umbriel.writable())) {
+    if (!m_model.supported(s) || (s.usesDesktop() && !canEditDesktop()) || (s.usesUmbriel() && !m_umbriel.writable())) {
       return false;
     }
     if (m_model.editingRule(s)) {
@@ -447,9 +443,9 @@ namespace pollen {
       });
     case Control::Length: {
       auto controls = row(Style::spaceSm);
-      const auto spec = std::get<std::string>(value);
+      const auto& spec = std::get<std::string>(value);
       const bool percent = spec.ends_with('%');
-      const int n = parseLengthValue(spec);
+      const int n = parseLengthValue(spec).value();
       controls->addChild(
           ui::stepper({
               .minValue = 0,
@@ -465,7 +461,7 @@ namespace pollen {
                     m_previewDirty = true;
                     feedback();
                   },
-              .onValueCommitted = [this](int) { requestBody(true); },
+              .onValueCommitted = [this, &s](int) { commitSetting(s); },
           })
       );
       controls->addChild(
@@ -476,9 +472,8 @@ namespace pollen {
               .width = 82,
               .height = Style::controlHeight,
               .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
-                const int v = parseLengthValue(std::get<std::string>(m_model.get(s)));
-                m_model.set(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
-                requestBody(true);
+                const int v = parseLengthValue(std::get<std::string>(m_model.get(s))).value();
+                change(s, std::to_string(std::min(v, i ? 49 : s.maximum)) + (i ? "%" : "px"));
               },
           })
       );
@@ -604,9 +599,15 @@ namespace pollen {
         auto* ptr = input.get();
         input->setSubmitOnEnter(true);
         input->setOnSubmit([this, &s, ptr](const std::string& v) {
-          if (s.owner == Owner::Compositor && v != std::get<std::string>(m_model.get(s))) {
+          if (s.usesDesktop() && (ptr->invalid() || !canEditDesktop())) {
+            return;
+          }
+          if (s.persistent() && v != std::get<std::string>(m_model.get(s))) {
             if (m_model.set(s, v)) {
               commitSetting(s);
+              if (s.storage == Storage::Widget) {
+                requestBody(true);
+              }
             } else {
               ptr->setInvalid(true);
             }
@@ -620,7 +621,7 @@ namespace pollen {
             m_model.set(s, v);
             return;
           }
-          if (valid && s.owner != Owner::Compositor) {
+          if (valid && !s.persistent()) {
             m_model.set(s, v);
             m_previewDirty = true;
             m_surface.requestLayout();
@@ -657,7 +658,7 @@ namespace pollen {
         input->setSubmitOnFocusLoss(true);
         auto* box = input.get();
         input->setOnSubmit([this, &s, box](const std::string& text) {
-          if (text == std::get<std::string>(m_model.get(s))) {
+          if ((s.usesDesktop() && !canEditDesktop()) || text == std::get<std::string>(m_model.get(s))) {
             return;
           }
           if (s.scratchpadName) {
@@ -706,7 +707,7 @@ namespace pollen {
   }
 
   void SettingsWindow::change(const Setting& s, const Value& value) {
-    if (s.persistent() && m_model.get(s) == value) {
+    if ((s.usesDesktop() && !canEditDesktop()) || (s.persistent() && m_model.get(s) == value)) {
       requestBody(true);
       return;
     }

@@ -4,9 +4,9 @@ A native C++23 settings app for Wayland. Settings talks to Umbriel over
 [its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
 over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/) for built-in
 palette queries (`Pollen` fallback when offline) and saving desktop settings
-including appearance, wallpaper, panels, notifications, on-screen feedback,
+including appearance, wallpaper, bars and widgets, panels, notifications, on-screen feedback,
 screenshots, audio, night light, idle timers and system monitoring.
-Bar and dock editors, panel placement, hooks, plugin samples and other
+The dock editor, panel placement, hooks, plugin samples and other
 unmapped fields remain local previews.
 
 ## Enable Umbriel editing

@@ -386,7 +386,12 @@ namespace pollen {
           || storage == Storage::Output
           || storage == Storage::Motion;
     }
-    bool usesDesktop() const { return storage == Storage::Desktop || storage == Storage::Motion; }
+    bool usesDesktop() const {
+      return storage == Storage::Desktop
+          || storage == Storage::Motion
+          || storage == Storage::Bar
+          || storage == Storage::Widget;
+    }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }

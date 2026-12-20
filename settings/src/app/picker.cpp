@@ -383,13 +383,16 @@ namespace pollen {
   }
 
   void SettingsWindow::applyPath(const Setting& field, const std::string& path) {
-    if (!m_model.set(field, path)) {
+    if ((field.storage == Storage::Widget && !controlEnabled(field)) || !m_model.set(field, path)) {
       return;
     }
     if (field.effects & Effect::Avatar) {
       m_failedPhoto.clear();
       change(setting("profile.portrait"), std::string(path.empty() ? "Initials" : "Photo"));
     } else {
+      if (field.storage == Storage::Widget) {
+        commitSetting(field);
+      }
       requestBody(true);
     }
   }
@@ -450,12 +453,17 @@ namespace pollen {
     } else if (field.path == PathKind::Palette) {
       options.extensions = {".json"};
     }
-    m_fileChooser.open(std::move(options), [this, &field](const FileChooser::Result& result) {
-      if (result.status == FileChooser::Status::Selected) {
-        applyPath(field, result.path.string());
-      } else if (result.status == FileChooser::Status::Failed) {
-        feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
-      }
-    });
+    m_fileChooser.open(
+        std::move(options), [this, &field, widget = m_model.selectedWidget()](const FileChooser::Result& result) {
+          if (field.storage == Storage::Widget && widget != m_model.selectedWidget()) {
+            return;
+          }
+          if (result.status == FileChooser::Status::Selected) {
+            applyPath(field, result.path.string());
+          } else if (result.status == FileChooser::Status::Failed) {
+            feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+          }
+        }
+    );
   }
 } // namespace pollen

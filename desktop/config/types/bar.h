@@ -48,9 +48,6 @@ struct BarCapsuleGroupStyle {
   bool operator==(const BarCapsuleGroupStyle&) const = default;
 };
 
-// A lane entry referencing a capsule group is the literal "group:" prefix + the group id. The colon
-// cannot appear in a widget instance id, so group tokens never collide with widget references.
-inline constexpr std::string_view kCapsuleGroupTokenPrefix = "group:";
 bool isCapsuleGroupToken(std::string_view laneEntry);
 std::string capsuleGroupTokenId(std::string_view laneEntry);
 std::string makeCapsuleGroupToken(std::string_view groupId);
@@ -126,6 +123,7 @@ struct BarMonitorOverride {
   std::optional<std::string> fontFamily;          // unset = inherit shell.font_family
   std::optional<float> scale;
   std::optional<float> fontScale;
+  std::optional<std::int32_t> fontWeight;
   std::optional<std::vector<std::string>> startWidgets;
   std::optional<std::vector<std::string>> centerWidgets;
   std::optional<std::vector<std::string>> endWidgets;

@@ -11,12 +11,6 @@
 namespace pollen {
   Model::Model(Profile profile) {
     m_bars.push_back(defaultSurface(false, "default"));
-    m_widgetTypes = {{"cpu", "sysmon"},           {"date", "clock"},        {"input_volume", "volume"},
-                     {"output_volume", "volume"}, {"network_rx", "sysmon"}, {"network_tx", "sysmon"},
-                     {"ram", "sysmon"},           {"temp", "sysmon"}};
-    m_widgetValues["date"]["widget.clock.format"] = std::string("{:%a %d %b}");
-    m_widgetValues["input_volume"]["widget.volume.device"] = std::string("Input");
-    m_widgetValues["output_volume"]["widget.volume.device"] = std::string("Output");
     m_dock = defaultSurface(true, "dock");
     for (const auto& s : settings()) {
       if (s.storage == Storage::Local) {
@@ -60,12 +54,14 @@ namespace pollen {
       return it == values.end() ? s.initial : it->second;
     }
     if (s.storage == Storage::Widget) {
-      auto it = m_widgetValues.find(m_selectedWidget);
-      if (it != m_widgetValues.end()) {
-        auto value = it->second.find(s.id);
-        if (value != it->second.end()) {
+      if (auto it = m_barWidgets.find(m_selectedWidget); it != m_barWidgets.end()) {
+        const auto& values = it->second.values;
+        if (auto value = values.find(s.id); value != values.end()) {
           return value->second;
         }
+      }
+      if (s.id == "widget.common.capsule" || s.id == "widget.common.show_tooltip") {
+        return get("bar." + s.widgetKey);
       }
       return s.initial;
     }
@@ -77,6 +73,9 @@ namespace pollen {
         auto value = it->second.find(s.id);
         if (value != it->second.end()) {
           return value->second;
+        }
+        if (!dock && s.id.starts_with("bar.radius_") && it->second.contains("bar.radius")) {
+          return it->second.at("bar.radius");
         }
       }
       return profile.base.at(s.id);
@@ -186,6 +185,16 @@ namespace pollen {
   }
 
   bool Model::supported(const Setting& s) const {
+    if (s.storage == Storage::Bar) {
+      const auto& bar = surfaceProfile(false);
+      const auto key = bar.monitorKeys.find(m_barScope);
+      if (bar.name.contains('.') || (key != bar.monitorKeys.end() && key->second.contains('.'))) {
+        return false;
+      }
+    }
+    if (s.storage == Storage::Bar || s.storage == Storage::Widget) {
+      return barEdit(s) != BarEdit::Unsupported;
+    }
     if (s.storage == Storage::Motion) {
       return state.find("shell.animation.enabled")->supported && state.find("animation.enabled")->supported;
     }
@@ -255,6 +264,12 @@ namespace pollen {
         )) {
       return false;
     }
+    if (s.control == Control::Length) {
+      const auto n = parseLengthValue(std::get<std::string>(value));
+      if (!n || *n > s.maximum) {
+        return false;
+      }
+    }
     if (s.control == Control::OptionalStepper) {
       auto n = std::get<std::optional<int>>(value);
       if (n && (*n < s.minimum || *n > s.maximum)) {
@@ -319,16 +334,26 @@ namespace pollen {
       return true;
     }
     if (s.storage == Storage::Widget) {
-      if (m_selectedWidget.empty()) {
+      if (m_selectedWidget.empty() || !supported(s)) {
         return false;
       }
-      m_widgetValues[m_selectedWidget][s.id] = std::move(value);
+      auto& widget = m_barWidgets[m_selectedWidget];
+      widget.values[s.id] = std::move(value);
+      widget.fields[s.id] = BarEdit::Set;
+      m_barsPending = true;
       return true;
     }
     if (s.surface()) {
       const bool dock = s.storage == Storage::Dock;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
+      if (!dock) {
+        if (!supported(s)) {
+          return false;
+        }
+        profile.fields[scope][s.id] = BarEdit::Set;
+        m_barsPending = true;
+      }
       if (scope.empty()) {
         profile.base[s.id] = std::move(value);
       } else {
@@ -355,9 +380,12 @@ namespace pollen {
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
     }
-    if (s.surface()) {
-      const bool dock = s.storage == Storage::Dock;
-      return monitorScope(dock).empty() ? get(s) != s.initial : !inherited(s);
+    if (s.storage == Storage::Bar || s.storage == Storage::Widget) {
+      const auto edit = barEdit(s);
+      return edit == BarEdit::Saved || (edit == BarEdit::Set && (get(s) != s.initial || !m_barScope.empty()));
+    }
+    if (s.storage == Storage::Dock) {
+      return m_dockScope.empty() ? get(s) != s.initial : !inherited(s);
     }
     if (s.storage == Storage::Output) {
       if (page(s.page).extra == PageExtra::DisplayMap) {
@@ -391,6 +419,14 @@ namespace pollen {
       const bool dock = target.extra == PageExtra::DockManager;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
+      if (!dock) {
+        for (auto& [_, edit] : profile.fields[scope]) {
+          if (edit != BarEdit::Unsupported) {
+            edit = BarEdit::Reset;
+            m_barsPending = true;
+          }
+        }
+      }
       if (scope.empty()) {
         profile.base = defaultSurface(dock, profile.name).base;
       } else {

@@ -5,6 +5,7 @@
 #include "model/settings_state.h"
 
 #include <array>
+#include <set>
 #include <string_view>
 
 namespace pollen {
@@ -19,10 +20,26 @@ namespace pollen {
       {"bar.end", "layout-align-right", "settings.widgets.end"},
   }};
 
+  enum class BarEdit { Saved, Set, Reset, Unsupported };
+  using BarFields = std::map<std::string, BarEdit, std::less<>>;
+
+  struct BarWidget {
+    std::string type;
+    Values values;
+    BarFields fields;
+    bool added = false;
+  };
+  using BarWidgets = std::map<std::string, BarWidget, std::less<>>;
+
   struct SurfaceProfile {
     std::string name;
     Values base;
     std::map<std::string, Values, std::less<>> overrides;
+    std::string sourceName;
+    bool fromFile = false;
+    std::set<std::string> fileMonitors;
+    std::map<std::string, std::string> monitorKeys;
+    std::map<std::string, BarFields> fields;
     bool operator==(const SurfaceProfile&) const = default;
   };
 
@@ -145,6 +162,10 @@ namespace pollen {
     bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
     std::size_t changedCount(std::string_view pageId = {}) const;
 
+    static SurfaceProfile defaultSurface(bool dock, std::string name);
+    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets);
+    bool barsPending() const { return m_barsPending; }
+    const BarWidgets& barWidgets() const { return m_barWidgets; }
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
     std::size_t selectedBar() const { return m_bar; }
     void selectBar(std::size_t index);
@@ -158,6 +179,7 @@ namespace pollen {
     bool addMonitorOverride(bool dock, std::string monitor);
     void removeMonitorOverride(bool dock);
     bool inherited(const Setting& setting) const;
+    bool canResetInherited(const Setting& setting) const;
     void resetInherited(const Setting& setting);
 
     bool moveWidget(std::string_view source, std::size_t index, std::string_view target, std::size_t insertion);
@@ -219,14 +241,14 @@ namespace pollen {
     std::size_t m_workspaceOutput = 0;
     std::vector<SurfaceProfile> m_bars;
     SurfaceProfile m_dock;
-    std::map<std::string, std::string, std::less<>> m_widgetTypes;
-    std::map<std::string, Values, std::less<>> m_widgetValues;
+    BarWidgets m_barWidgets;
+    bool m_barsPending = false;
     std::string m_selectedWidget;
     std::size_t m_selectedDesktopWidget = 0;
     std::size_t m_bar = 0;
     std::string m_barScope, m_dockScope;
     SurfaceProfile& mutableSurfaceProfile(bool dock);
-    static SurfaceProfile defaultSurface(bool dock, std::string name);
+    std::optional<BarEdit> barEdit(const Setting& field) const;
     const Value& outputValueAt(const Setting& field, std::size_t index) const;
     Displays m_defaultOutputs;
     Displays m_confirmed;

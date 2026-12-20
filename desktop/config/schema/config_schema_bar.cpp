@@ -4,6 +4,7 @@
 #include "config/schema/diagnostics.h"
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
+#include "pollen-desktop-ipc/bar.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -162,9 +163,9 @@ namespace pollen::desktop::config::schema {
   const Schema<BarConfig>& barFieldsSchema() {
     static const Schema<BarConfig> s = {
         field(&BarConfig::enabled, "enabled"),
-        field(&BarConfig::autoHide, "auto_hide"),
+        field(&BarConfig::autoHide, ipc::kAutoHide),
         field(&BarConfig::autoHideDelayMs, "auto_hide_delay_ms", kBarAutoHideDelayMsRange),
-        field(&BarConfig::smartAutoHide, "smart_auto_hide"),
+        field(&BarConfig::smartAutoHide, ipc::kSmartAutoHide),
         field(&BarConfig::showOnWorkspaceSwitch, "show_on_workspace_switch"),
         field(&BarConfig::reserveSpace, "reserve_space"),
         field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
@@ -223,9 +224,9 @@ namespace pollen::desktop::config::schema {
         field(&BarMonitorOverride::match, "match"),
         field(&BarMonitorOverride::position, "position"),
         optionalBoolField(&BarMonitorOverride::enabled, "enabled"),
-        optionalBoolField(&BarMonitorOverride::autoHide, "auto_hide"),
+        optionalBoolField(&BarMonitorOverride::autoHide, ipc::kAutoHide),
         optionalIntField(&BarMonitorOverride::autoHideDelayMs, "auto_hide_delay_ms", kBarAutoHideDelayMsRange),
-        optionalBoolField(&BarMonitorOverride::smartAutoHide, "smart_auto_hide"),
+        optionalBoolField(&BarMonitorOverride::smartAutoHide, ipc::kSmartAutoHide),
         optionalBoolField(&BarMonitorOverride::showOnWorkspaceSwitch, "show_on_workspace_switch"),
         optionalBoolField(&BarMonitorOverride::reserveSpace, "reserve_space"),
         optionalBoolField(&BarMonitorOverride::autoHideReserveSpace, "auto_hide_reserve_space"),
@@ -267,6 +268,7 @@ namespace pollen::desktop::config::schema {
         optionalIntField(&BarMonitorOverride::widgetSpacing, "widget_spacing"),
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
         optionalFloatField(&BarMonitorOverride::fontScale, "font_scale", kBarFontScaleRange),
+        optionalIntField(&BarMonitorOverride::fontWeight, "font_weight"),
         optionalBoolField(&BarMonitorOverride::shadow, "shadow"),
         optionalBoolField(&BarMonitorOverride::contactShadow, "contact_shadow"),
         optionalIntField(&BarMonitorOverride::panelOverlap, "panel_overlap", kBarPanelOverlapRange),

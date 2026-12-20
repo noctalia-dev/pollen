@@ -104,7 +104,10 @@ namespace pollen {
         refresh->umbriel && !refresh->staleUmbriel && apply(m_umbriel, refresh->umbriel, m_umbrielFailure, "Umbriel");
     const bool desktop =
         refresh->desktop && !refresh->staleDesktop && apply(m_desktop, refresh->desktop, m_desktopFailure, "Desktop");
-    if (refresh->desktop && !refresh->staleDesktop && !m_model.state.pending(Storage::Desktop)) {
+    if (refresh->desktop
+        && !refresh->staleDesktop
+        && !m_model.state.pending(Storage::Desktop)
+        && !m_model.barsPending()) {
       m_desktopDirty = false;
     }
     if (desktop) {
@@ -228,7 +231,7 @@ namespace pollen {
   }
 
   bool SettingsWindow::canResetPage() const {
-    return ((!m_desktopFailure && m_desktop.writable())
+    return (canEditDesktop()
             || std::ranges::none_of(
                 settings(),
                 [this](const Setting& field) { return field.page == m_location.page && field.usesDesktop(); }
@@ -266,7 +269,7 @@ namespace pollen {
     if (m_umbriel.writable() && (structured || (umbriel && m_model.state.pending(Storage::Compositor)))) {
       ok = syncConfig(Backend::Umbriel, Operation::Save);
     }
-    if (desktop && m_model.state.pending(Storage::Desktop)) {
+    if (desktop && (m_model.state.pending(Storage::Desktop) || m_model.barsPending())) {
       ok &= syncConfig(Backend::Desktop, Operation::Save);
     }
     applyEffects(effects);

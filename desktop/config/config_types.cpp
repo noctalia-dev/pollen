@@ -3,6 +3,7 @@
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -505,6 +506,8 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
   spec.hoverHighlight = bar.hoverHighlight;
   return spec;
 }
+
+using pollen::desktop::ipc::kCapsuleGroupTokenPrefix;
 
 bool isCapsuleGroupToken(std::string_view laneEntry) { return laneEntry.starts_with(kCapsuleGroupTokenPrefix); }
 

@@ -7,6 +7,7 @@
 #include "config/config_merge.h"
 #include "config/config_parse.h"
 #include "config/config_validate.h"
+#include "config/override_table.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
@@ -638,7 +639,8 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       if (!parts) {
         return std::unexpected(parts.error());
       }
-      pollen::desktop::config::unsetTomlDotted(candidateOverrides, *parts, 0);
+      // Resetting the last field must not delete a Settings-created bar or monitor (desktop_schema_test).
+      pollen::desktop::config::eraseOverridePath(candidateOverrides, *parts, overridePreserveDepthForPath(*parts));
     }
   }
   if (!set.is_null()) {

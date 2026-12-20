@@ -1,6 +1,7 @@
 #include "backends/desktop/store.h"
 
 #include "backends/config_document.h"
+#include "backends/desktop/bars.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/client.h"
 
@@ -90,7 +91,7 @@ namespace pollen::desktop {
   }
 
   std::expected<bool, std::string> Store::refresh(Model& model, Snapshot snapshot) {
-    if (snapshot == m_snapshot || model.state.pending(Storage::Desktop)) {
+    if (snapshot == m_snapshot || model.state.pending(Storage::Desktop) || model.barsPending()) {
       return false;
     }
     apply(model, std::move(snapshot));
@@ -119,6 +120,7 @@ namespace pollen::desktop {
         model.state.markUnsupported(field.id);
       }
     }
+    loadBars(model, snapshot);
     m_snapshot = std::move(snapshot);
   }
 
@@ -126,49 +128,78 @@ namespace pollen::desktop {
     if (!writable()) {
       return std::unexpected("Desktop configuration is not writable");
     }
-    return model.state.save(Storage::Desktop, [this](const SettingsState::Edits& edits) -> Result {
-      auto current = read();
-      if (!current) {
-        return std::unexpected(current.error());
-      }
-      if (current->path != m_snapshot.path) {
-        return std::unexpected("Desktop overrides path changed");
-      }
-      auto set = Json::object(), unset = Json::array();
-      for (const auto& [key, value] : edits) {
-        const auto& live = atPath(current->overrides, key);
-        auto next = value ? encode(*value) : Json(nullptr);
-        if (atPath(current->base, key) != atPath(m_snapshot.base, key)
-            || (live != next && live != atPath(m_snapshot.overrides, key))) {
-          return std::unexpected("Desktop setting changed: " + key);
-        }
-        if (live == next) {
-          continue;
-        }
-        if (value) {
-          set[key] = std::move(next);
-        } else {
-          unset.push_back(key);
-        }
-      }
-      if (!set.empty() || !unset.empty()) {
-        auto result = ipc::configOverrides(m_socket, set, unset, false, deadline());
-        if (!result) {
-          return std::unexpected(result.error());
-        }
-        current->overrides = std::move(result->at("overrides"));
-        // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
-        if (auto palette = ipc::themePalette(m_socket, deadline())) {
-          m_snapshot.palette = std::move(*palette);
-        }
-      }
-      // Keep unrelated edits and daemon normalization visible to the next refresh (desktop_store_test).
-      for (const auto& [key, value] : edits) {
-        const auto& saved = atPath(current->overrides, key);
-        patch(m_snapshot.overrides, key, saved);
-        patch(m_snapshot.effective, key, value ? saved : atPath(m_snapshot.base, key));
-      }
-      return {};
-    });
+    return model.state.save(
+        Storage::Desktop,
+        [this, &model](const SettingsState::Edits& edits) -> Result {
+          auto current = read();
+          if (!current) {
+            return std::unexpected(current.error());
+          }
+          if (current->path != m_snapshot.path) {
+            return std::unexpected("Desktop overrides path changed");
+          }
+          auto pending = Json::object();
+          for (const auto& [key, value] : edits) {
+            pending[key] = value ? encode(*value) : Json(nullptr);
+          }
+          if (model.barsPending()) {
+            if (auto result = appendBarEdits(model, m_snapshot, *current, pending); !result) {
+              return result;
+            }
+          }
+          auto set = Json::object(), unset = Json::array();
+          for (auto& [key, next] : pending.items()) {
+            const auto& live = atPath(current->overrides, key);
+            if (atPath(current->base, key) != atPath(m_snapshot.base, key)
+                || (live != next && live != atPath(m_snapshot.overrides, key))) {
+              return std::unexpected("Desktop setting changed: " + key);
+            }
+            if (live == next) {
+              continue;
+            }
+            if (!next.is_null()) {
+              set[key] = std::move(next);
+            } else {
+              unset.push_back(key);
+            }
+          }
+          if (!set.empty() || !unset.empty()) {
+            auto result = ipc::configOverrides(m_socket, set, unset, false, deadline());
+            if (!result) {
+              return std::unexpected(result.error());
+            }
+            current->overrides = std::move(result->at("overrides"));
+            current->effective = std::move(result->at("effective"));
+            // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
+            if (!edits.empty()) {
+              if (auto palette = ipc::themePalette(m_socket, deadline())) {
+                m_snapshot.palette = std::move(*palette);
+              }
+            }
+          }
+          if (model.barsPending()) {
+            loadBars(model, *current);
+            for (auto [before, after] :
+                 {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
+                  std::pair{&m_snapshot.effective, &current->effective}}) {
+              for (const auto* key : {"bar", "widget"}) {
+                if (after->contains(key)) {
+                  (*before)[key] = std::move(after->at(key));
+                } else {
+                  before->erase(key);
+                }
+              }
+            }
+          }
+          // Keep unrelated edits and daemon normalization visible to the next refresh (desktop_store_test).
+          for (const auto& [key, value] : edits) {
+            const auto& saved = atPath(current->overrides, key);
+            patch(m_snapshot.overrides, key, saved);
+            patch(m_snapshot.effective, key, value ? saved : atPath(m_snapshot.base, key));
+          }
+          return {};
+        },
+        model.barsPending()
+    );
   }
 } // namespace pollen::desktop

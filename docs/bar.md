@@ -15,19 +15,21 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 ## Add or move a widget
 
-1. Open **Settings → Bar**. If you have several bars, choose the one you want to change.
-2. Open **Bar Widgets** and choose where the item belongs. On a horizontal bar, the three areas run from left to right.
-3. Add a widget, such as **Clock** or **Screenshot**, or drag one you already have into place.
+1. Open **Settings → Bars & Widgets** and choose a bar.
+2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
+3. Choose **Add widget** or drag a widget into place. Click a widget to change its settings.
 
-To change one item later, middle-click it on the bar. This opens its settings directly.
+Changes apply immediately. **Reset widget** restores that instance’s settings without removing it from the bar.
 
 ## Show two time zones
 
-Two copies of the same clock usually share their settings. Give the second clock its own name so you can change it separately.
+Add a second **Clock**. Settings gives it a separate name so you can change it independently. Click the new clock and set its time zone to `Europe/Berlin`. Leave the first clock’s time zone empty to keep it on local time.
 
-1. In **Bar Widgets**, choose **Add Widget** and turn on **Named Widget**.
-2. Choose **Clock** and give it a name you’ll recognize, such as **Berlin**.
-3. Middle-click the new clock and set **Timezone** to **Europe/Berlin**. Leave the first clock’s time zone empty to keep it on local time.
+## Change one display
+
+Choose **Add override** under **Monitor scope** and select a display. Only the options you change there differ from **All displays**. Choose **Inherit** to undo one override or **Reset page** to undo the changes for the selected bar and scope.
+
+You can reorder bars and edit their settings even if you defined them in a configuration file. To rename or remove a bar or monitor entry defined in a file, edit that file.
 
 ## Keep related items together
 
@@ -37,6 +39,6 @@ To save space, turn on **Accordion**. Only the first item stays visible until yo
 
 ## Move or hide the bar
 
-In **Settings → Bar**, choose the screen edge you want. To let windows use that space, turn on auto-hide. Move the pointer to that edge to bring the bar back.
+In **Settings → Bars & Widgets**, choose the screen edge you want. To let windows use that space, turn on auto-hide. Move the pointer to that edge to bring the bar back.
 
 Choose **Smart** to see the bar on an empty workspace and hide it when you open a window. You can [set up the dock](dock.md) separately.

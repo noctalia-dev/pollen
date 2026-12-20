@@ -164,6 +164,9 @@ namespace pollen {
         m_widgets({
             .model = m_model,
             .dragController = m_widgetDrag,
+            .canEditDesktop = [this] { return canEditDesktop(); },
+            .saveDesktop = [this] { return syncConfig(Backend::Desktop, Operation::Save); },
+            .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .requestBody = [this] { requestBody(true); },
             .markChromeDirty = [this] { m_chromeDirty = true; },
             .requestLayout = [this] { m_surface.requestLayout(); },
@@ -258,7 +261,7 @@ namespace pollen {
     );
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
-          if (callback != "move-widget") {
+          if (callback != "move-widget" || !canEditDesktop()) {
             return;
           }
           auto position = [](std::string_view raw) -> std::pair<std::string, std::size_t> {
@@ -277,6 +280,7 @@ namespace pollen {
           const auto [source, from] = position(payload);
           const auto [destination, to] = position(target);
           if (m_model.moveWidget(source, from, destination, to)) {
+            syncConfig(Backend::Desktop, Operation::Save);
             requestBody(true);
           }
         }

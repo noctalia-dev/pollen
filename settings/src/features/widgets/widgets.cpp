@@ -23,7 +23,10 @@ namespace pollen {
   WidgetsEditor::WidgetsEditor(WidgetsHost host) : m_host(std::move(host)) {}
 
   void WidgetsEditor::resetSurfaceState() {
-    m_editor.clear();
+    if (editing()) {
+      m_host.clearFocus();
+      m_host.model.selectWidget({});
+    }
     m_addBar = false;
     m_renameBar = false;
     m_confirmRemoveBar = false;
@@ -31,8 +34,22 @@ namespace pollen {
   }
 
   void WidgetsEditor::addSurfaceManagement(Flex& content, bool dock, float contentWidth) {
+    const auto& profile = m_host.model.surfaceProfile(dock);
+    const bool editable = dock || m_host.canEditDesktop();
+    auto edit = [this, dock](auto action) {
+      return [this, dock, action = std::move(action)] {
+        if ((dock || m_host.canEditDesktop()) && action()) {
+          if (!dock) {
+            m_host.saveDesktop();
+          }
+          m_host.requestBody();
+        }
+      };
+    };
     auto manager = card(Style::cardPadding, Style::spaceSm);
     if (!dock) {
+      const bool canRename = editable && !profile.fromFile;
+      const bool canRemove = canRename && m_host.model.bars().size() > 1;
       auto header = row(Style::spaceSm);
       header->setWrap(true);
       header->addChild(
@@ -57,16 +74,19 @@ namespace pollen {
               },
           })
       );
-      header->addChild(button(
+      auto addBar = button(
           i18n::tr("settings.widgets.add-bar"), "plus",
           [this] {
             m_addBar = true;
             m_renameBar = false;
+            m_confirmRemoveBar = false;
             m_surfaceNameDraft.clear();
             m_host.requestBody();
           },
           ButtonVariant::Primary, Style::controlHeight
-      ));
+      );
+      addBar->setEnabled(editable);
+      header->addChild(std::move(addBar));
       auto commands = row(Style::spaceXs);
       commands->setWrap(true);
       auto rename = button(
@@ -74,49 +94,45 @@ namespace pollen {
           [this] {
             m_renameBar = true;
             m_addBar = false;
+            m_confirmRemoveBar = false;
             m_surfaceNameDraft = m_host.model.surfaceProfile(false).name;
             m_host.requestBody();
           },
           ButtonVariant::Ghost, Style::controlHeightSm
       );
       rename->setTooltip(i18n::tr("settings.widgets.rename-bar"));
+      rename->setEnabled(canRename);
       commands->addChild(std::move(rename));
       auto up = button(
-          "", "arrow-up",
-          [this] {
-            m_host.model.moveBar(-1);
-            m_host.requestBody();
-          },
-          ButtonVariant::Ghost, Style::controlHeightSm
+          "", "arrow-up", edit([this] { return m_host.model.moveBar(-1); }), ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
       up->setTooltip(i18n::tr("settings.widgets.move-up"));
-      up->setEnabled(m_host.model.selectedBar() > 0);
+      up->setEnabled(editable && m_host.model.selectedBar() > 0);
       commands->addChild(std::move(up));
       auto down = button(
-          "", "arrow-down",
-          [this] {
-            m_host.model.moveBar(1);
-            m_host.requestBody();
-          },
-          ButtonVariant::Ghost, Style::controlHeightSm
+          "", "arrow-down", edit([this] { return m_host.model.moveBar(1); }), ButtonVariant::Ghost,
+          Style::controlHeightSm
       );
       down->setTooltip(i18n::tr("settings.widgets.move-down"));
-      down->setEnabled(m_host.model.selectedBar() + 1 < m_host.model.bars().size());
+      down->setEnabled(editable && m_host.model.selectedBar() + 1 < m_host.model.bars().size());
       commands->addChild(std::move(down));
       auto remove = button(
           "", "trash",
           [this] {
+            m_addBar = false;
+            m_renameBar = false;
             m_confirmRemoveBar = true;
             m_host.requestBody();
           },
           ButtonVariant::Ghost, Style::controlHeightSm
       );
       remove->setTooltip(i18n::tr("settings.widgets.remove-bar"));
-      remove->setEnabled(m_host.model.bars().size() > 1);
+      remove->setEnabled(canRemove);
       commands->addChild(std::move(remove));
       header->addChild(std::move(commands));
       manager->addChild(std::move(header));
-      if (m_addBar || m_renameBar) {
+      if ((m_addBar && editable) || (m_renameBar && canRename)) {
         auto field = row(Style::spaceSm);
         field->addChild(
             ui::input({
@@ -128,16 +144,15 @@ namespace pollen {
             })
         );
         field->addChild(button(
-            m_addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check",
-            [this] {
+            m_addBar ? i18n::tr("settings.widgets.create") : i18n::tr("settings.widgets.rename"), "check", edit([this] {
               if (m_addBar ? m_host.model.addBar(m_surfaceNameDraft) : m_host.model.renameBar(m_surfaceNameDraft)) {
                 m_addBar = false;
                 m_renameBar = false;
-                m_host.requestBody();
-              } else {
-                m_host.feedback(i18n::tr("settings.widgets.invalid-name"), Notice::Warning);
+                return true;
               }
-            },
+              m_host.feedback(i18n::tr("settings.widgets.invalid-name"), Notice::Warning);
+              return false;
+            }),
             ButtonVariant::Primary, Style::controlHeight
         ));
         field->addChild(button(
@@ -151,7 +166,7 @@ namespace pollen {
         ));
         manager->addChild(std::move(field));
       }
-      if (m_confirmRemoveBar) {
+      if (m_confirmRemoveBar && canRemove) {
         auto confirm = column(Style::spaceXs);
         confirm->addChild(text(
             i18n::tr("settings.widgets.confirm-remove", "name", m_host.model.surfaceProfile(false).name),
@@ -159,12 +174,10 @@ namespace pollen {
         ));
         auto actions = row(Style::spaceSm);
         actions->addChild(button(
-            i18n::tr("settings.widgets.remove-bar"), "trash",
-            [this] {
-              m_host.model.deleteBar();
+            i18n::tr("settings.widgets.remove-bar"), "trash", edit([this] {
               m_confirmRemoveBar = false;
-              m_host.requestBody();
-            },
+              return m_host.model.deleteBar();
+            }),
             ButtonVariant::Destructive, Style::controlHeight
         ));
         actions->addChild(button(
@@ -186,7 +199,7 @@ namespace pollen {
     ));
     scope->addChild(ui::spacer());
     std::vector<std::string> scopes{i18n::tr("settings.widgets.all-displays")};
-    for (const auto& [name, _] : m_host.model.surfaceProfile(dock).overrides) {
+    for (const auto& [name, _] : profile.overrides) {
       scopes.push_back(name);
     }
     const auto current = m_host.model.monitorScope(dock);
@@ -203,28 +216,28 @@ namespace pollen {
             },
         })
     );
-    scope->addChild(button(
+    auto addOverride = button(
         i18n::tr("settings.widgets.add-override"), "plus",
         [this] {
           m_addMonitor = true;
           m_host.requestBody();
         },
         ButtonVariant::Outline, Style::controlHeight
-    ));
+    );
+    addOverride->setEnabled(editable);
+    scope->addChild(std::move(addOverride));
     manager->addChild(std::move(scope));
-    if (m_addMonitor) {
+    if (m_addMonitor && editable) {
       auto add = row(Style::spaceSm);
       for (const auto& monitor : m_host.model.outputNames()) {
         auto b = button(
-            monitor, "device-desktop",
-            [this, dock, monitor] {
-              m_host.model.addMonitorOverride(dock, monitor);
+            monitor, "device-desktop", edit([this, dock, monitor] {
               m_addMonitor = false;
-              m_host.requestBody();
-            },
+              return m_host.model.addMonitorOverride(dock, monitor);
+            }),
             ButtonVariant::Outline, Style::controlHeightSm
         );
-        b->setEnabled(!m_host.model.surfaceProfile(dock).overrides.contains(monitor));
+        b->setEnabled(!profile.overrides.contains(monitor));
         add->addChild(std::move(b));
       }
       add->addChild(button(
@@ -243,14 +256,15 @@ namespace pollen {
           i18n::tr("settings.widgets.editing", "name", current), i18n::tr("settings.widgets.inheritance"),
           Style::fontSizeBody
       ));
-      inherited->addChild(button(
-          i18n::tr("settings.widgets.remove-override"), "trash",
-          [this, dock] {
+      auto remove = button(
+          i18n::tr("settings.widgets.remove-override"), "trash", edit([this, dock] {
             m_host.model.removeMonitorOverride(dock);
-            m_host.requestBody();
-          },
+            return true;
+          }),
           ButtonVariant::Ghost, Style::controlHeight
-      ));
+      );
+      remove->setEnabled(editable && (dock || !profile.fileMonitors.contains(current)));
+      inherited->addChild(std::move(remove));
       manager->addChild(std::move(inherited));
     }
     content.addChild(std::move(manager));
@@ -319,7 +333,8 @@ namespace pollen {
     for (const auto& slot : barSlots) {
       const std::string key(slot.id);
       const auto& def = setting(key);
-      const auto items = std::get<StringList>(m_host.model.get(def));
+      const auto& items = std::get<StringList>(m_host.model.get(def));
+      const bool editable = m_host.canEditDesktop() && m_host.model.supported(def);
       auto section = card(Style::spaceMd, Style::spaceMd);
       if (key == m_host.highlight()) {
         m_host.setHighlightNode(section.get());
@@ -331,10 +346,12 @@ namespace pollen {
       );
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
-      title->addChild(button(
+      auto add = button(
           i18n::tr("settings.widgets.add"), "plus", [this, key] { openPicker(key); }, ButtonVariant::Outline,
           Style::controlHeightSm
-      ));
+      );
+      add->setEnabled(editable);
+      title->addChild(std::move(add));
       section->addChild(std::move(title));
       auto itemsFlow = row(Style::spaceXs);
       itemsFlow->setWrap(true);
@@ -344,6 +361,7 @@ namespace pollen {
         z->setValue(key + "|" + std::to_string(i));
         z->setAccepts({"bar-widget"});
         z->setOnDrop("move-widget");
+        z->setEnabled(editable);
         z->setSize(w, h);
         z->setHitSlop(7);
         z->setZoneRadius(4);
@@ -354,7 +372,7 @@ namespace pollen {
         const auto type = m_host.model.widgetType(name);
         const auto it = std::ranges::find(types, type, &ListEditorOption::value);
         auto widgetTitle = it == types.end() ? name : it->label;
-        if (name != type) {
+        if (it != types.end() && name != type) {
           widgetTitle += " · " + name;
         }
         const auto glyph = it == types.end() ? "apps" : it->icon;
@@ -374,8 +392,13 @@ namespace pollen {
         drag->setDragType("bar-widget");
         drag->setPayload(key + "|" + std::to_string(i));
         drag->setPreviewAncestor(1);
-        drag->setTooltip(i18n::tr("settings.widgets.drag"));
-        drag->setOnClick([this, name] { beginEditor(name); });
+        drag->setEnabled(editable);
+        if (!type.empty()) {
+          drag->setTooltip(i18n::tr("settings.widgets.drag"));
+          drag->setOnClick([this, name] { beginEditor(name); });
+        } else {
+          drag->setTooltip(i18n::tr("settings.controls.reorder"));
+        }
         auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
         auto mark = icon(glyph, Style::fontSizeTitle);
         auto label = text(widgetTitle, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
@@ -390,24 +413,32 @@ namespace pollen {
         drag->addChild(std::move(mark));
         drag->addChild(std::move(label));
         cell->addChild(std::move(drag));
-        auto config =
-            button("", "settings", [this, name] { beginEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm);
-        config->setSize(27, Style::controlHeightSm);
-        config->setTooltip(i18n::tr("settings.widgets.configure", "name", name));
-        cell->addChild(std::move(config));
+        if (!type.empty()) {
+          auto config =
+              button("", "settings", [this, name] { beginEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm);
+          config->setSize(27, Style::controlHeightSm);
+          config->setTooltip(i18n::tr("settings.widgets.configure", "name", name));
+          config->setEnabled(editable);
+          cell->addChild(std::move(config));
+        }
         auto remove = button(
             "", "x",
-            [this, key, i] {
-              auto list = std::get<StringList>(m_host.model.get(key));
+            [this, &def, i] {
+              if (!m_host.canEditDesktop()) {
+                return;
+              }
+              auto list = std::get<StringList>(m_host.model.get(def));
               if (i < list.size()) {
                 list.erase(list.begin() + static_cast<std::ptrdiff_t>(i));
-                m_host.model.set(setting(key), std::move(list));
-                m_host.requestBody();
+                if (m_host.model.set(def, std::move(list))) {
+                  m_host.commitSetting(def);
+                }
               }
             },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
         remove->setSize(27, Style::controlHeightSm);
+        remove->setEnabled(editable);
         remove->setTooltip(i18n::tr("settings.widgets.remove", "name", name));
         cell->addChild(std::move(remove));
         chunk->addChild(std::move(cell));
@@ -436,14 +467,16 @@ namespace pollen {
 
   void WidgetsEditor::selectType(std::string type) {
     const auto target = m_host.activePickerTarget();
-    if (target.empty()) {
+    if (target.empty() || !m_host.canEditDesktop()) {
       return;
     }
-    auto items = std::get<StringList>(m_host.model.get(target));
+    const auto& field = setting(target);
+    auto items = std::get<StringList>(m_host.model.get(field));
     items.push_back(m_host.model.addWidget(std::move(type)));
-    m_host.model.set(setting(target), std::move(items));
-    m_host.closePicker();
-    m_host.requestBody();
+    if (m_host.model.set(field, std::move(items))) {
+      m_host.closePicker();
+      m_host.commitSetting(field);
+    }
   }
 
   void WidgetsEditor::addPicker(Box& dialog) {
@@ -665,23 +698,23 @@ namespace pollen {
   }
 
   void WidgetsEditor::beginEditor(std::string name) {
-    m_editor = std::move(name);
-    m_host.model.selectWidget(m_editor);
+    m_host.model.selectWidget(std::move(name));
     m_host.markChromeDirty();
     m_host.requestBody();
   }
 
   void WidgetsEditor::closeEditor() {
-    m_editor.clear();
+    m_host.clearFocus();
     m_host.model.selectWidget({});
     m_host.markChromeDirty();
     m_host.requestBody();
   }
 
   void WidgetsEditor::buildEditor(Flex& content) {
-    const auto type = m_host.model.widgetType(m_editor);
+    const auto& name = m_host.model.selectedWidget();
+    const auto type = m_host.model.widgetType(name);
     m_host.addTitle(
-        content, i18n::tr("settings.widgets.title"), m_editor, i18n::tr("settings.widgets.instance", "type", type)
+        content, i18n::tr("settings.widgets.title"), name, i18n::tr("settings.widgets.instance", "type", type)
     );
     auto actions = row(Style::spaceSm);
     actions->addChild(button(
@@ -689,15 +722,22 @@ namespace pollen {
         Style::controlHeight
     ));
     actions->addChild(ui::spacer());
-    actions->addChild(button(
+    auto reset = button(
         i18n::tr("settings.widgets.reset"), "refresh",
         [this] {
+          if (!m_host.canEditDesktop()) {
+            return;
+          }
           m_host.model.resetWidget();
+          if (m_host.saveDesktop()) {
+            m_host.feedback(i18n::tr("settings.widgets.reset-done"), Notice::Success);
+          }
           m_host.requestBody();
-          m_host.feedback(i18n::tr("settings.widgets.reset-done"), Notice::Success);
         },
         ButtonVariant::Ghost, Style::controlHeight
-    ));
+    );
+    reset->setEnabled(m_host.canEditDesktop());
+    actions->addChild(std::move(reset));
     content.addChild(std::move(actions));
     std::vector<const Setting*> defs;
     std::set<std::string_view> keys;

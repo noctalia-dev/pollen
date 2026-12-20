@@ -384,6 +384,40 @@ int main() {
   TEST_CHECK(store.refresh(model, store.read().value()) == true);
   TEST_CHECK(model.supported(mode) && model.get(mode) == pollen::Value{"Light"});
 
+  // A named monitor can use a different match. Never materialize the daemon's inherited fields.
+  server.base["bar"] = json::parse(R"({
+    "order":["top","work"],"top":{},"work":{"thickness":42,"monitor":{"desk":{"match":"DP-1","enabled":false}}}
+  })");
+  server.base["widget"]["local"] = {{"type", "clock"}, {"format", "{:%H}"}};
+  TEST_CHECK(store.load(model));
+  model.selectBar(1);
+  TEST_CHECK(!model.deleteBar() && !model.renameBar("renamed"));
+  TEST_CHECK(model.get("bar.thickness") == pollen::Value{42} && !model.changed(setting("bar.thickness")));
+  model.selectMonitorScope(false, "DP-1");
+  TEST_CHECK(model.inherited(setting("bar.thickness")) && model.set(setting("bar.thickness"), 51));
+  server.rejectWrites = true;
+  TEST_CHECK(!store.save(model) && model.barsPending());
+  TEST_CHECK(store.refresh(model, store.read().value()) == false);
+  server.rejectWrites = false;
+  TEST_CHECK(store.save(model));
+  TEST_CHECK(server.overrides.at("bar").at("work").at("monitor") == json::parse(R"({"desk":{"thickness":51}})"));
+  model.selectMonitorScope(false, "");
+  TEST_CHECK(model.set(setting("bar.thickness"), 34) && store.save(model));
+  TEST_CHECK(model.resetPage("bars") && store.save(model));
+  TEST_CHECK(model.get("bar.thickness") == pollen::Value{42});
+  TEST_CHECK(model.set(setting("bar.thickness"), 45));
+  server.overrides["bar"]["work"]["thickness"] = 50;
+  TEST_CHECK(!store.save(model) && model.get("bar.thickness") == pollen::Value{45});
+  TEST_CHECK(store.load(model) && model.get("bar.thickness") == pollen::Value{50});
+  TEST_CHECK(!model.set(setting("bar.margin_ends"), std::string("50%")));
+  TEST_CHECK(!model.set(setting("bar.margin_ends"), std::string("px")));
+  TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("49%")) && store.save(model));
+  TEST_CHECK(model.set(setting("bar.start"), pollen::StringList{"local"}) && store.save(model));
+  model.selectWidget("local");
+  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("{:%M}")) && store.save(model));
+  model.resetWidget();
+  TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"{:%H}"});
+
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
     if (field.storage != pollen::Storage::Desktop) {

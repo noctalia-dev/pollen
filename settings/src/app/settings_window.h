@@ -85,6 +85,7 @@ namespace pollen {
     enum class Backend { Desktop, Umbriel };
     enum class Operation { Load, Save };
     bool canRefreshConfig() const;
+    bool canEditDesktop() const { return !m_desktopFailure && m_desktop.writable(); }
     void refreshConfig(bool desktopOnly = false);
     void applyConfigRefresh();
     bool syncConfig(Backend backend, Operation operation);

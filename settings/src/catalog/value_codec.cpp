@@ -10,13 +10,13 @@
 #include <set>
 
 namespace pollen {
-  namespace {
-    std::string token(std::string_view label) {
-      auto result = StringUtils::toLower(label);
-      std::ranges::replace(result, ' ', '_');
-      return result;
-    }
+  std::string choiceToken(std::string_view label) {
+    auto result = StringUtils::toLower(label);
+    std::ranges::replace(result, ' ', '_');
+    return result;
+  }
 
+  namespace {
     ConfigValue choice(const Setting& field, const std::string& label) {
       if (label == "Yes" || label == "No") {
         return label == "Yes";
@@ -59,7 +59,7 @@ namespace pollen {
           {"Gamma 2.2", "gamma22"},
       };
       auto it = names.find(label);
-      return it == names.end() ? token(label) : std::string(it->second);
+      return it == names.end() ? choiceToken(label) : std::string(it->second);
     }
 
     bool validList(const Setting& field, const StringList& items) {
@@ -85,6 +85,20 @@ namespace pollen {
       return n >= field.umbriel.readMin.value_or(field.minimum) && n <= field.umbriel.readMax.value_or(field.maximum);
     }
   } // namespace
+
+  std::optional<int> parseLengthValue(std::string_view spec) {
+    const bool percent = spec.ends_with('%');
+    if (!percent && !spec.ends_with("px")) {
+      return {};
+    }
+    spec.remove_suffix(percent ? 1 : 2);
+    int n;
+    const auto [end, error] = std::from_chars(spec.data(), spec.data() + spec.size(), n);
+    if (error != std::errc{} || end != spec.data() + spec.size() || n < 0 || (percent && n > 49)) {
+      return {};
+    }
+    return n;
+  }
 
   std::optional<double> outputScale(std::string_view label) {
     if (label.ends_with('%')) {
@@ -205,7 +219,7 @@ namespace pollen {
       }
       StringList result = *items;
       if (!field.choices.empty()) {
-        std::ranges::transform(result, result.begin(), token);
+        std::ranges::transform(result, result.begin(), choiceToken);
       }
       return result;
     }
@@ -322,7 +336,7 @@ namespace pollen {
       StringList result = *items;
       if (!field.choices.empty()) {
         for (auto& item : result) {
-          auto it = std::ranges::find(field.choices, item, token);
+          auto it = std::ranges::find(field.choices, item, choiceToken);
           if (it == field.choices.end()) {
             return {};
           }

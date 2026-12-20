@@ -1151,7 +1151,7 @@ namespace pollen {
               range("widget.taskbar.icon_scale", "widget", "appearance", O::Shell, 100, 10, 200, 5, "%"),
               toggle("widget.taskbar.prefer_symbolic_icons", "widget", "content", O::Shell, false),
               range("widget.taskbar.item_spacing", "widget", "appearance", O::Shell, 4, 0, 48, 1, ""),
-              toggle("widget.taskbar.pinned", "widget", "content", O::Shell, false),
+              list("widget.taskbar.pinned", "widget", "content", O::Shell, {}).labels(ChoiceSource::Applications),
               range("widget.taskbar.pinned_opacity", "widget", "appearance", O::Shell, 50, 0, 100, 1, "%"),
               toggle("widget.taskbar.show_window_title", "widget", "behavior", O::Shell, false),
               range("widget.taskbar.window_title_max_width", "widget", "content", O::Shell, 100, 10, 200, 1, ""),
@@ -1201,7 +1201,7 @@ namespace pollen {
               entry("widget.tray.glyph", "widget", "content", O::Shell, ""),
               range("widget.tray.drawer_columns", "widget", "content", O::Shell, 3, 1, 5, 1, ""),
               toggle("widget.tray.detached_panel", "widget", "content", O::Shell, false),
-              range("widget.tray.drawer_background_opacity", "widget", "appearance", O::Shell, 100, 0, 100, 1, "%"),
+              optionalStepper("widget.tray.drawer_background_opacity", "widget", "appearance", O::Shell, 0, 100, "%"),
               toggle("widget.tray.colorize_icons", "widget", "appearance", O::Shell, false),
               segmented("widget.tray.icon_type", "widget", "content", O::Shell, {"Default", "Desktop", "Symbolic"}, 0),
           }

@@ -21,7 +21,4 @@ namespace pollen::desktop::config {
   // Writes `value` at dotted `key`, creating intermediate tables.
   std::expected<void, std::string> setTomlDotted(toml::table& root, std::string_view key, const nlohmann::json& value);
 
-  // Removes the value at `parts[index..]` and prunes tables left empty.
-  void unsetTomlDotted(toml::table& table, const std::vector<std::string>& parts, std::size_t index = 0);
-
 } // namespace pollen::desktop::config

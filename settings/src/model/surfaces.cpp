@@ -1,4 +1,5 @@
 #include "model/model.h"
+#include "pollen-desktop-ipc/bar.h"
 
 #include <algorithm>
 #include <cctype>
@@ -55,14 +56,17 @@ namespace pollen {
   }
 
   std::string Model::widgetType(std::string_view name) const {
-    auto it = m_widgetTypes.find(name);
-    return it != m_widgetTypes.end() ? it->second : std::string(name);
+    if (name.starts_with(desktop::ipc::kCapsuleGroupTokenPrefix) || name.contains('.')) {
+      return {};
+    }
+    auto it = m_barWidgets.find(name);
+    return it != m_barWidgets.end() && !it->second.type.empty() ? it->second.type : std::string(name);
   }
 
   std::string Model::addWidget(std::string type) {
     std::string name = type;
     auto used = [&](std::string_view candidate) {
-      if (m_widgetTypes.contains(candidate)) {
+      if (m_barWidgets.contains(candidate)) {
         return true;
       }
       for (const auto& bar : m_bars) {
@@ -83,11 +87,54 @@ namespace pollen {
     for (int i = 2; used(name); ++i) {
       name = type + "_" + std::to_string(i);
     }
-    m_widgetTypes[name] = std::move(type);
+    m_barWidgets.emplace(name, BarWidget{.type = std::move(type), .added = true});
+    m_barsPending = true;
     return name;
   }
 
-  void Model::resetWidget() { m_widgetValues.erase(m_selectedWidget); }
+  void Model::resetWidget() {
+    auto it = m_barWidgets.find(m_selectedWidget);
+    if (it == m_barWidgets.end()) {
+      return;
+    }
+    for (auto& [id, edit] : it->second.fields) {
+      if (edit != BarEdit::Unsupported) {
+        edit = BarEdit::Reset;
+        it->second.values.erase(id);
+        m_barsPending = true;
+      }
+    }
+  }
+
+  void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets) {
+    const auto selected = std::ranges::find(bars, surfaceProfile(false).name, &SurfaceProfile::name);
+    m_bar = selected == bars.end() ? 0 : static_cast<std::size_t>(selected - bars.begin());
+    m_bars = std::move(bars);
+    m_barWidgets = std::move(widgets);
+    m_barsPending = false;
+    if (!surfaceProfile(false).overrides.contains(m_barScope)) {
+      m_barScope.clear();
+    }
+    if (!m_selectedWidget.empty() && std::ranges::none_of(barSlots, [this](const BarSlot& slot) {
+          return std::ranges::contains(std::get<StringList>(get(slot.id)), m_selectedWidget);
+        })) {
+      m_selectedWidget.clear();
+    }
+  }
+
+  std::optional<BarEdit> Model::barEdit(const Setting& field) const {
+    const auto find = [&](const BarFields& fields) -> std::optional<BarEdit> {
+      auto it = fields.find(field.id);
+      return it == fields.end() ? std::nullopt : std::optional(it->second);
+    };
+    if (field.storage == Storage::Widget) {
+      auto it = m_barWidgets.find(m_selectedWidget);
+      return it == m_barWidgets.end() ? std::nullopt : find(it->second.fields);
+    }
+    const auto& bar = surfaceProfile(false);
+    const auto it = bar.fields.find(m_barScope);
+    return it == bar.fields.end() ? std::nullopt : find(it->second);
+  }
 
   SurfaceProfile Model::defaultSurface(bool dock, std::string name) {
     SurfaceProfile p{.name = std::move(name), .base = {}, .overrides = {}};
@@ -112,19 +159,27 @@ namespace pollen {
   }
 
   bool Model::addMonitorOverride(bool dock, std::string monitor) {
-    if (monitor.empty()) {
+    if (monitor.empty() || (!dock && (monitor.contains('.') || surfaceProfile(false).name.contains('.')))) {
       return false;
     }
     auto& overrides = mutableSurfaceProfile(dock).overrides;
     if (!overrides.try_emplace(monitor).second) {
       return false;
     }
+    m_barsPending |= !dock;
     selectMonitorScope(dock, std::move(monitor));
     return true;
   }
 
   void Model::removeMonitorOverride(bool dock) {
-    mutableSurfaceProfile(dock).overrides.erase(monitorScope(dock));
+    auto& profile = mutableSurfaceProfile(dock);
+    const auto scope = monitorScope(dock);
+    if (scope.empty() || profile.fileMonitors.contains(scope) || (!dock && profile.name.contains('.'))) {
+      return;
+    }
+    profile.overrides.erase(scope);
+    profile.fields.erase(scope);
+    m_barsPending |= !dock;
     selectMonitorScope(dock, {});
   }
 
@@ -137,11 +192,20 @@ namespace pollen {
     return !scope.empty() && !surfaceProfile(dock).overrides.at(scope).contains(s.id);
   }
 
+  bool Model::canResetInherited(const Setting& s) const {
+    return s.storage == Storage::Dock || (supported(s) && changed(s));
+  }
+
   void Model::resetInherited(const Setting& s) {
     const bool dock = s.storage == Storage::Dock;
     const auto scope = monitorScope(dock);
-    if (!scope.empty()) {
-      mutableSurfaceProfile(dock).overrides.at(scope).erase(s.id);
+    if (!scope.empty() && canResetInherited(s)) {
+      auto& profile = mutableSurfaceProfile(dock);
+      profile.overrides.at(scope).erase(s.id);
+      if (!dock) {
+        profile.fields[scope][s.id] = BarEdit::Reset;
+        m_barsPending = true;
+      }
     }
   }
 
@@ -155,6 +219,7 @@ namespace pollen {
   namespace {
     bool validBarName(std::string_view n) {
       return !n.empty()
+          && n != "order"
           && std::ranges::all_of(n, [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-'; });
     }
   } // namespace
@@ -164,24 +229,28 @@ namespace pollen {
       return false;
     }
     m_bars.push_back(defaultSurface(false, std::move(name)));
+    m_barsPending = true;
     selectBar(m_bars.size() - 1);
     return true;
   }
 
   bool Model::renameBar(std::string name) {
-    if (!validBarName(name)
-        || std::ranges::any_of(m_bars, [&](const auto& b) { return &b != &m_bars[m_bar] && b.name == name; })) {
+    if (m_bars[m_bar].fromFile || !validBarName(name) || std::ranges::any_of(m_bars, [&](const auto& b) {
+          return &b != &m_bars[m_bar] && b.name == name;
+        })) {
       return false;
     }
     m_bars[m_bar].name = std::move(name);
+    m_barsPending = true;
     return true;
   }
 
   bool Model::deleteBar() {
-    if (m_bars.size() == 1) {
+    if (m_bars.size() == 1 || m_bars[m_bar].fromFile) {
       return false;
     }
     m_bars.erase(m_bars.begin() + static_cast<std::ptrdiff_t>(m_bar));
+    m_barsPending = true;
     selectBar(std::min(m_bar, m_bars.size() - 1));
     return true;
   }
@@ -192,6 +261,7 @@ namespace pollen {
       return false;
     }
     std::swap(m_bars[m_bar], m_bars[static_cast<std::size_t>(target)]);
+    m_barsPending = true;
     m_bar = static_cast<std::size_t>(target);
     return true;
   }
