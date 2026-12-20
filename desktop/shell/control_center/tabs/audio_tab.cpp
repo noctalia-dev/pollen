@@ -1294,15 +1294,12 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
       .variant = ButtonVariant::Ghost,
       .padding = 0,
       .gap = scale * 8,
-      .flexGrow = kIdentityGrow,
       .onClick = [this, state = &row.state, menu = row.deviceMenu] {
         if (!dismissTransientUi()) {
           openDeviceMenu(*state, menu);
         }
       },
   });
-  device->setDirection(FlexDirection::Horizontal);
-  device->setAlign(FlexAlign::Center);
   device->setHoverSuppressed(true);
   device->addChild(
       ui::column(
@@ -1346,9 +1343,9 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
   );
 
   return ui::column(
-      {.align = FlexAlign::Stretch, .gap = scale * 4},
+      {.align = FlexAlign::Stretch, .gap = scale * 4, .flexGrow = 1.0F}, std::move(device),
       ui::row(
-          {.align = FlexAlign::Center, .gap = scale * 10, .minHeight = scale * 48},
+          {.align = FlexAlign::Center, .gap = scale * 10},
           iconButton(
               scale, std::string(row.muteGlyph),
               [this, toggleMute = row.toggleMute] {
@@ -1358,7 +1355,7 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
               },
               &row.state.muteButton
           ),
-          std::move(device), std::move(slider), mixerPercent(scale, &row.state.valueLabel)
+          std::move(slider), mixerPercent(scale, &row.state.valueLabel)
       ),
       ui::row(
           {
@@ -1393,8 +1390,8 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
 std::unique_ptr<Flex> AudioTab::create() {
   const float scale = contentScale();
 
-  auto tab = ui::column(
-      {.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = scale * 10},
+  auto devices = ui::row(
+      {.align = FlexAlign::Stretch, .gap = scale * 16},
       createDeviceVolumeRow({
           .state = m_outputDeviceVolume,
           .deviceMenu =
@@ -1422,6 +1419,7 @@ std::unique_ptr<Flex> AudioTab::create() {
                 PanelManager::instance().refresh();
               },
       }),
+      ui::separator({}),
       createDeviceVolumeRow({
           .state = m_inputDeviceVolume,
           .deviceMenu =
@@ -1450,7 +1448,9 @@ std::unique_ptr<Flex> AudioTab::create() {
               },
       })
   );
-  tab->addChild(ui::separator({}));
+  auto tab = ui::column(
+      {.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = scale * 10}, std::move(devices), ui::separator({})
+  );
   tab->addChild(
       ui::label(
           {.text = i18n::tr("control-center.audio.application-volumes"),
