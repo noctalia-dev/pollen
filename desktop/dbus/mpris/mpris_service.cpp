@@ -337,50 +337,32 @@ bool MprisService::previous(const std::string& busName) {
 
 bool MprisService::playPauseActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return playPause(*active);
+  return active.has_value() && playPause(*active);
 }
 
 bool MprisService::playActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return play(*active);
+  return active.has_value() && play(*active);
 }
 
 bool MprisService::pauseActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return pause(*active);
+  return active.has_value() && pause(*active);
 }
 
 bool MprisService::stopActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return stop(*active);
+  return active.has_value() && stop(*active);
 }
 
 bool MprisService::nextActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return next(*active);
+  return active.has_value() && next(*active);
 }
 
 bool MprisService::previousActive() {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return previous(*active);
+  return active.has_value() && previous(*active);
 }
 
 bool MprisService::seek(const std::string& busName, int64_t offsetUs) {
@@ -452,10 +434,7 @@ bool MprisService::setPosition(const std::string& busName, int64_t positionUs) {
 
 bool MprisService::setPositionActive(int64_t positionUs) {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return setPosition(*active, positionUs);
+  return active.has_value() && setPosition(*active, positionUs);
 }
 
 bool MprisService::setVolume(const std::string& busName, double volume) {
@@ -500,10 +479,7 @@ bool MprisService::setVolume(const std::string& busName, double volume) {
 
 bool MprisService::setVolumeActive(double volume) {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return setVolume(*active, volume);
+  return active.has_value() && setVolume(*active, volume);
 }
 
 bool MprisService::setShuffle(const std::string& busName, bool shuffle) {
@@ -531,10 +507,7 @@ bool MprisService::setShuffle(const std::string& busName, bool shuffle) {
 
 bool MprisService::setShuffleActive(bool shuffle) {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return setShuffle(*active, shuffle);
+  return active.has_value() && setShuffle(*active, shuffle);
 }
 
 bool MprisService::setLoopStatus(const std::string& busName, const std::string& loopStatus) {
@@ -566,26 +539,7 @@ bool MprisService::setLoopStatus(const std::string& busName, const std::string& 
 
 bool MprisService::setLoopStatusActive(const std::string& loopStatus) {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return false;
-  }
-  return setLoopStatus(*active, loopStatus);
-}
-
-std::optional<int64_t> MprisService::position(const std::string& busName) const {
-  const auto it = m_players.find(busName);
-  if (it == m_players.end()) {
-    return std::nullopt;
-  }
-  return projectedPositionUs(it->second);
-}
-
-std::optional<int64_t> MprisService::positionActive() const {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return std::nullopt;
-  }
-  return position(*active);
+  return active.has_value() && setLoopStatus(*active, loopStatus);
 }
 
 std::optional<double> MprisService::volume(const std::string& busName) const {
@@ -594,14 +548,6 @@ std::optional<double> MprisService::volume(const std::string& busName) const {
     return std::nullopt;
   }
   return it->second.volume;
-}
-
-std::optional<double> MprisService::volumeActive() const {
-  const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return std::nullopt;
-  }
-  return volume(*active);
 }
 
 std::optional<bool> MprisService::shuffle(const std::string& busName) const {
@@ -614,10 +560,7 @@ std::optional<bool> MprisService::shuffle(const std::string& busName) const {
 
 std::optional<bool> MprisService::shuffleActive() const {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return std::nullopt;
-  }
-  return shuffle(*active);
+  return active.has_value() ? shuffle(*active) : std::nullopt;
 }
 
 std::optional<std::string> MprisService::loopStatus(const std::string& busName) const {
@@ -630,10 +573,7 @@ std::optional<std::string> MprisService::loopStatus(const std::string& busName) 
 
 std::optional<std::string> MprisService::loopStatusActive() const {
   const auto active = chooseActivePlayer();
-  if (!active.has_value()) {
-    return std::nullopt;
-  }
-  return loopStatus(*active);
+  return active.has_value() ? loopStatus(*active) : std::nullopt;
 }
 
 bool MprisService::setPinnedPlayerPreference(const std::string& busName) {

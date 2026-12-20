@@ -60,10 +60,7 @@ public:
   bool setShuffleActive(bool shuffle);
   bool setLoopStatus(const std::string& busName, const std::string& loopStatus);
   bool setLoopStatusActive(const std::string& loopStatus);
-  std::optional<int64_t> position(const std::string& busName) const;
-  std::optional<int64_t> positionActive() const;
   std::optional<double> volume(const std::string& busName) const;
-  std::optional<double> volumeActive() const;
   std::optional<bool> shuffle(const std::string& busName) const;
   std::optional<bool> shuffleActive() const;
   std::optional<std::string> loopStatus(const std::string& busName) const;
