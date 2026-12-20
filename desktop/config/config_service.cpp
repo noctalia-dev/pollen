@@ -479,8 +479,6 @@ void ConfigService::loadAll() {
   }
 
   toml::table effectiveOverrides = m_overridesTable;
-  schema::Diagnostics migrationDiag;
-  ConfigProblem migrationError;
   noctalia::config::deepMerge(merged, effectiveOverrides);
 
   if (firstError.empty() && m_includeLoadedFiles.empty() && m_overridesTable.empty()) {
@@ -497,9 +495,12 @@ void ConfigService::loadAll() {
     return;
   }
 
-  ConfigProblem semanticError = !firstError.empty() ? ConfigProblem{firstErrorOrigin, std::move(firstError)}
-      : !m_overridesParseError.empty()              ? m_overridesParseError
-                                                    : migrationError;
+  ConfigProblem semanticError;
+  if (!firstError.empty()) {
+    semanticError = ConfigProblem{firstErrorOrigin, std::move(firstError)};
+  } else if (!m_overridesParseError.empty()) {
+    semanticError = m_overridesParseError;
+  }
   ConfigProblem diagnosticError;
   schema::Diagnostics diagnostics;
   if (semanticError.empty()) {
@@ -526,7 +527,8 @@ void ConfigService::loadAll() {
         diagnosticError.message += std::format(" (and {} more config errors)", errorCount - 1);
       }
     } catch (const std::exception& e) {
-      semanticError = ConfigProblem{{}, e.what()};
+      semanticError.origin = {};
+      semanticError.message = e.what();
       kLog.warn("config validation error: {}", e.what());
     }
   }
@@ -535,7 +537,8 @@ void ConfigService::loadAll() {
       noctalia::config::parseConfigTable(merged, nextConfig, true, false);
       restoreInvalidComponents(nextConfig, m_config, diagnostics);
     } catch (const std::exception& e) {
-      semanticError = ConfigProblem{{}, e.what()};
+      semanticError.origin = {};
+      semanticError.message = e.what();
       kLog.warn("config parse error: {}", e.what());
     }
   }
