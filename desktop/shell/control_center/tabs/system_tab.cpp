@@ -96,13 +96,6 @@ namespace {
     return FormatUnits::formatBinaryMibUsageAsGib(stats.ramUsedMb, stats.ramTotalMb);
   }
 
-  std::string formatGpuVramUsed(const SystemStats& stats) {
-    if (!stats.gpuVramUsedBytes.has_value()) {
-      return "--";
-    }
-    return FormatUnits::formatBinaryBytesAsGib(*stats.gpuVramUsedBytes);
-  }
-
   int graphSamples(const SystemMonitorService& monitor) {
     const auto interval = monitor.historySampleInterval();
     if (interval <= std::chrono::steady_clock::duration::zero()) {
@@ -377,8 +370,8 @@ void SystemTab::onClose() {
   m_gpuEmpty = nullptr;
   m_disks.clear();
   m_graphInitialized = false;
-  m_gpuVisible = false;
   m_lastSampleAt = {};
+  m_lastGraphSampleAt = {};
   m_scrollProgress = 1.0F;
   m_cpuTempMin = 30.0;
   m_cpuTempMax = 80.0;
@@ -401,10 +394,12 @@ void SystemTab::onFrameTick(float deltaMs, Renderer& /*renderer*/) {
 
   const auto latestSampleAt = m_monitor->latest().sampledAt;
   if (latestSampleAt != std::chrono::steady_clock::time_point{} && latestSampleAt != m_lastSampleAt) {
+    // A live reading can reveal a legend before the next graph history sample.
     PanelManager::instance().requestUpdateOnly();
+    PanelManager::instance().requestLayout();
   }
 
-  m_scrollProgress = scrollProgressForSample(m_lastSampleAt);
+  m_scrollProgress = scrollProgressForSample(m_lastGraphSampleAt);
 
   if (m_cpuGraph != nullptr) {
     m_cpuGraph->setScroll(m_scrollProgress);
@@ -435,7 +430,7 @@ void SystemTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeigh
   const float cardPadH = kGraphCardPadH * sc * 2.0F;
 
   auto sizeGraph = [&](Graph* g, Flex* card) {
-    if (g == nullptr || card == nullptr || !card->visible()) {
+    if (g == nullptr || !g->visible() || card == nullptr || !card->visible()) {
       return;
     }
     const float graphW = std::max(0.0F, card->width() - cardPadH);
@@ -446,9 +441,7 @@ void SystemTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeigh
 
   sizeGraph(m_cpuGraph, m_cpuCard);
   sizeGraph(m_ramGraph, m_ramCard);
-  if (m_gpuVisible) {
-    sizeGraph(m_gpuGraph, m_gpuCard);
-  }
+  sizeGraph(m_gpuGraph, m_gpuCard);
   sizeGraph(m_netGraph, m_netCard);
 
   m_root->layout(renderer);
@@ -545,7 +538,7 @@ void SystemTab::doUpdate(Renderer& renderer) {
     clearGraph(m_gpuGraph);
     clearGraph(m_netGraph);
     m_graphInitialized = false;
-    m_lastSampleAt = {};
+    m_lastGraphSampleAt = {};
     m_scrollProgress = 1.0F;
   }
   syncLabels();
@@ -562,7 +555,7 @@ void SystemTab::updateGraphs(Renderer& renderer) {
   }
 
   const auto latestSampleAt = hist.back().sampledAt;
-  const bool newData = latestSampleAt != m_lastSampleAt;
+  const bool newData = latestSampleAt != m_lastGraphSampleAt;
   if (!newData && m_graphInitialized) {
     return;
   }
@@ -633,11 +626,6 @@ void SystemTab::updateGraphs(Renderer& renderer) {
     m_gpuGraph->setValues2(hasGpuVram ? std::move(gpuVram) : std::vector<float>{});
     m_gpuGraph->setValues3(hasGpuTemp ? std::move(gpuTemp) : std::vector<float>{});
     m_gpuGraph->sync(renderer);
-    const bool hasGpuData = hasGpuUsage || hasGpuVram || hasGpuTemp;
-    if (hasGpuData != m_gpuVisible) {
-      m_gpuVisible = hasGpuData;
-      updateGpuVisibility();
-    }
   }
 
   // Network
@@ -662,8 +650,8 @@ void SystemTab::updateGraphs(Renderer& renderer) {
   }
 
   m_graphInitialized = true;
-  m_lastSampleAt = latestSampleAt;
-  m_scrollProgress = scrollProgressForSample(m_lastSampleAt);
+  m_lastGraphSampleAt = latestSampleAt;
+  m_scrollProgress = scrollProgressForSample(m_lastGraphSampleAt);
 
   if (m_cpuGraph != nullptr) {
     m_cpuGraph->setScroll(m_scrollProgress);
@@ -678,36 +666,27 @@ void SystemTab::updateGraphs(Renderer& renderer) {
     m_netGraph->setScroll(m_scrollProgress);
   }
 
-  PanelManager::instance().requestLayout();
   if (m_scrollProgress < 1.0F) {
     PanelManager::instance().requestRedraw();
   }
 }
 
-void SystemTab::updateGpuVisibility() {
-  if (m_gpuCard != nullptr) {
-    m_gpuEmpty->setVisible(!m_gpuVisible);
-    m_gpuGraph->setVisible(m_gpuVisible);
-  }
-  PanelManager::instance().requestLayout();
-}
-
 void SystemTab::syncLabels() {
-  if (m_monitor == nullptr || !m_monitor->isRunning()) {
+  const bool running = m_monitor && m_monitor->isRunning();
+  const auto stats = running ? m_monitor->latest() : SystemStats{};
+  m_lastSampleAt = stats.sampledAt;
+  const bool hasGpuData = stats.gpuTempC || stats.gpuUsagePercent || stats.gpuVramUsedBytes;
+  m_gpuEmpty->setVisible(!hasGpuData);
+  m_gpuGraph->setVisible(hasGpuData);
+  m_gpuTempGroup->setVisible(stats.gpuTempC.has_value());
+  m_gpuUsageGroup->setVisible(stats.gpuUsagePercent.has_value());
+  m_gpuVramGroup->setVisible(stats.gpuVramUsedBytes.has_value());
+  if (!running) {
     if (m_cpuPctLabel != nullptr) {
       m_cpuPctLabel->setText("--");
     }
     if (m_cpuTempLabel != nullptr) {
       m_cpuTempLabel->setText("--");
-    }
-    if (m_gpuTempLabel != nullptr) {
-      m_gpuTempLabel->setText("--");
-    }
-    if (m_gpuUsageLabel != nullptr) {
-      m_gpuUsageLabel->setText("--");
-    }
-    if (m_gpuVramLabel != nullptr) {
-      m_gpuVramLabel->setText("--");
     }
     if (m_ramLabel != nullptr) {
       m_ramLabel->setText("--");
@@ -721,8 +700,6 @@ void SystemTab::syncLabels() {
     return;
   }
 
-  const auto stats = m_monitor->latest();
-
   if (m_cpuPctLabel != nullptr) {
     m_cpuPctLabel->setText(std::format("{:.0F}%", stats.cpuUsagePercent));
   }
@@ -733,26 +710,14 @@ void SystemTab::syncLabels() {
       m_cpuTempLabel->setText("--");
     }
   }
-  if (m_gpuTempGroup != nullptr) {
-    const bool hasTempData = stats.gpuTempC.has_value();
-    m_gpuTempGroup->setVisible(hasTempData);
-    if (hasTempData && m_gpuTempLabel != nullptr) {
-      m_gpuTempLabel->setText(std::format("{:.0F}°C", *stats.gpuTempC));
-    }
+  if (stats.gpuTempC) {
+    m_gpuTempLabel->setText(std::format("{:.0F}°C", *stats.gpuTempC));
   }
-  if (m_gpuUsageGroup != nullptr) {
-    const bool hasUsageData = stats.gpuUsagePercent.has_value();
-    m_gpuUsageGroup->setVisible(hasUsageData);
-    if (hasUsageData && m_gpuUsageLabel != nullptr) {
-      m_gpuUsageLabel->setText(std::format("{:.0F}%", *stats.gpuUsagePercent));
-    }
+  if (stats.gpuUsagePercent) {
+    m_gpuUsageLabel->setText(std::format("{:.0F}%", *stats.gpuUsagePercent));
   }
-  if (m_gpuVramGroup != nullptr) {
-    const bool hasVramData = stats.gpuVramUsedBytes.has_value();
-    m_gpuVramGroup->setVisible(hasVramData);
-    if (hasVramData && m_gpuVramLabel != nullptr) {
-      m_gpuVramLabel->setText(formatGpuVramUsed(stats));
-    }
+  if (stats.gpuVramUsedBytes) {
+    m_gpuVramLabel->setText(FormatUnits::formatBinaryBytesAsGib(*stats.gpuVramUsedBytes));
   }
   if (m_ramLabel != nullptr) {
     m_ramLabel->setText(std::format("{:.0F}%  {}", stats.ramUsagePercent, formatMemoryUsedTotal(stats)));

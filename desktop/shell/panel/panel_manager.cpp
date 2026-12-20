@@ -1014,10 +1014,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_activePanel = nullptr;
     m_activePanelId.clear();
     m_pendingOpenContext.clear();
-    m_panelInsetX = 0;
-    m_panelInsetY = 0;
-    m_panelVisualWidth = 0;
-    m_panelVisualHeight = 0;
+    m_panelVisual = {};
     m_panelOutputInputRect.reset();
     m_panelFillWidth = false;
     m_panelFillHeight = false;
@@ -1168,10 +1165,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
       surfaceY = 0;
     }
 
-    m_panelInsetX = visualX - surfaceX;
-    m_panelInsetY = visualY - surfaceY;
-    m_panelVisualWidth = panelWidth;
-    m_panelVisualHeight = panelHeight;
     m_attachedBackgroundOpacity = m_activePanel->inheritsBarBackgroundOpacity()
         ? barConfig.backgroundOpacity
         : m_activePanel->attachedBackgroundOpacityOverride();
@@ -1225,17 +1218,18 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_attachedPanelGeometry = attachedGeometry;
     const auto along = CardAxis::alignment(attachedAlign.start, attachedAlign.end);
     m_contentFit.x = {
-        m_panelInsetX, visualX, static_cast<int>(panelWidth), 0,
+        visualX - surfaceX, visualX, static_cast<int>(panelWidth), 0,
         barIsVertical ? CardAxis::alignment(barIsLeft, barIsRight) : along
     };
     m_contentFit.y = {
-        m_panelInsetY, visualY, static_cast<int>(panelHeight), 0,
+        visualY - surfaceY, visualY, static_cast<int>(panelHeight), 0,
         barIsVertical ? along : CardAxis::alignment(!barIsBottom, barIsBottom)
     };
     if (useAnchorForAttached) {
       (barIsVertical ? m_contentFit.y : m_contentFit.x).anchor = barIsVertical ? request.anchorY : request.anchorX;
     }
     m_contentFit.attachedSlotGeometry = attachedGeometry;
+    m_panelVisual = m_contentFit.bounds(static_cast<float>(panelWidth), static_cast<float>(panelHeight));
 
     // Anchor against the bar's reserved edge and honor other surfaces' exclusive
     // zones (exclusive_zone = 0). The compositor stacks the panel past any external
@@ -1306,9 +1300,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     if (ok) {
       m_output = request.output;
       m_wlSurface = m_surface->wlSurface();
-      m_surface->setInputRegion(
-          {InputRect{m_panelInsetX, m_panelInsetY, static_cast<int>(panelWidth), static_cast<int>(panelHeight)}}
-      );
+      m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
       m_layerSurface->setBlurRegion({});
       publishAttachedPanelGeometry(m_attachedRevealProgress);
       m_surface->requestRedraw();
@@ -1335,10 +1327,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_surface.reset();
     m_layerSurface = nullptr;
     m_attachedToBar = false;
-    m_panelInsetX = 0;
-    m_panelInsetY = 0;
-    m_panelVisualWidth = 0;
-    m_panelVisualHeight = 0;
+    m_panelVisual = {};
     m_attachedBackgroundOpacity = 1.0F;
     m_detachedBackgroundOpacity = 1.0F;
     m_attachedContactShadow = false;
@@ -1364,12 +1353,9 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   auto layerSurface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
   m_layerSurface = layerSurface.get();
   m_surface = std::move(layerSurface);
-  m_panelInsetX = detachedShadowBleed.left;
-  m_panelInsetY = detachedShadowBleed.up;
-  m_panelVisualWidth = panelWidth;
-  m_panelVisualHeight = panelHeight;
-  m_contentFit.x = {m_panelInsetX, detachedPanelInputRect.x, static_cast<int>(panelWidth), 0, xAlign};
-  m_contentFit.y = {m_panelInsetY, detachedPanelInputRect.y, static_cast<int>(panelHeight), 0, yAlign};
+  m_contentFit.x = {detachedShadowBleed.left, detachedPanelInputRect.x, static_cast<int>(panelWidth), 0, xAlign};
+  m_contentFit.y = {detachedShadowBleed.up, detachedPanelInputRect.y, static_cast<int>(panelHeight), 0, yAlign};
+  m_panelVisual = m_contentFit.bounds(static_cast<float>(panelWidth), static_cast<float>(panelHeight));
   if (useFloatingAnchor && !useScreenPosition) {
     (isLeft || isRight ? m_contentFit.y : m_contentFit.x).anchor =
         isLeft || isRight ? request.anchorY : request.anchorX;
@@ -1406,9 +1392,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
 
   m_output = request.output;
   m_wlSurface = m_surface->wlSurface();
-  m_surface->setInputRegion(
-      {InputRect{m_panelInsetX, m_panelInsetY, static_cast<int>(panelWidth), static_cast<int>(panelHeight)}}
-  );
+  m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
   m_layerSurface->setBlurRegion({});
   // Activate outside-click dismissal (focus grab or click shield).
   if (keyboardPlan.relaxed.has_value()) {
@@ -1459,7 +1443,7 @@ void PanelManager::setExternalDialogActive(bool active) {
     const auto plan = resolvePanelKeyboardPlan(m_activePanel->keyboardMode(), m_attachedToBar);
     applyKeyboardRelaxation(plan.relaxed.value_or(plan.initial));
     activateClickShield(m_panelLayer);
-    setCardSize(static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight));
+    setCardSize(m_panelVisual.width, m_panelVisual.height);
   }
   m_surface->requestRedraw();
 }
@@ -1650,10 +1634,7 @@ void PanelManager::destroyPanel() {
   m_activePanel = nullptr;
   m_activePanelId.clear();
   m_pendingOpenContext.clear();
-  m_panelInsetX = 0;
-  m_panelInsetY = 0;
-  m_panelVisualWidth = 0;
-  m_panelVisualHeight = 0;
+  m_panelVisual = {};
   m_panelOutputInputRect.reset();
   m_panelFillWidth = false;
   m_panelFillHeight = false;
@@ -2214,8 +2195,8 @@ void PanelManager::applyAttachedReveal(float progress) {
 
   const float w = m_sceneRoot->width();
   const float h = m_sceneRoot->height();
-  const float panelW = m_panelVisualWidth > 0 ? static_cast<float>(m_panelVisualWidth) : w;
-  const float panelH = m_panelVisualHeight > 0 ? static_cast<float>(m_panelVisualHeight) : h;
+  const float panelW = m_panelVisual.width > 0 ? m_panelVisual.width : w;
+  const float panelH = m_panelVisual.height > 0 ? m_panelVisual.height : h;
   const float travelX = (m_attachedRevealDirection == AttachedRevealDirection::Left
                          || m_attachedRevealDirection == AttachedRevealDirection::Right)
       ? panelW * (1.0F - m_attachedRevealProgress)
@@ -2257,12 +2238,7 @@ void PanelManager::applyAttachedReveal(float progress) {
   }
 
   publishAttachedPanelGeometry(m_externalDialogActive ? 0 : m_attachedRevealProgress);
-  const int bodyX = m_panelInsetX + static_cast<int>(std::lround(contentX));
-  const int bodyY = m_panelInsetY + static_cast<int>(std::lround(contentY));
-  applyPanelCompositorBlur(
-      bodyX, bodyY, static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight), 0, 0,
-      static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h))
-  );
+  applyPanelCompositorBlur({m_panelVisual.x + contentX, m_panelVisual.y + contentY, panelW, panelH}, {0, 0, w, h});
 }
 
 void PanelManager::applyDetachedReveal(float progress) {
@@ -2277,13 +2253,13 @@ void PanelManager::applyDetachedReveal(float progress) {
   const float surfaceW = m_sceneRoot->width();
   const float surfaceH = m_sceneRoot->height();
   // Reveal the card and its shadow, excluding unused space around a fitted card.
-  const float spanX = m_contentFit.enabled ? static_cast<float>(m_panelInsetX - m_contentFit.x.inset) : 0.0F;
-  const float spanY = m_contentFit.enabled ? static_cast<float>(m_panelInsetY - m_contentFit.y.inset) : 0.0F;
+  const float spanX = m_contentFit.enabled ? m_panelVisual.x - static_cast<float>(m_contentFit.x.inset) : 0.0F;
+  const float spanY = m_contentFit.enabled ? m_panelVisual.y - static_cast<float>(m_contentFit.y.inset) : 0.0F;
   const float spanW = m_contentFit.enabled
-      ? static_cast<float>(m_contentFit.x.inset + static_cast<int>(m_panelVisualWidth) + m_detachedBleedRight)
+      ? static_cast<float>(m_contentFit.x.inset + m_detachedBleedRight) + m_panelVisual.width
       : surfaceW;
   const float spanH = m_contentFit.enabled
-      ? static_cast<float>(m_contentFit.y.inset + static_cast<int>(m_panelVisualHeight) + m_detachedBleedBottom)
+      ? static_cast<float>(m_contentFit.y.inset + m_detachedBleedBottom) + m_panelVisual.height
       : surfaceH;
   float clipX = spanX;
   float clipY = spanY;
@@ -2292,17 +2268,17 @@ void PanelManager::applyDetachedReveal(float progress) {
 
   switch (m_detachedRevealDirection) {
   case AttachedRevealDirection::Down:
-    clipH = std::round(spanH * m_detachedRevealProgress);
+    clipH = spanH * m_detachedRevealProgress;
     break;
   case AttachedRevealDirection::Up:
-    clipH = std::round(spanH * m_detachedRevealProgress);
+    clipH = spanH * m_detachedRevealProgress;
     clipY = spanY + spanH - clipH;
     break;
   case AttachedRevealDirection::Right:
-    clipW = std::round(spanW * m_detachedRevealProgress);
+    clipW = spanW * m_detachedRevealProgress;
     break;
   case AttachedRevealDirection::Left:
-    clipW = std::round(spanW * m_detachedRevealProgress);
+    clipW = spanW * m_detachedRevealProgress;
     clipX = spanX + spanW - clipW;
     break;
   }
@@ -2317,11 +2293,7 @@ void PanelManager::applyDetachedReveal(float progress) {
   if (m_contentNode != nullptr) {
     m_contentNode->setOpacity(panelRevealContentOpacity(m_detachedRevealProgress));
   }
-  applyPanelCompositorBlur(
-      m_panelInsetX, m_panelInsetY, static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight),
-      static_cast<int>(std::lround(clipX)), static_cast<int>(std::lround(clipY)), static_cast<int>(std::lround(clipW)),
-      static_cast<int>(std::lround(clipH))
-  );
+  applyPanelCompositorBlur(m_panelVisual, {clipX, clipY, clipW, clipH});
 }
 
 void PanelManager::startAttachedOpenAnimation() {
@@ -2415,9 +2387,7 @@ void PanelManager::publishAttachedPanelGeometry(float revealProgress) {
   m_attachedPanelGeometryCallback(m_output, m_sourceBarName, geometry);
 }
 
-void PanelManager::applyPanelCompositorBlur(
-    int bodyX, int bodyY, int bodyW, int bodyH, int clipX, int clipY, int clipW, int clipH
-) {
+void PanelManager::applyPanelCompositorBlur(LayoutRect body, LayoutRect clip) {
   // The blur region is compositor surface state, not a scene node. Callers pass the
   // same body and clip rectangles used by the reveal animation so protocol state
   // cannot get ahead of scene rendering.
@@ -2425,6 +2395,8 @@ void PanelManager::applyPanelCompositorBlur(
     return;
   }
 
+  const auto [bodyX, bodyY, bodyW, bodyH] = InputRect::fromLayout(body);
+  const auto [clipX, clipY, clipW, clipH] = InputRect::fromLayout(clip);
   if (blurTraceEnabled()) {
     kLog.debug(
         "blur-trace panel-blur-input mode={} progress={:.3F} phase={} surface={}x{} body={}:{}+{}x{} "
@@ -2794,21 +2766,17 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
   // axis the compositor configured smaller than requested lays out at the
   // configured size instead of overflowing the buffer.
   if (!m_attachedToBar) {
-    const auto fitAxis = [this](CardAxis& slot, int available, bool fill, std::uint32_t& visual) {
+    const auto fitAxis = [this](CardAxis& slot, int available, bool fill, float& visual) {
       const int room = std::max(1, available - slot.inset);
       if (m_contentFit.enabled) {
         slot.extent = std::min(slot.extent, room);
       }
-      if (fill || visual > static_cast<std::uint32_t>(room)) {
-        visual = static_cast<std::uint32_t>(room);
-      }
+      visual = fill ? static_cast<float>(room) : std::min(visual, static_cast<float>(room));
     };
-    fitAxis(m_contentFit.x, static_cast<int>(width) - m_detachedBleedRight, m_panelFillWidth, m_panelVisualWidth);
-    fitAxis(m_contentFit.y, static_cast<int>(height) - m_detachedBleedBottom, m_panelFillHeight, m_panelVisualHeight);
+    fitAxis(m_contentFit.x, static_cast<int>(width) - m_detachedBleedRight, m_panelFillWidth, m_panelVisual.width);
+    fitAxis(m_contentFit.y, static_cast<int>(height) - m_detachedBleedBottom, m_panelFillHeight, m_panelVisual.height);
     if (m_surface != nullptr) {
-      m_surface->setInputRegion({InputRect{
-          m_panelInsetX, m_panelInsetY, static_cast<int>(m_panelVisualWidth), static_cast<int>(m_panelVisualHeight)
-      }});
+      m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
     }
   }
 
@@ -2839,10 +2807,10 @@ void PanelManager::placePanelChrome() {
   }
   const float w = m_sceneRoot->width();
   const float h = m_sceneRoot->height();
-  const auto panelX = static_cast<float>(m_panelInsetX);
-  const auto panelY = static_cast<float>(m_panelInsetY);
-  const float panelW = m_panelVisualWidth > 0 ? static_cast<float>(m_panelVisualWidth) : w;
-  const float panelH = m_panelVisualHeight > 0 ? static_cast<float>(m_panelVisualHeight) : h;
+  const auto panelX = m_panelVisual.x;
+  const auto panelY = m_panelVisual.y;
+  const float panelW = m_panelVisual.width > 0 ? m_panelVisual.width : w;
+  const float panelH = m_panelVisual.height > 0 ? m_panelVisual.height : h;
   const float attachedRadius = m_attachedToBar ? Style::scaledRadiusXl(m_activePanel->contentScale()) : 0.0F;
   const bool barIsVertical = m_attachedToBar && (m_attachedBarPosition == "left" || m_attachedBarPosition == "right");
   // The bg extends past the body along the bar cross axis for concave-corner notches.
@@ -2918,14 +2886,16 @@ void PanelManager::placePanelChrome() {
   const auto inner = [kPadding](float size) { return std::max(0.0F, size - 2 * kPadding); };
   const float innerW = inner(panelW);
   const float innerH = inner(panelH);
-  m_contentWidth = m_contentFit.x.target ? inner(static_cast<float>(m_contentFit.x.target)) : innerW;
-  m_contentHeight = m_contentFit.y.target ? inner(static_cast<float>(m_contentFit.y.target)) : innerH;
+  const bool hasTarget = m_contentFit.x.target > 0.0F;
+  m_contentWidth = hasTarget ? inner(m_contentFit.x.target) : innerW;
+  m_contentHeight = hasTarget ? inner(m_contentFit.y.target) : innerH;
   if (m_contentNode != nullptr) {
     m_contentNode->setClipChildren(m_contentFit.enabled);
     m_contentNode->setPosition(panelX + kPadding, panelY + kPadding);
     m_contentNode->setFrameSize(innerW, innerH);
-    if (m_contentFit.enabled && m_activePanel->root()) {
-      m_activePanel->root()->setPosition(std::round((innerW - m_contentWidth) * 0.5F), 0.0F);
+    if (hasTarget && m_activePanel->root()) {
+      const auto target = m_contentFit.bounds(m_contentFit.x.target, m_contentFit.y.target);
+      m_activePanel->root()->setPosition(target.x - panelX, m_activePanel->outgoingView() ? target.y - panelY : 0.0F);
     }
   }
 }
@@ -2940,12 +2910,21 @@ void PanelManager::finishCollapse() {
 void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous) {
   if (m_contentFit.enabled) {
     auto& fit = m_contentFit;
-    const auto [w, h] = panel_resize::measure(*m_activePanel, renderer, fit.x.extent, fit.y.extent);
+    const auto [w, h] = panel_resize::measure(
+        *m_activePanel, renderer, static_cast<float>(fit.x.extent), static_cast<float>(fit.y.extent)
+    );
     if (fit.x.target != w || fit.y.target != h) {
-      const auto fromW = static_cast<int>(m_panelVisualWidth);
-      const auto fromH = static_cast<int>(m_panelVisualHeight);
+      const float fromW = m_panelVisual.width;
+      const float fromH = m_panelVisual.height;
+      auto* outgoing = m_activePanel->outgoingView();
+      if (outgoing) {
+        // Both views share the destination root. Preserve the old view's surface coordinates.
+        const auto old = fit.bounds(fit.x.target, fit.y.target);
+        const auto next = fit.bounds(w, h);
+        outgoing->setPosition(outgoing->x() + old.x - next.x, outgoing->y() + old.y - next.y);
+      }
       // Layout-only frames follow controls that already animate their own height.
-      const bool animateHeight = m_activePanel->hasOutgoingView() || contentUpdated;
+      const bool animateHeight = outgoing || contentUpdated;
       const bool animate = fit.y.target != 0 && (w != fromW || (h != fromH && animateHeight));
       fit.x.target = w;
       fit.y.target = h;
@@ -2955,7 +2934,7 @@ void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, st
         setCardSize(w, h);
       } else {
         placePanelChrome();
-        if (previous && w == fromW && h < fromH && !m_activePanel->hasOutgoingView()) {
+        if (previous && w == fromW && h < fromH && !outgoing) {
           auto collapse = std::make_unique<panel_resize::Collapse>(*m_activePanel->root(), std::move(previous));
           fit.collapse = collapse.get();
           m_contentNode->addChild(std::move(collapse));
@@ -2963,8 +2942,7 @@ void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, st
         fit.animation = m_animations.animate(
             0, 1, Style::animNormal + Style::animFast, Easing::EaseInOutQuad,
             [this, fromW, fromH, w, h](float t) {
-              const auto lerp = [t](int a, int b) { return static_cast<int>(std::lround(std::lerp(a, b, t))); };
-              setCardSize(lerp(fromW, w), lerp(fromH, h));
+              setCardSize(std::lerp(fromW, w, t), std::lerp(fromH, h, t));
               if (m_contentFit.collapse) {
                 m_contentFit.collapse->apply(t);
               }
@@ -2977,29 +2955,27 @@ void PanelManager::layoutActivePanel(Renderer& renderer, bool contentUpdated, st
   m_activePanel->layout(renderer, m_contentWidth, m_contentHeight);
 }
 
-void PanelManager::setCardSize(int width, int height) {
+void PanelManager::setCardSize(float width, float height) {
   const auto& fit = m_contentFit;
-  const int dx = fit.x.offset(width);
-  const int dy = fit.y.offset(height);
-  m_panelVisualWidth = static_cast<std::uint32_t>(width);
-  m_panelVisualHeight = static_cast<std::uint32_t>(height);
-  m_panelInsetX = fit.x.inset + dx;
-  m_panelInsetY = fit.y.inset + dy;
+  m_panelVisual = fit.bounds(width, height);
+  auto region = InputRect::fromLayout(m_panelVisual);
   if (m_surface && !m_externalDialogActive) {
-    m_surface->setInputRegion({InputRect{m_panelInsetX, m_panelInsetY, width, height}});
+    m_surface->setInputRegion({region});
   }
   if (m_panelOutputInputRect) {
-    m_panelOutputInputRect = InputRect{fit.x.origin + dx, fit.y.origin + dy, width, height};
+    region.x += fit.x.origin - fit.x.inset;
+    region.y += fit.y.origin - fit.y.inset;
+    m_panelOutputInputRect = region;
     if (m_output) {
       m_clickShield.setPanelInputRect(m_output, *m_panelOutputInputRect);
     }
   }
   if (fit.attachedSlotGeometry) {
     auto geometry = *fit.attachedSlotGeometry;
-    geometry.x += static_cast<float>(dx);
-    geometry.y += static_cast<float>(dy);
-    geometry.width -= static_cast<float>(fit.x.extent - width);
-    geometry.height -= static_cast<float>(fit.y.extent - height);
+    geometry.x += m_panelVisual.x - static_cast<float>(fit.x.inset);
+    geometry.y += m_panelVisual.y - static_cast<float>(fit.y.inset);
+    geometry.width -= static_cast<float>(fit.x.extent) - width;
+    geometry.height -= static_cast<float>(fit.y.extent) - height;
     m_attachedPanelGeometry = geometry;
   }
   if (m_attachedToBar) {

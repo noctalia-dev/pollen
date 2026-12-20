@@ -31,16 +31,15 @@ private:
   void retainStats(bool retain);
   void updateGraphs(Renderer& renderer);
   void syncLabels();
-  void updateGpuVisibility();
   float scrollProgressForSample(std::chrono::steady_clock::time_point sampledAt) const;
 
   SystemMonitorService* m_monitor;
   bool m_active = false;
   bool m_statsRetained = false;
   bool m_graphInitialized = false;
-  bool m_gpuVisible = false;
   float m_scrollProgress = 1.0F;
   std::chrono::steady_clock::time_point m_lastSampleAt;
+  std::chrono::steady_clock::time_point m_lastGraphSampleAt;
   FrameRateLimiter m_redrawLimiter{std::chrono::milliseconds{200}};
 
   double m_cpuTempMin = 30.0;

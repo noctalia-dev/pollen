@@ -10,7 +10,6 @@
 #include "wayland/popup_grab_host.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -210,14 +209,14 @@ private:
   void applyAttachedDecorationStyle();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
   // Submit a wl_region matching the panel body after applying the current reveal clip.
-  void applyPanelCompositorBlur(int bodyX, int bodyY, int bodyW, int bodyH, int clipX, int clipY, int clipW, int clipH);
+  void applyPanelCompositorBlur(LayoutRect body, LayoutRect clip);
   // Positions the background, shadows, and content node around the current card and sets
   // the content size the panel lays out at.
   void placePanelChrome();
   void layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous);
   void finishCollapse();
   // Move the card and its input, shadow, bar cutout and blur together.
-  void setCardSize(int width, int height);
+  void setCardSize(float width, float height);
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
@@ -270,10 +269,7 @@ private:
   wl_surface* m_wlSurface = nullptr;
   float m_contentWidth = 0.0F;
   float m_contentHeight = 0.0F;
-  std::int32_t m_panelInsetX = 0;
-  std::int32_t m_panelInsetY = 0;
-  std::uint32_t m_panelVisualWidth = 0;
-  std::uint32_t m_panelVisualHeight = 0;
+  LayoutRect m_panelVisual;
   std::optional<InputRect> m_panelOutputInputRect;
   // Reserve one surface at the maximum size. Each axis keeps its edge or
   // click anchor as the visible card grows and shrinks inside that surface.
@@ -281,7 +277,7 @@ private:
     int inset = 0;
     int origin = 0;
     int extent = 0;
-    int target = 0;
+    float target = 0.0F;
     enum class Align : std::uint8_t { Start, Center, End };
     Align align = Align::Center;
     std::optional<double> anchor;
@@ -290,15 +286,14 @@ private:
       return start == end ? Align::Center : (start ? Align::Start : Align::End);
     }
 
-    int offset(int size) const {
-      const int slack = std::max(0, extent - size);
+    float offset(float size) const {
+      const float slack = std::max(0.0F, static_cast<float>(extent) - size);
       if (anchor) {
-        return std::clamp(static_cast<int>(std::lround(*anchor - origin - size * 0.5)), 0, slack);
+        return std::clamp(static_cast<float>(*anchor - origin) - size * 0.5F, 0.0F, slack);
       }
-      return align == Align::Center ? slack / 2 : (align == Align::End ? slack : 0);
+      return align == Align::Center ? slack * 0.5F : (align == Align::End ? slack : 0.0F);
     }
   };
-  using CardAlign = CardAxis::Align;
   struct ContentFit {
     bool enabled = false;
     CardAxis x;
@@ -306,6 +301,12 @@ private:
     std::optional<AttachedPanelGeometry> attachedSlotGeometry;
     AnimationManager::Id animation = 0;
     panel_resize::Collapse* collapse = nullptr;
+
+    LayoutRect bounds(float width, float height) const {
+      return {
+          static_cast<float>(x.inset) + x.offset(width), static_cast<float>(y.inset) + y.offset(height), width, height
+      };
+    }
   };
   ContentFit m_contentFit;
   bool m_externalDialogActive = false;
