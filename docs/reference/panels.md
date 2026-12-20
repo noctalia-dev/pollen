@@ -41,12 +41,14 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 
 ## `[shell.launcher]`
 
+Full, Simple and Start Menu keep the same panel size while you switch categories, change views or search. The standalone dmenu picker sizes itself to the initial list and keeps that height while you filter.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `app_grid` | bool | `false` | Icon grid for applications (including pins), Emoji, Wallpaper, Session, and the provider overview. |
 | `auto_paste` | enum | `"auto"` | Paste the result after copying from the launcher. |
 | `categories` | bool | `true` | Show category choices in the Simple layout. |
-| `category_icons_only` | bool | `false` | Hide text in category filters and the Start Menu sidebar. |
+| `category_icons_only` | bool | `false` | Always hide text in category filters and the Start Menu sidebar. Horizontal filters also switch to icons when the labels would be cut off. |
 | `colorize_icons` | bool | `false` | Tint application and window result icons with `[shell].app_icon_color`. |
 | `compact` | bool | `false` | Smaller icons, tighter padding, single-line rows without subtitles. |
 | `default_view` | enum | `"recent"` | First view in the Full layout. Choose `recent`, `pinned`, `all` or `categories`. |
