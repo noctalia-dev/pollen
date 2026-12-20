@@ -63,4 +63,18 @@ namespace pipewire_props {
 
   std::uint32_t routeDirectionForMediaClass(std::string_view mediaClass);
 
+  // Volume fields seeded from the node's current volume, so absent fields keep it.
+  [[nodiscard]] ParsedPropsVolumes volumeBasis(const PipeWireNodeData& nd);
+
+  struct ParsedRoute {
+    PipeWireDeviceRoute route; // index is the raw SPA_PARAM_ROUTE_index (may be negative)
+    const spa_pod* props = nullptr;
+  };
+  // Decodes a SPA_PARAM_Route object; `defaultDirection` applies when the direction is absent.
+  [[nodiscard]] std::optional<ParsedRoute> parseRouteParam(const spa_pod* param, std::uint32_t defaultDirection);
+
+  // default.audio.{sink,source} values are often JSON {"name":"..."} but may be a plain node.name
+  // string; empty when neither form yields a name.
+  [[nodiscard]] std::string defaultMetadataNodeName(std::string_view value);
+
 } // namespace pipewire_props

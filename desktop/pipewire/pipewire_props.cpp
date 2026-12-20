@@ -9,6 +9,7 @@
 #include <spa/param/props.h>
 #include <spa/param/route.h>
 #include <spa/pod/iter.h>
+#include <spa/pod/parser.h>
 #include <spa/utils/dict.h>
 
 namespace {
@@ -323,6 +324,92 @@ namespace pipewire_props {
       return SPA_DIRECTION_OUTPUT;
     }
     return 0;
+  }
+
+  ParsedPropsVolumes volumeBasis(const PipeWireNodeData& nd) {
+    return {
+        .channelVol = nd.volume,
+        .scalarVol = nd.volume,
+        .softVol = nd.volume,
+        .channelCount = nd.channelCount,
+    };
+  }
+
+  std::optional<ParsedRoute> parseRouteParam(const spa_pod* param, std::uint32_t defaultDirection) {
+    ParsedRoute out;
+    out.route.direction = defaultDirection;
+    if (spa_pod_parse_object(
+            param, SPA_TYPE_OBJECT_ParamRoute, nullptr, SPA_PARAM_ROUTE_index, SPA_POD_Int(&out.route.index),
+            SPA_PARAM_ROUTE_direction, SPA_POD_Id(&out.route.direction), SPA_PARAM_ROUTE_device,
+            SPA_POD_Int(&out.route.device), SPA_PARAM_ROUTE_priority, SPA_POD_Int(&out.route.priority),
+            SPA_PARAM_ROUTE_props, SPA_POD_Pod(&out.props)
+        )
+        < 0) {
+      return std::nullopt;
+    }
+    out.route.available = SPA_PARAM_AVAILABILITY_unknown;
+    if (const spa_pod_prop* availProp = spa_pod_find_prop(param, nullptr, SPA_PARAM_ROUTE_available);
+        availProp != nullptr) {
+      spa_pod_get_id(&availProp->value, &out.route.available);
+    }
+    if (out.props != nullptr) {
+      const spa_pod_prop* prop = nullptr;
+      const auto* propsObj = reinterpret_cast<const spa_pod_object*>(out.props);
+      SPA_POD_OBJECT_FOREACH(propsObj, prop) {
+        if (prop->key == SPA_PROP_mute) {
+          bool routeMuted = false;
+          if (spa_pod_get_bool(&prop->value, &routeMuted) == 0) {
+            out.route.muted = routeMuted;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  std::string defaultMetadataNodeName(std::string_view val) {
+    constexpr std::string_view kNameKey = "\"name\"";
+    const auto namePos = val.find(kNameKey);
+    if (namePos != std::string_view::npos) {
+      const auto colonPos = val.find(':', namePos + kNameKey.size());
+      if (colonPos != std::string_view::npos) {
+        std::size_t i = colonPos + 1;
+        while (i < val.size() && (val[i] == ' ' || val[i] == '\t')) {
+          ++i;
+        }
+        if (i < val.size() && val[i] == '"') {
+          const std::size_t v0 = i + 1;
+          const auto v1 = val.find('"', v0);
+          if (v1 != std::string_view::npos && v1 > v0) {
+            return std::string(val.substr(v0, v1 - v0));
+          }
+        }
+      }
+    }
+
+    std::string_view s = val;
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\n' || s.front() == '\r')) {
+      s.remove_prefix(1);
+    }
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\n' || s.back() == '\r')) {
+      s.remove_suffix(1);
+    }
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
+      s = s.substr(1, s.size() - 2);
+      while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) {
+        s.remove_prefix(1);
+      }
+      while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) {
+        s.remove_suffix(1);
+      }
+    }
+    if (!s.empty()) {
+      const char c = s.front();
+      if (c != '{' && c != '[') {
+        return std::string(s);
+      }
+    }
+    return {};
   }
 
 } // namespace pipewire_props

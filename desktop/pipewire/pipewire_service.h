@@ -149,22 +149,9 @@ public:
   void onCoreInfo(const struct pw_core_info* info);
   void onCoreDone(std::uint32_t id, int sequence);
   void onCoreError(std::uint32_t id, int sequence, int result, const char* message);
-  void onRegistryGlobal(std::uint32_t id, const char* type, std::uint32_t version, const struct spa_dict* props);
-  void onRegistryGlobalRemove(std::uint32_t id);
-  void onClientInfo(std::uint32_t id, const struct pw_client_info* info);
-  void onDeviceInfo(std::uint32_t id, const struct pw_device_info* info);
-  void onDeviceParam(
-      std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t next, const struct spa_pod* param
-  );
-  void onNodeInfo(std::uint32_t id, const struct pw_node_info* info);
-  void onNodeParam(
-      std::uint32_t id, std::uint32_t paramId, std::uint32_t index, std::uint32_t next, const struct spa_pod* param
-  );
-  void parseDefaultNodes(const struct spa_dict* props);
 
   // Authoritative device volume/mute from WirePlumber's mixer-api (see setWirePlumberMixer).
   void onMixerVolumeChanged(std::uint32_t id, float volume, bool muted);
-  void onTargetObjectMetadata(std::uint32_t subject, const std::string& target);
 
 private:
   [[nodiscard]] bool connectRemote();
@@ -173,15 +160,9 @@ private:
   void handleConnectionLoss();
   void announceConnection();
 
-  bool m_pendingDefaultAudioDevicePropsEnum = false;
-  void enumDefaultAudioDeviceParams();
-
   void rebuildState();
   void requestCameraScan(std::chrono::steady_clock::time_point now);
   void pollCameraApps();
-  void refreshNodeIdentity(PipeWireNodeData& nd);
-  void applyVolumePropsFromDict(PipeWireNodeData& nd, const spa_dict* props, bool applyMixerFieldsFromDict = true);
-  void recomputeEffectiveMute(PipeWireNodeData& nd);
   void setNodeVolume(std::uint32_t id, float volume);
   void setNodeMuted(std::uint32_t id, bool muted);
 
@@ -201,21 +182,15 @@ private:
   // Writes a node's volume directly (device nodes via mixer-api, program streams via SPA props) and
   // optimistically updates local state. Returns true if the local volume changed.
   bool applyNodeVolume(std::uint32_t id, float volume);
-  // Records a program-stream write so stale SPA_PARAM_Props echoes can be rejected until the daemon
-  // confirms it. Device nodes are authoritative through mixer-api and skip this.
-  void noteVolumeWritten(PipeWireNodeData& nd, float volume);
 
   std::unordered_map<std::string, float> m_userAppVolumes;
 
   pw_loop* m_loop = nullptr;
   pw_context* m_context = nullptr;
   pw_core* m_core = nullptr;
-  pw_registry* m_registry = nullptr;
-  struct pw_metadata* m_defaultMetadata = nullptr;
 
   // Listener hooks (must outlive the objects they listen to)
   spa_hook* m_coreListener = nullptr;
-  spa_hook* m_registryListener = nullptr;
 
   std::string m_serverVersion;
   bool m_serverSupportsPassiveFollow = false;
@@ -227,18 +202,7 @@ private:
   std::chrono::steady_clock::time_point m_reconnectAt;
   std::chrono::milliseconds m_reconnectDelay{250};
 
-  std::unordered_map<std::uint32_t, std::unique_ptr<PipeWireNodeData>> m_nodes;
-  std::unordered_map<std::uint32_t, PipeWireClientData> m_clients;
-  std::unordered_map<std::uint32_t, PipeWireDeviceData> m_devices;
-  std::unordered_map<std::uint32_t, PipeWireLinkData> m_links;
-  std::vector<std::string> m_applicationVolumeSinks;
-  // Explicit stream routes from the "default" metadata, keyed by subject node id. Held here rather
-  // than on PipeWireNodeData: the metadata is authoritative and independent of node registration order,
-  // while targetObject and nodeTarget are the node's own creation-time properties.
-  std::unordered_map<std::uint32_t, std::string> m_metadataTargetObjects;
-  std::vector<std::function<void()>> m_metadataCleanups;
-  std::string m_defaultSinkName;
-  std::string m_defaultSourceName;
+  PipeWireGraph m_graph{[this] { rebuildState(); }};
   AudioState m_state;
   PrivacyState m_privacyState;
   // Direct V4L2 camera users, sorted. Only users that held a device for the hold time are listed.
