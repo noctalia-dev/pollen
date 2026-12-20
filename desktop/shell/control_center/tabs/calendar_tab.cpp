@@ -378,7 +378,7 @@ void CalendarTab::rebuildMonth(MonthPage& page, int offset) {
   // inset from the divider by one grid gap, which reads as balanced against the card padding on its
   // other side without spending a full card padding's worth of width on a two-digit number.
   const float weekLaneInset = m_showWeekNumbers ? kCalendarGridGap * scale : 0.0F;
-  const float weekDividerWidth = m_showWeekNumbers ? std::round(1.0F * scale) : 0.0F;
+  const float weekDividerWidth = m_showWeekNumbers ? std::round(Style::borderWidth * scale) : 0.0F;
   const float weekLaneOverhead = m_showWeekNumbers ? weekLaneInset + weekDividerWidth + kCalendarGridGap * scale : 0.0F;
   // Solve for a day column that leaves the week column its fraction, then floor the week column at the
   // width of its text and give the day grid whatever is actually left.
@@ -396,8 +396,8 @@ void CalendarTab::rebuildMonth(MonthPage& page, int offset) {
   const float dayGridWidth = std::max(0.0F, innerWidth - weekColumnWidth - weekLaneOverhead);
   const float dayColumnWidth = std::max(0.0F, (dayGridWidth - kCalendarGridGap * scale * 6.0F) / 7.0F);
   // Reserve a fixed strip under each day number for event indicator dots so all cells stay aligned.
-  const float dotDiameter = std::round(5.0F * scale);
-  const float dotGap = std::round(2.0F * scale);
+  const float dotDiameter = std::round(Style::spaceXs * scale);
+  const float dotGap = std::round(control_center::kCompactTextGap * scale);
   const float dotStripHeight = dotDiameter;
   const float buttonBudget = std::max(0.0F, dayCellHeight - dotStripHeight - dotGap);
   const float dayButtonSize = std::floor(std::min({buttonBudget, dayColumnWidth, kCalendarDayButtonSizeMax * scale}));

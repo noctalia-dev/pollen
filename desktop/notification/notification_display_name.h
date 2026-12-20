@@ -8,6 +8,14 @@
 
 struct Notification;
 
+struct NotificationDisplayText {
+  std::string summary;
+  std::string site;
+  std::string body;
+};
+
+NotificationDisplayText notificationDisplayText(const Notification& notification);
+
 // Best-effort human-readable app label for notification UI (toast, history, control center).
 std::string notificationDisplayAppName(const Notification& notification);
 

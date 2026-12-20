@@ -5,6 +5,7 @@
 #include "dbus/mpris/mpris_art.h"
 #include "dbus/mpris/mpris_service.h"
 #include "i18n/i18n.h"
+#include "notification/notification_display_name.h"
 #include "notification/notification_manager.h"
 #include "pipewire/pipewire_service.h"
 #include "render/animation/animation_manager.h"
@@ -28,7 +29,10 @@
 
 namespace {
   constexpr std::size_t kTilesPerPage = 5;
-  constexpr float kAvatarSize = 44.0F;
+  constexpr float kAvatarSize = Style::controlHeightLg;
+  constexpr float kColumnInset = Style::panelPadding * 0.5F;
+  constexpr float kArtworkSize = Style::controlHeightLg + Style::spaceLg;
+  constexpr float kPreviewHeight = Style::controlHeightLg * 3 - Style::spaceSm;
 
   void openView(std::string_view tab) { PanelManager::instance().showPanel("control-center", {.context = tab}); }
 
@@ -58,6 +62,10 @@ namespace {
 
   std::string percent(double value) { return std::format("{:.0f}%", value); }
 } // namespace
+
+bool HomeTab::narrow() const {
+  return m_services.config && m_services.config->config().controlCenter.width < ControlCenterConfig::kDefaultWidth;
+}
 
 bool HomeTab::visible(std::string_view tab) const {
   if (!m_services.config) {
@@ -96,7 +104,9 @@ std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, floa
        .width = scaled(size),
        .height = scaled(size)}
   );
-  frame->addChild(ui::glyph({.out = &slot.fallback, .glyph = fallback, .glyphSize = scaled(24)}));
+  frame->addChild(
+      ui::glyph({.out = &slot.fallback, .glyph = fallback, .glyphSize = scaled(Style::baseGlyphSize * 1.5F)})
+  );
   frame->addChild(
       ui::image(
           {.out = &slot.image,
@@ -127,16 +137,16 @@ std::unique_ptr<Flex> HomeTab::glance() {
   const bool showSystem = visible("system");
   const bool alignWithMedia = showSystem && visible("media");
   auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.07F});
-  column->setPadding(scaled(7), 0, alignWithMedia ? 0 : scaled(7), 0);
+  column->setPadding(scaled(kColumnInset), 0, alignWithMedia ? 0 : scaled(kColumnInset), 0);
   auto preview = ui::column(
       {.out = &m_view.preview,
        .align = FlexAlign::End,
        .justify = FlexJustify::End,
-       .padding = scaled(10),
+       .padding = scaled(Style::spaceMd),
        .fill = colorSpecFromRole(ColorRole::Surface),
        .styleRadius = Style::radiusLg,
        .styleRadiusScale = contentScale(),
-       .height = scaled(124)}
+       .height = scaled(kPreviewHeight)}
   );
   preview->addChild(
       ui::image(
@@ -153,17 +163,21 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .align = FlexAlign::Center,
            .justify = FlexJustify::Center,
            .fill = fixedColorSpec({0, 0, 0, 0.5F}),
-           .radius = scaled(16),
-           .width = scaled(32),
-           .height = scaled(32)},
-          ui::glyph({.glyph = "photo", .glyphSize = scaled(19), .color = fixedColorSpec({1, 1, 1, 1})})
+           .radius = scaled(Style::controlHeightSm) * 0.5F,
+           .width = scaled(Style::controlHeightSm),
+           .height = scaled(Style::controlHeightSm)},
+          ui::glyph(
+              {.glyph = "photo",
+               .glyphSize = scaled(control_center::kActionGlyphSize),
+               .color = fixedColorSpec({1, 1, 1, 1})}
+          )
       )
   );
   preview->addChild(
       ui::glyph({
           .out = &m_view.emptyWallpaper,
           .glyph = "photo-off",
-          .glyphSize = scaled(34),
+          .glyphSize = scaled(Style::controlHeightSm),
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
@@ -172,50 +186,65 @@ std::unique_ptr<Flex> HomeTab::glance() {
 
   const bool showCalendar = visible("calendar");
   auto agenda = ui::row(
-      {.align = FlexAlign::Center, .gap = scaled(12), .paddingH = scaled(5), .minHeight = scaled(44)},
-      ui::glyph({.glyph = "calendar-event", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)}),
+      {.align = FlexAlign::Center,
+       .gap = scaled(Style::spaceMd),
+       .paddingH = scaled(Style::spaceXs),
+       .minHeight = scaled(Style::controlHeightLg)},
+      ui::glyph(
+          {.glyph = "calendar-event",
+           .glyphSize = scaled(control_center::kRowGlyphSize),
+           .color = colorSpecFromRole(ColorRole::Primary)}
+      ),
       ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(5), .flexGrow = 1.0F},
+          {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
           ui::row(
-              {.align = FlexAlign::Center, .gap = scaled(10)},
+              {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
               ui::label(
-                  {.out = &m_view.time, .fontSize = scaled(17), .fontWeight = FontWeight::SemiBold, .maxLines = 1}
+                  {.out = &m_view.time,
+                   .fontSize = scaled(Style::fontSizeTitle),
+                   .fontWeight = FontWeight::SemiBold,
+                   .maxLines = 1}
               ),
-              line(&m_view.date, scaled(14), FontWeight::Normal, ColorRole::OnSurfaceVariant)
+              line(&m_view.date, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant)
           ),
           ui::row(
-              {.out = &m_view.eventRow, .align = FlexAlign::Center, .gap = scaled(8)}, line(&m_view.event, scaled(14)),
+              {.out = &m_view.eventRow, .align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
+              line(&m_view.event, scaled(Style::fontSizeBody)),
               ui::label(
                   {.out = &m_view.eventTime,
-                   .fontSize = scaled(13),
+                   .fontSize = scaled(Style::fontSizeCaption),
                    .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
               )
           )
       ),
-      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(16), .visible = showCalendar})
+      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize), .visible = showCalendar})
   );
   link(*agenda, "calendar");
   column->addChild(std::move(agenda));
 
-  auto bell = ui::glyph({.glyph = "bell", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)});
-  const float badgeSize = scaled(18);
+  auto bell = ui::glyph(
+      {.glyph = "bell",
+       .glyphSize = scaled(control_center::kRowGlyphSize),
+       .color = colorSpecFromRole(ColorRole::Primary)}
+  );
+  const float badgeSize = scaled(control_center::kBadgeFontSize + 2 * Style::spaceXs);
   bell->addChild(
       ui::row(
           {.out = &m_view.unreadBadge,
            .align = FlexAlign::Center,
            .justify = FlexJustify::Center,
-           .paddingH = scaled(4),
+           .paddingH = scaled(Style::spaceXs),
            .fill = colorSpecFromRole(ColorRole::Primary),
            .radius = badgeSize * 0.5F,
            .border = colorSpecFromRole(ColorRole::Surface),
-           .borderWidth = scaled(1.5F),
+           .borderWidth = scaled(Style::borderWidth * 1.5F),
            .minWidth = badgeSize,
            .minHeight = badgeSize,
            .visible = false,
            .participatesInLayout = false},
           ui::label(
               {.out = &m_view.unreadCount,
-               .fontSize = scaled(10),
+               .fontSize = scaled(control_center::kBadgeFontSize),
                .fontWeight = FontWeight::Bold,
                .color = colorSpecFromRole(ColorRole::OnPrimary)}
           )
@@ -223,27 +252,37 @@ std::unique_ptr<Flex> HomeTab::glance() {
   );
   auto notices = ui::row(
       {.align = FlexAlign::Center,
-       .gap = scaled(12),
-       .paddingH = scaled(5),
-       .minHeight = scaled(44),
+       .gap = scaled(Style::spaceMd),
+       .paddingH = scaled(Style::spaceXs),
+       .minHeight = scaled(Style::controlHeightLg),
        .visible = visible("notifications")},
       std::move(bell),
       ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(5), .flexGrow = 1.0F},
+          {.align = FlexAlign::Stretch, .gap = scaled(control_center::kCompactTextGap), .flexGrow = 1.0F},
           ui::row(
-              {.align = FlexAlign::Center, .gap = scaled(6)}, line(&m_view.summary, scaled(15), FontWeight::SemiBold),
+              {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
+              line(&m_view.summary, scaled(Style::fontSizeTitle), FontWeight::SemiBold),
               ui::label(
-                  {.out = &m_view.age, .fontSize = scaled(13), .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+                  {.out = &m_view.age,
+                   .fontSize = scaled(Style::fontSizeCaption),
+                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
               )
           ),
           ui::label(
+              {.out = &m_view.site,
+               .fontSize = scaled(Style::fontSizeCaption),
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .maxLines = 1,
+               .visible = false}
+          ),
+          ui::label(
               {.out = &m_view.detail,
-               .fontSize = scaled(14),
+               .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1}
           )
       ),
-      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(16)})
+      ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
   link(*notices, "notifications");
   column->addChild(std::move(notices));
@@ -252,35 +291,44 @@ std::unique_ptr<Flex> HomeTab::glance() {
   auto system = ui::column(
       {.align = FlexAlign::Stretch,
        .justify = FlexJustify::SpaceBetween,
-       .gap = scaled(10),
-       .minHeight = scaled(44),
+       .gap = scaled(Style::spaceMd),
+       .minHeight = scaled(Style::controlHeightLg),
        .visible = showSystem}
   );
   system->addChild(ui::separator({}));
-  auto metric = [this](std::string name, Label*& value) {
+  auto metric = [this, compact = narrow()](std::string name, Label*& value) {
     return ui::row(
-        {.align = FlexAlign::Center, .gap = scaled(4)},
+        {.align = FlexAlign::Center, .gap = scaled(compact ? control_center::kCompactTextGap : Style::spaceXs)},
         ui::label(
             {.text = std::move(name),
-             .fontSize = scaled(12),
+             .fontSize = scaled(compact ? Style::fontSizeMini : Style::fontSizeCaption),
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
              .maxLines = 1}
         ),
-        ui::label({.out = &value, .fontSize = scaled(14), .fontWeight = FontWeight::SemiBold, .maxLines = 1})
+        ui::label(
+            {.out = &value,
+             .fontSize = scaled(compact ? Style::fontSizeCaption : Style::fontSizeBody),
+             .fontWeight = FontWeight::SemiBold,
+             .maxLines = 1}
+        )
     );
   };
   system->addChild(
       ui::row(
           {.align = FlexAlign::Center,
            .justify = FlexJustify::SpaceBetween,
-           .paddingH = scaled(5),
-           .minHeight = scaled(alignWithMedia ? 24 : 36)},
+           .paddingH = scaled(Style::spaceXs),
+           .minHeight = scaled(
+               alignWithMedia ? control_center::kRowGlyphSize + control_center::kCompactTextGap : Style::controlHeight
+           )},
           ui::glyph(
-              {.glyph = "activity-heartbeat", .glyphSize = scaled(22), .color = colorSpecFromRole(ColorRole::Primary)}
+              {.glyph = "activity-heartbeat",
+               .glyphSize = scaled(control_center::kRowGlyphSize),
+               .color = colorSpecFromRole(ColorRole::Primary)}
           ),
           metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
           metric(i18n::tr("control-center.home.uptime"), m_view.uptime),
-          ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(16)})
+          ui::glyph({.glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
       )
   );
   link(*system, "system");
@@ -332,16 +380,20 @@ void HomeTab::syncGlance() {
     const auto unread = std::ranges::count(history, false, &NotificationHistoryEntry::seen);
     m_view.unreadBadge->setVisible(unread > 0);
     m_view.unreadCount->setText(std::to_string(unread));
-    m_view.summary->setText(latest.summary.empty() ? latest.appName : latest.summary);
-    const auto& detail = latest.body.empty() ? latest.appName : latest.body;
+    const auto text = notificationDisplayText(latest);
+    m_view.summary->setText(text.summary.empty() ? latest.appName : text.summary);
+    m_view.site->setText(text.site);
+    m_view.site->setVisible(!text.site.empty());
+    const auto& detail = text.body.empty() ? latest.appName : text.body;
     m_view.detail->setText(detail);
-    m_view.detail->setVisible(!detail.empty() && detail != latest.summary);
+    m_view.detail->setVisible(!detail.empty() && detail != text.summary);
     m_view.age->setText(
         latest.receivedWallClock ? formatTimeAgo(*latest.receivedWallClock) : formatElapsedSince(latest.receivedTime)
     );
   } else {
     m_view.unreadBadge->setVisible(false);
     m_view.summary->setText(i18n::tr("control-center.home.no-notifications"));
+    m_view.site->setVisible(false);
     m_view.detail->setVisible(false);
     m_view.age->setText("");
   }
@@ -379,7 +431,11 @@ std::unique_ptr<Flex> HomeTab::shortcuts() {
   const auto pages = (m_tiles.size() + kTilesPerPage - 1) / kTilesPerPage;
   const bool paged = pages > 1;
   const bool labels = config && config->showShortcutLabels;
-  auto row = ui::row({.align = FlexAlign::Center, .justify = FlexJustify::Center, .gap = scaled(paged ? 4 : 12)});
+  auto row = ui::row(
+      {.align = FlexAlign::Center,
+       .justify = FlexJustify::Center,
+       .gap = scaled(paged ? Style::spaceXs : Style::spaceMd)}
+  );
   const auto changePage = [this, pages](std::size_t delta) {
     m_page = (m_page + delta) % pages;
     syncShortcuts();
@@ -388,14 +444,13 @@ std::unique_ptr<Flex> HomeTab::shortcuts() {
   if (paged) {
     row->addChild(iconButton(scale, "chevron-left", [changePage, pages] { changePage(pages - 1); }));
   }
+  const float size = scaled((paged ? Style::controlHeight : Style::controlHeightLg) - (narrow() ? Style::spaceXs : 0));
   for (auto& tile : m_tiles) {
     auto* shortcut = tile.shortcut.get();
-    const bool narrow = config && config->width < ControlCenterConfig::kDefaultWidth;
-    const float size = scaled(paged ? (narrow ? 34 : 39) : (narrow ? 40 : 44));
     auto button = ui::button(
         {.out = &tile.button,
          .glyph = shortcut->displayIcon(),
-         .glyphSize = scaled(22),
+         .glyphSize = scaled(control_center::kRowGlyphSize),
          .controlHeight = size,
          .variant = ButtonVariant::Ghost,
          .tooltip = shortcut->displayLabel(),
@@ -418,8 +473,8 @@ std::unique_ptr<Flex> HomeTab::shortcuts() {
     });
     if (labels) {
       auto wrapper = ui::column(
-          {.align = FlexAlign::Center, .gap = scaled(3)}, std::move(button),
-          ui::label({.out = &tile.label, .fontSize = scaled(11), .maxWidth = size, .maxLines = 1})
+          {.align = FlexAlign::Center, .gap = scaled(control_center::kCompactTextGap)}, std::move(button),
+          ui::label({.out = &tile.label, .fontSize = scaled(Style::fontSizeMini), .maxWidth = size, .maxLines = 1})
       );
       row->addChild(std::move(wrapper));
     } else {
@@ -464,7 +519,7 @@ std::unique_ptr<Flex> HomeTab::levelRow(std::size_t index) {
   auto& level = m_view.levels[index];
   const auto scale = contentScale();
   const bool mic = index == 1;
-  auto row = ui::row({.align = FlexAlign::Center, .gap = scaled(7)});
+  auto row = ui::row({.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)});
   auto icon = iconButton(
       scale, mic ? "microphone" : "volume",
       [this, mic] {
@@ -495,14 +550,22 @@ std::unique_ptr<Flex> HomeTab::levelRow(std::size_t index) {
       }
     }
   }));
-  auto slot =
-      ui::row({.align = FlexAlign::Center, .justify = FlexJustify::Center, .width = scaled(46), .height = scaled(32)});
+  auto slot = ui::row(
+      {.align = FlexAlign::Center,
+       .justify = FlexJustify::Center,
+       .width = scaled(control_center::kVolumeLabelWidth),
+       .height = scaled(Style::controlHeightSm)}
+  );
   slot->addChild(
-      ui::label({.out = &level.value, .fontSize = scaled(14), .fontWeight = FontWeight::Medium, .maxLines = 1})
+      ui::label(
+          {.out = &level.value,
+           .fontSize = scaled(Style::fontSizeBody),
+           .fontWeight = FontWeight::Medium,
+           .maxLines = 1}
+      )
   );
   auto settings = iconButton(scale, "adjustments-horizontal", [] { openView("audio"); });
-  settings->setSize(scaled(46), scaled(32));
-  settings->setGlyphSize(scaled(19));
+  settings->setSize(scaled(control_center::kVolumeLabelWidth), scaled(Style::controlHeightSm));
   settings->setParticipatesInLayout(false);
   settings->setOpacity(0);
   configureOverlayButton(*settings);
@@ -552,21 +615,26 @@ std::unique_ptr<Flex> HomeTab::media() {
   auto card = ui::row(
       {.out = &m_view.mediaCard,
        .align = FlexAlign::Center,
-       .gap = scaled(11),
-       .paddingH = scaled(10),
+       .gap = scaled(Style::spaceMd),
+       .paddingH = scaled(Style::spaceMd),
        .fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh, panelCardOpacity()),
        .styleRadius = Style::radiusLg,
        .styleRadiusScale = scale,
-       .height = scaled(84),
+       .height = scaled(kArtworkSize + 2 * Style::spaceMd),
        .visible = visible("media")}
   );
-  card->addChild(picture(m_view.art, "music", 60, 10));
+  card->addChild(picture(m_view.art, "music", kArtworkSize, Style::radiusLg));
   auto info = ui::column(
-      {.align = FlexAlign::Stretch, .gap = scaled(4), .flexGrow = 1.0F},
-      ui::label({.out = &m_view.title, .fontSize = scaled(16), .fontWeight = FontWeight::Bold, .maxLines = 1}),
+      {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
+      ui::label(
+          {.out = &m_view.title,
+           .fontSize = scaled(Style::fontSizeTitle),
+           .fontWeight = FontWeight::Bold,
+           .maxLines = 1}
+      ),
       ui::label(
           {.out = &m_view.artist,
-           .fontSize = scaled(14),
+           .fontSize = scaled(Style::fontSizeBody),
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
            .maxLines = 1}
       )
@@ -576,7 +644,7 @@ std::unique_ptr<Flex> HomeTab::media() {
   auto controls = ui::row(
       {.align = FlexAlign::Center,
        .justify = FlexJustify::Center,
-       .gap = scaled(16),
+       .gap = scaled(Style::spaceLg),
        .opacity = 0.0F,
        .participatesInLayout = false}
   );
@@ -638,22 +706,28 @@ void HomeTab::syncMedia(Renderer& renderer) {
 std::unique_ptr<Flex> HomeTab::controls() {
   const auto scale = contentScale();
   auto column = ui::column(
-      {.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .paddingV = scaled(7), .flexGrow = 1.0F}
+      {.align = FlexAlign::Stretch,
+       .justify = FlexJustify::SpaceBetween,
+       .paddingV = scaled(kColumnInset),
+       .flexGrow = 1.0F}
   );
   auto profile = ui::row(
-      {.align = FlexAlign::Center, .gap = scaled(10)}, picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2),
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
+      picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2),
       ui::column(
           {.align = FlexAlign::Stretch,
            .justify = FlexJustify::Center,
-           .gap = scaled(1),
            .height = scaled(kAvatarSize),
            .flexGrow = 1.0F},
           ui::label(
-              {.text = sessionDisplayName(), .fontSize = scaled(17), .fontWeight = FontWeight::Bold, .maxLines = 1}
+              {.text = sessionDisplayName(),
+               .fontSize = scaled(Style::fontSizeTitle),
+               .fontWeight = FontWeight::Bold,
+               .maxLines = 1}
           ),
           ui::label(
               {.text = hostName(),
-               .fontSize = scaled(13),
+               .fontSize = scaled(Style::fontSizeCaption),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1}
           )
@@ -661,7 +735,7 @@ std::unique_ptr<Flex> HomeTab::controls() {
       iconButton(scale, "settings", [] { PanelManager::instance().openSettingsWindow(); })
   );
   if (m_services.config && m_services.config->config().controlCenter.showAvatarBorder) {
-    m_view.avatar.image->setBorder(colorSpecFromRole(ColorRole::OnSurface, 0.14F), scaled(1));
+    m_view.avatar.image->setBorder(colorSpecFromRole(ColorRole::OnSurface, 0.14F), scaled(Style::borderWidth));
   }
   if (!m_services.config || m_services.config->config().controlCenter.showSessionButton) {
     if (m_services.session) {
@@ -673,7 +747,9 @@ std::unique_ptr<Flex> HomeTab::controls() {
   column->addChild(shortcuts());
   if (visible("audio")) {
     column->addChild(
-        ui::column({.align = FlexAlign::Stretch, .gap = scaled(15)}, ui::separator({}), levelRow(0), levelRow(1))
+        ui::column(
+            {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceLg)}, ui::separator({}), levelRow(0), levelRow(1)
+        )
     );
   }
   column->addChild(media());
@@ -681,7 +757,7 @@ std::unique_ptr<Flex> HomeTab::controls() {
 }
 
 std::unique_ptr<Flex> HomeTab::create() {
-  auto row = ui::row({.out = &m_view.root, .align = FlexAlign::Stretch, .gap = scaled(14)});
+  auto row = ui::row({.out = &m_view.root, .align = FlexAlign::Stretch, .gap = scaled(Style::panelPadding)});
   row->addChild(glance());
   row->addChild(ui::separator({}));
   row->addChild(controls());
@@ -692,12 +768,16 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   auto& view = m_view;
   view.root->setSize(width, height);
   view.root->layout(renderer);
-  if (auto* badge = view.unreadBadge; badge->visible()) {
+  auto* badge = view.unreadBadge;
+  auto* bell = badge->parent();
+  if (badge->visible()) {
     badge->layout(renderer);
-    const float overhang = scaled(8);
-    const float x = Style::rtl() ? -overhang : badge->parent()->width() + overhang - badge->width();
-    badge->setPosition(x, scaled(7) - badge->height());
+    const float overhang = badge->height() * 0.5F;
+    const float x = Style::rtl() ? -overhang : bell->width() + overhang - badge->width();
+    badge->setPosition(x, -overhang);
   }
+  // The badge extends above the bell without participating in the row layout.
+  bell->setTranslate(0, badge->visible() ? -badge->y() * 0.5F : 0);
   for (auto [row, button] : view.links) {
     button->setSize(row->width(), row->height());
     button->layout(renderer);

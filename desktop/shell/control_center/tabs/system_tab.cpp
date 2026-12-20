@@ -18,7 +18,7 @@ using namespace control_center;
 
 namespace {
 
-  constexpr float kGraphLineWidth = 1.3F;
+  constexpr float kGraphLineWidth = Style::borderWidth * 1.3F;
   constexpr float kGraphFillOpacity = 0.15F;
   constexpr double kNetMinScaleBps = 10000.0;
   constexpr std::size_t kMaxDiskRows = 4;
@@ -127,30 +127,31 @@ std::unique_ptr<Flex> SystemTab::create() {
 
   tab->addChild(
       ui::row(
-          {.align = FlexAlign::Center, .gap = scaled(14), .padding = scaled(6)},
-          ui::glyph({.glyph = "device-desktop", .glyphSize = scaled(20)}),
+          {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .padding = scaled(Style::spaceSm)},
+          ui::glyph({.glyph = "device-desktop", .glyphSize = scaled(kActionGlyphSize)}),
           ui::label(
               {.text = std::format("{}@{}", sessionUserName(), hostName()),
-               .fontSize = scaled(16),
+               .fontSize = scaled(Style::fontSizeTitle),
                .fontWeight = FontWeight::Bold,
-               .maxWidth = scaled(250),
+               .maxWidth = scaled(Style::fontSizeTitle * 16),
                .maxLines = 1}
           ),
           ui::label(
               {.text = distroLabel(),
-               .fontSize = scaled(14),
+               .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1,
                .configure = [](Label& label) { label.setTooltip(kernelLabel()); }}
           ),
           ui::label(
               {.text = compositorLabel(),
-               .fontSize = scaled(14),
+               .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1,
                .flexGrow = 1.0F}
           ),
-          ui::glyph({.glyph = "clock", .glyphSize = scaled(18)}), ui::label({.out = &m_uptime, .fontSize = scaled(14)})
+          ui::glyph({.glyph = "clock", .glyphSize = scaled(Style::baseGlyphSize)}),
+          ui::label({.out = &m_uptime, .fontSize = scaled(Style::fontSizeBody)})
       )
   );
 
@@ -222,7 +223,7 @@ std::unique_ptr<Flex> SystemTab::create() {
           ui::label(
               {.out = &m_gpuEmpty,
                .text = i18n::tr("control-center.system.gpu-unavailable"),
-               .fontSize = scaled(14),
+               .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
           )
       );
@@ -267,18 +268,19 @@ std::unique_ptr<Flex> SystemTab::create() {
   if (!mounts.empty()) {
     tab->addChild(ui::separator({}));
   }
+  const float mountWidth = scaled(Style::fontSizeBody * 8);
   for (const auto& path : mounts) {
     auto& disk = m_disks.emplace_back(Disk{path});
     tab->addChild(
         ui::row(
-            {.align = FlexAlign::Center, .gap = scaled(14), .paddingH = scaled(6)},
-            ui::glyph({.glyph = "storage", .glyphSize = scaled(18)}),
+            {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd), .paddingH = scaled(Style::spaceSm)},
+            ui::glyph({.glyph = "storage", .glyphSize = scaled(Style::baseGlyphSize)}),
             ui::label(
                 {.text = path == "/" ? i18n::tr("control-center.system.storage") : path,
-                 .fontSize = scaled(14),
+                 .fontSize = scaled(Style::fontSizeBody),
                  .fontWeight = FontWeight::SemiBold,
-                 .minWidth = scaled(110),
-                 .maxWidth = scaled(110),
+                 .minWidth = mountWidth,
+                 .maxWidth = mountWidth,
                  .maxLines = 1,
                  .ellipsize = TextEllipsize::Start,
                  .configure = [&path](Label& label) { label.setTooltip(path); }}
@@ -287,13 +289,16 @@ std::unique_ptr<Flex> SystemTab::create() {
                 {.out = &disk.bar,
                  .fill = colorSpecFromRole(ColorRole::Primary),
                  .track = colorSpecFromRole(ColorRole::OnSurface, 0.2F),
-                 .radius = scaled(4),
+                 .radius = scaled(Style::spaceSm) * 0.5F,
                  .progress = 0,
-                 .height = scaled(7),
+                 .height = scaled(Style::spaceSm),
                  .flexGrow = 1.0F}
             ),
             ui::label(
-                {.out = &disk.usage, .fontSize = scaled(14), .minWidth = scaled(150), .textAlign = TextAlign::End}
+                {.out = &disk.usage,
+                 .fontSize = scaled(Style::fontSizeBody),
+                 .minWidth = scaled(Style::fontSizeBody * 11),
+                 .textAlign = TextAlign::End}
             )
         )
     );

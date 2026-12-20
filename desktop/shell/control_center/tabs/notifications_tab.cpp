@@ -49,15 +49,12 @@ namespace {
 
   constexpr Logger kLog("control-center-notifications");
 
-  constexpr float kHistoryIconSize = 36.0F;
-  constexpr float kHistoryIconGlyphSize = 22.0F;
-  constexpr float kHistoryIconReferenceSize = 36.0F;
+  constexpr float kHistoryIconSize = Style::controlHeightSm + Style::spaceXs;
   constexpr float kGroupChildIndent = Style::spaceLg;
-  constexpr float kGroupBadgeFontSize = Style::fontSizeMini * 0.9F;
-  constexpr float kGroupBadgePaddingV = 1.0F;
+  constexpr float kGroupBadgePaddingV = Style::spaceXs * 0.25F;
 
   float notificationIconRadius(float iconSize, float localScale) {
-    const float baseRadius = Style::radiusMd * (iconSize / kHistoryIconReferenceSize);
+    const float baseRadius = Style::radiusMd * (iconSize / kHistoryIconSize);
     return std::min(iconSize * 0.5F, Style::scaledRadius(baseRadius, localScale));
   }
   constexpr float kNotificationActionButtonSize = Style::controlHeightSm;
@@ -229,8 +226,8 @@ namespace {
   }
 
   struct NotificationCardMetrics {
-    std::string summaryText;
-    std::string bodyText;
+    NotificationDisplayText text;
+    float textGap = 0.0F;
     std::string metaLine;
     bool canExpand = false;
     bool expanded = false;
@@ -253,24 +250,26 @@ namespace {
     metrics.cardTextWidth = std::max(0.0F, cardWidth - cardHorizontalPadding - childIndent);
 
     if (!isHeader) {
-      const std::string summaryText = StringUtils::trimLeadingBlankLines(
-          entry.notification.summary.empty() ? i18n::tr("control-center.notifications.untitled")
-                                             : entry.notification.summary
-      );
-      const std::string bodyText = StringUtils::trimLeadingBlankLines(entry.notification.body);
-      metrics.summaryText = summaryText;
+      auto& text = metrics.text;
+      text = notificationDisplayText(entry.notification);
+      if (text.summary.empty()) {
+        text.summary = i18n::tr("control-center.notifications.untitled");
+      }
+      metrics.textGap = (text.site.empty() ? Style::spaceSm : kCompactTextGap) * scale;
 
       const bool summaryExpandable = canExpandText(
-          renderer, summaryText, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth, kSummaryMaxLines
+          renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth, kSummaryMaxLines
       );
       bool bodyLineTruncated = false;
-      const std::string collapsedBodyText = StringUtils::truncateByLines(bodyText, kBodyMaxLines, &bodyLineTruncated);
+      auto collapsedBody = StringUtils::truncateByLines(text.body, kBodyMaxLines, &bodyLineTruncated);
       const bool bodyExpandable = bodyLineTruncated
-          || canExpandText(renderer, bodyText, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          || canExpandText(renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
                            kBodyMaxLines);
       metrics.canExpand = isGroup || summaryExpandable || bodyExpandable;
-      metrics.expanded = isGroup ? isHeader : (metrics.canExpand && expandedRequested);
-      metrics.bodyText = metrics.expanded ? bodyText : collapsedBodyText;
+      metrics.expanded = !isGroup && metrics.canExpand && expandedRequested;
+      if (!metrics.expanded) {
+        text.body = std::move(collapsedBody);
+      }
     } else {
       metrics.canExpand = true;
       metrics.expanded = true;
@@ -286,7 +285,7 @@ namespace {
     float badgeWidth = 0.0F;
     if (isGroup) {
       const std::string badgeText = std::to_string(item.totalCount);
-      const float labelW = renderer.measureText(badgeText, kGroupBadgeFontSize * scale, {FontWeight::Bold}).width;
+      const float labelW = renderer.measureText(badgeText, kBadgeFontSize * scale, {FontWeight::Bold}).width;
       const float paddingH = Style::spaceXs * scale * 2.0F;
       badgeWidth = paddingH + labelW + (Style::spaceSm * scale);
     }
@@ -305,7 +304,7 @@ namespace {
     const float metaHeight = measuredTextHeight(
         renderer, metrics.metaLine, Style::fontSizeMini * scale, FontWeight::Normal, metrics.metaTextWidth, 0
     );
-    const float badgeHeight = isGroup ? ((kGroupBadgeFontSize + (kGroupBadgePaddingV * 2.0F)) * scale) : 0.0F;
+    const float badgeHeight = isGroup ? ((kBadgeFontSize + (kGroupBadgePaddingV * 2.0F)) * scale) : 0.0F;
     const float headerHeight = std::max({iconPx, actionButtonSize, metaHeight, badgeHeight});
     const float paddingY = (Style::spaceSm + Style::spaceXs) * scale * 2.0F;
 
@@ -314,16 +313,24 @@ namespace {
       return metrics;
     }
 
-    const float summaryHeight = measuredTextHeight(
-        renderer, metrics.summaryText, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth,
+    const auto& text = metrics.text;
+    float textHeight = measuredTextHeight(
+        renderer, text.summary, Style::fontSizeBody * scale, FontWeight::Bold, metrics.cardTextWidth,
         metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines
     );
-    const float bodyHeight = metrics.bodyText.empty()
-        ? 0.0F
-        : measuredTextHeight(
-              renderer, metrics.bodyText, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
-              metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
-          );
+    if (!text.site.empty()) {
+      textHeight += metrics.textGap;
+      textHeight += measuredTextHeight(
+          renderer, text.site, Style::fontSizeCaption * scale, FontWeight::Normal, metrics.cardTextWidth, 1
+      );
+    }
+    if (!text.body.empty()) {
+      textHeight += metrics.textGap;
+      textHeight += measuredTextHeight(
+          renderer, text.body, Style::fontSizeBody * scale, FontWeight::Normal, metrics.cardTextWidth,
+          metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
+      );
+    }
 
     const float actionsRowHeight = showHistoryActions
         ? measureHistoryActionsRowHeight(
@@ -331,15 +338,8 @@ namespace {
           )
         : 0.0F;
 
-    int visibleSegments = 2;
-    if (!metrics.bodyText.empty()) {
-      ++visibleSegments;
-    }
-    if (actionsRowHeight > 0.5F) {
-      ++visibleSegments;
-    }
-    const float gaps = Style::spaceSm * scale * static_cast<float>(std::max(0, visibleSegments - 1));
-    metrics.height = paddingY + headerHeight + summaryHeight + bodyHeight + actionsRowHeight + gaps;
+    const float gaps = Style::spaceSm * scale * (actionsRowHeight > 0.5F ? 2.0F : 1.0F);
+    metrics.height = paddingY + headerHeight + textHeight + actionsRowHeight + gaps;
     return metrics;
   }
 
@@ -439,20 +439,15 @@ namespace {
       m_expand = static_cast<Button*>(m_headerActions->addChild(makeActionButton("chevron-down", scale)));
       m_dismiss = static_cast<Button*>(m_headerActions->addChild(makeActionButton("close", scale)));
 
-      m_summary = static_cast<Label*>(m_card->addChild(
-          ui::label({
-              .fontSize = Style::fontSizeBody * scale,
-              .fontWeight = FontWeight::Bold,
-          })
-      ));
-
-      m_body = static_cast<Label*>(m_card->addChild(
-          ui::label({
-              .fontSize = Style::fontSizeBody * scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-          })
-      ));
+      const auto secondary = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+      m_card->addChild(
+          ui::column(
+              {.out = &m_text, .align = FlexAlign::Stretch},
+              ui::label({.out = &m_summary, .fontSize = Style::fontSizeBody * scale, .fontWeight = FontWeight::Bold}),
+              ui::label({.out = &m_site, .fontSize = Style::fontSizeCaption * scale, .color = secondary}),
+              ui::label({.out = &m_body, .fontSize = Style::fontSizeBody * scale, .color = secondary})
+          )
+      );
 
       m_actionsRow = static_cast<Flex*>(m_card->addChild(
           ui::column({
@@ -477,7 +472,7 @@ namespace {
 
       m_badgeLabel = static_cast<Label*>(m_badge->addChild(
           ui::label({
-              .fontSize = kGroupBadgeFontSize * scale,
+              .fontSize = kBadgeFontSize * scale,
               .fontWeight = FontWeight::Bold,
               .color = colorSpecFromRole(ColorRole::OnTertiaryContainer),
           })
@@ -550,27 +545,20 @@ namespace {
 
       m_dismiss->setOnClick(std::move(onRemove));
 
-      if (item.kind == NotificationDisplayItemKind::GroupHeader) {
-        m_summary->setVisible(false);
-        m_summary->setText("");
-      } else {
-        m_summary->setVisible(true);
-        m_summary->setText(metrics.summaryText);
-        m_summary->setMaxWidth(metrics.cardTextWidth);
-        m_summary->setMaxLines(metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines);
-        m_summary->measure(renderer);
-      }
-
-      if (item.kind == NotificationDisplayItemKind::GroupHeader || metrics.bodyText.empty()) {
-        m_body->setVisible(false);
-        m_body->setText("");
-      } else {
-        m_body->setVisible(true);
-        m_body->setText(metrics.bodyText);
-        m_body->setMaxWidth(metrics.cardTextWidth);
-        m_body->setMaxLines(metrics.expanded ? kExpandedMaxLines : kBodyMaxLines);
-        m_body->measure(renderer);
-      }
+      m_text->setVisible(!header);
+      m_text->setGap(metrics.textGap);
+      const auto bindLine = [&](Label* label, std::string_view text, int maxLines) {
+        label->setVisible(!text.empty());
+        label->setText(text);
+        label->setMaxWidth(metrics.cardTextWidth);
+        label->setMaxLines(maxLines);
+        if (!text.empty()) {
+          label->measure(renderer);
+        }
+      };
+      bindLine(m_summary, metrics.text.summary, metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines);
+      bindLine(m_site, metrics.text.site, 1);
+      bindLine(m_body, metrics.text.body, metrics.expanded ? kExpandedMaxLines : kBodyMaxLines);
 
       while (!m_actionsRow->children().empty()) {
         m_actionsRow->removeChild(m_actionsRow->children().back().get());
@@ -634,7 +622,7 @@ namespace {
 
       const float iconPx = kHistoryIconSize * m_scale;
       m_fallback->setGlyph("bell");
-      m_fallback->setGlyphSize(kHistoryIconGlyphSize * m_scale);
+      m_fallback->setGlyphSize(kRowGlyphSize * m_scale);
       m_fallback->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
       m_fallback->measure(renderer);
       m_fallback->setPosition(
@@ -706,7 +694,9 @@ namespace {
     Flex* m_headerActions = nullptr;
     Button* m_expand = nullptr;
     Button* m_dismiss = nullptr;
+    Flex* m_text = nullptr;
     Label* m_summary = nullptr;
+    Label* m_site = nullptr;
     Label* m_body = nullptr;
     Flex* m_actionsRow = nullptr;
     Flex* m_badge = nullptr;

@@ -68,6 +68,7 @@ private:
     Flex* unreadBadge = nullptr;
     Label* unreadCount = nullptr;
     Label* summary = nullptr;
+    Label* site = nullptr;
     Label* detail = nullptr;
     Label* age = nullptr;
     Label* uptime = nullptr;
@@ -94,6 +95,7 @@ private:
   std::unique_ptr<Flex> levelRow(std::size_t index);
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const;
+  bool narrow() const;
   void link(Flex& row, std::string_view tab);
   void syncGlance();
   void syncUptime();

@@ -33,11 +33,11 @@ using namespace control_center;
 
 namespace {
 
-  constexpr float kChartHeight = 132.0F;
-  constexpr float kBarGap = 2.0F;
-  constexpr float kAppIconSize = 28.0F;
-  constexpr float kUsageBarHeight = 4.0F;
-  constexpr float kLegendSwatch = 6.0F;
+  constexpr float kChartHeight = 3 * Style::controlHeightLg;
+  constexpr float kBarGap = Style::spaceXs * 0.5F;
+  constexpr float kAppIconSize = Style::controlHeightSm - Style::spaceXs;
+  constexpr float kUsageBarHeight = Style::spaceXs;
+  constexpr float kLegendSwatch = Style::spaceMd * 0.5F;
   constexpr float kUsageDurationFontScale = 0.85F;
 
   // App icons for the usage list. Must stay function-local: at TU scope its
@@ -267,7 +267,7 @@ std::unique_ptr<Flex> ScreenTimeTab::create() {
     plotColumn->addChild(
         ui::box({
             .fill = clearColorSpec(),
-            .width = 1.0F,
+            .width = Style::borderWidth * scale,
             .height = kChartHeight * scale,
         })
     );
@@ -939,7 +939,7 @@ void ScreenTimeTab::syncContent(Renderer& renderer) {
           columnHeight * static_cast<float>(seriesSeconds.count()) / static_cast<float>(bucketChartTotal.count());
       segment->setFill(series.chartColor);
       segment->setVisible(true);
-      columnWidgets.segmentHeights[seriesIdx] = std::max(2.0F, segmentHeight);
+      columnWidgets.segmentHeights[seriesIdx] = std::max(Style::progressMarkerWidth * scale, segmentHeight);
       if (hitArea != nullptr) {
         hitArea->setVisible(true);
         hitArea->setTooltip(appUsageTooltip(series.displayName, seriesSeconds));
@@ -1177,7 +1177,7 @@ void ScreenTimeTab::layoutAppRows(Renderer& renderer) {
         widgets.barTrack->setSize(trackWidth, barHeight);
       }
       if (widgets.barFill != nullptr && widgets.barFillRatio > 0.0F && trackWidth > 0.0F) {
-        const float fillWidth = std::max(2.0F, trackWidth * widgets.barFillRatio);
+        const float fillWidth = std::max(Style::progressMarkerWidth * scale, trackWidth * widgets.barFillRatio);
         widgets.barFill->setSize(fillWidth, barHeight);
       } else if (widgets.barFill != nullptr) {
         widgets.barFill->setSize(0.0F, barHeight);

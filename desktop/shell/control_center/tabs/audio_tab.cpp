@@ -870,7 +870,7 @@ namespace {
     popup.open({
         .entries = std::move(entries),
         .variant = ContextMenuVariant::Picker,
-        .minMenuWidth = std::max(anchor.width(), 240 * scale),
+        .minMenuWidth = std::max(anchor.width(), Style::fontSizeBody * 17 * scale),
         .contentScale = scale,
         .maxVisible = 10,
         .anchor =
@@ -889,13 +889,26 @@ namespace {
 
   constexpr float kIdentityGrow = 0.85F;
 
+  std::unique_ptr<Flex> mixerLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle) {
+    title.fontSize = Style::fontSizeTitle * scale;
+    title.fontWeight = FontWeight::SemiBold;
+    title.maxLines = 1;
+    subtitle.fontSize = Style::fontSizeCaption * scale;
+    subtitle.color = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+    subtitle.maxLines = 1;
+    return ui::column(
+        {.align = FlexAlign::Stretch, .gap = kCompactTextGap * scale, .flexGrow = 1.0F}, ui::label(std::move(title)),
+        ui::label(std::move(subtitle))
+    );
+  }
+
   std::unique_ptr<Label> mixerPercent(float scale, Label** out) {
     return ui::label(
         {.out = out,
          .text = "—",
-         .fontSize = 14 * scale,
+         .fontSize = Style::fontSizeBody * scale,
          .fontWeight = FontWeight::Medium,
-         .minWidth = 46 * scale,
+         .minWidth = kVolumeLabelWidth * scale,
          .maxLines = 1,
          .textAlign = TextAlign::End}
     );
@@ -913,9 +926,9 @@ namespace {
           m_onCommitVolume(std::move(onCommitVolume)) {
       setDirection(FlexDirection::Horizontal);
       setAlign(FlexAlign::Center);
-      setGap(10 * scale);
-      setMinHeight(46 * scale);
-      m_iconSize = 24 * scale;
+      setGap(Style::spaceMd * scale);
+      setMinHeight(Style::controlHeightLg * scale);
+      m_iconSize = Style::baseGlyphSize * 1.5F * scale;
 
       addChild(iconButton(
           scale, "volume",
@@ -928,7 +941,7 @@ namespace {
           &m_muteButton
       ));
 
-      auto identity = ui::row({.align = FlexAlign::Center, .gap = scale * 8, .flexGrow = kIdentityGrow});
+      auto identity = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .flexGrow = kIdentityGrow});
       identity->addChild(
           ui::image({
               .out = &m_icon,
@@ -949,21 +962,7 @@ namespace {
               },
           })
       );
-      identity->addChild(
-          ui::column(
-              {.align = FlexAlign::Stretch, .gap = 3 * scale, .flexGrow = 1.0F},
-              ui::label(
-                  {.out = &m_appNameLabel, .fontSize = scale * 15, .fontWeight = FontWeight::SemiBold, .maxLines = 1}
-              ),
-              ui::label(
-                  {.out = &m_subtitleLabel,
-                   .fontSize = scale * 13,
-                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                   .maxLines = 1,
-                   .visible = false}
-              )
-          )
-      );
+      identity->addChild(mixerLabels(scale, {.out = &m_appNameLabel}, {.out = &m_subtitleLabel, .visible = false}));
       auto route = iconButton(
           scale, "headphones",
           [this] {
@@ -1286,12 +1285,12 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
   const float scale = contentScale();
   auto device = ui::button({
       .out = &row.state.menuButton,
-      .controlHeight = scale * 46,
+      .controlHeight = Style::controlHeightLg * scale,
       .enabled = false,
       .contentAlign = ButtonContentAlign::Start,
       .variant = ButtonVariant::Ghost,
       .padding = 0,
-      .gap = scale * 8,
+      .gap = Style::spaceSm * scale,
       .onClick = [this, state = &row.state, menu = row.deviceMenu] {
         if (!dismissTransientUi()) {
           openDeviceMenu(*state, menu);
@@ -1299,27 +1298,15 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
       },
   });
   device->setHoverSuppressed(true);
-  device->addChild(
-      ui::column(
-          {.align = FlexAlign::Stretch, .gap = scale * 3, .flexGrow = 1.0F},
-          ui::label(
-              {.text = i18n::tr(row.devicePrefixKey),
-               .fontSize = scale * 15,
-               .fontWeight = FontWeight::SemiBold,
-               .maxLines = 1}
-          ),
-          ui::label(
-              {.out = &row.state.deviceLabel,
-               .fontSize = scale * 13,
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-               .maxLines = 1,
-               .ellipsize = TextEllipsize::Middle}
-          )
-      )
-  );
+  device->addChild(mixerLabels(
+      scale, {.text = i18n::tr(row.devicePrefixKey)},
+      {.out = &row.state.deviceLabel, .ellipsize = TextEllipsize::Middle}
+  ));
   device->addChild(
       ui::glyph(
-          {.glyph = "chevron-down", .glyphSize = 16 * scale, .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+          {.glyph = "chevron-down",
+           .glyphSize = Style::baseGlyphSize * scale,
+           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
       )
   );
 
@@ -1341,9 +1328,9 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
   );
 
   return ui::column(
-      {.align = FlexAlign::Stretch, .gap = scale * 4, .flexGrow = 1.0F}, std::move(device),
+      {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .flexGrow = 1.0F}, std::move(device),
       ui::row(
-          {.align = FlexAlign::Center, .gap = scale * 10},
+          {.align = FlexAlign::Center, .gap = Style::spaceMd * scale},
           iconButton(
               scale, std::string(row.muteGlyph),
               [this, toggleMute = row.toggleMute] {
@@ -1389,7 +1376,7 @@ std::unique_ptr<Flex> AudioTab::create() {
   const float scale = contentScale();
 
   auto devices = ui::row(
-      {.align = FlexAlign::Stretch, .gap = scale * 16},
+      {.align = FlexAlign::Stretch, .gap = Style::spaceLg * scale},
       createDeviceVolumeRow({
           .state = m_outputDeviceVolume,
           .deviceMenu =
@@ -1447,12 +1434,13 @@ std::unique_ptr<Flex> AudioTab::create() {
       })
   );
   auto tab = ui::column(
-      {.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = scale * 10}, std::move(devices), ui::separator({})
+      {.out = &m_rootLayout, .align = FlexAlign::Stretch, .gap = Style::spaceMd * scale}, std::move(devices),
+      ui::separator({})
   );
   tab->addChild(
       ui::label(
           {.text = i18n::tr("control-center.audio.application-volumes"),
-           .fontSize = 16 * scale,
+           .fontSize = Style::fontSizeTitle * scale,
            .fontWeight = FontWeight::SemiBold}
       )
   );
@@ -1706,7 +1694,7 @@ void AudioTab::rebuildProgramVolumes(Renderer& renderer) {
             {.text = i18n::tr(
                  connected ? "control-center.audio.no-application-audio" : "control-center.audio.unavailable-title"
              ),
-             .fontSize = 14 * scale,
+             .fontSize = Style::fontSizeBody * scale,
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
         )
     );

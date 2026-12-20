@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/types/control_center.h"
 #include "core/files/file_chooser.h"
 #include "render/codecs/thumbnail_service.h"
 #include "shell/control_center/tab.h"
@@ -22,6 +23,9 @@ namespace noctalia::theme {
 // decoding belong to the desktop, while the active gallery owns its bindings.
 class WallpaperPicker final : public Tab, private VirtualGridAdapter {
 public:
+  static constexpr float kExtraWidth = 5 * Style::controlHeightSm;
+  static constexpr float kMaxHeight = 13 * Style::controlHeightLg;
+
   WallpaperPicker(
       WaylandConnection* wayland, ConfigService* config, ThumbnailService* thumbnails, WallpaperScanner* scanner,
       noctalia::theme::ThemeService* themeService
@@ -93,8 +97,10 @@ public:
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) override {
     return m_picker.handleKey(sym, modifiers, pressed, preedit);
   }
-  float preferredWidth() const override { return scaled(860); }
-  float preferredHeight() const override { return scaled(568); }
+  float preferredWidth() const override {
+    return scaled(ControlCenterConfig::kDefaultWidth + WallpaperPicker::kExtraWidth);
+  }
+  float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
   bool fitsContentHeight() const noexcept override { return true; }
   float measureContentHeight(Renderer&, float) override;
   PanelPlacement panelPlacement() const noexcept override;

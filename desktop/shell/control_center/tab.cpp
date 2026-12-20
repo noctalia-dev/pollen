@@ -13,14 +13,14 @@ namespace control_center {
     return ui::button(
         {.out = out,
          .glyph = std::move(glyph),
-         .glyphSize = 20 * scale,
-         .controlHeight = 32 * scale,
+         .glyphSize = kActionGlyphSize * scale,
+         .controlHeight = Style::controlHeightSm * scale,
          .variant = ButtonVariant::Ghost,
          .padding = 0,
          .styleRadius = Style::radiusMd,
          .styleRadiusScale = scale,
-         .width = 32 * scale,
-         .height = 32 * scale,
+         .width = Style::controlHeightSm * scale,
+         .height = Style::controlHeightSm * scale,
          .onClick = std::move(action)}
     );
   }
@@ -33,9 +33,9 @@ namespace control_center {
          .minValue = 0,
          .maxValue = maximum,
          .step = 0.01,
-         .trackHeight = 5 * scale,
-         .thumbSize = 13 * scale,
-         .controlHeight = 32 * scale,
+         .trackHeight = kSliderTrackHeight * scale,
+         .thumbSize = kSliderThumbSize * scale,
+         .controlHeight = Style::controlHeightSm * scale,
          .wheelAdjustEnabled = true,
          .flexGrow = 1.0F,
          .onValueChanged = std::move(onChange),
@@ -45,7 +45,7 @@ namespace control_center {
 
   void configureHeaderButton(Button& button, float scale) {
     button.setVariant(ButtonVariant::Ghost);
-    button.setGlyphSize(Style::fontSizeHeader * scale);
+    button.setGlyphSize(kActionGlyphSize * scale);
     button.setMinWidth(Style::controlHeightSm * scale);
     button.setMinHeight(Style::controlHeightSm * scale);
     button.setPadding(Style::spaceXs * scale);

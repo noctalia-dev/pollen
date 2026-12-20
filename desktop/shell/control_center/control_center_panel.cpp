@@ -41,13 +41,6 @@ using namespace control_center;
 namespace {
 
   constexpr auto kMprisRefreshMinInterval = std::chrono::milliseconds(750);
-  // Full-height cards need room for rounded-rect AA before the tab viewport clips them.
-  constexpr float kTabViewportClipInset = 1.0F;
-
-  float tabContentHeight(float viewportHeight) {
-    return std::max(1.0F, std::floor(viewportHeight - kTabViewportClipInset));
-  }
-
 } // namespace
 
 ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
@@ -88,27 +81,29 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   const float base =
       m_config ? static_cast<float>(m_config->config().controlCenter.width) : ControlCenterConfig::kDefaultWidth;
   const auto mode = sidebarModeForOpen(pendingOpenContext());
-  const float sidebar = mode == ControlCenterSidebarMode::Full ? 180.0F
-      : mode == ControlCenterSidebarMode::Compact              ? 72.0F
+  constexpr float compactWidth = Style::controlHeightSm + 2 * Style::spaceMd + Style::spaceLg;
+  const float sidebar = mode == ControlCenterSidebarMode::Full ? compactWidth + 8 * Style::fontSizeBody
+      : mode == ControlCenterSidebarMode::Compact              ? compactWidth
                                                                : 0.0F;
+  constexpr float row = Style::controlHeightLg;
   const auto size = [this, sidebar](float width, float height) {
     return LayoutSize{scaled(width + sidebar), scaled(height)};
   };
   switch (tab) {
   case TabId::Home:
-    return size(base + 24, 404);
+    return size(base + 2 * Style::spaceMd, 9 * row);
   case TabId::Wallpaper:
-    return size(base + 160, 568);
+    return size(base + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:
-    return size(base + 142, 502);
+    return size(base + 10 * Style::fontSizeBody, 11.5F * row);
   case TabId::System:
-    return size(base + 232, 578);
+    return size(base + 5 * row + Style::spaceMd, 13 * row);
   case TabId::Notifications:
-    return size(base, 500);
+    return size(base, 11.5F * row);
   case TabId::Media:
-    return size(std::max(560.0F, base - 88), 400);
+    return size(std::max(40 * Style::fontSizeBody, base - 2 * row), 9 * row);
   default:
-    return size(base, 520);
+    return size(base, 12 * row);
   }
 }
 
@@ -129,7 +124,9 @@ bool ControlCenterPanel::fitsContentHeight() const noexcept {
 float ControlCenterPanel::measureContentHeight(Renderer&, float) {
   const auto& view = *m_tabs[tabIndex(m_activeTab)];
   const auto* scroll = view.sizingScroll();
-  const float minimum = scaled(m_activeTab == TabId::Notifications ? 220.0F : 260.0F) - 2 * scaled(Style::panelPadding);
+  const float minimum = scaled(
+      kMinPanelHeight - 2 * Style::panelPadding - (m_activeTab == TabId::Notifications ? Style::controlHeightLg : 0.0F)
+  );
   // A virtual list may be hidden behind its empty state. Ignore the previous list's cached rows.
   for (const Node* node = scroll; node && node != m_body; node = node->parent()) {
     if (!node->visible()) {
@@ -231,7 +228,7 @@ void ControlCenterPanel::create() {
               .out = &m_tabButtons[idx],
               .text = m_compact ? std::optional<std::string>{} : std::optional<std::string>{i18n::tr(tab.titleKey)},
               .glyph = tab.glyph,
-              .glyphSize = 21.0F * scale,
+              .glyphSize = kActionGlyphSize * scale,
               .contentAlign = m_compact ? ButtonContentAlign::Center : ButtonContentAlign::Start,
               .variant = ButtonVariant::Tab,
               .tooltip = m_compact ? i18n::tr(tab.titleKey) : std::string{},
@@ -367,7 +364,8 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
 
   const float bodyWidth = m_tabBodies->width();
   const float bodyHeight = m_tabBodies->height();
-  const float bodyContentHeight = tabContentHeight(bodyHeight);
+  // Leave room for antialiasing before the tab viewport clips round corners.
+  const float bodyContentHeight = std::max(1.0F, std::floor(bodyHeight - scaled(Style::borderWidth)));
 
   if (m_sidebarScrollArea != nullptr && m_sidebar != nullptr) {
     m_sidebarScrollArea->setPosition(0.0F, 0.0F);
@@ -814,7 +812,7 @@ void ControlCenterPanel::layoutFullSidebarWidth(Renderer& renderer) {
   const float fontSize = Style::fontSizeBody * scale;
   const float paddingH = Style::spaceSm * scale * 2.0F;
   const float gap = Style::spaceSm * scale;
-  const float glyphW = 21.0F * scale;
+  const float glyphW = kActionGlyphSize * scale;
 
   float maxTabWidth = 0.0F;
   for (const auto& meta : kTabs) {

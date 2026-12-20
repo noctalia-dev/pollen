@@ -450,7 +450,7 @@ std::unique_ptr<Flex> WeatherTab::create() {
       forecastRowsContainer->addChild(
           ui::separator({
               .out = &m_forecastSeparators[i],
-              .thickness = std::max(1.0F, scale),
+              .thickness = Style::borderWidth * scale,
           })
       );
     }
@@ -629,7 +629,7 @@ void WeatherTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   }
 
   if (m_forecastColumn != nullptr && visibleForecastDays > 0) {
-    const float separatorThickness = std::max(1.0F, scale);
+    const float separatorThickness = Style::borderWidth * scale;
     std::size_t visibleSeparators = 0;
     for (auto* separator : m_forecastSeparators) {
       if (separator != nullptr) {

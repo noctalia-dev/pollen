@@ -61,19 +61,22 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       })
   );
 
+  const float checkSize = (Style::baseGlyphSize + 2 * Style::spaceXs) * m_contentScale;
   m_thumbHost->addChild(
       ui::column(
           {.out = &m_check,
            .align = FlexAlign::Center,
            .justify = FlexJustify::Center,
            .fill = colorSpecFromRole(ColorRole::Primary),
-           .radius = 12 * m_contentScale,
-           .width = 24 * m_contentScale,
-           .height = 24 * m_contentScale,
+           .radius = checkSize * 0.5F,
+           .width = checkSize,
+           .height = checkSize,
            .visible = false,
            .participatesInLayout = false},
           ui::glyph(
-              {.glyph = "check", .glyphSize = 16 * m_contentScale, .color = colorSpecFromRole(ColorRole::OnPrimary)}
+              {.glyph = "check",
+               .glyphSize = Style::baseGlyphSize * m_contentScale,
+               .color = colorSpecFromRole(ColorRole::OnPrimary)}
           )
       )
   );
@@ -110,7 +113,8 @@ void WallpaperTile::layoutThumbOverlays() {
 
   const float w = m_thumbFrameWidth;
   const float h = m_thumbFrameHeight;
-  m_check->setPosition(w - 32 * m_contentScale, h - 32 * m_contentScale);
+  const float inset = Style::spaceSm * m_contentScale;
+  m_check->setPosition(w - m_check->width() - inset, h - m_check->height() - inset);
 
   if (m_thumb != nullptr) {
     m_thumb->setPosition(0.0F, 0.0F);

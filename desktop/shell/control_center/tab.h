@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/ui_phase.h"
+#include "ui/style.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -19,6 +20,16 @@ class ScrollView;
 class Slider;
 
 namespace control_center {
+
+  // Shared logical sizes. Each host applies its content scale once.
+  inline constexpr float kCompactTextGap = Style::spaceXs * 0.5F;
+  inline constexpr float kActionGlyphSize = Style::baseGlyphSize * 1.25F;
+  inline constexpr float kRowGlyphSize = Style::controlHeightLg * 0.5F;
+  inline constexpr float kBadgeFontSize = Style::fontSizeMini * 0.9F;
+  inline constexpr float kVolumeLabelWidth = Style::fontSizeBody * 3.25F;
+  inline constexpr float kSliderThumbSize = Style::sliderThumbSize * 0.75F;
+  inline constexpr float kSliderTrackHeight = Style::sliderTrackHeight * 2.0F / 3.0F;
+  inline constexpr float kMinPanelHeight = Style::controlHeightLg * 6;
 
   std::unique_ptr<Button>
   iconButton(float scale, std::string glyph, std::function<void()> action, Button** out = nullptr);

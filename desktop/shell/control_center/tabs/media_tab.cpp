@@ -35,10 +35,10 @@ namespace {
 
   const Logger kLog{"media_tab"};
 
-  constexpr float kMediaUnit = 36.0F;
-  constexpr float kArtworkSize = 186.0F;
-  constexpr float kMediaControlsHeight = 42.0F;
-  constexpr float kMediaPlayPauseHeight = 54.0F;
+  constexpr float kArtworkSize = Style::controlHeightLg * 4 + Style::spaceMd;
+  constexpr float kMediaControlsHeight = Style::controlHeightLg;
+  constexpr float kMediaPlayPauseHeight = kMediaControlsHeight + Style::spaceMd;
+  constexpr float kSeekBarHeight = kSliderThumbSize + 2 * Style::spaceXs;
   constexpr auto kNoActivePlayerGrace = std::chrono::milliseconds(2000);
   constexpr auto kTransientPositionRegressionWindow = std::chrono::milliseconds(1500);
   constexpr std::int64_t kTransientPositionRegressionFloorUs = 5'000'000;
@@ -123,8 +123,7 @@ void MediaTab::openPlayerMenu() {
   const float scale = contentScale();
   // Floor at the card width so a pre-layout card (width ~0) yields a card-fitting
   // menu instead of an inverted std::clamp range (hi < lo).
-  const float cardWidth = m_rootLayout != nullptr ? std::max(1.0F, m_rootLayout->width()) : 240.0F * scale;
-  const float minMenuWidth = std::min(cardWidth, std::max(kMediaUnit * 4.2F * scale, kMediaUnit * 6.0F * scale));
+  const float minMenuWidth = Style::fontSizeBody * 16 * scale;
 
   if (m_config != nullptr) {
     m_playerMenuPopup->setShadowConfig(m_config->config().shell.shadow);
@@ -184,7 +183,9 @@ std::unique_ptr<Flex> MediaTab::create() {
        .styleRadius = Style::radiusXl,
        .styleRadiusScale = scale},
       ui::glyph(
-          {.glyph = "music", .glyphSize = 48.0F * scale, .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+          {.glyph = "music",
+           .glyphSize = Style::baseGlyphSize * 3 * scale,
+           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
       ),
       ui::image({
           .out = &m_artwork,
@@ -212,7 +213,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::label(
           {.out = &m_trackTitle,
            .text = i18n::tr("control-center.media.nothing-playing"),
-           .fontSize = 27.0F * scale,
+           .fontSize = Style::fontSizeHeader * 1.35F * scale,
            .fontWeight = FontWeight::Bold,
            .maxLines = 1}
       )
@@ -234,8 +235,9 @@ std::unique_ptr<Flex> MediaTab::create() {
            .visible = false}
       )
   );
-  auto visualizerColumn =
-      ui::column({.out = &m_visualizerColumn, .align = FlexAlign::Stretch, .height = 58.0F * scale});
+  auto visualizerColumn = ui::column(
+      {.out = &m_visualizerColumn, .align = FlexAlign::Stretch, .height = Style::controlHeight * 1.5F * scale}
+  );
   auto visualizerBody = ui::row({
       .out = &m_visualizerBody,
       .align = FlexAlign::Stretch,
@@ -265,9 +267,9 @@ std::unique_ptr<Flex> MediaTab::create() {
           .minValue = 0.0F,
           .maxValue = 100.0F,
           .step = 1.0F,
-          .trackHeight = 5.0F * scale,
-          .thumbSize = 13.0F * scale,
-          .controlHeight = 20.0F * scale,
+          .trackHeight = kSliderTrackHeight * scale,
+          .thumbSize = kSliderThumbSize * scale,
+          .controlHeight = kSeekBarHeight * scale,
           .wheelAdjustEnabled = false,
           .onValueChanged =
               [this](double value) {
@@ -312,7 +314,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::button({
           .out = &m_shuffleButton,
           .glyph = "shuffle",
-          .glyphSize = 20 * scale,
+          .glyphSize = kActionGlyphSize * scale,
           .variant = ButtonVariant::Ghost,
           .minWidth = kMediaControlsHeight * scale,
           .minHeight = kMediaControlsHeight * scale,
@@ -335,7 +337,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::button({
           .out = &m_prevButton,
           .glyph = "media-prev",
-          .glyphSize = 20 * scale,
+          .glyphSize = kActionGlyphSize * scale,
           .variant = ButtonVariant::Ghost,
           .minWidth = kMediaControlsHeight * scale,
           .minHeight = kMediaControlsHeight * scale,
@@ -358,7 +360,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::button({
           .out = &m_playPauseButton,
           .glyph = "media-play",
-          .glyphSize = 24 * scale,
+          .glyphSize = Style::baseGlyphSize * 1.5F * scale,
           .variant = ButtonVariant::Primary,
           .minWidth = kMediaPlayPauseHeight * scale,
           .minHeight = kMediaPlayPauseHeight * scale,
@@ -381,7 +383,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::button({
           .out = &m_nextButton,
           .glyph = "media-next",
-          .glyphSize = 20 * scale,
+          .glyphSize = kActionGlyphSize * scale,
           .variant = ButtonVariant::Ghost,
           .minWidth = kMediaControlsHeight * scale,
           .minHeight = kMediaControlsHeight * scale,
@@ -404,7 +406,7 @@ std::unique_ptr<Flex> MediaTab::create() {
       ui::button({
           .out = &m_repeatButton,
           .glyph = "repeat",
-          .glyphSize = 20 * scale,
+          .glyphSize = kActionGlyphSize * scale,
           .variant = ButtonVariant::Ghost,
           .minWidth = kMediaControlsHeight * scale,
           .minHeight = kMediaControlsHeight * scale,
@@ -505,7 +507,9 @@ void MediaTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight
   if (!m_rootLayout) {
     return;
   }
-  const auto side = std::clamp(bodyHeight - scaled(120), scaled(80), scaled(kArtworkSize));
+  const auto controlsHeight =
+      scaled(kMediaPlayPauseHeight + kSeekBarHeight + Style::fontSizeCaption + 3 * Style::spaceSm);
+  const auto side = std::clamp(bodyHeight - controlsHeight, scaled(2 * Style::controlHeight), scaled(kArtworkSize));
   m_artworkRow->setSize(side, side);
   m_artwork->setSize(side, side);
   m_rootLayout->setSize(contentWidth, bodyHeight);

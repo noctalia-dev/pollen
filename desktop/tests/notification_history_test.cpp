@@ -11,6 +11,25 @@
 #include <string>
 
 int main() {
+  const auto web = notificationDisplayText({.summary = "Sender", .body = "web.example.org\r\n\r\nHello\n\nWorld"});
+  TEST_CHECK(web.summary == "Sender");
+  TEST_CHECK(web.site == "web.example.org");
+  TEST_CHECK(web.body == "Hello\n\nWorld");
+  TEST_CHECK(notificationDisplayText({.body = "web.example.org\nHello"}).site == "web.example.org");
+  TEST_CHECK(notificationDisplayText({.body = "example.org\n\nHello"}).site == "example.org");
+  TEST_CHECK(notificationDisplayText({.body = "report.pdf\nSaved to Downloads"}).site.empty());
+  const auto titled = notificationDisplayText({.summary = "Sender\nhttps://example.org", .body = "Hello"});
+  TEST_CHECK(titled.summary == "Sender");
+  TEST_CHECK(titled.site == "https://example.org");
+  TEST_CHECK(titled.body == "Hello");
+  for (const auto* body :
+       {"example.org", "web.example.org\n\n", "Please visit example.org\n\nHello", "1.2.3\nHello",
+        "First line\n\nSecond line"}) {
+    const auto text = notificationDisplayText({.summary = "Message", .body = body});
+    TEST_CHECK(text.site.empty());
+    TEST_CHECK(text.body == body);
+  }
+
   NotificationManager manager;
   const auto group = [&](std::uint32_t id) {
     const auto* entry = manager.findHistoryEntry(id);
