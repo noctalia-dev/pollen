@@ -1,6 +1,7 @@
 #pragma once
 
 #include "capture/annotation_overlay.h"
+#include "capture/annotation_session.h"
 #include "capture/color_picker_overlay.h"
 #include "capture/screenshot_backdrop.h"
 #include "capture/screenshot_capture.h"
@@ -100,11 +101,6 @@ private:
   enum class FreezeTarget : std::uint8_t { Region, Annotation, ColorPicker };
 
   // Delivery policy captured before the annotator opened, applied when the user hits Done.
-  struct PendingDelivery {
-    capture::ScreenshotOutputOptions options{};
-    std::optional<std::filesystem::path> destPath;
-  };
-
   // One capture on its way out, defined in the source file.
 
   void captureOutput(
@@ -129,9 +125,10 @@ private:
   void finishFreezeCapture();
   void abortFreezeCapture(const std::string& message);
   void cancelRegionCapture();
-  void ensureAnnotationOverlay();
-  // Detaches a running export from the editor it was started in.
-  void endAnnotationSession();
+  [[nodiscard]] bool ensureAnnotationOverlay();
+  void freezeForAnnotation();
+  void captureRegionFromAnnotation(capture::ScreenshotOutputOptions options);
+  void captureWindowFromAnnotation(capture::ScreenshotOutputOptions options);
   void ensureColorPickerOverlay();
   void beginImageAnnotation(
       capture::ScreenshotImage image, const capture::ScreenshotOutputOptions& options,
@@ -148,7 +145,6 @@ private:
       capture::ScreenshotImage image, const capture::ScreenshotOutputOptions& options,
       std::optional<std::filesystem::path> destPath
   );
-  void applyEditorBackdrop(capture::ScreenshotOutputOptions& options) const;
   void onCaptureComplete(
       std::optional<capture::ScreenshotImage> image, const std::string& error,
       const capture::ScreenshotOutputOptions& options, std::optional<std::filesystem::path> destPath
@@ -180,18 +176,14 @@ private:
   RenderContext* m_regionRenderContext = nullptr;
   bool m_regionFullscreenPick = false;
   std::vector<capture::FrozenScreenshot> m_frozenScreenshots;
-  std::unique_ptr<capture::AnnotationOverlay> m_annotationOverlay;
   std::unique_ptr<capture::ColorPickerOverlay> m_colorPickerOverlay;
   ext_foreign_toplevel_handle_v1* m_annotationCaptureTarget = nullptr;
   std::string m_annotationCaptureError;
-  std::optional<PendingDelivery> m_pendingDelivery;
   FreezeTarget m_freezeTarget = FreezeTarget::Region;
   bool m_freezeCaptureActive = false;
   SoundPlayer* m_soundPlayer = nullptr;
-  // A Copy or Save from the annotator is being encoded; further exports are ignored so one edit is not delivered twice.
-  bool m_annotationExportInFlight = false;
-  std::uint64_t m_annotationSession = 0;
   // Deferred callbacks check it so they never run after destruction.
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
   capture::ScreenshotDelivery m_delivery;
+  capture::AnnotationSession m_annotation;
 };
