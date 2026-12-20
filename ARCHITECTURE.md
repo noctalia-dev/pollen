@@ -11,7 +11,7 @@ Every package is built from one source release at one version. Programs that are
 | `pollen-toolkit` | `libpollen-toolkit.so`, private, in `/usr/lib/pollen/`; the toolkit's icon font, translations and icons | none from Pollen |
 | `umbriel` | Compositor, default configuration | `pollen-toolkit (= version)`, wlroots 0.20; optional: Xwayland, libsystemd, dinit |
 | `xdg-desktop-portal-umbriel` | Portal: screen sharing, screenshots, global shortcuts, input capture, picker | `umbriel`, xdg-desktop-portal, PipeWire; for the picker: `pollen-toolkit (= version)` |
-| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg` | `pollen-toolkit (= version)`, `umbriel` |
+| `pollen-desktop` | Desktop UI (panels, launcher, notifications), Luau plugin runtime, `pollen-polkit`, `pollen-theme`, `pollen-msg`; the launcher calculator's private `libpollen-calc.so` in `/usr/lib/pollen-desktop/` | `pollen-toolkit (= version)`, `umbriel` |
 | `pollen-greeter` | Display manager and lock screen, PAM helper, polkit policy | `pollen-toolkit (= version)`, `umbriel`, greetd, PAM |
 | `pollen-settings` | Settings app, onboarding | `pollen-toolkit (= version)`, `pollen-desktop` |
 | `pollen-printers` | Printer management (CUPS front end) | `pollen-toolkit (= version)`, CUPS |
@@ -93,6 +93,7 @@ Every package is built from one source release at one version. Programs that are
 - The toolkit is one private shared object, not linked statically into each program. One copy in memory, and one package to update for a fix.
 - The toolkit installs its data, such as the icon font, in `<datadir>/pollen-toolkit/`. `POLLEN_TOOLKIT_ASSETS_DIR` points elsewhere for development and tests; programs do not copy it into their own data.
 - `libpollen-toolkit.so` is private (no headers, no stable ABI, outside the linker path) and every package pins its exact version. Distribution library policy does not apply, and all packages come from the same release.
+- The launcher calculator's libqalculate side is a private module, `libpollen-calc.so`, that `pollen-desktop` loads on the first calculation and unloads when the launcher closes, so a session that is not calculating does not carry libqalculate in memory. It lives in `/usr/lib/pollen-desktop/`, which is in `pollen-desktop`'s run path, because the toolkit's directory may belong to a separately installed package.
 - Xwayland is an optional dependency. Pollen builds and runs without XWayland.
 - `umbriel` and `luciole` keep their names. They are known on their own and stay usable outside Pollen.
 - The desktop UI's package and binary are `pollen-desktop`, built from `desktop/`. "Shell" is not used: `pollen-shell` would read as a rename of noctalia-shell, and the word is taken by shell toolkits; the desktop UI has no user-facing brand of its own.

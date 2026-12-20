@@ -7,10 +7,10 @@
 #include <memory>
 #include <optional>
 
+class CalcEngine;
 class ClipboardService;
 class ConfigService;
 class HttpClient;
-class Calculator;
 
 class MathProvider : public LauncherProvider {
 public:
@@ -37,13 +37,13 @@ public:
 private:
   std::vector<LauncherResult> evaluate(std::string_view text) const;
 
-  // The Calculator, built on first use and freed when the launcher closes: its unit and currency definitions take
-  // about 11 MB, which a session that is not calculating does not need. Building it takes about 30 ms.
-  Calculator* calculator() const;
+  // The engine, built on first use and freed with libpollen-calc.so when the launcher closes: libqalculate's code,
+  // global state and unit and currency definitions take several MB, which a session that is not calculating does
+  // not need. Loading and building takes about 30 ms. Null when the module cannot be loaded.
+  CalcEngine* engine() const;
 
-  // Replace m_calc with a fresh Calculator loaded with exchange rates and global + user
-  // definitions, with unsafe functions disabled.
-  void rebuildCalculator() const;
+  // Replace m_engine with a fresh one, reading the current user definitions.
+  void rebuildEngine() const;
 
   // Start watching the user definitions directory if it exists. Returns whether a watch was added.
   bool watchDefinitionsDir();
@@ -55,7 +55,12 @@ private:
   ClipboardService* m_clipboard = nullptr;
   ConfigService* m_config = nullptr;
   HttpClient* m_httpClient = nullptr;
-  mutable std::unique_ptr<Calculator> m_calc;
+  struct ModuleCloser {
+    void operator()(void* handle) const;
+  };
+  // Declared before m_engine so the engine is destroyed before its code is unloaded.
+  mutable std::unique_ptr<void, ModuleCloser> m_module;
+  mutable std::unique_ptr<CalcEngine> m_engine;
   mutable bool m_exchangeRatesRequested = false;
   std::filesystem::path m_definitionsDir;
   Inotify m_inotify;

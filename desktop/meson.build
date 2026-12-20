@@ -444,7 +444,6 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
     _desktop_json_dep,
     _desktop_sdbus_dep,
     _desktop_pipewire_dep,
-    _desktop_qalculate_dep,
     _desktop_xml_dep,
     _desktop_md4c_dep,
   ],
@@ -547,6 +546,19 @@ _desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
 )
 
+# The calculator's libqalculate side, loaded by MathProvider only while the launcher calculates (launcher/calc_engine.h).
+# It installs in the desktop's own private directory: the toolkit's may belong to a separately installed package.
+_desktop_module_dir = get_option('prefix') / get_option('libdir') / 'pollen-desktop'
+_desktop_calc_module = shared_module('pollen-calc',
+  'launcher/calc_engine.cpp',
+  include_directories: _desktop_include,
+  dependencies: _desktop_qalculate_dep,
+  cpp_args: pollen_cpp_args,
+  install: true,
+  install_dir: _desktop_module_dir,
+  install_tag: 'pollen-desktop',
+)
+
 pollen_desktop_exe = executable('pollen-desktop',
   files(
     'main.cpp',
@@ -592,7 +604,6 @@ pollen_desktop_exe = executable('pollen-desktop',
     _desktop_pipewire_dep,
     _desktop_wireplumber_dep,
     _desktop_sndfile_dep,
-    _desktop_qalculate_dep,
     _desktop_secret_dep,
     _desktop_sodium_dep,
     _desktop_xml_dep,
@@ -602,9 +613,11 @@ pollen_desktop_exe = executable('pollen-desktop',
   ],
   cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"']
     + (_desktop_jemalloc_dep.found() ? ['-DPOLLEN_USE_JEMALLOC=1'] : []),
-  link_depends: pollen_theme_exe,
+  # libpollen-calc.so is dlopen()ed, not linked: build it with the program and find it through the run path.
+  link_depends: [pollen_theme_exe, _desktop_calc_module],
+  build_rpath: '$ORIGIN',
   install: true,
-  install_rpath: toolkit_install_dir,
+  install_rpath: toolkit_install_dir + ':' + _desktop_module_dir,
   install_tag: 'pollen-desktop',
 )
 
@@ -660,7 +673,6 @@ if build_tests
         _desktop_pipewire_dep,
         _desktop_wireplumber_dep,
         _desktop_sndfile_dep,
-        _desktop_qalculate_dep,
         _desktop_secret_dep,
         _desktop_sodium_dep,
         _desktop_xml_dep,
