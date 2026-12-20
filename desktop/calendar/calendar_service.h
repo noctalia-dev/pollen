@@ -6,6 +6,7 @@
 #include "calendar/google_client.h"
 #include "calendar/google_oauth.h"
 #include "calendar/sync_failure.h"
+#include "calendar/vdir_worker.h"
 #include "config/config_types.h"
 #include "core/inotify/inotify.h"
 #include "security/storage_key_provider.h"
@@ -234,7 +235,6 @@ private:
   std::map<int, std::filesystem::path> m_watchedVdirWds;
   std::chrono::steady_clock::time_point m_vdirDebounceUntil;
   bool m_vdirDebouncePending = false;
-  struct VdirWorker;
-  std::shared_ptr<VdirWorker> m_vdirWorker;
+  std::shared_ptr<calendar::VdirWorker> m_vdirWorker;
   std::map<std::string, std::vector<std::filesystem::path>> m_discoveredVdirPathsByAccount;
 };

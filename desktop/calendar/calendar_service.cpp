@@ -8,6 +8,7 @@
 #include "calendar/ical_parser.h"
 #include "calendar/sync_failure.h"
 #include "calendar/vdir_reader.h"
+#include "calendar/vdir_worker.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -20,14 +21,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <condition_variable>
 #include <cstdlib>
-#include <deque>
 #include <iterator>
 #include <memory>
-#include <mutex>
 #include <sodium.h>
-#include <thread>
 #include <unistd.h>
 #include <unordered_set>
 #include <utility>
@@ -47,7 +44,6 @@ namespace {
   constexpr std::size_t kMaxCacheBytes = 32U * 1024U * 1024U;
   // Ceiling on the events one vdir account may contribute. A vdir tree is arbitrary user data with no
   // server-side bound, so the read stops here rather than growing the snapshot without limit.
-  constexpr std::size_t kMaxVdirEventsPerAccount = 100'000;
 
   std::int64_t toUnix(std::chrono::system_clock::time_point tp) {
     return std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch()).count();
@@ -119,166 +115,13 @@ namespace {
   }
 } // namespace
 
-struct CalendarService::VdirWorker : std::enable_shared_from_this<CalendarService::VdirWorker> {
-  struct Request {
-    std::string accountId;
-    std::string displayName;
-    std::string color;
-    std::vector<std::string> configuredCalendars;
-    std::filesystem::path rootPath;
-    std::chrono::system_clock::time_point windowStart;
-    std::chrono::system_clock::time_point windowEnd;
-    std::function<void(
-        calendar::SyncFailure failure, std::vector<CalendarSource> sources,
-        std::vector<std::filesystem::path> watchedPaths, std::vector<CalendarEvent> events
-    )>
-        callback;
-  };
-
-  VdirWorker() : m_worker([this](std::stop_token stopToken) { workerLoop(std::move(stopToken)); }) {}
-  ~VdirWorker() { stop(); }
-
-  bool enqueue(Request request) {
-    {
-      std::scoped_lock lock(m_mutex);
-      if (m_stopping) {
-        return false;
-      }
-      m_requests.push_back(std::move(request));
-    }
-    m_cv.notify_one();
-    return true;
-  }
-
-  void deliver(
-      Request request, calendar::SyncFailure failure, std::vector<CalendarSource> sources,
-      std::vector<std::filesystem::path> watchedPaths, std::vector<CalendarEvent> events
-  ) {
-    const std::weak_ptr<VdirWorker> weak = weak_from_this();
-    DeferredCall::callLater([weak, cb = std::move(request.callback), failure, sources = std::move(sources),
-                             watchedPaths = std::move(watchedPaths), events = std::move(events)] mutable {
-      const auto state = weak.lock();
-      if (!state || !state->accepting()) {
-        return;
-      }
-      cb(failure, std::move(sources), std::move(watchedPaths), std::move(events));
-    });
-  }
-
-  void stop() {
-    m_worker.request_stop();
-    {
-      std::scoped_lock lock(m_mutex);
-      m_stopping = true;
-      m_requests.clear();
-    }
-    m_cv.notify_one();
-    if (m_worker.joinable()) {
-      m_worker.join();
-    }
-  }
-
-private:
-  bool accepting() const {
-    std::scoped_lock lock(m_mutex);
-    return !m_stopping;
-  }
-
-  void workerLoop(std::stop_token stopToken) {
-    while (true) {
-      Request request;
-      {
-        std::unique_lock lock(m_mutex);
-        m_cv.wait(lock, [this, &stopToken] { return m_stopping || stopToken.stop_requested() || !m_requests.empty(); });
-        if (m_stopping || stopToken.stop_requested()) {
-          return;
-        }
-        request = std::move(m_requests.front());
-        m_requests.pop_front();
-      }
-
-      std::error_code ec;
-      if (!std::filesystem::exists(request.rootPath, ec) || !std::filesystem::is_directory(request.rootPath, ec)) {
-        kLog.warn(
-            "vdir account {} path does not exist or is not a directory: {}", request.accountId,
-            request.rootPath.string()
-        );
-        deliver(std::move(request), calendar::SyncFailure::NotFound, {}, {}, {});
-        continue;
-      }
-
-      auto collections = calendar::discoverVdirCollections(request.rootPath);
-      if (collections.empty()) {
-        kLog.warn("vdir account {} found no calendar collections in {}", request.accountId, request.rootPath.string());
-        const auto rootPath = request.rootPath;
-        deliver(std::move(request), calendar::SyncFailure::NoCalendars, {}, {rootPath}, {});
-        continue;
-      }
-
-      std::vector<CalendarSource> sources;
-      sources.reserve(collections.size());
-      std::vector<std::filesystem::path> watchedPaths;
-      watchedPaths.reserve(collections.size() + 1);
-      watchedPaths.push_back(request.rootPath);
-
-      for (const auto& col : collections) {
-        sources.push_back({
-            .id = col.id,
-            .name = col.name,
-        });
-        watchedPaths.push_back(col.path);
-      }
-
-      const std::vector<std::string> selectedIds =
-          calendar::selectedCalendarSourceIds(sources, request.configuredCalendars);
-      std::erase_if(collections, [&](const calendar::VdirCollection& col) {
-        return !std::ranges::contains(selectedIds, col.id);
-      });
-
-      std::vector<CalendarEvent> allEvents;
-      std::size_t remainingEvents = kMaxVdirEventsPerAccount;
-      for (auto& col : collections) {
-        if (stopToken.stop_requested()) {
-          return;
-        }
-        if (!request.displayName.empty() && collections.size() == 1) {
-          col.name = request.displayName;
-        }
-        if (!request.color.empty()) {
-          col.colorHex = request.color;
-        }
-        auto events =
-            calendar::loadVdirCollectionEvents(col, request.windowStart, request.windowEnd, remainingEvents, stopToken);
-        allEvents.insert(
-            allEvents.end(), std::make_move_iterator(events.begin()), std::make_move_iterator(events.end())
-        );
-      }
-
-      if (stopToken.stop_requested()) {
-        return;
-      }
-
-      deliver(
-          std::move(request), calendar::SyncFailure::None, std::move(sources), std::move(watchedPaths),
-          std::move(allEvents)
-      );
-    }
-  }
-
-  mutable std::mutex m_mutex;
-  std::condition_variable m_cv;
-  std::deque<Request> m_requests;
-  bool m_stopping = false;
-  std::jthread m_worker;
-};
-
 CalendarService::CalendarService(
     ConfigService& configService, HttpClient& httpClient, security::SecretStore& secretStore,
     security::StorageKeyProvider& storageKeyProvider, NotificationManager* notifications
 )
     : m_configService(configService), m_httpClient(httpClient), m_notifications(notifications), m_oauth(httpClient),
       m_google(httpClient), m_credentials(secretStore), m_storageKeyProvider(storageKeyProvider), m_caldav(httpClient),
-      m_vdirWorker(std::make_shared<VdirWorker>()) {}
+      m_vdirWorker(std::make_shared<calendar::VdirWorker>()) {}
 
 CalendarService::~CalendarService() = default;
 
@@ -1099,7 +942,7 @@ void CalendarService::fetchVdir(const CalendarConfig::Account& account) {
 
   const std::string accountId = account.id;
 
-  VdirWorker::Request request{
+  calendar::VdirWorker::Request request{
       .accountId = account.id,
       .displayName = account.displayName,
       .color = account.color,
