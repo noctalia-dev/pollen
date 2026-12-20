@@ -36,8 +36,10 @@ public:
   void onOpen(std::string_view context) override;
   void onClose() override;
 
-  float preferredWidth() const override { return scaled(720.0F); }
-  float preferredHeight() const override { return scaled(560.0F); }
+  float preferredWidth() const override;
+  float preferredHeight() const override;
+  bool fitsContentHeight() const noexcept override { return true; }
+  float measureContentHeight(Renderer& renderer, float contentWidth) override;
   LayerShellKeyboard keyboardMode() const override { return LayerShellKeyboard::Exclusive; }
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
   InputArea* initialFocusArea() const override;
@@ -77,30 +79,28 @@ private:
   ConfigService* m_config = nullptr;
   AsyncTextureCache* m_asyncTextures = nullptr;
 
-  InputArea* m_focusArea = nullptr;
   Flex* m_rootLayout = nullptr;
-  Flex* m_sidebar = nullptr;
-  Flex* m_sidebarHeaderRow = nullptr;
-  Label* m_sidebarTitle = nullptr;
+  Flex* m_content = nullptr;
+  Flex* m_search = nullptr;
   Button* m_clearHistoryButton = nullptr;
   Button* m_clearKeepPinnedButton = nullptr;
   Flex* m_clearConfirmPanel = nullptr;
   Label* m_clearConfirmDesc = nullptr;
-  Button* m_closeButton = nullptr;
   Input* m_filterInput = nullptr;
   VirtualGridView* m_listGrid = nullptr;
-  Label* m_listEmptyLabel = nullptr;
+  Flex* m_emptyState = nullptr;
+  Glyph* m_emptyGlyph = nullptr;
+  Label* m_emptyTitle = nullptr;
+  Label* m_emptyMessage = nullptr;
   std::unique_ptr<ClipboardListAdapter> m_listAdapter;
   std::vector<std::size_t> m_filteredIndices;
   std::string m_filterQuery;
 
-  Flex* m_previewCard = nullptr;
-  Flex* m_previewHeaderRow = nullptr;
   Label* m_previewTitle = nullptr;
   Label* m_previewMeta = nullptr;
   Button* m_imageActionButton = nullptr;
   Button* m_pinButton = nullptr;
-  Button* m_copyButton = nullptr;
+  Button* m_pasteButton = nullptr;
   Button* m_deleteEntryButton = nullptr;
   Flex* m_deleteConfirmPanel = nullptr;
   ScrollView* m_previewScrollView = nullptr;

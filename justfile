@@ -29,10 +29,31 @@ configure m=mode:
 build m=mode: (_configured m)
     meson compile -C "{{build_prefix}}{{m}}"
 
-# Build and launch a Pollen app against the source assets (e.g. just run desktop, just run settings).
-run app *args: (_configured mode)
-    meson compile -C "{{build_prefix}}{{mode}}" "pollen-$1"
-    target="pollen-$1"; shift; meson devenv -C "{{build_prefix}}{{mode}}" "$target" "$@"
+# Run a Pollen app, e.g. just run desktop, or just run release from desktop/.
+run *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    app={{quote(component)}}
+    case {{quote(invocation_directory())}} in
+        "$PWD"/desktop|"$PWD"/settings) app={{quote(file_name(invocation_directory()))}} ;;
+    esac
+    case "${1:-}" in
+        desktop|settings|theme) app="$1"; shift ;;
+    esac
+    if [[ -z "$app" || "$app" == toolkit ]]; then
+        echo "usage: just run <desktop|settings> [debug|release|asan] [args...]" >&2
+        exit 1
+    fi
+    m={{quote(mode)}}
+    case "${1:-}" in
+        debug|release|asan) m="$1"; shift ;;
+    esac
+    just _configured "$m"
+    build="{{build_prefix}}$m"
+    meson compile -C "$build" "pollen-$app"
+    target="$app"
+    if [[ "$app" == theme ]]; then target=desktop; fi
+    exec meson devenv -C "$build" "$PWD/$build/$target/pollen-$app" "$@"
 
 # Regenerate the Settings category illustrations.
 banners:
