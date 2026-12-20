@@ -143,8 +143,7 @@ void MprisService::refreshPlayerPosition(const std::string& busName, bool notify
 }
 
 bool MprisService::shouldRetryPropertiesRefresh(const std::string& busName) const {
-  const auto failureIt = m_playerPropertiesFailures.find(busName);
-  return failureIt == m_playerPropertiesFailures.end() || failureIt->second < kPlayerPropertiesFailureThreshold;
+  return track(busName).propertiesFailures < kPlayerPropertiesFailureThreshold;
 }
 
 std::chrono::milliseconds MprisService::propertiesRefreshRetryInterval(
@@ -153,9 +152,8 @@ std::chrono::milliseconds MprisService::propertiesRefreshRetryInterval(
   if (!usePropertiesBackoff) {
     return fallback;
   }
-  if (const auto backoffIt = m_playerPropertiesRefreshBackoffMs.find(busName);
-      backoffIt != m_playerPropertiesRefreshBackoffMs.end()) {
-    return backoffIt->second;
+  if (const auto backoff = track(busName).propertiesRefreshBackoff; backoff.count() > 0) {
+    return backoff;
   }
   return fallback;
 }
@@ -163,7 +161,7 @@ std::chrono::milliseconds MprisService::propertiesRefreshRetryInterval(
 void MprisService::schedulePositionRefreshRetry(
     const std::string& busName, std::chrono::milliseconds fallback, bool usePropertiesBackoff
 ) {
-  auto& timerId = m_positionResyncTimers[busName];
+  auto& timerId = track(busName).positionResyncTimer;
   const std::weak_ptr<void> timerAliveGuard = m_aliveGuard;
   const auto retryInterval = propertiesRefreshRetryInterval(busName, fallback, usePropertiesBackoff);
   timerId = TimerManager::instance().start(timerId, retryInterval, [this, timerAliveGuard, busName] {
@@ -181,51 +179,49 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
   }
 
   const auto now = std::chrono::steady_clock::now();
-  const auto seekCommandIt = m_lastSeekCommandAt.find(busName);
-  const bool recentLocalSeek =
-      seekCommandIt != m_lastSeekCommandAt.end() && now - seekCommandIt->second <= kSeekPauseGraceWindow;
-  auto offsetIt = m_positionOffsetsUs.find(busName);
-  std::int64_t offsetUs = offsetIt != m_positionOffsetsUs.end() ? offsetIt->second : 0;
+  auto& lastSeekAt = track(busName).lastSeekCommandAt;
+  const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
+  auto& offset = track(busName).positionOffsetUs;
+  std::int64_t offsetUs = offset.has_value() ? *offset : 0;
   std::int64_t normalizedUs = std::max<std::int64_t>(0, rawPositionUs - offsetUs);
-  const bool hadAuthoritativeSample =
-      m_hasAuthoritativePositionSample.contains(busName) && m_hasAuthoritativePositionSample.at(busName);
-  const auto trackChangeIt = m_lastLogicalTrackChangeAt.find(busName);
+  const bool hadAuthoritativeSample = track(busName).hasAuthoritativePositionSample;
+  auto& trackChangeAt = track(busName).lastLogicalTrackChangeAt;
   const bool guardingRecentTrackChange =
-      trackChangeIt != m_lastLogicalTrackChangeAt.end() && now - trackChangeIt->second < kRecentTrackChangeGuardWindow;
-  const std::int64_t elapsedSinceTrackChangeUs = trackChangeIt != m_lastLogicalTrackChangeAt.end()
-      ? std::chrono::duration_cast<std::chrono::microseconds>(now - trackChangeIt->second).count()
+      trackChangeAt.has_value() && now - *trackChangeAt < kRecentTrackChangeGuardWindow;
+  const std::int64_t elapsedSinceTrackChangeUs = trackChangeAt.has_value()
+      ? std::chrono::duration_cast<std::chrono::microseconds>(now - *trackChangeAt).count()
       : 0;
   const double currentRate = playerIt->second.rate;
   const double absRate = std::abs(currentRate);
   const double expandedRate = std::max(1.0, absRate);
   const auto maxPlausibleTrackPositionUs = scaleDurationUs(elapsedSinceTrackChangeUs, expandedRate)
       + std::chrono::duration_cast<std::chrono::microseconds>(kRecentTrackChangeSlack).count();
-  const auto previousTrackRawIt = m_previousTrackRawPositionUs.find(busName);
-  const bool hasPreviousTrackContext = previousTrackRawIt != m_previousTrackRawPositionUs.end();
-  const bool looksLikePreviousTrackContinuation = hasPreviousTrackContext
-      && std::llabs(rawPositionUs - previousTrackRawIt->second) <= kPreviousTrackContinuationSlackUs;
+  auto& previousTrackRaw = track(busName).previousTrackRawPositionUs;
+  const bool hasPreviousTrackContext = previousTrackRaw.has_value();
+  const bool looksLikePreviousTrackContinuation =
+      hasPreviousTrackContext && std::llabs(rawPositionUs - *previousTrackRaw) <= kPreviousTrackContinuationSlackUs;
 
   if (offsetUs > 0 && !hasPreviousTrackContext && rawPositionUs + kStaleRebaseClearSlackUs < offsetUs) {
-    offsetIt->second = 0;
+    offset = 0;
     offsetUs = 0;
     normalizedUs = rawPositionUs;
   }
 
   if (!hadAuthoritativeSample
-      && trackChangeIt != m_lastLogicalTrackChangeAt.end()
+      && trackChangeAt.has_value()
       && offsetUs > 0
       && rawPositionUs + kStaleRebaseClearSlackUs < offsetUs) {
-    offsetIt->second = 0;
+    offset = 0;
     normalizedUs = rawPositionUs;
   }
 
   if (!hadAuthoritativeSample
-      && trackChangeIt != m_lastLogicalTrackChangeAt.end()
+      && trackChangeAt.has_value()
       && playerIt->second.playbackStatus != "Stopped"
       && rawPositionUs > 5'000'000
       && normalizedUs > maxPlausibleTrackPositionUs
       && looksLikePreviousTrackContinuation) {
-    offsetIt->second = rawPositionUs;
+    offset = rawPositionUs;
     if (playerIt->second.positionUs != 0) {
       playerIt->second.positionUs = 0;
       if (notifyChange && m_changeCallback) {
@@ -251,7 +247,7 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
 
   if (!authoritativeSample
       && !hadAuthoritativeSample
-      && trackChangeIt != m_lastLogicalTrackChangeAt.end()
+      && trackChangeAt.has_value()
       && playerIt->second.playbackStatus != "Stopped"
       && normalizedUs > maxPlausibleTrackPositionUs
       && rawPositionUs > 5'000'000
@@ -260,7 +256,7 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
     authoritativeSample = true;
   }
 
-  if (!m_pendingPositionSignalRefresh[busName]
+  if (!track(busName).pendingPositionSignalRefresh
       && normalizedUs == 0
       && playerIt->second.positionUs > 0
       && playerIt->second.playbackStatus != "Stopped") {
@@ -268,9 +264,8 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
   }
 
   if (hadAuthoritativeSample && playerIt->second.playbackStatus == "Paused" && normalizedUs > 0) {
-    const auto pauseIt = m_recentNoSignalPauseAt.find(busName);
-    const bool recoveringRecentPause =
-        pauseIt != m_recentNoSignalPauseAt.end() && now - pauseIt->second <= kNoSignalPauseRecoveryWindow;
+    auto& pauseAt = track(busName).recentNoSignalPauseAt;
+    const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= kNoSignalPauseRecoveryWindow;
     const std::int64_t pausedJumpUs = std::llabs(normalizedUs - playerIt->second.positionUs);
     if (recoveringRecentPause) {
       if (recentLocalSeek) {
@@ -278,7 +273,7 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
       } else if (pausedJumpUs < kPauseRecoveryMinJumpUs) {
         return;
       } else {
-        m_recentNoSignalPauseAt.erase(pauseIt);
+        pauseAt.reset();
       }
     } else if (!recentLocalSeek && pausedJumpUs < kPausedSameTrackPositionJumpToleranceUs) {
       return;
@@ -286,24 +281,22 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
   }
 
   if (!hadAuthoritativeSample && !authoritativeSample && normalizedUs > 0) {
-    const auto candidateIt = m_pendingPositionCandidateUs.find(busName);
-    const auto candidateAtIt = m_pendingPositionCandidateAt.find(busName);
-    const bool candidateFresh = candidateAtIt != m_pendingPositionCandidateAt.end()
-        && now - candidateAtIt->second <= kPositionCandidateMatchWindow;
+    auto& candidate = track(busName).pendingPositionCandidateUs;
+    auto& candidateAt = track(busName).pendingPositionCandidateAt;
+    const bool candidateFresh = candidateAt.has_value() && now - *candidateAt <= kPositionCandidateMatchWindow;
 
     const auto candidateToleranceUs = (playerIt->second.playbackStatus == "Playing")
         ? scaleDurationUs(kPositionCandidateToleranceUs, expandedRate)
         : kPositionCandidateToleranceUs;
 
-    bool candidateMatches = candidateIt != m_pendingPositionCandidateUs.end()
-        && candidateFresh
-        && std::llabs(candidateIt->second - normalizedUs) <= candidateToleranceUs;
+    bool candidateMatches =
+        candidate.has_value() && candidateFresh && std::llabs(*candidate - normalizedUs) <= candidateToleranceUs;
 
     if (candidateMatches && playerIt->second.playbackStatus == "Playing") {
       const auto elapsedSinceCandidateUs =
-          std::chrono::duration_cast<std::chrono::microseconds>(now - candidateAtIt->second).count();
+          std::chrono::duration_cast<std::chrono::microseconds>(now - *candidateAt).count();
       const std::int64_t directionalProgressUs =
-          (currentRate >= 0.0) ? (normalizedUs - candidateIt->second) : (candidateIt->second - normalizedUs);
+          (currentRate >= 0.0) ? (normalizedUs - *candidate) : (*candidate - normalizedUs);
       const auto maxExpectedProgressUs = scaleDurationUs(elapsedSinceCandidateUs, expandedRate)
           + std::chrono::duration_cast<std::chrono::microseconds>(kRecentTrackChangeSlack).count();
       const auto minExpectedProgressUs = scaleDurationUs(kPositionCandidateMinProgressUs, std::min(1.0, absRate));
@@ -321,9 +314,9 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
     }
 
     if (!candidateMatches) {
-      m_pendingPositionCandidateUs[busName] = normalizedUs;
-      m_pendingPositionCandidateMatches[busName] = 0;
-      m_pendingPositionCandidateAt[busName] = now;
+      track(busName).pendingPositionCandidateUs = normalizedUs;
+      track(busName).pendingPositionCandidateMatches = 0;
+      track(busName).pendingPositionCandidateAt = now;
       if (playerIt->second.playbackStatus == "Playing" && shouldRetryPropertiesRefresh(busName)) {
         schedulePositionRefreshRetry(busName, kPositionCandidateRetryInterval, false);
       }
@@ -331,11 +324,11 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
     }
 
     if (guardingRecentTrackChange && playerIt->second.playbackStatus == "Playing") {
-      int& matchCount = m_pendingPositionCandidateMatches[busName];
+      int& matchCount = track(busName).pendingPositionCandidateMatches;
       ++matchCount;
       if (matchCount < 2) {
-        m_pendingPositionCandidateUs[busName] = normalizedUs;
-        m_pendingPositionCandidateAt[busName] = now;
+        track(busName).pendingPositionCandidateUs = normalizedUs;
+        track(busName).pendingPositionCandidateAt = now;
         if (shouldRetryPropertiesRefresh(busName)) {
           schedulePositionRefreshRetry(busName, kPositionCandidateRetryInterval, false);
         }
@@ -347,8 +340,7 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
   }
 
   if (!authoritativeSample) {
-    const bool hasAuthoritativeSample =
-        m_hasAuthoritativePositionSample.contains(busName) && m_hasAuthoritativePositionSample.at(busName);
+    const bool hasAuthoritativeSample = track(busName).hasAuthoritativePositionSample;
     if (playerIt->second.playbackStatus == "Playing"
         && !hasAuthoritativeSample
         && shouldRetryPropertiesRefresh(busName)) {
@@ -364,11 +356,11 @@ void MprisService::applyPositionSample(const std::string& busName, int64_t rawPo
     }
   }
 
-  m_lastPositionSampleAt[busName] = now;
-  m_hasAuthoritativePositionSample[busName] = true;
-  m_pendingPositionCandidateUs.erase(busName);
-  m_pendingPositionCandidateMatches.erase(busName);
-  m_pendingPositionCandidateAt.erase(busName);
+  track(busName).lastPositionSampleAt = now;
+  track(busName).hasAuthoritativePositionSample = true;
+  track(busName).pendingPositionCandidateUs = {};
+  track(busName).pendingPositionCandidateMatches = {};
+  track(busName).pendingPositionCandidateAt = {};
   if (m_positionSampleCallback) {
     m_positionSampleCallback();
   }
@@ -385,21 +377,20 @@ std::int64_t MprisService::projectedPositionUs(const MprisPlayerInfo& player) co
     return 0;
   }
 
-  const bool hasAuthoritativeSample =
-      m_hasAuthoritativePositionSample.contains(player.busName) && m_hasAuthoritativePositionSample.at(player.busName);
+  const bool hasAuthoritativeSample = track(player.busName).hasAuthoritativePositionSample;
   std::int64_t projectedUs = std::max<std::int64_t>(0, player.positionUs);
   if (!hasAuthoritativeSample && player.playbackStatus == "Playing") {
     projectedUs = 0;
   }
 
   if (player.playbackStatus == "Playing" && hasAuthoritativeSample) {
-    if (const auto it = m_lastPositionSampleAt.find(player.busName); it != m_lastPositionSampleAt.end()) {
-      const auto trackChangeIt = m_lastLogicalTrackChangeAt.find(player.busName);
-      const bool inInitialTrackWindow = trackChangeIt != m_lastLogicalTrackChangeAt.end()
-          && std::chrono::steady_clock::now() - trackChangeIt->second <= kRecentTrackChangeGuardWindow;
+    if (auto& lastSampleAt = track(player.busName).lastPositionSampleAt; lastSampleAt.has_value()) {
+      auto& trackChangeAt = track(player.busName).lastLogicalTrackChangeAt;
+      const bool inInitialTrackWindow = trackChangeAt.has_value()
+          && std::chrono::steady_clock::now() - *trackChangeAt <= kRecentTrackChangeGuardWindow;
       const bool suppressInitialProjection = inInitialTrackWindow
           && projectedUs <= kInitialPositionProjectionGraceCeilingUs
-          && std::chrono::steady_clock::now() - it->second <= kInitialPositionProjectionGraceWindow;
+          && std::chrono::steady_clock::now() - *lastSampleAt <= kInitialPositionProjectionGraceWindow;
       if (suppressInitialProjection) {
         if (player.lengthUs > 0) {
           return std::clamp<std::int64_t>(projectedUs, 0, player.lengthUs);
@@ -408,7 +399,8 @@ std::int64_t MprisService::projectedPositionUs(const MprisPlayerInfo& player) co
       }
 
       const auto elapsedUs =
-          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - it->second).count();
+          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - *lastSampleAt)
+              .count();
       if (elapsedUs > 0) {
         projectedUs += scaleDurationUs(elapsedUs, player.rate);
       }
@@ -634,7 +626,7 @@ bool MprisService::seek(const std::string& busName, int64_t offsetUs) {
         .onInterface(kMprisPlayerInterface)
         .withArguments(offsetUs)
         .uponReplyInvoke(makeAsyncReplyHandler("seek", busName));
-    m_lastSeekCommandAt[busName] = std::chrono::steady_clock::now();
+    track(busName).lastSeekCommandAt = std::chrono::steady_clock::now();
     return true;
   } catch (const sdbus::Error& e) {
     kLog.warn("seek dispatch failed name={} err={}", busName, e.what());
@@ -677,7 +669,7 @@ bool MprisService::setPosition(const std::string& busName, int64_t positionUs) {
         .onInterface(kMprisPlayerInterface)
         .withArguments(sdbus::ObjectPath{it->second.trackId}, positionUs)
         .uponReplyInvoke(makeAsyncReplyHandler("set-position", busName));
-    m_lastSeekCommandAt[busName] = std::chrono::steady_clock::now();
+    track(busName).lastSeekCommandAt = std::chrono::steady_clock::now();
     return true;
   } catch (const sdbus::Error& e) {
     kLog.warn("set-position dispatch failed name={} err={}, falling back to Seek", busName, e.what());
@@ -717,7 +709,7 @@ bool MprisService::setVolume(const std::string& busName, double volume) {
     it->second.volume = volume;
     // An absolute set replaces the ramp target the echo guard compares against. The same value
     // relativeAdjustTarget just stored leaves the hold alone.
-    auto& adjust = m_relativeAdjust[busName];
+    auto& adjust = track(busName).relativeAdjust;
     if (std::abs(static_cast<double>(adjust.target) - volume) > kVolumeWriteGuardEpsilon) {
       adjust.target = static_cast<float>(volume);
       adjust.lastAt = std::chrono::steady_clock::now();
@@ -1071,37 +1063,37 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
             const bool positionChanged =
                 changed_properties.contains("Position") || std::ranges::contains(invalidated_properties, "Position");
             if (positionChanged) {
-              m_pendingPositionSignalRefresh[busName] = true;
+              track(busName).pendingPositionSignalRefresh = true;
             }
             const auto now = std::chrono::steady_clock::now();
             if (metadataChanged) {
               // Metadata updates often arrive in short bursts (first partial, then full artwork/title payload).
               // Never debounce these or we can get stuck on stale app/logo art after rapid stream switches.
-              m_lastPropertiesUpdate[busName] = now;
+              track(busName).lastPropertiesUpdate = now;
               addOrRefreshPlayer(busName);
               return;
             }
 
-            const auto last_it = m_lastPropertiesUpdate.find(busName);
-            if (last_it != m_lastPropertiesUpdate.end() && now - last_it->second < kPropertiesDebounceWindow) {
+            auto& lastUpdate = track(busName).lastPropertiesUpdate;
+            if (lastUpdate.has_value() && now - *lastUpdate < kPropertiesDebounceWindow) {
               // Debounce bursts to one trailing refresh at the window end.
-              auto& timerId = m_propertiesRefreshTimers[busName];
+              auto& timerId = track(busName).propertiesRefreshTimer;
               if (!TimerManager::instance().active(timerId)) {
                 const std::weak_ptr<void> aliveGuard = m_aliveGuard;
                 const auto remaining =
-                    std::chrono::ceil<std::chrono::milliseconds>(kPropertiesDebounceWindow - (now - last_it->second));
+                    std::chrono::ceil<std::chrono::milliseconds>(kPropertiesDebounceWindow - (now - *lastUpdate));
                 timerId = TimerManager::instance().start(timerId, remaining, [this, aliveGuard, busName] {
                   if (aliveGuard.expired()) {
                     return;
                   }
-                  m_propertiesRefreshTimers.erase(busName);
-                  m_lastPropertiesUpdate[busName] = std::chrono::steady_clock::now();
+                  track(busName).propertiesRefreshTimer = {};
+                  track(busName).lastPropertiesUpdate = std::chrono::steady_clock::now();
                   addOrRefreshPlayer(busName);
                 });
               }
               return;
             }
-            m_lastPropertiesUpdate[busName] = now;
+            track(busName).lastPropertiesUpdate = now;
             addOrRefreshPlayer(busName);
           }
         });
@@ -1113,20 +1105,20 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
       }
 
       const auto now = std::chrono::steady_clock::now();
-      auto offsetIt = m_positionOffsetsUs.find(busName);
-      std::int64_t offsetUs = offsetIt != m_positionOffsetsUs.end() ? offsetIt->second : 0;
+      auto& offset = track(busName).positionOffsetUs;
+      std::int64_t offsetUs = offset.has_value() ? *offset : 0;
       std::int64_t normalizedUs = std::max<std::int64_t>(0, posUs - offsetUs);
       const std::int64_t previousPosUs = playerIt->second.positionUs;
-      const auto previousTrackRawIt = m_previousTrackRawPositionUs.find(busName);
-      const bool looksLikePreviousTrackContinuation = previousTrackRawIt != m_previousTrackRawPositionUs.end()
-          && std::llabs(posUs - previousTrackRawIt->second) <= kPreviousTrackContinuationSlackUs;
+      auto& previousTrackRaw = track(busName).previousTrackRawPositionUs;
+      const bool looksLikePreviousTrackContinuation =
+          previousTrackRaw.has_value() && std::llabs(posUs - *previousTrackRaw) <= kPreviousTrackContinuationSlackUs;
 
       if (looksLikePreviousTrackContinuation) {
         return;
       }
 
       if (offsetUs > 0) {
-        offsetIt->second = 0;
+        offset = 0;
         offsetUs = 0;
         normalizedUs = std::max<std::int64_t>(0, posUs);
       }
@@ -1136,33 +1128,31 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
       }
 
       if (playerIt->second.playbackStatus == "Paused" && normalizedUs > 0) {
-        const auto pauseIt = m_recentNoSignalPauseAt.find(busName);
-        const bool recoveringRecentPause =
-            pauseIt != m_recentNoSignalPauseAt.end() && now - pauseIt->second <= kNoSignalPauseRecoveryWindow;
-        const auto seekCommandIt = m_lastSeekCommandAt.find(busName);
-        const bool recentLocalSeek =
-            seekCommandIt != m_lastSeekCommandAt.end() && now - seekCommandIt->second <= kSeekPauseGraceWindow;
+        auto& pauseAt = track(busName).recentNoSignalPauseAt;
+        const bool recoveringRecentPause = pauseAt.has_value() && now - *pauseAt <= kNoSignalPauseRecoveryWindow;
+        auto& lastSeekAt = track(busName).lastSeekCommandAt;
+        const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
         const std::int64_t pausedJumpUs = std::llabs(normalizedUs - previousPosUs);
         if (recoveringRecentPause && !recentLocalSeek && pausedJumpUs >= kPauseRecoveryMinJumpUs) {
-          m_recentNoSignalPauseAt.erase(pauseIt);
+          pauseAt.reset();
         }
       }
 
       playerIt->second.positionUs = normalizedUs;
-      m_hasAuthoritativePositionSample[busName] = true;
-      m_lastPositionSampleAt[busName] = now;
-      m_previousTrackRawPositionUs.erase(busName);
-      m_pendingPositionCandidateUs.erase(busName);
-      m_pendingPositionCandidateMatches.erase(busName);
-      m_pendingPositionCandidateAt.erase(busName);
+      track(busName).hasAuthoritativePositionSample = true;
+      track(busName).lastPositionSampleAt = now;
+      track(busName).previousTrackRawPositionUs = {};
+      track(busName).pendingPositionCandidateUs = {};
+      track(busName).pendingPositionCandidateMatches = {};
+      track(busName).pendingPositionCandidateAt = {};
       if (m_changeCallback) {
         m_changeCallback();
       }
     });
   }
 
-  const bool hadPositionSignal = m_pendingPositionSignalRefresh[busName];
-  m_pendingPositionSignalRefresh[busName] = false;
+  const bool hadPositionSignal = track(busName).pendingPositionSignalRefresh;
+  track(busName).pendingPositionSignalRefresh = false;
 
   const std::weak_ptr<void> aliveGuard = m_aliveGuard;
   try {
@@ -1203,16 +1193,15 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
 
                   // Track full-properties fetch failures and give up after threshold.
                   if (hadFullRefreshFailure) {
-                    int& failureCount = m_playerPropertiesFailures[busName];
+                    int& failureCount = track(busName).propertiesFailures;
                     ++failureCount;
 
                     if (failureCount == kPlayerPropertiesFailureThreshold) {
                       kLog.warn("player properties refresh disabled after {} failures name={}", failureCount, busName);
                       // Cancel the timer to stop polling this player
-                      if (auto it = m_positionResyncTimers.find(busName); it != m_positionResyncTimers.end()) {
-                        TimerManager::instance().cancel(it->second);
-                        m_positionResyncTimers.erase(it);
-                      }
+                      auto& resyncTimer = track(busName).positionResyncTimer;
+                      TimerManager::instance().cancel(resyncTimer);
+                      resyncTimer = 0;
                       return;
                     }
 
@@ -1223,7 +1212,7 @@ void MprisService::addOrRefreshPlayer(const std::string& busName) {
                     if (failureCount > 1) {
                       // Keep the first failure on the normal retry cadence before backing off.
                       // Apply exponential backoff
-                      auto& backoff = m_playerPropertiesRefreshBackoffMs[busName];
+                      auto& backoff = track(busName).propertiesRefreshBackoff;
                       if (backoff.count() == 0) {
                         backoff = kPositionRetryInitialBackoff;
                       } else {
@@ -1282,8 +1271,8 @@ void MprisService::applyPlayerSnapshot(
 ) {
   m_recoveryBackoffMs = std::chrono::milliseconds{500};
   if (!hadFullRefreshFailure) {
-    m_playerPropertiesFailures[busName] = 0;
-    m_playerPropertiesRefreshBackoffMs.erase(busName);
+    track(busName).propertiesFailures = 0;
+    track(busName).propertiesRefreshBackoff = {};
   }
   const auto now = std::chrono::steady_clock::now();
   bool clearedPinnedPlayerPreference = false;
@@ -1310,7 +1299,7 @@ void MprisService::applyPlayerSnapshot(
     }
     if (becamePlaying) {
       m_lastActivePlayer = busName;
-      m_lastPlayingUpdate[busName] = now;
+      track(busName).lastPlayingUpdate = now;
     }
   } else if (transitionedFromPlaying) {
     m_lastActivePlayer = busName;
@@ -1320,7 +1309,7 @@ void MprisService::applyPlayerSnapshot(
     }
   }
   if (mpris::hasStrongNowPlayingMetadata(info)) {
-    m_lastStrongMetadataUpdate[busName] = now;
+    track(busName).lastStrongMetadataUpdate = now;
   }
 
   if (existing == m_players.end()) {
@@ -1328,15 +1317,15 @@ void MprisService::applyPlayerSnapshot(
     if (!hadPositionSignal) {
       initial.positionUs = 0;
     }
-    m_logicalTrackSignatures[busName] = logicalTrackSignature(initial);
-    m_positionOffsetsUs[busName] = 0;
-    m_lastLogicalTrackChangeAt[busName] = now;
-    m_lastPositionSampleAt[busName] = now;
-    m_hasAuthoritativePositionSample[busName] = false;
-    m_previousTrackRawPositionUs.erase(busName);
-    m_pendingPositionCandidateUs.erase(busName);
-    m_pendingPositionCandidateMatches.erase(busName);
-    m_pendingPositionCandidateAt.erase(busName);
+    track(busName).trackSignature = logicalTrackSignature(initial);
+    track(busName).positionOffsetUs = 0;
+    track(busName).lastLogicalTrackChangeAt = now;
+    track(busName).lastPositionSampleAt = now;
+    track(busName).hasAuthoritativePositionSample = false;
+    track(busName).previousTrackRawPositionUs = {};
+    track(busName).pendingPositionCandidateUs = {};
+    track(busName).pendingPositionCandidateMatches = {};
+    track(busName).pendingPositionCandidateAt = {};
     m_players.emplace(busName, std::move(initial));
     if (m_changeCallback) {
       m_changeCallback();
@@ -1381,12 +1370,10 @@ void MprisService::applyPlayerSnapshot(
 
     const bool previousStrong = mpris::hasStrongNowPlayingMetadata(previous_info) || !previous_info.artUrl.empty();
     const bool incomingWeak = !mpris::hasStrongNowPlayingMetadata(info);
-    const auto strongIt = m_lastStrongMetadataUpdate.find(busName);
-    const bool withinStabilizeWindow =
-        strongIt != m_lastStrongMetadataUpdate.end() && now - strongIt->second < kMetadataStabilizeWindow;
-    const auto seekCommandIt = m_lastSeekCommandAt.find(busName);
-    const bool recentLocalSeek =
-        seekCommandIt != m_lastSeekCommandAt.end() && now - seekCommandIt->second <= kSeekPauseGraceWindow;
+    auto& lastStrongAt = track(busName).lastStrongMetadataUpdate;
+    const bool withinStabilizeWindow = lastStrongAt.has_value() && now - *lastStrongAt < kMetadataStabilizeWindow;
+    auto& lastSeekAt = track(busName).lastSeekCommandAt;
+    const bool recentLocalSeek = lastSeekAt.has_value() && now - *lastSeekAt <= kSeekPauseGraceWindow;
 
     if (merged.playbackStatus == "Playing"
         && previousStrong
@@ -1410,17 +1397,16 @@ void MprisService::applyPlayerSnapshot(
     }
 
     const std::string newSignature = logicalTrackSignature(merged);
-    const auto signatureIt = m_logicalTrackSignatures.find(busName);
+    auto& storedSignature = track(busName).trackSignature;
     const std::string previousSignature =
-        signatureIt != m_logicalTrackSignatures.end() ? signatureIt->second : logicalTrackSignature(previous_info);
+        storedSignature.has_value() ? *storedSignature : logicalTrackSignature(previous_info);
 
-    auto offsetIt = m_positionOffsetsUs.find(busName);
-    if (offsetIt == m_positionOffsetsUs.end()) {
-      offsetIt = m_positionOffsetsUs.emplace(busName, 0).first;
+    auto& offset = track(busName).positionOffsetUs;
+    if (!offset.has_value()) {
+      offset = 0;
     }
 
-    const bool previousPositionAuthoritative =
-        m_hasAuthoritativePositionSample.contains(busName) && m_hasAuthoritativePositionSample.at(busName);
+    const bool previousPositionAuthoritative = track(busName).hasAuthoritativePositionSample;
 
     const bool logicalTrackChanged = !newSignature.empty() && previousSignature != newSignature;
     const bool playbackStatusChanged = previous_info.playbackStatus != merged.playbackStatus;
@@ -1438,9 +1424,9 @@ void MprisService::applyPlayerSnapshot(
         && previous_info.playbackStatus == "Playing"
         && merged.playbackStatus == "Paused"
         && previous_info.canSeek) {
-      m_recentNoSignalPauseAt[busName] = now;
+      track(busName).recentNoSignalPauseAt = now;
     } else if (merged.playbackStatus != "Paused") {
-      m_recentNoSignalPauseAt.erase(busName);
+      track(busName).recentNoSignalPauseAt = {};
     }
 
     bool preservedNormalizedPosition = false;
@@ -1452,9 +1438,9 @@ void MprisService::applyPlayerSnapshot(
         && previous_info.positionUs != merged.positionUs) {
       bool preservePreviousPosition = playbackStatusChanged;
       if (!preservePreviousPosition) {
-        const auto sampleIt = m_lastPositionSampleAt.find(busName);
-        const std::int64_t elapsedSinceSampleUs = sampleIt != m_lastPositionSampleAt.end()
-            ? std::chrono::duration_cast<std::chrono::microseconds>(now - sampleIt->second).count()
+        auto& lastSampleAt = track(busName).lastPositionSampleAt;
+        const std::int64_t elapsedSinceSampleUs = lastSampleAt.has_value()
+            ? std::chrono::duration_cast<std::chrono::microseconds>(now - *lastSampleAt).count()
             : 0;
         const double expandedRate = std::max(1.0, std::abs(previous_info.rate));
         const auto scaledElapsedUs = scaleDurationUs(elapsedSinceSampleUs, expandedRate);
@@ -1493,47 +1479,48 @@ void MprisService::applyPlayerSnapshot(
       preservedNormalizedPosition = true;
     }
     if (logicalTrackChanged) {
-      const std::int64_t previousOffset = offsetIt->second;
+      const std::int64_t previousOffset = *offset;
       const std::int64_t previousNormalized = std::max<std::int64_t>(0, previous_info.positionUs - previousOffset);
       const std::int64_t previousRawPositionUs = std::max<std::int64_t>(0, previous_info.positionUs + previousOffset);
-      m_previousTrackRawPositionUs[busName] = previousRawPositionUs;
-      offsetIt->second = 0;
+      track(busName).previousTrackRawPositionUs = previousRawPositionUs;
+      offset = 0;
       const bool looksLikePreviousTrackContinuation = merged.positionUs > 5'000'000
           && previousNormalized > 5'000'000
           && std::llabs(merged.positionUs - previousRawPositionUs) <= kPreviousTrackContinuationSlackUs;
       if (looksLikePreviousTrackContinuation) {
-        offsetIt->second = merged.positionUs;
+        offset = merged.positionUs;
       }
 
-      m_lastLogicalTrackChangeAt[busName] = now;
-      m_hasAuthoritativePositionSample[busName] = false;
-      m_recentNoSignalPauseAt.erase(busName);
-      m_lastPositionSampleAt[busName] = now;
-      m_pendingPositionCandidateUs.erase(busName);
-      m_pendingPositionCandidateMatches.erase(busName);
-      m_pendingPositionCandidateAt.erase(busName);
+      track(busName).lastLogicalTrackChangeAt = now;
+      track(busName).hasAuthoritativePositionSample = false;
+      track(busName).recentNoSignalPauseAt = {};
+      track(busName).lastPositionSampleAt = now;
+      track(busName).pendingPositionCandidateUs = {};
+      track(busName).pendingPositionCandidateMatches = {};
+      track(busName).pendingPositionCandidateAt = {};
     }
 
     if (!preservedNormalizedPosition) {
-      const std::int64_t offsetUs = offsetIt->second;
+      const std::int64_t offsetUs = *offset;
       merged.positionUs = std::max<std::int64_t>(0, merged.positionUs - offsetUs);
     }
-    m_logicalTrackSignatures[busName] = newSignature;
+    track(busName).trackSignature = newSignature;
     if (hadPositionSignal) {
-      m_hasAuthoritativePositionSample[busName] = true;
+      track(busName).hasAuthoritativePositionSample = true;
     }
     if (previous_info.positionUs != merged.positionUs
         || previous_info.playbackStatus != merged.playbackStatus
         || rateChanged) {
-      m_lastPositionSampleAt[busName] = now;
+      track(busName).lastPositionSampleAt = now;
     }
 
     // The debounced PropertiesChanged often reports the previous step. Keep the volume we just sent
     // until the player echoes that value.
-    if (const auto adjust = m_relativeAdjust.find(busName); adjust != m_relativeAdjust.end()) {
-      const bool recent = now - adjust->second.lastAt <= kVolumeWriteGuard;
-      if (recent && std::abs(merged.volume - static_cast<double>(adjust->second.target)) > kVolumeWriteGuardEpsilon) {
-        merged.volume = adjust->second.target;
+    {
+      const auto& adjust = track(busName).relativeAdjust;
+      const bool recent = now - adjust.lastAt <= kVolumeWriteGuard;
+      if (recent && std::abs(merged.volume - static_cast<double>(adjust.target)) > kVolumeWriteGuardEpsilon) {
+        merged.volume = adjust.target;
       }
     }
 
@@ -1596,36 +1583,15 @@ void MprisService::removePlayerCacheEntry(const std::string& busName) {
 
 void MprisService::clearPlayerState(const std::string& busName) {
   m_players.erase(busName);
-  m_logicalTrackSignatures.erase(busName);
-  m_positionOffsetsUs.erase(busName);
-  if (auto it = m_positionResyncTimers.find(busName); it != m_positionResyncTimers.end()) {
-    TimerManager::instance().cancel(it->second);
-    m_positionResyncTimers.erase(it);
+  if (const auto it = m_tracking.find(busName); it != m_tracking.end()) {
+    TimerManager::instance().cancel(it->second.positionResyncTimer);
+    TimerManager::instance().cancel(it->second.propertiesRefreshTimer);
+    m_tracking.erase(it);
   }
-  if (auto it = m_propertiesRefreshTimers.find(busName); it != m_propertiesRefreshTimers.end()) {
-    TimerManager::instance().cancel(it->second);
-    m_propertiesRefreshTimers.erase(it);
-  }
-  m_pendingPositionSignalRefresh.erase(busName);
-  m_hasAuthoritativePositionSample.erase(busName);
-  m_lastLogicalTrackChangeAt.erase(busName);
-  m_previousTrackRawPositionUs.erase(busName);
-  m_lastSeekCommandAt.erase(busName);
-  m_recentNoSignalPauseAt.erase(busName);
-  m_pendingPositionCandidateUs.erase(busName);
-  m_pendingPositionCandidateMatches.erase(busName);
-  m_pendingPositionCandidateAt.erase(busName);
-  m_lastPositionSampleAt.erase(busName);
-  m_lastPropertiesUpdate.erase(busName);
-  m_lastPlayingUpdate.erase(busName);
-  m_lastStrongMetadataUpdate.erase(busName);
-  m_playerPropertiesFailures.erase(busName);
-  m_playerPropertiesRefreshBackoffMs.erase(busName);
   if (m_lastActivePlayer == busName) {
     m_lastActivePlayer.clear();
   }
   m_stoppedPlayers.erase(busName);
-  m_relativeAdjust.erase(busName);
 }
 
 void MprisService::removePlayer(const std::string& busName) {
@@ -1662,9 +1628,8 @@ std::optional<std::string> MprisService::chooseActivePlayer() const {
     if (isBlacklisted(player) || isDismissed(busName) || player.playbackStatus != "Playing") {
       continue;
     }
-    const auto playingIt = m_lastPlayingUpdate.find(busName);
-    const auto seenAt =
-        playingIt != m_lastPlayingUpdate.end() ? playingIt->second : std::chrono::steady_clock::time_point{};
+    auto& lastPlayingAt = track(busName).lastPlayingUpdate;
+    const auto seenAt = lastPlayingAt.has_value() ? *lastPlayingAt : std::chrono::steady_clock::time_point{};
     if (!mostRecentPlaying.has_value() || seenAt > mostRecentPlayingAt) {
       mostRecentPlaying = busName;
       mostRecentPlayingAt = seenAt;
@@ -1797,7 +1762,7 @@ float MprisService::relativeAdjustTarget(
     const std::string& busName, int gesture, float baseStep, float direction, float current, float maxVolume
 ) {
   const auto now = std::chrono::steady_clock::now();
-  auto& relativeAdjust = m_relativeAdjust[busName];
+  auto& relativeAdjust = track(busName).relativeAdjust;
   const bool held = relativeAdjust.gesture == gesture && (now - relativeAdjust.lastAt) <= kVolumeHoldWindow;
 
   if (held && (now - relativeAdjust.lastAt) < kVolumeHoldMinIpcInterval) {

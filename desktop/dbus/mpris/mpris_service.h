@@ -120,32 +120,45 @@ private:
     float target = 0.0F;
     int gesture = 0;
   };
-  std::unordered_map<std::string, RelativeAdjust> m_relativeAdjust;
+
+  // Per-player bookkeeping for position tracking, property refresh and volume writes, keyed by
+  // bus name alongside m_players and dropped with it in clearPlayerState().
+  struct PlayerTracking {
+    using TimePoint = std::chrono::steady_clock::time_point;
+    std::optional<std::string> trackSignature;
+    std::optional<std::int64_t> positionOffsetUs;
+    TimerManager::TimerId positionResyncTimer = 0;
+    TimerManager::TimerId propertiesRefreshTimer = 0;
+    bool pendingPositionSignalRefresh = false;
+    bool hasAuthoritativePositionSample = false;
+    std::optional<TimePoint> lastLogicalTrackChangeAt;
+    std::optional<std::int64_t> previousTrackRawPositionUs;
+    std::optional<TimePoint> lastSeekCommandAt;
+    std::optional<TimePoint> recentNoSignalPauseAt;
+    std::optional<std::int64_t> pendingPositionCandidateUs;
+    int pendingPositionCandidateMatches = 0;
+    std::optional<TimePoint> pendingPositionCandidateAt;
+    std::optional<TimePoint> lastPositionSampleAt;
+    std::optional<TimePoint> lastPropertiesUpdate;
+    std::optional<TimePoint> lastPlayingUpdate;
+    std::optional<TimePoint> lastStrongMetadataUpdate;
+    int propertiesFailures = 0;
+    std::chrono::milliseconds propertiesRefreshBackoff{0}; // 0 until the first backed-off failure
+    RelativeAdjust relativeAdjust;
+  };
+  PlayerTracking& track(const std::string& busName) { return m_tracking[busName]; }
+  const PlayerTracking& track(const std::string& busName) const {
+    static const PlayerTracking kNone;
+    const auto it = m_tracking.find(busName);
+    return it != m_tracking.end() ? it->second : kNone;
+  }
+  std::unordered_map<std::string, PlayerTracking> m_tracking;
 
   SessionBus& m_bus;
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
   std::unique_ptr<sdbus::IProxy> m_dbusProxy;
   std::unordered_map<std::string, std::unique_ptr<sdbus::IProxy>> m_playerProxies;
   std::unordered_map<std::string, MprisPlayerInfo> m_players;
-  std::unordered_map<std::string, std::string> m_logicalTrackSignatures;
-  std::unordered_map<std::string, std::int64_t> m_positionOffsetsUs;
-  std::unordered_map<std::string, std::uint64_t> m_positionResyncTimers;
-  std::unordered_map<std::string, bool> m_pendingPositionSignalRefresh;
-  std::unordered_map<std::string, bool> m_hasAuthoritativePositionSample;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastLogicalTrackChangeAt;
-  std::unordered_map<std::string, std::int64_t> m_previousTrackRawPositionUs;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastSeekCommandAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_recentNoSignalPauseAt;
-  std::unordered_map<std::string, std::int64_t> m_pendingPositionCandidateUs;
-  std::unordered_map<std::string, int> m_pendingPositionCandidateMatches;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_pendingPositionCandidateAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPositionSampleAt;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPropertiesUpdate;
-  std::unordered_map<std::string, TimerManager::TimerId> m_propertiesRefreshTimers;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastPlayingUpdate;
-  std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_lastStrongMetadataUpdate;
-  std::unordered_map<std::string, int> m_playerPropertiesFailures;
-  std::unordered_map<std::string, std::chrono::milliseconds> m_playerPropertiesRefreshBackoffMs;
   std::unordered_set<std::string> m_stoppedPlayers;
   std::deque<std::string> m_pendingDiscoveryBusNames;
   std::string m_lastActivePlayer;
