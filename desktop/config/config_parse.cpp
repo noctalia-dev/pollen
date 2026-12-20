@@ -429,9 +429,6 @@ namespace noctalia::config {
       if (auto v = (*desktopWidgetsTbl)["enabled"].value<bool>()) {
         desktopWidgets.enabled = *v;
       }
-      if (auto schemaVersion = (*desktopWidgetsTbl)["schema_version"].value<int64_t>()) {
-        desktopWidgets.schemaVersion = static_cast<std::int32_t>(*schemaVersion);
-      }
       parseWidgetsPlacementSection(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets, "desktop_widgets");
     }
 
@@ -440,9 +437,6 @@ namespace noctalia::config {
       auto& lockscreenWidgets = config.lockscreenWidgets;
       if (auto v = (*lockscreenWidgetsTbl)["enabled"].value<bool>()) {
         lockscreenWidgets.enabled = *v;
-      }
-      if (auto schemaVersion = (*lockscreenWidgetsTbl)["schema_version"].value<int64_t>()) {
-        lockscreenWidgets.schemaVersion = static_cast<std::int32_t>(*schemaVersion);
       }
       parseWidgetsPlacementSection(
           *lockscreenWidgetsTbl, lockscreenWidgets.grid, lockscreenWidgets.widgets, "lockscreen_widgets"

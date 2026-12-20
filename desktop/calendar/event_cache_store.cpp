@@ -20,16 +20,16 @@ namespace calendar {
   void EventCacheStore::sync(const LoadedCallback& onLoaded) {
     m_key.reset();
     m_writable = false;
-    setState(CachePersistenceState::Opening, m_migrationPending);
+    setState(CachePersistenceState::Opening);
     if (m_storageKeyProvider.state() == security::StorageKeyState::Ready) {
       auto key = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::CalendarEvents);
       if (!key.has_value()) {
-        setState(CachePersistenceState::BackendError, m_migrationPending);
+        setState(CachePersistenceState::BackendError);
         return;
       }
       m_key = std::move(*key);
       if (!load(onLoaded) && m_state == CachePersistenceState::Opening) {
-        setState(CachePersistenceState::BackendError, m_migrationPending);
+        setState(CachePersistenceState::BackendError);
       }
 
       return;
@@ -56,7 +56,7 @@ namespace calendar {
     case security::StorageKeyState::BackendError:
       break;
     }
-    setState(state, m_migrationPending);
+    setState(state);
   }
 
   bool EventCacheStore::clearForRecovery() {
@@ -66,10 +66,10 @@ namespace calendar {
     std::filesystem::remove(cacheFilePath(), ec);
     if (ec) {
       kLog.warn("failed to remove encrypted calendar cache during recovery");
-      setState(CachePersistenceState::BackendError, m_migrationPending);
+      setState(CachePersistenceState::BackendError);
       return false;
     }
-    setState(CachePersistenceState::Opening, m_migrationPending);
+    setState(CachePersistenceState::Opening);
     return true;
   }
 
@@ -91,63 +91,23 @@ namespace calendar {
     const auto encrypted = cache::readEncrypted(cacheFilePath(), *m_key, kMaxCacheBytes);
     if (encrypted.status == security::EncryptedReadStatus::Success) {
       if (!parse(onLoaded, encrypted.plaintext)) {
-        setState(CachePersistenceState::RecoveryRequired, m_migrationPending);
-        return false;
-      }
-      const std::filesystem::path legacyPath = legacyCacheFilePath();
-      std::error_code ec;
-      const bool legacyExists = std::filesystem::exists(legacyPath, ec);
-      if (ec) {
-        return false;
-      }
-      if (legacyExists && (!std::filesystem::remove(legacyPath, ec) || ec)) {
-        setState(CachePersistenceState::Opening, true);
-        kLog.warn("failed to remove plaintext calendar cache after authenticated encrypted reload");
+        setState(CachePersistenceState::RecoveryRequired);
         return false;
       }
       m_writable = true;
-      setState(CachePersistenceState::Ready, false);
+      setState(CachePersistenceState::Ready);
       return true;
     }
     if (encrypted.status != security::EncryptedReadStatus::NotFound) {
       kLog.warn("failed to authenticate or read encrypted calendar cache");
       if (encrypted.status != security::EncryptedReadStatus::IoError) {
-        setState(CachePersistenceState::RecoveryRequired, m_migrationPending);
+        setState(CachePersistenceState::RecoveryRequired);
       }
       return false;
     }
 
-    const std::filesystem::path legacyPath = legacyCacheFilePath();
-    if (!cache::secureExisting(legacyPath)) {
-      kLog.warn("failed to secure plaintext calendar cache before migration");
-      return false;
-    }
-    const auto legacy = cache::readLegacy(legacyPath, kMaxCacheBytes);
-    if (legacy.status == cache::LegacyReadStatus::NotFound) {
-      m_writable = true;
-      setState(CachePersistenceState::Ready, false);
-      return true;
-    }
-    setState(CachePersistenceState::Opening, true);
-    if (legacy.status != cache::LegacyReadStatus::Success || !parse(onLoaded, legacy.contents)) {
-      kLog.warn("failed to read plaintext calendar cache for encryption");
-      return false;
-    }
-
-    const std::string_view contents(reinterpret_cast<const char*>(legacy.contents.data()), legacy.contents.size());
-    if (!cache::writeEncrypted(cacheFilePath(), contents, *m_key)) {
-      kLog.warn("failed to encrypt plaintext calendar cache");
-      return false;
-    }
-    m_storageKeyProvider.noteEncryptedDataExists();
-
-    std::error_code ec;
-    if (!std::filesystem::remove(legacyPath, ec) || ec) {
-      kLog.warn("failed to remove plaintext calendar cache after encryption");
-      return false;
-    }
     m_writable = true;
-    setState(CachePersistenceState::Ready, false);
+    setState(CachePersistenceState::Ready);
     return true;
   }
 
@@ -170,7 +130,7 @@ namespace calendar {
     if (!cache::writeEncrypted(cacheFilePath(), contents, *m_key)) {
       kLog.warn("failed to write encrypted calendar cache");
       m_writable = false;
-      setState(CachePersistenceState::BackendError, m_migrationPending);
+      setState(CachePersistenceState::BackendError);
     } else {
       m_storageKeyProvider.noteEncryptedDataExists();
     }
@@ -189,18 +149,11 @@ namespace calendar {
     return base / "noctalia" / "calendar" / "events.enc";
   }
 
-  std::filesystem::path EventCacheStore::legacyCacheFilePath() {
-    std::filesystem::path path = cacheFilePath();
-    path.replace_filename("events.json");
-    return path;
-  }
-
-  void EventCacheStore::setState(CachePersistenceState state, bool migrationPending) {
-    if (m_state == state && m_migrationPending == migrationPending) {
+  void EventCacheStore::setState(CachePersistenceState state) {
+    if (m_state == state) {
       return;
     }
     m_state = state;
-    m_migrationPending = migrationPending;
     if (m_stateChanged) {
       m_stateChanged();
     }

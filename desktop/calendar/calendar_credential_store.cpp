@@ -86,12 +86,6 @@ namespace calendar {
     };
   }
 
-  struct CalendarCredentialStore::MigrationContext {
-    CredentialMigration migration;
-    StatusCallback callback;
-    std::size_t index = 0;
-  };
-
   CalendarCredentialStore::CalendarCredentialStore(security::SecretStore& secretStore) : m_secretStore(secretStore) {}
 
   void CalendarCredentialStore::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
@@ -169,83 +163,30 @@ namespace calendar {
     return CredentialState::BackendError;
   }
 
-  void CalendarCredentialStore::setState(CredentialState state, bool migrationPending, bool forceNotify) {
-    if (!forceNotify && m_state == state && m_migrationPending == migrationPending) {
+  void CalendarCredentialStore::setState(CredentialState state, bool forceNotify) {
+    if (!forceNotify && m_state == state) {
       return;
     }
     m_state = state;
-    m_migrationPending = migrationPending;
     if (m_changeCallback) {
       m_changeCallback();
     }
   }
 
-  void CalendarCredentialStore::initialize(CredentialMigration migration, StatusCallback callback) {
-    runMigration(std::move(migration), std::move(callback));
+  void CalendarCredentialStore::initialize(StatusCallback callback) {
+    setState(CredentialState::Ready);
+    if (callback) {
+      callback(security::SecretStoreStatus::Success);
+    }
   }
 
-  void CalendarCredentialStore::retryMigration(CredentialMigration migration, StatusCallback callback) {
-    const bool pending = !migration.complete;
-    setState(CredentialState::Opening, pending);
-    auto migrationState = std::make_shared<CredentialMigration>(std::move(migration));
-    m_secretStore.retryAvailabilityCheck([this, migrationState = std::move(migrationState),
-                                          callback = std::move(callback)](security::SecretStoreStatus status) mutable {
-      if (status != security::SecretStoreStatus::Success) {
-        setState(stateForStatus(status), !migrationState->complete);
-        if (callback) {
-          callback(status);
-        }
-        return;
-      }
-      runMigration(std::move(*migrationState), std::move(callback));
-    });
-  }
-
-  void CalendarCredentialStore::runMigration(CredentialMigration migration, StatusCallback callback) {
-    if (migration.complete) {
-      setState(CredentialState::Ready, false);
+  void CalendarCredentialStore::reopen(StatusCallback callback) {
+    setState(CredentialState::Opening);
+    m_secretStore.retryAvailabilityCheck([this, callback = std::move(callback)](security::SecretStoreStatus status) {
+      setState(stateForStatus(status));
       if (callback) {
-        callback(security::SecretStoreStatus::Success);
+        callback(status);
       }
-      return;
-    }
-
-    setState(CredentialState::Opening, true);
-    auto context = std::make_shared<MigrationContext>();
-    context->migration = std::move(migration);
-    context->callback = std::move(callback);
-    storeNextMigrationCredential(context);
-  }
-
-  void CalendarCredentialStore::storeNextMigrationCredential(const std::shared_ptr<MigrationContext>& context) {
-    if (context->index >= context->migration.credentials.size()) {
-      if (!context->migration.finalize || !context->migration.finalize()) {
-        setState(CredentialState::BackendError, true);
-        if (context->callback) {
-          context->callback(security::SecretStoreStatus::BackendError);
-        }
-        return;
-      }
-      setState(CredentialState::Ready, false);
-      if (context->callback) {
-        context->callback(security::SecretStoreStatus::Success);
-      }
-      return;
-    }
-
-    LegacyCredential& credential = context->migration.credentials[context->index];
-    const CredentialKind kind = credential.kind;
-    const std::string accountId = credential.accountId;
-    store(kind, accountId, std::move(credential.value), [this, context](security::SecretStoreStatus status) {
-      if (status != security::SecretStoreStatus::Success) {
-        setState(stateForStatus(status), true);
-        if (context->callback) {
-          context->callback(status);
-        }
-        return;
-      }
-      ++context->index;
-      storeNextMigrationCredential(context);
     });
   }
 
@@ -281,11 +222,11 @@ namespace calendar {
             auto secret = std::make_shared<security::SecureBuffer>(std::move(value));
             auto& target = kind == CredentialKind::Password ? m_passwords : m_refreshTokens;
             target.insert_or_assign(accountId, secret);
-            setState(CredentialState::Ready, m_migrationPending, statusChanged);
+            setState(CredentialState::Ready, statusChanged);
             callback(status, std::move(secret));
             return;
           }
-          setState(stateForStatus(status), m_migrationPending, statusChanged);
+          setState(stateForStatus(status), statusChanged);
           callback(status, {});
         }
     );
@@ -315,9 +256,9 @@ namespace calendar {
           if (status == security::SecretStoreStatus::Success) {
             auto& cache = kind == CredentialKind::Password ? m_passwords : m_refreshTokens;
             cache.insert_or_assign(accountId, std::move(cachedValue));
-            setState(CredentialState::Ready, m_migrationPending, statusChanged);
+            setState(CredentialState::Ready, statusChanged);
           } else {
-            setState(stateForStatus(status), m_migrationPending, statusChanged);
+            setState(stateForStatus(status), statusChanged);
           }
           if (callback) {
             callback(status);
@@ -330,7 +271,7 @@ namespace calendar {
     m_refreshTokens.erase(accountId);
     const bool statusChanged =
         updateRefreshTokenStatus(CredentialKind::RefreshToken, accountId, security::SecretStoreStatus::NotFound);
-    setState(CredentialState::Ready, m_migrationPending, statusChanged);
+    setState(CredentialState::Ready, statusChanged);
     erase(CredentialKind::RefreshToken, accountId, std::move(callback));
   }
 
@@ -349,9 +290,9 @@ namespace calendar {
           if (erased) {
             auto& cache = kind == CredentialKind::Password ? m_passwords : m_refreshTokens;
             cache.erase(accountId);
-            setState(CredentialState::Ready, m_migrationPending, statusChanged);
+            setState(CredentialState::Ready, statusChanged);
           } else {
-            setState(stateForStatus(status), m_migrationPending, statusChanged);
+            setState(stateForStatus(status), statusChanged);
           }
           if (callback) {
             callback(status);

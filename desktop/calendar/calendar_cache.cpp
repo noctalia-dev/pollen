@@ -5,8 +5,6 @@
 #include "util/file_utils.h"
 
 #include <chrono>
-#include <fstream>
-#include <limits>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -39,45 +37,6 @@ namespace calendar::cache {
       return false;
     }
     return !ec;
-  }
-
-  LegacyReadResult readLegacy(const std::filesystem::path& path, std::size_t maxBytes) {
-    std::error_code ec;
-    const auto status = std::filesystem::status(path, ec);
-    if (ec) {
-      return {
-          .status = ec == std::errc::no_such_file_or_directory ? LegacyReadStatus::NotFound : LegacyReadStatus::IoError,
-      };
-    }
-    if (!std::filesystem::exists(status)) {
-      return {.status = LegacyReadStatus::NotFound};
-    }
-    if (!std::filesystem::is_regular_file(status)) {
-      return {.status = LegacyReadStatus::IoError};
-    }
-    const std::uintmax_t size = std::filesystem::file_size(path, ec);
-    if (ec) {
-      return {.status = LegacyReadStatus::IoError};
-    }
-    if (size > maxBytes || size > static_cast<std::uintmax_t>(std::numeric_limits<std::size_t>::max())) {
-      return {.status = LegacyReadStatus::Oversized};
-    }
-
-    std::ifstream input(path, std::ios::binary);
-    if (!input.is_open()) {
-      return {.status = LegacyReadStatus::IoError};
-    }
-    std::vector<std::uint8_t> contents(static_cast<std::size_t>(size));
-    if (!contents.empty()) {
-      input.read(reinterpret_cast<char*>(contents.data()), static_cast<std::streamsize>(contents.size()));
-      if (!input.good()) {
-        return {.status = LegacyReadStatus::IoError};
-      }
-    }
-    if (input.peek() != std::char_traits<char>::eof()) {
-      return {.status = LegacyReadStatus::IoError};
-    }
-    return {.status = LegacyReadStatus::Success, .contents = std::move(contents)};
   }
 
   security::EncryptedReadResult

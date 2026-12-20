@@ -401,7 +401,7 @@ struct DesktopWidgetState {
   float cx = 0.0F;
   float cy = 0.0F;
   // Logical output size the position was last stored against. Zero denotes a
-  // legacy position whose reference size has not been recorded yet.
+  // position whose reference size has not been recorded yet.
   float placementWidth = 0.0F;
   float placementHeight = 0.0F;
   // Box size of the widget's grid tile, in logical px. 0 means "unsized": the tile
@@ -419,7 +419,6 @@ struct DesktopWidgetState {
 
 struct DesktopWidgetsConfig {
   bool enabled = true;
-  std::int32_t schemaVersion = 2;
   DesktopWidgetsGridState grid;
   std::vector<DesktopWidgetState> widgets;
 
@@ -428,7 +427,6 @@ struct DesktopWidgetsConfig {
 
 struct LockscreenWidgetsConfig {
   bool enabled = false;
-  std::int32_t schemaVersion = 2;
   DesktopWidgetsGridState grid;
   std::vector<DesktopWidgetState> widgets;
 

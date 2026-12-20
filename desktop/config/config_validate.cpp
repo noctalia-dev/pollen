@@ -534,7 +534,6 @@ namespace noctalia::config {
 
       static constexpr std::array kSection = {
           Expected{"enabled", isBool, "a boolean"},
-          Expected{"schema_version", isInt, "an integer"},
           Expected{"grid", isTable, "a table"},
           Expected{"widget", isTable, "a table"},
       };
@@ -592,9 +591,7 @@ namespace noctalia::config {
         return;
       }
       validateWidgetSectionTypes(*dw, "desktop_widgets", diag);
-      static const std::unordered_set<std::string> kTopLevel = {
-          "enabled", "schema_version", "grid", "widget", "widget_order"
-      };
+      static const std::unordered_set<std::string> kTopLevel = {"enabled", "grid", "widget", "widget_order"};
       for (const auto& [key, node] : *dw) {
         (void)node;
         if (!kTopLevel.contains(std::string(key.str()))) {
@@ -676,9 +673,7 @@ namespace noctalia::config {
         return;
       }
       validateWidgetSectionTypes(*section, "lockscreen_widgets", diag);
-      static const std::unordered_set<std::string> kTopLevel = {
-          "enabled", "schema_version", "grid", "widget", "widget_order"
-      };
+      static const std::unordered_set<std::string> kTopLevel = {"enabled", "grid", "widget", "widget_order"};
       for (const auto& [key, node] : *section) {
         (void)node;
         if (!kTopLevel.contains(std::string(key.str()))) {

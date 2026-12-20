@@ -27,7 +27,7 @@ namespace calendar {
   };
 
   // The encrypted on-disk copy of the synced events: derives its key from the storage key provider,
-  // migrates the legacy plaintext cache, and reports its persistence state.
+  // and reports its persistence state.
   class EventCacheStore {
   public:
     using Events = std::map<std::string, std::vector<CalendarEvent>>;
@@ -45,21 +45,18 @@ namespace calendar {
     void save(const Events& events);
 
     [[nodiscard]] CachePersistenceState state() const noexcept { return m_state; }
-    [[nodiscard]] bool migrationPending() const noexcept { return m_migrationPending; }
 
   private:
     [[nodiscard]] bool load(const LoadedCallback& onLoaded);
     [[nodiscard]] bool parse(const LoadedCallback& onLoaded, std::span<const std::uint8_t> contents);
     static std::filesystem::path cacheFilePath();
-    static std::filesystem::path legacyCacheFilePath();
-    void setState(CachePersistenceState state, bool migrationPending);
+    void setState(CachePersistenceState state);
 
     security::StorageKeyProvider& m_storageKeyProvider;
     std::function<void()> m_stateChanged;
     std::optional<security::SecureKey> m_key;
     bool m_writable = false;
     CachePersistenceState m_state = CachePersistenceState::Opening;
-    bool m_migrationPending = false;
   };
 
 } // namespace calendar

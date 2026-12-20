@@ -1,6 +1,5 @@
 #include "ui/palette.h"
 
-#include "core/log.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
 
@@ -26,8 +25,6 @@ namespace {
     StringUtils::toLowerInPlace(normalized);
     return normalized;
   }
-
-  constexpr auto kLog = Logger("palette");
 
 } // namespace
 
@@ -112,26 +109,6 @@ std::optional<ColorRole> colorRoleFromToken(std::string_view token) {
     if (normalized == option.token) {
       return option.role;
     }
-  }
-  return std::nullopt;
-}
-
-std::optional<ColorRole> colorRoleFromPluginToken(std::string_view token) {
-  if (auto role = colorRoleFromToken(token)) {
-    return role;
-  }
-  const std::string normalized = normalizedRoleToken(token);
-  if (normalized == "surface_variant") {
-    static std::once_flag warned;
-    std::call_once(warned, [] {
-      kLog.warn(R"(plugin color role "surface_variant" is deprecated; use "surface_container")");
-    });
-    return ColorRole::SurfaceContainer;
-  }
-  if (normalized == "outline") {
-    static std::once_flag warned;
-    std::call_once(warned, [] { kLog.warn(R"(plugin color role "outline" is deprecated; use "outline_variant")"); });
-    return ColorRole::OutlineVariant;
   }
   return std::nullopt;
 }

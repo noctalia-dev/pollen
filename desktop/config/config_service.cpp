@@ -550,7 +550,7 @@ void ConfigService::loadAll() {
     m_lastChange = ConfigChangeSet{};
   }
 
-  // semanticError already absorbed the merge / overrides / migration errors above.
+  // semanticError already absorbed the merge / overrides errors above.
   setConfigParseError(!semanticError.empty() ? std::move(semanticError) : std::move(diagnosticError));
 
   // Included files may live in subdirectories or absolute paths outside the config

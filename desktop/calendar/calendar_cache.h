@@ -12,20 +12,7 @@
 #include <vector>
 
 namespace calendar::cache {
-  enum class LegacyReadStatus {
-    Success,
-    NotFound,
-    IoError,
-    Oversized,
-  };
-
-  struct [[nodiscard]] LegacyReadResult {
-    LegacyReadStatus status = LegacyReadStatus::IoError;
-    std::vector<std::uint8_t> contents;
-  };
-
   [[nodiscard]] bool secureExisting(const std::filesystem::path& path);
-  LegacyReadResult readLegacy(const std::filesystem::path& path, std::size_t maxBytes);
   security::EncryptedReadResult
   readEncrypted(const std::filesystem::path& path, const security::SecureKey& key, std::size_t maxPlaintextBytes);
   [[nodiscard]] bool

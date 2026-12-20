@@ -107,17 +107,11 @@ namespace noctalia::config {
     }
 
     bool desktopWidgetsConfigEqual(const DesktopWidgetsConfig& a, const DesktopWidgetsConfig& b) {
-      return a.enabled == b.enabled
-          && a.schemaVersion == b.schemaVersion
-          && a.grid == b.grid
-          && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
+      return a.enabled == b.enabled && a.grid == b.grid && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
     }
 
     bool lockscreenWidgetsConfigEqual(const LockscreenWidgetsConfig& a, const LockscreenWidgetsConfig& b) {
-      return a.enabled == b.enabled
-          && a.schemaVersion == b.schemaVersion
-          && a.grid == b.grid
-          && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
+      return a.enabled == b.enabled && a.grid == b.grid && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
     }
 
     // Compares two bars ignoring their monitor-override lists (those are resolved + compared separately by

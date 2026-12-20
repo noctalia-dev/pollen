@@ -50,7 +50,6 @@ namespace noctalia::config::schema {
   const Schema<DesktopWidgetsConfig>& desktopWidgetsSchema() {
     static const Schema<DesktopWidgetsConfig> s = {
         field(&DesktopWidgetsConfig::enabled, "enabled"),
-        field(&DesktopWidgetsConfig::schemaVersion, "schema_version"),
         subTable(&DesktopWidgetsConfig::grid, "grid", desktopWidgetsGridSchema()),
     };
     return s;
@@ -59,7 +58,6 @@ namespace noctalia::config::schema {
   const Schema<LockscreenWidgetsConfig>& lockscreenWidgetsSchema() {
     static const Schema<LockscreenWidgetsConfig> s = {
         field(&LockscreenWidgetsConfig::enabled, "enabled"),
-        field(&LockscreenWidgetsConfig::schemaVersion, "schema_version"),
         subTable(&LockscreenWidgetsConfig::grid, "grid", desktopWidgetsGridSchema()),
     };
     return s;

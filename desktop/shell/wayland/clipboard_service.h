@@ -99,7 +99,6 @@ public:
   const std::deque<ClipboardEntry>& history() const noexcept;
   std::uint64_t changeSerial() const noexcept;
   ClipboardPersistenceState persistenceState() const noexcept;
-  bool persistenceMigrationPending() const noexcept;
   std::size_t addPollFds(std::vector<pollfd>& fds) const;
   // The poll source has to advertise an immediate timeout while this is set:
   // adoption is only flushed from dispatchPollEvents, and a NULL selection
@@ -226,24 +225,19 @@ private:
   void addToHistory(ClipboardEntry entry);
   std::size_t pinnedCount() const noexcept;
   void activatePersistenceKey(security::SecureKey key);
-  void setPersistenceState(ClipboardPersistenceState state, bool migrationPending);
+  void setPersistenceState(ClipboardPersistenceState state);
   [[nodiscard]] bool loadPersistedHistory();
   [[nodiscard]] bool loadEncryptedHistory();
-  [[nodiscard]] bool migrateLegacyHistory();
-  bool parseManifest(std::span<const std::uint8_t> contents, bool legacy, std::deque<ClipboardEntry>& entries) const;
+  bool parseManifest(std::span<const std::uint8_t> contents, std::deque<ClipboardEntry>& entries) const;
   void mergePersistedHistory(std::deque<ClipboardEntry> entries);
-  [[nodiscard]] bool removeLegacyStorage();
   bool persistHistory(bool force = false);
   void trimHistoryToBudget();
   [[nodiscard]] bool loadEntryPayload(ClipboardEntry& entry);
-  [[nodiscard]] static bool loadLegacyEntryPayload(ClipboardEntry& entry);
   static void evictPayloadData(ClipboardEntry& entry);
   static std::string stateDirectory();
   static std::string manifestPath();
-  static std::string legacyManifestPath();
   static std::string entriesDirectory();
   static std::string payloadPathForId(std::string_view storageId);
-  static std::string legacyPayloadPathForId(std::string_view storageId);
   static bool isValidStorageId(std::string_view storageId);
   static std::string generateStorageId();
   std::string chooseMimeType(const OfferState& offer) const;
@@ -286,7 +280,6 @@ private:
   std::optional<security::SecureKey> m_dataKey;
   ClipboardThumbnailer m_thumbnailer;
   ClipboardPersistenceState m_persistenceState = ClipboardPersistenceState::Opening;
-  bool m_persistenceMigrationPending = false;
   ChangeCallback m_changeCallback;
   ChangeCallback m_persistenceChangeCallback;
 };

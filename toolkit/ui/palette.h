@@ -144,9 +144,6 @@ Color& colorForRole(Palette& colors, ColorRole role) noexcept;
 const Color& colorForRole(ColorRole role) noexcept;
 Color colorForRole(ColorRole role, float alpha) noexcept;
 std::optional<ColorRole> colorRoleFromToken(std::string_view token);
-// Maps legacy surface_variant and outline tokens to surface_container and outline_variant, warning once per name.
-// Remove in 5.5.0 and switch callers back to colorRoleFromToken().
-std::optional<ColorRole> colorRoleFromPluginToken(std::string_view token);
 std::string_view colorRoleToken(ColorRole role) noexcept;
 ColorSpec colorSpecFromRole(ColorRole role, float alpha = 1.0F) noexcept;
 ColorSpec fixedColorSpec(const Color& color) noexcept;

@@ -48,7 +48,7 @@ public:
   [[nodiscard]] std::optional<Loaded> load();
   void save(const std::deque<NotificationHistoryEntry>& entries, std::uint32_t nextId, std::uint64_t changeSerial);
   [[nodiscard]] bool hasEncryptedFile() const;
-  // Drops the key and deletes the history, its legacy files and stored images.
+  // Drops the key and deletes the history and its stored images.
   [[nodiscard]] bool clearFiles();
   void retry();
 

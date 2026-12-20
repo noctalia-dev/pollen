@@ -42,14 +42,6 @@ namespace {
       return true;
     }
 
-    // migrateCustomSchedule() turns custom_schedule on for a times-only location whenever the key is
-    // absent. The no-override comparison therefore resolves to true too, but writing an explicit
-    // true override is exactly what opts the user's config out of that legacy migration. Dropping it
-    // as a no-op would re-trigger the migration and its "set custom_schedule = true" warning.
-    if (path.size() == 2 && path[0] == "location" && path[1] == "custom_schedule") {
-      return true;
-    }
-
     if (path.size() != 5 || path[0] != "bar" || path[2] != "monitor") {
       return false;
     }
@@ -352,7 +344,6 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWi
     return false;
   }
 
-  desktopWidgetsTbl->insert_or_assign("schema_version", static_cast<std::int64_t>(desktopWidgets.schemaVersion));
   writeWidgetsPlacementToTable(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets);
 
   return commitOverrideTable(std::move(next), nullptr);
@@ -370,7 +361,6 @@ bool ConfigService::setLockscreenWidgetsState(const LockscreenWidgetsConfig& loc
   }
 
   sectionTbl->insert_or_assign("enabled", lockscreenWidgets.enabled);
-  sectionTbl->insert_or_assign("schema_version", static_cast<std::int64_t>(lockscreenWidgets.schemaVersion));
   writeWidgetsPlacementToTable(*sectionTbl, lockscreenWidgets.grid, lockscreenWidgets.widgets);
 
   return commitOverrideTable(std::move(next), nullptr);

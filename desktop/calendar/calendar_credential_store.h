@@ -45,18 +45,6 @@ namespace calendar {
     RefreshToken,
   };
 
-  struct LegacyCredential {
-    std::string accountId;
-    CredentialKind kind = CredentialKind::Password;
-    security::SecureBuffer value;
-  };
-
-  struct CredentialMigration {
-    bool complete = false;
-    std::vector<LegacyCredential> credentials;
-    std::function<bool()> finalize;
-  };
-
   class CalendarCredentialStore {
   public:
     using Secret = std::shared_ptr<const security::SecureBuffer>;
@@ -66,8 +54,9 @@ namespace calendar {
 
     explicit CalendarCredentialStore(security::SecretStore& secretStore);
 
-    void initialize(CredentialMigration migration, StatusCallback callback = {});
-    void retryMigration(CredentialMigration migration, StatusCallback callback = {});
+    void initialize(StatusCallback callback = {});
+    // Rechecks Secret Service availability, e.g. once the service starts.
+    void reopen(StatusCallback callback = {});
 
     void lookupPassword(const std::string& accountId, LookupCallback callback);
     void lookupRefreshToken(const std::string& accountId, LookupCallback callback);
@@ -80,24 +69,19 @@ namespace calendar {
 
     void setChangeCallback(ChangeCallback callback);
     CredentialState state() const noexcept { return m_state; }
-    bool migrationPending() const noexcept { return m_migrationPending; }
     bool refreshTokenMissing(const std::string& accountId) const;
     bool refreshTokenLocked(const std::string& accountId) const;
     bool anyRefreshTokenMissing() const;
     bool anyRefreshTokenLocked() const;
 
   private:
-    struct MigrationContext;
-
     static std::string_view secretName(CredentialKind kind);
     static std::string_view label(CredentialKind kind);
     static CredentialState stateForStatus(security::SecretStoreStatus status);
 
-    void setState(CredentialState state, bool migrationPending, bool forceNotify = false);
+    void setState(CredentialState state, bool forceNotify = false);
     bool
     updateRefreshTokenStatus(CredentialKind kind, const std::string& accountId, security::SecretStoreStatus status);
-    void runMigration(CredentialMigration migration, StatusCallback callback);
-    void storeNextMigrationCredential(const std::shared_ptr<MigrationContext>& context);
     void lookup(CredentialKind kind, const std::string& accountId, LookupCallback callback);
     void
     store(CredentialKind kind, const std::string& accountId, security::SecureBuffer value, StatusCallback callback);
@@ -106,7 +90,6 @@ namespace calendar {
 
     security::SecretStore& m_secretStore;
     CredentialState m_state = CredentialState::Opening;
-    bool m_migrationPending = false;
     ChangeCallback m_changeCallback;
     std::unordered_map<std::string, std::shared_ptr<security::SecureBuffer>> m_passwords;
     std::unordered_map<std::string, std::shared_ptr<security::SecureBuffer>> m_refreshTokens;

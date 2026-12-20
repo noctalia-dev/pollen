@@ -318,12 +318,10 @@ namespace config_export {
     }
 
     toml::table widgetsPlacementTable(
-        bool enabled, std::int32_t schemaVersion, const DesktopWidgetsGridState& grid,
-        const std::vector<DesktopWidgetState>& widgets
+        bool enabled, const DesktopWidgetsGridState& grid, const std::vector<DesktopWidgetState>& widgets
     ) {
       toml::table table;
       table.insert_or_assign("enabled", enabled);
-      table.insert_or_assign("schema_version", static_cast<std::int64_t>(schemaVersion));
 
       toml::table gridTable;
       gridTable.insert_or_assign("visible", grid.visible);
@@ -378,9 +376,7 @@ namespace config_export {
     }
 
     toml::table desktopWidgetsTable(const DesktopWidgetsConfig& desktopWidgets) {
-      return widgetsPlacementTable(
-          desktopWidgets.enabled, desktopWidgets.schemaVersion, desktopWidgets.grid, desktopWidgets.widgets
-      );
+      return widgetsPlacementTable(desktopWidgets.enabled, desktopWidgets.grid, desktopWidgets.widgets);
     }
 
   } // namespace
@@ -396,8 +392,7 @@ namespace config_export {
     root.insert_or_assign(
         "lockscreen_widgets",
         widgetsPlacementTable(
-            config.lockscreenWidgets.enabled, config.lockscreenWidgets.schemaVersion, config.lockscreenWidgets.grid,
-            config.lockscreenWidgets.widgets
+            config.lockscreenWidgets.enabled, config.lockscreenWidgets.grid, config.lockscreenWidgets.widgets
         )
     );
     root.insert_or_assign("desktop_widgets", desktopWidgetsTable(config.desktopWidgets));

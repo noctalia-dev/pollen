@@ -14,7 +14,6 @@
 #include <chrono>
 #include <fcntl.h>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -598,16 +597,14 @@ std::uint64_t ClipboardService::changeSerial() const noexcept { return m_changeS
 
 ClipboardPersistenceState ClipboardService::persistenceState() const noexcept { return m_persistenceState; }
 
-bool ClipboardService::persistenceMigrationPending() const noexcept { return m_persistenceMigrationPending; }
-
 void ClipboardService::syncPersistence() {
   m_dataKey.reset();
-  setPersistenceState(ClipboardPersistenceState::Opening, m_persistenceMigrationPending);
+  setPersistenceState(ClipboardPersistenceState::Opening);
 
   if (m_storageKeyProvider.state() == security::StorageKeyState::Ready) {
     auto key = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::ClipboardHistory);
     if (!key.has_value()) {
-      setPersistenceState(ClipboardPersistenceState::BackendError, m_persistenceMigrationPending);
+      setPersistenceState(ClipboardPersistenceState::BackendError);
       return;
     }
     activatePersistenceKey(std::move(*key));
@@ -635,7 +632,7 @@ void ClipboardService::syncPersistence() {
   case security::StorageKeyState::BackendError:
     break;
   }
-  setPersistenceState(state, m_persistenceMigrationPending);
+  setPersistenceState(state);
 }
 
 void ClipboardService::retryPersistence() { m_storageKeyProvider.retry(); }
@@ -648,7 +645,7 @@ bool ClipboardService::clearEncryptedPersistenceForRecovery() {
   fs::remove(manifestPath(), ec);
   if (ec) {
     kLog.warn("failed to remove encrypted clipboard manifest during recovery");
-    setPersistenceState(ClipboardPersistenceState::BackendError, m_persistenceMigrationPending);
+    setPersistenceState(ClipboardPersistenceState::BackendError);
     return false;
   }
 
@@ -665,7 +662,7 @@ bool ClipboardService::clearEncryptedPersistenceForRecovery() {
   }
   if (ec) {
     kLog.warn("failed to remove encrypted clipboard payloads during recovery");
-    setPersistenceState(ClipboardPersistenceState::BackendError, m_persistenceMigrationPending);
+    setPersistenceState(ClipboardPersistenceState::BackendError);
     return false;
   }
 
@@ -673,7 +670,7 @@ bool ClipboardService::clearEncryptedPersistenceForRecovery() {
   m_historyBytes = 0;
   ++m_changeSerial;
   notifyChanged();
-  setPersistenceState(ClipboardPersistenceState::Opening, m_persistenceMigrationPending);
+  setPersistenceState(ClipboardPersistenceState::Opening);
   return true;
 }
 
@@ -687,33 +684,19 @@ void ClipboardService::activatePersistenceKey(security::SecureKey key) {
   m_dataKey = std::move(key);
   if (!loadPersistedHistory()) {
     if (m_persistenceState == ClipboardPersistenceState::Opening) {
-      setPersistenceState(ClipboardPersistenceState::BackendError, m_persistenceMigrationPending);
+      setPersistenceState(ClipboardPersistenceState::BackendError);
     }
     return;
   }
 
-  std::error_code ec;
-  bool migrationPending = std::filesystem::exists(legacyManifestPath(), ec);
-  if (!ec && !migrationPending && std::filesystem::exists(entriesDirectory(), ec)) {
-    for (const auto& entry : std::filesystem::directory_iterator(entriesDirectory(), ec)) {
-      if (entry.is_regular_file(ec) && entry.path().extension() == ".bin") {
-        migrationPending = true;
-        break;
-      }
-      if (ec) {
-        break;
-      }
-    }
-  }
-  setPersistenceState(ClipboardPersistenceState::Ready, !ec && migrationPending);
+  setPersistenceState(ClipboardPersistenceState::Ready);
 }
 
-void ClipboardService::setPersistenceState(ClipboardPersistenceState state, bool migrationPending) {
-  if (m_persistenceState == state && m_persistenceMigrationPending == migrationPending) {
+void ClipboardService::setPersistenceState(ClipboardPersistenceState state) {
+  if (m_persistenceState == state) {
     return;
   }
   m_persistenceState = state;
-  m_persistenceMigrationPending = migrationPending;
   if (m_persistenceChangeCallback) {
     m_persistenceChangeCallback();
   }
@@ -1651,13 +1634,6 @@ bool ClipboardService::loadPersistedHistory() {
     kLog.warn("failed to inspect encrypted clipboard manifest: {}", ec.message());
     return false;
   }
-  if (fs::exists(legacyManifestPath(), ec)) {
-    return !ec && migrateLegacyHistory();
-  }
-  if (ec) {
-    kLog.warn("failed to inspect legacy clipboard manifest: {}", ec.message());
-    return false;
-  }
   return true;
 }
 
@@ -1669,18 +1645,17 @@ bool ClipboardService::loadEncryptedHistory() {
   if (!result.succeeded()) {
     kLog.warn("failed to decrypt clipboard manifest (status={})", static_cast<int>(result.status));
     if (result.status != security::EncryptedReadStatus::IoError) {
-      setPersistenceState(ClipboardPersistenceState::RecoveryRequired, m_persistenceMigrationPending);
+      setPersistenceState(ClipboardPersistenceState::RecoveryRequired);
     }
     return false;
   }
 
   std::deque<ClipboardEntry> entries;
-  if (!parseManifest(result.plaintext, false, entries)) {
+  if (!parseManifest(result.plaintext, entries)) {
     kLog.warn("decrypted clipboard manifest is invalid");
     setPersistenceState(
         result.status == security::EncryptedReadStatus::IoError ? ClipboardPersistenceState::BackendError
-                                                                : ClipboardPersistenceState::RecoveryRequired,
-        m_persistenceMigrationPending
+                                                                : ClipboardPersistenceState::RecoveryRequired
     );
     return false;
   }
@@ -1692,101 +1667,12 @@ bool ClipboardService::loadEncryptedHistory() {
     notifyChanged();
   }
 
-  if (!removeLegacyStorage()) {
-    kLog.warn("encrypted clipboard history loaded, but legacy plaintext cleanup is incomplete");
-  }
   kLog.info("loaded encrypted clipboard history");
   return true;
 }
 
-bool ClipboardService::migrateLegacyHistory() {
-  std::ifstream file(legacyManifestPath(), std::ios::binary | std::ios::ate);
-  if (!file.is_open()) {
-    kLog.warn("failed to open legacy clipboard manifest");
-    return false;
-  }
-  const auto manifestSize = file.tellg();
-  if (manifestSize <= 0 || static_cast<std::uintmax_t>(manifestSize) > kMaxManifestBytes) {
-    kLog.warn("legacy clipboard manifest has an invalid size");
-    return false;
-  }
-
-  std::vector<std::uint8_t> contents(static_cast<std::size_t>(manifestSize));
-  file.seekg(0);
-  file.read(reinterpret_cast<char*>(contents.data()), manifestSize);
-  if (!file.good()) {
-    kLog.warn("failed to read legacy clipboard manifest");
-    return false;
-  }
-
-  std::deque<ClipboardEntry> legacyEntries;
-  if (!parseManifest(contents, true, legacyEntries)) {
-    kLog.warn("legacy clipboard manifest is invalid");
-    return false;
-  }
-  for (auto& entry : legacyEntries) {
-    if (!loadLegacyEntryPayload(entry) || entry.data.size() != entry.byteSize) {
-      kLog.warn("failed to read legacy clipboard payload {}", entry.storageId);
-      return false;
-    }
-  }
-
-  // Only the non-retention path replaces the live history, so only it needs the session entries kept
-  // aside for the restores below.
-  std::deque<ClipboardEntry> sessionEntries;
-  m_historyBytes = 0;
-  if (m_historyRetention) {
-    for (const auto& entry : m_history) {
-      m_historyBytes += entry.byteSize;
-    }
-    mergePersistedHistory(std::move(legacyEntries));
-  } else {
-    sessionEntries = std::move(m_history);
-    m_history = std::move(legacyEntries);
-    for (const auto& entry : m_history) {
-      m_historyBytes += entry.byteSize;
-    }
-  }
-
-  if (!persistHistory(true)) {
-    if (!m_historyRetention) {
-      m_history = std::move(sessionEntries);
-      m_historyBytes = 0;
-      for (const auto& entry : m_history) {
-        m_historyBytes += entry.byteSize;
-      }
-    }
-    return false;
-  }
-
-  if (!removeLegacyStorage()) {
-    if (!m_historyRetention) {
-      m_history = std::move(sessionEntries);
-      m_historyBytes = 0;
-      for (const auto& entry : m_history) {
-        m_historyBytes += entry.byteSize;
-      }
-    }
-    return true;
-  }
-
-  if (!m_historyRetention) {
-    m_history = std::move(sessionEntries);
-    m_historyBytes = 0;
-    for (const auto& entry : m_history) {
-      m_historyBytes += entry.byteSize;
-    }
-  } else {
-    trimHistoryToBudget();
-    ++m_changeSerial;
-    notifyChanged();
-  }
-  kLog.info("migrated clipboard history to encrypted storage");
-  return true;
-}
-
 bool ClipboardService::parseManifest(
-    std::span<const std::uint8_t> contents, bool legacy, std::deque<ClipboardEntry>& entries
+    std::span<const std::uint8_t> contents, std::deque<ClipboardEntry>& entries
 ) const {
   try {
     const nlohmann::json json = nlohmann::json::parse(contents.begin(), contents.end());
@@ -1822,7 +1708,7 @@ bool ClipboardService::parseManifest(
         return false;
       }
       totalBytes += entry.byteSize;
-      entry.payloadPath = legacy ? legacyPayloadPathForId(entry.storageId) : payloadPathForId(entry.storageId);
+      entry.payloadPath = payloadPathForId(entry.storageId);
       entries.push_back(std::move(entry));
     }
 
@@ -1851,28 +1737,6 @@ void ClipboardService::mergePersistedHistory(std::deque<ClipboardEntry> entries)
       m_history.push_back(std::move(entry));
     }
   }
-}
-
-bool ClipboardService::removeLegacyStorage() {
-  namespace fs = std::filesystem;
-
-  std::error_code ec;
-  const fs::path entriesDir(entriesDirectory());
-  if (fs::exists(entriesDir, ec)) {
-    for (const auto& entry : fs::directory_iterator(entriesDir, ec)) {
-      if (entry.is_regular_file(ec) && entry.path().extension() == ".bin") {
-        fs::remove(entry.path(), ec);
-      }
-      if (ec) {
-        return false;
-      }
-    }
-  }
-  if (ec) {
-    return false;
-  }
-  fs::remove(legacyManifestPath(), ec);
-  return !ec;
 }
 
 bool ClipboardService::persistHistory(bool force) {
@@ -2028,45 +1892,11 @@ bool ClipboardService::loadEntryPayload(ClipboardEntry& entry) {
     if (result.status != security::EncryptedReadStatus::NotFound) {
       kLog.warn("failed to decrypt clipboard payload {} (status={})", entry.storageId, static_cast<int>(result.status));
     }
-    setPersistenceState(ClipboardPersistenceState::RecoveryRequired, m_persistenceMigrationPending);
+    setPersistenceState(ClipboardPersistenceState::RecoveryRequired);
     return false;
   }
 
   entry.data = std::move(result.plaintext);
-  entry.payloadLoaded = true;
-  if (entry.textPreview.empty() && isTextMimeType(entry.dataMimeType)) {
-    entry.textPreview = buildTextPreview(entry.data);
-  }
-  return true;
-}
-
-bool ClipboardService::loadLegacyEntryPayload(ClipboardEntry& entry) {
-  if (!isValidStorageId(entry.storageId)
-      || entry.byteSize == 0
-      || entry.byteSize > maxEntryBytesFor(entry.dataMimeType)) {
-    return false;
-  }
-  entry.payloadPath = legacyPayloadPathForId(entry.storageId);
-
-  std::ifstream file(entry.payloadPath, std::ios::binary | std::ios::ate);
-  if (!file.is_open()) {
-    return false;
-  }
-  const auto size = file.tellg();
-  if (size <= 0
-      || static_cast<std::uintmax_t>(size) > maxEntryBytesFor(entry.dataMimeType)
-      || static_cast<std::size_t>(size) != entry.byteSize) {
-    return false;
-  }
-
-  entry.data.resize(entry.byteSize);
-  file.seekg(0);
-  file.read(reinterpret_cast<char*>(entry.data.data()), size);
-  if (!file.good()) {
-    entry.data.clear();
-    entry.data.shrink_to_fit();
-    return false;
-  }
   entry.payloadLoaded = true;
   if (entry.textPreview.empty() && isTextMimeType(entry.dataMimeType)) {
     entry.textPreview = buildTextPreview(entry.data);
@@ -2093,16 +1923,10 @@ std::string ClipboardService::stateDirectory() {
 
 std::string ClipboardService::manifestPath() { return stateDirectory() + "/index.enc"; }
 
-std::string ClipboardService::legacyManifestPath() { return stateDirectory() + "/index.json"; }
-
 std::string ClipboardService::entriesDirectory() { return stateDirectory() + "/entries"; }
 
 std::string ClipboardService::payloadPathForId(std::string_view storageId) {
   return entriesDirectory() + "/" + std::string(storageId) + ".enc";
-}
-
-std::string ClipboardService::legacyPayloadPathForId(std::string_view storageId) {
-  return entriesDirectory() + "/" + std::string(storageId) + ".bin";
 }
 
 bool ClipboardService::isValidStorageId(std::string_view storageId) {

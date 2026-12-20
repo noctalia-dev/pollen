@@ -28,9 +28,6 @@
 
 namespace {
   constexpr Logger kLog("calendar");
-  constexpr const char* kCredentialOwner = "calendar_credentials";
-  constexpr const char* kSecurityMigrationOwner = "security_migrations";
-  constexpr const char* kCalendarCredentialMigration = "calendar_credentials_v1";
   constexpr const char* kCalendarDiscoveryOwner = "calendar_discovery";
   constexpr const char* kCalendarSyncOwner = "calendar_sync";
   constexpr const char* kICloudCalDavServerUrl = "https://caldav.icloud.com/";
@@ -126,45 +123,9 @@ void CalendarService::initialize() {
   updateVdirWatches();
 }
 
-calendar::CredentialMigration CalendarService::credentialMigration() {
-  calendar::CredentialMigration migration;
-  migration.complete = m_configService.stateBool(kSecurityMigrationOwner, kCalendarCredentialMigration).value_or(false);
-  if (migration.complete) {
-    return migration;
-  }
-
-  for (const CalendarConfig::Account& account : m_activeConfig.accounts) {
-    const auto append = [this, &migration, &account](std::string_view legacyName, calendar::CredentialKind kind) {
-      const auto value = m_configService.stateString(kCredentialOwner, account.id + std::string(legacyName));
-      if (value.has_value() && !value->empty()) {
-        migration.credentials.push_back({
-            .accountId = account.id,
-            .kind = kind,
-            .value = calendar::secureBuffer(*value),
-        });
-      }
-    };
-    if (account.credentialSource == CalendarCredentialSource::SecretService) {
-      append("_password", calendar::CredentialKind::Password);
-    }
-    append("_refresh_token", calendar::CredentialKind::RefreshToken);
-  }
-
-  migration.finalize = [this] {
-    if (!m_configService.clearStateOwner(kCredentialOwner)) {
-      return false;
-    }
-    return m_configService.setStateBool(kSecurityMigrationOwner, kCalendarCredentialMigration, true);
-  };
-  return migration;
-}
-
 void CalendarService::initializeCredentials() {
-  m_credentials.initialize(credentialMigration(), [this](security::SecretStoreStatus status) {
+  m_credentials.initialize([this](security::SecretStoreStatus) {
     m_credentialsInitialized = true;
-    if (status != security::SecretStoreStatus::Success) {
-      kLog.warn("calendar credential migration is pending");
-    }
     if (m_activeConfig.enabled) {
       m_nextRefreshAt = std::chrono::steady_clock::now();
     }
@@ -172,8 +133,8 @@ void CalendarService::initializeCredentials() {
   });
 }
 
-void CalendarService::retryCredentialMigration() {
-  m_credentials.retryMigration(credentialMigration(), [this](security::SecretStoreStatus status) {
+void CalendarService::reopenCredentials() {
+  m_credentials.reopen([this](security::SecretStoreStatus status) {
     if (status == security::SecretStoreStatus::Success && m_activeConfig.enabled) {
       m_nextRefreshAt = std::chrono::steady_clock::now();
     }

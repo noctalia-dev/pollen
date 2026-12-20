@@ -371,7 +371,7 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
   if (!m_calendarCredentialAutoRetried && calendarRetryNeeded) {
     m_calendarCredentialAutoRetried = true;
     kLog.info("secret service is running; reopening calendar credentials");
-    DeferredCall::callLater([this] { m_calendarService.retryCredentialMigration(); });
+    DeferredCall::callLater([this] { m_calendarService.reopenCredentials(); });
   }
 }
 

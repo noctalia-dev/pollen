@@ -15,7 +15,6 @@ Replace `<name>` with a widget ID. Put the options for that type in `[desktop_wi
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Display widgets over the wallpaper. |
-| `schema_version` | int | `2` | Format version used to read widget positions. |
 | `widget_order` | string array | `[]` | Widget names in drawing order. |
 
 ## `[desktop_widgets.grid]`

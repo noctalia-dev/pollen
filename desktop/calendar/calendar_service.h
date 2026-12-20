@@ -82,7 +82,7 @@ public:
       std::string password, ConfigMutation persistConfig, CredentialOperationCallback callback
   );
   void deleteAccount(const std::string& accountId, ConfigMutation removeConfig, CredentialOperationCallback callback);
-  void retryCredentialMigration();
+  void reopenCredentials();
   void syncCachePersistence();
   void retryCachePersistence();
   [[nodiscard]] bool clearEncryptedCacheForRecovery();
@@ -91,7 +91,6 @@ public:
   ConnectState connectState() const noexcept { return m_googleAccounts.connectState(); }
   const std::string& connectingAccountId() const noexcept { return m_googleAccounts.connectingAccountId(); }
   calendar::CredentialState credentialState() const noexcept { return m_credentials.state(); }
-  bool credentialMigrationPending() const noexcept { return m_credentials.migrationPending(); }
   bool hasMissingRefreshTokens() const { return m_credentials.anyRefreshTokenMissing(); }
   // What an account's Settings row shows, the same way for every account type: why its sync is failing and
   // what fixes it, or when it last synced.
@@ -118,7 +117,6 @@ public:
   // Changes whenever an account's status does, so a view can refresh only then.
   std::uint64_t syncStatusRevision() const noexcept { return m_syncStatusRevision; }
   CachePersistenceState cachePersistenceState() const noexcept { return m_cacheStore.state(); }
-  bool cacheMigrationPending() const noexcept { return m_cacheStore.migrationPending(); }
   bool hasEncryptedCache() const;
 
 private:
@@ -145,7 +143,6 @@ private:
   void fetchVdir(const CalendarConfig::Account& account);
   void updateVdirWatches();
   void initializeCredentials();
-  calendar::CredentialMigration credentialMigration();
   static CredentialOperationResult operationResult(security::SecretStoreStatus status);
 
   ConfigService& m_configService;

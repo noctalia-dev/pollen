@@ -81,7 +81,7 @@ struct Notification {
   std::optional<std::string> desktopEntry;
   TimePoint receivedTime;              // add/replace time used for duplicate burst suppression
   std::optional<TimePoint> expiryTime; // absent = never expires
-  /// Wall-clock receive time (history UI, persistence). Optional for pre-migration / corrupt rows.
+  /// Wall-clock receive time (history UI, persistence). Optional for rows with a missing or invalid stored time.
   std::optional<WallTimePoint> receivedWallClock;
   /// Wall-clock expiry when timeout-based; mirrors expiryTime where applicable.
   std::optional<WallTimePoint> expiryWallClock;

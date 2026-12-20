@@ -21,7 +21,6 @@ struct DesktopWidgetsEditorProfile {
 inline DesktopWidgetsEditorSnapshot toDesktopWidgetsEditorSnapshot(const LockscreenWidgetsConfig& config) {
   return DesktopWidgetsEditorSnapshot{
       .enabled = config.enabled,
-      .schemaVersion = config.schemaVersion,
       .grid = config.grid,
       .widgets = config.widgets,
   };
@@ -30,7 +29,6 @@ inline DesktopWidgetsEditorSnapshot toDesktopWidgetsEditorSnapshot(const Lockscr
 inline LockscreenWidgetsConfig fromDesktopWidgetsEditorSnapshot(const DesktopWidgetsEditorSnapshot& snapshot) {
   return LockscreenWidgetsConfig{
       .enabled = snapshot.enabled,
-      .schemaVersion = snapshot.schemaVersion,
       .grid = snapshot.grid,
       .widgets = snapshot.widgets,
   };
