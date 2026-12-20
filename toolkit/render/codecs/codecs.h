@@ -16,7 +16,7 @@ namespace codecs {
   void installImageDecoder();
 
   // maxPixels > 0 rejects images whose declared width * height exceeds it before allocating pixels.
-  std::expected<DecodedRasterImage, std::string>
+  std::expected<RgbaImage, std::string>
   decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels = 0);
 
   std::expected<LoadedImageFile, std::string>

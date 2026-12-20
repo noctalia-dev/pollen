@@ -15,7 +15,7 @@ namespace {
 
 void setImageDecoder(std::unique_ptr<ImageDecoder> decoder) { installedDecoder() = std::move(decoder); }
 
-std::expected<DecodedRasterImage, std::string>
+std::expected<RgbaImage, std::string>
 decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
   if (installedDecoder() == nullptr) {
     return std::unexpected(kNoDecoder);

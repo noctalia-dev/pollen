@@ -1,15 +1,15 @@
-#include "capture/annotation_keymap.h"
 #include "core/input/key_modifiers.h"
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
+#include "screenshot/annotate/keymap.h"
 #include "test_check.h"
 
 namespace {
 
-  using capture::AnnotationKeyAction;
-  using capture::AnnotationKeyCommand;
-  using capture::annotationKeyCommand;
-  using capture::AnnotationTool;
+  using screenshot::annotate::AnnotationKeyAction;
+  using screenshot::annotate::AnnotationKeyCommand;
+  using screenshot::annotate::annotationKeyCommand;
+  using screenshot::annotate::AnnotationTool;
 
   constexpr AnnotationKeyCommand action(AnnotationKeyAction value) { return {.action = value}; }
 

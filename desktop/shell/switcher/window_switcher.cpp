@@ -1,6 +1,5 @@
 #include "shell/switcher/window_switcher.h"
 
-#include "capture/toplevel_thumbnail_capture.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/key_modifiers.h"
@@ -26,6 +25,7 @@
 #include "shell/switcher/window_switcher_icons_style.h"
 #include "shell/switcher/window_switcher_membership.h"
 #include "shell/switcher/window_switcher_tile.h"
+#include "shell/switcher/window_thumbnail_capture.h"
 #include "shell/wayland/foreign_toplevels.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/builders.h"
@@ -608,7 +608,7 @@ void WindowSwitcher::initialize(
   m_renderContext = renderContext;
   m_platform = &platform;
   m_config = config;
-  m_thumbnailCapture = std::make_unique<ToplevelThumbnailCapture>(wayland);
+  m_thumbnailCapture = std::make_unique<WindowThumbnailCapture>(wayland);
 }
 
 void WindowSwitcher::registerIpc(IpcService& ipc) {

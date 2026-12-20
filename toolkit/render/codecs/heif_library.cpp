@@ -185,8 +185,7 @@ namespace codecs {
     return false;
   }
 
-  std::expected<DecodedRasterImage, std::string>
-  decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+  std::expected<RgbaImage, std::string> decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
     const HeifApi* api = loadHeifApi();
     if (api == nullptr) {
       return std::unexpected("HEIF/AVIF decoding requires libheif");
@@ -241,20 +240,20 @@ namespace codecs {
       return std::unexpected("libheif: decoded image has no pixel data");
     }
 
-    DecodedRasterImage decoded;
+    RgbaImage decoded;
     decoded.width = width;
     decoded.height = height;
-    decoded.pixels.resize(rowBytes * static_cast<std::size_t>(height));
+    decoded.rgba.resize(rowBytes * static_cast<std::size_t>(height));
     for (int y = 0; y < height; ++y) {
       std::memcpy(
-          decoded.pixels.data() + static_cast<std::size_t>(y) * rowBytes,
+          decoded.rgba.data() + static_cast<std::size_t>(y) * rowBytes,
           plane + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride), rowBytes
       );
     }
 
     // The render pipeline expects straight alpha, matching the other decoders.
     if (api->imageIsPremultipliedAlpha != nullptr && api->imageIsPremultipliedAlpha(image) != 0) {
-      unpremultiplyRgba(decoded.pixels);
+      unpremultiplyRgba(decoded.rgba);
     }
 
     api->imageRelease(image);

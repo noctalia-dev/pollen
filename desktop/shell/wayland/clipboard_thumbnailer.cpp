@@ -92,10 +92,10 @@ std::optional<ClipboardThumbnailer::Thumbnail> ClipboardThumbnailer::makeThumbna
 
   Thumbnail thumbnail;
   if (width == decoded->width && height == decoded->height) {
-    thumbnail.rgba = std::move(decoded->pixels);
+    thumbnail.rgba = std::move(decoded->rgba);
   } else {
     thumbnail.rgba =
-        resizeToRgba(decoded->pixels.data(), decoded->width, decoded->height, ResizeSourceLayout::Rgba, width, height);
+        resizeToRgba(decoded->rgba.data(), decoded->width, decoded->height, ResizeSourceLayout::Rgba, width, height);
     if (thumbnail.rgba.empty()) {
       return std::nullopt;
     }

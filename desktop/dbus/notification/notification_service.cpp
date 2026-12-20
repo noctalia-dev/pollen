@@ -379,7 +379,7 @@ namespace notification_dbus {
       out.hasAlpha = true;
       out.bitsPerSample = 8;
       out.channels = 4;
-      out.data = decoded->pixels;
+      out.data = decoded->rgba;
       return out;
     }
 

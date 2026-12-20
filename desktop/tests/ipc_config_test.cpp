@@ -1,10 +1,10 @@
 #include "app/shell_identity.h"
-#include "capture/screenshot_ipc.h"
 #include "config/config_service.h"
 #include "core/application_identity.h"
 #include "ipc/ipc_service.h"
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
+#include "screenshot/screenshot_ipc.h"
 #include "shell/bar/widget_action_dispatcher.h"
 #include "test_check.h"
 
@@ -120,15 +120,15 @@ int main(int argc, char** argv) {
                                               "Display",     "One"};
   const auto parsed = cli::parseArgs(cli::msg::screenshotFullscreen, captureArgs);
   TEST_CHECK(parsed && parsed->joinedRemaining == "Display One");
-  auto options = screenshot_ipc::parseOptions(*parsed, {}, tmp.path.native());
-  TEST_CHECK(options && options->directory == tmp.path / "My shots");
-  TEST_CHECK(options->filenamePattern.empty() && options->quality == 100);
+  auto options = screenshot::ipc::parseOptions(*parsed, {}, tmp.path.native());
+  TEST_CHECK(options && options->delivery.directory == tmp.path / "My shots");
+  TEST_CHECK(options->delivery.filenamePattern.empty() && options->delivery.quality == 100);
   constexpr std::string_view conflict[] = {"--show-cursor", "--no-show-cursor"};
   auto flags = cli::parseArgs(cli::msg::screenshotRegion, conflict);
-  TEST_CHECK(flags && !screenshot_ipc::parseOptions(*flags, {}, std::nullopt));
+  TEST_CHECK(flags && !screenshot::ipc::parseOptions(*flags, {}, std::nullopt));
   constexpr std::string_view badQuality[] = {"--quality", "101"};
   flags = cli::parseArgs(cli::msg::screenshotRegion, badQuality);
-  TEST_CHECK(flags && !screenshot_ipc::parseOptions(*flags, {}, std::nullopt));
+  TEST_CHECK(flags && !screenshot::ipc::parseOptions(*flags, {}, std::nullopt));
 
   constexpr std::string_view notice[] = {"--urgency", "critical", "--", "{not json}", "--help", "two  words"};
   auto notification = cli::parseArgs(cli::msg::notificationShow, notice);

@@ -22,7 +22,6 @@ namespace codecs {
   // rotation/mirror/crop transforms applied. libheif is loaded with dlopen on first use and is not
   // a build or link dependency; when it is missing the call fails with a descriptive error.
   // maxPixels > 0 rejects images whose declared width * height exceeds it before decoding.
-  std::expected<DecodedRasterImage, std::string>
-  decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels);
+  std::expected<RgbaImage, std::string> decodeHeif(const std::uint8_t* data, std::size_t size, std::size_t maxPixels);
 
 } // namespace codecs

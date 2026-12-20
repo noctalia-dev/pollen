@@ -239,7 +239,7 @@ namespace {
           img.channels = 4;
           img.hasAlpha = true;
           img.bitsPerSample = 8;
-          img.data = std::move(decoded->pixels);
+          img.data = std::move(decoded->rgba);
           return img;
         }
         // Raw RGBA fallback sidecar written when WebP encoding fails.

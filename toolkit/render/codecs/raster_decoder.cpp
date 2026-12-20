@@ -87,8 +87,7 @@ namespace codecs {
     // largest one and decode it through the normal raster pipeline. For BMP
     // sub-images we prepend a synthetic BITMAPFILEHEADER so wuffs sees a
     // complete BMP.
-    std::expected<DecodedRasterImage, std::string>
-    decodeIco(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    std::expected<RgbaImage, std::string> decodeIco(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
       const std::uint16_t count = readU16LE(data + 4);
       if (count == 0) {
         return std::unexpected("ICO file has no images");
@@ -156,10 +155,10 @@ namespace codecs {
       }
 
       if (bpp == 32) {
-        DecodedRasterImage decoded;
+        RgbaImage decoded;
         decoded.width = width;
         decoded.height = height;
-        decoded.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+        decoded.rgba.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
 
         const std::uint8_t* pixels = imgData + pixelDataOffset;
         const bool bottomUp = dibHeight > 0;
@@ -167,7 +166,7 @@ namespace codecs {
           const int srcRow = bottomUp ? (height - 1 - y) : y;
           const std::uint8_t* srcLine = pixels + static_cast<std::size_t>(srcRow) * rowStride;
           std::uint8_t* dstLine =
-              decoded.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
+              decoded.rgba.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
           for (int x = 0; x < width; ++x) {
             dstLine[x * 4 + 0] = srcLine[x * 4 + 2]; // R
             dstLine[x * 4 + 1] = srcLine[x * 4 + 1]; // G
@@ -226,7 +225,7 @@ namespace codecs {
           const int maskRow = bottomUp ? (height - 1 - y) : y;
           const std::uint8_t* maskLine = andMask + static_cast<std::size_t>(maskRow) * andRowStride;
           std::uint8_t* dstLine =
-              decoded->pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
+              decoded->rgba.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
           for (int x = 0; x < width; ++x) {
             if (maskLine[x / 8] & (0x80 >> (x % 8))) {
               dstLine[x * 4 + 3] = 0;
@@ -240,7 +239,7 @@ namespace codecs {
 
     // libwebp's still decoder rejects an animated bitstream outright, so animated cover art is
     // shown as its first frame.
-    std::expected<DecodedRasterImage, std::string> decodeWebPFirstFrame(const std::uint8_t* data, std::size_t size) {
+    std::expected<RgbaImage, std::string> decodeWebPFirstFrame(const std::uint8_t* data, std::size_t size) {
       WebPAnimDecoderOptions options;
       if (!WebPAnimDecoderOptionsInit(&options)) {
         return std::unexpected("libwebp: failed to init animation decoder");
@@ -262,16 +261,16 @@ namespace codecs {
       }
 
       // The frame buffer belongs to the decoder and holds one tightly packed RGBA canvas.
-      DecodedRasterImage decoded;
+      RgbaImage decoded;
       decoded.width = static_cast<int>(info.canvas_width);
       decoded.height = static_cast<int>(info.canvas_height);
       const std::size_t bytes = static_cast<std::size_t>(info.canvas_width) * info.canvas_height * 4;
-      decoded.pixels.assign(frame, frame + bytes);
+      decoded.rgba.assign(frame, frame + bytes);
       WebPAnimDecoderDelete(decoder);
       return decoded;
     }
 
-    std::expected<DecodedRasterImage, std::string>
+    std::expected<RgbaImage, std::string>
     decodeWebP(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
       WebPBitstreamFeatures features;
       if (WebPGetFeatures(data, size, &features) != VP8_STATUS_OK) {
@@ -292,12 +291,12 @@ namespace codecs {
         return std::unexpected("libwebp: failed to decode WebP image");
       }
 
-      DecodedRasterImage decoded;
+      RgbaImage decoded;
       decoded.width = width;
       decoded.height = height;
       const std::size_t bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
-      decoded.pixels.resize(bytes);
-      std::memcpy(decoded.pixels.data(), rgba, bytes);
+      decoded.rgba.resize(bytes);
+      std::memcpy(decoded.rgba.data(), rgba, bytes);
       WebPFree(rgba);
       return decoded;
     }
@@ -309,8 +308,7 @@ namespace codecs {
 
     // Decoder and runner are call-local: worker threads (thumbnails, async textures)
     // decode concurrently, and libjxl forbids sharing either across threads.
-    std::expected<DecodedRasterImage, std::string>
-    decodeJxl(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
+    std::expected<RgbaImage, std::string> decodeJxl(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
       auto runner = JxlResizableParallelRunnerMake(nullptr);
       auto decoder = JxlDecoderMake(nullptr);
       if (runner == nullptr || decoder == nullptr) {
@@ -328,7 +326,7 @@ namespace codecs {
       JxlDecoderCloseInput(decoder.get());
 
       constexpr JxlPixelFormat kFormat{4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 0};
-      DecodedRasterImage decoded;
+      RgbaImage decoded;
       for (;;) {
         switch (JxlDecoderProcessInput(decoder.get())) {
         case JXL_DEC_BASIC_INFO: {
@@ -352,8 +350,8 @@ namespace codecs {
           if (JxlDecoderImageOutBufferSize(decoder.get(), &kFormat, &needed) != JXL_DEC_SUCCESS) {
             return std::unexpected("libjxl: failed to size output buffer");
           }
-          decoded.pixels.resize(needed);
-          if (JxlDecoderSetImageOutBuffer(decoder.get(), &kFormat, decoded.pixels.data(), decoded.pixels.size())
+          decoded.rgba.resize(needed);
+          if (JxlDecoderSetImageOutBuffer(decoder.get(), &kFormat, decoded.rgba.data(), decoded.rgba.size())
               != JXL_DEC_SUCCESS) {
             return std::unexpected("libjxl: failed to bind output buffer");
           }
@@ -363,7 +361,7 @@ namespace codecs {
           // Animation: later frames overwrite the buffer, last displayed frame wins.
           break;
         case JXL_DEC_SUCCESS:
-          if (decoded.width <= 0 || decoded.height <= 0 || decoded.pixels.empty()) {
+          if (decoded.width <= 0 || decoded.height <= 0 || decoded.rgba.empty()) {
             return std::unexpected("libjxl: decoded image has no pixel data");
           }
           return decoded;
@@ -373,7 +371,7 @@ namespace codecs {
       }
     }
 
-    std::expected<DecodedRasterImage, std::string>
+    std::expected<RgbaImage, std::string>
     decodeWuffs(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
       auto input = wuffs_aux::sync_io::MemoryInput(data, size);
       auto callbacks = RgbaDecodeCallbacks(maxPixels);
@@ -387,31 +385,31 @@ namespace codecs {
         return std::unexpected("decoded image has no pixel data");
       }
 
-      DecodedRasterImage decoded;
+      RgbaImage decoded;
       decoded.width = static_cast<int>(result.pixbuf.pixcfg.width());
       decoded.height = static_cast<int>(result.pixbuf.pixcfg.height());
-      decoded.pixels.resize(plane.width * plane.height);
-      std::memcpy(decoded.pixels.data(), plane.ptr, decoded.pixels.size());
+      decoded.rgba.resize(plane.width * plane.height);
+      std::memcpy(decoded.rgba.data(), plane.ptr, decoded.rgba.size());
       return decoded;
     }
 
     // These decoders never see the container's EXIF block, so its orientation is applied to their pixels
     // here. Keep `decoded` the only return value: NRVO then builds it in the caller's slot, while a
     // moved-from local std::expected makes GCC report a false -Wfree-nonheap-object.
-    std::expected<DecodedRasterImage, std::string>
+    std::expected<RgbaImage, std::string>
     decodeAndOrient(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
       auto decoded = isWebP(data, size) ? decodeWebP(data, size, maxPixels)
           : isIco(data, size)           ? decodeIco(data, size, maxPixels)
                                         : decodeWuffs(data, size, maxPixels);
       if (decoded) {
-        applyImageOrientation(decoded->pixels, decoded->width, decoded->height, exifOrientation(data, size));
+        applyImageOrientation(decoded->rgba, decoded->width, decoded->height, exifOrientation(data, size));
       }
       return decoded;
     }
 
   } // namespace
 
-  std::expected<DecodedRasterImage, std::string>
+  std::expected<RgbaImage, std::string>
   decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) {
     if ((data == nullptr) || (size == 0)) {
       return std::unexpected("empty image buffer");

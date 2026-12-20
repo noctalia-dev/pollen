@@ -10,7 +10,7 @@
 
 namespace {
 
-  void checkDecoded(const std::expected<DecodedRasterImage, std::string>& result) {
+  void checkDecoded(const std::expected<RgbaImage, std::string>& result) {
     if (!result) {
       std::println(stderr, "decode error: {}", result.error());
     }
@@ -36,12 +36,10 @@ namespace {
       0xC0, 0x03, 0x00, 0x07, 0x10, 0xD1, 0xFF, 0xFE, 0x07, 0x22, 0xA2, 0xFF, 0x01, 0x00,
   };
 
-  void checkSolid(const DecodedRasterImage& image, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-    TEST_CHECK(image.pixels.size() == static_cast<std::size_t>(image.width) * image.height * 4);
-    for (std::size_t i = 0; i < image.pixels.size(); i += 4) {
-      TEST_CHECK(
-          image.pixels[i] == r && image.pixels[i + 1] == g && image.pixels[i + 2] == b && image.pixels[i + 3] == 0xFF
-      );
+  void checkSolid(const RgbaImage& image, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+    TEST_CHECK(image.rgba.size() == static_cast<std::size_t>(image.width) * image.height * 4);
+    for (std::size_t i = 0; i < image.rgba.size(); i += 4) {
+      TEST_CHECK(image.rgba[i] == r && image.rgba[i + 1] == g && image.rgba[i + 2] == b && image.rgba[i + 3] == 0xFF);
     }
   }
 

@@ -1,10 +1,10 @@
 #include "shell/bar/widgets/screenshot_widget.h"
 
-#include "capture/screenshot_service.h"
 #include "config/config_service.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
+#include "screenshot/screenshot_service.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/controls/context_menu.h"
@@ -171,8 +171,8 @@ void ScreenshotWidget::doLayout(Renderer& renderer, float /*containerWidth*/, fl
   }
 }
 
-capture::ScreenshotOutputOptions ScreenshotWidget::outputOptions() const {
-  return capture::screenshotOutputOptions(m_configService.config());
+screenshot::ScreenshotRequest ScreenshotWidget::outputOptions() const {
+  return screenshot::screenshotRequest(m_configService.config());
 }
 
 void ScreenshotWidget::openCaptureMenu() {

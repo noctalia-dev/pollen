@@ -331,7 +331,7 @@ namespace codecs {
       }
 
       LoadedImageFile loaded{
-          .rgba = std::move(decoded->pixels),
+          .rgba = std::move(decoded->rgba),
           .width = decoded->width,
           .height = decoded->height,
           .sourceWidth = decoded->width,

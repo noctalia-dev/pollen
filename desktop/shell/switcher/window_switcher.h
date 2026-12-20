@@ -16,7 +16,7 @@ class CompositorPlatform;
 class ConfigService;
 class IpcService;
 class RenderContext;
-class ToplevelThumbnailCapture;
+class WindowThumbnailCapture;
 class WaylandConnection;
 struct wl_callback;
 struct wl_output;
@@ -99,7 +99,7 @@ private:
     std::uintptr_t captureHandle = 0;
     ThumbnailTarget target;
   };
-  std::unique_ptr<ToplevelThumbnailCapture> m_thumbnailCapture;
+  std::unique_ptr<WindowThumbnailCapture> m_thumbnailCapture;
   std::deque<ThumbnailRequest> m_thumbnailQueue;
   std::string m_inFlightThumbnailKey;
   ThumbnailTarget m_thumbnailTarget;

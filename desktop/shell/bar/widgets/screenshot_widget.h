@@ -1,7 +1,7 @@
 #pragma once
 
-#include "capture/screenshot_service.h"
 #include "config/config_types.h"
+#include "screenshot/screenshot_service.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_custom_image.h"
 
@@ -43,7 +43,7 @@ public:
 private:
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
   void openCaptureMenu();
-  capture::ScreenshotOutputOptions outputOptions() const;
+  screenshot::ScreenshotRequest outputOptions() const;
 
   std::string m_barGlyphId;
   wl_output* m_output = nullptr;

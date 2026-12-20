@@ -10,7 +10,7 @@
 
 namespace {
 
-  void checkDecoded(const std::expected<DecodedRasterImage, std::string>& result) {
+  void checkDecoded(const std::expected<RgbaImage, std::string>& result) {
     if (!result) {
       std::println(stderr, "decode error: {}", result.error());
     }
@@ -47,18 +47,18 @@ namespace {
       128, 128, 0,   128, 10,  20,  30, 0,   40, 50,  60,  0,   70,  80,  90, 0,   100, 110, 120, 0,
   };
 
-  void checkPixels(const DecodedRasterImage& decoded, const char* label) {
+  void checkPixels(const RgbaImage& decoded, const char* label) {
     TEST_CHECK(decoded.width == 4);
     TEST_CHECK(decoded.height == 4);
-    TEST_CHECK(decoded.pixels.size() == kExpectedRgba.size());
+    TEST_CHECK(decoded.rgba.size() == kExpectedRgba.size());
     for (std::size_t i = 0; i < kExpectedRgba.size(); ++i) {
-      if (decoded.pixels[i] != kExpectedRgba[i]) {
+      if (decoded.rgba[i] != kExpectedRgba[i]) {
         std::println(
-            stderr, "{}: byte {} is {}, expected {}", label, i, static_cast<unsigned>(decoded.pixels[i]),
+            stderr, "{}: byte {} is {}, expected {}", label, i, static_cast<unsigned>(decoded.rgba[i]),
             static_cast<unsigned>(kExpectedRgba[i])
         );
       }
-      TEST_CHECK(decoded.pixels[i] == kExpectedRgba[i]);
+      TEST_CHECK(decoded.rgba[i] == kExpectedRgba[i]);
     }
   }
 
@@ -77,14 +77,14 @@ namespace {
   void testStraightAlphaPreserved() {
     auto result = codecs::decodeRasterImage(kJxl4x4Bare.data(), kJxl4x4Bare.size());
     checkDecoded(result);
-    TEST_CHECK(result->pixels.size() == 64);
+    TEST_CHECK(result->rgba.size() == 64);
 
     // Fully transparent row: a decoder that zeroed unused color would drop these.
     constexpr std::array<std::uint8_t, 16> kTransparentRow = {
         10, 20, 30, 0, 40, 50, 60, 0, 70, 80, 90, 0, 100, 110, 120, 0,
     };
     for (std::size_t i = 0; i < kTransparentRow.size(); ++i) {
-      TEST_CHECK(result->pixels[48 + i] == kTransparentRow[i]);
+      TEST_CHECK(result->rgba[48 + i] == kTransparentRow[i]);
     }
   }
 
@@ -104,7 +104,7 @@ namespace {
   void testPremultipliedAlphaIsUnpremultiplied() {
     auto result = codecs::decodeRasterImage(kJxl4x4Premultiplied.data(), kJxl4x4Premultiplied.size());
     checkDecoded(result);
-    TEST_CHECK(result->pixels.size() == 64);
+    TEST_CHECK(result->rgba.size() == 64);
 
     constexpr std::array<std::uint8_t, 64> kExpectedStraight = {
         255, 0,   0,   255, 0,   255, 0,   255, 0, 0,   255, 255, 255, 255, 0,   255, 255, 0,   255, 255, 0,   255,
@@ -112,13 +112,13 @@ namespace {
         255, 255, 0,   128, 255, 0,   255, 64,  0, 255, 255, 64,  255, 255, 255, 64,  0,   0,   0,   64,
     };
     for (std::size_t i = 0; i < kExpectedStraight.size(); ++i) {
-      if (result->pixels[i] != kExpectedStraight[i]) {
+      if (result->rgba[i] != kExpectedStraight[i]) {
         std::println(
-            stderr, "premultiplied: byte {} is {}, expected {}", i, static_cast<unsigned>(result->pixels[i]),
+            stderr, "premultiplied: byte {} is {}, expected {}", i, static_cast<unsigned>(result->rgba[i]),
             static_cast<unsigned>(kExpectedStraight[i])
         );
       }
-      TEST_CHECK(result->pixels[i] == kExpectedStraight[i]);
+      TEST_CHECK(result->rgba[i] == kExpectedStraight[i]);
     }
   }
 

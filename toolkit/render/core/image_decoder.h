@@ -1,17 +1,13 @@
 #pragma once
 
+#include "render/core/rgba_image.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
 #include <string>
 #include <vector>
-
-struct DecodedRasterImage {
-  std::vector<std::uint8_t> pixels; // RGBA8, straight alpha
-  int width = 0;
-  int height = 0;
-};
 
 struct LoadedImageFile {
   std::vector<std::uint8_t> rgba;
@@ -31,7 +27,7 @@ public:
 
   // Decodes an encoded image held in memory, applying the container's orientation. maxPixels > 0
   // rejects images whose declared width * height exceeds it before the pixel buffer is allocated.
-  [[nodiscard]] virtual std::expected<DecodedRasterImage, std::string>
+  [[nodiscard]] virtual std::expected<RgbaImage, std::string>
   decode(const std::uint8_t* data, std::size_t size, std::size_t maxPixels) = 0;
 
   // Loads an image file or `data:` URI. targetSize > 0 bounds the longer edge; centerSquareCrop crops
@@ -44,7 +40,7 @@ public:
 void setImageDecoder(std::unique_ptr<ImageDecoder> decoder);
 
 // Dispatch to the installed decoder. Without one they fail with "no image decoder installed".
-std::expected<DecodedRasterImage, std::string>
+std::expected<RgbaImage, std::string>
 decodeRasterImage(const std::uint8_t* data, std::size_t size, std::size_t maxPixels = 0);
 std::expected<LoadedImageFile, std::string>
 loadImageFile(const std::string& path, int targetSize = 0, bool centerSquareCrop = false);

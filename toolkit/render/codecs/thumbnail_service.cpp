@@ -515,7 +515,7 @@ void ThumbnailService::workerLoop() {
       auto cachedBytes = FileUtils::readBinaryFile(cachePath->string());
       if (!cachedBytes.empty()) {
         if (auto cached = codecs::decodeRasterImage(cachedBytes.data(), cachedBytes.size())) {
-          result.rgba = std::move(cached->pixels);
+          result.rgba = std::move(cached->rgba);
           result.width = cached->width;
           result.height = cached->height;
         } else {
@@ -530,8 +530,8 @@ void ThumbnailService::workerLoop() {
       auto bytes = FileUtils::readBinaryFile(key.path);
       if (!bytes.empty()) {
         if (auto decoded = codecs::decodeRasterImage(bytes.data(), bytes.size());
-            decoded && resizeThumbnail(decoded->pixels, decoded->width, decoded->height, key.targetPx)) {
-          result.rgba = std::move(decoded->pixels);
+            decoded && resizeThumbnail(decoded->rgba, decoded->width, decoded->height, key.targetPx)) {
+          result.rgba = std::move(decoded->rgba);
           result.width = decoded->width;
           result.height = decoded->height;
         }

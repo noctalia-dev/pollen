@@ -1,7 +1,6 @@
 #include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
-#include "capture/screenshot_ipc.h"
 #include "cli/schema_msg.h"
 #include "config/config_types.h"
 #include "core/log.h"
@@ -25,6 +24,7 @@
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "pollen-desktop-ipc/client.h"
+#include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "shell/clipboard/clipboard_panel.h"
@@ -578,7 +578,7 @@ void Application::initIpc() {
     );
   }
   m_screenshotService.bindNativeScreenshots();
-  screenshot_ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
+  screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   m_windowSwitcher.registerIpc(m_ipcService);
   for (const pollen::desktop::cli::Command& command : pollen::desktop::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {

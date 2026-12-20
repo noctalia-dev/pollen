@@ -1,8 +1,8 @@
 #pragma once
 
-#include "capture/screenshot_image.h"
 #include "icons/app_icon.h"
 #include "render/core/render_styles.h"
+#include "render/core/rgba_image.h"
 #include "render/scene/input_area.h"
 #include "shell/switcher/window_switcher_style.h"
 #include "system/window_state.h"

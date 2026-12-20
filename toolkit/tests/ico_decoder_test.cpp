@@ -11,7 +11,7 @@
 
 namespace {
 
-  void checkDecoded(const std::expected<DecodedRasterImage, std::string>& result) {
+  void checkDecoded(const std::expected<RgbaImage, std::string>& result) {
     if (!result) {
       std::println(stderr, "decode error: {}", result.error());
     }
@@ -192,7 +192,7 @@ namespace {
     checkDecoded(result);
     TEST_CHECK(result->width == 1);
     TEST_CHECK(result->height == 1);
-    TEST_CHECK(result->pixels.size() == 4);
+    TEST_CHECK(result->rgba.size() == 4);
   }
 
   void testBmpSubImage() {
@@ -201,12 +201,12 @@ namespace {
     checkDecoded(result);
     TEST_CHECK(result->width == 2);
     TEST_CHECK(result->height == 2);
-    TEST_CHECK(result->pixels.size() == 2 * 2 * 4);
+    TEST_CHECK(result->rgba.size() == 2 * 2 * 4);
     // Verify BGRA→RGBA swizzle: input is B=0xFF G=0x00 R=0x00 A=0xFF
-    TEST_CHECK(result->pixels[0] == 0x00);
-    TEST_CHECK(result->pixels[1] == 0x00);
-    TEST_CHECK(result->pixels[2] == 0xFF);
-    TEST_CHECK(result->pixels[3] == 0xFF);
+    TEST_CHECK(result->rgba[0] == 0x00);
+    TEST_CHECK(result->rgba[1] == 0x00);
+    TEST_CHECK(result->rgba[2] == 0xFF);
+    TEST_CHECK(result->rgba[3] == 0xFF);
   }
 
   void testBmpAlphaPreserved() {
@@ -224,8 +224,8 @@ namespace {
     // BMP is bottom-up, so first BMP row = last output row.
     // 2x2 image: BMP row 0 (bottom) → output row 1, BMP row 1 (top) → output row 0.
     const std::size_t bottomRowOut = static_cast<std::size_t>(1) * 2 * 4;
-    TEST_CHECK(result->pixels[bottomRowOut + 3] == 0x80);
-    TEST_CHECK(result->pixels[bottomRowOut + 4 + 3] == 0x00);
+    TEST_CHECK(result->rgba[bottomRowOut + 3] == 0x80);
+    TEST_CHECK(result->rgba[bottomRowOut + 4 + 3] == 0x00);
   }
 
   void testAndMask() {
@@ -244,8 +244,8 @@ namespace {
     TEST_CHECK(result->width == 2);
     TEST_CHECK(result->height == 1);
     // Pixel 0 should be opaque (AND bit = 0), pixel 1 should be transparent (AND bit = 1)
-    TEST_CHECK(result->pixels[3] == 0xFF);
-    TEST_CHECK(result->pixels[7] == 0x00);
+    TEST_CHECK(result->rgba[3] == 0xFF);
+    TEST_CHECK(result->rgba[7] == 0x00);
   }
 
   void testMultiEntryPicksBest() {
