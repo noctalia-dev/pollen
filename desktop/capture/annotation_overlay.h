@@ -1,5 +1,6 @@
 #pragma once
 
+#include "capture/annotation_captures.h"
 #include "capture/annotation_document.h"
 #include "capture/annotation_gesture.h"
 #include "capture/annotation_text_edit.h"
@@ -86,7 +87,7 @@ namespace capture {
     bool isActive() const noexcept { return m_active; }
     // Changes whenever an export would give a different image than before.
     [[nodiscard]] std::uint64_t contentRevision() const noexcept;
-    AnnotationMode mode() const noexcept { return m_mode; }
+    AnnotationMode mode() const noexcept { return m_captures.mode(); }
     bool onPointerEvent(const PointerEvent& event);
     bool onKeyboardEvent(const KeyboardEvent& event);
 
@@ -111,9 +112,6 @@ namespace capture {
     void redrawActive(AnnotationSurface& instance, std::optional<AnnotationRect> changedBounds = std::nullopt);
     void abortWithError(const std::string& message);
 
-    const ScreenshotImage* screenshot(const AnnotationSurface& instance) const;
-    const char* cursorTooltipKey(const AnnotationSurface& instance) const;
-    const ScreencopyImage* background(const AnnotationSurface& instance) const;
     AnnotationDocument& documentFor(const AnnotationSurface& instance);
     AnnotationSurface* instanceForSurface(const void* surface);
     AnnotationSurface* exportTarget();
@@ -154,14 +152,10 @@ namespace capture {
 
     std::vector<std::unique_ptr<AnnotationSurface>> m_instances;
     std::unordered_map<wl_output*, AnnotationDocument> m_documents;
-    std::vector<FrozenScreenshot> m_frozen;
-    ScreenshotImage m_image;
-    wl_output* m_imageOutput = nullptr;
 
-    AnnotationMode m_mode = AnnotationMode::Live;
+    AnnotationCaptures m_captures;
     AnnotationToolState m_tools = defaultAnnotationToolState();
     bool m_active = false;
-    bool m_cursorVisible = false;
 
     AnnotationGesture m_gesture;
 
