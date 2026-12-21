@@ -80,9 +80,7 @@ bool PanelClickShield::ensureSharedBuffer() {
   return m_buffer != nullptr;
 }
 
-void PanelClickShield::activate(
-    const std::vector<wl_output*>& outputs, LayerShellLayer layer, const ExcludeProvider& excludeProvider
-) {
+void PanelClickShield::activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
   if (m_wayland == nullptr) {
     return;
   }
@@ -114,7 +112,7 @@ void PanelClickShield::activate(
     if (excludeProvider) {
       excludeRects = excludeProvider(output);
     }
-    auto shield = createShield(output, layer, std::move(excludeRects));
+    auto shield = createShield(output, std::move(excludeRects));
     if (shield) {
       m_shields.emplace(output, std::move(shield));
     }
@@ -136,7 +134,7 @@ void PanelClickShield::setPanelInputRect(wl_output* output, InputRect rect) {
 }
 
 std::unique_ptr<PanelClickShield::Shield>
-PanelClickShield::createShield(wl_output* output, LayerShellLayer layer, std::vector<InputRect> excludeRects) {
+PanelClickShield::createShield(wl_output* output, std::vector<InputRect> excludeRects) {
   auto shield = std::make_unique<Shield>();
   shield->owner = this;
   shield->output = output;
@@ -150,8 +148,8 @@ PanelClickShield::createShield(wl_output* output, LayerShellLayer layer, std::ve
   shield->viewport = wp_viewporter_get_viewport(m_wayland->viewporter(), shield->surface);
 
   shield->layerSurface = zwlr_layer_shell_v1_get_layer_surface(
-      m_wayland->extension<LayerShell>().manager(), shield->surface, output, static_cast<std::uint32_t>(layer),
-      "pollen-panel-click-shield"
+      m_wayland->extension<LayerShell>().manager(), shield->surface, output,
+      static_cast<std::uint32_t>(LayerShellLayer::Overlay), "pollen-panel-click-shield"
   );
   if (shield->layerSurface == nullptr) {
     if (shield->viewport != nullptr) {
@@ -188,7 +186,13 @@ PanelClickShield::createShield(wl_output* output, LayerShellLayer layer, std::ve
   return shield;
 }
 
-void PanelClickShield::setLayer(LayerShellLayer layer) {
+void PanelClickShield::setPopupActive(bool active) {
+  if (m_popupActive == active) {
+    return;
+  }
+  m_popupActive = active;
+  // Top-layer menus can extend beyond the panel cutout. Their popup tree sits above Top, not Overlay.
+  const auto layer = active ? LayerShellLayer::Top : LayerShellLayer::Overlay;
   for (auto& [output, shield] : m_shields) {
     if (shield == nullptr || shield->layerSurface == nullptr || shield->surface == nullptr) {
       continue;
@@ -205,6 +209,7 @@ void PanelClickShield::deactivate() {
     }
   }
   m_shields.clear();
+  m_popupActive = false;
 }
 
 void PanelClickShield::destroyShield(Shield& shield) {

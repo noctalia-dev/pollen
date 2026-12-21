@@ -10,32 +10,14 @@
 #include <vector>
 
 class WaylandConnection;
-enum class LayerShellLayer : std::uint32_t;
 struct wl_buffer;
 struct wl_output;
 struct wl_surface;
 struct wp_viewport;
 struct zwlr_layer_surface_v1;
 
-// Transparent fullscreen layer-shell surfaces (one per output) that catch
-// clicks landing outside the active panel and outside the bars. Used to
-// dismiss panels when the user clicks on an xdg_toplevel app window — Wayland
-// routes that click to the app's surface, so without a catcher the panel
-// never sees it.
-//
-// Same-layer ordering is compositor-defined. The shield input region therefore
-// excludes the active panel as well as the bars, so pointer routing does not
-// depend on which surface the compositor stacks first.
-//
-// Keyboard interactivity:
-//   - Hyprland gates pointer delivery on keyboard_interactivity: layer-shell
-//     surfaces declared as None never receive pointer events, so the shield
-//     uses Exclusive there. The panel is also Exclusive and is mapped after
-//     the shield, so per the layer-shell spec the panel still wins keyboard
-//     focus.
-//   - On every other compositor we tested (niri, wlroots vanilla, sway), None
-//     works fine and avoids touching keyboard focus at all, so we keep that
-//     as the default.
+// The shield belongs on Overlay even when the panel is on Top: pinned windows
+// sit between those layers. Cut out the panel and bars regardless of stacking.
 //
 // Buffer strategy: a single shared 1×1 fully-transparent SHM buffer is
 // stretched to the per-shield surface size via wp_viewport. Cost is ~4 bytes
@@ -53,10 +35,10 @@ public:
   void initialize(WaylandConnection& wayland);
 
   // Map a fullscreen shield on each of the given outputs.
-  void activate(const std::vector<wl_output*>& outputs, LayerShellLayer layer, const ExcludeProvider& excludeProvider);
+  void activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider);
   // Exclude the panel's output-local input rect from its co-output shield.
   void setPanelInputRect(wl_output* output, InputRect rect);
-  void setLayer(LayerShellLayer layer);
+  void setPopupActive(bool active);
 
   // Tear down all shields. Idempotent.
   void deactivate();
@@ -86,12 +68,13 @@ private:
   };
 
   bool ensureSharedBuffer();
-  std::unique_ptr<Shield> createShield(wl_output* output, LayerShellLayer layer, std::vector<InputRect> excludeRects);
+  std::unique_ptr<Shield> createShield(wl_output* output, std::vector<InputRect> excludeRects);
   void destroyShield(Shield& shield);
   void applyConfigured(Shield& shield, std::uint32_t width, std::uint32_t height);
   void applyInputRegion(Shield& shield);
 
   WaylandConnection* m_wayland = nullptr;
   wl_buffer* m_buffer = nullptr;
+  bool m_popupActive = false;
   std::unordered_map<wl_output*, std::unique_ptr<Shield>> m_shields;
 };

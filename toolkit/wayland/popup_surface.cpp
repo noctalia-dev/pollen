@@ -63,17 +63,14 @@ PopupSurface::~PopupSurface() {
 }
 
 void PopupSurface::wireGrab() {
-  // When a focus_grab host is active, xdg_popup_grab conflicts with it on
-  // Hyprland (the compositor sends popup_done shortly after the focus_grab
-  // commit, tearing this popup down). Enroll with the host instead so its
-  // whitelist covers this popup, and skip xdg_popup_grab.
-  PopupGrabHost* host = m_connection.popupGrabHost();
-  if (host != nullptr && m_surface != nullptr) {
-    host->registerPopupSurface(m_surface);
-    m_enrolledInGrabHost = true;
+  if (!m_config.grab) {
     return;
   }
-  if (m_config.grab && m_config.serial != 0 && m_connection.seat() != nullptr && m_popup != nullptr) {
+  if (auto* host = m_connection.popupGrabHost()) {
+    host->registerPopupSurface(m_surface);
+    m_enrolledInGrabHost = true;
+  }
+  if (m_config.serial != 0 && m_connection.seat() != nullptr) {
     xdg_popup_grab(m_popup, m_connection.seat(), m_config.serial);
   }
 }

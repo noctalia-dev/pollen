@@ -191,7 +191,7 @@ public:
   bool hasXdgShell() const noexcept;
   bool hasFractionalScale() const noexcept;
   wp_fractional_scale_manager_v1* fractionalScaleManager() const noexcept;
-  // The focus-grab owner that popups enroll with instead of taking xdg_popup_grab, or nullptr.
+  // Optional observer of grabbing popups on this connection.
   void setPopupGrabHost(PopupGrabHost* host) noexcept;
   PopupGrabHost* popupGrabHost() const noexcept;
   TextInputService* textInputService() const noexcept { return m_textInputService; }

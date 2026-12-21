@@ -67,8 +67,6 @@ private:
       const PopupSurfaceConfig& config
   );
   void destroyRoleObjects();
-  // Decide whether to take xdg_popup_grab vs. enroll in the active focus_grab
-  // host. Sets m_enrolledInGrabHost when we registered with the host.
   void wireGrab();
   void unenrollFromGrabHost();
 

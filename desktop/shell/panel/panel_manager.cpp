@@ -389,6 +389,7 @@ namespace {
 PanelManager::PanelManager() { s_instance = this; }
 
 PanelManager::~PanelManager() {
+  deactivateOutsideClickHandlers();
   m_captureCloseTimer.stop();
   if (m_captureCloseFrame != nullptr) {
     wl_callback_destroy(m_captureCloseFrame);
@@ -542,7 +543,6 @@ void PanelManager::onAttachedBarLayerChanged(
   if (layer == m_panelLayer) {
     return;
   }
-  m_clickShield.setLayer(layer);
   m_layerSurface->setLayer(layer);
   m_panelLayer = layer;
 }
@@ -960,7 +960,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   const auto keyboardPlan = resolvePanelKeyboardPlan(keyboard, false);
   const auto attachedKeyboardPlan = resolvePanelKeyboardPlan(keyboard, true);
   if (wantsOutsideDismiss) {
-    activateClickShield(panelLayer);
+    activateClickShield();
   }
 
   auto surfaceConfig = LayerSurfaceConfig{
@@ -1343,10 +1343,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     if (m_attachedPanelStateCallback != nullptr) {
       m_attachedPanelStateCallback(request.output, m_sourceBarName, false);
     }
-    if (m_panelLayer != floatingPanelLayer) {
-      m_clickShield.setLayer(floatingPanelLayer);
-      m_panelLayer = floatingPanelLayer;
-    }
+    m_panelLayer = floatingPanelLayer;
   }
 
   auto layerSurface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
@@ -1393,7 +1390,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   m_wlSurface = m_surface->wlSurface();
   m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
   m_layerSurface->setBlurRegion({});
-  // Activate outside-click dismissal (focus grab or click shield).
   if (keyboardPlan.relaxed.has_value()) {
     const std::uint64_t gen = m_destroyGeneration;
     const LayerShellKeyboard relaxed = *keyboardPlan.relaxed;
@@ -1410,7 +1406,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 }
 
-void PanelManager::activateClickShield(LayerShellLayer layer) {
+void PanelManager::activateClickShield() {
   if (m_activePanel == nullptr || m_platform == nullptr) {
     return;
   }
@@ -1421,7 +1417,9 @@ void PanelManager::activateClickShield(LayerShellLayer layer) {
       outputs.push_back(wlOutput.output);
     }
   }
-  m_clickShield.activate(outputs, layer, m_clickShieldExcludeRectsProvider);
+  m_clickShield.activate(outputs, m_clickShieldExcludeRectsProvider);
+  m_platform->wayland().setPopupGrabHost(this);
+  m_clickShield.setPopupActive(m_attachedPopupCount > 0 || !m_grabbingPopups.empty());
 }
 
 // Let a portal window receive input without tearing down the panel or its view.
@@ -1441,7 +1439,7 @@ void PanelManager::setExternalDialogActive(bool active) {
   } else {
     const auto plan = resolvePanelKeyboardPlan(m_activePanel->keyboardMode(), m_attachedToBar);
     applyKeyboardRelaxation(plan.relaxed.value_or(plan.initial));
-    activateClickShield(m_panelLayer);
+    activateClickShield();
     setCardSize(m_panelVisual.width, m_panelVisual.height);
   }
   m_surface->requestRedraw();
@@ -1458,7 +1456,7 @@ void PanelManager::deactivateOutsideClickHandlers() {
   if (m_platform != nullptr && m_platform->wayland().popupGrabHost() == this) {
     m_platform->wayland().setPopupGrabHost(nullptr);
   }
-  m_focusGrabPopupSurfaces.clear();
+  m_grabbingPopups.clear();
 }
 
 void PanelManager::closePanel(bool animateClose) {
@@ -2006,14 +2004,16 @@ void PanelManager::registerPopupSurface(wl_surface* surface) {
   if (surface == nullptr) {
     return;
   }
-  m_focusGrabPopupSurfaces.insert(surface);
+  m_grabbingPopups.insert(surface);
+  m_clickShield.setPopupActive(true);
 }
 
 void PanelManager::unregisterPopupSurface(wl_surface* surface) {
   if (surface == nullptr) {
     return;
   }
-  m_focusGrabPopupSurfaces.erase(surface);
+  m_grabbingPopups.erase(surface);
+  m_clickShield.setPopupActive(m_attachedPopupCount > 0 || !m_grabbingPopups.empty());
 }
 
 void PanelManager::beginAttachedPopup(wl_surface* surface) {
@@ -2021,6 +2021,7 @@ void PanelManager::beginAttachedPopup(wl_surface* surface) {
     return;
   }
   ++m_attachedPopupCount;
+  m_clickShield.setPopupActive(true);
 }
 
 void PanelManager::endAttachedPopup(wl_surface* surface) {
@@ -2033,6 +2034,7 @@ void PanelManager::endAttachedPopup(wl_surface* surface) {
   if (m_attachedPopupCount > 0) {
     return;
   }
+  m_clickShield.setPopupActive(!m_grabbingPopups.empty());
   m_pointerInside =
       m_platform != nullptr && m_platform->hasPointerPosition() && m_platform->lastPointerSurface() == m_wlSurface;
   const bool ignorePointer = (m_activePanel != nullptr && m_activePanel->ignorePointerEvent());
@@ -2538,7 +2540,6 @@ void PanelManager::onConfigReloaded() {
   if (!m_attachedToBar && m_layerSurface != nullptr) {
     const LayerShellLayer panelLayer = resolveFloatingPanelLayer(m_config, m_activePanelId, *m_activePanel);
     if (panelLayer != m_panelLayer) {
-      m_clickShield.setLayer(panelLayer);
       m_layerSurface->setLayer(panelLayer);
       m_panelLayer = panelLayer;
     }
@@ -2598,7 +2599,6 @@ void PanelManager::onConfigReloaded() {
   }
   const LayerShellLayer attachedLayer = attachedPanelLayerFromBarPolicy(barConfig.layer);
   if (m_layerSurface != nullptr && attachedLayer != m_panelLayer) {
-    m_clickShield.setLayer(attachedLayer);
     m_layerSurface->setLayer(attachedLayer);
     m_panelLayer = attachedLayer;
   }

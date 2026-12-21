@@ -175,9 +175,7 @@ public:
   void beginAttachedPopup(wl_surface* surface);
   void endAttachedPopup(wl_surface* surface);
 
-  // PopupGrabHost. PopupSurface enrolls itself with us while our focus_grab
-  // is active so the compositor doesn't fire `cleared` when the user
-  // interacts with a popup opened from inside the panel.
+  // Track grabbing menus, including select dropdowns, until the last submenu closes.
   void registerPopupSurface(wl_surface* surface) override;
   void unregisterPopupSurface(wl_surface* surface) override;
 
@@ -191,12 +189,8 @@ private:
   void applyPendingPanelFocus();
   void destroyPanel();
   static void handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t time);
-  // Called before the panel surface commits so outside-click dismissal is ready
-  // for its first frame. The panel rect is excluded separately because
-  // same-layer stacking order is compositor-defined.
-  void activateClickShield(LayerShellLayer layer);
-  // Called AFTER the panel surface is mapped so the panel wl_surface is
-  // available for the whitelist. No-op when focus-grab is unavailable.
+  // Map before the panel commits so outside-click dismissal is ready for its first frame.
+  void activateClickShield();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
   void deactivateOutsideClickHandlers();
   void applyAttachedReveal(float progress);
@@ -238,7 +232,7 @@ private:
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
-  std::unordered_set<wl_surface*> m_focusGrabPopupSurfaces;
+  std::unordered_set<wl_surface*> m_grabbingPopups;
 
   std::unique_ptr<Surface> m_surface;
   LayerSurface* m_layerSurface = nullptr;
