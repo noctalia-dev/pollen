@@ -148,10 +148,7 @@ namespace screenshot::annotate {
         image != nullptr && !image->canToggleCursor() && image->cursorVisible) {
       // Keep the captured-on state visible even when this capture cannot be toggled.
       auto palette = Button::defaultPalette(ButtonVariant::Ghost);
-      if (palette.selected.has_value()) {
-        palette.disabled.bg = palette.selected->bg;
-        palette.disabled.border = palette.selected->border;
-      }
+      palette.disabled.bg = selectionFill();
       m_cursorButton->setCustomPalette(palette);
     }
     m_freezeButton = addGhostButton("snowflake", "bar.annotate.freeze", actions.freeze);

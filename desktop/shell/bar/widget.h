@@ -136,8 +136,7 @@ public:
   Box* barCapsuleBox() const noexcept { return m_capsuleBox; }
   void setBarHoverBox(Box* box) noexcept { m_hoverBox = box; }
   Box* barHoverBox() const noexcept { return m_hoverBox; }
-  void setBarHoverProgress(float progress) noexcept { m_hoverProgress = progress; }
-  float barHoverProgress() const noexcept { return m_hoverProgress; }
+  void animateHover(Box* box, bool hovered);
   bool peekEnabled() const noexcept { return m_peekEnabled; }
   float peekDelayMs() const noexcept { return m_peekDelayMs; }
   // Bar-owned peek state: whether the value is (being) revealed, and the eased 0..1 reveal progress.
@@ -162,6 +161,7 @@ public:
   ColorSpec widgetIconColorOr(const ColorSpec& fallback) const noexcept;
 
 protected:
+  void bindItemHover(InputArea& area, Box& box);
   void requestUpdate();
   void requestRedraw();
   void requestFrameTick();
@@ -228,7 +228,6 @@ protected:
   Node* m_capsuleShell = nullptr;
   Box* m_capsuleBox = nullptr;
   Box* m_hoverBox = nullptr;
-  float m_hoverProgress = 0.0F;
 
 private:
   void installGestureHandlers();

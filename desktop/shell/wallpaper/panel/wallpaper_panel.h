@@ -44,7 +44,7 @@ private:
   void doUpdate(Renderer& renderer) override;
   std::size_t itemCount() const override { return m_visibleEntries.size(); }
   std::unique_ptr<Node> createTile() override;
-  void bindTile(Node& node, std::size_t index, bool selected, bool hovered) override;
+  void bindTile(Node& node, std::size_t index, ItemState state) override;
   void onActivate(std::size_t index) override;
   std::unique_ptr<Flex> createOptions();
   void openFolder();

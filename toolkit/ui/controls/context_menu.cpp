@@ -601,10 +601,16 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const ItemPart parts[] = {
           {labelPtr, ink}, {togglePtr, ink}, {iconPtr, ink}, {shortcutPtr, shortcutInk}, {chevronPtr, ink}
       };
-      visual.apply = [rowBgPtr, parts, chosen, destructive = entry.destructive, scale](bool focused, bool hovered) {
+      visual.apply = [area = row.get(), rowBgPtr, parts, chosen, destructive = entry.destructive,
+                      scale](bool focused, bool hovered) {
         applyItemState(
-            *rowBgPtr, {.chosen = chosen, .target = focused, .hovered = hovered, .destructive = destructive}, parts,
-            {.scale = scale}
+            *rowBgPtr,
+            {.chosen = chosen,
+             .target = focused,
+             .hovered = hovered,
+             .pressed = area->pressed(),
+             .destructive = destructive},
+            parts, {.scale = scale}
         );
       };
 
@@ -625,6 +631,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           m_redrawCallback();
         }
       });
+      row->setOnCancel([this] { applyHighlightVisuals(); });
       row->setOnPress([this, i](const InputArea::PointerData& /*data*/) { setHighlightedIndex(i); });
     }
     m_rows.push_back(std::move(visual));

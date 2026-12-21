@@ -15,19 +15,16 @@ struct ItemState {
   bool chosen = false; // A saved choice or member of a selection.
   bool target = false; // The navigation cursor or visible keyboard focus.
   bool hovered = false;
+  bool pressed = false;
   bool enabled = true;
   bool destructive = false;
   bool dropTarget = false;
+
+  bool operator==(const ItemState&) const = default;
 };
 
 // A grid decoration can paint one continuous fill behind several chosen items.
 enum class ChoiceSurface { Item, Decoration };
-
-// Set once before building the application's scene. Buttons keep their own style.
-namespace Style {
-  enum class ItemHighlight { Fill, Outline };
-  void setItemHighlight(ItemHighlight highlight);
-} // namespace Style
 
 struct ItemStyle {
   ColorSpec restFill = clearColorSpec();

@@ -4,10 +4,9 @@
 #include "shell/control_center/shortcut_registry.h"
 
 #include <functional>
-#include <optional>
 #include <vector>
 
-class Button;
+class SplitButton;
 class Flex;
 class Label;
 struct ControlCenterServices;
@@ -27,12 +26,7 @@ namespace control_center {
   private:
     struct Tile {
       std::unique_ptr<Shortcut> shortcut;
-      Flex* root = nullptr;
-      Button* action = nullptr;
-      Button* details = nullptr;
-      Label* title = nullptr;
-      Label* status = nullptr;
-      std::optional<bool> active;
+      SplitButton* button = nullptr;
 
       std::unique_ptr<Flex> create(float scale, bool labels, bool compact, std::string_view titleKey);
       void sync(float opacity);

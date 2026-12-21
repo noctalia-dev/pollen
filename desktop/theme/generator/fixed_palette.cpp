@@ -422,8 +422,6 @@ namespace pollen::desktop::theme {
     const Color surfaceContainer = toUiColor(palette.surfaceContainer);
     const Color onSurfaceVariant = toUiColor(palette.onSurfaceVariant);
     const Color outlineVariant = toUiColor(palette.outlineVariant);
-    const Color hover = toUiColor(palette.hover);
-    const Color onHover = toUiColor(palette.onHover);
 
     // A container is the accent mixed into the palette's own surface, so it keeps the accent's
     // identity (a pastel stays pastel) at a lower emphasis. Its content color is the accent itself,
@@ -546,8 +544,6 @@ namespace pollen::desktop::theme {
     setToken(result, "outline_variant", outlineVariant);
     // Material defines shadow as tone 0 in both modes, like scrim.
     setToken(result, "shadow", scrim);
-    setToken(result, "hover", hover);
-    setToken(result, "on_hover", onHover);
     setToken(result, "scrim", scrim);
     setToken(result, "inverse_surface", inverseSurface);
     setToken(result, "inverse_on_surface", inverseOnSurface);
@@ -569,13 +565,6 @@ namespace pollen::desktop::theme {
     applyTerminalPalette(generated.dark, palette.dark.terminal);
     applyTerminalPalette(generated.light, palette.light.terminal);
     return generated;
-  }
-
-  void setGeneratedHoverTokens(GeneratedPalette& palette) {
-    for (TokenMap* tokens : {&palette.dark, &palette.light}) {
-      (*tokens)["hover"] = tokens->at("tertiary_container");
-      (*tokens)["on_hover"] = tokens->at("on_tertiary_container");
-    }
   }
 
 } // namespace pollen::desktop::theme

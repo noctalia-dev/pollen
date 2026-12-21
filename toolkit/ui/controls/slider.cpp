@@ -54,6 +54,7 @@ Slider::Slider() {
     applyVisualState();
     markPaintDirty();
   });
+  area->setOnCancel([this] { applyVisualState(); });
   area->setOnPress([this](const InputArea::PointerData& data) {
     if (!m_enabled || data.button != BTN_LEFT) {
       return;
@@ -312,12 +313,13 @@ void Slider::applyVisualState() {
   if (!m_enabled) {
     trackColor = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
     fillColor = resolved(ColorRole::Primary, 0.5F);
-  } else if (pressing) {
-    fillColor = resolved(ColorRole::Primary);
-  } else if (focused) {
-    thumbBorder = resolveColorSpec(focusRingColorSpec());
-  } else if (hovering) {
-    thumbBorder = resolved(ColorRole::Hover);
+  } else {
+    thumbColor = resolveColorSpec(interactionFill(
+        colorSpecFromRole(ColorRole::OnPrimary), interaction(hovering || focused, pressing), ColorRole::Primary
+    ));
+    if (focused) {
+      thumbBorder = resolveColorSpec(focusRingColorSpec());
+    }
   }
 
   auto trackStyle = solidStyle(trackColor, m_trackHeight * 0.5F);

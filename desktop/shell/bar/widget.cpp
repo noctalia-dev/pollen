@@ -53,6 +53,38 @@ ColorSpec Widget::widgetIconColorOr(const ColorSpec& fallback) const noexcept {
   return widgetForegroundOr(fallback);
 }
 
+void Widget::animateHover(Box* box, bool hovered) {
+  if (box == nullptr) {
+    return;
+  }
+  box->setFill(interactionOverlay(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)), Interaction::Hover));
+  const auto paint = [this, box](float progress) {
+    box->setVisible(progress > 0.001F);
+    box->setOpacity(progress);
+    requestRedraw();
+  };
+  const float target = hovered ? 1.0F : 0.0F;
+  if (m_animations == nullptr) {
+    paint(target);
+    return;
+  }
+  m_animations->cancelForOwner(box);
+  m_animations->animate(
+      box->visible() ? box->opacity() : 0.0F, target, Style::animFast, Easing::EaseOutCubic, paint, {}, box
+  );
+  requestFrameTick();
+}
+
+void Widget::bindItemHover(InputArea& area, Box& box) {
+  // Tray items keep their InputArea across icon updates, but get a new overlay.
+  box.setVisible(area.hovered());
+  if (area.hovered()) {
+    box.setFill(interactionOverlay(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)), Interaction::Hover));
+  }
+  area.setOnEnter([this, &box](const auto&) { animateHover(&box, true); });
+  area.setOnLeave([this, &box] { animateHover(&box, false); });
+}
+
 bool Widget::shouldShowBarCapsule() const {
   if (!m_barCapsuleSpec.enabled) {
     return false;

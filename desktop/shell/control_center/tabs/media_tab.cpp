@@ -59,7 +59,6 @@ namespace {
     return loopStatus == "Track" ? "repeat-once" : "repeat";
   }
 
-  ButtonVariant toggleVariant(bool active) { return active ? ButtonVariant::Primary : ButtonVariant::Ghost; }
   constexpr int kVisualizerBandCount = 32;
 
 } // namespace
@@ -880,8 +879,8 @@ void MediaTab::refresh(Renderer& renderer) {
       m_nextButton->setEnabled(player.canGoNext);
     }
     m_repeatButton->setGlyph(repeatGlyph(player.loopStatus));
-    m_repeatButton->setVariant(toggleVariant(player.loopStatus != "None"));
-    m_shuffleButton->setVariant(toggleVariant(player.shuffle));
+    m_repeatButton->setSelected(player.loopStatus != "None");
+    m_shuffleButton->setSelected(player.shuffle);
 
     m_lastBusName = player.busName;
     m_lastPlaybackStatus = player.playbackStatus;
@@ -926,8 +925,8 @@ void MediaTab::refresh(Renderer& renderer) {
     m_nextButton->setEnabled(false);
   }
   m_repeatButton->setGlyph("repeat");
-  m_repeatButton->setVariant(ButtonVariant::Ghost);
-  m_shuffleButton->setVariant(ButtonVariant::Ghost);
+  m_repeatButton->setSelected(false);
+  m_shuffleButton->setSelected(false);
   m_lastBusName.clear();
   m_lastPlaybackStatus.clear();
   m_lastLoopStatus.clear();

@@ -2,6 +2,7 @@
 
 #include "render/scene/node.h"
 #include "ui/controls/flex.h"
+#include "ui/item_state.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -30,7 +31,7 @@ public:
 
   virtual float measureItem(Renderer& renderer, std::size_t index, float width) = 0;
   [[nodiscard]] virtual std::unique_ptr<Node> createItem() = 0;
-  virtual void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) = 0;
+  virtual void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, ItemState state) = 0;
   virtual void onActivate(std::size_t /*index*/) {}
 };
 
@@ -90,7 +91,7 @@ private:
   std::vector<std::uint64_t> m_slotBoundKey;
   std::vector<std::uint64_t> m_slotBoundRevision;
   std::vector<int> m_slotBoundWidthKey;
-  std::vector<bool> m_slotBoundHovered;
+  std::vector<ItemState> m_slotBoundState;
 
   std::vector<HeightCache> m_heightCache;
   std::vector<float> m_itemHeights;

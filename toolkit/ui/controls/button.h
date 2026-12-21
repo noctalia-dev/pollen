@@ -110,6 +110,7 @@ public:
   ButtonVariant variant() const noexcept { return m_variant; }
 
   static ButtonPalette defaultPalette(ButtonVariant variant);
+  static ButtonPalette surfacePalette(ColorSpec fill, ColorRole ink = ColorRole::OnSurface, bool outlined = false);
 
 private:
   void refreshInputAreaEnabled();
@@ -120,7 +121,6 @@ private:
   void applyVisualState();
   float effectiveBorderWidth() const noexcept;
   bool showsFocus() const noexcept;
-  bool showsFocusRing() const noexcept;
   void refreshFocusVisual();
   void resolveVisualStateColors(Color& bg, Color& border, Color& label) const;
   void doLayout(Renderer& renderer) override;

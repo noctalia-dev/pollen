@@ -21,6 +21,7 @@
 #include "ui/controls/slider.h"
 #include "ui/controls/spacer.h"
 #include "ui/controls/spinner.h"
+#include "ui/controls/split_button.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
 #include "ui/controls/virtual_grid_view.h"
@@ -386,7 +387,6 @@ namespace ui {
     std::optional<bool> compact = std::nullopt;
     std::optional<bool> enabled = std::nullopt;
     std::optional<float> surfaceOpacity = std::nullopt;
-    std::optional<ColorRole> surfaceRole = std::nullopt;
     std::optional<bool> equalSegmentWidths = std::nullopt;
     std::optional<float> width = std::nullopt;
     std::optional<float> height = std::nullopt;
@@ -594,6 +594,7 @@ namespace ui {
   [[nodiscard]] std::unique_ptr<Input> input(InputProps props);
   [[nodiscard]] std::unique_ptr<InputArea> inputArea(InputAreaProps props = {});
   [[nodiscard]] std::unique_ptr<Button> button(ButtonProps props);
+  [[nodiscard]] std::unique_ptr<SplitButton> splitButton(SplitButtonProps props);
   [[nodiscard]] std::unique_ptr<Label> label(LabelProps props);
   [[nodiscard]] std::unique_ptr<SelectableLabel> selectableLabel(SelectableLabelProps props);
   [[nodiscard]] std::unique_ptr<Node> node(NodeProps props = {});

@@ -28,10 +28,8 @@ Each table uses the same color names. Pair a background with its text color so y
 | --- | --- | --- | --- |
 | `error` | color |  | Error messages and warnings. |
 | `error_container` | color |  | Background for controls in the `error` color family. |
-| `hover` | color |  | Background under the pointer. |
 | `on_error` | color |  | Text and icons on `error`. |
 | `on_error_container` | color |  | Text and icons on `error_container`. |
-| `on_hover` | color |  | Text and icons on `hover`. |
 | `on_primary` | color |  | Text and icons on `primary`. |
 | `on_primary_container` | color |  | Text and icons on `primary_container`. |
 | `on_secondary` | color |  | Text and icons on `secondary`. |

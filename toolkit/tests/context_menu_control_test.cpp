@@ -1,10 +1,8 @@
-#include "core/files/resource_paths.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/text_node.h"
-#include "render/text/cairo_glyph_renderer.h"
-#include "render/text/cairo_text_renderer.h"
 #include "tests/test_check.h"
+#include "tests/ui_test_renderer.h"
 #include "ui/controls/box.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/glyph.h"
@@ -21,73 +19,6 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace {
-  class MenuRenderer final : public Renderer {
-  public:
-    MenuRenderer() {
-      m_text.initialize(nullptr, nullptr);
-      m_glyph.initialize(paths::libraryAssetPath("fonts/pollen-tabler.ttf").string(), nullptr, nullptr);
-    }
-
-    TextMetrics measureText(
-        std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-        TextEllipsize ellipsize, bool useMarkup
-    ) override {
-      const auto m = m_text.measure(1.0F, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
-      return TextMetrics{
-          .width = m.width,
-          .left = m.left,
-          .right = m.right,
-          .top = m.top,
-          .bottom = m.bottom,
-          .lineCount = m.lineCount,
-          .alignOffsetX = m.alignOffsetX
-      };
-    }
-
-    TextMetrics measureFont(float fontSize, const TextFont& font) override {
-      const auto m = m_text.measureFont(1.0F, fontSize, font);
-      return TextMetrics{.top = m.top, .bottom = m.bottom};
-    }
-
-    void measureTextCursorStops(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<float>& outStops, const TextFont& font
-    ) override {
-      m_text.measureCursorStops(1.0F, text, fontSize, byteOffsets, outStops, font);
-    }
-
-    void measureTextCursorStopsWrapped(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-        std::vector<TextCursorStop>& outStops, const TextFont& font
-    ) override {
-      m_text.measureCursorStopsWrapped(1.0F, text, fontSize, byteOffsets, maxWidth, outStops, font);
-    }
-
-    void measureTextCharSpans(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<TextCharSpan>& outSpans, const TextFont& font
-    ) override {
-      m_text.measureCharSpans(1.0F, text, fontSize, byteOffsets, outSpans, font);
-    }
-
-    TextMetrics measureGlyph(char32_t codepoint, float fontSize) override {
-      const auto metrics = m_glyph.measureGlyph(1.0F, codepoint, fontSize);
-      return {
-          .width = metrics.width,
-          .left = metrics.left,
-          .right = metrics.right,
-          .top = metrics.top,
-          .bottom = metrics.bottom
-      };
-    }
-    TextureManager& textureManager() override { std::abort(); }
-    float renderScale() const noexcept override { return 1.0F; }
-
-  private:
-    CairoTextRenderer m_text;
-    CairoGlyphRenderer m_glyph;
-  };
-
   InputArea& row(ContextMenuControl& menu, std::size_t index) {
     return dynamic_cast<InputArea&>(*menu.children().at(index));
   }
@@ -116,7 +47,7 @@ namespace {
 
 int main() {
   try {
-    MenuRenderer renderer;
+    UiTestRenderer renderer;
     Palette colors{};
     colors.onSurface = rgba(0.9F, 0.8F, 0.7F);
     colors.onSurfaceVariant = rgba(0.5F, 0.5F, 0.5F);
@@ -124,9 +55,9 @@ int main() {
     colors.primary = rgba(0.7F, 0.2F, 0.3F);
     colors.primaryContainer = rgba(0.1F, 0.7F, 0.3F);
     colors.secondary = rgba(0.05F, 0.08F, 0.1F);
-    colors.hover = rgba(0.4F, 0.7F, 0.8F);
+    colors.surface = rgba(0.1F, 0.1F, 0.1F);
     colors.errorContainer = rgba(0.9F, 0.7F, 0.6F);
-    colors.onHover = rgba(0.2F, 0.1F, 0.6F);
+    const auto hover = lerpColor(clearColor(), colors.onSurface, 0.1F);
     colors.error = rgba(0.9F, 0.2F, 0.3F);
     colors.onErrorContainer = rgba(0.3F, 0.05F, 0.1F);
     setPalette(colors);
@@ -166,17 +97,17 @@ int main() {
     TEST_CHECK(row(menu, 3).opacity() == 1.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Down);
     menu.setHighlightedIndex(1);
-    TEST_CHECK(labels(menu, 1).front()->color() == colors.onHover);
+    TEST_CHECK(labels(menu, 1).front()->color() == colors.onSurface);
     TEST_CHECK(labels(menu, 5).front()->color() == colors.error);
-    TEST_CHECK(labels(menu, 1).at(1)->color() == colors.onHover);
-    TEST_CHECK(background(menu, 1).fill == colors.hover);
+    TEST_CHECK(labels(menu, 1).at(1)->color() == lerpColor(colors.onSurfaceVariant, colors.onSurface, 0.38F));
+    TEST_CHECK(background(menu, 1).fill == hover);
     TEST_CHECK(background(menu, 1).borderWidth == Style::focusRingWidth);
     TEST_CHECK(labels(menu, 5).at(1)->color() == colors.error);
     // A highlighted destructive row uses the error container pair.
     menu.setHighlightedIndex(5);
     TEST_CHECK(labels(menu, 5).front()->color() == colors.onErrorContainer);
     TEST_CHECK(labels(menu, 5).at(1)->color() == colors.onErrorContainer);
-    TEST_CHECK(background(menu, 5).fill == colors.errorContainer);
+    TEST_CHECK(background(menu, 5).fill == lerpColor(colors.errorContainer, colors.onErrorContainer, 0.10F));
     menu.setHighlightedIndex(menu.entryCount());
     TEST_CHECK(!menu.activateHighlighted());
     menu.setMenuWidth(width + 20.0F);
@@ -200,9 +131,9 @@ int main() {
     const float y = menu.rowTop(4) + 5.0F;
     InputDispatcher::notePointerPress();
     dispatcher.pointerEnter(x, y, 1);
-    TEST_CHECK(labels(menu, 4).front()->color() == colors.onHover);
-    TEST_CHECK(labels(menu, 4).at(1)->color() == colors.onHover);
-    TEST_CHECK(background(menu, 4).fill == colors.hover);
+    TEST_CHECK(labels(menu, 4).front()->color() == colors.onSurface);
+    TEST_CHECK(labels(menu, 4).at(1)->color() == lerpColor(colors.onSurfaceVariant, colors.onSurface, 0.38F));
+    TEST_CHECK(background(menu, 4).fill == hover);
     TEST_CHECK(background(menu, 4).borderWidth == 0.0F);
     dispatcher.pointerLeave();
     // A sticky highlight stays the Enter target but no longer looks hovered.
@@ -298,24 +229,24 @@ int main() {
     picker.layout(renderer);
     TEST_CHECK(picker.highlightedIndex() == 2);
     TEST_CHECK(labels(picker, 2).front()->fontSize() == Style::fontSizeCaption * 1.5F);
-    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onSurface);
     InputDispatcher pickerInput;
     pickerInput.setSceneRoot(&picker);
     pickerInput.pointerEnter(row(picker, 2).x() + 12.0F, picker.rowTop(2) + 5.0F, 4);
-    TEST_CHECK(background(picker, 2).fill == colors.hover);
+    TEST_CHECK(background(picker, 2).fill == lerpColor(colors.surface, colors.primary, 0.28F));
     TEST_CHECK(background(picker, 2).borderWidth == 0.0F);
     InputDispatcher::noteKeyPress(XKB_KEY_Up);
     picker.setHighlightedIndex(2);
-    TEST_CHECK(background(picker, 2).fill == colors.hover);
+    TEST_CHECK(background(picker, 2).fill == lerpColor(colors.surface, colors.primary, 0.28F));
     TEST_CHECK(background(picker, 2).border == colors.secondary);
     TEST_CHECK(background(picker, 2).borderWidth == Style::focusRingWidth * 1.5F);
-    TEST_CHECK(labels(picker, 2).front()->color() == colors.onHover);
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onSurface);
     TEST_CHECK(picker.moveHighlight(-1) && picker.highlightedIndex() == 0);
-    TEST_CHECK(labels(picker, 0).front()->color() == colors.onHover);
+    TEST_CHECK(labels(picker, 0).front()->color() == colors.onSurface);
     TEST_CHECK(background(picker, 2).borderWidth == 0.0F);
     pickerInput.pointerLeave();
-    TEST_CHECK(background(picker, 2).fill == colors.primaryContainer);
-    TEST_CHECK(labels(picker, 2).front()->color() == colors.onPrimaryContainer);
+    TEST_CHECK(background(picker, 2).fill == lerpColor(colors.surface, colors.primary, 0.20F));
+    TEST_CHECK(labels(picker, 2).front()->color() == colors.onSurface);
     TEST_CHECK(background(picker, 0).borderWidth == Style::focusRingWidth * 1.5F);
 
     plainMenu.setEntries(choices);

@@ -317,7 +317,7 @@ namespace calendar_view {
         muted.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.75F);
         button->setCustomPalette(muted);
       } else if (options.selected == date) {
-        button->setVariant(ButtonVariant::Primary);
+        button->setSelected(true);
       } else {
         if (state.isCurrentMonth && date.day == state.current.day) {
           Button::ButtonPalette today = Button::defaultPalette(ButtonVariant::Ghost);

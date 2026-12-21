@@ -112,7 +112,7 @@ void VirtualListView::setAdapter(VirtualListAdapter* adapter) {
   m_slotBoundKey.clear();
   m_slotBoundRevision.clear();
   m_slotBoundWidthKey.clear();
-  m_slotBoundHovered.clear();
+  m_slotBoundState.clear();
   m_heightCache.clear();
   m_itemHeights.clear();
   m_itemOffsets.clear();
@@ -228,6 +228,8 @@ void VirtualListView::doLayout(Renderer& renderer) {
         setHoveredIndex(std::nullopt);
       }
     });
+    slot->setOnPress([this](const auto&) { markLayoutDirty(); });
+    slot->setOnCancel([this] { markLayoutDirty(); });
     slot->setOnClick([this, slotPtr](const InputArea::PointerData& data) {
       if (data.button == BTN_LEFT) {
         activateSlot(*slotPtr);
@@ -238,7 +240,7 @@ void VirtualListView::doLayout(Renderer& renderer) {
     m_slotBoundKey.push_back(0);
     m_slotBoundRevision.push_back(0);
     m_slotBoundWidthKey.push_back(0);
-    m_slotBoundHovered.push_back(false);
+    m_slotBoundState.emplace_back();
   }
 
   std::vector<bool> slotActive(m_pool.size(), false);
@@ -255,14 +257,6 @@ void VirtualListView::doLayout(Renderer& renderer) {
       const float itemY = m_itemOffsets[index];
       const std::uint64_t key = m_adapter->itemKey(index);
       const std::uint64_t revision = m_adapter->itemRevision(index);
-      const bool hovered = m_hoveredIndex.has_value() && *m_hoveredIndex == index;
-      const bool dirty = !m_slotBoundIndex[slotIndex].has_value()
-          || *m_slotBoundIndex[slotIndex] != index
-          || m_slotBoundKey[slotIndex] != key
-          || m_slotBoundRevision[slotIndex] != revision
-          || m_slotBoundWidthKey[slotIndex] != bindWidthKey
-          || m_slotBoundHovered[slotIndex] != hovered;
-
       slotActive[slotIndex] = true;
       const bool interactive = m_adapter->itemInteractive(index);
       if (slot->pressed() && (!interactive || slot->boundIndex() != index || m_slotBoundKey[slotIndex] != key)) {
@@ -273,13 +267,19 @@ void VirtualListView::doLayout(Renderer& renderer) {
       slot->setPosition(0.0F, itemY);
       slot->setItemGeometry(viewportW, itemH);
 
+      const ItemState state{.hovered = m_hoveredIndex == index, .pressed = slot->pressed(), .enabled = interactive};
+      const bool dirty = m_slotBoundIndex[slotIndex] != index
+          || m_slotBoundKey[slotIndex] != key
+          || m_slotBoundRevision[slotIndex] != revision
+          || m_slotBoundWidthKey[slotIndex] != bindWidthKey
+          || m_slotBoundState[slotIndex] != state;
       if (dirty && slot->item() != nullptr) {
-        m_adapter->bindItem(renderer, *slot->item(), index, viewportW, hovered);
+        m_adapter->bindItem(renderer, *slot->item(), index, viewportW, state);
         m_slotBoundIndex[slotIndex] = index;
         m_slotBoundKey[slotIndex] = key;
         m_slotBoundRevision[slotIndex] = revision;
         m_slotBoundWidthKey[slotIndex] = bindWidthKey;
-        m_slotBoundHovered[slotIndex] = hovered;
+        m_slotBoundState[slotIndex] = state;
       }
 
       slot->setVisible(true);

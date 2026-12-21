@@ -357,7 +357,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
         .variant = getButtonVariant(settings),
         .showBackground = getBoolSetting(settings, "background", true),
         .labelColor = getOptionalColorSpecSetting(settings, "color"),
-        .hoverBackground = getColorSpecSetting(settings, "hover_background", colorSpecFromRole(ColorRole::Hover)),
+        .hoverBackground = getOptionalColorSpecSetting(settings, "hover_background"),
     });
     widget->setFontFamily(getStringSetting(settings, "font_family", ""));
     widget->setContentScale(contentScale);

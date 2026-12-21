@@ -2,6 +2,7 @@
 
 #include "render/core/render_styles.h"
 #include "render/scene/input_area.h"
+#include "ui/builders.h"
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/roving_list_nav.h"
@@ -174,14 +175,6 @@ void Segmented::setSurfaceOpacity(float opacity) {
   applyOuterStyle();
 }
 
-void Segmented::setSurfaceRole(ColorRole role) {
-  if (m_surfaceRole == role) {
-    return;
-  }
-  m_surfaceRole = role;
-  applyOuterStyle();
-}
-
 void Segmented::setEnabled(bool enabled) {
   if (m_enabled == enabled) {
     return;
@@ -192,7 +185,7 @@ void Segmented::setEnabled(bool enabled) {
       btn->setEnabled(enabled);
     }
   }
-  setOpacity(enabled ? 1.0F : 0.55F);
+  setOpacity(enabled ? 1.0F : Style::disabledAlpha);
 }
 
 std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
@@ -206,7 +199,16 @@ std::unique_ptr<Separator> Segmented::makeSegmentSeparator() {
 
 std::unique_ptr<Button>
 Segmented::makeSegmentButton(std::string_view label, std::string_view glyph, std::size_t index) {
-  auto btn = std::make_unique<Button>();
+  auto colors = Button::defaultPalette(ButtonVariant::Tab);
+  colors.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+  auto btn = ui::button({
+      .enabled = m_enabled,
+      .contentAlign = ButtonContentAlign::Center,
+      .variant = ButtonVariant::Tab,
+      .customPalette = colors,
+      .flexGrow = m_equalSegmentWidths ? 1.0F : 0.0F,
+      .onClick = [this, index] { setSelectedIndex(index); },
+  });
   if (!glyph.empty()) {
     btn->setGlyph(glyph);
     btn->setGlyphSize(effectiveFontSize());
@@ -216,12 +218,6 @@ Segmented::makeSegmentButton(std::string_view label, std::string_view glyph, std
     btn->setFontSize(effectiveFontSize());
   }
   applyButtonMetrics(*btn);
-  btn->setOnClick([this, index] { setSelectedIndex(index); });
-  btn->setTabStop(false);
-  btn->setFlexGrow(m_equalSegmentWidths ? 1.0F : 0.0F);
-  btn->setVariant(ButtonVariant::Tab);
-  btn->setContentAlign(ButtonContentAlign::Center);
-  btn->setEnabled(m_enabled);
   return btn;
 }
 
@@ -276,7 +272,8 @@ void Segmented::refreshVariants() {
 
 void Segmented::applyOuterStyle() {
   Flex::setPadding(m_outerPadding);
-  setFill(colorSpecFromRole(m_surfaceRole, m_surfaceOpacity));
+  // Segments can sit directly on a panel or inside a card. Tint the actual backdrop in both cases.
+  setFill(colorSpecFromRole(ColorRole::OnSurface, 0.08F * m_surfaceOpacity));
   clearBorder();
   setStyleRadius(Style::radiusMd, m_scale);
 }

@@ -14,8 +14,8 @@ struct ActionOverlayOptions {
   bool chosen = false;
   ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .borderAtRest = true};
   // Borrowed nodes must live as long as the action.
-  std::vector<ItemPart> parts{};
-  std::function<void()> requestRedraw{};
+  std::vector<ItemPart> parts;
+  std::function<void()> requestRedraw;
 };
 
 // Fixed bounds. Resize the returned Flex overlay with its surface after layout.
@@ -29,8 +29,7 @@ namespace ui {
   class ActionItem final : public InputArea {
   public:
     ActionItem(std::unique_ptr<Flex> content, std::function<void()> onActivate, ActionOverlayOptions options);
-    // Keep the current action highlighted when the pointer leaves. Focus still owns the ring.
-    void setHighlighted(bool highlighted);
+    void setChosen(bool chosen);
 
   private:
     LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;

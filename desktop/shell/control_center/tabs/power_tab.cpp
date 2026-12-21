@@ -297,7 +297,6 @@ void PowerTab::buildProfilesCard(Flex& root, float scale) {
           .fontSize = Style::fontSizeCaption,
           .scale = scale,
           .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
           .equalSegmentWidths = true,
           .onChange = [this](std::size_t index) {
             if (m_syncingProfiles || m_powerProfiles == nullptr || index >= m_profileOrder.size()) {

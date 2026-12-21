@@ -58,6 +58,10 @@ RangeSlider::RangeSlider() {
     applyVisualState();
     markPaintDirty();
   });
+  area->setOnCancel([this] {
+    m_activeThumb = ActiveThumb::None;
+    applyVisualState();
+  });
   area->setOnPress([this](const InputArea::PointerData& data) {
     if (!m_enabled || data.button != BTN_LEFT) {
       return;
@@ -379,8 +383,11 @@ void RangeSlider::applyVisualState() {
   if (!m_enabled) {
     trackColor = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
     fillColor = resolved(ColorRole::Primary, 0.5F);
-  } else if (hovering) {
-    thumbBorder = resolved(ColorRole::Hover);
+  } else {
+    thumbColor = resolveColorSpec(interactionFill(
+        colorSpecFromRole(ColorRole::OnPrimary),
+        interaction(hovering || focused, m_inputArea && m_inputArea->pressed()), ColorRole::Primary
+    ));
   }
 
   m_track->setStyle(solidStyle(trackColor, m_trackHeight * 0.5F));

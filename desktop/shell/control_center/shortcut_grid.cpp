@@ -20,127 +20,45 @@ namespace control_center {
 
     std::size_t pageCount(std::size_t count) { return (count + kPagedCount - 1) / kPagedCount; }
 
-    Button::ButtonPalette shortcutPalette(bool active) {
-      auto palette = Button::defaultPalette(ButtonVariant::Default);
-      const auto fill = colorSpecFromRole(active ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHigh);
-      const auto label = colorSpecFromRole(active ? ColorRole::OnPrimaryContainer : ColorRole::OnSurface);
-      palette.normal = {fill, clearColorSpec(), label};
-      palette.hover = {fill, colorSpecFromRole(ColorRole::Hover), label};
-      palette.pressed = {fill, colorSpecFromRole(ColorRole::Primary), label};
-      palette.disabled.bg = fill;
-      palette.disabled.border = clearColorSpec();
-      return palette;
-    }
   } // namespace
 
   std::unique_ptr<Flex> ShortcutGrid::Tile::create(float scale, bool labels, bool compact, std::string_view titleKey) {
-    const float height = Style::controlHeightLg * scale;
-    const float gap = (compact ? Style::spaceXs : Style::spaceSm) * scale;
-    constexpr float radius = Style::radiusLg;
-    auto row = ui::row({.out = &root, .align = FlexAlign::Center, .height = height});
     std::function<void()> open;
     if (!titleKey.empty()) {
       open = [tab = shortcut->detailTab()] { PanelManager::instance().showPanel("control-center", {.context = tab}); };
     }
     auto alternate = shortcut->rightClickAction();
-    const bool rtl = Style::rtl();
-    const float inset = labels ? Style::spaceSm * scale : 0.0F;
-    auto main = ui::button(
-        {.out = &action,
-         .glyph = shortcut->displayIcon(),
-         .glyphSize = (compact ? Style::baseGlyphSize : kActionGlyphSize) * scale,
-         .controlHeight = height,
-         .contentAlign = labels ? ButtonContentAlign::Start : ButtonContentAlign::Center,
-         .paddingRight = open && !rtl ? 0.0F : inset,
-         .paddingLeft = open && rtl ? 0.0F : inset,
-         .gap = gap,
-         .styleRadius = radius,
-         .styleRadiusScale = scale,
-         .height = height,
-         .flexGrow = 1.0F,
-         .onClick =
-             [item = shortcut.get()] {
-               item->onClick();
-               PanelManager::instance().refresh();
-             },
-         .onRightClick = alternate ? std::move(alternate) : open}
-    );
-    main->inputArea()->setOnAxis([item = shortcut.get()](const auto& data) {
+    auto tile = ui::splitButton({
+        .out = &button,
+        .glyph = shortcut->displayIcon(),
+        .scale = scale,
+        .compact = compact,
+        .showLabels = labels,
+        .detailTooltip = open ? i18n::tr(titleKey) : std::string{},
+        .onClick =
+            [item = shortcut.get()] {
+              item->onClick();
+              PanelManager::instance().refresh();
+            },
+        .onRightClick = alternate ? std::move(alternate) : open,
+        .onDetails = std::move(open),
+    });
+    button->action().inputArea()->setOnAxis([item = shortcut.get()](const auto& data) {
       if (const auto steps = data.scrollSteps(); steps != 0) {
         item->onScroll(steps > 0 ? -1 : 1);
       }
     });
-    if (labels) {
-      main->addChild(
-          ui::column(
-              {.align = FlexAlign::Stretch, .justify = FlexJustify::Center, .flexGrow = 1.0F},
-              ui::label(
-                  {.out = &title,
-                   .fontSize = Style::fontSizeCaption * scale,
-                   .fontWeight = FontWeight::SemiBold,
-                   .maxLines = 1}
-              ),
-              ui::label({.out = &status, .fontSize = Style::fontSizeMini * scale, .maxLines = 1})
-          )
-      );
-    }
-    row->addChild(std::move(main));
-    if (open) {
-      const Radii left{radius, 0, 0, radius};
-      const Radii right{0, radius, radius, 0};
-      action->setStyleRadii(rtl ? right : left, scale);
-      row->addChild(
-          ui::button(
-              {.out = &details,
-               .glyph = rtl ? "chevron-left" : "chevron-right",
-               .glyphSize = Style::fontSizeBody * scale,
-               .controlHeight = height,
-               .tooltip = i18n::tr(titleKey),
-               .padding = 0,
-               .width = (compact ? Style::controlHeightSm - Style::spaceXs : Style::controlHeightSm) * scale,
-               .height = height,
-               .onClick = std::move(open)}
-          )
-      );
-      details->setStyleRadii(rtl ? left : right, scale);
-    }
-    return row;
+    return tile;
   }
 
   void ShortcutGrid::Tile::sync(float opacity) {
     const bool enabled = shortcut->enabled();
-    const bool selected = enabled && shortcut->isToggle() && shortcut->active();
-    if (active != selected || enabled != action->enabled()) {
-      const auto palette = shortcutPalette(selected);
-      action->setCustomPalette(palette);
-      action->setEnabled(enabled);
-      if (details) {
-        auto arrow = palette;
-        if (!selected) {
-          arrow.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant);
-        }
-        details->setCustomPalette(arrow);
-      }
-      if (title) {
-        const auto textColor = enabled ? palette.normal.label : palette.disabled.label;
-        title->setColor(textColor);
-        status->setColor(enabled && !selected ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : textColor);
-      }
-      active = selected;
-    }
-    action->setSurfaceOpacity(selected ? 1.0F : opacity);
-    if (details) {
-      details->setSurfaceOpacity(selected ? 1.0F : opacity);
-    }
-    action->setGlyph(shortcut->displayIcon());
+    button->setState(enabled, shortcut->isToggle() && shortcut->active(), opacity);
+    button->action().setGlyph(shortcut->displayIcon());
     const auto name = shortcut->defaultLabel();
     const auto state = enabled ? shortcut->status() : i18n::tr("control-center.shortcuts.unavailable");
-    action->setTooltip(state.empty() ? name : std::format("{} · {}", name, state));
-    if (title) {
-      title->setText(name);
-      status->setText(state);
-      status->setVisible(!state.empty());
-    }
+    button->action().setTooltip(state.empty() ? name : std::format("{} · {}", name, state));
+    button->setLabels(name, state);
   }
 
   void ShortcutGrid::loadShortcuts(const ControlCenterServices& services) {
@@ -216,7 +134,7 @@ namespace control_center {
     for (std::size_t i = 0; i < m_tiles.size(); ++i) {
       auto& tile = m_tiles[i];
       const bool visible = !m_pageLabel || i / kPagedCount == m_page;
-      tile.root->setVisible(visible);
+      tile.button->setVisible(visible);
       if (visible) {
         tile.sync(opacity);
       }

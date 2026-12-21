@@ -912,50 +912,7 @@ void TaskbarWidget::buildTaskButtons(Renderer& renderer) {
         .configure = [](Box& box) { box.setZIndex(-1); },
     });
     hoverBox->setHitTestVisible(false);
-    hoverBox->setVisible(false);
-    auto* hoverBoxPtr = static_cast<Box*>(area.addChild(std::move(hoverBox)));
-
-    auto progress = std::make_shared<float>(0.0F);
-    area.setOnEnter([this, hoverBoxPtr, progress](const InputArea::PointerData&) {
-      if (m_animations == nullptr) {
-        return;
-      }
-      m_animations->cancelForOwner(hoverBoxPtr);
-      const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-      m_animations->animate(
-          *progress, 1.0F, Style::animFast, Easing::EaseOutCubic,
-          [this, hoverBoxPtr, fill, progress](float p) {
-            *progress = p;
-            hoverBoxPtr->setVisible(p > 0.001F);
-            ColorSpec c = fill;
-            c.alpha = 0.1F * p;
-            hoverBoxPtr->setFill(c);
-            requestRedraw();
-          },
-          {}, hoverBoxPtr
-      );
-      requestFrameTick();
-    });
-    area.setOnLeave([this, hoverBoxPtr, progress] {
-      if (m_animations == nullptr) {
-        return;
-      }
-      m_animations->cancelForOwner(hoverBoxPtr);
-      const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-      m_animations->animate(
-          *progress, 0.0F, Style::animFast, Easing::EaseOutCubic,
-          [this, hoverBoxPtr, fill, progress](float p) {
-            *progress = p;
-            hoverBoxPtr->setVisible(p > 0.001F);
-            ColorSpec c = fill;
-            c.alpha = 0.1F * p;
-            hoverBoxPtr->setFill(c);
-            requestRedraw();
-          },
-          {}, hoverBoxPtr
-      );
-      requestFrameTick();
-    });
+    bindItemHover(area, *static_cast<Box*>(area.addChild(std::move(hoverBox))));
   };
 
   // Only elements of m_tasks have a meaningful position; any other TaskModel would yield a
@@ -3516,7 +3473,6 @@ ColorRole TaskbarWidget::onRoleForFill(ColorRole fill) {
   case ColorRole::OutlineVariant:
   case ColorRole::Shadow:
   case ColorRole::Scrim:
-  case ColorRole::Hover:
   case ColorRole::OnPrimary:
   case ColorRole::OnPrimaryContainer:
   case ColorRole::OnSecondary:
@@ -3527,7 +3483,6 @@ ColorRole TaskbarWidget::onRoleForFill(ColorRole fill) {
   case ColorRole::OnErrorContainer:
   case ColorRole::OnSurface:
   case ColorRole::OnSurfaceVariant:
-  case ColorRole::OnHover:
     return ColorRole::OnSurface;
   }
   return ColorRole::OnSurface;

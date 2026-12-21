@@ -2,12 +2,14 @@
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
+#include "theme/fixed_palette_json.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/generator/palette_transform.h"
 #include "theme/generator/template/template_engine.h"
 #include "theme/scheme.h"
 
 #include <cstdint>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -27,6 +29,28 @@ static void testBuiltinTemplatesMinimalAndHookFree() {
   }
 }
 
+static void checkPaletteRoles(const GeneratedPalette& colors) {
+  for (const auto* mode : {&colors.dark, &colors.light}) {
+    TEST_CHECK(!mode->contains("hover") && !mode->contains("on_hover"));
+    for (const auto& role : kColorRoleTokens) {
+      TEST_CHECK(mode->contains(std::string(role.token)));
+    }
+  }
+}
+
+static void testPaletteFormat() {
+  TEST_CHECK(paletteJsonVersion({{"version", 3}}) == kPaletteFormatVersion);
+  TEST_CHECK(!paletteJsonVersion({{"version", kPaletteFormatVersion + 1}}));
+  nlohmann::json first = {{"mHover", "#ffffff"}, {"mOnHover", "#000000"}, {"mOnSurface", "#abcdef"}};
+  nlohmann::json second = {{"hover", "#111111"}, {"on_hover", "#eeeeee"}, {"on_surface", "#abcdef"}};
+  upgradeFixedPaletteModeJson(first, 1);
+  upgradeFixedPaletteModeJson(second, 2);
+  TEST_CHECK(first == second && second.size() == 1 && second.at("on_surface") == "#abcdef");
+  for (const auto& builtin : builtinPalettes()) {
+    checkPaletteRoles(expandBuiltinPalette(builtin));
+  }
+}
+
 static void testMaterialPaletteGeneration() {
   std::vector<std::uint8_t> rgb(112U * 112U * 3U, 0U);
   for (std::size_t i = 0; i < rgb.size(); i += 3U) {
@@ -38,8 +62,12 @@ static void testMaterialPaletteGeneration() {
   TEST_CHECK(scheme.has_value());
   auto generated = generate(rgb, *scheme);
   TEST_CHECK(generated.has_value());
-  TEST_CHECK(!generated->dark.empty());
-  TEST_CHECK(!generated->light.empty());
+  checkPaletteRoles(*generated);
+  const auto custom = schemeFromString("vibrant");
+  TEST_CHECK(custom);
+  const auto vibrant = generate(rgb, *custom);
+  TEST_CHECK(vibrant);
+  checkPaletteRoles(*vibrant);
   applyPureBlackDark(*generated);
   TEST_CHECK(generated->dark.at("surface") == 0xFF000000U);
 }
@@ -65,6 +93,7 @@ static void testNoctaliaTemplateSyntax() {
 int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
   testBuiltinTemplatesMinimalAndHookFree();
+  testPaletteFormat();
   testMaterialPaletteGeneration();
   testNoctaliaTemplateSyntax();
   return 0;

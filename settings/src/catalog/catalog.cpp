@@ -1321,7 +1321,7 @@ namespace pollen {
                 {"Default", "Primary", "Secondary", "Outline", "Ghost", "Destructive"}, 0
             ),
             colorPicker("desktop_widget.button.color", "desktop-widget", "appearance", O::Shell, ""),
-            colorPicker("desktop_widget.button.hover_background", "desktop-widget", "content", O::Shell, "hover"),
+            colorPicker("desktop_widget.button.hover_background", "desktop-widget", "content", O::Shell, ""),
             entry("desktop_widget.sysmon.interface", "desktop-widget", "content", O::Shell, ""),
             toggle("desktop_widget.sysmon.network_speed_compact", "desktop-widget", "content", O::Shell, false),
             segmented(

@@ -31,8 +31,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#1e222a"),
                                     .onSurfaceVariant = hex("#8E959E"),
                                     .outlineVariant = hex("#565B66"),
-                                    .hover = hex("#39BAE6"),
-                                    .onHover = hex("#0B0E14"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -83,8 +81,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#E4E6E9"),
                                     .onSurfaceVariant = hex("#6E757C"),
                                     .outlineVariant = hex("#8A9199"),
-                                    .hover = hex("#55B4D4"),
-                                    .onHover = hex("#F8F9FA"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -138,8 +134,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#313244"),
                                     .onSurfaceVariant = hex("#a3b4eb"),
                                     .outlineVariant = hex("#4c4f69"),
-                                    .hover = hex("#94e2d5"),
-                                    .onHover = hex("#11111b"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -190,8 +184,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#ccd0da"),
                                     .onSurfaceVariant = hex("#6c6f85"),
                                     .outlineVariant = hex("#a5adcb"),
-                                    .hover = hex("#40a02b"),
-                                    .onHover = hex("#eff1f5"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -245,8 +237,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#44475A"),
                                     .onSurfaceVariant = hex("#d6d8e0"),
                                     .outlineVariant = hex("#5a5e77"),
-                                    .hover = hex("#8be9fd"),
-                                    .onHover = hex("#003543"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -297,8 +287,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#e6e6ea"),
                                     .onSurfaceVariant = hex("#44475a"),
                                     .outlineVariant = hex("#cacad3"),
-                                    .hover = hex("#0398b9"),
-                                    .onHover = hex("#ffffff"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -352,8 +340,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#292e42"),
                                     .onSurfaceVariant = hex("#ABB4DA"),
                                     .outlineVariant = hex("#3b4261"),
-                                    .hover = hex("#a48cf2"),
-                                    .onHover = hex("#171928"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -404,8 +390,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#d5d9db"),
                                     .onSurfaceVariant = hex("#1e2029"),
                                     .outlineVariant = hex("#c9cbcd"),
-                                    .hover = hex("#8a69f7"),
-                                    .onHover = hex("#1e2029"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -459,8 +443,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#3c3836"),
                                     .onSurfaceVariant = hex("#ebdbb2"),
                                     .outlineVariant = hex("#57514e"),
-                                    .hover = hex("#83a598"),
-                                    .onHover = hex("#282828"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -511,8 +493,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#ebdbb2"),
                                     .onSurfaceVariant = hex("#7c6f64"),
                                     .outlineVariant = hex("#bdae93"),
-                                    .hover = hex("#458588"),
-                                    .onHover = hex("#fbf1c7"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -566,8 +546,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#2a2a37"),
                                     .onSurfaceVariant = hex("#717c7c"),
                                     .outlineVariant = hex("#363646"),
-                                    .hover = hex("#7e9cd8"),
-                                    .onHover = hex("#1f1f28"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -618,8 +596,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#e5ddb0"),
                                     .onSurfaceVariant = hex("#8a8980"),
                                     .outlineVariant = hex("#cfc49c"),
-                                    .hover = hex("#4d699b"),
-                                    .onHover = hex("#f2ecbc"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -673,8 +649,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#2e2e2e"),
                                     .onSurfaceVariant = hex("#ababab"),
                                     .outlineVariant = hex("#656565"),
-                                    .hover = hex("#ffaf32"),
-                                    .onHover = hex("#241b10"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -725,8 +699,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#f0ece6"),
                                     .onSurfaceVariant = hex("#65615b"),
                                     .outlineVariant = hex("#8c8377"),
-                                    .hover = hex("#ffaf32"),
-                                    .onHover = hex("#241b10"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -780,8 +752,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#3b4252"),
                                     .onSurfaceVariant = hex("#d8dee9"),
                                     .outlineVariant = hex("#505a70"),
-                                    .hover = hex("#5e81ac"),
-                                    .onHover = hex("#2e3440"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -832,8 +802,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#e5e9f0"),
                                     .onSurfaceVariant = hex("#4c566a"),
                                     .outlineVariant = hex("#c5cedd"),
-                                    .hover = hex("#6fa9a8"),
-                                    .onHover = hex("#eceff4"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -887,8 +855,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#26233a"),
                                     .onSurfaceVariant = hex("#908caa"),
                                     .outlineVariant = hex("#403d52"),
-                                    .hover = hex("#524f67"),
-                                    .onHover = hex("#e0def4"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -939,8 +905,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#f2e9e1"),
                                     .onSurfaceVariant = hex("#797593"),
                                     .outlineVariant = hex("#dfdad9"),
-                                    .hover = hex("#cecacd"),
-                                    .onHover = hex("#575279"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -994,8 +958,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#24283b"),
                                     .onSurfaceVariant = hex("#9aa5ce"),
                                     .outlineVariant = hex("#353D57"),
-                                    .hover = hex("#9ece6a"),
-                                    .onHover = hex("#16161e"),
                                 },
                             .terminal =
                                 TerminalPalette{
@@ -1046,8 +1008,6 @@ namespace pollen::desktop::theme {
                                     .surfaceContainer = hex("#d0d5e3"),
                                     .onSurfaceVariant = hex("#6172b0"),
                                     .outlineVariant = hex("#b4b5b9"),
-                                    .hover = hex("#587539"),
-                                    .onHover = hex("#e1e2e7"),
                                 },
                             .terminal =
                                 TerminalPalette{

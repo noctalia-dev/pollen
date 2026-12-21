@@ -15,6 +15,10 @@ bool g_resolvedThemeLight = false;
 
 namespace {
 
+  constexpr float interactionStrength(Interaction state) {
+    return state == Interaction::Press ? 0.16F : state == Interaction::Hover ? 0.10F : 0.0F;
+  }
+
   // Serializes setPalette() writes against colorForRoleSnapshot() reads from the
   // script runtime thread. All other palette reads (colorForRole, rendering) stay
   // on the main thread, so this holds only while setPalette() is main-thread-only.
@@ -82,10 +86,6 @@ const Color& colorForRole(const Palette& colors, ColorRole role) noexcept {
     return colors.shadow;
   case ColorRole::Scrim:
     return colors.scrim;
-  case ColorRole::Hover:
-    return colors.hover;
-  case ColorRole::OnHover:
-    return colors.onHover;
   }
 
   return colors.onSurface;
@@ -132,8 +132,30 @@ ColorSpec fixedColorSpec(const Color& color) noexcept {
 
 Color resolveColorSpec(const ColorSpec& color) noexcept {
   Color resolved = color.role.has_value() ? colorForRole(*color.role) : color.fixed;
+  if (color.tintAmount > 0.0F) {
+    resolved = lerpColor(resolved, colorForRole(color.tint), color.tintAmount);
+  }
   resolved.a *= color.alpha;
   return resolved;
+}
+
+ColorSpec interactionOverlay(ColorSpec ink, Interaction state) noexcept {
+  return scaleAlpha(ink, interactionStrength(state));
+}
+
+ColorSpec interactionFill(ColorSpec rest, Interaction state, ColorRole ink) noexcept {
+  if (state != Interaction::Rest) {
+    rest.tint = ink;
+    rest.tintAmount = interactionStrength(state);
+  }
+  return rest;
+}
+
+ColorSpec selectionFill(Interaction state) noexcept {
+  auto fill = colorSpecFromRole(ColorRole::Surface);
+  fill.tint = ColorRole::Primary;
+  fill.tintAmount = state == Interaction::Press ? 0.35F : state == Interaction::Hover ? 0.28F : 0.20F;
+  return fill;
 }
 
 bool isLightPalette() noexcept { return relativeLuminance(palette.surface) > 0.179F; }
@@ -191,8 +213,6 @@ Palette lerpPalette(const Palette& a, const Palette& b, float t) {
       .outlineVariant = lerpColor(a.outlineVariant, b.outlineVariant, t),
       .shadow = lerpColor(a.shadow, b.shadow, t),
       .scrim = lerpColor(a.scrim, b.scrim, t),
-      .hover = lerpColor(a.hover, b.hover, t),
-      .onHover = lerpColor(a.onHover, b.onHover, t),
   };
 }
 

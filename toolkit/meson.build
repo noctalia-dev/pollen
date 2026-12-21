@@ -234,6 +234,7 @@ _toolkit_sources = files(
   'ui/controls/separator.cpp',
   'ui/controls/slider.cpp',
   'ui/controls/spacer.cpp',
+  'ui/controls/split_button.cpp',
   'ui/controls/spinner.cpp',
   'ui/controls/stepper.cpp',
   'ui/controls/toggle.cpp',

@@ -15,7 +15,6 @@
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
 #include "ui/controls/input.h"
-#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
@@ -82,8 +81,6 @@ namespace {
     p.onSurfaceVariant = color(ColorRole::OnSurfaceVariant);
     p.outlineVariant = color(ColorRole::OutlineVariant);
     p.shadow = color(ColorRole::Shadow);
-    p.hover = color(ColorRole::Hover);
-    p.onHover = color(ColorRole::OnHover);
     p.surfaceContainerLow = lerpColor(p.surface, p.surfaceContainer, .50F);
     p.surfaceContainerHigh = lerpColor(p.surfaceContainer, p.onSurface, .08F);
     p.surfaceContainerHighest = lerpColor(p.surfaceContainer, p.onSurface, .15F);
@@ -193,7 +190,6 @@ namespace {
 int main(int argc, char** argv) {
   try {
     setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
-    Style::setItemHighlight(Style::ItemHighlight::Outline);
     std::string_view initialPage;
     for (int i = 1; i < argc; ++i) {
       const std::string_view arg = argv[i];

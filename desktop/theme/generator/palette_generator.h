@@ -16,7 +16,6 @@ namespace pollen::desktop::theme {
   void applyTerminalPalette(TokenMap& tokens, const TerminalPalette& terminal);
   void synthesizeTerminalPaletteTokens(GeneratedPalette& palette);
   void applyStandardTerminalColors(GeneratedPalette& palette);
-  void setGeneratedHoverTokens(GeneratedPalette& palette);
 
   // Top-level entry point. Accepts a forced-112×112 RGB (no alpha) pixel buffer
   // and a scheme; dispatches to the M3 (Material 3) or custom (HSL-based) path

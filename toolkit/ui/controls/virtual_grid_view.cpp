@@ -151,8 +151,7 @@ void VirtualGridView::setAdapter(VirtualGridAdapter* adapter) {
   m_poolTooltipAreas.clear();
   m_pool.clear();
   m_slotBoundIndex.clear();
-  m_slotBoundSelected.clear();
-  m_slotBoundHovered.clear();
+  m_slotBoundState.clear();
   m_slotBoundOverlayHovered.clear();
   m_pendingScrollToIndex = false;
   m_selectedIndex.reset();
@@ -509,8 +508,7 @@ void VirtualGridView::doLayout(Renderer& renderer) {
     Node* raw = m_canvas->addChild(std::move(tile));
     m_pool.push_back(raw);
     m_slotBoundIndex.emplace_back();
-    m_slotBoundSelected.push_back(false);
-    m_slotBoundHovered.push_back(false);
+    m_slotBoundState.emplace_back();
     m_slotBoundOverlayHovered.push_back(false);
 
     // Per-cell overlay: carries the item tooltip and the item cursor shape.
@@ -547,6 +545,7 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   m_visibleStartIndex = rowCount > 0 ? *m_geometry.indexAt(firstRow, 0) : 0;
   std::vector<bool> slotActive(m_pool.size(), false);
 
+  const bool pressing = m_adapterPointerCapture && !m_areaPointerCapture && !m_dragThresholdPassed;
   if (poolRows > 0 && visibleRowCount > 0) {
     for (std::size_t row = firstRow; row <= lastRow; ++row) {
       const std::size_t poolRow = row % poolRows;
@@ -577,20 +576,18 @@ void VirtualGridView::doLayout(Renderer& renderer) {
         tooltipArea->setPosition(x, y);
         tooltipArea->setFrameSize(cellW, cellH);
         tooltipArea->setVisible(true);
-        const bool selected = m_selectedIndex.has_value() && *m_selectedIndex == logicalIndex;
-        const bool hovered = m_hoveredIndex.has_value() && *m_hoveredIndex == logicalIndex;
-        const bool overlayHovered = m_hoveredOverlayIndex.has_value() && *m_hoveredOverlayIndex == logicalIndex;
+        const ItemState state{
+            .target = m_selectedIndex == logicalIndex,
+            .hovered = m_hoveredIndex == logicalIndex,
+            .pressed = pressing && m_selectedIndex == logicalIndex
+        };
+        const bool overlayHovered = m_hoveredOverlayIndex == logicalIndex;
         updateTooltipAnchor(slot, logicalIndex, overlayHovered);
-        const bool dirty = previousLayoutColumns != columns
-            || !m_slotBoundIndex[slot].has_value()
-            || *m_slotBoundIndex[slot] != logicalIndex
-            || m_slotBoundSelected[slot] != selected
-            || m_slotBoundHovered[slot] != hovered;
-        if (dirty) {
-          m_adapter->bindTile(*tile, logicalIndex, selected, hovered);
+        const bool rebound = previousLayoutColumns != columns || m_slotBoundIndex[slot] != itemIndex;
+        if (rebound || m_slotBoundState[slot] != state) {
+          m_adapter->bindTile(*tile, logicalIndex, state);
           m_slotBoundIndex[slot] = logicalIndex;
-          m_slotBoundSelected[slot] = selected;
-          m_slotBoundHovered[slot] = hovered;
+          m_slotBoundState[slot] = state;
         }
         if (m_slotBoundOverlayHovered[slot] != overlayHovered) {
           m_adapter->applyOverlayHover(*tile, overlayHovered);
@@ -755,6 +752,7 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
         return;
       }
       m_dragThresholdPassed = true;
+      markLayoutDirty();
     }
     if (m_areaPointerCapture) {
       m_areaViewportX = localX;
@@ -854,6 +852,7 @@ void VirtualGridView::onPointerPress(float localX, float localY) {
   cellLocalAt(localX, localY, *idx, cellLocalX, cellLocalY);
   if (m_adapter->onPointerPress(*idx, cellLocalX, cellLocalY, m_cellWidth, m_cellHeightResolved)) {
     m_adapterPointerCapture = true;
+    markLayoutDirty();
     m_pressLocalX = localX;
     m_pressLocalY = localY;
     m_dragThresholdPassed = false;

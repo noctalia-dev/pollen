@@ -179,6 +179,10 @@ namespace pollen::desktop::theme {
         }
       }
     }
+    if (fromVersion < 3) {
+      mode.erase("hover");
+      mode.erase("on_hover");
+    }
   }
 
   std::optional<ParsedPaletteFile> parsePaletteFile(const std::filesystem::path& path) {

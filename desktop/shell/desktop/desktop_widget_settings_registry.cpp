@@ -376,7 +376,7 @@ namespace desktop_settings {
            {"destructive", "desktop-widgets.editor.settings.variant-destructive"}}
       ));
       add(colorSpec("color"));
-      add(colorSpec("hover_background", "hover"));
+      add(colorSpec("hover_background"));
       add(fontFamilySpec());
     } else if (type == "sysmon") {
       const std::vector<WidgetSettingSelectOption> sysmonDisplay = {

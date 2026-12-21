@@ -7,8 +7,8 @@
   --brand-orange: var(--pollen-dark-primary);
   --brand-charcoal: var(--pollen-light-on-surface);
   --accent: var(--brand-orange);
-  --accent-hover: var(--pollen-hover);
-  --on-accent: var(--pollen-on-hover);
+  --on-accent: var(--pollen-dark-on-primary);
+  --accent-hover: color-mix(in srgb, var(--on-accent) 10%, var(--accent));
   --selection-text: var(--pollen-terminal-selection-fg);
   --logo-default-frame: var(--pollen-dark-outline-variant);
   --logo-petals: var(--brand-orange);

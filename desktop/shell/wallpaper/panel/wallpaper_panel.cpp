@@ -308,16 +308,13 @@ std::unique_ptr<Node> WallpaperPicker::createTile() {
   return tile;
 }
 
-void WallpaperPicker::bindTile(Node& node, std::size_t index, bool selected, bool hovered) {
+void WallpaperPicker::bindTile(Node& node, std::size_t index, ItemState state) {
   auto& tile = static_cast<WallpaperTile&>(node);
   const auto& entry = m_visibleEntries[index];
   tile.setCellSize(tile.width(), tile.height());
   tile.setEntry(entry, *m_renderer);
-  tile.setItemState({
-      .chosen = !entry.isDir && FileUtils::normalizeWallpaperPath(entry.absPath.string()) == m_current,
-      .target = selected,
-      .hovered = hovered,
-  });
+  state.chosen = !entry.isDir && FileUtils::normalizeWallpaperPath(entry.absPath.string()) == m_current;
+  tile.setItemState(state);
 }
 
 void WallpaperPicker::onActivate(std::size_t index) {

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "dark": {
     "primary": "#fd9900",
     "on_primary": "#241b10",
@@ -15,8 +15,6 @@
     "on_surface_variant": "#ababab",
     "outline_variant": "#656565",
     "shadow": "#101010",
-    "hover": "#ffaf32",
-    "on_hover": "#241b10",
     "terminal": {
       "background": "#1b1b1b",
       "foreground": "#f0f0f0",
@@ -61,8 +59,6 @@
     "on_surface_variant": "#65615b",
     "outline_variant": "#8c8377",
     "shadow": "#343434",
-    "hover": "#ffaf32",
-    "on_hover": "#241b10",
     "terminal": {
       "background": "#faf8f4",
       "foreground": "#2e2e2e",

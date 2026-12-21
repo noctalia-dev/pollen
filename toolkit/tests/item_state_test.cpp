@@ -28,26 +28,30 @@ namespace {
     const ItemPart parts[] = {{title}, {detail, ColorRole::OnSurfaceVariant}, {pin, ColorRole::Primary}};
     const ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .scale = 1.25F};
 
+    const auto hover = [&] { return lerpColor(colors.surfaceContainerLow, colors.onSurface, 0.1F); };
     Box cursor;
     applyItemState(cursor, {.target = true}, {}, style);
     const auto icon = applyItemState(*row, {.hovered = true}, parts, style);
-    TEST_CHECK(cursor.style().fill == colors.hover && background.fill == cursor.style().fill);
+    TEST_CHECK(cursor.style().fill == hover() && background.fill == cursor.style().fill);
     TEST_CHECK(cursor.style().border == colors.secondary && background.borderWidth == 0);
     TEST_NEAR(cursor.style().borderWidth, Style::focusRingWidth * style.scale, 0.001F);
-    TEST_CHECK(title->color() == colors.onHover && detail->color() == title->color());
-    TEST_CHECK(glyph.color() == title->color() && resolveColorSpec(icon) == title->color());
+    TEST_CHECK(
+        title->color() == colors.onSurface
+        && detail->color() == lerpColor(colors.onSurfaceVariant, colors.onSurface, 0.38F)
+    );
+    TEST_CHECK(glyph.color() == colors.primary && resolveColorSpec(icon) == title->color());
     TEST_CHECK(swatch->style().fill == sample && thumbnail->tint() == sample);
     TEST_CHECK(action->label()->color() == buttonColor);
 
     // Theme changes must not require a new pointer event or a slot rebind.
-    colors.hover = rgbHex(0xBBEEFF);
-    colors.onHover = rgbHex(0x001122);
+    colors.surfaceContainerLow = rgbHex(0xBBEEFF);
+    colors.onSurface = rgbHex(0x001122);
     setPalette(colors);
-    TEST_CHECK(background.fill == colors.hover && title->color() == colors.onHover);
-    TEST_CHECK(glyph.color() == colors.onHover && resolveColorSpec(icon) == glyph.color());
+    TEST_CHECK(background.fill == hover() && title->color() == colors.onSurface);
+    TEST_CHECK(glyph.color() == colors.primary && resolveColorSpec(icon) == colors.onSurface);
 
     applyItemState(*row, {.target = true, .hovered = true}, parts, style);
-    TEST_CHECK(background.fill == colors.hover && background.border == colors.secondary);
+    TEST_CHECK(background.fill == hover() && background.border == colors.secondary);
     applyItemState(*row, {.target = true, .dropTarget = true}, parts, style);
     TEST_CHECK(background.border == colors.primary);
     TEST_NEAR(background.borderWidth, Style::focusRingWidth * style.scale, 0.001F);
@@ -57,20 +61,24 @@ namespace {
     TEST_CHECK(glyph.color() == colors.primary);
   }
 
-  void outlineHighlight() {
-    Style::setItemHighlight(Style::ItemHighlight::Outline);
+  void cardStates() {
     Box card;
     const ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .borderAtRest = true};
     const auto ink = applyItemState(card, {.hovered = true}, {}, style);
-    TEST_CHECK(resolveColorSpec(ink) == palette.onSurface && card.style().fill == palette.surfaceContainerLow);
-    TEST_CHECK(card.style().border == palette.hover && card.style().borderWidth == Style::borderWidth);
+    TEST_CHECK(resolveColorSpec(ink) == palette.onSurface);
+    TEST_CHECK(card.style().fill == lerpColor(palette.surfaceContainerLow, palette.onSurface, 0.10F));
+    TEST_CHECK(card.style().border == palette.outlineVariant && card.style().borderWidth == Style::borderWidth);
+    applyItemState(card, {.hovered = true, .pressed = true}, {}, style);
+    TEST_CHECK(card.style().fill == lerpColor(palette.surfaceContainerLow, palette.onSurface, 0.16F));
     applyItemState(card, {.chosen = true, .target = true, .hovered = true}, {}, style);
-    TEST_CHECK(card.style().border == palette.secondary && card.style().fill == palette.primaryContainer);
-    applyItemState(card, {.hovered = true, .destructive = true}, {}, style);
-    TEST_CHECK(card.style().fill == palette.errorContainer);
+    TEST_CHECK(
+        card.style().border == palette.secondary
+        && card.style().fill == lerpColor(palette.surface, palette.primary, 0.28F)
+    );
+    applyItemState(card, {.chosen = true, .pressed = true}, {}, style);
+    TEST_CHECK(card.style().fill == lerpColor(palette.surface, palette.primary, 0.35F));
     applyItemState(card, {}, {}, style);
     TEST_CHECK(card.style().border == palette.outlineVariant && card.style().fill == palette.surfaceContainerLow);
-    Style::setItemHighlight(Style::ItemHighlight::Fill);
   }
 
   void selection() {
@@ -90,11 +98,19 @@ namespace {
     applyItemState(*first, {.chosen = true}, {}, shared);
     applyItemState(outside, {.target = true}, {}, shared);
     TEST_CHECK(first->style().fill == clearColor() && first->style().borderWidth == 0);
-    TEST_CHECK(outside.style().fill == palette.hover && outside.style().border == palette.secondary);
+    TEST_CHECK(
+        outside.style().fill == lerpColor(clearColor(), palette.onSurface, 0.1F)
+        && outside.style().border == palette.secondary
+    );
     applyItemState(*second, {.chosen = true});
-    TEST_CHECK(second->style().fill == palette.primaryContainer && second->style().borderWidth == 0);
+    TEST_CHECK(
+        second->style().fill == lerpColor(palette.surface, palette.primary, 0.2F) && second->style().borderWidth == 0
+    );
     applyItemState(*second, {.chosen = true, .target = true, .hovered = true});
-    TEST_CHECK(second->style().fill == palette.hover && second->style().border == palette.secondary);
+    TEST_CHECK(
+        second->style().fill == lerpColor(palette.surface, palette.primary, 0.28F)
+        && second->style().border == palette.secondary
+    );
     applyItemState(*second, {});
     TEST_CHECK(second->style().fill == clearColor() && second->style().borderWidth == 0);
   }
@@ -103,14 +119,17 @@ namespace {
     Box card;
     const ItemStyle style{.borderAtRest = true};
     const auto warning = applyItemState(card, {.hovered = true, .destructive = true}, {}, style);
-    TEST_CHECK(card.style().fill == palette.errorContainer && resolveColorSpec(warning) == palette.onErrorContainer);
+    TEST_CHECK(
+        card.style().fill == lerpColor(palette.errorContainer, palette.onErrorContainer, 0.1F)
+        && resolveColorSpec(warning) == palette.onErrorContainer
+    );
     const auto idle = applyItemState(
         card, {.target = true, .hovered = true, .enabled = false, .destructive = true, .dropTarget = true}, {}, style
     );
     TEST_CHECK(card.style().fill == clearColor() && resolveColorSpec(idle) == palette.error);
     TEST_CHECK(card.style().border == palette.outlineVariant && card.style().borderWidth == Style::borderWidth);
     applyItemState(card, {.chosen = true, .hovered = true, .enabled = false});
-    TEST_CHECK(card.style().fill == palette.primaryContainer && card.style().borderWidth == 0);
+    TEST_CHECK(card.style().fill == lerpColor(palette.surface, palette.primary, 0.2F) && card.style().borderWidth == 0);
   }
 } // namespace
 
@@ -120,8 +139,7 @@ int main() {
   colors.primaryContainer = rgbHex(0x443300);
   colors.onPrimaryContainer = rgbHex(0xFFCC88);
   colors.secondary = rgbHex(0xAABBCC);
-  colors.hover = rgbHex(0x334455);
-  colors.onHover = rgbHex(0xDDEEFF);
+  colors.surface = rgbHex(0x191724);
   colors.onSurface = rgbHex(0xEEEEEE);
   colors.onSurfaceVariant = rgbHex(0xAAAAAA);
   colors.surfaceContainerLow = rgbHex(0x222222);
@@ -131,7 +149,8 @@ int main() {
   colors.onErrorContainer = rgbHex(0xFFAAAA);
   setPalette(colors);
   mixedRow(colors);
-  outlineHighlight();
+  cardStates();
+  TEST_CHECK(!colorRoleFromToken("hover") && !colorRoleFromToken("on_hover"));
   selection();
   disabledAndDestructive();
 }

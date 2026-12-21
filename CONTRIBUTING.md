@@ -67,14 +67,15 @@ Reviews hold every change to these rules. New code follows them, and a change ne
 
 ### State colors
 
-Use palette roles for state colors. Alpha is for transparency, such as fading content or showing the desktop through a panel, not for inventing new colors. Ordinary controls such as buttons own their hover and focus visuals.
+Let the toolkit paint interaction states. Use `ui::button` for one action and `ui::splitButton` for a main action with a separate details button. Each half responds independently and shares the selected state. Use `setSelected` for a choice. Reserve `ButtonVariant::Primary` for the main action in a view.
 
-For rows, tiles, cards and thumbnails, the application decides which items are chosen, targeted and hovered. The toolkit paints them:
+- Use `ui::segmented` for a row of mutually exclusive choices. The toolkit tints the backdrop behind the options and keeps the selected option visible when another option is hovered.
+- Use `addActionOverlay` for fixed cards and `ui::actionItem` for content-sized rows. Call `setChosen` when the choice changes. For custom input or recycled rows, pass the complete `ItemState` to `applyItemState` on every bind, including idle rows.
+- `hovered` follows the pointer. The Enter target gets the same feedback plus a `Secondary` focus ring. Moving the pointer can highlight another row while the target keeps its ring.
+- `chosen` persists through hover and press. When a checkmark alone identifies the choice, leave `chosen` out of the paint state. Use `ChoiceSurface::Decoration` when a grid paints a continuous selection behind several items.
+- List direct labels and glyphs as `ItemPart`s with their resting roles. Use the returned foreground for symbolic icons. Keep full-color icons, thumbnails, swatches, badges and nested controls independent.
 
-- The item under the pointer and the item Enter activates share `Hover` and `OnHover`, the same colors regular controls use on hover. Only the Enter target gets the strong focus ring. Moving the pointer need not move the target.
-- A saved choice or selection rests on `PrimaryContainer` and `OnPrimaryContainer`; under the pointer or Enter target it looks like any other item. When a checkmark already marks the choice, leave `chosen` out of the painted state so the item is not framed twice. When a grid decoration already paints the selection, use `ChoiceSurface::Decoration` to leave the item background clear.
-- Use `addActionOverlay` for fixed cards or `ui::actionItem` for content-sized actions (`toolkit/ui/action_overlay.h`). In a virtualized view or an item with its own input handling, call `applyItemState` from `toolkit/ui/item_state.h` with the complete state, including when reusing an idle row.
-- List the labels and glyphs that sit directly on the fill as `ItemPart`s with their resting roles. Use the returned foreground for symbolic icons. Leave thumbnails, swatches, badges with their own background and nested controls out.
+For new controls, use `interactionFill` on the resting fill or `interactionOverlay` over existing content. The toolkit mixes in the foreground at 10% for hover and 16% for press. `selectionFill` mixes `Primary` into `Surface` at 20%, 28% and 35% for rest, hover and press. These values live in `toolkit/ui/palette.cpp`. Keep them out of palettes and per-view styling.
 
 ## Decisions
 

@@ -1,8 +1,8 @@
 #include "core/input/keybind_matcher.h"
-#include "render/render_target.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
 #include "tests/test_check.h"
+#include "tests/ui_test_renderer.h"
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
 
@@ -38,13 +38,16 @@ namespace {
     input.setSceneRoot(card.get());
     TEST_CHECK(card->style().fill == palette.surfaceContainerLow && label->color() == palette.onSurfaceVariant);
     input.pointerEnter(10, 10, 1);
-    TEST_CHECK(redraws == 1 && card->style().fill == palette.hover);
-    TEST_CHECK(label->color() == palette.onHover);
+    TEST_CHECK(redraws == 1 && card->style().fill == lerpColor(palette.surfaceContainerLow, palette.onSurface, 0.1F));
+    TEST_CHECK(label->color() == lerpColor(palette.onSurfaceVariant, palette.onSurface, 0.38F));
     key(input, XKB_KEY_Tab);
     TEST_CHECK(input.focusedArea() == input.hoveredArea());
     TEST_CHECK(card->style().borderWidth == Style::focusRingWidth);
     input.pointerLeave();
-    TEST_CHECK(card->style().border == palette.secondary && label->color() == palette.onHover);
+    TEST_CHECK(
+        card->style().border == palette.secondary
+        && label->color() == lerpColor(palette.onSurfaceVariant, palette.onSurface, 0.38F)
+    );
     key(input, XKB_KEY_Return);
     key(input, XKB_KEY_space);
     TEST_CHECK(activations == 2);
@@ -97,19 +100,19 @@ namespace {
     TEST_CHECK(actions == 2);
   }
 
-  void highlightUnderPointer() {
+  void choiceUnderPointer() {
     Label* label = nullptr;
     auto content = ui::row(
         {.padding = Style::spaceSm, .styleRadius = Style::radiusMd}, ui::label({.out = &label, .text = "Wind"})
     );
     auto* row = content.get();
     ui::ActionItem* action = nullptr;
-    bool highlighted = false;
+    bool chosen = false;
     auto item = ui::actionItem(
         std::move(content),
         [&] {
-          highlighted = !highlighted;
-          action->setHighlighted(highlighted);
+          chosen = !chosen;
+          action->setChosen(chosen);
         },
         {.style = {}, .parts = {{label, ColorRole::OnSurfaceVariant}}}
     );
@@ -120,21 +123,143 @@ namespace {
     InputDispatcher input;
     input.setSceneRoot(item.get());
     input.pointerEnter(5, 5, 1);
-    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+    const auto hover = lerpColor(clearColor(), palette.onSurface, 0.10F);
+    const auto active = lerpColor(palette.surface, palette.primary, 0.20F);
+    const auto activeHover = lerpColor(palette.surface, palette.primary, 0.28F);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == hover);
+    item->dispatchPress(5, 5, BTN_LEFT, true);
+    TEST_CHECK(background.fill == lerpColor(clearColor(), palette.onSurface, 0.16F));
+    item->dispatchCancel();
+    TEST_CHECK(background.fill == hover);
     click(input, 5, 5);
-    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
-    TEST_CHECK(label->color() == palette.onHover);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == activeHover);
+    TEST_CHECK(label->color() == palette.onSurface);
     input.pointerLeave();
-    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == active);
     input.pointerEnter(5, 5, 4);
     click(input, 5, 5);
-    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == hover);
     input.pointerLeave();
     TEST_CHECK(background.fill == clearColor() && label->color() == palette.onSurfaceVariant);
     key(input, XKB_KEY_Return);
-    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
+    TEST_CHECK(background.border == palette.secondary && background.fill == activeHover);
     input.setFocus(nullptr);
-    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == active);
+  }
+
+  void splitActions(Renderer& renderer, bool rtl) {
+    Style::setRtl(rtl);
+    int toggles = 0, menus = 0, secondary = 0;
+    constexpr float scale = 1.25F;
+    auto tile = ui::splitButton({
+        .glyph = "wifi",
+        .scale = scale,
+        .onClick = [&] { ++toggles; },
+        .onRightClick = [&] { ++secondary; },
+        .onDetails = [&] { ++menus; },
+    });
+    tile->setLabels("Wi-Fi", "Studio");
+    tile->setState(true, true);
+    tile->setSize(220, Style::controlHeightLg * scale);
+    tile->layout(renderer);
+    auto& action = tile->action();
+    auto& details = *tile->details();
+    const Separator* divider = nullptr;
+    for (const auto& child : details.children()) {
+      if (const auto* rule = dynamic_cast<const Separator*>(child.get())) {
+        divider = rule;
+      }
+    }
+    TEST_CHECK(divider && divider->children().front()->height() > 0);
+    TEST_NEAR(divider->x(), rtl ? details.width() - divider->width() : 0.0F, 0.001F);
+    TEST_NEAR(divider->height() + 2 * divider->y(), details.height(), 0.001F);
+    TEST_CHECK(rtl ? details.x() < action.x() : action.x() < details.x());
+    const auto& left = dynamic_cast<const RectNode&>(*action.children().front()).style();
+    const auto& right = dynamic_cast<const RectNode&>(*details.children().front()).style();
+    const auto active = lerpColor(palette.surface, palette.primary, 0.20F);
+    const auto activeHover = lerpColor(palette.surface, palette.primary, 0.28F);
+    TEST_CHECK(left.fill == active && right.fill == active);
+    InputDispatcher input;
+    input.setSceneRoot(tile.get());
+    const auto mainX = action.x() + action.width() / 2;
+    const auto detailX = details.x() + details.width() / 2;
+    const auto y = tile->height() / 2;
+    input.pointerEnter(mainX, y, 1);
+    TEST_CHECK(left.fill == activeHover && right.fill == active);
+    TEST_CHECK(left.borderWidth == 0 && right.borderWidth == 0);
+    click(input, mainX, y);
+    TEST_CHECK(toggles == 1 && menus == 0);
+    TEST_CHECK(input.pointerButton(mainX, y, BTN_RIGHT, true, 4, 0, false));
+    TEST_CHECK(input.pointerButton(mainX, y, BTN_RIGHT, false, 5, 0, false));
+    TEST_CHECK(secondary == 1 && toggles == 1);
+    click(input, detailX, y);
+    TEST_CHECK(toggles == 1 && menus == 1);
+    TEST_CHECK(left.fill == active && right.fill == activeHover);
+    input.setFocus(nullptr);
+    key(input, XKB_KEY_Tab);
+    TEST_CHECK(input.focusedArea() == action.inputArea());
+    TEST_CHECK(left.fill == activeHover && left.border == palette.secondary);
+    TEST_NEAR(left.borderWidth, Style::focusRingWidth * scale, 0.001F);
+    TEST_CHECK(right.borderWidth == 0);
+    key(input, XKB_KEY_Return);
+    key(input, XKB_KEY_Tab);
+    TEST_CHECK(input.focusedArea() == details.inputArea() && left.borderWidth == 0);
+    key(input, XKB_KEY_Return);
+    TEST_CHECK(toggles == 2 && menus == 2);
+    tile->setState(false, false);
+    click(input, detailX, y);
+    TEST_CHECK(menus == 3 && !action.enabled() && details.enabled());
+    Style::setRtl(false);
+  }
+
+  void segmentStates(Renderer& renderer) {
+    auto group = ui::segmented({
+        .options = std::vector<ui::SegmentedOption>{{.label = "Daily"}, {.label = "Hourly"}},
+        .equalSegmentWidths = true,
+        .width = 280,
+    });
+    group->layout(renderer);
+    auto& first = *group->segmentButton(0);
+    auto& second = *group->segmentButton(1);
+    const auto& track = dynamic_cast<const RectNode&>(*group->children().front()).style();
+    const auto& left = dynamic_cast<const RectNode&>(*first.children().front()).style();
+    const auto& right = dynamic_cast<const RectNode&>(*second.children().front()).style();
+    const auto rest = resolveColorSpec(selectionFill());
+    TEST_CHECK(track.fill.a > 0 && track.fill.a < 1);
+    TEST_CHECK(right.fill == clearColor() && left.fill == rest);
+    TEST_CHECK(first.label()->color() == palette.onSurface && second.label()->color() == palette.onSurfaceVariant);
+    const auto fullAlpha = track.fill.a;
+    group->setSurfaceOpacity(0.75F);
+    TEST_NEAR(track.fill.a, fullAlpha * 0.75F, 0.001F);
+    InputDispatcher input;
+    input.setSceneRoot(group.get());
+    const float x = second.x() + second.width() / 2;
+    const float y = group->height() / 2;
+    input.pointerEnter(x, y, 1);
+    TEST_CHECK(right.fill == lerpColor(clearColor(), palette.onSurface, 0.1F));
+    TEST_CHECK(left.fill == rest && second.label()->color() == palette.onSurface);
+    click(input, x, y);
+    TEST_CHECK(group->selectedIndex() == 1 && right.fill == resolveColorSpec(selectionFill(Interaction::Hover)));
+    input.pointerLeave();
+    TEST_CHECK(left.fill == clearColor() && right.fill == rest);
+    TEST_CHECK(first.label()->color() == palette.onSurfaceVariant && second.label()->color() == palette.onSurface);
+    key(input, XKB_KEY_Tab);
+    TEST_CHECK(right.border == palette.secondary && left.borderWidth == 0);
+  }
+
+  void radioFocus(Renderer& renderer) {
+    auto radio = ui::radioButton({});
+    radio->layout(renderer);
+    const auto& outer = dynamic_cast<const Box&>(*radio->children().front());
+    InputDispatcher input;
+    input.setSceneRoot(radio.get());
+    key(input, XKB_KEY_Tab);
+    TEST_CHECK(outer.style().border == palette.secondary && outer.style().borderWidth == Style::focusRingWidth);
+    TEST_CHECK(outer.style().fill == lerpColor(palette.surface, palette.onSurface, 0.1F));
+    key(input, XKB_KEY_Return);
+    TEST_CHECK(radio->checked());
+    InputDispatcher::notePointerPress();
+    TEST_CHECK(outer.style().border == palette.primary && outer.style().borderWidth == Style::borderWidth);
   }
 
   void overlayWithChildControl(Renderer& renderer) {
@@ -158,18 +283,27 @@ namespace {
 } // namespace
 
 int main() {
+  KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto sym, auto mods) {
+    return !mods && sym == XKB_KEY_Return;
+  });
   KeybindMatcher::setMatcher(KeybindAction::TabNext, [](auto sym, auto mods) { return !mods && sym == XKB_KEY_Tab; });
   Palette colors{};
   colors.surfaceContainerLow = rgba(0.2F, 0.2F, 0.2F);
   colors.onSurfaceVariant = rgba(0.8F, 0.8F, 0.8F);
-  colors.hover = rgba(0.8F, 0.3F, 0.2F);
-  colors.onHover = rgba(0.1F, 0.2F, 0.3F);
+  colors.surface = rgbHex(0x191724);
+  colors.onSurface = rgbHex(0xE0DEF4);
+  colors.primary = rgbHex(0xEBBCBA);
+  colors.surfaceContainerHigh = rgbHex(0x383838);
   colors.secondary = rgba(0.9F, 0.3F, 0.1F);
   colors.outlineVariant = rgba(0.4F, 0.5F, 0.6F);
   setPalette(colors);
-  ScaledRenderer renderer;
+  UiTestRenderer renderer;
   fixedCard();
   wrappingRow(renderer);
-  highlightUnderPointer();
+  choiceUnderPointer();
   overlayWithChildControl(renderer);
+  splitActions(renderer, false);
+  splitActions(renderer, true);
+  radioFocus(renderer);
+  segmentStates(renderer);
 }

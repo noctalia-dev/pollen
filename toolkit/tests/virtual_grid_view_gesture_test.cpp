@@ -54,10 +54,11 @@ namespace {
   public:
     std::size_t itemCount() const override { return tiles.size(); }
     [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<Box>(); }
-    void bindTile(Node& node, std::size_t index, bool selected, bool hovered) override {
+    void bindTile(Node& node, std::size_t index, ItemState state) override {
       auto& tile = static_cast<Box&>(node);
       tiles.at(index) = &tile;
-      applyItemState(tile, {.target = selected, .hovered = hovered, .dropTarget = dropIndex == index});
+      state.dropTarget = dropIndex == index;
+      applyItemState(tile, state);
     }
 
     bool onPointerPress(std::size_t index, float, float, float, float) override {
@@ -109,6 +110,10 @@ namespace {
 int main() {
   StubRenderer renderer;
   RecordingAdapter adapter;
+  Palette colors{};
+  colors.onSurface = rgbHex(0xFFFFFF);
+  colors.secondary = rgbHex(0x88AABB);
+  setPalette(colors);
 
   VirtualGridView grid;
   grid.setAdapter(&adapter);
@@ -128,8 +133,12 @@ int main() {
     // A click that jitters below the threshold is a click, not a drag.
     adapter.reset();
     area->dispatchPress(10.0F, 10.0F, BTN_LEFT, true);
+    grid.layout(renderer);
+    TEST_NEAR(adapter.tiles[0]->style().fill.a, 0.16F, 0.001F);
     area->dispatchMotion(10.0F + threshold - 0.5F, 10.0F);
     area->dispatchPress(10.0F + threshold - 0.5F, 10.0F, BTN_LEFT, false);
+    grid.layout(renderer);
+    TEST_NEAR(adapter.tiles[0]->style().fill.a, 0.10F, 0.001F);
     TEST_CHECK(adapter.presses == std::vector<std::size_t>{0});
     TEST_CHECK(adapter.drags.empty());
     TEST_CHECK(adapter.releases == std::vector<std::optional<std::size_t>>{std::optional<std::size_t>{0}});
@@ -186,6 +195,8 @@ int main() {
     adapter.reset();
     grid.setScale(2.0F);
     area->dispatchPress(10.0F, 10.0F, BTN_LEFT, true);
+    grid.layout(renderer);
+    TEST_NEAR(adapter.tiles[0]->style().fill.a, 0.16F, 0.001F);
     area->dispatchMotion(10.0F + threshold + 1.0F, 10.0F);
     TEST_CHECK(adapter.drags.empty());
     area->dispatchMotion(10.0F + 2.0F * threshold + 1.0F, 10.0F);

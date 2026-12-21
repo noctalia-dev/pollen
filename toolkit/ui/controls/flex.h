@@ -113,6 +113,7 @@ public:
   void setFrameSize(float width, float height);
 
 protected:
+  float styleRadiusScale() const noexcept { return m_styleRadiusScale; }
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   void doArrange(Renderer& renderer, const LayoutRect& rect) override;

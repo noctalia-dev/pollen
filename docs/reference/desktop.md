@@ -128,7 +128,7 @@ Background options are shared. Text options depend on the widget. Add the keys f
 | `color` | color | `""` | Label and glyph color role or fixed hex. |
 | `command` | string | `""` | Shell command run on left click. |
 | `glyph` | string | `"heart"` | Tabler glyph name shown before the label. |
-| `hover_background` | color | `"hover"` | Background color role on hover or hex value. |
+| `hover_background` | color | | Optional hover color role or hex value. Leave empty to use the button style. |
 | `label` | string | `""` | Button text. |
 | `variant` | enum | `"default"` | Appearance of the button. |
 

@@ -40,7 +40,7 @@ namespace {
   public:
     std::size_t itemCount() const override { return 4; }
     [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<Node>(); }
-    void bindTile(Node&, std::size_t, bool, bool) override {}
+    void bindTile(Node&, std::size_t, ItemState) override {}
   };
 
 } // namespace

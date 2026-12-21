@@ -1801,25 +1801,22 @@ bool Input::deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afte
 void Input::applyVisualState() {
   const bool focused = m_inputArea != nullptr && m_inputArea->focused();
   const bool clearButtonHovered = m_clearButtonArea != nullptr && m_clearButtonArea->hovered();
-  const bool inputHovered = (m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered;
+  const bool inputHovered = m_enabled && ((m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered);
   const bool readOnly = isReadOnlyVisual();
   const float chromeScale = chromeScaleForControlHeight(m_controlHeight);
 
   if (m_frameVisible) {
     m_background->setVisible(true);
+    const auto phase = interaction(inputHovered, m_enabled && m_inputArea && m_inputArea->pressed());
+    const auto rest = colorSpecFromRole(m_surfaceRole, m_surfaceOpacity);
     const Color fill =
-        focused ? resolved(ColorRole::Surface, m_surfaceOpacity) : resolved(m_surfaceRole, m_surfaceOpacity);
-    const Color border = m_invalid
-        ? resolved(ColorRole::Error)
-        : (focused ? resolveColorSpec(focusRingColorSpec())
-                   : (inputHovered ? resolved(ColorRole::Hover) : resolved(ColorRole::OutlineVariant)));
-
-    float resolvedBorderWidth = 0.0F;
-    if (focused) {
-      resolvedBorderWidth = Style::focusRingWidth;
-    } else if (Style::inputBordersEnabled()) {
-      resolvedBorderWidth = Style::borderWidth;
-    }
+        focused ? resolved(ColorRole::Surface, m_surfaceOpacity) : resolveColorSpec(interactionFill(rest, phase));
+    const Color border = m_invalid ? resolved(ColorRole::Error)
+        : focused                  ? resolveColorSpec(focusRingColorSpec())
+                                   : resolved(ColorRole::OutlineVariant);
+    const float resolvedBorderWidth = focused ? Style::focusRingWidth
+        : Style::inputBordersEnabled()        ? Style::borderWidth
+                                              : 0.0F;
 
     m_background->setStyle(
         RoundedRectStyle{

@@ -28,8 +28,6 @@ surface_container_highest = "{{ colors.surface_container_highest.default.hex }}"
 outline_variant = "{{ colors.outline_variant.default.hex }}"
 shadow = "{{ colors.shadow.default.hex }}"
 scrim = "{{ colors.scrim.default.hex }}"
-hover = "{{ colors.hover.default.hex }}"
-on_hover = "{{ colors.on_hover.default.hex }}"
 
 [dark]
 primary = "{{ colors.primary.dark.hex }}"
@@ -58,8 +56,6 @@ surface_container_highest = "{{ colors.surface_container_highest.dark.hex }}"
 outline_variant = "{{ colors.outline_variant.dark.hex }}"
 shadow = "{{ colors.shadow.dark.hex }}"
 scrim = "{{ colors.scrim.dark.hex }}"
-hover = "{{ colors.hover.dark.hex }}"
-on_hover = "{{ colors.on_hover.dark.hex }}"
 
 [light]
 primary = "{{ colors.primary.light.hex }}"
@@ -88,5 +84,3 @@ surface_container_highest = "{{ colors.surface_container_highest.light.hex }}"
 outline_variant = "{{ colors.outline_variant.light.hex }}"
 shadow = "{{ colors.shadow.light.hex }}"
 scrim = "{{ colors.scrim.light.hex }}"
-hover = "{{ colors.hover.light.hex }}"
-on_hover = "{{ colors.on_hover.light.hex }}"

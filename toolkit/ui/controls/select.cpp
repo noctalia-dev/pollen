@@ -70,6 +70,7 @@ Select::Select() {
     applyVisualState();
     markPaintDirty();
   });
+  triggerArea->setOnCancel([this] { applyVisualState(); });
   triggerArea->setOnPress([this](const InputArea::PointerData& /*data*/) {
     applyVisualState();
     markPaintDirty();
@@ -356,11 +357,14 @@ void Select::applyVisualState() {
     triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity * 0.75F);
     triggerBorder = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
     triggerText = colorSpecFromRole(ColorRole::OnSurface, 0.55F);
-  } else if (triggerFocused) {
-    triggerBorder = resolveColorSpec(focusRingColorSpec());
-  } else if (triggerHovered || triggerPressed) {
-    triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity);
-    triggerBorder = resolved(ColorRole::Hover);
+  } else {
+    triggerBg = resolveColorSpec(interactionFill(
+        colorSpecFromRole(ColorRole::SurfaceContainer, m_surfaceOpacity),
+        interaction(triggerHovered || triggerFocused, triggerPressed)
+    ));
+    if (triggerFocused) {
+      triggerBorder = resolveColorSpec(focusRingColorSpec());
+    }
   }
 
   m_triggerLabel->setColor(triggerText);

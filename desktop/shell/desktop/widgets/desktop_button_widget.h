@@ -16,7 +16,7 @@ public:
     ButtonVariant variant = ButtonVariant::Default;
     bool showBackground = true;
     std::optional<ColorSpec> labelColor;
-    ColorSpec hoverBackground = colorSpecFromRole(ColorRole::Hover);
+    std::optional<ColorSpec> hoverBackground;
   };
 
   explicit DesktopButtonWidget(Options options);
@@ -41,7 +41,7 @@ private:
   std::string m_command;
   ButtonVariant m_variant;
   std::optional<ColorSpec> m_labelColor;
-  ColorSpec m_hoverBackground;
+  std::optional<ColorSpec> m_hoverBackground;
 
   Button* m_button = nullptr;
   bool m_showBackground = true;

@@ -727,7 +727,7 @@ public:
     return std::make_unique<NotificationHistoryRow>(m_scale, m_fillOpacity);
   }
 
-  void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool /*hovered*/) override {
+  void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, ItemState) override {
     if (index >= m_owner.m_filtered.size() || m_owner.m_notifications == nullptr) {
       return;
     }

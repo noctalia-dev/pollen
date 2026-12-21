@@ -1,6 +1,8 @@
 #include "ui/controls/radio_button.h"
 
+#include "core/input/keybind_matcher.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/box.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -17,16 +19,26 @@ RadioButton::RadioButton() {
 
   auto area = std::make_unique<InputArea>();
   area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyState(); });
+  area->setOnCancel([this] { applyState(); });
   area->setOnLeave([this] { applyState(); });
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
-  area->setOnClick([this](const InputArea::PointerData& /*data*/) {
+  area->setFocusable(true);
+  area->setOnFocusGain([this] { applyState(); });
+  area->setOnFocusLoss([this] { applyState(); });
+  area->setOnKeyboardModalityChange([this] { applyState(); });
+  const auto select = [this] {
     if (!m_enabled || m_checked) {
       return;
     }
-    m_checked = true;
-    applyState();
+    setChecked(true);
     if (m_onChange) {
       m_onChange(true);
+    }
+  };
+  area->setOnClick([select](const auto&) { select(); });
+  area->setOnKeyDown([select](const InputArea::KeyData& key) {
+    if (key.pressed && KeybindMatcher::matches(KeybindAction::Validate, key.sym, key.modifiers)) {
+      select();
     }
   });
   m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
@@ -102,12 +114,18 @@ void RadioButton::applyState() {
   if (m_checked) {
     fill = colorSpecFromRole(ColorRole::Primary);
     border = colorSpecFromRole(ColorRole::Primary);
-  } else if (hovered()) {
-    border = colorSpecFromRole(ColorRole::Hover);
+  }
+  const bool focused = m_enabled && m_inputArea->focused() && InputDispatcher::keyboardModality();
+  if (m_enabled) {
+    fill = interactionFill(
+        fill, interaction(hovered() || focused, pressed()), m_checked ? ColorRole::OnPrimary : ColorRole::OnSurface
+    );
   }
 
   m_outer->setFill(fill);
-  m_outer->setBorder(border, Style::borderWidth * m_scale);
+  m_outer->setBorder(
+      focused ? focusRingColorSpec() : border, (focused ? Style::focusRingWidth : Style::borderWidth) * m_scale
+  );
 
   const ColorSpec innerFill =
       m_checked ? colorSpecFromRole(ColorRole::OnPrimary) : colorSpecFromRole(ColorRole::Surface);
@@ -115,5 +133,5 @@ void RadioButton::applyState() {
   m_inner->setBorder(innerFill, 0.0F);
   m_inner->setVisible(m_checked);
 
-  setOpacity(m_enabled ? 1.0F : 0.55F);
+  setOpacity(m_enabled ? 1.0F : Style::disabledAlpha);
 }

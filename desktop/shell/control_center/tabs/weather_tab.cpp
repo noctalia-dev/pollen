@@ -255,13 +255,13 @@ void WeatherTab::selectMetric(std::optional<WeatherMetric> metric) {
   const bool switching = m_view.selected && metric;
   if (m_view.selected) {
     auto& item = m_view.metric(*m_view.selected);
-    item.button->setHighlighted(false);
+    item.button->setChosen(false);
     item.chevron->setGlyph("chevron-down");
   }
   m_view.selected = metric;
   if (metric) {
     auto& item = m_view.metric(*metric);
-    item.button->setHighlighted(true);
+    item.button->setChosen(true);
     item.chevron->setGlyph("chevron-up");
   }
 
@@ -309,7 +309,6 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
           .scale = scale,
           .compact = true,
           .surfaceOpacity = panelCardOpacity(),
-          .surfaceRole = ColorRole::Surface,
           .equalSegmentWidths = true,
           .onChange = [this](std::size_t idx) {
             const ForecastView nextView = idx == 1 ? ForecastView::Hourly : ForecastView::Daily;
@@ -682,9 +681,9 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
   // Align each icon column to the widest visible reading, including negative and three-digit temperatures.
   float leadWidth = 0;
   float endWidth = 0;
-  const auto setReading = [&](Label& label, std::string text, float& width) {
+  const auto setReading = [&](Label& label, std::string_view text, float& width) {
     width = std::max(width, renderer.measureText(text, label.fontSize(), label.font()).width);
-    label.setText(std::move(text));
+    label.setText(text);
   };
 
   for (std::size_t i = 0; i < kForecastRowCount; ++i) {

@@ -15,175 +15,54 @@
 #include <cmath>
 #include <memory>
 
-namespace {
-
-  Button::ButtonStateColors makeState(ColorSpec bg, ColorSpec border, ColorSpec label) {
-    return Button::ButtonStateColors{
-        .bg = bg,
-        .border = border,
-        .label = label,
-    };
+Button::ButtonPalette Button::defaultPalette(ButtonVariant variant) {
+  ColorSpec fill = clearColorSpec();
+  ColorRole ink = ColorRole::OnSurface;
+  bool outlined = false;
+  switch (variant) {
+  case ButtonVariant::Default:
+    fill = colorSpecFromRole(ColorRole::SurfaceContainer);
+    outlined = true;
+    break;
+  case ButtonVariant::Primary:
+    fill = colorSpecFromRole(ColorRole::Primary);
+    ink = ColorRole::OnPrimary;
+    break;
+  case ButtonVariant::Secondary:
+    fill = colorSpecFromRole(ColorRole::SecondaryContainer);
+    ink = ColorRole::OnSecondaryContainer;
+    outlined = true;
+    break;
+  case ButtonVariant::Destructive:
+    fill = colorSpecFromRole(ColorRole::Error);
+    ink = ColorRole::OnError;
+    outlined = true;
+    break;
+  case ButtonVariant::Outline:
+    fill = colorSpecFromRole(ColorRole::Surface);
+    outlined = true;
+    break;
+  case ButtonVariant::Ghost:
+  case ButtonVariant::Tab:
+    break;
   }
+  return surfacePalette(fill, ink, outlined);
+}
 
-  Button::ButtonStateColors selectedState() {
-    return makeState(
-        colorSpecFromRole(ColorRole::Primary), colorSpecFromRole(ColorRole::Primary),
-        colorSpecFromRole(ColorRole::OnPrimary)
-    );
-  }
-
-  Button::ButtonPalette paletteForVariant(ButtonVariant variant) {
-    switch (variant) {
-    case ButtonVariant::Default:
-      return Button::ButtonPalette{
-          .borderWidth = Style::borderWidth,
-          .normal = makeState(
-              colorSpecFromRole(ColorRole::SurfaceContainer), colorSpecFromRole(ColorRole::OutlineVariant),
-              colorSpecFromRole(ColorRole::OnSurface)
-          ),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::Primary), colorSpecFromRole(ColorRole::Primary),
-              colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .disabled = makeState(
-              colorSpecFromRole(ColorRole::SurfaceContainer, Style::disabledAlpha),
-              colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
-              colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Primary:
-      return Button::ButtonPalette{
-          .borderWidth = 0.0F,
-          .normal = makeState(
-              colorSpecFromRole(ColorRole::Primary), clearColorSpec(), colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::Primary), clearColorSpec(), colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .disabled = makeState(
-              colorSpecFromRole(ColorRole::Primary, Style::disabledAlpha), clearColorSpec(),
-              colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Secondary:
-      return Button::ButtonPalette{
-          .borderWidth = Style::borderWidth,
-          .normal = makeState(
-              colorSpecFromRole(ColorRole::SecondaryContainer), colorSpecFromRole(ColorRole::OutlineVariant),
-              colorSpecFromRole(ColorRole::OnSecondaryContainer)
-          ),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::Primary), colorSpecFromRole(ColorRole::Primary),
-              colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .disabled = makeState(
-              colorSpecFromRole(ColorRole::SecondaryContainer, Style::disabledAlpha),
-              colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
-              colorSpecFromRole(ColorRole::OnSecondaryContainer)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Destructive:
-      return Button::ButtonPalette{
-          .borderWidth = Style::borderWidth,
-          .normal = makeState(
-              colorSpecFromRole(ColorRole::Error), colorSpecFromRole(ColorRole::OutlineVariant),
-              colorSpecFromRole(ColorRole::OnError)
-          ),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::Error), colorSpecFromRole(ColorRole::Error),
-              colorSpecFromRole(ColorRole::OnError)
-          ),
-          .disabled = makeState(
-              colorSpecFromRole(ColorRole::Error, Style::disabledAlpha),
-              colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
-              colorSpecFromRole(ColorRole::OnError)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Outline:
-      return Button::ButtonPalette{
-          .borderWidth = Style::borderWidth,
-          .normal = makeState(
-              colorSpecFromRole(ColorRole::Surface), colorSpecFromRole(ColorRole::OutlineVariant),
-              colorSpecFromRole(ColorRole::OnSurface)
-          ),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::Primary), colorSpecFromRole(ColorRole::Primary),
-              colorSpecFromRole(ColorRole::OnPrimary)
-          ),
-          .disabled = makeState(
-              colorSpecFromRole(ColorRole::Surface, Style::disabledAlpha),
-              colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
-              colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Ghost:
-      return Button::ButtonPalette{
-          .borderWidth = 0.0F,
-          .normal = makeState(clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::SurfaceContainer), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)
-          ),
-          .disabled = makeState(
-              clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)
-          ),
-          .selected = selectedState(),
-      };
-    case ButtonVariant::Tab:
-      return Button::ButtonPalette{
-          .borderWidth = 0.0F,
-          .normal = makeState(clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)),
-          .hover =
-              makeState(colorSpecFromRole(ColorRole::Hover), clearColorSpec(), colorSpecFromRole(ColorRole::OnHover)),
-          .pressed = makeState(
-              colorSpecFromRole(ColorRole::SurfaceContainer), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)
-          ),
-          .disabled = makeState(clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)),
-          .selected = std::nullopt,
-      };
-    }
-
-    return {};
-  }
-
-  // A selected tab keeps its look in every state (hover, press, disabled), so selection swaps the
-  // whole palette instead of filling the single `selected` slot.
-  Button::ButtonPalette selectedTabPalette() {
-    return Button::ButtonPalette{
-        .borderWidth = 0.0F,
-        .normal =
-            makeState(colorSpecFromRole(ColorRole::Primary), clearColorSpec(), colorSpecFromRole(ColorRole::OnPrimary)),
-        .hover =
-            makeState(colorSpecFromRole(ColorRole::Primary), clearColorSpec(), colorSpecFromRole(ColorRole::OnPrimary)),
-        .pressed =
-            makeState(colorSpecFromRole(ColorRole::Primary), clearColorSpec(), colorSpecFromRole(ColorRole::OnPrimary)),
-        .disabled = makeState(
-            colorSpecFromRole(ColorRole::Primary, Style::disabledAlpha), clearColorSpec(),
-            colorSpecFromRole(ColorRole::OnPrimary)
-        ),
-        .selected = std::nullopt,
-    };
-  }
-
-} // namespace
-
-Button::ButtonPalette Button::defaultPalette(ButtonVariant variant) { return paletteForVariant(variant); }
+Button::ButtonPalette Button::surfacePalette(ColorSpec fill, ColorRole ink, bool outlined) {
+  const auto border = outlined ? colorSpecFromRole(ColorRole::OutlineVariant) : clearColorSpec();
+  const auto label = colorSpecFromRole(ink);
+  return {
+      .borderWidth = outlined ? Style::borderWidth : 0.0F,
+      .normal = {fill, border, label},
+      .hover = {interactionFill(fill, Interaction::Hover, ink), border, label},
+      .pressed = {interactionFill(fill, Interaction::Press, ink), border, label},
+      .disabled =
+          {scaleAlpha(fill, Style::disabledAlpha), scaleAlpha(border, Style::disabledOutlineAlpha),
+           scaleAlpha(label, Style::disabledAlpha)},
+      .selected = std::nullopt,
+  };
+}
 
 Button::Button() {
   setAlign(FlexAlign::Center);
@@ -204,6 +83,7 @@ Button::Button() {
       m_onLeave();
     }
   });
+  area->setOnCancel([this] { applyVisualState(); });
   area->setOnPress([this](const InputArea::PointerData& data) {
     applyVisualState();
     if (m_onPress) {
@@ -503,8 +383,7 @@ void Button::setSelected(bool selected) {
     return;
   }
   m_selected = selected;
-  // A tab's selection picks its palette, so the palette is re-derived instead of just the state.
-  applyVariant();
+  applyVisualState();
   markPaintDirty();
 }
 
@@ -534,12 +413,12 @@ void Button::setSurfaceOpacity(float opacity) {
 }
 
 void Button::applyVariant() {
-  m_palette = m_customPalette.value_or(
-      m_variant == ButtonVariant::Tab && m_selected ? selectedTabPalette() : paletteForVariant(m_variant)
-  );
+  m_palette = m_customPalette.value_or(defaultPalette(m_variant));
   if (m_surfaceOpacity < 1.0F) {
     m_palette.normal.bg.alpha *= m_surfaceOpacity;
     m_palette.disabled.bg.alpha *= m_surfaceOpacity;
+    m_palette.hover.bg.alpha *= m_surfaceOpacity;
+    m_palette.pressed.bg.alpha *= m_surfaceOpacity;
   }
   // Keep the shown border color (a focus ring included); applyVisualState() moves it to the new target.
   setBorder(m_displayedBorder, effectiveBorderWidth());
@@ -689,8 +568,8 @@ void Button::applyColors(const Color& bg, const Color& border, const Color& labe
 }
 
 float Button::effectiveBorderWidth() const noexcept {
-  if (showsFocusRing()) {
-    return Style::focusRingWidth;
+  if (showsFocus()) {
+    return Style::focusRingWidth * styleRadiusScale();
   }
   return Style::buttonBordersEnabled() ? m_palette.borderWidth : 0.0F;
 }
@@ -703,8 +582,6 @@ bool Button::showsFocus() const noexcept {
   return m_keyboardFocusHint || tabFocused;
 }
 
-bool Button::showsFocusRing() const noexcept { return showsFocus() && !m_selected; }
-
 void Button::refreshFocusVisual() {
   applyVisualState();
   // The ring changes the border width even when the resolved colors match the previous state.
@@ -713,39 +590,23 @@ void Button::refreshFocusVisual() {
 
 void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Color& targetLabel) const {
   const bool keyboardFocused = showsFocus();
-  const bool isHovered = m_enabled && (m_hoveredVisual || (!m_hoverSuppressed && hovered()));
-  bool isPressed = m_enabled && (m_pressedVisual || pressed());
-  bool isSelected = m_enabled && m_selected;
-
-  if (!m_enabled) {
-    targetBg = resolveColorSpec(m_palette.disabled.bg);
-    targetBorder = resolveColorSpec(m_palette.disabled.border);
-    targetLabel = resolveColorSpec(m_palette.disabled.label);
-  } else if (isPressed) {
-    targetBg = resolveColorSpec(m_palette.pressed.bg);
-    targetBorder = resolveColorSpec(m_palette.pressed.border);
-    targetLabel = resolveColorSpec(m_palette.pressed.label);
-  } else if (isSelected && m_palette.selected.has_value()) {
-    targetBg = resolveColorSpec(m_palette.selected->bg);
-    targetBorder = resolveColorSpec(m_palette.selected->border);
-    targetLabel = resolveColorSpec(m_palette.selected->label);
-  } else if (isHovered || isSelected) {
-    targetBg = resolveColorSpec(m_palette.hover.bg);
-    targetBorder = resolveColorSpec(m_palette.hover.border);
-    targetLabel = resolveColorSpec(m_palette.hover.label);
-  } else {
-    targetBg = resolveColorSpec(m_palette.normal.bg);
-    targetBorder = resolveColorSpec(m_palette.normal.border);
-    targetLabel = resolveColorSpec(m_palette.normal.label);
-  }
-  if (keyboardFocused && isSelected) {
-    // The selected fill is already the accent, so focus swaps it for the focus color instead of a ring.
-    targetBg = resolveColorSpec(focusRingColorSpec());
-    targetBorder = targetBg;
-    targetLabel = resolveColorSpec(colorSpecFromRole(ColorRole::OnSecondary));
-  } else if (keyboardFocused) {
-    targetBorder = resolveColorSpec(focusRingColorSpec());
-  }
+  const auto phase = interaction(
+      keyboardFocused || m_hoveredVisual || (!m_hoverSuppressed && hovered()), m_pressedVisual || pressed()
+  );
+  const auto& colors = !m_enabled        ? m_palette.disabled
+      : m_selected && m_palette.selected ? *m_palette.selected
+      : phase == Interaction::Press      ? m_palette.pressed
+      : phase == Interaction::Hover      ? m_palette.hover
+                                         : m_palette.normal;
+  // Custom selection colors are reserved for content such as color swatches.
+  const bool chosen = m_selected && !m_palette.selected;
+  targetBg = resolveColorSpec(
+      chosen ? scaleAlpha(selectionFill(m_enabled ? phase : Interaction::Rest), m_enabled ? 1.0F : Style::disabledAlpha)
+             : colors.bg
+  );
+  targetBorder = resolveColorSpec(keyboardFocused ? focusRingColorSpec() : colors.border);
+  targetLabel = chosen ? colorForRole(ColorRole::OnSurface, m_enabled ? 1.0F : Style::disabledAlpha)
+                       : resolveColorSpec(colors.label);
 }
 
 void Button::applyVisualState() {

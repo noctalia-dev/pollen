@@ -361,9 +361,7 @@ namespace {
     return LayerShellAnchor::Top | LayerShellAnchor::Left | LayerShellAnchor::Right;
   }
 
-  // Hover highlight: peak fill alpha of the widget-foreground tint, and the cross-axis inset
-  // (logical px, content-scaled) of per-member pills inside capsule groups.
-  constexpr float kWidgetHoverFillAlpha = 0.1F;
+  // Cross-axis inset of per-member pills inside capsule groups.
   constexpr float kGroupHoverCrossInset = 2.0F;
 
   // Sizes a run's hover overlays after the capsule geometry is final. Single runs (and plain
@@ -2442,7 +2440,6 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
     shell.addChild(
         ui::box({
             .out = &boxPtr,
-            .fill = scaleAlpha(widget.widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)), 0.0F),
             .visible = false,
             .configure = [](Box& box) { box.setZIndex(-1); },
         })
@@ -2763,32 +2760,12 @@ void Bar::updateWidgetHoverHighlight(BarInstance& instance, InputArea* hoveredAr
     return;
   }
   if (instance.hoverHighlightWidget != nullptr) {
-    animateWidgetHoverHighlight(instance, *instance.hoverHighlightWidget, false);
+    auto* previous = instance.hoverHighlightWidget;
+    previous->animateHover(previous->barHoverBox(), false);
   }
   instance.hoverHighlightWidget = target;
   if (target != nullptr) {
-    animateWidgetHoverHighlight(instance, *target, true);
-  }
-}
-
-void Bar::animateWidgetHoverHighlight(BarInstance& instance, Widget& widget, bool hovered) {
-  Box* box = widget.barHoverBox();
-  if (box == nullptr) {
-    return;
-  }
-  const ColorSpec fill = widget.widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-  instance.animations.cancelForOwner(box);
-  instance.animations.animate(
-      widget.barHoverProgress(), hovered ? 1.0F : 0.0F, Style::animFast, Easing::EaseOutCubic,
-      [&widget, box, fill](float progress) {
-        widget.setBarHoverProgress(progress);
-        box->setVisible(progress > 0.001F);
-        box->setFill(scaleAlpha(fill, kWidgetHoverFillAlpha * progress));
-      },
-      {}, box
-  );
-  if (instance.surface != nullptr) {
-    instance.surface->requestRedraw();
+    target->animateHover(target->barHoverBox(), true);
   }
 }
 

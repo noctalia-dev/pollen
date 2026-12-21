@@ -38,8 +38,6 @@ enum class ColorRole : std::uint8_t {
   OutlineVariant,
   Shadow,
   Scrim,
-  Hover,
-  OnHover,
 };
 
 struct ColorRoleToken {
@@ -47,7 +45,7 @@ struct ColorRoleToken {
   std::string_view token;
 };
 
-inline constexpr std::array<ColorRoleToken, 28> kColorRoleTokens = {{
+inline constexpr std::array<ColorRoleToken, 26> kColorRoleTokens = {{
     {ColorRole::Primary, "primary"},
     {ColorRole::OnPrimary, "on_primary"},
     {ColorRole::PrimaryContainer, "primary_container"},
@@ -74,8 +72,6 @@ inline constexpr std::array<ColorRoleToken, 28> kColorRoleTokens = {{
     {ColorRole::OutlineVariant, "outline_variant"},
     {ColorRole::Shadow, "shadow"},
     {ColorRole::Scrim, "scrim"},
-    {ColorRole::Hover, "hover"},
-    {ColorRole::OnHover, "on_hover"},
 }};
 
 constexpr Color clearColor() noexcept { return rgba(0.0F, 0.0F, 0.0F, 0.0F); }
@@ -84,11 +80,23 @@ struct ColorSpec {
   std::optional<ColorRole> role;
   Color fixed = clearColor();
   float alpha = 1.0F;
+  // Resolve the mix with the base so either role follows live theme changes.
+  ColorRole tint = ColorRole::OnSurface;
+  float tintAmount = 0.0F;
+
+  bool operator==(const ColorSpec&) const = default;
 };
 
-constexpr bool operator==(const ColorSpec& a, const ColorSpec& b) noexcept {
-  return a.role == b.role && a.fixed == b.fixed && a.alpha == b.alpha;
+enum class Interaction { Rest, Hover, Press };
+
+constexpr Interaction interaction(bool highlighted, bool pressed) noexcept {
+  return pressed ? Interaction::Press : highlighted ? Interaction::Hover : Interaction::Rest;
 }
+
+// Transparent layers can also follow a widget's custom foreground.
+ColorSpec interactionOverlay(ColorSpec ink, Interaction state) noexcept;
+ColorSpec interactionFill(ColorSpec rest, Interaction state, ColorRole ink = ColorRole::OnSurface) noexcept;
+ColorSpec selectionFill(Interaction state = Interaction::Rest) noexcept;
 
 constexpr ColorSpec clearColorSpec() noexcept {
   return ColorSpec{.role = std::nullopt, .fixed = clearColor(), .alpha = 1.0F};
@@ -131,8 +139,6 @@ struct Palette {
   Color outlineVariant;
   Color shadow;
   Color scrim;
-  Color hover;
-  Color onHover;
 
   bool operator==(const Palette&) const = default;
 };

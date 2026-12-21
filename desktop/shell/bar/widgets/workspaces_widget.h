@@ -204,7 +204,6 @@ private:
   float m_indicatorHeight = 0.0F;
   float m_crossSize = 0.0F;
   Box* m_hoverOverlay = nullptr;
-  float m_hoverProgress = 0.0F;
   InputArea* m_hoveredArea = nullptr;
   bool m_isVertical = false;
 

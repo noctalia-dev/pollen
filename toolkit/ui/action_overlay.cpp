@@ -13,14 +13,14 @@ template <class Surface> struct ui::ActionOverlayState {
   Surface& surface;
   std::function<void()> onActivate;
   ActionOverlayOptions options;
-  bool highlighted = false;
 
   void paint(bool redraw) const {
     applyItemState(
         surface,
         {.chosen = options.chosen,
-         .target = area.focused() && (highlighted || InputDispatcher::keyboardModality()),
-         .hovered = area.hovered() || highlighted,
+         .target = area.focused() && InputDispatcher::keyboardModality(),
+         .hovered = area.hovered(),
+         .pressed = area.pressed(),
          .enabled = area.enabled()},
         options.parts, options.style
     );
@@ -39,8 +39,7 @@ namespace {
     const auto refresh = [action] { action->paint(true); };
     const auto activate = [action] {
       // Activation can destroy the area and both of its callbacks.
-      const auto keepAlive = action;
-      keepAlive->onActivate();
+      std::shared_ptr{action}->onActivate();
     };
     area.setFocusable(true);
     area.setTabStop(true);
@@ -48,6 +47,8 @@ namespace {
     area.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
     area.setOnEnter([refresh](const auto&) { refresh(); });
     area.setOnLeave(refresh);
+    area.setOnPress([refresh](const auto&) { refresh(); });
+    area.setOnCancel(refresh);
     area.setOnFocusGain(refresh);
     area.setOnFocusLoss(refresh);
     area.setOnKeyboardModalityChange(refresh);
@@ -92,9 +93,9 @@ namespace ui {
     m_action = configureAction(*this, surface, std::move(onActivate), std::move(options));
   }
 
-  void ActionItem::setHighlighted(bool highlighted) {
-    if (m_action->highlighted != highlighted) {
-      m_action->highlighted = highlighted;
+  void ActionItem::setChosen(bool chosen) {
+    if (m_action->options.chosen != chosen) {
+      m_action->options.chosen = chosen;
       m_action->paint(true);
     }
   }

@@ -20,16 +20,8 @@ namespace pollen::parts {
         if (m_layout.empty()) {
           return;
         }
-        auto palette = Button::defaultPalette(ButtonVariant::Secondary);
-        palette.normal = {
-            colorSpecFromRole(ColorRole::SurfaceContainerHigh), colorSpecFromRole(ColorRole::OutlineVariant),
-            colorSpecFromRole(ColorRole::OnSurface)
-        };
-        palette.hover = {
-            colorSpecFromRole(ColorRole::SurfaceContainerHighest), colorSpecFromRole(ColorRole::Primary),
-            colorSpecFromRole(ColorRole::OnSurface)
-        };
-        palette.selected = palette.pressed = Button::defaultPalette(ButtonVariant::Primary).normal;
+        const auto palette =
+            Button::surfacePalette(colorSpecFromRole(ColorRole::SurfaceContainerHigh), ColorRole::OnSurface, true);
         for (std::size_t slot = 0; slot < m_layout.size(); ++slot) {
           const auto& rect = m_layout[slot];
           const auto& name = model.monitors()[rect.index].name;

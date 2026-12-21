@@ -5,7 +5,6 @@
 #include "core/ui_phase.h"
 #include "dbus/tray/tray_service.h"
 #include "icons/icon_theme_path_index.h"
-#include "render/animation/animation_manager.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
@@ -265,14 +264,11 @@ void TrayWidget::rebuild(Renderer& renderer) {
     }
 
     Box* hoverBoxPtr = nullptr;
-    ColorSpec hoverFill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-    hoverFill.alpha = area.hovered() ? 0.1F : 0.0F;
     const float padding = barCapsuleSpec().padding * m_contentScale;
     const float boxSize = size + padding * 2.0F;
 
     auto hoverBox = ui::box({
         .out = &hoverBoxPtr,
-        .fill = hoverFill,
         .radius = resolvedBarCapsuleRadius(boxSize, boxSize),
         .width = boxSize,
         .height = boxSize,
@@ -291,48 +287,7 @@ void TrayWidget::rebuild(Renderer& renderer) {
       area.addChild(std::move(hoverBox));
     }
 
-    auto progress = std::make_shared<float>(area.hovered() ? 1.0F : 0.0F);
-    area.setOnEnter([this, hoverBoxPtr, progress](const InputArea::PointerData&) {
-      if (m_animations == nullptr) {
-        return;
-      }
-      m_animations->cancelForOwner(hoverBoxPtr);
-      const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-      m_animations->animate(
-          *progress, 1.0F, Style::animFast, Easing::EaseOutCubic,
-          [this, hoverBoxPtr, fill, progress](float p) {
-            *progress = p;
-            hoverBoxPtr->setVisible(p > 0.001F);
-            ColorSpec c = fill;
-            c.alpha = 0.1F * p;
-            hoverBoxPtr->setFill(c);
-            requestRedraw();
-          },
-          {}, hoverBoxPtr
-      );
-      requestFrameTick();
-    });
-
-    area.setOnLeave([this, hoverBoxPtr, progress] {
-      if (m_animations == nullptr) {
-        return;
-      }
-      m_animations->cancelForOwner(hoverBoxPtr);
-      const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-      m_animations->animate(
-          *progress, 0.0F, Style::animFast, Easing::EaseOutCubic,
-          [this, hoverBoxPtr, fill, progress](float p) {
-            *progress = p;
-            hoverBoxPtr->setVisible(p > 0.001F);
-            ColorSpec c = fill;
-            c.alpha = 0.1F * p;
-            hoverBoxPtr->setFill(c);
-            requestRedraw();
-          },
-          {}, hoverBoxPtr
-      );
-      requestFrameTick();
-    });
+    bindItemHover(area, *hoverBoxPtr);
   };
 
   std::unique_ptr<Node> triggerArea;

@@ -72,7 +72,7 @@ public:
     return tile;
   }
 
-  void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+  void bindTile(Node& tile, std::size_t index, ItemState state) override {
     if (index >= m_visible.size()) {
       tile.setVisible(false);
       return;
@@ -84,7 +84,9 @@ public:
 
     // A click picks the glyph and Apply acts on it, so the highlight is chosen; arrow keys move that choice.
     const ItemPart parts[] = {{glyph}};
-    applyItemState(*flex, {.chosen = selected, .hovered = hovered}, parts, {.scale = m_chromeScale});
+    state.chosen = state.target;
+    state.target = false;
+    applyItemState(*flex, state, parts, {.scale = m_chromeScale});
     glyph->setGlyph(entry.name);
   }
 

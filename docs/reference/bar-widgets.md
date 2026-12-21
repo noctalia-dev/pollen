@@ -363,7 +363,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `active_pill_size` | float | `2.2` | Minimum active pill length along the bar, as a multiple of pill thickness. |
-| `change_color_on_hover` | bool | `true` | Use the theme's hover colors while the pointer hovers over a workspace. |
+| `change_color_on_hover` | bool | `true` | Highlight the workspace under the pointer. |
 | `colorize_icons` | bool | `false` | Tint the focused app icon in Focus Hint style with `shell.app_icon_color`. |
 | `empty_color` | color | `"secondary"` | Color role or hex color for empty workspace pills. |
 | `focused_color` | color | `"primary"` | Color role or hex color for the focused workspace pill. |

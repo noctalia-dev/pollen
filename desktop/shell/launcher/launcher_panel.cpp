@@ -371,10 +371,8 @@ namespace {
     }
 
     void setListStyle(LauncherListStyle style) { m_style = style; }
-    void setReorderTarget(bool target) { m_reorderTarget = target; }
 
-    void
-    bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
+    void bind(Renderer& renderer, const LauncherResult& result, float width, float height, ItemState state) {
       const float iconSize = launcherIconSize(m_style);
       const float imageWidth = m_style.wallpaper ? iconSize * 16.0F / 9.0F : iconSize;
       const bool badgeVisible = !result.badge.empty();
@@ -439,7 +437,7 @@ namespace {
           {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
       };
       m_icon.setColor(applyItemState(
-          *m_row, {.target = selected, .hovered = hovered, .dropTarget = m_reorderTarget}, parts,
+          *m_row, state, parts,
           {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
       ));
     }
@@ -461,7 +459,6 @@ namespace {
     Label* m_subtitle = nullptr;
     Glyph* m_pinnedGlyph = nullptr;
     Glyph* m_originGlyph = nullptr;
-    bool m_reorderTarget = false;
   };
 
   class LauncherAppGridTile final : public Node {
@@ -537,10 +534,8 @@ namespace {
     }
 
     void setListStyle(LauncherListStyle style) { m_style = style; }
-    void setReorderTarget(bool target) { m_reorderTarget = target; }
 
-    void
-    bind(Renderer& renderer, const LauncherResult& result, float width, float height, bool selected, bool hovered) {
+    void bind(Renderer& renderer, const LauncherResult& result, float width, float height, ItemState state) {
       const float iconSize = gridIconSize(m_style);
       const float previewWidth =
           m_style.wallpaper ? std::max(iconSize, width - 2 * Style::spaceSm * m_style.scale) : iconSize;
@@ -595,7 +590,7 @@ namespace {
           {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
       };
       m_icon.setColor(applyItemState(
-          *m_col, {.target = selected, .hovered = hovered, .dropTarget = m_reorderTarget}, parts,
+          *m_col, state, parts,
           {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
       ));
     }
@@ -616,7 +611,6 @@ namespace {
     Glyph* m_pinnedGlyph = nullptr;
     Glyph* m_originGlyph = nullptr;
     Label* m_title = nullptr;
-    bool m_reorderTarget = false;
   };
 
   struct LauncherSectionRowData {
@@ -672,7 +666,9 @@ namespace {
         area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
         area->setOnEnter([this](const InputArea::PointerData&) { markLayoutDirty(); });
         area->setOnLeave([this] { markLayoutDirty(); });
+        area->setOnCancel([this] { markLayoutDirty(); });
         area->setOnPress([this, slot](const InputArea::PointerData& data) {
+          markLayoutDirty();
           if (!m_boundResultIndices[slot].has_value()) {
             return;
           }
@@ -779,20 +775,21 @@ namespace {
         if (resultIndex >= m_results->size()) {
           continue;
         }
+        const ItemState state{
+            .target = m_selectedResultIndex == resultIndex,
+            .hovered = m_areas[slot]->hovered(),
+            .pressed = m_areas[slot]->pressed()
+        };
+        const auto& result = (*m_results)[resultIndex];
+        auto& area = *m_areas[slot];
         if (m_gridView) {
           m_tiles[slot]->setListStyle(m_style);
-          m_tiles[slot]->bind(
-              renderer, (*m_results)[resultIndex], m_areas[slot]->width(), m_areas[slot]->height(),
-              m_selectedResultIndex == resultIndex, m_areas[slot]->hovered()
-          );
+          m_tiles[slot]->bind(renderer, result, area.width(), area.height(), state);
         } else {
           m_listRows[slot]->setListStyle(m_style);
-          m_listRows[slot]->bind(
-              renderer, (*m_results)[resultIndex], m_areas[slot]->width(), m_areas[slot]->height(),
-              m_selectedResultIndex == resultIndex, m_areas[slot]->hovered()
-          );
+          m_listRows[slot]->bind(renderer, result, area.width(), area.height(), state);
         }
-        m_areas[slot]->layout(renderer);
+        area.layout(renderer);
       }
     }
 
@@ -841,14 +838,14 @@ public:
 
   [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<LauncherResultRow>(m_style); }
 
-  void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+  void bindTile(Node& tile, std::size_t index, ItemState state) override {
     if (m_renderer == nullptr || m_results == nullptr || index >= m_results->size()) {
       return;
     }
     auto* row = static_cast<LauncherResultRow*>(&tile);
     row->setListStyle(m_style);
-    row->setReorderTarget(m_dropIndex.has_value() && *m_dropIndex == index);
-    row->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), selected, hovered);
+    state.dropTarget = m_dropIndex == index;
+    row->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), state);
   }
 
   std::string itemTooltip(std::size_t index) const override {
@@ -990,14 +987,14 @@ public:
 
   [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<LauncherAppGridTile>(m_style); }
 
-  void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+  void bindTile(Node& tile, std::size_t index, ItemState state) override {
     if (m_renderer == nullptr || m_results == nullptr || index >= m_results->size()) {
       return;
     }
     auto* gridTile = static_cast<LauncherAppGridTile*>(&tile);
     gridTile->setListStyle(m_style);
-    gridTile->setReorderTarget(m_dropIndex.has_value() && *m_dropIndex == index);
-    gridTile->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), selected, hovered);
+    state.dropTarget = m_dropIndex == index;
+    gridTile->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), state);
   }
 
   std::string itemTooltip(std::size_t index) const override {
@@ -1293,7 +1290,7 @@ public:
     return std::make_unique<LauncherSectionRow>(m_style, m_onSelect, m_onActivate, m_onSecondaryActivate);
   }
 
-  void bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float width, bool /*hovered*/) override {
+  void bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float width, ItemState) override {
     if (m_results == nullptr || index >= m_rows.size()) {
       return;
     }

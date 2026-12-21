@@ -241,12 +241,8 @@ void WorkspacesWidget::doUpdate(Renderer& renderer) {
   syncWidgetVisibility(showWidget);
   if (!showWidget) {
     m_rebuildSnapshot.clear();
-    if (m_animations != nullptr) {
-      m_animations->cancelForOwner(&m_hoverProgress);
-    }
     m_hoveredArea = nullptr;
     m_hoverOverlay = nullptr;
-    m_hoverProgress = 0.0F;
     if (!m_cachedState.empty() || !m_items.empty()) {
       cancelAnimation();
       m_cachedState.clear();
@@ -347,12 +343,8 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
   uiAssertNotRendering("WorkspacesWidget::rebuild");
   const bool animateFromSnapshot = !isMinimal() && !m_rebuildSnapshot.empty();
   cancelAnimation();
-  if (m_animations != nullptr) {
-    m_animations->cancelForOwner(&m_hoverProgress);
-  }
   m_hoveredArea = nullptr;
   m_hoverOverlay = nullptr;
-  m_hoverProgress = 0.0F;
   while (!m_container->children().empty()) {
     m_container->removeChild(m_container->children().back().get());
   }
@@ -655,29 +647,8 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
         m_hoveredArea = areaPtr;
         updateHoverOverlay();
 
-        const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-        auto applyHoverProgress = [this, fill](float p) {
-          m_hoverProgress = p;
-          if (m_hoverOverlay != nullptr) {
-            m_hoverOverlay->setVisible(p > 0.001F);
-            ColorSpec color = fill;
-            color.alpha = 0.1F * p;
-            m_hoverOverlay->setFill(color);
-          }
-          updateHoverOverlay();
-          requestRedraw();
-        };
-
-        if (m_animations == nullptr) {
-          applyHoverProgress(1.0F);
-          return;
-        }
-
-        m_animations->cancelForOwner(&m_hoverProgress);
-        m_animations->animate(
-            m_hoverProgress, 1.0F, Style::animFast, Easing::EaseOutCubic, applyHoverProgress, {}, &m_hoverProgress
-        );
-        requestFrameTick();
+        animateHover(m_hoverOverlay, true);
+        requestRedraw();
       });
 
       area->setOnLeave([this, areaPtr] {
@@ -688,28 +659,8 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
         m_hoveredArea = nullptr;
         updateHoverOverlay();
 
-        const ColorSpec fill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-        auto applyHoverProgress = [this, fill](float p) {
-          m_hoverProgress = p;
-          if (m_hoverOverlay != nullptr) {
-            m_hoverOverlay->setVisible(p > 0.001F);
-            ColorSpec color = fill;
-            color.alpha = 0.1F * p;
-            m_hoverOverlay->setFill(color);
-          }
-          requestRedraw();
-        };
-
-        if (m_animations == nullptr) {
-          applyHoverProgress(0.0F);
-          return;
-        }
-
-        m_animations->cancelForOwner(&m_hoverProgress);
-        m_animations->animate(
-            m_hoverProgress, 0.0F, Style::animFast, Easing::EaseOutCubic, applyHoverProgress, {}, &m_hoverProgress
-        );
-        requestFrameTick();
+        animateHover(m_hoverOverlay, false);
+        requestRedraw();
       });
     }
     item.area = static_cast<InputArea*>(m_container->addChild(std::move(area)));
@@ -759,11 +710,8 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
 
   // Only minimal style draws the translucent per-item hover overlay.
   if (m_changeColorOnHover && isMinimal() && barCapsuleSpec().hoverHighlight) {
-    ColorSpec hoverFill = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
-    hoverFill.alpha = 0.0F;
     m_hoverOverlay = static_cast<Box*>(m_container->addChild(
         ui::box({
-            .fill = hoverFill,
             .visible = false,
             .configure = [](Box& box) {
               box.setParticipatesInLayout(false);
@@ -1263,15 +1211,11 @@ void WorkspacesWidget::updateHoverOverlay() {
   Item& hoveredItem = *hoveredIt;
 
   for (auto& item : m_items) {
-    if (&item == &hoveredItem) {
-      if (item.indicator != nullptr) {
-        item.indicator->setFill(colorSpecFromRole(ColorRole::Hover));
-      }
-      if (item.text != nullptr) {
-        item.text->setColor(colorSpecFromRole(isMinimal() ? ColorRole::Hover : ColorRole::OnHover));
-      }
-    } else {
-      applyItemVisualStyle(item);
+    applyItemVisualStyle(item);
+    if (&item == &hoveredItem && item.indicator && !isMinimal()) {
+      const auto fill = workspaceFillColor(item.visualWorkspace, item.output);
+      const auto ink = readableColorForFill(fill).role.value_or(ColorRole::OnSurface);
+      item.indicator->setFill(interactionFill(fill, Interaction::Hover, ink));
     }
   }
 
@@ -1302,12 +1246,7 @@ float WorkspacesWidget::workspaceMainAxisMinWidth(float baseSize, bool active) c
   return baseSize * (active ? m_activePillSize : m_inactivePillSize);
 }
 
-WorkspacesWidget::~WorkspacesWidget() {
-  cancelAnimation();
-  if (m_animations != nullptr) {
-    m_animations->cancelForOwner(&m_hoverProgress);
-  }
-}
+WorkspacesWidget::~WorkspacesWidget() { cancelAnimation(); }
 
 std::optional<ActiveToplevel> WorkspacesWidget::activeWindow() const {
   auto active = m_platform.activeToplevel();
@@ -1545,7 +1484,6 @@ ColorRole WorkspacesWidget::onRoleForFill(ColorRole fill) {
   case ColorRole::OutlineVariant:
   case ColorRole::Shadow:
   case ColorRole::Scrim:
-  case ColorRole::Hover:
   case ColorRole::OnPrimary:
   case ColorRole::OnPrimaryContainer:
   case ColorRole::OnSecondary:
@@ -1556,7 +1494,6 @@ ColorRole WorkspacesWidget::onRoleForFill(ColorRole fill) {
   case ColorRole::OnErrorContainer:
   case ColorRole::OnSurface:
   case ColorRole::OnSurfaceVariant:
-  case ColorRole::OnHover:
     return ColorRole::OnSurface;
   }
   return ColorRole::OnSurface;

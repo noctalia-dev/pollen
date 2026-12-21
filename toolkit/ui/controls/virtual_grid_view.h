@@ -5,6 +5,7 @@
 #include "render/scene/tooltip_content.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/virtual_grid_layout.h"
+#include "ui/item_state.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -55,8 +56,8 @@ public:
   [[nodiscard]] virtual std::unique_ptr<Node> createTile() = 0;
 
   // Bind item `index` into an existing pool tile. Implementations should
-  // mutate controls inside `tile` only; never reparent or rebuild the subtree.
-  virtual void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) = 0;
+  // mutate controls inside `tile` only. The grid cursor is the target, the adapter owns the choice.
+  virtual void bindTile(Node& tile, std::size_t index, ItemState state) = 0;
   // Layout-time retirement of an inactive pooled tile. bindTile must replace
   // any previous binding; tile destruction remains responsible for final
   // cleanup.
@@ -254,8 +255,7 @@ private:
   std::vector<Node*> m_pool;
   std::vector<InputArea*> m_poolTooltipAreas;
   std::vector<std::optional<std::size_t>> m_slotBoundIndex;
-  std::vector<bool> m_slotBoundSelected;
-  std::vector<bool> m_slotBoundHovered;
+  std::vector<ItemState> m_slotBoundState;
   std::vector<bool> m_slotBoundOverlayHovered;
 
   std::size_t m_columns = 0;

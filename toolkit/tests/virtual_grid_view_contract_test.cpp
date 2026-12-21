@@ -113,9 +113,9 @@ namespace {
       ++created;
       return std::make_unique<Node>();
     }
-    void bindTile(Node&, std::size_t index, bool target, bool hovered) override {
+    void bindTile(Node&, std::size_t index, ItemState state) override {
       TEST_CHECK(index < count);
-      bindings.push_back({index, target, hovered});
+      bindings.push_back({index, state.target, state.hovered});
     }
     void setTileVisible(Node& tile, bool value) override { visible[&tile] = value; }
     void releaseTile(Node& tile, Renderer&) override {

@@ -347,7 +347,6 @@ namespace pollen::desktop::theme {
     out.light = material::materialTokens(material::makeDynamicScheme(source, variant, false));
     out.dark["source_color"] = seed;
     out.light["source_color"] = seed;
-    setGeneratedHoverTokens(out);
     synthesizeTerminalPaletteTokens(out);
     return out;
   }

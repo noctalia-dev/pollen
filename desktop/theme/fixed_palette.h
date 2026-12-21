@@ -86,7 +86,7 @@ namespace pollen::desktop::theme {
     ::Color cursor;
   };
 
-  // Source format of builtin, community, and custom palettes: the 16 hand-picked colors that
+  // Source format of builtin, community, and custom palettes: the 13 hand-picked colors that
   // expandFixedPaletteMode() grows into the full token set. Not the runtime UI palette.
   struct FixedPalette {
     ::Color primary;
@@ -102,8 +102,6 @@ namespace pollen::desktop::theme {
     ::Color surfaceContainer;
     ::Color onSurfaceVariant;
     ::Color outlineVariant;
-    ::Color hover;
-    ::Color onHover;
   };
 
   struct FixedPaletteJsonKey {
@@ -112,7 +110,7 @@ namespace pollen::desktop::theme {
   };
 
   // Palette JSON keys, in file order. Each is the name of the color role it feeds.
-  inline constexpr std::array<FixedPaletteJsonKey, 15> kFixedPaletteJsonKeys = {{
+  inline constexpr std::array<FixedPaletteJsonKey, 13> kFixedPaletteJsonKeys = {{
       {"primary", &FixedPalette::primary},
       {"on_primary", &FixedPalette::onPrimary},
       {"secondary", &FixedPalette::secondary},
@@ -126,8 +124,6 @@ namespace pollen::desktop::theme {
       {"surface_container", &FixedPalette::surfaceContainer},
       {"on_surface_variant", &FixedPalette::onSurfaceVariant},
       {"outline_variant", &FixedPalette::outlineVariant},
-      {"hover", &FixedPalette::hover},
-      {"on_hover", &FixedPalette::onHover},
   }};
 
   FixedPalette fixedPaletteFromTokens(const TokenMap& tokens);

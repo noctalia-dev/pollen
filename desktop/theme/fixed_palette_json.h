@@ -14,8 +14,8 @@ namespace pollen::desktop::theme {
   // Palette JSON (community, custom, and `pollen-desktop theme --theme-json` files) states its format in a top-level
   // integer "version"; a file without one is version 1. Version 2 names every key after the color role it feeds
   // (`on_primary`, `surface_container`, terminal `selection_fg`) where version 1 used `mOnPrimary`,
-  // `mSurfaceVariant`, `selectionFg`. Older versions are upgraded on read.
-  inline constexpr int kPaletteFormatVersion = 2;
+  // `mSurfaceVariant`, `selectionFg`. Version 3 derives interaction colors in the toolkit.
+  inline constexpr int kPaletteFormatVersion = 3;
   inline constexpr std::string_view kPaletteVersionJsonKey = "version";
 
   // The document's format version, or an error when "version" is not a positive integer or is newer than

@@ -6,6 +6,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "ui/controls/glyph.h"
+#include "ui/item_state.h"
 #include "ui/style.h"
 
 #include <algorithm>
@@ -26,6 +27,8 @@ Collapsible::Collapsible() {
     }
   });
   area->setOnEnter([this](const InputArea::PointerData&) { refreshHeader(); });
+  area->setOnPress([this](const auto&) { refreshHeader(); });
+  area->setOnCancel([this] { refreshHeader(); });
   area->setOnLeave([this] { refreshHeader(); });
   area->setOnFocusGain([this] { refreshHeader(); });
   area->setOnFocusLoss([this] { refreshHeader(); });
@@ -66,16 +69,13 @@ void Collapsible::toggleFromInput() {
 }
 
 void Collapsible::refreshHeader() {
-  if (m_headerInput->hovered()) {
-    m_headerRow->setFill(colorSpecFromRole(ColorRole::OnSurface, 0.06F));
-  } else {
-    m_headerRow->clearFill();
-  }
-  if (m_headerInput->focused() && InputDispatcher::keyboardModality()) {
-    m_headerRow->setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth);
-  } else {
-    m_headerRow->clearBorder();
-  }
+  applyItemState(
+      *m_headerRow,
+      {.target = m_headerInput->focused() && InputDispatcher::keyboardModality(),
+       .hovered = m_headerInput->hovered(),
+       .pressed = m_headerInput->pressed(),
+       .enabled = m_headerInput->enabled()}
+  );
 }
 
 void Collapsible::setHeader(std::unique_ptr<Node> header) {

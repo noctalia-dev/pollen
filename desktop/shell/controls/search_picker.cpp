@@ -375,7 +375,7 @@ bool SearchPicker::itemInteractive(std::size_t index) const {
 float SearchPicker::measureItem(Renderer& renderer, std::size_t index, float width) {
   const SearchPickerOption* option = rowOption(index);
   const bool hasDetail = option != nullptr && !option->description.empty();
-  bindItem(renderer, *m_measurementRow, index, width, false);
+  bindItem(renderer, *m_measurementRow, index, width, {.enabled = itemInteractive(index)});
   LayoutConstraints constraints;
   constraints.setExactWidth(width);
   const float contentHeight = m_measurementRow->measure(renderer, constraints).height;
@@ -384,13 +384,13 @@ float SearchPicker::measureItem(Renderer& renderer, std::size_t index, float wid
 
 std::unique_ptr<Node> SearchPicker::createItem() { return std::make_unique<SearchPickerRow>(); }
 
-void SearchPicker::bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float /*width*/, bool hovered) {
+void SearchPicker::bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float /*width*/, ItemState state) {
   auto* rowNode = dynamic_cast<SearchPickerRow*>(&item);
   if (rowNode == nullptr || index >= m_visible.size()) {
     return;
   }
   const Row& row = m_visible[index];
-  ItemState state{.target = index == m_highlightedVisibleIndex, .hovered = hovered, .enabled = itemInteractive(index)};
+  state.target = index == m_highlightedVisibleIndex;
   if (row.kind == RowKind::Group) {
     const Group& group = m_groups[row.index];
     state.chosen = !group.expanded && groupContainsSelected(group);

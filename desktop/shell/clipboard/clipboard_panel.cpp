@@ -358,7 +358,7 @@ namespace {
     }
 
     void bind(
-        Renderer& renderer, const ClipboardEntry& entry, float width, float height, bool selected, bool hovered,
+        Renderer& renderer, const ClipboardEntry& entry, float width, float height, ItemState state,
         std::string imageSource, const ClipboardThumbnailer::Thumbnail* thumbnail
     ) {
       m_isImage = entry.isImage();
@@ -403,8 +403,7 @@ namespace {
           {m_pinGlyph, ColorRole::Primary}
       };
       applyItemState(
-          *m_background, {.target = selected, .hovered = hovered}, parts,
-          {.restFill = m_listItemBackground.value_or(clearColorSpec()), .scale = m_scale}
+          *m_background, state, parts, {.restFill = m_listItemBackground.value_or(clearColorSpec()), .scale = m_scale}
       );
       layout(renderer);
     }
@@ -509,7 +508,7 @@ public:
     return std::make_unique<ClipboardListRow>(m_scale, m_listItemBackground);
   }
 
-  void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+  void bindTile(Node& tile, std::size_t index, ItemState state) override {
     if (m_renderer == nullptr
         || m_clipboard == nullptr
         || m_filteredIndices == nullptr
@@ -535,8 +534,7 @@ public:
       }
     }
     row->bind(
-        *m_renderer, history[historyIndex], row->width(), row->height(), selected, hovered, std::move(imageSource),
-        thumbnail
+        *m_renderer, history[historyIndex], row->width(), row->height(), state, std::move(imageSource), thumbnail
     );
   }
 

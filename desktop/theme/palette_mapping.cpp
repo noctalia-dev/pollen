@@ -67,8 +67,6 @@ namespace pollen::desktop::theme {
         .surfaceContainer = tokenToColor(t, "surface_container"),
         .onSurfaceVariant = tokenToColor(t, "on_surface_variant"),
         .outlineVariant = tokenToColor(t, "outline_variant"),
-        .hover = tokenToColor(t, "hover"),
-        .onHover = tokenToColor(t, "on_hover"),
     };
   }
 
@@ -100,8 +98,6 @@ namespace pollen::desktop::theme {
         .outlineVariant = tokenToColor(t, "outline_variant"),
         .shadow = tokenToColor(t, "shadow"),
         .scrim = tokenToColor(t, "scrim"),
-        .hover = tokenToColor(t, "hover"),
-        .onHover = tokenToColor(t, "on_hover"),
     };
   }
 

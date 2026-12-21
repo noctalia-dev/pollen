@@ -167,7 +167,7 @@ bool DesktopButtonWidget::applySetting(
   }
   if (key == "hover_background") {
     if (const auto* v = std::get_if<std::string>(&value)) {
-      m_hoverBackground = colorSpecFromConfigString(*v, key);
+      m_hoverBackground = v->empty() ? std::nullopt : std::optional{colorSpecFromConfigString(*v, key)};
       syncButtonStyle();
       requestRedraw();
       return true;
@@ -271,34 +271,16 @@ void DesktopButtonWidget::syncButtonStyle() {
   }
 
   m_button->setVariant(m_variant);
-  Button::ButtonPalette buttonPalette = Button::defaultPalette(m_variant);
-  if (m_labelColor.has_value()) {
+  auto buttonPalette = Button::defaultPalette(m_showBackground ? m_variant : ButtonVariant::Ghost);
+  if (m_labelColor) {
     buttonPalette.normal.label = *m_labelColor;
+    buttonPalette.hover.label = *m_labelColor;
     buttonPalette.pressed.label = *m_labelColor;
-    buttonPalette.disabled.label = *m_labelColor;
-    if (buttonPalette.selected.has_value()) {
-      buttonPalette.selected->label = *m_labelColor;
-    }
+    buttonPalette.disabled.label = scaleAlpha(*m_labelColor, Style::disabledAlpha);
   }
-  buttonPalette.hover.bg = m_hoverBackground;
-
-  if (!m_showBackground) {
-    const auto stripChrome = [](const Button::ButtonStateColors& state) {
-      return Button::ButtonStateColors{
-          .bg = clearColorSpec(),
-          .border = clearColorSpec(),
-          .label = state.label,
-      };
-    };
-    buttonPalette.borderWidth = 0.0F;
-    buttonPalette.normal = stripChrome(buttonPalette.normal);
-    buttonPalette.pressed = stripChrome(buttonPalette.pressed);
-    buttonPalette.disabled = stripChrome(buttonPalette.disabled);
-    if (buttonPalette.selected.has_value()) {
-      buttonPalette.selected = stripChrome(*buttonPalette.selected);
-    }
+  if (m_hoverBackground) {
+    buttonPalette.hover.bg = *m_hoverBackground;
   }
-
   m_button->setCustomPalette(buttonPalette);
 }
 

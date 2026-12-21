@@ -23,6 +23,7 @@ Checkbox::Checkbox() {
   auto area = std::make_unique<InputArea>();
   area->setFocusable(true);
   area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyState(); });
+  area->setOnCancel([this] { applyState(); });
   area->setOnLeave([this] { applyState(); });
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnFocusGain([this] { applyState(); });
@@ -136,19 +137,19 @@ void Checkbox::applyState() {
   ColorSpec glyph = colorSpecFromRole(ColorRole::OnPrimary);
   float borderWidth = Style::borderWidth * m_scale;
   const bool focused = m_inputArea != nullptr && m_inputArea->focused() && InputDispatcher::keyboardModality();
-  if (m_checked && focused) {
-    fill = colorSpecFromRole(ColorRole::Secondary);
-    border = fill;
-    glyph = colorSpecFromRole(ColorRole::OnSecondary);
-  } else if (m_checked) {
+  if (m_checked) {
     fill = m_checkedFill.value_or(colorSpecFromRole(ColorRole::Primary));
     border = m_checkedBorder.value_or(colorSpecFromRole(ColorRole::Primary));
     glyph = m_checkedGlyph.value_or(colorSpecFromRole(ColorRole::OnPrimary));
-  } else if (focused) {
-    border = focusRingColorSpec();
-    borderWidth = Style::focusRingWidth * m_scale;
-  } else if (hovered()) {
-    border = colorSpecFromRole(ColorRole::Hover);
+  }
+  if (m_enabled) {
+    fill = interactionFill(
+        fill, interaction(hovered() || focused, pressed()), m_checked ? ColorRole::OnPrimary : ColorRole::OnSurface
+    );
+    if (focused) {
+      border = focusRingColorSpec();
+      borderWidth = Style::focusRingWidth * m_scale;
+    }
   }
 
   m_box->setFill(fill);
