@@ -119,6 +119,66 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | `peek_delay_ms` | int | `100` | Delay in milliseconds before revealing hidden items. |
 | `tooltip` | string | `""` | Optional hover tooltip. |
 
+## `[widget.dock]`
+
+Add `dock` to a [bar](bars.md#default-layout) to show favorites and running apps. To reuse pins from `[dock]` or `[widget.taskbar]`, copy the IDs by hand and replace `taskbar` in any widget lists with `dock`. Pollen does not convert old settings or overrides.
+
+```toml
+[widget.dock]
+pinned = ["firefox", "org.gnome.Calculator"]
+group_by_workspace = true
+workspace_label = "id"
+```
+
+Use installed desktop filenames without `.desktop`. The [launcher](panels.md#shell-launcher) has its own pins. Pinning or dragging a favorite saves an [override](README.md#which-file-wins) for this widget.
+
+By default, a favorite also represents its open windows. With individual windows or workspace groups, favorites appear first and the windows still appear after them. Counts, clicks and **Close All** apply only to the windows represented by that icon.
+
+**Apps**
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `pinned` | string array | `[]` | Desktop entry IDs in display order. Missing apps can still be moved or unpinned. |
+| `show_running` | bool | `true` | Turn off to show only favorites, with their running indicators. |
+| `combine_by_app` | bool | `true` | Show one icon per app instead of one per window, within each group if grouped. |
+| `show_instance_count` | bool | `true` | Show a badge when an icon represents several windows. |
+| `show_window_title` | bool | `false` | Show titles where space allows on horizontal bars without workspace groups. |
+
+**Scope**
+
+These filters also apply to favorites. If no matching window is in scope, clicking an installed favorite launches the app.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `show_all_outputs` | bool | `false` | Include windows from other displays. |
+| `only_active_workspace` | bool | `false` | Include only the active workspace on each selected display. |
+| `hidden_workspaces` | string array | `[]` | Exclude named workspaces and their windows unless active. |
+
+**Workspaces**
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `group_by_workspace` | bool | `false` | Group running windows by workspace and display. |
+| `hide_empty_workspaces` | bool | `true` | Hide empty groups except the active workspace. |
+| `workspace_group_content` | enum | `"icons"` | Show `icons`, a window `count` or `dots` for windows, not apps. |
+| `workspace_label` | enum | `"name"` | Use `name`, `id` or `none`. Labels include a display number when showing all displays. |
+
+**Appearance**
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `appearance` | enum | `"auto"` | `auto` uses `magnified` at 48 logical pixels of usable thickness or more and `compact` below. Set either style directly to override it. |
+| `magnification_scale` | float | `1.45` | Peak icon size on hover in magnified mode, from `1.0` (100%) to `2.0` (200%). |
+| `icon_shadow` | bool | `true` | Draw shadows behind magnified icons. |
+| `prefer_symbolic_icons` | bool | `false` | Prefer symbolic icons when available. |
+| `colorize_icons` | bool | `false` | Tint application icons with `shell.app_icon_color`. |
+
+### Dock gestures
+
+Click to focus a window, minimize a focused window or cycle through several. Middle-click closes one window. Right-click for window and app actions. These three clicks on icons are reserved.
+
+Scrolling steps through running items or, in grouped mode, workspaces, without wrapping. Use `dock-cycle previous` and `dock-cycle next` in this widget’s [gesture settings](bars.md#widget-name-actions) to choose the directions.
+
 ## `[widget.keyboard_layout]`
 
 | Key | Type | Default | What it controls |
@@ -254,44 +314,6 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 | `show_value` | bool | `true` | Show the current text value. |
 | `stat` | enum | `"cpu_usage"` | Which stat to display. |
 | `visualization` | enum | `"gauge"` | Choose a `gauge`, a `graph` or `none`. |
-
-## `[widget.taskbar]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `active_indicator_color` | color | `"primary"` | Color of the active window indicator (dot, title underline, or focused dot in `dots` mode). |
-| `active_opacity` | float | `1.0` | Opacity of the icon for the active (focused) window. |
-| `colorize_icons` | bool | `false` | Tint regular application icons with `shell.app_icon_color`. |
-| `empty_color` | color | `"secondary"` | Workspace disc fill when empty (shown at reduced opacity). |
-| `focused_color` | color | `"primary"` | Workspace disc fill when active (same roles as the workspaces widget). |
-| `focused_output_only` | bool | `false` | Highlight the active workspace on the focused display only. |
-| `group_by_workspace` | bool | `false` | Group icons into workspace capsules when per-window workspace assignment is available. |
-| `group_single_icon_per_app` | bool | `false` | Combine windows from the same app into one icon per workspace. |
-| `hidden_workspaces` | string array | `[]` | Workspace names whose windows, and capsules when `group_by_workspace` is on, are left out of the taskbar. |
-| `hide_empty_workspaces` | bool | `false` | When `group_by_workspace` is on, do not show capsules for workspaces that have no windows in the taskbar list. |
-| `icon_scale` | float | `1.0` | Scale taskbar application icons relative to their default size. |
-| `inactive_opacity` | float | `1.0` | Opacity of icons for inactive (unfocused) windows. |
-| `item_spacing` | int | `4` | Space between taskbar items in logical pixels when workspace grouping is off. |
-| `label_source` | enum | `"name"` | Use names or numbers as workspace labels. |
-| `minimal` | bool | `false` | With workspace grouping and labels enabled, draw text-only labels without colored disc backgrounds. |
-| `occupied_color` | color | `"secondary"` | Workspace disc fill when occupied. |
-| `only_active_workspace` | bool | `false` | Show only windows on the active workspace for each relevant monitor. |
-| `pinned` | string array | `[]` | Desktop entry IDs to keep on the flat taskbar when not running. |
-| `pinned_opacity` | float | `0.5` | Opacity multiplier for pinned apps that are not running. |
-| `prefer_symbolic_icons` | bool | `false` | Prefer `-symbolic` application icons from the active icon theme and fall back to regular icons. |
-| `show_active_indicator` | bool | `true` | Show a small dot below the active window icon in the taskbar. |
-| `show_all_outputs` | bool | `false` | Include windows from all monitors. |
-| `show_running` | bool | `true` | Show running windows that are not in `pinned`. |
-| `show_window_title` | bool | `false` | Show each window title next to its icon on horizontal bars. |
-| `show_workspace_label` | bool | `true` | When `group_by_workspace` is on, show the workspace tag pill on each capsule. |
-| `taskbar_max_width` | int | `8192` | Maximum width of the taskbar in pixels. |
-| `urgent_color` | color | `"error"` | Workspace disc fill when urgent. |
-| `window_title_max_width` | int | `100` | Maximum width of each window title in pixels when titles are enabled. |
-| `workspace_group_active_border_color` | color | `"primary"` | Border color of the active workspace group. |
-| `workspace_group_capsule` | bool | `true` | Draw the background/border capsule around each workspace group. |
-| `workspace_group_content` | enum | `"icons"` | Show app `icons`, a window `count` or a row of `dots` for each workspace. |
-| `workspace_group_inactive_border_color` | color | `"outline_variant"` | Border color of inactive workspace groups. |
-| `workspace_label_placement` | enum | `"corner"` | Where to put labels when grouping apps by workspace. |
 
 ## `[widget.text]`
 

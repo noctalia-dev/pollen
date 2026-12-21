@@ -547,8 +547,7 @@ namespace pollen {
       break;
     }
     case PageExtra::BarManager:
-    case PageExtra::DockManager:
-      m_widgets.addSurfaceManagement(content, p.extra == PageExtra::DockManager, m_contentWidth);
+      m_widgets.addSurfaceManagement(content, m_contentWidth);
       break;
     default:
       break;
@@ -566,7 +565,7 @@ namespace pollen {
         return;
       }
     }
-    const bool surface = p.extra == PageExtra::BarManager || p.extra == PageExtra::DockManager;
+    const bool surface = p.extra == PageExtra::BarManager;
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
       if (field.page != p.id || !field.listed) {

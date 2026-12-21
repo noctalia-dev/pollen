@@ -30,6 +30,8 @@
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/widgets/caffeine_widget.h"
+#include "shell/bar/widgets/dock/definition.h"
+#include "shell/bar/widgets/dock/widget.h"
 #include "shell/bar/widgets/keyboard_layout_widget.h"
 #include "shell/bar/widgets/keyboard_layout_widget_definition.h"
 #include "shell/bar/widgets/launcher_widget.h"
@@ -57,8 +59,6 @@
 #include "shell/bar/widgets/spacer_widget_definition.h"
 #include "shell/bar/widgets/sysmon_widget.h"
 #include "shell/bar/widgets/sysmon_widget_definition.h"
-#include "shell/bar/widgets/taskbar_widget.h"
-#include "shell/bar/widgets/taskbar_widget_definition.h"
 #include "shell/bar/widgets/text_widget.h"
 #include "shell/bar/widgets/text_widget_definition.h"
 #include "shell/bar/widgets/theme_mode_widget.h"
@@ -315,15 +315,10 @@ std::unique_ptr<Widget> WidgetFactory::create(
                 )
             );
           }},
-      {"taskbar", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
-            return createWidget<TaskbarWidget>(
+      {"dock", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
+            return createWidget<DockWidget>(
                 context.contentScale, f.m_platform, f.m_configService, context.output,
-                taskbarWidgetDefinition().resolve(context.config, context.settingContext),
-                TaskbarWidgetContext{
-                    .barPosition = context.barPosition,
-                    .barName = context.barName,
-                    .widgetName = context.name,
-                }
+                dockWidgetDefinition().resolve(context.config, context.settingContext), context.barPosition
             );
           }},
       {"text", [](const WidgetFactory&, const BuiltinWidgetContext& context) {

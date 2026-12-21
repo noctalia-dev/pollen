@@ -14,7 +14,7 @@ Pollen, Umbriel and Luciole each read their own files. Select the file path at t
 
 | What you want to change | File to edit |
 | --- | --- |
-| [Desktop panels](panels.md), [bar and dock](bars.md), [notifications](activity.md) | `~/.config/pollen/config.toml` |
+| [Desktop panels](panels.md), [bars](bars.md), [dock](bar-widgets.md#widget-dock), [notifications](activity.md) | `~/.config/pollen/config.toml` |
 | [Umbriel settings](configuration.md), [layouts](umbriel.md), [workspaces](workspaces.md), [displays](outputs.md), [input](input.md), [global shortcuts](shortcuts.md) | `~/.config/umbriel/config.toml` |
 | [File views and shortcuts](luciole.md) | `~/.config/luciole/config.toml` |
 | [File manager palette](luciole-colors.md) | `~/.config/luciole/colors.toml` |
@@ -32,8 +32,8 @@ A table is the heading in square brackets above a group of settings. Replace `<n
 | [Desktop and shortcuts](shell.md) | Accessibility, language, clipboard history, keyboard shortcuts, storage |
 | [Panels and launcher](panels.md) | Placement, search, Control Center, window switcher, on-screen indicators |
 | [Wallpaper and colors](appearance.md) | Pictures, rotation, palettes, app templates |
-| [Bars and dock](bars.md) | Placement, monitors, groups, widget actions |
-| [Bar widget keys](bar-widgets.md) | Options by widget type, from active window to workspaces |
+| [Bars](bars.md) | Placement, monitors, groups, widget actions |
+| [Bar widget keys](bar-widgets.md) | [Dock](bar-widgets.md#widget-dock), clock, workspaces and other widgets |
 | [Desktop widget keys](desktop.md) | Position, size and options for each widget type |
 | [Alerts and calendar](activity.md) | Notifications, filters, screenshots, accounts and reminders |
 | [Devices and services](devices.md) | Sound, battery, Bluetooth, brightness, weather, system monitor |

@@ -1,5 +1,7 @@
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/bar.h"
+#include "pollen-desktop-ipc/dock.h"
 #include "util/string_utils.h"
 
 namespace pollen {
@@ -116,6 +118,7 @@ namespace pollen {
               segmented("bar.layer", "bars", "behavior", O::Shell, {"Top", "Overlay", "Auto"}, 0),
               toggle("bar.dead_zone.click_through", "bars", "behavior", O::Shell, false),
               range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px"),
+              toggle("bar." + std::string(desktop::ipc::kFitContent), "bars", "layout-spacing", O::Shell, false),
               range("bar.frame_thickness", "bars", "layout-spacing", O::Shell, 0, 0, 32, 1, " px"),
               range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
               length("bar.margin_ends", "bars", "layout-spacing", O::Shell, 100),
@@ -164,61 +167,6 @@ namespace pollen {
                   {"media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness",
                    "battery", "control-center", "session"}
               ),
-          }
-      ));
-      result.append_range(inStorage(
-          Storage::Dock,
-          {
-              toggle("dock.enabled", "dock", "behavior", O::Shell, false),
-              toggle("dock.active_monitor_only", "dock", "behavior", O::Shell, false),
-              segmented("dock.auto_hide_mode", "dock", "behavior", O::Shell, {"Off", "On", "Smart"}, 0)
-                  .showWhen("dock.enabled"),
-              stepper("dock.auto_hide_reveal_delay_ms", "dock", "behavior", O::Shell, 250, 0, 2000, 50, "ms")
-                  .showUnless("dock.auto_hide_mode", std::string("Off")),
-              toggle("dock.reserve_space", "dock", "behavior", O::Shell, true),
-              segmented("dock.layer", "dock", "behavior", O::Shell, {"Top", "Overlay"}, 0),
-              toggle("dock.show_running", "dock", "behavior", O::Shell, true),
-              toggle("dock.show_dots", "dock", "behavior", O::Shell, false),
-              toggle("dock.show_instance_count", "dock", "behavior", O::Shell, true),
-              segmented("dock.position", "dock", "layout-spacing", O::Shell, {"Top", "Bottom", "Left", "Right"}, 1)
-                  .showWhen("dock.enabled"),
-              range("dock.icon_size", "dock", "layout-spacing", O::Shell, 48, 16, 128, 1, " px")
-                  .showWhen("dock.enabled"),
-              range("dock.main_axis_padding", "dock", "layout-spacing", O::Shell, 16, 0, 100, 1, " px"),
-              range("dock.cross_axis_padding", "dock", "layout-spacing", O::Shell, 8, 0, 100, 1, " px"),
-              range("dock.item_spacing", "dock", "layout-spacing", O::Shell, 6, 0, 100, 1, " px"),
-              range("dock.margin_ends", "dock", "layout-spacing", O::Shell, 0, 0, 500, 1, " px"),
-              range("dock.margin_edge", "dock", "layout-spacing", O::Shell, 0, 0, 100, 1, " px"),
-              segmented("dock.launcher_position", "dock", "launcher", O::Shell, {"None", "Start", "End"}, 0),
-              entry("dock.launcher_icon", "dock", "launcher", O::Shell, "grid-dots")
-                  .showUnless("dock.launcher_position", std::string("None")),
-              entry("dock.launcher_custom_image", "dock", "launcher", O::Shell, "")
-                  .showUnless("dock.launcher_position", std::string("None"))
-                  .withPath(PathKind::Image),
-              toggle("dock.launcher_custom_image_colorize", "dock", "launcher", O::Shell, false)
-                  .showUnless("dock.launcher_position", std::string("None")),
-              range("dock.radius", "dock", "shape", O::Shell, 16, 0, 80, 1, " px"),
-              range("dock.radius_top_left", "dock", "shape", O::Shell, 16, 0, 80, 1, " px"),
-              range("dock.radius_top_right", "dock", "shape", O::Shell, 16, 0, 80, 1, " px"),
-              range("dock.radius_bottom_left", "dock", "shape", O::Shell, 16, 0, 80, 1, " px"),
-              range("dock.radius_bottom_right", "dock", "shape", O::Shell, 16, 0, 80, 1, " px"),
-              toggle("dock.concave_edge_corners", "dock", "shape", O::Shell, true),
-              colorPicker("dock.border", "dock", "shape", O::Shell, "outline_variant"),
-              range("dock.border_width", "dock", "shape", O::Shell, 0, 0, 200, 5, " × 0.1 px"),
-              range("dock.background_opacity", "dock", "effects", O::Shell, 88, 0, 100, 1, "%"),
-              toggle("dock.compositor_blur", "dock", "effects", O::Shell, true),
-              toggle("dock.shadow", "dock", "effects", O::Shell, true),
-              toggle("dock.icon_shadow", "dock", "effects", O::Shell, false),
-              toggle("dock.colorize_icons", "dock", "effects", O::Shell, false),
-              range("dock.icon_saturation", "dock", "effects", O::Shell, 100, 0, 100, 1, "%"),
-              toggle("dock.magnification", "dock", "icon-focus-styling", O::Shell, true).showWhen("dock.enabled"),
-              range("dock.magnification_scale", "dock", "icon-focus-styling", O::Shell, 145, 100, 200, 5, "%")
-                  .showWhen("dock.magnification"),
-              range("dock.active_scale", "dock", "icon-focus-styling", O::Shell, 100, 10, 175, 5, "%"),
-              range("dock.inactive_scale", "dock", "icon-focus-styling", O::Shell, 85, 10, 100, 5, "%"),
-              range("dock.active_opacity", "dock", "icon-focus-styling", O::Shell, 100, 0, 100, 1, "%"),
-              range("dock.inactive_opacity", "dock", "icon-focus-styling", O::Shell, 85, 0, 100, 1, "%"),
-              list("dock.pinned", "dock", "pinned-applications", O::Shell, {}).labels(ChoiceSource::Applications),
           }
       ));
       result.append_range(
@@ -1099,53 +1047,66 @@ namespace pollen {
               colorPicker("widget.sysmon.highlight_color", "widget", "appearance", O::Shell, "error"),
           }
       );
-      forWidget(
-          result, "taskbar",
-          {
-              toggle("widget.taskbar.show_all_outputs", "widget", "behavior", O::Shell, false),
-              toggle("widget.taskbar.colorize_icons", "widget", "appearance", O::Shell, false),
-              toggle("widget.taskbar.show_active_indicator", "widget", "behavior", O::Shell, true),
-              colorPicker("widget.taskbar.active_indicator_color", "widget", "appearance", O::Shell, "primary"),
-              range("widget.taskbar.active_opacity", "widget", "appearance", O::Shell, 100, 10, 100, 1, "%"),
-              range("widget.taskbar.inactive_opacity", "widget", "appearance", O::Shell, 100, 10, 100, 1, "%"),
-              range("widget.taskbar.icon_scale", "widget", "appearance", O::Shell, 100, 10, 200, 5, "%"),
-              toggle("widget.taskbar.prefer_symbolic_icons", "widget", "content", O::Shell, false),
-              range("widget.taskbar.item_spacing", "widget", "appearance", O::Shell, 4, 0, 48, 1, ""),
-              list("widget.taskbar.pinned", "widget", "content", O::Shell, {}).labels(ChoiceSource::Applications),
-              range("widget.taskbar.pinned_opacity", "widget", "appearance", O::Shell, 50, 0, 100, 1, "%"),
-              toggle("widget.taskbar.show_window_title", "widget", "behavior", O::Shell, false),
-              range("widget.taskbar.window_title_max_width", "widget", "content", O::Shell, 100, 10, 200, 1, ""),
-              range("widget.taskbar.taskbar_max_width", "widget", "content", O::Shell, 8192, 10, 8192, 1, ""),
-              toggle("widget.taskbar.show_running", "widget", "behavior", O::Shell, true),
-              toggle("widget.taskbar.only_active_workspace", "widget", "content", O::Shell, false),
-              toggle("widget.taskbar.group_by_workspace", "widget", "content", O::Shell, false),
-              toggle("widget.taskbar.hide_empty_workspaces", "widget", "behavior", O::Shell, false),
-              choice(
-                  "widget.taskbar.workspace_group_content", "widget", "content", O::Shell, {"Icons", "Count", "Dots"}, 0
-              ),
-              colorPicker(
-                  "widget.taskbar.workspace_group_active_border_color", "widget", "appearance", O::Shell, "primary"
-              ),
-              colorPicker(
-                  "widget.taskbar.workspace_group_inactive_border_color", "widget", "appearance", O::Shell,
-                  "outline_variant"
-              ),
-              toggle("widget.taskbar.group_single_icon_per_app", "widget", "content", O::Shell, false),
-              toggle("widget.taskbar.workspace_group_capsule", "widget", "content", O::Shell, true),
-              toggle("widget.taskbar.show_workspace_label", "widget", "behavior", O::Shell, true),
-              segmented("widget.taskbar.label_source", "widget", "content", O::Shell, {"Name", "ID"}, 0),
-              choice(
-                  "widget.taskbar.workspace_label_placement", "widget", "content", O::Shell,
-                  {"Corner", "Centered", "Inside Pill"}, 0
-              ),
-              toggle("widget.taskbar.minimal", "widget", "content", O::Shell, false),
-              toggle("widget.taskbar.focused_output_only", "widget", "content", O::Shell, false),
-              colorPicker("widget.taskbar.focused_color", "widget", "appearance", O::Shell, "primary"),
-              colorPicker("widget.taskbar.occupied_color", "widget", "appearance", O::Shell, "secondary"),
-              colorPicker("widget.taskbar.empty_color", "widget", "appearance", O::Shell, "secondary"),
-              colorPicker("widget.taskbar.urgent_color", "widget", "appearance", O::Shell, "error"),
+      {
+        using namespace desktop::ipc::dock;
+        const auto id = [](const char* key) { return std::string("widget.dock.") + key; };
+        const auto token = [](const auto& choices, auto value) {
+          return std::string(std::ranges::find(choices, value, &desktop::ipc::EnumOption<decltype(value)>::value)->key);
+        };
+        const auto options = [&](const char* key, const char* group, const auto& choices, auto initial) {
+          auto field = segmented(id(key), "widget", group, O::Shell, enumChoices(choices));
+          field.initial = token(choices, initial);
+          for (const auto& choice : choices) {
+            field.choiceLabelKeys.push_back(choice.labelKey);
           }
-      );
+          return field;
+        };
+        const auto running = id(kShowRunning);
+        const auto grouped = id(kGroupByWorkspace);
+        const auto appearance = id(kAppearance);
+        const auto compact = token(kAppearances, Appearance::Compact);
+        auto combine = toggle(id(kCombineByApp), "widget", "apps", O::Shell, true).showWhen(running);
+        combine.hiddenWhen = {
+            Condition::whenTrue(grouped),
+            Condition::notEqual(
+                id(kWorkspaceGroupContent), token(kWorkspaceGroupContents, WorkspaceGroupContent::Icons)
+            )
+        };
+        auto title = toggle(id(kShowWindowTitle), "widget", "apps", O::Shell, false)
+                         .showUnless("bar.position", std::string("Left"))
+                         .showUnless("bar.position", std::string("Right"));
+        title.hiddenWhen = {Condition::whenTrue(running), Condition::whenTrue(grouped)};
+        forWidget(
+            result, "dock",
+            {
+                list(id(kPinned), "widget", "apps", O::Shell, {}).labels(ChoiceSource::Applications),
+                toggle(running, "widget", "apps", O::Shell, true),
+                std::move(combine),
+                toggle(id(kShowInstanceCount), "widget", "apps", O::Shell, true),
+                std::move(title),
+                toggle(id(kShowAllOutputs), "widget", "scope", O::Shell, false),
+                toggle(id(kOnlyActiveWorkspace), "widget", "scope", O::Shell, false),
+                list(id(kHiddenWorkspaces), "widget", "scope", O::Shell, {}).showUnless(id(kOnlyActiveWorkspace), true),
+                toggle(grouped, "widget", "workspaces", O::Shell, false).showWhen(running),
+                toggle(id(kHideEmptyWorkspaces), "widget", "workspaces", O::Shell, true)
+                    .showWhen(running)
+                    .showWhen(grouped)
+                    .showUnless(id(kOnlyActiveWorkspace), true),
+                options(kWorkspaceGroupContent, "workspaces", kWorkspaceGroupContents, WorkspaceGroupContent::Icons)
+                    .showWhen(running)
+                    .showWhen(grouped),
+                options(kWorkspaceLabel, "workspaces", kWorkspaceLabels, WorkspaceLabel::Name)
+                    .showWhen(running)
+                    .showWhen(grouped),
+                options(kAppearance, "appearance", kAppearances, Appearance::Auto),
+                range(id(kMagnificationScale), "widget", "appearance", O::Shell, 145, 100, 200, 5, "%")
+                    .showUnless(appearance, compact),
+                toggle(id(kIconShadow), "widget", "appearance", O::Shell, true).showUnless(appearance, compact),
+                toggle(id(kPreferSymbolicIcons), "widget", "appearance", O::Shell, false),
+                toggle(id(kColorizeIcons), "widget", "appearance", O::Shell, false),
+            }
+        );
+      }
       forWidget(
           result, "text",
           {

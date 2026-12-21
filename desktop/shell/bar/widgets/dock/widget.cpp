@@ -1,0 +1,784 @@
+#include "shell/bar/widgets/dock/widget.h"
+
+#include "config/config_service.h"
+#include "i18n/i18n.h"
+#include "render/animation/motion_service.h"
+#include "render/scene/input_area.h"
+#include "shell/app_icon_colorization_settings.h"
+#include "shell/tooltip/tooltip_manager.h"
+#include "shell/tooltip/tooltip_placement.h"
+#include "ui/builders.h"
+#include "ui/style.h"
+#include "umbriel/compositor_platform.h"
+#include "wayland/surface.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <linux/input-event-codes.h>
+
+namespace {
+  using pollen::desktop::ipc::dock::WorkspaceGroupContent;
+  using shell::dock::Group;
+
+  float centered(float outer, float inner) { return std::floor((outer - inner) * .5F); }
+
+  // Bar layout owns the edge padding. Keep the raised icon clickable independently of that padding.
+  class TileArea final : public InputArea {
+  public:
+    Node* icon = nullptr;
+
+  private:
+    bool containsLocalPoint(float x, float y, bool includeHitOutset) const override {
+      if (InputArea::containsLocalPoint(x, y, includeHitOutset)) {
+        return true;
+      }
+      if (!includeHitOutset || !icon || icon->scale() <= 1.F) {
+        return false;
+      }
+      float sx, sy;
+      Node::mapToScene(this, x, y, sx, sy);
+      return icon->containsScenePoint(sx, sy);
+    }
+  };
+
+  void cancelTooltip() {
+    TooltipManager::instance().onHoverChange(nullptr, static_cast<zwlr_layer_surface_v1*>(nullptr), nullptr);
+  }
+
+  ColorSpec workspaceColor(const Workspace& ws) {
+    return colorSpecFromRole(
+        ws.urgent         ? ColorRole::Error
+            : ws.active   ? ColorRole::Primary
+            : ws.occupied ? ColorRole::Secondary
+                          : ColorRole::OutlineVariant
+    );
+  }
+} // namespace
+
+DockWidget::DockWidget(
+    CompositorPlatform& platform, ConfigService& config, wl_output* output, DockWidgetOptions options,
+    std::string position
+)
+    : m_platform(platform), m_config(config), m_output(output), m_options(std::move(options)),
+      m_position(std::move(position)), m_vertical(m_position == "left" || m_position == "right"),
+      m_reverse(m_position == "bottom" || m_position == "right"),
+      m_actions(platform, config, m_model, m_options, *this, output) {
+  m_actions.onOpen = [this] {
+    cancelTooltip();
+    resetLens();
+    setAttachedPopupOpen(true);
+  };
+  m_actions.onDismiss = [this] { setAttachedPopupOpen(false); };
+  m_actions.onReorderFailed = [this] {
+    m_drag.cancel();
+    resetLens();
+  };
+}
+
+DockWidget::~DockWidget() { m_actions.dismiss(); }
+
+void DockWidget::create() {
+  setRoot(ui::node({}));
+  m_tintConnection = shellAppIconColorizationChanged().connect([this] {
+    m_rebuild = true;
+    requestUpdate();
+  });
+}
+
+shell::dock::Metrics DockWidget::measureDock(float thickness, float fraction) const {
+  const auto& cap = barCapsuleSpec();
+  return shell::dock::metrics(
+      m_options, thickness, contentScale(), cap.enabled ? fraction : 1.F,
+      cap.enabled && cap.border ? cap.borderWidth : 0.F
+  );
+}
+
+int DockWidget::inwardOutset(const BarConfig& bar) const noexcept {
+  return measureDock(static_cast<float>(bar.thickness), bar.capsuleThickness).outset;
+}
+
+void DockWidget::doUpdate(Renderer&) {
+  const auto generation = m_model.generation;
+  const auto revision = m_model.revision;
+  const auto focus = m_model.focused;
+  m_model.update(m_platform, m_output, m_options);
+  m_reveal |= focus != m_model.focused;
+  if (generation != m_model.generation) {
+    m_rebuild = true;
+    m_drag.cancel();
+    m_actions.dismiss();
+    m_hover.reset();
+    m_moving = false;
+  }
+  if (m_iconState.update(m_config.config().shell.appIconSource)) {
+    m_rebuild = true;
+    m_art.clear();
+  }
+  if (m_rebuild) {
+    root()->markLayoutDirty();
+  } else if (revision != m_model.revision) {
+    updateState();
+    m_actions.refresh();
+    if (m_reveal || m_options.showWindowTitle || m_options.grouped()) {
+      root()->markLayoutDirty();
+    }
+  }
+}
+
+void DockWidget::doLayout(Renderer& renderer, float width, float height) {
+  const auto resolved = measureDock(m_vertical ? width : height, barCapsuleThickness());
+  if (m_density != renderer.renderScale() || m_size != resolved) {
+    m_density = renderer.renderScale();
+    m_size = resolved;
+    m_art.clear();
+    m_rebuild = true;
+  }
+  if (m_rebuild || m_textGeneration != renderer.textMetricsGeneration()) {
+    m_textGeneration = renderer.textMetricsGeneration();
+    build(renderer);
+    m_rebuild = false;
+  }
+  arrange(renderer, std::numeric_limits<float>::max());
+}
+
+bool DockWidget::constrainMain(Renderer& renderer, float available) {
+  if (available >= (m_vertical ? root()->height() : root()->width())) {
+    return false;
+  }
+  arrange(renderer, std::max(0.F, available));
+  return true;
+}
+
+void DockWidget::place(Node* node, float main, float cross) const {
+  node->setPosition(m_vertical ? cross : main, m_vertical ? main : cross);
+}
+
+void DockWidget::size(auto* node, float main, float cross) const {
+  node->setFrameSize(m_vertical ? cross : main, m_vertical ? main : cross);
+}
+
+void DockWidget::build(Renderer& renderer) {
+  m_drag.cancel();
+  m_edgeSpeed = 0;
+  m_hover.reset();
+  m_moving = false;
+  m_reveal = true;
+  while (!root()->children().empty()) {
+    root()->removeChild(root()->children().back().get());
+  }
+  m_items.assign(m_model.tiles.size(), {});
+  m_groups.assign(m_model.groups.size(), {});
+  m_lens.assign(m_items.size(), {});
+  m_view = root()->addChild(ui::node({.clipChildren = true}));
+  m_strip = m_view->addChild(ui::node({}));
+  m_separator = nullptr;
+  const bool summaries = m_options.grouped() && m_options.workspaceGroupContent != WorkspaceGroupContent::Icons;
+  for (std::size_t i = 0; i < m_groups.size(); ++i) {
+    if (m_model.groups[i].visible) {
+      addGroup(i);
+    }
+  }
+  const auto shown = summaries ? m_model.favorites : m_items.size();
+  for (std::size_t i = 0; i < shown; ++i) {
+    addTile(renderer, i);
+  }
+  m_art.finishBinding();
+  if (m_model.favorites != 0
+      && ((m_options.grouped() && std::ranges::any_of(m_model.groups, &Group::visible))
+          || (!m_options.combineByApp && shown > m_model.favorites))) {
+    m_strip->addChild(ui::box({.out = &m_separator, .fill = colorSpecFromRole(ColorRole::OutlineVariant)}));
+  }
+  const auto control = [&](InputArea*& out, const char* name, int direction) {
+    auto button = ui::inputArea({.out = &out, .acceptedButtons = InputArea::buttonMask({BTN_LEFT})});
+    auto glyph = ui::glyph(
+        {.glyph = name,
+         .glyphSize = std::min(Style::baseGlyphSize, m_size.cross),
+         .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface))}
+    );
+    glyph->measure(renderer);
+    button->addChild(std::move(glyph));
+    Box* hover = nullptr;
+    button->addChild(ui::box({.out = &hover, .radius = m_size.cross * .5F}));
+    hover->setHitTestVisible(false);
+    bindItemHover(*button, *hover);
+    button->setOnClick([this, direction](const auto&) {
+      if (!direction) {
+        m_actions.overflowMenu(*m_more);
+      } else {
+        resetLens();
+        scroll(m_offset + static_cast<float>(direction) * std::max(m_size.pitch, m_viewport.width - m_size.pitch));
+      }
+    });
+    root()->addChild(std::move(button));
+  };
+  control(m_prev, m_vertical ? "chevron-up" : "chevron-left", -1);
+  control(m_next, m_vertical ? "chevron-down" : "chevron-right", 1);
+  control(m_more, "apps", 0);
+  updateState();
+}
+
+std::string DockWidget::tooltip(std::size_t index) const {
+  if (m_drag.dragging() || m_actions.open() || !showsTooltip()) {
+    return {};
+  }
+  const auto& tile = m_model.tiles[index];
+  std::string text = m_model.title(tile);
+  const auto minimized = std::ranges::count_if(tile.members, [this](std::size_t member) {
+    const auto state = m_model.windows[member].minimizeState;
+    return state && state->minimized;
+  });
+  if (minimized > 0) {
+    text += '\n';
+    text += tile.members.size() == 1 ? i18n::tr("common.minimized")
+                                     : i18n::tr("common.minimized-count", "count", minimized);
+  }
+  return text;
+}
+
+void DockWidget::addTile(Renderer& renderer, std::size_t index) {
+  auto& item = m_items[index];
+  const auto& tile = m_model.tiles[index];
+  const auto generation = m_model.generation;
+  const auto valid = [this, generation] { return generation == m_model.generation && !m_rebuild; };
+  auto area = std::make_unique<TileArea>();
+  item.area = area.get();
+  area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}));
+  area->setTooltipProvider([this, index, valid]() -> TooltipContent {
+    return valid() ? TooltipContent{tooltip(index)} : TooltipContent{std::monostate{}};
+  });
+  area->setTooltipPlacement(tooltipPlacementAwayFromEdge(m_position));
+  const auto foreground = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface));
+  area->addChild(ui::box({.out = &item.hover, .radius = std::min(m_size.pitch, m_size.cross) * .4F, .visible = false}));
+  item.hover->setHitTestVisible(false);
+  const float inset = centered(m_size.cross, m_size.icon);
+  item.icon = m_art.add(
+      *area, renderer, tile, m_model, m_options, m_config.config(), m_size.icon,
+      m_size.magnified && m_options.iconShadow, widgetIconColorOr(foreground), m_size.magnified ? inset : -1.F
+  );
+  item.icon->setHitTestVisible(false);
+  area->icon = item.icon;
+  area->setTooltipAnchorNode(item.icon);
+  place(item.icon, centered(m_size.pitch, m_size.icon), inset);
+  const float origin = m_reverse ? m_size.icon : 0.F;
+  item.icon->setTransformOrigin(m_vertical ? origin : m_size.icon * .5F, m_vertical ? m_size.icon * .5F : origin);
+  if (m_options.showInstanceCount && tile.members.size() > 1) {
+    const float badgeSize = std::min(m_size.icon, std::clamp(m_size.icon * .36F, 11.F, 20.F));
+    auto label = ui::label(
+        {.text = std::to_string(tile.members.size()),
+         .fontSize = badgeSize * .76F,
+         .fontWeight = FontWeight::Bold,
+         .color = colorSpecFromRole(ColorRole::OnPrimary),
+         .maxWidth = m_size.icon,
+         .baselineMode = LabelBaselineMode::InkCentered}
+    );
+    label->measure(renderer);
+    const float width = std::min(m_size.icon, std::max(badgeSize, label->width() + 4));
+    auto badge = ui::box(
+        {.fill = colorSpecFromRole(ColorRole::Primary), .radius = badgeSize / 2, .width = width, .height = badgeSize}
+    );
+    badge->setPosition(m_size.icon - width, 0);
+    label->setPosition(centered(width, label->width()), centered(badgeSize, label->height()));
+    badge->addChild(std::move(label));
+    item.icon->addChild(std::move(badge));
+  }
+  if (!tile.members.empty()) {
+    area->addChild(ui::box({.out = &item.mark, .radius = 2.F}));
+    item.mark->setHitTestVisible(false);
+  }
+  if (m_options.showWindowTitle && !m_vertical && !m_options.grouped()) {
+    area->addChild(
+        ui::label(
+            {.out = &item.title,
+             .fontSize = std::min(Style::fontSizeCaption * fontScale(), m_size.cross * .6F),
+             .fontWeight = labelFontWeight(),
+             .fontFamily = labelFontFamily(),
+             .color = foreground,
+             .maxLines = 1,
+             .ellipsize = TextEllipsize::End}
+        )
+    );
+    item.title->setHitTestVisible(false);
+  }
+  const auto hover = [this, index, valid, foreground] {
+    if (!valid()) {
+      return;
+    }
+    const auto& view = m_items[index];
+    view.hover->setVisible(view.area->pressed() || view.area->hovered());
+    view.hover->setFill(interactionOverlay(foreground, view.area->pressed() ? Interaction::Press : Interaction::Hover));
+    requestRedraw();
+  };
+  area->setOnEnter([this, index, valid, hover](const auto& data) {
+    if (valid()) {
+      hover();
+      point(index, data.localX, data.localY);
+    }
+  });
+  area->setOnLeave([this, index, hover] {
+    hover();
+    if (m_hover == index) {
+      m_hover.reset();
+      if (m_size.magnified) {
+        m_moving = true;
+        requestFrameTick();
+      }
+    }
+  });
+  area->setOnMotion([this, index, valid](const auto& data) {
+    if (valid()) {
+      point(index, data.localX, data.localY);
+    }
+  });
+  area->setOnPress([this, index, valid, hover](const InputArea::PointerData& data) {
+    if (!valid()) {
+      return;
+    }
+    hover();
+    if (data.pressed && !m_drag.dragging()) {
+      m_drag.cancel();
+      if (data.button == BTN_LEFT && index < m_model.favorites && m_model.favorites > 1) {
+        m_drag.press(index, m_pointer);
+      }
+    } else if (!data.pressed && data.button == BTN_LEFT && m_drag.owns(index)) {
+      if (!m_drag.dragging()) {
+        m_drag.finish(false);
+        return;
+      }
+      const bool inside =
+          m_view->containsScenePoint(data.sceneX, data.sceneY) && root()->containsScenePoint(data.sceneX, data.sceneY);
+      m_drag.finish(inside && m_drag.source != m_drag.target && m_actions.reorder(m_drag.source, m_drag.target));
+      m_edgeSpeed = 0;
+      resetLens();
+    }
+  });
+  area->setOnCancel([this, index, hover] {
+    hover();
+    if (m_drag.owns(index)) {
+      m_drag.cancel();
+      m_edgeSpeed = 0;
+      resetLens();
+    }
+  });
+  area->setOnClick([this, index, valid](const InputArea::PointerData& data) {
+    if (!valid() || m_drag.suppressClick()) {
+      return;
+    }
+    if (data.button == BTN_LEFT) {
+      m_actions.activate(index);
+    } else if (data.button == BTN_MIDDLE) {
+      m_actions.close(index);
+    } else if (data.button == BTN_RIGHT) {
+      m_actions.menu(index, *m_items[index].area);
+    }
+  });
+  m_strip->addChild(std::move(area));
+}
+
+void DockWidget::addGroup(std::size_t index) {
+  const auto& group = m_model.groups[index];
+  auto& view = m_groups[index];
+  auto area = ui::inputArea(
+      {.out = &view.area,
+       .acceptedButtons = InputArea::buttonMask({BTN_LEFT}),
+       .tooltip = group.workspace.name,
+       .onClick = [this, index, generation = m_model.generation](const auto&) {
+         if (m_model.generation == generation) {
+           activateWorkspace(index);
+         }
+       }}
+  );
+  auto box =
+      ui::box({.out = &view.box, .fill = colorSpecFromRole(ColorRole::SurfaceContainer), .radius = m_size.cross * .5F});
+  box->setHitTestVisible(false);
+  const auto mode = m_options.workspaceGroupContent;
+  if (m_options.workspaceLabel != pollen::desktop::ipc::dock::WorkspaceLabel::None
+      || mode == WorkspaceGroupContent::Count) {
+    auto label = ui::label(
+        {.out = &view.label,
+         .fontSize = std::min(Style::fontSizeMini * fontScale(), m_size.cross * .55F),
+         .fontWeight = labelFontWeight(),
+         .fontFamily = labelFontFamily(),
+         .color = widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)),
+         .maxWidth = m_vertical ? m_size.cross - 2 : m_size.pitch * 2,
+         .maxLines = 1}
+    );
+    box->addChild(std::move(label));
+  }
+  if (mode == WorkspaceGroupContent::Dots && group.count) {
+    const float dot = std::min(4 * contentScale(), m_size.cross * .3F);
+    for (std::size_t i = 0; i < group.count; ++i) {
+      auto mark = ui::box(
+          {.fill = colorSpecFromRole(ColorRole::OnSurfaceVariant), .radius = dot * .5F, .width = dot, .height = dot}
+      );
+      box->addChild(std::move(mark));
+    }
+  }
+  area->addChild(std::move(box));
+  Box* hover = nullptr;
+  area->addChild(ui::box({.out = &hover, .radius = m_size.cross * .5F}));
+  hover->setHitTestVisible(false);
+  bindItemHover(*area, *hover);
+  m_strip->addChild(std::move(area));
+}
+
+void DockWidget::updateState() {
+  for (std::size_t i = 0; i < m_groups.size(); ++i) {
+    if (auto* box = m_groups[i].box) {
+      const auto& ws = m_model.groups[i].workspace;
+      auto& view = m_groups[i];
+      view.area->setTooltip(ws.name);
+      if (view.label) {
+        auto text = m_model.groups[i].label;
+        if (m_options.workspaceGroupContent == WorkspaceGroupContent::Count) {
+          if (!text.empty()) {
+            text += ": ";
+          }
+          text += std::to_string(m_model.groups[i].count);
+        }
+        view.label->setText(text);
+      }
+      box->setBorder(workspaceColor(ws), ws.active ? 2.F : 1.F);
+    }
+  }
+  for (std::size_t i = 0; i < m_items.size(); ++i) {
+    const auto& item = m_items[i];
+    if (!item.area) {
+      continue;
+    }
+    const auto& tile = m_model.tiles[i];
+    if (item.mark) {
+      const float length = tile.allMinimized ? 9.F : tile.active ? 5.F : 3.F;
+      const float thickness = std::clamp(centered(m_size.cross, m_size.icon), 1.F, 3.F);
+      const float inset = std::max(0.F, centered(centered(m_size.cross, m_size.icon), thickness));
+      size(item.mark, length, thickness);
+      place(item.mark, centered(m_size.pitch, length), m_reverse ? m_size.cross - thickness - inset : inset);
+      item.mark->setFill(colorSpecFromRole(tile.active ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
+    }
+    if (item.title) {
+      item.title->setText(m_model.title(tile));
+    }
+    if (item.area->hovered()) {
+      item.area->requestTooltipRefresh();
+    }
+  }
+  requestRedraw();
+}
+
+void DockWidget::arrange(Renderer& renderer, float available) {
+  const float pitch = m_size.pitch;
+  const float cross = m_size.cross;
+  const float gap = Style::spaceXs * contentScale();
+  float cursor = 0;
+  const auto run = [&](std::size_t first, std::size_t end) {
+    if (first == end) {
+      return;
+    }
+    cursor += m_size.pad;
+    float title = 0;
+    if (m_items[first].title) {
+      const float fixed = 2 * m_size.pad + (m_separator ? gap * 2 + 1 : 0);
+      title = std::min(100 * contentScale(), (available - fixed) / static_cast<float>(m_items.size()) - pitch);
+      if (title < 24) {
+        title = 0;
+      }
+    }
+    for (auto i = first; i < end; ++i) {
+      const auto& item = m_items[i];
+      m_lens[i].center = cursor + pitch * .5F;
+      place(item.area, cursor, 0);
+      size(item.area, pitch + title, cross);
+      size(item.hover, pitch + title, cross);
+      if (item.title) {
+        item.title->setVisible(title > 0);
+        if (title > 0) {
+          item.title->setMaxWidth(title - gap);
+          item.title->measure(renderer);
+          item.title->setPosition(pitch, centered(cross, item.title->height()));
+        }
+      }
+      cursor += pitch + title;
+    }
+    cursor += m_size.pad;
+  };
+  const auto pins = m_model.favorites;
+  if (m_separator || m_options.grouped()) {
+    run(0, pins);
+    if (m_separator) {
+      place(m_separator, cursor + gap, std::round(cross * .2F));
+      size(m_separator, 1.F, std::round(cross * .6F));
+      cursor += gap * 2 + 1;
+    }
+  }
+  if (m_options.grouped()) {
+    for (std::size_t i = 0; i < m_groups.size(); ++i) {
+      const auto& view = m_groups[i];
+      if (!view.area) {
+        continue;
+      }
+      if (cursor > 0) {
+        cursor += gap;
+      }
+      const auto start = cursor;
+      if (view.label) {
+        view.label->measure(renderer);
+        const float extent = m_vertical ? view.label->height() : view.label->width();
+        const float header = std::max(extent + 8, cross * .7F);
+        place(
+            view.label, centered(header, extent),
+            centered(cross, m_vertical ? view.label->width() : view.label->height())
+        );
+        cursor += header;
+      }
+      if (m_options.workspaceGroupContent == WorkspaceGroupContent::Dots) {
+        for (const auto& child : view.box->children()) {
+          if (child.get() == view.label) {
+            continue;
+          }
+          const float dot = child->width();
+          place(child.get(), cursor - start + dot * .5F, centered(cross, dot));
+          cursor += dot * 2;
+        }
+      }
+      const auto& group = m_model.groups[i];
+      if (m_options.workspaceGroupContent == WorkspaceGroupContent::Icons) {
+        run(group.first, group.end);
+      }
+      cursor = std::max(cursor, start + cross);
+      const float width = cursor - start;
+      place(view.area, start, 0);
+      size(view.area, width, cross);
+      for (const auto& child : view.area->children()) {
+        size(static_cast<Box*>(child.get()), width, cross);
+      }
+    }
+  } else {
+    run(m_separator ? pins : 0, m_items.size());
+  }
+  m_viewport = shell::dock::viewport(cursor, available, pitch);
+  const auto [width, button, collapsed, limit] = m_viewport;
+  const float main = width + button * 2;
+  root()->setVisible(main > 0);
+  root()->setParticipatesInLayout(main > 0);
+  size(root(), main, cross);
+  const auto extra = static_cast<float>(m_size.outset);
+  place(m_view, button, m_reverse ? -extra : 0);
+  size(m_view, width, cross + extra);
+  m_view->setVisible(!collapsed);
+  size(m_strip, cursor, cross);
+  const auto control = [&](InputArea* area, float at, float extent) {
+    area->setVisible(extent > 0);
+    if (extent <= 0) {
+      return;
+    }
+    size(area, extent, cross);
+    place(area, at, 0);
+    auto* glyph = area->children().front().get();
+    glyph->setPosition(centered(area->width(), glyph->width()), centered(area->height(), glyph->height()));
+    size(static_cast<Box*>(area->children().back().get()), extent, cross);
+    area->setClipChildren(true);
+  };
+  control(m_prev, 0, button);
+  control(m_next, width + button, button);
+  control(m_more, 0, collapsed ? width : 0);
+  // Natural measurement precedes the lane constraint. Don't discard the scroll position in between.
+  if (limit > 0) {
+    scroll(m_offset);
+    if (m_reveal) {
+      revealActive();
+    }
+    m_reveal = false;
+  } else {
+    place(m_strip, 0, m_reverse ? extra : 0);
+  }
+  if ((m_moving || m_hover) && (!barOverflowAllowed() || !MotionService::instance().enabled())) {
+    resetLens();
+  }
+}
+
+void DockWidget::scroll(float offset) {
+  m_offset = std::clamp(offset, 0.F, m_viewport.limit);
+  place(m_strip, -m_offset, m_reverse ? static_cast<float>(m_size.outset) : 0.F);
+  m_prev->setEnabled(m_offset > 0);
+  m_next->setEnabled(m_offset < m_viewport.limit);
+  m_prev->setOpacity(m_prev->enabled() ? 1.F : .4F);
+  m_next->setOpacity(m_next->enabled() ? 1.F : .4F);
+  requestRedraw();
+}
+
+void DockWidget::revealActive() {
+  const auto reveal = [this](const Node& node) {
+    const float start = m_vertical ? node.y() : node.x();
+    const float end = start + (m_vertical ? node.height() : node.width());
+    if (start < m_offset) {
+      scroll(start);
+    } else if (end > m_offset + m_viewport.width) {
+      scroll(std::min(start, end - m_viewport.width));
+    }
+  };
+  for (auto i = m_items.size(); i > 0; --i) {
+    if (m_items[i - 1].area && m_model.tiles[i - 1].active) {
+      reveal(*m_items[i - 1].area);
+      return;
+    }
+  }
+  for (std::size_t i = 0; i < m_groups.size(); ++i) {
+    if (m_groups[i].area && m_model.groups[i].workspace.active && m_model.groups[i].output == m_output) {
+      reveal(*m_groups[i].area);
+      return;
+    }
+  }
+}
+
+void DockWidget::activateWorkspace(std::size_t index) {
+  const auto& group = m_model.groups[index];
+  if (m_platform.findOutputByWl(group.output)) {
+    m_reveal = true;
+    m_platform.activateWorkspace(group.output, group.workspace);
+  }
+}
+
+void DockWidget::cycleAdjacent(int direction) {
+  auto* const host = m_options.showAllOutputs ? m_platform.preferredInteractiveOutput() : m_output;
+  if (auto next = m_model.adjacent(direction, m_options, host)) {
+    if (m_options.grouped()) {
+      activateWorkspace(*next);
+    } else {
+      m_actions.activate(*next, false);
+    }
+  }
+}
+
+void DockWidget::point(std::size_t index, float localX, float localY) {
+  const auto* area = m_items[index].area;
+  const float main = m_vertical ? area->y() + area->translateY() + localY : area->x() + area->translateX() + localX;
+  m_pointer = main;
+  if (m_drag.owns(index)) {
+    moveDrag(main);
+    if (m_drag.dragging()) {
+      return;
+    }
+  }
+  if (m_size.magnified && barOverflowAllowed() && MotionService::instance().enabled() && !m_actions.open()) {
+    m_hover = index;
+    m_moving = true;
+    requestFrameTick();
+  }
+}
+
+void DockWidget::moveDrag(float main) {
+  const bool wasDragging = m_drag.dragging();
+  m_drag.move(main, contentScale(), std::span(m_lens).first(m_model.favorites));
+  if (!m_drag.dragging()) {
+    return;
+  }
+  if (!wasDragging) {
+    cancelTooltip();
+  }
+  resetLens();
+  if (m_viewport.limit > 0) {
+    const float local = main - m_offset;
+    m_edgeSpeed = local < 12 && m_offset > 0                                                                    ? -.4F
+        : local > m_viewport.width - 12 && m_offset < m_viewport.limit && m_drag.target + 1 < m_model.favorites ? .4F
+                                                                                                                : 0;
+    if (m_edgeSpeed != 0) {
+      m_moving = true;
+      requestFrameTick();
+    }
+  }
+}
+
+void DockWidget::resetLens() {
+  m_hover.reset();
+  if (!m_rebuild && m_strip) {
+    applyTransforms(1.F);
+  }
+}
+
+void DockWidget::onFrameTick(float deltaMs) {
+  if (m_rebuild) {
+    return;
+  }
+  if (m_drag.dragging() && m_edgeSpeed != 0) {
+    const float before = m_offset;
+    scroll(m_offset + deltaMs * m_edgeSpeed);
+    m_pointer += m_offset - before;
+    moveDrag(m_pointer);
+    return;
+  }
+  const auto& motion = MotionService::instance();
+  if (!motion.enabled() || !barOverflowAllowed() || barPointerSuppressed()) {
+    resetLens();
+    return;
+  }
+  applyTransforms(1.F - std::pow(.72F, std::clamp(deltaMs, 1.F, 50.F) * .06F * motion.speed()));
+}
+
+void DockWidget::applyTransforms(float blend) {
+  m_moving = false;
+  const auto run = [&](std::size_t start, std::size_t end) {
+    if (start == end) {
+      return;
+    }
+    const bool active = m_hover && *m_hover >= start && *m_hover < end;
+    m_moving |= shell::dock::animateRun(
+        std::span(m_lens).subspan(start, end - start), m_size, active ? std::optional{m_pointer} : std::nullopt,
+        m_options.magnificationScale, blend
+    );
+  };
+  const auto pins = m_model.favorites;
+  if (m_options.grouped()) {
+    run(0, pins);
+    if (m_options.workspaceGroupContent == WorkspaceGroupContent::Icons) {
+      for (const auto& group : m_model.groups) {
+        run(group.first, group.end);
+      }
+    }
+  } else if (m_separator) {
+    run(0, pins);
+    run(pins, m_items.size());
+  } else {
+    run(0, m_items.size());
+  }
+  for (std::size_t i = 0; i < m_items.size(); ++i) {
+    const auto& item = m_items[i];
+    if (!item.area) {
+      continue;
+    }
+    const auto& lens = m_lens[i];
+    const float shift = i < pins ? m_drag.shift(i, std::span(m_lens).first(pins)) : 0;
+    const float translation = lens.shift + shift;
+    item.area->setTranslate(m_vertical ? 0.F : translation, m_vertical ? translation : 0.F);
+    item.area->setZIndex(m_drag.dragging() && i == m_drag.source ? 200 : static_cast<int>(lens.zoom * 50));
+    item.icon->setScale(lens.zoom);
+  }
+  requestRedraw();
+}
+
+void DockWidget::appendOverflowInput(std::vector<InputRect>& rects) const {
+  if (m_rebuild
+      || !m_view
+      || !m_size.magnified
+      || !m_view->visible()
+      || !barOverflowAllowed()
+      || nonInteractive()
+      || barPointerSuppressed()) {
+    return;
+  }
+  float left, top, right, bottom;
+  Node::transformedBounds(m_view, left, top, right, bottom);
+  for (const auto& item : m_items) {
+    if (!item.icon || item.icon->scale() <= 1) {
+      continue;
+    }
+    float x, y, x2, y2;
+    Node::transformedBounds(item.icon, x, y, x2, y2);
+    x = std::max(x, left);
+    y = std::max(y, top);
+    x2 = std::min(x2, right);
+    y2 = std::min(y2, bottom);
+    if (x2 > x && y2 > y) {
+      rects.push_back(InputRect::fromLayout({x, y, x2 - x, y2 - y}));
+    }
+  }
+}

@@ -111,8 +111,6 @@ public:
   void setThemeMode(ThemeMode mode);
   // Persist `[theme].source` and the palette field for that source, then reload.
   [[nodiscard]] bool setThemeColorScheme(PaletteSource source, std::string_view value);
-  // Persist dock enabled override to settings.toml and trigger the reload pipeline.
-  void setDockEnabled(bool enabled);
   // Persist desktop widget layout/editor state to settings.toml and trigger the reload pipeline.
   bool setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWidgets);
   bool setLockscreenWidgetsState(const LockscreenWidgetsConfig& lockscreenWidgets);

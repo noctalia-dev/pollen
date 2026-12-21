@@ -217,7 +217,7 @@ namespace pollen::desktop::cli {
   inline constexpr std::array kMsgSettingsTogglePositionals{
       Positional{"context", {}, {}, false, false, true},
   };
-  inline constexpr std::array kMsgTaskbarCyclePositionals{
+  inline constexpr std::array kMsgDockCyclePositionals{
       Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
   inline constexpr std::array kMsgThemeModeSetPositionals{
@@ -510,11 +510,6 @@ namespace pollen::desktop::cli {
         {},
         false,
     };
-    inline constexpr Command dockHide{"dock-hide", "Hide the dock (persists override)", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockReload{"dock-reload", "Reload dock configuration", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockShow{"dock-show", "Show the dock (persists override)", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockToggle{"dock-toggle", "Toggle dock visibility (persists override)", {}, {}, {}, {}, {},
-                                        false};
     inline constexpr Command dpmsOff{"dpms-off", "Turn monitors off", {}, {}, {}, {}, {}, false};
     inline constexpr Command dpmsOn{"dpms-on", "Turn monitors on", {}, {}, {}, {}, {}, false};
     inline constexpr Command effectsProfileSet{
@@ -846,15 +841,11 @@ namespace pollen::desktop::cli {
         false
     };
     inline constexpr Command status{"status", "Print current state as JSON", {}, {}, {}, {}, {}, false};
-    inline constexpr Command taskbarCycle{
-        "taskbar-cycle",
-        "Step to the adjacent task or workspace group in the invoking taskbar",
-        {},
-        {},
-        {},
-        kMsgTaskbarCyclePositionals,
-        {},
-        false
+    inline constexpr Command dockCycle{
+        "dock-cycle", "Step to the adjacent running item or workspace in the invoking Dock",
+        {},           {},
+        {},           kMsgDockCyclePositionals,
+        {},           false
     };
     inline constexpr Command templatesApply{
         "templates-apply", "Apply configured theme templates for the current palette", {}, {}, {}, {}, {}, false
@@ -1032,10 +1023,6 @@ namespace pollen::desktop::cli {
       msg::desktopWidgetsShow,
       msg::desktopWidgetsToggle,
       msg::dmenu,
-      msg::dockHide,
-      msg::dockReload,
-      msg::dockShow,
-      msg::dockToggle,
       msg::dpmsOff,
       msg::dpmsOn,
       msg::effectsProfileSet,
@@ -1111,7 +1098,7 @@ namespace pollen::desktop::cli {
       msg::settingsOpenWidget,
       msg::settingsToggle,
       msg::status,
-      msg::taskbarCycle,
+      msg::dockCycle,
       msg::templatesApply,
       msg::themeModeGet,
       msg::themeModeSet,

@@ -308,7 +308,7 @@ namespace pollen {
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
-    if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
+    if (s.surface() && !m_model.monitorScope().empty()) {
       auto status = row(Style::spaceXs);
       status->addChild(
           icon(m_model.inherited(s) ? "link" : "edit", Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
@@ -467,7 +467,14 @@ namespace pollen {
         labels = choices;
         break;
       default:
-        labels = optionLabels(choices);
+        if (s.choiceLabelKeys.empty()) {
+          labels = optionLabels(choices);
+        } else {
+          for (const auto& choice : choices) {
+            const auto i = static_cast<std::size_t>(std::ranges::find(s.choices, choice) - s.choices.begin());
+            labels.push_back(i18n::tr(s.choiceLabelKeys.at(i)));
+          }
+        }
       }
       if (s.alwaysInRule && choices.front() == "Inherit") {
         labels.front() = i18n::tr("settings.rules.unchanged");
@@ -620,8 +627,6 @@ namespace pollen {
       std::function<void()> onCommit;
       if (s.persistent()) {
         onCommit = [this, &s] { commitSetting(s); };
-      } else if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
-        onCommit = [this] { requestBody(true); };
       }
       return sliderControl(
           m_model, s, upper, active,

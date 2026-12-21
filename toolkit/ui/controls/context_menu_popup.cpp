@@ -106,91 +106,91 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     self->m_surface->requestLayout();
   });
 
-  m_surface->setPrepareFrameCallback(
-      [self, entries = std::move(request.entries), contentScale, variant = request.variant,
-       clearHighlightOnLeave = request.clearHighlightOnLeave](bool /*needsUpdate*/, bool needsLayout) {
-        if (self->m_surface == nullptr) {
-          return;
-        }
+  m_entries = std::move(request.entries);
+  m_surface->setPrepareFrameCallback([self, contentScale, variant = request.variant,
+                                      clearHighlightOnLeave =
+                                          request.clearHighlightOnLeave](bool /*needsUpdate*/, bool needsLayout) {
+    if (self->m_surface == nullptr) {
+      return;
+    }
 
-        const auto width = self->m_surface->width();
-        const auto height = self->m_surface->height();
-        if (width == 0 || height == 0) {
-          return;
-        }
+    const auto width = self->m_surface->width();
+    const auto height = self->m_surface->height();
+    if (width == 0 || height == 0) {
+      return;
+    }
 
-        self->m_renderContext.makeCurrent(self->m_surface->renderTarget());
+    self->m_renderContext.makeCurrent(self->m_surface->renderTarget());
 
-        const bool needsSceneBuild = self->m_sceneRoot == nullptr
-            || static_cast<std::uint32_t>(std::round(self->m_sceneRoot->width())) != width
-            || static_cast<std::uint32_t>(std::round(self->m_sceneRoot->height())) != height;
-        if (!needsSceneBuild && !needsLayout) {
-          return;
-        }
+    const bool needsSceneBuild = self->m_sceneRoot == nullptr
+        || static_cast<std::uint32_t>(std::round(self->m_sceneRoot->width())) != width
+        || static_cast<std::uint32_t>(std::round(self->m_sceneRoot->height())) != height;
+    if (!needsSceneBuild && !needsLayout) {
+      return;
+    }
 
-        UiPhaseScope layoutPhase(UiPhase::Layout);
+    UiPhaseScope layoutPhase(UiPhase::Layout);
 
-        if (self->m_menu != nullptr) {
-          self->m_highlightedIndex = self->m_menu->highlightedIndex();
-        }
+    if (self->m_menu != nullptr) {
+      self->m_highlightedIndex = self->m_menu->highlightedIndex();
+    }
 
-        const auto fw = static_cast<float>(width);
-        const auto fh = static_cast<float>(height);
+    const auto fw = static_cast<float>(width);
+    const auto fh = static_cast<float>(height);
 
-        self->m_sceneRoot = std::make_unique<Node>();
-        self->m_sceneRoot->setSize(fw, fh);
-        popup_chrome::setShadow(*self->m_surface, Style::scaledRadiusLg(contentScale));
-        auto* background = popup_chrome::addCardBackground(*self->m_sceneRoot, contentScale);
-        if (variant == ContextMenuVariant::Picker) {
-          background->clearBorder();
-        }
+    self->m_sceneRoot = std::make_unique<Node>();
+    self->m_sceneRoot->setSize(fw, fh);
+    popup_chrome::setShadow(*self->m_surface, Style::scaledRadiusLg(contentScale));
+    auto* background = popup_chrome::addCardBackground(*self->m_sceneRoot, contentScale);
+    if (variant == ContextMenuVariant::Picker) {
+      background->clearBorder();
+    }
 
-        auto scrollView = std::make_unique<ScrollView>();
-        scrollView->setSize(fw, fh);
-        scrollView->setContentScale(contentScale);
-        scrollView->setViewportPaddingH(0.0F);
-        scrollView->setViewportPaddingV(0.0F);
-        scrollView->clearFill();
-        scrollView->clearBorder();
-        scrollView->setRadius(0.0F);
-        scrollView->bindState(&self->m_scrollState);
-        scrollView->setScrollbarVisible(true);
-        scrollView->setScrollbarInsetV(Style::scaledRadiusLg(contentScale));
+    auto scrollView = std::make_unique<ScrollView>();
+    scrollView->setSize(fw, fh);
+    scrollView->setContentScale(contentScale);
+    scrollView->setViewportPaddingH(0.0F);
+    scrollView->setViewportPaddingV(0.0F);
+    scrollView->clearFill();
+    scrollView->clearBorder();
+    scrollView->setRadius(0.0F);
+    scrollView->bindState(&self->m_scrollState);
+    scrollView->setScrollbarVisible(true);
+    scrollView->setScrollbarInsetV(Style::scaledRadiusLg(contentScale));
 
-        auto ctrl = std::make_unique<ContextMenuControl>(variant);
-        ContextMenuControl* menuPtr = ctrl.get();
-        ctrl->setContentScale(contentScale);
-        ctrl->setClearHighlightOnLeave(clearHighlightOnLeave);
-        ctrl->setMenuWidth(fw);
-        // Lay out every entry; ScrollView clips to maxVisible viewport height.
-        ctrl->setMaxVisible(entries.size());
-        ctrl->setEntries(entries);
-        if (self->m_highlightedIndex <= entries.size()) {
-          ctrl->setHighlightedIndex(self->m_highlightedIndex);
-        }
-        self->m_highlightedIndex = ctrl->highlightedIndex();
-        ctrl->setRedrawCallback([self] {
-          if (self->m_surface) {
-            self->m_surface->requestRedraw();
-          }
-        });
-        ctrl->setOnActivate([self](const ContextMenuControlEntry& e) { self->deferActivation(e); });
-        scrollView->content()->addChild(std::move(ctrl));
-        ScrollView* scrollPtr = scrollView.get();
-        scrollView->layout(self->m_surface->renderTarget().renderer());
-
-        self->m_scrollView = scrollPtr;
-        self->m_menu = menuPtr;
-        self->ensureHighlightedVisible();
-
-        self->m_sceneRoot->addChild(std::move(scrollView));
-        self->m_inputDispatcher.setSceneRoot(self->m_sceneRoot.get());
-        self->m_inputDispatcher.setCursorShapeCallback([self](std::uint32_t serial, std::uint32_t shape) {
-          self->m_wayland.setCursorShape(serial, shape);
-        });
-        self->m_surface->setSceneRoot(self->m_sceneRoot.get());
+    auto ctrl = std::make_unique<ContextMenuControl>(variant);
+    ContextMenuControl* menuPtr = ctrl.get();
+    ctrl->setContentScale(contentScale);
+    ctrl->setClearHighlightOnLeave(clearHighlightOnLeave);
+    ctrl->setMenuWidth(fw);
+    // Lay out every entry; ScrollView clips to maxVisible viewport height.
+    ctrl->setMaxVisible(self->m_entries.size());
+    ctrl->setEntries(self->m_entries);
+    if (self->m_highlightedIndex <= self->m_entries.size()) {
+      ctrl->setHighlightedIndex(self->m_highlightedIndex);
+    }
+    self->m_highlightedIndex = ctrl->highlightedIndex();
+    ctrl->setRedrawCallback([self] {
+      if (self->m_surface) {
+        self->m_surface->requestRedraw();
       }
-  );
+    });
+    ctrl->setOnActivate([self](const ContextMenuControlEntry& e) { self->deferActivation(e); });
+    scrollView->content()->addChild(std::move(ctrl));
+    ScrollView* scrollPtr = scrollView.get();
+    scrollView->layout(self->m_surface->renderTarget().renderer());
+
+    self->m_scrollView = scrollPtr;
+    self->m_menu = menuPtr;
+    self->ensureHighlightedVisible();
+
+    self->m_sceneRoot->addChild(std::move(scrollView));
+    self->m_inputDispatcher.setSceneRoot(self->m_sceneRoot.get());
+    self->m_inputDispatcher.setCursorShapeCallback([self](std::uint32_t serial, std::uint32_t shape) {
+      self->m_wayland.setCursorShape(serial, shape);
+    });
+    self->m_surface->setSceneRoot(self->m_sceneRoot.get());
+  });
 
   m_surface->setDismissedCallback([self] {
     if (self->m_wlSurface == nullptr) {
@@ -219,6 +219,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   }
   if (!initialized) {
     kLog.warn("failed to create context menu popup");
+    m_entries.clear();
     restoreParentKeyboardInteractivity();
     m_surface.reset();
     return;
@@ -227,6 +228,13 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   m_wlSurface = m_surface->wlSurface();
   m_pointerParentSurface = request.pointerParentSurface;
   s_openMenu = this;
+}
+
+void ContextMenuPopup::setEntries(std::vector<ContextMenuControlEntry> entries) {
+  if (m_surface) {
+    m_entries = std::move(entries);
+    m_surface->requestLayout();
+  }
 }
 
 void ContextMenuPopup::close() {
@@ -240,6 +248,7 @@ void ContextMenuPopup::close() {
   m_menu = nullptr;
   m_scrollView = nullptr;
   m_sceneRoot.reset();
+  m_entries.clear();
   m_surface.reset();
   m_wlSurface = nullptr;
   m_pointerParentSurface = nullptr;

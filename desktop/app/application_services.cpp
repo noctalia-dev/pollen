@@ -771,12 +771,11 @@ void Application::reconcileOutputSurfaces() {
   // Canonical bottom-to-top (re)creation order for per-output layer surfaces.
   // This is the ONLY place this order is defined: it runs once after initUi()
   // wiring for first creation and again on every output change, so same-layer
-  // stacking (e.g. screen corners above the dock) is identical in both cases.
+  // stacking (e.g. screen corners above bars) is identical in both cases.
   // Each owner's onOutputChange() reconciles idempotently against the current
   // output set, so re-running it is safe. initialize() only wires dependencies.
   m_wallpaper.onOutputChange();
   m_bar.onOutputChange();
-  m_dock.onOutputChange();
   m_desktopWidgetsController.onOutputChange();
   m_screenCorners.onOutputChange();
   m_idleGraceOverlay.onOutputChange();
@@ -821,7 +820,6 @@ void Application::initWaylandCallbacks() {
     const auto* focusedInfo = m_compositorPlatform.findOutputByWl(output);
     m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
     m_bar.onWorkspaceChanged();
-    m_dock.onWorkspaceChanged();
     m_bar.refresh();
   });
   m_compositorPlatform.setKeyboardLayoutChangeCallback([this] {
@@ -832,9 +830,7 @@ void Application::initWaylandCallbacks() {
   });
   m_compositorPlatform.setToplevelChangeCallback([this] {
     m_bar.scheduleSmartAutoHideReevaluation();
-    m_dock.scheduleSmartAutoHideReevaluation();
     m_bar.refresh();
-    m_dock.refresh();
   });
   if constexpr (kLockKeysEnabled) {
     if (lockKeysConsumersEnabled(m_configService.config())) {

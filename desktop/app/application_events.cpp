@@ -42,7 +42,6 @@ void Application::onIconThemeChanged() {
 
 void Application::refreshIconConsumers() {
   m_bar.reload();
-  m_dock.onIconThemeChanged();
   m_panelManager.onIconThemeChanged();
   m_notificationToast.requestLayout();
 }
@@ -115,7 +114,6 @@ void Application::recoverGraphicsAfterReset() {
 void Application::requestAllSurfacesRedraw() {
   DeferredCall::callLater([this] {
     m_bar.requestRedraw();
-    m_dock.requestRedraw();
     m_desktopWidgetsController.requestRedraw();
     m_panelManager.requestRedraw();
     m_notificationToast.requestRedraw();

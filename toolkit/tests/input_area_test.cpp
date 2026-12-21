@@ -108,6 +108,20 @@ int main() {
   }
 
   {
+    InputArea icon;
+    icon.setPosition(20.F, 30.F);
+    icon.setSize(20.F, 20.F);
+    icon.setTransformOrigin(10.F, 20.F);
+    icon.setScale(2.F);
+
+    float left, top, right, bottom;
+    Node::transformedBounds(&icon, left, top, right, bottom);
+    TEST_CHECK(left == 10.F && top == 10.F && right == 50.F && bottom == 50.F);
+    TEST_CHECK(Node::hitTest(&icon, 30.F, 12.F) == &icon);
+    TEST_CHECK(Node::hitTest(&icon, 30.F, 52.F) == nullptr);
+  }
+
+  {
     Node root;
     root.setSize(20.0F, 20.0F);
     auto overflow = std::make_unique<InputArea>();

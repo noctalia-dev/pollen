@@ -8,6 +8,7 @@
 #include "shell/bar/widget_action.h"
 #include "shell/bar/widget_gesture.h"
 #include "ui/palette.h"
+#include "wayland/surface.h"
 
 #include <functional>
 #include <memory>
@@ -16,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 class AnimationManager;
 class Box;
@@ -71,9 +73,28 @@ public:
   virtual bool noGapAroundMe() const noexcept { return false; }
   // Takes a share of its lane's free space (start and end lanes only; the center lane sizes to its content).
   virtual bool expandsInLane() const noexcept { return false; }
+  virtual bool canShrinkInLane() const noexcept { return false; }
+  // The budget is for root() alone. Capsule padding, labels and gaps are already accounted for.
+  virtual bool constrainMain(Renderer&, float) { return false; }
+  bool constrainInLane(Renderer& renderer, float available, float containerWidth, float containerHeight) {
+    if (!constrainMain(renderer, available)) {
+      return false;
+    }
+    layoutCustomLabel(renderer, containerWidth, containerHeight);
+    applyCommonGlyphVisibility();
+    syncOuterFromRoot();
+    return true;
+  }
+  virtual int inwardOutset(const BarConfig&) const noexcept { return 0; }
+  // Surface coordinates, after widget-local clipping. Only actual targets belong here, not shadow pixels.
+  virtual void appendOverflowInput(std::vector<InputRect>&) const {}
+  void setBarOverflowAllowed(bool allowed) noexcept { m_barOverflowAllowed = allowed; }
+  bool barOverflowAllowed() const noexcept { return m_barOverflowAllowed; }
+  void setBarCapsuleThickness(float fraction) noexcept { m_barCapsuleThickness = fraction; }
+  float barCapsuleThickness() const noexcept { return m_barCapsuleThickness; }
   // Layout-only or non-interactive bar widgets: clicks pass through to bar dead-zone handlers.
   virtual bool isBarClickThrough() const noexcept { return m_nonInteractive; }
-  // Widgets with interactive sub-items (workspaces, taskbar, tray) manage hover per item and
+  // Widgets with interactive sub-items (workspaces, dock, tray) manage hover per item and
   // opt out of the bar's generic whole-widget hover highlight.
   virtual bool wantsBarHoverHighlight() const noexcept { return !m_nonInteractive; }
   // Whether the hover box tints while the widget is hovered. The box still sizes the hit target.
@@ -106,6 +127,12 @@ public:
   void setRedrawCallback(RedrawCallback callback);
   void setFrameTickRequestCallback(FrameTickRequestCallback callback);
   void setPanelToggleCallback(PanelToggleCallback callback);
+  void setAttachedPopupCallback(std::function<void(bool)> callback) { m_attachedPopupCallback = std::move(callback); }
+  void setAttachedPopupOpen(bool open) {
+    if (m_attachedPopupCallback && std::exchange(m_attachedPopupOpen, open) != open) {
+      m_attachedPopupCallback(open);
+    }
+  }
   void setContentScale(float scale) noexcept { m_contentScale = scale; }
   float contentScale() const noexcept { return m_contentScale; }
   void setFontScale(float scale) noexcept { m_fontScale = scale; }
@@ -225,11 +252,15 @@ protected:
   std::optional<ColorSpec> m_widgetIconColor;
   bool m_nonInteractive = false;
   bool m_barPointerSuppressed = false;
+  bool m_barOverflowAllowed = true;
+  float m_barCapsuleThickness = 1.0F;
   Node* m_capsuleShell = nullptr;
   Box* m_capsuleBox = nullptr;
   Box* m_hoverBox = nullptr;
 
 private:
+  std::function<void(bool)> m_attachedPopupCallback;
+  bool m_attachedPopupOpen = false;
   void installGestureHandlers();
   bool bindingRepeatsEveryScrollStep(pollen::desktop::bar::Gesture gesture) const;
   // An enabled InputArea captures hover (and the highlight) even with no accepted buttons, so the
@@ -242,7 +273,7 @@ private:
   void syncOuterFromRoot() noexcept;
   void layoutCustomLabel(Renderer& renderer, float containerWidth, float containerHeight);
   // With the shared `show_glyph` option off, hides the widget's icon glyphs wherever they sit
-  // in the subtree. Only Glyph-class nodes are affected; image content (tray, taskbar, media
+  // in the subtree. Only Glyph-class nodes are affected; image content (tray, dock, media
   // artwork) is not. Runs at setRoot() and after every layout; typed `show_glyph` handlers
   // (sysmon, keyboard_layout) also consume the key, and this walk applies on top, idempotently.
   void applyCommonGlyphVisibility();

@@ -223,7 +223,6 @@ namespace pollen::desktop::config {
         && a.wallpaper == b.wallpaper
         && a.backdrop == b.backdrop
         && a.lockscreen == b.lockscreen
-        && a.dock == b.dock
         && a.shell == b.shell
         && a.osd == b.osd
         && a.notification == b.notification
@@ -254,7 +253,6 @@ namespace pollen::desktop::config {
         .wallpaper = !(prev.wallpaper == next.wallpaper),
         .backdrop = !(prev.backdrop == next.backdrop),
         .lockscreen = !(prev.lockscreen == next.lockscreen),
-        .dock = !(prev.dock == next.dock),
         .shell = !(prev.shell == next.shell),
         .osd = !(prev.osd == next.osd),
         .notification = !(prev.notification == next.notification),

@@ -34,6 +34,9 @@ namespace pollen::desktop::config {
   // most important first, canonicalized and deduplicated.
   std::vector<std::string> systemConfigDirs();
 
+  const toml::table& defaultBars();
+  void mergeSettings(toml::table& base, const toml::table& overrides);
+
   // Merges every system config dir (least important first), then `configDir` on top.
   // Each dir is scanned for *.toml (alphabetical) and merged, honoring each
   // file's optional [include] table:

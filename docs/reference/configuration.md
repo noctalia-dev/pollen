@@ -8,7 +8,7 @@ label: Files and startup
 
 # Umbriel configuration
 
-Write your Umbriel settings in `~/.config/umbriel/config.toml`. For a panel, the bar or the dock, use [Pollen’s file](README.md) instead.
+Write your Umbriel settings in `~/.config/umbriel/config.toml`. For panels, bars and their widgets, use [Pollen’s file](README.md) instead.
 
 In a Pollen session, Umbriel loads `$XDG_STATE_HOME/pollen/umbriel.toml` (usually `~/.local/state/pollen/umbriel.toml`) on top of `config.toml` via `--overrides`. Standalone Umbriel ignores this file unless `--overrides` is passed. Settings talks to Umbriel over IPC to read your resolved configuration and persist changes into that override file without touching `config.toml`.
 

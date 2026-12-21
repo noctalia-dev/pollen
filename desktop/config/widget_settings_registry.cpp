@@ -21,6 +21,7 @@
 #include "shell/bar/widgets/color_picker_widget_definition.h"
 #include "shell/bar/widgets/control_center_widget_definition.h"
 #include "shell/bar/widgets/custom_button_widget_definition.h"
+#include "shell/bar/widgets/dock/definition.h"
 #include "shell/bar/widgets/keyboard_layout_widget_definition.h"
 #include "shell/bar/widgets/launcher_widget_definition.h"
 #include "shell/bar/widgets/lock_keys_widget_definition.h"
@@ -35,7 +36,6 @@
 #include "shell/bar/widgets/settings_widget_definition.h"
 #include "shell/bar/widgets/spacer_widget_definition.h"
 #include "shell/bar/widgets/sysmon_widget_definition.h"
-#include "shell/bar/widgets/taskbar_widget_definition.h"
 #include "shell/bar/widgets/text_widget_definition.h"
 #include "shell/bar/widgets/theme_mode_widget_definition.h"
 #include "shell/bar/widgets/tray_widget_definition.h"
@@ -161,7 +161,7 @@ namespace settings {
         projectWidgetDefinition<settingsWidgetDefinition>(),
         projectWidgetDefinition<spacerWidgetDefinition>(),
         projectWidgetDefinition<sysmonWidgetDefinition>(),
-        projectWidgetDefinition<taskbarWidgetDefinition>(),
+        projectWidgetDefinition<dockWidgetDefinition>(),
         projectWidgetDefinition<textWidgetDefinition>(),
         projectWidgetDefinition<themeModeWidgetDefinition>(),
         projectWidgetDefinition<trayWidgetDefinition>(),
@@ -251,7 +251,7 @@ namespace settings {
         {.type = "settings", .labelKey = "settings.widgets.types.settings", .glyph = "settings"},
         {.type = "spacer", .labelKey = "settings.widgets.types.spacer", .glyph = "arrows-horizontal"},
         {.type = "sysmon", .labelKey = "settings.widgets.types.sysmon", .glyph = "cpu-usage"},
-        {.type = "taskbar", .labelKey = "settings.widgets.types.taskbar", .glyph = "apps"},
+        {.type = "dock", .labelKey = "settings.widgets.types.dock", .glyph = "apps"},
         {.type = "text", .labelKey = "settings.widgets.types.text", .glyph = "letter-t"},
         {.type = "theme_mode", .labelKey = "settings.widgets.types.theme-mode", .glyph = "theme-mode"},
         {.type = "tray", .labelKey = "settings.widgets.types.tray", .glyph = "apps"},
@@ -751,86 +751,6 @@ namespace settings {
     }
 
   } // namespace
-
-  bool widgetSettingIsVisible(
-      const Config& config, std::string_view widgetName, const WidgetSettingSpec& spec,
-      const std::vector<WidgetSettingSpec>& allSpecs, const WidgetSettingCapabilities& capabilities
-  ) {
-    const auto capabilityAvailable = [&](WidgetSettingCapability capability) {
-      switch (capability) {
-      case WidgetSettingCapability::TaskbarWorkspaceGrouping:
-        return capabilities.taskbarWorkspaceGrouping;
-      }
-      return false;
-    };
-    const auto* widget = [&] -> const WidgetConfig* {
-      const auto it = config.widgets.find(std::string(widgetName));
-      return it != config.widgets.end() ? &it->second : nullptr;
-    }();
-    const auto findSpec = [&](std::string_view key) -> const WidgetSettingSpec* {
-      const auto it = std::ranges::find(allSpecs, key, [](const WidgetSettingSpec& candidate) {
-        return std::string_view(candidate.schema.key);
-      });
-      return it != allSpecs.end() ? &*it : nullptr;
-    };
-    const auto effectiveValue = [&](std::string_view key) -> std::optional<WidgetSettingValue> {
-      const auto* dependency = findSpec(key);
-      if (dependency != nullptr
-          && dependency->requiresCapability.has_value()
-          && !capabilityAvailable(*dependency->requiresCapability)) {
-        return dependency->schema.defaultValue;
-      }
-      if (widget != nullptr) {
-        if (const auto setting = widget->settings.find(std::string(key)); setting != widget->settings.end()) {
-          return setting->second;
-        }
-      }
-      if (dependency != nullptr) {
-        return dependency->schema.defaultValue;
-      }
-      return std::nullopt;
-    };
-    const auto valueText = [](const WidgetSettingValue& value) {
-      if (const auto* textValue = std::get_if<std::string>(&value)) {
-        return *textValue;
-      }
-      if (const auto* integer = std::get_if<std::int64_t>(&value)) {
-        return std::to_string(*integer);
-      }
-      if (const auto* boolean = std::get_if<bool>(&value)) {
-        return std::string(*boolean ? "true" : "false");
-      }
-      return std::string{};
-    };
-
-    if (spec.requiresCapability.has_value() && !capabilityAvailable(*spec.requiresCapability)) {
-      return false;
-    }
-    if (!spec.visibleWhen.has_value()) {
-      return true;
-    }
-    const auto matches = [&](const WidgetSettingVisibilityCondition& condition) {
-      const auto value = effectiveValue(condition.key);
-      if (!value.has_value()) {
-        return false;
-      }
-      if (condition.nonEmpty) {
-        if (const auto* list = std::get_if<std::vector<std::string>>(&*value)) {
-          return !list->empty();
-        }
-        if (const auto* textValue = std::get_if<std::string>(&*value)) {
-          return !textValue->empty();
-        }
-        return false;
-      }
-      const std::string current = valueText(*value);
-      return std::ranges::contains(condition.values, current);
-    };
-    if (!std::ranges::all_of(spec.visibleWhen->all, matches)) {
-      return false;
-    }
-    return spec.visibleWhen->any.empty() || std::ranges::any_of(spec.visibleWhen->any, matches);
-  }
 
   std::vector<WidgetSettingSpec> widgetSettingSpecs(
       std::string_view type, const WidgetConfig* config, std::string_view shellFontFamily, bool populateFontCatalogs

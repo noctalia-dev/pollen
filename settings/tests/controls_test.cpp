@@ -116,7 +116,7 @@ namespace {
   void sliderValues() {
     Model model;
     const auto& field = setting("bar.border_width");
-    TEST_CHECK(model.addMonitorOverride(false, "DP-1"));
+    TEST_CHECK(model.addMonitorOverride("DP-1"));
     int commits = 0;
     auto row = parts::sliderControl(model, field, nullptr, true, [] {}, [&] { ++commits; });
     auto& slider = child<Slider>(*row, 0);
@@ -134,13 +134,23 @@ namespace {
     }
     slider.setValue(20);
     TEST_CHECK(!input.invalid() && input.value() == "2.0");
-    model.selectMonitorScope(false, "");
+    model.selectMonitorScope("");
     TEST_CHECK(std::get<int>(model.get(field)) == 0);
     auto opacity = parts::sliderControl(model, setting("bar.background_opacity"), nullptr, true, [] {});
     auto& percent = child<Input>(*opacity, 1);
     TEST_CHECK(percent.value() == "100");
     submit(percent, "82");
     TEST_CHECK(std::get<int>(model.get("bar.background_opacity")) == 82);
+
+    model.selectWidget("dock");
+    const auto& zoom = setting("widget.dock.magnification_scale");
+    auto magnification = parts::sliderControl(model, zoom, nullptr, true, [] {});
+    auto& scale = child<Input>(*magnification, 1);
+    TEST_CHECK(scale.value() == "145");
+    submit(scale, "175");
+    TEST_CHECK(model.get(zoom) == Value{175});
+    submit(scale, "205");
+    TEST_CHECK(scale.invalid() && model.get(zoom) == Value{175});
   }
 
   void thresholds() {

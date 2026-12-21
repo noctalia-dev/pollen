@@ -21,7 +21,7 @@
 #include <unordered_set>
 #include <vector>
 
-class TaskbarWidget;
+class DockWidget;
 
 class ConfigService;
 class CompositorPlatform;
@@ -62,6 +62,7 @@ struct wl_surface;
 class Bar {
 public:
   Bar();
+  ~Bar();
 
   bool initialize(const BarServices& services);
   void reload();
@@ -134,7 +135,7 @@ private:
   static bool instanceWantsSecondTicks(const BarInstance& instance);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
-  TaskbarWidget* findTaskbarWidget(const IpcInvocationContext& context) const;
+  DockWidget* findDockWidget(const IpcInvocationContext& context) const;
   void populateWidgets(BarInstance& instance);
   void attachWidgetsToSections(BarInstance& instance);
   void updateWidgetHoverHighlight(BarInstance& instance, InputArea* hoveredArea);
@@ -146,7 +147,6 @@ private:
   BarServices services() const;
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
-  void updateWidgets(BarInstance& instance);
   void applyBarMaterial(BarInstance& instance) const;
   void syncBarSlideLayerTransform(BarInstance& instance) const;
   void syncBarAutoHideInputRegion(BarInstance& instance) const;

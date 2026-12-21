@@ -17,7 +17,6 @@ namespace pollen::desktop::config::schema {
   const Schema<NightLightConfig>& nightlightSchema();
   const Schema<LocationConfig>& locationSchema();
   const Schema<NotificationConfig>& notificationSchema();
-  const Schema<DockConfig>& dockSchema();
   const Schema<DesktopWidgetsConfig>& desktopWidgetsSchema();
   const Schema<LockscreenWidgetsConfig>& lockscreenWidgetsSchema();
   const Schema<BrightnessConfig>& brightnessSchema();

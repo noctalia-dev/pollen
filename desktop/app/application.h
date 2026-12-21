@@ -48,7 +48,6 @@
 #include "shell/dialogs/glyph_picker_dialog_popup.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/dialogs/search_picker_popup.h"
-#include "shell/dock/dock.h"
 #include "shell/notification/notification_toast.h"
 #include "shell/osd/audio_osd.h"
 #include "shell/osd/brightness_osd.h"
@@ -176,7 +175,7 @@ private:
   void initInputDispatch();
   void initPanelManagerAndPanels();
   void initNotificationAndOsd();
-  void initBarDockAndLayout();
+  void initBarAndLayout();
   void initWidgetControllersAndCallbacks();
   // Single source of truth for surface (re)creation order: (re)builds every
   // per-output layer surface bottom-to-top. Called once after initUi() wiring
@@ -350,7 +349,6 @@ private:
   ThumbnailService m_thumbnailService;
   WallpaperScanner m_wallpaperScanner;
   Bar m_bar;
-  Dock m_dock;
   DesktopWidgetsController m_desktopWidgetsController;
   SessionActionRunner m_sessionActionRunner{m_compositorPlatform};
   PanelManager m_panelManager;

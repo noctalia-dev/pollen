@@ -1,0 +1,43 @@
+#pragma once
+
+#include "pollen-desktop-ipc/enum_option.h"
+
+namespace pollen::desktop::ipc::dock {
+  inline constexpr char kPinned[] = "pinned";
+  inline constexpr char kShowRunning[] = "show_running";
+  inline constexpr char kCombineByApp[] = "combine_by_app";
+  inline constexpr char kShowInstanceCount[] = "show_instance_count";
+  inline constexpr char kShowWindowTitle[] = "show_window_title";
+  inline constexpr char kShowAllOutputs[] = "show_all_outputs";
+  inline constexpr char kOnlyActiveWorkspace[] = "only_active_workspace";
+  inline constexpr char kHiddenWorkspaces[] = "hidden_workspaces";
+  inline constexpr char kGroupByWorkspace[] = "group_by_workspace";
+  inline constexpr char kHideEmptyWorkspaces[] = "hide_empty_workspaces";
+  inline constexpr char kWorkspaceGroupContent[] = "workspace_group_content";
+  inline constexpr char kWorkspaceLabel[] = "workspace_label";
+  inline constexpr char kAppearance[] = "appearance";
+  inline constexpr char kMagnificationScale[] = "magnification_scale";
+  inline constexpr char kIconShadow[] = "icon_shadow";
+  inline constexpr char kPreferSymbolicIcons[] = "prefer_symbolic_icons";
+  inline constexpr char kColorizeIcons[] = "colorize_icons";
+
+  enum class Appearance { Auto, Compact, Magnified };
+  enum class WorkspaceLabel { None, Name, Id };
+  enum class WorkspaceGroupContent { Icons, Count, Dots };
+
+  inline constexpr EnumOption<Appearance> kAppearances[] = {
+      {Appearance::Auto, "auto", "settings.options.dock.appearance.auto"},
+      {Appearance::Compact, "compact", "settings.options.dock.appearance.compact"},
+      {Appearance::Magnified, "magnified", "settings.options.dock.appearance.magnified"},
+  };
+  inline constexpr EnumOption<WorkspaceLabel> kWorkspaceLabels[] = {
+      {WorkspaceLabel::None, "none", "settings.options.dock.workspace-label.none"},
+      {WorkspaceLabel::Name, "name", "settings.options.dock.workspace-label.name"},
+      {WorkspaceLabel::Id, "id", "settings.options.dock.workspace-label.id"},
+  };
+  inline constexpr EnumOption<WorkspaceGroupContent> kWorkspaceGroupContents[] = {
+      {WorkspaceGroupContent::Icons, "icons", "settings.options.dock.workspace-group-content.icons"},
+      {WorkspaceGroupContent::Count, "count", "settings.options.dock.workspace-group-content.count"},
+      {WorkspaceGroupContent::Dots, "dots", "settings.options.dock.workspace-group-content.dots"},
+  };
+} // namespace pollen::desktop::ipc::dock

@@ -66,16 +66,6 @@ std::string UmbrielWorkspaceBackend::workspaceKey(const std::string& id, const s
   return name.empty() ? id : name;
 }
 
-const UmbrielWorkspaceBackend::WorkspaceList*
-UmbrielWorkspaceBackend::cachedWorkspaces(const std::string& outputName) const {
-  for (const auto& [cachedOutput, workspaces] : m_workspacesByOutput) {
-    if (cachedOutput == outputName) {
-      return &workspaces;
-    }
-  }
-  return nullptr;
-}
-
 std::string UmbrielWorkspaceBackend::workspaceKeyForId(const std::string& workspaceId) const {
   for (const auto& [cachedOutput, workspaces] : m_workspacesByOutput) {
     (void)cachedOutput;
@@ -118,46 +108,6 @@ bool UmbrielWorkspaceBackend::hasOnScreenOverlay(const std::string& outputName) 
   });
 }
 
-std::vector<std::string> UmbrielWorkspaceBackend::workspaceKeys(const std::string& outputName) const {
-  std::vector<std::string> result;
-  if (!outputName.empty()) {
-    if (const auto* workspaces = cachedWorkspaces(outputName)) {
-      result.reserve(workspaces->size());
-      for (const auto& [id, name] : *workspaces) {
-        result.push_back(workspaceKey(id, name));
-      }
-    }
-    return result;
-  }
-
-  // Concatenation over all cached outputs in insertion order. Both this and
-  // workspaces(output) derive from the same ext list, so the per-output keys
-  // stay positionally aligned with the workspaces the taskbar renders.
-  for (const auto& [cachedOutput, workspaces] : m_workspacesByOutput) {
-    (void)cachedOutput;
-    for (const auto& [id, name] : workspaces) {
-      result.push_back(workspaceKey(id, name));
-    }
-  }
-  return result;
-}
-
-std::unordered_map<std::string, std::vector<std::string>>
-UmbrielWorkspaceBackend::appIdsByWorkspace(const std::string& outputName) const {
-  std::unordered_map<std::string, std::vector<std::string>> result;
-  std::unordered_map<std::string, std::unordered_set<std::string>> seen;
-  for (const auto& window : workspaceWindows(outputName)) {
-    if (window.appId.empty()) {
-      continue;
-    }
-    auto& workspaceSeen = seen[window.workspaceKey];
-    if (workspaceSeen.insert(window.appId).second) {
-      result[window.workspaceKey].push_back(window.appId);
-    }
-  }
-  return result;
-}
-
 std::vector<WorkspaceWindow> UmbrielWorkspaceBackend::workspaceWindows(const std::string& outputName) const {
   std::vector<WorkspaceWindow> result;
   result.reserve(m_windows.size());
@@ -173,6 +123,7 @@ std::vector<WorkspaceWindow> UmbrielWorkspaceBackend::workspaceWindows(const std
     result.push_back(
         WorkspaceWindow{
             .windowId = windowId,
+            .workspaceId = window.workspaceId,
             .workspaceKey = workspaceKeyForId(window.workspaceId),
             .appId = window.appId,
             .title = window.title,

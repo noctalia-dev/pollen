@@ -1,5 +1,6 @@
 #include "config/config_parse.h"
 
+#include "config/config_merge.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
 #include "config/schema/engine.h"
@@ -248,7 +249,11 @@ namespace pollen::desktop::config {
     schema::Diagnostics schemaDiag;
 
     // Parse [bar.*] named subtables
-    if (const auto* barTblMap = tbl["bar"].as_table()) {
+    {
+      const auto* barTblMap = tbl["bar"].as_table();
+      if (!barTblMap) {
+        barTblMap = &defaultBars();
+      }
       std::vector<BarConfig> parsedBars;
       for (const auto& [barName, barNode] : *barTblMap) {
         const auto* barTbl = barNode.as_table();
@@ -459,13 +464,6 @@ namespace pollen::desktop::config {
           }
         }
       }
-    }
-
-    if (config.bars.empty()) {
-      if (logSummary) {
-        kLog.info("no [bar.*] defined, using defaults");
-      }
-      config.bars.push_back(BarConfig{});
     }
 
     if (logSummary) {

@@ -60,7 +60,7 @@ inline BarConcaveShape barConcaveShape(const BarConfig& cfg) {
       radius(cfg.radiusBottomLeft),
   };
 
-  if (!cfg.concaveEdgeCorners || cfg.marginEdge > 0) {
+  if (cfg.fitContent || !cfg.concaveEdgeCorners || cfg.marginEdge > 0) {
     return g;
   }
 

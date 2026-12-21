@@ -99,9 +99,8 @@ namespace {
   PopupSurfaceConfig buildTooltipAnchorConfig(const InputArea* area) {
     const Node* anchorNode = area->tooltipAnchorNode();
     const Node* boundsNode = anchorNode != nullptr ? anchorNode : area;
-    float absX = 0.0F;
-    float absY = 0.0F;
-    Node::absolutePosition(boundsNode, absX, absY);
+    float absX, absY, right, bottom;
+    Node::transformedBounds(boundsNode, absX, absY, right, bottom);
 
     TooltipAnchorInsets inset{};
     if (area->hasTooltipAnchorInsets()) {
@@ -109,15 +108,15 @@ namespace {
     }
     const float iconX = absX + inset.left;
     const float iconY = absY + inset.top;
-    const float iconW = std::max(1.0F, boundsNode->width() - inset.left - inset.right);
-    const float iconH = std::max(1.0F, boundsNode->height() - inset.top - inset.bottom);
+    const float iconW = std::max(1.0F, right - iconX - inset.right);
+    const float iconH = std::max(1.0F, bottom - iconY - inset.bottom);
 
     const auto gap = static_cast<std::int32_t>(std::lround(Style::spaceSm));
 
     float anchorX = absX;
     float anchorY = absY;
-    float anchorW = boundsNode->width();
-    float anchorH = boundsNode->height();
+    float anchorW = right - absX;
+    float anchorH = bottom - absY;
     std::uint32_t anchor = XDG_POSITIONER_ANCHOR_BOTTOM;
     std::uint32_t gravity = XDG_POSITIONER_GRAVITY_BOTTOM;
     std::int32_t offsetX = 0;

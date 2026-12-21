@@ -15,9 +15,7 @@ public:
   const char* backendName() const override { return "ext-workspace"; }
   bool isAvailable() const noexcept override { return m_manager != nullptr; }
   void setChangeCallback(ChangeCallback callback) override;
-  void activate(const std::string& id) override;
   void activateForOutput(wl_output* output, const std::string& id) override;
-  void activateForOutput(wl_output* output, const Workspace& workspace) override;
   std::vector<Workspace> all() const override;
   std::vector<Workspace> forOutput(wl_output* output) const override;
   void cleanup() override;

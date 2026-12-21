@@ -73,7 +73,7 @@ void Application::initUi() {
   initInputDispatch();
   initPanelManagerAndPanels();
   initNotificationAndOsd();
-  initBarDockAndLayout();
+  initBarAndLayout();
   initWidgetControllersAndCallbacks();
   // Wiring is complete and outputs are enumerated; build every per-output layer
   // surface once in canonical order. initialize() above only wired dependencies.
@@ -111,7 +111,6 @@ bool Application::syncShellFont() {
 void Application::refreshFontConsumers() {
   text::invalidateFontWeightCatalogCache();
   m_bar.reload();
-  m_dock.requestLayout();
   m_desktopWidgetsController.requestLayout();
   m_panelManager.requestLayout();
   m_notificationToast.requestLayout();
@@ -173,9 +172,6 @@ void Application::initInputDispatch() {
       return;
     }
     if (m_bar.onPointerEvent(event)) {
-      return;
-    }
-    if (m_dock.onPointerEvent(event)) {
       return;
     }
     if (m_panelManager.onPointerEvent(event)) {
@@ -368,10 +364,7 @@ void Application::initPanelManagerAndPanels() {
   reloadPluginPanels();
   reloadPluginLayers();
   m_configService.addReloadCallback([this] { m_pluginLayerHost.onConfigReload(); });
-  m_compositorPlatform.setOverviewChangeCallback([this] {
-    m_bar.scheduleSmartAutoHideReevaluation();
-    m_dock.scheduleSmartAutoHideReevaluation();
-  });
+  m_compositorPlatform.setOverviewChangeCallback([this] { m_bar.scheduleSmartAutoHideReevaluation(); });
   m_panelManager.setPanelOpenedCallback([this] {
     if (m_panelManager.isAttachedOpen()) {
       m_bar.revealAutoHideForAttachedPanel(
@@ -520,7 +513,7 @@ void Application::initNotificationAndOsd() {
   );
 }
 
-void Application::initBarDockAndLayout() {
+void Application::initBarAndLayout() {
   m_trayMenu.initialize(m_wayland, &m_configService, m_trayService.get(), &m_renderContext);
   m_trayMenu.setClosedCallback([this] { m_bar.reevaluateAutoHideAfterPopup(); });
 
@@ -616,7 +609,6 @@ void Application::initBarDockAndLayout() {
 void Application::initWidgetControllersAndCallbacks() {
   auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
 
-  m_dock.initialize(m_compositorPlatform, &m_configService, &m_renderContext);
   const DesktopWidgetScriptDeps desktopWidgetScriptDeps{
       .scriptApi = &m_scriptApi,
       .fileWatcher = &m_fileWatcher,
@@ -677,7 +669,6 @@ void Application::initWidgetControllersAndCallbacks() {
         Style::setRtl(rtl);
         m_renderContext.setTextBaseDirection(rtl);
         m_bar.requestLayout();
-        m_dock.requestLayout();
         m_desktopWidgetsController.requestLayout();
         m_panelManager.requestLayout();
         m_notificationToast.requestLayout();
@@ -732,10 +723,7 @@ void Application::initWidgetControllersAndCallbacks() {
     });
   }
 
-  // Wire the corner surface owners here alongside the dock. Surface creation and
-  // stacking order live entirely in reconcileOutputSurfaces(): screen corners and
-  // the hot-corner trigger zones are built after the bar and dock so they are
-  // never occluded by shell chrome on their shared layer.
+  // reconcileOutputSurfaces() creates corners after bars so they stay above shell chrome.
   m_screenCorners.initialize(m_wayland, &m_configService, &m_renderContext);
 }
 

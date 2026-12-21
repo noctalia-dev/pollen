@@ -35,7 +35,7 @@ namespace pollen::desktop::bar {
   std::unordered_map<std::string, std::string>
   defaultActionsForType(std::string_view type, const WidgetConfig* config = nullptr);
 
-  // Gestures a widget type handles on its individual items (workspace pills, taskbar tasks, tray
+  // Gestures a widget type handles on its individual items (workspace pills, Dock tiles, tray
   // icons) rather than as a whole. They are never bindable and the settings editor omits them.
   GestureMask reservedGesturesForType(std::string_view type) noexcept;
 

@@ -9,6 +9,15 @@ namespace pollen::fields {
   using O = Owner;
   inline const StringList outputChoices{"Automatic"};
 
+  inline StringList enumChoices(const auto& options) {
+    StringList choices;
+    choices.reserve(std::size(options));
+    for (const auto& option : options) {
+      choices.emplace_back(option.key);
+    }
+    return choices;
+  }
+
   // Controls show hundredths as whole numbers; the config stores the fraction.
   inline bool percentUnit(std::string_view unit) { return unit == "%" || unit.starts_with(" × 0.01"); }
 

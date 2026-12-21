@@ -262,28 +262,6 @@ bool ConfigService::setThemeColorScheme(PaletteSource source, std::string_view v
   return true;
 }
 
-void ConfigService::setDockEnabled(bool enabled) {
-  if (m_overridesPath.empty()) {
-    return;
-  }
-
-  auto* dockTbl = pollen::desktop::config::ensureTable(m_overridesTable, "dock");
-  const auto existing = (*dockTbl)["enabled"].value<bool>();
-  if (existing.has_value() && *existing == enabled && m_config.dock.enabled == enabled) {
-    return;
-  }
-
-  dockTbl->insert_or_assign("enabled", enabled);
-
-  if (!writeOverridesToFile()) {
-    kLog.warn("failed to write {}", m_overridesPath);
-    return;
-  }
-
-  loadAll();
-  fireReloadCallbacks();
-}
-
 void ConfigService::setPluginsAutoUpdate(PluginAutoUpdateMode mode) {
   if (m_overridesPath.empty()) {
     return;
@@ -493,14 +471,7 @@ std::optional<Config> ConfigService::configForOverrides(const toml::table& overr
     );
   }
 
-  pollen::desktop::config::deepMerge(merged, overrides);
-  if (mergeResult.loadedFiles.empty() && overrides.empty()) {
-    parsed.idle.behaviors = defaultIdleBehaviors();
-    parsed.bars.push_back(BarConfig{});
-    parsed.controlCenter.shortcuts = defaultControlCenterShortcuts();
-    parsed.shell.session.actions = defaultSessionPanelActions();
-    return parsed;
-  }
+  pollen::desktop::config::mergeSettings(merged, overrides);
 
   try {
     pollen::desktop::config::parseConfigTable(merged, parsed, false, false);
@@ -525,7 +496,7 @@ ConfigService::diagnosticsForOverrides(const toml::table& overrides) const {
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), overrides);
   }
-  pollen::desktop::config::deepMerge(merged, overrides);
+  pollen::desktop::config::mergeSettings(merged, overrides);
   origins.annotate(diagnostics);
 
   auto semantic = pollen::desktop::config::validateMergedConfig(merged, origins);
@@ -613,6 +584,9 @@ bool ConfigService::overridePathEffectiveInTable(
 bool ConfigService::isOverrideOnlyBar(std::string_view name) const {
   if (name.empty() || !hasOverride({"bar", std::string(name)})) {
     return false;
+  }
+  if (m_configFileBarNames.empty()) {
+    return !pollen::desktop::config::defaultBars().contains(name);
   }
   return !m_configFileBarNames.contains(std::string(name));
 }

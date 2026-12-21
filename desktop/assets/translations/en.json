@@ -1246,11 +1246,6 @@
             "colors": "Colors",
             "content": "Content",
             "size-text": "Size and Text",
-            "taskbar": {
-              "grouping": "Grouping",
-              "windows": "Windows",
-              "workspace-labels": "Workspace Labels"
-            },
             "tray": {
               "drawer": "Drawer",
               "icon-overrides": "Icon Overrides"
@@ -1318,10 +1313,22 @@
           "none": "None"
         }
       },
-      "dock-launcher-position": {
-        "end": "End",
-        "none": "None",
-        "start": "Start"
+      "dock": {
+        "appearance": {
+          "auto": "Auto",
+          "compact": "Compact",
+          "magnified": "Magnified"
+        },
+        "workspace-group-content": {
+          "count": "Count",
+          "dots": "Dots",
+          "icons": "Icons"
+        },
+        "workspace-label": {
+          "id": "ID",
+          "name": "Name",
+          "none": "None"
+        }
       },
       "edge": {
         "bottom": "Bottom",
@@ -1784,7 +1791,7 @@
           "label": "Capsule Padding"
         },
         "capsule-radius": {
-          "description": "Default corner radius for widget capsules, workspace pills, and taskbar workspace groups; leave blank for automatic pill shape, or set 0 for square corners",
+          "description": "Default corner radius for widget capsules and workspace pills; leave blank for automatic pill shape, or set 0 for square corners",
           "label": "Capsule Radius"
         },
         "capsule-thickness": {
@@ -1968,154 +1975,6 @@
           "button": "Toggle Editor",
           "description": "Add, move, and resize desktop widgets",
           "label": "Widget Editor"
-        }
-      },
-      "dock": {
-        "active-icon-opacity": {
-          "description": "Opacity of the focused dock icon",
-          "label": "Active Icon Opacity"
-        },
-        "active-icon-scale": {
-          "description": "Scale of the focused dock icon",
-          "label": "Active Icon Scale"
-        },
-        "active-monitor-only": {
-          "description": "Only show applications running on the active monitor",
-          "label": "Active Monitor Only"
-        },
-        "auto-hide": {
-          "description": "Off keeps the dock visible; On hides it until you move the pointer to the screen edge; Smart shows the dock on an empty workspace and hides it when windows are open"
-        },
-        "auto-hide-reveal-delay": {
-          "description": "How long the pointer must stay at the screen edge before a hidden dock reveals; 0 reveals immediately",
-          "label": "Reveal Delay"
-        },
-        "background-opacity": {
-          "description": "Background opacity of the dock"
-        },
-        "border": {
-          "description": "Color role for the dock outline; fixed hex colors are also supported",
-          "label": "Border"
-        },
-        "border-width": {
-          "description": "Inside outline width for the dock",
-          "label": "Border Width"
-        },
-        "compositor-blur": {
-          "description": "Allow the compositor to blur behind the dock when the background effect protocol is available",
-          "label": "Compositor Blur"
-        },
-        "concave-edge-corners": {
-          "description": "Carve inward corners on the side that touches the screen edge; requires the margin to the screen edge to be 0",
-          "label": "Concave Edge Corners"
-        },
-        "corner-bottom-left": {
-          "description": "Bottom left corner radius for the dock"
-        },
-        "corner-bottom-right": {
-          "description": "Bottom right corner radius for the dock"
-        },
-        "corner-radius": {
-          "description": "Corner radius of the dock"
-        },
-        "corner-top-left": {
-          "description": "Top left corner radius for the dock"
-        },
-        "corner-top-right": {
-          "description": "Top right corner radius for the dock"
-        },
-        "cross-axis-padding": {
-          "description": "Inner padding along the dock's cross axis (between icons and the screen edge)"
-        },
-        "edge-margin": {
-          "description": "Distance from the nearest screen edge; positive values float the dock away from it"
-        },
-        "enabled": {
-          "description": "Show or hide the dock"
-        },
-        "ends-margin": {
-          "description": "Inset from each end of the dock along its main axis"
-        },
-        "icon-saturation": {
-          "description": "Color saturation of application icons; 0 is grayscale",
-          "label": "Icon Saturation"
-        },
-        "icon-shadow": {
-          "description": "Cast a soft shadow following each application icon's shape",
-          "label": "Icon Shadow"
-        },
-        "icon-size": {
-          "description": "Size of dock icons in pixels",
-          "label": "Icon Size"
-        },
-        "inactive-icon-opacity": {
-          "description": "Opacity of unfocused dock icons",
-          "label": "Inactive Icon Opacity"
-        },
-        "inactive-icon-scale": {
-          "description": "Scale of unfocused dock icons",
-          "label": "Inactive Icon Scale"
-        },
-        "item-spacing": {
-          "description": "Space between dock items",
-          "label": "Item Spacing"
-        },
-        "launcher-custom-image": {
-          "description": "Use an image on the dock launcher button instead of an icon",
-          "label": "Launcher Custom Image",
-          "placeholder": "Path to an image"
-        },
-        "launcher-custom-image-colorize": {
-          "description": "Tint the custom image with the icon color",
-          "label": "Colorize Custom Image"
-        },
-        "launcher-icon": {
-          "description": "Tabler icon shown on the dock launcher button",
-          "label": "Launcher Icon"
-        },
-        "launcher-position": {
-          "description": "Show a launcher button at the start or end of the dock",
-          "label": "Launcher Button"
-        },
-        "layer": {
-          "description": "Use Overlay to show the dock above fullscreen apps",
-          "label": "Wayland Layer"
-        },
-        "magnification": {
-          "description": "Magnify dock icons near the pointer, macOS-style",
-          "label": "Magnification"
-        },
-        "magnification-scale": {
-          "description": "Maximum icon scale multiplier at the pointer center (1.0 disables magnification)",
-          "label": "Magnification Scale"
-        },
-        "main-axis-padding": {
-          "description": "Inner padding at the ends of the icon row (before the first and after the last icon)"
-        },
-        "pinned-apps": {
-          "description": "Desktop entry IDs of apps pinned to the dock",
-          "label": "Pinned Apps"
-        },
-        "position": {
-          "description": "Which screen edge the dock sits on"
-        },
-        "reserve-space": {
-          "description": "Push windows away from the dock edge"
-        },
-        "shadow": {
-          "description": "Cast the global surface shadow from the dock"
-        },
-        "show-dots": {
-          "description": "Show running window dots below dock icons",
-          "label": "Show Dots"
-        },
-        "show-instance-count": {
-          "description": "Show a badge with the number of open instances",
-          "label": "Show Instance Count"
-        },
-        "show-running": {
-          "description": "Show running applications that are not pinned",
-          "label": "Show Running"
         }
       },
       "hooks": {
@@ -2657,7 +2516,7 @@
           "label": "Open Near Clicked Widget"
         },
         "panel-anchor-bar": {
-          "description": "Bar panels attach to when opened; leave empty to follow the widget, shortcut, or dock that opened them",
+          "description": "Bar panels attach to when opened; leave empty to follow the widget or shortcut that opened them",
           "label": "Anchor Bar"
         },
         "placement-clipboard": {
@@ -3136,7 +2995,7 @@
           "requires-systemd-session": "Requires Pollen Desktop to run as a systemd user service (uwsm or a systemd user unit)"
         },
         "launch-apps-custom-command": {
-          "description": "Wraps apps launched from the launcher, dock, and taskbar; substitutes $CMD with the original command",
+          "description": "Wraps apps launched from the launcher and Dock; substitutes $CMD with the original command",
           "label": "Custom App Launch Command",
           "placeholder": "$CMD"
         },
@@ -3681,21 +3540,9 @@
             "description": "Toggle desktop widgets visibility (runtime only; does not change the saved setting)",
             "label": "Toggle desktop widgets"
           },
-          "dock-hide": {
-            "description": "Hide the dock (persists override)",
-            "label": "Hide dock"
-          },
-          "dock-reload": {
-            "description": "Reload dock configuration",
-            "label": "Reload dock"
-          },
-          "dock-show": {
-            "description": "Show the dock (persists override)",
-            "label": "Show dock"
-          },
-          "dock-toggle": {
-            "description": "Toggle dock visibility (persists override)",
-            "label": "Toggle dock"
+          "dock-cycle": {
+            "description": "Step to the adjacent running item or workspace in this Dock",
+            "label": "Cycle Dock"
           },
           "dpms-off": {
             "description": "Turn monitors off",
@@ -3997,10 +3844,6 @@
             "description": "Print current state as JSON",
             "label": "Print status"
           },
-          "taskbar-cycle": {
-            "description": "Step to the adjacent task or workspace group in the invoking taskbar",
-            "label": "Cycle taskbar"
-          },
           "templates-apply": {
             "description": "Apply configured theme templates for the current palette",
             "label": "Apply theme templates"
@@ -4285,7 +4128,6 @@
         "capsule-radius": {
           "description": "Corner radius for this widget capsule; leave blank for automatic pill shape, or set 0 for square corners",
           "label": "Capsule Radius",
-          "taskbar-description": "Corner radius for the widget capsule, workspace disc indicators, and workspace group capsules; leave blank for automatic pill shape, or set 0 for square corners",
           "workspaces-description": "Corner radius for this widget capsule and workspace pills; leave blank for automatic pill shape, or set 0 for square corners"
         },
         "centered": {
@@ -4389,7 +4231,6 @@
         "focused-output-only": {
           "description": "Only highlight the active workspace on the focused monitor",
           "label": "Highlight Focused Monitor Only",
-          "taskbar-description": "Only highlight the active workspace on the monitor that has keyboard or pointer focus; active workspaces on other monitors use the occupied color and the inactive capsule style",
           "workspaces-description": "Only highlight the active workspace on the monitor that has keyboard or pointer focus; other monitors show their active workspace as occupied instead"
         },
         "font-family": {
@@ -4421,12 +4262,12 @@
           "sysmon-description": "Place the glyph or custom image and custom label relative to the value or visualization"
         },
         "group-by-workspace": {
-          "description": "Group taskbar icons into workspace capsules when compositor data is available",
+          "description": "Show running windows in separate workspace capsules after favorites",
           "label": "Group by Workspace"
         },
-        "group-single-icon-per-app": {
-          "description": "When grouping by workspace with icons, collapse multiple windows from the same app into one icon with a count badge",
-          "label": "Single Icon per App"
+        "combine-by-app": {
+          "description": "Click an app with several windows to cycle through them",
+          "label": "Combine by App"
         },
         "height": {
           "description": "Widget height in pixels",
@@ -4437,7 +4278,7 @@
           "label": "Hidden Items"
         },
         "hidden-workspaces": {
-          "description": "Workspace names whose windows are left out of the taskbar unless that workspace is active",
+          "description": "Exclude windows on these workspaces unless the workspace is active",
           "label": "Hidden Workspaces"
         },
         "hide-album-art": {
@@ -4449,7 +4290,7 @@
           "label": "Hide Artist"
         },
         "hide-empty-workspaces": {
-          "description": "When grouping by workspace, omit capsules that have no running windows in the taskbar list.",
+          "description": "Hide empty workspaces unless active",
           "label": "Hide Empty Workspaces"
         },
         "hide-inactive": {
@@ -4525,9 +4366,9 @@
           "description": "List of tray icons to exclude from icon overrides",
           "label": "Icon Override Blacklist"
         },
-        "icon-scale": {
-          "description": "Scale of taskbar application icons relative to their default size",
-          "label": "Icon Scale"
+        "icon-shadow": {
+          "description": "Cast shadows behind magnified Dock icons",
+          "label": "Icon Shadows"
         },
         "icon-size": {
           "description": "Icon size in pixels",
@@ -4562,9 +4403,9 @@
           "description": "Network interface to monitor; leave empty to use the total across physical interfaces",
           "label": "Interface"
         },
-        "item-spacing": {
-          "description": "Space between taskbar items when workspace grouping is off",
-          "label": "Item Spacing"
+        "magnification-scale": {
+          "description": "Peak icon size relative to its resting size",
+          "label": "Magnification"
         },
         "label": {
           "description": "Optional static text shown on this button",
@@ -4618,8 +4459,7 @@
         },
         "minimal": {
           "description": "Show workspace ID or name labels only, without animated pills",
-          "label": "Minimal Style",
-          "taskbar-description": "Text-only workspace labels without colored disc backgrounds"
+          "label": "Minimal Style"
         },
         "mirrored": {
           "description": "Mirror the visualizer around its center",
@@ -4673,8 +4513,8 @@
         "pinned": {
           "description": "Tray item IDs that stay visible in the bar when drawer mode is enabled",
           "label": "Pinned Items",
-          "taskbar-description": "Desktop apps that stay on the taskbar when not running; ignored while Group by Workspace is on",
-          "taskbar-label": "Pinned Apps"
+          "dock-description": "Keep these applications on the Dock even when they are not running",
+          "dock-label": "Pinned Apps"
         },
         "pinned-opacity": {
           "description": "Opacity of pinned apps that are not currently running",
@@ -4716,9 +4556,9 @@
           "description": "Color role used for workspace separators; fixed hex colors are also supported",
           "label": "Separator Color"
         },
-        "show-active-indicator": {
-          "description": "Show a small dot below the active window icon in the taskbar",
-          "label": "Active Window Indicator"
+        "show-instance-count": {
+          "description": "Show a badge when an app has multiple windows",
+          "label": "Show Window Count"
         },
         "show-all-outputs": {
           "description": "Include windows from every monitor on this widget",
@@ -4808,9 +4648,9 @@
           "description": "Show the window title next to its icon (only on horizontal bars)",
           "label": "Show Window Title"
         },
-        "show-workspace-label": {
-          "description": "Show the small workspace tag on grouped taskbar capsules; turn off for icon-only groups",
-          "label": "Workspace Capsule Label"
+        "workspace-label": {
+          "description": "Label each workspace by name or number, or hide the label",
+          "label": "Workspace Label"
         },
         "stat": {
           "description": "System statistic to display",
@@ -4821,9 +4661,9 @@
           "label": "Style",
           "workspaces-description": "Regular shows animated pills; Minimal is text-only labels; Focus Hint uses dots for inactive workspaces and an expanded active pill with the focused app icon"
         },
-        "taskbar-max-width": {
-          "description": "Total width budget in pixels; window titles shrink to fit and hide when too narrow",
-          "label": "Taskbar Max Width"
+        "appearance": {
+          "description": "Auto magnifies icons when the bar has enough room",
+          "label": "Appearance"
         },
         "text": {
           "description": "Text shown on the bar",
@@ -4886,7 +4726,7 @@
           "label": "Workspace Group Capsule"
         },
         "workspace-group-content": {
-          "description": "What each workspace group shows: app icons, a window count, or dots (up to five, then +N for the rest)",
+          "description": "Show app icons, a window count or one dot per window",
           "label": "Group Content"
         },
         "workspace-group-inactive-border-color": {
@@ -4930,7 +4770,7 @@
         "settings": "Settings",
         "spacer": "Spacer",
         "sysmon": "System Monitor",
-        "taskbar": "Taskbar",
+        "dock": "Dock",
         "text": "Text",
         "theme-mode": "Theme Mode",
         "tray": "Tray",

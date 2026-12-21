@@ -171,6 +171,7 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
         barLayerField(),
         field(&BarConfig::thickness, "thickness", kBarThicknessRange),
+        field(&BarConfig::fitContent, ipc::kFitContent),
         field(&BarConfig::frameThickness, "frame_thickness", kBarFrameThicknessRange),
         field(&BarConfig::backgroundOpacity, "background_opacity", kBarOpacityRange),
         field(&BarConfig::compositorBlur, "compositor_blur"),
@@ -250,6 +251,7 @@ namespace pollen::desktop::config::schema {
             }
         ),
         optionalIntField(&BarMonitorOverride::thickness, "thickness", kBarThicknessRange),
+        optionalBoolField(&BarMonitorOverride::fitContent, ipc::kFitContent),
         optionalIntField(&BarMonitorOverride::frameThickness, "frame_thickness", kBarFrameThicknessRange),
         optionalFloatField(&BarMonitorOverride::backgroundOpacity, "background_opacity", kBarOpacityRange),
         optionalBoolField(&BarMonitorOverride::compositorBlur, "compositor_blur"),
