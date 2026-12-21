@@ -3,6 +3,34 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+  struct SpringSample {
+    float value;
+    float velocity;
+  };
+
+  SpringSample spring(float from, float to, float initialVelocity, float t) {
+    if (t >= 1.0F) {
+      return {to, 0.0F};
+    }
+    // Closed-form critically damped response and its derivative in normalized time.
+    // After 12 time constants the remaining displacement from rest is below 0.01%.
+    constexpr double rate = 12.0;
+    const double x = rate * t;
+    const double decay = std::exp(-x);
+    const double distance = (to - from) / (1.0 - (1.0 + rate) * std::exp(-rate));
+    return {
+        static_cast<float>(from + distance * (1.0 - (1.0 + x) * decay) + initialVelocity * t * decay),
+        static_cast<float>((distance * rate * x + initialVelocity * (1.0 - x)) * decay),
+    };
+  }
+
+  float progress(const Animation& animation, Animation::Clock::time_point now) {
+    const float elapsed = std::chrono::duration<float, std::milli>(now - animation.startedAt).count();
+    return animation.durationMs > 0.0F ? std::clamp(elapsed / animation.durationMs, 0.0F, 1.0F) : 1.0F;
+  }
+} // namespace
+
 float applyEasing(Easing easing, float t) {
   t = std::clamp(t, 0.0F, 1.0F);
 
@@ -43,14 +71,32 @@ float applyEasing(Easing easing, float t) {
     return 1.0F + c3 * f * f * f + c1 * f * f;
   }
 
-  case Easing::CriticallyDampedSpring: {
-    // A unit step from rest settles within 0.01% after 12 time constants.
-    // Normalize the last bit of travel so the final frame reaches the target exactly.
-    constexpr double duration = 12.0;
-    const auto response = [](double x) { return 1.0 - (1.0 + x) * std::exp(-x); };
-    return static_cast<float>(response(duration * t) / response(duration));
-  }
+  case Easing::CriticallyDampedSpring:
+    return spring(0.0F, 1.0F, 0.0F, t).value;
   }
 
   return t;
+}
+
+float Animation::advance(Clock::time_point now) {
+  const float t = progress(*this, now);
+  finished = t >= 1.0F;
+  if (easing == Easing::CriticallyDampedSpring) {
+    return spring(startValue, endValue, initialVelocity, t).value;
+  }
+  return startValue + (endValue - startValue) * applyEasing(easing, t);
+}
+
+bool Animation::retargetSpring(float target, Clock::time_point now) {
+  if (finished || easing != Easing::CriticallyDampedSpring) {
+    return false;
+  }
+  if (target != endValue) {
+    const auto current = spring(startValue, endValue, initialVelocity, progress(*this, now));
+    startValue = current.value;
+    initialVelocity = current.velocity;
+    endValue = target;
+    startedAt = now;
+  }
+  return true;
 }

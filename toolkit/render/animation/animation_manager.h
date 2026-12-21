@@ -29,6 +29,8 @@ public:
       float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
       std::function<void()> onComplete = {}, const void* owner = nullptr
   );
+  // Keep the spring's velocity, timing and callbacks. Returns false if no live spring matches.
+  [[nodiscard]] bool retargetSpring(Id id, float target);
   void cancel(Id id);
   void cancelAll();
   void reduceMotion();

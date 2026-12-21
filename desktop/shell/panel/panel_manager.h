@@ -107,12 +107,10 @@ public:
   void setExternalDialogActive(bool active);
   // Call outside input dispatch to clear the displayed buffer before closing and running the action.
   void closePanelForCapture(std::function<void()> afterClose);
-  void togglePanel(const std::string& panelId, PanelOpenRequest request);
+  void togglePanel(const std::string& panelId, PanelOpenRequest request = {});
   // Opens the panel on the request's context, like togglePanel, but never closes
   // it: an open panel just switches context. For prompts that must reach the user.
   void showPanel(const std::string& panelId, PanelOpenRequest request);
-  // IPC-friendly overload: asks CompositorPlatform for preferred interactive output.
-  void togglePanel(const std::string& panelId);
 
   bool onPointerEvent(const PointerEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
@@ -181,10 +179,13 @@ private:
   void destroyPanel();
   static void handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t time);
   void activateClickShield();
+  void restorePanelInput();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
   void deactivateOutsideClickHandlers();
-  void applyAttachedReveal(float progress);
-  void applyDetachedReveal(float progress);
+  void animateReveal();
+  void applyReveal();
+  void applyAttachedReveal();
+  void applyDetachedReveal();
   void startAttachedOpenAnimation();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
   void placePanelChrome();
@@ -278,8 +279,8 @@ private:
   bool m_panelFillHeight = false;
   float m_attachedBackgroundOpacity = 1.0F;
   float m_detachedBackgroundOpacity = 1.0F;
-  float m_attachedRevealProgress = 1.0F;
-  float m_detachedRevealProgress = 1.0F;
+  float m_revealProgress = 0.0F;
+  AnimationManager::Id m_revealAnimation = 0;
   AttachedRevealDirection m_attachedRevealDirection = AttachedRevealDirection::Down;
   Timer m_keyboardRelaxTimer;
   Timer m_captureCloseTimer;

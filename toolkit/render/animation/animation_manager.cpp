@@ -7,8 +7,16 @@
 #include <utility>
 
 namespace {
-  constexpr float kReducedMotionDurationMs = 1.0F;
-}
+  // Apply the target now, but keep the completion cancellable until the next tick.
+  void snapToEnd(Animation& animation) {
+    animation.startValue = animation.endValue;
+    animation.initialVelocity = 0.0F;
+    animation.durationMs = 0.0F;
+    if (animation.setter) {
+      animation.setter(animation.endValue);
+    }
+  }
+} // namespace
 
 AnimationManager::AnimationManager() { MotionService::instance().registerManager(this); }
 
@@ -33,54 +41,42 @@ AnimationManager::Id AnimationManager::animateInternal(
     std::function<void()> onComplete, const void* owner, bool scaleDuration, bool respectMotionEnabled
 ) {
   const auto& motion = MotionService::instance();
-  const bool reduceMotion = respectMotionEnabled && !motion.enabled();
-  if (reduceMotion) {
-    if (setter) {
-      setter(to);
-    }
-    if (!onComplete) {
+  Animation animation{
+      .startValue = from,
+      .endValue = to,
+      .durationMs = scaleDuration ? durationMs / motion.speed() : durationMs,
+      .startedAt = Animation::Clock::now(),
+      .easing = easing,
+      .setter = std::move(setter),
+      .onComplete = std::move(onComplete),
+  };
+  if (respectMotionEnabled && !motion.enabled()) {
+    snapToEnd(animation);
+    if (!animation.onComplete) {
       return 0;
     }
-  }
-
-  float effectiveDurationMs = scaleDuration ? durationMs / motion.speed() : durationMs;
-  if (reduceMotion) {
-    effectiveDurationMs = kReducedMotionDurationMs;
-  }
-
-  if (effectiveDurationMs <= 0.0F) {
-    if (setter) {
-      setter(to);
-    }
-    if (onComplete) {
-      onComplete();
+  } else if (animation.durationMs <= 0.0F) {
+    snapToEnd(animation);
+    if (animation.onComplete) {
+      animation.onComplete();
     }
     return 0;
   }
 
-  Id id = m_nextId++;
-  const auto now = std::chrono::steady_clock::now();
-  m_animations.push_back(
-      Entry{
-          .id = id,
-          .owner = owner,
-          .respectMotionEnabled = respectMotionEnabled,
-          .animation = Animation{
-              .startValue = reduceMotion ? to : from,
-              .endValue = to,
-              .durationMs = effectiveDurationMs,
-              .startedAt = reduceMotion ? now
-                      - std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                              std::chrono::duration<float, std::milli>(kReducedMotionDurationMs)
-                      )
-                                        : now,
-              .easing = easing,
-              .setter = std::move(setter),
-              .onComplete = std::move(onComplete),
-          },
-      }
-  );
+  const Id id = m_nextId++;
+  m_animations.push_back({id, owner, respectMotionEnabled, std::move(animation)});
   return id;
+}
+
+bool AnimationManager::retargetSpring(Id id, float target) {
+  auto it = std::ranges::find(m_animations, id, &Entry::id);
+  if (it == m_animations.end() || !it->animation.retargetSpring(target, Animation::Clock::now())) {
+    return false;
+  }
+  if (it->respectMotionEnabled && !MotionService::instance().enabled()) {
+    snapToEnd(it->animation);
+  }
+  return true;
 }
 
 void AnimationManager::cancel(Id id) {
@@ -90,23 +86,12 @@ void AnimationManager::cancel(Id id) {
 void AnimationManager::cancelAll() { m_animations.clear(); }
 
 void AnimationManager::reduceMotion() {
-  const auto now = std::chrono::steady_clock::now();
   for (auto& entry : m_animations) {
     if (!entry.respectMotionEnabled || entry.animation.finished) {
       continue;
     }
 
-    auto& anim = entry.animation;
-    if (anim.setter) {
-      anim.setter(anim.endValue);
-    }
-    anim.startValue = anim.endValue;
-    anim.durationMs = kReducedMotionDurationMs;
-    anim.elapsedMs = 0.0F;
-    anim.startedAt = now
-        - std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                         std::chrono::duration<float, std::milli>(kReducedMotionDurationMs)
-        );
+    snapToEnd(entry.animation);
   }
 }
 
@@ -130,17 +115,7 @@ void AnimationManager::tick(float /*deltaMs*/) {
 
     // Progress from wall time so a fixed duration stays correct when the compositor
     // delivers sparse `wl_surface.frame` callbacks (common right after cold boot).
-    const float wallElapsedMs = std::chrono::duration<float, std::milli>(now - anim.startedAt).count();
-    anim.elapsedMs = wallElapsedMs;
-    float t = anim.durationMs > 0.0F ? wallElapsedMs / anim.durationMs : 1.0F;
-
-    if (t >= 1.0F) {
-      t = 1.0F;
-      anim.finished = true;
-    }
-
-    float easedT = applyEasing(anim.easing, t);
-    float value = anim.startValue + (anim.endValue - anim.startValue) * easedT;
+    const float value = anim.advance(now);
 
     if (anim.setter) {
       anim.setter(value);

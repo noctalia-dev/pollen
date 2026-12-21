@@ -10,6 +10,8 @@ label: Panels and launcher
 
 The launcher, the clipboard and Control Center share panel controls. For clipboard history, see the [shell table](shell.md#shell).
 
+Toggle a panel again while it closes to reopen it in place. In the launcher, you can keep typing your search where you left off.
+
 An attached panel shares its bar's background, blur, outline and shadow. A floating panel uses its own style. By default a panel follows the bar you clicked. To always use a particular bar, set `panel_anchor_bar` in `[shell]` to its name.
 
 When bars stack on the same edge, the panel opens on the desktop side of the stack and joins the bar it touches.
