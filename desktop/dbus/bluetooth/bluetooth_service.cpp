@@ -301,7 +301,7 @@ void BluetoothService::registerIpc(IpcService& ipc, const StateFeedbackCallback&
     return setBluetooth(std::nullopt);
   });
 
-  ipc.bind(pollen::desktop::cli::msg::bluetoothStatus, [this](const IpcService::Args&) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::bluetoothGet, [this](const IpcService::Args&) -> IpcService::Result {
     if (!hasStateSnapshot()) {
       return std::unexpected("bluetooth state unavailable");
     }

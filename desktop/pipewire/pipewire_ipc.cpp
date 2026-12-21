@@ -82,7 +82,7 @@ namespace pipewire_ipc {
     ipc.bind(msg::volumeDown, [&service, maxVolume](const IpcService::Args& args) {
       return stepVolume(service, kSpeaker, -1.0F, maxVolume(), args);
     });
-    ipc.bind(msg::volumeMute, [&service](const IpcService::Args&) { return toggleMute(service, kSpeaker); });
+    ipc.bind(msg::volumeMuteToggle, [&service](const IpcService::Args&) { return toggleMute(service, kSpeaker); });
     ipc.bind(msg::micVolumeSet, [&service, maxVolume](const IpcService::Args& args) {
       return setVolume(service, kMic, maxVolume(), args.positionals.front());
     });
@@ -92,7 +92,7 @@ namespace pipewire_ipc {
     ipc.bind(msg::micVolumeDown, [&service, maxVolume](const IpcService::Args& args) {
       return stepVolume(service, kMic, -1.0F, maxVolume(), args);
     });
-    ipc.bind(msg::micMute, [&service](const IpcService::Args&) { return toggleMute(service, kMic); });
+    ipc.bind(msg::micMuteToggle, [&service](const IpcService::Args&) { return toggleMute(service, kMic); });
   }
 
 } // namespace pipewire_ipc

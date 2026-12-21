@@ -39,7 +39,7 @@ namespace pollen::desktop::cli {
       "plugins",
       "Offline plugin author tools",
       "Offline tools for plugin authors (no running shell required).\n"
-      "To manage installed plugins on the running instance, use 'pollen-msg plugins'.",
+      "To manage installed plugins on the running instance, use the 'pollen-msg plugin-*' commands.",
       {},
       {},
       {},

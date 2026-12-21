@@ -5,27 +5,18 @@
 #include "shell/session/session_action_runner.h"
 
 void registerSessionIpc(IpcService& ipc, SessionActionRunner& runner, ConfigService& /*config*/) {
-  ipc.bind(pollen::desktop::cli::msg::session, [&runner](const IpcService::Args& args) -> IpcService::Result {
-    const auto action = args.positionals.front();
-    if (action == "lock") {
-      if (!runner.lock()) {
-        return std::unexpected("lock failed");
+  namespace msg = pollen::desktop::cli::msg;
+  const auto bindAction = [&ipc,
+                           &runner](const pollen::desktop::cli::Command& command, auto action, const char* error) {
+    ipc.bind(command, [&runner, action, error](const IpcService::Args&) -> IpcService::Result {
+      if (!(runner.*action)()) {
+        return std::unexpected(error);
       }
-    } else if (action == "suspend") {
-      if (!runner.requestSuspendDetached()) {
-        return std::unexpected("suspend failed");
-      }
-    } else if (action == "reboot") {
-      if (!runner.requestRebootDetached()) {
-        return std::unexpected("reboot failed");
-      }
-    } else if (action == "shutdown") {
-      if (!runner.requestShutdownDetached()) {
-        return std::unexpected("shutdown failed");
-      }
-    } else {
-      return std::unexpected("unknown session action");
-    }
-    return {};
-  });
+      return {};
+    });
+  };
+  bindAction(msg::sessionLock, &SessionActionRunner::lock, "lock failed");
+  bindAction(msg::sessionSuspend, &SessionActionRunner::requestSuspendDetached, "suspend failed");
+  bindAction(msg::sessionReboot, &SessionActionRunner::requestRebootDetached, "reboot failed");
+  bindAction(msg::sessionShutdown, &SessionActionRunner::requestShutdownDetached, "shutdown failed");
 }

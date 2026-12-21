@@ -3628,9 +3628,9 @@
             "description": "Enable Bluetooth",
             "label": "Enable Bluetooth"
           },
-          "bluetooth-status": {
+          "bluetooth-get": {
             "description": "Print Bluetooth state",
-            "label": "Bluetooth status"
+            "label": "Get Bluetooth state"
           },
           "bluetooth-toggle": {
             "description": "Toggle Bluetooth",
@@ -3676,9 +3676,9 @@
             "description": "Copy text to the clipboard",
             "label": "Copy to clipboard"
           },
-          "clipboard-text": {
+          "clipboard-get": {
             "description": "Print the most recent clipboard text (empty when the selection holds no text)",
-            "label": "Print clipboard text"
+            "label": "Get clipboard text"
           },
           "color-pick": {
             "description": "Pick a color from the screen and copy its hex value",
@@ -3704,13 +3704,17 @@
             "description": "Set a config value",
             "label": "Set config value"
           },
-          "desktop-widgets-edit": {
+          "desktop-widgets-edit-close": {
+            "description": "Close the desktop widgets editor",
+            "label": "Exit desktop widget editor"
+          },
+          "desktop-widgets-edit-open": {
             "description": "Open the desktop widgets editor",
             "label": "Edit desktop widgets"
           },
-          "desktop-widgets-exit": {
-            "description": "Close the desktop widgets editor",
-            "label": "Exit desktop widget editor"
+          "desktop-widgets-edit-toggle": {
+            "description": "Toggle the desktop widgets editor",
+            "label": "Toggle desktop widget editor"
           },
           "desktop-widgets-hide": {
             "description": "Hide desktop widgets now (runtime only; does not change the saved setting)",
@@ -3723,10 +3727,6 @@
           "desktop-widgets-toggle": {
             "description": "Toggle desktop widgets visibility (runtime only; does not change the saved setting)",
             "label": "Toggle desktop widgets"
-          },
-          "desktop-widgets-toggle-edit": {
-            "description": "Toggle desktop widgets edit mode",
-            "label": "Toggle desktop widget editor"
           },
           "dock-hide": {
             "description": "Hide the dock (persists override)",
@@ -3780,31 +3780,71 @@
             "description": "Switch to the next keyboard layout",
             "label": "Cycle keyboard layout"
           },
-          "lockscreen-widgets-edit": {
-            "description": "Open the lockscreen widgets editor",
-            "label": "Edit lockscreen widgets"
-          },
-          "lockscreen-widgets-exit": {
+          "lockscreen-widgets-edit-close": {
             "description": "Close the lockscreen widgets editor",
             "label": "Exit lockscreen widget editor"
           },
-          "lockscreen-widgets-toggle-edit": {
-            "description": "Toggle lockscreen widgets edit mode",
+          "lockscreen-widgets-edit-open": {
+            "description": "Open the lockscreen widgets editor",
+            "label": "Edit lockscreen widgets"
+          },
+          "lockscreen-widgets-edit-toggle": {
+            "description": "Toggle the lockscreen widgets editor",
             "label": "Toggle lockscreen widget editor"
+          },
+          "log-level-get": {
+            "description": "Print the current console log level",
+            "label": "Print log level"
           },
           "log-level-set": {
             "description": "Set the console log level",
             "label": "Set log level"
           },
-          "log-level-status": {
-            "description": "Print the current console log level",
-            "label": "Print log level"
+          "media-next": {
+            "description": "Skip to the next track",
+            "label": "Next track"
           },
-          "media": {
-            "description": "Control active media playback",
-            "label": "Media control"
+          "media-next-player": {
+            "description": "Make the next media player active",
+            "label": "Next media player"
           },
-          "mic-mute": {
+          "media-pause": {
+            "description": "Pause playback",
+            "label": "Pause playback"
+          },
+          "media-play": {
+            "description": "Resume playback",
+            "label": "Resume playback"
+          },
+          "media-previous": {
+            "description": "Go to the previous track",
+            "label": "Previous track"
+          },
+          "media-previous-player": {
+            "description": "Make the previous media player active",
+            "label": "Previous media player"
+          },
+          "media-stop": {
+            "description": "Stop playback",
+            "label": "Stop playback"
+          },
+          "media-toggle": {
+            "description": "Play or pause",
+            "label": "Play or pause"
+          },
+          "media-volume-down": {
+            "description": "Decrease the active player's volume",
+            "label": "Decrease player volume"
+          },
+          "media-volume-set": {
+            "description": "Set the active player's volume",
+            "label": "Set player volume"
+          },
+          "media-volume-up": {
+            "description": "Increase the active player's volume",
+            "label": "Increase player volume"
+          },
+          "mic-mute-toggle": {
             "description": "Toggle microphone mute",
             "label": "Toggle microphone mute"
           },
@@ -3860,13 +3900,13 @@
             "description": "Clear notification history",
             "label": "Clear notification history"
           },
+          "notification-dnd-get": {
+            "description": "Print notification Do Not Disturb state",
+            "label": "Do Not Disturb status"
+          },
           "notification-dnd-set": {
             "description": "Set notification Do Not Disturb state",
             "label": "Set Do Not Disturb"
-          },
-          "notification-dnd-status": {
-            "description": "Print notification Do Not Disturb state",
-            "label": "Do Not Disturb status"
           },
           "notification-dnd-toggle": {
             "description": "Toggle notification Do Not Disturb state",
@@ -3908,13 +3948,37 @@
             "description": "Toggle a panel by id, optionally with context (e.g. launcher /emo, control-center audio)",
             "label": "Toggle panel"
           },
-          "plugin": {
+          "plugin-disable": {
+            "description": "Disable a plugin",
+            "label": "Disable plugin"
+          },
+          "plugin-dispatch": {
             "description": "Dispatch an event to a plugin entry",
             "label": "Send plugin event"
           },
-          "plugins": {
-            "description": "Manage plugins and sources (list/enable/disable/update, source list/add/remove)",
-            "label": "Manage plugins"
+          "plugin-enable": {
+            "description": "Enable a plugin",
+            "label": "Enable plugin"
+          },
+          "plugin-list": {
+            "description": "List installed plugins",
+            "label": "List plugins"
+          },
+          "plugin-source-add": {
+            "description": "Add a plugin source",
+            "label": "Add plugin source"
+          },
+          "plugin-source-list": {
+            "description": "List plugin sources",
+            "label": "List plugin sources"
+          },
+          "plugin-source-remove": {
+            "description": "Remove a plugin source",
+            "label": "Remove plugin source"
+          },
+          "plugin-source-update": {
+            "description": "Update the plugins from a source",
+            "label": "Update plugin source"
           },
           "power-cycle": {
             "description": "Step through UPower's ordered profile list, forward by default (wraps)",
@@ -3940,9 +4004,21 @@
             "description": "Capture the focused window",
             "label": "Window screenshot"
           },
-          "session": {
-            "description": "Run a built-in session action",
-            "label": "Session action"
+          "session-lock": {
+            "description": "Lock the session",
+            "label": "Lock"
+          },
+          "session-reboot": {
+            "description": "Reboot the computer",
+            "label": "Reboot"
+          },
+          "session-shutdown": {
+            "description": "Shut down the computer",
+            "label": "Shut down"
+          },
+          "session-suspend": {
+            "description": "Suspend the computer",
+            "label": "Suspend"
           },
           "settings-close": {
             "description": "Close the settings window",
@@ -3992,7 +4068,7 @@
             "description": "Decrease speaker volume",
             "label": "Decrease volume"
           },
-          "volume-mute": {
+          "volume-mute-toggle": {
             "description": "Toggle speaker mute",
             "label": "Toggle mute"
           },
@@ -4036,17 +4112,25 @@
             "description": "Enable Wi-Fi",
             "label": "Enable Wi-Fi"
           },
-          "wifi-status": {
+          "wifi-get": {
             "description": "Print Wi-Fi state",
-            "label": "Wi-Fi status"
+            "label": "Get Wi-Fi state"
           },
           "wifi-toggle": {
             "description": "Toggle Wi-Fi",
             "label": "Toggle Wi-Fi"
           },
-          "window-switcher": {
-            "description": "Open or close the window switcher overlay",
-            "label": "Window switcher"
+          "window-switcher-close": {
+            "description": "Close the window switcher",
+            "label": "Close window switcher"
+          },
+          "window-switcher-cycle": {
+            "description": "Open the window switcher, or step to the next window when it is open",
+            "label": "Cycle windows"
+          },
+          "window-switcher-hold": {
+            "description": "Like window-switcher-cycle, but pick the window when the held modifier is released",
+            "label": "Cycle windows while held"
           },
           "workspace-alert-add": {
             "description": "Add a workspace alert (by number, name, or id)",
@@ -4064,9 +4148,9 @@
             "description": "Clear all workspace alerts",
             "label": "Clear all workspace alerts"
           },
-          "workspace-alert-status": {
+          "workspace-alert-list": {
             "description": "Print workspace alerts",
-            "label": "Workspace alert status"
+            "label": "List workspace alerts"
           },
           "workspace-switch": {
             "description": "Switch to the adjacent workspace on the target monitor (stops at both ends)",

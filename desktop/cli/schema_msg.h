@@ -34,35 +34,23 @@ namespace pollen::desktop::cli {
       Command{"custom", "Use a custom palette", {}, {}, {}, kMsgColorSchemeSetCustomPositionals, {}, false},
   };
 
-  inline constexpr std::array kMsgPluginsEnablePositionals{
+  inline constexpr std::array kMsgPluginEnablePositionals{
       Positional{"author/plugin", {}, {}, true, false, false, "plugins_disabled"},
   };
-  inline constexpr std::array kMsgPluginsDisablePositionals{
+  inline constexpr std::array kMsgPluginDisablePositionals{
       Positional{"author/plugin", {}, {}, true, false, false, "plugins_enabled"},
   };
-  inline constexpr std::array kMsgPluginsUpdatePositionals{
-      Positional{"source-name", {}, {}, true, false, false},
+  inline constexpr std::array kMsgPluginSourceUpdatePositionals{
+      Positional{"name", {}, {}, true, false, false},
   };
   inline constexpr std::array<std::string_view, 2> kMsgPluginSourceKindChoices{"git", "path"};
-  inline constexpr std::array kMsgPluginsSourceAddPositionals{
+  inline constexpr std::array kMsgPluginSourceAddPositionals{
       Positional{"name", {}, {}, true, false, false},
       Positional{"kind", {}, kMsgPluginSourceKindChoices, true, false, false},
       Positional{"location", {}, {}, true, false, false},
   };
-  inline constexpr std::array kMsgPluginsSourceRemovePositionals{
+  inline constexpr std::array kMsgPluginSourceRemovePositionals{
       Positional{"name", {}, {}, true, false, false},
-  };
-  inline constexpr std::array kMsgPluginsSourceSubcommands{
-      Command{"list", "List plugin sources", {}, {}, {}, {}, {}, false},
-      Command{"add", "Add a plugin source", {}, {}, {}, kMsgPluginsSourceAddPositionals, {}, false},
-      Command{"remove", "Remove a plugin source", {}, {}, {}, kMsgPluginsSourceRemovePositionals, {}, false},
-  };
-  inline constexpr std::array kMsgPluginsSubcommands{
-      Command{"list", "List installed plugins", {}, {}, {}, {}, {}, false},
-      Command{"enable", "Enable a plugin", {}, {}, {}, kMsgPluginsEnablePositionals, {}, false},
-      Command{"disable", "Disable a plugin", {}, {}, {}, kMsgPluginsDisablePositionals, {}, false},
-      Command{"update", "Update a plugin source", {}, {}, {}, kMsgPluginsUpdatePositionals, {}, false},
-      Command{"source", "Manage plugin sources", {}, {}, {}, {}, kMsgPluginsSourceSubcommands, false},
   };
 
   inline constexpr std::array<std::string_view, 7> kMsgBarAutoHideSetStateChoices{"on",    "off", "smart", "true",
@@ -70,17 +58,10 @@ namespace pollen::desktop::cli {
   inline constexpr std::array<std::string_view, 3> kMsgBarLayerSetLayerChoices{"top", "overlay", "auto"};
   inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{"output", "input"};
   inline constexpr std::array<std::string_view, 4> kMsgLogLevelSetLevelChoices{"debug", "info", "warn", "error"};
-  inline constexpr std::array<std::string_view, 11> kMsgMediaActionChoices{
-      "next",        "previous",        "toggle",    "play",        "pause",     "stop",
-      "next-player", "previous-player", "volume-up", "volume-down", "volume-set"
-  };
   inline constexpr std::array<std::string_view, 6> kMsgNotificationDndSetStateChoices{"on",    "off", "true",
                                                                                       "false", "1",   "0"};
-  inline constexpr std::array<std::string_view, 2> kMsgPowerCycleDirectionChoices{"next", "prev"};
-  inline constexpr std::array<std::string_view, 4> kMsgSessionActionChoices{"lock", "suspend", "reboot", "shutdown"};
-  inline constexpr std::array<std::string_view, 2> kMsgTaskbarCycleDirectionChoices{"next", "prev"};
+  inline constexpr std::array<std::string_view, 2> kMsgDirectionChoices{"next", "previous"};
   inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{"dark", "light", "auto"};
-  inline constexpr std::array<std::string_view, 2> kMsgWorkspaceSwitchDirectionChoices{"next", "prev"};
 
   inline constexpr std::array kMsgAnnotatePositionals{
       Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true},
@@ -149,9 +130,11 @@ namespace pollen::desktop::cli {
   inline constexpr std::array kMsgLogLevelSetPositionals{
       Positional{"level", {}, kMsgLogLevelSetLevelChoices, true, false, false},
   };
-  inline constexpr std::array kMsgMediaPositionals{
-      Positional{"action", {}, kMsgMediaActionChoices, true, false, false},
-      Positional{"step", "Volume step for volume-up and volume-down, or value for volume-set", {}, false, false, false},
+  inline constexpr std::array kMsgMediaVolumeStepPositionals{
+      Positional{"step", {}, {}, false, false, false},
+  };
+  inline constexpr std::array kMsgMediaVolumeSetPositionals{
+      Positional{"value", {}, {}, true, false, false},
   };
   inline constexpr std::array kMsgMicVolumeDownPositionals{
       Positional{"step", {}, {}, false, false, false},
@@ -199,14 +182,14 @@ namespace pollen::desktop::cli {
       Positional{"id", {}, {}, true, false, false},
       Positional{"context", {}, {}, false, false, true},
   };
-  inline constexpr std::array kMsgPluginPositionals{
+  inline constexpr std::array kMsgPluginDispatchPositionals{
       Positional{"author/plugin:entry", {}, {}, true, false, false, "plugin_prefix"},
       Positional{"target[:bar-name]", {}, {}, true, false, false},
       Positional{"event", {}, {}, true, false, false},
       Positional{"payload", {}, {}, false, false, false},
   };
   inline constexpr std::array kMsgPowerCyclePositionals{
-      Positional{"direction", {}, kMsgPowerCycleDirectionChoices, false, false, false},
+      Positional{"direction", {}, kMsgDirectionChoices, false, false, false},
   };
   inline constexpr std::array kMsgPowerSetPositionals{
       Positional{"profile", {}, {}, true, false, false},
@@ -220,9 +203,6 @@ namespace pollen::desktop::cli {
           false,
           true
       },
-  };
-  inline constexpr std::array kMsgSessionPositionals{
-      Positional{"action", {}, kMsgSessionActionChoices, true, false, false},
   };
   inline constexpr std::array kMsgSettingsOpenPositionals{
       Positional{"context", {}, {}, false, false, true},
@@ -238,7 +218,7 @@ namespace pollen::desktop::cli {
       Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgTaskbarCyclePositionals{
-      Positional{"direction", {}, kMsgTaskbarCycleDirectionChoices, true, false, false},
+      Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
   inline constexpr std::array kMsgThemeModeSetPositionals{
       Positional{"mode", {}, kMsgThemeModeSetModeChoices, true, false, false},
@@ -271,11 +251,14 @@ namespace pollen::desktop::cli {
       Positional{"connector", {}, {}, false, false, false},
       Positional{"path", {}, {}, true, false, false},
   };
-  inline constexpr std::array<std::string_view, 8> kMsgWindowSwitcherChoices{"close",   "hide",   "hold",
-                                                                             "all",     "output", "workspace",
-                                                                             "current", "reverse"};
+  inline constexpr std::array<std::string_view, 5> kMsgWindowSwitcherChoices{
+      "all", "output", "workspace", "current", "reverse"
+  };
   inline constexpr std::array kMsgWindowSwitcherPositionals{
-      Positional{"option", {}, kMsgWindowSwitcherChoices, false, true, false},
+      Positional{
+          "option", "A scope (all, output, workspace, current) and/or reverse", kMsgWindowSwitcherChoices, false, true,
+          false
+      },
   };
   inline constexpr std::array kMsgWorkspaceAlertAddPositionals{
       Positional{"workspace", {}, {}, true, false, false},
@@ -287,7 +270,7 @@ namespace pollen::desktop::cli {
       Positional{"workspace", {}, {}, true, false, false},
   };
   inline constexpr std::array kMsgWorkspaceSwitchPositionals{
-      Positional{"direction", {}, kMsgWorkspaceSwitchDirectionChoices, true, false, false},
+      Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
   inline constexpr std::array<std::string_view, 4> kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
   inline constexpr std::array kMsgScreenshotFlags{
@@ -383,7 +366,7 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command bluetoothDisable{"bluetooth-disable", "Disable Bluetooth", {}, {}, {}, {}, {}, false};
     inline constexpr Command bluetoothEnable{"bluetooth-enable", "Enable Bluetooth", {}, {}, {}, {}, {}, false};
-    inline constexpr Command bluetoothStatus{"bluetooth-status", "Print Bluetooth state", {}, {}, {}, {}, {}, false};
+    inline constexpr Command bluetoothGet{"bluetooth-get", "Print Bluetooth state", {}, {}, {}, {}, {}, false};
     inline constexpr Command bluetoothToggle{"bluetooth-toggle", "Toggle Bluetooth", {}, {}, {}, {}, {}, false};
     inline constexpr Command brightnessDown{
         "brightness-down",
@@ -439,8 +422,8 @@ namespace pollen::desktop::cli {
     inline constexpr Command clipboardCopy{
         "clipboard-copy", "Copy text to the clipboard", {}, {}, {}, kMsgClipboardCopyPositionals, {}, false
     };
-    inline constexpr Command clipboardText{
-        "clipboard-text",
+    inline constexpr Command clipboardGet{
+        "clipboard-get",
         "Print the most recent clipboard text (empty when the selection holds no text)",
         {},
         {},
@@ -471,11 +454,14 @@ namespace pollen::desktop::cli {
     inline constexpr Command configReload{
         pollen::desktop::ipc::cmd::configReload, "Reload the config file", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command desktopWidgetsEdit{
-        "desktop-widgets-edit", "Open the desktop widgets editor", {}, {}, {}, {}, {}, false
+    inline constexpr Command desktopWidgetsEditOpen{
+        "desktop-widgets-edit-open", "Open the desktop widgets editor", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command desktopWidgetsExit{
-        "desktop-widgets-exit", "Close the desktop widgets editor", {}, {}, {}, {}, {}, false
+    inline constexpr Command desktopWidgetsEditClose{
+        "desktop-widgets-edit-close", "Close the desktop widgets editor", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command desktopWidgetsEditToggle{
+        "desktop-widgets-edit-toggle", "Toggle the desktop widgets editor", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsHide{
         "desktop-widgets-hide",
@@ -506,9 +492,6 @@ namespace pollen::desktop::cli {
         {},
         {},
         false
-    };
-    inline constexpr Command desktopWidgetsToggleEdit{
-        "desktop-widgets-toggle-edit", "Toggle desktop widgets edit mode", {}, {}, {}, {}, {}, false
     };
     inline constexpr std::array kMsgDmenuFlags{
         Flag{"--prompt", "-p", "<text>", "Set the launcher prompt", {}, {}, false, false},
@@ -576,24 +559,53 @@ namespace pollen::desktop::cli {
     inline constexpr Command keyboardLayoutCycle{
         "keyboard-layout-cycle", "Switch to the next keyboard layout", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command lockscreenWidgetsEdit{
-        "lockscreen-widgets-edit", "Open the lockscreen widgets editor", {}, {}, {}, {}, {}, false
+    inline constexpr Command lockscreenWidgetsEditOpen{
+        "lockscreen-widgets-edit-open", "Open the lockscreen widgets editor", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command lockscreenWidgetsExit{
-        "lockscreen-widgets-exit", "Close the lockscreen widgets editor", {}, {}, {}, {}, {}, false
+    inline constexpr Command lockscreenWidgetsEditClose{
+        "lockscreen-widgets-edit-close", "Close the lockscreen widgets editor", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command lockscreenWidgetsToggleEdit{
-        "lockscreen-widgets-toggle-edit", "Toggle lockscreen widgets edit mode", {}, {}, {}, {}, {}, false
+    inline constexpr Command lockscreenWidgetsEditToggle{
+        "lockscreen-widgets-edit-toggle", "Toggle the lockscreen widgets editor", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command logLevelSet{
         "log-level-set", "Set the console log level", {}, {}, {}, kMsgLogLevelSetPositionals, {}, false
     };
-    inline constexpr Command logLevelStatus{
-        "log-level-status", "Print the current console log level", {}, {}, {}, {}, {}, false
+    inline constexpr Command logLevelGet{
+        "log-level-get", "Print the current console log level", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command media{"media", "Control active media playback", {}, {}, {}, kMsgMediaPositionals, {},
-                                   false};
-    inline constexpr Command micMute{"mic-mute", "Toggle microphone mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaNext{"media-next", "Skip to the next track", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaNextPlayer{
+        "media-next-player", "Make the next media player active", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command mediaPause{"media-pause", "Pause playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPlay{"media-play", "Resume playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPrevious{"media-previous", "Go to the previous track", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaPreviousPlayer{
+        "media-previous-player", "Make the previous media player active", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command mediaStop{"media-stop", "Stop playback", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaToggle{"media-toggle", "Play or pause", {}, {}, {}, {}, {}, false};
+    inline constexpr Command mediaVolumeDown{"media-volume-down",
+                                             "Decrease the active player's volume",
+                                             {},
+                                             {},
+                                             {},
+                                             kMsgMediaVolumeStepPositionals,
+                                             {},
+                                             false};
+    inline constexpr Command mediaVolumeSet{
+        "media-volume-set", "Set the active player's volume", {}, {}, {}, kMsgMediaVolumeSetPositionals, {}, false
+    };
+    inline constexpr Command mediaVolumeUp{"media-volume-up",
+                                           "Increase the active player's volume",
+                                           {},
+                                           {},
+                                           {},
+                                           kMsgMediaVolumeStepPositionals,
+                                           {},
+                                           false};
+    inline constexpr Command micMuteToggle{"mic-mute-toggle", "Toggle microphone mute", {}, {}, {}, {}, {}, false};
     inline constexpr Command micVolumeDown{
         "mic-volume-down", "Decrease microphone volume", {}, {}, {}, kMsgMicVolumeDownPositionals, {}, false
     };
@@ -667,8 +679,8 @@ namespace pollen::desktop::cli {
         {},
         false
     };
-    inline constexpr Command notificationDndStatus{
-        "notification-dnd-status", "Print notification Do Not Disturb state", {}, {}, {}, {}, {}, false
+    inline constexpr Command notificationDndGet{
+        "notification-dnd-get", "Print notification Do Not Disturb state", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command notificationDndToggle{
         "notification-dnd-toggle", "Toggle notification Do Not Disturb state", {}, {}, {}, {}, {}, false
@@ -724,19 +736,31 @@ namespace pollen::desktop::cli {
         {},
         false
     };
-    inline constexpr Command plugin{
-        "plugin", "Dispatch an event to a plugin entry", {}, {}, {}, kMsgPluginPositionals, {}, false
+    inline constexpr Command pluginDisable{
+        "plugin-disable", "Disable a plugin", {}, {}, {}, kMsgPluginDisablePositionals, {}, false
     };
-    inline constexpr Command plugins{
-        "plugins",
-        "Manage plugins and sources (list/enable/disable/update, source list/add/remove)",
-        {},
-        {},
-        {},
-        {},
-        kMsgPluginsSubcommands,
-        false
+    inline constexpr Command pluginDispatch{
+        "plugin-dispatch", "Dispatch an event to a plugin entry", {}, {}, {}, kMsgPluginDispatchPositionals, {}, false
     };
+    inline constexpr Command pluginEnable{
+        "plugin-enable", "Enable a plugin", {}, {}, {}, kMsgPluginEnablePositionals, {}, false
+    };
+    inline constexpr Command pluginList{"plugin-list", "List installed plugins", {}, {}, {}, {}, {}, false};
+    inline constexpr Command pluginSourceAdd{
+        "plugin-source-add", "Add a plugin source", {}, {}, {}, kMsgPluginSourceAddPositionals, {}, false
+    };
+    inline constexpr Command pluginSourceList{"plugin-source-list", "List plugin sources", {}, {}, {}, {}, {}, false};
+    inline constexpr Command pluginSourceRemove{
+        "plugin-source-remove", "Remove a plugin source", {}, {}, {}, kMsgPluginSourceRemovePositionals, {}, false
+    };
+    inline constexpr Command pluginSourceUpdate{"plugin-source-update",
+                                                "Update the plugins from a source",
+                                                {},
+                                                {},
+                                                {},
+                                                kMsgPluginSourceUpdatePositionals,
+                                                {},
+                                                false};
     inline constexpr Command powerCycle{
         "power-cycle",
         "Step through UPower's ordered profile list, forward by default (wraps)",
@@ -779,8 +803,10 @@ namespace pollen::desktop::cli {
     inline constexpr Command screenshotWindow{
         "screenshot-window", "Capture the focused window", {}, {}, kMsgScreenshotFlags, {}, {}, false
     };
-    inline constexpr Command session{"session", "Run a built-in session action", {}, {},
-                                     {},        kMsgSessionPositionals,          {}, false};
+    inline constexpr Command sessionLock{"session-lock", "Lock the session", {}, {}, {}, {}, {}, false};
+    inline constexpr Command sessionReboot{"session-reboot", "Reboot the computer", {}, {}, {}, {}, {}, false};
+    inline constexpr Command sessionShutdown{"session-shutdown", "Shut down the computer", {}, {}, {}, {}, {}, false};
+    inline constexpr Command sessionSuspend{"session-suspend", "Suspend the computer", {}, {}, {}, {}, {}, false};
     inline constexpr Command settingsClose{"settings-close", "Close the settings window", {}, {}, {}, {}, {}, false};
     inline constexpr Command settingsOpen{
         "settings-open",
@@ -848,7 +874,7 @@ namespace pollen::desktop::cli {
     inline constexpr Command volumeDown{
         "volume-down", "Decrease speaker volume", {}, {}, {}, kMsgVolumeDownPositionals, {}, false
     };
-    inline constexpr Command volumeMute{"volume-mute", "Toggle speaker mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command volumeMuteToggle{"volume-mute-toggle", "Toggle speaker mute", {}, {}, {}, {}, {}, false};
     inline constexpr Command volumeOsd{
         "volume-osd", "Show the volume OSD without changing volume (defaults to the current volume)",
         {},           {},
@@ -907,16 +933,31 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command wifiDisable{"wifi-disable", "Disable Wi-Fi", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiEnable{"wifi-enable", "Enable Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command wifiStatus{"wifi-status", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
+    inline constexpr Command wifiGet{"wifi-get", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiToggle{"wifi-toggle", "Toggle Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command windowSwitcher{"window-switcher",
-                                            "Open or close the window switcher overlay",
-                                            {},
-                                            {},
-                                            {},
-                                            kMsgWindowSwitcherPositionals,
-                                            {},
-                                            false};
+    inline constexpr Command windowSwitcherClose{
+        "window-switcher-close", "Close the window switcher", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command windowSwitcherCycle{
+        "window-switcher-cycle",
+        "Open the window switcher, or step to the next window when it is open",
+        {},
+        {},
+        {},
+        kMsgWindowSwitcherPositionals,
+        {},
+        false
+    };
+    inline constexpr Command windowSwitcherHold{
+        "window-switcher-hold",
+        "Like window-switcher-cycle, but pick the window when the held modifier is released",
+        {},
+        {},
+        {},
+        kMsgWindowSwitcherPositionals,
+        {},
+        false
+    };
     inline constexpr Command workspaceAlertAdd{
         "workspace-alert-add",
         "Add a workspace alert (by number, name, or id)",
@@ -943,8 +984,8 @@ namespace pollen::desktop::cli {
     inline constexpr Command workspaceAlertClearAll{
         "workspace-alert-clear-all", "Clear all workspace alerts", {}, {}, {}, {}, {}, false
     };
-    inline constexpr Command workspaceAlertStatus{
-        "workspace-alert-status", "Print workspace alerts", {}, {}, {}, {}, {}, false
+    inline constexpr Command workspaceAlertList{
+        "workspace-alert-list", "Print workspace alerts", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command workspaceSwitch{
         "workspace-switch",
@@ -968,7 +1009,7 @@ namespace pollen::desktop::cli {
       msg::barToggle,
       msg::bluetoothDisable,
       msg::bluetoothEnable,
-      msg::bluetoothStatus,
+      msg::bluetoothGet,
       msg::bluetoothToggle,
       msg::brightnessDown,
       msg::brightnessListBacklightDevices,
@@ -980,19 +1021,19 @@ namespace pollen::desktop::cli {
       msg::caffeineToggle,
       msg::clipboardClear,
       msg::clipboardCopy,
-      msg::clipboardText,
+      msg::clipboardGet,
       msg::colorPick,
       msg::colorSchemeGet,
       msg::colorSchemeSet,
       msg::configGet,
       msg::configSet,
       msg::configReload,
-      msg::desktopWidgetsEdit,
-      msg::desktopWidgetsExit,
+      msg::desktopWidgetsEditClose,
+      msg::desktopWidgetsEditOpen,
+      msg::desktopWidgetsEditToggle,
       msg::desktopWidgetsHide,
       msg::desktopWidgetsShow,
       msg::desktopWidgetsToggle,
-      msg::desktopWidgetsToggleEdit,
       msg::dmenu,
       msg::dockHide,
       msg::dockReload,
@@ -1007,13 +1048,23 @@ namespace pollen::desktop::cli {
       msg::keyboardBacklightToggle,
       msg::keyboardBacklightUp,
       msg::keyboardLayoutCycle,
-      msg::lockscreenWidgetsEdit,
-      msg::lockscreenWidgetsExit,
-      msg::lockscreenWidgetsToggleEdit,
+      msg::lockscreenWidgetsEditClose,
+      msg::lockscreenWidgetsEditOpen,
+      msg::lockscreenWidgetsEditToggle,
+      msg::logLevelGet,
       msg::logLevelSet,
-      msg::logLevelStatus,
-      msg::media,
-      msg::micMute,
+      msg::mediaNext,
+      msg::mediaNextPlayer,
+      msg::mediaPause,
+      msg::mediaPlay,
+      msg::mediaPrevious,
+      msg::mediaPreviousPlayer,
+      msg::mediaStop,
+      msg::mediaToggle,
+      msg::mediaVolumeDown,
+      msg::mediaVolumeSet,
+      msg::mediaVolumeUp,
+      msg::micMuteToggle,
       msg::micVolumeDown,
       msg::micVolumeOsd,
       msg::micVolumeSet,
@@ -1027,8 +1078,8 @@ namespace pollen::desktop::cli {
       msg::nightlightToggle,
       msg::notificationClearActive,
       msg::notificationClearHistory,
+      msg::notificationDndGet,
       msg::notificationDndSet,
-      msg::notificationDndStatus,
       msg::notificationDndToggle,
       msg::notificationInvokeLatest,
       msg::notificationShow,
@@ -1039,15 +1090,24 @@ namespace pollen::desktop::cli {
       msg::panelClose,
       msg::panelOpen,
       msg::panelToggle,
-      msg::plugin,
-      msg::plugins,
+      msg::pluginDisable,
+      msg::pluginDispatch,
+      msg::pluginEnable,
+      msg::pluginList,
+      msg::pluginSourceAdd,
+      msg::pluginSourceList,
+      msg::pluginSourceRemove,
+      msg::pluginSourceUpdate,
       msg::powerCycle,
       msg::powerSet,
       msg::screenshotAnnotate,
       msg::screenshotFullscreen,
       msg::screenshotRegion,
       msg::screenshotWindow,
-      msg::session,
+      msg::sessionLock,
+      msg::sessionReboot,
+      msg::sessionShutdown,
+      msg::sessionSuspend,
       msg::settingsClose,
       msg::settingsOpen,
       msg::settingsOpenPlugin,
@@ -1060,7 +1120,7 @@ namespace pollen::desktop::cli {
       msg::themeModeSet,
       msg::themeModeToggle,
       msg::volumeDown,
-      msg::volumeMute,
+      msg::volumeMuteToggle,
       msg::volumeOsd,
       msg::volumeSet,
       msg::volumeUp,
@@ -1071,14 +1131,16 @@ namespace pollen::desktop::cli {
       msg::wallpaperSet,
       msg::wifiDisable,
       msg::wifiEnable,
-      msg::wifiStatus,
+      msg::wifiGet,
       msg::wifiToggle,
-      msg::windowSwitcher,
+      msg::windowSwitcherClose,
+      msg::windowSwitcherCycle,
+      msg::windowSwitcherHold,
       msg::workspaceAlertAdd,
       msg::workspaceAlertAddWindow,
       msg::workspaceAlertClear,
       msg::workspaceAlertClearAll,
-      msg::workspaceAlertStatus,
+      msg::workspaceAlertList,
       msg::workspaceSwitch,
   };
 

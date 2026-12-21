@@ -334,7 +334,7 @@ void PowerProfilesService::registerIpc(IpcService& ipc, const StateFeedbackCallb
   );
   ipc.bindCycle(
       pollen::desktop::cli::msg::powerCycle, [this, stateFeedback](const IpcService::Args& args) -> IpcService::Result {
-        const int step = !args.positionals.empty() && args.positionals.front() == "prev" ? -1 : 1;
+        const int step = !args.positionals.empty() && args.positionals.front() == "previous" ? -1 : 1;
         const std::string previous = activeProfile();
         if (!cycleActiveProfile(step)) {
           if (profiles().empty() && activeProfile().empty()) {

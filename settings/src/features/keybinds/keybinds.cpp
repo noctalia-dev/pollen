@@ -408,7 +408,7 @@ namespace pollen {
       if (!label.empty()) {
         return std::string(label);
       }
-      if (command.starts_with("volume-") || command.starts_with("brightness-") || command.starts_with("media ")) {
+      if (command.starts_with("volume-") || command.starts_with("brightness-") || command.starts_with("media-")) {
         return human(command);
       }
     }
@@ -448,7 +448,7 @@ namespace pollen {
 
   std::string keybindGroup(const Keybind& b) {
     if (b.action.starts_with("spawn pollen-msg volume-")
-        || b.action.starts_with("spawn pollen-msg media ")
+        || b.action.starts_with("spawn pollen-msg media-")
         || b.action.starts_with("spawn pollen-msg brightness-")) {
       return "Media & brightness";
     }

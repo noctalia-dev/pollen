@@ -262,7 +262,7 @@
         "media-toggle": "Play or pause",
         "panel-toggle-launcher": "Toggle launcher",
         "volume-down": "Lower volume",
-        "volume-mute": "Mute or unmute audio",
+        "volume-mute-toggle": "Mute or unmute audio",
         "volume-up": "Raise volume"
       },
       "restored": "Inherited shortcut restored.",

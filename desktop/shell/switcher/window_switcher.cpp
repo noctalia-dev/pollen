@@ -612,8 +612,14 @@ void WindowSwitcher::initialize(
 }
 
 void WindowSwitcher::registerIpc(IpcService& ipc) {
-  ipc.bind(pollen::desktop::cli::msg::windowSwitcher, [this](const IpcService::Args& args) -> IpcService::Result {
-    std::string_view action;
+  namespace msg = pollen::desktop::cli::msg;
+  ipc.bind(msg::windowSwitcherClose, [this](const IpcService::Args&) -> IpcService::Result {
+    if (m_active) {
+      hide();
+    }
+    return {};
+  });
+  const auto showFromIpc = [this](const IpcService::Args& args, bool hold) -> IpcService::Result {
     std::optional<WindowSwitcherScope> scope;
     bool reverse = false;
     for (const auto word : args.positionals) {
@@ -622,25 +628,14 @@ void WindowSwitcher::registerIpc(IpcService& ipc) {
           return std::unexpected("duplicate window-switcher direction");
         }
         reverse = true;
-      } else if (const auto parsed = parseWindowSwitcherScope(word)) {
+      } else {
         if (scope) {
           return std::unexpected("duplicate window-switcher scope");
         }
-        scope = parsed;
-      } else {
-        if (!action.empty()) {
-          return std::unexpected("duplicate window-switcher action");
-        }
-        action = word;
+        scope = parseWindowSwitcherScope(word);
       }
     }
 
-    if (action == "close" || action == "hide") {
-      if (m_active) {
-        hide();
-      }
-      return {};
-    }
     if (m_platform == nullptr) {
       return std::unexpected("compositor unavailable");
     }
@@ -658,11 +653,13 @@ void WindowSwitcher::registerIpc(IpcService& ipc) {
       modifiers |= KeyMod::Shift;
     }
     showFromShortcut(output, modifiers);
-    if (action == "hold" && !wasActive && m_active) {
+    if (hold && !wasActive && m_active) {
       m_shortcutState.expectHeldModifier();
     }
     return {};
-  });
+  };
+  ipc.bind(msg::windowSwitcherCycle, [showFromIpc](const IpcService::Args& args) { return showFromIpc(args, false); });
+  ipc.bind(msg::windowSwitcherHold, [showFromIpc](const IpcService::Args& args) { return showFromIpc(args, true); });
 }
 
 void WindowSwitcher::onConfigReload() {

@@ -23,7 +23,7 @@ void INetworkService::registerIpc(IpcService& ipc, const WirelessFeedbackCallbac
   ipc.bind(pollen::desktop::cli::msg::wifiDisable, [setWifi](const IpcService::Args&) { return setWifi(false); });
   ipc.bind(pollen::desktop::cli::msg::wifiToggle, [setWifi](const IpcService::Args&) { return setWifi(std::nullopt); });
 
-  ipc.bind(pollen::desktop::cli::msg::wifiStatus, [this](const IpcService::Args&) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::wifiGet, [this](const IpcService::Args&) -> IpcService::Result {
     if (!hasStateSnapshot()) {
       return std::unexpected("network state unavailable");
     }

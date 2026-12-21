@@ -113,17 +113,17 @@ void DesktopWidgetsController::initialize(const DesktopWidgetsControllerServices
 }
 
 void DesktopWidgetsController::registerIpc(IpcService& ipc) {
-  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEdit, [this](const IpcService::Args&) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditOpen, [this](const IpcService::Args&) -> IpcService::Result {
     enterEdit();
     return {};
   });
 
-  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsExit, [this](const IpcService::Args&) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditClose, [this](const IpcService::Args&) -> IpcService::Result {
     exitEdit();
     return {};
   });
 
-  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsToggleEdit, [this](const IpcService::Args&) -> IpcService::Result {
+  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditToggle, [this](const IpcService::Args&) -> IpcService::Result {
     toggleEdit();
     return {};
   });

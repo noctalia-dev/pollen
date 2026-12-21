@@ -81,7 +81,7 @@ void Application::initIpc() {
     return {};
   });
 
-  m_ipcService.bind(pollen::desktop::cli::msg::logLevelStatus, [](const IpcService::Args&) -> IpcService::Result {
+  m_ipcService.bind(pollen::desktop::cli::msg::logLevelGet, [](const IpcService::Args&) -> IpcService::Result {
     return logLevelName(currentLogLevel());
   });
 
@@ -115,7 +115,7 @@ void Application::initIpc() {
   );
 
   m_ipcService.bind(
-      pollen::desktop::cli::msg::notificationDndStatus,
+      pollen::desktop::cli::msg::notificationDndGet,
       [this](const IpcService::Args&) -> IpcService::Result { return m_notificationManager.doNotDisturb(); }
   );
 
@@ -227,7 +227,7 @@ void Application::initIpc() {
       }
   );
 
-  m_ipcService.bind(pollen::desktop::cli::msg::clipboardText, [this](const IpcService::Args&) -> IpcService::Result {
+  m_ipcService.bind(pollen::desktop::cli::msg::clipboardGet, [this](const IpcService::Args&) -> IpcService::Result {
     return m_clipboardService.clipboardText().value_or("");
   });
 
@@ -338,7 +338,7 @@ void Application::initIpc() {
       }
   );
   m_ipcService.bind(
-      pollen::desktop::cli::msg::workspaceAlertStatus,
+      pollen::desktop::cli::msg::workspaceAlertList,
       [this](const IpcService::Args&) -> IpcService::Result { return m_workspaceAlertService.tokens(); }
   );
 
@@ -440,81 +440,93 @@ void Application::initIpc() {
   );
   m_configService.registerIpc(m_ipcService);
   scripting::PluginIpcRouter::instance().setPlatform(&m_compositorPlatform);
-  m_ipcService.bind(pollen::desktop::cli::msg::plugin, [](const IpcService::Args& args) -> IpcService::Result {
+  m_ipcService.bind(pollen::desktop::cli::msg::pluginDispatch, [](const IpcService::Args& args) -> IpcService::Result {
     const auto& parts = args.positionals;
     return scripting::PluginIpcRouter::instance().dispatch(
         parts[0], parts[1], parts[2], parts.size() == 4 ? parts[3] : std::string_view{}
     );
   });
-  m_ipcService.bind(pollen::desktop::cli::msg::plugins, [this](const IpcService::Args& args) -> IpcService::Result {
-    const auto& parts = args.positionals;
-    const auto cmd = parts[0];
-    if (cmd == "list") {
-      auto plugins = nlohmann::json::array();
-      // IPC runs on the main loop, so do not clone or lazy-fetch catalog entries.
-      for (const auto& s : m_pluginManager.list(scripting::CatalogAccess::LocalOnly)) {
-        plugins.push_back({
-            {"id", s.id},
-            {"source", s.source},
-            {"version", s.version},
-            {"enabled", s.enabled},
-            {"compatible", s.compatible},
-            {"deprecated", s.deprecated},
-            {"heldBack", s.heldBack},
-            {"latestVersion", s.latestVersion},
-            {"latestPluginApiVersion", s.latestPluginApiVersion},
-            {"dependencies", s.dependencies},
-        });
-      }
-      return plugins;
-    }
-    if (cmd == "enable") {
-      auto res = m_pluginManager.enable(parts[1]);
-      if (!res.ok) {
-        return std::unexpected(std::move(res.error));
-      }
-      return {};
-    }
-    if (cmd == "disable") {
-      m_pluginManager.disable(parts[1]);
-      return {};
-    }
-    if (cmd == "update") {
-      m_pluginManager.update(std::string(parts[1]));
-      return {};
-    }
-
-    const auto sub = parts[1];
-    if (sub == "list") {
-      auto sources = nlohmann::json::array();
-      for (const auto& s : m_configService.config().plugins.sources) {
-        sources.push_back(
-            {{"name", s.name}, {"kind", enumToKey(kPluginSourceKinds, s.kind)}, {"location", s.location}}
-        );
-      }
-      return sources;
-    }
-    const auto name = parts[2];
-    if (!isValidPluginSourceName(name)) {
-      return std::unexpected("source name must use letters, digits, '.', '_' or '-', starting with a letter or digit");
-    }
-    if (sub == "add") {
-      if (StringUtils::isBlank(parts[4])) {
-        return std::unexpected("plugin source location must not be empty");
-      }
-      m_pluginManager.addSource({
-          .kind = *enumFromKey(kPluginSourceKinds, parts[3]),
-          .name = std::string(name),
-          .location = std::string(parts[4]),
+  m_ipcService.bind(pollen::desktop::cli::msg::pluginList, [this](const IpcService::Args&) -> IpcService::Result {
+    auto plugins = nlohmann::json::array();
+    // IPC runs on the main loop, so do not clone or lazy-fetch catalog entries.
+    for (const auto& s : m_pluginManager.list(scripting::CatalogAccess::LocalOnly)) {
+      plugins.push_back({
+          {"id", s.id},
+          {"source", s.source},
+          {"version", s.version},
+          {"enabled", s.enabled},
+          {"compatible", s.compatible},
+          {"deprecated", s.deprecated},
+          {"heldBack", s.heldBack},
+          {"latestVersion", s.latestVersion},
+          {"latestPluginApiVersion", s.latestPluginApiVersion},
+          {"dependencies", s.dependencies},
       });
-    } else if (sub == "remove") {
-      if (isDefaultPluginSourceName(name)) {
-        return std::unexpected("built-in plugin sources cannot be removed from IPC");
-      }
-      m_pluginManager.removeSource(std::string(name));
     }
-    return {};
+    return plugins;
   });
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginEnable, [this](const IpcService::Args& args) -> IpcService::Result {
+        auto res = m_pluginManager.enable(args.positionals[0]);
+        if (!res.ok) {
+          return std::unexpected(std::move(res.error));
+        }
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginDisable, [this](const IpcService::Args& args) -> IpcService::Result {
+        m_pluginManager.disable(args.positionals[0]);
+        return {};
+      }
+  );
+  m_ipcService.bind(pollen::desktop::cli::msg::pluginSourceList, [this](const IpcService::Args&) -> IpcService::Result {
+    auto sources = nlohmann::json::array();
+    for (const auto& s : m_configService.config().plugins.sources) {
+      sources.push_back({{"name", s.name}, {"kind", enumToKey(kPluginSourceKinds, s.kind)}, {"location", s.location}});
+    }
+    return sources;
+  });
+  constexpr std::string_view kInvalidSourceName =
+      "source name must use letters, digits, '.', '_' or '-', starting with a letter or digit";
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginSourceAdd,
+      [this, kInvalidSourceName](const IpcService::Args& args) -> IpcService::Result {
+        const auto& parts = args.positionals;
+        if (!isValidPluginSourceName(parts[0])) {
+          return std::unexpected(std::string(kInvalidSourceName));
+        }
+        if (StringUtils::isBlank(parts[2])) {
+          return std::unexpected("plugin source location must not be empty");
+        }
+        m_pluginManager.addSource({
+            .kind = *enumFromKey(kPluginSourceKinds, parts[1]),
+            .name = std::string(parts[0]),
+            .location = std::string(parts[2]),
+        });
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginSourceRemove,
+      [this, kInvalidSourceName](const IpcService::Args& args) -> IpcService::Result {
+        const auto name = args.positionals[0];
+        if (!isValidPluginSourceName(name)) {
+          return std::unexpected(std::string(kInvalidSourceName));
+        }
+        if (isDefaultPluginSourceName(name)) {
+          return std::unexpected("built-in plugin sources cannot be removed from IPC");
+        }
+        m_pluginManager.removeSource(std::string(name));
+        return {};
+      }
+  );
+  m_ipcService.bind(
+      pollen::desktop::cli::msg::pluginSourceUpdate, [this](const IpcService::Args& args) -> IpcService::Result {
+        m_pluginManager.update(std::string(args.positionals[0]));
+        return {};
+      }
+  );
   m_bar.registerIpc(m_ipcService);
   m_desktopWidgetsController.registerIpc(m_ipcService);
   m_panelManager.registerIpc(m_ipcService);

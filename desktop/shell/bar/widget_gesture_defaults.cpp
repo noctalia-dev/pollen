@@ -49,11 +49,11 @@ namespace pollen::desktop::bar {
     // Thumb buttons skip tracks; scroll up matches forward.
     constexpr std::array<GestureBinding, 6> kMedia{
         {{Gesture::Left, "panel-toggle control-center media"},
-         {Gesture::Right, "media toggle"},
-         {Gesture::Back, "media previous"},
-         {Gesture::Forward, "media next"},
-         {Gesture::ScrollUp, "media next"},
-         {Gesture::ScrollDown, "media previous"}}
+         {Gesture::Right, "media-toggle"},
+         {Gesture::Back, "media-previous"},
+         {Gesture::Forward, "media-next"},
+         {Gesture::ScrollUp, "media-next"},
+         {Gesture::ScrollDown, "media-previous"}}
     };
     // Left is a plain on/off toggle, right flips the always-on override.
     constexpr std::array<GestureBinding, 2> kNightlight{
@@ -65,17 +65,17 @@ namespace pollen::desktop::bar {
     // Left steps toward performance, right back toward power-saver; scroll up matches left.
     constexpr std::array<GestureBinding, 4> kPowerProfile{
         {{Gesture::Left, "power-cycle next"},
-         {Gesture::Right, "power-cycle prev"},
+         {Gesture::Right, "power-cycle previous"},
          {Gesture::ScrollUp, "power-cycle next"},
-         {Gesture::ScrollDown, "power-cycle prev"}}
+         {Gesture::ScrollDown, "power-cycle previous"}}
     };
     constexpr std::array<GestureBinding, 1> kScreenshot{{{Gesture::Left, "screenshot-region"}}};
     constexpr std::array<GestureBinding, 1> kSession{{{Gesture::Left, "panel-toggle session"}}};
     constexpr std::array<GestureBinding, 2> kTaskbar{
-        {{Gesture::ScrollUp, "taskbar-cycle prev"}, {Gesture::ScrollDown, "taskbar-cycle next"}}
+        {{Gesture::ScrollUp, "taskbar-cycle previous"}, {Gesture::ScrollDown, "taskbar-cycle next"}}
     };
     constexpr std::array<GestureBinding, 2> kWorkspaces{
-        {{Gesture::ScrollUp, "workspace-switch prev"}, {Gesture::ScrollDown, "workspace-switch next"}}
+        {{Gesture::ScrollUp, "workspace-switch previous"}, {Gesture::ScrollDown, "workspace-switch next"}}
     };
     constexpr std::array<GestureBinding, 1> kSettings{{{Gesture::Left, "settings-open"}}};
     constexpr std::array<GestureBinding, 1> kSysmon{{{Gesture::Left, "panel-toggle control-center system"}}};
@@ -83,14 +83,14 @@ namespace pollen::desktop::bar {
     constexpr std::array<GestureBinding, 1> kThemeMode{{{Gesture::Left, "theme-mode-toggle"}}};
     constexpr std::array<GestureBinding, 4> kVolumeOutput{
         {{Gesture::Left, "panel-toggle control-center audio"},
-         {Gesture::Right, "volume-mute"},
+         {Gesture::Right, "volume-mute-toggle"},
          {Gesture::ScrollUp, "volume-up"},
          {Gesture::ScrollDown, "volume-down"}}
     };
     // A volume widget set to the microphone drives the source, not the sink.
     constexpr std::array<GestureBinding, 4> kVolumeInput{
         {{Gesture::Left, "panel-toggle control-center audio"},
-         {Gesture::Right, "mic-mute"},
+         {Gesture::Right, "mic-mute-toggle"},
          {Gesture::ScrollUp, "mic-volume-up"},
          {Gesture::ScrollDown, "mic-volume-down"}}
     };
