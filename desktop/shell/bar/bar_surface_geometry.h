@@ -18,14 +18,14 @@ struct BarSurfaceSpec {
   std::int32_t exclusiveZone = 0;
 };
 
-inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar) {
+inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOutset = 0) {
   const auto shape = barConcaveShape(bar);
   const auto endMargin = [&](float inset) {
     return std::max(0, bar.marginEnds.px() - static_cast<int>(std::ceil(inset)));
   };
   const auto edge = barEdgeLayerMargin(bar);
   const auto extent = static_cast<std::uint32_t>(
-      bar.thickness + barAutoHideEdgeGutter(bar) + static_cast<int>(std::ceil(shape.innerBulge))
+      bar.thickness + barAutoHideEdgeGutter(bar) + std::max(inwardOutset, static_cast<int>(std::ceil(shape.innerBulge)))
   );
   BarSurfaceSpec spec;
   if (bar.position == "left" || bar.position == "right") {
@@ -56,4 +56,17 @@ inline InputRect barBodyRect(const BarConfig& bar, int width, int height) {
   const int x = static_cast<int>(std::ceil(inset.left));
   const int y = bar.position == "bottom" ? height - gutter - bar.thickness : gutter;
   return {x, y, width - x - static_cast<int>(std::ceil(inset.right)), bar.thickness};
+}
+
+// Measure from the configured surface each time, never the previous fitted body.
+inline InputRect fittedBarBody(InputRect available, bool vertical, float naturalMain) {
+  if (naturalMain <= 0.0F) {
+    return {};
+  }
+  int& extent = vertical ? available.height : available.width;
+  int& origin = vertical ? available.y : available.x;
+  const int fitted = std::min(extent, static_cast<int>(std::ceil(naturalMain)));
+  origin += (extent - fitted) / 2;
+  extent = fitted;
+  return available;
 }

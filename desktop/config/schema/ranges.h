@@ -54,20 +54,9 @@ namespace pollen::desktop::config::schema {
   // Audio.
   inline constexpr Range<std::int64_t> kSpectrumFrameRateRange{30, 240, 1};
 
-  // Dock.
-  inline constexpr Range<std::int64_t> kDockIconSizeRange{16, 128, 1};
-  inline constexpr Range<std::int64_t> kDockPaddingRange{0, 100, 1};
-  inline constexpr Range<std::int64_t> kDockItemSpacingRange{0, 100, 1};
-  inline constexpr Range<std::int64_t> kDockMarginEndsRange{0, 500, 1};
-  inline constexpr Range<std::int64_t> kDockMarginEdgeRange{0, 100, 1};
-  inline constexpr Range<std::int64_t> kDockRadiusRange{0, 80, 1}; // radius + each corner
-  inline constexpr Range<std::int64_t> kDockAutoHideRevealDelayMsRange{0, 2000, 50};
-  inline constexpr Range<float> kDockBorderWidthRange{0.0F, 20.0F, 0.5F};
+  // Borders.
   inline constexpr Range<float> kPanelBorderWidthRange{0.0F, 20.0F, 0.5F};
   inline constexpr Range<float> kOsdBorderWidthRange{0.0F, 6.0F, 0.5F};
   inline constexpr Range<float> kNotificationToastBorderWidthRange{0.0F, 6.0F, 0.5F};
-  inline constexpr Range<float> kDockActiveScaleRange{0.1F, 1.75F, 0.05F};
-  inline constexpr Range<float> kDockInactiveScaleRange{0.1F, 1.0F, 0.05F};
-  inline constexpr Range<float> kDockMagnificationScaleRange{1.0F, 2.0F, 0.05F};
 
 } // namespace pollen::desktop::config::schema

@@ -41,12 +41,8 @@ public:
   void handleEvent(std::string_view event, const nlohmann::json& data) override;
   void handleStreamReset() override;
   void apply(std::vector<Workspace>& workspaces, const std::string& outputName = {}) const override;
-  std::vector<std::string> workspaceKeys(const std::string& outputName = {}) const override;
   bool hasOnScreenOverlay(const std::string& outputName = {}) const override;
-  std::unordered_map<std::string, std::vector<std::string>>
-  appIdsByWorkspace(const std::string& outputName = {}) const override;
   std::vector<WorkspaceWindow> workspaceWindows(const std::string& outputName = {}) const override;
-  bool hasExactWindowIdentity() const noexcept override { return true; }
   std::optional<std::string> focusedWindowId() const override;
   bool focusWindowById(const std::string& windowId, bool warpPointer = false) override;
   bool closeWindowById(const std::string& windowId) override;
@@ -88,7 +84,6 @@ private:
   ChangeCallback m_windowChangeCallback;
   ChangeCallback m_overviewChangeCallback;
 
-  const WorkspaceList* cachedWorkspaces(const std::string& outputName) const;
   std::string workspaceKeyForId(const std::string& workspaceId) const;
   static std::string workspaceKey(const std::string& id, const std::string& name);
   void notifyChanged() const;

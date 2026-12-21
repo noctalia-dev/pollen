@@ -43,6 +43,9 @@ namespace pollen::desktop::config {
     if (ovr.thickness) {
       resolved.thickness = *ovr.thickness;
     }
+    if (ovr.fitContent) {
+      resolved.fitContent = *ovr.fitContent;
+    }
     if (ovr.frameThickness) {
       resolved.frameThickness = *ovr.frameThickness;
     }
@@ -187,24 +190,6 @@ namespace pollen::desktop::config {
     const bool vertical = resolved.position == "left" || resolved.position == "right";
     const std::int32_t mainAxis = vertical ? output.effectiveLogicalHeight() : output.effectiveLogicalWidth();
     resolved.marginEnds = LengthSpec::fromPixels(resolved.marginEnds.resolve(mainAxis));
-    return resolved;
-  }
-
-  DockConfig resolveForOutput(const DockConfig& base, const WaylandOutput& output) {
-    for (const auto& ovr : base.monitorOverrides) {
-      if (!outputMatchesSelector(ovr.match, output)) {
-        continue;
-      }
-
-      kLog.debug(
-          "dock monitor override \"{}\" matched output {} ({})", ovr.match, output.connectorName, output.description
-      );
-
-      return resolveDockMonitorOverride(base, ovr);
-    }
-
-    DockConfig resolved = base;
-    resolved.monitorOverrides.clear();
     return resolved;
   }
 

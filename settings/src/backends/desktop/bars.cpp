@@ -46,13 +46,12 @@ namespace pollen::desktop {
       }
     }
 
-    SurfaceProfile
-    readSurface(Storage storage, const std::string& name, const Json& effective, const Json& base, const Json& saved) {
-      auto bar = Model::defaultSurface(storage == Storage::Dock, name);
+    SurfaceProfile readSurface(const std::string& name, const Json& effective, const Json& base, const Json& saved) {
+      auto bar = Model::defaultSurface(name);
       bar.sourceName = name;
       bar.fromFile = base.is_object();
       for (const auto& field : settings()) {
-        if (field.storage == storage) {
+        if (field.surface()) {
           loadField(field, effective, saved, bar.base, bar.fields[""]);
         }
       }
@@ -80,7 +79,7 @@ namespace pollen::desktop {
           auto& values = bar.overrides[scope];
           const auto& resolved = lookup(lookup(effective, "monitor"), scope);
           for (const auto& field : settings()) {
-            if (field.storage == storage && (present(file, field) || present(overrides, field))) {
+            if (field.surface() && (present(file, field) || present(overrides, field))) {
               loadField(field, resolved, overrides, values, bar.fields[scope]);
             }
           }
@@ -135,7 +134,7 @@ namespace pollen::desktop {
         return;
       }
       bars.push_back(readSurface(
-          Storage::Bar, name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
+          name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
           lookup(lookup(snapshot.overrides, "bar"), name)
       ));
     };
@@ -148,7 +147,7 @@ namespace pollen::desktop {
       add(name);
     }
     if (bars.empty()) {
-      bars.push_back(Model::defaultSurface(false, "default"));
+      bars.push_back(Model::defaultSurface("default"));
       bars.back().sourceName = bars.back().name;
     }
     BarWidgets widgets;
@@ -166,15 +165,10 @@ namespace pollen::desktop {
         }
       }
     }
-    auto dock = readSurface(
-        Storage::Dock, "dock", lookup(snapshot.effective, "dock"), lookup(snapshot.base, "dock"),
-        lookup(snapshot.overrides, "dock")
-    );
-    model.loadBars(std::move(bars), std::move(widgets), std::move(dock));
+    model.loadBars(std::move(bars), std::move(widgets));
   }
 
   Result appendBarEdits(const Model& model, const Store::Snapshot& saved, const Store::Snapshot& current, Json& edits) {
-    writeSurface(edits, "dock", model.surfaceProfile(true));
     const auto& oldBars = lookup(saved.effective, "bar");
     const auto& liveBars = lookup(current.effective, "bar");
     const auto& stored = lookup(saved.overrides, "bar");
@@ -183,10 +177,19 @@ namespace pollen::desktop {
       order.push_back(bar.name);
       const auto path = "bar." + bar.name;
       const auto& source = bar.sourceName;
-      if (source != bar.name || (!bar.fromFile && !stored.contains(source) && model.bars().size() > 1)) {
-        // Adding a second bar would otherwise replace the implicit default (desktop_schema_test).
+      if (source != bar.name) {
         const auto& original = lookup(stored, source);
         edits[path] = original.is_object() ? original : Json::object();
+        if (!source.empty()) {
+          // Renaming an implicit bar loses its profile. Preserve only differences from an ordinary bar.
+          BarFields inherited;
+          for (const auto& field : settings()) {
+            if (field.surface() && !present(original, field) && bar.base.at(field.id) != field.initial) {
+              inherited.emplace(field.id, BarEdit::Set);
+            }
+          }
+          writeFields(edits, path + ".", inherited, bar.base);
+        }
       }
       if (oldBars.contains(source) && !liveBars.contains(source)) {
         return std::unexpected("Desktop bar removed: " + source);

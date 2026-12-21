@@ -94,14 +94,6 @@ namespace {
       .finished = managerFinished,
   };
 
-  std::vector<std::uint32_t> normalizeCoordinates(const std::vector<std::uint32_t>& coords) {
-    auto normalized = coords;
-    while (!normalized.empty() && normalized.back() == 0) {
-      normalized.pop_back();
-    }
-    return normalized;
-  }
-
 } // namespace
 
 void ExtWorkspaceBackend::bindExtWorkspace(ext_workspace_manager_v1* manager) {
@@ -115,24 +107,8 @@ void ExtWorkspaceBackend::bindExtWorkspace(ext_workspace_manager_v1* manager) {
 
 void ExtWorkspaceBackend::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
 
-void ExtWorkspaceBackend::activate(const std::string& id) {
-  if (m_manager == nullptr) {
-    return;
-  }
-
-  for (const auto& [handle, ws] : m_workspaces) {
-    if (ws.id != id) {
-      continue;
-    }
-    ext_workspace_handle_v1_activate(handle);
-    ext_workspace_manager_v1_commit(m_manager);
-    kLog.debug("activating \"{}\"", ws.name);
-    return;
-  }
-}
-
 void ExtWorkspaceBackend::activateForOutput(wl_output* output, const std::string& id) {
-  if (m_manager == nullptr || output == nullptr) {
+  if (m_manager == nullptr || output == nullptr || id.empty()) {
     return;
   }
 
@@ -155,72 +131,7 @@ void ExtWorkspaceBackend::activateForOutput(wl_output* output, const std::string
     }
   }
 
-  activate(id);
-}
-
-void ExtWorkspaceBackend::activateForOutput(wl_output* output, const Workspace& workspace) {
-  if (m_manager == nullptr || output == nullptr) {
-    return;
-  }
-
-  auto matchesExact = [&](const Workspace& candidate) {
-    return candidate.id == workspace.id
-        && candidate.name == workspace.name
-        && normalizeCoordinates(candidate.coordinates) == normalizeCoordinates(workspace.coordinates);
-  };
-  auto matchesId = [&](const Workspace& candidate) { return !workspace.id.empty() && candidate.id == workspace.id; };
-  auto matchesCoordinatesPrimary = [&](const Workspace& candidate) {
-    const auto wanted = normalizeCoordinates(workspace.coordinates);
-    const auto have = normalizeCoordinates(candidate.coordinates);
-    if (wanted.empty() || have.empty()) {
-      return false;
-    }
-    return wanted[0] == have[0];
-  };
-
-  for (const auto& group : m_groups) {
-    const bool hasOutput = std::ranges::contains(group.outputs, output);
-    if (!hasOutput) {
-      continue;
-    }
-
-    for (auto* handle : group.workspaces) {
-      const auto it = m_workspaces.find(handle);
-      if (it == m_workspaces.end() || !matchesExact(it->second)) {
-        continue;
-      }
-      ext_workspace_handle_v1_activate(handle);
-      ext_workspace_manager_v1_commit(m_manager);
-      kLog.debug("activating \"{}\"", it->second.name);
-      return;
-    }
-
-    for (auto* handle : group.workspaces) {
-      const auto it = m_workspaces.find(handle);
-      if (it == m_workspaces.end() || !matchesId(it->second)) {
-        continue;
-      }
-      ext_workspace_handle_v1_activate(handle);
-      ext_workspace_manager_v1_commit(m_manager);
-      kLog.debug("activating \"{}\"", it->second.name);
-      return;
-    }
-
-    for (auto* handle : group.workspaces) {
-      const auto it = m_workspaces.find(handle);
-      if (it == m_workspaces.end() || !matchesCoordinatesPrimary(it->second)) {
-        continue;
-      }
-      ext_workspace_handle_v1_activate(handle);
-      ext_workspace_manager_v1_commit(m_manager);
-      kLog.debug("activating \"{}\" (coordinate fallback)", it->second.name);
-      return;
-    }
-  }
-
-  if (!workspace.id.empty()) {
-    activate(workspace.id);
-  }
+  kLog.warn("workspace '{}' is no longer on the requested output", id);
 }
 
 void ExtWorkspaceBackend::cleanup() {

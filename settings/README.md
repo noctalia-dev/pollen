@@ -4,7 +4,7 @@ A native C++23 settings app for Wayland. Settings talks to Umbriel over
 [its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
 over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/). Desktop supplies
 palettes and built-in app templates and saves desktop preferences, including
-launcher layouts, bar widgets, dock overrides, panel placement, hooks and
+launcher layouts, bar widgets, monitor overrides, panel placement, hooks and
 plugin selections. Settings uses the bundled Pollen palette while disconnected.
 
 **App theming** shows a grid of Desktop’s built-in templates. Select a tile
@@ -128,8 +128,11 @@ a compositor.
   isn't running. Choose what to change and use **Add setting** for more
   options. Press **Ctrl+Enter** to save or **Esc** to cancel.
 - **Bars & Widgets** lets you arrange widgets across Start, Center and End.
-  Click a widget to configure it in a popup. Try an override to change a
-  bar or the dock on one monitor. Choose **Inherit** for
+  Click **Dock** on the bottom bar to pin apps or group windows by workspace.
+  Add another Dock to a thin top bar for a compact window list with its own pins.
+  Use **Fit to contents** to center a bar around its widgets. Reserving
+  space still covers the entire screen edge. Use a monitor override to
+  change the layout on one display. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
 - In **Keyboard shortcuts**, edit an inherited shortcut to change its

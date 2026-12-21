@@ -47,7 +47,7 @@ namespace pollen {
   public:
     explicit WidgetsEditor(WidgetsHost host);
 
-    void addSurfaceManagement(Flex& content, bool dock, float contentWidth);
+    void addSurfaceManagement(Flex& content, float contentWidth);
     void addWidgetSections(Flex& content, float contentWidth);
     void openPicker(std::string target);
     void addPicker(Box& dialog);

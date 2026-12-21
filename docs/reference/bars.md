@@ -3,26 +3,64 @@ section: Pollen
 config: pollen
 order: 5
 icon: book
-label: Bars and dock
+label: Bars
 ---
 
-# Bars, widget placement and dock
+# Bars and widget placement
 
-Give each bar its own name. For example, `[bar.main]` defines a bar called `main`. See [Arrange the bar](../bar.md) to do this in Settings.
+Give each bar its own name. Defining any bars in your files replaces the built-in layout. To keep both bars and change only the [dock](bar-widgets.md#widget-dock), set `[widget.dock]` without defining a bar.
+
+## Default layout
+
+The built-in layout is equivalent to this example. The 34 px top bar keeps the clock and status widgets. The bottom bar stays visible and grows as you open apps.
+
+```toml
+[bar]
+order = ["default", "bottom"]
+
+[bar.default]
+start = ["wallpaper", "workspaces"]
+
+[bar.bottom]
+position = "bottom"
+thickness = 64
+scale = 2.0
+fit_content = true
+margin_edge = 8
+margin_ends = 12
+reserve_space = true
+auto_hide = false
+start = []
+center = ["launcher", "dock"]
+end = []
+```
+
+For a single slim bar with the dock next to the workspace switcher, use this instead:
+
+```toml
+[bar.main]
+start = ["launcher", "wallpaper", "workspaces", "dock"]
+```
+
+Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg bar-toggle bottom` to change visibility for this session. For a lasting change, [edit the bar in Settings](../bar.md) or set `enabled` on a bar in your file.
 
 ## `[bar]`
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `order` | string array | `["default"]` | Names of bars in display order. |
+| `order` | string array | `["default", "bottom"]` | Names of bars in display order. |
 
 ## `[bar.<name>]`
+
+These defaults apply to each bar you define, even one named `bottom`. With `fit_content = true`, the bar packs its sections together in order and centers them. Attached panels open beside it at their usual size. An empty fitted bar reserves no space.
+
+With `reserve_space` on, even a short bar reserves the **whole screen edge**. For auto-hide, set `auto_hide_reserve_space = true` to release that space while hidden. Smart auto-hide leaves the bar visible on empty workspaces.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `auto_hide` | bool | `false` | Slide the bar out of view when the pointer leaves. |
 | `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding. |
-| `auto_hide_reserve_space` | bool | `false` | Keep space for the hidden bar. |
+| `auto_hide_reserve_space` | bool | `false` | Apply `reserve_space` only while the auto-hiding bar is visible. |
 | `background_opacity` | float | `1.0` | `0.0` (transparent) to `1.0` (opaque). |
 | `border` | color | `"outline_variant"` | Outline color role or hex color. |
 | `border_width` | float | `0.0` | Inside outline width in pixels. `0` disables it. |
@@ -38,9 +76,10 @@ Give each bar its own name. For example, `[bar.main]` defines a bar called `main
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |
 | `compositor_blur` | bool | `true` | Blur the background behind the bar, its attached panel and the optional screen frame. |
-| `concave_edge_corners` | bool | `true` | Carve the screen-edge corners inward. |
+| `concave_edge_corners` | bool | `true` | Carve the screen-edge corners inward unless `fit_content` is on. |
 | `enabled` | bool | `true` | Show or hide this bar. |
 | `end` | string array | `["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]` | Ordered list of widgets in the end area. |
+| `fit_content` | bool | `false` | Size the bar to its widgets, keeping `margin_ends` as a minimum at each end. |
 | `font_family` | string |  | Typeface for this bar's widgets. |
 | `font_scale` | float | `1.0` | Text-only multiplier, `0.2` to `2.5`. |
 | `font_weight` | int | `500` | CSS weight `100` to `1000` (400 regular, 700 bold) for widget labels. |
@@ -70,7 +109,20 @@ Give each bar its own name. For example, `[bar.main]` defines a bar called `main
 
 ## `[bar.<name>.monitor.<name>]`
 
-For example, `[bar.main.monitor.desk]` changes the main bar for one display. Use the same keys as the bar to override individual options.
+Use the same keys as the bar to override individual options. For example, to give the slim `main` bar above a different dock on one display, add:
+
+```toml
+[bar.main.monitor.desk]
+match = "DP-1"
+fit_content = true
+start = ["launcher", "wallpaper", "workspaces", "dock_2"]
+
+[widget.dock_2]
+type = "dock"
+group_by_workspace = true
+```
+
+Reusing `dock` would share its settings and pins. The name `dock_2` keeps them separate.
 
 Set `frame_thickness = 0` here to turn off the frame on just this display. The frame reserves space only where the bar hasn't already done so. With a 34 px reserved top bar and an 8 px frame, normal windows start 34 px from the top and 8 px from the other edges.
 
@@ -97,59 +149,6 @@ Set `frame_thickness = 0` here to turn off the frame on just this display. The f
 | `padding` | float | `6.0` | Inner padding between the capsule edge and its widgets, in logical pixels (clamped 0 to 48). |
 | `radius` | float |  | Capsule corner radius in logical pixels (0 to 80). |
 | `widget_spacing` | int |  | Gap between the group's widgets, in logical pixels. |
-
-## `[dock]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `active_monitor_only` | bool | `false` | Only show apps and windows from the active monitor. |
-| `active_opacity` | float | `1.0` | Opacity for the focused app. |
-| `active_scale` | float | `1.0` | Icon scale for the focused app, 0.1 to 1.75. |
-| `auto_hide` | bool | `false` | Pointer auto-hide. |
-| `auto_hide_reveal_delay_ms` | int | `250` | Pointer dwell on the edge before revealing, 0 to 2000 ms. |
-| `background_opacity` | float | `0.88` | Background opacity. |
-| `border` | color | `"outline_variant"` | Outline color role or hex color. |
-| `border_width` | float | `0.0` | Inside outline width in pixels. `0` disables it. |
-| `colorize_icons` | bool | `false` | Tint app icons. |
-| `compositor_blur` | bool | `true` | Blur the background behind a translucent dock. |
-| `concave_edge_corners` | bool | `true` | Invert the two corners on the screen-edge side so the dock flares into the edge. |
-| `cross_axis_padding` | int | `8` | Inner padding across the icon row. |
-| `enabled` | bool | `false` | Show the dock. |
-| `icon_saturation` | float | `1.0` | `0` (grayscale) to `1` (original colors). |
-| `icon_shadow` | bool | `false` | Soft shadow following each app image's shape (not glyph fallbacks). |
-| `icon_size` | int | `48` | Icon size in pixels. |
-| `inactive_opacity` | float | `0.85` | Opacity for other apps. |
-| `inactive_scale` | float | `0.85` | Icon scale for other apps, 0.1 to 1.0. |
-| `item_spacing` | int | `6` | Gap between items in pixels. |
-| `launcher_custom_image` | string | `""` | Path to an image that replaces the launcher icon. |
-| `launcher_custom_image_colorize` | bool | `false` | Tint the custom image with the icon color. |
-| `launcher_icon` | string | `"grid-dots"` | Tabler glyph for the button. |
-| `launcher_position` | enum | `"none"` | `none`, `start` or `end`. |
-| `layer` | string | `"top"` | `top` or `overlay`. |
-| `magnification` | bool | `true` | Magnify icons near the pointer. |
-| `magnification_scale` | float | `1.45` | Maximum scale at the pointer, 1.0 to 2.0. |
-| `main_axis_padding` | int | `16` | Inner padding along the icon row. |
-| `margin_edge` | int | `0` | Distance from the screen edge. |
-| `margin_ends` | int | `0` | Space at each end, in pixels or as a percentage of the screen length. |
-| `pinned` | string array | `[]` | App IDs to keep in the dock, in display order. |
-| `position` | enum | `"bottom"` | `top`, `bottom`, `left` or `right`. |
-| `radius` | int | `16` | Radius for all four corners. |
-| `radius_bottom_left` | int | `16` | Radius of the bottom left corner. |
-| `radius_bottom_right` | int | `16` | Radius of the bottom right corner. |
-| `radius_top_left` | int | `16` | Radius of the top left corner. |
-| `radius_top_right` | int | `16` | Radius of the top right corner. |
-| `reserve_space` | bool | `true` | Reserve a compositor exclusive zone so windows are pushed away. |
-| `shadow` | bool | `true` | Cast the same shadow as windows. |
-| `show_dots` | bool | `false` | Running-window dots below icons. |
-| `show_instance_count` | bool | `true` | Badge with the window count when an app has 2+ windows. |
-| `show_running` | bool | `true` | Also show running apps that aren't pinned. |
-| `smart_auto_hide` | bool | `false` | Hide while the active workspace has windows. |
-
-## `[dock.monitor.<name>]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `match` | string |  | Display to override. |
 
 ## `[widget.<name>]`
 

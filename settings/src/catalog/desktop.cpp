@@ -60,14 +60,6 @@ namespace pollen {
     using namespace fields;
     constexpr auto desktop = Owner::Shell;
 
-    StringList launcherChoices(const auto& options) {
-      StringList choices;
-      for (const auto& option : options) {
-        choices.emplace_back(option.key);
-      }
-      return choices;
-    }
-
     void appearance(std::vector<Setting>& out) {
       // The account supplies the initial values. Only the local preview is editable.
       Section profile{out, Owner::Service, "profile", "personal-details", "profile."};
@@ -111,8 +103,8 @@ namespace pollen {
 
     void launcherSettings(std::vector<Setting>& out) {
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
-      launcher.segments("layout", launcherChoices(pollen::desktop::ipc::kLauncherLayouts));
-      launcher.select("default_view", launcherChoices(pollen::desktop::ipc::kLauncherDefaultViews))
+      launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts));
+      launcher.select("default_view", enumChoices(pollen::desktop::ipc::kLauncherDefaultViews))
           .showWhen("shell.launcher.layout", std::string("full"));
       launcher.flag("categories", true).showWhen("shell.launcher.layout", std::string("simple"));
       launcher.slider("width", 760, 560, 1100, 10, " px").showUnless("shell.launcher.layout", std::string("simple"));

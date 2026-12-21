@@ -95,14 +95,6 @@ namespace settings {
     Outputs,
   };
 
-  enum class WidgetSettingCapability : std::uint8_t {
-    TaskbarWorkspaceGrouping,
-  };
-
-  struct WidgetSettingCapabilities {
-    bool taskbarWorkspaceGrouping = false;
-  };
-
   // UI-only overlay for a widget setting. It can be attached to a typed widget
   // field without making presentation part of that field's value/schema contract.
   struct WidgetSettingPresentation {
@@ -115,13 +107,12 @@ namespace settings {
     // Section this setting renders under. Doubles as the i18n key suffix, resolved against
     // settings.entities.widget.settings.groups.<group>. Shared across widgets: "widget", "content",
     // "colors", "size-text", "capsule", "behavior", "actions". Anything meaningful to a single widget is
-    // prefixed with its type, e.g. "taskbar.grouping".
+    // prefixed with its type.
     std::string group = "widget";
     // Statically declared select options. A non-static option source appends
     // runtime options, with these values taking precedence on duplicates.
     std::vector<WidgetSettingSelectOption> options;
     WidgetSettingOptionSource optionSource = WidgetSettingOptionSource::Static;
-    std::optional<WidgetSettingCapability> requiresCapability;
     bool visibleInInspector = true;
     bool advanced = false;
     bool segmented = false;              // applies when control == Select
@@ -157,10 +148,6 @@ namespace settings {
   std::vector<WidgetSettingSpec> widgetSettingSpecs(
       std::string_view type, const WidgetConfig* config, std::string_view shellFontFamily,
       bool populateFontCatalogs = true
-  );
-  bool widgetSettingIsVisible(
-      const Config& config, std::string_view widgetName, const WidgetSettingSpec& spec,
-      const std::vector<WidgetSettingSpec>& allSpecs, const WidgetSettingCapabilities& capabilities
   );
   // Schema projection (the validity half of the specs), consumed by the config
   // layer (e.g. `config validate`). For plugin widgets the type alone resolves the

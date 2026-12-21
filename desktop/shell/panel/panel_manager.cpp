@@ -903,7 +903,9 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     detachedPanelInputRect.height = std::max(1, outputHeight - screenPadding * 2);
   }
 
-  const bool useAttachedPlacement = host != nullptr && barConfig.thickness > 0 && outputWidth > 0 && outputHeight > 0;
+  // A fitted host can be narrower than the panel. Keep its edge and click anchor without joining materials.
+  const bool useAttachedPlacement =
+      host != nullptr && !barConfig.fitContent && barConfig.thickness > 0 && outputWidth > 0 && outputHeight > 0;
   const LayerShellLayer floatingPanelLayer = resolveFloatingPanelLayer(m_config, m_activePanelId, *m_activePanel);
   const LayerShellLayer panelLayer =
       useAttachedPlacement ? attachedPanelLayerFromBarPolicy(barConfig.layer) : floatingPanelLayer;

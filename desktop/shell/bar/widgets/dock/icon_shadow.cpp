@@ -1,4 +1,4 @@
-#include "shell/dock/icon_shadow.h"
+#include "shell/bar/widgets/dock/icon_shadow.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,25 +6,17 @@
 
 namespace shell::dock {
 
-  LoadedImageFile makeIconShadow(const LoadedImageFile& source, int iconSize, int density) {
-    if (iconSize <= 0
-        || density <= 0
-        || source.width <= 0
-        || source.height <= 0
-        || source.rgba.size()
-            != static_cast<std::size_t>(source.width) * static_cast<std::size_t>(source.height) * 4U) {
+  ToplevelIconPixels makeIconShadow(const ToplevelIconPixels& source, int size, int pad) {
+    if (size <= 0 || pad <= 0 || !source.valid()) {
       return {};
     }
-    const int size = iconSize * density;
-    const int pad = kIconShadowPadding * density;
     const int width = size + pad * 2;
-    const float sigma = 2.0F * static_cast<float>(density);
+    const float sigma = static_cast<float>(pad) / 3.0F;
     const auto sourceWidth = static_cast<float>(source.width);
     const auto sourceHeight = static_cast<float>(source.height);
     const float scale = static_cast<float>(size) / std::max(sourceWidth, sourceHeight);
     const float left = (static_cast<float>(size) - sourceWidth * scale) * 0.5F;
     const float top = (static_cast<float>(size) - sourceHeight * scale) * 0.5F;
-    // Every index below is non-negative: coordinates are clamped or offset by the padding.
     const auto index = [](int x, int y, int rowWidth) {
       return static_cast<std::size_t>(y) * static_cast<std::size_t>(rowWidth) + static_cast<std::size_t>(x);
     };
@@ -34,7 +26,7 @@ namespace shell::dock {
     const auto sample = [&](int x, int y) {
       x = std::clamp(x, 0, source.width - 1);
       y = std::clamp(y, 0, source.height - 1);
-      return source.rgba[index(x, y, source.width) * 4U + 3U] / 255.0F;
+      return static_cast<float>(source.rgba[index(x, y, source.width) * 4U + 3U]);
     };
     for (int y = 0; y < size; ++y) {
       for (int x = 0; x < size; ++x) {
@@ -62,22 +54,23 @@ namespace shell::dock {
     for (auto& weight : kernel) {
       weight /= sum;
     }
-    for (int y = 0; y < width; ++y) {
+    for (int y = pad; y < size + pad; ++y) {
       for (int x = 0; x < width; ++x) {
-        for (int dx = std::max(-pad, -x); dx <= std::min(pad, width - 1 - x); ++dx) {
-          horizontal[index(x, y, width)] += alpha[index(x + dx, y, width)] * kernel[tap(dx)];
+        float value = 0;
+        for (int dx = std::max(-pad, pad - x); dx <= std::min(pad, size + pad - 1 - x); ++dx) {
+          value += alpha[index(x + dx, y, width)] * kernel[tap(dx)];
         }
+        horizontal[index(x, y, width)] = value;
       }
     }
-    LoadedImageFile result{.rgba = std::vector<std::uint8_t>(count * 4U, 255), .width = width, .height = width};
+    ToplevelIconPixels result{.rgba = std::vector<std::uint8_t>(count * 4U, 255), .width = width, .height = width};
     for (int y = 0; y < width; ++y) {
       for (int x = 0; x < width; ++x) {
         float value = 0;
-        for (int dy = std::max(-pad, -y); dy <= std::min(pad, width - 1 - y); ++dy) {
+        for (int dy = std::max(-pad, pad - y); dy <= std::min(pad, size + pad - 1 - y); ++dy) {
           value += horizontal[index(x, y + dy, width)] * kernel[tap(dy)];
         }
-        result.rgba[index(x, y, width) * 4U + 3U] =
-            static_cast<std::uint8_t>(std::round(std::clamp(value, 0.0F, 1.0F) * 255));
+        result.rgba[index(x, y, width) * 4U + 3U] = static_cast<std::uint8_t>(std::round(value));
       }
     }
     return result;

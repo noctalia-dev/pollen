@@ -39,6 +39,8 @@ To save space, turn on **Accordion**. Only the first item stays visible until yo
 
 ## Move or hide the bar
 
-In **Settings → Bars & Widgets**, choose the screen edge you want. To let windows use that space, turn on auto-hide. Move the pointer to that edge to bring the bar back.
+In **Settings → Bars & Widgets**, choose the screen edge you want. Turn on auto-hide to hide the bar when you move away. Move the pointer to that edge to bring the bar back.
 
-Choose **Smart** to see the bar on an empty workspace and hide it when you open a window. You can [set up the dock](dock.md) separately.
+Choose **Smart** to keep the bar visible on an empty workspace. To hide the [dock](dock.md) and launcher together, change auto-hide on the bottom bar.
+
+**Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve space** to let windows use that area.

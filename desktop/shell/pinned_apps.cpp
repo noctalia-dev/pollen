@@ -1,13 +1,13 @@
-#include "shell/dock/pinned_apps.h"
+#include "shell/pinned_apps.h"
 
 #include "core/log.h"
 
 #include <algorithm>
 
-namespace shell::dock::pinned_apps {
+namespace shell::pinned_apps {
   namespace {
 
-    constexpr Logger kLog("dock");
+    constexpr Logger kLog("shell");
 
     DesktopEntry placeholderEntry(std::string_view pinnedId) {
       DesktopEntry placeholder;
@@ -55,4 +55,4 @@ namespace shell::dock::pinned_apps {
     return resolved;
   }
 
-} // namespace shell::dock::pinned_apps
+} // namespace shell::pinned_apps

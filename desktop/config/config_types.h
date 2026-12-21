@@ -9,7 +9,6 @@
 #include "config/types/brightness.h"
 #include "config/types/calendar.h"
 #include "config/types/control_center.h"
-#include "config/types/dock.h"
 #include "config/types/enum_option.h"
 #include "config/types/hooks.h"
 #include "config/types/keybinds.h"
@@ -636,7 +635,6 @@ struct Config {
   BackdropConfig backdrop;
   LockscreenConfig lockscreen;
   LockscreenWidgetsConfig lockscreenWidgets;
-  DockConfig dock;
   DesktopWidgetsConfig desktopWidgets;
   HotCornersConfig hotCorners;
   StorageConfig storage;
@@ -671,7 +669,6 @@ struct ConfigChangeSet {
   bool wallpaper = true;
   bool backdrop = true;
   bool lockscreen = true;
-  bool dock = true;
   bool shell = true;
   bool osd = true;
   bool notification = true;
@@ -702,7 +699,6 @@ struct ConfigChangeSet {
         || wallpaper
         || backdrop
         || lockscreen
-        || dock
         || shell
         || osd
         || notification

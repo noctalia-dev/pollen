@@ -101,6 +101,7 @@ struct BarMonitorOverride {
   std::optional<bool> reserveSpace;
   std::optional<std::string> layer; // top | overlay | auto
   std::optional<std::int32_t> thickness;
+  std::optional<bool> fitContent;
   std::optional<std::int32_t> frameThickness;
   std::optional<float> backgroundOpacity;
   std::optional<bool> compositorBlur;
@@ -177,6 +178,7 @@ struct BarConfig {
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
   std::string layer = "top"; // top | overlay | auto; auto promotes while an attached panel is open
   std::int32_t thickness = Style::barThicknessDefault;
+  bool fitContent = false;
   std::int32_t frameThickness = 0;
   float backgroundOpacity = 1.0F;
   bool compositorBlur = true;

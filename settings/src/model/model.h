@@ -163,8 +163,8 @@ namespace pollen {
     bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
     std::size_t changedCount(std::string_view pageId = {}) const;
 
-    static SurfaceProfile defaultSurface(bool dock, std::string name);
-    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets, SurfaceProfile dock);
+    static SurfaceProfile defaultSurface(std::string name);
+    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets);
     bool barsPending() const { return m_barsPending; }
     const BarWidgets& barWidgets() const { return m_barWidgets; }
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
@@ -174,11 +174,11 @@ namespace pollen {
     bool renameBar(std::string name);
     bool deleteBar();
     bool moveBar(int offset);
-    const SurfaceProfile& surfaceProfile(bool dock) const;
-    std::string monitorScope(bool dock) const;
-    void selectMonitorScope(bool dock, std::string scope);
-    bool addMonitorOverride(bool dock, std::string monitor);
-    void removeMonitorOverride(bool dock);
+    const SurfaceProfile& surfaceProfile() const { return m_bars.at(m_bar); }
+    const std::string& monitorScope() const { return m_barScope; }
+    void selectMonitorScope(std::string scope);
+    bool addMonitorOverride(std::string monitor);
+    void removeMonitorOverride();
     bool inherited(const Setting& setting) const;
     bool canResetInherited(const Setting& setting) const;
     void resetInherited(const Setting& setting);
@@ -247,14 +247,12 @@ namespace pollen {
     std::vector<Values> m_workspaceOutputs;
     std::size_t m_workspaceOutput = 0;
     std::vector<SurfaceProfile> m_bars;
-    SurfaceProfile m_dock;
     BarWidgets m_barWidgets;
     bool m_barsPending = false;
     std::string m_selectedWidget;
     std::size_t m_selectedDesktopWidget = 0;
     std::size_t m_bar = 0;
-    std::string m_barScope, m_dockScope;
-    SurfaceProfile& mutableSurfaceProfile(bool dock);
+    std::string m_barScope;
     std::optional<BarEdit> barEdit(const Setting& field) const;
     const Value& outputValueAt(const Setting& field, std::size_t index) const;
     Displays m_defaultOutputs;

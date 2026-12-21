@@ -300,11 +300,7 @@ bool ConfigService::clearStateOwner(std::string_view owner) { return m_stateStor
 Config ConfigService::makeDefaultConfig() {
   Config config;
   pollen::desktop::config::seedBuiltinWidgets(config);
-  config.idle.behaviors = defaultIdleBehaviors();
-  config.bars.push_back(BarConfig{});
-  config.controlCenter.shortcuts = defaultControlCenterShortcuts();
-  config.shell.session.actions = defaultSessionPanelActions();
-  config.plugins.sources = defaultPluginSources();
+  pollen::desktop::config::parseConfigTable({}, config, false, false);
   return config;
 }
 
@@ -434,7 +430,7 @@ void ConfigService::loadAll() {
   m_includeLoadedFiles = std::move(mergeResult.loadedFiles);
   m_includeDirs = std::move(mergeResult.watchedDirs);
 
-  // Recorded after the config dir so the sidecar wins, matching the deepMerge below.
+  // Recorded after the config dir so the sidecar wins.
   pollen::desktop::config::ConfigOriginIndex origins = std::move(mergeResult.origins);
   if (!m_overridesPath.empty()) {
     origins.record(std::filesystem::path(m_overridesPath), m_overridesTable);
@@ -467,9 +463,6 @@ void ConfigService::loadAll() {
     }
   }
 
-  toml::table effectiveOverrides = m_overridesTable;
-  pollen::desktop::config::deepMerge(merged, effectiveOverrides);
-
   if (firstError.empty() && m_includeLoadedFiles.empty() && m_overridesTable.empty()) {
     kLog.info("no config files found, using defaults");
     m_lastChange = ConfigChangeSet{};
@@ -482,6 +475,8 @@ void ConfigService::loadAll() {
     m_watcher.refreshIncludes(m_includeLoadedFiles, m_includeDirs);
     return;
   }
+
+  pollen::desktop::config::mergeSettings(merged, m_overridesTable);
 
   ConfigProblem semanticError;
   if (!firstError.empty()) {
@@ -537,7 +532,7 @@ void ConfigService::loadAll() {
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
     m_wallpaperState.loadFromTable(merged);
-  } else if (m_config.bars.empty()) {
+  } else if (!m_configTable) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
     m_configFileBarNames.clear();

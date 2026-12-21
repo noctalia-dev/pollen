@@ -63,6 +63,79 @@ namespace {
 
   ipc::Deadline soon() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
 
+  void checkImplicitBars(ConfigService& config) {
+    const auto initial = config.configDumpJson();
+    TEST_CHECK(!initial.at("base").contains("bar"));
+    TEST_CHECK(initial.at("overrides").empty());
+    const auto& bars = initial.at("effective").at("bar");
+    TEST_CHECK(bars.at("order") == json::array({"default", "bottom"}));
+    TEST_CHECK(bars.at("default").at("start") == json::array({"wallpaper", "workspaces"}));
+    const auto& bottom = bars.at("bottom");
+    TEST_CHECK(bottom.at("position") == "bottom" && bottom.at("fit_content") == true);
+    TEST_CHECK(bottom.at("thickness") == 64 && bottom.at("scale") == 2);
+    TEST_CHECK(bottom.at("margin_edge") == 8 && bottom.at("margin_ends") == 12);
+    TEST_CHECK(bottom.at("reserve_space") == true && bottom.at("auto_hide") == false);
+    TEST_CHECK(bottom.at("center") == json::array({"launcher", "dock"}));
+    TEST_CHECK(bottom.at("start").empty() && bottom.at("end").empty());
+
+    // The no-op comparison and the first real edit must use the same implicit base.
+    bool changed = false;
+    TEST_CHECK(config.setOverride({"bar", "bottom", "fit_content"}, true, &changed) && !changed);
+    TEST_CHECK(config.setOverride({"bar", "bottom", "fit_content"}, false, &changed) && changed);
+    config.forceReload();
+    const auto edited = config.configDumpJson();
+    TEST_CHECK(!edited.at("base").contains("bar"));
+    TEST_CHECK(edited.at("overrides").at("bar").size() == 1);
+    auto expected = bars;
+    expected["bottom"]["fit_content"] = false;
+    TEST_CHECK(edited.at("effective").at("bar") == expected);
+    TEST_CHECK(config.clearOverride({"bar", "bottom", "fit_content"}));
+    TEST_CHECK(config.configDumpJson().at("overrides").empty());
+
+    const auto added = config.applyOverridesJson(
+        json{
+            {"bar.order", json::array({"bottom", "extra", "default"})},
+            {"bar.extra.position", "left"},
+            {"bar.bottom.monitor.desk.fit_content", false}
+        },
+        nullptr, false
+    );
+    TEST_CHECK(added && added->at("effective")["bar"]["order"] == json::array({"bottom", "extra", "default"}));
+    TEST_CHECK(added->at("effective")["bar"]["extra"]["start"].front() == "launcher");
+    TEST_CHECK(added->at("effective")["bar"]["bottom"]["monitor"]["desk"]["fit_content"] == false);
+    auto resolved = config.config().bars.front();
+    TEST_CHECK(resolved.fitContent && resolved.monitorOverrides.size() == 1);
+    pollen::desktop::config::applyBarMonitorOverride(resolved, resolved.monitorOverrides.front());
+    TEST_CHECK(!resolved.fitContent);
+
+    TEST_CHECK(
+        config.applyOverridesJson(json{{"bar.order", json::array({"bottom"})}}, json::array({"bar.extra"}), false)
+    );
+    config.forceReload();
+    TEST_CHECK(config.config().bars.size() == 1 && config.config().bars.front().position == "bottom");
+    TEST_CHECK(config.applyOverridesJson(json{{"bar.order", json::array()}}, json::array({"bar.bottom"}), false));
+    TEST_CHECK(config.config().bars.empty());
+    const auto reset = config.applyOverridesJson(nullptr, nullptr, true);
+    TEST_CHECK(reset && reset->at("effective").at("bar") == bars);
+
+    const auto pins = config.applyOverridesJson(
+        json{
+            {"widget.dock.pinned", json::array({"a.desktop"})},
+            {"widget.dock_2.type", "dock"},
+            {"widget.dock_2.pinned", json::array({"b.desktop"})}
+        },
+        nullptr, false
+    );
+    TEST_CHECK(pins);
+    TEST_CHECK(config.setOverride({"widget", "dock", "pinned"}, std::vector<std::string>{"c.desktop"}));
+    const auto widgets = config.configDumpJson().at("effective").at("widget");
+    TEST_CHECK(widgets.at("dock").at("pinned") == json::array({"c.desktop"}));
+    TEST_CHECK(widgets.at("dock_2").at("pinned") == json::array({"b.desktop"}));
+    TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.appearance", "invalid"}}, nullptr, false));
+    TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock_2.workspace_label", "invalid"}}, nullptr, false));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -83,6 +156,9 @@ int main(int argc, char** argv) {
 
   setApplicationIdentity(shellApplicationIdentity());
 
+  ConfigService config;
+  checkImplicitBars(config);
+
   writeFile(
       configHome / "pollen" / "00-base.toml",
       "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n\n[theme.templates]\nbuiltin_ids = [\"gtk3\", \"qt\"]\n"
@@ -94,11 +170,11 @@ int main(int argc, char** argv) {
       "margin_ends = 16\nmargin_opposite_edge = 3\nshadow = true\n"
       "[bar.default.monitor.desk]\nframe_thickness = 0\nsmart_auto_hide = true\nshadow = false\n"
   );
-  ConfigService config;
   config.forceReload();
   {
     TEST_CHECK(config.config().bars.size() == 1);
     auto bar = config.config().bars.front();
+    TEST_CHECK(!bar.fitContent && bar.startWidgets == BarConfig{}.startWidgets);
     TEST_CHECK(bar.frameThickness == 32);
     TEST_CHECK(bar.monitorOverrides.size() == 1);
     const auto fixed = computeBarSurfaceSpec(bar);
@@ -135,6 +211,10 @@ int main(int argc, char** argv) {
     const auto insetBody = barBodyRect(bar, 1280 - inset.marginLeft - inset.marginRight, 35);
     TEST_CHECK(inset.marginLeft + insetBody.x == 12 && insetBody.width == 1256);
   }
+
+  // The Settings client exercises edits to the built-in layout, not the explicit geometry fixture.
+  TEST_CHECK(std::filesystem::remove(configHome / "pollen" / "01-bars.toml"));
+  config.forceReload();
 
   IpcService commands;
   config.registerIpc(commands);

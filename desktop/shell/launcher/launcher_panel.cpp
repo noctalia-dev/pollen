@@ -19,8 +19,8 @@
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/dock/pinned_apps.h"
 #include "shell/panel/panel_manager.h"
+#include "shell/pinned_apps.h"
 #include "shell/profile/avatar_path.h"
 #include "system/distro_info.h"
 #include "ui/builders.h"
@@ -2890,7 +2890,7 @@ void LauncherPanel::applyPinnedApplicationOrder() {
     return;
   }
 
-  const auto pinnedEntries = shell::dock::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
+  const auto pinnedEntries = shell::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
   if (pinnedEntries.empty()) {
     return;
   }
@@ -2927,7 +2927,7 @@ bool LauncherPanel::updatePinnedApplicationState() {
     return false;
   }
 
-  const auto pinnedEntries = shell::dock::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
+  const auto pinnedEntries = shell::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
   for (LauncherResult& result : m_allResults) {
     if (result.providerId != kApplicationsProviderId) {
       continue;
@@ -2948,7 +2948,7 @@ void LauncherPanel::reorderPinnedApplication(std::string_view sourcePath, std::s
   }
 
   std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
-  const auto entries = shell::dock::pinned_apps::resolveEntries(pinned);
+  const auto entries = shell::pinned_apps::resolveEntries(pinned);
   const auto indexForPath = [&entries](std::string_view path) -> std::optional<std::size_t> {
     const auto it = std::ranges::find(entries, path, &DesktopEntry::path);
     if (it == entries.end()) {
@@ -3579,7 +3579,7 @@ bool LauncherPanel::openAppActionsMenu(std::size_t index, float anchorX, float a
 
   std::vector<DesktopAction> actionsCopy = match->actions;
   const bool launcherPinned =
-      m_config != nullptr && shell::dock::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, *match);
+      m_config != nullptr && shell::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, *match);
   const bool canPin = m_config != nullptr && !launcherPinned;
   const bool canUnpin = m_config != nullptr && launcherPinned;
 
@@ -3650,7 +3650,7 @@ bool LauncherPanel::openAppActionsMenu(std::size_t index, float anchorX, float a
     if (entry.id == kActionPin) {
       if (m_config == nullptr
           || entryForPin.id.empty()
-          || shell::dock::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, entryForPin)) {
+          || shell::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, entryForPin)) {
         return;
       }
       std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
@@ -3665,7 +3665,7 @@ bool LauncherPanel::openAppActionsMenu(std::size_t index, float anchorX, float a
         return;
       }
       std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
-      shell::dock::pinned_apps::removeEntry(pinned, entryForPin);
+      shell::pinned_apps::removeEntry(pinned, entryForPin);
       if (m_config->setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
         reapplyCurrentQuery();
       }

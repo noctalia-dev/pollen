@@ -35,8 +35,8 @@ namespace pollen {
     m_addMonitor = false;
   }
 
-  void WidgetsEditor::addSurfaceManagement(Flex& content, bool dock, float contentWidth) {
-    const auto& profile = m_host.model.surfaceProfile(dock);
+  void WidgetsEditor::addSurfaceManagement(Flex& content, float contentWidth) {
+    const auto& profile = m_host.model.surfaceProfile();
     const bool editable = m_host.canEditDesktop();
     auto edit = [this](auto action) {
       return [this, action = std::move(action)] {
@@ -47,7 +47,7 @@ namespace pollen {
       };
     };
     auto manager = card(Style::cardPadding, Style::spaceSm);
-    if (!dock) {
+    {
       const bool canRename = editable && !profile.fromFile;
       const bool canRemove = canRename && m_host.model.bars().size() > 1;
       auto header = row(Style::spaceSm);
@@ -95,7 +95,7 @@ namespace pollen {
             m_renameBar = true;
             m_addBar = false;
             m_confirmRemoveBar = false;
-            m_surfaceNameDraft = m_host.model.surfaceProfile(false).name;
+            m_surfaceNameDraft = m_host.model.surfaceProfile().name;
             m_host.requestBody();
           },
           ButtonVariant::Ghost, Style::controlHeightSm
@@ -169,7 +169,7 @@ namespace pollen {
       if (m_confirmRemoveBar && canRemove) {
         auto confirm = column(Style::spaceXs);
         confirm->addChild(text(
-            i18n::tr("settings.widgets.confirm-remove", "name", m_host.model.surfaceProfile(false).name),
+            i18n::tr("settings.widgets.confirm-remove", "name", m_host.model.surfaceProfile().name),
             Style::fontSizeBody, ColorRole::Error, FontWeight::Medium, 0
         ));
         auto actions = row(Style::spaceSm);
@@ -202,7 +202,7 @@ namespace pollen {
     for (const auto& [name, _] : profile.overrides) {
       scopes.push_back(name);
     }
-    const auto current = m_host.model.monitorScope(dock);
+    const auto& current = m_host.model.monitorScope();
     auto idx = current.empty() ? 0 : std::distance(scopes.begin(), std::ranges::find(scopes, current));
     scope->addChild(
         ui::select({
@@ -210,8 +210,8 @@ namespace pollen {
             .selectedIndex = static_cast<std::size_t>(idx),
             .width = std::min(260.F, contentWidth * .35F),
             .height = Style::controlHeight,
-            .onSelectionChanged = [this, dock, scopes](std::size_t i, std::string_view) {
-              m_host.model.selectMonitorScope(dock, i ? scopes[i] : std::string{});
+            .onSelectionChanged = [this, scopes](std::size_t i, std::string_view) {
+              m_host.model.selectMonitorScope(i ? scopes[i] : std::string{});
               m_host.requestBody();
             },
         })
@@ -231,9 +231,9 @@ namespace pollen {
       auto add = row(Style::spaceSm);
       for (const auto& monitor : m_host.model.outputNames()) {
         auto b = button(
-            monitor, "device-desktop", edit([this, dock, monitor] {
+            monitor, "device-desktop", edit([this, monitor] {
               m_addMonitor = false;
-              return m_host.model.addMonitorOverride(dock, monitor);
+              return m_host.model.addMonitorOverride(monitor);
             }),
             ButtonVariant::Outline, Style::controlHeightSm
         );
@@ -257,8 +257,8 @@ namespace pollen {
           Style::fontSizeBody
       ));
       auto remove = button(
-          i18n::tr("settings.widgets.remove-override"), "trash", edit([this, dock] {
-            m_host.model.removeMonitorOverride(dock);
+          i18n::tr("settings.widgets.remove-override"), "trash", edit([this] {
+            m_host.model.removeMonitorOverride();
             return true;
           }),
           ButtonVariant::Ghost, Style::controlHeight
@@ -289,7 +289,7 @@ namespace pollen {
           {"control-center", i18n::tr("settings.widgets.names.control-center"), "adjustments-horizontal"},
           {"session", i18n::tr("settings.widgets.names.session"), "power"},
           {"active_window", i18n::tr("settings.widgets.names.active-window"), "app-window"},
-          {"taskbar", i18n::tr("settings.widgets.names.taskbar"), "layout-bottombar"},
+          {"dock", i18n::tr("settings.widgets.names.dock"), "layout-bottombar"},
           {"keyboard_layout", i18n::tr("settings.widgets.names.keyboard-layout"), "keyboard"},
           {"lock_keys", i18n::tr("settings.widgets.names.lock-keys"), "lock"},
           {"nightlight", i18n::tr("settings.widgets.names.nightlight"), "moon"},

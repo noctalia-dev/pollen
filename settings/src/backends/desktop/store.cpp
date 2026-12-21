@@ -259,7 +259,7 @@ namespace pollen::desktop {
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {
-              for (const auto* key : {"bar", "dock", "widget"}) {
+              for (const auto* key : {"bar", "widget"}) {
                 if (after->contains(key)) {
                   (*before)[key] = std::move(after->at(key));
                 } else {

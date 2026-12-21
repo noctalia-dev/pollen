@@ -93,7 +93,7 @@ namespace pollen {
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, Desktop, Compositor, Motion, Entry, Output, Bar, Dock, Widget, DesktopWidget };
+  enum class Storage { Local, Desktop, Compositor, Motion, Entry, Output, Bar, Widget, DesktopWidget };
 
   struct Domain {
     std::string id, icon;
@@ -112,7 +112,6 @@ namespace pollen {
     WorkspaceOutput,
     AppsHint,
     BarManager,
-    DockManager,
     DesktopWidgets,
     GroupedToggles
   };
@@ -158,9 +157,11 @@ namespace pollen {
     Control control;
     Value initial;
     std::vector<std::string> choices;
+    std::vector<std::string_view> choiceLabelKeys;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
     std::vector<Condition> visibleWhen;
+    std::vector<Condition> hiddenWhen;
     std::vector<Condition> enabledWhen;
     Storage storage;
     bool ruleCondition = false;
@@ -381,7 +382,7 @@ namespace pollen {
       return storage == Storage::Desktop || storage == Storage::Motion || surface() || storage == Storage::Widget;
     }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
-    bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
+    bool surface() const { return storage == Storage::Bar; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 
     std::string title() const;

@@ -402,6 +402,27 @@ int main() {
   TEST_CHECK(store.refresh(model, store.read().value()) == true);
   TEST_CHECK(model.supported(mode) && model.get(mode) == pollen::Value{"Light"});
 
+  // A file-defined bar is authoritative, even when its name matches an implicit bar.
+  server.base["bar"] = json::parse(R"({"order":["bottom"],"bottom":{"center":["dock"]}})");
+  server.base["widget"]["dock"] = {{"appearance", "unknown"}, {"pinned", {"org.example.File"}}};
+  TEST_CHECK(store.load(model) && model.bars().size() == 1);
+  TEST_CHECK(model.get("bar.position") == pollen::Value{"Top"} && model.get("bar.fit_content") == pollen::Value{false});
+  model.selectWidget("dock");
+  TEST_CHECK(!model.supported(setting("widget.dock.appearance")));
+  TEST_CHECK(model.set(setting("widget.dock.magnification_scale"), 145) && store.save(model));
+  TEST_CHECK(server.overrides.at("widget").at("dock") == json::parse(R"({"magnification_scale":1.45})"));
+  TEST_CHECK(!server.overrides.contains("bar"));
+  TEST_CHECK(model.set(setting("widget.dock.pinned"), pollen::StringList{"org.example.Editor"}));
+  server.overrides["widget"]["dock"]["pinned"] = {"org.example.New"};
+  TEST_CHECK(!store.save(model));
+  TEST_CHECK(
+      store.load(model) && model.get("widget.dock.pinned") == pollen::Value{pollen::StringList{"org.example.New"}}
+  );
+  model.resetWidget();
+  TEST_CHECK(
+      store.save(model) && model.get("widget.dock.pinned") == pollen::Value{pollen::StringList{"org.example.File"}}
+  );
+
   // A named monitor can use a different match. Never materialize the daemon's inherited fields.
   server.base["bar"] = json::parse(R"({
     "order":["top","work"],"top":{},"work":{"thickness":42,"monitor":{"desk":{"match":"DP-1","enabled":false}}}
@@ -411,7 +432,7 @@ int main() {
   model.selectBar(1);
   TEST_CHECK(!model.deleteBar() && !model.renameBar("renamed"));
   TEST_CHECK(model.get("bar.thickness") == pollen::Value{42} && !model.changed(setting("bar.thickness")));
-  model.selectMonitorScope(false, "DP-1");
+  model.selectMonitorScope("DP-1");
   TEST_CHECK(model.inherited(setting("bar.thickness")) && model.set(setting("bar.thickness"), 51));
   server.rejectWrites = true;
   TEST_CHECK(!store.save(model) && model.barsPending());
@@ -419,7 +440,7 @@ int main() {
   server.rejectWrites = false;
   TEST_CHECK(store.save(model));
   TEST_CHECK(server.overrides.at("bar").at("work").at("monitor") == json::parse(R"({"desk":{"thickness":51}})"));
-  model.selectMonitorScope(false, "");
+  model.selectMonitorScope("");
   TEST_CHECK(model.set(setting("bar.thickness"), 34) && store.save(model));
   TEST_CHECK(model.resetPage("bars") && store.save(model));
   TEST_CHECK(model.get("bar.thickness") == pollen::Value{42});

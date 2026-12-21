@@ -71,8 +71,8 @@ namespace pollen::desktop::bar {
     };
     constexpr std::array<GestureBinding, 1> kScreenshot{{{Gesture::Left, "screenshot-region"}}};
     constexpr std::array<GestureBinding, 1> kSession{{{Gesture::Left, "panel-toggle session"}}};
-    constexpr std::array<GestureBinding, 2> kTaskbar{
-        {{Gesture::ScrollUp, "taskbar-cycle previous"}, {Gesture::ScrollDown, "taskbar-cycle next"}}
+    constexpr std::array<GestureBinding, 2> kDock{
+        {{Gesture::ScrollUp, "dock-cycle previous"}, {Gesture::ScrollDown, "dock-cycle next"}}
     };
     constexpr std::array<GestureBinding, 2> kWorkspaces{
         {{Gesture::ScrollUp, "workspace-switch previous"}, {Gesture::ScrollDown, "workspace-switch next"}}
@@ -116,7 +116,7 @@ namespace pollen::desktop::bar {
         {"session", kSession},
         {"settings", kSettings},
         {"sysmon", kSysmon},
-        {"taskbar", kTaskbar},
+        {"dock", kDock},
         {"theme_mode", kThemeMode},
         {"wallpaper", kWallpaper},
         {"weather", kWeather},
@@ -132,7 +132,7 @@ namespace pollen::desktop::bar {
         // Left activates an individual workspace.
         {"workspaces", GestureMask{Gesture::Left}},
         // Left activates a task, middle closes it.
-        {"taskbar", GestureMask{Gesture::Left, Gesture::Middle}},
+        {"dock", GestureMask{Gesture::Left, Gesture::Middle, Gesture::Right}},
         // Left activates a tray item, right opens its menu.
         {"tray", GestureMask{Gesture::Left, Gesture::Right}},
         // Right opens the capture menu, a popup anchored to this widget.

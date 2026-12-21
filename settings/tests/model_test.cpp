@@ -212,8 +212,6 @@ namespace {
         expected = Storage::Output;
       } else if (s.page == "bars") {
         expected = Storage::Bar;
-      } else if (s.page == "dock") {
-        expected = Storage::Dock;
       }
       if (s.storage != expected || s.ruleCondition != s.id.contains("[].match.")) {
         std::fprintf(stderr, "storage mismatch: %s\n", s.id.c_str());
@@ -241,7 +239,7 @@ namespace {
     };
     for (const auto* catalog : {&settings(), &widgetSettings()}) {
       for (const auto& s : *catalog) {
-        for (const auto* conditions : {&s.visibleWhen, &s.enabledWhen}) {
+        for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
           for (const auto& c : *conditions) {
             TEST_CHECK(exists(c.key));
           }
@@ -284,6 +282,25 @@ namespace {
     TEST_CHECK(m.set(setting("theme.source"), std::string("Custom")));
     TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));
     TEST_CHECK(m.hasDependents("theme.source"));
+
+    m.selectWidget("dock");
+    const auto& combine = setting("widget.dock.combine_by_app");
+    const auto& groups = setting("widget.dock.group_by_workspace");
+    const auto& content = setting("widget.dock.workspace_group_content");
+    const auto& title = setting("widget.dock.show_window_title");
+    TEST_CHECK(m.isVisible(combine) && m.isVisible(title) && !m.isVisible(content));
+    TEST_CHECK(m.set(groups, true) && m.isVisible(content) && !m.isVisible(title));
+    TEST_CHECK(!m.set(content, std::string("invalid")));
+    TEST_CHECK(m.set(content, std::string("dots")) && !m.isVisible(combine));
+    TEST_CHECK(m.set(groups, false) && m.isVisible(combine));
+    TEST_CHECK(m.set(groups, true) && m.set(setting("widget.dock.show_running"), false));
+    TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
+    TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
+    TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
+    TEST_CHECK(m.set(setting("widget.dock.appearance"), std::string("compact")));
+    TEST_CHECK(
+        !m.isVisible(setting("widget.dock.magnification_scale")) && !m.isVisible(setting("widget.dock.icon_shadow"))
+    );
   }
 } // namespace
 
@@ -309,6 +326,9 @@ int main() {
     for (const auto& field : *catalog) {
       TEST_CHECK(!field.title().empty() && !field.title().starts_with("!!"));
       TEST_CHECK(endsSentence(field.description()));
+      for (auto key : field.choiceLabelKeys) {
+        TEST_CHECK(!i18n::Service::instance().lookup(key).empty());
+      }
       TEST_CHECK(!i18n::Service::instance().lookup("settings.navigation.groups." + field.group).empty());
     }
   }
@@ -611,7 +631,6 @@ int main() {
   TEST_CHECK(setting("widget.sysmon.stat").control == Control::Choice);
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
-  TEST_CHECK(setting("dock.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
   TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
   TEST_CHECK(setting("control_center.hidden_tabs").control == Control::MultiSelect);
@@ -632,24 +651,23 @@ int main() {
   TEST_CHECK(!m.set(glyphSize, std::optional<int>(0)));
   TEST_CHECK(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
   TEST_CHECK(setting("bar.margin_ends").control == Control::Length);
-  TEST_CHECK(setting("dock.auto_hide_reveal_delay_ms").control == Control::Stepper);
   TEST_CHECK(m.moveWidget("bar.start", 0, "bar.center", 1));
   TEST_CHECK(std::get<StringList>(m.get("bar.center")).back() == "launcher");
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).size() == 2);
   TEST_CHECK(m.moveWidget("bar.center", 1, "bar.start", 0));
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).front() == "launcher");
   TEST_CHECK(m.addBar("secondary"));
-  TEST_CHECK(m.addMonitorOverride(false, "DP-1"));
+  TEST_CHECK(m.addMonitorOverride("DP-1"));
   TEST_CHECK(m.inherited(setting("bar.thickness")));
   TEST_CHECK(m.set(setting("bar.thickness"), 45));
   TEST_CHECK(!m.inherited(setting("bar.thickness")));
-  m.selectMonitorScope(false, "");
+  m.selectMonitorScope("");
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
-  m.selectMonitorScope(false, "DP-1");
+  m.selectMonitorScope("DP-1");
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 45);
   m.resetInherited(setting("bar.thickness"));
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
-  m.removeMonitorOverride(false);
+  m.removeMonitorOverride();
   m.deleteBar();
   TEST_CHECK(m.set(setting("accessibility.reduce_motion"), true));
   TEST_CHECK(!std::get<bool>(m.get("shell.animation.enabled")));

@@ -43,13 +43,13 @@ struct BarCapsuleRun {
   // Clips accordion members to the reveal window (inside the capsule padding).
   Node* accordionClip = nullptr;
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
-  // Index into `widgets` (visual order) of the always-visible member (config members[0]).
-  std::size_t accordionVisibleIndex = 0;
   bool accordionExpanded = false;
   float accordionProgress = 0.0F; // 0 = collapsed, 1 = fully expanded
 };
 
 struct BarInstance {
+  ~BarInstance();
+
   std::uint32_t outputName = 0;
   wl_output* output = nullptr;
   std::int32_t scale = 1;
@@ -72,7 +72,7 @@ struct BarInstance {
   pollen::desktop::bar::WidgetActionBindings deadZoneBindings;
   InputArea deadZoneAxisSink;
   float hideOpacity = 1.0F;
-  // bar-hide/toggle IPC on non-autohide bars: release compositor exclusive zone until bar-show (v4 isVisible=false).
+  // IPC hide also removes the edge trigger and releases the zone until shown again.
   bool ipcLayoutReleased = false;
   // bar-auto-hide-set off keeps autoHide true until the reveal completes; block hover helpers from replacing it.
   bool autoHideDisablePending = false;
@@ -89,8 +89,11 @@ struct BarInstance {
   bool autoLayerDemotionPending = false;
   std::uint64_t autoLayerTransitionGeneration = 0;
   std::optional<std::uint64_t> autoLayerSettledGeneration;
-  // Last region sent for dead_zone.click_through; skips resending an unchanged region every layout pass.
-  std::optional<std::vector<InputRect>> clickThroughInputRegion;
+  InputRect body{};
+  int inwardOutset = 0;
+  // Keep both buffers so animated targets need no per-frame allocation.
+  std::optional<std::vector<InputRect>> inputRegion;
+  std::vector<InputRect> nextInputRegion;
 
   bool materialReady = false;
   Node* contentClip = nullptr;

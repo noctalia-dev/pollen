@@ -10,8 +10,7 @@
 
 namespace pollen {
   Model::Model(Profile profile) {
-    m_bars.push_back(defaultSurface(false, "default"));
-    m_dock = defaultSurface(true, "dock");
+    m_bars.push_back(defaultSurface("default"));
     for (const auto& s : settings()) {
       if (s.storage == Storage::Local) {
         m_values.emplace(s.id, s.initial);
@@ -70,17 +69,15 @@ namespace pollen {
       return s.initial;
     }
     if (s.surface()) {
-      const bool dock = s.storage == Storage::Dock;
-      const auto& profile = surfaceProfile(dock);
-      auto it = profile.overrides.find(monitorScope(dock));
+      const auto& profile = surfaceProfile();
+      auto it = profile.overrides.find(m_barScope);
       if (it != profile.overrides.end()) {
         auto value = it->second.find(s.id);
         if (value != it->second.end()) {
           return value->second;
         }
-        if (s.id.starts_with(dock ? "dock.radius_" : "bar.radius_")
-            && it->second.contains(dock ? "dock.radius" : "bar.radius")) {
-          return it->second.at(dock ? "dock.radius" : "bar.radius");
+        if (s.id.starts_with("bar.radius_") && it->second.contains("bar.radius")) {
+          return it->second.at("bar.radius");
         }
       }
       return profile.base.at(s.id);
@@ -109,7 +106,7 @@ namespace pollen {
     if (editingRule(s)) {
       return true;
     }
-    return matchesConditions(s.visibleWhen);
+    return matchesConditions(s.visibleWhen) && (s.hiddenWhen.empty() || !matchesConditions(s.hiddenWhen));
   }
 
   bool Model::isEnabled(const Setting& s) const {
@@ -124,11 +121,10 @@ namespace pollen {
       std::unordered_set<std::string_view> keys;
       auto collect = [&](const std::vector<Setting>& list) {
         for (const auto& s : list) {
-          for (const auto& c : s.visibleWhen) {
-            keys.insert(c.key);
-          }
-          for (const auto& c : s.enabledWhen) {
-            keys.insert(c.key);
+          for (const auto* conditions : {&s.visibleWhen, &s.hiddenWhen, &s.enabledWhen}) {
+            for (const auto& c : *conditions) {
+              keys.insert(c.key);
+            }
           }
         }
       };
@@ -203,9 +199,8 @@ namespace pollen {
 
   bool Model::supported(const Setting& s) const {
     if (s.surface()) {
-      const bool dock = s.storage == Storage::Dock;
-      const auto& bar = surfaceProfile(dock);
-      const auto key = bar.monitorKeys.find(monitorScope(dock));
+      const auto& bar = surfaceProfile();
+      const auto key = bar.monitorKeys.find(m_barScope);
       if (bar.name.contains('.') || (key != bar.monitorKeys.end() && key->second.contains('.'))) {
         return false;
       }
@@ -362,9 +357,8 @@ namespace pollen {
       return true;
     }
     if (s.surface()) {
-      const bool dock = s.storage == Storage::Dock;
-      auto& profile = mutableSurfaceProfile(dock);
-      const auto scope = monitorScope(dock);
+      auto& profile = m_bars.at(m_bar);
+      const auto& scope = m_barScope;
       if (!supported(s)) {
         return false;
       }
@@ -398,8 +392,7 @@ namespace pollen {
     }
     if (s.surface() || s.storage == Storage::Widget) {
       const auto edit = barEdit(s);
-      return edit == BarEdit::Saved
-          || (edit == BarEdit::Set && (get(s) != s.initial || !monitorScope(s.storage == Storage::Dock).empty()));
+      return edit == BarEdit::Saved || (edit == BarEdit::Set && (get(s) != s.initial || !m_barScope.empty()));
     }
     if (s.storage == Storage::Output) {
       if (page(s.page).extra == PageExtra::DisplayMap) {
@@ -429,20 +422,20 @@ namespace pollen {
       }
       return true;
     }
-    if (target.extra == PageExtra::BarManager || target.extra == PageExtra::DockManager) {
-      const bool dock = target.extra == PageExtra::DockManager;
-      auto& profile = mutableSurfaceProfile(dock);
-      const auto scope = monitorScope(dock);
-      for (auto& [_, edit] : profile.fields[scope]) {
-        if (edit != BarEdit::Unsupported) {
-          edit = BarEdit::Reset;
-          m_barsPending = true;
+    if (target.extra == PageExtra::BarManager) {
+      auto& profile = m_bars.at(m_bar);
+      const auto& scope = m_barScope;
+      for (auto& [key, edit] : profile.fields[scope]) {
+        if (edit == BarEdit::Unsupported) {
+          continue;
         }
-      }
-      if (scope.empty()) {
-        profile.base = defaultSurface(dock, profile.name).base;
-      } else {
-        profile.overrides.at(scope).clear();
+        edit = BarEdit::Reset;
+        m_barsPending = true;
+        if (scope.empty()) {
+          profile.base.at(key) = setting(key).initial;
+        } else {
+          profile.overrides.at(scope).erase(key);
+        }
       }
       return true;
     }

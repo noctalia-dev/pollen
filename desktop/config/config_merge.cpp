@@ -2,6 +2,7 @@
 
 #include "core/application_identity.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/bar.h"
 #include "util/file_utils.h"
 
 #include <algorithm>
@@ -267,6 +268,53 @@ namespace pollen::desktop::config {
       mergeRootDir(std::filesystem::path(configDir), visited, out);
     }
     return out;
+  }
+
+  const toml::table& defaultBars() {
+    static const toml::table bars{
+        {"order", toml::array{"default", "bottom"}},
+        {"default", toml::table{{"start", toml::array{"wallpaper", "workspaces"}}}},
+        {"bottom",
+         toml::table{
+             {"position", "bottom"},
+             {"thickness", 64},
+             {"scale", 2.0},
+             {ipc::kFitContent, true},
+             {"margin_edge", 8},
+             {"margin_ends", 12},
+             {"start", toml::array{}},
+             {"center", toml::array{"launcher", "dock"}},
+             {"end", toml::array{}},
+         }},
+    };
+    return bars;
+  }
+
+  void mergeSettings(toml::table& base, const toml::table& overrides) {
+    auto* bars = base["bar"].as_table();
+    if (bars && std::ranges::any_of(*bars, [](const auto& entry) { return entry.second.is_table(); })) {
+      deepMerge(base, overrides);
+      return;
+    }
+
+    // Only a Settings order can remove implicit bars. Sparse field edits inherit the profile (ipc_config_test).
+    if (!bars) {
+      base.insert_or_assign("bar", toml::table{});
+      bars = base["bar"].as_table();
+    }
+    for (const auto& [key, value] : defaultBars()) {
+      bars->insert(key, value);
+    }
+    deepMerge(base, overrides);
+    if (const auto* order = overrides["bar"]["order"].as_array()) {
+      for (const auto& [key, value] : defaultBars()) {
+        if (value.is_table() && std::ranges::none_of(*order, [&](const toml::node& item) {
+              return item.value<std::string_view>() == key.str();
+            })) {
+          bars->erase(key);
+        }
+      }
+    }
   }
 
   void deepMerge(toml::table& base, const toml::table& overlay) {

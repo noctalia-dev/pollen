@@ -353,27 +353,10 @@ bool AppProvider::activate(const LauncherResult& result) {
       }
     }
 
-    wl_surface* launchSurface = nullptr;
-    wl_output* launchOutput = nullptr;
-    if (m_platform != nullptr) {
-      if (auto context = PanelManager::instance().popupParentContextForPanel("launcher"); context.has_value()) {
-        launchSurface = context->surface;
-        launchOutput = context->output;
-      }
-
-      if (launchOutput == nullptr) {
-        if (wl_surface* pointerSurface = m_platform->lastPointerSurface(); pointerSurface != nullptr) {
-          launchOutput = m_platform->outputForSurface(pointerSurface);
-        }
-      }
-      if (launchOutput == nullptr) {
-        launchOutput = m_platform->preferredInteractiveOutput();
-      }
-    }
-
     std::string token;
     if (m_platform != nullptr && m_platform->hasXdgActivation()) {
-      token = m_platform->requestActivationToken(launchSurface);
+      const auto context = PanelManager::instance().popupParentContextForPanel("launcher");
+      token = m_platform->requestActivationToken(context ? context->surface : nullptr);
     }
     desktop_entry_launch::LaunchOptions launchOptions{
         .activationToken = std::move(token),
@@ -382,10 +365,6 @@ bool AppProvider::activate(const LauncherResult& result) {
         .dbusActivatable = entry.dbusActivatable,
         .dbusAppId = entry.id,
     };
-
-    if (m_platform != nullptr) {
-      m_platform->prepareAppLaunchOnOutput(launchOutput);
-    }
 
     const bool launched = chosen != nullptr
         ? desktop_entry_launch::launchAction(*chosen, entry.id, entry.workingDir, entry.terminal, launchOptions)

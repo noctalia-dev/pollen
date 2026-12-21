@@ -58,7 +58,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `offline_mode` | bool | `false` | Stop the desktop from making HTTP requests. |
 | `panel_anchor_bar` | string | `""` | Pin panels to a named bar, even when opened from another bar. Leave empty to follow the opening widget. |
 | `password_style` | enum | `"default"` | Use `default` for dots or `random` for changing shapes as you type. |
-| `popup_borders` | bool | `true` | Outline context menus, select dropdowns and tray or dock menus. |
+| `popup_borders` | bool | `true` | Outline context menus, select dropdowns and bar widget menus. |
 | `popup_shadows` | bool | `true` | Use the window shadow behind popups, dropdowns and tooltips. |
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |

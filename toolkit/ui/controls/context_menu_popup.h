@@ -60,6 +60,8 @@ public:
   ~ContextMenuPopup();
 
   void open(ContextMenuPopupRequest request);
+  // Refresh rows without replacing the popup surface or its input grab.
+  void setEntries(std::vector<ContextMenuControlEntry> entries);
   void close();
   bool isOpen() const noexcept;
 
@@ -88,6 +90,7 @@ private:
   ScrollViewState m_scrollState{};
   ScrollView* m_scrollView = nullptr;
   ContextMenuControl* m_menu = nullptr;
+  std::vector<ContextMenuControlEntry> m_entries;
   std::size_t m_highlightedIndex = 0;
   wl_surface* m_wlSurface = nullptr;
   wl_surface* m_pointerParentSurface = nullptr;
