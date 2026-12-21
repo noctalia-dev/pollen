@@ -75,7 +75,7 @@ Let the toolkit paint interaction states. Use `ui::button` for one action and `u
 - `chosen` persists through hover and press. When a checkmark alone identifies the choice, leave `chosen` out of the paint state. Use `ChoiceSurface::Decoration` when a grid paints a continuous selection behind several items.
 - List direct labels and glyphs as `ItemPart`s with their resting roles. Use the returned foreground for symbolic icons. Keep full-color icons, thumbnails, swatches, badges and nested controls independent.
 
-For new controls, use `interactionFill` on the resting fill or `interactionOverlay` over existing content. The toolkit mixes in the foreground at 10% for hover and 16% for press. `selectionFill` mixes `Primary` into `Surface` at 20%, 28% and 35% for rest, hover and press. These values live in `toolkit/ui/palette.cpp`. Keep them out of palettes and per-view styling.
+For new controls, use `interactionFill` on the resting fill or `interactionOverlay` over existing content. The toolkit mixes in the foreground at 10% for hover and 16% for press. `selectionFill` mixes `Primary` into `Surface` at 20%, 28% and 35% for rest, hover and press. Buttons with a surface container use their resting container as the base for this mix. These values live in `toolkit/ui/palette.cpp`. Keep them out of palettes and per-view styling.
 
 ## Decisions
 

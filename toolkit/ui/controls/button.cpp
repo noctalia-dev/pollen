@@ -12,6 +12,7 @@
 #include "ui/style.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 
@@ -600,10 +601,22 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
                                          : m_palette.normal;
   // Custom selection colors are reserved for content such as color swatches.
   const bool chosen = m_selected && !m_palette.selected;
-  targetBg = resolveColorSpec(
-      chosen ? scaleAlpha(selectionFill(m_enabled ? phase : Interaction::Rest), m_enabled ? 1.0F : Style::disabledAlpha)
-             : colors.bg
-  );
+  auto bg = colors.bg;
+  if (chosen) {
+    bg = selectionFill(m_enabled ? phase : Interaction::Rest);
+    // Tint the button's own container. Tinted Surface can match the idle color (splitActions).
+    constexpr std::array containers{
+        ColorRole::SurfaceContainerLow, ColorRole::SurfaceContainer, ColorRole::SurfaceContainerHigh,
+        ColorRole::SurfaceContainerHighest
+    };
+    if (m_palette.normal.bg.role && std::ranges::contains(containers, *m_palette.normal.bg.role)) {
+      bg.role = m_palette.normal.bg.role;
+    }
+    if (!m_enabled) {
+      bg = scaleAlpha(bg, Style::disabledAlpha);
+    }
+  }
+  targetBg = resolveColorSpec(bg);
   targetBorder = resolveColorSpec(keyboardFocused ? focusRingColorSpec() : colors.border);
   targetLabel = chosen ? colorForRole(ColorRole::OnSurface, m_enabled ? 1.0F : Style::disabledAlpha)
                        : resolveColorSpec(colors.label);

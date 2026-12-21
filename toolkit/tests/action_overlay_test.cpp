@@ -149,6 +149,11 @@ namespace {
 
   void splitActions(Renderer& renderer, bool rtl) {
     Style::setRtl(rtl);
+    // Reproduce a palette where tinting the panel surface would give the exact off color.
+    const auto saved = palette;
+    auto colors = saved;
+    colors.surfaceContainerHigh = resolveColorSpec(selectionFill());
+    setPalette(colors);
     int toggles = 0, menus = 0, secondary = 0;
     constexpr float scale = 1.25F;
     auto tile = ui::splitButton({
@@ -176,8 +181,8 @@ namespace {
     TEST_CHECK(rtl ? details.x() < action.x() : action.x() < details.x());
     const auto& left = dynamic_cast<const RectNode&>(*action.children().front()).style();
     const auto& right = dynamic_cast<const RectNode&>(*details.children().front()).style();
-    const auto active = lerpColor(palette.surface, palette.primary, 0.20F);
-    const auto activeHover = lerpColor(palette.surface, palette.primary, 0.28F);
+    const auto active = lerpColor(palette.surfaceContainerHigh, palette.primary, 0.20F);
+    const auto activeHover = lerpColor(palette.surfaceContainerHigh, palette.primary, 0.28F);
     TEST_CHECK(left.fill == active && right.fill == active);
     InputDispatcher input;
     input.setSceneRoot(tile.get());
@@ -187,7 +192,9 @@ namespace {
     input.pointerEnter(mainX, y, 1);
     TEST_CHECK(left.fill == activeHover && right.fill == active);
     TEST_CHECK(left.borderWidth == 0 && right.borderWidth == 0);
-    click(input, mainX, y);
+    TEST_CHECK(input.pointerButton(mainX, y, BTN_LEFT, true, 2, 0, false));
+    TEST_CHECK(left.fill == lerpColor(palette.surfaceContainerHigh, palette.primary, 0.35F) && right.fill == active);
+    TEST_CHECK(input.pointerButton(mainX, y, BTN_LEFT, false, 3, 0, false));
     TEST_CHECK(toggles == 1 && menus == 0);
     TEST_CHECK(input.pointerButton(mainX, y, BTN_RIGHT, true, 4, 0, false));
     TEST_CHECK(input.pointerButton(mainX, y, BTN_RIGHT, false, 5, 0, false));
@@ -206,9 +213,14 @@ namespace {
     TEST_CHECK(input.focusedArea() == details.inputArea() && left.borderWidth == 0);
     key(input, XKB_KEY_Return);
     TEST_CHECK(toggles == 2 && menus == 2);
+    input.setFocus(nullptr);
+    input.pointerLeave();
+    tile->setState(true, false);
+    TEST_CHECK(left.fill == palette.surfaceContainerHigh && right.fill == left.fill && left.fill != active);
     tile->setState(false, false);
     click(input, detailX, y);
     TEST_CHECK(menus == 3 && !action.enabled() && details.enabled());
+    setPalette(saved);
     Style::setRtl(false);
   }
 
