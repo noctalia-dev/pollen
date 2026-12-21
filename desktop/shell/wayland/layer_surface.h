@@ -95,14 +95,9 @@ public:
   // Asks the compositor to blur what lies behind rects (surface-local) when it supports blur. Empty rects mean no
   // blur while the shell keeps owning it, so compositor blur rules stay out.
   void setBlurRegion(const std::vector<InputRect>& rects);
-  // Gives blur back to the compositor: its blur rules apply to the surface again. Only for compositor blur turned off.
-  void releaseBlurEffect();
   void setMaterial(const LayerMaterial& material);
   void setPanelMaterial(wl_surface* bar, float x, float y, float width, float height, float radius, float depth);
   void clearMaterial();
-  // True when any rect covers at least one pixel of a `width` x `height` surface.
-  // Rects are surface-local, so they may legitimately sit partly or fully outside.
-  static bool regionIntersectsBounds(const std::vector<InputRect>& rects, std::uint32_t width, std::uint32_t height);
   LayerShellKeyboard keyboardInteractivity() const noexcept { return m_config.keyboard; }
   std::uint32_t anchor() const noexcept { return m_config.anchor; }
   std::int32_t marginTop() const noexcept { return m_config.marginTop; }

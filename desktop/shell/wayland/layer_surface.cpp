@@ -243,33 +243,13 @@ bool LayerSurface::prepareBlurEffect() {
   return true;
 }
 
-bool LayerSurface::regionIntersectsBounds(
-    const std::vector<InputRect>& rects, std::uint32_t width, std::uint32_t height
-) {
-  if (width == 0 || height == 0) {
-    return false;
-  }
-  return std::ranges::any_of(rects, [&](const auto& r) {
-    const std::int64_t right = static_cast<std::int64_t>(r.x) + r.width;
-    const std::int64_t bottom = static_cast<std::int64_t>(r.y) + r.height;
-    return r.width > 0
-        && r.height > 0
-        && right > 0
-        && bottom > 0
-        && static_cast<std::int64_t>(r.x) < width
-        && static_cast<std::int64_t>(r.y) < height;
-  });
-}
-
 void LayerSurface::setBlurRegion(const std::vector<InputRect>& rects) {
   if (!prepareBlurEffect()) {
     return;
   }
 
-  // Hyprland renders a fully off-surface non-empty blur region as full-surface blur, so send null instead.
-  const bool hasVisibleRegion = regionIntersectsBounds(rects, width(), height());
   wl_region* region = nullptr;
-  if (hasVisibleRegion) {
+  if (!rects.empty()) {
     region = wl_compositor_create_region(m_connection.compositor());
     if (region == nullptr) {
       traceEvent("blur-set-skip-region-failed");
@@ -279,25 +259,11 @@ void LayerSurface::setBlurRegion(const std::vector<InputRect>& rects) {
       wl_region_add(region, r.x, r.y, r.width, r.height);
     }
   }
-  const char* traceLabel = "blur-set";
-  if (!hasVisibleRegion) {
-    traceLabel = rects.empty() ? "blur-set-empty" : "blur-set-offsurface";
-  }
-  traceRegionEvent(traceLabel, rects);
+  traceRegionEvent(rects.empty() ? "blur-set-empty" : "blur-set", rects);
   ext_background_effect_surface_v1_set_blur_region(m_backgroundEffect, region);
   if (region != nullptr) {
     wl_region_destroy(region);
   }
-}
-
-void LayerSurface::releaseBlurEffect() {
-  if (m_backgroundEffect == nullptr) {
-    traceEvent("blur-clear-no-effect");
-    return;
-  }
-  traceEvent("blur-clear-destroy");
-  ext_background_effect_surface_v1_destroy(m_backgroundEffect);
-  m_backgroundEffect = nullptr;
 }
 
 void LayerSurface::requestSize(std::uint32_t width, std::uint32_t height) {
