@@ -12,7 +12,7 @@
 
 namespace pollen {
   namespace {
-    std::string bannerStyles() {
+    std::string illustrationStyles() {
       auto style = [](std::string_view role, Color color) {
         return std::format(
             ".{0}{{fill:{1} !important}} .stroke-{0}{{stroke:{1} !important}}\n", role, formatRgbHex(color)
@@ -26,21 +26,26 @@ namespace pollen {
     }
   } // namespace
 
+  bool setIllustration(Renderer& renderer, Image& image, std::string_view asset, int size) {
+    const auto path = paths::assetPath(asset);
+    const auto art = codecs::rasterizeSvg(FileUtils::readBinaryFile(path.string()), size, illustrationStyles());
+    if (!art) {
+      logWarn("Unable to load {}: {}", path.string(), art.error());
+      return false;
+    }
+    return image.setSourceRaw(
+        renderer, art->rgba.data(), art->rgba.size(), art->width, art->height, art->width * 4, PixmapFormat::RGBA
+    );
+  }
+
   std::unique_ptr<Box> categoryBanner(Renderer& renderer, const Domain& domain, float width) {
     using namespace parts;
     constexpr float height = 116;
     auto header = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
     const float w = std::min(460.F, width * .54F);
-    const auto path = paths::assetPath("banners/" + domain.id + ".svg");
-    const auto art = codecs::rasterizeSvg(FileUtils::readBinaryFile(path.string()), 920, bannerStyles());
-    if (art) {
-      auto image = ui::image({.fit = ImageFit::Cover, .radius = Style::radiusXl, .width = w, .height = height});
-      image->setSourceRaw(
-          renderer, art->rgba.data(), art->rgba.size(), art->width, art->height, art->width * 4, PixmapFormat::RGBA
-      );
+    auto image = ui::image({.fit = ImageFit::Cover, .radius = Style::radiusXl, .width = w, .height = height});
+    if (setIllustration(renderer, *image, "banners/" + domain.id + ".svg", 920)) {
       place(*header, std::move(image), width - w, 0);
-    } else {
-      logWarn("Unable to load {}: {}", path.string(), art.error());
     }
     place(
         *header, text(domain.title(), Style::fontSizeHeader * 1.35F, ColorRole::OnSurface, FontWeight::SemiBold), 24, 23

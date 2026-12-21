@@ -1,7 +1,6 @@
 #include "app/settings_window.h"
 
 #include "backends/umbriel/store.h"
-#include "core/files/resource_paths.h"
 #include "core/input/key_modifiers.h"
 #include "core/log.h"
 #include "features/pages/preview.h"
@@ -21,6 +20,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <utility>
 
@@ -294,7 +294,10 @@ namespace pollen {
     m_surface.setOpaque(true);
     m_surface.setDebugName("pollen-settings");
     m_surface.setConfigureCallback([this](auto, auto) { m_surface.requestLayout(); });
-    m_surface.setScaleChangedCallback([this](auto) { m_surface.requestLayout(); });
+    m_surface.setScaleChangedCallback([this](auto) {
+      m_logoDirty = true;
+      m_surface.requestLayout();
+    });
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
     m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
     m_dispatcher.setHoverChangeCallback([this](InputArea*, InputArea* area) { scheduleTooltip(area); });
@@ -420,6 +423,11 @@ namespace pollen {
       if (needsLayout || m_root->layoutDirty()) {
         m_root->layout(renderer);
       }
+    }
+    if (m_logoDirty) {
+      const auto size = static_cast<int>(std::lround(m_logo->width() * m_surface.effectiveBufferScale()));
+      setIllustration(renderer, *m_logo, "pollen-mark.svg", size);
+      m_logoDirty = false;
     }
     if (m_pickerDirty) {
       buildPicker(renderer);
@@ -585,9 +593,8 @@ namespace pollen {
         m_surface.xdgSurface(), m_surface.wlSurface(), m_wayland.outputForSurface(m_surface.wlSurface())
     );
     auto header = box(ColorRole::Surface, w, kHeader);
-    auto logo = ui::image({.width = 34, .height = 34});
-    logo->setSourceFile(m_surface.renderTarget().renderer(), paths::assetPath("pollen-mark.svg").string());
-    place(*header, std::move(logo), 18, 16);
+    m_logo = place(*header, ui::image({.width = 34, .height = 34}), 18, 16);
+    m_logoDirty = true;
     place(
         *header,
         text(i18n::tr("settings.window.title"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold), 60,

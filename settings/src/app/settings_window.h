@@ -31,6 +31,7 @@
 class Box;
 class Button;
 class Flex;
+class Image;
 class Input;
 class Label;
 class ScrollView;
@@ -215,6 +216,8 @@ namespace pollen {
     WidgetsEditor m_widgets;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
+    Image* m_logo = nullptr;
+    bool m_logoDirty = true;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
     std::size_t m_searchBatches = 1;
