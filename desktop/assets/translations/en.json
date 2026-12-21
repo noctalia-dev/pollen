@@ -1793,8 +1793,8 @@
           "label": "Center Widgets"
         },
         "compositor-blur": {
-          "description": "Allow the compositor to blur behind this bar when the background effect protocol is available",
-          "label": "Compositor Blur"
+          "description": "Blur what’s behind this bar and its attached panels",
+          "label": "Background Blur"
         },
         "concave-edge-corners": {
           "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved",
