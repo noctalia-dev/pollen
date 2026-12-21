@@ -2033,8 +2033,7 @@ void PanelManager::applyDetachedReveal(float progress) {
   }
   const float inset = (1.0F - scale) * 0.5F;
   shell::panel_surface::setMaterial(
-      *m_layerSurface, *m_config, m_detachedBackgroundOpacity * m_detachedRevealProgress,
-      m_activePanel->contentScale() * scale,
+      *m_layerSurface, *m_config, m_detachedBackgroundOpacity, m_activePanel->contentScale() * scale,
       {card.x + card.width * inset, card.y + card.height * inset, card.width * scale, card.height * scale},
       m_detachedRevealProgress
   );

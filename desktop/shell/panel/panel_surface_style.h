@@ -53,9 +53,10 @@ namespace shell::panel_surface {
          .tint = materialColor(colorForRole(ColorRole::Surface, opacity)),
          .border = materialColor(resolveColorSpec(borderColor(&config, opacity))),
          .borderWidth = style.panel.borders ? borderWidth(&config) : 0.0F,
-         .shadow = style.panel.shadow ? progress : 0.0F,
+         .shadow = style.panel.shadow ? 1.0F : 0.0F,
          .blur = true,
-         .detached = true}
+         .detached = true,
+         .opacity = progress}
     );
   }
 

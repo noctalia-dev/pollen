@@ -25,6 +25,7 @@ struct LayerMaterial {
   float shadow = 0.0F;
   bool blur;
   bool detached = false;
+  float opacity = 1.0F;
   bool operator==(const LayerMaterial&) const = default;
 };
 
