@@ -787,6 +787,10 @@ void HomeTab::setActive(bool active) {
   m_active = active;
   m_shortcuts.setActive(active);
   if (active) {
+    if (m_services.wallpaper) {
+      m_wallpaperChanged =
+          m_services.wallpaper->changed().connect([] { PanelManager::instance().refreshPanel("control-center"); });
+    }
     if (m_services.sysmon) {
       m_services.sysmon->retainGpuUsage();
     }
@@ -799,6 +803,7 @@ void HomeTab::setActive(bool active) {
       PanelManager::instance().refreshPanel("control-center");
     });
   } else {
+    m_wallpaperChanged.disconnect();
     m_adjustment.flush();
     m_clockTimer.stop();
     if (m_services.sysmon) {

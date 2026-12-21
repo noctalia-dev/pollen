@@ -267,11 +267,23 @@ Wallpaper::Preview Wallpaper::preview(wl_output* output) const {
     if (output && instance->output != output) {
       continue;
     }
-    Preview result{.texture = instance->currentImage.texture()};
-    if (instance->currentSourceKind == WallpaperSourceKind::Color && !instance->currentPath.empty()) {
-      result.background = instance->currentColor;
-    } else if (instance->fillNode) {
-      result.background = instance->fillNode->style().fill;
+    const auto fill = instance->fillNode ? instance->fillNode->style().fill : rgba(0, 0, 0, 0);
+    if (instance->queued) {
+      const auto& source = instance->queued->source;
+      if (const auto* color = std::get_if<Color>(&source)) {
+        return {.texture = {}, .background = *color};
+      }
+      if (const auto texture = std::get<SharedTextureCache::Lease>(source).texture(); texture.valid()) {
+        return {.texture = texture, .background = fill};
+      }
+    }
+    // Both sources stay alive during a fade. Preview the destination, including when the fade reverses.
+    const bool incoming =
+        instance->transitioning && instance->transitionDirection == WallpaperTransitionDirection::Forward;
+    Preview result{.texture = (incoming ? instance->nextImage : instance->currentImage).texture(), .background = fill};
+    const auto kind = incoming ? instance->nextSourceKind : instance->currentSourceKind;
+    if (kind == WallpaperSourceKind::Color && (incoming || !instance->currentPath.empty())) {
+      result.background = incoming ? instance->nextColor : instance->currentColor;
     }
     return result;
   }
@@ -280,7 +292,7 @@ Wallpaper::Preview Wallpaper::preview(wl_output* output) const {
 
 bool Wallpaper::changeInProgress() const {
   return std::ranges::any_of(m_instances, [](const auto& inst) {
-    return inst->transitioning || !inst->loadingImage.empty();
+    return inst->transitioning || inst->queued.has_value();
   });
 }
 
@@ -445,10 +457,7 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
     }
 
     if (newPath.empty()) {
-      if (!inst->currentPath.empty()
-          || !inst->currentImage.empty()
-          || !inst->nextImage.empty()
-          || !inst->loadingImage.empty()) {
+      if (!inst->currentPath.empty() || !inst->pendingPath.empty() || inst->queued) {
         changes.push_back({.path = newPath, .connector = inst->connectorName});
         if (inst->transitionAnimId != 0) {
           inst->animations.cancel(inst->transitionAnimId);
@@ -461,43 +470,19 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
         inst->nextColor = rgba(0.0F, 0.0F, 0.0F, 1.0F);
         inst->currentPath.clear();
         inst->pendingPath.clear();
-        inst->queuedPath.clear();
         inst->transitionTime = 0.0F;
         inst->transitioning = false;
         inst->transitionDirection = WallpaperTransitionDirection::Forward;
         updateRendererState(*inst);
         inst->surface->requestRedraw();
+        m_changed.emit();
       }
       continue;
     }
 
-    if (inst->transitioning) {
-      switch (redirectActiveTransition(*inst, newPath)) {
-      case TransitionRedirect::AlreadyTargeting:
-        continue;
-      case TransitionRedirect::Redirected:
-        changes.push_back({.path = newPath, .connector = inst->connectorName});
-        continue;
-      case TransitionRedirect::Unrelated:
-        inst->queuedPath = newPath;
-        changes.push_back({.path = newPath, .connector = inst->connectorName});
-        continue;
-      }
-
-      std::unreachable();
+    if (loadWallpaper(*inst, newPath)) {
+      changes.push_back({.path = newPath, .connector = inst->connectorName});
     }
-
-    if (newPath == inst->currentPath) {
-      cancelLoading(*inst);
-      continue;
-    }
-    if (newPath == inst->loadingPath) {
-      continue;
-    }
-
-    kLog.info("changing {} → {}", inst->connectorName, newPath);
-    loadWallpaper(*inst, newPath);
-    changes.push_back({.path = newPath, .connector = inst->connectorName});
   }
 
   // Any wallpaper change (manual selection, IPC, or automation) restarts the
@@ -1115,7 +1100,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
 
   instance->surface->setUpdateCallback([this, inst] { updateRendererState(*inst); });
 
-  instance->surface->holdFirstFrameUntil([inst] { return inst->loadingImage.empty(); });
+  instance->surface->holdFirstFrameUntil([inst] { return !inst->queued; });
 
   if (!instance->surface->initialize(output.output)) {
     kLog.warn("failed to initialize surface for output {}", output.name);
@@ -1128,12 +1113,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
 void Wallpaper::releaseInstanceTextures(WallpaperInstance& inst) {
   inst.currentImage.reset();
   inst.nextImage.reset();
-  cancelLoading(inst);
-}
-
-void Wallpaper::cancelLoading(WallpaperInstance& instance) {
-  instance.loadingImage.reset();
-  instance.loadingPath.clear();
+  inst.queued.reset();
 }
 
 TextureCoverage Wallpaper::textureCoverage(const WallpaperInstance& instance) const {
@@ -1147,143 +1127,104 @@ void Wallpaper::refreshTextureCoverage(WallpaperInstance& instance) {
   const TextureCoverage coverage = textureCoverage(instance);
   instance.currentImage.setCoverage(coverage);
   instance.nextImage.setCoverage(coverage);
-  instance.loadingImage.setCoverage(coverage);
+  if (instance.queued) {
+    if (auto* image = std::get_if<SharedTextureCache::Lease>(&instance.queued->source)) {
+      image->setCoverage(coverage);
+    }
+  }
 }
 
 // ── Wallpaper loading & transitions ──────────────────────────────────────────
 
-void Wallpaper::loadWallpaper(WallpaperInstance& instance, const std::string& path) {
-  // Nothing to do if we're already at (or heading toward) this wallpaper.
-  if (!instance.transitioning && path == instance.currentPath) {
-    cancelLoading(instance);
-    return;
+bool Wallpaper::loadWallpaper(WallpaperInstance& instance, const std::string& path) {
+  if (instance.queued && instance.queued->path == path) {
+    return false;
   }
-
+  const bool hadQueue = instance.queued.has_value();
+  instance.queued.reset();
   if (instance.transitioning) {
-    if (redirectActiveTransition(instance, path) == TransitionRedirect::Unrelated) {
-      instance.queuedPath = path;
+    if (const auto direction = directionForPath(instance, path)) {
+      if (instance.transitionDirection == *direction) {
+        return hadQueue;
+      }
+      startTransitionAnimation(instance, instance.transitionTime, *direction);
+      return true;
     }
-    return;
+  } else if (path == instance.currentPath) {
+    return hadQueue;
   }
 
-  Color color = rgba(0.0F, 0.0F, 0.0F, 1.0F);
+  kLog.info("changing {} → {}", instance.connectorName, path);
+  Color color;
   if (parseColorWallpaperPath(path, color)) {
-    cancelLoading(instance);
-    beginWallpaperChange(instance, path, WallpaperSourceKind::Color, {}, color);
-    return;
+    instance.queued.emplace(path, color);
+  } else {
+    SharedTextureCache::Lease image;
+    if (m_textureCache) {
+      image = m_textureCache->acquire(
+          SharedTextureRequest{.path = path, .coverage = textureCoverage(instance)},
+          m_renderContext != nullptr ? &m_renderContext->backend() : nullptr,
+          [this, inst = &instance] { onImageChanged(*inst); }
+      );
+    }
+    if (image.empty() || image.failed()) {
+      kLog.warn("failed to load {}", path);
+      return false;
+    }
+    instance.queued.emplace(path, std::move(image));
   }
 
-  if (path == instance.loadingPath) {
-    return;
-  }
-  SharedTextureCache::Lease image;
-  if (m_textureCache != nullptr) {
-    image = m_textureCache->acquire(
-        SharedTextureRequest{.path = path, .coverage = textureCoverage(instance)},
-        m_renderContext != nullptr ? &m_renderContext->backend() : nullptr,
-        [this, inst = &instance] { onImageChanged(*inst); }
-    );
-  }
-  if (image.empty() || image.failed()) {
-    kLog.warn("failed to load {}", path);
-    return;
-  }
-  if (!image.texture().valid()) {
-    // Decoding off the main thread; the current wallpaper stays up until onImageChanged() starts the change.
-    instance.loadingImage = std::move(image);
-    instance.loadingPath = path;
-    return;
-  }
-
-  cancelLoading(instance);
-  beginWallpaperChange(instance, path, WallpaperSourceKind::Image, std::move(image), color);
+  runQueuedWallpaper(instance);
+  return true;
 }
 
 void Wallpaper::onImageChanged(WallpaperInstance& instance) {
-  if (!instance.loadingImage.empty() && !instance.transitioning) {
-    if (instance.loadingImage.failed()) {
-      kLog.warn("failed to load {}", instance.loadingPath);
-      cancelLoading(instance);
-    } else if (instance.loadingImage.texture().valid()) {
-      SharedTextureCache::Lease image = std::move(instance.loadingImage);
-      const std::string path = std::exchange(instance.loadingPath, std::string{});
-      beginWallpaperChange(instance, path, WallpaperSourceKind::Image, std::move(image), rgba(0.0F, 0.0F, 0.0F, 1.0F));
-      return;
-    }
-  }
-
-  // The shown or incoming image was re-uploaded after a GPU reset.
-  updateRendererState(instance);
-  instance.surface->requestRedraw();
-}
-
-void Wallpaper::beginWallpaperChange(
-    WallpaperInstance& instance, const std::string& path, WallpaperSourceKind kind, SharedTextureCache::Lease image,
-    const Color& color
-) {
-  if (instance.currentPath.empty()) {
-    const auto& wpConfig = m_config->config().wallpaper;
-    if (wpConfig.transitionOnStartup && !wpConfig.transitions.empty()) {
-      instance.currentSourceKind = WallpaperSourceKind::Color;
-      instance.currentImage.reset();
-      instance.currentColor = rgba(0.0F, 0.0F, 0.0F, 0.0F);
-      instance.nextSourceKind = kind;
-      instance.nextImage = std::move(image);
-      instance.nextColor = color;
-      instance.pendingPath = path;
-      startTransition(instance);
-      return;
-    }
-
-    instance.currentSourceKind = kind;
-    instance.currentImage = std::move(image);
-    instance.currentColor = color;
-    instance.currentPath = path;
-    instance.pendingPath.clear();
-    instance.queuedPath.clear();
-    instance.transitionTime = 0.0F;
-    instance.transitionDirection = WallpaperTransitionDirection::Forward;
-    updateRendererState(instance);
-    instance.surface->requestRedraw();
-    m_changed.emit();
+  if (runQueuedWallpaper(instance)) {
     return;
   }
-
-  instance.nextSourceKind = kind;
-  instance.nextImage = std::move(image);
-  instance.nextColor = color;
-  instance.pendingPath = path;
-  startTransition(instance);
+  // A coverage change or GPU reset can also replace the texture used by the preview.
+  updateRendererState(instance);
+  instance.surface->requestRedraw();
+  m_changed.emit();
 }
 
-Wallpaper::TransitionRedirect
-Wallpaper::redirectActiveTransition(WallpaperInstance& instance, const std::string& path) {
-  if (!instance.transitioning) {
-    return TransitionRedirect::Unrelated;
+bool Wallpaper::runQueuedWallpaper(WallpaperInstance& instance) {
+  if (!instance.queued) {
+    return false;
+  }
+  auto& selection = *instance.queued;
+  auto* image = std::get_if<SharedTextureCache::Lease>(&selection.source);
+  if (image && image->failed()) {
+    kLog.warn("failed to load {}", selection.path);
+    instance.queued.reset();
+    return false;
+  }
+  if (instance.transitioning || (image && !image->texture().valid())) {
+    return false;
   }
 
-  const auto direction = directionForPath(instance, path);
-  if (!direction.has_value()) {
-    return TransitionRedirect::Unrelated;
-  }
-
-  instance.queuedPath.clear();
-  if (instance.transitionDirection == *direction) {
-    return TransitionRedirect::AlreadyTargeting;
-  }
-
-  startTransitionAnimation(instance, instance.transitionTime, *direction);
-  return TransitionRedirect::Redirected;
+  instance.pendingPath = std::move(selection.path);
+  instance.nextSourceKind = image ? WallpaperSourceKind::Image : WallpaperSourceKind::Color;
+  instance.nextImage = image ? std::move(*image) : SharedTextureCache::Lease{};
+  instance.nextColor = image ? defaultWallpaperColor() : std::get<Color>(selection.source);
+  instance.queued.reset();
+  startTransition(instance);
+  return true;
 }
 
 void Wallpaper::startTransition(WallpaperInstance& instance) {
   const auto& wpConfig = m_config->config().wallpaper;
 
-  if (wpConfig.transitions.empty()) {
-    instance.transitioning = true;
+  if (wpConfig.transitions.empty() || (instance.currentPath.empty() && !wpConfig.transitionOnStartup)) {
     instance.transitionDirection = WallpaperTransitionDirection::Forward;
     finishTransition(instance);
     return;
+  }
+
+  if (instance.currentPath.empty()) {
+    instance.currentSourceKind = WallpaperSourceKind::Color;
+    instance.currentImage.reset();
+    instance.currentColor = rgba(0.0F, 0.0F, 0.0F, 0.0F);
   }
 
   float aspectRatio = 1.777F;
@@ -1346,6 +1287,7 @@ void Wallpaper::startTransitionAnimation(
 
   updateRendererState(instance);
   instance.surface->requestRedraw();
+  m_changed.emit();
 }
 
 void Wallpaper::finishTransition(WallpaperInstance& instance) {
@@ -1383,14 +1325,6 @@ void Wallpaper::discardPendingWallpaper(WallpaperInstance& instance) {
   instance.nextSourceKind = WallpaperSourceKind::Image;
   instance.nextColor = defaultWallpaperColor();
   instance.pendingPath.clear();
-}
-
-void Wallpaper::runQueuedWallpaper(WallpaperInstance& instance) {
-  const auto queuedPath = std::exchange(instance.queuedPath, std::string{});
-
-  if (!queuedPath.empty() && queuedPath != instance.currentPath) {
-    loadWallpaper(instance, queuedPath);
-  }
 }
 
 void Wallpaper::updateRendererState(WallpaperInstance& instance) {

@@ -11,7 +11,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <variant>
 
 class Box;
 
@@ -36,16 +38,18 @@ struct WallpaperInstance {
   // Wallpaper state
   std::string currentPath;
   std::string pendingPath;
-  std::string queuedPath;
   WallpaperSourceKind currentSourceKind = WallpaperSourceKind::Image;
   WallpaperSourceKind nextSourceKind = WallpaperSourceKind::Image;
   Color currentColor = rgba(0.0F, 0.0F, 0.0F, 1.0F);
   Color nextColor = rgba(0.0F, 0.0F, 0.0F, 1.0F);
   SharedTextureCache::Lease currentImage;
   SharedTextureCache::Lease nextImage;
-  // Image still decoding; it starts the change to loadingPath once its texture is uploaded.
-  SharedTextureCache::Lease loadingImage;
-  std::string loadingPath;
+  // Keep only the latest selection. Its image can decode while the previous transition finishes.
+  struct Selection {
+    std::string path;
+    std::variant<Color, SharedTextureCache::Lease> source;
+  };
+  std::optional<Selection> queued;
 
   // Transition state
   float transitionTime = 0.0F;

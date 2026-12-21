@@ -6,6 +6,7 @@
 #include "shell/control_center/shortcut_grid.h"
 #include "shell/control_center/tab.h"
 #include "ui/item_state.h"
+#include "ui/signal.h"
 
 #include <array>
 #include <unordered_set>
@@ -106,6 +107,7 @@ private:
   bool m_active = false;
   bool m_syncingLevels = false;
   Timer m_clockTimer;
+  Signal<>::ScopedConnection m_wallpaperChanged;
   control_center::ShortcutGrid m_shortcuts;
   std::unordered_set<std::string> m_downloads;
   std::shared_ptr<void> m_lifetime = std::make_shared<int>(0);

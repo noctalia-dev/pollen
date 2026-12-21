@@ -73,18 +73,10 @@ public:
   // True while any output decodes an incoming wallpaper or runs its transition.
   [[nodiscard]] bool changeInProgress() const;
 
-  // Emits whenever the displayed wallpaper (path/texture) changes, including
-  // automation rotation and transition completion. Lets consumers pre-warm
-  // previews while their UI is closed.
+  // A preview can change as soon as the target texture is ready, before the transition finishes.
   Signal<>& changed() noexcept { return m_changed; }
 
 private:
-  enum class TransitionRedirect {
-    Unrelated,
-    AlreadyTargeting,
-    Redirected,
-  };
-
   enum class PickWallpaper {
     Random,
     Previous,
@@ -118,23 +110,17 @@ private:
       std::string_view scope, std::string_view source
   );
   void createInstance(const WaylandOutput& output);
-  void loadWallpaper(WallpaperInstance& instance, const std::string& path);
-  void beginWallpaperChange(
-      WallpaperInstance& instance, const std::string& path, WallpaperSourceKind kind, SharedTextureCache::Lease image,
-      const Color& color
-  );
+  bool loadWallpaper(WallpaperInstance& instance, const std::string& path);
   void onImageChanged(WallpaperInstance& instance);
-  static void cancelLoading(WallpaperInstance& instance);
   TextureCoverage textureCoverage(const WallpaperInstance& instance) const;
   // Re-targets every leased image of the instance after an output or fill mode change.
   void refreshTextureCoverage(WallpaperInstance& instance);
-  TransitionRedirect redirectActiveTransition(WallpaperInstance& instance, const std::string& path);
   void startTransition(WallpaperInstance& instance);
   void startTransitionAnimation(WallpaperInstance& instance, float fromTime, WallpaperTransitionDirection direction);
   void finishTransition(WallpaperInstance& instance);
   void promotePendingWallpaper(WallpaperInstance& instance);
   void discardPendingWallpaper(WallpaperInstance& instance);
-  void runQueuedWallpaper(WallpaperInstance& instance);
+  bool runQueuedWallpaper(WallpaperInstance& instance);
   void updateRendererState(WallpaperInstance& instance);
   void releaseInstanceTextures(WallpaperInstance& inst);
 
