@@ -491,7 +491,21 @@ int main() {
   TEST_CHECK(Keybind{.action = "submap resize"}.usesAdvancedOptions());
   TEST_CHECK(Keybind{.release = "submap reset"}.usesAdvancedOptions());
   const auto overview = matchingActions("overview", "Overview");
-  TEST_CHECK(overview.size() == 3);
+  for (const auto* name : {"window-switcher-cycle", "window-switcher-hold"}) {
+    const auto* action = findAction(name);
+    TEST_CHECK(std::ranges::contains(overview, action));
+    const auto reverse = action->toggle().value();
+    TEST_CHECK(reverse.checked(std::string(name) + " output") == false);
+    TEST_CHECK(reverse.checked(std::string(name) + " reverse current") == true);
+    TEST_CHECK(!reverse.checked(std::string(name) + " workspace all"));
+    TEST_CHECK(reverse.command(false, std::string(name) + " reverse current") == std::string(name) + " current");
+    TEST_CHECK(reverse.checked(reverse.command(false)) == false);
+    TEST_CHECK(reverse.command(true) == std::string(name) + " reverse");
+    TEST_CHECK(reverse.checked(reverse.command(true)) == true);
+    TEST_CHECK(!reverse.checked(std::string(name) + " invalid"));
+  }
+  TEST_CHECK(std::ranges::contains(overview, findAction("overview-close")));
+  TEST_CHECK(std::ranges::contains(overview, findAction("window-switcher-close")));
   TEST_CHECK(!findAction("overview-close")->toggle());
   for (const auto* name : {"overview-open", "overview-toggle"}) {
     const auto* action = findAction(name);

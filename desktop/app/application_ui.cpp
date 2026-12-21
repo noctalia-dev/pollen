@@ -145,15 +145,6 @@ void Application::initLockScreenAndSession() {
 
 void Application::initInputDispatch() {
   m_wayland.setPointerEventCallback([this](const PointerEvent& event) {
-    if (m_windowSwitcher.isActive()) {
-      if (m_windowSwitcher.onPointerEvent(event)) {
-        return;
-      }
-      if (event.type == PointerEvent::Type::Button || event.type == PointerEvent::Type::Axis) {
-        return;
-      }
-      // Enter/Leave/Motion fall through so other surfaces' hover state stays in sync.
-    }
     if (m_colorPickerDialogPopup.onPointerEvent(event)) {
       return;
     }
@@ -193,7 +184,6 @@ void Application::initInputDispatch() {
   });
 
   m_wayland.setKeyboardModifiersCallback([this](std::uint32_t modifiers) {
-    m_windowSwitcher.onKeyboardModifiers(modifiers);
     m_desktopWidgetsController.onKeyboardModifiers(modifiers);
   });
   m_wayland.setKeyboardEventCallback([this](const KeyboardEvent& event) {
@@ -229,12 +219,7 @@ void Application::initInputDispatch() {
     if (m_notificationToast.onKeyboardEvent(event)) {
       return;
     }
-    if (m_panelManager.onKeyboardEvent(event)) {
-      return;
-    }
-    if (m_windowSwitcher.onKeyboardEvent(event)) {
-      return;
-    }
+    m_panelManager.onKeyboardEvent(event);
   });
   m_wayland.setKeyboardFocusCallback([this](wl_surface* surface, bool entered) {
     if (!entered) {
@@ -425,8 +410,6 @@ void Application::initNotificationAndOsd() {
 
   TooltipManager::instance().initialize(m_wayland, &m_configService, &m_renderContext);
   m_osdOverlay.initialize(m_wayland, m_compositorPlatform, &m_configService, &m_renderContext);
-  m_windowSwitcher.initialize(m_wayland, &m_renderContext, m_compositorPlatform, &m_configService);
-  m_configService.addReloadCallback([this] { m_windowSwitcher.onConfigReload(); });
   m_configService.addReloadCallback([this] { m_osdOverlay.onConfigReload(); });
   m_scriptApi.setShowOsdHook(
       [this](const std::string& icon, const std::string& value, std::optional<double> progress, bool inactive) {

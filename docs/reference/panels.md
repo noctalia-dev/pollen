@@ -110,19 +110,6 @@ on_pick = "kitty ssh {item}"
 | `show_in_search` | bool | `false` | Also mix the items into the normal search. The `items` command then runs in every launcher session where you type, so keep it fast. |
 | `trigger` | string |  | Word that opens the list, combined with `provider_prefix`: `ssh` means `/ssh`. |
 
-## `[shell.window_switcher]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `colorize_icons` | bool | `false` | Tint app icons with `app_icon_color`. |
-| `current_workspace_only` | bool | `false` | List only windows of the workspace shown on each monitor. |
-| `mru` | bool | `false` | List the most recently used windows first. |
-| `show_all_outputs` | bool | `true` | `false` lists only windows on the monitor where the switcher opens. |
-| `show_app_icon` | bool | `true` | Show app icons over previews. |
-| `show_caption` | bool | `true` | Show window titles and app names below previews. |
-| `show_count` | bool | `true` | Show the current and total window count above previews. |
-| `style` | enum | `"carousel"` | Choose `carousel`, `compact`, `grid` or `icons`. |
-
 ## `[control_center]`
 
 | Key | Type | Default | What it controls |

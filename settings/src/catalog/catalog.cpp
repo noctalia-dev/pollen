@@ -255,11 +255,6 @@ namespace pollen {
                   {"Recent", "Pinned", "All", "Categories"}
               ),
               toggle("shell.launcher.categories", "launcher", "launcher", O::Shell, true).desktopSync(),
-              choice(
-                  "shell.window_switcher.style", "overview", "window-switcher", O::Shell,
-                  {"Carousel", "Compact", "Grid", "Icons"}
-              ),
-              toggle("shell.window_switcher.mru", "overview", "window-switcher", O::Shell, false).desktopSync(),
               segmented(
                   "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
               ),

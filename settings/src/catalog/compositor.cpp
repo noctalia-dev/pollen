@@ -342,6 +342,15 @@ namespace pollen {
     windowRules(out);
     displaySettings(out);
     motionSettings(out);
+    Section switcher{out, compositor, "overview", "window-switcher", "overview.switcher."};
+    switcher.select("style", {"Carousel", "Compact", "Grid", "Icons"});
+    switcher.flag("mru");
+    switcher.flag("show_caption", true);
+    switcher.flag("show_count", true);
+    switcher.flag("show_app_icon", true);
+    switcher.flag("colorize_icons");
+    switcher.flag("show_all_outputs", true);
+    switcher.flag("current_workspace_only");
     Section screenshot{out, compositor, "screenshots", "capture-area", "screenshot."};
     screenshot.flag("show_region_hint", true);
     screenshot.flag("show_region_dimensions", true);

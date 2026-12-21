@@ -242,11 +242,17 @@ Replace text in angle brackets with the value you want. Square brackets around a
 
 ## Overview
 
+Use `umbriel msg window-switcher-cycle` to open the switcher from a script. Omit the scope to use [your settings](workspaces.md#overviewswitcher). `all` includes every window, `output` limits the list to one monitor, `workspace` shows the active workspace of each monitor, and `current` shows only the active workspace on the invoking monitor.
+
 | Action | Meaning |
 | --- | --- |
 | `overview-close` | Close the workspace overview or window spread. |
 | `overview-open [spread]` | Open the workspace overview, or the window spread. |
 | `overview-toggle [spread]` | Open or close the workspace overview, or the window spread. |
+| `window-switcher-open` | Open the window switcher. |
+| `window-switcher-cycle [all\|output\|workspace\|current] [reverse]` | Open or step through the switcher. Press Enter to select or Esc to cancel. |
+| `window-switcher-hold [all\|output\|workspace\|current] [reverse]` | Cycle until you release the shortcut modifier, then activate the selected window. |
+| `window-switcher-close` | Cancel window selection. |
 
 ## Desktop controls
 

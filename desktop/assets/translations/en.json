@@ -1418,12 +1418,6 @@
           "up": "Up",
           "up-left": "Up Left",
           "up-right": "Up Right"
-        },
-        "window-switcher-style": {
-          "carousel": "Carousel",
-          "compact": "Compact",
-          "grid": "Grid",
-          "icons": "Icons Only"
         }
       },
       "theme": {
@@ -3415,34 +3409,6 @@
         "umbriel-overview-type-to-launch": {
           "description": "Open the launcher when typing in umbriel overview; uses a tiny keyboard-focus surface while overview is open",
           "label": "Type to Launch"
-        },
-        "window-switcher-current-workspace-only": {
-          "description": "List only windows on the active workspace; turn off to include windows from every workspace",
-          "label": "Current Workspace Only"
-        },
-        "window-switcher-mru": {
-          "description": "Order windows in the switcher by most recently used rather than workspace and screen layout",
-          "label": "Most Recently Used Order"
-        },
-        "window-switcher-show-all-outputs": {
-          "description": "List windows from every monitor; turn off to list only windows on the monitor showing the switcher",
-          "label": "Show All Monitors"
-        },
-        "window-switcher-show-app-icon": {
-          "description": "Show each application's icon over its window preview; icons are always shown in Icons Only",
-          "label": "Show Application Icon"
-        },
-        "window-switcher-show-caption": {
-          "description": "Show captions below previews, or the selected window title below the icon grid",
-          "label": "Show Caption"
-        },
-        "window-switcher-show-count": {
-          "description": "Show the current position and total window count above the switcher",
-          "label": "Show Window Count"
-        },
-        "window-switcher-style": {
-          "description": "Choose the preview carousel, compact preview strip, preview grid, or icons-only grid",
-          "label": "Switcher Style"
         }
       },
       "system": {
@@ -5191,12 +5157,5 @@
       "fetch-failed": "Weather fetch failed",
       "parse-weather": "Could not parse weather response"
     }
-  },
-  "window-switcher": {
-    "count": "{count} window",
-    "count-plural": "{count} windows",
-    "empty": "No open windows",
-    "hint": "Tab · Shift+Tab · Arrow keys · Release the shortcut modifier to switch · Esc to cancel",
-    "title": "Windows"
   }
 }

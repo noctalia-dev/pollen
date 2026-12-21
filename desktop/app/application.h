@@ -62,7 +62,6 @@
 #include "shell/plugin_layer/plugin_layer_host.h"
 #include "shell/screen_corners/screen_corners.h"
 #include "shell/session/session_action_runner.h"
-#include "shell/switcher/window_switcher.h"
 #include "shell/tray/tray_menu.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
 #include "shell/wallpaper/wallpaper.h"
@@ -366,7 +365,6 @@ private:
       },
       m_scriptApi, &m_fileWatcher, &m_httpClient, &m_clipboardService
   };
-  WindowSwitcher m_windowSwitcher;
   NotificationToast m_notificationToast;
   AudioOsd m_audioOsd;
   BrightnessOsd m_brightnessOsd;

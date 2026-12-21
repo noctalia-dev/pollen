@@ -191,20 +191,6 @@ namespace pollen::desktop::config::schema {
       return s;
     }
 
-    const Schema<ShellConfig::WindowSwitcherConfig>& shellWindowSwitcherSchema() {
-      static const Schema<ShellConfig::WindowSwitcherConfig> s = {
-          enumField(&ShellConfig::WindowSwitcherConfig::style, "style", ShellConfig::kWindowSwitcherStyles),
-          field(&ShellConfig::WindowSwitcherConfig::mru, "mru"),
-          field(&ShellConfig::WindowSwitcherConfig::showCaption, "show_caption"),
-          field(&ShellConfig::WindowSwitcherConfig::showCount, "show_count"),
-          field(&ShellConfig::WindowSwitcherConfig::showAppIcon, "show_app_icon"),
-          field(&ShellConfig::WindowSwitcherConfig::colorizeIcons, "colorize_icons"),
-          field(&ShellConfig::WindowSwitcherConfig::showAllOutputs, "show_all_outputs"),
-          field(&ShellConfig::WindowSwitcherConfig::currentWorkspaceOnly, "current_workspace_only"),
-      };
-      return s;
-    }
-
     const Schema<ShellConfig::ScreenCornersConfig>& shellScreenCornersSchema() {
       static const Schema<ShellConfig::ScreenCornersConfig> s = {
           field(&ShellConfig::ScreenCornersConfig::enabled, "enabled"),
@@ -402,7 +388,6 @@ namespace pollen::desktop::config::schema {
         subTable(&ShellConfig::panel, "panel", shellPanelSchema()),
         subTable(&ShellConfig::launcher, "launcher", shellLauncherSchema()),
         subTable(&ShellConfig::keyboardLayout, "keyboard_layout", shellKeyboardLayoutSchema()),
-        subTable(&ShellConfig::windowSwitcher, "window_switcher", shellWindowSwitcherSchema()),
         subTable(&ShellConfig::screenCorners, "screen_corners", shellScreenCornersSchema()),
         subTable(&ShellConfig::mpris, "mpris", shellMprisSchema()),
         subTable(&ShellConfig::screenshot, "screenshot", shellScreenshotSchema()),

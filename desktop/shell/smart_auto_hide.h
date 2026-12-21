@@ -1,11 +1,11 @@
 #pragma once
 
-#include "shell/switcher/window_switcher_membership.h"
 #include "umbriel/compositor_platform.h"
 #include "umbriel/workspace_backend.h"
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -41,7 +41,9 @@ namespace shell::smart_auto_hide {
       if (assignment.minimizeState.has_value() && assignment.minimizeState->minimized) {
         continue;
       }
-      if (switcher_membership::workspaceKeyMatchesAssignment(assignment.workspaceKey, *active)) {
+      const auto& key = assignment.workspaceKey;
+      if (!key.empty()
+          && (key == active->id || key == active->name || (active->index && key == std::to_string(*active->index)))) {
         return true;
       }
     }

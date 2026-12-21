@@ -241,33 +241,6 @@ struct ShellConfig {
     bool operator==(const PrivacyConfig&) const = default;
   };
 
-  enum class WindowSwitcherStyle : std::uint8_t {
-    Carousel = 0,
-    Compact = 1,
-    Icons = 2,
-    Grid = 3,
-  };
-
-  static constexpr EnumOption<WindowSwitcherStyle> kWindowSwitcherStyles[] = {
-      {WindowSwitcherStyle::Carousel, "carousel", "settings.options.shell.window-switcher-style.carousel"},
-      {WindowSwitcherStyle::Compact, "compact", "settings.options.shell.window-switcher-style.compact"},
-      {WindowSwitcherStyle::Icons, "icons", "settings.options.shell.window-switcher-style.icons"},
-      {WindowSwitcherStyle::Grid, "grid", "settings.options.shell.window-switcher-style.grid"},
-  };
-
-  struct WindowSwitcherConfig {
-    WindowSwitcherStyle style = WindowSwitcherStyle::Carousel;
-    bool mru = false;
-    bool showCaption = true;
-    bool showCount = true;
-    bool showAppIcon = true;
-    bool colorizeIcons = false;
-    bool showAllOutputs = true;
-    bool currentWorkspaceOnly = false;
-
-    bool operator==(const WindowSwitcherConfig&) const = default;
-  };
-
   float cornerRadiusScale = 1.0F;
   bool buttonBorders = true;
   bool inputBorders = true;
@@ -318,7 +291,6 @@ struct ShellConfig {
   ShadowStyle shadow;
   PanelConfig panel;
   LauncherConfig launcher;
-  WindowSwitcherConfig windowSwitcher;
   KeyboardLayoutConfig keyboardLayout;
   ScreenCornersConfig screenCorners;
   MprisConfig mpris;

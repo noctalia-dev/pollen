@@ -195,6 +195,12 @@ namespace pollen {
         {"window-swap-previous", "", "Swap with the previous window in layout order", "Move & size"},
         {"window-swap-right", "", "Swap with the window to the right", "Move & size"},
         {"window-swap-up", "", "Swap with the window above", "Move & size"},
+        {"window-switcher-close", "", "Cancel window switching", "Overview"},
+        {"window-switcher-cycle", "[all|output|workspace|current] [reverse]", "Cycle through windows in the switcher",
+         "Overview"},
+        {"window-switcher-hold", "[all|output|workspace|current] [reverse]",
+         "Switch windows when the modifier is released", "Overview"},
+        {"window-switcher-open", "", "Open the window switcher", "Overview"},
         {"window-toggle-floating", "[<window-id>]", "Float or tile the focused window, or the given window", "Windows"},
         {"window-toggle-fullscreen", "", "Toggle fullscreen or exit a window covering the focus", "Windows"},
         {"window-toggle-maximize", "", "Toggle maximize for the focused window", "Windows"},
@@ -252,6 +258,10 @@ namespace pollen {
       return !StringUtils::trimView(name).empty() && name != "reset" && name != "disable" && !name.contains(']');
     }
 
+    bool switcherScope(std::string_view word) {
+      return word == "all" || word == "output" || word == "workspace" || word == "current";
+    }
+
     bool actionValid(std::string_view action) {
       if (action.empty()) {
         return true;
@@ -278,20 +288,39 @@ namespace pollen {
 
   std::optional<bool> ActionToggle::checked(std::string_view command) const {
     const auto words = StringUtils::splitShellWords(command);
-    if (!words || words->empty() || words->front() != name || words->size() > 2) {
+    if (!words || words->empty() || words->front() != name) {
       return {};
     }
-    if (words->size() == 1 || words->back().empty()) {
-      return defaultChecked;
+    bool found = false;
+    bool scoped = false;
+    for (std::size_t i = 1; i < words->size(); ++i) {
+      const auto& word = words->at(i);
+      if (word == flag && !found) {
+        found = true;
+      } else if (flag == "reverse" && !scoped && switcherScope(word)) {
+        scoped = true;
+      } else if (!word.empty() || words->size() != 2) {
+        return {};
+      }
     }
-    if (words->back() != flag) {
-      return {};
-    }
-    return !defaultChecked;
+    return found != defaultChecked;
   }
 
-  std::string ActionToggle::command(bool checked) const {
-    return checked == defaultChecked ? std::string(name) : std::format("{} {}", name, flag);
+  std::string ActionToggle::command(bool checked, std::string_view current) const {
+    std::string result(name);
+    if (flag == "reverse" && !current.empty()) {
+      if (const auto words = StringUtils::splitShellWords(current)) {
+        if (auto scope = std::ranges::find_if(*words, switcherScope); scope != words->end()) {
+          result += ' ';
+          result += *scope;
+        }
+      }
+    }
+    if (checked != defaultChecked) {
+      result += ' ';
+      result += flag;
+    }
+    return result;
   }
 
   std::string ActionToggle::title(bool checked) const {
@@ -305,6 +334,9 @@ namespace pollen {
   }
 
   std::optional<ActionToggle> ActionInfo::toggle() const {
+    if (arguments.ends_with("[reverse]")) {
+      return ActionToggle{name, "reverse", "settings.keybinds.reverse", "settings.keybinds.reverse-hint"};
+    }
     if (arguments == "[spread]") {
       return ActionToggle{name, "spread", "settings.keybinds.spread", "settings.keybinds.spread-hint"};
     }

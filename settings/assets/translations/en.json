@@ -196,6 +196,12 @@
         "window-swap-previous": "Swap with previous window",
         "window-swap-right": "Swap with window on the right",
         "window-swap-up": "Swap with window above",
+        "window-switcher-close": "Close window switcher",
+        "window-switcher-cycle": "Cycle to next window",
+        "window-switcher-cycle-reverse": "Cycle to previous window",
+        "window-switcher-hold": "Switch to next window on release",
+        "window-switcher-hold-reverse": "Switch to previous window on release",
+        "window-switcher-open": "Open window switcher",
         "window-toggle-floating": "Switch between floating and tiled",
         "window-toggle-fullscreen": "Toggle fullscreen",
         "window-toggle-maximize": "Maximize or restore window",
@@ -314,6 +320,8 @@
       "saved": "Shortcut saved.",
       "search-actions": "Search actions by name or description",
       "shortcut": "Keys & Actions",
+      "reverse": "Reverse direction",
+      "reverse-hint": "Select the previous window instead of the next.",
       "spread": "Use spread overview",
       "spread-hint": "Show individual windows from all workspaces.",
       "submap": "Submap {context}",
@@ -4068,6 +4076,40 @@
             "label": "Workspace strip"
           }
         },
+        "switcher": {
+          "colorize-icons": {
+            "description": "Recolor application icons in the window switcher.",
+            "label": "Colorize app icons"
+          },
+          "current-workspace-only": {
+            "description": "List only windows on the active workspace; turn off to include windows from every workspace.",
+            "label": "Current workspace only"
+          },
+          "mru": {
+            "description": "Order windows by last use instead of layout.",
+            "label": "Most recent first"
+          },
+          "show-all-outputs": {
+            "description": "List windows from every monitor; turn off to list only windows on the monitor showing the switcher.",
+            "label": "Show all monitors"
+          },
+          "show-app-icon": {
+            "description": "Show each application's icon over its window preview; icons are always shown in Icons Only.",
+            "label": "Show application icon"
+          },
+          "show-caption": {
+            "description": "Show captions below previews, or the selected window title below the icon grid.",
+            "label": "Show caption"
+          },
+          "show-count": {
+            "description": "Show the current position and total window count above the switcher.",
+            "label": "Show window count"
+          },
+          "style": {
+            "description": "Choose the Alt+Tab presentation.",
+            "label": "Switcher style"
+          }
+        },
         "titles": {
           "description": "Show the title of each window under its preview.",
           "label": "Window titles"
@@ -4641,40 +4683,6 @@
         "umbriel-overview-type-to-launch-enabled": {
           "description": "Open the launcher when typing in umbriel overview; uses a tiny keyboard-focus surface while overview is open.",
           "label": "Type to launch"
-        },
-        "window-switcher": {
-          "colorize-icons": {
-            "description": "Recolor application icons here using the shared App Icon Color from Appearance.",
-            "label": "Colorize app icons"
-          },
-          "current-workspace-only": {
-            "description": "List only windows on the active workspace; turn off to include windows from every workspace.",
-            "label": "Current workspace only"
-          },
-          "mru": {
-            "description": "Order windows by last use instead of layout.",
-            "label": "Most recent first"
-          },
-          "show-all-outputs": {
-            "description": "List windows from every monitor; turn off to list only windows on the monitor showing the switcher.",
-            "label": "Show all monitors"
-          },
-          "show-app-icon": {
-            "description": "Show each application's icon over its window preview; icons are always shown in Icons Only.",
-            "label": "Show application icon"
-          },
-          "show-caption": {
-            "description": "Show captions below previews, or the selected window title below the icon grid.",
-            "label": "Show caption"
-          },
-          "show-count": {
-            "description": "Show the current position and total window count above the switcher.",
-            "label": "Show window count"
-          },
-          "style": {
-            "description": "Choose the Alt+Tab presentation.",
-            "label": "Switcher style"
-          }
         }
       },
       "sound": {

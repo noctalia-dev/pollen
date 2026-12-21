@@ -4,7 +4,7 @@ order: 2
 icon: window
 label: Find and move windows
 references:
-  Window switcher: reference/panels.md#shell-windowswitcher
+  Window switcher: reference/workspaces.md#overviewswitcher
   Overview: reference/workspaces.md#overview
 ---
 

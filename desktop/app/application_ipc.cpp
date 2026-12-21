@@ -43,6 +43,7 @@
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
+#include "umbriel/umbriel_runtime.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -591,7 +592,29 @@ void Application::initIpc() {
   }
   m_screenshotService.bindNativeScreenshots();
   screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
-  m_windowSwitcher.registerIpc(m_ipcService);
+  namespace msg = pollen::desktop::cli::msg;
+  for (const auto* command : {&msg::windowSwitcherCycle, &msg::windowSwitcherHold, &msg::windowSwitcherClose}) {
+    m_ipcService.bind(*command, [this, command](const IpcService::Args& args) -> IpcService::Result {
+      auto fields = nlohmann::json::object();
+      for (auto word : args.positionals) {
+        if (word == "reverse") {
+          if (fields.contains("reverse")) {
+            return std::unexpected("duplicate window-switcher direction");
+          }
+          fields["reverse"] = true;
+        } else {
+          if (fields.contains("scope")) {
+            return std::unexpected("duplicate window-switcher scope");
+          }
+          fields["scope"] = word;
+        }
+      }
+      if (!m_compositorPlatform.umbrielRuntime().requestAction(command->name, std::move(fields))) {
+        return std::unexpected("Umbriel rejected the window switcher request");
+      }
+      return {};
+    });
+  }
   for (const pollen::desktop::cli::Command& command : pollen::desktop::cli::kMsgCmd.subcommands) {
     if (!m_ipcService.hasHandler(command.name)) {
       kLog.debug("IPC schema command '{}' has no registered handler", command.name);

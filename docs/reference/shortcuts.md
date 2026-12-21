@@ -41,6 +41,14 @@ For scripts, `pollen-msg` prints strings as plain text and other results as JSON
 
 To see individual windows across workspaces, choose **Toggle overview** in the shortcut editor and turn on **Use spread overview** (`overview-toggle spread`). The same switch is available for **Open overview** (`overview-open spread`).
 
+To [switch windows](../windows.md) on modifier release, bind the shortcut directly in Umbriel. Replace any shortcut that launches `pollen-msg window-switcher-hold` to avoid starting a separate process on every key press.
+
+```toml
+[keybinds]
+"Alt+Tab" = "window-switcher-hold"
+"Alt+Shift+Tab" = "window-switcher-hold reverse"
+```
+
 **Log out** asks for confirmation by default. Turn off **Ask before logging out** only if you want the shortcut to end your session immediately (`session-quit skip-confirmation`).
 
 When Umbriel starts [with an overrides file](configuration.md), **Keyboard shortcuts** shows inherited shortcuts and saved edits. Editing a shortcut saves only that binding in the overrides file. Removing or moving an inherited shortcut writes `"unbind"` for the original chord so it stops firing without modifying `config.toml`. Choose **Restore inherited shortcut** to remove an individual override, or **Reset page** to restore all inherited shortcuts.

@@ -84,6 +84,21 @@ These options apply to the grid of individual windows in the [window overview](.
 | `all_workspaces` | bool | `true` | Include every workspace. `false` includes only the active workspace on each output, with its pinned windows. |
 | `workspace_strip` | bool | `true` | Show a live miniature of each of the output's workspaces along its edge. |
 
+## `[overview.switcher]`
+
+The [window switcher](../windows.md) runs in Umbriel. Configure it here instead of in the desktop's `[shell.window_switcher]` table.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `colorize_icons` | bool | `false` | Tint application icons. |
+| `current_workspace_only` | bool | `false` | List only windows on the active workspace of each included monitor. |
+| `mru` | bool | `false` | List the most recently used windows first. |
+| `show_all_outputs` | bool | `true` | `false` lists only windows on the monitor where the switcher opens. |
+| `show_app_icon` | bool | `true` | Show app icons over previews. |
+| `show_caption` | bool | `true` | Show captions for windows. |
+| `show_count` | bool | `true` | Show the selected position and total window count. |
+| `style` | enum | `"carousel"` | Choose `carousel`, `compact`, `grid` or `icons`. |
+
 ## `[[scratchpad]]`
 
 Give each [scratchpad](../scratchpads.md) a unique name. Umbriel reserves `default` for the scratchpad it provides when you define none. Once you define a scratchpad, specify a name in each [scratchpad action](actions.md#scratchpads).

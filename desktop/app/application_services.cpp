@@ -77,6 +77,7 @@
 #include "ui/style.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
+#include "umbriel/umbriel_runtime.h"
 
 #include <algorithm>
 #include <chrono>
@@ -785,7 +786,6 @@ void Application::reconcileOutputSurfaces() {
   m_screenshotService.onOutputChange();
   m_notificationToast.onOutputChange();
   m_osdOverlay.onOutputChange();
-  m_windowSwitcher.onOutputChange();
   m_pluginLayerHost.onOutputChange();
 }
 
@@ -825,7 +825,6 @@ void Application::initWaylandCallbacks() {
     m_bar.onWorkspaceChanged();
     m_dock.onWorkspaceChanged();
     m_bar.refresh();
-    m_windowSwitcher.onToplevelChange();
   });
   m_compositorPlatform.setKeyboardLayoutChangeCallback([this] {
     m_bar.refresh();
@@ -838,7 +837,6 @@ void Application::initWaylandCallbacks() {
     m_dock.scheduleSmartAutoHideReevaluation();
     m_bar.refresh();
     m_dock.refresh();
-    m_windowSwitcher.onToplevelChange();
   });
   if constexpr (kLockKeysEnabled) {
     if (lockKeysConsumersEnabled(m_configService.config())) {
@@ -1759,10 +1757,8 @@ void Application::triggerShellAction(const std::string& action, wl_output* outpu
   } else if (action == "control_center") {
     m_panelManager.togglePanel("control-center", PanelOpenRequest{.output = output});
   } else if (action == "overview") {
-    // There is no public toggle for overview in OverviewLauncherCapture.
-    // Try to execute a generic compositor action, or use niri directly if using niri.
-    runShellCommand("niri msg action toggle-overview");
+    m_compositorPlatform.umbrielRuntime().requestAction("overview-toggle");
   } else if (action == "window_switcher") {
-    m_windowSwitcher.show(output);
+    m_compositorPlatform.umbrielRuntime().requestAction("window-switcher-open");
   }
 }

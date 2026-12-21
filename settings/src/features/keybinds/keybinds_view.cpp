@@ -537,7 +537,7 @@ namespace pollen {
                 ui::toggle({
                     .checkedImmediate = option->checked(command).value_or(option->defaultChecked),
                     .onChange = [&command, actionButton, toggle = *option](bool enabled) {
-                      command = toggle.command(enabled);
+                      command = toggle.command(enabled, command);
                       actionButton->setTooltip(command);
                     },
                 })

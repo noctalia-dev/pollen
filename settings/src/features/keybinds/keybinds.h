@@ -13,7 +13,7 @@ namespace pollen {
     bool defaultChecked = false;
 
     std::optional<bool> checked(std::string_view command) const;
-    std::string command(bool checked) const;
+    std::string command(bool checked, std::string_view current = {}) const;
     std::string title(bool checked) const;
   };
 

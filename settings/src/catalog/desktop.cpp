@@ -528,15 +528,6 @@ namespace pollen {
             range("shell.screenshot.quality", "screenshots", "capture", O::Shell, 90, 1, 100, 1, "").desktopSync(),
             toggle("shell.screenshot.pipe_to_command", "screenshots", "capture", O::Shell, false).desktopSync(),
             entry("shell.screenshot.pipe_command", "screenshots", "capture", O::Shell, ""),
-            toggle("shell.window_switcher.show_caption", "overview", "window-switcher", O::Shell, true).desktopSync(),
-            toggle("shell.window_switcher.show_count", "overview", "window-switcher", O::Shell, true).desktopSync(),
-            toggle("shell.window_switcher.show_app_icon", "overview", "window-switcher", O::Shell, true).desktopSync(),
-            toggle("shell.window_switcher.colorize_icons", "overview", "window-switcher", O::Shell, false)
-                .desktopSync(),
-            toggle("shell.window_switcher.show_all_outputs", "overview", "window-switcher", O::Shell, true)
-                .desktopSync(),
-            toggle("shell.window_switcher.current_workspace_only", "overview", "window-switcher", O::Shell, false)
-                .desktopSync(),
             range("battery.warning_threshold", "general", "battery", O::Shell, 10, 0, 100, 1, "").desktopSync(),
             toggle("system.monitor.enabled", "monitor", "monitoring", O::Shell, true).desktopSync(),
         }
