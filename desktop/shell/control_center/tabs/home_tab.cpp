@@ -276,7 +276,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
   );
   column->addChild(std::move(agenda));
 
-  // Keep the entire summary clickable while anchoring its labels at the bottom.
+  // Keep the divider and the space above the metrics outside the interactive row.
   auto system = ui::column(
       {.align = FlexAlign::Stretch,
        .justify = FlexJustify::SpaceBetween,
@@ -288,50 +288,47 @@ std::unique_ptr<Flex> HomeTab::glance() {
   Glyph* activity = nullptr;
   std::vector<ItemPart> systemParts;
   systemParts.reserve(10);
-  auto metric = [this, compact = narrow(), &systemParts](std::string name, Label*& value) {
+  const bool compact = narrow();
+  const float metricSize = scaled(compact ? Style::fontSizeMini : Style::fontSizeCaption);
+  const float metricGap = scaled(compact ? control_center::kCompactTextGap : Style::spaceXs);
+  auto metric = [&](std::string name, Label*& value) {
     Label* caption = nullptr;
     auto row = ui::row(
-        {.align = FlexAlign::Center, .gap = scaled(compact ? control_center::kCompactTextGap : Style::spaceXs)},
+        {.align = FlexAlign::Center, .gap = metricGap},
         ui::label(
             {.out = &caption,
              .text = std::move(name),
-             .fontSize = scaled(compact ? Style::fontSizeMini : Style::fontSizeCaption),
+             .fontSize = metricSize,
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
              .maxLines = 1}
         ),
-        ui::label(
-            {.out = &value,
-             .fontSize = scaled(compact ? Style::fontSizeCaption : Style::fontSizeBody),
-             .fontWeight = FontWeight::SemiBold,
-             .maxLines = 1}
-        )
+        ui::label({.out = &value, .fontSize = metricSize, .fontWeight = FontWeight::SemiBold, .maxLines = 1})
     );
     systemParts.push_back({caption, ColorRole::OnSurfaceVariant});
     systemParts.push_back({value});
     return row;
   };
-  system->addChild(
-      ui::row(
-          {.align = FlexAlign::Center,
-           .justify = FlexJustify::SpaceBetween,
-           .paddingH = scaled(Style::spaceXs),
-           .minHeight = scaled(
-               alignWithMedia ? control_center::kRowGlyphSize + control_center::kCompactTextGap : Style::controlHeight
-           )},
-          ui::glyph(
-              {.out = &activity,
-               .glyph = "activity-heartbeat",
-               .glyphSize = scaled(control_center::kRowGlyphSize),
-               .color = colorSpecFromRole(ColorRole::Primary)}
-          ),
-          metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
-          metric(i18n::tr("control-center.home.uptime"), m_view.uptime),
-          ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
-      )
+  auto metrics = ui::row(
+      {.align = FlexAlign::Center,
+       .justify = FlexJustify::SpaceBetween,
+       .paddingH = scaled(Style::spaceXs),
+       .minHeight = scaled(
+           alignWithMedia ? control_center::kRowGlyphSize + control_center::kCompactTextGap : Style::controlHeight
+       )},
+      ui::glyph(
+          {.out = &activity,
+           .glyph = "activity-heartbeat",
+           .glyphSize = scaled(control_center::kRowGlyphSize),
+           .color = colorSpecFromRole(ColorRole::Primary)}
+      ),
+      metric("CPU", m_view.usage[0]), metric("RAM", m_view.usage[1]), metric("GPU", m_view.usage[2]),
+      metric(i18n::tr("control-center.home.uptime"), m_view.uptime),
+      ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
   systemParts.push_back({activity, ColorRole::Primary});
   systemParts.push_back({chevron});
-  link(*system, "system", std::move(systemParts));
+  link(*metrics, "system", std::move(systemParts));
+  system->addChild(std::move(metrics));
   column->addChild(std::move(system));
   return column;
 }
