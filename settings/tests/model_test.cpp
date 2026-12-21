@@ -297,10 +297,16 @@ namespace {
     TEST_CHECK(!m.isVisible(groups) && !m.isVisible(content) && !m.isVisible(combine));
     TEST_CHECK(m.isVisible(setting("widget.dock.show_all_outputs")) && m.isVisible(title));
     TEST_CHECK(m.set(setting("bar.position"), std::string("Right")) && !m.isVisible(title));
-    TEST_CHECK(m.set(setting("widget.dock.appearance"), std::string("compact")));
-    TEST_CHECK(
-        !m.isVisible(setting("widget.dock.magnification_scale")) && !m.isVisible(setting("widget.dock.icon_shadow"))
-    );
+    const auto& appearance = setting("widget.dock.appearance");
+    const auto checkEffects = [&](bool visible) {
+      TEST_CHECK(m.isVisible(setting("widget.dock.magnification_scale")) == visible);
+      TEST_CHECK(m.isVisible(setting("widget.dock.icon_shadow")) == visible);
+    };
+    checkEffects(false);
+    TEST_CHECK(m.set(appearance, std::string("magnified")));
+    checkEffects(true);
+    TEST_CHECK(m.set(appearance, std::string("compact")));
+    checkEffects(false);
   }
 } // namespace
 

@@ -106,6 +106,12 @@ namespace pollen {
     if (editingRule(s)) {
       return true;
     }
+    if ((s.id == "widget.dock.magnification_scale" || s.id == "widget.dock.icon_shadow")
+        && std::get<std::string>(get("widget.dock.appearance")) == "auto") {
+      const auto& docks = surfaceProfile().magnifiedDocks;
+      const auto it = docks.find(m_barScope);
+      return it != docks.end() && std::ranges::contains(it->second, m_selectedWidget);
+    }
     return matchesConditions(s.visibleWhen) && (s.hiddenWhen.empty() || !matchesConditions(s.hiddenWhen));
   }
 
@@ -130,6 +136,9 @@ namespace pollen {
       };
       collect(settings());
       collect(widgetSettings());
+      // Scale and outline affect the usable thickness of an auto-styled Dock.
+      keys.insert("widget.common.scale");
+      keys.insert("widget.common.capsule_border");
       for (const auto& s : settings()) {
         if (!s.maxFrom.empty()) {
           keys.insert(s.maxFrom);

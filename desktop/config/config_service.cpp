@@ -7,6 +7,7 @@
 #include "config/config_merge.h"
 #include "config/config_parse.h"
 #include "config/config_validate.h"
+#include "config/output_config_resolve.h"
 #include "config/override_table.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/config_sections.h"
@@ -24,6 +25,8 @@
 #include "notification/notification_manager.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "scripting/plugin_id.h"
+#include "shell/bar/widgets/dock/definition.h"
+#include "shell/bar/widgets/dock/geometry.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
 #include "system/distro_info.h"
 #include "system/hardware_info.h"
@@ -608,6 +611,52 @@ void ConfigService::registerIpc(IpcService& ipc) {
   });
 }
 
+namespace {
+  nlohmann::json magnifiedDocks(const Config& config) {
+    auto result = nlohmann::json::object();
+    const auto collect = [&](const BarConfig& bar, const std::string& scope) {
+      const auto add = [&](const std::string& name, const BarCapsuleGroupStyle* group) {
+        const auto it = config.widgets.find(name);
+        const auto* widget = it == config.widgets.end() ? nullptr : &it->second;
+        if ((widget && !widget->type.empty() ? widget->type : name) != "dock") {
+          return;
+        }
+        const auto cap = group ? capsuleSpecFromGroup(bar, *group) : resolveWidgetBarCapsuleSpec(bar, widget);
+        const auto size = shell::dock::metrics(
+            dockWidgetDefinition().resolve(widget, name), static_cast<float>(bar.thickness),
+            resolveWidgetContentScale(bar.scale, widget), cap.enabled ? bar.capsuleThickness : 1.F,
+            cap.enabled && cap.border ? cap.borderWidth : 0.F
+        );
+        if (size.magnified) {
+          result[bar.name][scope].push_back(name);
+        }
+      };
+      for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
+        for (const auto& name : *lane) {
+          if (!isCapsuleGroupToken(name)) {
+            add(name, nullptr);
+          } else if (
+              const auto* group = findBarCapsuleGroupStyle(bar, capsuleGroupTokenId(name)); group && group->enabled
+          ) {
+            for (const auto& member : group->members) {
+              add(member, group);
+            }
+          }
+        }
+      }
+    };
+    for (const auto& bar : config.bars) {
+      collect(bar, "");
+      for (const auto& monitor : bar.monitorOverrides) {
+        auto resolved = bar;
+        pollen::desktop::config::applyBarMonitorOverride(resolved, monitor);
+        collect(resolved, monitor.match);
+      }
+    }
+    return result;
+  }
+} // namespace
+
 nlohmann::json ConfigService::configDumpJson() const {
   auto mergeResult =
       pollen::desktop::config::mergeConfigWithIncludes(m_configDir, pollen::desktop::config::systemConfigDirs());
@@ -615,6 +664,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {"base", pollen::desktop::config::tomlTableToJson(mergeResult.merged)},
       {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
+      {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {"overrides_path", m_overridesPath},
   };
 }
@@ -655,6 +705,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
   return nlohmann::json{
       {"overrides", pollen::desktop::config::tomlTableToJson(m_overridesTable)},
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
+      {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
   };
 }
 

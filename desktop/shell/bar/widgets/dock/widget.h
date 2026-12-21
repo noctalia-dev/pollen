@@ -52,6 +52,7 @@ private:
   void scroll(float offset);
   void revealActive();
   void activateWorkspace(std::size_t index);
+  bool canMagnify() const;
   void point(std::size_t index, float localX, float localY);
   void moveDrag(float main);
   void applyTransforms(float blend);

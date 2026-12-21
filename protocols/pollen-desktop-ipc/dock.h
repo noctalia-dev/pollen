@@ -3,6 +3,8 @@
 #include "pollen-desktop-ipc/enum_option.h"
 
 namespace pollen::desktop::ipc::dock {
+  // Read-only config reply: bar name -> monitor match (empty for the base bar) -> widget names.
+  inline constexpr char kMagnifiedDocks[] = "magnified_docks";
   inline constexpr char kPinned[] = "pinned";
   inline constexpr char kShowRunning[] = "show_running";
   inline constexpr char kCombineByApp[] = "combine_by_app";

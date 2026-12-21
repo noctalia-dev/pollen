@@ -137,6 +137,11 @@ namespace pollen::desktop {
           name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
           lookup(lookup(snapshot.overrides, "bar"), name)
       ));
+      for (const auto& [scope, names] : lookup(snapshot.magnifiedDocks, name).items()) {
+        if (names.is_array() && std::ranges::all_of(names, &Json::is_string)) {
+          bars.back().magnifiedDocks.emplace(scope, names.get<StringList>());
+        }
+      }
     };
     for (const auto& name : lookup(root, "order")) {
       if (name.is_string()) {

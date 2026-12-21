@@ -12,7 +12,7 @@ namespace pollen::desktop {
   public:
     struct Snapshot {
       std::string path;
-      Json base, overrides, effective, palette;
+      Json base, overrides, effective, palette, magnifiedDocks;
       bool operator==(const Snapshot&) const = default;
     };
     using ReadResult = std::expected<Snapshot, std::string>;

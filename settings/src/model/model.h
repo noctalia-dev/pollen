@@ -39,6 +39,7 @@ namespace pollen {
     bool fromFile = false;
     std::set<std::string> fileMonitors;
     std::map<std::string, std::string> monitorKeys;
+    std::map<std::string, StringList, std::less<>> magnifiedDocks;
     std::map<std::string, BarFields> fields;
     bool operator==(const SurfaceProfile&) const = default;
   };

@@ -13,7 +13,7 @@ namespace shell::dock {
     const float nest = options.grouped() ? Style::borderWidth * scale + std::max(1.F, std::round(scale)) : 0.F;
     const float cross = std::max(1.F, std::round(thickness * capsuleFraction) - 2 * (border * scale + nest));
     const bool magnified =
-        options.appearance == Appearance::Magnified || (options.appearance == Appearance::Auto && cross >= 48);
+        options.appearance == Appearance::Magnified || (options.appearance == Appearance::Auto && cross >= 48.F);
     if (!magnified) {
       const float icon = std::max(1.F, std::min(std::round(Style::baseGlyphSize * scale), cross - 4));
       return {cross, icon, icon + 2 * std::round(Style::spaceXs * scale), 0, 0, false};

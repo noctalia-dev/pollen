@@ -64,6 +64,34 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{64});
 
   model.selectWidget("dock");
+  const auto checkEffects = [&](bool visible) {
+    save();
+    TEST_CHECK(model.isVisible(setting("widget.dock.magnification_scale")) == visible);
+    TEST_CHECK(model.isVisible(setting("widget.dock.icon_shadow")) == visible);
+  };
+  const auto& thickness = setting("bar.thickness");
+  TEST_CHECK(model.set(thickness, 47));
+  checkEffects(false);
+  TEST_CHECK(model.set(thickness, 48));
+  checkEffects(true);
+  TEST_CHECK(model.set(setting("widget.dock.group_by_workspace"), true));
+  checkEffects(false);
+  TEST_CHECK(model.set(setting("widget.dock.show_running"), false));
+  checkEffects(true);
+  TEST_CHECK(model.set(setting("widget.dock.group_by_workspace"), false) && model.set(thickness, 64));
+  checkEffects(true);
+  TEST_CHECK(model.addMonitorOverride("DP-1") && model.set(thickness, 34));
+  checkEffects(false);
+  model.selectMonitorScope("");
+  checkEffects(true);
+  TEST_CHECK(model.set(setting("widget.common.capsule"), true) && model.set(setting("bar.capsule_thickness"), 75));
+  checkEffects(true);
+  TEST_CHECK(model.set(setting("bar.capsule_border"), std::string("primary")));
+  checkEffects(false);
+  TEST_CHECK(model.resetPage("bars"));
+  save();
+  model.selectBar(1);
+  model.selectWidget("dock");
   const auto& pins = setting("widget.dock.pinned");
   TEST_CHECK(model.set(pins, StringList{"org.example.Editor"}));
   TEST_CHECK(model.set(setting("widget.dock.appearance"), std::string("magnified")));

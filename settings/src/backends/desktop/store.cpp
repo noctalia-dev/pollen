@@ -4,6 +4,7 @@
 #include "backends/desktop/bars.h"
 #include "core/log.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/dock.h"
 
 #include <algorithm>
 #include <limits>
@@ -146,6 +147,7 @@ namespace pollen::desktop {
         .overrides = std::move(result->at("overrides")),
         .effective = std::move(result->at("effective")),
         .palette = themePalette(m_socket),
+        .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
     };
   }
 
@@ -247,6 +249,7 @@ namespace pollen::desktop {
             }
             current->overrides = std::move(result->at("overrides"));
             current->effective = std::move(result->at("effective"));
+            current->magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]);
             // Theme edits resolve synchronously in the daemon; show them without waiting for a refresh.
             if (!edits.empty()) {
               if (auto palette = ipc::themePalette(m_socket, deadline())) {
@@ -256,6 +259,7 @@ namespace pollen::desktop {
           }
           if (model.barsPending()) {
             loadBars(model, *current);
+            m_snapshot.magnifiedDocks = std::move(current->magnifiedDocks);
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {

@@ -33,3 +33,5 @@ Favorites stay at the front. For example, if your browser has two windows on one
 ## Use the dock on a slim bar
 
 [Add Dock to the top bar](bar.md#add-or-move-a-widget). Its icons stay small by default. Remove Dock from the bottom bar if you only want it at the top. The launcher is a separate widget.
+
+With **Icon style** set to **Auto**, the magnification and shadow controls appear only when the icons have room for magnification. Choose **Magnified** to use those effects on a slim bar.

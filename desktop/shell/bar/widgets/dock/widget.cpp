@@ -26,6 +26,7 @@ namespace {
   // Bar layout owns the edge padding. Keep the raised icon clickable independently of that padding.
   class TileArea final : public InputArea {
   public:
+    explicit TileArea(bool vertical) : m_vertical(vertical) {}
     Node* icon = nullptr;
 
   private:
@@ -36,10 +37,20 @@ namespace {
       if (!includeHitOutset || !icon || icon->scale() <= 1.F) {
         return false;
       }
+      // animateRun spreads neighbors by the sum of their half-growths. Keep their padding contiguous.
+      const float half = icon->width() * (icon->scale() - 1.F) * .5F;
+      const float main = m_vertical ? y : x;
+      if (main >= -half
+          && main < (m_vertical ? height() : width()) + half
+          && InputArea::containsLocalPoint(m_vertical ? x : 0.F, m_vertical ? 0.F : y, true)) {
+        return true;
+      }
       float sx, sy;
       Node::mapToScene(this, x, y, sx, sy);
       return icon->containsScenePoint(sx, sy);
     }
+
+    bool m_vertical;
   };
 
   void cancelTooltip() {
@@ -241,7 +252,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   const auto& tile = m_model.tiles[index];
   const auto generation = m_model.generation;
   const auto valid = [this, generation] { return generation == m_model.generation && !m_rebuild; };
-  auto area = std::make_unique<TileArea>();
+  auto area = std::make_unique<TileArea>(m_vertical);
   item.area = area.get();
   area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}));
   area->setTooltipProvider([this, index, valid]() -> TooltipContent {
@@ -263,21 +274,25 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   const float origin = m_reverse ? m_size.icon : 0.F;
   item.icon->setTransformOrigin(m_vertical ? origin : m_size.icon * .5F, m_vertical ? m_size.icon * .5F : origin);
   if (m_options.showInstanceCount && tile.members.size() > 1) {
-    const float badgeSize = std::min(m_size.icon, std::clamp(m_size.icon * .36F, 11.F, 20.F));
+    // Rasterize the count once at peak zoom, then only downscale it with the icon.
+    const float peak = m_size.magnified ? m_options.magnificationScale : 1.F;
+    const float badgeSize = std::min(m_size.icon, std::clamp(m_size.icon * .36F, 11.F, 20.F)) * peak;
     auto label = ui::label(
         {.text = std::to_string(tile.members.size()),
          .fontSize = badgeSize * .76F,
          .fontWeight = FontWeight::Bold,
          .color = colorSpecFromRole(ColorRole::OnPrimary),
-         .maxWidth = m_size.icon,
+         .maxWidth = m_size.icon * peak,
          .baselineMode = LabelBaselineMode::InkCentered}
     );
     label->measure(renderer);
-    const float width = std::min(m_size.icon, std::max(badgeSize, label->width() + 4));
+    const float width = std::min(m_size.icon * peak, std::max(badgeSize, label->width() + 4 * peak));
     auto badge = ui::box(
         {.fill = colorSpecFromRole(ColorRole::Primary), .radius = badgeSize / 2, .width = width, .height = badgeSize}
     );
     badge->setPosition(m_size.icon - width, 0);
+    badge->setTransformOrigin(width, 0);
+    badge->setScale(1.F / peak);
     label->setPosition(centered(width, label->width()), centered(badgeSize, label->height()));
     badge->addChild(std::move(label));
     item.icon->addChild(std::move(badge));
@@ -305,7 +320,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
       return;
     }
     const auto& view = m_items[index];
-    view.hover->setVisible(view.area->pressed() || view.area->hovered());
+    view.hover->setVisible(view.area->pressed() || (view.area->hovered() && !canMagnify()));
     view.hover->setFill(interactionOverlay(foreground, view.area->pressed() ? Interaction::Press : Interaction::Hover));
     requestRedraw();
   };
@@ -649,6 +664,13 @@ void DockWidget::cycleAdjacent(int direction) {
   }
 }
 
+bool DockWidget::canMagnify() const {
+  return m_size.magnified
+      && m_options.magnificationScale > 1.F
+      && barOverflowAllowed()
+      && MotionService::instance().enabled();
+}
+
 void DockWidget::point(std::size_t index, float localX, float localY) {
   const auto* area = m_items[index].area;
   const float main = m_vertical ? area->y() + area->translateY() + localY : area->x() + area->translateX() + localX;
@@ -659,7 +681,7 @@ void DockWidget::point(std::size_t index, float localX, float localY) {
       return;
     }
   }
-  if (m_size.magnified && barOverflowAllowed() && MotionService::instance().enabled() && !m_actions.open()) {
+  if (canMagnify() && !m_actions.open()) {
     m_hover = index;
     m_moving = true;
     requestFrameTick();
@@ -751,6 +773,9 @@ void DockWidget::applyTransforms(float blend) {
     item.area->setTranslate(m_vertical ? 0.F : translation, m_vertical ? translation : 0.F);
     item.area->setZIndex(m_drag.dragging() && i == m_drag.source ? 200 : static_cast<int>(lens.zoom * 50));
     item.icon->setScale(lens.zoom);
+  }
+  if (m_hover) {
+    TooltipManager::instance().syncAnchor(m_items[*m_hover].area);
   }
   requestRedraw();
 }
