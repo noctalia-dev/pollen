@@ -933,8 +933,6 @@ void NotificationToast::onNotificationEvent(const Notification& n, NotificationE
             );
           }
 
-          // Recompute input + blur regions whenever a card node is rebuilt in place,
-          // otherwise the compositor can keep stale strips from the previous geometry.
           if (regionChanged) {
             updateInputRegion(*inst);
             if (inst->pointerInside) {
@@ -2432,7 +2430,7 @@ void NotificationToast::ensureSurfaces() {
         .keyboard = LayerShellKeyboard::None,
         .defaultWidth = surfaceWidth,
         .defaultHeight = surfaceHeightForOutput(output.output),
-        .prewarmBlur = true,
+        .alphaBlur = true,
     };
 
     inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
@@ -2446,11 +2444,7 @@ void NotificationToast::ensureSurfaces() {
       prepareFrame(*instPtr, needsUpdate, needsLayout);
     });
     inst->surface->setFrameTickCallback([this, instPtr](float /*deltaMs*/) {
-      // Cards animate horizontally during entry/exit slides, so the input and blur regions
-      // must follow the visible position. Runs after the animation tick, so the tick that
-      // completes a slide already reports hasActive() == false: refresh unconditionally or
-      // a finished reveal keeps the region it had at reveal 0 (zero-width card, empty
-      // region, click-through toast).
+      // The final slide tick already reports inactive, but still needs the new input region.
       updateInputRegion(*instPtr);
     });
     inst->surface->setAnimationManager(&inst->animations);
@@ -2588,7 +2582,6 @@ void NotificationToast::updateInputRegion(Instance& inst) const {
   }
 
   std::vector<InputRect> rects;
-  std::vector<InputRect> blurRects;
   rects.reserve(inst.cards.size());
   for (const auto& card : inst.cards) {
     if (card.cardNode == nullptr) {
@@ -2602,17 +2595,9 @@ void NotificationToast::updateInputRegion(Instance& inst) const {
     const int rw = std::max(1, static_cast<int>(std::ceil(card.cardNode->width())));
     const int rh = std::max(1, static_cast<int>(std::ceil(card.cardNode->height())));
     rects.push_back({rx, ry, rw, rh});
-    // Input rounds outward; blur rounds each edge to the nearest pixel so it does not overshoot the drawn card.
-    const int bx = static_cast<int>(std::lround(card.cardNode->x()));
-    const int by = static_cast<int>(std::lround(card.cardNode->y()));
-    const int bw = std::max(1, static_cast<int>(std::lround(card.cardNode->x() + card.cardNode->width())) - bx);
-    const int bh = std::max(1, static_cast<int>(std::lround(card.cardNode->y() + card.cardNode->height())) - by);
-    auto strips = Surface::tessellateRoundedRect(bx, by, bw, bh, Style::scaledRadiusXl(notificationUiScale(m_config)));
-    blurRects.insert(blurRects.end(), strips.begin(), strips.end());
   }
 
   inst.surface->setInputRegion(rects);
-  inst.surface->setBlurRegion(blurRects);
 }
 
 float NotificationToast::cardReveal(const Instance::CardState& cs, float cardHeight) const {

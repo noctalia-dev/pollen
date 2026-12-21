@@ -1,8 +1,6 @@
 #include "shell/wayland/layer_surface.h"
 
 #include "core/log.h"
-#include "ext-background-effect-v1-client-protocol.h"
-#include "shell/wayland/background_effect_globals.h"
 #include "shell/wayland/layer_shell.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
 #include "util/sys_utils.h"
@@ -37,11 +35,11 @@ namespace {
 
     kLog.debug(
         "blur-trace layer-commit reason={} name={} wl={} requested={}x{} default={}x{} anchor={} margins={},{},{},{} "
-        "exclusive={} layer={} keyboard={} prewarm_blur={}",
+        "exclusive={} layer={} keyboard={} alpha_blur={}",
         reason, surface.debugName(), static_cast<const void*>(surface.wlSurface()), config.width, config.height,
         config.defaultWidth, config.defaultHeight, config.anchor, config.marginTop, config.marginRight,
         config.marginBottom, config.marginLeft, config.exclusiveZone, static_cast<std::uint32_t>(config.layer),
-        static_cast<std::uint32_t>(config.keyboard), config.prewarmBlur
+        static_cast<std::uint32_t>(config.keyboard), config.alphaBlur
     );
   }
 
@@ -59,8 +57,7 @@ LayerShellLayer layerShellLayerFromConfig(std::string_view layer) {
 }
 
 LayerSurface::LayerSurface(WaylandConnection& connection, LayerSurfaceConfig config)
-    : Surface(connection), m_layerShell(connection.extension<LayerShell>()),
-      m_backgroundEffects(connection.extension<BackgroundEffectGlobals>()), m_config(std::move(config)) {
+    : Surface(connection), m_layerShell(connection.extension<LayerShell>()), m_config(std::move(config)) {
   setDebugName("layer:" + m_config.nameSpace);
 }
 
@@ -73,10 +70,6 @@ LayerSurface::~LayerSurface() {
   if (m_layerSurface != nullptr) {
     zwlr_layer_surface_v1_destroy(m_layerSurface);
     m_layerSurface = nullptr;
-  }
-  if (m_backgroundEffect != nullptr) {
-    ext_background_effect_surface_v1_destroy(m_backgroundEffect);
-    m_backgroundEffect = nullptr;
   }
 }
 
@@ -97,6 +90,7 @@ void LayerSurface::setMaterial(const LayerMaterial& m) {
   if (!state) {
     return;
   }
+  m_alphaBlur = false;
   m_lastMaterial = m;
   const auto fixed = wl_fixed_from_double;
   if (m.detached) {
@@ -119,6 +113,7 @@ void LayerSurface::setPanelMaterial(
     wl_surface* bar, float x, float y, float width, float height, float radius, float depth
 ) {
   if (auto* state = material()) {
+    m_alphaBlur = false;
     m_lastMaterial.reset();
     umbriel_shell_material_v1_set_panel(
         state, bar, wl_fixed_from_double(x), wl_fixed_from_double(y), wl_fixed_from_double(width),
@@ -129,6 +124,7 @@ void LayerSurface::setPanelMaterial(
 
 void LayerSurface::clearMaterial() {
   if (m_material) {
+    m_alphaBlur = false;
     m_lastMaterial.reset();
     umbriel_shell_material_v1_clear(m_material);
     requestRedraw();
@@ -186,9 +182,7 @@ bool LayerSurface::initialize(wl_output* output) {
   zwlr_layer_surface_v1_set_keyboard_interactivity(m_layerSurface, static_cast<std::uint32_t>(m_config.keyboard));
   applyInputRegion();
 
-  if (m_config.prewarmBlur) {
-    prepareBlurEffect();
-  }
+  setAlphaBlur(m_config.alphaBlur);
   traceLayerCommit(*this, m_config, "initialize");
   wl_surface_commit(m_surface);
 
@@ -215,53 +209,16 @@ void LayerSurface::handleClosed(void* data, zwlr_layer_surface_v1* /*layerSurfac
   }
 }
 
-bool LayerSurface::prepareBlurEffect() {
-  if (m_surface == nullptr) {
-    traceEvent("blur-effect-skip-no-surface");
-    return false;
-  }
-  if (!m_backgroundEffects.hasBlur()) {
-    traceEvent("blur-effect-skip-no-protocol");
-    return false;
-  }
-  if (m_backgroundEffect != nullptr) {
-    return true;
-  }
-
-  auto* manager = m_backgroundEffects.manager();
-  if (manager == nullptr) {
-    traceEvent("blur-effect-skip-no-manager");
-    return false;
-  }
-  m_backgroundEffect = ext_background_effect_manager_v1_get_background_effect(manager, m_surface);
-  if (m_backgroundEffect == nullptr) {
-    traceEvent("blur-effect-skip-create-failed");
-    return false;
-  }
-  traceEvent("blur-effect-create");
-  return true;
-}
-
-void LayerSurface::setBlurRegion(const std::vector<InputRect>& rects) {
-  if (!prepareBlurEffect()) {
+void LayerSurface::setAlphaBlur(bool enabled) {
+  if (m_alphaBlur == enabled) {
     return;
   }
-
-  wl_region* region = nullptr;
-  if (!rects.empty()) {
-    region = wl_compositor_create_region(m_connection.compositor());
-    if (region == nullptr) {
-      traceEvent("blur-set-skip-region-failed");
-      return;
-    }
-    for (const auto& r : rects) {
-      wl_region_add(region, r.x, r.y, r.width, r.height);
-    }
-  }
-  traceRegionEvent(rects.empty() ? "blur-set-empty" : "blur-set", rects);
-  ext_background_effect_surface_v1_set_blur_region(m_backgroundEffect, region);
-  if (region != nullptr) {
-    wl_region_destroy(region);
+  if (!enabled) {
+    clearMaterial();
+  } else if (auto* state = material()) {
+    m_lastMaterial.reset();
+    m_alphaBlur = true;
+    umbriel_shell_material_v1_set_alpha_blur(state);
   }
 }
 

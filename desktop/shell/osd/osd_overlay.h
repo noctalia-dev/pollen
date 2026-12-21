@@ -125,7 +125,6 @@ private:
   void prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout);
   void buildScene(Instance& inst, std::uint32_t width, std::uint32_t height);
   void updateInstanceContent(Instance& inst);
-  void updateBlurRegion(Instance& inst) const;
   void applyReveal(Instance& inst, float reveal);
   void animateInstance(Instance& inst);
 

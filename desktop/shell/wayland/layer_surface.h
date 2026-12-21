@@ -8,11 +8,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
-class BackgroundEffectGlobals;
 class LayerShell;
-struct ext_background_effect_surface_v1;
 struct umbriel_shell_material_v1;
 struct wl_output;
 struct zwlr_layer_surface_v1;
@@ -67,7 +64,7 @@ struct LayerSurfaceConfig {
   LayerShellKeyboard keyboard = LayerShellKeyboard::None;
   std::uint32_t defaultWidth = 1920;
   std::uint32_t defaultHeight = 0;
-  bool prewarmBlur = false;
+  bool alphaBlur = false;
 };
 
 class LayerSurface : public Surface {
@@ -91,9 +88,7 @@ public:
   void setClickThrough(bool clickThrough);
   void setKeyboardInteractivity(LayerShellKeyboard mode);
   void setClosedCallback(std::function<void()> callback);
-  // Asks the compositor to blur what lies behind rects (surface-local) when it supports blur. Empty rects mean no
-  // blur while the shell keeps owning it, so compositor blur rules stay out.
-  void setBlurRegion(const std::vector<InputRect>& rects);
+  void setAlphaBlur(bool enabled);
   void setMaterial(const LayerMaterial& material);
   void setPanelMaterial(wl_surface* bar, float x, float y, float width, float height, float radius, float depth);
   void clearMaterial();
@@ -111,16 +106,14 @@ public:
 
 private:
   void applyInputRegion();
-  bool prepareBlurEffect();
   umbriel_shell_material_v1* material();
   umbriel_shell_material_v1* m_material = nullptr;
   std::optional<LayerMaterial> m_lastMaterial;
 
   LayerShell& m_layerShell;
-  BackgroundEffectGlobals& m_backgroundEffects;
   LayerSurfaceConfig m_config;
   zwlr_layer_surface_v1* m_layerSurface = nullptr;
-  ext_background_effect_surface_v1* m_backgroundEffect = nullptr;
+  bool m_alphaBlur = false;
   std::function<void()> m_closedCallback;
   bool m_clickThrough = false;
 };

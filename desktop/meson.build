@@ -30,8 +30,6 @@ _desktop_protocol_sources = []
 desktop_protocol_headers = []
 
 foreach _desktop_p : [
-  ['ext-background-effect-v1',
-    wayland_protocols_dir / 'staging/ext-background-effect/ext-background-effect-v1.xml'],
   ['ext-foreign-toplevel-list-v1',
     wayland_protocols_dir / 'staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml'],
   ['ext-data-control-v1',

@@ -618,7 +618,7 @@ void OsdOverlay::ensureSurfaces() {
         .keyboard = LayerShellKeyboard::None,
         .defaultWidth = surfaceWidth,
         .defaultHeight = surfaceHeight,
-        .prewarmBlur = true,
+        .alphaBlur = true,
     };
 
     inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(surfaceConfig));
@@ -629,11 +629,6 @@ void OsdOverlay::ensureSurfaces() {
     });
     inst->surface->setPrepareFrameCallback([this, instPtr](bool needsUpdate, bool needsLayout) {
       prepareFrame(*instPtr, needsUpdate, needsLayout);
-    });
-    inst->surface->setFrameTickCallback([this, instPtr](float /*deltaMs*/) {
-      if (instPtr->animations.hasActive()) {
-        updateBlurRegion(*instPtr);
-      }
     });
     inst->surface->setAnimationManager(&inst->animations);
 
@@ -700,9 +695,6 @@ void OsdOverlay::prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout
     animateInstance(inst);
     inst.showPending = false;
   }
-
-  // Keep blur publication after animation state/positions are applied for this frame.
-  updateBlurRegion(inst);
 }
 
 void OsdOverlay::buildScene(Instance& inst, std::uint32_t width, std::uint32_t height) {
@@ -882,24 +874,6 @@ void OsdOverlay::updateInstanceContent(Instance& inst) {
   inst.rowBaseX = vertical ? rowX : cardPadding(s);
   inst.rowBaseY = rowY;
   inst.row->setPosition(inst.rowBaseX, inst.rowBaseY);
-}
-
-void OsdOverlay::updateBlurRegion(Instance& inst) const {
-  if (inst.surface == nullptr || inst.background == nullptr || inst.sceneRoot == nullptr) {
-    return;
-  }
-  if (!inst.visible && !inst.showPending && inst.showAnimId == 0 && inst.hideAnimId == 0) {
-    inst.surface->setBlurRegion({});
-    return;
-  }
-
-  // Each edge rounds to the nearest pixel so the blur does not overshoot the drawn card.
-  const int rx = static_cast<int>(std::lround(inst.background->x()));
-  const int ry = static_cast<int>(std::lround(inst.background->y()));
-  const int rw = std::max(1, static_cast<int>(std::lround(inst.background->x() + inst.background->width())) - rx);
-  const int rh = std::max(1, static_cast<int>(std::lround(inst.background->y() + inst.background->height())) - ry);
-  const float radius = osdCardRadius(inst.background->width(), inst.background->height(), inst.uiLayoutScale);
-  inst.surface->setBlurRegion(Surface::tessellateRoundedRect(rx, ry, rw, rh, radius));
 }
 
 void OsdOverlay::applyReveal(Instance& inst, float reveal) {

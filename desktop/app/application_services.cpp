@@ -60,7 +60,6 @@
 #include "shell/tray/tray_drawer_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "shell/wallpaper/wallpaper_paths.h"
-#include "shell/wayland/background_effect_globals.h"
 #include "shell/wayland/clipboard_globals.h"
 #include "shell/wayland/compositor_globals.h"
 #include "shell/wayland/layer_shell.h"
@@ -709,7 +708,6 @@ void Application::initStyleThemeAndWayland() {
   // services attach after connect, and head metadata must reach the outputs before the first surfaces read their
   // configured scale.
   m_wayland.extension<LayerShell>();
-  m_wayland.extension<BackgroundEffectGlobals>();
   m_wayland.extension<ClipboardGlobals>();
   m_wayland.extension<OutputManagementGlobals>();
   m_wayland.extension<OutputPowerGlobals>();

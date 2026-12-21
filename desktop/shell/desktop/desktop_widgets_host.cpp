@@ -352,6 +352,7 @@ void DesktopWidgetsHost::createInstance(const DesktopWidgetState& state, const W
       .keyboard = LayerShellKeyboard::None,
       .defaultWidth = geometry.surfaceWidth,
       .defaultHeight = geometry.surfaceHeight,
+      .alphaBlur = widget->hasVisibleBackground(),
   };
 
   auto instance = std::make_unique<DesktopWidgetInstance>();
@@ -570,16 +571,7 @@ void DesktopWidgetsHost::prepareFrame(DesktopWidgetInstance& instance, bool need
     instance.surface->requestFrameTick();
   }
 
-  if (instance.widget->hasVisibleBackground()) {
-    const float radius = instance.widget->backgroundRadius();
-    auto blurStrips = Surface::tessellateRotatedRoundedRect(
-        geometry.contentOffsetX, geometry.contentOffsetY, instance.intrinsicWidth, instance.intrinsicHeight, radius,
-        instance.state.rotationRad
-    );
-    instance.surface->setBlurRegion(blurStrips);
-  } else {
-    instance.surface->setBlurRegion({});
-  }
+  instance.surface->setAlphaBlur(instance.widget->hasVisibleBackground());
 }
 
 bool DesktopWidgetsHost::onPointerEvent(const PointerEvent& event) {
