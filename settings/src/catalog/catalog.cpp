@@ -257,7 +257,10 @@ namespace pollen {
               toggle("shell.launcher.categories", "launcher", "launcher", O::Shell, true).desktopSync(),
               segmented(
                   "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
-              ),
+              )
+                  .desktopToken("Solid", "solid")
+                  .desktopToken("Soft", "soft")
+                  .desktopToken("Glass", "glass"),
 
               toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true).desktopSync(),
               choice(

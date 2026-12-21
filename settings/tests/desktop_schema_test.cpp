@@ -92,6 +92,10 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(model.bars().size() == 1 && model.surfaceProfile(false).name == "default");
 
+  TEST_CHECK(model.set(setting("shell.panel.transparency_mode"), std::string("Glass")));
+  save();
+  TEST_CHECK(store.read()->effective.at("shell").at("panel").at("transparency_mode") == "glass");
+
   // Exercise bounds and choices in batches, checking the daemon's effective values after normalization.
   for (std::size_t pass = 0;; ++pass) {
     Values expected;

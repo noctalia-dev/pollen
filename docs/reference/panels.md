@@ -37,8 +37,8 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `open_near_click_wallpaper` | bool | `false` | Open the wallpaper panel near the clicked widget. |
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
-| `shadow` | bool | `true` | Drop shadow on attached and floating panels, styled by `[shell.shadow]`. |
-| `transparency_mode` | enum | `"solid"` | `solid` keeps panels and cards opaque, `soft` makes them lightly translucent, `glass` visibly translucent (card opacity stays readable). |
+| `shadow` | bool | `true` | Drop shadow on floating panels, styled by `[shell.shadow]`. Attached panels share the bar's shadow. |
+| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Panels. Attached backgrounds keep the bar's opacity. |
 | `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
 | `wallpaper_show_names` | bool | `true` | Caption wallpaper picker thumbnails with file names. |
