@@ -44,6 +44,7 @@ namespace pollen::desktop::config::schema {
   inline constexpr Range<std::int64_t> kBarMarginEndsPercentRange{0, 49, 1};
 
   // Screenshot.
+  inline constexpr Range<float> kScreenshotRegionBorderWidthRange{0.0F, 20.0F, 0.5F};
   inline constexpr Range<std::int64_t> kScreenshotQualityRange{1, 100, 1};
 
   // Battery / wallpaper.

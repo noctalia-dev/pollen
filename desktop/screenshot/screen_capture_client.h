@@ -16,6 +16,7 @@ struct ext_foreign_toplevel_handle_v1;
 class WaylandConnection;
 
 namespace screenshot {
+  struct CaptureOptions;
 
   // Global logical coordinates.
   struct Region {
@@ -62,7 +63,7 @@ namespace screenshot {
 
     void setCompletion(Completion completion);
     bool request(
-        Kind kind, const std::string& connector, bool confirm, bool freeze, Region initial,
+        Kind kind, const std::string& connector, const CaptureOptions& options, Region initial,
         ext_foreign_toplevel_handle_v1* window = nullptr
     );
     bool enabled() const { return m_manager != nullptr; }

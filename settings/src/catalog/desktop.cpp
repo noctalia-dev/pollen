@@ -1,6 +1,7 @@
 #include "catalog/setting_fields.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/scheme.h"
+#include "pollen-desktop-ipc/screenshot.h"
 
 #include <filesystem>
 #include <glib.h>
@@ -574,6 +575,19 @@ namespace pollen {
             toggle("shell.screenshot.freeze_screen", "screenshots", "capture", O::Shell, true),
             toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", O::Shell, false),
             toggle("shell.screenshot.remember_last_region", "screenshots", "capture-area", O::Shell, false),
+            choice(
+                "shell.screenshot.region_modifier", "screenshots", "capture-area", O::Shell,
+                enumChoices(pollen::desktop::ipc::kScreenshotRegionModifiers)
+            ),
+            range(
+                "shell.screenshot.region_border_width", "screenshots", "capture-area", O::Shell, 200, 0, 2000, 50,
+                " × 0.01 px"
+            )
+                .desktopPercent(),
+            range("shell.screenshot.region_dim_opacity", "screenshots", "capture-area", O::Shell, 65, 0, 100, 1, "%")
+                .desktopPercent(),
+            toggle("shell.screenshot.show_region_hint", "screenshots", "capture-area", O::Shell, true),
+            toggle("shell.screenshot.show_region_dimensions", "screenshots", "capture-area", O::Shell, true),
             toggle("shell.screenshot.show_cursor", "screenshots", "capture", O::Shell, false),
             toggle("shell.screenshot.annotate", "screenshots", "capture", O::Shell, false),
             toggle("shell.screenshot.skip_annotate_on_copy_save", "screenshots", "capture", O::Shell, false),

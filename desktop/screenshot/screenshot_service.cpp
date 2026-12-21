@@ -110,7 +110,7 @@ std::expected<void, std::string> ScreenshotService::requestNativeCapture(
   if (kind == screenshot::ScreenCaptureClient::Kind::Region && request.capture.rememberLastRegion) {
     initial = screenshot::loadRememberedRegion(m_configService).value_or(screenshot::Region{});
   }
-  if (!native.request(kind, connector, request.capture.confirmRegion, request.capture.freezeScreen, initial, window)) {
+  if (!native.request(kind, connector, request.capture, initial, window)) {
     return std::unexpected("cannot start screenshot request");
   }
   m_nativeCapture = request;

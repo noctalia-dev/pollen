@@ -14,6 +14,11 @@ namespace screenshot {
     bool freezeScreen = false;
     bool confirmRegion = false;
     bool rememberLastRegion = false;
+    ScreenshotRegionModifier regionModifier = ScreenshotRegionModifier::None;
+    float regionBorderWidth = 2.0F;
+    float regionDimOpacity = 0.65F;
+    bool showRegionHint = true;
+    bool showRegionDimensions = true;
     bool showCursor = false;
     // Open the annotation editor on the result instead of delivering it directly.
     bool annotate = false;

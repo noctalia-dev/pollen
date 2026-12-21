@@ -5,6 +5,7 @@
 #include "core/input/key_chord.h"
 #include "icons/app_icon.h"
 #include "pollen-desktop-ipc/launcher.h"
+#include "pollen-desktop-ipc/screenshot.h"
 #include "ui/style.h"
 
 #include <cstdint>
@@ -46,6 +47,8 @@ struct LauncherProviderConfig {
 
   bool operator==(const LauncherProviderConfig&) const = default;
 };
+
+using pollen::desktop::ipc::ScreenshotRegionModifier;
 
 // File format for saved screenshots; clipboard copies and pipe commands always receive PNG.
 enum class ScreenshotFormat : std::uint8_t {
@@ -196,6 +199,11 @@ struct ShellConfig {
     bool freezeScreen = true;
     bool confirmRegion = false;
     bool rememberLastRegion = false;
+    ScreenshotRegionModifier regionModifier = ScreenshotRegionModifier::None;
+    float regionBorderWidth = 2.0F;
+    float regionDimOpacity = 0.65F;
+    bool showRegionHint = true;
+    bool showRegionDimensions = true;
     bool showCursor = false;
     bool annotate = false;
     bool skipAnnotateOnCopySave = false;

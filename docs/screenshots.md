@@ -20,11 +20,13 @@ Capture just the part you want to share, a single display or the entire desktop.
 
 For a keyboard shortcut that opens the editor, bind `spawn pollen-msg screenshot-region --annotate` in Umbriel. Umbriel draws the selector and Pollen handles the picture. The direct `screenshot-region` action uses Umbriel’s own save and clipboard settings.
 
-With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** and **Space** use your usual destinations. Enable **Skip editor on copy or save** to send the selection directly. These shortcuts leave any configured pipe command in place.
+With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** uses your usual destinations. **Space** does too unless you use it as the modifier. Enable **Skip editor on copy or save** to send the selection directly. These shortcuts leave any configured pipe command in place.
 
-Under **Settings → System → Screenshots → Capture area**, **Show region hint** and **Show region dimensions** control Umbriel’s selector. They also affect standalone region captures.
+Under **Settings → System → Screenshots → Capture area**, choose **Move and resize modifier** if you want to draw a new box even inside the previous one. Hold that key and left-drag to move the box. Right-drag with the key held in an outer third of the box to resize an edge or corner.
 
-Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. Drag inside the box to move it or drag an edge to resize it.
+The modifier, border, dimming, hint and dimensions apply to Pollen captures with version 2 of Umbriel’s capture interface. Standalone captures use Umbriel’s own settings.
+
+Turn on `remember_last_region` in [Screenshots](reference/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. With no modifier configured, drag inside the box to move it or drag an edge to resize it.
 
 Screen capture requires Umbriel with `umbriel-screen-capture-v1`. You can still open an existing image with `pollen-msg annotate <path>` without capture support.
 

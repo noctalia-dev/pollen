@@ -61,7 +61,15 @@ namespace {
           {"font_family", "Inter"},
           {"font_size", 16},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
-          {"screenshot", {{"format", "webp"}, {"confirm_region", true}, {"skip_annotate_on_copy_save", true}}}}},
+          {"screenshot",
+           {{"format", "webp"},
+            {"confirm_region", true},
+            {"region_modifier", "space"},
+            {"region_border_width", 2.5},
+            {"region_dim_opacity", 0.4},
+            {"show_region_hint", false},
+            {"show_region_dimensions", false},
+            {"skip_annotate_on_copy_save", true}}}}},
         {"system",
          {{"monitor",
            {{"cpu_poll_seconds", 5.0},
@@ -267,6 +275,11 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
   TEST_CHECK(std::get<bool>(model.get("shell.screenshot.confirm_region")));
   TEST_CHECK(std::get<bool>(model.get("shell.screenshot.skip_annotate_on_copy_save")));
+  TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "space");
+  TEST_CHECK(std::get<int>(model.get("shell.screenshot.region_border_width")) == 250);
+  TEST_CHECK(std::get<int>(model.get("shell.screenshot.region_dim_opacity")) == 40);
+  TEST_CHECK(!std::get<bool>(model.get("shell.screenshot.show_region_hint")));
+  TEST_CHECK(!std::get<bool>(model.get("shell.screenshot.show_region_dimensions")));
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
@@ -290,6 +303,14 @@ int main() {
   TEST_CHECK(model.changed(setting("theme.pure_black_dark")));
   TEST_CHECK(server.overrides["theme"]["pure_black_dark"] == false);
 
+  TEST_CHECK(model.set(setting("shell.screenshot.region_modifier"), std::string("ctrl")));
+  TEST_CHECK(model.set(setting("shell.screenshot.region_border_width"), 150));
+  TEST_CHECK(model.set(setting("shell.screenshot.region_dim_opacity"), 75));
+  TEST_CHECK(store.save(model).has_value());
+  TEST_CHECK(server.overrides["shell"]["screenshot"]["region_modifier"] == "ctrl");
+  TEST_CHECK(server.overrides["shell"]["screenshot"]["region_border_width"] == 1.5);
+  TEST_CHECK(server.overrides["shell"]["screenshot"]["region_dim_opacity"] == 0.75);
+
   // Enum keys translate UI labels <-> wire values bidirectionally.
   TEST_CHECK(model.set(setting("theme.mode"), std::string("Light")));
   TEST_CHECK(store.save(model).has_value());
@@ -311,6 +332,11 @@ int main() {
   TEST_CHECK(std::get<std::string>(reopened.get("theme.source")) == "Built-in");
   TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == false);
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
+
+  TEST_CHECK(std::get<std::string>(reopened.get("shell.screenshot.region_modifier")) == "ctrl");
+  TEST_CHECK(std::get<int>(reopened.get("shell.screenshot.region_border_width")) == 150);
+  TEST_CHECK(std::get<int>(reopened.get("shell.screenshot.region_dim_opacity")) == 75);
+  TEST_CHECK(reopened.resetPage("screenshots") && reopenedStore.save(reopened));
 
   TEST_CHECK(std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
   TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));

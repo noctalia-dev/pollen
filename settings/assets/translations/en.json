@@ -930,6 +930,8 @@
       }
     },
     "options": {
+      "alt": "Alt",
+      "ctrl": "Ctrl",
       "dock": {
         "appearance": {
           "auto": "Auto",
@@ -1152,6 +1154,7 @@
       "scroll": "Scroll",
       "scrolling": "Scrolling",
       "secondary": "Secondary",
+      "shift": "Shift",
       "short": "Short",
       "shrink": "Shrink",
       "simple": "Simple",
@@ -1175,6 +1178,7 @@
       "stretch": "Stretch",
       "stripes": "Stripes",
       "studio": "Studio",
+      "super": "Super",
       "symbolic": "Symbolic",
       "system": "System",
       "system-default": "System default",
@@ -4111,16 +4115,6 @@
           "label": "Skip target-change confirmation"
         }
       },
-      "screenshot": {
-        "show-region-dimensions": {
-          "description": "Show the selection size in pixels.",
-          "label": "Show region dimensions"
-        },
-        "show-region-hint": {
-          "description": "Show keyboard shortcuts and instructions while selecting a region.",
-          "label": "Show region hint"
-        }
-      },
       "shell": {
         "animation": {
           "enabled": {
@@ -4461,7 +4455,7 @@
             "label": "Append mode suffix"
           },
           "confirm-region": {
-            "description": "After drawing a region, keep the overlay open until you confirm with Enter or Space.",
+            "description": "Adjust the selection before capturing it with Enter.",
             "label": "Confirm region"
           },
           "copy-to-clipboard": {
@@ -4500,6 +4494,18 @@
             "description": "Compression quality for JPEG, WebP, and JPEG XL files; 100 saves WebP and JPEG XL losslessly.",
             "label": "Quality"
           },
+          "region-border-width": {
+            "description": "Set the thickness of the selection outline.",
+            "label": "Border width"
+          },
+          "region-dim-opacity": {
+            "description": "Darken the area outside the selection.",
+            "label": "Dimming"
+          },
+          "region-modifier": {
+            "description": "Hold this key and drag with the left button to move or the right button to resize. Drag without it to draw a new region.",
+            "label": "Move and resize modifier"
+          },
           "remember-last-region": {
             "description": "Pre-select the last region (including after cancel) on the next region screenshot.",
             "label": "Remember last region"
@@ -4512,8 +4518,16 @@
             "description": "Include the mouse pointer in screenshots.",
             "label": "Show cursor"
           },
+          "show-region-dimensions": {
+            "description": "Show the selection size in pixels.",
+            "label": "Show region dimensions"
+          },
+          "show-region-hint": {
+            "description": "Show keyboard shortcuts and instructions while selecting a region.",
+            "label": "Show region hint"
+          },
           "skip-annotate-on-copy-save": {
-            "description": "Use Ctrl+C or Ctrl+S to copy or save directly. Enter and Space still open the editor when enabled.",
+            "description": "Use Ctrl+C or Ctrl+S to copy or save directly. Enter still opens the editor when enabled.",
             "label": "Skip editor on copy or save"
           }
         },

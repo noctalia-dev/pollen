@@ -351,8 +351,5 @@ namespace pollen {
     switcher.flag("colorize_icons");
     switcher.flag("show_all_outputs", true);
     switcher.flag("current_workspace_only");
-    Section screenshot{out, compositor, "screenshots", "capture-area", "screenshot."};
-    screenshot.flag("show_region_hint", true);
-    screenshot.flag("show_region_dimensions", true);
   }
 } // namespace pollen

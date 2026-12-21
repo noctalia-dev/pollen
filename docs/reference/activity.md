@@ -60,7 +60,7 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | --- | --- | --- | --- |
 | `annotate` | bool | `false` | Open every capture in the annotation editor before saving or copying. |
 | `append_mode_suffix` | bool | `true` | Append `-region`, `-annotated`, `-window` or `-desktop` to the name. |
-| `confirm_region` | bool | `false` | Confirm region captures with Enter or Space. |
+| `confirm_region` | bool | `false` | Confirm with Enter or with Space when it is free. |
 | `copy_to_clipboard` | bool | `true` | Also put the PNG on the clipboard. |
 | `delete_clears_clipboard` | bool | `true` | Delete in the saved notification also removes the capture from the clipboard and its history. |
 | `directory` | string | `""` | Output folder. |
@@ -70,9 +70,14 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `pipe_command` | string | `""` | Command run with `/bin/sh -lc`, for annotators or uploaders (`swappy -f -`, `satty -f -`). |
 | `pipe_to_command` | bool | `false` | Pipe the PNG to `pipe_command` on stdin. |
 | `quality` | int | `90` | `1` to `100` for JPEG, WebP and JPEG XL. |
+| `region_border_width` | float | `2.0` | Selection outline width in logical pixels, from 0 to 20. |
+| `region_dim_opacity` | float | `0.65` | Opacity outside the selection, from 0 to 1. |
+| `region_modifier` | enum | `"none"` | Hold `super`, `ctrl`, `alt`, `shift` or `space` to move with a left drag or resize with a right drag. With `none`, drag the box or its edges directly. |
 | `remember_last_region` | bool | `false` | Pre-select the last region, also after a cancel. |
 | `save_to_file` | bool | `true` | Write captures to `directory`. |
 | `show_cursor` | bool | `false` | Initial Include Mouse Pointer choice. |
+| `show_region_dimensions` | bool | `true` | Show the selection size in pixels. |
+| `show_region_hint` | bool | `true` | Show instructions and keyboard shortcuts during selection. |
 | `skip_annotate_on_copy_save` | bool | `false` | Bypass the editor when confirming a region with Ctrl+C or Ctrl+S. |
 
 ## `[calendar]`
