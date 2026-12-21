@@ -99,7 +99,9 @@ private:
     Glyph* glyph = nullptr;
     Label* temperature = nullptr;
     Flex* summary = nullptr;
-    Label* highLow = nullptr;
+    Flex* highLow = nullptr;
+    Label* high = nullptr;
+    Label* low = nullptr;
     Label* condition = nullptr;
     Flex* place = nullptr;
     Label* location = nullptr;

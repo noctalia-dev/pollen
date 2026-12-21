@@ -63,6 +63,8 @@ namespace {
     return value;
   }
 
+  constexpr auto kHighGlyph = "caret-up-filled";
+  constexpr auto kLowGlyph = "caret-down-filled";
   constexpr float kTemperatureSize = Style::fontSizeHeader * 2.7F;
   constexpr float kCurrentGlyphSize = Style::controlHeightLg * 2.0F;
 
@@ -115,6 +117,16 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
   scrimNode->setZIndex(-1);
   m_view.scrim = static_cast<Box*>(currentCard->addChild(std::move(scrimNode)));
 
+  const auto temperature = [&](Label** value, const char* glyph, ColorRole role, FontWeight weight) {
+    const auto color = colorSpecFromRole(role);
+    return ui::row(
+        {.align = FlexAlign::Center},
+        ui::glyph({.glyph = glyph, .glyphSize = scaled(Style::baseGlyphSize), .color = color}),
+        ui::label(
+            {.out = value, .fontSize = scaled(Style::fontSizeBody), .fontWeight = weight, .color = color, .maxLines = 1}
+        )
+    );
+  };
   auto conditions = ui::row(
       {.align = FlexAlign::Center, .gap = gap, .flexGrow = 1.0F},
       ui::glyph(
@@ -147,12 +159,10 @@ std::unique_ptr<Flex> WeatherTab::createCurrent() {
                    .fontWeight = FontWeight::SemiBold,
                    .maxLines = 1}
               ),
-              ui::label(
-                  {.out = &m_view.highLow,
-                   .fontSize = scaled(Style::fontSizeBody),
-                   .fontWeight = FontWeight::SemiBold,
-                   .color = primary,
-                   .maxLines = 1}
+              ui::row(
+                  {.out = &m_view.highLow, .align = FlexAlign::Center, .gap = small},
+                  temperature(&m_view.high, kHighGlyph, ColorRole::Primary, FontWeight::SemiBold),
+                  temperature(&m_view.low, kLowGlyph, ColorRole::OnSurfaceVariant, FontWeight::Normal)
               )
           ),
           ui::label({.out = &m_view.status, .fontSize = scaled(Style::fontSizeCaption), .maxLines = 1})
@@ -338,7 +348,7 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
         {.align = FlexAlign::Center, .justify = FlexJustify::End, .minWidth = scaled(Style::fontSizeBody * 4.5F)},
         ui::glyph(
             {.out = icon,
-             .glyph = leading ? "arrow-up" : "arrow-down",
+             .glyph = leading ? kHighGlyph : kLowGlyph,
              .glyphSize = scaled(Style::baseGlyphSize),
              .color = color}
         ),
@@ -489,13 +499,15 @@ void WeatherTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
     const float available =
         card.width() - card.paddingLeft() - card.paddingRight() - m_view.glyph->width() - scaled(Style::spaceMd);
     // Stack before centering so a wrapped high/low pair doesn't reserve the full row width.
-    const bool stack = m_view.highLow->visible()
-        && m_view.condition->width() + m_view.summary->gap() + m_view.highLow->width() > available;
+    const float inlineGap = scaled(Style::spaceSm);
+    const bool stack =
+        m_view.highLow->visible() && m_view.condition->width() + inlineGap + m_view.highLow->width() > available;
     m_view.summary->setDirection(stack ? FlexDirection::Vertical : FlexDirection::Horizontal);
     m_view.summary->setAlign(stack ? FlexAlign::Start : FlexAlign::Center);
+    m_view.summary->setGap(stack ? scaled(kCompactTextGap) : inlineGap);
 
     // Measure the full value before ellipsizing so even three-digit temperatures keep their unit.
-    const float size = scaled(kTemperatureSize);
+    const float size = scaled(stack && m_view.status->visible() ? Style::fontSizeHeader * 2.0F : kTemperatureSize);
     const float natural = renderer.measureText(m_view.temperature->text(), size, {FontWeight::Bold}).width;
     if (available > 0 && natural > 0) {
       m_view.temperature->setFontSize(size * std::min(1.0F, available / natural));
@@ -664,9 +676,8 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
   const bool hasToday = !daysAhead.empty() && daysAhead.front().dateIso == today;
   m_view.highLow->setVisible(hasToday);
   if (hasToday) {
-    m_view.highLow->setText(
-        std::format("↑{}   ↓{}", degrees(daysAhead.front().temperatureMaxC), degrees(daysAhead.front().temperatureMinC))
-    );
+    m_view.high->setText(degrees(daysAhead.front().temperatureMaxC));
+    m_view.low->setText(degrees(daysAhead.front().temperatureMinC));
   }
   const bool daily = m_forecastView == ForecastView::Daily;
   const auto count = std::min(kForecastRowCount, daily ? daysAhead.size() : hoursAhead.size());
@@ -691,7 +702,7 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
       continue;
     }
     item.leadIcon->setVisible(daily);
-    item.endIcon->setGlyph(daily ? "arrow-down" : "droplet");
+    item.endIcon->setGlyph(daily ? kLowGlyph : "droplet");
     item.endIcon->setColor(colorSpecFromRole(daily ? ColorRole::OnSurfaceVariant : ColorRole::Secondary));
     if (daily) {
       const auto& day = daysAhead[i];
