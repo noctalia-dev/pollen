@@ -281,7 +281,7 @@ toolkit_dep = declare_dependency(
   sources: toolkit_protocol_headers,
 )
 
-executable('pollen-app-icon', 'icons/app_icon_main.cpp',
+executable('umbriel-app-icon', 'icons/app_icon_main.cpp',
   dependencies: toolkit_dep,
   cpp_args: pollen_cpp_args,
   install: true,
