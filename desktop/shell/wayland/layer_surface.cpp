@@ -81,7 +81,7 @@ LayerSurface::~LayerSurface() {
 
 umbriel_shell_material_v1* LayerSurface::material() {
   if (!m_material && m_surface) {
-    m_material = umbriel_shell_material_manager_v1_get_material(m_backgroundEffects.materials(), m_surface);
+    m_material = umbriel_shell_material_manager_v1_get_material(m_connection.materials(), m_surface);
   }
   // Surface::render commits pending Wayland state even when content pixels are unchanged.
   requestRedraw();

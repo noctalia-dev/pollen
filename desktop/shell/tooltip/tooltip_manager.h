@@ -65,6 +65,7 @@ private:
   Size measureContent(Renderer& renderer, const TooltipContent& content);
   // Configured render scale of m_pendingOutput, for pre-surface measurement.
   float pendingOutputScale() const;
+  void setPopupOpacity(float opacity);
   void buildScene(const TooltipContent& content, float w, float h, float opacity = 0.0F);
   void prepareFrame(bool needsUpdate, bool needsLayout);
 

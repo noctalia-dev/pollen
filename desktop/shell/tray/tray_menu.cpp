@@ -126,9 +126,6 @@ namespace {
     std::uint32_t gravity = XDG_POSITIONER_GRAVITY_TOP;
     std::int32_t offsetX = 0;
     std::int32_t offsetY = 2;
-    popup_chrome::Attachment chromeAttachment{
-        .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Top
-    };
     ContextSubmenuDirection submenuDirection = ContextSubmenuDirection::Right;
   };
 
@@ -150,10 +147,6 @@ namespace {
       placement.gravity = XDG_POSITIONER_GRAVITY_TOP;
       placement.offsetX = 0;
       placement.offsetY = -kGap;
-      placement.chromeAttachment = popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center,
-          .vertical = popup_chrome::VerticalAttachment::Bottom,
-      };
       placement.submenuDirection = ContextSubmenuDirection::Right;
       return placement;
     }
@@ -163,10 +156,6 @@ namespace {
       placement.gravity = XDG_POSITIONER_GRAVITY_RIGHT;
       placement.offsetX = kGap;
       placement.offsetY = 0;
-      placement.chromeAttachment = popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Left,
-          .vertical = popup_chrome::VerticalAttachment::Center,
-      };
       placement.submenuDirection = ContextSubmenuDirection::Right;
       return placement;
     }
@@ -176,10 +165,6 @@ namespace {
       placement.gravity = XDG_POSITIONER_GRAVITY_LEFT;
       placement.offsetX = -kGap;
       placement.offsetY = 0;
-      placement.chromeAttachment = popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Right,
-          .vertical = popup_chrome::VerticalAttachment::Center,
-      };
       placement.submenuDirection = ContextSubmenuDirection::Left;
       return placement;
     }
@@ -188,10 +173,6 @@ namespace {
     placement.gravity = XDG_POSITIONER_GRAVITY_BOTTOM;
     placement.offsetX = 0;
     placement.offsetY = kGap;
-    placement.chromeAttachment = popup_chrome::Attachment{
-        .horizontal = popup_chrome::HorizontalAttachment::Center,
-        .vertical = popup_chrome::VerticalAttachment::Top,
-    };
     placement.submenuDirection = ContextSubmenuDirection::Right;
     return placement;
   }
@@ -726,9 +707,6 @@ void TrayMenu::ensureSurface() {
   });
   inst->surface->setDismissedCallback([this] { close(); });
 
-  const auto chrome = popup_chrome::computeGeometry(
-      menuWidth(), static_cast<float>(surfaceHeightPx()), popupShadowConfig(m_config), Style::popupShadowsEnabled()
-  );
   PopupPlacement placement{};
   if (const auto bar = resolveTrayBarConfig(m_config, m_wayland, output); bar.has_value()) {
     placement = popupPlacementForBar(*bar, anchorX, anchorY, contentScale());
@@ -736,14 +714,13 @@ void TrayMenu::ensureSurface() {
     anchorY = placement.anchorY;
   }
   inst->submenuDirection = placement.submenuDirection;
-  inst->chrome = chrome;
   auto popupConfig = PopupSurfaceConfig{
       .anchorX = anchorX,
       .anchorY = anchorY,
       .anchorWidth = placement.anchorWidth,
       .anchorHeight = placement.anchorHeight,
-      .width = chrome.surfaceWidth,
-      .height = chrome.surfaceHeight,
+      .width = popup_chrome::extent(menuWidth()),
+      .height = surfaceHeightPx(),
       .anchor = placement.anchor,
       .gravity = placement.gravity,
       .constraintAdjustment = kPopupConstraintAdjust,
@@ -752,7 +729,6 @@ void TrayMenu::ensureSurface() {
       .serial = serial,
       .grab = true,
   };
-  popup_chrome::applyToConfig(popupConfig, chrome, placement.chromeAttachment);
 
   // Layer-shell popups inherit their parent's keyboard interactivity. A bar is
   // None, so without this the grabbing popup would get no keyboard focus and ESC
@@ -774,7 +750,6 @@ void TrayMenu::ensureSurface() {
     return;
   }
 
-  popup_chrome::setContentInputRegion(*inst->surface, inst->chrome);
   inst->wlSurface = inst->surface->wlSurface();
   m_parentWlSurface = parentWlSurface;
   m_instance = std::move(inst);
@@ -785,18 +760,13 @@ void TrayMenu::resizeMainSurfaceToEntries() {
     return;
   }
 
-  const auto chrome = popup_chrome::computeGeometry(
-      menuWidth(), static_cast<float>(surfaceHeightPx()), popupShadowConfig(m_config), Style::popupShadowsEnabled()
-  );
-  const auto desiredWidth = chrome.surfaceWidth;
-  const auto desiredHeight = chrome.surfaceHeight;
+  const auto desiredWidth = popup_chrome::extent(menuWidth());
+  const auto desiredHeight = surfaceHeightPx();
   if (m_instance->surface->width() == desiredWidth && m_instance->surface->height() == desiredHeight) {
     return;
   }
 
   closeSubmenu();
-  m_instance->chrome = chrome;
-  popup_chrome::setContentInputRegion(*m_instance->surface, m_instance->chrome);
   if (!m_instance->surface->resize(desiredWidth, desiredHeight)) {
     m_instance->surface->requestLayout();
   }
@@ -871,12 +841,8 @@ void TrayMenu::buildScene(MenuInstance& inst, uint32_t width, uint32_t height) {
 
   inst.sceneRoot = ui::node({});
   inst.sceneRoot->setSize(w, h);
-  if (Style::popupShadowsEnabled()) {
-    popup_chrome::addShadow(
-        *inst.sceneRoot, inst.chrome, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale())
-    );
-  }
-  popup_chrome::addCardBackground(*inst.sceneRoot, inst.chrome, contentScale());
+  popup_chrome::setShadow(*inst.surface, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale()));
+  popup_chrome::addCardBackground(*inst.sceneRoot, contentScale());
 
   std::vector<ContextMenuControlEntry> entries;
   entries.reserve(m_entries.size());
@@ -895,7 +861,7 @@ void TrayMenu::buildScene(MenuInstance& inst, uint32_t width, uint32_t height) {
     );
   }
 
-  const float menuWidth = std::max(1.0F, inst.chrome.contentWidth);
+  const float menuWidth = std::max(1.0F, w);
 
   auto scrollView = ui::scrollView({
       .state = &inst.scrollState,
@@ -904,10 +870,9 @@ void TrayMenu::buildScene(MenuInstance& inst, uint32_t width, uint32_t height) {
       .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .radius = 0.0F,
-      .width = inst.chrome.contentWidth,
-      .height = inst.chrome.contentHeight,
-      .configure = [this, &inst](ScrollView& view) {
-        view.setPosition(inst.chrome.contentX(), inst.chrome.contentY());
+      .width = w,
+      .height = h,
+      .configure = [this](ScrollView& view) {
         view.clearFill();
         view.clearBorder();
         view.setScrollbarInsetV(Style::scaledRadiusLg(contentScale()));
@@ -1085,26 +1050,22 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
   level.parentEntryId = parentEntryId;
   m_tray->notifyMenuOpened(m_activeItemId, parentEntryId);
 
-  const auto parentContentX = static_cast<std::int32_t>(std::lround(parentMenu->chrome.contentX()));
-  const auto parentWidth = static_cast<std::int32_t>(std::lround(parentMenu->chrome.contentWidth));
-  const auto parentX = parentMenu->surface->configuredX() + parentContentX;
+  const auto parentWidth = static_cast<std::int32_t>(parentMenu->surface->width());
+  const auto parentX = parentMenu->surface->configuredX();
   const float scale = contentScale();
   const auto rowTop = static_cast<std::int32_t>(std::lround(rowCenterY - Style::controlHeightSm * scale * 0.5F));
   const auto rowH = std::max(1, static_cast<std::int32_t>(std::lround(Style::controlHeightSm * scale)));
   const auto subGap = std::max(1, static_cast<std::int32_t>(std::lround(4.0F * scale)));
 
-  const auto chrome = popup_chrome::computeGeometry(
-      menuWidth(), static_cast<float>(submenuHeightPx(level.entries)), popupShadowConfig(m_config),
-      Style::popupShadowsEnabled()
-  );
+  const auto submenuWidth = popup_chrome::extent(menuWidth());
 
   const auto* wlOutput = m_wayland->findOutputByWl(parentMenu->output);
   const std::int32_t outputWidth = (wlOutput != nullptr && wlOutput->effectiveLogicalWidth() > 0)
       ? wlOutput->effectiveLogicalWidth()
-      : static_cast<std::int32_t>(chrome.surfaceWidth);
+      : static_cast<std::int32_t>(submenuWidth);
 
   bool isRight = (parentMenu->submenuDirection == ContextSubmenuDirection::Right);
-  const std::int32_t submenuExtent = static_cast<std::int32_t>(chrome.surfaceWidth) + subGap;
+  const std::int32_t submenuExtent = static_cast<std::int32_t>(submenuWidth) + subGap;
   if (isRight) {
     if (parentX + parentWidth + submenuExtent > outputWidth) {
       isRight = false;
@@ -1115,11 +1076,9 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
     }
   }
 
-  // applyToConfig would put the bleed in offsetX, which compositors may not mirror on flip_x.
-  // Put the gap and bleed in the anchor rect instead so either side keeps the same gap.
-  const std::int32_t anchorX = parentContentX - subGap + chrome.bleed.right;
-  const std::int32_t anchorWidth = parentWidth + (2 * subGap) - chrome.bleed.left - chrome.bleed.right;
-  const std::int32_t anchorY = static_cast<std::int32_t>(std::lround(parentMenu->chrome.contentY())) + rowTop;
+  // Put the gap in the anchor rectangle so flip_x preserves it on either side.
+  const std::int32_t anchorX = -subGap;
+  const std::int32_t anchorWidth = parentWidth + 2 * subGap;
   const std::uint32_t anchor = isRight ? XDG_POSITIONER_ANCHOR_TOP_RIGHT : XDG_POSITIONER_ANCHOR_TOP_LEFT;
   const std::uint32_t gravity = isRight ? XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT : XDG_POSITIONER_GRAVITY_BOTTOM_LEFT;
   const auto subDir = isRight ? ContextSubmenuDirection::Right : ContextSubmenuDirection::Left;
@@ -1129,7 +1088,6 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
   inst->surface = std::make_unique<PopupSurface>(*m_wayland);
   inst->surface->setRenderContext(m_renderContext);
   inst->submenuDirection = subDir;
-  inst->chrome = chrome;
   auto* instPtr = inst.get();
 
   inst->surface->setConfigureCallback([instPtr](uint32_t /*w*/, uint32_t /*h*/) { instPtr->surface->requestLayout(); });
@@ -1140,16 +1098,15 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
 
   auto popupConfig = PopupSurfaceConfig{
       .anchorX = anchorX,
-      .anchorY = anchorY,
+      .anchorY = rowTop,
       .anchorWidth = anchorWidth,
       .anchorHeight = rowH,
-      .width = chrome.surfaceWidth,
-      .height = chrome.surfaceHeight,
+      .width = submenuWidth,
+      .height = submenuHeightPx(level.entries),
       .anchor = anchor,
       .gravity = gravity,
       .constraintAdjustment = kPopupConstraintAdjust,
       .offsetX = 0,
-      .offsetY = popup_chrome::adjustedOffsetY(0, chrome, popup_chrome::VerticalAttachment::Top),
       .serial = m_wayland->lastInputSerial(),
       .grab = true,
   };
@@ -1162,7 +1119,6 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
     return;
   }
 
-  popup_chrome::setContentInputRegion(*inst->surface, inst->chrome);
   inst->wlSurface = inst->surface->wlSurface();
   level.instance = std::move(inst);
 }
@@ -1196,12 +1152,8 @@ void TrayMenu::buildSubmenuScene(std::size_t levelIndex, MenuInstance& inst, uin
 
   inst.sceneRoot = ui::node({});
   inst.sceneRoot->setSize(w, h);
-  if (Style::popupShadowsEnabled()) {
-    popup_chrome::addShadow(
-        *inst.sceneRoot, inst.chrome, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale())
-    );
-  }
-  popup_chrome::addCardBackground(*inst.sceneRoot, inst.chrome, contentScale());
+  popup_chrome::setShadow(*inst.surface, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale()));
+  popup_chrome::addCardBackground(*inst.sceneRoot, contentScale());
 
   if (levelIndex >= m_submenuLevels.size()) {
     return;
@@ -1224,7 +1176,7 @@ void TrayMenu::buildSubmenuScene(std::size_t levelIndex, MenuInstance& inst, uin
     );
   }
 
-  const float menuWidth = std::max(1.0F, inst.chrome.contentWidth);
+  const float menuWidth = std::max(1.0F, w);
 
   auto scrollView = ui::scrollView({
       .state = &inst.scrollState,
@@ -1233,10 +1185,9 @@ void TrayMenu::buildSubmenuScene(std::size_t levelIndex, MenuInstance& inst, uin
       .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .radius = 0.0F,
-      .width = inst.chrome.contentWidth,
-      .height = inst.chrome.contentHeight,
-      .configure = [this, &inst](ScrollView& view) {
-        view.setPosition(inst.chrome.contentX(), inst.chrome.contentY());
+      .width = w,
+      .height = h,
+      .configure = [this](ScrollView& view) {
         view.clearFill();
         view.clearBorder();
         view.setScrollbarInsetV(Style::scaledRadiusLg(contentScale()));

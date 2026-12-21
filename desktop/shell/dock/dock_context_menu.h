@@ -1,7 +1,6 @@
 #pragma once
 
 #include "render/scene/input_dispatcher.h"
-#include "ui/popup_chrome.h"
 
 #include <functional>
 #include <memory>
@@ -30,7 +29,6 @@ namespace shell::dock {
 
     std::unique_ptr<PopupSurface> surface;
     std::unique_ptr<Node> sceneRoot;
-    popup_chrome::Geometry chrome;
     InputDispatcher inputDispatcher;
     wl_surface* wlSurface = nullptr;
     bool pointerInside = false;

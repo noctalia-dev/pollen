@@ -6,7 +6,6 @@
 #include "render/scene/node.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/scroll_view.h"
-#include "ui/popup_chrome.h"
 #include "wayland/popup_surface.h"
 
 #include <chrono>
@@ -54,7 +53,6 @@ private:
     wl_output* output = nullptr;
     std::unique_ptr<PopupSurface> surface;
     std::unique_ptr<Node> sceneRoot;
-    popup_chrome::Geometry chrome;
     InputDispatcher inputDispatcher;
     wl_surface* wlSurface = nullptr;
     bool pointerInside = false;

@@ -49,29 +49,6 @@ namespace shell::dock {
       return false;
     }
 
-    popup_chrome::Attachment popupAttachmentForDockPosition(bool isBottom, bool isTop, bool isRight) {
-      if (isBottom) {
-        return popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Center,
-            .vertical = popup_chrome::VerticalAttachment::Bottom
-        };
-      }
-      if (isTop) {
-        return popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Top
-        };
-      }
-      if (isRight) {
-        return popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Right,
-            .vertical = popup_chrome::VerticalAttachment::Center
-        };
-      }
-      return popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Left, .vertical = popup_chrome::VerticalAttachment::Center
-      };
-    }
-
   } // namespace
 
   DockPopup::DockPopup() = default;
@@ -291,7 +268,7 @@ namespace shell::dock {
     std::uint32_t gravity = XDG_POSITIONER_GRAVITY_NONE;
     std::int32_t offsetX = 0;
     std::int32_t offsetY = 0;
-    // Clearance past the icon/tooltip; chrome Bottom attachment folds bleed into offset.
+    // Clearance past the icon/tooltip.
     const std::int32_t kGap = std::max(2, static_cast<std::int32_t>(Style::spaceLg + Style::spaceMd));
 
     if (isBottom) {
@@ -322,16 +299,13 @@ namespace shell::dock {
     const std::int32_t aW = halfCell * 2;
     const std::int32_t aH = halfCell * 2;
 
-    const auto menuChrome = popup_chrome::computeGeometry(
-        menuWidth, menuHeight, config.config().shell.shadow, Style::popupShadowsEnabled()
-    );
     PopupSurfaceConfig popupCfg{
         .anchorX = aX,
         .anchorY = aY,
         .anchorWidth = std::max(1, aW),
         .anchorHeight = std::max(1, aH),
-        .width = menuChrome.surfaceWidth,
-        .height = menuChrome.surfaceHeight,
+        .width = popup_chrome::extent(menuWidth),
+        .height = popup_chrome::extent(menuHeight),
         .anchor = anchor,
         .gravity = gravity,
         .constraintAdjustment = XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
@@ -343,11 +317,9 @@ namespace shell::dock {
         .serial = platform.lastInputSerial(),
         .grab = true,
     };
-    popup_chrome::applyToConfig(popupCfg, menuChrome, popupAttachmentForDockPosition(isBottom, isTop, isRight));
 
     menu->surface = std::make_unique<PopupSurface>(platform.wayland());
     menu->surface->setRenderContext(&renderContext);
-    menu->chrome = menuChrome;
 
     auto* menuPtr = menu.get();
 
@@ -386,15 +358,11 @@ namespace shell::dock {
 
       menuPtr->sceneRoot = ui::node({});
       menuPtr->sceneRoot->setSize(fw, fh);
-      if (Style::popupShadowsEnabled()) {
-        popup_chrome::addShadow(
-            *menuPtr->sceneRoot, menuPtr->chrome, config.config().shell.shadow, Style::scaledRadiusLg()
-        );
-      }
-      popup_chrome::addCardBackground(*menuPtr->sceneRoot, menuPtr->chrome, 1.0F);
+      popup_chrome::setShadow(*menuPtr->surface, config.config().shell.shadow, Style::scaledRadiusLg());
+      popup_chrome::addCardBackground(*menuPtr->sceneRoot, 1.0F);
 
       auto ctrl = std::make_unique<ContextMenuControl>();
-      ctrl->setMenuWidth(menuPtr->chrome.contentWidth);
+      ctrl->setMenuWidth(fw);
       ctrl->setMaxVisible(entries.size());
       ctrl->setEntries(entries);
       ctrl->setRedrawCallback([menuPtr] {
@@ -447,8 +415,7 @@ namespace shell::dock {
           }
         });
       });
-      ctrl->setPosition(menuPtr->chrome.contentX(), menuPtr->chrome.contentY());
-      ctrl->setSize(menuPtr->chrome.contentWidth, menuPtr->chrome.contentHeight);
+      ctrl->setSize(fw, fh);
       ctrl->layout(menuPtr->surface->renderTarget().renderer());
 
       menuPtr->sceneRoot->addChild(std::move(ctrl));
@@ -473,7 +440,6 @@ namespace shell::dock {
       return nullptr;
     }
 
-    popup_chrome::setContentInputRegion(*menu->surface, menu->chrome);
     menu->wlSurface = menu->surface->wlSurface();
     return menu;
   }

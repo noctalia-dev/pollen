@@ -5,6 +5,7 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
+#include "umbriel-shell-material-v1-client-protocol.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/text_input_service.h"
 #include "xdg-activation-v1-client-protocol.h"
@@ -1126,6 +1127,12 @@ void WaylandConnection::bindGlobal(
     return;
   }
 
+  if (interfaceName == umbriel_shell_material_manager_v1_interface.name && version >= 2) {
+    m_materials = static_cast<umbriel_shell_material_manager_v1*>(
+        wl_registry_bind(registry, name, &umbriel_shell_material_manager_v1_interface, 2)
+    );
+    return;
+  }
   if (interfaceName == wp_viewporter_interface.name) {
     const auto bindVersion = std::min(version, kViewporterVersion);
     m_viewporter = static_cast<wp_viewporter*>(wl_registry_bind(registry, name, &wp_viewporter_interface, bindVersion));
@@ -1216,6 +1223,10 @@ void WaylandConnection::cleanup() {
     m_fractionalScaleManager = nullptr;
   }
 
+  if (m_materials != nullptr) {
+    umbriel_shell_material_manager_v1_destroy(m_materials);
+    m_materials = nullptr;
+  }
   if (m_viewporter != nullptr) {
     wp_viewporter_destroy(m_viewporter);
     m_viewporter = nullptr;

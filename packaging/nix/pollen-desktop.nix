@@ -29,6 +29,7 @@ stdenv.mkDerivation {
       ../../meson.options
       ../../toolkit
       ../../protocols/ipc
+      ../../protocols/wayland/umbriel-shell-material-v1.xml
       ../../protocols/umbriel-ipc
       ../../protocols/pollen-desktop-ipc
       ../../third_party/meson.build

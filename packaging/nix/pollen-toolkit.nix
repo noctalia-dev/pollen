@@ -48,6 +48,7 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
+      ../../protocols/wayland/umbriel-shell-material-v1.xml
       ../../third_party
       ../../toolkit
     ];

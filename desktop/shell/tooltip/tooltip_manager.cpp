@@ -11,6 +11,7 @@
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
+#include "ui/popup_chrome.h"
 #include "ui/style.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"
@@ -487,7 +488,7 @@ void TooltipManager::dismissPopup() {
         m_sceneRoot->opacity(), 0.0F, Style::animFast, Easing::EaseOutQuad,
         [this](float v) {
           if (m_sceneRoot != nullptr) {
-            m_sceneRoot->setOpacity(v);
+            setPopupOpacity(v);
             m_sceneRoot->markPaintDirty();
           }
         },
@@ -687,6 +688,12 @@ TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const To
   return {};
 }
 
+void TooltipManager::setPopupOpacity(float opacity) {
+  m_sceneRoot->setOpacity(opacity);
+  const auto shadow = m_config ? m_config->config().shell.shadow : ShadowStyle{};
+  popup_chrome::setShadow(*m_surface, shadow, Style::scaledRadiusMd(), opacity);
+}
+
 void TooltipManager::buildScene(const TooltipContent& content, float w, float h, float opacity) {
   uiAssertNotRendering("TooltipManager::buildScene");
   if (m_renderContext == nullptr || m_surface == nullptr) {
@@ -696,7 +703,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
 
   m_sceneRoot = ui::node({});
   m_sceneRoot->setSize(w, h);
-  m_sceneRoot->setOpacity(opacity);
+  setPopupOpacity(opacity);
   m_sceneRoot->setHitTestVisible(false);
   m_surface->setSceneRoot(m_sceneRoot.get());
 
@@ -817,7 +824,7 @@ void TooltipManager::prepareFrame(bool /*needsUpdate*/, bool /*needsLayout*/) {
         0.0F, 1.0F, Style::animFast, Easing::EaseOutQuad,
         [this](float v) {
           if (m_sceneRoot != nullptr) {
-            m_sceneRoot->setOpacity(v);
+            setPopupOpacity(v);
             m_sceneRoot->markPaintDirty();
           }
         },

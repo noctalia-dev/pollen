@@ -3,7 +3,7 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
-#include "ui/popup_chrome.h"
+#include "ui/surface_shadow.h"
 #include "wayland/popup_surface.h"
 
 #include <cstdint>
@@ -14,7 +14,6 @@
 class Box;
 class InputArea;
 class Node;
-class RectNode;
 class Renderer;
 class RenderContext;
 class WaylandConnection;
@@ -152,11 +151,9 @@ protected:
   std::optional<float> m_textScale;
 
   std::unique_ptr<PopupSurface> m_surface;
-  popup_chrome::Geometry m_chrome;
   AnimationManager m_animations;
   std::unique_ptr<Node> m_sceneRoot;
   Box* m_bgNode = nullptr;
-  RectNode* m_panelShadow = nullptr;
   Node* m_contentNode = nullptr;
   InputDispatcher m_inputDispatcher;
   bool m_attachedToHost = false;

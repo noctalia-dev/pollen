@@ -3,7 +3,6 @@
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/scroll_view.h"
-#include "ui/popup_chrome.h"
 #include "ui/popup_parent.h"
 #include "ui/surface_shadow.h"
 
@@ -27,10 +26,6 @@ struct ContextMenuPopupPlacement {
   std::uint32_t gravity = 0;
   std::int32_t offsetX = 0;
   std::int32_t offsetY = 0;
-  popup_chrome::Attachment chromeAttachment{
-      .horizontal = popup_chrome::HorizontalAttachment::Center,
-      .vertical = popup_chrome::VerticalAttachment::Top,
-  };
 };
 
 struct ContextMenuPopupRequest {

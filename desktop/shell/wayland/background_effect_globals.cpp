@@ -1,7 +1,6 @@
 #include "shell/wayland/background_effect_globals.h"
 
 #include "ext-background-effect-v1-client-protocol.h"
-#include "umbriel-shell-material-v1-client-protocol.h"
 
 #include <algorithm>
 
@@ -33,18 +32,10 @@ void BackgroundEffectGlobals::onGlobal(
         wl_registry_bind(registry, name, &ext_background_effect_manager_v1_interface, bindVersion)
     );
     ext_background_effect_manager_v1_add_listener(m_manager, &kListener, this);
-  } else if (interface == umbriel_shell_material_manager_v1_interface.name) {
-    m_materials = static_cast<umbriel_shell_material_manager_v1*>(
-        wl_registry_bind(registry, name, &umbriel_shell_material_manager_v1_interface, 1)
-    );
   }
 }
 
 void BackgroundEffectGlobals::releaseGlobals() {
-  if (m_materials != nullptr) {
-    umbriel_shell_material_manager_v1_destroy(m_materials);
-    m_materials = nullptr;
-  }
   if (m_manager != nullptr) {
     ext_background_effect_manager_v1_destroy(m_manager);
     m_manager = nullptr;

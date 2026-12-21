@@ -34,6 +34,7 @@ struct wp_cursor_shape_manager_v1;
 struct xdg_activation_v1;
 struct zwp_text_input_manager_v3;
 struct wp_fractional_scale_manager_v1;
+struct umbriel_shell_material_manager_v1;
 struct wp_viewporter;
 class PopupGrabHost;
 class TextInputService;
@@ -195,6 +196,7 @@ public:
   void setPopupGrabHost(PopupGrabHost* host) noexcept;
   PopupGrabHost* popupGrabHost() const noexcept;
   TextInputService* textInputService() const noexcept { return m_textInputService; }
+  umbriel_shell_material_manager_v1* materials() const noexcept { return m_materials; }
   wp_viewporter* viewporter() const noexcept;
   wl_display* display() const noexcept;
   std::string describeDisplayError(int operationErrno = 0) const;
@@ -272,6 +274,7 @@ private:
   wp_fractional_scale_manager_v1* m_fractionalScaleManager = nullptr;
   OutputMetadataSource m_outputMetadataSource;
   PopupGrabHost* m_popupGrabHost = nullptr;
+  umbriel_shell_material_manager_v1* m_materials = nullptr;
   wp_viewporter* m_viewporter = nullptr;
   zwp_text_input_manager_v3* m_textInputManager = nullptr;
   TextInputService* m_textInputService = nullptr;

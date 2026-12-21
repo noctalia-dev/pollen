@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 
+struct umbriel_shell_material_v1;
 struct wl_output;
 struct xdg_popup;
 struct xdg_surface;
@@ -48,6 +49,7 @@ public:
   bool resize(std::uint32_t width, std::uint32_t height, bool commit = true);
   bool repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit = true);
 
+  void setShadow(float radius, float alpha, int offsetX, int offsetY);
   void setDismissedCallback(std::function<void()> callback);
 
   xdg_surface* xdgSurface() const noexcept { return m_xdgSurface; }
@@ -72,6 +74,7 @@ private:
 
   PopupSurfaceConfig m_config;
   xdg_surface* m_xdgSurface = nullptr;
+  umbriel_shell_material_v1* m_material = nullptr;
   xdg_popup* m_popup = nullptr;
   std::function<void()> m_dismissedCallback;
   std::uint32_t m_pendingWidth = 0;

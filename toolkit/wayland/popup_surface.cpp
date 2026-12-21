@@ -1,6 +1,7 @@
 #include "wayland/popup_surface.h"
 
 #include "core/log.h"
+#include "umbriel-shell-material-v1-client-protocol.h"
 #include "wayland/popup_grab_host.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-shell-client-protocol.h"
@@ -296,7 +297,29 @@ void PopupSurface::handlePopupDone(void* data, xdg_popup* popup) {
 
 void PopupSurface::handlePopupRepositioned(void* /*data*/, xdg_popup* /*popup*/, std::uint32_t /*token*/) {}
 
+void PopupSurface::setShadow(float radius, float alpha, int offsetX, int offsetY) {
+  if (alpha <= 0.0F) {
+    if (m_material) {
+      umbriel_shell_material_v1_clear(m_material);
+    }
+    return;
+  }
+  if (!m_material && m_surface && m_connection.materials()) {
+    m_material = umbriel_shell_material_manager_v1_get_material(m_connection.materials(), m_surface);
+  }
+  if (m_material) {
+    umbriel_shell_material_v1_set_popup_shadow(
+        m_material, wl_fixed_from_double(radius), wl_fixed_from_double(std::min(alpha, 1.0F)),
+        wl_fixed_from_int(offsetX), wl_fixed_from_int(offsetY)
+    );
+  }
+}
+
 void PopupSurface::destroyRoleObjects() {
+  if (m_material) {
+    umbriel_shell_material_v1_destroy(m_material);
+    m_material = nullptr;
+  }
   if (m_popup != nullptr) {
     xdg_popup* popup = m_popup;
     m_popup = nullptr;

@@ -46,6 +46,7 @@ _toolkit_protocol_sources = []
 toolkit_protocol_headers = []
 
 foreach _toolkit_p : [
+  ['umbriel-shell-material-v1', files('../protocols/wayland/umbriel-shell-material-v1.xml')],
   ['xdg-output-unstable-v1',
     wayland_protocols_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
   ['xdg-shell',

@@ -54,10 +54,6 @@ namespace {
           .gravity = XDG_POSITIONER_GRAVITY_TOP,
           .offsetX = 0,
           .offsetY = -gap,
-          .chromeAttachment = popup_chrome::Attachment{
-              .horizontal = popup_chrome::HorizontalAttachment::Center,
-              .vertical = popup_chrome::VerticalAttachment::Bottom,
-          },
       };
     } else if (barPosition == "left") {
       anchor.placement = ContextMenuPopupPlacement{
@@ -65,10 +61,6 @@ namespace {
           .gravity = XDG_POSITIONER_GRAVITY_RIGHT,
           .offsetX = gap,
           .offsetY = 0,
-          .chromeAttachment = popup_chrome::Attachment{
-              .horizontal = popup_chrome::HorizontalAttachment::Left,
-              .vertical = popup_chrome::VerticalAttachment::Center,
-          },
       };
     } else if (barPosition == "right") {
       anchor.placement = ContextMenuPopupPlacement{
@@ -76,10 +68,6 @@ namespace {
           .gravity = XDG_POSITIONER_GRAVITY_LEFT,
           .offsetX = -gap,
           .offsetY = 0,
-          .chromeAttachment = popup_chrome::Attachment{
-              .horizontal = popup_chrome::HorizontalAttachment::Right,
-              .vertical = popup_chrome::VerticalAttachment::Center,
-          },
       };
     } else {
       anchor.placement = ContextMenuPopupPlacement{
@@ -87,10 +75,6 @@ namespace {
           .gravity = XDG_POSITIONER_GRAVITY_BOTTOM,
           .offsetX = 0,
           .offsetY = gap,
-          .chromeAttachment = popup_chrome::Attachment{
-              .horizontal = popup_chrome::HorizontalAttachment::Center,
-              .vertical = popup_chrome::VerticalAttachment::Top,
-          },
       };
     }
 

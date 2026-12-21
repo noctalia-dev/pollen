@@ -3130,10 +3130,6 @@ void TaskbarWidget::openTaskContextMenu(const TaskModel& task, InputArea& area, 
         .gravity = XDG_POSITIONER_GRAVITY_TOP,
         .offsetX = 0,
         .offsetY = -gap,
-        .chromeAttachment = popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Center,
-            .vertical = popup_chrome::VerticalAttachment::Bottom
-        },
     };
   } else if (m_barPosition == "left") {
     // Gravity-based placement instead of a width-derived anchor offset, so the menu can auto-size.
@@ -3142,10 +3138,6 @@ void TaskbarWidget::openTaskContextMenu(const TaskModel& task, InputArea& area, 
         .gravity = XDG_POSITIONER_GRAVITY_RIGHT,
         .offsetX = gap,
         .offsetY = 0,
-        .chromeAttachment = popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Left,
-            .vertical = popup_chrome::VerticalAttachment::Center,
-        },
     };
   } else if (m_barPosition == "right") {
     placement = ContextMenuPopupPlacement{
@@ -3153,10 +3145,6 @@ void TaskbarWidget::openTaskContextMenu(const TaskModel& task, InputArea& area, 
         .gravity = XDG_POSITIONER_GRAVITY_LEFT,
         .offsetX = -gap,
         .offsetY = 0,
-        .chromeAttachment = popup_chrome::Attachment{
-            .horizontal = popup_chrome::HorizontalAttachment::Right,
-            .vertical = popup_chrome::VerticalAttachment::Center,
-        },
     };
   }
 

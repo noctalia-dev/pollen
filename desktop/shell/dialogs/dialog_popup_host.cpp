@@ -5,7 +5,6 @@
 #include "core/ui_phase.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
-#include "render/scene/rect_node.h"
 #include "ui/builders.h"
 #include "ui/popup_chrome.h"
 #include "ui/popup_parent.h"
@@ -117,16 +116,7 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   // grab serial it rejects). Running cancel() there would destroy this popup mid-initialization.
   surface->setDismissedCallback([this] { DeferredCall::callLater([this] { cancel(); }); });
 
-  m_chrome = popup_chrome::computeGeometry(
-      static_cast<float>(width), static_cast<float>(height), settings().shadow, Style::popupShadowsEnabled()
-  );
   PopupSurfaceConfig popupConfig = defaultPopupConfig(*parentContext, width, height);
-  popup_chrome::applyToConfig(
-      popupConfig, m_chrome,
-      popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Center
-      }
-  );
 
   m_surface = std::move(surface);
   m_popupHosts->beginAttachedPopup(m_parentSurface);
@@ -147,7 +137,6 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   if (m_surface == nullptr) {
     return false;
   }
-  popup_chrome::setContentInputRegion(*m_surface, m_chrome);
   return true;
 }
 
@@ -174,17 +163,6 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
   // grab serial it rejects). Running cancel() there would destroy this popup mid-initialization.
   surface->setDismissedCallback([this] { DeferredCall::callLater([this] { cancel(); }); });
 
-  m_chrome = popup_chrome::computeGeometry(
-      static_cast<float>(config.width), static_cast<float>(config.height), settings().shadow,
-      Style::popupShadowsEnabled()
-  );
-  popup_chrome::applyToConfig(
-      config, m_chrome,
-      popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Center
-      }
-  );
-
   m_surface = std::move(surface);
   m_openInProgress = true;
   const bool initialized = m_surface->initializeAsChild(parent.xdgSurface, parent.output, config);
@@ -200,7 +178,6 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
   if (m_surface == nullptr) {
     return false;
   }
-  popup_chrome::setContentInputRegion(*m_surface, m_chrome);
   return true;
 }
 
@@ -229,11 +206,9 @@ void DialogPopupHost::destroyPopup() {
     onSheetClose();
   }
   m_bgNode = nullptr;
-  m_panelShadow = nullptr;
   m_contentNode = nullptr;
   m_sceneRoot.reset();
   m_surface.reset();
-  m_chrome = {};
 }
 
 void DialogPopupHost::closeAfterAccept() { destroyPopup(); }
@@ -415,13 +390,9 @@ void DialogPopupHost::prepareFrame(bool needsUpdate, bool needsLayout) {
 }
 
 void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
-  (void)width;
-  (void)height;
   m_sceneRoot = ui::node({});
   m_sceneRoot->setAnimationManager(&m_animations);
-  if (Style::popupShadowsEnabled()) {
-    m_panelShadow = popup_chrome::addShadow(*m_sceneRoot, m_chrome, settings().shadow, Style::scaledRadiusXl());
-  }
+  popup_chrome::setShadow(*m_surface, settings().shadow, Style::scaledRadiusXl());
 
   auto bg = ui::box({
       .configure = [](Box& box) { box.setDialogStyle(); },
@@ -443,10 +414,7 @@ void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
   });
   m_surface->setSceneRoot(m_sceneRoot.get());
 
-  populateContent(
-      m_contentNode, static_cast<std::uint32_t>(std::round(m_chrome.contentWidth)),
-      static_cast<std::uint32_t>(std::round(m_chrome.contentHeight))
-  );
+  populateContent(m_contentNode, width, height);
 
   if (auto* focusArea = initialFocusArea(); focusArea != nullptr) {
     m_inputDispatcher.setFocus(focusArea);
@@ -477,35 +445,15 @@ void DialogPopupHost::syncSceneGeometryFromSurface() {
 
   const auto surfW = static_cast<float>(surfaceWidth);
   const auto surfH = static_cast<float>(surfaceHeight);
-  if (surfaceWidth != m_chrome.surfaceWidth || surfaceHeight != m_chrome.surfaceHeight) {
-    const auto& bleed = m_chrome.bleed;
-    m_chrome.contentWidth = std::max(1.0F, surfW - static_cast<float>(bleed.left + bleed.right));
-    m_chrome.contentHeight = std::max(1.0F, surfH - static_cast<float>(bleed.up + bleed.down));
-    m_chrome.surfaceWidth = surfaceWidth;
-    m_chrome.surfaceHeight = surfaceHeight;
-    popup_chrome::setContentInputRegion(*m_surface, m_chrome);
-  }
-
   m_sceneRoot->setSize(surfW, surfH);
-  const float panelX = m_chrome.contentX();
-  const float panelY = m_chrome.contentY();
-  const float panelW = m_chrome.contentWidth;
-  const float panelH = m_chrome.contentHeight;
-  if (m_panelShadow != nullptr && Style::popupShadowsEnabled()) {
-    const auto shadow = settings().shadow;
-    const auto offset = shadowDirectionOffset(shadow.direction);
-    m_panelShadow->setPosition(panelX + static_cast<float>(offset.x), panelY + static_cast<float>(offset.y));
-    m_panelShadow->setFrameSize(panelW, panelH);
-  }
   if (m_bgNode != nullptr) {
-    m_bgNode->setPosition(panelX, panelY);
-    m_bgNode->setSize(panelW, panelH);
+    m_bgNode->setSize(surfW, surfH);
   }
   const float padding = uiScale() * 12.0F;
-  const float contentWidth = panelW - padding * 2.0F;
-  const float contentHeight = panelH - padding * 2.0F;
+  const float contentWidth = surfW - padding * 2.0F;
+  const float contentHeight = surfH - padding * 2.0F;
   if (m_contentNode != nullptr) {
-    m_contentNode->setPosition(panelX + padding, panelY + padding);
+    m_contentNode->setPosition(padding, padding);
     m_contentNode->setSize(contentWidth, contentHeight);
   }
 }
@@ -520,8 +468,8 @@ void DialogPopupHost::layoutScene(float width, float height) {
   syncSceneGeometryFromSurface();
 
   const float padding = uiScale() * 12.0F;
-  float contentWidth = m_chrome.contentWidth - padding * 2.0F;
-  float contentHeight = m_chrome.contentHeight - padding * 2.0F;
+  float contentWidth = m_sceneRoot->width() - padding * 2.0F;
+  float contentHeight = m_sceneRoot->height() - padding * 2.0F;
 
   layoutSheet(contentWidth, contentHeight);
 
@@ -568,17 +516,13 @@ bool DialogPopupHost::mapPointerEvent(const PointerEvent& event, float& localX, 
     return m_pointerInside || m_inputDispatcher.pointerCaptured();
   }
 
-  const float left = m_chrome.contentX();
-  const float top = m_chrome.contentY();
-  const float right = m_chrome.contentRight();
-  const float bottom = m_chrome.contentBottom();
   if (m_inputDispatcher.pointerCaptured()) {
     return true;
   }
   if (event.type == PointerEvent::Type::Button && m_pointerInside) {
     return true;
   }
-  return localX >= left && localY >= top && localX < right && localY < bottom;
+  return localX >= 0 && localY >= 0 && localX < static_cast<float>(width()) && localY < static_cast<float>(height());
 }
 
 void DialogPopupHost::syncPointerStateFromCurrentPosition() {
