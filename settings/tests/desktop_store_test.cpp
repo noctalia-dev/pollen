@@ -1,5 +1,6 @@
 #include "backends/desktop/store.h"
 #include "catalog/catalog.h"
+#include "catalog/value_codec.h"
 #include "model/model.h"
 #include "test_check.h"
 
@@ -181,6 +182,17 @@ namespace {
         }
         return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
       }
+      if (cmd == "templates") {
+        return {
+            {"ok",
+             json::array(
+                 {{{"id", "gtk4"}, {"outputs", {"gtk.css", 42}}},
+                  {{"id", "gtk4"}},
+                  {{"id", 1}},
+                  {{"id", "gtk3"}, {"name", "GTK 3"}}}
+             )}
+        };
+      }
       if (cmd == "theme-palette") {
         return {{"ok", {{"light", true}, {"colors", {{"primary", "#112233ff"}}}}}};
       }
@@ -234,6 +246,12 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("theme.shell_mode")) == "Follow apps");
   TEST_CHECK(std::get<bool>(model.get("theme.pure_black_dark")) == true);
   TEST_CHECK(std::get<bool>(model.get("theme.templates.enable_builtin_templates")) == false);
+  TEST_CHECK(!model.isVisible(setting("theme.templates.builtin_ids")));
+  TEST_CHECK(model.builtinTemplates.size() == 2);
+  TEST_CHECK(model.builtinTemplates[0].name == "GTK 3");
+  TEST_CHECK(
+      model.builtinTemplates[1].name == "gtk4" && model.builtinTemplates[1].outputs == pollen::StringList{"gtk.css"}
+  );
   TEST_CHECK(std::get<int>(model.get("shell.corner_radius_scale")) == 125);
   TEST_CHECK(std::get<int>(model.get("shell.font_size")) == 16);
   TEST_CHECK(store.palette().at("colors").at("primary") == "#112233ff");
@@ -243,7 +261,7 @@ int main() {
   TEST_CHECK(std::get<int>(model.get("control_center.width")) == 800);
   TEST_CHECK(!std::get<bool>(model.get("control_center.calendar.show_events_card")));
   TEST_CHECK(std::get<int>(model.get("notification.width")) == 400);
-  TEST_CHECK(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "Rainbow");
+  TEST_CHECK(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "m3-rainbow");
   TEST_CHECK(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
   TEST_CHECK(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
@@ -418,24 +436,44 @@ int main() {
   model.resetWidget();
   TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"{:%H}"});
 
+  // Reordering a shortcut or switching sources must keep fields Settings does not edit.
+  server.base["control_center"]["shortcuts"] =
+      json::parse(R"([{"type":"wifi","label":"Office"},{"type":"bluetooth"}])");
+  server.base["shell"]["session"]["actions"] =
+      json::parse(R"([{"action":"lock","shortcut":"L"},{"action":"logout","countdown_seconds":7}])");
+  server.base["plugins"]["source"] = json::parse(
+      R"([{"name":"official","enabled":true,"location":"one"},{"name":"local","enabled":false,"location":"two"}])"
+  );
+  TEST_CHECK(store.load(model));
+  TEST_CHECK(model.get("plugins.source") == pollen::Value{pollen::StringList{"official"}});
+  TEST_CHECK(model.set(setting("control_center.shortcuts"), pollen::StringList{"Bluetooth", "Wi-Fi"}));
+  TEST_CHECK(model.set(setting("shell.session.actions"), pollen::StringList{"Log out", "Lock"}));
+  TEST_CHECK(model.set(setting("plugins.source"), pollen::StringList{"local"}));
+  TEST_CHECK(store.save(model));
+  TEST_CHECK(server.overrides["control_center"]["shortcuts"][1]["label"] == "Office");
+  TEST_CHECK(server.overrides["shell"]["session"]["actions"][1]["shortcut"] == "L");
+  TEST_CHECK(server.overrides["shell"]["session"]["actions"][0]["countdown_seconds"] == 7);
+  TEST_CHECK(server.overrides["plugins"]["source"][0]["enabled"] == false);
+  TEST_CHECK(server.overrides["plugins"]["source"][1]["location"] == "two");
+  TEST_CHECK(reopenedStore.load(reopened));
+  TEST_CHECK(reopened.get("plugins.source") == pollen::Value{pollen::StringList{"local"}});
+  TEST_CHECK(reopened.get("control_center.shortcuts") == model.get("control_center.shortcuts"));
+  TEST_CHECK(reopened.get("shell.session.actions") == model.get("shell.session.actions"));
+
   // Every desktop token table is a bijection with its choices.
   for (const pollen::Setting& field : pollen::settings()) {
     if (field.storage != pollen::Storage::Desktop) {
       continue;
     }
-    if (!field.desktop.tokens.empty()) {
-      TEST_CHECK(field.desktop.tokens.size() == field.choices.size());
-      std::unordered_set<std::string_view> wireSeen;
-      std::unordered_set<std::string_view> labelSeen;
-      for (const auto& [label, wire] : field.desktop.tokens) {
-        TEST_CHECK(std::ranges::find(field.choices, label) != field.choices.end());
-        TEST_CHECK(labelSeen.insert(label).second);
-        TEST_CHECK(!wire.empty());
-        TEST_CHECK(wireSeen.insert(wire).second);
-      }
-      for (const auto& choice : field.choices) {
-        TEST_CHECK(labelSeen.contains(choice));
-      }
+    for (const auto& [label, wire] : field.desktop.tokens) {
+      TEST_CHECK(std::ranges::contains(field.choices, label) && !wire.empty());
+    }
+    for (const auto& choice : field.choices) {
+      pollen::Value item = std::holds_alternative<pollen::StringList>(field.initial)
+          ? pollen::Value{pollen::StringList{choice}}
+          : pollen::Value{choice};
+      const auto wire = pollen::configValue(field, item);
+      TEST_CHECK(wire && pollen::displayValue(field, *wire) == item);
     }
   }
 

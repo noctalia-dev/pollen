@@ -2,12 +2,14 @@
 
 A native C++23 settings app for Wayland. Settings talks to Umbriel over
 [its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
-over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/) for built-in
-palette queries (`Pollen` fallback when offline) and saving desktop settings
-including appearance, wallpaper, bars and widgets, panels, notifications, on-screen feedback,
-screenshots, audio, night light, idle timers and system monitoring.
-The dock editor, panel placement, hooks, plugin samples and other
-unmapped fields remain local previews.
+over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/). Desktop supplies
+palettes and built-in app templates and saves desktop preferences, including
+launcher layouts, bar widgets, dock overrides, panel placement, hooks and
+plugin selections. Settings uses the bundled Pollen palette while disconnected.
+
+**App theming** shows a grid of Desktop’s built-in templates. Select a tile
+to toggle it or hover to see the full output paths. The community catalog
+is unavailable until Desktop can show the files and scripts for each template.
 
 ## Enable Umbriel editing
 
@@ -126,7 +128,8 @@ a compositor.
   isn't running. Choose what to change and use **Add setting** for more
   options. Press **Ctrl+Enter** to save or **Esc** to cancel.
 - **Bars & Widgets** lets you arrange widgets across Start, Center and End.
-  Try an override to change a bar on one monitor. Choose **Inherit** for
+  Click a widget to configure it in a popup. Try an override to change a
+  bar or the dock on one monitor. Choose **Inherit** for
   a widget’s font to follow the bar, or for the bar’s font to follow the
   interface font.
 - In **Keyboard shortcuts**, edit an inherited shortcut to change its

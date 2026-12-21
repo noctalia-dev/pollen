@@ -1,14 +1,12 @@
 #pragma once
 
+#include "pollen-desktop-ipc/enum_option.h"
+
 #include <cstddef>
 #include <optional>
 #include <string_view>
 
-template <typename T> struct EnumOption {
-  T value;
-  std::string_view key;
-  std::string_view labelKey;
-};
+using pollen::desktop::ipc::EnumOption;
 
 template <typename T, std::size_t N>
 constexpr std::optional<T> enumFromKey(const EnumOption<T> (&options)[N], std::string_view key) {

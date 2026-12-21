@@ -111,7 +111,7 @@ namespace pollen {
       m_desktopDirty = false;
     }
     if (desktop) {
-      applyEffects(Effect::Theme | Effect::Font);
+      applyEffects(Effect::Theme | Effect::Font | Effect::Language);
     } else if (umbriel) {
       requestBody(true);
     }
@@ -140,7 +140,7 @@ namespace pollen {
       failure.reset();
     }
     if (desktop && operation == Operation::Load) {
-      applyEffects(Effect::Theme | Effect::Font);
+      applyEffects(Effect::Theme | Effect::Font | Effect::Language);
     } else if ((!result || retry) && m_body) {
       requestBody(true);
     }

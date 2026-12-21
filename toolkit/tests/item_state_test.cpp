@@ -57,6 +57,22 @@ namespace {
     TEST_CHECK(glyph.color() == colors.primary);
   }
 
+  void outlineHighlight() {
+    Style::setItemHighlight(Style::ItemHighlight::Outline);
+    Box card;
+    const ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .borderAtRest = true};
+    const auto ink = applyItemState(card, {.hovered = true}, {}, style);
+    TEST_CHECK(resolveColorSpec(ink) == palette.onSurface && card.style().fill == palette.surfaceContainerLow);
+    TEST_CHECK(card.style().border == palette.hover && card.style().borderWidth == Style::borderWidth);
+    applyItemState(card, {.chosen = true, .target = true, .hovered = true}, {}, style);
+    TEST_CHECK(card.style().border == palette.secondary && card.style().fill == palette.primaryContainer);
+    applyItemState(card, {.hovered = true, .destructive = true}, {}, style);
+    TEST_CHECK(card.style().fill == palette.errorContainer);
+    applyItemState(card, {}, {}, style);
+    TEST_CHECK(card.style().border == palette.outlineVariant && card.style().fill == palette.surfaceContainerLow);
+    Style::setItemHighlight(Style::ItemHighlight::Fill);
+  }
+
   void selection() {
     Box decoration;
     decoration.setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
@@ -115,6 +131,7 @@ int main() {
   colors.onErrorContainer = rgbHex(0xFFAAAA);
   setPalette(colors);
   mixedRow(colors);
+  outlineHighlight();
   selection();
   disabledAndDestructive();
 }

@@ -153,7 +153,7 @@ int main(int argc, char* argv[]) {
   std::optional<std::string> builtinName;
   std::optional<std::string> customName;
   std::optional<std::filesystem::path> paletteJsonPath;
-  std::string schemeName = "m3-content";
+  std::string schemeName{pollen::desktop::theme::kDefaultSchemeName};
   Variant variant = Variant::Both;
   std::string defaultMode = "dark";
   bool pureBlack = false;

@@ -24,6 +24,7 @@ public:
   void setDropCallback(DropCallback callback) { m_dropCallback = std::move(callback); }
   void setScale(float scale) noexcept;
   void setOverlayRoot(Node* root);
+  void setPreviewAbovePointer(bool enabled) noexcept { m_previewAbovePointer = enabled; }
 
   void arm(DragSource& source, float localX, float localY);
   void motion(DragSource& source, float localX, float localY);
@@ -69,6 +70,7 @@ private:
   Node* m_previewTarget = nullptr;
   float m_previewTargetOpacity = 1.0F;
   bool m_previewTargetParticipatesInLayout = true;
+  bool m_previewAbovePointer = false;
   std::unordered_set<DragSource*> m_sources;
   std::unordered_set<DropZone*> m_dropZones;
 };

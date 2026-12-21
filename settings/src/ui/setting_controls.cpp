@@ -2,16 +2,22 @@
 #include "catalog/value_codec.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
+#include "ui/action_overlay.h"
+#include "ui/controls/checkbox.h"
 #include "ui/controls/collapsible.h"
 #include "ui/controls/input.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
 #include "ui/controls/stepper.h"
 #include "ui/controls/toggle.h"
 #include "ui/style.h"
 #include "ui/ui_parts.h"
+#include "util/file_utils.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <ranges>
 
 namespace pollen {
@@ -24,6 +30,81 @@ namespace pollen {
       static const Page none{};
       const auto* found = findPage(s.page);
       return found ? *found : none;
+    }
+
+    void templateGrid(
+        Flex& block, const Model& model, const Setting& field, float width, std::function<void(StringList)> change
+    ) {
+      const auto& selected = std::get<StringList>(model.get(field));
+      const auto& catalog = model.builtinTemplates;
+      if (catalog.empty()) {
+        block.addChild(text(i18n::tr("settings.templates.empty"), Style::fontSizeBody, ColorRole::OnSurfaceVariant));
+        return;
+      }
+      const auto cols = static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 16), 1.F, 3.F));
+      for (std::size_t start = 0; start < catalog.size(); start += cols) {
+        auto band = row(Style::spaceSm);
+        for (std::size_t i = start; i < start + cols; ++i) {
+          if (i >= catalog.size()) {
+            band->addChild(ui::spacer());
+            continue;
+          }
+          const auto& app = catalog[i];
+          const bool active = std::ranges::contains(selected, app.id);
+          auto tile = row(Style::spaceSm);
+          tile->setFlexGrow(1);
+          tile->setPadding(Style::spaceMd);
+          tile->setStyleRadius(Style::radiusLg);
+          auto copy = column(Style::spaceXs);
+          copy->setFlexGrow(1);
+          auto title = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+          title->setEllipsize(TextEllipsize::End);
+          ActionOverlayOptions options{
+              .style = {.restFill = colorSpecFromRole(ColorRole::Surface), .borderAtRest = true},
+              .parts = {{title.get()}}
+          };
+          copy->addChild(std::move(title));
+          if (!app.outputs.empty()) {
+            auto file = text(
+                std::filesystem::path(app.outputs.front()).filename().string(), Style::fontSizeCaption,
+                ColorRole::OnSurfaceVariant
+            );
+            file->setEllipsize(TextEllipsize::End);
+            options.parts.push_back({file.get(), ColorRole::OnSurfaceVariant});
+            copy->addChild(std::move(file));
+          }
+          tile->addChild(std::move(copy));
+          // The entire tile is one tab stop and one click target.
+          tile->addChild(
+              ui::checkbox({
+                  .checked = active,
+                  .configure = [](Checkbox& check) {
+                    check.setHitTestVisible(false);
+                    check.setExcludeSubtreeFromTabOrder(true);
+                  },
+              })
+          );
+          auto card = ui::actionItem(
+              std::move(tile),
+              [&model, &field, id = app.id, change] {
+                auto next = std::get<StringList>(model.get(field));
+                if (!std::erase(next, id)) {
+                  next.push_back(id);
+                }
+                change(std::move(next));
+              },
+              std::move(options)
+          );
+          card->setTabFocusKey(field.id + "." + app.id);
+          StringList paths;
+          for (const auto& output : app.outputs) {
+            paths.push_back(FileUtils::xdgPathForDisplay(FileUtils::expandXdgBaseDir(output)));
+          }
+          card->setTooltip(StringUtils::join(paths, "\n"));
+          band->addChild(std::move(card));
+        }
+        block.addChild(std::move(band));
+      }
     }
 
     struct SettingGroup {
@@ -84,7 +165,8 @@ namespace pollen {
       m_expandedGroups.clear();
       m_expandAllGroups = expandAll;
     }
-    const auto key = m_widgets.editing() ? "widget." + m_model.selectedWidget() : m_location.page;
+    const auto key =
+        fields.front()->storage == Storage::Widget ? "widget." + m_model.selectedWidget() : m_location.page;
     auto [it, fresh] = m_expandedGroups.try_emplace(key);
     auto& expanded = it->second;
     for (auto& group : groups) {
@@ -169,7 +251,9 @@ namespace pollen {
     if (s.control == Control::List || s.control == Control::ChordList || s.control == Control::MultiSelect) {
       auto block = column(Style::spaceSm);
       block->setPadding(Style::spaceMd);
-      block->addChild(copyBlock(s.title(), s.description(), Style::fontSizeBody));
+      if (s.id != "theme.templates.builtin_ids") {
+        block->addChild(copyBlock(s.title(), s.description(), Style::fontSizeBody));
+      }
       if (!s.inheritsFrom.empty() && s.storage == Storage::Entry) {
         const auto& group = m_model.collections.at(s.page);
         if (!group.entries.empty() && group.entries.at(group.selected).fields.contains(s.id)) {
@@ -192,6 +276,16 @@ namespace pollen {
         block->addChild(
             text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
         );
+      } else if (s.id == "theme.templates.builtin_ids") {
+        templateGrid(
+            *block, m_model, s, m_contentWidth - 2 * (Style::spaceMd + Style::spaceXs),
+            [this, &s](StringList next) { change(s, std::move(next)); }
+        );
+      } else if (s.id == "theme.templates.community_ids") {
+        // Only built-ins have output metadata. Do not offer blind opt-in by ID.
+        for (const auto& id : std::get<StringList>(m_model.get(s))) {
+          block->addChild(text(id));
+        }
       } else if (s.control == Control::List || s.control == Control::ChordList) {
         m_widgets.addListEditor(*block, s);
       } else {
@@ -202,7 +296,8 @@ namespace pollen {
       }
       return block;
     }
-    auto line = m_contentWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
+    const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
+    auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
     auto copy = upper ? copyBlock(
@@ -210,7 +305,7 @@ namespace pollen {
                             Style::fontSizeBody
                         )
                       : copyBlock(s.title(), s.description(), Style::fontSizeBody);
-    if (m_contentWidth < 650) {
+    if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
     if (s.surface() && !m_model.monitorScope(s.storage == Storage::Dock).empty()) {
@@ -226,7 +321,7 @@ namespace pollen {
         auto inherit = button(
             i18n::tr("settings.controls.inherit"), "refresh",
             [this, &s] {
-              if (s.storage == Storage::Bar && !canEditDesktop()) {
+              if (!canEditDesktop()) {
                 return;
               }
               m_model.resetInherited(s);
@@ -234,7 +329,7 @@ namespace pollen {
             },
             ButtonVariant::Ghost, 24
         );
-        inherit->setEnabled(s.storage == Storage::Dock || (canEditDesktop() && m_model.canResetInherited(s)));
+        inherit->setEnabled(canEditDesktop() && m_model.canResetInherited(s));
         status->addChild(std::move(inherit));
       }
       copy->addChild(std::move(status));
@@ -255,16 +350,9 @@ namespace pollen {
       line->setRadius(Style::radiusLg);
       m_highlightNode = line.get();
     }
-    const bool editWidgets = !s.widgetsNotice.empty() && enabled(m_model, s.id);
-    if (editWidgets || m_contentWidth < 650) {
+    if (rowWidth < 650) {
       auto controls = row(Style::spaceSm);
       controls->setJustify(FlexJustify::End);
-      if (editWidgets) {
-        controls->addChild(button(
-            i18n::tr("settings.controls.edit-widgets"), "external-link",
-            [this, &s] { feedback(i18n::tr(s.widgetsNotice), Notice::Warning); }, ButtonVariant::Outline
-        ));
-      }
       controls->addChild(control(s, upper));
       line->addChild(std::move(controls));
     } else {
@@ -295,7 +383,8 @@ namespace pollen {
   std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
     const Value& value = m_model.get(s);
     const bool active = controlEnabled(s) && (!upper || controlEnabled(*upper));
-    const auto width = m_model.editingRule(s) ? 310.F : std::clamp(m_contentWidth * .43F, 232.F, 310.F);
+    const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
+    const auto width = m_model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
     case Control::ChordList:
@@ -407,7 +496,7 @@ namespace pollen {
             .configure = [&s](Segmented& control) { control.focusArea()->setTabFocusKey(s.id); },
         });
         const auto size = segments->measure(m_surface.renderTarget().renderer(), LayoutConstraints::unconstrained());
-        if (size.width <= (m_contentWidth < 650 ? m_contentWidth - 48 : m_contentWidth * .55F)) {
+        if (size.width <= (rowWidth < 650 ? rowWidth - 48 : rowWidth * .55F)) {
           return segments;
         }
       }

@@ -22,6 +22,7 @@
 #include "notification/notifications.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "render/backend/render_backend.h"
 #include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
@@ -385,7 +386,7 @@ void Application::initPanelManagerAndPanels() {
     m_bar.refresh();
   });
   m_panelManager.registerPanel(
-      "wallpaper",
+      std::string(pollen::desktop::ipc::cmd::wallpaperPanel),
       std::make_unique<WallpaperPanel>(
           &m_wayland, &m_configService, &m_thumbnailService, &m_wallpaperScanner, &m_themeService
       )

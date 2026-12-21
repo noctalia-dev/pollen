@@ -1,5 +1,6 @@
 #include "catalog/value_codec.h"
 
+#include "pollen-desktop-ipc/plugin_id.h"
 #include "render/core/color.h"
 #include "util/string_utils.h"
 
@@ -62,10 +63,21 @@ namespace pollen {
       return it == names.end() ? choiceToken(label) : std::string(it->second);
     }
 
+    std::string desktopToken(const Setting& field, const std::string& value) {
+      for (const auto& [label, wire] : field.desktop.tokens) {
+        if (label == value) {
+          return wire;
+        }
+      }
+      return field.desktop.normalizedChoices || std::holds_alternative<StringList>(field.initial) ? choiceToken(value)
+                                                                                                  : value;
+    }
+
     bool validList(const Setting& field, const StringList& items) {
       std::set<std::string_view> seen;
       for (const auto& item : items) {
         if (item.empty()
+            || (field.id == "plugins.enabled" && (!desktop::ipc::isValidPluginId(item) || !seen.insert(item).second))
             || (!field.choices.empty() && (!std::ranges::contains(field.choices, item) || !seen.insert(item).second))) {
           return false;
         }
@@ -112,7 +124,7 @@ namespace pollen {
 
   bool inherits(const Setting& field, const Value& value) {
     if (field.storage == Storage::Desktop) {
-      return false;
+      return field.control == Control::Color && value == Value{""} && field.id != "wallpaper.fill_color";
     }
     if (const auto* n = std::get_if<std::optional<int>>(&value)) {
       return field.control == Control::OptionalStepper && !*n;
@@ -156,15 +168,7 @@ namespace pollen {
           }
           return number;
         }
-        if (!field.desktop.tokens.empty()) {
-          for (const auto& [label, wire] : field.desktop.tokens) {
-            if (label == *text) {
-              return wire;
-            }
-          }
-          return {};
-        }
-        return *text;
+        return desktopToken(field, *text);
       }
       if (field.control == Control::Choice) {
         if (field.source != ChoiceSource::Outputs && !std::ranges::contains(field.choices, *text)) {
@@ -219,7 +223,9 @@ namespace pollen {
       }
       StringList result = *items;
       if (!field.choices.empty()) {
-        std::ranges::transform(result, result.begin(), choiceToken);
+        std::ranges::transform(result, result.begin(), [&](const std::string& item) {
+          return field.storage == Storage::Desktop ? desktopToken(field, item) : choiceToken(item);
+        });
       }
       return result;
     }
@@ -230,6 +236,8 @@ namespace pollen {
     }
     if (field.storage == Storage::Desktop) {
       switch (field.desktop.unit) {
+      case DesktopCodec::Unit::Tenths:
+        return *n / 10.0;
       case DesktopCodec::Unit::Percent:
         return *n / 100.0;
       case DesktopCodec::Unit::Minutes:
@@ -261,17 +269,12 @@ namespace pollen {
       if (!text) {
         return {};
       }
-      if (!field.desktop.tokens.empty()) {
-        for (const auto& [label, wire] : field.desktop.tokens) {
-          if (wire == *text) {
+      if (field.source != ChoiceSource::Palettes && !field.choices.empty()) {
+        for (const auto& label : field.choices) {
+          if (desktopToken(field, label) == *text) {
             return label;
           }
         }
-        return {};
-      }
-      if (field.source != ChoiceSource::Palettes
-          && !field.choices.empty()
-          && !std::ranges::contains(field.choices, *text)) {
         return {};
       }
       return *text;
@@ -336,7 +339,9 @@ namespace pollen {
       StringList result = *items;
       if (!field.choices.empty()) {
         for (auto& item : result) {
-          auto it = std::ranges::find(field.choices, item, choiceToken);
+          auto it = std::ranges::find(field.choices, item, [&](const std::string& label) {
+            return field.storage == Storage::Desktop ? desktopToken(field, label) : choiceToken(label);
+          });
           if (it == field.choices.end()) {
             return {};
           }
@@ -360,6 +365,9 @@ namespace pollen {
         return {};
       }
       switch (field.desktop.unit) {
+      case DesktopCodec::Unit::Tenths:
+        n *= 10;
+        break;
       case DesktopCodec::Unit::Percent:
         n *= 100;
         break;

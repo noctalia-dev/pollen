@@ -17,6 +17,8 @@ int main(int argc, char** argv) {
   TEST_CHECK(store.read().value().path == (dir / "state/pollen/pollen.toml").string());
   Model model;
   TEST_CHECK(store.load(model));
+  TEST_CHECK(model.builtinTemplates.size() == 1 && model.builtinTemplates.front().id == "gtk3");
+  TEST_CHECK(model.builtinTemplates.front().name == "GTK 3");
   const auto save = [&] {
     const auto result = store.save(model);
     if (!result) {
@@ -24,6 +26,37 @@ int main(int argc, char** argv) {
     }
     TEST_CHECK(result && !model.barsPending());
   };
+  for (const std::string layout : {"simple", "startmenu", "full"}) {
+    TEST_CHECK(model.set(setting("shell.launcher.layout"), layout));
+    save();
+    TEST_CHECK(store.load(model) && model.get("shell.launcher.layout") == Value{layout});
+    TEST_CHECK(model.isVisible(setting("shell.launcher.default_view")) == (layout == "full"));
+    TEST_CHECK(model.isVisible(setting("shell.launcher.categories")) == (layout == "simple"));
+    TEST_CHECK(model.isVisible(setting("shell.launcher.width")) == (layout != "simple"));
+  }
+  TEST_CHECK(model.resetPage("launcher"));
+  save();
+  TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
+  TEST_CHECK(model.set(setting("dock.position"), std::string("Left")));
+  TEST_CHECK(model.set(setting("dock.auto_hide_mode"), std::string("Smart")));
+  TEST_CHECK(model.set(setting("dock.inactive_opacity"), 62));
+  TEST_CHECK(model.set(setting("dock.pinned"), StringList{"org.example.Editor"}));
+  save();
+  TEST_CHECK(model.addMonitorOverride(true, "DP-2"));
+  TEST_CHECK(model.set(setting("dock.position"), std::string("Right")));
+  save();
+  TEST_CHECK(store.load(model) && model.monitorScope(true) == "DP-2");
+  TEST_CHECK(model.get("dock.position") == Value{"Right"} && model.get("dock.inactive_opacity") == Value{62});
+  TEST_CHECK(model.get("dock.pinned") == Value{StringList{"org.example.Editor"}});
+  TEST_CHECK(model.get("dock.auto_hide_mode") == Value{"Smart"});
+  model.resetInherited(setting("dock.position"));
+  save();
+  TEST_CHECK(model.get("dock.position") == Value{"Left"});
+  model.removeMonitorOverride(true);
+  TEST_CHECK(model.resetPage("dock"));
+  save();
+  TEST_CHECK(model.get("dock.position") == Value{"Bottom"} && model.changedCount("dock") == 0);
+
   // Adding a bar must retain the implicit default, including after a reload.
   TEST_CHECK(model.addBar("side"));
   TEST_CHECK(model.set(setting("bar.position"), std::string("Left")));
@@ -104,7 +137,24 @@ int main(int argc, char** argv) {
         continue;
       }
       Value value;
-      if (!field.choices.empty()) {
+      if (std::holds_alternative<StringList>(field.initial)) {
+        if (!field.choices.empty()) {
+          if (pass >= field.choices.size()) {
+            continue;
+          }
+          value = StringList{field.choices[pass]};
+        } else if (pass >= 2) {
+          continue;
+        } else if (field.id == "plugins.source") {
+          value = pass ? model.pluginSources : StringList{};
+        } else if (field.control == Control::ChordList) {
+          value = pass ? StringList{"Ctrl+k"} : StringList{"F1", "Escape"};
+        } else if (field.id == "plugins.enabled") {
+          value = pass ? StringList{} : StringList{"author/plugin"};
+        } else {
+          value = pass ? StringList{} : StringList{"sample"};
+        }
+      } else if (!field.choices.empty()) {
         if (pass >= field.choices.size()) {
           continue;
         }
@@ -115,10 +165,25 @@ int main(int argc, char** argv) {
         value = pass == 0;
       } else if (std::holds_alternative<int>(field.initial)) {
         value = pass == 0 ? field.minimum : field.maximum;
+      } else if (field.control == Control::Color) {
+        value = pass ? std::string("#505050") : std::string("#ABCDEF");
+      } else if (field.path != PathKind::None) {
+        value = pass ? std::string{} : std::string("/tmp/example");
+      } else if (
+          field.id == "location.sunrise"
+          || field.id == "location.sunset"
+          || field.id == "calendar.reminders.all_day_digest_time"
+      ) {
+        value = pass ? std::string("09:00") : std::string("18:30");
+      } else if (field.id == "shell.launcher.provider_prefix") {
+        value = pass ? std::string("/") : std::string("!");
       } else {
         value = pass == 0 ? std::string("Sans") : std::string{};
       }
-      TEST_CHECK(model.set(field, value));
+      if (!model.set(field, value)) {
+        std::fprintf(stderr, "Cannot set %s\n", field.id.c_str());
+        TEST_CHECK(false);
+      }
       expected.emplace(field.id, std::move(value));
     }
     if (expected.empty()) {
@@ -131,11 +196,13 @@ int main(int argc, char** argv) {
     TEST_CHECK(saved);
     Model reopened;
     TEST_CHECK(store.load(reopened));
+    bool matched = true;
     for (const auto& [key, value] : expected) {
       if (reopened.get(key) != value) {
-        std::fprintf(stderr, "Desktop schema mismatch: %s\n", key.c_str());
+        matched = false;
+        std::fprintf(stderr, "Desktop schema mismatch: %s (pass %zu)\n", key.c_str(), pass);
       }
-      TEST_CHECK(reopened.get(key) == value);
     }
+    TEST_CHECK(matched);
   }
 }

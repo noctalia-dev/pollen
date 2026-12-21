@@ -23,6 +23,12 @@ struct ItemState {
 // A grid decoration can paint one continuous fill behind several chosen items.
 enum class ChoiceSurface { Item, Decoration };
 
+// Set once before building the application's scene. Buttons keep their own style.
+namespace Style {
+  enum class ItemHighlight { Fill, Outline };
+  void setItemHighlight(ItemHighlight highlight);
+} // namespace Style
+
 struct ItemStyle {
   ColorSpec restFill = clearColorSpec();
   bool borderAtRest = false;

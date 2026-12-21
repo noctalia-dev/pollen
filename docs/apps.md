@@ -25,7 +25,7 @@ Right-click an app in the launcher and pin it. The next time you open the launch
 
 ## Choose a layout
 
-Open **Settings**, choose **Launcher** and look for **Layout**.
+Open **Settings → Desktop → Launcher** and choose a **Launcher layout**.
 
 - Choose **Start Menu** to browse categories down the side. If you have pins, the menu opens on them.
 - Choose **Simple** for a search box and a short list of results.

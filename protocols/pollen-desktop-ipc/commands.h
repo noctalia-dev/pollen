@@ -6,6 +6,8 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view configDump = "config-dump";
   inline constexpr std::string_view configOverrides = "config-overrides";
   inline constexpr std::string_view configReload = "config-reload";
+  inline constexpr std::string_view panelOpen = "panel-open";
+  inline constexpr std::string_view wallpaperPanel = "wallpaper";
   inline constexpr std::string_view palettes = "palettes";
   inline constexpr std::string_view templates = "templates";
   inline constexpr std::string_view themePalette = "theme-palette";

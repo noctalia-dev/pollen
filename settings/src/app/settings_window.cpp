@@ -167,7 +167,14 @@ namespace pollen {
             .saveDesktop = [this] { return syncConfig(Backend::Desktop, Operation::Save); },
             .clearFocus = [this] { m_dispatcher.setFocus(nullptr); },
             .requestBody = [this] { requestBody(true); },
-            .markChromeDirty = [this] { m_chromeDirty = true; },
+            .openEditor =
+                [this](std::string name) {
+                  m_dispatcher.stashTabFocus();
+                  m_dispatcher.setFocus(nullptr);
+                  m_model.selectWidget(std::move(name));
+                  m_pickerDirty = true;
+                  m_surface.requestLayout();
+                },
             .requestLayout = [this] { m_surface.requestLayout(); },
             .feedback = [this](const std::string& msg, Notice kind) { feedback(msg, kind); },
             .commitSetting = [this](const Setting& field) { commitSetting(field); },
@@ -195,9 +202,6 @@ namespace pollen {
             .newListItem = [this]() -> std::string& { return m_newListItem; },
             .highlight = [this]() -> std::string& { return m_highlight; },
             .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
-            .addTitle = [this](
-                            Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle
-                        ) { addTitle(content, eyebrow, title, subtitle); },
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
         }) {
@@ -258,6 +262,7 @@ namespace pollen {
           m_decoration = nullptr;
         }
     );
+    m_widgetDrag.setPreviewAbovePointer(true);
     m_widgetDrag.setDropCallback(
         [this](const std::string& callback, const std::string& payload, const std::string& target) {
           if (callback != "move-widget" || !canEditDesktop()) {
@@ -292,7 +297,11 @@ namespace pollen {
     m_surface.setScaleChangedCallback([this](auto) { m_surface.requestLayout(); });
     m_surface.setPrepareFrameCallback([this](bool u, bool l) { prepare(u, l); });
     m_dispatcher.setCursorShapeCallback([this](auto serial, auto shape) { m_wayland.setCursorShape(serial, shape); });
+    m_dispatcher.setHoverChangeCallback([this](InputArea*, InputArea* area) { scheduleTooltip(area); });
     m_dispatcher.setFocusChangeCallback([this](InputArea*, InputArea* focused) {
+      if (InputDispatcher::keyboardModality()) {
+        scheduleTooltip(focused);
+      }
       if (m_keybindCapture.hasSession() && !recordingChord()) {
         m_keybindCapture.stop();
       }
@@ -340,6 +349,7 @@ namespace pollen {
     m_widgetDrag.cancel();
     m_widgetDrag.setOverlayRoot(nullptr);
     m_dropdown.closeSelectDropdown();
+    m_dispatcher.setHoverChangeCallback({});
     m_dispatcher.setFocusChangeCallback({});
     m_dispatcher.setSceneRoot(nullptr);
     m_dispatcher.setTextInputContext(nullptr, nullptr);
@@ -425,9 +435,13 @@ namespace pollen {
       m_dispatcher.setFocus(m_pickerSearch->inputArea());
     }
     m_dispatcher.syncPointerHover();
+    updateTooltip(renderer);
   }
 
   void SettingsWindow::requestBody(bool keepScroll) {
+    if (m_widgets.editing()) {
+      m_pickerDirty = true;
+    }
     m_restoreScroll = keepScroll && m_scroll ? m_scroll->scrollOffset() : 0;
     m_restoreFocus = keepScroll;
     m_bodyDirty = true;
@@ -492,7 +506,7 @@ namespace pollen {
       return;
     }
     if (m_widgets.editing()) {
-      m_widgets.closeEditor();
+      closePicker();
       return;
     }
     if (!m_query.empty()) {
@@ -553,6 +567,7 @@ namespace pollen {
     m_surface.setSceneRoot(nullptr);
     m_scroll = nullptr;
     m_toast = nullptr;
+    m_tooltip = nullptr;
     m_resetButton = nullptr;
     m_display.clearCountdown();
     m_search = nullptr;
@@ -787,8 +802,6 @@ namespace pollen {
       results(content);
     } else if (!m_appPicker.empty()) {
       appPicker(content);
-    } else if (m_widgets.editing()) {
-      m_widgets.buildEditor(content);
     } else if (m_location.page.empty()) {
       domainHub(content);
     } else {
@@ -855,7 +868,7 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty() || m_widgets.editing());
+    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty());
     if (m_resetButton) {
       m_resetButton->setEnabled(canResetPage());
     }

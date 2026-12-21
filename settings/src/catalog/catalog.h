@@ -71,9 +71,10 @@ namespace pollen {
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
   struct DesktopCodec {
-    enum class Unit { Native, Percent, Minutes };
+    enum class Unit { Native, Percent, Minutes, Tenths };
     Unit unit = Unit::Native;
     bool stringInt = false;
+    bool normalizedChoices = false;
     std::vector<std::pair<std::string, std::string>> tokens;
   };
 
@@ -173,7 +174,6 @@ namespace pollen {
     bool inverted = false;        // The stored list holds the unchecked options.
     bool listed = true;           // False when a page draws it with a custom view.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
-    std::string widgetsNotice;    // Shows an "edit widgets" action with this notice while on.
     bool bareSummary = false;     // Rule summaries show the value without the title.
     std::string emptyLabelKey;    // Label for the empty choice; default "inherit".
     std::string placeholderKey;
@@ -248,31 +248,27 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& desktopSync(this Self&& self) {
-      self.storage = Storage::Desktop;
-      return std::forward<Self>(self);
-    }
-
     template <class Self> Self&& desktopPercent(this Self&& self) {
-      self.storage = Storage::Desktop;
       self.desktop.unit = DesktopCodec::Unit::Percent;
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& desktopMinutes(this Self&& self) {
-      self.storage = Storage::Desktop;
       self.desktop.unit = DesktopCodec::Unit::Minutes;
       return std::forward<Self>(self);
     }
 
     template <class Self> Self&& desktopStringInt(this Self&& self) {
-      self.storage = Storage::Desktop;
       self.desktop.stringInt = true;
       return std::forward<Self>(self);
     }
 
+    template <class Self> Self&& desktopChoices(this Self&& self) {
+      self.desktop.normalizedChoices = true;
+      return std::forward<Self>(self);
+    }
+
     template <class Self> Self&& desktopToken(this Self&& self, std::string label, std::string wire) {
-      self.storage = Storage::Desktop;
       self.desktop.tokens.emplace_back(std::move(label), std::move(wire));
       return std::forward<Self>(self);
     }
@@ -325,11 +321,6 @@ namespace pollen {
 
     template <class Self> Self&& namesScratchpad(this Self&& self) {
       self.scratchpadName = true;
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& editsWidgets(this Self&& self, std::string noticeKey) {
-      self.widgetsNotice = std::move(noticeKey);
       return std::forward<Self>(self);
     }
 
@@ -387,10 +378,7 @@ namespace pollen {
           || storage == Storage::Motion;
     }
     bool usesDesktop() const {
-      return storage == Storage::Desktop
-          || storage == Storage::Motion
-          || storage == Storage::Bar
-          || storage == Storage::Widget;
+      return storage == Storage::Desktop || storage == Storage::Motion || surface() || storage == Storage::Widget;
     }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
     bool surface() const { return storage == Storage::Bar || storage == Storage::Dock; }
@@ -418,6 +406,7 @@ namespace pollen {
   void addCompositorSettings(std::vector<Setting>& out);
   const std::map<std::string, std::string>& soundThemes();
   const std::map<std::string, std::string>& iconThemes();
+  void addPaletteSettings(std::vector<Setting>& out);
   void addDesktopSettings(std::vector<Setting>& out);
   const std::vector<Setting>& widgetSettings();
   const std::vector<Setting>& desktopWidgetSettings();

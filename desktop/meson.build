@@ -23,7 +23,7 @@ elif get_option('jemalloc').enabled()
   error('jemalloc requires glibc')
 endif
 
-_desktop_include = include_directories('.')
+_desktop_include = include_directories('.', '../protocols')
 
 # ── Wayland protocols for pollen-desktop ──────────────────────────────────────
 _desktop_protocol_sources = []
@@ -584,7 +584,7 @@ pollen_desktop_exe = executable('pollen-desktop',
 if build_tests
   test('desktop-theme',
     executable('desktop-theme-test', 'tests/theme_test.cpp',
-      include_directories: include_directories('.', '../toolkit/tests'),
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       link_with: _theme_generator_lib,
       dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
       cpp_args: pollen_cpp_args,
@@ -654,7 +654,7 @@ if build_tests
         'system/brightness/brightness_scheduler.cpp',
         'system/day_night_schedule.cpp',
       ),
-      include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_toml_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,
@@ -774,7 +774,7 @@ if build_tests
         'tests/wallpaper_state_test.cpp',
         'config/wallpaper_state.cpp',
       ),
-      include_directories: [include_directories('.'), include_directories('../toolkit/tests')],
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep, _desktop_toml_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,

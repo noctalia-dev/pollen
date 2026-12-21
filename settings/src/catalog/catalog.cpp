@@ -7,7 +7,12 @@ namespace pollen {
 
   Setting::Setting(std::string key, std::string pageId, std::string groupId, Owner ownedBy, Control kind, Value value)
       : id(std::move(key)), page(std::move(pageId)), group(std::move(groupId)), owner(ownedBy), control(kind),
-        initial(std::move(value)), storage(ownedBy == Owner::Compositor ? Storage::Compositor : Storage::Local) {
+        initial(std::move(value)), storage(Storage::Local) {
+    if (owner == Owner::Shell) {
+      storage = Storage::Desktop;
+    } else if (owner == Owner::Compositor) {
+      storage = Storage::Compositor;
+    }
     const auto segment = i18n::keySegment(StringUtils::replaceAll(id, "[]", ""));
     m_translationKey = segment.starts_with("widget.") ? "settings.widgets.settings." + segment.substr(7)
                                                       : "settings.schema." + segment;
@@ -49,75 +54,52 @@ namespace pollen {
 
   const std::vector<Setting>& settings() {
     static const auto all = [] {
-      std::vector<Setting> result{
-          segmented("theme.mode", "appearance", "color-style", O::Shell, {"Dark", "Light", "Automatic"})
-              .effect(Effect::Theme)
-              .desktopToken("Dark", "dark")
-              .desktopToken("Light", "light")
-              .desktopToken("Automatic", "auto"),
-          segmented(
-              "theme.source", "appearance", "color-style", O::Shell,
-              {"Built-in", "From wallpaper", "Community", "Custom"}, 0, "theme accent colors scheme"
-          )
-              .desktopToken("Built-in", "builtin")
-              .desktopToken("From wallpaper", "wallpaper")
-              .desktopToken("Community", "community")
-              .desktopToken("Custom", "custom")
-              .effect(Effect::Theme),
-          choice("theme.builtin", "appearance", "color-style", O::Shell, {"Pollen"})
-              .showWhen("theme.source", std::string("Built-in"))
-              .labels(ChoiceSource::Palettes)
-              .effect(Effect::Theme)
-              .desktopSync(),
-          range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
-              .effect(Effect::Theme)
-              .desktopPercent(),
-          fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
-              .effect(Effect::Font)
-              .emptyLabel("settings.options.sans-serif")
-              .desktopSync(),
-          range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
-              .effect(Effect::Font)
-              .desktopSync(),
-          choice(
-              "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
-              {"On", "Negotiated", "Forced", "Off"}, 1
-          ),
-          choice("appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}),
-          toggle("theme.templates.enable_builtin_templates", "appearance", "app-integration", O::Shell, true)
-              .desktopSync(),
-          toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false)
-              .effect(Effect::Theme)
-              .desktopSync(),
+      std::vector<Setting> result;
+      addPaletteSettings(result);
+      result.append_range(
+          std::vector<Setting>{
+              range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
+                  .effect(Effect::Theme)
+                  .desktopPercent(),
+              fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
+                  .effect(Effect::Font)
+                  .emptyLabel("settings.options.sans-serif"),
+              range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px").effect(Effect::Font),
+              choice(
+                  "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
+                  {"On", "Negotiated", "Forced", "Off"}, 1
+              ),
+              choice(
+                  "appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}
+              ),
+              toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
 
-          toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true).desktopSync(),
-          // TODO: fake data. Sample wallpaper names; list the user's wallpapers instead.
-          choice(
-              "wallpaper.default.path", "wallpaper", "background", O::Shell,
-              {"Amber dunes", "Verdant hills", "Blue hour", "Solid color"}
-          ),
-          segmented(
-              "wallpaper.fill_mode", "wallpaper", "background", O::Shell,
-              {"Crop", "Fit", "Center", "Stretch", "Repeat", "Span"}
-          )
-              .desktopToken("Crop", "crop")
-              .desktopToken("Fit", "fit")
-              .desktopToken("Center", "center")
-              .desktopToken("Stretch", "stretch")
-              .desktopToken("Repeat", "repeat")
-              .desktopToken("Span", "span"),
-          toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false).desktopSync(),
-          stepper("wallpaper.automation.interval_seconds", "wallpaper", "slideshow", O::Shell, 1800, 1, 86400, 1, "s")
-              .showWhen("wallpaper.automation.enabled")
-              .desktopSync(),
-          segmented("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"})
-              .showWhen("wallpaper.automation.enabled")
-              .desktopToken("Random", "random")
-              .desktopToken("Alphabetical", "alphabetical"),
-          range("wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 100, 30000, 100, " ms")
-              .desktopSync(),
+              toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
+              segmented(
+                  "wallpaper.fill_mode", "wallpaper", "background", O::Shell,
+                  {"Crop", "Fit", "Center", "Stretch", "Repeat", "Span"}
+              )
+                  .desktopToken("Crop", "crop")
+                  .desktopToken("Fit", "fit")
+                  .desktopToken("Center", "center")
+                  .desktopToken("Stretch", "stretch")
+                  .desktopToken("Repeat", "repeat")
+                  .desktopToken("Span", "span"),
+              toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false),
+              stepper(
+                  "wallpaper.automation.interval_seconds", "wallpaper", "slideshow", O::Shell, 1800, 1, 86400, 1, "s"
+              )
+                  .showWhen("wallpaper.automation.enabled"),
+              segmented("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"})
+                  .showWhen("wallpaper.automation.enabled")
+                  .desktopToken("Random", "random")
+                  .desktopToken("Alphabetical", "alphabetical"),
+              range(
+                  "wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 100, 30000, 100, " ms"
+              ),
 
-      };
+          }
+      );
       result.append_range(inStorage(
           Storage::Bar,
           {
@@ -245,16 +227,7 @@ namespace pollen {
               toggle(
                   "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,
                   "edit widgets widget editor"
-              )
-                  .desktopSync()
-                  .editsWidgets("settings.controls.desktop-widgets-unavailable")
-                  .effect(Effect::Rebuild),
-              segmented("shell.launcher.layout", "launcher", "launcher", O::Shell, {"Full", "Simple"}),
-              choice(
-                  "shell.launcher.default_view", "launcher", "launcher", O::Shell,
-                  {"Recent", "Pinned", "All", "Categories"}
               ),
-              toggle("shell.launcher.categories", "launcher", "launcher", O::Shell, true).desktopSync(),
               segmented(
                   "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
               )
@@ -262,26 +235,22 @@ namespace pollen {
                   .desktopToken("Soft", "soft")
                   .desktopToken("Glass", "glass"),
 
-              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true).desktopSync(),
+              toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
               choice(
                   "notification.position", "notifications", "alerts", O::Shell,
-                  {"Top right", "Top left", "Bottom right", "Bottom left"}
-              ),
-              toggle("notification.group_by_app", "notifications", "history", O::Shell, true).desktopSync(),
-              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true)
-                  .desktopSync(),
-              toggle("osd.kinds.volume", "notifications", "on-screen-feedback", O::Shell, true).desktopSync(),
-              toggle("osd.kinds.brightness", "notifications", "on-screen-feedback", O::Shell, true).desktopSync(),
-              stepper("osd.hide_delay_ms", "notifications", "on-screen-feedback", O::Shell, 1400, 250, 10000, 50, "ms")
-                  .desktopSync(),
+                  {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
+              )
+                  .desktopChoices(),
+              toggle("notification.group_by_app", "notifications", "history", O::Shell, true),
+              toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true),
+              toggle("osd.kinds.volume", "notifications", "on-screen-feedback", O::Shell, true),
+              toggle("osd.kinds.brightness", "notifications", "on-screen-feedback", O::Shell, true),
+              stepper("osd.hide_delay_ms", "notifications", "on-screen-feedback", O::Shell, 1400, 250, 10000, 50, "ms"),
 
               toggle("greeter.sync_appearance", "login", "sign-in-screen", O::Greeter, true),
               toggle("appearance.hide_logo", "login", "sign-in-screen", O::Greeter, false),
               choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
               toggle("lockscreen_widgets.enabled", "login", "widgets", O::Shell, false, "edit widgets widget editor")
-                  .desktopSync()
-                  .effect(Effect::Rebuild)
-                  .editsWidgets("settings.controls.lock-widgets-unavailable")
                   .showWhen("lockscreen.enabled"),
 
               choice(
@@ -339,7 +308,7 @@ namespace pollen {
               )
                   .storeIn(Storage::Output),
 
-              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true).desktopSync(),
+              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
               toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
                   .desktopPercent(),
@@ -449,32 +418,28 @@ namespace pollen {
                   .showWhen("output.enabled")
                   .storeIn(Storage::Output),
 
-              toggle("nightlight.enabled", "nightlight", "night-light", O::Shell, false).desktopSync(),
+              toggle("nightlight.enabled", "nightlight", "night-light", O::Shell, false),
               range("nightlight.temperature_night", "nightlight", "night-light", O::Shell, 4000, 2500, 6500, 100, " K")
-                  .desktopSync()
                   .effect(Effect::Rebuild)
                   .showWhen("nightlight.enabled"),
               range("nightlight.temperature_day", "nightlight", "night-light", O::Shell, 6500, 4000, 7500, 100, " K")
-                  .desktopSync()
                   .effect(Effect::Rebuild)
                   .showWhen("nightlight.enabled"),
-              toggle("nightlight.force", "nightlight", "night-light", O::Shell, false)
-                  .showWhen("nightlight.enabled")
-                  .desktopSync(),
+              toggle("nightlight.force", "nightlight", "night-light", O::Shell, false).showWhen("nightlight.enabled"),
               // TODO: fake data. Constant brightness; read and set it through the brightness service.
               range("brightness.level", "nightlight", "brightness", O::Service, 80, 10, 100, 5, "%"),
-              toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, false).desktopSync(),
+              toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, false),
 
               // TODO: fake data. Invented audio devices and volumes; list real sinks and sources.
               choice("sound.output", "sound", "playback", O::Service, {"Built-in speakers", "USB audio", "Headphones"}),
               range("sound.volume", "sound", "playback", O::Service, 60, 0, 100, 1, "%"),
               choice("sound.input", "sound", "recording", O::Service, {"Built-in microphone", "USB microphone"}),
               range("sound.input_volume", "sound", "recording", O::Service, 70, 0, 100, 1, "%"),
-              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true).desktopSync(),
+              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true),
               range("audio.sound_volume", "sound", "desktop-sounds", O::Shell, 50, 0, 100, 5, "%")
                   .desktopPercent()
                   .showWhen("audio.enable_sounds"),
-              toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false).desktopSync(),
+              toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
 
               // TODO: fake data. Invented Wi-Fi state and networks; read them from the network service.
               toggle("network.wifi", "network", "wi-fi", O::Service, true),
@@ -482,20 +447,20 @@ namespace pollen {
                   .showWhen("network.wifi"),
               // TODO: fake data. Constant Bluetooth state; read it from the Bluetooth service.
               toggle("bluetooth.enabled", "bluetooth", "general", O::Service, true),
-              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false).desktopSync(),
-              toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false).desktopSync(),
+              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
+              toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
 
               // TODO: fake data. Constant power profile; read it from the power profiles service.
               choice("power.profile", "power", "power-profile", O::Service, {"Balanced", "Power saver", "Performance"}),
-              toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false).desktopSync(),
+              toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false),
               stepper("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min")
                   .desktopMinutes()
                   .showWhen("idle.behavior.lock.enabled"),
-              toggle("idle.behavior.screen-off.enabled", "power", "when-idle", O::Shell, false).desktopSync(),
+              toggle("idle.behavior.screen-off.enabled", "power", "when-idle", O::Shell, false),
               stepper("idle.behavior.screen-off.timeout", "power", "when-idle", O::Shell, 11, 1, 60, 1, " min")
                   .desktopMinutes()
                   .showWhen("idle.behavior.screen-off.enabled"),
-              toggle("lockscreen.lock_before_suspend", "power", "suspend", O::Shell, true).desktopSync(),
+              toggle("lockscreen.lock_before_suspend", "power", "suspend", O::Shell, true),
 
               // TODO: fake data. Default app candidates come from the sample applications() list.
               appDefault(
@@ -534,33 +499,31 @@ namespace pollen {
               toggle("files.confirm_permanent_deletion", "apps", "files-folders", O::Files, true),
               toggle("files.always_show_full_path", "apps", "files-folders", O::Files, false),
 
-              toggle("shell.clipboard_enabled", "clipboard", "clipboard", O::Shell, true).desktopSync(),
+              toggle("shell.clipboard_enabled", "clipboard", "clipboard", O::Shell, true),
               stepper("shell.clipboard_history_max_entries", "clipboard", "clipboard", O::Shell, 100, 10, 10000, 10)
-                  .desktopSync()
                   .showWhen("shell.clipboard_enabled"),
               toggle("shell.clipboard_keep_from_closed_apps", "clipboard", "clipboard", O::Shell, true)
-                  .desktopSync()
                   .showWhen("shell.clipboard_enabled"),
-              toggle("shell.offline_mode", "privacy", "desktop-privacy", O::Shell, false).desktopSync(),
+              toggle("shell.offline_mode", "privacy", "desktop-privacy", O::Shell, false),
               toggle("screencast.disable_dynamic_confirmation", "privacy", "screen-sharing", O::Compositor, false),
               toggle("input.x11_input_allow", "privacy", "application-permissions", O::Compositor, false),
 
               range("accessibility.ui_scale", "accessibility", "readability", O::Shell, 100, 75, 175, 5, "%")
                   .desktopPercent(),
               toggle("accessibility.high_contrast", "accessibility", "readability", O::Shell, false)
-                  .effect(Effect::Theme)
-                  .desktopSync(),
+                  .effect(Effect::Theme),
               toggle("accessibility.reduce_motion", "accessibility", "motion", O::Shell, false)
                   .storeIn(Storage::Motion),
-              toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false).desktopSync(),
+              toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false),
 
               choice("shell.lang", "general", "language-region", O::Shell, {"", "en"})
                   .labels(ChoiceSource::Languages)
                   .effect(Effect::Language),
               entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}"),
-              toggle("control_center.calendar.show_week_numbers", "general", "date-time", O::Shell, false)
-                  .desktopSync(),
-              segmented("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"}),
+              toggle("control_center.calendar.show_week_numbers", "general", "date-time", O::Shell, false),
+              segmented("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"})
+                  .desktopToken("Celsius", "metric")
+                  .desktopToken("Fahrenheit", "imperial"),
               entry("animation.border.effect", "animations", "window-borders", O::Compositor, ""),
               toggle("animation.border.enabled", "animations", "window-borders", O::Compositor, true).headerToggle(),
               range("animation.dialogs.dim", "animations", "dialogs", O::Compositor, 30, 0, 100, 1, "%"),

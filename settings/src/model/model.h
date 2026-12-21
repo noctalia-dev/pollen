@@ -143,6 +143,7 @@ namespace pollen {
   class Model {
   public:
     explicit Model(Profile profile = {});
+    void syncAvatar();
     const Value& get(const Setting& s) const;
     const Value& get(std::string_view id) const;
     bool isVisible(const Setting& s) const;
@@ -163,7 +164,7 @@ namespace pollen {
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     static SurfaceProfile defaultSurface(bool dock, std::string name);
-    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets);
+    void loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets, SurfaceProfile dock);
     bool barsPending() const { return m_barsPending; }
     const BarWidgets& barWidgets() const { return m_barWidgets; }
     const std::vector<SurfaceProfile>& bars() const { return m_bars; }
@@ -221,7 +222,13 @@ namespace pollen {
     KeybindStore keybinds;
     StringList animationCurves;
     SettingsState state;
+    struct AppTemplate {
+      std::string id, name;
+      StringList outputs;
+    };
+    std::vector<AppTemplate> builtinTemplates;
     StringList palettes{"Pollen"};
+    StringList pluginSources;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);

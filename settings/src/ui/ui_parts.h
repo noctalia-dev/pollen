@@ -43,7 +43,7 @@ namespace pollen::parts {
     // The Control Center stores hidden tabs, but a check marks a visible tab.
     const bool inverted = field.inverted;
     const auto& stored = std::get<StringList>(model.get(field));
-    for (const auto& option : field.choices) {
+    for (const auto& option : field.id == "plugins.source" ? model.pluginSources : field.choices) {
       auto item = row(Style::spaceXs);
       item->addChild(
           ui::checkbox({
@@ -51,7 +51,7 @@ namespace pollen::parts {
               .onChange = [&model, &field, option, inverted, onChange](bool checked) {
                 const auto& current = std::get<StringList>(model.get(field));
                 StringList next;
-                for (const auto& value : field.choices) {
+                for (const auto& value : field.id == "plugins.source" ? model.pluginSources : field.choices) {
                   if (value == option ? checked != inverted : std::ranges::contains(current, value)) {
                     next.push_back(value);
                   }

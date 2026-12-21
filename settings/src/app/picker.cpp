@@ -17,12 +17,18 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
-  bool SettingsWindow::pickerOpen() const { return !std::holds_alternative<std::monostate>(m_modal); }
+  bool SettingsWindow::pickerOpen() const {
+    return m_widgets.editing() || !std::holds_alternative<std::monostate>(m_modal);
+  }
 
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
     if (activeKeybind() || activeRuleModal() || m_model.ruleDraft) {
       clearFeedback();
+    }
+    if (m_widgets.editing()) {
+      m_model.selectWidget({});
+      m_listPicker.clear();
     }
     m_modal = std::monostate{};
     m_model.ruleDraft.reset();
@@ -39,6 +45,8 @@ namespace pollen {
     if (m_model.ruleDraft && m_pickerResults && !m_pickerSearch) {
       m_rules.setScroll(m_pickerResults->scrollOffset());
     }
+    const bool widget = m_widgets.editing();
+    const float widgetScroll = widget && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
       m_root->removeChild(m_pickerOverlay);
@@ -55,6 +63,9 @@ namespace pollen {
     }
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     auto overlay = box(ColorRole::Scrim, w, h);
+    if (widget) {
+      overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
+    }
     overlay->setZIndex(100);
     auto scrim = std::make_unique<InputArea>();
     scrim->setSize(w, h);
@@ -69,9 +80,19 @@ namespace pollen {
     const bool rule = activeRuleModal() != nullptr;
     const bool optionPicker = browsingActions() || activeRulePicker().has_value();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
-    const bool editor = keybind || rule;
-    const float dw = std::min(w - 48, keybind ? 710.F : rule ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
-    const float pickerHeight = keybind ? 850.F : rule ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
+    const bool editor = keybind || rule || widget;
+    const float dw = std::min(
+        w - 48,
+        keybind                       ? 710.F
+            : (rule || widget)        ? 704.F
+            : (scratchpad || preview) ? 480.F
+                                      : 620.F
+    );
+    const float pickerHeight = keybind ? 850.F
+        : (rule || widget)             ? 660.F
+        : preview                      ? 174.F
+        : scratchpad                   ? 250.F
+                                       : 540.F;
     const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, Style::radiusXl);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
@@ -111,6 +132,9 @@ namespace pollen {
       title = collectionKind(m_model.ruleDraft->page) == CollectionKind::LayerRules
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
+    } else if (widget) {
+      header->addChild(icon("settings", Style::fontSizeHeader));
+      title = m_widgets.editorTitle();
     } else if (preview) {
       header->addChild(icon("device-desktop", Style::fontSizeHeader * 1.15F));
       title = i18n::tr("settings.displays.keep-question");
@@ -123,6 +147,9 @@ namespace pollen {
     }
     header->addChild(text(title, Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold));
     header->addChild(ui::spacer());
+    if (widget) {
+      m_widgets.addResetAction(*header);
+    }
     if (!preview) {
       auto close = button("", "x", [this] { closePicker(); }, ButtonVariant::Ghost, Style::controlHeight);
       close->setTooltip(i18n::tr("common.close"));
@@ -131,6 +158,21 @@ namespace pollen {
     place(*dialog, std::move(header), inset, 12);
     if (optionPicker) {
       addOptionPicker(*dialog, renderer);
+    } else if (widget) {
+      const auto y = Style::spaceMd + Style::controlHeightLg + Style::spaceSm;
+      auto body = ui::scrollView(
+          {.scrollbarVisible = true,
+           .viewportPaddingH = 0,
+           .viewportPaddingV = 0,
+           .width = dw - 2 * inset,
+           .height = dh - y - Style::spaceLg}
+      );
+      body->setReserveScrollbarGutter(true);
+      body->content()->setAlign(FlexAlign::Stretch);
+      body->content()->setGap(Style::spaceMd);
+      body->requestScrollToOffset(widgetScroll);
+      m_pickerResults = place(*dialog, std::move(body), inset, y);
+      m_widgets.buildEditor(*m_pickerResults->content());
     } else if (editor) {
       addEditor(*dialog, renderer);
     } else if (preview) {
@@ -383,16 +425,19 @@ namespace pollen {
   }
 
   void SettingsWindow::applyPath(const Setting& field, const std::string& path) {
-    if ((field.storage == Storage::Widget && !controlEnabled(field)) || !m_model.set(field, path)) {
+    if ((field.usesDesktop() && !controlEnabled(field)) || !m_model.set(field, path)) {
       return;
+    }
+    if (field.usesDesktop()) {
+      commitSetting(field);
     }
     if (field.effects & Effect::Avatar) {
       m_failedPhoto.clear();
-      change(setting("profile.portrait"), std::string(path.empty() ? "Initials" : "Photo"));
+      change(
+          setting("profile.portrait"),
+          std::string(std::get<std::string>(m_model.get(field)).empty() ? "Initials" : "Photo")
+      );
     } else {
-      if (field.storage == Storage::Widget) {
-        commitSetting(field);
-      }
       requestBody(true);
     }
   }

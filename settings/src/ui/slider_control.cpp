@@ -14,8 +14,8 @@ namespace pollen::parts {
     };
 
     SliderUnit sliderUnit(std::string_view unit) {
-      if (unit == " × 0.1 px") {
-        return {"px", 10, 1};
+      if (unit.starts_with(" × 0.1 ")) {
+        return {unit.substr(std::string_view(" × 0.1 ").size()), 10, 1};
       }
       if (unit == " × 0.01 px") {
         return {"px", 100, 2};

@@ -371,7 +371,12 @@ void DragDropController::updatePreview(float sceneX, float sceneY) {
   float localY = 0.0F;
   // Pointer capture can deliver positions outside the overlay. mapFromScene still
   // provides the transformed coordinates when its containment result is false.
-  Node::mapFromScene(m_overlayRoot, sceneX - m_pointerOffsetX, sceneY - m_pointerOffsetY, localX, localY);
+  const float y = m_previewAbovePointer ? sceneY : sceneY - m_pointerOffsetY;
+  Node::mapFromScene(m_overlayRoot, sceneX - m_pointerOffsetX, y, localX, localY);
+  // Leave the insertion marker visible even when the pointer is over the middle of a row.
+  if (m_previewAbovePointer) {
+    localY -= m_preview->height() + Style::spaceSm * m_scale;
+  }
   m_preview->setPosition(
       clampPreviewPosition({
           .position = localX,

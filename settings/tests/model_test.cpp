@@ -62,7 +62,7 @@ namespace {
     const auto& scroll = setting("input.mouse.natural_scroll");
     const auto& duration = setting("animation.duration_ms");
 
-    TEST_CHECK(!state.find("shell.lang"));
+    TEST_CHECK(state.find("shell.lang"));
     TEST_CHECK(!state.load("unknown", 1, {}));
     TEST_CHECK(!state.reset("unknown"));
     TEST_CHECK(!state.set("unknown", 1));
@@ -195,6 +195,7 @@ namespace {
   void storageDeclarations() {
     const Model model;
     for (const auto& s : settings()) {
+      TEST_CHECK(s.owner != Owner::Shell || s.usesDesktop());
       Storage expected = Storage::Local;
       if (s.id == "accessibility.reduce_motion") {
         TEST_CHECK(s.usesDesktop() && s.usesUmbriel());
@@ -414,7 +415,7 @@ int main() {
   TEST_CHECK(!m.set(setting("control_center.shortcuts"), StringList{"Wi-Fi", "Wi-Fi"}));
   TEST_CHECK(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
   TEST_CHECK(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
-  TEST_CHECK(m.set(setting("plugins.enabled"), StringList{"Timer", "Notes"}));
+  TEST_CHECK(m.set(setting("plugins.enabled"), StringList{"example/timer", "example/notes"}));
   m.resetPage("plugins");
   TEST_CHECK(m.set(setting("output.focus_at_startup"), true));
   m.selectDisplay(1);

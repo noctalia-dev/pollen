@@ -23,7 +23,7 @@ namespace pollen {
     std::function<bool()> saveDesktop;
     std::function<void()> clearFocus;
     std::function<void()> requestBody;
-    std::function<void()> markChromeDirty;
+    std::function<void(std::string)> openEditor;
     std::function<void()> requestLayout;
     std::function<void(const std::string&, Notice)> feedback;
     std::function<void(const Setting&)> commitSetting;
@@ -40,7 +40,6 @@ namespace pollen {
     std::function<std::string&()> newListItem;
     std::function<std::string&()> highlight;
     std::function<void(Node*)> setHighlightNode;
-    std::function<void(Flex&, std::string_view, std::string_view, std::string_view)> addTitle;
     std::function<void(Flex&, const std::vector<const Setting*>&)> addSections;
   };
 
@@ -54,8 +53,8 @@ namespace pollen {
     void addPicker(Box& dialog);
     void refreshPickerResults();
     void addListEditor(Flex& content, const Setting& setting);
-    void beginEditor(std::string name);
-    void closeEditor();
+    std::string editorTitle() const;
+    void addResetAction(Flex& header);
     void buildEditor(Flex& content);
 
     void resetSurfaceState();

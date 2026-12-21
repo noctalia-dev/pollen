@@ -12,7 +12,7 @@ namespace pollen::desktop {
   namespace {
     ipc::Deadline deadline() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
 
-    std::expected<std::optional<ConfigValue>, std::string> readValue(const Json& node) {
+    std::expected<std::optional<ConfigValue>, std::string> readValue(const std::string& key, const Json& node) {
       if (node.is_null()) {
         return std::nullopt;
       }
@@ -30,7 +30,44 @@ namespace pollen::desktop {
           && node <= std::numeric_limits<int>::max()) {
         return node.get<int>();
       }
-      return std::unexpected("Expected a scalar");
+      if (node.is_array()) {
+        StringList values;
+        for (const auto& item : node) {
+          const auto& id = key == "control_center.shortcuts" ? lookup(item, "type")
+              : key == "shell.session.actions"               ? lookup(item, "action")
+              : key == "plugins.source"                      ? lookup(item, "name")
+                                                             : item;
+          if (!id.is_string()) {
+            return std::unexpected("Expected a list of names");
+          }
+          if (key != "plugins.source" || lookup(item, "enabled") != false) {
+            values.push_back(id.get<std::string>());
+          }
+        }
+        return values;
+      }
+      return std::unexpected("Unsupported Desktop setting");
+    }
+
+    // Only the order and membership are editable. Keep each action's shortcut, command and styling.
+    Json writeValue(const std::string& key, const ConfigValue& value, const Json& effective) {
+      if (key == "plugins.source") {
+        auto sources = effective;
+        for (auto& source : sources) {
+          source["enabled"] = std::ranges::contains(std::get<StringList>(value), source.at("name").get<std::string>());
+        }
+        return sources;
+      }
+      if (key != "control_center.shortcuts" && key != "shell.session.actions") {
+        return encode(value);
+      }
+      const auto* member = key == "control_center.shortcuts" ? "type" : "action";
+      auto result = Json::array();
+      for (const auto& name : std::get<StringList>(value)) {
+        auto entry = std::ranges::find_if(effective, [&](const Json& item) { return lookup(item, member) == name; });
+        result.push_back(entry == effective.end() ? Json{{member, name}} : *entry);
+      }
+      return result;
     }
 
     // Colors are cosmetic: Settings falls back to its bundled palette.
@@ -41,6 +78,37 @@ namespace pollen::desktop {
         return nullptr;
       }
       return std::move(*reply);
+    }
+
+    std::vector<Model::AppTemplate> builtinTemplates(const std::string& socket) {
+      std::vector<Model::AppTemplate> catalog;
+      auto reply = ipc::templates(socket, deadline());
+      if (!reply) {
+        logWarn("Desktop template catalog unavailable: {}", reply.error());
+        return catalog;
+      }
+      for (const auto& entry : *reply) {
+        const auto& id = lookup(entry, "id");
+        if (!id.is_string()
+            || id == ""
+            || std::ranges::contains(catalog, id.get_ref<const std::string&>(), &Model::AppTemplate::id)) {
+          continue;
+        }
+        Model::AppTemplate app{.id = id.get<std::string>()};
+        const auto& name = lookup(entry, "name");
+        app.name = name.is_string() && name != "" ? name.get<std::string>() : app.id;
+        const auto& outputs = lookup(entry, "outputs");
+        if (outputs.is_array()) {
+          for (const auto& path : outputs) {
+            if (path.is_string()) {
+              app.outputs.push_back(path.get<std::string>());
+            }
+          }
+        }
+        catalog.push_back(std::move(app));
+      }
+      std::ranges::sort(catalog, {}, &Model::AppTemplate::name);
+      return catalog;
     }
 
     StringList paletteNames(const std::string& socket) {
@@ -101,6 +169,14 @@ namespace pollen::desktop {
   void Store::apply(Model& model, Snapshot snapshot) {
     if (!writable()) {
       model.palettes = paletteNames(m_socket);
+      model.builtinTemplates = builtinTemplates(m_socket);
+    }
+    model.pluginSources.clear();
+    for (const auto& source : atPath(snapshot.effective, "plugins.source")) {
+      const auto& name = lookup(source, "name");
+      if (name.is_string()) {
+        model.pluginSources.push_back(name.get<std::string>());
+      }
     }
     model.state.discard(Storage::Desktop);
     for (const auto& field : settings()) {
@@ -111,8 +187,8 @@ namespace pollen::desktop {
       const auto& effective = atPath(snapshot.effective, field.id);
       const auto& base = atPath(snapshot.base, field.id);
       // An implicit default can change when sibling keys are set (idle timers, desktop_schema_test).
-      auto inherited = readValue(saved.is_null() ? effective : base);
-      auto local = readValue(saved.is_null() ? saved : effective);
+      auto inherited = readValue(field.id, saved.is_null() ? effective : base);
+      auto local = readValue(field.id, saved.is_null() ? saved : effective);
       if (!inherited
           || !local
           || !model.state.load(field.id, std::move(*inherited), std::move(*local), !base.is_null())) {
@@ -120,6 +196,7 @@ namespace pollen::desktop {
         model.state.markUnsupported(field.id);
       }
     }
+    model.syncAvatar();
     loadBars(model, snapshot);
     m_snapshot = std::move(snapshot);
   }
@@ -140,7 +217,7 @@ namespace pollen::desktop {
           }
           auto pending = Json::object();
           for (const auto& [key, value] : edits) {
-            pending[key] = value ? encode(*value) : Json(nullptr);
+            pending[key] = value ? writeValue(key, *value, atPath(m_snapshot.effective, key)) : Json(nullptr);
           }
           if (model.barsPending()) {
             if (auto result = appendBarEdits(model, m_snapshot, *current, pending); !result) {
@@ -182,7 +259,7 @@ namespace pollen::desktop {
             for (auto [before, after] :
                  {std::pair{&m_snapshot.base, &current->base}, std::pair{&m_snapshot.overrides, &current->overrides},
                   std::pair{&m_snapshot.effective, &current->effective}}) {
-              for (const auto* key : {"bar", "widget"}) {
+              for (const auto* key : {"bar", "dock", "widget"}) {
                 if (after->contains(key)) {
                   (*before)[key] = std::move(after->at(key));
                 } else {

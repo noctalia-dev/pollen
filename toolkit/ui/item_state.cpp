@@ -8,12 +8,19 @@
 
 #include <optional>
 
+namespace {
+  auto itemHighlight = Style::ItemHighlight::Fill;
+}
+
+void Style::setItemHighlight(ItemHighlight highlight) { itemHighlight = highlight; }
+
 template <class Surface>
   requires(std::same_as<Surface, Box> || std::same_as<Surface, Flex>)
 ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const ItemPart> parts, ItemStyle style) {
   const bool target = state.enabled && state.target;
   const bool hovered = state.enabled && state.hovered;
   const bool active = target || hovered;
+  const bool outline = itemHighlight == Style::ItemHighlight::Outline && !state.destructive;
   std::optional<ColorRole> foreground;
   if (active && state.destructive) {
     surface.setFill(colorSpecFromRole(ColorRole::ErrorContainer));
@@ -21,7 +28,7 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
   } else if (state.chosen && style.choiceSurface == ChoiceSurface::Decoration) {
     surface.clearFill();
     foreground = ColorRole::OnPrimaryContainer;
-  } else if (active) {
+  } else if (active && !outline) {
     surface.setFill(colorSpecFromRole(ColorRole::Hover));
     foreground = ColorRole::OnHover;
   } else if (state.chosen) {
@@ -37,6 +44,8 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
     surface.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth * style.scale);
   } else if (target) {
     surface.setBorder(focusRingColorSpec(), Style::focusRingWidth * style.scale);
+  } else if (hovered && outline) {
+    surface.setBorder(colorSpecFromRole(ColorRole::Hover), Style::borderWidth * style.scale);
   } else if (style.borderAtRest) {
     surface.setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth * style.scale);
   } else {

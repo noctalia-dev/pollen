@@ -2,6 +2,7 @@
 
 #include "config/types/enum_option.h"
 #include "config/widget_setting_value.h"
+#include "pollen-desktop-ipc/scheme.h"
 
 #include <cstdint>
 #include <string>
@@ -122,7 +123,7 @@ struct ThemeConfig {
   std::string builtinPalette = "Pollen";
   std::string communityPalette = "Oxocarbon";
   std::string customPalette;
-  std::string wallpaperScheme = "m3-content";
+  std::string wallpaperScheme{pollen::desktop::theme::kDefaultSchemeName};
   ThemeMode mode = ThemeMode::Dark;
   ShellThemeMode shellMode = ShellThemeMode::Follow;
   bool pureBlackDark = false;

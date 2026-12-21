@@ -30,7 +30,11 @@ namespace pollen {
                                                                                                           : normal;
     }
     if (s.scalar()) {
-      return state.find(s.id)->displayed;
+      const auto& displayed = state.find(s.id)->displayed;
+      if (s.id == "shell.avatar_path" && std::get<std::string>(displayed).empty()) {
+        return m_initialProfile.at(s.id);
+      }
+      return displayed;
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
@@ -74,8 +78,9 @@ namespace pollen {
         if (value != it->second.end()) {
           return value->second;
         }
-        if (!dock && s.id.starts_with("bar.radius_") && it->second.contains("bar.radius")) {
-          return it->second.at("bar.radius");
+        if (s.id.starts_with(dock ? "dock.radius_" : "bar.radius_")
+            && it->second.contains(dock ? "dock.radius" : "bar.radius")) {
+          return it->second.at(dock ? "dock.radius" : "bar.radius");
         }
       }
       return profile.base.at(s.id);
@@ -178,21 +183,34 @@ namespace pollen {
     });
   }
 
+  void Model::syncAvatar() {
+    auto& initial = m_initialProfile.at("profile.portrait");
+    const std::string portrait = std::get<std::string>(get("shell.avatar_path")).empty() ? "Initials" : "Photo";
+    if (initial != Value{portrait}) {
+      initial = portrait;
+      m_values["profile.portrait"] = portrait;
+    }
+  }
+
   void Model::applyEffects(const Setting& s) {
+    if (s.effects & Effect::Avatar) {
+      syncAvatar();
+    }
     if (s.effects & Effect::KeybindModifier) {
       keybinds.setModifier(std::get<std::string>(get(s)));
     }
   }
 
   bool Model::supported(const Setting& s) const {
-    if (s.storage == Storage::Bar) {
-      const auto& bar = surfaceProfile(false);
-      const auto key = bar.monitorKeys.find(m_barScope);
+    if (s.surface()) {
+      const bool dock = s.storage == Storage::Dock;
+      const auto& bar = surfaceProfile(dock);
+      const auto key = bar.monitorKeys.find(monitorScope(dock));
       if (bar.name.contains('.') || (key != bar.monitorKeys.end() && key->second.contains('.'))) {
         return false;
       }
     }
-    if (s.storage == Storage::Bar || s.storage == Storage::Widget) {
+    if (s.surface() || s.storage == Storage::Widget) {
       return barEdit(s) != BarEdit::Unsupported;
     }
     if (s.storage == Storage::Motion) {
@@ -347,13 +365,11 @@ namespace pollen {
       const bool dock = s.storage == Storage::Dock;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
-      if (!dock) {
-        if (!supported(s)) {
-          return false;
-        }
-        profile.fields[scope][s.id] = BarEdit::Set;
-        m_barsPending = true;
+      if (!supported(s)) {
+        return false;
       }
+      profile.fields[scope][s.id] = BarEdit::Set;
+      m_barsPending = true;
       if (scope.empty()) {
         profile.base[s.id] = std::move(value);
       } else {
@@ -380,12 +396,10 @@ namespace pollen {
     if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
       return get(s) != initial->second;
     }
-    if (s.storage == Storage::Bar || s.storage == Storage::Widget) {
+    if (s.surface() || s.storage == Storage::Widget) {
       const auto edit = barEdit(s);
-      return edit == BarEdit::Saved || (edit == BarEdit::Set && (get(s) != s.initial || !m_barScope.empty()));
-    }
-    if (s.storage == Storage::Dock) {
-      return m_dockScope.empty() ? get(s) != s.initial : !inherited(s);
+      return edit == BarEdit::Saved
+          || (edit == BarEdit::Set && (get(s) != s.initial || !monitorScope(s.storage == Storage::Dock).empty()));
     }
     if (s.storage == Storage::Output) {
       if (page(s.page).extra == PageExtra::DisplayMap) {
@@ -419,12 +433,10 @@ namespace pollen {
       const bool dock = target.extra == PageExtra::DockManager;
       auto& profile = mutableSurfaceProfile(dock);
       const auto scope = monitorScope(dock);
-      if (!dock) {
-        for (auto& [_, edit] : profile.fields[scope]) {
-          if (edit != BarEdit::Unsupported) {
-            edit = BarEdit::Reset;
-            m_barsPending = true;
-          }
+      for (auto& [_, edit] : profile.fields[scope]) {
+        if (edit != BarEdit::Unsupported) {
+          edit = BarEdit::Reset;
+          m_barsPending = true;
         }
       }
       if (scope.empty()) {

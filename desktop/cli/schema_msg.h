@@ -721,10 +721,7 @@ namespace pollen::desktop::cli {
         false
     };
     inline constexpr Command panelOpen{
-        "panel-open", "Open a panel by id, optionally with context (e.g. launcher /emo, control-center audio)",
-        {},           {},
-        {},           kMsgPanelOpenPositionals,
-        {},           false
+        ipc::cmd::panelOpen, "Open a panel with optional context", {}, {}, {}, kMsgPanelOpenPositionals, {}, false
     };
     inline constexpr Command panelToggle{
         "panel-toggle",

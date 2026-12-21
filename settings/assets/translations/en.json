@@ -451,8 +451,6 @@
       "custom": "Custom",
       "custom-color": "Custom color…",
       "default-color": "Default / inherit",
-      "desktop-widgets-unavailable": "The desktop widget editor isn’t available in this preview.",
-      "edit-widgets": "Edit widgets",
       "font-weights": {
         "100": "Thin",
         "200": "Extra Light",
@@ -469,7 +467,6 @@
       },
       "inherit": "Inherit",
       "inherited": "Inherited",
-      "lock-widgets-unavailable": "The lock screen widget editor isn’t available in this preview.",
       "overridden": "Overridden",
       "press": "Press keys…",
       "record": "Record key",
@@ -556,8 +553,8 @@
       },
       "groups": {
         "alerts": "Alerts",
-        "app-integration": "App integration",
-        "app-templates": "App templates",
+        "builtin-templates": "Built-in templates",
+        "community-templates": "Community templates",
         "appearance": "Appearance",
         "application-permissions": "Application permissions",
         "authentication": "Authentication",
@@ -740,7 +737,13 @@
         "workspace-behavior": "Workspace behavior",
         "workspace-model": "Workspace model",
         "workspace-overview": "Workspace overview",
-        "workspace-overview-colors": "Workspace overview colors"
+        "workspace-overview-colors": "Workspace overview colors",
+        "rendering": "Rendering",
+        "cpu-frequency": "CPU frequency",
+        "network-receive": "Download speed",
+        "network-send": "Upload speed",
+        "disk-used-size": "Disk space used (size widget)",
+        "disk-free-size": "Disk space free (size widget)"
       },
       "sections": {
         "accessibility": {
@@ -754,6 +757,10 @@
         "appearance": {
           "summary": "Choose colors, fonts and the shape of desktop controls.",
           "title": "Appearance"
+        },
+        "templates": {
+          "summary": "Use your desktop colors in other apps.",
+          "title": "App theming"
         },
         "apps": {
           "summary": "Choose how to open files and browse folders.",
@@ -1026,7 +1033,6 @@
       "framed": "Framed",
       "french": "French",
       "from-wallpaper": "From wallpaper",
-      "fruit-salad": "Fruit salad",
       "full": "Full",
       "fullscreen": "Fullscreen",
       "game": "Game",
@@ -1080,7 +1086,6 @@
       "middle-button": "Middle button",
       "minimal": "Minimal",
       "mirrored": "Mirrored",
-      "monochrome": "Monochrome",
       "moon": "Moon",
       "mountains": "Mountains",
       "move-size": "Move & Size",
@@ -1116,7 +1121,6 @@
       "primary": "Primary",
       "pull": "Pull",
       "pulse": "Pulse",
-      "rainbow": "Rainbow",
       "ram-used": "RAM Used",
       "random": "Random",
       "rate": "Rate",
@@ -1166,7 +1170,6 @@
       "tiled": "Tiled",
       "time": "Time",
       "timer": "Timer",
-      "tonal-spot": "Tonal spot",
       "top": "Top",
       "top-center": "Top Center",
       "top-left": "Top left",
@@ -1198,13 +1201,46 @@
       "ends-with": "ends with",
       "matches-regex": "matches regex",
       "minimize": "Minimize",
-      "close": "Close"
+      "close": "Close",
+      "lock": "Lock",
+      "log-out": "Log out",
+      "lock-and-suspend": "Lock and suspend",
+      "restart": "Restart",
+      "shut-down": "Shut down",
+      "suspend": "Suspend",
+      "restart-to-firmware": "Restart to firmware",
+      "wi-fi": "Wi-Fi",
+      "notifications": "Notifications",
+      "night-light": "Night light",
+      "keep-awake": "Keep awake",
+      "power-profile": "Power profile",
+      "dark-mode": "Dark mode",
+      "weather": "Weather",
+      "keyboard-layout": "Keyboard layout",
+      "wallpaper": "Wallpaper",
+      "session": "Session",
+      "clipboard": "Clipboard",
+      "monitor": "Monitor",
+      "power": "Power",
+      "startmenu": "Start Menu",
+      "random-icons": "Random icons",
+      "mute-microphone": "Mute microphone",
+      "m3-content": "Content",
+      "m3-tonal-spot": "Tonal spot",
+      "m3-fruit-salad": "Fruit salad",
+      "m3-monochrome": "Monochrome",
+      "m3-rainbow": "Rainbow",
+      "vibrant": "Vibrant",
+      "faithful": "Faithful",
+      "dysfunctional": "Dysfunctional",
+      "muted": "Muted"
     },
     "picker": {
       "browse": "Browse…",
       "file-path": "File path",
       "folder-path": "Folder path",
-      "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually."
+      "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually.",
+      "wallpaper": "Choose wallpaper"
     },
     "profile": {
       "edit": "Edit profile",
@@ -2933,7 +2969,7 @@
         "behavior": {
           "lock": {
             "command": {
-              "description": "Command for the idle action. This preview never runs it.",
+              "description": "Command to run when the idle action starts.",
               "label": "Custom command"
             },
             "enabled": {
@@ -2955,7 +2991,7 @@
           },
           "lock-and-suspend": {
             "command": {
-              "description": "Command for the idle action. This preview never runs it.",
+              "description": "Command to run when the idle action starts.",
               "label": "Custom command"
             },
             "enabled": {
@@ -2977,7 +3013,7 @@
           },
           "screen-off": {
             "command": {
-              "description": "Command for the idle action. This preview never runs it.",
+              "description": "Command to run when the idle action starts.",
               "label": "Custom command"
             },
             "enabled": {
@@ -4130,11 +4166,11 @@
           "label": "Automatic updates"
         },
         "enabled": {
-          "description": "Choose from the sample catalog. Adding a plugin here does not install or run code.",
+          "description": "Enter installed plugin IDs in the form author/plugin.",
           "label": "Desktop plugins"
         },
         "source": {
-          "description": "Use the built-in catalogs or add a source to the preview.",
+          "description": "Choose which configured sources Desktop scans for plugins.",
           "label": "Plugin sources"
         }
       },
@@ -4245,7 +4281,7 @@
           }
         },
         "avatar-path": {
-          "description": "Choose an image or enter its path to preview it.",
+          "description": "Choose an image or enter its path.",
           "label": "Photo file"
         },
         "button-borders": {
@@ -4358,7 +4394,7 @@
             "label": "Ignore mouse input"
           },
           "layout": {
-            "description": "Choose a full app browser or a compact search panel.",
+            "description": "Full uses tabs, Simple focuses on search, and Start Menu puts categories in a sidebar.",
             "label": "Launcher layout"
           },
           "panels": {
@@ -4678,6 +4714,30 @@
         "umbriel-overview-type-to-launch-enabled": {
           "description": "Open the launcher when typing in umbriel overview; uses a tiny keyboard-focus surface while overview is open.",
           "label": "Type to launch"
+        },
+        "app-icon-source": {
+          "description": "Use the installed app icon or the icon supplied by the window.",
+          "label": "Preferred app icon"
+        },
+        "password-style": {
+          "description": "Choose how Desktop hides characters as you type.",
+          "label": "Password masking"
+        },
+        "launch-apps-as-systemd-services": {
+          "description": "Start apps in separate user services.",
+          "label": "Launch apps as systemd services"
+        },
+        "disable-mipmaps": {
+          "description": "Skip lower-resolution copies of textures. Restart Desktop to apply.",
+          "label": "Disable mipmaps"
+        },
+        "shared-gl-context": {
+          "description": "Reuse graphics resources between surfaces. Restart Desktop to apply.",
+          "label": "Share graphics resources"
+        },
+        "app-icon-color": {
+          "description": "Choose a tint for colorized application icons.",
+          "label": "App icon tint"
         }
       },
       "sound": {
@@ -4776,6 +4836,36 @@
           },
           "swap-pct-critical-threshold": {
             "label": "Critical threshold"
+          },
+          "cpu-freq-activity-threshold": {
+            "label": "Activity threshold"
+          },
+          "cpu-freq-critical-threshold": {
+            "label": "Critical threshold"
+          },
+          "net-rx-activity-threshold": {
+            "label": "Activity threshold"
+          },
+          "net-rx-critical-threshold": {
+            "label": "Critical threshold"
+          },
+          "net-tx-activity-threshold": {
+            "label": "Activity threshold"
+          },
+          "net-tx-critical-threshold": {
+            "label": "Critical threshold"
+          },
+          "disk-used-activity-threshold": {
+            "label": "Activity threshold"
+          },
+          "disk-used-critical-threshold": {
+            "label": "Critical threshold"
+          },
+          "disk-free-activity-threshold": {
+            "label": "Activity threshold"
+          },
+          "disk-free-critical-threshold": {
+            "label": "Critical threshold"
           }
         }
       },
@@ -4814,20 +4904,20 @@
         },
         "templates": {
           "builtin-ids": {
-            "description": "Select the app templates used with your palette.",
-            "label": "Built-in templates"
+            "description": "Hover over an app to see its theme files.",
+            "label": "Applications"
           },
           "community-ids": {
-            "description": "Community templates to include in theme changes.",
-            "label": "Community templates"
+            "description": "Desktop doesn’t provide a community catalog yet. Existing selections are kept.",
+            "label": "Community catalog"
           },
           "enable-builtin-templates": {
-            "description": "Apply selected color templates to supported apps.",
-            "label": "Theme compatible applications"
+            "description": "Choose which apps follow your desktop palette.",
+            "label": "Apply desktop colors"
           },
           "enable-community-templates": {
-            "description": "Download and apply templates from the community catalog.",
-            "label": "Enable community templates"
+            "description": "Allow Desktop to use community templates when available.",
+            "label": "Allow community templates"
           }
         },
         "terminal-colors": {
@@ -4860,12 +4950,6 @@
           "recursive": {
             "description": "Search nested folders for wallpapers.",
             "label": "Include subfolders"
-          }
-        },
-        "default": {
-          "path": {
-            "description": "Choose a sample wallpaper or a solid color.",
-            "label": "Wallpaper"
           }
         },
         "directory": {
@@ -5326,6 +5410,9 @@
       "more": "Show more results",
       "title": "Search results"
     },
+    "templates": {
+      "empty": "Desktop returned no built-in templates."
+    },
     "widgets": {
       "add": "Add widget",
       "add-bar": "Add bar",
@@ -5345,7 +5432,6 @@
       "end": "End",
       "hint": "Drag widgets to reorder or move them between Start, Center and End. Click a widget to configure it.",
       "inheritance": "Unchanged settings inherit from All displays. Override only what you need.",
-      "instance": "Configure this widget instance · {type}",
       "invalid-name": "Choose a unique bar name using letters, numbers, hyphens or underscores.",
       "monitor-scope": "Monitor scope",
       "move-down": "Move bar down",

@@ -106,7 +106,11 @@ namespace pollen {
     }
   }
 
-  void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets) {
+  void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets, SurfaceProfile dock) {
+    m_dock = std::move(dock);
+    if (!m_dock.overrides.contains(m_dockScope)) {
+      m_dockScope.clear();
+    }
     const auto selected = std::ranges::find(bars, surfaceProfile(false).name, &SurfaceProfile::name);
     m_bar = selected == bars.end() ? 0 : static_cast<std::size_t>(selected - bars.begin());
     m_bars = std::move(bars);
@@ -131,8 +135,9 @@ namespace pollen {
       auto it = m_barWidgets.find(m_selectedWidget);
       return it == m_barWidgets.end() ? std::nullopt : find(it->second.fields);
     }
-    const auto& bar = surfaceProfile(false);
-    const auto it = bar.fields.find(m_barScope);
+    const bool dock = field.storage == Storage::Dock;
+    const auto& bar = surfaceProfile(dock);
+    const auto it = bar.fields.find(monitorScope(dock));
     return it == bar.fields.end() ? std::nullopt : find(it->second);
   }
 
@@ -159,14 +164,14 @@ namespace pollen {
   }
 
   bool Model::addMonitorOverride(bool dock, std::string monitor) {
-    if (monitor.empty() || (!dock && (monitor.contains('.') || surfaceProfile(false).name.contains('.')))) {
+    if (monitor.empty() || monitor.contains('.') || surfaceProfile(dock).name.contains('.')) {
       return false;
     }
     auto& overrides = mutableSurfaceProfile(dock).overrides;
     if (!overrides.try_emplace(monitor).second) {
       return false;
     }
-    m_barsPending |= !dock;
+    m_barsPending = true;
     selectMonitorScope(dock, std::move(monitor));
     return true;
   }
@@ -179,7 +184,7 @@ namespace pollen {
     }
     profile.overrides.erase(scope);
     profile.fields.erase(scope);
-    m_barsPending |= !dock;
+    m_barsPending = true;
     selectMonitorScope(dock, {});
   }
 
@@ -192,9 +197,7 @@ namespace pollen {
     return !scope.empty() && !surfaceProfile(dock).overrides.at(scope).contains(s.id);
   }
 
-  bool Model::canResetInherited(const Setting& s) const {
-    return s.storage == Storage::Dock || (supported(s) && changed(s));
-  }
+  bool Model::canResetInherited(const Setting& s) const { return supported(s) && changed(s); }
 
   void Model::resetInherited(const Setting& s) {
     const bool dock = s.storage == Storage::Dock;
@@ -202,10 +205,8 @@ namespace pollen {
     if (!scope.empty() && canResetInherited(s)) {
       auto& profile = mutableSurfaceProfile(dock);
       profile.overrides.at(scope).erase(s.id);
-      if (!dock) {
-        profile.fields[scope][s.id] = BarEdit::Reset;
-        m_barsPending = true;
-      }
+      profile.fields[scope][s.id] = BarEdit::Reset;
+      m_barsPending = true;
     }
   }
 

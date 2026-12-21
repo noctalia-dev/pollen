@@ -1,6 +1,7 @@
 #include "core/input/key_chord.h"
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
+#include "icons/desktop_entry.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <ranges>
 #include <set>
 
@@ -35,13 +37,11 @@ namespace pollen {
 
   void WidgetsEditor::addSurfaceManagement(Flex& content, bool dock, float contentWidth) {
     const auto& profile = m_host.model.surfaceProfile(dock);
-    const bool editable = dock || m_host.canEditDesktop();
-    auto edit = [this, dock](auto action) {
-      return [this, dock, action = std::move(action)] {
-        if ((dock || m_host.canEditDesktop()) && action()) {
-          if (!dock) {
-            m_host.saveDesktop();
-          }
+    const bool editable = m_host.canEditDesktop();
+    auto edit = [this](auto action) {
+      return [this, action = std::move(action)] {
+        if (m_host.canEditDesktop() && action()) {
+          m_host.saveDesktop();
           m_host.requestBody();
         }
       };
@@ -263,7 +263,7 @@ namespace pollen {
           }),
           ButtonVariant::Ghost, Style::controlHeight
       );
-      remove->setEnabled(editable && (dock || !profile.fileMonitors.contains(current)));
+      remove->setEnabled(editable && !profile.fileMonitors.contains(current));
       inherited->addChild(std::move(remove));
       manager->addChild(std::move(inherited));
     }
@@ -309,6 +309,15 @@ namespace pollen {
       };
     }
 
+    ListEditorOption
+    widgetOption(const std::vector<ListEditorOption>& types, const std::string& type, const std::string& name) {
+      const auto it = std::ranges::find(types, type, &ListEditorOption::value);
+      if (it == types.end()) {
+        return {name, name, "apps"};
+      }
+      return {name, name == type ? it->label : it->label + " · " + name, it->icon};
+    }
+
     std::vector<ListEditorOption> matchingWidgetTypes(std::string_view search) {
       const auto query = StringUtils::normalizeForSearch(search);
       auto options = barWidgetTypes();
@@ -328,8 +337,11 @@ namespace pollen {
     content.addChild(text(
         i18n::tr("settings.widgets.hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
     ));
-    const float sectionW = contentWidth - 34;
-    const float chipW = std::clamp((sectionW - 48) / 3, 166.F, 238.F);
+    const float sectionW = contentWidth - 4 * Style::spaceMd - 2 * Style::spaceSm;
+    const float marker = 2 * Style::focusRingWidth;
+    const float gap = Style::spaceXs;
+    const float columns = std::clamp(std::floor(sectionW / (Style::controlHeightLg * 5)), 1.F, 3.F);
+    const float chipW = sectionW / columns - 2 * marker;
     for (const auto& slot : barSlots) {
       const std::string key(slot.id);
       const auto& def = setting(key);
@@ -353,73 +365,76 @@ namespace pollen {
       add->setEnabled(editable);
       title->addChild(std::move(add));
       section->addChild(std::move(title));
-      auto itemsFlow = row(Style::spaceXs);
+      auto itemsFlow = row(0);
       itemsFlow->setWrap(true);
       itemsFlow->setAlign(FlexAlign::Center);
-      auto zone = [&](std::size_t i, float w, float h) {
+      auto zone = [&](std::size_t i, float w) {
         auto z = std::make_unique<DropZone>(&m_host.dragController);
         z->setValue(key + "|" + std::to_string(i));
         z->setAccepts({"bar-widget"});
         z->setOnDrop("move-widget");
         z->setEnabled(editable);
-        z->setSize(w, h);
-        z->setHitSlop(7);
-        z->setZoneRadius(4);
+        z->setSize(w, Style::controlHeightLg + 2 * gap);
+        // Hit testing stays inside the parent chunk. Each half targets its nearest edge, even after wrapping.
+        z->setHitSlop(chipW / 2 + gap);
+        z->setZoneRadius(Style::radiusSm);
         return z;
       };
       for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& name = items[i];
         const auto type = m_host.model.widgetType(name);
-        const auto it = std::ranges::find(types, type, &ListEditorOption::value);
-        auto widgetTitle = it == types.end() ? name : it->label;
-        if (it != types.end() && name != type) {
-          widgetTitle += " · " + name;
-        }
-        const auto glyph = it == types.end() ? "apps" : it->icon;
-        auto chunk = row(2);
-        chunk->addChild(zone(i, 6, 38));
-        auto cell = row(3);
-        cell->setPadding(3, Style::spaceXs);
-        cell->setRadius(Style::radiusLg);
-        cell->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
-        cell->setSize(chipW, Style::controlHeightLg);
+        const auto option = widgetOption(types, type, name);
+        auto chunk = row(0);
+        chunk->setAlign(FlexAlign::Center);
+        chunk->addChild(zone(i, marker));
         auto drag = std::make_unique<DragSource>(&m_host.dragController);
+        drag->setPadding(Style::spaceXs, Style::spaceSm);
+        drag->setSize(chipW, Style::controlHeightLg);
         drag->setDirection(FlexDirection::Horizontal);
         drag->setAlign(FlexAlign::Center);
         drag->setGap(Style::spaceXs);
-        drag->setStyleRadius(Style::radiusMd);
-        drag->setFlexGrow(1);
+        drag->setStyleRadius(Style::radiusLg);
         drag->setDragType("bar-widget");
         drag->setPayload(key + "|" + std::to_string(i));
-        drag->setPreviewAncestor(1);
         drag->setEnabled(editable);
         if (!type.empty()) {
           drag->setTooltip(i18n::tr("settings.widgets.drag"));
-          drag->setOnClick([this, name] { beginEditor(name); });
+          drag->setOnClick([this, name] { m_host.openEditor(name); });
         } else {
           drag->setTooltip(i18n::tr("settings.controls.reorder"));
         }
         auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
-        auto mark = icon(glyph, Style::fontSizeTitle);
-        auto label = text(widgetTitle, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
+        auto mark = icon(option.icon, Style::fontSizeTitle);
+        auto label = text(option.label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, 0);
         label->setFlexGrow(1);
-        const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), label = label.get()] {
+        const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), label = label.get(),
+                            editable](bool hover) {
           const ItemPart parts[] = {{grip, ColorRole::OnSurfaceVariant}, {mark, ColorRole::Primary}, {label}};
-          applyItemState<Flex>(*source, {.hovered = source->inputArea()->hovered()}, parts);
+          applyItemState<Flex>(
+              *source, {.hovered = hover, .enabled = editable}, parts,
+              {.restFill = colorSpecFromRole(ColorRole::SurfaceContainer)}
+          );
         };
-        drag->inputArea()->setOnEnter([paint](const auto&) { paint(); });
-        drag->inputArea()->setOnLeave(paint);
+        paint(false);
+        drag->inputArea()->setOnEnter([paint](const auto&) { paint(true); });
+        drag->inputArea()->setOnLeave([paint] { paint(false); });
+        const auto addAction = [&](std::unique_ptr<Button> action) {
+          action->setZIndex(2);
+          action->setSize(Style::controlHeightSm, Style::controlHeightSm);
+          action->setEnabled(editable);
+          action->setOnEnter([paint] { paint(true); });
+          action->setOnLeave([paint] { paint(false); });
+          drag->addChild(std::move(action));
+        };
         drag->addChild(std::move(grip));
         drag->addChild(std::move(mark));
         drag->addChild(std::move(label));
-        cell->addChild(std::move(drag));
         if (!type.empty()) {
-          auto config =
-              button("", "settings", [this, name] { beginEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm);
-          config->setSize(27, Style::controlHeightSm);
-          config->setTooltip(i18n::tr("settings.widgets.configure", "name", name));
-          config->setEnabled(editable);
-          cell->addChild(std::move(config));
+          auto config = button(
+              "", "settings", [this, name] { m_host.openEditor(name); }, ButtonVariant::Ghost, Style::controlHeightSm
+          );
+          config->setTooltip(i18n::tr("settings.widgets.configure", "name", option.label));
+          addAction(std::move(config));
         }
         auto remove = button(
             "", "x",
@@ -437,23 +452,23 @@ namespace pollen {
             },
             ButtonVariant::Ghost, Style::controlHeightSm
         );
-        remove->setSize(27, Style::controlHeightSm);
-        remove->setEnabled(editable);
-        remove->setTooltip(i18n::tr("settings.widgets.remove", "name", name));
-        cell->addChild(std::move(remove));
-        chunk->addChild(std::move(cell));
+        remove->setTooltip(i18n::tr("settings.widgets.remove", "name", option.label));
+        addAction(std::move(remove));
+        chunk->addChild(std::move(drag));
+        chunk->addChild(zone(i + 1, marker));
         itemsFlow->addChild(std::move(chunk));
       }
       if (items.empty()) {
-        auto emptySection = zone(0, sectionW - 24, 40);
-        emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
+        auto emptySection = zone(0, sectionW);
+        emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
         emptySection->setPadding(Style::spaceSm, Style::spaceMd);
         emptySection->addChild(
             text(i18n::tr("settings.widgets.drop"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
         );
         itemsFlow->addChild(std::move(emptySection));
-      } else {
-        itemsFlow->addChild(zone(items.size(), 25, 38));
+      } else if (const auto used = items.size() % static_cast<std::size_t>(columns); used != 0) {
+        // Dropping in the unused part of the last row appends to this section.
+        itemsFlow->addChild(zone(items.size(), sectionW - static_cast<float>(used) * (chipW + 2 * marker) - gap));
       }
       section->addChild(std::move(itemsFlow));
       content.addChild(std::move(section));
@@ -568,7 +583,9 @@ namespace pollen {
           } else {
             values[i] = std::move(key);
           }
-          m_host.model.set(s, std::move(values));
+          if (m_host.model.set(s, std::move(values))) {
+            m_host.commitSetting(s);
+          }
           m_host.listPicker().clear();
           m_host.requestBody();
         });
@@ -580,7 +597,9 @@ namespace pollen {
               if (i < values.size()) {
                 values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
               }
-              m_host.model.set(s, std::move(values));
+              if (m_host.model.set(s, std::move(values))) {
+                m_host.commitSetting(s);
+              }
               m_host.listPicker().clear();
               m_host.requestBody();
             },
@@ -604,9 +623,12 @@ namespace pollen {
     }
     std::vector<ListEditorOption> options;
     if (s.source == ChoiceSource::Applications) {
-      for (const auto& app : applications()) {
-        options.push_back({app.id, app.name, app.icon});
+      for (const auto& app : desktopEntries()) {
+        if (!app.hidden && !app.noDisplay && !app.id.empty()) {
+          options.push_back({app.id, app.name, "apps"});
+        }
       }
+      std::ranges::sort(options, {}, &ListEditorOption::label);
     }
     for (const auto& option : s.choices) {
       options.push_back({option, optionLabel(option), ""});
@@ -697,31 +719,13 @@ namespace pollen {
     }
   }
 
-  void WidgetsEditor::beginEditor(std::string name) {
-    m_host.model.selectWidget(std::move(name));
-    m_host.markChromeDirty();
-    m_host.requestBody();
-  }
-
-  void WidgetsEditor::closeEditor() {
-    m_host.clearFocus();
-    m_host.model.selectWidget({});
-    m_host.markChromeDirty();
-    m_host.requestBody();
-  }
-
-  void WidgetsEditor::buildEditor(Flex& content) {
+  std::string WidgetsEditor::editorTitle() const {
     const auto& name = m_host.model.selectedWidget();
-    const auto type = m_host.model.widgetType(name);
-    m_host.addTitle(
-        content, i18n::tr("settings.widgets.title"), name, i18n::tr("settings.widgets.instance", "type", type)
-    );
-    auto actions = row(Style::spaceSm);
-    actions->addChild(button(
-        i18n::tr("settings.widgets.back"), "chevron-left", [this] { closeEditor(); }, ButtonVariant::Outline,
-        Style::controlHeight
-    ));
-    actions->addChild(ui::spacer());
+    const auto option = widgetOption(barWidgetTypes(), m_host.model.widgetType(name), name);
+    return i18n::tr("settings.widgets.configure", "name", option.label);
+  }
+
+  void WidgetsEditor::addResetAction(Flex& header) {
     auto reset = button(
         i18n::tr("settings.widgets.reset"), "refresh",
         [this] {
@@ -737,8 +741,11 @@ namespace pollen {
         ButtonVariant::Ghost, Style::controlHeight
     );
     reset->setEnabled(m_host.canEditDesktop());
-    actions->addChild(std::move(reset));
-    content.addChild(std::move(actions));
+    header.addChild(std::move(reset));
+  }
+
+  void WidgetsEditor::buildEditor(Flex& content) {
+    const auto type = m_host.model.widgetType(m_host.model.selectedWidget());
     std::vector<const Setting*> defs;
     std::set<std::string_view> keys;
     for (const auto& s : widgetSettings()) {

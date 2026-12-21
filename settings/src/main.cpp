@@ -15,6 +15,7 @@
 #include "render/gl_shared_context.h"
 #include "render/render_context.h"
 #include "ui/controls/input.h"
+#include "ui/item_state.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/text_input_service.h"
@@ -192,6 +193,7 @@ namespace {
 int main(int argc, char** argv) {
   try {
     setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
+    Style::setItemHighlight(Style::ItemHighlight::Outline);
     std::string_view initialPage;
     for (int i = 1; i < argc; ++i) {
       const std::string_view arg = argv[i];
@@ -199,7 +201,7 @@ int main(int argc, char** argv) {
         i18n::Service::instance().init();
         std::cout << "Usage: pollen-settings [--page PAGE]\n"
                      "Start Umbriel with --overrides <file> to save compositor settings.\n"
-                     "Other changes last until the window closes.\n\nPages:\n";
+                     "Run pollen-desktop to edit desktop settings.\n\nPages:\n";
         for (const auto& p : pollen::pages()) {
           std::cout << "  " << p.id << " — " << p.title() << '\n';
         }

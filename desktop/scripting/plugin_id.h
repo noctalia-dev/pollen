@@ -1,37 +1,15 @@
 #pragma once
 
-#include <cctype>
+#include "pollen-desktop-ipc/plugin_id.h"
+
 #include <optional>
 #include <string>
 #include <string_view>
 
 namespace scripting {
 
-  inline bool isValidPluginIdSegment(std::string_view segment) {
-    if (segment.empty()) {
-      return false;
-    }
-    const auto first = static_cast<unsigned char>(segment.front());
-    if (std::isalnum(first) == 0) {
-      return false;
-    }
-    for (const char ch : segment) {
-      const auto c = static_cast<unsigned char>(ch);
-      if (std::isalnum(c) != 0 || ch == '_' || ch == '-' || ch == '.') {
-        continue;
-      }
-      return false;
-    }
-    return segment != "." && segment != "..";
-  }
-
-  inline bool isValidPluginId(std::string_view id) {
-    const std::size_t slash = id.find('/');
-    if (slash == std::string_view::npos || id.find('/', slash + 1) != std::string_view::npos) {
-      return false;
-    }
-    return isValidPluginIdSegment(id.substr(0, slash)) && isValidPluginIdSegment(id.substr(slash + 1));
-  }
+  using pollen::desktop::ipc::isValidPluginId;
+  using pollen::desktop::ipc::isValidPluginIdSegment;
 
   // Canonical entry id: "author/plugin:entry", exactly one ':', with the entry segment
   // held to the same flat-identifier rules as the plugin segments.

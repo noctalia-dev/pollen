@@ -11,18 +11,18 @@ namespace pollen::desktop {
   namespace {
     std::string_view keyOf(const Setting& field) {
       return field.storage == Storage::Widget ? std::string_view(field.widgetKey)
-                                              : std::string_view(field.id).substr(4);
+                                              : std::string_view(field.id).substr(field.id.find('.') + 1);
     }
 
     bool present(const Json& table, const Setting& field) {
-      if (field.id == "bar.auto_hide_mode") {
+      if (keyOf(field) == "auto_hide_mode" && field.surface()) {
         return table.contains(ipc::kAutoHide) || table.contains(ipc::kSmartAutoHide);
       }
       return !atPath(table, keyOf(field)).is_null();
     }
 
     std::optional<Value> readField(const Setting& field, const Json& table) {
-      if (field.id == "bar.auto_hide_mode") {
+      if (keyOf(field) == "auto_hide_mode" && field.surface()) {
         const auto& smart = lookup(table, ipc::kSmartAutoHide);
         const auto& hide = lookup(table, ipc::kAutoHide);
         if ((!smart.is_null() && !smart.is_boolean()) || (!hide.is_null() && !hide.is_boolean())) {
@@ -46,12 +46,13 @@ namespace pollen::desktop {
       }
     }
 
-    SurfaceProfile readBar(const std::string& name, const Json& effective, const Json& base, const Json& saved) {
-      auto bar = Model::defaultSurface(false, name);
+    SurfaceProfile
+    readSurface(Storage storage, const std::string& name, const Json& effective, const Json& base, const Json& saved) {
+      auto bar = Model::defaultSurface(storage == Storage::Dock, name);
       bar.sourceName = name;
       bar.fromFile = base.is_object();
       for (const auto& field : settings()) {
-        if (field.storage == Storage::Bar) {
+        if (field.storage == storage) {
           loadField(field, effective, saved, bar.base, bar.fields[""]);
         }
       }
@@ -79,7 +80,7 @@ namespace pollen::desktop {
           auto& values = bar.overrides[scope];
           const auto& resolved = lookup(lookup(effective, "monitor"), scope);
           for (const auto& field : settings()) {
-            if (field.storage == Storage::Bar && (present(file, field) || present(overrides, field))) {
+            if (field.storage == storage && (present(file, field) || present(overrides, field))) {
               loadField(field, resolved, overrides, values, bar.fields[scope]);
             }
           }
@@ -95,13 +96,30 @@ namespace pollen::desktop {
         }
         const auto& field = setting(id);
         const auto* value = edit == BarEdit::Set ? &values.at(id) : nullptr;
-        if (id == "bar.auto_hide_mode") {
+        if (keyOf(field) == "auto_hide_mode" && field.surface()) {
           for (auto [key, mode] : {std::pair{ipc::kAutoHide, "On"}, std::pair{ipc::kSmartAutoHide, "Smart"}}) {
             edits[prefix + std::string(key)] = value ? Json(std::get<std::string>(*value) == mode) : Json(nullptr);
           }
           continue;
         }
         edits[prefix + std::string(keyOf(field))] = value ? encodeBarValue(field, *value) : Json(nullptr);
+      }
+    }
+    void writeSurface(Json& edits, const std::string& path, const SurfaceProfile& profile) {
+      for (const auto& [scope, key] : profile.monitorKeys) {
+        if (!profile.overrides.contains(scope)) {
+          edits[std::format("{}.monitor.{}", path, key)] = nullptr;
+        }
+      }
+      for (const auto& [scope, _] : profile.overrides) {
+        if (!profile.monitorKeys.contains(scope)) {
+          edits[std::format("{}.monitor.{}.match", path, scope)] = scope;
+        }
+      }
+      for (const auto& [scope, fields] : profile.fields) {
+        const auto& key = profile.monitorKeys.contains(scope) ? profile.monitorKeys.at(scope) : scope;
+        const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
+        writeFields(edits, prefix, fields, scope.empty() ? profile.base : profile.overrides.at(scope));
       }
     }
   } // namespace
@@ -116,8 +134,8 @@ namespace pollen::desktop {
           || std::ranges::contains(bars, name, &SurfaceProfile::name)) {
         return;
       }
-      bars.push_back(readBar(
-          name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
+      bars.push_back(readSurface(
+          Storage::Bar, name, root.at(name), lookup(lookup(snapshot.base, "bar"), name),
           lookup(lookup(snapshot.overrides, "bar"), name)
       ));
     };
@@ -148,10 +166,15 @@ namespace pollen::desktop {
         }
       }
     }
-    model.loadBars(std::move(bars), std::move(widgets));
+    auto dock = readSurface(
+        Storage::Dock, "dock", lookup(snapshot.effective, "dock"), lookup(snapshot.base, "dock"),
+        lookup(snapshot.overrides, "dock")
+    );
+    model.loadBars(std::move(bars), std::move(widgets), std::move(dock));
   }
 
   Result appendBarEdits(const Model& model, const Store::Snapshot& saved, const Store::Snapshot& current, Json& edits) {
+    writeSurface(edits, "dock", model.surfaceProfile(true));
     const auto& oldBars = lookup(saved.effective, "bar");
     const auto& liveBars = lookup(current.effective, "bar");
     const auto& stored = lookup(saved.overrides, "bar");
@@ -168,21 +191,7 @@ namespace pollen::desktop {
       if (oldBars.contains(source) && !liveBars.contains(source)) {
         return std::unexpected("Desktop bar removed: " + source);
       }
-      for (const auto& [scope, key] : bar.monitorKeys) {
-        if (!bar.overrides.contains(scope)) {
-          edits[std::format("{}.monitor.{}", path, key)] = nullptr;
-        }
-      }
-      for (const auto& [scope, _] : bar.overrides) {
-        if (!bar.monitorKeys.contains(scope)) {
-          edits[std::format("{}.monitor.{}.match", path, scope)] = scope;
-        }
-      }
-      for (const auto& [scope, fields] : bar.fields) {
-        const auto& key = bar.monitorKeys.contains(scope) ? bar.monitorKeys.at(scope) : scope;
-        const auto prefix = scope.empty() ? path + "." : std::format("{}.monitor.{}.", path, key);
-        writeFields(edits, prefix, fields, scope.empty() ? bar.base : bar.overrides.at(scope));
-      }
+      writeSurface(edits, path, bar);
     }
     for (const auto& [name, table] : stored.items()) {
       if (table.is_object() && oldBars.contains(name) && !std::ranges::contains(order, name)) {

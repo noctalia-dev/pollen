@@ -137,12 +137,12 @@ namespace pollen::desktop::config::schema {
 
     const Schema<ShellConfig::LauncherConfig>& shellLauncherSchema() {
       static const Schema<ShellConfig::LauncherConfig> s = {
-          enumField(&ShellConfig::LauncherConfig::layout, "layout", ShellConfig::kLauncherLayouts),
+          enumField(&ShellConfig::LauncherConfig::layout, "layout", ipc::kLauncherLayouts),
           field(&ShellConfig::LauncherConfig::width, "width", pollen::desktop::config::schema::kLauncherWidthRange),
           enumField(
               &ShellConfig::LauncherConfig::searchPosition, "search_position", ShellConfig::kLauncherSearchPositions
           ),
-          enumField(&ShellConfig::LauncherConfig::defaultView, "default_view", ShellConfig::kLauncherDefaultViews),
+          enumField(&ShellConfig::LauncherConfig::defaultView, "default_view", ipc::kLauncherDefaultViews),
           field(&ShellConfig::LauncherConfig::categories, "categories"),
           field(&ShellConfig::LauncherConfig::categoryIconsOnly, "category_icons_only"),
           field(&ShellConfig::LauncherConfig::showNavigationLabels, "show_navigation_labels"),

@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/image.h"
@@ -32,8 +33,24 @@ namespace pollen {
         && (page(m_location.page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
-        && m_appPicker.empty()
-        && !m_widgets.editing()) {
+        && m_appPicker.empty()) {
+      if (m_location.page == "wallpaper") {
+        auto choose = button(
+            i18n::tr("settings.picker.wallpaper"), "photo",
+            [this] {
+              constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
+              if (!desktop::ipc::command(
+                      desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
+                      std::chrono::steady_clock::now() + std::chrono::seconds(2)
+                  )) {
+                feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+              }
+            },
+            ButtonVariant::Outline, Style::controlHeightSm
+        );
+        choose->setEnabled(canEditDesktop());
+        titleRow->addChild(std::move(choose));
+      }
       auto reset = button(
           i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost,
           Style::controlHeightSm

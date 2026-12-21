@@ -17,7 +17,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 1. Open **Settings → Bars & Widgets** and choose a bar.
 2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
-3. Choose **Add widget** or drag a widget into place. Click a widget to change its settings.
+3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
 Changes apply immediately. **Reset widget** restores that instance’s settings without removing it from the bar.
 

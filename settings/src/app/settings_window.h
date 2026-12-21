@@ -77,6 +77,8 @@ namespace pollen {
     void rebuildChrome();
     void rebuildBody();
     void updateActions();
+    void scheduleTooltip(InputArea* area);
+    void updateTooltip(Renderer& renderer);
     bool canResetPage() const;
     void addLayoutPicker(Flex& content);
     void appPicker(Flex& content);
@@ -171,6 +173,9 @@ namespace pollen {
     std::unique_ptr<Box> m_root;
     Box* m_body = nullptr;
     Flex* m_toast = nullptr;
+    Flex* m_tooltip = nullptr;
+    Timer m_tooltipTimer;
+    bool m_tooltipReady = false;
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
