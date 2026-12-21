@@ -1,9 +1,12 @@
 #pragma once
 
+#include "render/core/render_styles.h"
+#include "ui/surface_shadow.h"
 #include "wayland/surface.h"
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,8 +14,23 @@
 class BackgroundEffectGlobals;
 class LayerShell;
 struct ext_background_effect_surface_v1;
+struct umbriel_shell_material_v1;
 struct wl_output;
 struct zwlr_layer_surface_v1;
+
+struct LayerMaterial {
+  int edge;
+  float x, y, width, height;
+  Radii radii;
+  float frame = 0;
+  std::uint32_t tint = 0;
+  std::uint32_t border = 0;
+  float borderWidth = 0;
+  ShadowStyle shadow;
+  bool blur;
+  std::optional<float> detachedDepth = std::nullopt;
+  bool operator==(const LayerMaterial&) const = default;
+};
 
 enum class LayerShellLayer : std::uint32_t {
   Background = 0,
@@ -79,6 +97,9 @@ public:
   void setBlurRegion(const std::vector<InputRect>& rects);
   // Gives blur back to the compositor: its blur rules apply to the surface again. Only for compositor blur turned off.
   void releaseBlurEffect();
+  void setMaterial(const LayerMaterial& material);
+  void setPanelMaterial(wl_surface* bar, float x, float y, float width, float height, float radius, float depth);
+  void clearMaterial();
   // True when any rect covers at least one pixel of a `width` x `height` surface.
   // Rects are surface-local, so they may legitimately sit partly or fully outside.
   static bool regionIntersectsBounds(const std::vector<InputRect>& rects, std::uint32_t width, std::uint32_t height);
@@ -97,6 +118,9 @@ public:
 private:
   void applyInputRegion();
   bool prepareBlurEffect();
+  umbriel_shell_material_v1* material();
+  umbriel_shell_material_v1* m_material = nullptr;
+  std::optional<LayerMaterial> m_lastMaterial;
 
   LayerShell& m_layerShell;
   BackgroundEffectGlobals& m_backgroundEffects;

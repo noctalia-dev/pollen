@@ -56,7 +56,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `launch_apps_as_systemd_services` | bool | `false` | Start applications in separate systemd user services. |
 | `launch_apps_custom_command` | string | `""` | Command used to start applications. Use `$CMD` for the app command. |
 | `offline_mode` | bool | `false` | Stop the desktop from making HTTP requests. |
-| `panel_anchor_bar` | string | `""` | Bar to use for a panel opened away from any bar. |
+| `panel_anchor_bar` | string | `""` | Pin panels to a named bar, even when opened from another bar. Leave empty to follow the opening widget. |
 | `password_style` | enum | `"default"` | Use `default` for dots or `random` for changing shapes as you type. |
 | `popup_borders` | bool | `true` | Outline context menus, select dropdowns and tray or dock menus. |
 | `popup_shadows` | bool | `true` | Cast the global `[shell.shadow]` behind popups and dropdowns. |

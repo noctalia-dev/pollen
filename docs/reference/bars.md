@@ -37,14 +37,14 @@ Give each bar its own name. For example, `[bar.main]` defines a bar called `main
 | `capsule_thickness` | float | `0.76` | Widget capsule size across the bar, as a fraction of bar thickness. |
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |
-| `compositor_blur` | bool | `true` | Publish the bar shape as a blur region on compositors with `ext-background-effect-v1`. |
+| `compositor_blur` | bool | `true` | Blur the background behind the bar, its attached panel and the optional screen frame. |
 | `concave_edge_corners` | bool | `true` | Carve the screen-edge corners inward. |
-| `contact_shadow` | bool | `false` | Dark gradient at the seam between an attached panel and the bar. |
 | `enabled` | bool | `true` | Show or hide this bar. |
 | `end` | string array | `["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]` | Ordered list of widgets in the end area. |
 | `font_family` | string |  | Typeface for this bar's widgets. |
 | `font_scale` | float | `1.0` | Text-only multiplier, `0.2` to `2.5`. |
 | `font_weight` | int | `500` | CSS weight `100` to `1000` (400 regular, 700 bold) for widget labels. |
+| `frame_thickness` | int | `0` | On Umbriel, extend the bar background around the screen. Thickness in logical pixels, clamped to 0 through 32. `0` disables the frame. |
 | `hover_highlight` | bool | `true` | Softly tint the widget under the mouse pointer with its own foreground color. |
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
 | `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
@@ -52,7 +52,6 @@ Give each bar its own name. For example, `[bar.main]` defines a bar called `main
 | `margin_ends` | int | `100` | Space at each end, in pixels or as a percentage of the screen length. |
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |
 | `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections. |
-| `panel_overlap` | int | `1` | Logical pixels an attached panel overlaps the bar to hide the seam. |
 | `position` | string | `"top"` | `top`, `bottom`, `left` or `right`. |
 | `radius` | int | `12` | Corner radius for all corners. |
 | `radius_bottom_left` | int | `12` | Radius of the bottom left corner. |
@@ -72,6 +71,8 @@ Give each bar its own name. For example, `[bar.main]` defines a bar called `main
 ## `[bar.<name>.monitor.<name>]`
 
 For example, `[bar.main.monitor.desk]` changes the main bar for one display. Use the same keys as the bar to override individual options.
+
+Set `frame_thickness = 0` here to turn off the frame on just this display. The frame reserves space only where the bar hasn't already done so. With a 34 px reserved top bar and an 8 px frame, normal windows start 34 px from the top and 8 px from the other edges.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
@@ -110,7 +111,7 @@ For example, `[bar.main.monitor.desk]` changes the main bar for one display. Use
 | `border` | color | `"outline_variant"` | Outline color role or hex color. |
 | `border_width` | float | `0.0` | Inside outline width in pixels. `0` disables it. |
 | `colorize_icons` | bool | `false` | Tint app icons. |
-| `compositor_blur` | bool | `true` | Publish the dock shape as a blur region on compositors with `ext-background-effect-v1`. |
+| `compositor_blur` | bool | `true` | Blur the background behind a translucent dock. |
 | `concave_edge_corners` | bool | `true` | Invert the two corners on the screen-edge side so the dock flares into the edge. |
 | `cross_axis_padding` | int | `8` | Inner padding across the icon row. |
 | `enabled` | bool | `false` | Show the dock. |

@@ -101,6 +101,7 @@ struct BarMonitorOverride {
   std::optional<bool> reserveSpace;
   std::optional<std::string> layer; // top | overlay | auto
   std::optional<std::int32_t> thickness;
+  std::optional<std::int32_t> frameThickness;
   std::optional<float> backgroundOpacity;
   std::optional<bool> compositorBlur;
   std::optional<ColorSpec> border;
@@ -117,8 +118,6 @@ struct BarMonitorOverride {
   std::optional<std::int32_t> padding;            // main-axis padding from bar edges to start/end sections
   std::optional<std::int32_t> widgetSpacing;      // gap between widgets within a section
   std::optional<bool> shadow;                     // use the global shell shadow on this bar
-  std::optional<bool> contactShadow;              // dark gradient between attached panel and bar
-  std::optional<std::int32_t> panelOverlap;       // logical px the attached panel overlaps the bar edge (seam tuning)
   std::optional<float> capsuleThickness;          // capsule cross-size as a fraction of bar thickness
   std::optional<std::string> fontFamily;          // unset = inherit shell.font_family
   std::optional<float> scale;
@@ -178,6 +177,7 @@ struct BarConfig {
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
   std::string layer = "top"; // top | overlay | auto; auto promotes while an attached panel is open
   std::int32_t thickness = Style::barThicknessDefault;
+  std::int32_t frameThickness = 0;
   float backgroundOpacity = 1.0F;
   bool compositorBlur = true;
   // Inside outline for the bar background; attached panels inherit the resolved values.
@@ -197,15 +197,10 @@ struct BarConfig {
   std::int32_t padding = 14;           // main-axis padding from bar edges to start/end sections
   std::int32_t widgetSpacing = 6;      // gap between widgets within a section
   bool shadow = true;                  // use the global shell shadow
-  bool contactShadow = false;          // dark gradient between attached panel and bar
-  // Logical px the attached panel overlaps the bar edge so their seam is hidden. The ideal value depends on the
-  // compositor and the output's fractional scale (physical-pixel rounding), so it is exposed for per-bar/per-monitor
-  // tuning. Negative values pull the panel away from the bar.
-  std::int32_t panelOverlap = 1;
-  float capsuleThickness = 0.76F; // capsule cross-size as a fraction of bar thickness
-  float scale = 1.0F;             // content scale multiplier for glyphs and text
-  float fontScale = 1.0F;         // font scale multiplier, independent of content scale
-  int fontWeight = 500;           // primary label weight for bar widgets
+  float capsuleThickness = 0.76F;      // capsule cross-size as a fraction of bar thickness
+  float scale = 1.0F;                  // content scale multiplier for glyphs and text
+  float fontScale = 1.0F;              // font scale multiplier, independent of content scale
+  int fontWeight = 500;                // primary label weight for bar widgets
   // Typeface for this bar's widgets; unset inherits shell.font_family. Per-widget `font_family` overrides.
   std::optional<std::string> fontFamily;
   std::vector<std::string> startWidgets = {"launcher", "wallpaper", "workspaces"};

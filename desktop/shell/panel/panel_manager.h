@@ -7,6 +7,7 @@
 #include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_click_shield.h"
 #include "shell/panel/persistent_panel_host.h"
+#include "ui/signal.h"
 #include "wayland/popup_grab_host.h"
 
 #include <algorithm>
@@ -23,7 +24,6 @@ class ConfigService;
 class CompositorPlatform;
 class ContextMenuPopup;
 class SelectDropdownPopup;
-class Box;
 class IpcService;
 class LayerSurface;
 class Node;
@@ -80,16 +80,13 @@ public:
   [[nodiscard]] bool openPluginSettings(const std::string& pluginId);
   void closeSettingsWindow();
   void toggleSettingsWindow(std::string context = "");
-  void setAttachedPanelGeometryCallback(
-      std::function<void(wl_output*, std::string_view, std::optional<AttachedPanelGeometry>)> callback
-  );
   // Callback to query the bar surface rects on a given output, in output-local
   // coordinates. The click shield's input region excludes these rects so
   // clicks on bar widgets keep flowing to the bar while a panel is open.
   void setClickShieldExcludeRectsProvider(std::function<std::vector<InputRect>(wl_output*)> provider);
   void setPanelClosedCallback(std::function<void()> callback);
   void setPanelOpenedCallback(std::function<void()> callback);
-  void setAttachedPanelAvailabilityCallback(std::function<bool(wl_output*, std::string_view)> callback);
+  void setPanelHostProvider(std::function<LayerSurface*(wl_output*, std::string_view)> callback);
   void setBarConfigProvider(std::function<std::optional<BarConfig>(wl_output*, std::string_view)> provider);
   void setAttachedPanelStateCallback(std::function<void(wl_output*, std::string_view, bool)> callback);
   void setAttachedPanelBarSettledCallback(std::function<bool(wl_output*, std::string_view)> callback);
@@ -157,9 +154,6 @@ public:
   // onFrameTick, so a panel can sustain its own animation loop without knowing
   // which host it lives in.
   void requestAnimationFrameForPanel(std::string_view panelId);
-  // Reacts to a ConfigService reload while a panel is open: re-pulls the host bar's
-  // per-panel-relevant config (attached background opacity), styling, and compositor
-  // blur region. No-op when no panel is open.
   void onConfigReloaded();
   void onIconThemeChanged();
   void focusArea(InputArea* area);
@@ -189,27 +183,17 @@ private:
   void applyPendingPanelFocus();
   void destroyPanel();
   static void handleCaptureCloseFrame(void* data, wl_callback* callback, std::uint32_t time);
-  // Map before the panel commits so outside-click dismissal is ready for its first frame.
   void activateClickShield();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
   void deactivateOutsideClickHandlers();
   void applyAttachedReveal(float progress);
   void applyDetachedReveal(float progress);
   void startAttachedOpenAnimation();
-  void publishAttachedPanelGeometry(float revealProgress);
-  // Restyle the attached-panel decoration nodes (bg fill, drop shadow, contact shadow)
-  // using the cached attached background opacity and bar position. Geometry/positions are not touched.
-  // Safe to call any time after buildScene has run.
-  void applyAttachedDecorationStyle();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
-  // Submit a wl_region matching the panel body after applying the current reveal clip.
-  void applyPanelCompositorBlur(LayoutRect body, LayoutRect clip);
-  // Positions the background, shadows, and content node around the current card and sets
-  // the content size the panel lays out at.
   void placePanelChrome();
   void layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous);
   void finishCollapse();
-  // Move the card and its input, shadow, bar cutout and blur together.
+  // Move the card, its input and its material together.
   void setCardSize(float width, float height);
 
   CompositorPlatform* m_platform = nullptr;
@@ -221,12 +205,10 @@ private:
   std::function<void()> m_closeSettingsWindow;
   std::function<void(std::string)> m_toggleSettingsWindow;
   std::function<void()> m_closeDesktopWidgetsEditor;
-  std::function<void(wl_output*, std::string_view, std::optional<AttachedPanelGeometry>)>
-      m_attachedPanelGeometryCallback;
   std::function<std::vector<InputRect>(wl_output*)> m_clickShieldExcludeRectsProvider;
   std::function<void()> m_panelClosedCallback;
   std::function<void()> m_panelOpenedCallback;
-  std::function<bool(wl_output*, std::string_view)> m_attachedPanelAvailabilityCallback;
+  std::function<LayerSurface*(wl_output*, std::string_view)> m_panelHostProvider;
   std::function<std::optional<BarConfig>(wl_output*, std::string_view)> m_barConfigProvider;
   std::function<void(wl_output*, std::string_view, bool)> m_attachedPanelStateCallback;
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
@@ -242,14 +224,12 @@ private:
   // before m_animations for the same reason.
   AnimationManager m_animations;
   std::unique_ptr<Node> m_sceneRoot;
-  Node* m_bgNode = nullptr;
+  Signal<>::ScopedConnection m_paletteConn;
   Node* m_contentNode = nullptr;
   Node* m_detachedRevealClipNode = nullptr;
   Node* m_detachedRevealContentNode = nullptr;
   Node* m_attachedRevealClipNode = nullptr;
   Node* m_attachedRevealContentNode = nullptr;
-  Box* m_panelShadowNode = nullptr;
-  Box* m_panelContactShadowNode = nullptr;
   InputDispatcher m_inputDispatcher;
 
   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;
@@ -292,7 +272,6 @@ private:
     bool enabled = false;
     CardAxis x;
     CardAxis y;
-    std::optional<AttachedPanelGeometry> attachedSlotGeometry;
     AnimationManager::Id animation = 0;
     panel_resize::Collapse* collapse = nullptr;
 
@@ -312,7 +291,6 @@ private:
   std::int32_t m_detachedBleedBottom = 0;
   float m_attachedBackgroundOpacity = 1.0F;
   float m_detachedBackgroundOpacity = 1.0F;
-  bool m_attachedContactShadow = false;
   float m_attachedRevealProgress = 1.0F;
   float m_detachedRevealProgress = 1.0F;
   AttachedRevealDirection m_attachedRevealDirection = AttachedRevealDirection::Down;
@@ -321,9 +299,7 @@ private:
   Timer m_captureCloseTimer;
   wl_callback* m_captureCloseFrame = nullptr;
   std::function<void()> m_afterCaptureClose;
-  std::string m_attachedBarPosition; // "top" / "bottom" / "left" / "right" while attached, empty otherwise
-  std::string m_sourceBarName;       // name of the bar that opened the current panel
-  std::optional<AttachedPanelGeometry> m_attachedPanelGeometry;
+  std::string m_sourceBarName; // name of the bar that opened the current panel
   bool m_pointerInside = false;
   bool m_inTransition = false;
   bool m_closing = false;

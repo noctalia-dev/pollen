@@ -143,40 +143,30 @@ namespace shell::dock {
     }
   }
 
-  void applyDockCompositorBlur(DockInstance& instance, const DockConfig& cfg) {
-    if (instance.surface == nullptr) {
+  static void applyDockMaterial(DockInstance& instance, const DockConfig& cfg) {
+    if (!instance.surface || !instance.panel) {
       return;
     }
-    if (!cfg.compositorBlur) {
-      instance.surface->releaseBlurEffect();
+    if (dockUsesAnyAutoHide(cfg) && instance.hideOpacity <= 0.0F) {
+      instance.surface->clearMaterial();
       return;
     }
-    // Compositor blur is independent of scene opacity: empty it while auto-hide
-    // has faded the dock out so a transparent buffer does not leave a blur halo.
-    // Empty, not cleared: without an effect object, compositor blur rules cover the whole surface.
-    constexpr float kBlurVisibleOpacity = 0.02F;
-    if (dockUsesAnyAutoHide(cfg) && instance.hideOpacity < kBlurVisibleOpacity) {
-      instance.surface->setBlurRegion({});
-      return;
-    }
-    if (instance.panel == nullptr) {
-      return;
-    }
-    const auto concave = dockConcaveShape(cfg);
-    float absX = 0.0F;
-    float absY = 0.0F;
-    Node::absolutePosition(instance.panel, absX, absY);
-
-    const float insetL = concave.logicalInset.left;
-    const float insetT = concave.logicalInset.top;
-    const float insetR = concave.logicalInset.right;
-    const float insetB = concave.logicalInset.bottom;
-    const int px = static_cast<int>(std::lround(absX + insetL));
-    const int py = static_cast<int>(std::lround(absY + insetT));
-    const int pw = static_cast<int>(std::lround(instance.panel->width() - insetL - insetR));
-    const int ph = static_cast<int>(std::lround(instance.panel->height() - insetT - insetB));
-    auto blurStrips = Surface::tessellateShape(px, py, pw, ph, concave.corners, concave.logicalInset, concave.radii);
-    instance.surface->setBlurRegion(blurStrips);
+    const auto shape = dockConcaveShape(cfg);
+    const auto& g = instance.panelGeometry;
+    const auto radius = [](CornerShape corner, float value) { return corner == CornerShape::Concave ? -value : value; };
+    // The dock widget paints its own fill and outline above this transparent backdrop.
+    instance.surface->setMaterial(
+        {.edge = static_cast<int>(cfg.position),
+         .x = g.panelX + instance.slideRoot->x(),
+         .y = g.panelY + instance.slideRoot->y(),
+         .width = g.panelW,
+         .height = g.panelH,
+         .radii =
+             {radius(shape.corners.tl, shape.radii.tl), radius(shape.corners.tr, shape.radii.tr),
+              radius(shape.corners.br, shape.radii.br), radius(shape.corners.bl, shape.radii.bl)},
+         .shadow = {instance.shadow.direction, cfg.shadow ? instance.shadow.alpha * cfg.backgroundOpacity : 0.0F},
+         .blur = cfg.compositorBlur && cfg.backgroundOpacity < 1.0F}
+    );
   }
 
   void buildScene(DockInstance& instance, DockInstanceDependencies deps, const DockInstanceCallbacks& callbacks) {
@@ -205,11 +195,6 @@ namespace shell::dock {
       auto slide = ui::node({});
       slide->setParticipatesInLayout(false);
       instance.slideRoot = instance.sceneRoot->addChild(std::move(slide));
-
-      // Shadow
-      if (surface_shadow::enabled(cfg.shadow, shadowConfig)) {
-        instance.shadow = static_cast<Box*>(instance.slideRoot->addChild(ui::box()));
-      }
 
       // Panel background (icons render as a sibling so magnification can extend past the capsule).
       instance.panel = static_cast<Box*>(instance.slideRoot->addChild(
@@ -305,30 +290,7 @@ namespace shell::dock {
       instance.slideRoot->setSize(w, h);
     }
 
-    // Shadow follows the same shape as the background
-    if (instance.shadow != nullptr) {
-      const auto shadowOff = shadowDirectionOffset(shadowConfig.direction);
-      const auto shadowOffsetX = static_cast<float>(shadowOff.x);
-      const auto shadowOffsetY = static_cast<float>(shadowOff.y);
-      const RoundedRectStyle shadowStyle = surface_shadow::style(
-          shadowConfig, cfg.backgroundOpacity,
-          surface_shadow::Shape{
-              .corners = concave.corners, .logicalInset = concave.logicalInset, .radius = concave.radii
-          }
-      );
-      instance.shadow->setStyle(shadowStyle);
-      instance.shadow->setZIndex(-1);
-      instance.shadow->setPosition(
-          panelGeometry.panelX - concave.logicalInset.left + shadowOffsetX,
-          panelGeometry.panelY - concave.logicalInset.top + shadowOffsetY
-      );
-      instance.shadow->setSize(
-          panelGeometry.panelW + concave.logicalInset.left + concave.logicalInset.right,
-          panelGeometry.panelH + concave.logicalInset.top + concave.logicalInset.bottom
-      );
-    }
-
-    // Panel
+    instance.shadow = shadowConfig;
     applyPanelPalette(instance, cfg);
     instance.panel->setPosition(
         panelGeometry.panelX - concave.logicalInset.left, panelGeometry.panelY - concave.logicalInset.top
@@ -370,7 +332,7 @@ namespace shell::dock {
     syncDockSlideLayerTransform(instance, cfg);
     syncDockInputRegion(instance);
 
-    applyDockCompositorBlur(instance, cfg);
+    applyDockMaterial(instance, cfg);
 
     // Palette reactivity.
     instance.paletteConn = paletteChanged().connect([inst = &instance] {
@@ -434,7 +396,7 @@ namespace shell::dock {
         [&inst](float v) {
           inst.hideOpacity = v;
           syncDockSlideLayerTransform(inst, inst.config);
-          applyDockCompositorBlur(inst, inst.config);
+          applyDockMaterial(inst, inst.config);
         },
         [&inst] { inst.hideAnimId = 0; }
     );
@@ -457,7 +419,7 @@ namespace shell::dock {
         [&inst](float v) {
           inst.hideOpacity = v;
           syncDockSlideLayerTransform(inst, inst.config);
-          applyDockCompositorBlur(inst, inst.config);
+          applyDockMaterial(inst, inst.config);
         },
         [&inst] { inst.hideAnimId = 0; }
     );

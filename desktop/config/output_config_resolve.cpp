@@ -43,6 +43,9 @@ namespace pollen::desktop::config {
     if (ovr.thickness) {
       resolved.thickness = *ovr.thickness;
     }
+    if (ovr.frameThickness) {
+      resolved.frameThickness = *ovr.frameThickness;
+    }
     if (ovr.backgroundOpacity) {
       resolved.backgroundOpacity = *ovr.backgroundOpacity;
     }
@@ -94,12 +97,6 @@ namespace pollen::desktop::config {
     }
     if (ovr.shadow) {
       resolved.shadow = *ovr.shadow;
-    }
-    if (ovr.contactShadow) {
-      resolved.contactShadow = *ovr.contactShadow;
-    }
-    if (ovr.panelOverlap) {
-      resolved.panelOverlap = *ovr.panelOverlap;
     }
     if (ovr.capsuleThickness) {
       resolved.capsuleThickness = *ovr.capsuleThickness;

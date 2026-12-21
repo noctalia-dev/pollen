@@ -29,6 +29,7 @@ class FileWatcher;
 class HttpClient;
 class IdleInhibitor;
 class IpcService;
+class LayerSurface;
 class LockKeysService;
 class ModemManagerService;
 class MprisService;
@@ -105,11 +106,9 @@ public:
   std::vector<InputRect> surfaceRectsForOutput(wl_output* output) const;
   // Bar surfaces that are visually shown and can anchor a Wayland idle inhibitor.
   std::vector<wl_surface*> caffeineAnchorSurfaces() const;
-  void
-  setAttachedPanelGeometry(wl_output* output, std::string_view barName, std::optional<AttachedPanelGeometry> geometry);
   // Promotes/demotes an Auto-layer bar as an attached panel opens/closes.
   void setAttachedPanelOpen(wl_output* output, std::string_view barName, bool open);
-  bool canAttachPanelToBar(wl_output* output, std::string_view barName) const noexcept;
+  LayerSurface* panelHostSurface(wl_output* output, std::string_view barName) const noexcept;
   std::optional<BarConfig> configForBar(wl_output* output, std::string_view barName) const;
   // Highest resting layer-shell layer of any enabled bar on the given output (defaults to Top when no bar is present).
   // Hot corners use this to sit on the highest bar's layer so they are always activable; an Auto bar rests on Top.
@@ -149,7 +148,7 @@ private:
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
   void updateWidgets(BarInstance& instance);
-  void applyBarCompositorBlur(BarInstance& instance) const;
+  void applyBarMaterial(BarInstance& instance) const;
   void syncBarSlideLayerTransform(BarInstance& instance) const;
   void syncBarAutoHideInputRegion(BarInstance& instance) const;
   void syncBarExclusiveZone(BarInstance& instance);
@@ -164,7 +163,6 @@ private:
   void reevaluateSmartAutoHide();
   void startHideFadeOut(BarInstance& instance, bool immediate = false);
   void finishAutoLayerTransition(BarInstance& instance);
-  static void applyBackgroundPalette(BarInstance& instance);
   void applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart);
   [[nodiscard]] std::expected<std::vector<BarInstance*>, std::string>
   collectBarIpcInstances(std::span<const std::string_view> selectors);

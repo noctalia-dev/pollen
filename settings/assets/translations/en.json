@@ -1781,10 +1781,6 @@
           "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved.",
           "label": "Concave edge corners"
         },
-        "contact-shadow": {
-          "description": "Dark gradient between an attached panel and the bar to suggest depth at the seam.",
-          "label": "Contact shadow"
-        },
         "dead-zone": {
           "click-through": {
             "description": "Allow clicks in empty bar space to reach the window below.",
@@ -1810,6 +1806,10 @@
         "font-weight": {
           "description": "Default weight for widget labels on this bar.",
           "label": "Font weight"
+        },
+        "frame-thickness": {
+          "description": "Extend the bar background around the screen on Umbriel. Set to 0 to disable the frame.",
+          "label": "Screen frame thickness"
         },
         "hover-highlight": {
           "description": "Softly tint the widget under the mouse pointer with its own foreground color.",
@@ -1838,10 +1838,6 @@
         "padding": {
           "description": "Content padding for this bar.",
           "label": "Content padding"
-        },
-        "panel-overlap": {
-          "description": "Pixels an attached panel overlaps the bar edge to hide the seam (adjust if you see a line or gap).",
-          "label": "Attached panel overlap"
         },
         "position": {
           "description": "Which screen edge the bar sits on.",

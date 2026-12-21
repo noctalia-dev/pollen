@@ -2,6 +2,8 @@
 
 #include "config/config_service.h"
 #include "config/config_types.h"
+#include "shell/panel/attached_panel_context.h"
+#include "shell/wayland/layer_surface.h"
 #include "ui/palette.h"
 #include "ui/surface_shadow.h"
 
@@ -12,8 +14,7 @@
 // panel and PersistentPanelHost's long-lived ones.
 namespace shell::panel_surface {
 
-  // Extra margin around the shadow bleed. The shadow is drawn inside the surface,
-  // so a surface sized to the bleed alone clips its own outermost falloff row.
+  // Leave room for the detached reveal clip to travel through the shadow falloff.
   inline constexpr std::int32_t kShadowSafetyPadding = 2;
 
   inline surface_shadow::Bleed bleed(bool hasDecoration, const ShadowStyle& shadow) noexcept {
@@ -57,6 +58,27 @@ namespace shell::panel_surface {
       return Style::borderWidth;
     }
     return std::max(0.0F, configService->config().shell.panel.borderWidth);
+  }
+
+  inline void setMaterial(
+      LayerSurface& surface, const ConfigService& config, float opacity, float scale, AttachedRevealDirection direction,
+      float x, float y, float width, float height, float depth
+  ) {
+    const auto& style = config.config().shell;
+    surface.setMaterial(
+        {.edge = static_cast<int>(direction),
+         .x = x,
+         .y = y,
+         .width = width,
+         .height = height,
+         .radii = Style::scaledRadiusXl(scale),
+         .tint = materialColor(colorForRole(ColorRole::Surface, opacity)),
+         .border = materialColor(resolveColorSpec(borderColor(&config, opacity))),
+         .borderWidth = style.panel.borders ? borderWidth(&config) : 0.0F,
+         .shadow = {style.shadow.direction, style.panel.shadow ? style.shadow.alpha * opacity : 0.0F},
+         .blur = true,
+         .detachedDepth = depth}
+    );
   }
 
   inline float cardOpacity(const ConfigService* configService, float panelBackgroundOpacity) noexcept {

@@ -4,6 +4,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/wayland/layer_surface.h"
+#include "ui/signal.h"
 
 #include <cstdint>
 #include <functional>
@@ -13,7 +14,6 @@
 #include <unordered_map>
 #include <vector>
 
-class Box;
 class CompositorPlatform;
 class ConfigService;
 class Node;
@@ -79,8 +79,7 @@ private:
     std::unique_ptr<LayerSurface> surface;
     std::unique_ptr<Node> sceneRoot;
     Node* contentNode = nullptr;
-    Box* bgNode = nullptr;
-    Box* shadowNode = nullptr;
+    Signal<>::ScopedConnection paletteConn;
     std::int32_t insetX = 0;
     std::int32_t insetY = 0;
     std::int32_t bleedRight = 0;

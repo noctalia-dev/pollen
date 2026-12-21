@@ -562,16 +562,11 @@ void Application::initBarDockAndLayout() {
       .scriptApi = &m_scriptApi,
   });
   m_idleInhibitor.setAnchorSurfacesProvider([this] { return m_bar.caffeineAnchorSurfaces(); });
-  m_panelManager.setAttachedPanelGeometryCallback(
-      [this](wl_output* output, std::string_view barName, std::optional<AttachedPanelGeometry> geometry) {
-        m_bar.setAttachedPanelGeometry(output, barName, geometry);
-      }
-  );
   m_panelManager.setClickShieldExcludeRectsProvider([this](wl_output* output) {
     return m_bar.surfaceRectsForOutput(output);
   });
-  m_panelManager.setAttachedPanelAvailabilityCallback([this](wl_output* output, std::string_view barName) {
-    return m_bar.canAttachPanelToBar(output, barName);
+  m_panelManager.setPanelHostProvider([this](wl_output* output, std::string_view barName) {
+    return m_bar.panelHostSurface(output, barName);
   });
   m_panelManager.setBarConfigProvider([this](wl_output* output, std::string_view barName) {
     return m_bar.configForBar(output, barName);
@@ -586,10 +581,10 @@ void Application::initBarDockAndLayout() {
     if (m_trayMenu.isOpen()) {
       return true;
     }
-    return m_panelManager.isAttachedOpen() && m_panelManager.attachedSourceBarName() == instance.barConfig.name;
+    return m_panelManager.isAttachedOpen()
+        && m_panelManager.attachedPanelOutput() == instance.output
+        && m_panelManager.attachedSourceBarName() == instance.barConfig.name;
   });
-  // When config reloads, refresh any open panel: bar-driven attached decoration restyle and
-  // shell-driven compositor blur.
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {
     if (m_configService.lastChange().shell) {

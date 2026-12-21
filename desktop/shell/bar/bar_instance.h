@@ -7,7 +7,6 @@
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "shell/bar/widget.h"
-#include "shell/panel/attached_panel_context.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
 
@@ -93,13 +92,7 @@ struct BarInstance {
   // Last region sent for dead_zone.click_through; skips resending an unchanged region every layout pass.
   std::optional<std::vector<InputRect>> clickThroughInputRegion;
 
-  // Bar background, shadow, and layout sections (start/center/end along main axis)
-  Box* bg = nullptr;
-  Box* shadow = nullptr;
-  Node* shadowLeftClip = nullptr;
-  Node* shadowRightClip = nullptr;
-  Box* shadowLeft = nullptr;
-  Box* shadowRight = nullptr;
+  bool materialReady = false;
   Node* contentClip = nullptr;
   // Unclipped layer between the bar background and contentClip; hosts the hover pills of
   // capsule-less widgets so they neither affect layout nor get clipped at section boundaries.
@@ -126,5 +119,4 @@ struct BarInstance {
   Timer widgetPeekDelayTimer;
 
   Signal<>::ScopedConnection paletteConn;
-  std::optional<AttachedPanelGeometry> attachedPanelGeometry;
 };

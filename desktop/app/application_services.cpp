@@ -715,6 +715,9 @@ void Application::initStyleThemeAndWayland() {
   if (!m_wayland.connect()) {
     throw std::runtime_error("failed to connect to Wayland display");
   }
+  if (m_wayland.extension<BackgroundEffectGlobals>().materials() == nullptr) {
+    throw std::runtime_error("Pollen requires Umbriel with umbriel_shell_material_manager_v1 support");
+  }
   {
     const auto& compositorGlobals = m_wayland.extension<CompositorGlobals>();
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();

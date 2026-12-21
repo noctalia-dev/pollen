@@ -4,6 +4,7 @@
 #include "ext-background-effect-v1-client-protocol.h"
 #include "shell/wayland/background_effect_globals.h"
 #include "shell/wayland/layer_shell.h"
+#include "umbriel-shell-material-v1-client-protocol.h"
 #include "util/sys_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
@@ -63,6 +64,9 @@ LayerSurface::LayerSurface(WaylandConnection& connection, LayerSurfaceConfig con
 }
 
 LayerSurface::~LayerSurface() {
+  if (m_material != nullptr) {
+    umbriel_shell_material_v1_destroy(m_material);
+  }
   m_layerShell.unregisterSurface(m_surface);
   m_connection.unregisterSurface(m_surface);
   if (m_layerSurface != nullptr) {
@@ -72,6 +76,60 @@ LayerSurface::~LayerSurface() {
   if (m_backgroundEffect != nullptr) {
     ext_background_effect_surface_v1_destroy(m_backgroundEffect);
     m_backgroundEffect = nullptr;
+  }
+}
+
+umbriel_shell_material_v1* LayerSurface::material() {
+  if (!m_material && m_surface) {
+    m_material = umbriel_shell_material_manager_v1_get_material(m_backgroundEffects.materials(), m_surface);
+  }
+  // Surface::render commits pending Wayland state even when content pixels are unchanged.
+  requestRedraw();
+  return m_material;
+}
+
+void LayerSurface::setMaterial(const LayerMaterial& m) {
+  if (m_lastMaterial == m) {
+    return;
+  }
+  auto* state = material();
+  if (!state) {
+    return;
+  }
+  m_lastMaterial = m;
+  const auto offset = shadowDirectionOffset(m.shadow.direction);
+  const auto fixed = wl_fixed_from_double;
+  if (m.detachedDepth) {
+    umbriel_shell_material_v1_set_detached(
+        state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), m.tint, m.border,
+        fixed(m.borderWidth), fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur, fixed(*m.detachedDepth)
+    );
+  } else {
+    umbriel_shell_material_v1_set_bar(
+        state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), fixed(m.radii.tr),
+        fixed(m.radii.br), fixed(m.radii.bl), fixed(m.frame), m.tint, m.border, fixed(m.borderWidth),
+        fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur
+    );
+  }
+}
+
+void LayerSurface::setPanelMaterial(
+    wl_surface* bar, float x, float y, float width, float height, float radius, float depth
+) {
+  if (auto* state = material()) {
+    m_lastMaterial.reset();
+    umbriel_shell_material_v1_set_panel(
+        state, bar, wl_fixed_from_double(x), wl_fixed_from_double(y), wl_fixed_from_double(width),
+        wl_fixed_from_double(height), wl_fixed_from_double(radius), wl_fixed_from_double(depth)
+    );
+  }
+}
+
+void LayerSurface::clearMaterial() {
+  if (m_material) {
+    m_lastMaterial.reset();
+    umbriel_shell_material_v1_clear(m_material);
+    requestRedraw();
   }
 }
 

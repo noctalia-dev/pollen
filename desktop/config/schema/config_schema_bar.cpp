@@ -21,8 +21,8 @@ namespace pollen::desktop::config::schema {
     // optional BarMonitorOverride fields, declared once so the two schemas can't
     // drift apart.
     constexpr Range<std::int64_t> kBarThicknessRange{10, 300};
+    constexpr Range<std::int64_t> kBarFrameThicknessRange{0, 32};
     constexpr Range<std::int64_t> kBarRadiusRange{0, 500};
-    constexpr Range<std::int64_t> kBarPanelOverlapRange{-2, 3};
     constexpr Range<float> kBarCapsuleThicknessRange{0.1F, 1.0F};
     constexpr Range<float> kBarOpacityRange{0.0F, 1.0F};
     constexpr Range<float> kBarBorderWidthRange{0.0F, 20.0F};
@@ -171,6 +171,7 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
         barLayerField(),
         field(&BarConfig::thickness, "thickness", kBarThicknessRange),
+        field(&BarConfig::frameThickness, "frame_thickness", kBarFrameThicknessRange),
         field(&BarConfig::backgroundOpacity, "background_opacity", kBarOpacityRange),
         field(&BarConfig::compositorBlur, "compositor_blur"),
         colorField(&BarConfig::border, "border"),
@@ -187,8 +188,6 @@ namespace pollen::desktop::config::schema {
         field(&BarConfig::padding, "padding"),
         field(&BarConfig::widgetSpacing, "widget_spacing"),
         field(&BarConfig::shadow, "shadow"),
-        field(&BarConfig::contactShadow, "contact_shadow"),
-        field(&BarConfig::panelOverlap, "panel_overlap", kBarPanelOverlapRange),
         field(&BarConfig::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
         field(&BarConfig::fontScale, "font_scale", kBarFontScaleRange),
@@ -251,6 +250,7 @@ namespace pollen::desktop::config::schema {
             }
         ),
         optionalIntField(&BarMonitorOverride::thickness, "thickness", kBarThicknessRange),
+        optionalIntField(&BarMonitorOverride::frameThickness, "frame_thickness", kBarFrameThicknessRange),
         optionalFloatField(&BarMonitorOverride::backgroundOpacity, "background_opacity", kBarOpacityRange),
         optionalBoolField(&BarMonitorOverride::compositorBlur, "compositor_blur"),
         optionalColorField(&BarMonitorOverride::border, "border"),
@@ -270,8 +270,6 @@ namespace pollen::desktop::config::schema {
         optionalFloatField(&BarMonitorOverride::fontScale, "font_scale", kBarFontScaleRange),
         optionalIntField(&BarMonitorOverride::fontWeight, "font_weight"),
         optionalBoolField(&BarMonitorOverride::shadow, "shadow"),
-        optionalBoolField(&BarMonitorOverride::contactShadow, "contact_shadow"),
-        optionalIntField(&BarMonitorOverride::panelOverlap, "panel_overlap", kBarPanelOverlapRange),
         optionalFloatField(&BarMonitorOverride::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         optionalTrimmedStringField(&BarMonitorOverride::fontFamily, "font_family"),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),

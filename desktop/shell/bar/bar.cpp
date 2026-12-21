@@ -20,6 +20,7 @@
 #include "shell/bar/widgets/plugin_widget.h"
 #include "shell/bar/widgets/taskbar_widget.h"
 #include "shell/bar/widgets/tray_widget.h"
+#include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/smart_auto_hide.h"
 #include "shell/tooltip/tooltip_manager.h"
@@ -882,75 +883,6 @@ namespace {
       return {(w - contentLeft) + k, 0.0F};
     }
     return {-(contentRight + k), 0.0F};
-  }
-
-  void
-  applyBarShadowStyle(BarInstance& instance, const ShadowStyle& shadowConfig, float surfaceWidth, float surfaceHeight) {
-    if (instance.shadow == nullptr) {
-      return;
-    }
-
-    const auto concave = barConcaveShape(instance.barConfig);
-    const float innerSurfaceExtension =
-        barInnerSurfaceExtension(instance.barConfig, shadowConfig, surfaceWidth, surfaceHeight);
-    const auto barVisual =
-        computeBarVisualGeometry(instance.barConfig, shadowConfig, surfaceWidth, surfaceHeight, innerSurfaceExtension);
-    // Shadow follows the same shape as the background: the body expanded outward by
-    // the concave inset into the visual rect, so concave spikes cast a matching shadow.
-    const float barAreaW = barVisual.width + concave.logicalInset.left + concave.logicalInset.right;
-    const float barAreaH = barVisual.height + concave.logicalInset.top + concave.logicalInset.bottom;
-    const float bgOpacity = std::clamp(instance.barConfig.backgroundOpacity, 0.0F, 1.0F);
-    const auto shadowOff = shadowDirectionOffset(shadowConfig.direction);
-    const float shadowX = barVisual.x - concave.logicalInset.left + static_cast<float>(shadowOff.x);
-    const float shadowY = barVisual.y - concave.logicalInset.top + static_cast<float>(shadowOff.y);
-    RoundedRectStyle shadowStyle = surface_shadow::style(
-        shadowConfig, bgOpacity,
-        surface_shadow::Shape{.corners = concave.corners, .logicalInset = concave.logicalInset, .radius = concave.radii}
-    );
-
-    const bool panelShadowExclusion = instance.attachedPanelGeometry.has_value()
-        && instance.attachedPanelGeometry->width > 0.0F
-        && instance.attachedPanelGeometry->height > 0.0F;
-    if (panelShadowExclusion) {
-      const auto& attached = *instance.attachedPanelGeometry;
-      const float convexRadius = std::max(0.0F, attached.cornerRadius);
-      const float bulgeRadius = std::max(0.0F, attached.bulgeRadius);
-      const std::string_view barPosition = instance.barConfig.position;
-      const auto corners = attached_panel::cornerShapes(barPosition);
-      const auto pickRadius = [&](CornerShape shape) {
-        return shape == CornerShape::Concave ? bulgeRadius : convexRadius;
-      };
-      shadowStyle.shadowExclusion = true;
-      shadowStyle.shadowExclusionOffsetX = shadowX - attached.x;
-      shadowStyle.shadowExclusionOffsetY = shadowY - attached.y;
-      shadowStyle.shadowExclusionWidth = attached.width;
-      shadowStyle.shadowExclusionHeight = attached.height;
-      shadowStyle.shadowExclusionCorners = corners;
-      shadowStyle.shadowExclusionLogicalInset = attached_panel::logicalInset(barPosition, bulgeRadius);
-      shadowStyle.shadowExclusionRadius =
-          Radii{pickRadius(corners.tl), pickRadius(corners.tr), pickRadius(corners.br), pickRadius(corners.bl)};
-    }
-
-    auto configureShadow = [&](Box* node, float x, float y) {
-      if (node == nullptr) {
-        return;
-      }
-      node->setStyle(shadowStyle);
-      node->setZIndex(-1);
-      node->setPosition(x, y);
-      node->setSize(barAreaW, barAreaH);
-    };
-
-    instance.shadow->setHitTestVisible(false);
-    instance.shadow->setVisible(true);
-    configureShadow(instance.shadow, shadowX, shadowY);
-
-    if (instance.shadowLeftClip != nullptr) {
-      instance.shadowLeftClip->setVisible(false);
-    }
-    if (instance.shadowRightClip != nullptr) {
-      instance.shadowRightClip->setVisible(false);
-    }
   }
 
   void layoutBarSections(
@@ -2084,7 +2016,7 @@ void Bar::syncBarExclusiveZone(BarInstance& instance) {
 
 void Bar::syncBarSurfaceChrome(BarInstance& instance) {
   syncBarExclusiveZone(instance);
-  applyBarCompositorBlur(instance);
+  applyBarMaterial(instance);
 }
 
 std::optional<LayerPopupParentContext> Bar::popupParentContextForSurface(wl_surface* surface) const noexcept {
@@ -2205,12 +2137,32 @@ std::vector<wl_surface*> Bar::caffeineAnchorSurfaces() const {
   return surfaces;
 }
 
-bool Bar::canAttachPanelToBar(wl_output* output, std::string_view barName) const noexcept {
+LayerSurface* Bar::panelHostSurface(wl_output* output, std::string_view barName) const noexcept {
   const BarInstance* instance = instanceForBar(output, barName);
-  if (instance == nullptr || instance->surface == nullptr || !instance->barConfig.enabled) {
-    return false;
+  if (instance == nullptr
+      || instance->surface == nullptr
+      || !instance->barConfig.enabled
+      || instance->surface->wlSurface() == nullptr) {
+    return nullptr;
   }
-  return barSupportsSlideBehavior(instance->barConfig) || instanceEffectivelyVisible(*instance);
+  if (!barSupportsSlideBehavior(instance->barConfig) && !instanceEffectivelyVisible(*instance)) {
+    return nullptr;
+  }
+  // Exclusive bars stack in creation order. Keep the opening widget's anchor and focus,
+  // but join the panel to the surface it touches on the desktop side of the stack.
+  if (shouldReserveExclusiveZone(*instance)) {
+    for (const auto& other : m_instances) {
+      if (other->output == output
+          && other->barIndex > instance->barIndex
+          && other->barConfig.position == instance->barConfig.position
+          && effectiveBarLayer(*other) == effectiveBarLayer(*instance)
+          && other->materialReady
+          && shouldReserveExclusiveZone(*other)) {
+        instance = other.get();
+      }
+    }
+  }
+  return instance->surface.get();
 }
 
 std::optional<BarConfig> Bar::configForBar(wl_output* output, std::string_view barName) const {
@@ -2281,35 +2233,13 @@ void Bar::finishAutoLayerTransition(BarInstance& instance) {
 
 bool Bar::isAttachedPanelBarSettled(wl_output* output, std::string_view barName) const noexcept {
   const BarInstance* instance = instanceForBar(output, barName);
-  if (instance == nullptr || !barSupportsSlideBehavior(instance->barConfig)) {
-    return true;
-  }
-  constexpr float kSettledThreshold = 0.999F;
-  return instance->hideOpacity >= kSettledThreshold;
+  return instance != nullptr && instance->materialReady;
 }
 
 void Bar::revealAutoHideForAttachedPanel(wl_output* output, std::string_view barName) {
   BarInstance* instance = instanceForBar(output, barName);
   if (instance != nullptr) {
     revealAutoHideBar(*instance);
-  }
-}
-
-void Bar::setAttachedPanelGeometry(
-    wl_output* output, std::string_view barName, std::optional<AttachedPanelGeometry> geometry
-) {
-  BarInstance* instance = instanceForBar(output, barName);
-  if (instance == nullptr) {
-    return;
-  }
-
-  instance->attachedPanelGeometry = geometry;
-  if (instance->surface != nullptr && instance->surface->width() > 0 && instance->surface->height() > 0) {
-    applyBarShadowStyle(
-        *instance, m_config->config().shell.shadow, static_cast<float>(instance->surface->width()),
-        static_cast<float>(instance->surface->height())
-    );
-    instance->surface->requestRedraw();
   }
 }
 
@@ -2533,7 +2463,6 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
       .marginBottom = surfaceSpec.marginBottom,
       .marginLeft = surfaceSpec.marginLeft,
       .defaultHeight = surfaceSpec.surfaceHeight,
-      .prewarmBlur = barConfig.compositorBlur,
   };
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
@@ -3258,7 +3187,6 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
   populateWidgets(instance);
   attachWidgetsToSections(instance);
 
-  applyBackgroundPalette(instance);
   syncBarSurfaceChrome(instance);
 
   if (instance.surface != nullptr) {
@@ -3306,17 +3234,6 @@ bool Bar::wantsSecondTicks() const {
   return std::ranges::any_of(m_instances, [](const auto& instance) {
     return instance != nullptr && instanceWantsSecondTicks(*instance);
   });
-}
-
-void Bar::applyBackgroundPalette(BarInstance& instance) {
-  if (instance.bg == nullptr) {
-    return;
-  }
-  auto style = instance.bg->style();
-  style.fill = colorForRole(ColorRole::Surface, instance.barConfig.backgroundOpacity);
-  style.border = resolveColorSpec(instance.barConfig.border);
-  style.borderWidth = instance.barConfig.borderWidth;
-  instance.bg->setStyle(style);
 }
 
 void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
@@ -3416,42 +3333,49 @@ void Bar::syncBarSlideLayerTransform(BarInstance& instance) const {
   }
 }
 
-void Bar::applyBarCompositorBlur(BarInstance& instance) const {
-  if (instance.surface == nullptr) {
+void Bar::applyBarMaterial(BarInstance& instance) const {
+  if (instance.surface == nullptr || instance.contentClip == nullptr) {
     return;
   }
-  if (!instance.barConfig.compositorBlur) {
-    instance.surface->releaseBlurEffect();
-    return;
+  const auto& config = instance.barConfig;
+  const bool settled = instance.hideOpacity >= 0.999F;
+  if (instance.materialReady != settled) {
+    instance.materialReady = settled;
+    // Let the bar commit before an open panel binds to the replacement surface.
+    if (instance.attachedPanelOpen) {
+      DeferredCall::callLater([output = instance.output, name = config.name] {
+        PanelManager::instance().onAttachedBarRevealSettled(output, name);
+      });
+    }
   }
   if (!barContentVisuallyShown(instance)) {
-    instance.surface->setBlurRegion({});
+    instance.surface->clearMaterial();
     return;
   }
-
-  if (instance.bg == nullptr) {
-    return;
-  }
-  float absX = 0.0F;
-  float absY = 0.0F;
-  Node::absolutePosition(instance.bg, absX, absY);
-  const int px = static_cast<int>(std::lround(absX));
-  const int py = static_cast<int>(std::lround(absY));
-  const int pw = static_cast<int>(std::lround(std::max(0.0F, instance.bg->width())));
-  const int ph = static_cast<int>(std::lround(std::max(0.0F, instance.bg->height())));
-  const auto concave = barConcaveShape(instance.barConfig);
-  // The bg node is the visual rect; tessellateShape expects the body rect and
-  // expands it outward by logicalInset itself. With all-convex corners and no
-  // inset it takes its own fast path down to a plain rounded rect.
-  const int insetL = static_cast<int>(std::lround(concave.logicalInset.left));
-  const int insetT = static_cast<int>(std::lround(concave.logicalInset.top));
-  const int insetR = static_cast<int>(std::lround(concave.logicalInset.right));
-  const int insetB = static_cast<int>(std::lround(concave.logicalInset.bottom));
-  auto blurStrips = Surface::tessellateShape(
-      px + insetL, py + insetT, pw - insetL - insetR, ph - insetT - insetB, concave.corners, concave.logicalInset,
-      concave.radii
+  const auto& shadowConfig = m_config->config().shell.shadow;
+  const auto shape = barConcaveShape(config);
+  const auto radius = [&](float value, CornerShape corner) {
+    return corner == CornerShape::Concave ? -std::min(value, 0.5F * static_cast<float>(config.thickness)) : value;
+  };
+  float x = 0;
+  float y = 0;
+  Node::absolutePosition(instance.contentClip, x, y);
+  instance.surface->setMaterial(
+      {.edge = static_cast<int>(attached_panel::revealDirection(config.position)),
+       .x = x,
+       .y = y,
+       .width = instance.contentClip->width(),
+       .height = instance.contentClip->height(),
+       .radii =
+           {radius(shape.radii.tl, shape.corners.tl), radius(shape.radii.tr, shape.corners.tr),
+            radius(shape.radii.br, shape.corners.br), radius(shape.radii.bl, shape.corners.bl)},
+       .frame = static_cast<float>(config.frameThickness),
+       .tint = shell::materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity)),
+       .border = shell::materialColor(resolveColorSpec(config.border)),
+       .borderWidth = config.borderWidth,
+       .shadow = {shadowConfig.direction, config.shadow ? shadowConfig.alpha * config.backgroundOpacity : 0.0F},
+       .blur = config.compositorBlur}
   );
-  instance.surface->setBlurRegion(blurStrips);
 }
 
 void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
@@ -3519,9 +3443,6 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
   const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
   const auto& shadowConfig = m_config->config().shell.shadow;
   const auto shadowOffset = shadowDirectionOffset(shadowConfig.direction);
-  const float shadowSize = surface_shadow::enabled(instance.barConfig.shadow, shadowConfig)
-      ? static_cast<float>(surface_shadow::kBlurRadius)
-      : 0.0F;
   const auto shadowOffsetX = static_cast<float>(shadowOffset.x);
   const auto shadowOffsetY = static_cast<float>(shadowOffset.y);
   const bool isBottom = instance.barConfig.position == "bottom";
@@ -3545,30 +3466,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
     slide->setParticipatesInLayout(false);
     instance.slideRoot = instance.sceneRoot->addChild(std::move(slide));
 
-    // Bar background
-    instance.bg = static_cast<Box*>(instance.slideRoot->addChild(ui::box()));
-
-    // Shadow: bar shape copy rendered with large SDF softness to simulate a blurred drop shadow.
-    if (shadowSize > 0.0F) {
-      instance.shadow = static_cast<Box*>(instance.slideRoot->addChild(
-          ui::box({
-              .configure = [](Box& shadow) { shadow.setHitTestVisible(false); },
-          })
-      ));
-
-      auto leftClip = ui::node({});
-      leftClip->setClipChildren(true);
-      leftClip->setZIndex(-1);
-      instance.shadowLeftClip = instance.slideRoot->addChild(std::move(leftClip));
-      instance.shadowLeft = static_cast<Box*>(instance.shadowLeftClip->addChild(ui::box()));
-
-      auto rightClip = ui::node({});
-      rightClip->setClipChildren(true);
-      rightClip->setZIndex(-1);
-      instance.shadowRightClip = instance.slideRoot->addChild(std::move(rightClip));
-      instance.shadowRight = static_cast<Box*>(instance.shadowRightClip->addChild(ui::box()));
-    }
-    // Note: shadow is inserted before bar sections so it renders below them (z=-1 is set below).
+    instance.paletteConn = paletteChanged().connect([this, inst = &instance] { applyBarMaterial(*inst); });
 
     auto contentClip = ui::node({});
     contentClip->setClipChildren(true);
@@ -3632,7 +3530,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       instance.slideRoot->setOpacity(1.0F);
       const bool startHidden =
           instance.barConfig.smartAutoHide ? !instance.smartAutoHidePinnedVisible : instance.barConfig.autoHide;
-      instance.hideOpacity = startHidden ? 0.0F : 1.0F;
+      instance.hideOpacity = startHidden && !instance.attachedPanelOpen ? 0.0F : 1.0F;
     } else {
       instance.slideRoot->setOpacity(1.0F);
       instance.hideOpacity = 1.0F;
@@ -3650,42 +3548,10 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
     instance.hoverUnderlay->setSize(w, h);
   }
 
-  // Background covers only the bar visual area (not the shadow extension).
-  // Keep it exactly aligned with the shadow shape; the shadow shader now
-  // draws only outside the rect, so any size mismatch is visible at corners.
-  if (instance.bg != nullptr) {
-    const RoundedRectStyle bgStyle{
-        .fill = colorForRole(ColorRole::Surface, instance.barConfig.backgroundOpacity),
-        .border = resolveColorSpec(instance.barConfig.border),
-        .fillMode = FillMode::Solid,
-        .corners = concave.corners,
-        .logicalInset = concave.logicalInset,
-        .radius = concave.radii,
-        .softness = 0.0F,
-        .borderWidth = instance.barConfig.borderWidth,
-    };
-    instance.bg->setStyle(bgStyle);
-    // (barAreaX/Y/W/H) is the body; the shader expands outward by logicalInset into
-    // the visual rect, so the node must be sized to the visual rect.
-    instance.bg->setPosition(barAreaX - concave.logicalInset.left, barAreaY - concave.logicalInset.top);
-    instance.bg->setSize(
-        barAreaW + concave.logicalInset.left + concave.logicalInset.right,
-        barAreaH + concave.logicalInset.top + concave.logicalInset.bottom
-    );
-  }
-
-  instance.paletteConn = paletteChanged().connect([inst = &instance] {
-    applyBackgroundPalette(*inst);
-    if (inst->surface != nullptr) {
-      inst->surface->requestRedraw();
-    }
-  });
   if (instance.contentClip != nullptr) {
     instance.contentClip->setPosition(barAreaX, barAreaY);
     instance.contentClip->setSize(barAreaW, barAreaH);
   }
-
-  applyBarShadowStyle(instance, shadowConfig, w, h);
 
   layoutBarSections(instance, renderer, barAreaW, barAreaH, padding, isVertical);
 
@@ -3693,7 +3559,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
   float contentTop = barAreaY;
   float contentRight = barAreaX + barAreaW;
   float contentBottom = barAreaY + barAreaH;
-  if (instance.shadow != nullptr) {
+  if (surface_shadow::enabled(instance.barConfig.shadow, shadowConfig)) {
     const float sx = barAreaX + shadowOffsetX;
     const float sy = barAreaY + shadowOffsetY;
     contentLeft = std::min(contentLeft, sx);

@@ -1,5 +1,6 @@
 #include "app/shell_identity.h"
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/application_identity.h"
 #include "ipc/ipc_service.h"
 #include "ipc/server.h"
@@ -86,8 +87,20 @@ int main(int argc, char** argv) {
       "[theme]\nmode = \"dark\"\nbuiltin = \"Pollen\"\n\n[theme.templates]\nbuiltin_ids = [\"gtk3\", \"qt\"]\n"
   );
 
+  writeFile(
+      configHome / "pollen" / "01-bars.toml",
+      "[bar.default]\nframe_thickness = 80\n[bar.default.monitor.desk]\nframe_thickness = 0\n"
+  );
   ConfigService config;
   config.forceReload();
+  {
+    TEST_CHECK(config.config().bars.size() == 1);
+    auto bar = config.config().bars.front();
+    TEST_CHECK(bar.frameThickness == 32);
+    TEST_CHECK(bar.monitorOverrides.size() == 1);
+    pollen::desktop::config::applyBarMonitorOverride(bar, bar.monitorOverrides.front());
+    TEST_CHECK(bar.frameThickness == 0);
+  }
 
   IpcService commands;
   config.registerIpc(commands);

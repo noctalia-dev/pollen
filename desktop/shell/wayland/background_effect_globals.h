@@ -4,6 +4,7 @@
 
 class WaylandConnection;
 struct ext_background_effect_manager_v1;
+struct umbriel_shell_material_manager_v1;
 
 // Binds ext_background_effect_manager_v1 for compositor blur behind shell surfaces.
 class BackgroundEffectGlobals final : public WaylandExtension {
@@ -14,6 +15,7 @@ public:
   void releaseGlobals() override;
 
   ext_background_effect_manager_v1* manager() const noexcept { return m_manager; }
+  umbriel_shell_material_manager_v1* materials() const noexcept { return m_materials; }
   // True once the compositor advertised the blur capability.
   bool hasBlur() const noexcept { return m_blurSupported; }
 
@@ -21,5 +23,6 @@ public:
 
 private:
   ext_background_effect_manager_v1* m_manager = nullptr;
+  umbriel_shell_material_manager_v1* m_materials = nullptr;
   bool m_blurSupported = false;
 };

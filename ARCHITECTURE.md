@@ -35,6 +35,7 @@ The project maintains Arch and Nix packages. Other distributions package Pollen 
 ## Ownership
 
 - Umbriel owns input, hot corners, the overview and display configuration. It must work without `pollen-desktop`.
+- `pollen-desktop` chooses which bar a panel joins and owns contents, placement and focus requests. Umbriel draws the requested backgrounds, borders and shadows through `umbriel-shell-material-v1`. Joining a panel to a bar does not merge their input surfaces.
 - `pollen-desktop` owns idle timers, including when to request a lock. Its services run independently of the views that control them.
 - Umbriel selects and captures screen content through `umbriel-screen-capture-v1`. Only the requester receives the result. The desktop handles annotation and delivery.
 - The desktop edits the lock screen layout as data. The greeter renders it with built-in widgets only. User preferences cannot override the administrator's login settings.

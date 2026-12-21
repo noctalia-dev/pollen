@@ -12,10 +12,8 @@
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
-#include "ui/controls/box.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 #include "umbriel/compositor_platform.h"
 
 #include <algorithm>
@@ -243,7 +241,6 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
       .keyboard = panel->keyboardMode(),
       .defaultWidth = fallbackWidth,
       .defaultHeight = fallbackHeight,
-      .prewarmBlur = true,
   };
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
@@ -274,7 +271,6 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
   instance->surface->setInputRegion(
       {InputRect{instance->insetX, instance->insetY, static_cast<int>(panelWidth), static_cast<int>(panelHeight)}}
   );
-  instance->surface->setBlurRegion({});
   instance->surface->requestRedraw();
 
   m_instances.push_back(std::move(instance));
@@ -308,8 +304,7 @@ void PersistentPanelHost::destroyInstance(std::vector<std::unique_ptr<Instance>>
     instance->panel->onClose();
   }
   instance->contentNode = nullptr;
-  instance->bgNode = nullptr;
-  instance->shadowNode = nullptr;
+  instance->paletteConn = {};
   instance->sceneRoot.reset();
   instance->surface.reset();
   if (m_platform != nullptr) {
@@ -335,30 +330,13 @@ void PersistentPanelHost::buildScene(Instance& instance, std::uint32_t width, st
     return;
   }
 
-  const bool hasDecoration = instance.panel->hasDecoration();
   instance.sceneRoot = ui::node({});
   instance.sceneRoot->setAnimationManager(&instance.animations);
   instance.sceneRoot->setSize(static_cast<float>(width), static_cast<float>(height));
 
-  const auto& shadowConfig = m_config->config().shell.shadow;
-  if (hasDecoration && surface_shadow::enabled(true, shadowConfig)) {
-    auto shadow = ui::box({});
-    instance.shadowNode = static_cast<Box*>(instance.sceneRoot->addChild(std::move(shadow)));
-    instance.shadowNode->setZIndex(-1);
-    instance.shadowNode->setVisible(m_config->config().shell.panel.shadow);
-  }
-
   const float backgroundOpacity = shell::panel_surface::backgroundOpacity(m_config);
-  if (hasDecoration) {
-    auto bg = ui::box({});
-    bg->setPanelStyle(m_config->config().shell.panel.borders);
-    bg->setFill(colorSpecFromRole(ColorRole::Surface, backgroundOpacity));
-    if (m_config->config().shell.panel.borders) {
-      bg->setBorder(
-          shell::panel_surface::borderColor(m_config, backgroundOpacity), shell::panel_surface::borderWidth(m_config)
-      );
-    }
-    instance.bgNode = static_cast<Box*>(instance.sceneRoot->addChild(std::move(bg)));
+  if (instance.panel->hasDecoration()) {
+    instance.paletteConn = paletteChanged().connect([&instance] { instance.surface->requestLayout(); });
   }
 
   auto contentWrapper = ui::node({});
@@ -425,29 +403,11 @@ void PersistentPanelHost::layoutScene(Instance& instance, std::uint32_t width, s
   const float panelW = instance.visualWidth > 0 ? static_cast<float>(instance.visualWidth) : w;
   const float panelH = instance.visualHeight > 0 ? static_cast<float>(instance.visualHeight) : h;
 
-  if (instance.shadowNode != nullptr) {
-    const auto& shadowConfig = m_config->config().shell.shadow;
-    const bool panelShadow = m_config->config().shell.panel.shadow && surface_shadow::enabled(true, shadowConfig);
-    instance.shadowNode->setVisible(panelShadow);
-    const auto shadowOff = shadowDirectionOffset(shadowConfig.direction);
-    instance.shadowNode->setPosition(
-        panelX + static_cast<float>(shadowOff.x), panelY + static_cast<float>(shadowOff.y)
+  if (instance.panel->hasDecoration()) {
+    shell::panel_surface::setMaterial(
+        *instance.surface, *m_config, shell::panel_surface::backgroundOpacity(m_config), instance.panel->contentScale(),
+        AttachedRevealDirection::Down, panelX, panelY, panelW, panelH, panelH + static_cast<float>(instance.bleedBottom)
     );
-    instance.shadowNode->setSize(panelW, panelH);
-    if (panelShadow) {
-      const float radius = Style::scaledRadiusXl(instance.panel->contentScale());
-      instance.shadowNode->setStyle(
-          surface_shadow::style(
-              shadowConfig, shell::panel_surface::backgroundOpacity(m_config),
-              surface_shadow::Shape{.radius = Radii{radius, radius, radius, radius}}
-          )
-      );
-    }
-  }
-
-  if (instance.bgNode != nullptr) {
-    instance.bgNode->setPosition(panelX, panelY);
-    instance.bgNode->setSize(panelW, panelH);
   }
 
   const float padding = instance.panel->hasDecoration() ? instance.panel->contentScale() * Style::panelPadding : 0.0F;
@@ -639,15 +599,6 @@ void PersistentPanelHost::onConfigReloaded() {
     const float backgroundOpacity = shell::panel_surface::backgroundOpacity(m_config);
     instance->panel->setContentScale(shell::panel_surface::contentScale(m_config));
     instance->panel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, backgroundOpacity));
-    if (instance->bgNode != nullptr) {
-      instance->bgNode->setPanelStyle(m_config->config().shell.panel.borders);
-      instance->bgNode->setFill(colorSpecFromRole(ColorRole::Surface, backgroundOpacity));
-      if (m_config->config().shell.panel.borders) {
-        instance->bgNode->setBorder(
-            shell::panel_surface::borderColor(m_config, backgroundOpacity), shell::panel_surface::borderWidth(m_config)
-        );
-      }
-    }
     if (instance->surface != nullptr) {
       instance->surface->setLayer(resolveLayer(*instance->panel));
       instance->surface->requestLayout();
