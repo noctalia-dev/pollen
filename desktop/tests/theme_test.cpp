@@ -24,7 +24,11 @@ static void testBuiltinTemplatesMinimalAndHookFree() {
     TEST_CHECK(!t.outputDynamic);
     TEST_CHECK(!t.outputPaths.empty());
     for (const auto& out : t.outputPaths) {
-      TEST_CHECK(out.contains("pollen-theme."));
+      if (t.id == "luciole") {
+        TEST_CHECK(out == "$XDG_CONFIG_HOME/luciole/colors.toml");
+      } else {
+        TEST_CHECK(out.contains("pollen-theme."));
+      }
     }
   }
 }
