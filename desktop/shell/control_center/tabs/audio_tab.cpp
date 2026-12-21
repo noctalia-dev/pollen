@@ -638,7 +638,6 @@ namespace {
     float y = 0.0F;
     Node::absolutePosition(&anchor, x, y);
     TooltipManager::instance().forceDestroy();
-    panels.configureContextMenuPopup(popup);
     popup.setOnActivate([activate = std::move(activate)](const ContextMenuControlEntry& entry) {
       activate(static_cast<std::uint32_t>(std::max<std::int32_t>(0, entry.id)));
     });

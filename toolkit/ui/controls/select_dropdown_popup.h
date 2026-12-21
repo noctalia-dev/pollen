@@ -2,7 +2,6 @@
 
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/select_popup_context.h"
-#include "ui/surface_shadow.h"
 
 #include <cstdint>
 #include <optional>
@@ -25,7 +24,6 @@ public:
 
   void setParent(PopupParentAttach attach, wl_surface* parentWlSurface, wl_output* output);
   void setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output);
-  void setShadowConfig(const ShadowStyle& shadow);
   // Text size multiplier for dropdowns opened after this call; nullopt follows the RenderContext.
   void setTextScale(std::optional<float> scale);
 

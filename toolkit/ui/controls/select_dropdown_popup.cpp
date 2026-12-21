@@ -35,8 +35,6 @@ void SelectDropdownPopup::setParent(xdg_surface* xdgSurface, wl_surface* parentW
   m_parentOutput = output;
 }
 
-void SelectDropdownPopup::setShadowConfig(const ShadowStyle& shadow) { m_popup.setShadowConfig(shadow); }
-
 void SelectDropdownPopup::setTextScale(std::optional<float> scale) { m_textScale = scale; }
 
 void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, DropdownCallbacks callbacks) {

@@ -25,7 +25,6 @@
 #include "core/input/keybind_action.h"
 #include "system/sysmon_threshold_profile.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 
 #include <array>
 #include <cstddef>
@@ -539,18 +538,6 @@ enum class PasswordMaskStyle : std::uint8_t {
 constexpr EnumOption<PasswordMaskStyle> kPasswordMaskStyles[] = {
     {PasswordMaskStyle::CircleFilled, "default", "settings.options.shell.password-style.filled-circles"},
     {PasswordMaskStyle::RandomIcons, "random", "settings.options.shell.password-style.random-icons"},
-};
-
-constexpr EnumOption<ShadowDirection> kShadowDirections[] = {
-    {ShadowDirection::Center, "center", "settings.options.shell.shadow-direction.center"},
-    {ShadowDirection::Down, "down", "settings.options.shell.shadow-direction.down"},
-    {ShadowDirection::Up, "up", "settings.options.shell.shadow-direction.up"},
-    {ShadowDirection::Left, "left", "settings.options.shell.shadow-direction.left"},
-    {ShadowDirection::Right, "right", "settings.options.shell.shadow-direction.right"},
-    {ShadowDirection::DownLeft, "down_left", "settings.options.shell.shadow-direction.down-left"},
-    {ShadowDirection::DownRight, "down_right", "settings.options.shell.shadow-direction.down-right"},
-    {ShadowDirection::UpLeft, "up_left", "settings.options.shell.shadow-direction.up-left"},
-    {ShadowDirection::UpRight, "up_right", "settings.options.shell.shadow-direction.up-right"},
 };
 
 enum class PanelTransparencyMode : std::uint8_t {

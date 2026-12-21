@@ -139,7 +139,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
         self->m_sceneRoot = std::make_unique<Node>();
         self->m_sceneRoot->setSize(fw, fh);
-        popup_chrome::setShadow(*self->m_surface, self->m_shadowConfig, Style::scaledRadiusLg(contentScale));
+        popup_chrome::setShadow(*self->m_surface, Style::scaledRadiusLg(contentScale));
         auto* background = popup_chrome::addCardBackground(*self->m_sceneRoot, contentScale);
         if (variant == ContextMenuVariant::Picker) {
           background->clearBorder();
@@ -285,16 +285,6 @@ void ContextMenuPopup::setOnActivate(std::function<void(const ContextMenuControl
 }
 
 void ContextMenuPopup::setOnDismissed(std::function<void()> callback) { m_onDismissed = std::move(callback); }
-
-void ContextMenuPopup::setShadowConfig(const ShadowStyle& shadow) {
-  if (m_shadowConfig == shadow) {
-    return;
-  }
-  m_shadowConfig = shadow;
-  if (isOpen()) {
-    close();
-  }
-}
 
 bool ContextMenuPopup::onPointerEvent(const PointerEvent& event) {
   if (!isOpen()) {

@@ -257,7 +257,7 @@ bool Dock::initialize(CompositorPlatform& platform, ConfigService* config, Rende
           return;
         }
         for (auto& inst : m_instances) {
-          shell::dock::updateShadows(*inst, newCfg, m_config->config().shell.shadow);
+          shell::dock::updateShadows(*inst, newCfg);
         }
       },
       "dock"
@@ -757,9 +757,8 @@ void Dock::createInstance(const WaylandOutput& output) {
     }
   }
 
-  instance->shadow = m_config->config().shell.shadow;
   LayerSurfaceConfig lsCfg = shell::dock::makeLayerSurfaceConfig(
-      cfg, instance->shadow, instance->fractionalScale, instance->outputLogicalWidth, instance->outputLogicalHeight
+      cfg, instance->fractionalScale, instance->outputLogicalWidth, instance->outputLogicalHeight
   );
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(lsCfg));
@@ -1242,8 +1241,7 @@ void Dock::openItemMenu(shell::dock::DockInstance& instance, const shell::dock::
   auto* layerSurface =
       instance.surface != nullptr ? m_platform->layerSurfaceFor(instance.surface->wlSurface()) : nullptr;
   m_itemMenu = shell::dock::createItemMenu(
-      *m_platform, *m_config, *m_renderContext, layerSurface, instance.output, instance.config, action.entry, windows,
-      callbacks
+      *m_platform, *m_renderContext, layerSurface, instance.output, instance.config, action.entry, windows, callbacks
   );
   if (m_itemMenu == nullptr) {
     m_popupOwnerInstance = nullptr;

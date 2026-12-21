@@ -186,7 +186,7 @@ namespace pollen::desktop::config::schema {
     };
   }
 
-  // Nested struct under a fixed key (e.g. shell.shadow). Reads/writes via the
+  // Nested struct under a fixed key (e.g. shell.panel). Reads/writes via the
   // sub-schema and recurses for unknown-key detection.
   template <typename Struct, typename Sub>
   Field<Struct> subTable(Sub Struct::* member, std::string_view key, const Schema<Sub>& subSchema) {

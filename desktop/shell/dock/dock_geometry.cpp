@@ -1,7 +1,7 @@
 #include "shell/dock/dock_geometry.h"
 
+#include "shell/dock/icon_shadow.h"
 #include "shell/wayland/layer_surface.h"
-#include "ui/surface_shadow.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +29,7 @@ namespace shell::dock {
       int down;
     };
 
-    [[nodiscard]] IconBleed dockIconBleed(const DockConfig& cfg, const ShadowStyle& shadow) {
+    [[nodiscard]] IconBleed dockIconBleed(const DockConfig& cfg) {
       if (!cfg.iconShadow) {
         return {};
       }
@@ -42,12 +42,10 @@ namespace shell::dock {
       const bool vertical = isVerticalEdge(cfg.position);
       const auto padX = static_cast<float>(kCellPad + (vertical ? cfg.crossAxisPadding : cfg.mainAxisPadding));
       const auto padY = static_cast<float>(kCellPad + (vertical ? cfg.mainAxisPadding : cfg.crossAxisPadding));
-      const auto offset = shadowDirectionOffset(shadow.direction);
-      constexpr auto padding = surface_shadow::kMaskPadding;
-      float left = halfGrowth + static_cast<float>(padding - offset.x) * peak - padX;
-      float right = halfGrowth + static_cast<float>(padding + offset.x) * peak - padX;
-      float up = halfGrowth + static_cast<float>(padding - offset.y) * peak - padY;
-      float down = halfGrowth + static_cast<float>(padding + offset.y) * peak - padY;
+      float left = halfGrowth + kIconShadowPadding * peak - padX;
+      float right = left;
+      float up = halfGrowth + (kIconShadowPadding - kIconShadowOffsetY) * peak - padY;
+      float down = halfGrowth + (kIconShadowPadding + kIconShadowOffsetY) * peak - padY;
       if (cfg.magnification) {
         const auto mainPad = static_cast<float>(dockHoverZoomMainPad(cfg));
         const auto crossPad = static_cast<float>(dockHoverZoomCrossPad(cfg));
@@ -220,12 +218,11 @@ namespace shell::dock {
   std::size_t dockLauncherButtonCount(const DockConfig& cfg) { return dockLauncherButtonCount(cfg.launcherPosition); }
 
   DockSurfaceGeometry computeSurfaceGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, bool fractionalScale, std::int32_t outputLogicalWidth,
-      std::int32_t outputLogicalHeight
+      const DockConfig& cfg, bool fractionalScale, std::int32_t outputLogicalWidth, std::int32_t outputLogicalHeight
   ) {
     const DockEdge edge = cfg.position;
     const bool vertical = isVerticalEdge(edge);
-    const auto sb = dockIconBleed(cfg, shadow);
+    const auto sb = dockIconBleed(cfg);
     const auto panelH = dockThickness(cfg);
     const std::int32_t zoomPad = dockHoverZoomCrossPad(cfg);
     const bool isBottom = edge == DockEdge::Bottom;
@@ -287,10 +284,9 @@ namespace shell::dock {
   }
 
   LayerSurfaceConfig makeLayerSurfaceConfig(
-      const DockConfig& cfg, const ShadowStyle& shadow, bool fractionalScale, std::int32_t outputLogicalWidth,
-      std::int32_t outputLogicalHeight
+      const DockConfig& cfg, bool fractionalScale, std::int32_t outputLogicalWidth, std::int32_t outputLogicalHeight
   ) {
-    const auto geometry = computeSurfaceGeometry(cfg, shadow, fractionalScale, outputLogicalWidth, outputLogicalHeight);
+    const auto geometry = computeSurfaceGeometry(cfg, fractionalScale, outputLogicalWidth, outputLogicalHeight);
     return LayerSurfaceConfig{
         .nameSpace = "pollen-dock",
         .layer = layerShellLayerFromConfig(cfg.layer),
@@ -307,12 +303,10 @@ namespace shell::dock {
     };
   }
 
-  DockPanelGeometry computePanelGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount
-  ) {
+  DockPanelGeometry computePanelGeometry(const DockConfig& cfg, float surfaceW, float surfaceH, std::size_t itemCount) {
     const DockEdge edge = cfg.position;
     const bool vertical = isVerticalEdge(edge);
-    const auto sb = dockIconBleed(cfg, shadow);
+    const auto sb = dockIconBleed(cfg);
     const auto concave = dockConcaveShape(cfg);
     const float insetL = concave.logicalInset.left;
     const float insetT = concave.logicalInset.top;

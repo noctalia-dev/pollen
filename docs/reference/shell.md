@@ -59,7 +59,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `panel_anchor_bar` | string | `""` | Pin panels to a named bar, even when opened from another bar. Leave empty to follow the opening widget. |
 | `password_style` | enum | `"default"` | Use `default` for dots or `random` for changing shapes as you type. |
 | `popup_borders` | bool | `true` | Outline context menus, select dropdowns and tray or dock menus. |
-| `popup_shadows` | bool | `true` | Cast the global `[shell.shadow]` behind popups and dropdowns. |
+| `popup_shadows` | bool | `true` | Use the window shadow behind popups, dropdowns and tooltips. |
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
 | `settings_expand_all_groups` | bool | `false` | Expand all settings groups on opening a page. Otherwise only the first opens. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
@@ -101,13 +101,6 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Overlay black rounded corners on each screen. |
 | `size` | int | `32` | Corner radius in logical pixels (`1` to `100`). |
-
-## `[shell.shadow]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `alpha` | float | `0.55` | Shadow opacity, multiplied by each component's background opacity. |
-| `direction` | enum | `"down"` | `center`, `up`, `down`, `left`, `right`, `up_left`, `up_right`, `down_left` or `down_right`. |
 
 ## `[storage]`
 

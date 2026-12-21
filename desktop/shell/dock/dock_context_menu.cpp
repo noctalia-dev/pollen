@@ -1,6 +1,6 @@
 #include "shell/dock/dock_context_menu.h"
 
-#include "config/config_service.h"
+#include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -117,9 +117,9 @@ namespace shell::dock {
   }
 
   std::unique_ptr<DockPopup> createItemMenu(
-      CompositorPlatform& platform, ConfigService& config, RenderContext& renderContext,
-      zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, const DockConfig& dockConfig,
-      const DesktopEntry& entry, const std::vector<ToplevelInfo>& windows, const DockMenuCallbacks& callbacks
+      CompositorPlatform& platform, RenderContext& renderContext, zwlr_layer_surface_v1* parentLayerSurface,
+      wl_output* output, const DockConfig& dockConfig, const DesktopEntry& entry,
+      const std::vector<ToplevelInfo>& windows, const DockMenuCallbacks& callbacks
   ) {
     auto menu = std::make_unique<DockPopup>();
 
@@ -329,9 +329,8 @@ namespace shell::dock {
     menu->surface->setConfigureCallback([menuPtr](std::uint32_t /*w*/, std::uint32_t /*h*/) {
       menuPtr->surface->requestLayout();
     });
-    menu->surface->setPrepareFrameCallback([&platform, &config, &renderContext, menuPtr, entries, entryActions,
-                                            callbacks, isPinned,
-                                            closableWindowIndices](bool /*needsUpdate*/, bool needsLayout) {
+    menu->surface->setPrepareFrameCallback([&platform, &renderContext, menuPtr, entries, entryActions, callbacks,
+                                            isPinned, closableWindowIndices](bool /*needsUpdate*/, bool needsLayout) {
       if (menuPtr->surface == nullptr) {
         return;
       }
@@ -358,7 +357,7 @@ namespace shell::dock {
 
       menuPtr->sceneRoot = ui::node({});
       menuPtr->sceneRoot->setSize(fw, fh);
-      popup_chrome::setShadow(*menuPtr->surface, config.config().shell.shadow, Style::scaledRadiusLg());
+      popup_chrome::setShadow(*menuPtr->surface, Style::scaledRadiusLg());
       popup_chrome::addCardBackground(*menuPtr->sceneRoot, 1.0F);
 
       auto ctrl = std::make_unique<ContextMenuControl>();

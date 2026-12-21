@@ -7,7 +7,6 @@
 #include <vector>
 
 class CompositorPlatform;
-class ConfigService;
 class Node;
 class PopupSurface;
 class RenderContext;
@@ -49,9 +48,9 @@ namespace shell::dock {
   bool routePopupEvent(DockPopup& popup, const PointerEvent& event);
 
   [[nodiscard]] std::unique_ptr<DockPopup> createItemMenu(
-      CompositorPlatform& platform, ConfigService& config, RenderContext& renderContext,
-      zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, const DockConfig& dockConfig,
-      const DesktopEntry& entry, const std::vector<ToplevelInfo>& windows, const DockMenuCallbacks& callbacks
+      CompositorPlatform& platform, RenderContext& renderContext, zwlr_layer_surface_v1* parentLayerSurface,
+      wl_output* output, const DockConfig& dockConfig, const DesktopEntry& entry,
+      const std::vector<ToplevelInfo>& windows, const DockMenuCallbacks& callbacks
   );
 
 } // namespace shell::dock

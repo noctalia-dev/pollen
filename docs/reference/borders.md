@@ -38,9 +38,11 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 
 ## `[appearance.shadow]`
 
+Windows, bars, docks, floating panels and popups share one shadow style. In Settings, open Motion & Effects → Shadow to adjust it. Individual desktop components can turn their shadows off, but cannot override the global off switch.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `enabled` | bool | `true` | Draw shadows behind tiled and floating windows. |
+| `enabled` | bool | `true` | Enable window and desktop surface shadows. |
 | `offset_x` | int | `2` | Horizontal offset from -200 to 200. |
 | `offset_y` | int | `2` | Vertical offset from -200 to 200. |
 | `softness` | int | `10` | Blur softness from 0 to 200. |
@@ -55,7 +57,7 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 | `background` | color | `"#141419ff"` | Background for Umbriel panels and banners. |
 | `error` | color | `"#ff6b6bff"` | Error text and confirmation borders. |
 | `insert_hint` | color | `"#7fc8ff80"` | Drop-target preview during dragging. |
-| `shadow` | color | `"#0000007f"` | Window shadow color. |
+| `shadow` | color | `"#0000007f"` | Shared shadow color. The last two hex digits control opacity (`00` transparent, `ff` opaque). |
 | `text_muted` | color | `"#8a8a92ff"` | Secondary help and status text. |
 | `text_primary` | color | `"#e8e8eaff"` | Primary text. |
 | `warning` | color | `"#f5c96bff"` | Warning text and borders. |

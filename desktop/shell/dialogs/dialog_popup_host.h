@@ -3,7 +3,6 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
-#include "ui/surface_shadow.h"
 #include "wayland/popup_surface.h"
 
 #include <cstdint>
@@ -25,7 +24,6 @@ struct xdg_surface;
 
 // Appearance inputs read on demand, so live config changes apply to the next layout.
 struct DialogPopupSettings {
-  ShadowStyle shadow;
   float uiScale = 1.0F;
 };
 using DialogPopupSettingsProvider = std::function<DialogPopupSettings()>;

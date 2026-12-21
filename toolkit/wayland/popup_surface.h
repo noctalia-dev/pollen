@@ -49,7 +49,7 @@ public:
   bool resize(std::uint32_t width, std::uint32_t height, bool commit = true);
   bool repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit = true);
 
-  void setShadow(float radius, float alpha, int offsetX, int offsetY);
+  void setShadow(float radius, float alpha);
   void setDismissedCallback(std::function<void()> callback);
 
   xdg_surface* xdgSurface() const noexcept { return m_xdgSurface; }

@@ -1749,12 +1749,6 @@ void PanelManager::requestFrameTick() {
 
 void PanelManager::close() { closePanel(); }
 
-void PanelManager::configureContextMenuPopup(ContextMenuPopup& popup) const {
-  if (m_config != nullptr) {
-    popup.setShadowConfig(m_config->config().shell.shadow);
-  }
-}
-
 void PanelManager::setActivePopup(ContextMenuPopup* popup) {
   if (m_selectPopup != nullptr && m_selectPopup->isSelectDropdownOpen()) {
     m_selectPopup->closeSelectDropdown();
@@ -2041,7 +2035,8 @@ void PanelManager::applyDetachedReveal(float progress) {
   shell::panel_surface::setMaterial(
       *m_layerSurface, *m_config, m_detachedBackgroundOpacity * m_detachedRevealProgress,
       m_activePanel->contentScale() * scale,
-      {card.x + card.width * inset, card.y + card.height * inset, card.width * scale, card.height * scale}
+      {card.x + card.width * inset, card.y + card.height * inset, card.width * scale, card.height * scale},
+      m_detachedRevealProgress
   );
 }
 
@@ -2142,9 +2137,6 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
     m_sceneRoot->setAnimationManager(&m_animations);
     if (m_layerSurface != nullptr && m_renderContext != nullptr) {
       m_selectPopup = std::make_unique<SelectDropdownPopup>(m_platform->wayland(), *m_renderContext);
-      if (m_config != nullptr) {
-        m_selectPopup->setShadowConfig(m_config->config().shell.shadow);
-      }
       m_selectPopup->setParent(LayerShell::popupAttach(m_layerSurface->layerSurface()), m_wlSurface, m_output);
       m_sceneRoot->setPopupContext(m_selectPopup.get());
     }

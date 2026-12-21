@@ -48,7 +48,6 @@ namespace shell::dock {
     Node* slideRoot = nullptr;
     float slideHiddenDx = 0.0F;
     float slideHiddenDy = 0.0F;
-    ShadowStyle shadow;
     Box* panel = nullptr;
     DockPanelGeometry panelGeometry;
     InputArea* viewport = nullptr;
@@ -108,7 +107,7 @@ namespace shell::dock {
       bool needsLayout
   );
   void buildScene(DockInstance& instance, DockInstanceDependencies deps, const DockInstanceCallbacks& callbacks);
-  void updateShadows(DockInstance& instance, const DockConfig& base, const ShadowStyle& shadow);
+  void updateShadows(DockInstance& instance, const DockConfig& base);
   void applyPanelPalette(DockInstance& instance, const DockConfig& cfg);
   void syncDockSlideLayerTransform(DockInstance& instance, const DockConfig& cfg);
   void setDockPointerInside(DockInstance& instance, bool inside);

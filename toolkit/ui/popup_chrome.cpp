@@ -12,9 +12,8 @@
 namespace popup_chrome {
   std::uint32_t extent(float value) noexcept { return static_cast<std::uint32_t>(std::max(1.0F, std::ceil(value))); }
 
-  void setShadow(PopupSurface& surface, const ShadowStyle& shadow, float radius, float opacity) {
-    const auto offset = shadowDirectionOffset(shadow.direction);
-    surface.setShadow(radius, Style::popupShadowsEnabled() ? shadow.alpha * opacity : 0.0F, offset.x, offset.y);
+  void setShadow(PopupSurface& surface, float radius, float opacity) {
+    surface.setShadow(radius, Style::popupShadowsEnabled() ? opacity : 0.0F);
   }
 
   Box* addCardBackground(Node& parent, float contentScale) {

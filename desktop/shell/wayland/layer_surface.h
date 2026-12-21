@@ -1,7 +1,6 @@
 #pragma once
 
 #include "render/core/render_styles.h"
-#include "ui/surface_shadow.h"
 #include "wayland/surface.h"
 
 #include <cstdint>
@@ -26,7 +25,7 @@ struct LayerMaterial {
   std::uint32_t tint = 0;
   std::uint32_t border = 0;
   float borderWidth = 0;
-  ShadowStyle shadow;
+  float shadow = 0.0F;
   bool blur;
   bool detached = false;
   bool operator==(const LayerMaterial&) const = default;

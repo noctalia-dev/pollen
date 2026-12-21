@@ -177,10 +177,6 @@ namespace {
     return placement;
   }
 
-  ShadowStyle popupShadowConfig(ConfigService* config) {
-    return config != nullptr ? config->config().shell.shadow : ShadowStyle{};
-  }
-
   bool hasToggleEntries(const std::vector<ContextMenuControlEntry>& entries) {
     return std::ranges::any_of(entries, [](const ContextMenuControlEntry& entry) {
       return !entry.separator && entry.hasToggle();
@@ -841,7 +837,7 @@ void TrayMenu::buildScene(MenuInstance& inst, uint32_t width, uint32_t height) {
 
   inst.sceneRoot = ui::node({});
   inst.sceneRoot->setSize(w, h);
-  popup_chrome::setShadow(*inst.surface, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale()));
+  popup_chrome::setShadow(*inst.surface, Style::scaledRadiusLg(contentScale()));
   popup_chrome::addCardBackground(*inst.sceneRoot, contentScale());
 
   std::vector<ContextMenuControlEntry> entries;
@@ -1152,7 +1148,7 @@ void TrayMenu::buildSubmenuScene(std::size_t levelIndex, MenuInstance& inst, uin
 
   inst.sceneRoot = ui::node({});
   inst.sceneRoot->setSize(w, h);
-  popup_chrome::setShadow(*inst.surface, popupShadowConfig(m_config), Style::scaledRadiusLg(contentScale()));
+  popup_chrome::setShadow(*inst.surface, Style::scaledRadiusLg(contentScale()));
   popup_chrome::addCardBackground(*inst.sceneRoot, contentScale());
 
   if (levelIndex >= m_submenuLevels.size()) {

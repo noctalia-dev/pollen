@@ -3639,9 +3639,6 @@ bool LauncherPanel::openAppActionsMenu(std::size_t index, float anchorX, float a
   constexpr float kMenuWidth = 240.0F;
   const float minMenuWidth = kMenuWidth * scale;
 
-  if (m_config != nullptr) {
-    m_actionsMenu->setShadowConfig(m_config->config().shell.shadow);
-  }
   PanelManager::instance().beginAttachedPopup(parentCtx->surface);
   PanelManager::instance().setActivePopup(m_actionsMenu.get());
 

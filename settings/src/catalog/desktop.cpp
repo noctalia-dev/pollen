@@ -309,7 +309,6 @@ namespace pollen {
             toggle("shell.input_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
             toggle("shell.popup_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
             toggle("shell.card_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme).desktopSync(),
-            range("shell.shadow.alpha", "appearance", "effects", O::Shell, 55, 0, 100, 1, "%").desktopPercent(),
             toggle("shell.popup_shadows", "appearance", "effects", O::Shell, true).effect(Effect::Theme).desktopSync(),
             colorPicker("wallpaper.fill_color", "wallpaper", "wallpaper-details", O::Shell, ""),
             entry("wallpaper.directory", "wallpaper", "wallpaper-details", O::Shell, "").withPath(PathKind::Directory),

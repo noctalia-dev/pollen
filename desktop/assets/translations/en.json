@@ -1407,17 +1407,6 @@
         "password-style": {
           "filled-circles": "Filled Circles",
           "random-icons": "Random Icons"
-        },
-        "shadow-direction": {
-          "center": "Center",
-          "down": "Down",
-          "down-left": "Down Left",
-          "down-right": "Down Right",
-          "left": "Left",
-          "right": "Right",
-          "up": "Up",
-          "up-left": "Up Left",
-          "up-right": "Up Right"
         }
       },
       "theme": {
@@ -1655,12 +1644,6 @@
         "font-scale": {
           "description": "Make all shell text larger or smaller without changing icons or spacing",
           "label": "Font Scale"
-        },
-        "global-shadow-alpha": {
-          "description": "Global surface shadow opacity"
-        },
-        "global-shadow-direction": {
-          "description": "Direction the shadow is cast from surfaces"
         },
         "input-borders": {
           "description": "Draw outlines around text fields and other inputs throughout the shell",
@@ -3067,12 +3050,6 @@
         },
         "shadow": {
           "label": "Shadow"
-        },
-        "shadow-alpha": {
-          "label": "Shadow Opacity"
-        },
-        "shadow-direction": {
-          "label": "Shadow Direction"
         }
       },
       "shell": {

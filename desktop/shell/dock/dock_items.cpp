@@ -4,6 +4,7 @@
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
 #include "icons/icon_resolver.h"
+#include "render/core/color.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -21,7 +22,6 @@
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 
 #include <algorithm>
 #include <chrono>
@@ -639,23 +639,18 @@ namespace shell::dock {
         item.iconImage = iconImg.get();
         if (cfg.iconShadow && source) {
           const auto mask = makeIconShadow(*source, cfg.iconSize, density);
-          const auto shadowStyle = surface_shadow::maskStyle(deps.model.config.config().shell.shadow);
-          constexpr auto padding = surface_shadow::kMaskPadding;
           auto group = ui::node({.x = kCellPad, .y = kCellPad, .width = iSize, .height = iSize});
           group->addChild(
               ui::image({
-                  .width = iSize + 2 * padding,
-                  .height = iSize + 2 * padding,
+                  .width = iSize + 2 * kIconShadowPadding,
+                  .height = iSize + 2 * kIconShadowPadding,
                   .configure = [&](Image& image) {
                     image.setSourceRaw(
                         renderer, mask.rgba.data(), mask.rgba.size(), mask.width, mask.height, 0, PixmapFormat::RGBA,
                         true
                     );
-                    image.setForegroundTint(ColorSpec{.fixed = shadowStyle.tint});
-                    image.setPosition(
-                        static_cast<float>(shadowStyle.offset.x - padding),
-                        static_cast<float>(shadowStyle.offset.y - padding)
-                    );
+                    image.setForegroundTint(ColorSpec{.fixed = rgba(0.0F, 0.0F, 0.0F, 0.55F)});
+                    image.setPosition(-kIconShadowPadding, kIconShadowOffsetY - kIconShadowPadding);
                   },
               })
           );

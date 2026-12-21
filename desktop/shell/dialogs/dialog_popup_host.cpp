@@ -392,7 +392,7 @@ void DialogPopupHost::prepareFrame(bool needsUpdate, bool needsLayout) {
 void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
   m_sceneRoot = ui::node({});
   m_sceneRoot->setAnimationManager(&m_animations);
-  popup_chrome::setShadow(*m_surface, settings().shadow, Style::scaledRadiusXl());
+  popup_chrome::setShadow(*m_surface, Style::scaledRadiusXl());
 
   auto bg = ui::box({
       .configure = [](Box& box) { box.setDialogStyle(); },

@@ -661,6 +661,7 @@ namespace pollen {
               range("appearance.outer_border_width", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, " px"),
               toggle("appearance.prefer_no_csd", "decorations", "window-frame", O::Compositor, true),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true),
+              colorPicker("colors.shadow", "effects", "shadow", O::Compositor, "#0000007f"),
               range("appearance.shadow.offset_x", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
               range("appearance.shadow.offset_y", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 0, 200, 1, " px"),
@@ -737,7 +738,6 @@ namespace pollen {
                   "colors.overview.workspace_background", "decorations", "workspace-overview-colors", O::Compositor,
                   "#00000044"
               ),
-              colorPicker("colors.shadow", "appearance", "window-colors", O::Compositor, "#0000007f"),
               colorPicker("colors.tab_bar.active", "decorations", "tab-bar-colors", O::Compositor, "#7aa3ffff"),
               colorPicker("colors.tab_bar.active_text", "decorations", "tab-bar-colors", O::Compositor, "#141419ff"),
               colorPicker(

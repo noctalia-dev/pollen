@@ -38,8 +38,10 @@ namespace shell::panel_surface {
     return std::max(0.0F, configService->config().shell.panel.borderWidth);
   }
 
-  inline void
-  setMaterial(LayerSurface& surface, const ConfigService& config, float opacity, float scale, const LayoutRect& card) {
+  inline void setMaterial(
+      LayerSurface& surface, const ConfigService& config, float opacity, float scale, const LayoutRect& card,
+      float progress = 1.0F
+  ) {
     const auto& style = config.config().shell;
     surface.setMaterial(
         {.edge = static_cast<int>(AttachedRevealDirection::Down),
@@ -51,7 +53,7 @@ namespace shell::panel_surface {
          .tint = materialColor(colorForRole(ColorRole::Surface, opacity)),
          .border = materialColor(resolveColorSpec(borderColor(&config, opacity))),
          .borderWidth = style.panel.borders ? borderWidth(&config) : 0.0F,
-         .shadow = {style.shadow.direction, style.panel.shadow ? style.shadow.alpha * opacity : 0.0F},
+         .shadow = style.panel.shadow ? progress : 0.0F,
          .blur = true,
          .detached = true}
     );

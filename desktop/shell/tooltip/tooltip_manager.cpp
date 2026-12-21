@@ -690,8 +690,7 @@ TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const To
 
 void TooltipManager::setPopupOpacity(float opacity) {
   m_sceneRoot->setOpacity(opacity);
-  const auto shadow = m_config ? m_config->config().shell.shadow : ShadowStyle{};
-  popup_chrome::setShadow(*m_surface, shadow, Style::scaledRadiusMd(), opacity);
+  popup_chrome::setShadow(*m_surface, Style::scaledRadiusMd(), opacity);
 }
 
 void TooltipManager::buildScene(const TooltipContent& content, float w, float h, float opacity) {

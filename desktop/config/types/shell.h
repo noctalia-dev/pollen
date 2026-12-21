@@ -5,7 +5,6 @@
 #include "core/input/key_chord.h"
 #include "icons/app_icon.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 
 #include <cstdint>
 #include <optional>
@@ -80,7 +79,7 @@ struct ShellConfig {
     bool borders = true; // outline on floating panel surfaces
     ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
     float borderWidth = Style::borderWidth;
-    bool shadow = true;                    // cast the global [shell.shadow] from panel surfaces
+    bool shadow = true;
     bool listItemBackground = false;       // filled rounded background behind launcher/clipboard list items
     bool wallpaperShowNames = true;        // caption wallpaper picker thumbnails with their file name
     std::string floatingLayer = "overlay"; // top | overlay; attached panels follow their bar
@@ -288,7 +287,6 @@ struct ShellConfig {
   bool disableMipmaps = false;
   ClipboardAutoPasteMode clipboardAutoPaste = ClipboardAutoPasteMode::Auto;
   std::string clipboardImageActionCommand;
-  ShadowStyle shadow;
   PanelConfig panel;
   LauncherConfig launcher;
   KeyboardLayoutConfig keyboardLayout;

@@ -13,7 +13,6 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 #include "umbriel/compositor_platform.h"
 #include "wayland/surface.h"
 
@@ -163,7 +162,7 @@ namespace shell::dock {
          .radii =
              {radius(shape.corners.tl, shape.radii.tl), radius(shape.corners.tr, shape.radii.tr),
               radius(shape.corners.br, shape.radii.br), radius(shape.corners.bl, shape.radii.bl)},
-         .shadow = {instance.shadow.direction, cfg.shadow ? instance.shadow.alpha * cfg.backgroundOpacity : 0.0F},
+         .shadow = cfg.shadow ? 1.0F : 0.0F,
          .blur = cfg.compositorBlur && cfg.backgroundOpacity < 1.0F}
     );
   }
@@ -279,7 +278,7 @@ namespace shell::dock {
     }
 
     const auto totalItemCount = instance.items.size() + shell::dock::dockLauncherButtonCount(cfg);
-    instance.panelGeometry = shell::dock::computePanelGeometry(cfg, instance.shadow, w, h, totalItemCount);
+    instance.panelGeometry = shell::dock::computePanelGeometry(cfg, w, h, totalItemCount);
     const auto& panelGeometry = instance.panelGeometry;
 
     // Update root size on reconfigure.
@@ -353,36 +352,19 @@ namespace shell::dock {
     instance.panel->setBorder(cfg.border, cfg.borderWidth);
   }
 
-  void updateShadows(DockInstance& instance, const DockConfig& base, const ShadowStyle& shadow) {
+  void updateShadows(DockInstance& instance, const DockConfig& base) {
     auto& cfg = instance.config;
     const auto override =
         std::ranges::find(base.monitorOverrides, instance.monitorOverrideTable, &DockMonitorOverride::tableName);
     const bool enabled = override == base.monitorOverrides.end() ? base.shadow : override->shadow.value_or(base.shadow);
-    const bool styleChanged = instance.shadow != shadow;
-    const bool materialChanged = cfg.shadow != enabled || (enabled && styleChanged);
-    const bool directionChanged = instance.shadow.direction != shadow.direction;
+    if (cfg.shadow == enabled) {
+      return;
+    }
     cfg.shadow = enabled;
-    instance.shadow = shadow;
-
-    if (materialChanged && instance.panel) {
+    if (instance.panel) {
       applyDockMaterial(instance, cfg);
       wl_surface_commit(instance.surface->wlSurface());
     }
-    if (!cfg.iconShadow || !styleChanged) {
-      return;
-    }
-    if (directionChanged) {
-      const auto g = computeSurfaceGeometry(
-          cfg, shadow, instance.fractionalScale, instance.outputLogicalWidth, instance.outputLogicalHeight
-      );
-      instance.surface->setMargins(g.marginTop, g.marginRight, g.marginBottom, g.marginLeft);
-      instance.surface->setExclusiveZone(g.exclusiveZone);
-      if (instance.surface->width() != g.surfaceW || instance.surface->height() != g.surfaceH) {
-        instance.surface->requestSize(g.surfaceW, g.surfaceH);
-      }
-    }
-    ++instance.modelSerial;
-    instance.surface->requestUpdate();
   }
 
   void revealAutoHideDock(DockInstance& inst) {

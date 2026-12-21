@@ -69,7 +69,6 @@ void ColorPickerDialogPopup::populateContent(Node* contentParent, std::uint32_t 
     if (m_selectPopup == nullptr) {
       m_selectPopup = std::make_unique<SelectDropdownPopup>(*wayland(), *renderContext());
     }
-    m_selectPopup->setShadowConfig(settings().shadow);
     m_selectPopup->setParent(xdgSurface(), wlSurface(), nullptr);
     contentParent->setPopupContext(m_selectPopup.get());
   }

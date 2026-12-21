@@ -98,20 +98,19 @@ void LayerSurface::setMaterial(const LayerMaterial& m) {
     return;
   }
   m_lastMaterial = m;
-  const auto offset = shadowDirectionOffset(m.shadow.direction);
   const auto fixed = wl_fixed_from_double;
   if (m.detached) {
     // The reveal plane clips the shadow too. A floating card always shows its full outline.
     constexpr auto unclipped = std::numeric_limits<wl_fixed_t>::max();
     umbriel_shell_material_v1_set_detached(
         state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), m.tint, m.border,
-        fixed(m.borderWidth), fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur, unclipped
+        fixed(m.borderWidth), fixed(m.shadow), m.blur, unclipped
     );
   } else {
     umbriel_shell_material_v1_set_bar(
         state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), fixed(m.radii.tr),
-        fixed(m.radii.br), fixed(m.radii.bl), fixed(m.frame), m.tint, m.border, fixed(m.borderWidth),
-        fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur
+        fixed(m.radii.br), fixed(m.radii.bl), fixed(m.frame), m.tint, m.border, fixed(m.borderWidth), fixed(m.shadow),
+        m.blur
     );
   }
 }

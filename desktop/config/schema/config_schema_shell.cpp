@@ -40,14 +40,6 @@ namespace pollen::desktop::config::schema {
       return s;
     }
 
-    const Schema<ShadowStyle>& shellShadowSchema() {
-      static const Schema<ShadowStyle> s = {
-          enumField(&ShadowStyle::direction, "direction", kShadowDirections),
-          field(&ShadowStyle::alpha, "alpha", kUnitRange),
-      };
-      return s;
-    }
-
     // Optional strings stored trimmed-or-nullopt, always emitted (value_or("")).
     Field<LauncherListConfig>
     listOptionalString(std::optional<std::string> LauncherListConfig::* member, std::string_view key) {
@@ -384,7 +376,6 @@ namespace pollen::desktop::config::schema {
         pathStringField(&ShellConfig::avatarPath, "avatar_path"),
         field(&ShellConfig::circularAvatar, "circular_avatar"),
         subTable(&ShellConfig::animation, "animation", shellAnimationSchema()),
-        subTable(&ShellConfig::shadow, "shadow", shellShadowSchema()),
         subTable(&ShellConfig::panel, "panel", shellPanelSchema()),
         subTable(&ShellConfig::launcher, "launcher", shellLauncherSchema()),
         subTable(&ShellConfig::keyboardLayout, "keyboard_layout", shellKeyboardLayoutSchema()),

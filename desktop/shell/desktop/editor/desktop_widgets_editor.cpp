@@ -652,9 +652,6 @@ void DesktopWidgetsEditor::rebuildScene(OverlaySurface& surface) {
   root->setAnimationManager(&surface.animations);
   if (m_renderContext != nullptr && m_wayland != nullptr) {
     surface.selectPopup = std::make_unique<SelectDropdownPopup>(*m_wayland, *m_renderContext);
-    if (m_config != nullptr) {
-      surface.selectPopup->setShadowConfig(m_config->config().shell.shadow);
-    }
     surface.selectPopup->setParent(
         LayerShell::popupAttach(surface.surface->layerSurface()), surface.surface->wlSurface(), surface.output
     );

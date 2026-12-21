@@ -125,9 +125,6 @@ void MediaTab::openPlayerMenu() {
   // menu instead of an inverted std::clamp range (hi < lo).
   const float minMenuWidth = Style::fontSizeBody * 16 * scale;
 
-  if (m_config != nullptr) {
-    m_playerMenuPopup->setShadowConfig(m_config->config().shell.shadow);
-  }
   PanelManager::instance().beginAttachedPopup(parentCtx->surface);
   PanelManager::instance().setActivePopup(m_playerMenuPopup.get());
 

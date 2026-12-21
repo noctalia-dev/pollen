@@ -1547,8 +1547,8 @@
         },
         "shadow": {
           "enabled": {
-            "description": "Draw shadows beneath windows.",
-            "label": "Window shadows"
+            "description": "Use the same shadow for windows, bars, docks, panels and popups.",
+            "label": "Shadows"
           },
           "offset-x": {
             "label": "Offset x"
@@ -2044,7 +2044,8 @@
           }
         },
         "shadow": {
-          "label": "Shadow"
+          "label": "Shadow color and opacity",
+          "description": "The last two hex digits set opacity, from 00 (transparent) to FF (opaque)."
         },
         "tab-bar": {
           "active": {
@@ -4653,12 +4654,6 @@
         "settings-window-translucent": {
           "description": "Make the Settings background translucent for compositor effects.",
           "label": "Settings translucent background"
-        },
-        "shadow": {
-          "alpha": {
-            "description": "Global surface shadow opacity.",
-            "label": "Shadow opacity"
-          }
         },
         "show-close-buttons": {
           "description": "Show close buttons on notification toasts, popups, dialogs and the settings window.",

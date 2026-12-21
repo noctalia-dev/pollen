@@ -55,16 +55,12 @@ namespace shell::dock {
   // screen edge by a logical pixel there, because the compositor can otherwise round the edge a
   // device pixel short and leave a gap.
   DockSurfaceGeometry computeSurfaceGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, bool fractionalScale, std::int32_t outputLogicalWidth,
-      std::int32_t outputLogicalHeight
+      const DockConfig& cfg, bool fractionalScale, std::int32_t outputLogicalWidth, std::int32_t outputLogicalHeight
   );
   LayerSurfaceConfig makeLayerSurfaceConfig(
-      const DockConfig& cfg, const ShadowStyle& shadow, bool fractionalScale, std::int32_t outputLogicalWidth,
-      std::int32_t outputLogicalHeight
+      const DockConfig& cfg, bool fractionalScale, std::int32_t outputLogicalWidth, std::int32_t outputLogicalHeight
   );
-  DockPanelGeometry computePanelGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount
-  );
+  DockPanelGeometry computePanelGeometry(const DockConfig& cfg, float surfaceW, float surfaceH, std::size_t itemCount);
   std::pair<float, float>
   computeHiddenSlideDelta(const DockConfig& cfg, float surfaceW, float surfaceH, const DockPanelGeometry& panel);
   std::vector<InputRect> computeInputRegion(

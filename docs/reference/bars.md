@@ -139,7 +139,7 @@ Set `frame_thickness = 0` here to turn off the frame on just this display. The f
 | `radius_top_left` | int | `16` | Radius of the top left corner. |
 | `radius_top_right` | int | `16` | Radius of the top right corner. |
 | `reserve_space` | bool | `true` | Reserve a compositor exclusive zone so windows are pushed away. |
-| `shadow` | bool | `true` | Cast the global shadow from `[shell.shadow]`. |
+| `shadow` | bool | `true` | Cast the same shadow as windows. |
 | `show_dots` | bool | `false` | Running-window dots below icons. |
 | `show_instance_count` | bool | `true` | Badge with the window count when an app has 2+ windows. |
 | `show_running` | bool | `true` | Also show running apps that aren't pinned. |

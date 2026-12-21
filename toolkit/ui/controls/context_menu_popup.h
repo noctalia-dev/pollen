@@ -4,7 +4,6 @@
 #include "ui/controls/context_menu.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/popup_parent.h"
-#include "ui/surface_shadow.h"
 
 #include <cstdint>
 #include <functional>
@@ -66,7 +65,6 @@ public:
 
   void setOnActivate(std::function<void(const ContextMenuControlEntry&)> callback);
   void setOnDismissed(std::function<void()> callback);
-  void setShadowConfig(const ShadowStyle& shadow);
 
   bool onPointerEvent(const PointerEvent& event);
   void onKeyboardEvent(const KeyboardEvent& event);
@@ -104,7 +102,6 @@ private:
 
   std::function<void(const ContextMenuControlEntry&)> m_onActivate;
   std::function<void()> m_onDismissed;
-  ShadowStyle m_shadowConfig;
   // close(), including during destruction, invalidates work from the previous opening.
   std::shared_ptr<std::uint64_t> m_generation = std::make_shared<std::uint64_t>(0);
 

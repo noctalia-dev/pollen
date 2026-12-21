@@ -1248,7 +1248,6 @@ bool Bar::initialize(const BarServices& services) {
 
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
-  m_lastShadow = m_config->config().shell.shadow;
   m_lastAppIconSource = m_config->config().shell.appIconSource;
   m_lastPlugins = m_config->config().plugins;
   m_config->addReloadCallback(
@@ -1260,13 +1259,6 @@ bool Bar::initialize(const BarServices& services) {
         }
         if (cfg.bars != m_lastBars || cfg.widgets != m_lastWidgets || cfg.plugins != m_lastPlugins) {
           reload();
-        } else if (cfg.shell.shadow != m_lastShadow) {
-          m_lastShadow = cfg.shell.shadow;
-          for (const auto& instance : m_instances) {
-            if (instance->barConfig.shadow) {
-              applyBarMaterial(*instance);
-            }
-          }
         }
       },
       "bar"
@@ -1332,7 +1324,6 @@ void Bar::reload() {
   const bool recreateForOrder = barSurfaceOrderRequiresRecreate(m_lastBars, m_config->config().bars);
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
-  m_lastShadow = m_config->config().shell.shadow;
   m_lastPlugins = m_config->config().plugins;
   m_widgetFactory = std::make_unique<WidgetFactory>(services());
 
@@ -3138,7 +3129,6 @@ void Bar::applyBarMaterial(BarInstance& instance) const {
     instance.surface->clearMaterial();
     return;
   }
-  const auto& shadowConfig = m_config->config().shell.shadow;
   const auto shape = barConcaveShape(config);
   const auto radius = [&](float value, CornerShape corner) {
     return corner == CornerShape::Concave ? -std::min(value, 0.5F * static_cast<float>(config.thickness)) : value;
@@ -3159,7 +3149,7 @@ void Bar::applyBarMaterial(BarInstance& instance) const {
        .tint = shell::materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity)),
        .border = shell::materialColor(resolveColorSpec(config.border)),
        .borderWidth = config.borderWidth,
-       .shadow = {shadowConfig.direction, config.shadow ? shadowConfig.alpha * config.backgroundOpacity : 0.0F},
+       .shadow = config.shadow ? 1.0F : 0.0F,
        .blur = config.compositorBlur}
   );
 }
