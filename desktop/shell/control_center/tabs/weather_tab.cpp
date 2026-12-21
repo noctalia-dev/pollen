@@ -335,10 +335,7 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
   const auto reading = [&](Glyph** icon, Label** value, bool leading) {
     const auto color = leading ? colorSpecFromRole(ColorRole::OnSurface) : muted;
     return ui::row(
-        {.align = FlexAlign::Center,
-         .justify = FlexJustify::End,
-         .gap = scaled(kCompactTextGap),
-         .minWidth = scaled(Style::fontSizeBody * 4.5F)},
+        {.align = FlexAlign::Center, .justify = FlexJustify::End, .minWidth = scaled(Style::fontSizeBody * 4.5F)},
         ui::glyph(
             {.out = icon,
              .glyph = leading ? "arrow-up" : "arrow-down",
@@ -351,7 +348,7 @@ std::unique_ptr<Flex> WeatherTab::createForecast() {
              .fontWeight = leading ? FontWeight::SemiBold : FontWeight::Normal,
              .color = color,
              .maxLines = 1,
-             .textAlign = TextAlign::End}
+             .textAlign = TextAlign::Start}
         )
     );
   };
@@ -668,9 +665,7 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
   m_view.highLow->setVisible(hasToday);
   if (hasToday) {
     m_view.highLow->setText(
-        std::format(
-            "↑ {}   ↓ {}", degrees(daysAhead.front().temperatureMaxC), degrees(daysAhead.front().temperatureMinC)
-        )
+        std::format("↑{}   ↓{}", degrees(daysAhead.front().temperatureMaxC), degrees(daysAhead.front().temperatureMinC))
     );
   }
   const bool daily = m_forecastView == ForecastView::Daily;
@@ -678,7 +673,7 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
   m_view.emptyForecast->setVisible(count == 0);
   m_view.rows->setVisible(count != 0);
 
-  // Align each icon column to the widest visible reading, including negative and three-digit temperatures.
+  // Keep the glyphs aligned and place any spare width after the reading, even for 0% next to 100%.
   float leadWidth = 0;
   float endWidth = 0;
   const auto setReading = [&](Label& label, std::string_view text, float& width) {
@@ -728,7 +723,7 @@ void WeatherTab::syncForecast(Renderer& renderer, const WeatherSnapshot& snapsho
       item.glyph->setColor(colorSpecFromRole(hour.isDay ? ColorRole::Primary : ColorRole::Secondary));
       item.time->setText(formatIsoTime(hour.timeIso, timeFormat));
       item.condition->setText(condition);
-      setReading(*item.leadValue, degrees(hour.temperatureC), leadWidth);
+      item.leadValue->setText(degrees(hour.temperatureC));
       setReading(*item.endValue, rain, endWidth);
       item.hit->setTooltip(
           std::vector<TooltipRow>{
