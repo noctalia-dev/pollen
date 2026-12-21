@@ -80,10 +80,6 @@ private:
     std::unique_ptr<Node> sceneRoot;
     Node* contentNode = nullptr;
     Signal<>::ScopedConnection paletteConn;
-    std::int32_t insetX = 0;
-    std::int32_t insetY = 0;
-    std::int32_t bleedRight = 0;
-    std::int32_t bleedBottom = 0;
     std::uint32_t visualWidth = 0;
     std::uint32_t visualHeight = 0;
     bool fillWidth = false;

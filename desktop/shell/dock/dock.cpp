@@ -80,8 +80,8 @@ namespace {
 
     for (const auto& bar : config.bars) {
       std::string item = std::format(
-          "{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}", bar.name, bar.position, bar.enabled, bar.autoHide,
-          bar.reserveSpace, bar.layer, bar.thickness, formatLength(bar.marginEnds), bar.marginEdge, bar.shadow
+          "{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}\x1F{}", bar.name, bar.position, bar.enabled, bar.autoHide,
+          bar.reserveSpace, bar.layer, bar.thickness, formatLength(bar.marginEnds), bar.marginEdge
       );
 
       item.push_back('\x1e');
@@ -95,7 +95,6 @@ namespace {
         appendOptionalStackPart(item, override.thickness);
         appendOptionalStackPart(item, override.marginEnds.transform(formatLength));
         appendOptionalStackPart(item, override.marginEdge);
-        appendOptionalStackPart(item, override.shadow);
         item.push_back('\x1e');
       }
 
@@ -237,7 +236,6 @@ bool Dock::initialize(CompositorPlatform& platform, ConfigService* config, Rende
   m_config = config;
   m_renderContext = renderContext;
 
-  const auto& cfg = m_config->config().dock;
   m_config->addReloadCallback(
       [this] {
         const auto& newCfg = m_config->config().dock;
@@ -246,15 +244,21 @@ bool Dock::initialize(CompositorPlatform& platform, ConfigService* config, Rende
           m_lastAppIconSource = newIconSource;
           onIconThemeChanged();
         }
-        const auto& newShadow = m_config->config().shell.shadow;
-        const auto newBarLayerStack = barLayerStackSignature(m_config->config());
-        if (newCfg == m_lastDockConfig && newShadow == m_lastShadow && newBarLayerStack == m_lastBarLayerStack) {
+        // Background shadows are material changes, not layer geometry changes.
+        m_lastDockConfig.shadow = newCfg.shadow;
+        auto& previous = m_lastDockConfig.monitorOverrides;
+        if (previous.size() == newCfg.monitorOverrides.size()) {
+          for (std::size_t i = 0; i < previous.size(); ++i) {
+            previous[i].shadow = newCfg.monitorOverrides[i].shadow;
+          }
+        }
+        if (newCfg != m_lastDockConfig || barLayerStackSignature(m_config->config()) != m_lastBarLayerStack) {
+          reload();
           return;
         }
-        if (newBarLayerStack != m_lastBarLayerStack && newCfg == m_lastDockConfig && newShadow == m_lastShadow) {
-          kLog.info("bar layer stack changed; recreating dock surfaces");
+        for (auto& inst : m_instances) {
+          shell::dock::updateShadows(*inst, newCfg, m_config->config().shell.shadow);
         }
-        reload();
       },
       "dock"
   );
@@ -271,15 +275,10 @@ bool Dock::initialize(CompositorPlatform& platform, ConfigService* config, Rende
     requestRedraw();
   });
 
-  m_lastDockConfig = cfg;
+  m_lastDockConfig = m_config->config().dock;
   m_lastAppIconSource = m_config->config().shell.appIconSource;
-  m_lastShadow = m_config->config().shell.shadow;
   m_lastBarLayerStack = barLayerStackSignature(m_config->config());
 
-  if (!dockMayBeEnabled(cfg)) {
-    kLog.info("dock disabled in config");
-    return true;
-  }
   return true;
 }
 
@@ -287,7 +286,6 @@ void Dock::reload() {
   kLog.info("reloading config");
   const auto& cfg = m_config->config().dock;
   m_lastDockConfig = cfg;
-  m_lastShadow = m_config->config().shell.shadow;
   m_lastBarLayerStack = barLayerStackSignature(m_config->config());
 
   if (!dockMayBeEnabled(cfg)) {
@@ -759,9 +757,9 @@ void Dock::createInstance(const WaylandOutput& output) {
     }
   }
 
-  const auto& shadowConfig = m_config->config().shell.shadow;
+  instance->shadow = m_config->config().shell.shadow;
   LayerSurfaceConfig lsCfg = shell::dock::makeLayerSurfaceConfig(
-      cfg, shadowConfig, instance->fractionalScale, instance->outputLogicalWidth, instance->outputLogicalHeight
+      cfg, instance->shadow, instance->fractionalScale, instance->outputLogicalWidth, instance->outputLogicalHeight
   );
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(lsCfg));
@@ -774,7 +772,7 @@ void Dock::createInstance(const WaylandOutput& output) {
   instance->surface->setPrepareFrameCallback([this, inst](bool needsUpdate, bool needsLayout) {
     assertDockInitialized(m_platform, m_config, m_renderContext);
     shell::dock::prepareFrame(
-        *inst, {.platform = *m_platform, .config = *m_config, .renderContext = *m_renderContext},
+        *inst, {.platform = *m_platform, .renderContext = *m_renderContext},
         shell::dock::DockInstanceCallbacks{
             .syncModel =
                 [this](shell::dock::DockInstance& callbackInstance) { return syncInstanceModel(callbackInstance); },

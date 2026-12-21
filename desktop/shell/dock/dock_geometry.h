@@ -65,9 +65,8 @@ namespace shell::dock {
   DockPanelGeometry computePanelGeometry(
       const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount
   );
-  std::pair<float, float> computeHiddenSlideDelta(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, const DockPanelGeometry& panel
-  );
+  std::pair<float, float>
+  computeHiddenSlideDelta(const DockConfig& cfg, float surfaceW, float surfaceH, const DockPanelGeometry& panel);
   std::vector<InputRect> computeInputRegion(
       const DockConfig& cfg, const DockPanelGeometry& panel, int surfaceW, int surfaceH, bool hidden,
       bool fractionalScale, bool pointerInside = false

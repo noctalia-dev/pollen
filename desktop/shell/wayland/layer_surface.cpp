@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <wayland-client-protocol.h>
@@ -99,10 +100,12 @@ void LayerSurface::setMaterial(const LayerMaterial& m) {
   m_lastMaterial = m;
   const auto offset = shadowDirectionOffset(m.shadow.direction);
   const auto fixed = wl_fixed_from_double;
-  if (m.detachedDepth) {
+  if (m.detached) {
+    // The reveal plane clips the shadow too. A floating card always shows its full outline.
+    constexpr auto unclipped = std::numeric_limits<wl_fixed_t>::max();
     umbriel_shell_material_v1_set_detached(
         state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), m.tint, m.border,
-        fixed(m.borderWidth), fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur, fixed(*m.detachedDepth)
+        fixed(m.borderWidth), fixed(m.shadow.alpha), fixed(offset.x), fixed(offset.y), m.blur, unclipped
     );
   } else {
     umbriel_shell_material_v1_set_bar(

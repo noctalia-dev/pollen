@@ -873,8 +873,6 @@ namespace shell::dock {
       );
     }
 
-    shell::dock::resizeSurface(instance, cfg, deps.model.config.config().shell.shadow);
-
     if (cfg.magnification && instance.surface != nullptr) {
       instance.surface->requestFrameTick();
       instance.surface->requestRedraw();

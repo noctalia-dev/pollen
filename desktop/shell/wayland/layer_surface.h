@@ -28,7 +28,7 @@ struct LayerMaterial {
   float borderWidth = 0;
   ShadowStyle shadow;
   bool blur;
-  std::optional<float> detachedDepth = std::nullopt;
+  bool detached = false;
   bool operator==(const LayerMaterial&) const = default;
 };
 

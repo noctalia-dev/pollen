@@ -1,71 +1,27 @@
 #pragma once
 
-#include "ui/surface_shadow.h"
+#include "config/types/bar.h"
 
 #include <algorithm>
 #include <cstdint>
 
-/// Layer-shell exclusive zone the bar reserves on its anchored screen edge.
-/// Canonical definition shared by the bar surface and attached panels so a panel
-/// can anchor against the same reserved edge the compositor places the bar on.
-inline std::int32_t reservedBarExclusiveZone(const BarConfig& barConfig, const ShadowStyle& shadowConfig) {
-  const std::int32_t mEdge = barConfig.marginEdge;
-  const std::int32_t mOpposite = std::max<std::int32_t>(0, barConfig.marginOppositeEdge);
-  // Auto-hide folds the edge margin into the surface as a gutter and sets the
-  // layer margin to 0, so the compositor adds no margin to the exclusive zone.
-  // The zone must then cover the full edge gap itself (thickness + edge margin);
-  // the edge-side shadow is allowed to bleed beyond, matching the layer-margin path.
-  if ((barConfig.autoHide || barConfig.smartAutoHide) && mEdge > 0) {
-    return barConfig.thickness + mEdge + mOpposite;
-  }
-  const auto sb = surface_shadow::bleed(barConfig.shadow, shadowConfig);
-  if (barConfig.position == "bottom") {
-    return barConfig.thickness + std::min(mEdge, sb.down) + mOpposite;
-  }
-  if (barConfig.position == "top") {
-    return std::min(mEdge, sb.up) + barConfig.thickness + mOpposite;
-  }
-  if (barConfig.position == "right") {
-    return barConfig.thickness + std::min(mEdge, sb.right) + mOpposite;
-  }
-  if (barConfig.position == "left") {
-    return std::min(mEdge, sb.left) + barConfig.thickness + mOpposite;
-  }
-  return barConfig.thickness + mOpposite;
+// Auto-hide keeps the pointer trigger at the screen edge by moving the edge gap
+// into the surface. Layer-shell adds only the external margin to the zone.
+inline std::int32_t barAutoHideEdgeGutter(const BarConfig& bar) noexcept {
+  return bar.isAutoHideEnabled() ? std::max(0, bar.marginEdge) : 0;
 }
 
-/// Layer-shell margin the bar applies on its anchored screen edge. The edge gap
-/// (marginEdge) is split: the part covered by the surface's own edge-side shadow
-/// bleed lives inside the surface, and the remainder becomes the layer margin.
-/// Auto-hide folds the whole gap into the surface as a gutter, so the margin is 0.
-inline std::int32_t barEdgeLayerMargin(const BarConfig& barConfig, const ShadowStyle& shadowConfig) {
-  const std::int32_t mEdge = std::max<std::int32_t>(0, barConfig.marginEdge);
-  if ((barConfig.autoHide || barConfig.smartAutoHide) && mEdge > 0) {
-    return 0;
-  }
-  const auto sb = surface_shadow::bleed(barConfig.shadow, shadowConfig);
-  if (barConfig.position == "bottom") {
-    return std::max<std::int32_t>(0, mEdge - sb.down);
-  }
-  if (barConfig.position == "top") {
-    return std::max<std::int32_t>(0, mEdge - sb.up);
-  }
-  if (barConfig.position == "right") {
-    return std::max<std::int32_t>(0, mEdge - sb.right);
-  }
-  if (barConfig.position == "left") {
-    return std::max<std::int32_t>(0, mEdge - sb.left);
-  }
-  return 0;
+inline std::int32_t barEdgeLayerMargin(const BarConfig& bar) noexcept {
+  return bar.isAutoHideEnabled() ? 0 : std::max(0, bar.marginEdge);
 }
 
-/// Total distance the compositor reserves from the screen edge for the bar:
-/// the exclusive zone plus the layer margin. Surfaces that anchor against the
-/// bar's edge with exclusive_zone = 0 must subtract this (not just the exclusive
-/// zone) to track the bar's real inner edge — otherwise a floating bar whose
-/// shadow bleed is smaller than its edge margin leaves the margin uncounted.
-inline std::int32_t reservedBarEdgeDistance(const BarConfig& barConfig, const ShadowStyle& shadowConfig) {
-  return reservedBarExclusiveZone(barConfig, shadowConfig) + barEdgeLayerMargin(barConfig, shadowConfig);
+inline std::int32_t reservedBarExclusiveZone(const BarConfig& bar) noexcept {
+  return bar.thickness + barAutoHideEdgeGutter(bar) + std::max(0, bar.marginOppositeEdge);
+}
+
+/// Distance from the output edge to the reserved edge that attached panels anchor against.
+inline std::int32_t reservedBarEdgeDistance(const BarConfig& bar) noexcept {
+  return reservedBarExclusiveZone(bar) + barEdgeLayerMargin(bar);
 }
 
 /// Whether the bar should publish a non-zero layer-shell exclusive zone right now.

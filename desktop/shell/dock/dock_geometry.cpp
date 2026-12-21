@@ -22,10 +22,16 @@ namespace shell::dock {
     // Badge hangs past its icon corner by this fraction of its diameter.
     constexpr float kBadgeCornerOverhang = 0.45F;
 
-    [[nodiscard]] surface_shadow::Bleed dockVisualBleed(const DockConfig& cfg, const ShadowStyle& shadow) {
-      auto bleed = surface_shadow::bleed(cfg.shadow, shadow);
+    struct IconBleed {
+      int left;
+      int right;
+      int up;
+      int down;
+    };
+
+    [[nodiscard]] IconBleed dockIconBleed(const DockConfig& cfg, const ShadowStyle& shadow) {
       if (!cfg.iconShadow) {
-        return bleed;
+        return {};
       }
       const float peak = std::max(
           1.0F,
@@ -36,7 +42,7 @@ namespace shell::dock {
       const bool vertical = isVerticalEdge(cfg.position);
       const auto padX = static_cast<float>(kCellPad + (vertical ? cfg.crossAxisPadding : cfg.mainAxisPadding));
       const auto padY = static_cast<float>(kCellPad + (vertical ? cfg.mainAxisPadding : cfg.crossAxisPadding));
-      const auto offset = surface_shadow::maskStyle(shadow).offset;
+      const auto offset = shadowDirectionOffset(shadow.direction);
       constexpr auto padding = surface_shadow::kMaskPadding;
       float left = halfGrowth + static_cast<float>(padding - offset.x) * peak - padX;
       float right = halfGrowth + static_cast<float>(padding + offset.x) * peak - padX;
@@ -57,11 +63,8 @@ namespace shell::dock {
           down += cfg.position == DockEdge::Top ? halfGrowth - crossPad : -halfGrowth;
         }
       }
-      bleed.left = std::max(bleed.left, static_cast<int>(std::ceil(left)));
-      bleed.right = std::max(bleed.right, static_cast<int>(std::ceil(right)));
-      bleed.up = std::max(bleed.up, static_cast<int>(std::ceil(up)));
-      bleed.down = std::max(bleed.down, static_cast<int>(std::ceil(down)));
-      return bleed;
+      const auto extent = [](float value) { return std::max(0, static_cast<int>(std::ceil(value))); };
+      return {extent(left), extent(right), extent(up), extent(down)};
     }
 
     int dockAutoHideEdgeGutter(const DockConfig& cfg) noexcept {
@@ -222,7 +225,7 @@ namespace shell::dock {
   ) {
     const DockEdge edge = cfg.position;
     const bool vertical = isVerticalEdge(edge);
-    const auto sb = dockVisualBleed(cfg, shadow);
+    const auto sb = dockIconBleed(cfg, shadow);
     const auto panelH = dockThickness(cfg);
     const std::int32_t zoomPad = dockHoverZoomCrossPad(cfg);
     const bool isBottom = edge == DockEdge::Bottom;
@@ -309,7 +312,7 @@ namespace shell::dock {
   ) {
     const DockEdge edge = cfg.position;
     const bool vertical = isVerticalEdge(edge);
-    const auto sb = dockVisualBleed(cfg, shadow);
+    const auto sb = dockIconBleed(cfg, shadow);
     const auto concave = dockConcaveShape(cfg);
     const float insetL = concave.logicalInset.left;
     const float insetT = concave.logicalInset.top;
@@ -366,22 +369,12 @@ namespace shell::dock {
     };
   }
 
-  std::pair<float, float> computeHiddenSlideDelta(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, const DockPanelGeometry& panel
-  ) {
-    float contentLeft = cfg.iconShadow ? 0.0F : panel.panelX;
-    float contentTop = cfg.iconShadow ? 0.0F : panel.panelY;
-    float contentRight = cfg.iconShadow ? surfaceW : panel.panelX + panel.panelW;
-    float contentBottom = cfg.iconShadow ? surfaceH : panel.panelY + panel.panelH;
-    if (surface_shadow::enabled(cfg.shadow, shadow)) {
-      const auto offset = shadowDirectionOffset(shadow.direction);
-      const float sx = panel.panelX + static_cast<float>(offset.x);
-      const float sy = panel.panelY + static_cast<float>(offset.y);
-      contentLeft = std::min(contentLeft, sx);
-      contentTop = std::min(contentTop, sy);
-      contentRight = std::max(contentRight, sx + panel.panelW);
-      contentBottom = std::max(contentBottom, sy + panel.panelH);
-    }
+  std::pair<float, float>
+  computeHiddenSlideDelta(const DockConfig& cfg, float surfaceW, float surfaceH, const DockPanelGeometry& panel) {
+    const float contentLeft = cfg.iconShadow ? 0.0F : panel.panelX;
+    const float contentTop = cfg.iconShadow ? 0.0F : panel.panelY;
+    const float contentRight = cfg.iconShadow ? surfaceW : panel.panelX + panel.panelW;
+    const float contentBottom = cfg.iconShadow ? surfaceH : panel.panelY + panel.panelH;
 
     const DockEdge edge = cfg.position;
     if (!isVerticalEdge(edge)) {

@@ -6,6 +6,7 @@
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 #include "screenshot/screenshot_ipc.h"
+#include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
 #include "test_check.h"
 
@@ -89,7 +90,9 @@ int main(int argc, char** argv) {
 
   writeFile(
       configHome / "pollen" / "01-bars.toml",
-      "[bar.default]\nframe_thickness = 80\n[bar.default.monitor.desk]\nframe_thickness = 0\n"
+      "[bar.default]\nframe_thickness = 80\nposition = \"right\"\nthickness = 34\nmargin_edge = 9\n"
+      "margin_ends = 16\nmargin_opposite_edge = 3\nshadow = true\n"
+      "[bar.default.monitor.desk]\nframe_thickness = 0\nsmart_auto_hide = true\nshadow = false\n"
   );
   ConfigService config;
   config.forceReload();
@@ -98,8 +101,39 @@ int main(int argc, char** argv) {
     auto bar = config.config().bars.front();
     TEST_CHECK(bar.frameThickness == 32);
     TEST_CHECK(bar.monitorOverrides.size() == 1);
+    const auto fixed = computeBarSurfaceSpec(bar);
+    TEST_CHECK(fixed.marginRight == 9 && fixed.surfaceWidth == 34 && fixed.exclusiveZone == 37);
+    TEST_CHECK(fixed.marginTop == 16 && fixed.marginBottom == 16);
+    TEST_CHECK(reservedBarEdgeDistance(bar) == 46);
+
     pollen::desktop::config::applyBarMonitorOverride(bar, bar.monitorOverrides.front());
     TEST_CHECK(bar.frameThickness == 0);
+    const auto sliding = computeBarSurfaceSpec(bar);
+    TEST_CHECK(sliding.marginRight == 0 && sliding.surfaceWidth == 43 && sliding.exclusiveZone == 46);
+    TEST_CHECK(reservedBarEdgeDistance(bar) == 46);
+    const auto body = barBodyRect(bar, static_cast<int>(sliding.surfaceWidth), 768);
+    TEST_CHECK(body.x == 0 && body.width == 34 && body.height == 768);
+  }
+  {
+    BarConfig bar;
+    bar.position = "bottom";
+    bar.thickness = 35;
+    bar.marginEnds = LengthSpec::fromPixels(0);
+    bar.concaveEdgeCorners = true;
+    bar.radiusTopLeft = 24;
+    bar.radiusTopRight = 8;
+    const auto full = computeBarSurfaceSpec(bar);
+    TEST_CHECK(full.surfaceHeight == 53 && full.exclusiveZone == 35);
+    const auto body = barBodyRect(bar, 1280, static_cast<int>(full.surfaceHeight));
+    TEST_CHECK(body.y == 18 && body.y + body.height == 53);
+
+    bar.marginEnds = LengthSpec::fromPixels(12);
+    bar.radiusBottomLeft = 7;
+    bar.radiusBottomRight = 20;
+    const auto inset = computeBarSurfaceSpec(bar);
+    TEST_CHECK(inset.marginLeft == 5 && inset.marginRight == 0);
+    const auto insetBody = barBodyRect(bar, 1280 - inset.marginLeft - inset.marginRight, 35);
+    TEST_CHECK(inset.marginLeft + insetBody.x == 12 && insetBody.width == 1256);
   }
 
   IpcService commands;

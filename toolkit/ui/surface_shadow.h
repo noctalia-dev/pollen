@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/core/render_styles.h"
+#include "render/core/color.h"
 
 #include <cstdint>
 
@@ -54,7 +54,6 @@ struct ShadowStyle {
 
 namespace surface_shadow {
 
-  constexpr std::int32_t kBlurRadius = 12;
   constexpr int kMaskPadding = 6;
   constexpr float kMaskSigma = 2.0F;
 
@@ -64,23 +63,5 @@ namespace surface_shadow {
   };
 
   [[nodiscard]] MaskStyle maskStyle(const ShadowStyle& shadow) noexcept;
-
-  struct Bleed {
-    std::int32_t left = 0;
-    std::int32_t right = 0;
-    std::int32_t up = 0;
-    std::int32_t down = 0;
-  };
-
-  struct Shape {
-    CornerShapes corners{};
-    RectInsets logicalInset{};
-    Radii radius;
-  };
-
-  bool enabled(bool componentShadow, const ShadowStyle& shadow) noexcept;
-  Bleed bleed(bool componentShadow, const ShadowStyle& shadow) noexcept;
-  RoundedRectStyle style(const ShadowStyle& shadow, float backgroundOpacity, const Shape& shape) noexcept;
-  bool sameSurfaceMetrics(const ShadowStyle& previous, const ShadowStyle& next) noexcept;
 
 } // namespace surface_shadow

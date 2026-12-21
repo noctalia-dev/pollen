@@ -15,6 +15,7 @@
 #include "render/text/font_family.h"
 #include "shell/bar/bar_corner_shape.h"
 #include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_gesture_defaults.h"
 #include "shell/bar/widgets/plugin_widget.h"
@@ -29,7 +30,6 @@
 #include "ui/builders.h"
 #include "ui/palette.h"
 #include "ui/style.h"
-#include "ui/surface_shadow.h"
 #include "umbriel/compositor_platform.h"
 #include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
@@ -70,8 +70,6 @@ namespace {
     return {};
   }
 
-  bool barConfigUsesSlideSurface(const BarConfig& cfg) noexcept { return cfg.isAutoHideEnabled(); }
-
   bool barSupportsSlideBehavior(const BarConfig& cfg) noexcept { return cfg.isAutoHideEnabled(); }
 
   bool barPointerHideAllowed(const BarInstance& instance) noexcept {
@@ -79,13 +77,6 @@ namespace {
       return !instance.smartAutoHidePinnedVisible;
     }
     return instance.barConfig.autoHide;
-  }
-
-  [[nodiscard]] int barAutoHideEdgeGutter(const BarConfig& cfg) noexcept {
-    if (!barConfigUsesSlideSurface(cfg) || cfg.marginEdge <= 0) {
-      return 0;
-    }
-    return cfg.marginEdge;
   }
 
   std::vector<InputRect> barAutoHideSurfaceInputRegion(const BarConfig& cfg, int surfW, int surfH, bool fullSurface) {
@@ -589,111 +580,9 @@ namespace {
     }
   }
 
-  struct BarVisualGeometry {
-    float x = 0.0F;
-    float y = 0.0F;
-    float width = 0.0F;
-    float height = 0.0F;
-  };
-
-  struct BarSurfaceSpec {
-    std::int32_t marginTop = 0;
-    std::int32_t marginRight = 0;
-    std::int32_t marginBottom = 0;
-    std::int32_t marginLeft = 0;
-    std::uint32_t surfaceWidth = 0;
-    std::uint32_t surfaceHeight = 0;
-    std::int32_t exclusiveZone = 0;
-  };
-
-  BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& barConfig, const ShadowStyle& shadowConfig) {
-    const bool vertical = (barConfig.position == "left" || barConfig.position == "right");
-    const bool isBottom = barConfig.position == "bottom";
-    const bool isRight = barConfig.position == "right";
-    const std::int32_t mEnds = barConfig.marginEnds.px();
-    const std::int32_t mEdge = barConfig.marginEdge;
-    const auto sb = surface_shadow::bleed(barConfig.shadow, shadowConfig);
-    const int edgeGutter = barAutoHideEdgeGutter(barConfig);
-    const auto concave = barConcaveShape(barConfig);
-    const int insetL = static_cast<int>(std::ceil(std::max(0.0F, concave.logicalInset.left)));
-    const int insetT = static_cast<int>(std::ceil(std::max(0.0F, concave.logicalInset.top)));
-    const int insetR = static_cast<int>(std::ceil(std::max(0.0F, concave.logicalInset.right)));
-    const int insetB = static_cast<int>(std::ceil(std::max(0.0F, concave.logicalInset.bottom)));
-    // Reserve room for a concave-corner spike on the inner edge (opaque bar material),
-    // in addition to the shadow bleed that renders beyond the spike tips.
-    const int concaveBulge = static_cast<int>(std::lround(concave.innerBulge));
-
-    const std::int32_t edgeMargin = barEdgeLayerMargin(barConfig, shadowConfig);
-
-    BarSurfaceSpec spec;
-    if (!vertical) {
-      spec.marginLeft = std::max(0, mEnds - sb.left - insetL);
-      spec.marginRight = std::max(0, mEnds - sb.right - insetR);
-      if (isBottom) {
-        if (edgeGutter > 0) {
-          // Surface reaches the screen edge (no layer margin); the margin is folded
-          // into the surface as a gutter on the edge side. Do not add the edge-side
-          // bleed here; it lives inside the gutter, not beyond it.
-          spec.surfaceHeight = static_cast<std::uint32_t>(sb.up + concaveBulge + barConfig.thickness + edgeGutter);
-        } else {
-          spec.marginBottom = edgeMargin;
-          spec.surfaceHeight =
-              static_cast<std::uint32_t>(sb.up + concaveBulge + barConfig.thickness + std::min(mEdge, sb.down));
-        }
-      } else {
-        if (edgeGutter > 0) {
-          spec.surfaceHeight = static_cast<std::uint32_t>(sb.down + concaveBulge + barConfig.thickness + edgeGutter);
-        } else {
-          spec.marginTop = edgeMargin;
-          spec.surfaceHeight =
-              static_cast<std::uint32_t>(std::min(mEdge, sb.up) + barConfig.thickness + sb.down + concaveBulge);
-        }
-      }
-    } else {
-      spec.marginTop = std::max(0, mEnds - sb.up - insetT);
-      spec.marginBottom = std::max(0, mEnds - sb.down - insetB);
-      if (isRight) {
-        if (edgeGutter > 0) {
-          spec.surfaceWidth = static_cast<std::uint32_t>(sb.left + concaveBulge + barConfig.thickness + edgeGutter);
-        } else {
-          spec.marginRight = edgeMargin;
-          spec.surfaceWidth =
-              static_cast<std::uint32_t>(sb.left + concaveBulge + barConfig.thickness + std::min(mEdge, sb.right));
-        }
-      } else {
-        if (edgeGutter > 0) {
-          spec.surfaceWidth = static_cast<std::uint32_t>(sb.right + concaveBulge + barConfig.thickness + edgeGutter);
-        } else {
-          spec.marginLeft = edgeMargin;
-          spec.surfaceWidth =
-              static_cast<std::uint32_t>(std::min(mEdge, sb.left) + barConfig.thickness + sb.right + concaveBulge);
-        }
-      }
-    }
-
-    spec.exclusiveZone = barConfig.reserveSpace ? reservedBarExclusiveZone(barConfig, shadowConfig) : 0;
-    return spec;
-  }
-
-  float
-  barInnerSurfaceExtension(const BarConfig& cfg, const ShadowStyle& shadow, float surfaceWidth, float surfaceHeight) {
-    const auto base = computeBarSurfaceSpec(cfg, shadow);
-    const bool isVertical = (cfg.position == "left" || cfg.position == "right");
-    const float current = isVertical ? surfaceWidth : surfaceHeight;
-    const auto normal = static_cast<float>(isVertical ? base.surfaceWidth : base.surfaceHeight);
-    return std::max(0.0F, current - normal);
-  }
-
-  // Returns true when two bar configs would produce an identical layer-shell
-  // surface (same anchor, size, exclusive zone, namespace). When true, an
-  // existing BarInstance can be retained on reload and only its widget tree
-  // rebuilt, avoiding the screen-shift caused by destroying and recreating
-  // the exclusive zone.
-  bool barConfigSurfaceFieldsEqual(
-      const BarConfig& a, const BarConfig& b, const ShadowStyle& previousShadow, const ShadowStyle& nextShadow
-  ) {
-    const bool sameShadowSurface =
-        (!a.shadow && !b.shadow) || surface_shadow::sameSurfaceMetrics(previousShadow, nextShadow);
+  // Compare resolved fields, not the raw monitor overrides: material changes
+  // must not tear down the output's stack of exclusive surfaces.
+  bool barConfigSurfaceFieldsEqual(const BarConfig& a, const BarConfig& b) {
     return a.name == b.name
         && a.position == b.position
         && a.enabled == b.enabled
@@ -709,10 +598,7 @@ namespace {
         && a.radiusBottomRight == b.radiusBottomRight
         && a.concaveEdgeCorners == b.concaveEdgeCorners
         && a.marginEnds == b.marginEnds
-        && a.marginEdge == b.marginEdge
-        && a.shadow == b.shadow
-        && sameShadowSurface
-        && a.monitorOverrides == b.monitorOverrides;
+        && a.marginEdge == b.marginEdge;
   }
 
   // Auto rests on Top and is promoted to Overlay while an attached panel needs it.
@@ -746,88 +632,6 @@ namespace {
       }
     }
     return false;
-  }
-
-  BarVisualGeometry computeBarVisualGeometry(
-      const BarConfig& cfg, const ShadowStyle& shadow, float surfaceWidth, float surfaceHeight,
-      float innerSurfaceExtension = 0.0F
-  ) {
-    const auto barThickness = static_cast<float>(cfg.thickness);
-    const auto marginEnds = static_cast<float>(cfg.marginEnds.px());
-    const auto marginEdge = static_cast<float>(cfg.marginEdge);
-    const bool isBottom = cfg.position == "bottom";
-    const bool isRight = cfg.position == "right";
-    const bool isVertical = (cfg.position == "left" || cfg.position == "right");
-    const auto sbi = surface_shadow::bleed(cfg.shadow, shadow);
-    const auto concave = barConcaveShape(cfg);
-    const float insetL = std::ceil(std::max(0.0F, concave.logicalInset.left));
-    const float insetT = std::ceil(std::max(0.0F, concave.logicalInset.top));
-    const float insetR = std::ceil(std::max(0.0F, concave.logicalInset.right));
-    const float insetB = std::ceil(std::max(0.0F, concave.logicalInset.bottom));
-    const auto bleedLeft = static_cast<float>(sbi.left);
-    const auto bleedRight = static_cast<float>(sbi.right);
-    const auto bleedUp = static_cast<float>(sbi.up);
-    const auto bleedDown = static_cast<float>(sbi.down);
-    // For bottom/right bars the inner edge is the origin side, so the concave spike
-    // pushes the body inward by its bulge. Top/left bars grow away from the origin
-    // and need no body shift. Gutter (auto-hide) placements derive from the surface
-    // size, which already includes the bulge, so they shift automatically.
-    const float concaveBulge = concave.innerBulge;
-
-    if (isVertical) {
-      // Vertical bar: edge gap is left/right, ends inset is top/bottom.
-      const float y = std::min(marginEnds, bleedUp) + insetT;
-      float x = isRight ? (bleedLeft + concaveBulge) : std::min(marginEdge, bleedLeft);
-      if (const int gutter = barAutoHideEdgeGutter(cfg); gutter > 0) {
-        // The gutter equals marginEdge and sits between the screen edge and the bar.
-        // Position the bar exactly marginEdge from the edge so it matches the
-        // non-auto-hide placement; the edge-side shadow bleeds into the gutter.
-        if (isRight) {
-          x = surfaceWidth - static_cast<float>(gutter) - barThickness;
-        } else {
-          x = static_cast<float>(gutter);
-        }
-      } else if (isRight) {
-        x += innerSurfaceExtension;
-      }
-      return {
-          .x = x,
-          .y = y,
-          .width = barThickness,
-          .height = surfaceHeight - y - std::min(marginEnds, bleedDown) - insetB,
-      };
-    }
-
-    // Horizontal bar: edge gap is top/bottom, ends inset is left/right.
-    const float x = std::min(marginEnds, bleedLeft) + insetL;
-    float y = isBottom ? (bleedUp + concaveBulge) : std::min(marginEdge, bleedUp);
-    if (const int gutter = barAutoHideEdgeGutter(cfg); gutter > 0) {
-      if (isBottom) {
-        y = surfaceHeight - static_cast<float>(gutter) - barThickness;
-      } else {
-        y = static_cast<float>(gutter);
-      }
-    } else if (isBottom) {
-      y += innerSurfaceExtension;
-    }
-    return {
-        .x = x,
-        .y = y,
-        .width = surfaceWidth - x - std::min(marginEnds, bleedRight) - insetR,
-        .height = barThickness,
-    };
-  }
-
-  InputRect barContentInputRegion(const BarConfig& cfg, const ShadowStyle& shadow, int surfW, int surfH) {
-    const float innerSurfaceExtension =
-        barInnerSurfaceExtension(cfg, shadow, static_cast<float>(surfW), static_cast<float>(surfH));
-    const auto barVisual = computeBarVisualGeometry(
-        cfg, shadow, static_cast<float>(surfW), static_cast<float>(surfH), innerSurfaceExtension
-    );
-    return InputRect{
-        static_cast<int>(barVisual.x), static_cast<int>(barVisual.y), static_cast<int>(barVisual.width),
-        static_cast<int>(barVisual.height)
-    };
   }
 
   // Click-through dead zone: one rect per interactive widget, spanning the bar's thickness and padded
@@ -866,23 +670,6 @@ namespace {
       }
     }
     return rects;
-  }
-
-  std::pair<float, float> computeAutoHideHiddenDelta(
-      bool isVertical, bool isBottom, bool isRight, float w, float h, float contentLeft, float contentTop,
-      float contentRight, float contentBottom
-  ) {
-    const float k = kAutoHideSlideExtraPx;
-    if (!isVertical) {
-      if (isBottom) {
-        return {0.0F, (h - contentTop) + k};
-      }
-      return {0.0F, -(contentBottom + k)};
-    }
-    if (isRight) {
-      return {(w - contentLeft) + k, 0.0F};
-    }
-    return {-(contentRight + k), 0.0F};
   }
 
   void layoutBarSections(
@@ -1471,13 +1258,16 @@ bool Bar::initialize(const BarServices& services) {
           m_lastAppIconSource = cfg.shell.appIconSource;
           refresh();
         }
-        if (cfg.bars == m_lastBars
-            && cfg.widgets == m_lastWidgets
-            && cfg.shell.shadow == m_lastShadow
-            && cfg.plugins == m_lastPlugins) {
-          return;
+        if (cfg.bars != m_lastBars || cfg.widgets != m_lastWidgets || cfg.plugins != m_lastPlugins) {
+          reload();
+        } else if (cfg.shell.shadow != m_lastShadow) {
+          m_lastShadow = cfg.shell.shadow;
+          for (const auto& instance : m_instances) {
+            if (instance->barConfig.shadow) {
+              applyBarMaterial(*instance);
+            }
+          }
         }
-        reload();
       },
       "bar"
   );
@@ -1539,9 +1329,7 @@ void Bar::reload() {
     return;
   }
   kLog.info("reloading config");
-  const auto previousBars = m_lastBars;
-  const auto previousShadow = m_lastShadow;
-  const bool recreateForOrder = barSurfaceOrderRequiresRecreate(previousBars, m_config->config().bars);
+  const bool recreateForOrder = barSurfaceOrderRequiresRecreate(m_lastBars, m_config->config().bars);
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
   m_lastShadow = m_config->config().shell.shadow;
@@ -1590,7 +1378,7 @@ void Bar::reload() {
     if (!resolved.enabled) {
       return true;
     }
-    return !barConfigSurfaceFieldsEqual(inst.barConfig, resolved, previousShadow, m_lastShadow);
+    return !barConfigSurfaceFieldsEqual(inst.barConfig, resolved);
   };
   std::unordered_set<std::uint32_t> outputsNeedingRecreate;
   for (const auto& instUp : m_instances) {
@@ -2005,12 +1793,10 @@ bool Bar::shouldReserveExclusiveZone(const BarInstance& instance) const noexcept
 }
 
 void Bar::syncBarExclusiveZone(BarInstance& instance) {
-  if (instance.surface == nullptr || m_config == nullptr) {
+  if (instance.surface == nullptr) {
     return;
   }
-  const std::int32_t zone = shouldReserveExclusiveZone(instance)
-      ? reservedBarExclusiveZone(instance.barConfig, m_config->config().shell.shadow)
-      : 0;
+  const std::int32_t zone = shouldReserveExclusiveZone(instance) ? reservedBarExclusiveZone(instance.barConfig) : 0;
   instance.surface->setExclusiveZone(zone);
 }
 
@@ -2443,7 +2229,7 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
   instance->barIndex = barIndex;
 
   const auto anchor = positionToAnchor(barConfig.position);
-  const auto surfaceSpec = computeBarSurfaceSpec(barConfig, m_config->config().shell.shadow);
+  const auto surfaceSpec = computeBarSurfaceSpec(barConfig);
 
   kLog.info(
       "creating #{} \"{}\" on {} ({}), thickness={} position={} reserve_space={} exclusive_zone={}", barIndex,
@@ -3247,7 +3033,7 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     instance.surface->setInputRegion({});
     return;
   }
-  if (barConfigUsesSlideSurface(instance.barConfig)) {
+  if (instance.barConfig.isAutoHideEnabled()) {
     const bool fullSurface = instance.pointerInside
         || instance.attachedPopupCount > 0
         || instance.hideOpacity > 0.5F
@@ -3256,7 +3042,7 @@ void Bar::syncBarAutoHideInputRegion(BarInstance& instance) const {
     instance.surface->setInputRegion(barAutoHideSurfaceInputRegion(instance.barConfig, surfW, surfH, fullSurface));
     return;
   }
-  const auto barRect = barContentInputRegion(instance.barConfig, m_config->config().shell.shadow, surfW, surfH);
+  const auto barRect = barBodyRect(instance.barConfig, surfW, surfH);
   if (instance.barConfig.deadZone.clickThrough) {
     auto rects = barWidgetsInputRegion(instance, barRect);
     if (instance.clickThroughInputRegion != rects) {
@@ -3441,21 +3227,10 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
   const auto h = static_cast<float>(height);
   const auto padding = static_cast<float>(instance.barConfig.padding);
   const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
-  const auto& shadowConfig = m_config->config().shell.shadow;
-  const auto shadowOffset = shadowDirectionOffset(shadowConfig.direction);
-  const auto shadowOffsetX = static_cast<float>(shadowOffset.x);
-  const auto shadowOffsetY = static_cast<float>(shadowOffset.y);
   const bool isBottom = instance.barConfig.position == "bottom";
   const bool isRight = instance.barConfig.position == "right";
-  const bool isVertical = (instance.barConfig.position == "left" || instance.barConfig.position == "right");
-  const auto concave = barConcaveShape(instance.barConfig);
-
-  const float innerSurfaceExtension = barInnerSurfaceExtension(instance.barConfig, shadowConfig, w, h);
-  const auto barVisual = computeBarVisualGeometry(instance.barConfig, shadowConfig, w, h, innerSurfaceExtension);
-  const float barAreaX = barVisual.x;
-  const float barAreaY = barVisual.y;
-  const float barAreaW = barVisual.width;
-  const float barAreaH = barVisual.height;
+  const bool isVertical = instance.barConfig.position == "left" || isRight;
+  const auto body = barBodyRect(instance.barConfig, static_cast<int>(width), static_cast<int>(height));
 
   if (instance.sceneRoot == nullptr) {
     instance.sceneRoot = ui::node({});
@@ -3526,7 +3301,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       instance.smartAutoHidePinnedVisible =
           shell::smart_auto_hide::smartWantsPinnedVisible(*m_platform, instance.output);
     }
-    if (barConfigUsesSlideSurface(instance.barConfig)) {
+    if (instance.barConfig.isAutoHideEnabled()) {
       instance.slideRoot->setOpacity(1.0F);
       const bool startHidden =
           instance.barConfig.smartAutoHide ? !instance.smartAutoHidePinnedVisible : instance.barConfig.autoHide;
@@ -3548,36 +3323,18 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
     instance.hoverUnderlay->setSize(w, h);
   }
 
-  if (instance.contentClip != nullptr) {
-    instance.contentClip->setPosition(barAreaX, barAreaY);
-    instance.contentClip->setSize(barAreaW, barAreaH);
-  }
-
-  layoutBarSections(instance, renderer, barAreaW, barAreaH, padding, isVertical);
-
-  float contentLeft = barAreaX;
-  float contentTop = barAreaY;
-  float contentRight = barAreaX + barAreaW;
-  float contentBottom = barAreaY + barAreaH;
-  if (surface_shadow::enabled(instance.barConfig.shadow, shadowConfig)) {
-    const float sx = barAreaX + shadowOffsetX;
-    const float sy = barAreaY + shadowOffsetY;
-    contentLeft = std::min(contentLeft, sx);
-    contentTop = std::min(contentTop, sy);
-    contentRight = std::max(contentRight, sx + barAreaW);
-    contentBottom = std::max(contentBottom, sy + barAreaH);
-  }
-  // Concave spikes extend past the body on the inner edge; include them so the bar
-  // slides fully off-screen when hidden.
-  contentLeft -= concave.logicalInset.left;
-  contentTop -= concave.logicalInset.top;
-  contentRight += concave.logicalInset.right;
-  contentBottom += concave.logicalInset.bottom;
-  const auto hiddenDelta = computeAutoHideHiddenDelta(
-      isVertical, isBottom, isRight, w, h, contentLeft, contentTop, contentRight, contentBottom
+  instance.contentClip->setPosition(static_cast<float>(body.x), static_cast<float>(body.y));
+  instance.contentClip->setSize(static_cast<float>(body.width), static_cast<float>(body.height));
+  layoutBarSections(
+      instance, renderer, instance.contentClip->width(), instance.contentClip->height(), padding, isVertical
   );
-  instance.slideHiddenDx = hiddenDelta.first;
-  instance.slideHiddenDy = hiddenDelta.second;
+
+  // The surface includes the gutter and concave flares. IPC hide also has to
+  // cross the external margin of a floating bar before its material clears.
+  const float travel =
+      (isVertical ? w : h) + static_cast<float>(barEdgeLayerMargin(instance.barConfig)) + kAutoHideSlideExtraPx;
+  instance.slideHiddenDx = isVertical ? (isRight ? travel : -travel) : 0.0F;
+  instance.slideHiddenDy = isVertical ? 0.0F : (isBottom ? travel : -travel);
   syncBarSlideLayerTransform(instance);
 
   // A rebuilt scene may sit on a new surface, so always send the region once.
@@ -3592,15 +3349,10 @@ void Bar::updateWidgets(BarInstance& instance) {
   }
   Renderer& renderer = instance.surface->renderTarget().renderer();
 
-  const auto w = static_cast<float>(instance.surface->width());
-  const auto h = static_cast<float>(instance.surface->height());
   const auto padding = static_cast<float>(instance.barConfig.padding);
   const bool isVertical = (instance.barConfig.position == "left" || instance.barConfig.position == "right");
-  const auto& shadowConfig = m_config->config().shell.shadow;
-  const float innerSurfaceExtension = barInnerSurfaceExtension(instance.barConfig, shadowConfig, w, h);
-  const auto barVisual = computeBarVisualGeometry(instance.barConfig, shadowConfig, w, h, innerSurfaceExtension);
-  const float barAreaW = barVisual.width;
-  const float barAreaH = barVisual.height;
+  const float barAreaW = instance.contentClip->width();
+  const float barAreaH = instance.contentClip->height();
 
   auto updateSection = [&](std::vector<std::unique_ptr<Widget>>& widgets) {
     for (auto& widget : widgets) {
@@ -3642,15 +3394,10 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
     return;
   }
 
-  const auto w = static_cast<float>(instance.surface->width());
-  const auto h = static_cast<float>(instance.surface->height());
   const auto padding = static_cast<float>(instance.barConfig.padding);
   const bool isVertical = (instance.barConfig.position == "left" || instance.barConfig.position == "right");
-  const auto& shadowConfig = m_config->config().shell.shadow;
-  const float innerSurfaceExtension = barInnerSurfaceExtension(instance.barConfig, shadowConfig, w, h);
-  const auto barVisual = computeBarVisualGeometry(instance.barConfig, shadowConfig, w, h, innerSurfaceExtension);
-  const float barAreaW = barVisual.width;
-  const float barAreaH = barVisual.height;
+  const float barAreaW = instance.contentClip->width();
+  const float barAreaH = instance.contentClip->height();
 
   {
     UiPhaseScope layoutPhase(UiPhase::Layout);
@@ -3979,11 +3726,11 @@ Bar::collectBarIpcInstances(std::span<const std::string_view> selectors) {
 }
 
 void Bar::applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart) {
-  auto applySurfaceSpec = [this](BarInstance& inst) {
+  auto applySurfaceSpec = [](BarInstance& inst) {
     if (inst.surface == nullptr) {
       return;
     }
-    const auto spec = computeBarSurfaceSpec(inst.barConfig, m_config->config().shell.shadow);
+    const auto spec = computeBarSurfaceSpec(inst.barConfig);
     inst.surface->setMargins(spec.marginTop, spec.marginRight, spec.marginBottom, spec.marginLeft);
     inst.surface->requestSize(spec.surfaceWidth, spec.surfaceHeight);
   };

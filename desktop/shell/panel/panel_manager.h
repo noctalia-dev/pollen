@@ -226,8 +226,6 @@ private:
   std::unique_ptr<Node> m_sceneRoot;
   Signal<>::ScopedConnection m_paletteConn;
   Node* m_contentNode = nullptr;
-  Node* m_detachedRevealClipNode = nullptr;
-  Node* m_detachedRevealContentNode = nullptr;
   Node* m_attachedRevealClipNode = nullptr;
   Node* m_attachedRevealContentNode = nullptr;
   InputDispatcher m_inputDispatcher;
@@ -248,7 +246,6 @@ private:
   // Reserve one surface at the maximum size. Each axis keeps its edge or
   // click anchor as the visible card grows and shrinks inside that surface.
   struct CardAxis {
-    int inset = 0;
     int origin = 0;
     int extent = 0;
     float target = 0.0F;
@@ -275,26 +272,18 @@ private:
     AnimationManager::Id animation = 0;
     panel_resize::Collapse* collapse = nullptr;
 
-    LayoutRect bounds(float width, float height) const {
-      return {
-          static_cast<float>(x.inset) + x.offset(width), static_cast<float>(y.inset) + y.offset(height), width, height
-      };
-    }
+    LayoutRect bounds(float width, float height) const { return {x.offset(width), y.offset(height), width, height}; }
   };
   ContentFit m_contentFit;
   bool m_externalDialogActive = false;
-  // Fill axes derive their visual size from the compositor-configured surface
-  // size in buildScene; that math also needs the trailing shadow bleed.
+  // Filled axes follow the compositor-configured size.
   bool m_panelFillWidth = false;
   bool m_panelFillHeight = false;
-  std::int32_t m_detachedBleedRight = 0;
-  std::int32_t m_detachedBleedBottom = 0;
   float m_attachedBackgroundOpacity = 1.0F;
   float m_detachedBackgroundOpacity = 1.0F;
   float m_attachedRevealProgress = 1.0F;
   float m_detachedRevealProgress = 1.0F;
   AttachedRevealDirection m_attachedRevealDirection = AttachedRevealDirection::Down;
-  AttachedRevealDirection m_detachedRevealDirection = AttachedRevealDirection::Down;
   Timer m_keyboardRelaxTimer;
   Timer m_captureCloseTimer;
   wl_callback* m_captureCloseFrame = nullptr;

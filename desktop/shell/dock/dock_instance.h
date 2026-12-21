@@ -15,7 +15,6 @@
 
 class Box;
 class CompositorPlatform;
-class ConfigService;
 class Flex;
 class InputArea;
 class LayerSurface;
@@ -95,7 +94,6 @@ namespace shell::dock {
 
   struct DockInstanceDependencies {
     CompositorPlatform& platform;
-    ConfigService& config;
     RenderContext& renderContext;
   };
 
@@ -110,7 +108,7 @@ namespace shell::dock {
       bool needsLayout
   );
   void buildScene(DockInstance& instance, DockInstanceDependencies deps, const DockInstanceCallbacks& callbacks);
-  void resizeSurface(DockInstance& instance, const DockConfig& cfg, const ShadowStyle& shadowConfig);
+  void updateShadows(DockInstance& instance, const DockConfig& base, const ShadowStyle& shadow);
   void applyPanelPalette(DockInstance& instance, const DockConfig& cfg);
   void syncDockSlideLayerTransform(DockInstance& instance, const DockConfig& cfg);
   void setDockPointerInside(DockInstance& instance, bool inside);

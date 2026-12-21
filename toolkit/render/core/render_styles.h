@@ -96,9 +96,6 @@ struct RoundedRectStyle {
   bool noAa = false;
   bool invertFill = false;
   float borderWidth = 0.0F;
-  bool outerShadow = false;
-  float shadowCutoutOffsetX = 0.0F;
-  float shadowCutoutOffsetY = 0.0F;
 };
 
 constexpr bool operator==(const RoundedRectStyle& lhs, const RoundedRectStyle& rhs) noexcept {
@@ -113,10 +110,7 @@ constexpr bool operator==(const RoundedRectStyle& lhs, const RoundedRectStyle& r
       && lhs.softness == rhs.softness
       && lhs.noAa == rhs.noAa
       && lhs.invertFill == rhs.invertFill
-      && lhs.borderWidth == rhs.borderWidth
-      && lhs.outerShadow == rhs.outerShadow
-      && lhs.shadowCutoutOffsetX == rhs.shadowCutoutOffsetX
-      && lhs.shadowCutoutOffsetY == rhs.shadowCutoutOffsetY;
+      && lhs.borderWidth == rhs.borderWidth;
 }
 
 struct SpinnerStyle {

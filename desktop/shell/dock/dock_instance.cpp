@@ -1,6 +1,5 @@
 #include "shell/dock/dock_instance.h"
 
-#include "config/config_service.h"
 #include "core/ui_phase.h"
 #include "render/core/render_styles.h"
 #include "render/render_context.h"
@@ -97,7 +96,7 @@ namespace shell::dock {
       }
     }
 
-    needsModelRebuild |= deps.config.config().dock.iconShadow
+    needsModelRebuild |= instance.config.iconShadow
         && instance.iconRenderScale != instance.surface->renderTarget().renderer().renderScale();
 
     const bool needsSceneBuild = instance.sceneRoot == nullptr
@@ -183,7 +182,6 @@ namespace shell::dock {
     const auto w = static_cast<float>(instance.surface->width());
     const auto h = static_cast<float>(instance.surface->height());
 
-    const auto& shadowConfig = deps.config.config().shell.shadow;
     const auto concave = shell::dock::dockConcaveShape(cfg);
 
     if (instance.sceneRoot == nullptr) {
@@ -281,7 +279,7 @@ namespace shell::dock {
     }
 
     const auto totalItemCount = instance.items.size() + shell::dock::dockLauncherButtonCount(cfg);
-    instance.panelGeometry = shell::dock::computePanelGeometry(cfg, shadowConfig, w, h, totalItemCount);
+    instance.panelGeometry = shell::dock::computePanelGeometry(cfg, instance.shadow, w, h, totalItemCount);
     const auto& panelGeometry = instance.panelGeometry;
 
     // Update root size on reconfigure.
@@ -290,7 +288,6 @@ namespace shell::dock {
       instance.slideRoot->setSize(w, h);
     }
 
-    instance.shadow = shadowConfig;
     applyPanelPalette(instance, cfg);
     instance.panel->setPosition(
         panelGeometry.panelX - concave.logicalInset.left, panelGeometry.panelY - concave.logicalInset.top
@@ -322,7 +319,7 @@ namespace shell::dock {
     shell::dock::syncDockItemRestPositions(instance, cfg);
 
     if (dockUsesAnyAutoHide(cfg)) {
-      const auto hiddenDelta = shell::dock::computeHiddenSlideDelta(cfg, shadowConfig, w, h, panelGeometry);
+      const auto hiddenDelta = shell::dock::computeHiddenSlideDelta(cfg, w, h, panelGeometry);
       instance.slideHiddenDx = hiddenDelta.first;
       instance.slideHiddenDy = hiddenDelta.second;
     } else {
@@ -356,19 +353,36 @@ namespace shell::dock {
     instance.panel->setBorder(cfg.border, cfg.borderWidth);
   }
 
-  void resizeSurface(DockInstance& instance, const DockConfig& cfg, const ShadowStyle& shadowConfig) {
-    if (instance.surface == nullptr) {
+  void updateShadows(DockInstance& instance, const DockConfig& base, const ShadowStyle& shadow) {
+    auto& cfg = instance.config;
+    const auto override =
+        std::ranges::find(base.monitorOverrides, instance.monitorOverrideTable, &DockMonitorOverride::tableName);
+    const bool enabled = override == base.monitorOverrides.end() ? base.shadow : override->shadow.value_or(base.shadow);
+    const bool styleChanged = instance.shadow != shadow;
+    const bool materialChanged = cfg.shadow != enabled || (enabled && styleChanged);
+    const bool directionChanged = instance.shadow.direction != shadow.direction;
+    cfg.shadow = enabled;
+    instance.shadow = shadow;
+
+    if (materialChanged && instance.panel) {
+      applyDockMaterial(instance, cfg);
+      wl_surface_commit(instance.surface->wlSurface());
+    }
+    if (!cfg.iconShadow || !styleChanged) {
       return;
     }
-
-    const auto surfaceGeometry = shell::dock::computeSurfaceGeometry(
-        cfg, shadowConfig, instance.fractionalScale, instance.outputLogicalWidth, instance.outputLogicalHeight
-    );
-
-    if (instance.surface->width() != surfaceGeometry.surfaceW
-        || instance.surface->height() != surfaceGeometry.surfaceH) {
-      instance.surface->requestSize(surfaceGeometry.surfaceW, surfaceGeometry.surfaceH);
+    if (directionChanged) {
+      const auto g = computeSurfaceGeometry(
+          cfg, shadow, instance.fractionalScale, instance.outputLogicalWidth, instance.outputLogicalHeight
+      );
+      instance.surface->setMargins(g.marginTop, g.marginRight, g.marginBottom, g.marginLeft);
+      instance.surface->setExclusiveZone(g.exclusiveZone);
+      if (instance.surface->width() != g.surfaceW || instance.surface->height() != g.surfaceH) {
+        instance.surface->requestSize(g.surfaceW, g.surfaceH);
+      }
     }
+    ++instance.modelSerial;
+    instance.surface->requestUpdate();
   }
 
   void revealAutoHideDock(DockInstance& inst) {
