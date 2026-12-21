@@ -39,7 +39,7 @@ post_action = "kde-color-scheme"
 
 [templates.luciole]
 input_path = "./luciole/colors.toml"
-output_path = "$XDG_CONFIG_HOME/luciole/pollen-theme.toml"
+output_path = "$XDG_CONFIG_HOME/luciole/colors.toml"
 
 [templates.qt]
 input_path = "./qt/qtct.conf"
