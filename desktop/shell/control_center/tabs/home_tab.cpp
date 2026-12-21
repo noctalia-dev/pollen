@@ -17,6 +17,7 @@
 #include "shell/wallpaper/wallpaper.h"
 #include "system/distro_info.h"
 #include "system/system_monitor_service.h"
+#include "system/weather_service.h"
 #include "time/time_format.h"
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
@@ -192,6 +193,38 @@ std::unique_ptr<Flex> HomeTab::glance() {
       *frame, "wallpaper", {{m_view.emptyWallpaper, ColorRole::OnSurfaceVariant}}, colorSpecFromRole(ColorRole::Surface)
   );
   column->addChild(std::move(frame));
+
+  if (visible("weather") && m_services.weather) {
+    Glyph* arrow = nullptr;
+    auto weather = ui::row(
+        {.align = FlexAlign::Center,
+         .gap = scaled(Style::spaceMd),
+         .paddingH = scaled(Style::spaceXs),
+         .minHeight = scaled(Style::controlHeightLg)},
+        ui::glyph(
+            {.out = &m_view.weatherGlyph,
+             .glyph = "weather-cloud-sun",
+             .glyphSize = scaled(control_center::kRowGlyphSize),
+             .color = colorSpecFromRole(ColorRole::Primary)}
+        ),
+        ui::label(
+            {.out = &m_view.temperature,
+             .fontSize = scaled(Style::fontSizeTitle),
+             .fontWeight = FontWeight::SemiBold,
+             .maxLines = 1}
+        ),
+        line(&m_view.conditions, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant),
+        ui::glyph({.out = &arrow, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
+    );
+    link(
+        *weather, "weather",
+        {{m_view.weatherGlyph, ColorRole::Primary},
+         {m_view.temperature},
+         {m_view.conditions, ColorRole::OnSurfaceVariant},
+         {arrow}}
+    );
+    column->addChild(std::move(weather));
+  }
 
   const bool showCalendar = visible("calendar");
   Glyph* calendar = nullptr;
@@ -394,6 +427,24 @@ void HomeTab::syncUptime() {
 }
 
 void HomeTab::syncGlance() {
+  if (m_view.weatherGlyph) {
+    const auto& weather = *m_services.weather;
+    const auto& now = weather.snapshot().current;
+    const bool ready = weather.locationConfigured() && weather.hasData();
+    m_view.weatherGlyph->setGlyph(
+        ready ? WeatherService::glyphForCode(now.weatherCode, now.isDay) : "weather-cloud-sun"
+    );
+    m_view.temperature->setText(
+        ready ? weather.temperatureLabel(now.temperatureC) : i18n::tr("control-center.tabs.weather")
+    );
+    m_view.conditions->setText(
+        ready                               ? WeatherService::descriptionForCode(now.weatherCode)
+            : !weather.locationConfigured() ? i18n::tr("control-center.weather.no-location-title")
+            : weather.loading()             ? i18n::tr("control-center.weather.fetching")
+                                            : i18n::tr("control-center.weather.data-unavailable")
+    );
+  }
+
   const auto* config = m_services.config ? &m_services.config->config() : nullptr;
   const auto* timeFormat = config ? config->shell.timeFormat.c_str() : "%H:%M";
   m_view.time->setText(formatLocalTime(timeFormat));

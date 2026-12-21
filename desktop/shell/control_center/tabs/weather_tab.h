@@ -1,13 +1,21 @@
 #pragma once
 
+#include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/weather_details.h"
+#include "shell/control_center/tabs/weather_sky.h"
 #include "shell/render/shell_render_styles.h"
 #include "shell/render/weather_effect_rain_simulation.h"
 #include "shell/render/weather_effect_snow_simulation.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
+
+namespace ui {
+  class ActionItem;
+}
 
 class Box;
 class WeatherEffectNode;
@@ -26,6 +34,8 @@ public:
   WeatherTab(WeatherService* weather, ConfigService* config);
 
   std::unique_ptr<Flex> create() override;
+  bool hasConditions() const;
+  void setActive(bool active) override;
   void onClose() override;
   void onFrameTick(float deltaMs, Renderer& renderer) override;
 
@@ -37,67 +47,73 @@ private:
 
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
-  void sync(Renderer& renderer);
+  std::unique_ptr<Flex> createCurrent();
+  std::unique_ptr<Flex> createForecast();
+  void selectMetric(std::optional<control_center::WeatherMetric> metric);
+  void syncForecast(Renderer& renderer, const WeatherSnapshot& snapshot, const char* timeFormat);
   void beginForecastSlideOut(ForecastView nextView);
   void beginForecastSlideIn();
   void applyForecastSlide(float progress, bool slidingIn);
   void cancelForecastSlide();
-  void setForecastVisibleRowCount(std::size_t count);
-  void syncDailyForecast(Renderer& renderer, const WeatherSnapshot& snapshot);
-  void syncHourlyForecast(Renderer& renderer, const WeatherSnapshot& snapshot);
-  void showLocationPrompt(bool show);
   void hideEffect();
-  static std::string todayIso(std::int32_t utcOffsetSeconds);
-  static std::string hourLabel(const std::string& isoTime, const std::string& timeFormat);
-  static std::string weekdayLabel(const std::string& isoDate);
   static WeatherEffectType effectForWeatherCode(std::int32_t code, bool isDay);
 
   static constexpr std::size_t kForecastRowCount = 7;
 
   WeatherService* m_weather = nullptr;
   ConfigService* m_config = nullptr;
-  Flex* m_rootLayout = nullptr;
-  Flex* m_leftColumn = nullptr;
-  Flex* m_currentCard = nullptr;
-  Flex* m_glyphColumn = nullptr;
-  Flex* m_detailsCard = nullptr;
-  Flex* m_currentText = nullptr;
-  Flex* m_locationPrompt = nullptr;
-  Glyph* m_locationPromptGlyph = nullptr;
-  Label* m_locationPromptBody = nullptr;
-  Flex* m_forecastColumn = nullptr;
-  Flex* m_forecastRowsContainer = nullptr;
-  Segmented* m_forecastViewPicker = nullptr;
-  Label* m_statusLabel = nullptr;
-  Glyph* m_currentGlyph = nullptr;
-  Label* m_currentTempLabel = nullptr;
-  Label* m_currentHiLoLabel = nullptr;
-  Label* m_currentDescLabel = nullptr;
-  Label* m_updatedLabel = nullptr;
-  Label* m_windLabel = nullptr;
-  Label* m_sunriseLabel = nullptr;
-  Label* m_sunsetLabel = nullptr;
-  Label* m_tempMaxLabel = nullptr;
-  Label* m_tempMinLabel = nullptr;
-  Label* m_feelsLikeLabel = nullptr;
-  Label* m_elevationLabel = nullptr;
-  Label* m_timeZoneLabel = nullptr;
-  Flex* m_timeZoneRow = nullptr;
-  Label* m_uvIndexLabel = nullptr;
-  std::array<Flex*, kForecastRowCount> m_forecastRows{};
-  std::array<Separator*, kForecastRowCount - 1> m_forecastSeparators{};
-  std::array<Flex*, kForecastRowCount> m_forecastIconSlots{};
-  std::array<Glyph*, kForecastRowCount> m_forecastGlyphs{};
-  std::array<Label*, kForecastRowCount> m_forecastMetas{};
-  std::array<Label*, kForecastRowCount> m_forecastDescs{};
-  std::array<Label*, kForecastRowCount> m_forecastMinTemps{};
-  std::array<Label*, kForecastRowCount> m_forecastSep{};
-  std::array<Label*, kForecastRowCount> m_forecastMaxTemps{};
-  std::array<InputArea*, kForecastRowCount> m_forecastHitAreas{};
-  WeatherEffectNode* m_effectNode = nullptr;
-  // Surface-colored scrim between the effect and the card's text, keeping text contrast
-  // independent of each effect shader's brightness.
-  Box* m_scrimNode = nullptr;
+  Timer m_clockTimer;
+  struct ForecastRow {
+    Flex* row = nullptr;
+    Separator* separator = nullptr;
+    Glyph* glyph = nullptr;
+    Label* time = nullptr;
+    Label* condition = nullptr;
+    Glyph* leadIcon = nullptr;
+    Label* leadValue = nullptr;
+    Glyph* endIcon = nullptr;
+    Label* endValue = nullptr;
+    InputArea* hit = nullptr;
+  };
+
+  struct MetricButton {
+    ui::ActionItem* button = nullptr;
+    Glyph* chevron = nullptr;
+    Label* value = nullptr;
+  };
+
+  struct View {
+    Flex* root = nullptr;
+    Flex* current = nullptr;
+    Flex* prompt = nullptr;
+    Label* promptTitle = nullptr;
+    Label* promptBody = nullptr;
+    Button* settings = nullptr;
+    Flex* details = nullptr;
+    Separator* divider = nullptr;
+    Flex* forecast = nullptr;
+    Flex* rows = nullptr;
+    Segmented* picker = nullptr;
+    Label* emptyForecast = nullptr;
+    std::array<ForecastRow, kForecastRowCount> forecastRows{};
+    Glyph* glyph = nullptr;
+    Label* temperature = nullptr;
+    Flex* summary = nullptr;
+    Label* highLow = nullptr;
+    Label* condition = nullptr;
+    Flex* place = nullptr;
+    Label* location = nullptr;
+    Label* status = nullptr;
+    std::array<MetricButton, 4> metrics{};
+    MetricButton& metric(control_center::WeatherMetric id) { return metrics[static_cast<std::size_t>(id)]; }
+    std::optional<control_center::WeatherMetric> selected;
+    Flex* skyView = nullptr;
+    control_center::WeatherDetails hourly;
+    control_center::WeatherSky sky;
+    WeatherEffectNode* effect = nullptr;
+    Box* scrim = nullptr;
+  } m_view;
+
   WeatherEffectType m_activeEffect = WeatherEffectType::None;
   ForecastView m_forecastView = ForecastView::Daily;
   int m_forecastSlideDirection = 0;

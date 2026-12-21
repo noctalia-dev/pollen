@@ -56,6 +56,9 @@ private:
     Image* wallpaper = nullptr;
     Flex* wallpaperBadge = nullptr;
     Glyph* emptyWallpaper = nullptr;
+    Glyph* weatherGlyph = nullptr;
+    Label* temperature = nullptr;
+    Label* conditions = nullptr;
     Label* time = nullptr;
     Label* date = nullptr;
     Label* event = nullptr;

@@ -8,6 +8,7 @@
 #include "time/time_format.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -137,6 +138,14 @@ namespace {
       return std::nullopt;
     }
     return it->get<double>();
+  }
+
+  std::optional<double> hourlyNumber(const nlohmann::json& hourly, const char* key, std::size_t index) {
+    const auto series = hourly.find(key);
+    if (series == hourly.end() || !series->is_array() || index >= series->size() || !(*series)[index].is_number()) {
+      return std::nullopt;
+    }
+    return (*series)[index].get<double>();
   }
 
   std::int32_t readInt(const nlohmann::json& json, const char* key) {
@@ -366,7 +375,25 @@ double WeatherService::displayTemperature(double celsius) const noexcept {
   return 32.0 + (celsius * 1.8);
 }
 
+std::string WeatherService::temperatureLabel(double celsius) const {
+  return std::format("{}{}", std::lround(displayTemperature(celsius)), displayTemperatureUnit());
+}
+
 const char* WeatherService::displayTemperatureUnit() const noexcept { return useImperial() ? "\u00b0F" : "\u00b0C"; }
+
+double WeatherService::displayWindSpeed(double kmh) const noexcept { return useImperial() ? kmh * 0.621371 : kmh; }
+
+const char* WeatherService::displayWindUnit() const noexcept { return useImperial() ? "mph" : "km/h"; }
+
+std::string WeatherService::windLabel(double kmh, std::optional<double> directionDeg) const {
+  auto label = std::format("{} {}", std::lround(displayWindSpeed(kmh)), displayWindUnit());
+  if (directionDeg && kmh > 0) {
+    static constexpr std::array directions{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    const auto sector = std::lround(std::fmod(*directionDeg, 360.0) / 45.0);
+    label += std::format(" {}", directions[static_cast<std::size_t>((sector + 8) % 8)]);
+  }
+  return label;
+}
 
 std::string_view WeatherService::glyphForCode(std::int32_t code, bool isDay) {
   if (code == 0) {
@@ -410,7 +437,7 @@ std::string WeatherService::shortDescriptionForCode(std::int32_t code) {
     return i18n::tr("weather.conditions.short.fog");
   }
   if (code >= 51 && code <= 67) {
-    return i18n::tr("weather.conditions.short.drizzle");
+    return descriptionForCode(code);
   }
   if (code >= 71 && code <= 77) {
     return i18n::tr("weather.conditions.short.snow");
@@ -443,8 +470,17 @@ std::string WeatherService::descriptionForCode(std::int32_t code) {
   if (code == 45 || code == 48) {
     return i18n::tr("weather.conditions.full.fog");
   }
-  if (code >= 51 && code <= 67) {
+  if (code >= 51 && code <= 55) {
     return i18n::tr("weather.conditions.full.drizzle");
+  }
+  if (code >= 56 && code <= 57) {
+    return i18n::tr("weather.conditions.freezing-drizzle");
+  }
+  if (code >= 61 && code <= 65) {
+    return i18n::tr("weather.conditions.rain");
+  }
+  if (code >= 66 && code <= 67) {
+    return i18n::tr("weather.conditions.freezing-rain");
   }
   if (code >= 71 && code <= 77) {
     return i18n::tr("weather.conditions.full.snow");
@@ -517,7 +553,8 @@ void WeatherService::startWeatherFetch() {
       "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}"
       "&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code,is_day,uv_index,"
       "relative_humidity_2m"
-      "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day,wind_speed_10m"
+      "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,is_day,wind_speed_10m,"
+      "wind_direction_10m,wind_gusts_10m,apparent_temperature,dew_point_2m,uv_index"
       "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset"
       "&forecast_days={}&forecast_hours={}&timezone=auto",
       formatCoordinate(m_resolvedLatitude), formatCoordinate(m_resolvedLongitude), kForecastDays, kForecastHours
@@ -642,6 +679,11 @@ void WeatherService::handleWeatherResponse(const std::filesystem::path& path, bo
               .precipitationProbabilityPercent = hourPrecipitationProbability[i].get<std::int32_t>(),
               .isDay = readBoolValue(hourIsDay[i], true),
               .windSpeedKmh = hourWindSpeeds[i].get<double>(),
+              .windDirectionDeg = hourlyNumber(hourly, "wind_direction_10m", i),
+              .windGustKmh = hourlyNumber(hourly, "wind_gusts_10m", i),
+              .apparentTemperatureC = hourlyNumber(hourly, "apparent_temperature", i),
+              .dewPointC = hourlyNumber(hourly, "dew_point_2m", i),
+              .uvIndex = hourlyNumber(hourly, "uv_index", i),
           }
       );
     }
@@ -771,6 +813,11 @@ void WeatherService::loadCache() {
                 .precipitationProbabilityPercent = readOptionalInt(item, "precipitation_probability_percent"),
                 .isDay = readBool(item, "is_day", true),
                 .windSpeedKmh = readOptionalNumber(item, "wind_speed_kmh"),
+                .windDirectionDeg = findNumber(item, "wind_direction_deg"),
+                .windGustKmh = findNumber(item, "wind_gust_kmh"),
+                .apparentTemperatureC = findNumber(item, "apparent_temperature_c"),
+                .dewPointC = findNumber(item, "dew_point_c"),
+                .uvIndex = findNumber(item, "uv_index"),
             }
         );
       }
@@ -863,6 +910,9 @@ void WeatherService::saveCache() const {
        }}
   };
 
+  const auto numberOrNull = [](std::optional<double> value) {
+    return value ? nlohmann::json(*value) : nlohmann::json(nullptr);
+  };
   for (const auto& hour : m_snapshot.forecastHours) {
     json["snapshot"]["forecast_hours"].push_back({
         {"time_iso", hour.timeIso},
@@ -872,6 +922,11 @@ void WeatherService::saveCache() const {
         {"precipitation_probability_percent", hour.precipitationProbabilityPercent},
         {"is_day", hour.isDay},
         {"wind_speed_kmh", hour.windSpeedKmh},
+        {"wind_direction_deg", numberOrNull(hour.windDirectionDeg)},
+        {"wind_gust_kmh", numberOrNull(hour.windGustKmh)},
+        {"apparent_temperature_c", numberOrNull(hour.apparentTemperatureC)},
+        {"dew_point_c", numberOrNull(hour.dewPointC)},
+        {"uv_index", numberOrNull(hour.uvIndex)},
     });
   }
 

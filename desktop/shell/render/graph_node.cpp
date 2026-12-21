@@ -63,8 +63,9 @@ void GraphNode::draw(RenderBackend& backend, const CustomDrawContext& context) c
   style.graphFillOpacity *= context.opacity;
   auto& program = backend.extension<GraphProgram>();
   program.ensureInitialized();
+  // Shorter series reuse the previous allocation. Texture coordinates still span its full width.
   program.draw(
-      m_texture.id, m_texWidth, context.surfaceWidth, context.surfaceHeight, context.width, context.height, style,
+      m_texture.id, m_texCapacity, context.surfaceWidth, context.surfaceHeight, context.width, context.height, style,
       context.transform
   );
 }

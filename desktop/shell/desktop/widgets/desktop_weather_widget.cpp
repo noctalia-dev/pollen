@@ -455,8 +455,7 @@ bool DesktopWeatherWidget::sync() {
   } else if (m_weather->hasData()) {
     const auto& snapshot = m_weather->snapshot();
     glyphName = WeatherService::glyphForCode(snapshot.current.weatherCode, snapshot.current.isDay);
-    const int temp = static_cast<int>(std::lround(m_weather->displayTemperature(snapshot.current.temperatureC)));
-    temperatureText = std::format("{}{}", temp, m_weather->displayTemperatureUnit());
+    temperatureText = m_weather->temperatureLabel(snapshot.current.temperatureC);
     conditionText = WeatherService::shortDescriptionForCode(snapshot.current.weatherCode);
   } else if (m_weather->loading()) {
     temperatureText = i18n::tr("desktop-widgets.weather.loading");
@@ -534,9 +533,8 @@ bool DesktopWeatherWidget::syncForecast(Renderer& renderer) {
     const std::string dayText = weekdayAbbrev(day.dateIso);
     const std::string_view glyphName = WeatherService::glyphForCode(day.weatherCode, true);
     const int minTemp = static_cast<int>(std::lround(m_weather->displayTemperature(day.temperatureMinC)));
-    const int maxTemp = static_cast<int>(std::lround(m_weather->displayTemperature(day.temperatureMaxC)));
     const std::string minText = std::format("{}", minTemp);
-    const std::string maxText = std::format("{}{}", maxTemp, m_weather->displayTemperatureUnit());
+    const std::string maxText = m_weather->temperatureLabel(day.temperatureMaxC);
 
     if (dayText != row.lastDay) {
       row.lastDay = dayText;

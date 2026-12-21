@@ -75,6 +75,11 @@ struct WeatherForecastHour {
   std::int32_t precipitationProbabilityPercent = 0;
   bool isDay = true;
   double windSpeedKmh = 0.0;
+  std::optional<double> windDirectionDeg;
+  std::optional<double> windGustKmh;
+  std::optional<double> apparentTemperatureC;
+  std::optional<double> dewPointC;
+  std::optional<double> uvIndex;
 };
 
 struct WeatherSnapshot {
@@ -129,6 +134,11 @@ public:
   bool useImperial() const noexcept;
   double displayTemperature(double celsius) const noexcept;
   const char* displayTemperatureUnit() const noexcept;
+  std::string temperatureLabel(double celsius) const;
+
+  double displayWindSpeed(double kmh) const noexcept;
+  const char* displayWindUnit() const noexcept;
+  std::string windLabel(double kmh, std::optional<double> directionDeg = std::nullopt) const;
 
   static std::string_view glyphForCode(std::int32_t code, bool isDay);
   static std::string shortDescriptionForCode(std::int32_t code);

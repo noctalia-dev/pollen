@@ -97,6 +97,9 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
     return size(base + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:
     return size(wide, 11.5F * row);
+  case TabId::Weather:
+    return static_cast<const WeatherTab&>(*m_tabs[tabIndex(tab)]).hasConditions() ? size(wide, 13 * row)
+                                                                                  : size(base, 9 * row);
   case TabId::System:
     return size(wide, 13 * row);
   case TabId::Notifications:

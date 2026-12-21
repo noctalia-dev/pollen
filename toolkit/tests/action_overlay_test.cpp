@@ -1,6 +1,7 @@
 #include "core/input/keybind_matcher.h"
 #include "render/render_target.h"
 #include "render/scene/input_dispatcher.h"
+#include "render/scene/rect_node.h"
 #include "tests/test_check.h"
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
@@ -96,6 +97,46 @@ namespace {
     TEST_CHECK(actions == 2);
   }
 
+  void highlightUnderPointer() {
+    Label* label = nullptr;
+    auto content = ui::row(
+        {.padding = Style::spaceSm, .styleRadius = Style::radiusMd}, ui::label({.out = &label, .text = "Wind"})
+    );
+    auto* row = content.get();
+    ui::ActionItem* action = nullptr;
+    bool highlighted = false;
+    auto item = ui::actionItem(
+        std::move(content),
+        [&] {
+          highlighted = !highlighted;
+          action->setHighlighted(highlighted);
+        },
+        {.style = {}, .parts = {{label, ColorRole::OnSurfaceVariant}}}
+    );
+    action = item.get();
+    item->setRetainsFocusOnPointerRelease(true);
+    item->setSize(80, 40);
+    const auto& background = dynamic_cast<const RectNode&>(*row->children().front()).style();
+    InputDispatcher input;
+    input.setSceneRoot(item.get());
+    input.pointerEnter(5, 5, 1);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+    click(input, 5, 5);
+    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
+    TEST_CHECK(label->color() == palette.onHover);
+    input.pointerLeave();
+    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
+    input.pointerEnter(5, 5, 4);
+    click(input, 5, 5);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+    input.pointerLeave();
+    TEST_CHECK(background.fill == clearColor() && label->color() == palette.onSurfaceVariant);
+    key(input, XKB_KEY_Return);
+    TEST_CHECK(background.border == palette.secondary && background.fill == palette.hover);
+    input.setFocus(nullptr);
+    TEST_CHECK(background.borderWidth == 0 && background.fill == palette.hover);
+  }
+
   void overlayWithChildControl(Renderer& renderer) {
     int open = 0;
     int play = 0;
@@ -129,5 +170,6 @@ int main() {
   ScaledRenderer renderer;
   fixedCard();
   wrappingRow(renderer);
+  highlightUnderPointer();
   overlayWithChildControl(renderer);
 }

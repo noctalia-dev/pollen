@@ -119,7 +119,7 @@ struct WeatherEffectStyle {
   float time = 0.0F;
   float radius = 0.0F;
   Color bgColor{};
-  // Theme accent (ColorRole::Primary) tinting the Fog and Cloud palettes.
+  // Neutral theme tint for the Fog and Cloud palettes.
   Color accentColor{};
   // Particles in WeatherEffectNode's particle texture; read by the Rain and Snow shaders.
   int particleCount = 0;

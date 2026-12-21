@@ -646,6 +646,18 @@ if build_tests
   )
 
   test(
+    'desktop-moon-phase',
+    executable(
+      'desktop-moon-phase-test',
+      'tests/moon_phase_test.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    env: _desktop_env,
+  )
+
+  test(
     'desktop-brightness-scheduler',
     executable(
       'desktop-brightness-scheduler-test',

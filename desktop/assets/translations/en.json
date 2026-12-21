@@ -530,6 +530,7 @@
       "weather": "Weather"
     },
     "weather": {
+      "cached": "Showing saved weather",
       "daily": {
         "tooltip": {
           "condition": "Condition",
@@ -540,42 +541,62 @@
         }
       },
       "data-unavailable": "Weather data unavailable",
+      "daylight": "{hours}h {minutes}m of daylight",
       "details": {
-        "elevation": "Elevation",
-        "feels-like": "Feels Like",
-        "sunrise": "Sunrise",
-        "sunset": "Sunset",
-        "temp-max": "Temperature Max",
-        "temp-min": "Temperature Min",
-        "timezone": "Timezone",
-        "uv-index": "UV Index",
+        "actual": "Actual",
+        "dew-point": "Dew point",
+        "feels-like": "Feels like",
+        "humidity": "Humidity",
+        "relative": "Relative",
+        "temperature": "Temperature ({unit})",
+        "uv-index": "UV index",
         "wind": "Wind"
       },
-      "disabled": "Enable [weather] in config.toml",
       "fetching": "Fetching forecast…",
-      "forecast-placeholder": {
-        "day": "Sunday",
-        "description": "Weather",
-        "temperature": "10 / 4°C"
-      },
+      "forecast-unavailable": "No forecast available",
       "forecast-view": {
         "daily": "Daily",
         "hourly": "Hourly"
       },
       "hourly": {
-        "summary": "{condition} / Rain {precip}%",
         "tooltip": {
           "condition": "Condition",
           "humidity": "Humidity",
-          "rain": "Rain",
+          "rain": "Precipitation",
           "wind": "Wind"
         }
       },
-      "location-unavailable": "Location unavailable",
-      "no-location-body": "Add your address or enable auto-locate in Location settings.",
+      "moon": {
+        "first-quarter": "First quarter",
+        "full": "Full moon",
+        "illumination": "{percent}% illuminated",
+        "last-quarter": "Last quarter",
+        "new": "New moon",
+        "waning-crescent": "Waning crescent",
+        "waning-gibbous": "Waning gibbous",
+        "waxing-crescent": "Waxing crescent",
+        "waxing-gibbous": "Waxing gibbous"
+      },
+      "no-location-body": "Choose a city in Region & Time to see the forecast.",
       "no-location-title": "No location set",
+      "open-settings": "Open Region & Time",
       "refreshing": "Refreshing weather…",
-      "waiting": "Waiting for weather data"
+      "today": "Today",
+      "unavailable-body": "Check your connection and Offline Mode in Settings.",
+      "uv": {
+        "extreme": "Extreme",
+        "high": "High",
+        "index": "Index",
+        "low": "Low",
+        "moderate": "Moderate",
+        "peak": "{level} · Peak at {time}",
+        "very-high": "Very high"
+      },
+      "wind": {
+        "gusts": "Gusts",
+        "heading": "Wind ({unit})",
+        "speed": "Speed"
+      }
     }
   },
   "desktop-widgets": {
@@ -5093,6 +5114,9 @@
   },
   "weather": {
     "conditions": {
+      "freezing-drizzle": "Freezing drizzle",
+      "freezing-rain": "Freezing rain",
+      "rain": "Rain",
       "full": {
         "clear-sky": "Clear sky",
         "drizzle": "Drizzle",
@@ -5109,7 +5133,6 @@
       "short": {
         "clear": "Clear",
         "cloudy": "Cloudy",
-        "drizzle": "Drizzle",
         "fog": "Fog",
         "mostly-clear": "Mostly clear",
         "overcast": "Overcast",

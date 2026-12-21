@@ -14,15 +14,21 @@ Your location gives the forecast a city and tells Night Light and the automatic 
 
 ## See the forecast
 
-1. Open **Settings → Location**. Enter your city in **Address**, or turn on **Auto-Locate (IP)** to estimate your location from your internet connection.
-2. Under **Weather**, turn on the forecast and choose your units.
-3. Open **Control Center → Weather**. To keep the temperature in view, [add Weather to the bar](bar.md).
+1. Open **Settings → System → Region & Time → Location**. Enter your city in **Address**, or turn on **Auto-locate (IP)** to estimate your location from your internet connection.
+2. Under **Weather**, turn on the forecast. Under **Units**, choose Celsius or Fahrenheit.
+3. Select the weather row on **Control Center → Home**. Switch between **Daily** for each day’s high (↑) and low (↓) and **Hourly** for the chance of precipitation.
 
-If you see the wrong city, switch off automatic location and enter the city and region yourself. To keep the forecast but hide the place name, turn off **Show Location**.
+Select **Feels like**, **Wind**, **Humidity** or **UV index** to see the next few hours. Wind arrows point in the direction the air moves. Select the same reading again to return to the daylight arc and moon phase.
+
+The daylight arc tracks the time between sunrise and sunset. The Moon display estimates the illuminated fraction and the date of the next quarter, full moon or new moon. It works without a location.
+
+To keep the temperature in view, [add Weather to the bar](bar.md).
+
+If you see the wrong city, switch off automatic location and enter the city and region yourself. To keep the forecast but hide the place name, turn off **Show location**.
 
 ## Choose your own times
 
-In **Settings → Location**, turn on **Custom Schedule**. Choose **Sunrise** for the start of your day and **Sunset** for the evening. These times take priority over the times for your city.
+In **Settings → System → Region & Time → Location**, turn on **Custom schedule**. Choose **Sunrise** for the start of your day and **Sunset** for the evening. These times take priority over the times for your city.
 
 You can use this schedule for [Night Light](display.md) and [automatic dark mode](colors.md) even if you leave the forecast off.
 

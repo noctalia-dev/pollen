@@ -34,7 +34,7 @@ uniform float u_time;
 uniform float u_item_width;
 uniform float u_item_height;
 uniform vec4 u_bg_color;
-// Theme accent (ColorRole::Primary), read by the Fog and Cloud shaders.
+// Neutral theme tint, read by the Fog and Cloud shaders.
 uniform vec4 u_accent_color;
 uniform float u_radius;
 uniform float u_alternative;
