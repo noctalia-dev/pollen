@@ -99,14 +99,6 @@ struct RoundedRectStyle {
   bool outerShadow = false;
   float shadowCutoutOffsetX = 0.0F;
   float shadowCutoutOffsetY = 0.0F;
-  bool shadowExclusion = false;
-  float shadowExclusionOffsetX = 0.0F;
-  float shadowExclusionOffsetY = 0.0F;
-  float shadowExclusionWidth = 0.0F;
-  float shadowExclusionHeight = 0.0F;
-  CornerShapes shadowExclusionCorners{};
-  RectInsets shadowExclusionLogicalInset{};
-  Radii shadowExclusionRadius;
 };
 
 constexpr bool operator==(const RoundedRectStyle& lhs, const RoundedRectStyle& rhs) noexcept {
@@ -124,15 +116,7 @@ constexpr bool operator==(const RoundedRectStyle& lhs, const RoundedRectStyle& r
       && lhs.borderWidth == rhs.borderWidth
       && lhs.outerShadow == rhs.outerShadow
       && lhs.shadowCutoutOffsetX == rhs.shadowCutoutOffsetX
-      && lhs.shadowCutoutOffsetY == rhs.shadowCutoutOffsetY
-      && lhs.shadowExclusion == rhs.shadowExclusion
-      && lhs.shadowExclusionOffsetX == rhs.shadowExclusionOffsetX
-      && lhs.shadowExclusionOffsetY == rhs.shadowExclusionOffsetY
-      && lhs.shadowExclusionWidth == rhs.shadowExclusionWidth
-      && lhs.shadowExclusionHeight == rhs.shadowExclusionHeight
-      && lhs.shadowExclusionCorners == rhs.shadowExclusionCorners
-      && lhs.shadowExclusionLogicalInset == rhs.shadowExclusionLogicalInset
-      && lhs.shadowExclusionRadius == rhs.shadowExclusionRadius;
+      && lhs.shadowCutoutOffsetY == rhs.shadowCutoutOffsetY;
 }
 
 struct SpinnerStyle {

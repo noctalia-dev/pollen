@@ -1800,9 +1800,6 @@
           "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved",
           "label": "Concave Edge Corners"
         },
-        "contact-shadow": {
-          "description": "Dark gradient between an attached panel and the bar to suggest depth at the seam"
-        },
         "content-padding": {
           "description": "Padding inside the bar content area",
           "label": "Content Padding"
@@ -1868,10 +1865,6 @@
         },
         "opposite-edge-margin": {
           "description": "Extra reserved space on the inward side of the bar, away from the screen edge; use when maximized windows ignore struts"
-        },
-        "panel-overlap": {
-          "description": "Pixels an attached panel overlaps the bar edge to hide the seam (adjust if you see a line or gap)",
-          "label": "Panel Overlap"
         },
         "position": {
           "description": "Which screen edge the bar sits on"
@@ -3032,9 +3025,6 @@
         "colorize-icons": {
           "description": "Recolor application icons here using the shared App Icon Color from Appearance",
           "label": "Colorize App Icons"
-        },
-        "contact-shadow": {
-          "label": "Contact Shadow"
         },
         "corner-bottom-left": {
           "label": "Bottom Left Radius"

@@ -61,12 +61,6 @@ uniform float u_border_width;
 uniform int u_axis_aligned;
 uniform int u_outer_shadow;
 uniform vec2 u_shadow_cutout_offset;
-uniform int u_shadow_exclusion;
-uniform vec2 u_shadow_exclusion_offset;
-uniform vec2 u_shadow_exclusion_size;
-uniform vec4 u_shadow_exclusion_corner_shapes;
-uniform vec4 u_shadow_exclusion_logical_inset;
-uniform vec4 u_shadow_exclusion_radii;
 varying vec2 v_pixel;
 
 // Exact Euclidean signed distance and canonical gradient (d, dd/duf, dd/dva) for
@@ -222,23 +216,20 @@ void main() {
 
     bool any_concave = u_corner_shapes.x > 0.5 || u_corner_shapes.y > 0.5 || u_corner_shapes.z > 0.5 || u_corner_shapes.w > 0.5;
     bool shadow = u_outer_shadow == 1;
-    bool exclusion = shadow && u_shadow_exclusion == 1 && u_shadow_exclusion_size.x > 0.0 && u_shadow_exclusion_size.y > 0.0;
     bool border = !shadow && border_width > 0.0 && u_border_color.a > 0.0;
-    int shape_count = exclusion ? 3 : (shadow || (border && !any_concave)) ? 2 : 1;
+    int shape_count = (shadow || (border && !any_concave)) ? 2 : 1;
 
     // shape_sdf is large, and the compiler inlines every call site. One call in
     // a loop whose trip count comes from uniforms cannot be unrolled, so the compiled
     // shader holds a single copy. Shape 0 is the rect, shape 1 the shadow cutout or
-    // the border's inner edge, shape 2 the shadow exclusion.
+    // the border's inner edge.
     vec3 outer_sdf = vec3(0.0);
     vec3 second_sdf = vec3(0.0);
-    vec3 exclusion_sdf = vec3(0.0);
     float eff_border_width = border_width;
     for (int i = 0; i < shape_count; ++i) {
         vec2 point = local_point;
         vec2 size = rect_size;
         vec4 radii = rect_radii;
-        vec4 corner_shapes = u_corner_shapes;
         vec4 inset = rect_inset;
         if (i == 1) {
             if (shadow) {
@@ -249,19 +240,8 @@ void main() {
                 radii = max(rect_radii - vec4(eff_border_width), vec4(0.0));
                 inset = max(rect_inset - vec4(eff_border_width), vec4(0.0));
             }
-        } else if (i == 2) {
-            point = local_point + u_shadow_exclusion_offset * u_pixel_scale;
-            size = u_shadow_exclusion_size * u_pixel_scale;
-            radii = u_shadow_exclusion_radii * dev_scale;
-            corner_shapes = u_shadow_exclusion_corner_shapes;
-            inset = vec4(
-                u_shadow_exclusion_logical_inset.x * u_pixel_scale.x,
-                u_shadow_exclusion_logical_inset.y * u_pixel_scale.y,
-                u_shadow_exclusion_logical_inset.z * u_pixel_scale.x,
-                u_shadow_exclusion_logical_inset.w * u_pixel_scale.y
-            );
         }
-        vec3 sdf = shape_sdf(point, size, radii, corner_shapes, inset);
+        vec3 sdf = shape_sdf(point, size, radii, u_corner_shapes, inset);
         if (i == 0) {
             outer_sdf = sdf;
             // Snap axis-aligned border segments to whole device pixels while keeping curved
@@ -271,10 +251,8 @@ void main() {
                 float curve_t = smoothstep(0.0, 0.18, min(abs(outer_sdf.y), abs(outer_sdf.z)));
                 eff_border_width = mix(snapped_w, max(snapped_w, border_width), curve_t);
             }
-        } else if (i == 1) {
-            second_sdf = sdf;
         } else {
-            exclusion_sdf = sdf;
+            second_sdf = sdf;
         }
     }
 
@@ -286,10 +264,6 @@ void main() {
         float shadow_outer_coverage = 1.0 - smoothstep(-aa, aa, outer_sdf.x);
         float cutout_mask = coverage_for(second_sdf);
         float shadow_coverage = shadow_outer_coverage * (1.0 - cutout_mask);
-        if (exclusion) {
-            float exclusion_mask = coverage_for(exclusion_sdf);
-            shadow_coverage *= 1.0 - exclusion_mask;
-        }
         float out_alpha = u_color.a * shadow_coverage;
         if (out_alpha <= 0.0) {
             discard;
@@ -396,12 +370,6 @@ void RectProgram::ensureInitialized() {
   m_axisAlignedLocation = glGetUniformLocation(m_program.id(), "u_axis_aligned");
   m_outerShadowLocation = glGetUniformLocation(m_program.id(), "u_outer_shadow");
   m_shadowCutoutOffsetLocation = glGetUniformLocation(m_program.id(), "u_shadow_cutout_offset");
-  m_shadowExclusionLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion");
-  m_shadowExclusionOffsetLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion_offset");
-  m_shadowExclusionSizeLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion_size");
-  m_shadowExclusionCornerShapesLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion_corner_shapes");
-  m_shadowExclusionLogicalInsetLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion_logical_inset");
-  m_shadowExclusionRadiiLocation = glGetUniformLocation(m_program.id(), "u_shadow_exclusion_radii");
   m_transformLocation = glGetUniformLocation(m_program.id(), "u_transform");
 
   if (m_positionLocation < 0
@@ -429,12 +397,6 @@ void RectProgram::ensureInitialized() {
       || m_axisAlignedLocation < 0
       || m_outerShadowLocation < 0
       || m_shadowCutoutOffsetLocation < 0
-      || m_shadowExclusionLocation < 0
-      || m_shadowExclusionOffsetLocation < 0
-      || m_shadowExclusionSizeLocation < 0
-      || m_shadowExclusionCornerShapesLocation < 0
-      || m_shadowExclusionLogicalInsetLocation < 0
-      || m_shadowExclusionRadiiLocation < 0
       || m_transformLocation < 0) {
     throw std::runtime_error("failed to query rounded-rect shader locations");
   }
@@ -467,12 +429,6 @@ void RectProgram::destroy() {
   m_axisAlignedLocation = -1;
   m_outerShadowLocation = -1;
   m_shadowCutoutOffsetLocation = -1;
-  m_shadowExclusionLocation = -1;
-  m_shadowExclusionOffsetLocation = -1;
-  m_shadowExclusionSizeLocation = -1;
-  m_shadowExclusionCornerShapesLocation = -1;
-  m_shadowExclusionLogicalInsetLocation = -1;
-  m_shadowExclusionRadiiLocation = -1;
   m_transformLocation = -1;
 }
 
@@ -505,11 +461,6 @@ void RectProgram::draw(
   const float drawBorderWidth = std::max(0.0F, style.borderWidth);
   float drawCutoutOffsetX = style.shadowCutoutOffsetX;
   float drawCutoutOffsetY = style.shadowCutoutOffsetY;
-  float drawExclOffsetX = style.shadowExclusionOffsetX;
-  float drawExclOffsetY = style.shadowExclusionOffsetY;
-  float drawExclWidth = style.shadowExclusionWidth;
-  float drawExclHeight = style.shadowExclusionHeight;
-  RectInsets drawExclInset = style.shadowExclusionLogicalInset;
 
   const bool snapUnitAligned = !style.noAa && isUnitAxisAligned(transform);
   if (snapUnitAligned) {
@@ -540,20 +491,6 @@ void RectProgram::draw(
       drawCutoutOffsetY = signY * (snappedDevY - cutoutDevY) / sy;
       drawWidth = snapSpanToBufferPixels(cutoutOriginX, width, signX, sx);
       drawHeight = snapSpanToBufferPixels(cutoutOriginY, height, signY, sy);
-      if (style.shadowExclusion && drawExclWidth > 0.0F && drawExclHeight > 0.0F) {
-        const float exclOriginX = origTx - signX * style.shadowExclusionOffsetX;
-        const float exclOriginY = origTy - signY * style.shadowExclusionOffsetY;
-        const float exclDevX = std::round(exclOriginX * sx);
-        const float exclDevY = std::round(exclOriginY * sy);
-        drawExclOffsetX = signX * (snappedDevX - exclDevX) / sx;
-        drawExclOffsetY = signY * (snappedDevY - exclDevY) / sy;
-        drawExclWidth = snapSpanToBufferPixels(exclOriginX, drawExclWidth, signX, sx);
-        drawExclHeight = snapSpanToBufferPixels(exclOriginY, drawExclHeight, signY, sy);
-        drawExclInset.left = snapInset(drawExclInset.left, sx);
-        drawExclInset.right = snapInset(drawExclInset.right, sx);
-        drawExclInset.top = snapInset(drawExclInset.top, sy);
-        drawExclInset.bottom = snapInset(drawExclInset.bottom, sy);
-      }
     } else {
       drawWidth = snapSpanToBufferPixels(origTx, width, signX, sx);
       drawHeight = snapSpanToBufferPixels(origTy, height, signY, sy);
@@ -611,22 +548,6 @@ void RectProgram::draw(
   glUniform1i(m_axisAlignedLocation, snapUnitAligned ? 1 : 0);
   glUniform1i(m_outerShadowLocation, style.outerShadow ? 1 : 0);
   glUniform2f(m_shadowCutoutOffsetLocation, drawCutoutOffsetX, drawCutoutOffsetY);
-  glUniform1i(m_shadowExclusionLocation, style.shadowExclusion ? 1 : 0);
-  glUniform2f(m_shadowExclusionOffsetLocation, drawExclOffsetX, drawExclOffsetY);
-  glUniform2f(m_shadowExclusionSizeLocation, drawExclWidth, drawExclHeight);
-  glUniform4f(
-      m_shadowExclusionCornerShapesLocation, cornerShapeValue(style.shadowExclusionCorners.tl),
-      cornerShapeValue(style.shadowExclusionCorners.tr), cornerShapeValue(style.shadowExclusionCorners.br),
-      cornerShapeValue(style.shadowExclusionCorners.bl)
-  );
-  glUniform4f(
-      m_shadowExclusionLogicalInsetLocation, drawExclInset.left, drawExclInset.top, drawExclInset.right,
-      drawExclInset.bottom
-  );
-  glUniform4f(
-      m_shadowExclusionRadiiLocation, style.shadowExclusionRadius.tl, style.shadowExclusionRadius.tr,
-      style.shadowExclusionRadius.br, style.shadowExclusionRadius.bl
-  );
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, quadTransform.m.data());
   const auto posAttr = static_cast<GLuint>(m_positionLocation);
   glVertexAttribPointer(posAttr, 2, GL_FLOAT, GL_FALSE, 0, vertices.data());
