@@ -11,14 +11,13 @@ public:
   SettingsLauncher(const SettingsLauncher&) = delete;
   SettingsLauncher& operator=(const SettingsLauncher&) = delete;
 
-  void open(std::string_view page = {});
+  // pollen-settings is single-instance: launching it again raises the open window on `page`.
+  void open(std::string_view page, const std::string& activationToken);
   void close();
-  void toggle(std::string_view page = {});
   bool isRunning();
 
 private:
   void clear();
 
   int m_pidfd = -1;
-  std::string m_lastPage;
 };

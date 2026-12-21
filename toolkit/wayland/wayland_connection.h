@@ -213,7 +213,8 @@ public:
 
   bool hasXdgActivation() const noexcept;
   std::string requestActivationToken(wl_surface* surface) const;
-  void activateSurface(wl_surface* surface);
+  // Without a token from the launcher, requests one for this client's latest input.
+  void activateSurface(wl_surface* surface, std::string token = {});
 
   wl_output* lastPointerOutput() const noexcept;
   wl_surface* lastPointerSurface() const noexcept;

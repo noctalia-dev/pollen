@@ -95,7 +95,8 @@ namespace process {
   bool flatpakAppInstalled(std::string_view appId);
 
   // Like runAsync(args), but returns the grandchild pid.
-  [[nodiscard]] std::optional<int> launchDetachedTracked(const std::vector<std::string>& args);
+  [[nodiscard]] std::optional<int>
+  launchDetachedTracked(const std::vector<std::string>& args, const std::string& activationToken = {});
   [[nodiscard]] std::optional<int> launchDetachedTracked(std::initializer_list<const char*> args);
 
   [[nodiscard]] bool launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants);

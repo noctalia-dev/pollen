@@ -44,6 +44,8 @@ struct PointerEvent;
 
 namespace pollen {
 
+  inline constexpr auto kSettingsAppId = "dev.noctalia.Pollen.Settings";
+
   struct Location {
     std::string domain, page;
     bool operator==(const Location&) const = default;
@@ -59,6 +61,8 @@ namespace pollen {
     bool running() const { return m_surface.isRunning(); }
     int desktopEventFd() const { return m_events.fd(); }
     void processDesktopEvents();
+    // Raises the window for a later launch and shows `page` when it names one.
+    void present(const std::string& page, const std::string& activationToken);
 
   private:
     void prepare(bool needsUpdate, bool needsLayout);

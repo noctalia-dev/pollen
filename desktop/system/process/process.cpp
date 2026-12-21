@@ -730,12 +730,12 @@ namespace process {
     return runAsync(std::vector<std::string>{"/bin/sh", "-lc", command}, std::move(callbacks), std::move(options));
   }
 
-  std::optional<int> launchDetachedTracked(const std::vector<std::string>& args) {
+  std::optional<int> launchDetachedTracked(const std::vector<std::string>& args, const std::string& activationToken) {
     if (args.empty() || args.front().empty()) {
       return std::nullopt;
     }
     pid_t reported = -1;
-    if (!doubleForkExecDetached(args, &reported, {})) {
+    if (!doubleForkExecDetached(args, &reported, activationToken)) {
       return std::nullopt;
     }
     return static_cast<int>(reported);

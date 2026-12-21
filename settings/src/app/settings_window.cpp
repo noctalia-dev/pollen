@@ -31,7 +31,6 @@ namespace pollen {
     constexpr float kHeader = 66;
     constexpr float kBodyPad = 26;
     constexpr float kMaxContentWidth = 1040;
-    constexpr auto settingsAppId = "dev.noctalia.Pollen.Settings";
 
     void empty(Box& n) {
       while (n.children().size() > 1) {
@@ -358,7 +357,7 @@ namespace pollen {
              .minWidth = 800,
              .minHeight = 530,
              .title = i18n::tr("settings.window.title"),
-             .appId = settingsAppId}
+             .appId = kSettingsAppId}
         )) {
       return false;
     }
@@ -454,6 +453,14 @@ namespace pollen {
     }
     m_actionsDirty = true;
     m_surface.requestLayout();
+  }
+
+  void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
+    // An open editor keeps its place; the window is only raised.
+    if (const auto* target = findPage(page); target && std::holds_alternative<std::monostate>(m_modal)) {
+      navigate({target->domain, target->id});
+    }
+    m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
   }
 
   void SettingsWindow::navigate(Location loc, std::string highlight) {

@@ -850,11 +850,13 @@ std::string WaylandConnection::requestActivationToken(wl_surface* surface) const
   return tokenData.token;
 }
 
-void WaylandConnection::activateSurface(wl_surface* surface) {
+void WaylandConnection::activateSurface(wl_surface* surface, std::string token) {
   if (m_xdgActivation == nullptr || surface == nullptr) {
     return;
   }
-  auto token = requestActivationToken(surface);
+  if (token.empty()) {
+    token = requestActivationToken(surface);
+  }
   if (!token.empty()) {
     xdg_activation_v1_activate(m_xdgActivation, token.c_str(), surface);
   }

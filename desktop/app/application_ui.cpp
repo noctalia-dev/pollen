@@ -236,18 +236,26 @@ void Application::initPanelManagerAndPanels() {
       m_desktopWidgetsController.exitEdit();
     }
   });
-  m_panelManager.setOpenSettingsWindowCallback([this](const std::string& context) {
-    m_settingsLauncher.open(context);
-  });
+  // The token lets an already open settings window take focus.
+  const auto openSettings = [this](std::string_view page) {
+    m_settingsLauncher.open(
+        page, m_compositorPlatform.requestActivationToken(m_compositorPlatform.lastPointerSurface())
+    );
+  };
+  m_panelManager.setOpenSettingsWindowCallback(openSettings);
   m_panelManager.setCloseSettingsWindowCallback([this] { m_settingsLauncher.close(); });
-  m_panelManager.setToggleSettingsWindowCallback([this](const std::string& context) {
-    m_settingsLauncher.toggle(context);
+  m_panelManager.setToggleSettingsWindowCallback([this, openSettings](const std::string& context) {
+    if (m_settingsLauncher.isRunning()) {
+      m_settingsLauncher.close();
+    } else {
+      openSettings(context);
+    }
   });
-  m_panelManager.setOpenWidgetSettingsCallback([this](const std::string&, const std::string&) {
-    m_settingsLauncher.open("bars");
+  m_panelManager.setOpenWidgetSettingsCallback([openSettings](const std::string&, const std::string&) {
+    openSettings("bars");
   });
-  m_panelManager.setOpenPluginSettingsCallback([this](const std::string&) {
-    m_settingsLauncher.open("plugins");
+  m_panelManager.setOpenPluginSettingsCallback([openSettings](const std::string&) {
+    openSettings("plugins");
     return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });

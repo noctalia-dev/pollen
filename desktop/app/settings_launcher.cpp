@@ -28,7 +28,6 @@ void SettingsLauncher::clear() {
     ::close(m_pidfd);
     m_pidfd = -1;
   }
-  m_lastPage.clear();
 }
 
 bool SettingsLauncher::isRunning() {
@@ -47,22 +46,20 @@ bool SettingsLauncher::isRunning() {
   return false;
 }
 
-void SettingsLauncher::open(std::string_view page) {
-  if (isRunning()) {
-    if (page.empty() || page == m_lastPage) {
-      return;
-    }
-    close();
-  }
+void SettingsLauncher::open(std::string_view page, const std::string& activationToken) {
+  const bool running = isRunning();
   std::vector<std::string> args{process::resolveSiblingExecutable("pollen-settings")};
   if (!page.empty()) {
     args.emplace_back("--page");
     args.emplace_back(page);
   }
-  const auto pid = process::launchDetachedTracked(args);
+  const auto pid = process::launchDetachedTracked(args, activationToken);
   if (!pid || *pid <= 0) {
     kLog.warn("failed to launch pollen-settings");
     return;
+  }
+  if (running) {
+    return; // That launch only hands over to the window we already track, then exits.
   }
   const int fd = pidfdOpen(static_cast<pid_t>(*pid));
   if (fd < 0) {
@@ -70,7 +67,6 @@ void SettingsLauncher::open(std::string_view page) {
     return;
   }
   m_pidfd = fd;
-  m_lastPage.assign(page);
 }
 
 void SettingsLauncher::close() {
@@ -81,12 +77,4 @@ void SettingsLauncher::close() {
     kLog.warn("failed to signal pollen-settings: errno={}", errno);
   }
   clear();
-}
-
-void SettingsLauncher::toggle(std::string_view page) {
-  if (isRunning()) {
-    close();
-  } else {
-    open(page);
-  }
 }

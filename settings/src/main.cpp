@@ -9,6 +9,7 @@
 #include "core/ui_strings.h"
 #include "i18n/i18n.h"
 #include "platform/clipboard.h"
+#include "platform/single_instance.h"
 #include "render/codecs/codecs.h"
 #include "render/core/async_texture_cache.h"
 #include "render/gl_shared_context.h"
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -213,6 +215,14 @@ int main(int argc, char** argv) {
         throw std::runtime_error("Unknown option; use --help");
       }
     }
+    const char* token = std::getenv("XDG_ACTIVATION_TOKEN");
+    if (token == nullptr) {
+      token = std::getenv("DESKTOP_STARTUP_ID");
+    }
+    pollen::SingleInstance instance;
+    if (!instance.claim(pollen::kSettingsAppId, std::string(initialPage), token != nullptr ? token : "")) {
+      return 0;
+    }
     i18n::Service::instance().init();
     setUiStrings({
         .keyName = keyNameLabel,
@@ -281,6 +291,9 @@ int main(int argc, char** argv) {
       if (!window.open(1120, 780, initial)) {
         throw std::runtime_error("Could not open settings window");
       }
+      instance.onActivate = [&window](const std::string& page, const std::string& activationToken) {
+        window.present(page, activationToken);
+      };
       loop(connection, window, images);
     }
     connection.setTextInputService(nullptr);
