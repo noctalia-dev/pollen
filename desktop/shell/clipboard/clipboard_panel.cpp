@@ -42,6 +42,8 @@ namespace {
   constexpr float kListPinGlyphSize = Style::baseGlyphSize;
   constexpr float kPreviewPlaceholderGlyphSize = Style::controlHeightLg;
   constexpr float kTextGap = Style::spaceXs * 0.5F;
+  // Floor for the fitted height so short or empty history still leaves room for the preview.
+  constexpr float kMinContentHeight = Style::controlHeightLg * 8;
   constexpr std::size_t kListOverscanRows = 3;
   constexpr auto kPreviewPayloadDebounceInterval = std::chrono::milliseconds(75);
   constexpr auto kFilterDebounceInterval = std::chrono::milliseconds(120);
@@ -579,7 +581,7 @@ void ClipboardPanel::setActivateCallback(std::function<void(const ClipboardEntry
   m_activateCallback = std::move(callback);
 }
 
-float ClipboardPanel::preferredWidth() const { return scaled(ControlCenterConfig::kDefaultWidth); }
+float ClipboardPanel::preferredWidth() const { return scaled(760.0F); }
 
 float ClipboardPanel::preferredHeight() const { return scaled(Style::controlHeightLg * 12); }
 
@@ -587,11 +589,14 @@ float ClipboardPanel::measureContentHeight(Renderer& renderer, float) {
   // Keep the search field stationary while filtering. Only changes to history resize the panel.
   const std::size_t count = m_clipboard ? m_clipboard->history().size() : 0;
   if (!count) {
-    return scaled(6 * Style::controlHeightLg - 2 * Style::panelPadding);
+    return scaled(kMinContentHeight);
   }
   const auto rows = static_cast<float>(std::clamp<std::size_t>(count, 5, 10));
   const float chrome = m_rootLayout->height() - (m_content->visible() ? m_content->height() : m_emptyState->height());
-  return chrome + rows * listRowHeight(renderer, contentScale()) + (rows - 1) * scaled(Style::spaceXs);
+  return std::max(
+      scaled(kMinContentHeight),
+      chrome + rows * listRowHeight(renderer, contentScale()) + (rows - 1) * scaled(Style::spaceXs)
+  );
 }
 
 void ClipboardPanel::create() {
