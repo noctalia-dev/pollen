@@ -20,8 +20,6 @@ using namespace control_center;
 namespace {
 
   constexpr float kBrightnessSyncEpsilon = 0.005F;
-  constexpr auto kBrightnessCommitInterval = std::chrono::milliseconds(16);
-  constexpr auto kBrightnessStateHoldoff = std::chrono::milliseconds(180);
 
   std::string buildDisplayListKey(const std::vector<BrightnessDisplay>& displays) {
     std::string key;
@@ -58,7 +56,7 @@ namespace {
 } // namespace
 
 MonitorTab::MonitorTab(BrightnessService* brightness, ConfigService* config)
-    : m_brightness(brightness), m_configService(config) {}
+    : m_brightness(brightness), m_configService(config), m_adjustment(brightness) {}
 
 std::unique_ptr<Flex> MonitorTab::create() {
   const float scale = contentScale();
@@ -142,8 +140,7 @@ void MonitorTab::setActive(bool active) {
 }
 
 void MonitorTab::onClose() {
-  flushPendingBrightness(true);
-  m_debounceTimer.stop();
+  m_adjustment.flush();
   m_rootLayout = nullptr;
   m_emptyState = nullptr;
   m_cardsScroll = nullptr;
@@ -201,8 +198,6 @@ void MonitorTab::doUpdate(Renderer& renderer) {
     return;
   }
 
-  const auto now = std::chrono::steady_clock::now();
-
   for (auto& card : m_cards) {
     const auto* display = m_brightness->findDisplay(card.displayId);
     if (display == nullptr || card.slider == nullptr) {
@@ -232,16 +227,8 @@ void MonitorTab::doUpdate(Renderer& renderer) {
     }
 
     const bool isDragging = card.slider->dragging();
-    const bool isPending = m_pendingDisplayId == card.displayId && m_pendingBrightness >= 0.0F;
-    const bool holdState = isDragging
-        && m_lastSentBrightness >= 0.0F
-        && now < m_ignoreStateUntil
-        && std::abs(display->brightness - m_lastSentBrightness) > 0.02F;
-
     const float minBrightness = m_configService->config().brightness.minimumBrightness;
-    const float displayedBrightness = std::clamp(
-        isPending ? m_pendingBrightness : (holdState ? m_lastSentBrightness : display->brightness), minBrightness, 1.0F
-    );
+    const float displayedBrightness = std::clamp(m_adjustment.value(*display), minBrightness, 1.0F);
 
     if (!isDragging
         && (!card.lastControllable || std::abs(displayedBrightness - card.lastBrightness) >= kBrightnessSyncEpsilon)) {
@@ -367,7 +354,7 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
                 return;
               }
               const auto brightness = static_cast<float>(value);
-              queueBrightness(displayId, brightness);
+              m_adjustment.queue(*currentDisplay, brightness);
               // Update the value label immediately
               for (auto& c : m_cards) {
                 if (c.displayId == displayId && c.valueLabel != nullptr) {
@@ -377,7 +364,7 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
                 }
               }
             },
-        .onDragEnd = [this] { flushPendingBrightness(true); },
+        .onDragEnd = [this] { m_adjustment.flush(); },
     });
     sliderRow->addChild(std::move(slider));
 
@@ -419,39 +406,4 @@ void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
         }
     );
   }
-}
-
-void MonitorTab::queueBrightness(const std::string& displayId, float value) {
-  m_pendingDisplayId = displayId;
-  m_pendingBrightness = value;
-
-  const auto now = std::chrono::steady_clock::now();
-  if (now - m_lastCommitAt >= kBrightnessCommitInterval) {
-    flushPendingBrightness();
-    return;
-  }
-
-  if (!m_debounceTimer.active()) {
-    m_debounceTimer.start(kBrightnessCommitInterval, [this] { flushPendingBrightness(); });
-  }
-}
-
-void MonitorTab::flushPendingBrightness(bool /*force*/) {
-  m_debounceTimer.stop();
-
-  if (m_pendingBrightness < 0.0F || m_brightness == nullptr) {
-    return;
-  }
-
-  const auto* display = m_brightness->findDisplay(m_pendingDisplayId);
-  if (display == nullptr || !display->controllable) {
-    m_pendingBrightness = -1.0F;
-    return;
-  }
-
-  m_brightness->setBrightness(m_pendingDisplayId, m_pendingBrightness);
-  m_lastSentBrightness = m_pendingBrightness;
-  m_lastCommitAt = std::chrono::steady_clock::now();
-  m_ignoreStateUntil = m_lastCommitAt + kBrightnessStateHoldoff;
-  m_pendingBrightness = -1.0F;
 }

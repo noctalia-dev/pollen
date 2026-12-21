@@ -14,7 +14,9 @@ Lower the brightness if the screen feels too bright. Turn on Night Light if whit
 
 ## Change the brightness
 
-Open **Control Center → Monitor** and move the brightness slider for your screen. If you see no slider for an external display, try its physical buttons. Some displays also let the computer control brightness when **DDC/CI** is enabled in the display’s own menu and in **Settings → Services → Brightness**.
+On **Control Center → Home**, drag the slider beside the sun to adjust the screen showing Control Center. Click the sun to open **Monitor** and adjust another screen.
+
+If the slider is disabled, try the display’s physical buttons. Some external displays also let the computer control brightness when **DDC/CI** is enabled in the display’s own menu and in **Settings → Services → Brightness**.
 
 ## Make the screen warmer at night
 

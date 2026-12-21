@@ -26,7 +26,7 @@ namespace control_center {
     );
   }
 
-  std::unique_ptr<Slider> volumeSlider(
+  std::unique_ptr<Slider> levelSlider(
       float scale, Slider** out, double maximum, std::function<void(double)> onChange, std::function<void()> onDragEnd
   ) {
     return ui::slider(

@@ -27,14 +27,14 @@ namespace control_center {
   inline constexpr float kActionGlyphSize = Style::baseGlyphSize * 1.25F;
   inline constexpr float kRowGlyphSize = Style::controlHeightLg * 0.5F;
   inline constexpr float kBadgeFontSize = Style::fontSizeMini * 0.9F;
-  inline constexpr float kVolumeLabelWidth = Style::fontSizeBody * 3.25F;
+  inline constexpr float kLevelLabelWidth = Style::fontSizeBody * 3.25F;
   inline constexpr float kSliderThumbSize = Style::sliderThumbSize * 0.75F;
   inline constexpr float kSliderTrackHeight = Style::sliderTrackHeight * 2.0F / 3.0F;
   inline constexpr float kMinPanelHeight = Style::controlHeightLg * 6;
 
   std::unique_ptr<Button>
   iconButton(float scale, std::string glyph, std::function<void()> action, Button** out = nullptr);
-  std::unique_ptr<Slider> volumeSlider(
+  std::unique_ptr<Slider> levelSlider(
       float scale, Slider** out, double maximum, std::function<void(double)> onChange,
       std::function<void()> onDragEnd = {}
   );

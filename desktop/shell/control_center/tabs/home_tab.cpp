@@ -5,8 +5,6 @@
 #include "dbus/mpris/mpris_art.h"
 #include "dbus/mpris/mpris_service.h"
 #include "i18n/i18n.h"
-#include "notification/notification_display_name.h"
-#include "notification/notification_manager.h"
 #include "pipewire/pipewire_service.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_area.h"
@@ -33,7 +31,6 @@ namespace {
   constexpr float kAvatarSize = Style::controlHeightLg;
   constexpr float kColumnInset = Style::panelPadding * 0.5F;
   constexpr float kArtworkSize = Style::controlHeightLg + Style::spaceLg;
-  constexpr float kPreviewHeight = Style::controlHeightLg * 3 - Style::spaceSm;
 
   void openView(std::string_view tab) { PanelManager::instance().showPanel("control-center", {.context = tab}); }
 
@@ -141,10 +138,9 @@ void HomeTab::Picture::load(Renderer& renderer, const std::string& path) {
 std::unique_ptr<Flex> HomeTab::glance() {
   const bool showSystem = visible("system");
   const bool alignWithMedia = showSystem && visible("media");
-  auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.07F});
+  auto column = ui::column({.align = FlexAlign::Stretch, .gap = scaled(2 * Style::panelPadding), .flexGrow = 1.07F});
   column->setPadding(scaled(kColumnInset), 0, alignWithMedia ? 0 : scaled(kColumnInset), 0);
-  auto frame =
-      ui::column({.align = FlexAlign::Stretch, .padding = scaled(Style::spaceXs), .height = scaled(kPreviewHeight)});
+  auto frame = ui::column({.align = FlexAlign::Stretch, .padding = scaled(Style::spaceXs), .flexGrow = 1.0F});
   auto preview = ui::column(
       {.out = &m_view.preview,
        .align = FlexAlign::End,
@@ -280,80 +276,6 @@ std::unique_ptr<Flex> HomeTab::glance() {
   );
   column->addChild(std::move(agenda));
 
-  auto bell = ui::glyph(
-      {.glyph = "bell",
-       .glyphSize = scaled(control_center::kRowGlyphSize),
-       .color = colorSpecFromRole(ColorRole::Primary)}
-  );
-  const float badgeSize = scaled(control_center::kBadgeFontSize + 2 * Style::spaceXs);
-  bell->addChild(
-      ui::row(
-          {.out = &m_view.unreadBadge,
-           .align = FlexAlign::Center,
-           .justify = FlexJustify::Center,
-           .paddingH = scaled(Style::spaceXs),
-           .fill = colorSpecFromRole(ColorRole::Primary),
-           .radius = badgeSize * 0.5F,
-           .border = colorSpecFromRole(ColorRole::Surface),
-           .borderWidth = scaled(Style::borderWidth * 1.5F),
-           .minWidth = badgeSize,
-           .minHeight = badgeSize,
-           .visible = false,
-           .participatesInLayout = false},
-          ui::label(
-              {.out = &m_view.unreadCount,
-               .fontSize = scaled(control_center::kBadgeFontSize),
-               .fontWeight = FontWeight::Bold,
-               .color = colorSpecFromRole(ColorRole::OnPrimary)}
-          )
-      )
-  );
-  auto* bellGlyph = bell.get();
-  auto notices = ui::row(
-      {.align = FlexAlign::Center,
-       .gap = scaled(Style::spaceMd),
-       .paddingH = scaled(Style::spaceXs),
-       .minHeight = scaled(Style::controlHeightLg),
-       .visible = visible("notifications")},
-      std::move(bell),
-      ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(control_center::kCompactTextGap), .flexGrow = 1.0F},
-          ui::row(
-              {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-              line(&m_view.summary, scaled(Style::fontSizeTitle), FontWeight::SemiBold),
-              ui::label(
-                  {.out = &m_view.age,
-                   .fontSize = scaled(Style::fontSizeCaption),
-                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-              )
-          ),
-          ui::label(
-              {.out = &m_view.site,
-               .fontSize = scaled(Style::fontSizeCaption),
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-               .maxLines = 1,
-               .visible = false}
-          ),
-          ui::label(
-              {.out = &m_view.detail,
-               .fontSize = scaled(Style::fontSizeBody),
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-               .maxLines = 1}
-          )
-      ),
-      ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
-  );
-  link(
-      *notices, "notifications",
-      {{bellGlyph, ColorRole::Primary},
-       {m_view.summary},
-       {m_view.age, ColorRole::OnSurfaceVariant},
-       {m_view.site, ColorRole::OnSurfaceVariant},
-       {m_view.detail, ColorRole::OnSurfaceVariant},
-       {chevron}}
-  );
-  column->addChild(std::move(notices));
-
   // Keep the entire summary clickable while anchoring its labels at the bottom.
   auto system = ui::column(
       {.align = FlexAlign::Stretch,
@@ -470,75 +392,70 @@ void HomeTab::syncGlance() {
   }
   m_view.eventTime->setText(when);
 
-  if (m_services.notifications && !m_services.notifications->history().empty()) {
-    const auto& history = m_services.notifications->history();
-    const auto& latest = history.back().notification;
-    const auto unread = std::ranges::count(history, false, &NotificationHistoryEntry::seen);
-    m_view.unreadBadge->setVisible(unread > 0);
-    m_view.unreadCount->setText(std::to_string(unread));
-    const auto text = notificationDisplayText(latest);
-    m_view.summary->setText(text.summary.empty() ? latest.appName : text.summary);
-    m_view.site->setText(text.site);
-    m_view.site->setVisible(!text.site.empty());
-    const auto& detail = text.body.empty() ? latest.appName : text.body;
-    m_view.detail->setText(detail);
-    m_view.detail->setVisible(!detail.empty() && detail != text.summary);
-    m_view.age->setText(
-        latest.receivedWallClock ? formatTimeAgo(*latest.receivedWallClock) : formatElapsedSince(latest.receivedTime)
-    );
-  } else {
-    m_view.unreadBadge->setVisible(false);
-    m_view.summary->setText(i18n::tr("control-center.home.no-notifications"));
-    m_view.site->setVisible(false);
-    m_view.detail->setVisible(false);
-    m_view.age->setText("");
-  }
-
   const auto stats = m_services.sysmon && visible("system") ? m_services.sysmon->latest() : SystemStats{};
   m_view.usage[0]->setText(stats.sampledAt.time_since_epoch().count() ? percent(stats.cpuUsagePercent) : "—");
   m_view.usage[1]->setText(stats.ramTotalMb ? percent(stats.ramUsagePercent) : "—");
   m_view.usage[2]->setText(stats.gpuUsagePercent ? percent(*stats.gpuUsagePercent) : "—");
 }
 
-std::unique_ptr<Flex> HomeTab::levelRow(std::size_t index) {
-  auto& level = m_view.levels[index];
+const BrightnessDisplay* HomeTab::currentDisplay() const {
+  return m_services.brightness ? m_services.brightness->findByOutput(PanelManager::instance().attachedPanelOutput())
+                               : nullptr;
+}
+
+std::unique_ptr<Flex> HomeTab::levelRow(LevelId id) {
+  auto& level = m_view.levels[id];
   const auto scale = contentScale();
-  const bool mic = index == 1;
+  const std::string_view tab = id == Brightness ? "monitor" : "audio";
+  const auto openDetails = [tab] { openView(tab); };
   auto row = ui::row({.align = FlexAlign::Center, .gap = scaled(Style::spaceSm)});
-  auto icon = iconButton(
-      scale, mic ? "microphone" : "volume",
-      [this, mic] {
-        if (auto* audio = m_services.audio) {
-          const auto* node = mic ? audio->defaultSource() : audio->defaultSink();
-          if (node && node->available) {
-            if (mic) {
-              audio->setMicMuted(!node->muted);
-            } else {
-              audio->setMuted(!node->muted);
+  if (id == Brightness) {
+    auto icon = iconButton(scale, "brightness-high", openDetails, &level.icon);
+    icon->setTooltip(i18n::tr(m_tabTitle(tab)));
+    row->addChild(std::move(icon));
+  } else {
+    row->addChild(iconButton(
+        scale, id == Microphone ? "microphone" : "volume",
+        [this, id] {
+          if (auto* audio = m_services.audio) {
+            const auto* node = id == Microphone ? audio->defaultSource() : audio->defaultSink();
+            if (node && node->available) {
+              if (id == Microphone) {
+                audio->setMicMuted(!node->muted);
+              } else {
+                audio->setMuted(!node->muted);
+              }
             }
           }
-        }
-      },
-      &level.icon
-  );
-  row->addChild(std::move(icon));
-  row->addChild(control_center::volumeSlider(scale, &level.slider, 1.0, [this, index, mic](double value) {
+        },
+        &level.icon
+    ));
+  }
+  auto slider = control_center::levelSlider(scale, &level.slider, 1.0, [this, id](double value) {
     if (m_syncingLevels) {
       return;
     }
-    m_view.levels[index].value->setText(percent(value * 100.0));
-    if (auto* audio = m_services.audio) {
-      if (mic) {
+    m_view.levels[id].value->setText(percent(value * 100.0));
+    if (id == Brightness) {
+      if (const auto* display = currentDisplay()) {
+        m_adjustment.queue(*display, static_cast<float>(value));
+      }
+    } else if (auto* audio = m_services.audio) {
+      if (id == Microphone) {
         audio->setMicVolume(static_cast<float>(value));
       } else {
         audio->setVolume(static_cast<float>(value));
       }
     }
-  }));
+  });
+  if (id == Brightness) {
+    slider->setOnDragEnd([this] { m_adjustment.flush(); });
+  }
+  row->addChild(std::move(slider));
   auto slot = ui::row(
       {.align = FlexAlign::Center,
        .justify = FlexJustify::Center,
-       .width = scaled(control_center::kVolumeLabelWidth),
+       .width = scaled(control_center::kLevelLabelWidth),
        .height = scaled(Style::controlHeightSm)}
   );
   slot->addChild(
@@ -549,12 +466,12 @@ std::unique_ptr<Flex> HomeTab::levelRow(std::size_t index) {
            .maxLines = 1}
       )
   );
-  auto settings = iconButton(scale, "adjustments-horizontal", [] { openView("audio"); });
-  settings->setSize(scaled(control_center::kVolumeLabelWidth), scaled(Style::controlHeightSm));
+  auto settings = iconButton(scale, "adjustments-horizontal", openDetails);
+  settings->setSize(scaled(control_center::kLevelLabelWidth), scaled(Style::controlHeightSm));
   settings->setParticipatesInLayout(false);
   settings->setOpacity(0);
   configureOverlayButton(*settings);
-  settings->setTooltip(i18n::tr("control-center.tabs.audio"));
+  settings->setTooltip(i18n::tr(m_tabTitle(tab)));
   level.overlay = {level.value, settings.get()};
   slot->addChild(std::move(settings));
   row->addChild(std::move(slot));
@@ -568,30 +485,41 @@ bool HomeTab::dragging() const {
 }
 
 void HomeTab::syncLevels() {
-  const float maximum = m_services.config ? maxAudioVolume(m_services.config->config().audio) : 1.0F;
-  for (std::size_t i = 0; i < m_view.levels.size(); ++i) {
-    const auto& level = m_view.levels[i];
-    if (!level.slider) {
-      continue;
-    }
-    const auto* audio = m_services.audio;
-    const auto* node = audio ? (i == 0 ? audio->defaultSink() : audio->defaultSource()) : nullptr;
-    const bool available = node && node->available;
-    const double value = available ? node->volume : 0;
-    level.icon->setGlyph(
-        i == 0 ? (node && node->muted ? "volume-off" : "volume")
-               : (node && node->muted ? "microphone-off" : "microphone")
-    );
-    level.icon->setEnabled(available);
+  const auto sync = [this](const Level& level, bool available, double value, double minimum, double maximum) {
     level.slider->setEnabled(available);
-    level.slider->setOpacity(available && node && node->muted ? 0.45F : 1.0F);
     if (!level.slider->dragging()) {
       m_syncingLevels = true;
-      level.slider->setRange(0, maximum);
+      level.slider->setRange(minimum, maximum);
       level.slider->setValue(value);
       m_syncingLevels = false;
       level.value->setText(available ? percent(value * 100.0) : "—");
     }
+  };
+
+  const auto* config = m_services.config ? &m_services.config->config() : nullptr;
+  if (const auto& level = m_view.levels[Brightness]; level.slider) {
+    const auto* display = currentDisplay();
+    const bool available = display && display->controllable;
+    const float minimum = config ? config->brightness.minimumBrightness : 0.0F;
+    const float value = available ? std::max(m_adjustment.value(*display), minimum) : 0.0F;
+    level.icon->setGlyph(available && value < 0.4F ? "brightness-low" : "brightness-high");
+    sync(level, available, value, minimum, 1.0);
+  }
+
+  const float maximum = config ? maxAudioVolume(config->audio) : 1.0F;
+  for (const auto id : {Speaker, Microphone}) {
+    const auto& level = m_view.levels[id];
+    if (!level.slider) {
+      continue;
+    }
+    const auto* audio = m_services.audio;
+    const auto* node = audio ? (id == Speaker ? audio->defaultSink() : audio->defaultSource()) : nullptr;
+    const bool available = node && node->available;
+    const bool muted = available && node->muted;
+    level.icon->setGlyph(id == Speaker ? (muted ? "volume-off" : "volume") : (muted ? "microphone-off" : "microphone"));
+    level.icon->setEnabled(available);
+    level.slider->setOpacity(muted ? 0.45F : 1.0F);
+    sync(level, available, available ? node->volume : 0.0, 0.0, maximum);
   }
 }
 
@@ -734,10 +662,18 @@ std::unique_ptr<Flex> HomeTab::controls() {
   }
   column->addChild(std::move(profile));
   column->addChild(m_shortcuts.create(m_services, m_tabTitle, scale));
-  if (visible("audio")) {
-    column->addChild(
-        ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm)}, levelRow(0), levelRow(1))
-    );
+  const bool showAudio = visible("audio");
+  const bool showBrightness = visible("monitor");
+  if (showAudio || showBrightness) {
+    auto levels = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
+    if (showAudio) {
+      levels->addChild(levelRow(Speaker));
+      levels->addChild(levelRow(Microphone));
+    }
+    if (showBrightness) {
+      levels->addChild(levelRow(Brightness));
+    }
+    column->addChild(std::move(levels));
   }
   column->addChild(media());
   return column;
@@ -755,16 +691,6 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   auto& view = m_view;
   view.root->setSize(width, height);
   view.root->layout(renderer);
-  auto* badge = view.unreadBadge;
-  auto* bell = badge->parent();
-  if (badge->visible()) {
-    badge->layout(renderer);
-    const float overhang = badge->height() * 0.5F;
-    const float x = Style::rtl() ? -overhang : bell->width() + overhang - badge->width();
-    badge->setPosition(x, -overhang);
-  }
-  // The badge extends above the bell without participating in the row layout.
-  bell->setTranslate(0, badge->visible() ? -badge->y() * 0.5F : 0);
   for (auto [row, area] : view.links) {
     area->setFrameSize(row->width(), row->height());
   }
@@ -864,12 +790,16 @@ void HomeTab::setActive(bool active) {
     if (m_services.sysmon) {
       m_services.sysmon->retainGpuUsage();
     }
+    if (m_services.brightness && visible("monitor")) {
+      m_services.brightness->requestDdcRefresh();
+    }
     syncUptime();
     m_clockTimer.startRepeating(std::chrono::seconds(1), [this] {
       syncUptime();
       PanelManager::instance().refreshPanel("control-center");
     });
   } else {
+    m_adjustment.flush();
     m_clockTimer.stop();
     if (m_services.sysmon) {
       m_services.sysmon->releaseGpuUsage();

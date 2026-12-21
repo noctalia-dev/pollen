@@ -10,9 +10,9 @@ references:
 
 # Change a setting from Control Center
 
-Click the Control Center button on the bar or right-click an empty part of the bar. On **Home**, drag the sliders to adjust the speaker and microphone levels. Click either icon to mute it.
+Click the Control Center button on the bar or right-click an empty part of the bar. On **Home**, use the sun slider to [adjust screen brightness](display.md). Use the speaker and microphone sliders to change their levels. Click either audio icon to mute it.
 
-Hover over a percentage or focus it with **Tab** to reveal the **Audio** button. Open it to [switch speakers or headphones](sound.md). Hover over the current track or use **Tab** to reveal the playback controls.
+Hover over an audio percentage or focus it with **Tab** to reveal the **Audio** button. Open it to [switch speakers or headphones](sound.md). Hover over the current track or use **Tab** to reveal the playback controls.
 
 ## Use the shortcuts
 
@@ -24,7 +24,7 @@ Click a shortcut’s icon or name to turn the feature on or off. Click the arrow
 
 Click **Night Light** to toggle its schedule. Right-click it to switch in or out of **Always On** mode. **Caffeine** keeps the computer awake until you switch it off.
 
-Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The notification preview, system readings and current track also open their own views.
+Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The system readings and current track also open their own views.
 
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 

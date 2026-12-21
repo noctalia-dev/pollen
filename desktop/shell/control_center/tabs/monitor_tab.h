@@ -1,9 +1,8 @@
 #pragma once
 
-#include "core/timer_manager.h"
+#include "shell/control_center/brightness_adjustment.h"
 #include "shell/control_center/tab.h"
 
-#include <chrono>
 #include <string>
 #include <vector>
 
@@ -33,8 +32,6 @@ private:
   void doUpdate(Renderer& renderer) override;
   void syncHeaderActions();
   void rebuildCards(Renderer& renderer);
-  void queueBrightness(const std::string& displayId, float value);
-  void flushPendingBrightness(bool force = false);
 
   BrightnessService* m_brightness = nullptr;
   ConfigService* m_configService = nullptr;
@@ -60,12 +57,7 @@ private:
   std::vector<DisplayCard> m_cards;
   std::string m_lastDisplayListKey;
 
-  std::string m_pendingDisplayId;
-  float m_pendingBrightness = -1.0F;
-  float m_lastSentBrightness = -1.0F;
-  std::chrono::steady_clock::time_point m_lastCommitAt;
-  std::chrono::steady_clock::time_point m_ignoreStateUntil;
-  Timer m_debounceTimer;
+  control_center::BrightnessAdjustment m_adjustment;
   bool m_syncingSlider = false;
   bool m_active = false;
 };

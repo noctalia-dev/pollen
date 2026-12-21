@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "shell/control_center/brightness_adjustment.h"
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/shortcut_grid.h"
 #include "shell/control_center/tab.h"
@@ -20,7 +21,7 @@ class Slider;
 class HomeTab : public Tab {
 public:
   HomeTab(const ControlCenterServices& services, control_center::VisibleTabTitle title)
-      : m_services(services), m_tabTitle(std::move(title)) {}
+      : m_services(services), m_tabTitle(std::move(title)), m_adjustment(services.brightness) {}
 
   std::unique_ptr<Flex> create() override;
   bool dragging() const;
@@ -35,6 +36,8 @@ private:
     bool revealed = false;
     void reveal(bool show);
   };
+
+  enum LevelId : std::size_t { Speaker, Microphone, Brightness, LevelCount };
 
   struct Level {
     Overlay overlay;
@@ -64,12 +67,6 @@ private:
     Label* event = nullptr;
     Label* eventTime = nullptr;
     Flex* eventRow = nullptr;
-    Flex* unreadBadge = nullptr;
-    Label* unreadCount = nullptr;
-    Label* summary = nullptr;
-    Label* site = nullptr;
-    Label* detail = nullptr;
-    Label* age = nullptr;
     Label* uptime = nullptr;
     std::array<Label*, 3> usage{};
     Picture avatar;
@@ -82,7 +79,7 @@ private:
     Flex* mediaCard = nullptr;
     Node* blurredTrack = nullptr;
     Overlay playback;
-    std::array<Level, 2> levels{};
+    std::array<Level, LevelCount> levels{};
     std::vector<std::pair<Flex*, InputArea*>> links;
   };
 
@@ -91,7 +88,8 @@ private:
   std::unique_ptr<Flex> glance();
   std::unique_ptr<Flex> controls();
   std::unique_ptr<Flex> media();
-  std::unique_ptr<Flex> levelRow(std::size_t index);
+  std::unique_ptr<Flex> levelRow(LevelId id);
+  const BrightnessDisplay* currentDisplay() const;
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const { return !m_tabTitle(tab).empty(); }
   bool narrow() const;
@@ -103,6 +101,7 @@ private:
 
   ControlCenterServices m_services;
   control_center::VisibleTabTitle m_tabTitle;
+  control_center::BrightnessAdjustment m_adjustment;
   View m_view;
   bool m_active = false;
   bool m_syncingLevels = false;

@@ -342,7 +342,6 @@
     },
     "home": {
       "avatar-error-title": "Avatar not updated",
-      "no-notifications": "No notifications",
       "media": {
         "idle": "Idle",
         "no-active-player": "No active player",

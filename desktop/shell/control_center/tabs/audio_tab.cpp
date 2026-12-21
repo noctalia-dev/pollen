@@ -689,7 +689,7 @@ namespace {
          .text = "—",
          .fontSize = Style::fontSizeBody * scale,
          .fontWeight = FontWeight::Medium,
-         .minWidth = kVolumeLabelWidth * scale,
+         .minWidth = kLevelLabelWidth * scale,
          .maxLines = 1,
          .textAlign = TextAlign::End}
     );
@@ -757,7 +757,7 @@ namespace {
       identity->addChild(std::move(route));
       addChild(std::move(identity));
 
-      addChild(volumeSlider(
+      addChild(levelSlider(
           scale, &m_slider, sliderMax,
           [this](double value) {
             if (m_syncing || !m_audio) {
@@ -1045,7 +1045,7 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
       )
   );
 
-  auto slider = volumeSlider(
+  auto slider = levelSlider(
       scale, &row.state.slider, sliderMaximum(),
       [this, state = &row.state, queueVolume = row.queueVolume](double value) {
         if (state->syncing || !m_audio) {
