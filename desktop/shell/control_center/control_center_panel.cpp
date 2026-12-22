@@ -16,7 +16,6 @@
 #include "system/dependency_service.h"
 #include "system/easyeffects_service.h"
 #include "ui/builders.h"
-#include "ui/controls/roving_list_nav.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/scroll_into_view.h"
 #include "ui/split_pane_focus.h"
@@ -25,14 +24,12 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <memory>
 #include <optional>
 #include <ranges>
 #include <string_view>
-#include <wayland-client-protocol.h>
 
 using namespace control_center;
 
@@ -74,40 +71,30 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_tabs[tabIndex(TabId::Monitor)] = std::make_unique<MonitorTab>(services.brightness, services.config);
   m_tabs[tabIndex(TabId::System)] = std::make_unique<SystemTab>(services.sysmon);
   m_tabs[tabIndex(TabId::Power)] = std::make_unique<PowerTab>(services.upower, services.powerProfiles);
-  m_tabButtons.fill(nullptr);
 }
 
 LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
-  const float base =
-      m_config ? static_cast<float>(m_config->config().controlCenter.width) : ControlCenterConfig::kDefaultWidth;
-  const auto mode = sidebarModeForOpen(pendingOpenContext());
-  constexpr float compactWidth = Style::controlHeightSm + 2 * Style::spaceMd + Style::spaceLg;
-  const float sidebar = mode == ControlCenterSidebarMode::Full ? compactWidth + 8 * Style::fontSizeBody
-      : mode == ControlCenterSidebarMode::Compact              ? compactWidth
-                                                               : 0.0F;
   constexpr float row = Style::controlHeightLg;
-  const float wide = base + 10 * Style::fontSizeBody;
-  const auto size = [this, sidebar](float width, float height) {
-    return LayoutSize{scaled(width + sidebar), scaled(height)};
-  };
+  constexpr float wide = kBaseWidth + 10 * Style::fontSizeBody;
+  const auto size = [this](float width, float height) { return LayoutSize{scaled(width), scaled(height)}; };
   switch (tab) {
   case TabId::Home:
-    return size(base, 10 * row);
+    return size(kBaseWidth, 10 * row);
   case TabId::Wallpaper:
-    return size(base + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
+    return size(kBaseWidth + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:
     return size(wide, 11.5F * row);
   case TabId::Weather:
     return static_cast<const WeatherTab&>(*m_tabs[tabIndex(tab)]).hasConditions() ? size(wide, 13 * row)
-                                                                                  : size(base, 9 * row);
+                                                                                  : size(kBaseWidth, 9 * row);
   case TabId::System:
     return size(wide, 13 * row);
   case TabId::Notifications:
-    return size(base, 11.5F * row);
+    return size(kBaseWidth, 11.5F * row);
   case TabId::Media:
-    return size(std::max(40 * Style::fontSizeBody, base - 2 * row), 9 * row);
+    return size(kBaseWidth - 2 * row, 9 * row);
   default:
-    return size(base, 12 * row);
+    return size(kBaseWidth, 12 * row);
   }
 }
 
@@ -152,120 +139,12 @@ bool ControlCenterPanel::dismissTransientUi() {
 
 void ControlCenterPanel::create() {
   const float scale = contentScale();
-  const ControlCenterSidebarMode sidebarMode = sidebarModeForOpen(pendingOpenContext());
-  m_compact = sidebarMode == ControlCenterSidebarMode::Compact;
-  m_showSidebar = sidebarMode != ControlCenterSidebarMode::None;
-
   auto rootLayout = ui::row({
       .out = &m_rootLayout,
       .align = FlexAlign::Stretch,
       .gap = Style::panelPadding * scale,
       .padding = 0.0F,
   });
-
-  if (m_showSidebar) {
-    auto sidebar = ui::column({
-        .out = &m_sidebar,
-        .align = FlexAlign::Start,
-        .gap = 0.0F,
-        .padding = Style::spaceMd * scale,
-        .fillWidth = false,
-        .fillHeight = true,
-        .configure = [this, scale](Flex& column) {
-          column.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, panelCardOpacity()));
-          column.setStyleRadius(Style::radiusXl, scale);
-        },
-    });
-
-    auto sidebarScrollArea = ui::inputArea({});
-    sidebarScrollArea->setParticipatesInLayout(false);
-    sidebarScrollArea->setZIndex(-1);
-    m_sidebarScrollArea = sidebarScrollArea.get();
-    wireSidebarScroll(m_sidebarScrollArea);
-    sidebar->addChild(std::move(sidebarScrollArea));
-
-    const std::optional<float> sidebarScrollWidth =
-        m_compact ? std::optional<float>{Style::controlHeightSm * scale} : std::nullopt;
-
-    auto sidebarScroll = ui::scrollView({
-        .out = &m_sidebarScrollView,
-        .state = &m_sidebarScrollState,
-        .contentScale = scale,
-        .scrollbarVisible = true,
-        .viewportPaddingH = 0.0F,
-        .viewportPaddingV = 0.0F,
-        .fillWidth = false,
-        .fillHeight = true,
-        .width = sidebarScrollWidth,
-        .configure = [](ScrollView& scrollView) {
-          scrollView.clearFill();
-          scrollView.clearBorder();
-        },
-    });
-
-    auto sidebarNav = std::make_unique<RovingListNavHost>(RovingListNavController::Options{
-        .axis = RovingListNavAxis::Vertical,
-        .mode = RovingListNavMode::FollowFocus,
-        .keepItemsInTabOrder = false,
-        .wrap = true,
-        .scrollIntoView = [this](const Node* node) { scrollSidebarNodeIntoView(node); },
-        .syncIndexFromSelection = {},
-    });
-    sidebarNav->setTabFocusKey("control-center.sidebar");
-    if (!m_compact) {
-      sidebarNav->setAlign(FlexAlign::Stretch);
-      sidebarNav->setFillWidth(true);
-    } else {
-      sidebarNav->setAlign(FlexAlign::Start);
-    }
-    sidebarNav->setGap(Style::spaceXs * scale);
-    m_sidebarNav = sidebarNav.get();
-
-    for (const auto& tab : kTabs) {
-      const std::size_t idx = tabIndex(tab.id);
-      const auto onClick = [this, id = tab.id] {
-        m_requestedTab = id;
-        PanelManager::instance().refresh();
-      };
-      sidebarNav->addChild(
-          ui::button({
-              .out = &m_tabButtons[idx],
-              .text = m_compact ? std::optional<std::string>{} : std::optional<std::string>{i18n::tr(tab.titleKey)},
-              .glyph = tab.glyph,
-              .glyphSize = kActionGlyphSize * scale,
-              .contentAlign = m_compact ? ButtonContentAlign::Center : ButtonContentAlign::Start,
-              .variant = ButtonVariant::Tab,
-              .tooltip = m_compact ? i18n::tr(tab.titleKey) : std::string{},
-              .minWidth = m_compact ? std::optional<float>{Style::controlHeightSm * scale} : std::optional<float>{},
-              .minHeight = Style::controlHeightSm * scale,
-              .paddingV = Style::spaceXs * scale,
-              .paddingH = (m_compact ? Style::spaceXs : Style::spaceSm) * scale,
-              .gap = Style::spaceSm * scale,
-              .styleRadius = Style::radiusLg,
-              .styleRadiusScale = scale,
-              .onClick = onClick,
-              .configure = [this, scale](Button& button) {
-                button.setHoverSuppressed(true);
-                if (button.label() != nullptr) {
-                  button.label()->setFontWeight(FontWeight::Bold);
-                  button.label()->setFontSize(Style::fontSizeBody * scale);
-                }
-                wireSidebarScroll(button.inputArea());
-              },
-          })
-      );
-      sidebarNav->registerItem(m_tabButtons[idx], onClick);
-    }
-
-    if (sidebarScroll->content() != nullptr) {
-      if (!m_compact) {
-        sidebarScroll->content()->setAlign(FlexAlign::Stretch);
-      }
-      sidebarScroll->content()->addChild(std::move(sidebarNav));
-    }
-    sidebar->addChild(std::move(sidebarScroll));
-    rootLayout->addChild(std::move(sidebar));
-  }
 
   setRoot(std::move(rootLayout));
 
@@ -344,18 +223,11 @@ void ControlCenterPanel::onPanelCardOpacityChanged(float opacity) {
   if (m_body) {
     m_tabs[tabIndex(m_activeTab)]->setPanelCardOpacity(opacity);
   }
-  if (m_sidebar != nullptr) {
-    m_sidebar->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, opacity));
-  }
 }
 
 void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height) {
   if (m_rootLayout == nullptr || m_content == nullptr || m_tabBodies == nullptr) {
     return;
-  }
-
-  if (!m_compact && m_showSidebar) {
-    layoutFullSidebarWidth(renderer);
   }
 
   m_rootLayout->setSize(width, height);
@@ -365,11 +237,6 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
   const float bodyHeight = m_tabBodies->height();
   // Leave room for antialiasing before the tab viewport clips round corners.
   const float bodyContentHeight = std::max(1.0F, bodyHeight - scaled(Style::borderWidth));
-
-  if (m_sidebarScrollArea != nullptr && m_sidebar != nullptr) {
-    m_sidebarScrollArea->setPosition(0.0F, 0.0F);
-    m_sidebarScrollArea->setSize(m_sidebar->width(), m_sidebar->height());
-  }
 
   if (m_contentDismissArea != nullptr) {
     m_contentDismissArea->setPosition(0.0F, 0.0F);
@@ -395,7 +262,6 @@ void ControlCenterPanel::doUpdate(Renderer& renderer) {
   if (!m_body || m_activeTab != m_requestedTab) {
     loadTab(m_requestedTab);
   }
-  syncTabVisibility();
   m_tabs[tabIndex(m_activeTab)]->update(renderer);
 }
 
@@ -437,23 +303,8 @@ bool ControlCenterPanel::handleGlobalKey(
       return true;
     }
   }
-  if (auto& tab = m_tabs[tabIndex(m_activeTab)]; tab != nullptr && tab->handleKey(sym, modifiers, pressed, preedit)) {
-    return true;
-  }
-  if (!m_showSidebar || m_sidebarNav == nullptr || m_sidebarScrollView == nullptr || m_content == nullptr) {
-    return false;
-  }
-
-  const SplitPaneFocusConfig panes{
-      .sidebarFocus = m_sidebarNav->focusArea(),
-      .sidebarRoot = m_sidebarScrollView,
-      .contentRoot = m_content,
-      .headerFocus = nullptr,
-  };
-  auto& dispatcher = PanelManager::instance().inputDispatcher();
-  const SplitPaneFocusResult splitResult =
-      handleSplitPaneFocusNavigation(dispatcher, panes, sym, modifiers, pressed, preedit);
-  return splitResult == SplitPaneFocusResult::Consumed;
+  auto& tab = m_tabs[tabIndex(m_activeTab)];
+  return tab != nullptr && tab->handleKey(sym, modifiers, pressed, preedit);
 }
 
 void ControlCenterPanel::onClose() {
@@ -468,15 +319,9 @@ void ControlCenterPanel::onClose() {
   m_history.resize(1);
   m_historyIndex = 0;
   m_rootLayout = nullptr;
-  m_sidebar = nullptr;
-  m_sidebarScrollView = nullptr;
-  m_sidebarScrollState = {};
-  m_sidebarNav = nullptr;
-  m_sidebarScrollArea = nullptr;
   m_content = nullptr;
   m_contentDismissArea = nullptr;
   m_tabBodies = nullptr;
-  m_tabButtons.fill(nullptr);
   clearReleasedRoot();
 }
 
@@ -580,15 +425,6 @@ ControlCenterPanel::TabId ControlCenterPanel::firstVisibleTab() const {
   return TabId::Home;
 }
 
-void ControlCenterPanel::syncTabVisibility() {
-  for (const auto& meta : kTabs) {
-    if (auto* button = m_tabButtons[tabIndex(meta.id)]) {
-      button->setVisible(isTabShown(meta.id));
-      button->setSelected(meta.id == m_activeTab);
-    }
-  }
-}
-
 int ControlCenterPanel::visibleTabOrdinal(TabId tab) const {
   int ordinal = 0;
   for (const auto& meta : kTabs) {
@@ -601,22 +437,6 @@ int ControlCenterPanel::visibleTabOrdinal(TabId tab) const {
     ++ordinal;
   }
   return 0;
-}
-
-void ControlCenterPanel::wireSidebarScroll(InputArea* area) {
-  if (area == nullptr) {
-    return;
-  }
-  area->setOnAxis([this](const InputArea::PointerData& data) {
-    if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL) {
-      return;
-    }
-    const float steps = data.scrollSteps();
-    if (steps == 0.0F) {
-      return;
-    }
-    selectAdjacentVisibleTab(steps > 0.0F ? 1 : -1);
-  });
 }
 
 void ControlCenterPanel::selectAdjacentVisibleTab(int direction) {
@@ -706,9 +526,7 @@ void ControlCenterPanel::loadTab(TabId tab) {
         button->setHoveredVisual(true);
       }
     }
-    if (!m_sidebarNav || input.focusedArea() != m_sidebarNav->focusArea()) {
-      input.setFocus(nullptr);
-    }
+    input.setFocus(nullptr);
     m_tabs[tabIndex(m_activeTab)]->setActive(false);
     m_previousTab = m_activeTab;
     outgoing->setParticipatesInLayout(false);
@@ -740,9 +558,6 @@ void ControlCenterPanel::loadTab(TabId tab) {
   m_body = body.get();
   m_tabBodies->addChild(std::move(body));
   view.setActive(true);
-  if (m_sidebarNav) {
-    m_sidebarNav->notifyExternalSelectionChanged();
-  }
   scheduleMprisRefreshFor(tab);
 }
 
@@ -769,21 +584,6 @@ void ControlCenterPanel::scheduleMprisRefreshFor(TabId tab) {
   });
 }
 
-bool ControlCenterPanel::isDirectSectionOpenContext(std::string_view context) const {
-  if (context.empty() || context == "home") {
-    return false;
-  }
-  return std::ranges::any_of(kTabs, [&](const auto& tab) { return tab.id != TabId::Home && context == tab.key; });
-}
-
-ControlCenterSidebarMode ControlCenterPanel::sidebarModeForOpen(std::string_view context) const {
-  if (m_config == nullptr) {
-    return ControlCenterSidebarMode::None;
-  }
-  const auto& cc = m_config->config().controlCenter;
-  return isDirectSectionOpenContext(context) ? cc.sidebarSectionMode : cc.sidebarMode;
-}
-
 ControlCenterPanel::TabId ControlCenterPanel::tabFromContext(std::string_view context) const {
   for (const auto& tab : kTabs) {
     if (context == tab.key) {
@@ -795,64 +595,12 @@ ControlCenterPanel::TabId ControlCenterPanel::tabFromContext(std::string_view co
 
 std::size_t ControlCenterPanel::tabIndex(TabId id) { return static_cast<std::size_t>(id); }
 
-void ControlCenterPanel::layoutFullSidebarWidth(Renderer& renderer) {
-  if (m_sidebarScrollView == nullptr || m_sidebarNav == nullptr) {
-    return;
-  }
-
-  const float scale = contentScale();
-  const float fontSize = Style::fontSizeBody * scale;
-  const float paddingH = Style::spaceSm * scale * 2.0F;
-  const float gap = Style::spaceSm * scale;
-  const float glyphW = kActionGlyphSize * scale;
-
-  float maxTabWidth = 0.0F;
-  for (const auto& meta : kTabs) {
-    if (!isTabVisible(meta.id)) {
-      continue;
-    }
-    const TextMetrics text = renderer.measureText(i18n::tr(meta.titleKey), fontSize, {FontWeight::Bold});
-    maxTabWidth = std::max(maxTabWidth, paddingH + glyphW + gap + text.width);
-  }
-
-  const float minWidth = Style::controlHeightSm * scale;
-  const float contentWidth = std::max(minWidth, maxTabWidth);
-
-  // Scrollbar gutter lives inside the scroll viewport; reserve it only when the nav overflows.
-  float targetWidth = contentWidth;
-  const float scrollHeight = m_sidebarScrollView->height();
-  if (scrollHeight > 0.0F) {
-    LayoutConstraints navConstraints;
-    navConstraints.setExactWidth(contentWidth);
-    const float navHeight = m_sidebarNav->measure(renderer, navConstraints).height;
-    if (navHeight > scrollHeight + 0.5F) {
-      targetWidth = contentWidth + m_sidebarScrollView->scrollbarGutter();
-    }
-  }
-
-  if (std::abs(m_sidebarScrollView->width() - targetWidth) > 0.5F) {
-    m_sidebarScrollView->setSize(targetWidth, m_sidebarScrollView->height());
-  }
-}
-
-void ControlCenterPanel::scrollSidebarNodeIntoView(const Node* node) {
-  if (node == nullptr || m_sidebarScrollView == nullptr) {
-    return;
-  }
-  scrollNodeIntoScrollView(*m_sidebarScrollView, &m_sidebarScrollState, *node, Style::spaceXs * contentScale());
-  PanelManager::instance().requestLayout();
-}
-
 void ControlCenterPanel::scrollFocusedInputIntoView(InputArea* area) {
   // Pointer focus precedes hit testing within a grid. Scrolling here would move the tile under the click.
   if (!area || !InputDispatcher::keyboardModality()) {
     return;
   }
 
-  if (m_sidebarScrollView && isNodeInSubtree(area, m_sidebarScrollView->content())) {
-    scrollSidebarNodeIntoView(area);
-    return;
-  }
   if (auto* scrollView = findEnclosingScrollView(area);
       scrollView && area->height() < scrollView->contentViewportHeight()) {
     scrollNodeIntoScrollView(*scrollView, nullptr, *area, Style::spaceMd * contentScale());

@@ -8,7 +8,7 @@
 SplitButton::SplitButton(ui::SplitButtonProps props) {
   const float scale = props.scale;
   const float height = Style::controlHeightLg * scale;
-  const float gap = (props.compact ? Style::spaceXs : Style::spaceSm) * scale;
+  const float gap = Style::spaceSm * scale;
   const float innerInset = props.showLabels ? gap * 0.5F : 0.0F;
   const float inset = props.showLabels ? Style::spaceXs * scale + innerInset : 0.0F;
   const bool rtl = Style::rtl();
@@ -22,7 +22,7 @@ SplitButton::SplitButton(ui::SplitButtonProps props) {
   auto main = ui::button({
       .out = &m_action,
       .glyph = std::move(props.glyph),
-      .glyphSize = (props.compact ? Style::baseGlyphSize : Style::fontSizeHeader) * scale,
+      .glyphSize = Style::fontSizeHeader * scale,
       .controlHeight = height,
       .contentAlign = props.showLabels ? ButtonContentAlign::Start : ButtonContentAlign::Center,
       .customPalette = colors,
@@ -63,7 +63,7 @@ SplitButton::SplitButton(ui::SplitButtonProps props) {
   const Radii left{Style::radiusLg, 0, 0, Style::radiusLg};
   const Radii right{0, Style::radiusLg, Style::radiusLg, 0};
   m_action->setStyleRadii(rtl ? right : left, scale);
-  const float width = (Style::controlHeightSm - (props.compact ? Style::spaceXs : 0.0F)) * scale;
+  const float width = Style::controlHeightSm * scale;
   auto details = ui::button({
       .out = &m_details,
       .glyph = rtl ? "chevron-left" : "chevron-right",

@@ -16,7 +16,6 @@ namespace ui {
     SplitButton** out = nullptr;
     std::string glyph;
     float scale = 1.0F;
-    bool compact = false;
     bool showLabels = true;
     std::string detailTooltip;
     std::function<void()> onClick;

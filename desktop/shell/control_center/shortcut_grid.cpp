@@ -22,7 +22,7 @@ namespace control_center {
 
   } // namespace
 
-  std::unique_ptr<Flex> ShortcutGrid::Tile::create(float scale, bool labels, bool compact, std::string_view titleKey) {
+  std::unique_ptr<Flex> ShortcutGrid::Tile::create(float scale, bool labels, std::string_view titleKey) {
     std::function<void()> open;
     if (!titleKey.empty()) {
       open = [tab = shortcut->detailTab()] { PanelManager::instance().showPanel("control-center", {.context = tab}); };
@@ -32,7 +32,6 @@ namespace control_center {
         .out = &button,
         .glyph = shortcut->displayIcon(),
         .scale = scale,
-        .compact = compact,
         .showLabels = labels,
         .detailTooltip = open ? i18n::tr(titleKey) : std::string{},
         .onClick =
@@ -105,7 +104,6 @@ namespace control_center {
     loadShortcuts(services);
     const auto* config = services.config ? &services.config->config().controlCenter : nullptr;
     const bool labels = !config || config->showShortcutLabels;
-    const bool compact = config && config->width < ControlCenterConfig::kDefaultWidth;
     const std::size_t count = m_tiles.size() > kCells ? kPagedCount : kCells;
     const float gap = Style::spaceSm * scale;
     auto grid = ui::column({.align = FlexAlign::Stretch, .gap = gap, .visible = !m_tiles.empty()});
@@ -119,7 +117,7 @@ namespace control_center {
     }
     for (std::size_t i = 0; i < m_tiles.size(); ++i) {
       auto& tile = m_tiles[i];
-      cells[i % count]->addChild(tile.create(scale, labels, compact, tabTitle(tile.shortcut->detailTab())));
+      cells[i % count]->addChild(tile.create(scale, labels, tabTitle(tile.shortcut->detailTab())));
     }
     if (m_tiles.size() > kCells) {
       cells.back()->addChild(pager(scale));

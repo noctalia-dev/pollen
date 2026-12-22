@@ -1306,13 +1306,6 @@
           "shift-insert": "Shift+Insert"
         }
       },
-      "control-center": {
-        "sidebar": {
-          "compact": "Compact",
-          "full": "Full",
-          "none": "None"
-        }
-      },
       "dock": {
         "appearance": {
           "auto": "Auto",
@@ -2302,21 +2295,9 @@
           "description": "Draw an outline on floating panels",
           "label": "Borders"
         },
-        "control-center-sidebar": {
-          "description": "Choose how to display the sidebar",
-          "label": "Sidebar"
-        },
-        "control-center-sidebar-section": {
-          "description": "When opening a specific tab (volume, media etc.)",
-          "label": "Sidebar When Opening a Tab"
-        },
         "control-center-tabs": {
           "description": "Choose which tabs appear in Control Center; unchecked tabs are hidden",
           "label": "Control Center Tabs"
-        },
-        "control-center-width": {
-          "description": "Width of the Control Center panel in pixels (compact and no-sidebar modes scale down from this)",
-          "label": "Control Center Width"
         },
         "floating-layer": {
           "description": "Use Top if input method candidate windows are hidden behind floating panels; Overlay keeps panels above fullscreen content",

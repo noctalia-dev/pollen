@@ -49,11 +49,11 @@ namespace {
         {"notification", {{"max_visible", 9.6}, {"history_retention_hours", 9999.0}, {"scale", 1.5}}},
         {"audio", {{"sound_theme", "freedesktop"}}},
         {"desktop_widgets", {{"enabled", false}}},
-        {"control_center", {{"width", 800}, {"sidebar", "full"}}},
         {"shell",
          {{"corner_radius_scale", 1.25},
           {"font_family", "Inter"},
           {"font_size", 16},
+          {"panel", {{"control_center_placement", "floating"}}},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
           {"screenshot", {{"format", "webp"}, {"confirm_region", true}, {"region_modifier", "space"}}}}},
         {"calendar", {{"reminders", {{"default_lead_minutes", 95}}}}}
@@ -224,7 +224,7 @@ int main() {
   Store store(server.socketPath);
   Model model;
 
-  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Hidden");
+  TEST_CHECK(std::get<std::string>(model.get("shell.panel.control_center_placement")) == "Attached");
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
   TEST_CHECK(store.load(model).has_value());
@@ -245,7 +245,7 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.fill_mode")) == "Fit");
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
   TEST_CHECK(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
-  TEST_CHECK(std::get<int>(model.get("control_center.width")) == 800);
+  TEST_CHECK(std::get<std::string>(model.get("shell.panel.control_center_placement")) == "Floating");
   TEST_CHECK(std::get<int>(model.get("notification.scale")) == 150);
   TEST_CHECK(std::get<int>(model.get("notification.max_visible")) == 10);
   TEST_CHECK(std::get<int>(model.get("notification.history_retention_hours")) == 8760);
@@ -254,15 +254,14 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
   TEST_CHECK(std::get<bool>(model.get("shell.screenshot.confirm_region")));
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "space");
-  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
   TEST_CHECK(!std::get<bool>(model.get("desktop_widgets.enabled")));
   TEST_CHECK(std::get<int>(model.get("calendar.reminders.default_lead_minutes")) == 95);
 
-  TEST_CHECK(model.set(setting("control_center.width"), 900));
+  TEST_CHECK(model.set(setting("shell.panel.control_center_placement"), std::string("Attached")));
   TEST_CHECK(store.save(model).has_value());
-  TEST_CHECK(server.overrides["control_center"]["width"] == 900);
+  TEST_CHECK(server.overrides["shell"]["panel"]["control_center_placement"] == "attached");
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
@@ -299,9 +298,9 @@ int main() {
   TEST_CHECK(std::get<std::string>(reopened.get("shell.screenshot.region_modifier")) == "ctrl");
   TEST_CHECK(reopened.resetPage("screenshots") && reopenedStore.save(reopened));
 
-  TEST_CHECK(std::get<int>(reopened.get("control_center.width")) == 900);
+  TEST_CHECK(std::get<std::string>(reopened.get("shell.panel.control_center_placement")) == "Attached");
   TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));
-  TEST_CHECK(std::get<int>(reopened.get("control_center.width")) == 800);
+  TEST_CHECK(std::get<std::string>(reopened.get("shell.panel.control_center_placement")) == "Floating");
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
   TEST_CHECK(reopened.resetPage("appearance") && reopenedStore.save(reopened));

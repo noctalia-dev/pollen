@@ -28,7 +28,7 @@ namespace control_center {
       std::unique_ptr<Shortcut> shortcut;
       SplitButton* button = nullptr;
 
-      std::unique_ptr<Flex> create(float scale, bool labels, bool compact, std::string_view titleKey);
+      std::unique_ptr<Flex> create(float scale, bool labels, std::string_view titleKey);
       void sync(float opacity);
     };
 

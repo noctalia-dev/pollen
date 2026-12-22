@@ -93,7 +93,6 @@ private:
   const BrightnessDisplay* currentDisplay() const;
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);
   bool visible(std::string_view tab) const { return !m_tabTitle(tab).empty(); }
-  bool narrow() const;
   InputArea* link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill = clearColorSpec());
   void syncGlance();
   void syncUptime();
