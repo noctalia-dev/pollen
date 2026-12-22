@@ -96,8 +96,13 @@ SplitButton::SplitButton(ui::SplitButtonProps props) {
 
 void SplitButton::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
-  // The inset rule overlays the join so it takes no space away from either hit target.
-  if (m_divider) {
+  if (m_details) {
+    // Flex snaps positions but not widths to buffer pixels. Close the gap that leaves between the halves.
+    const bool detailsFirst = m_details->x() < m_action->x();
+    const float start = detailsFirst ? m_details->x() + m_details->width() : m_action->x();
+    const float end = detailsFirst ? width() : m_details->x();
+    m_action->arrange(renderer, {.x = start, .y = m_action->y(), .width = end - start, .height = m_action->height()});
+    // The inset rule overlays the join so it takes no space away from either hit target.
     m_divider->layout(renderer);
   }
 }

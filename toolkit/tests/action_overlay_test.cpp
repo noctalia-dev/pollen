@@ -165,7 +165,8 @@ namespace {
     });
     tile->setLabels("Wi-Fi", "Studio");
     tile->setState(true, true);
-    tile->setSize(220, Style::controlHeightLg * scale);
+    // A fractional width puts the join between pixels, where position snapping could separate the halves.
+    tile->setSize(220.6F, Style::controlHeightLg * scale);
     tile->layout(renderer);
     auto& action = tile->action();
     auto& details = *tile->details();
@@ -179,6 +180,9 @@ namespace {
     TEST_NEAR(divider->x(), rtl ? details.width() - divider->width() : 0.0F, 0.001F);
     TEST_NEAR(divider->height() + 2 * divider->y(), details.height(), 0.001F);
     TEST_CHECK(rtl ? details.x() < action.x() : action.x() < details.x());
+    TEST_NEAR(
+        rtl ? details.x() + details.width() : action.x() + action.width(), rtl ? action.x() : details.x(), 0.001F
+    );
     const auto& left = dynamic_cast<const RectNode&>(*action.children().front()).style();
     const auto& right = dynamic_cast<const RectNode&>(*details.children().front()).style();
     const auto active = lerpColor(palette.surfaceContainerHigh, palette.primary, 0.20F);
