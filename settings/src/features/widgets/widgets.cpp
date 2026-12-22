@@ -351,10 +351,8 @@ namespace pollen {
       }
       auto title = row(Style::spaceSm);
       title->setPadding(0, marker);
-      title->addChild(icon(std::string(slot.icon), Style::fontSizeTitle));
-      title->addChild(
-          text(i18n::tr(std::string(slot.titleKey)), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold)
-      );
+      title->addChild(icon(slot.icon, Style::fontSizeTitle));
+      title->addChild(text(i18n::tr(slot.titleKey), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold));
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
       auto add = button(

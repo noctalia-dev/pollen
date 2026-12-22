@@ -414,10 +414,10 @@ bool GlesRenderBackend::beginFrame(RenderTarget& target, FrameBeginInfo* outInfo
   }
 
   EGLint bufferAge = 0;
-  if (m_hasBufferAge) {
-    if (eglQuerySurface(m_display, surface.eglSurface(), EGL_BUFFER_AGE_EXT, &bufferAge) != EGL_TRUE || bufferAge < 0) {
-      bufferAge = 0;
-    }
+  if (m_hasBufferAge
+      && (eglQuerySurface(m_display, surface.eglSurface(), EGL_BUFFER_AGE_EXT, &bufferAge) != EGL_TRUE
+          || bufferAge < 0)) {
+    bufferAge = 0;
   }
 
   const auto dw = static_cast<std::uint32_t>(drawableWidth);

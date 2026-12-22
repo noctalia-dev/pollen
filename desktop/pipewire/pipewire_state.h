@@ -30,7 +30,7 @@ namespace pipewire_state {
   };
 
   // Sorted sinks, sources and program outputs, plus deduplicated privacy captures.
-  void buildState(const GraphView& graph, AudioState& audio, PrivacyState& privacy);
+  void buildState(const GraphView& g, AudioState& next, PrivacyState& nextPrivacy);
 
   // Numeric node.target values are node ids; numeric target.object values are object serials.
   enum class NumericTarget : std::uint8_t { ObjectSerial, NodeId };

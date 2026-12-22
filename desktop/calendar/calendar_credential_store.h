@@ -54,7 +54,7 @@ namespace calendar {
 
     explicit CalendarCredentialStore(security::SecretStore& secretStore);
 
-    void initialize(StatusCallback callback = {});
+    void initialize(const StatusCallback& callback = {});
     // Rechecks Secret Service availability, e.g. once the service starts.
     void reopen(StatusCallback callback = {});
 

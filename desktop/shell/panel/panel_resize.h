@@ -45,7 +45,7 @@ namespace panel_resize {
 
   inline AnimationManager::Id animateViewChange(
       AnimationManager& animations, Panel::ViewTransition& views, std::function<void(float)> resize,
-      std::function<void()> refresh
+      const std::function<void()>& refresh
   ) {
     // Let the old text disappear in place. Start revealing the new view as soon as the card moves.
     constexpr float resizeMs = Style::animNormal + Style::animFast;

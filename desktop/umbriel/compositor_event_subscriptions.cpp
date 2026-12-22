@@ -44,9 +44,6 @@ namespace compositors {
 
   } // namespace
 
-  CompositorEventSubscriptions::CompositorEventSubscriptions(CompositorRuntimeRegistry& runtimes)
-      : m_runtimes(runtimes) {}
-
   CompositorEventSubscriptions::~CompositorEventSubscriptions() {
     for (const auto& subscription : m_subscriptions) {
       closeSocket(*subscription);

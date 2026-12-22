@@ -28,7 +28,8 @@ namespace pollen::parts {
   } // namespace
 
   std::unique_ptr<Flex> sliderControl(
-      Model& model, const Setting& field, bool active, std::function<void()> onChange, std::function<void()> onCommit
+      Model& model, const Setting& field, bool active, const std::function<void()>& onChange,
+      const std::function<void()>& onCommit
   ) {
     const auto unit = sliderUnit(field.unit);
     const auto initial = std::get<int>(model.get(field));

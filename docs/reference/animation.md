@@ -43,7 +43,7 @@ Each event except window dragging accepts `enabled`, `duration_ms` and `curve`. 
 
 Some events have extra keys. For example, `scale` under `[animation.windows_in]` sets how large a window starts.
 
-| Key | Events | What it controls |
+| Event option | Events | What it controls |
 | --- | --- | --- |
 | `blur` | `scratchpad` | Blur the output behind a visible scratchpad. |
 | `dim` | `scratchpad`, `dialogs`, `dim_unfocused` | Opacity of the dark shade, 0 to 1. |

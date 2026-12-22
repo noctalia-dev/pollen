@@ -54,7 +54,7 @@ namespace pollen::desktop::bar {
     return action.kind == WidgetAction::Kind::Ipc && m_ipc != nullptr && m_ipc->handlerCycles(action.verb);
   }
 
-  bool WidgetActionDispatcher::run(const WidgetAction& action, IpcInvocationContext context) const {
+  bool WidgetActionDispatcher::run(const WidgetAction& action, const IpcInvocationContext& context) const {
     switch (action.kind) {
     case WidgetAction::Kind::None:
       return false;

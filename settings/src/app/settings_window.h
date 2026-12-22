@@ -116,7 +116,7 @@ namespace pollen {
     void addPageCard(Flex& parent, const Page& page, float width);
     void addEssentials(Flex& content, const Page& page, const std::vector<const Setting*>& fields);
     void addBarOptions(Flex& content, const std::vector<const Setting*>& fields);
-    void addSections(Flex& content, const std::vector<const Setting*>& fields);
+    void addSections(Flex& content, const std::vector<const Setting*>& all);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);

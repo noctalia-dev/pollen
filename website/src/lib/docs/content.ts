@@ -199,7 +199,7 @@ function renderPage(page: ReturnType<typeof readPage>, pages: Map<string, PageLi
             }
           }
         }
-        let html = Renderer.prototype.table.call(this, token);
+        let html: string = Renderer.prototype.table.call(this, token);
         // Long snake_case keys and values wrap at underscores instead of mid-word.
         if (keyList) html = html.replace(/<code>[^<]*<\/code>/g, code => code.replaceAll('_', '_<wbr>'));
         return `<div class="table-scroll${stack ? ' key-list' : ''}">${html}</div>`;

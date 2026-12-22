@@ -338,7 +338,8 @@ namespace pipewire_props {
   std::optional<ParsedRoute> parseRouteParam(const spa_pod* param, std::uint32_t defaultDirection) {
     ParsedRoute out;
     out.route.direction = defaultDirection;
-    if (spa_pod_parse_object(
+    // SPA parses this object through a GNU statement expression.
+    if (__extension__ spa_pod_parse_object(
             param, SPA_TYPE_OBJECT_ParamRoute, nullptr, SPA_PARAM_ROUTE_index, SPA_POD_Int(&out.route.index),
             SPA_PARAM_ROUTE_direction, SPA_POD_Id(&out.route.direction), SPA_PARAM_ROUTE_device,
             SPA_POD_Int(&out.route.device), SPA_PARAM_ROUTE_priority, SPA_POD_Int(&out.route.priority),

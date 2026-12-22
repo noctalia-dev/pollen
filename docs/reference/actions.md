@@ -242,7 +242,7 @@ Replace text in angle brackets with the value you want. Square brackets around a
 
 ## Overview
 
-Use `umbriel msg window-switcher-cycle` to open the switcher from a script. Omit the scope to use [your settings](workspaces.md#overviewswitcher). `all` includes every window, `output` limits the list to one monitor, `workspace` shows the active workspace of each monitor, and `current` shows only the active workspace on the invoking monitor.
+Use `umbriel msg window-switcher-cycle` to open the switcher from a script. Omit the scope to use [your settings](workspaces.md#overview-switcher). `all` includes every window, `output` limits the list to one monitor, `workspace` shows the active workspace of each monitor, and `current` shows only the active workspace on the invoking monitor.
 
 | Action | Meaning |
 | --- | --- |

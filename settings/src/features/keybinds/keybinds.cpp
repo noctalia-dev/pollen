@@ -476,15 +476,17 @@ namespace pollen {
 
   std::string keybindLabel(std::string_view trigger) { return StringUtils::replaceAll(trigger, "+", " + "); }
 
-  std::string keybindActionLabel(const Keybind& b) { return actionLabel(b.action.empty() ? b.release : b.action); }
+  std::string keybindActionLabel(const Keybind& keybind) {
+    return actionLabel(keybind.action.empty() ? keybind.release : keybind.action);
+  }
 
-  std::string keybindGroup(const Keybind& b) {
-    if (b.action.starts_with("spawn pollen-msg volume-")
-        || b.action.starts_with("spawn pollen-msg media-")
-        || b.action.starts_with("spawn pollen-msg brightness-")) {
+  std::string keybindGroup(const Keybind& keybind) {
+    if (keybind.action.starts_with("spawn pollen-msg volume-")
+        || keybind.action.starts_with("spawn pollen-msg media-")
+        || keybind.action.starts_with("spawn pollen-msg brightness-")) {
       return "Media & brightness";
     }
-    const auto* info = findAction(actionName(b.action.empty() ? b.release : b.action));
+    const auto* info = findAction(actionName(keybind.action.empty() ? keybind.release : keybind.action));
     return info ? info->group : "System";
   }
 

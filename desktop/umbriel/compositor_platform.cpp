@@ -79,7 +79,7 @@ CompositorPlatform::CompositorPlatform(WaylandConnection& wayland)
       m_toplevels(wayland.extension<ForeignToplevels>()), m_compositorGlobals(wayland.extension<CompositorGlobals>()),
       m_layerShell(wayland.extension<LayerShell>()),
       m_runtimeRegistry(std::make_unique<compositors::CompositorRuntimeRegistry>()),
-      m_eventSubscriptions(std::make_unique<compositors::CompositorEventSubscriptions>(*m_runtimeRegistry)),
+      m_eventSubscriptions(std::make_unique<compositors::CompositorEventSubscriptions>()),
       m_extWorkspaceBackend(std::make_unique<ExtWorkspaceBackend>()),
       m_workspaceMetadataBackend(std::make_unique<UmbrielWorkspaceBackend>(m_runtimeRegistry->umbriel())),
       m_outputPowerBackend(std::make_unique<UmbrielOutputPowerBackend>(m_runtimeRegistry->umbriel())),

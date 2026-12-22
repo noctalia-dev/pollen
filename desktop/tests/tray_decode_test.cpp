@@ -17,6 +17,7 @@ namespace {
     TEST_CHECK((candidates == std::vector<std::string>{"com.valvesoftware.Steam", ":1.4", ":1.9"}));
 
     std::vector<std::string> many;
+    many.reserve(40);
     for (int i = 0; i < 40; ++i) {
       many.push_back(":1." + std::to_string(i));
     }

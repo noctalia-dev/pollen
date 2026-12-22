@@ -77,15 +77,15 @@ namespace pollen {
             .hasRulePicker = [this] { return activeRulePicker().has_value(); },
             .openRuleModal = [this] { m_modal = RuleModal{}; },
             .openRulePickerModal = [this](RuleSection section) { m_modal = RuleModal{.picker = section}; },
-            .pickerFocus = [this]() -> std::string& { return m_pickerFocus; },
-            .pickerQuery = [this]() -> std::string& { return m_pickerQuery; },
+            .pickerFocus = [this] -> std::string& { return m_pickerFocus; },
+            .pickerQuery = [this] -> std::string& { return m_pickerQuery; },
             .rebuildPicker =
                 [this] {
                   m_pickerDirty = true;
                   m_surface.requestLayout();
                 },
-            .listPicker = [this]() -> std::string& { return m_listPicker; },
-            .highlight = [this]() -> std::string& { return m_highlight; },
+            .listPicker = [this] -> std::string& { return m_listPicker; },
+            .highlight = [this] -> std::string& { return m_highlight; },
             .addEntryActions = [this](
                                    Flex& line, Collection& collection, std::size_t index
                                ) { addEntryActions(line, collection, index); },
@@ -152,7 +152,7 @@ namespace pollen {
             .manualMode = [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::Text; },
             .releasePicker =
                 [this] { return activeKeybind() && activeKeybind()->view == KeybindModal::View::ReleaseActions; },
-            .pickerFocus = [this]() -> std::string& { return m_pickerFocus; },
+            .pickerFocus = [this] -> std::string& { return m_pickerFocus; },
             .rebuildPicker =
                 [this] {
                   m_pickerDirty = true;
@@ -192,14 +192,14 @@ namespace pollen {
                   const auto* picker = activeWidgetPicker();
                   return picker ? picker->target : std::string{};
                 },
-            .pickerQuery = [this]() -> std::string& { return m_pickerQuery; },
+            .pickerQuery = [this] -> std::string& { return m_pickerQuery; },
             .setPickerSearch = [this](Input* input) { m_pickerSearch = input; },
             .pickerResults = [this] { return m_pickerResults; },
             .setPickerResults = [this](ScrollView* view) { m_pickerResults = view; },
             .setPickerResultsDirty = [this](bool dirty) { m_pickerResultsDirty = dirty; },
-            .listPicker = [this]() -> std::string& { return m_listPicker; },
-            .newListItem = [this]() -> std::string& { return m_newListItem; },
-            .highlight = [this]() -> std::string& { return m_highlight; },
+            .listPicker = [this] -> std::string& { return m_listPicker; },
+            .newListItem = [this] -> std::string& { return m_newListItem; },
+            .highlight = [this] -> std::string& { return m_highlight; },
             .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },

@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <print>
 
 using namespace pollen;
 
@@ -22,7 +23,7 @@ int main(int argc, char** argv) {
   const auto save = [&] {
     const auto result = store.save(model);
     if (!result) {
-      std::fprintf(stderr, "%s\n", result.error().c_str());
+      std::println(stderr, "{}", result.error());
     }
     TEST_CHECK(result && !model.barsPending());
   };
@@ -255,7 +256,7 @@ int main(int argc, char** argv) {
         value = pass == 0 ? std::string("Sans") : std::string{};
       }
       if (!model.set(field, value)) {
-        std::fprintf(stderr, "Cannot set %s\n", field.id.c_str());
+        std::println(stderr, "Cannot set {}", field.id);
         TEST_CHECK(false);
       }
       expected.emplace(field.id, std::move(value));
@@ -265,7 +266,7 @@ int main(int argc, char** argv) {
     }
     auto saved = store.save(model);
     if (!saved) {
-      std::fprintf(stderr, "%s\n", saved.error().c_str());
+      std::println(stderr, "{}", saved.error());
     }
     TEST_CHECK(saved);
     Model reopened;
@@ -274,7 +275,7 @@ int main(int argc, char** argv) {
     for (const auto& [key, value] : expected) {
       if (reopened.get(key) != value) {
         matched = false;
-        std::fprintf(stderr, "Desktop schema mismatch: %s (pass %zu)\n", key.c_str(), pass);
+        std::println(stderr, "Desktop schema mismatch: {} (pass {})", key, pass);
       }
     }
     TEST_CHECK(matched);

@@ -217,7 +217,7 @@ namespace shell::dock {
     // The write can rebuild every bar sharing this widget, including the caller's input area.
     DeferredCall::callLater([this, weak = std::weak_ptr(m_lifetime), name = std::string(m_widget.configName()),
                              original = m_options.pinned, generation = m_model.generation, pins = std::move(pins),
-                             reordered]() mutable {
+                             reordered] mutable {
       if (weak.expired()) {
         return;
       }
@@ -416,18 +416,19 @@ namespace shell::dock {
         separator();
         append(i);
       }
-      for (std::size_t i = 0; i < m_model.groups.size(); ++i) {
-        const auto& group = m_model.groups[i];
+      for (const auto& group : m_model.groups) {
         if (!group.visible) {
           continue;
         }
         separator();
-        add(group.label.empty() ? group.workspace.id : group.label, [this, i] {
-          const auto& current = m_model.groups[i];
-          if (m_platform.findOutputByWl(current.output)) {
-            m_platform.activateWorkspace(current.output, current.workspace);
-          }
-        }).glyph = "apps";
+        add(
+            group.label.empty() ? group.workspace.id : group.label,
+            [this, output = group.output, workspace = group.workspace] {
+              if (m_platform.findOutputByWl(output)) {
+                m_platform.activateWorkspace(output, workspace);
+              }
+            }
+        ).glyph = "apps";
         for (auto index = group.first; index < group.end; ++index) {
           append(index);
         }

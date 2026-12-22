@@ -84,7 +84,8 @@ namespace shell::dock {
       image->setAppIconColorization(effectiveShellAppIconColorizationTint(config.shell, options.colorizeIcons));
     }
     if (shadow && edgeInset > 0) {
-      const float scale = std::min(1.0F, edgeInset / (kIconShadowPadding + std::abs(kIconShadowOffsetY)));
+      const float scale =
+          std::min(1.0F, edgeInset / static_cast<float>(kIconShadowPadding + std::abs(kIconShadowOffsetY)));
       const int pad = std::max(1, static_cast<int>(std::round(scale * kIconShadowPadding * density * peak)));
       auto [it, inserted] =
           m_shadows.try_emplace(Key{resolved.icon.path, resolved.pixels, resolved.icon.symbolic, target, pad});

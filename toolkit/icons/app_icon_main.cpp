@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
-  std::vector<std::uint32_t> pixels(size * size);
+  std::vector<std::uint32_t> pixels(static_cast<std::size_t>(size * size));
   const auto* src = image->rgba.data();
   for (int y = 0; y < height; ++y) {
     auto* row = pixels.data() + (y + (size - height) / 2) * size + (size - width) / 2;

@@ -32,7 +32,7 @@ namespace mpris {
     std::int64_t offsetUs = offset.has_value() ? *offset : 0;
     std::int64_t normalizedUs = std::max<std::int64_t>(0, rawPositionUs - offsetUs);
     const bool hadAuthoritativeSample = t.hasAuthoritativePositionSample;
-    auto& trackChangeAt = t.lastLogicalTrackChangeAt;
+    const auto& trackChangeAt = t.lastLogicalTrackChangeAt;
     const bool guardingRecentTrackChange =
         trackChangeAt.has_value() && now - *trackChangeAt < kRecentTrackChangeGuardWindow;
     const std::int64_t elapsedSinceTrackChangeUs = trackChangeAt.has_value()
@@ -198,8 +198,8 @@ namespace mpris {
     }
 
     if (player.playbackStatus == "Playing" && hasAuthoritativeSample) {
-      if (auto& lastSampleAt = t.lastPositionSampleAt; lastSampleAt.has_value()) {
-        auto& trackChangeAt = t.lastLogicalTrackChangeAt;
+      if (const auto& lastSampleAt = t.lastPositionSampleAt; lastSampleAt.has_value()) {
+        const auto& trackChangeAt = t.lastLogicalTrackChangeAt;
         const bool inInitialTrackWindow =
             trackChangeAt.has_value() && now - *trackChangeAt <= kRecentTrackChangeGuardWindow;
         const bool suppressInitialProjection = inInitialTrackWindow

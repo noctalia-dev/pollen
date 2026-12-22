@@ -18,7 +18,7 @@ namespace pollen::desktop::ipc {
     Subscription(const Subscription&) = delete;
     Subscription& operator=(const Subscription&) = delete;
 
-    void start(std::string_view socket);
+    void start(std::string_view path);
     int fd() const { return m_fd; }
     bool connected() const { return m_ready; }
     // Drain available frames, coalescing changes since the last poll.

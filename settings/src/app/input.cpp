@@ -41,8 +41,8 @@ namespace pollen {
       return;
     }
     const float gap = Style::spaceSm;
-    const float width = static_cast<float>(m_width);
-    const float height = static_cast<float>(m_height);
+    const auto width = static_cast<float>(m_width);
+    const auto height = static_cast<float>(m_height);
     if (!m_tooltip) {
       const auto hint = area->tooltipContent();
       const auto* message = std::get_if<std::string>(&hint);

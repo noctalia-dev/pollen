@@ -67,7 +67,7 @@ namespace pollen {
         return {};
       };
       DeferredCall::callLater([this, pending, umbriel = read(m_umbriel, readUmbriel),
-                               desktop = read(m_desktop, readDesktop)]() mutable {
+                               desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;

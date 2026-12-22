@@ -368,13 +368,13 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   const int height = static_cast<int>(instance.surface->height());
   const auto available = barBodyRect(cfg, width, height);
   const auto barAreaW = static_cast<float>(available.width);
-  const float barAreaH = static_cast<float>(available.height);
+  const auto barAreaH = static_cast<float>(available.height);
   const float slotCross = isVertical ? barAreaW : barAreaH;
   const float availableMain = isVertical ? barAreaH : barAreaW;
   const float granted =
       std::max(0.0F, static_cast<float>((isVertical ? width : height) - barAutoHideEdgeGutter(cfg)) - slotCross);
   const float capsuleCross = std::max(1.0F, std::round(slotCross * cfg.capsuleThickness));
-  const float padding = static_cast<float>(cfg.padding);
+  const auto padding = static_cast<float>(cfg.padding);
   const float pixelScale = renderer.renderScale();
   const bool screenEdgeClick = !cfg.fitContent && cfg.marginEnds.px() == 0 && padding > 0.0F;
   const float paddingInsideSection = screenEdgeClick ? padding : 0.0F;

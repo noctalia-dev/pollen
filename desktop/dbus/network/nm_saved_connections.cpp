@@ -80,7 +80,7 @@ void NmSavedConnections::clear() {
   m_snapshot = {};
 }
 
-void NmSavedConnections::forget(const std::string& ssid, std::function<void()> onComplete) {
+void NmSavedConnections::forget(const std::string& ssid, const std::function<void()>& onComplete) {
   auto op = std::make_shared<ForgetOp>();
   op->ssid = ssid;
   const std::weak_ptr<int> lifetimeToken = m_lifetimeToken;

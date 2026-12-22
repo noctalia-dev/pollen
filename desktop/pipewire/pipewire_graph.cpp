@@ -1,6 +1,5 @@
 #include "pipewire/pipewire_graph.h"
 
-#include "core/log.h"
 #include "pipewire/audio_media_class.h"
 #include "pipewire/audio_route_selection.h"
 #include "pipewire/pipewire_props.h"
@@ -19,10 +18,10 @@
 #include <spa/pod/iter.h>
 #include <spa/pod/parser.h>
 #include <spa/utils/dict.h>
+#include <utility>
 
 namespace {
 
-  constexpr Logger kLog("pipewire");
   constexpr auto kVolumeChangeEpsilon = 0.0001F;
   constexpr auto kVolumeWriteGuardDuration = std::chrono::milliseconds(400);
 

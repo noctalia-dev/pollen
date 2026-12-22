@@ -32,7 +32,7 @@
 namespace {
 
   using namespace pollen::desktop::theme;
-  using json = nlohmann::json;
+  using nlohmann::json;
 
   int undoBuiltin(const std::string& id, const GeneratedPalette& palette, TemplateEngine::Options options) {
     const auto path = paths::assetPath("templates/builtin.toml");

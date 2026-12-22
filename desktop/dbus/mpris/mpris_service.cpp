@@ -900,7 +900,7 @@ bool MprisService::invokeControl(const std::string& busName, const char* methodN
 }
 
 bool MprisService::setPlayerProperty(
-    const std::string& busName, const char* property, sdbus::Variant value, const char* op
+    const std::string& busName, const char* property, const sdbus::Variant& value, const char* op
 ) {
   if (!m_players.contains(busName)) {
     return false;
@@ -912,7 +912,7 @@ bool MprisService::setPlayerProperty(
   try {
     proxyIt->second->callMethodAsync("Set")
         .onInterface(kPropertiesInterface)
-        .withArguments(std::string{kMprisPlayerInterface}, std::string{property}, std::move(value))
+        .withArguments(std::string{kMprisPlayerInterface}, std::string{property}, value)
         .uponReplyInvoke(makeAsyncReplyHandler(op, busName));
     return true;
   } catch (const sdbus::Error& e) {

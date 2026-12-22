@@ -30,6 +30,7 @@ _toolkit_text_input_server_h = custom_target('text-input-test-server-header',
   output: 'text-input-test-server-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
+generated_headers += _toolkit_text_input_server_h
 test('text_input_service',
   executable('text_input_service_test', 'text_input_service_test.cpp', _toolkit_text_input_server_h,
     dependencies: [_toolkit_test_dep, dependency('wayland-server')],

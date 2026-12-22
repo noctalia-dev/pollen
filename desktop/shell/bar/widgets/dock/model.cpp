@@ -327,8 +327,9 @@ namespace shell::dock {
     if (active != run.end()) {
       const int step = direction > 0 ? 1 : -1;
       for (auto i = active - run.begin() + step; i >= 0 && i < std::ssize(run); i += step) {
-        if (!run[i].members.empty()) {
-          return first + i;
+        const auto index = static_cast<std::size_t>(i);
+        if (!run[index].members.empty()) {
+          return first + index;
         }
       }
     }

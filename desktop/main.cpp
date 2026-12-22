@@ -4,7 +4,7 @@
 #include <clocale>
 #ifdef POLLEN_USE_JEMALLOC
 #include <jemalloc/jemalloc.h>
-#elif defined(__GLIBC__)
+#elifdef __GLIBC__
 #include <malloc.h>
 #endif
 

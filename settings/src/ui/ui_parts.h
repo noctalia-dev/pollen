@@ -15,8 +15,8 @@ namespace pollen::parts {
   std::unique_ptr<Box>
   displayMap(Model& model, float width, bool editable, std::function<void()> onChange, DisplayDrag drag = {});
   std::unique_ptr<Flex> sliderControl(
-      Model& model, const Setting& field, bool active, std::function<void()> onChange,
-      std::function<void()> onCommit = {}
+      Model& model, const Setting& field, bool active, const std::function<void()>& onChange,
+      const std::function<void()>& onCommit = {}
   );
   std::unique_ptr<Select>
   fontControl(const Model& model, const Setting& field, float width, bool active, std::function<void(Value)> onChange);

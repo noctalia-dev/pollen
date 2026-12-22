@@ -70,7 +70,7 @@ namespace pollen::desktop::theme {
       PaletteSource source = PaletteSource::Builtin;
       std::string name = "Pollen";
       Scheme scheme = Scheme::Content;
-      std::filesystem::file_time_type modified{};
+      std::filesystem::file_time_type modified;
       bool standardTerminal = false;
       bool pureBlack = false;
       bool highContrast = false;

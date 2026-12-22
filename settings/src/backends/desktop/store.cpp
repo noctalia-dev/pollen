@@ -91,13 +91,13 @@ namespace pollen::desktop {
       for (const auto& entry : *reply) {
         const auto& id = lookup(entry, "id");
         if (!id.is_string()
-            || id == ""
+            || id.get_ref<const std::string&>().empty()
             || std::ranges::contains(catalog, id.get_ref<const std::string&>(), &Model::AppTemplate::id)) {
           continue;
         }
         Model::AppTemplate app{.id = id.get<std::string>()};
         const auto& name = lookup(entry, "name");
-        app.name = name.is_string() && name != "" ? name.get<std::string>() : app.id;
+        app.name = name.is_string() && !name.get_ref<const std::string&>().empty() ? name.get<std::string>() : app.id;
         const auto& outputs = lookup(entry, "outputs");
         if (outputs.is_array()) {
           for (const auto& path : outputs) {
@@ -227,7 +227,7 @@ namespace pollen::desktop {
             }
           }
           auto set = Json::object(), unset = Json::array();
-          for (auto& [key, next] : pending.items()) {
+          for (const auto& [key, next] : pending.items()) {
             const auto& live = atPath(current->overrides, key);
             if (atPath(current->base, key) != atPath(m_snapshot.base, key)
                 || (live != next && live != atPath(m_snapshot.overrides, key))) {

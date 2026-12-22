@@ -26,7 +26,7 @@ namespace pollen::desktop::bar {
     void setIpcService(IpcService* ipc) noexcept { m_ipc = ipc; }
 
     // Returns false when the action could not be run. Panel verbs must be handled by the caller.
-    bool run(const WidgetAction& action, IpcInvocationContext context) const;
+    bool run(const WidgetAction& action, const IpcInvocationContext& context) const;
 
     // True when the action's verb declared itself as stepping one position along an ordered set
     // (IpcService::bindCycle). Bound to a scroll gesture, those run once per flick

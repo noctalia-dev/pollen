@@ -14,8 +14,6 @@
 
 namespace compositors {
 
-  class CompositorRuntimeRegistry;
-
   // One event-stream message payload: decoded JSON (Umbriel, niri), raw text (Hyprland's `name>>data` data and the
   // "error" message), or nothing (the "reset" event and a JSON `null`).
   struct CompositorEventPayload {
@@ -39,7 +37,7 @@ namespace compositors {
     // Returns false when the subscriber could not accept the message.
     using Delivery = std::function<bool(std::string_view event, Payload data)>;
 
-    explicit CompositorEventSubscriptions(CompositorRuntimeRegistry& runtimes);
+    CompositorEventSubscriptions() = default;
     ~CompositorEventSubscriptions() override;
 
     CompositorEventSubscriptions(const CompositorEventSubscriptions&) = delete;
@@ -95,7 +93,6 @@ namespace compositors {
     // Returns false when the subscriber refused the message; the caller must desync.
     [[nodiscard]] static bool deliverMessage(Subscription& subscription, std::string_view event, Payload data);
 
-    CompositorRuntimeRegistry& m_runtimes;
     std::vector<std::unique_ptr<Subscription>> m_subscriptions;
     // Serials of the subscriptions whose fds the last doAddPollFds() appended, in order. dispatch() matches them by
     // serial and fd, so a subscription added or removed between poll and dispatch is never misattributed.

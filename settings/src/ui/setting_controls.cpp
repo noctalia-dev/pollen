@@ -32,7 +32,8 @@ namespace pollen {
     }
 
     void templateGrid(
-        Flex& block, const Model& model, const Setting& field, float width, std::function<void(StringList)> change
+        Flex& block, const Model& model, const Setting& field, float width,
+        const std::function<void(StringList)>& change
     ) {
       const auto& selected = std::get<StringList>(model.get(field));
       const auto& catalog = model.builtinTemplates;
@@ -493,7 +494,7 @@ namespace pollen {
                 .minValue = s.minimum,
                 .maxValue = s.maximum,
                 .step = 1,
-                .value = *n,
+                .value = n,
                 .enabled = active,
                 .valueSuffix = s.unit,
                 .width = 148,
@@ -521,7 +522,7 @@ namespace pollen {
             m_previewDirty = true;
             feedback();
           },
-          std::move(onCommit)
+          onCommit
       );
     }
     case Control::Color: {

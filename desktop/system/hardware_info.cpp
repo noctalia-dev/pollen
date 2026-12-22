@@ -336,8 +336,6 @@ namespace {
     return i18n::tr("system.hardware.unknown");
   }
 
-  std::string detectCompositor() { return "Umbriel"; }
-
   std::vector<std::string> compositorVersionCommand() { return {"umbriel", "-v"}; }
 
   // First non-blank line, verbatim apart from surrounding whitespace and an ASCII-capitalized first letter
@@ -412,8 +410,6 @@ std::string diskUsageLabel(const std::string& mountPoint) {
   const double percent = total > 0.0 ? (used / total) * 100.0 : 0.0;
   return std::format("{} ({:.0F}%)", FormatUnits::formatDecimalBytesUsage(used, total), percent);
 }
-
-std::string compositorLabel() { return detectCompositor(); }
 
 std::optional<std::string> compositorVersionLine(std::function<void()> onResolved) {
   enum class State : std::uint8_t { Idle, Pending, Resolved };

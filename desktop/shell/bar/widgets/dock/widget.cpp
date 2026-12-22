@@ -255,7 +255,7 @@ void DockWidget::addTile(Renderer& renderer, std::size_t index) {
   auto area = std::make_unique<TileArea>(m_vertical);
   item.area = area.get();
   area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}));
-  area->setTooltipProvider([this, index, valid]() -> TooltipContent {
+  area->setTooltipProvider([this, index, valid] -> TooltipContent {
     return valid() ? TooltipContent{tooltip(index)} : TooltipContent{std::monostate{}};
   });
   area->setTooltipPlacement(tooltipPlacementAwayFromEdge(m_position));

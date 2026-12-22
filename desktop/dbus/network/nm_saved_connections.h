@@ -34,7 +34,7 @@ public:
 
   void refresh(const std::function<void()>& onComplete);
   // Deletes every client Wi-Fi profile whose SSID matches.
-  void forget(const std::string& ssid, std::function<void()> onComplete);
+  void forget(const std::string& ssid, const std::function<void()>& onComplete);
   void setPriority(const std::string& ssid, std::int32_t priority, const std::function<void()>& onDone);
   void persistToDisk(const std::string& connectionPath, const std::string& ssid, const std::function<void()>& onDone);
   void deleteUnsaved(const std::string& connectionPath, const std::string& ssid, const std::function<void()>& onDone);

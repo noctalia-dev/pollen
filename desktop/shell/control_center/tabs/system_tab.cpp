@@ -137,7 +137,7 @@ std::unique_ptr<Flex> SystemTab::create() {
                .configure = [](Label& label) { label.setTooltip(kernelLabel()); }}
           ),
           ui::label(
-              {.text = compositorLabel(),
+              {.text = "Umbriel",
                .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1,

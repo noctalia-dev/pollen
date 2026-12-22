@@ -173,7 +173,7 @@ namespace calendar {
     }
   }
 
-  void CalendarCredentialStore::initialize(StatusCallback callback) {
+  void CalendarCredentialStore::initialize(const StatusCallback& callback) {
     setState(CredentialState::Ready);
     if (callback) {
       callback(security::SecretStoreStatus::Success);

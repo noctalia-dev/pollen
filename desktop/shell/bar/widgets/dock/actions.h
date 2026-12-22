@@ -30,8 +30,8 @@ namespace shell::dock {
     );
     ~Actions();
 
-    void activate(std::size_t tile, bool primary = true);
-    void close(std::size_t tile);
+    void activate(std::size_t index, bool primary = true);
+    void close(std::size_t index);
     void menu(std::size_t tile, InputArea& area);
     void overflowMenu(InputArea& area);
     bool onPointerEvent(const PointerEvent& event);
@@ -47,7 +47,7 @@ namespace shell::dock {
   private:
     enum class WindowAction { Focus, Toggle, Minimize, Close };
     void act(const Tile& tile, WindowAction action, std::optional<std::size_t> member);
-    void launch(std::size_t tile, std::string action = {});
+    void launch(std::size_t index, std::string action = {});
     void togglePin(const Tile& tile);
     void writePins(std::vector<std::string> pins, bool reordered);
     void show(InputArea& area, std::optional<std::size_t> tile);

@@ -183,7 +183,7 @@ namespace pollen {
       return false;
     }
     const bool day = s.id == "nightlight.temperature_day";
-    const auto other = day ? "nightlight.temperature_night" : "nightlight.temperature_day";
+    const auto* other = day ? "nightlight.temperature_night" : "nightlight.temperature_day";
     const int limit = day ? *kelvin - s.step : *kelvin + s.step;
     const int current = std::get<int>(get(other));
     if ((day ? current > limit : current < limit) && !state.set(other, limit)) {

@@ -316,7 +316,7 @@ namespace pollen::desktop::theme {
         kLog.error("unable to load the startup palette from pollen-theme");
         return;
       }
-      m_cachedKey = key;
+      m_cachedKey = std::move(key);
     }
     m_requested.reset();
     const auto target = mapGeneratedPaletteMode(shellMode == "light" ? m_cachedPalette->light : m_cachedPalette->dark);

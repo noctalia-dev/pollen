@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <limits>
+#include <print>
 #include <set>
 
 using namespace pollen;
@@ -214,7 +215,7 @@ namespace {
         expected = Storage::Bar;
       }
       if (s.storage != expected || s.ruleCondition != s.id.contains("[].match.")) {
-        std::fprintf(stderr, "storage mismatch: %s\n", s.id.c_str());
+        std::println(stderr, "storage mismatch: {}", s.id);
       }
       TEST_CHECK(s.storage == expected && s.ruleCondition == s.id.contains("[].match."));
     }

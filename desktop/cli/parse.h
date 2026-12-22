@@ -39,7 +39,7 @@ namespace pollen::desktop::cli {
     return !positional.required && remaining <= required;
   }
 
-  std::expected<ParsedArgs, std::string> parseArgs(const Command& command, std::span<const std::string_view> args);
+  std::expected<ParsedArgs, std::string> parseArgs(const Command& root, std::span<const std::string_view> args);
 
   std::optional<ParsedArgs> parseOrReport(const Command& command, std::string_view path, std::span<char* const> args);
 

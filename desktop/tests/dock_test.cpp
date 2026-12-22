@@ -99,7 +99,7 @@ namespace {
     TEST_CHECK(model.groups.size() == 2 && members(model, 0) == std::vector<std::string>{"2", "4"});
     options.showRunning = false;
     options.combineByApp = false;
-    options.pinned.push_back("term");
+    options.pinned.emplace_back("term");
     model.project(moved, "4", entries, options);
     TEST_CHECK(model.groups.empty() && model.tiles.size() == 3 && model.tiles[2].members.empty());
     TEST_CHECK(members(model, 0) == std::vector<std::string>{"2", "4"});

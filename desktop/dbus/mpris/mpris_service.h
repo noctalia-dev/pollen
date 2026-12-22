@@ -99,7 +99,7 @@ private:
   // Calls a transport method the player advertises; `resumes` clears the stopped marker first.
   [[nodiscard]] bool invokeControl(const std::string& busName, const char* methodName, bool resumes = false);
   [[nodiscard]] bool
-  setPlayerProperty(const std::string& busName, const char* property, sdbus::Variant value, const char* op);
+  setPlayerProperty(const std::string& busName, const char* property, const sdbus::Variant& value, const char* op);
   bool canInvoke(const MprisPlayerInfo& player, const char* methodName) const;
   void dismissPlayer(const std::string& busName);
 
