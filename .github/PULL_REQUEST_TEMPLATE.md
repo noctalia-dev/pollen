@@ -1,0 +1,41 @@
+<!-- Please agree on the change in https://github.com/noctalia-dev/pollen/discussions first.
+     Add your assigned task number after # below, e.g. Fixes #123.
+     PRs without an assigned task close automatically unless you have Write, Maintain or Admin access. -->
+
+Fixes #
+
+## Summary
+
+<!-- What problem does this solve? What changed for the user? -->
+
+## Components
+
+<!-- Check all that apply. You can delete unrelated lines. -->
+
+- [ ] Umbriel (compositor)
+- [ ] Luciole (file manager)
+- [ ] Desktop (shell, panels and widgets)
+- [ ] Settings
+- [ ] Toolkit
+- [ ] Other <!-- Specify the area, e.g. docs, packaging or CI. -->
+
+## Testing
+
+<!-- List the commands you ran, what you tried and the results. Mention anything you couldn't test.
+     For manual checks, pick what matters for your change.
+     Umbriel - try the affected layout, input or display setup.
+     Luciole - try the affected file operation or navigation with temporary files.
+     Desktop - check the affected panel or widget etc at different scales and bar positions.
+     Settings - change the value, reopen Settings and check that reset works.
+     Toolkit - try the control in the apps that use it, with both keyboard and pointer. -->
+
+<!-- Attach a screenshot or short recording for visual changes. -->
+
+## Checklist
+
+<!-- Keep only the checks that apply. -->
+
+- [ ] I reviewed my changes against the agreed scope.
+- [ ] I ran the relevant checks from [CONTRIBUTING.md](https://github.com/noctalia-dev/pollen/blob/main/CONTRIBUTING.md#build).
+- [ ] I added new user-facing text to the component's `en.json`.
+- [ ] I updated `docs/` for changes to behavior or configuration.

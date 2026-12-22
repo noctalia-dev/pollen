@@ -24,6 +24,16 @@ One SvelteKit app in `website/` builds pollendesktop.com: the home page, blog an
 
 Blog and release feeds use `https://pollendesktop.com` as their default public origin.
 
+## Issues and pull requests
+
+1. Before writing code, start or join a [Discussion](https://github.com/noctalia-dev/pollen/discussions). Describe the problem and agree on the scope with the Pollen team. This applies to bug fixes and features alike.
+2. A team member with Write, Maintain or Admin access creates a task in [Issues](https://github.com/noctalia-dev/pollen/issues). Comment on the task so the team can assign it to you. Wait for the assignment before starting work.
+3. Open a pull request from your fork. Put `Fixes #123` on its own line in the description, replacing `123` with your task number. Check the affected components and explain what changed and how you tested it.
+
+GitHub Actions closes PRs that lack an open, assigned task matching the requirements above. Once the assignment and reference are in place, you can reopen the PR.
+
+Team members with Triage access can open issues and follow the same steps for PRs. Those with Write, Maintain or Admin access can open issues and submit PRs directly.
+
 ## Branches and commits
 
 Branches are named `<type>/<short-name>`, lowercase with hyphens. Types follow the commit types (`feat`, `fix`, `refactor`, `docs`, `chore`, `ci`), plus `proto/` for prototypes. Readiness is shown with draft pull requests, not branch names.
@@ -86,4 +96,4 @@ For new controls, use `interactionFill` on the resting fill or `interactionOverl
 - The docs document `main`, with changes since the last release marked automatically, and each release keeps a frozen copy under `/docs/<version>/`. Contributors keep one copy of the docs, and users on older releases still find theirs.
 - Each package except the `pollen` meta package gets one top-level directory, named after the distinctive word of the package name: `umbriel/`, `luciole/`, `desktop/` for `pollen-desktop`, `portal/` for `xdg-desktop-portal-umbriel`, `pinentry/` for `pinentry-pollen`. Each name is easy to find from the others, and the README layout maps directories to packages.
 - Prototypes live on `proto/` branches until their scope and architectural decisions are settled. Changes on `main` must fit [SCOPE.md](SCOPE.md) and respect [ARCHITECTURE.md](ARCHITECTURE.md).
-- Design discussion and open questions live in issues and pull requests, not in committed files. Committed docs hold only what is settled.
+- Discuss open design questions in Discussions, team tasks or pull requests. Committed docs hold only what is settled.
