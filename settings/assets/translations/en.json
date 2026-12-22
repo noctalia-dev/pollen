@@ -1166,11 +1166,12 @@
       },
       "animation": {
         "curve": {
-          "description": "Choose how movement speeds up and slows down.",
+          "description": "How windows and workspaces speed up and slow down. Default uses spring motion.",
           "label": "Animation curve"
         },
         "dim-unfocused": {
           "dim": {
+            "description": "Darken windows that don’t have focus. Set to 0 to turn it off.",
             "label": "Dim inactive windows"
           }
         },
@@ -1203,6 +1204,7 @@
           "label": "Window corner radius"
         },
         "drag-opacity": {
+          "description": "How solid a window looks while you drag it.",
           "label": "Drag opacity"
         },
         "hide-logo": {
@@ -1215,27 +1217,32 @@
         },
         "shadow": {
           "enabled": {
-            "description": "Use the same shadow for windows, bars, panels and popups.",
+            "description": "Draw shadows around windows, bars, panels and popups.",
             "label": "Shadows"
           },
           "softness": {
-            "label": "Softness"
+            "description": "Higher values blur the shadow’s edge more.",
+            "label": "Shadow softness"
           }
         },
         "tab-bar": {
           "hide-when-single": {
-            "label": "Hide when single"
+            "description": "Hide the tab bar while a group has only one window.",
+            "label": "Hide with one tab"
           },
           "position": {
-            "label": "Position"
+            "description": "Choose which side of the window group shows the tabs.",
+            "label": "Tab bar position"
           },
           "visible": {
-            "label": "Visible"
+            "description": "Display tabs on grouped windows. Shortcuts still switch tabs when this is off.",
+            "label": "Show tab bar"
           }
         },
         "title-bar": {
           "button-glyph": {
-            "label": "Button glyph"
+            "description": "Choose when symbols appear on the window buttons.",
+            "label": "Button icons"
           },
           "button-position": {
             "description": "Place close, maximize and minimize controls.",
@@ -1250,7 +1257,8 @@
             "label": "Title bars"
           },
           "title-align": {
-            "label": "Title align"
+            "description": "Place the window title on the left, center or right.",
+            "label": "Title alignment"
           }
         }
       },
@@ -1880,10 +1888,12 @@
           "label": "Shortcut modifier"
         },
         "show-cheatsheet": {
-          "label": "Show cheatsheet"
+          "description": "Open the list of keyboard shortcuts when the session starts.",
+          "label": "Show shortcut cheatsheet"
         },
         "xwayland": {
-          "label": "Xwayland"
+          "description": "Run apps that don’t support Wayland. Changes apply after you sign in again.",
+          "label": "X11 app support"
         }
       },
       "greeter": {
@@ -1989,15 +1999,19 @@
         },
         "device": {
           "accel-profile": {
+            "description": "Adaptive accelerates with movement; flat stays linear.",
             "label": "Acceleration"
           },
           "click-method": {
+            "description": "Use the area you press or the number of fingers touching the pad.",
             "label": "Physical click"
           },
           "disable-while-typing": {
+            "description": "Avoid accidental pointer movement while typing.",
             "label": "Disable while typing"
           },
           "drag-lock": {
+            "description": "Keep dragging while you lift and reposition your finger.",
             "label": "Drag lock"
           },
           "enabled": {
@@ -2009,9 +2023,11 @@
             "label": "Keyboard layout"
           },
           "left-handed": {
+            "description": "Swap the primary and secondary buttons.",
             "label": "Left-handed mode"
           },
           "model": {
+            "description": "Use an XKB model name such as pc105.",
             "label": "Keyboard model"
           },
           "name": {
@@ -2019,24 +2035,31 @@
             "label": "Device name"
           },
           "natural-scroll": {
+            "description": "Move content in the direction you scroll.",
             "label": "Natural scrolling"
           },
           "options": {
+            "description": "Use XKB options such as caps:escape or compose:ralt.",
             "label": "Extra XKB options"
           },
           "repeat-delay": {
+            "description": "Wait before a held key starts repeating.",
             "label": "Repeat delay (ms)"
           },
           "repeat-rate": {
+            "description": "Characters per second while holding a key. Set to 0 to turn repeat off.",
             "label": "Repeats per second"
           },
           "scroll-button": {
+            "description": "Hold a button and move the mouse to scroll.",
             "label": "Scroll button"
           },
           "scroll-button-lock": {
+            "description": "Press the scroll button once to start and again to stop.",
             "label": "Toggle scrolling"
           },
           "scroll-method": {
+            "description": "Choose how to scroll without moving the pointer.",
             "label": "Scroll method"
           },
           "sensitivity": {
@@ -2044,15 +2067,19 @@
             "label": "Pointer speed (%)"
           },
           "tap": {
+            "description": "Tap the surface instead of physically pressing it.",
             "label": "Tap to click"
           },
           "tap-and-drag": {
+            "description": "Tap twice and hold the second tap to move a window or select text.",
             "label": "Tap and drag"
           },
           "tap-button-map": {
+            "description": "Choose the button a two-finger tap presses. Three fingers press the other one.",
             "label": "Two-finger tap"
           },
           "variant": {
+            "description": "Use an XKB variant of the layout, such as dvorak or intl.",
             "label": "Layout variant"
           }
         },
@@ -2096,7 +2123,8 @@
             "label": "Remember keyboard layout"
           },
           "variant": {
-            "label": "Variant"
+            "description": "Use an XKB variant of the layout, such as dvorak or intl.",
+            "label": "Layout variant"
           }
         },
         "middle-click-paste": {
@@ -2141,13 +2169,16 @@
         },
         "tablet": {
           "enabled": {
-            "label": "Enabled"
+            "description": "Accept input from drawing tablets.",
+            "label": "Enable tablet"
           },
           "left-handed": {
-            "label": "Left handed"
+            "description": "Flip the tablet’s orientation.",
+            "label": "Left-handed mode"
           },
           "map-to-output": {
-            "label": "Map to output"
+            "description": "Keep pen input on a single display.",
+            "label": "Limit to display"
           }
         },
         "tiled-edge-resize": {
@@ -2156,10 +2187,12 @@
         },
         "touch": {
           "enabled": {
-            "label": "Enabled"
+            "description": "Accept input from touchscreens.",
+            "label": "Enable touchscreen"
           },
           "map-to-output": {
-            "label": "Map to output"
+            "description": "Keep touch input on a single display.",
+            "label": "Limit to display"
           }
         },
         "touchpad": {
@@ -2846,6 +2879,7 @@
             "label": "Sort by usage"
           },
           "width": {
+            "description": "Set how wide the launcher opens.",
             "label": "Launcher width"
           }
         },

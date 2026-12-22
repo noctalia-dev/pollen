@@ -415,14 +415,15 @@ namespace pollen {
                   .desktopToken("Celsius", "metric")
                   .desktopToken("Fahrenheit", "imperial")
                   .asEssential(),
-              stepper("animation.duration_ms", "effects", "desktop-motion", O::Compositor, 250, 1, 10000, 1, "ms"),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
               range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
               range("appearance.border_width", "decorations", "window-frame", O::Compositor, 2, 0, 100, 1, " px"),
               range("appearance.drag_opacity", "decorations", "window-frame", O::Compositor, 75, 0, 100, 1, "%"),
               range("animation.dim_unfocused.dim", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, "%"),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
-              range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 0, 200, 1, " px"),
+              // Below 4 px the shadow turns into a hard edge.
+              range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 4, 200, 1, " px")
+                  .readRange(0, 200),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
               choice(
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,

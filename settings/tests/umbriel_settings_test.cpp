@@ -289,6 +289,16 @@ namespace {
     TEST_CHECK(change.at("set").empty() && change.at("unset") == Json::array({"animation.curve"}));
     base.clear();
     saved.clear();
+    TEST_CHECK(peer.load(store, model));
+    TEST_CHECK(model.get("animation.curve") == Value{"Default"});
+    TEST_CHECK(model.set(setting("animation.curve"), std::string("Ease out")));
+    TEST_CHECK((peer.save(store, model).at("set") == Json{{"animation.curve", "easeout"}}));
+    saved["animation"]["curve"] = "easeout";
+    TEST_CHECK(peer.load(store, model) && model.get("animation.curve") == Value{"Ease out"});
+    TEST_CHECK(model.set(setting("animation.curve"), std::string("Default")));
+    TEST_CHECK(peer.save(store, model).at("unset") == Json::array({"animation.curve"}));
+    base.clear();
+    saved.clear();
   }
 
   void unsupportedField(Peer& peer) {

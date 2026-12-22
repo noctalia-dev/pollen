@@ -236,9 +236,11 @@ namespace pollen {
 
     void motionSettings(std::vector<Setting>& out) {
       Section motion{out, compositor, "effects", "desktop-motion", "animation."};
-      motion.select("curve", {"Ease out", "Linear", "Ease", "Snappy", "Bounce", "Elastic"})
+      // Without a curve, Umbriel gives each event its own, mostly springs that ignore the duration.
+      motion.select("curve", {"Default", "Ease out", "Linear", "Ease", "Snappy", "Bounce", "Elastic"})
           .labels(ChoiceSource::AnimationCurves)
           .custom();
+      motion.number("duration_ms", 250, 1, 10000, "ms").showUnless("animation.curve", std::string("Default"));
     }
   } // namespace
 
