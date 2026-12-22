@@ -8,7 +8,6 @@ const pollen::desktop::bar::WidgetDefinition<ClipboardWidget::Options>& clipboar
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "clipboard",
       .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

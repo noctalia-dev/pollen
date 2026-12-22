@@ -30,7 +30,6 @@ const pollen::desktop::bar::WidgetDefinition<CustomButtonWidget::Options>& custo
               .key = "tooltip",
           })
       ),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

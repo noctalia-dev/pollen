@@ -629,6 +629,18 @@ void ConfigService::registerIpc(IpcService& ipc) {
 }
 
 namespace {
+  nlohmann::json pluginWidgetsJson() {
+    auto result = nlohmann::json::array();
+    for (auto& widget : settings::pluginWidgets()) {
+      result.push_back({
+          {"type", std::move(widget.type)},
+          {"label", std::move(widget.label)},
+          {"icon", std::move(widget.icon)},
+      });
+    }
+    return result;
+  }
+
   nlohmann::json magnifiedDocks(const Config& config) {
     auto result = nlohmann::json::object();
     const auto collect = [&](const BarConfig& bar, const std::string& scope) {
@@ -684,6 +696,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {"overrides_path", m_overridesPath},
       {"wallpaper_path", m_wallpaperState.palettePath()},
+      {"plugin_widgets", pluginWidgetsJson()},
   };
 }
 

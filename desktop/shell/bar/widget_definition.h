@@ -512,7 +512,6 @@ namespace pollen::desktop::bar {
     std::function<void(Options&, const Context&)> finalize;
     // Optional picker-glyph hook. It receives options resolved with a default context;
     // an empty result uses the widget type's static glyph.
-    std::function<std::string(const Options&)> glyph;
     // Optional cross-field semantic check on resolved options. A returned string
     // describes the invalid combination; nullopt means the options are valid.
     std::function<std::optional<std::string>(const Options&)> validateOptions;

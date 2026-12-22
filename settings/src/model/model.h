@@ -233,6 +233,10 @@ namespace pollen {
     std::vector<AppTemplate> builtinTemplates;
     StringList palettes{"Pollen"};
     StringList pluginSources;
+    struct PluginWidget {
+      std::string type, label, icon;
+    };
+    std::vector<PluginWidget> pluginWidgets;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);

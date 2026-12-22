@@ -8,7 +8,6 @@ const pollen::desktop::bar::WidgetDefinition<ColorPickerWidget::Options>& colorP
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "color_picker",
       .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

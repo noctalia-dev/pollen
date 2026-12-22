@@ -260,8 +260,8 @@ namespace pollen {
   }
 
   namespace {
-    std::vector<ListEditorOption> barWidgetTypes() {
-      return {
+    std::vector<ListEditorOption> barWidgetTypes(const Model& model) {
+      std::vector<ListEditorOption> types{
           {"launcher", i18n::tr("settings.widgets.names.launcher"), "apps"},
           {"wallpaper", i18n::tr("settings.widgets.names.wallpaper"), "photo"},
           {"workspaces", i18n::tr("settings.widgets.names.workspaces"), "layers-subtract"},
@@ -296,6 +296,10 @@ namespace pollen {
           {"audio_visualizer", i18n::tr("settings.widgets.names.audio-visualizer"), "wave-sine"},
           {"color_picker", i18n::tr("settings.widgets.names.color-picker"), "color-picker"}
       };
+      for (const auto& widget : model.pluginWidgets) {
+        types.push_back({widget.type, widget.label, widget.icon});
+      }
+      return types;
     }
 
     ListEditorOption
@@ -307,9 +311,9 @@ namespace pollen {
       return {name, name == type ? it->label : it->label + " · " + name, it->icon};
     }
 
-    std::vector<ListEditorOption> matchingWidgetTypes(std::string_view search) {
+    std::vector<ListEditorOption> matchingWidgetTypes(const Model& model, std::string_view search) {
       const auto query = StringUtils::normalizeForSearch(search);
-      auto options = barWidgetTypes();
+      auto options = barWidgetTypes(model);
       std::erase_if(options, [&](const ListEditorOption& option) {
         return !StringUtils::normalizeForSearch(option.label).contains(query)
             && !StringUtils::normalizeForSearch(option.value).contains(query);
@@ -320,7 +324,7 @@ namespace pollen {
   } // namespace
 
   void WidgetsEditor::addWidgetSections(Flex& content, float contentWidth) {
-    const auto types = barWidgetTypes();
+    const auto types = barWidgetTypes(m_host.model);
     auto sections = column(Style::spaceSm);
     sections->addChild(sectionTitle(i18n::tr("settings.navigation.groups.widget-sections")));
     const float marker = 2 * Style::focusRingWidth;
@@ -497,7 +501,7 @@ namespace pollen {
             },
         .onSubmit =
             [this](const std::string&) {
-              const auto options = matchingWidgetTypes(m_host.pickerQuery());
+              const auto options = matchingWidgetTypes(m_host.model, m_host.pickerQuery());
               if (!options.empty()) {
                 selectType(options.front().value);
               }
@@ -529,7 +533,7 @@ namespace pollen {
     while (!content.children().empty()) {
       content.removeChild(content.children().back().get());
     }
-    for (const auto& opt : matchingWidgetTypes(m_host.pickerQuery())) {
+    for (const auto& opt : matchingWidgetTypes(m_host.model, m_host.pickerQuery())) {
       auto tile = row(Style::spaceSm);
       tile->setPadding(Style::spaceXs, Style::spaceSm);
       tile->addChild(icon(opt.icon, Style::fontSizeHeader * 1.1F));
@@ -648,7 +652,7 @@ namespace pollen {
 
   std::string WidgetsEditor::editorTitle() const {
     const auto& name = m_host.model.selectedWidget();
-    const auto option = widgetOption(barWidgetTypes(), m_host.model.widgetType(name), name);
+    const auto option = widgetOption(barWidgetTypes(m_host.model), m_host.model.widgetType(name), name);
     return i18n::tr("settings.widgets.configure", "name", option.label);
   }
 

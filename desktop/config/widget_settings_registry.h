@@ -21,32 +21,11 @@ namespace scripting {
 
 namespace settings {
 
-  enum class WidgetReferenceKind : std::uint8_t {
-    BuiltIn,
-    Named,
-    Unknown,
-    Plugin, // a plugin [[widget]] entry from the plugin registry
-  };
-
-  struct WidgetTypeSpec {
-    std::string_view type;
-    std::string_view labelKey;
-    std::string_view glyph;
-    bool supportsMultipleInstances = true;
-    bool visibleInPicker = true;
-  };
-
-  struct WidgetReferenceInfo {
-    std::string title;
-    std::string detail;
-    WidgetReferenceKind kind = WidgetReferenceKind::Unknown;
-  };
-
-  struct WidgetPickerEntry {
-    std::string value; // for Plugin entries this is the entry id "author/plugin:entry"
+  // A plugin [[widget]] entry that Settings offers for bars.
+  struct PluginWidgetInfo {
+    std::string type; // "author/plugin:entry"
     std::string label;
     std::string icon;
-    WidgetReferenceKind kind = WidgetReferenceKind::Unknown;
   };
 
   // How a setting is rendered in the settings UI. Distinct from the schema's
@@ -134,12 +113,8 @@ namespace settings {
   // The schema (validation) value type behind a UI control kind.
   pollen::desktop::config::schema::WidgetSettingType schemaTypeForControl(WidgetControlKind control);
 
-  const std::vector<WidgetTypeSpec>& widgetTypeSpecs();
   bool isBuiltInWidgetType(std::string_view type);
-  bool widgetTypeRequiresNamedConfig(std::string_view type);
-  std::string widgetTypeForReference(const Config& cfg, std::string_view name);
-  WidgetReferenceInfo widgetReferenceInfo(const Config& cfg, std::string_view name, bool includeManifestVersion = true);
-  std::vector<WidgetPickerEntry> widgetPickerEntries(const Config& cfg);
+  std::vector<PluginWidgetInfo> pluginWidgets();
   std::vector<WidgetSettingSpec>
   commonWidgetSettingSpecs(std::string_view shellFontFamily, bool populateFontCatalogs = true);
   // `config` resolves a plugin [[widget]] type to its manifest-driven settings, and supplies the

@@ -3787,7 +3787,7 @@
             "label": "Open settings"
           },
           "settings-open-plugin": {
-            "description": "Open the settings window at a plugin's settings (e.g. noctalia/notes)",
+            "description": "Open the settings window at a plugin's settings (e.g. pollen/screen_recorder)",
             "label": "Open plugin settings"
           },
           "settings-open-widget": {
@@ -3926,16 +3926,6 @@
         "scroll-left": "Scroll Left",
         "scroll-right": "Scroll Right",
         "scroll-up": "Scroll Up"
-      },
-      "instances": {
-        "cpu": "CPU",
-        "date": "Date",
-        "input-volume": "Input Volume",
-        "network-rx": "Network RX",
-        "network-tx": "Network TX",
-        "output-volume": "Output Volume",
-        "ram": "RAM",
-        "temp": "Temperature"
       },
       "map-placeholders": {
         "effects-profile-name": "Profile name",
@@ -4700,42 +4690,6 @@
           "description": "Choose which monitors' workspaces appear in this widget, in order. Leave empty to show only the workspaces from the monitor hosting the bar",
           "label": "Workspace Monitors"
         }
-      },
-      "types": {
-        "active-window": "Active Window",
-        "audio-visualizer": "Audio Visualizer",
-        "battery": "Battery",
-        "bluetooth": "Bluetooth",
-        "brightness": "Brightness",
-        "caffeine": "Caffeine",
-        "clipboard": "Clipboard",
-        "clock": "Clock",
-        "color-picker": "Color Picker",
-        "control-center": "Control Center",
-        "custom-button": "Custom Button",
-        "keyboard-layout": "Keyboard Layout",
-        "launcher": "Launcher",
-        "lock-keys": "Lock Keys",
-        "media": "Media",
-        "network": "Network",
-        "nightlight": "Night Light",
-        "notifications": "Notifications",
-        "power-profile": "Power Profile",
-        "privacy": "Privacy Indicator",
-        "screenshot": "Screenshot",
-        "scripted": "Scripted",
-        "session": "Session",
-        "settings": "Settings",
-        "spacer": "Spacer",
-        "sysmon": "System Monitor",
-        "dock": "Dock",
-        "text": "Text",
-        "theme-mode": "Theme Mode",
-        "tray": "Tray",
-        "volume": "Volume",
-        "wallpaper": "Wallpaper",
-        "weather": "Weather",
-        "workspaces": "Workspaces"
       }
     }
   },

@@ -658,6 +658,12 @@ int main() {
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).size() == 2);
   TEST_CHECK(m.moveWidget("bar.center", 1, "bar.start", 0));
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).front() == "launcher");
+  {
+    Model plugins;
+    const auto widget = plugins.addWidget("a.b/recorder:tile");
+    TEST_CHECK(!widget.contains('.') && plugins.widgetType(widget) == "a.b/recorder:tile");
+    TEST_CHECK(plugins.addWidget("a.b/recorder:tile") != widget);
+  }
   TEST_CHECK(m.addBar("secondary"));
   m.selectMonitorScope("DP-1");
   TEST_CHECK(m.monitorScope() == "DP-1" && m.surfaceProfile().overrides.empty());

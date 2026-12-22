@@ -807,7 +807,7 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command settingsOpenPlugin{
         "settings-open-plugin",
-        "Open the settings window at a plugin's settings (e.g. noctalia/notes)",
+        "Open the settings window at a plugin's settings (e.g. pollen/screen_recorder)",
         {},
         {},
         {},

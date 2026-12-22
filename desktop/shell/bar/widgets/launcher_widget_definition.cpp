@@ -8,7 +8,6 @@ const pollen::desktop::bar::WidgetDefinition<LauncherWidget::Options>& launcherW
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "launcher",
       .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

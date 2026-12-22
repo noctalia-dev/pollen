@@ -13,7 +13,7 @@ namespace pollen::desktop {
     struct Snapshot {
       std::string path;
       std::string wallpaper; // A file, or "color:#rrggbb". The one chosen last when displays differ.
-      Json base, overrides, effective, palette, magnifiedDocks;
+      Json base, overrides, effective, palette, magnifiedDocks, pluginWidgets;
       bool operator==(const Snapshot&) const = default;
     };
     using ReadResult = std::expected<Snapshot, std::string>;

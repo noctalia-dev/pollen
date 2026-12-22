@@ -64,7 +64,10 @@ namespace pollen {
   }
 
   std::string Model::addWidget(std::string type) {
-    std::string name = type;
+    // Plugin ids may contain dots, which separate keys in config paths.
+    std::string base = type;
+    std::ranges::replace(base, '.', '_');
+    std::string name = base;
     auto used = [&](std::string_view candidate) {
       if (m_barWidgets.contains(candidate)) {
         return true;
@@ -85,7 +88,7 @@ namespace pollen {
       return false;
     };
     for (int i = 2; used(name); ++i) {
-      name = type + "_" + std::to_string(i);
+      name = base + "_" + std::to_string(i);
     }
     m_barWidgets.emplace(name, BarWidget{.type = std::move(type), .added = true});
     m_barsPending = true;

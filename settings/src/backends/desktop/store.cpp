@@ -149,6 +149,7 @@ namespace pollen::desktop {
         .effective = std::move(result->at("effective")),
         .palette = themePalette(m_socket),
         .magnifiedDocks = std::move((*result)[ipc::dock::kMagnifiedDocks]),
+        .pluginWidgets = std::move((*result)["plugin_widgets"]),
     };
   }
 
@@ -180,6 +181,10 @@ namespace pollen::desktop {
       if (name.is_string()) {
         model.pluginSources.push_back(name.get<std::string>());
       }
+    }
+    model.pluginWidgets.clear();
+    for (const auto& widget : snapshot.pluginWidgets) {
+      model.pluginWidgets.push_back({widget.at("type"), widget.at("label"), widget.at("icon")});
     }
     model.state.discard(Storage::Desktop);
     for (const auto& field : settings()) {

@@ -7,6 +7,7 @@
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 #include "screenshot/screenshot_ipc.h"
+#include "scripting/plugin_registry.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
 #include "system/process/process.h"
@@ -28,6 +29,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <unordered_set>
 #include <vector>
 
 using nlohmann::json;
@@ -118,6 +120,36 @@ namespace {
     TEST_CHECK(complete({"plugin-enable", ""}).empty());
     TEST_CHECK(stalled.start());
     TEST_CHECK(complete({"plugin-enable", ""}).empty());
+  }
+
+  void checkPluginWidgets(ConfigService& config, const std::filesystem::path& root) {
+    auto& registry = scripting::PluginRegistry::instance();
+    std::filesystem::create_directories(root / "recorder");
+    writeFile(root / "recorder/tile.luau", "");
+    writeFile(root / "recorder/plugin.toml", R"(
+id = "test/recorder"
+name = "Recorder"
+version = "1.0.0"
+plugin_api = 1
+author = "test"
+tags = []
+icon = "video"
+[[widget]]
+id = "tile"
+entry = "tile.luau"
+[[service]]
+id = "service"
+entry = "tile.luau"
+)");
+    registry.setSources({root});
+    TEST_CHECK(
+        config.configDumpJson().at("plugin_widgets")
+        == json::array({{{"type", "test/recorder:tile"}, {"label", "Recorder"}, {"icon", "video"}}})
+    );
+    registry.setEnabledFilter(std::unordered_set<std::string>{});
+    TEST_CHECK(config.configDumpJson().at("plugin_widgets").empty());
+    registry.setSources({});
+    registry.setEnabledFilter(std::nullopt);
   }
 
   void checkImplicitBars(ConfigService& config) {
@@ -229,6 +261,7 @@ int main(int argc, char** argv) {
 
   ConfigService config;
   checkImplicitBars(config);
+  checkPluginWidgets(config, tmp.path / "plugins");
 
   writeFile(
       configHome / "pollen" / "00-base.toml",

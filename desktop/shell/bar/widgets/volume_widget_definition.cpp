@@ -84,12 +84,6 @@ const pollen::desktop::bar::WidgetDefinition<VolumeWidget::Options>& volumeWidge
                       },
               }),
           },
-      .glyph = [](const Options& options) -> std::string {
-        if (!options.glyph.empty()) {
-          return options.glyph;
-        }
-        return options.device == VolumeWidgetTarget::Input ? std::string("microphone") : std::string{};
-      },
       .validateOptions = [](const Options& options) -> std::optional<std::string> {
         if (!options.showGlyph && !options.showLabel) {
           return "show_glyph and show_label cannot both be false";

@@ -8,7 +8,6 @@ const pollen::desktop::bar::WidgetDefinition<WallpaperWidget::Options>& wallpape
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "wallpaper",
       .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

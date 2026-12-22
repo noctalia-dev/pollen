@@ -8,7 +8,6 @@ const pollen::desktop::bar::WidgetDefinition<ControlCenterWidget::Options>& cont
   static const pollen::desktop::bar::WidgetDefinition<Options> definition{
       .type = "control-center",
       .fields = pollen::desktop::bar::glyphButtonFields<Options>(),
-      .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;
 }

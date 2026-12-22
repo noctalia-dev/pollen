@@ -47,13 +47,11 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <format>
 #include <iterator>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
-#include <unordered_set>
 #include <utility>
 
 namespace settings {
@@ -99,7 +97,6 @@ namespace settings {
       schema::WidgetSettingSchema (*schemaFields)();
       std::vector<WidgetSettingSpec> (*presentedSettingSpecs)();
       const std::vector<pollen::desktop::bar::WidgetCommonSettingOverride>& (*commonOverrides)();
-      std::string (*glyph)(const WidgetConfig* config);
       std::optional<std::string> (*validateConfig)(const WidgetConfig* config);
     };
 
@@ -120,11 +117,6 @@ namespace settings {
           .presentedSettingSpecs = [] { return DefinitionAccessor().presentedSettingSpecs(); },
           .commonOverrides = [] -> const std::vector<pollen::desktop::bar::WidgetCommonSettingOverride>& {
             return DefinitionAccessor().commonOverrides;
-          },
-          .glyph = [](const WidgetConfig* config) -> std::string {
-            const auto& definition = DefinitionAccessor();
-            return definition.glyph ? definition.glyph(resolveProjectedOptions<DefinitionAccessor>(config))
-                                    : std::string{};
           },
           .validateConfig = [](const WidgetConfig* config) -> std::optional<std::string> {
             const auto& definition = DefinitionAccessor();
@@ -225,70 +217,23 @@ namespace settings {
       }
     }
 
-    const std::vector<WidgetTypeSpec> kWidgetTypeSpecs = {
-        {.type = "active_window", .labelKey = "settings.widgets.types.active-window", .glyph = "app-window"},
-        {.type = "audio_visualizer", .labelKey = "settings.widgets.types.audio-visualizer", .glyph = "wave-sine"},
-        {.type = "battery", .labelKey = "settings.widgets.types.battery", .glyph = "battery-4"},
-        {.type = "bluetooth", .labelKey = "settings.widgets.types.bluetooth", .glyph = "bluetooth"},
-        {.type = "brightness", .labelKey = "settings.widgets.types.brightness", .glyph = "brightness-high"},
-        {.type = "clock", .labelKey = "settings.widgets.types.clock", .glyph = "clock"},
-        {.type = "color_picker", .labelKey = "settings.widgets.types.color-picker", .glyph = "color-picker"},
-        {.type = "control-center", .labelKey = "settings.widgets.types.control-center", .glyph = "noctalia"},
-        {.type = "clipboard", .labelKey = "settings.widgets.types.clipboard", .glyph = "clipboard"},
-        {.type = "custom_button", .labelKey = "settings.widgets.types.custom-button", .glyph = "circuit-pushbutton"},
-        {.type = "caffeine", .labelKey = "settings.widgets.types.caffeine", .glyph = "caffeine-off"},
-        {.type = "keyboard_layout", .labelKey = "settings.widgets.types.keyboard-layout", .glyph = "keyboard"},
-        {.type = "launcher", .labelKey = "settings.widgets.types.launcher", .glyph = "search"},
-        {.type = "lock_keys", .labelKey = "settings.widgets.types.lock-keys", .glyph = "lock"},
-        {.type = "media", .labelKey = "settings.widgets.types.media", .glyph = "disc"},
-        {.type = "network", .labelKey = "settings.widgets.types.network", .glyph = "wifi-off"},
-        {.type = "nightlight", .labelKey = "settings.widgets.types.nightlight", .glyph = "nightlight-off"},
-        {.type = "notifications", .labelKey = "settings.widgets.types.notifications", .glyph = "bell"},
-        {.type = "power_profile", .labelKey = "settings.widgets.types.power-profile", .glyph = "balanced"},
-        {.type = "privacy", .labelKey = "settings.widgets.types.privacy", .glyph = "shield-lock"},
-        {.type = "screenshot", .labelKey = "settings.widgets.types.screenshot", .glyph = "screenshot"},
-        {.type = "session", .labelKey = "settings.widgets.types.session", .glyph = "shutdown"},
-        {.type = "settings", .labelKey = "settings.widgets.types.settings", .glyph = "settings"},
-        {.type = "spacer", .labelKey = "settings.widgets.types.spacer", .glyph = "arrows-horizontal"},
-        {.type = "sysmon", .labelKey = "settings.widgets.types.sysmon", .glyph = "cpu-usage"},
-        {.type = "dock", .labelKey = "settings.widgets.types.dock", .glyph = "apps"},
-        {.type = "text", .labelKey = "settings.widgets.types.text", .glyph = "letter-t"},
-        {.type = "theme_mode", .labelKey = "settings.widgets.types.theme-mode", .glyph = "theme-mode"},
-        {.type = "tray", .labelKey = "settings.widgets.types.tray", .glyph = "apps"},
-        {.type = "volume", .labelKey = "settings.widgets.types.volume", .glyph = "volume-high"},
-        {.type = "wallpaper", .labelKey = "settings.widgets.types.wallpaper", .glyph = "wallpaper-selector"},
-        {.type = "weather", .labelKey = "settings.widgets.types.weather", .glyph = "weather-cloud"},
-        {.type = "workspaces", .labelKey = "settings.widgets.types.workspaces", .glyph = "layout-grid"},
-    };
-
-    const WidgetTypeSpec* findWidgetTypeSpec(std::string_view type) {
-      for (const auto& spec : kWidgetTypeSpecs) {
-        if (spec.type == type) {
-          return &spec;
-        }
-      }
-      return nullptr;
-    }
-
-    std::string defaultWidgetGlyph(std::string_view type) {
-      const auto* spec = findWidgetTypeSpec(type);
-      if (spec != nullptr && !spec->glyph.empty()) {
-        return std::string(spec->glyph);
-      }
-      return "apps";
-    }
-
-    std::string widgetGlyph(std::string_view type, const WidgetConfig* config = nullptr) {
-      if (auto pw = resolvePluginWidget(type)) {
-        return pw->manifest->icon.empty() ? std::string("apps") : pw->manifest->icon;
-      }
-      if (const auto* projection = findTypedWidgetDefinitionProjection(type); projection != nullptr) {
-        if (auto glyph = projection->glyph(config); !glyph.empty()) {
-          return glyph;
-        }
-      }
-      return defaultWidgetGlyph(type);
-    }
+    constexpr auto kBuiltInWidgetTypes = std::to_array<std::string_view>({"active_window", "audio_visualizer",
+                                                                          "battery",       "bluetooth",
+                                                                          "brightness",    "clock",
+                                                                          "color_picker",  "control-center",
+                                                                          "clipboard",     "custom_button",
+                                                                          "caffeine",      "keyboard_layout",
+                                                                          "launcher",      "lock_keys",
+                                                                          "media",         "network",
+                                                                          "nightlight",    "notifications",
+                                                                          "power_profile", "privacy",
+                                                                          "screenshot",    "session",
+                                                                          "settings",      "spacer",
+                                                                          "sysmon",        "dock",
+                                                                          "text",          "theme_mode",
+                                                                          "tray",          "volume",
+                                                                          "wallpaper",     "weather",
+                                                                          "workspaces"});
 
     // Resolve a widget `type` to a plugin [[widget]] entry, or nullopt for built-ins.
     std::optional<scripting::ResolvedPluginEntry>
@@ -316,20 +261,6 @@ namespace settings {
         return entry.manifest->name + " · " + entry.entry->id;
       }
       return entry.manifest->name;
-    }
-
-    std::string appendVersion(std::string text, std::string_view version) {
-      if (version.empty()) {
-        return text;
-      }
-      std::string versionText = "version " + std::string(version);
-      if (text.empty()) {
-        return versionText;
-      }
-      text += " (";
-      text += versionText;
-      text += ')';
-      return text;
     }
 
     WidgetSettingSpec
@@ -404,206 +335,27 @@ namespace settings {
       return spec;
     }
 
-    std::string widgetInstanceDisplayLabel(std::string_view name) {
-      if (name == "cpu") {
-        return tr("settings.widgets.instances.cpu");
-      }
-      if (name == "temp") {
-        return tr("settings.widgets.instances.temp");
-      }
-      if (name == "ram") {
-        return tr("settings.widgets.instances.ram");
-      }
-      if (name == "date") {
-        return tr("settings.widgets.instances.date");
-      }
-      if (name == "output_volume") {
-        return tr("settings.widgets.instances.output-volume");
-      }
-      if (name == "input_volume") {
-        return tr("settings.widgets.instances.input-volume");
-      }
-      if (name == "network_tx") {
-        return tr("settings.widgets.instances.network-tx");
-      }
-      if (name == "network_rx") {
-        return tr("settings.widgets.instances.network-rx");
-      }
-      return std::string(name);
-    }
-
-    void addPickerEntry(
-        std::vector<WidgetPickerEntry>& entries, std::unordered_set<std::string>& seen, std::string value,
-        std::string label, std::string icon, WidgetReferenceKind kind
-    ) {
-      if (!seen.insert(value).second) {
-        return;
-      }
-      entries.push_back(
-          WidgetPickerEntry{
-              .value = std::move(value),
-              .label = std::move(label),
-              .icon = std::move(icon),
-              .kind = kind,
-          }
-      );
-    }
-
-    void collectLaneUnknowns(
-        const std::vector<std::string>& widgets, std::vector<WidgetPickerEntry>& entries,
-        std::unordered_set<std::string>& seen, const Config& cfg
-    ) {
-      for (const auto& name : widgets) {
-        if (isBuiltInWidgetType(name) || cfg.widgets.contains(name)) {
-          continue;
-        }
-        addPickerEntry(entries, seen, name, name, "warning", WidgetReferenceKind::Unknown);
-      }
-    }
-
   } // namespace
 
-  const std::vector<WidgetTypeSpec>& widgetTypeSpecs() { return kWidgetTypeSpecs; }
-
-  bool isBuiltInWidgetType(std::string_view type) { return findWidgetTypeSpec(type) != nullptr; }
+  bool isBuiltInWidgetType(std::string_view type) { return std::ranges::contains(kBuiltInWidgetTypes, type); }
 
   std::optional<std::string> validateWidgetSemantics(std::string_view type, const WidgetConfig* config) {
     const auto* projection = findTypedWidgetDefinitionProjection(type);
     return projection != nullptr ? projection->validateConfig(config) : std::nullopt;
   }
 
-  bool widgetTypeRequiresNamedConfig(std::string_view type) {
-    return type == "custom_button" || type == "spacer" || type == "text" || resolvePluginWidget(type).has_value();
-  }
-
-  std::string widgetTypeForReference(const Config& cfg, std::string_view name) {
-    if (const auto it = cfg.widgets.find(std::string(name)); it != cfg.widgets.end() && !it->second.type.empty()) {
-      return it->second.type;
+  std::vector<PluginWidgetInfo> pluginWidgets() {
+    auto& registry = scripting::PluginRegistry::instance();
+    registry.ensureScanned();
+    std::vector<PluginWidgetInfo> widgets;
+    for (const auto& entry : registry.entriesOfKind(scripting::PluginEntryKind::Widget)) {
+      widgets.push_back({
+          .type = entry.fullId(),
+          .label = pluginWidgetDisplayLabel(entry),
+          .icon = entry.manifest->icon.empty() ? "apps" : entry.manifest->icon,
+      });
     }
-    if (isBuiltInWidgetType(name)) {
-      return std::string(name);
-    }
-    return {};
-  }
-
-  WidgetReferenceInfo widgetReferenceInfo(const Config& cfg, std::string_view name, bool includeManifestVersion) {
-    if (const auto* spec = findWidgetTypeSpec(name)) {
-      if (const auto it = cfg.widgets.find(std::string(name));
-          it != cfg.widgets.end() && !it->second.type.empty() && it->second.type != name) {
-        return WidgetReferenceInfo{
-            .title = std::string(name),
-            .detail = it->second.type,
-            .kind = WidgetReferenceKind::Named,
-        };
-      }
-      return WidgetReferenceInfo{
-          .title = tr(spec->labelKey),
-          .detail = std::string(name),
-          .kind = WidgetReferenceKind::BuiltIn,
-      };
-    }
-
-    if (const auto it = cfg.widgets.find(std::string(name)); it != cfg.widgets.end()) {
-      std::string title = widgetInstanceDisplayLabel(name);
-      std::string detail = it->second.type.empty() ? tr("settings.entities.widget.detail.custom") : it->second.type;
-      if (auto pw = resolvePluginWidget(it->second.type)) {
-        if (!pw->manifest->name.empty()) {
-          title = pluginWidgetDisplayLabel(*pw);
-        }
-        if (includeManifestVersion) {
-          detail = appendVersion(std::move(detail), pw->manifest->version);
-        }
-      }
-      return WidgetReferenceInfo{
-          .title = std::move(title),
-          .detail = std::move(detail),
-          .kind = WidgetReferenceKind::Named,
-      };
-    }
-
-    return WidgetReferenceInfo{
-        .title = widgetInstanceDisplayLabel(name),
-        .detail = std::string(name),
-        .kind = WidgetReferenceKind::Unknown,
-    };
-  }
-
-  std::vector<WidgetPickerEntry> widgetPickerEntries(const Config& cfg) {
-    std::vector<WidgetPickerEntry> entries;
-    std::unordered_set<std::string> seen;
-
-    for (const auto& spec : kWidgetTypeSpecs) {
-      if (!spec.visibleInPicker) {
-        continue;
-      }
-      const auto configIt = cfg.widgets.find(std::string(spec.type));
-      const WidgetConfig* widgetConfig = configIt != cfg.widgets.end() ? &configIt->second : nullptr;
-      addPickerEntry(
-          entries, seen, std::string(spec.type), tr(spec.labelKey),
-          widgetGlyph(
-              widgetConfig != nullptr && !widgetConfig->type.empty() ? widgetConfig->type : spec.type, widgetConfig
-          ),
-          WidgetReferenceKind::BuiltIn
-      );
-    }
-
-    for (const auto& [name, widget] : cfg.widgets) {
-      if (isBuiltInWidgetType(name)) {
-        continue;
-      }
-      // Only surface named instances of built-in multi-instance types (custom_button, spacer).
-      // Plugin-typed instances are already represented by their registry [[widget]] entry below,
-      // and stale/invalid types (e.g. "scripted") are surfaced loudly by config_validate.
-      if (!widget.type.empty() && !isBuiltInWidgetType(widget.type)) {
-        continue;
-      }
-      std::string label = widgetInstanceDisplayLabel(name);
-      addPickerEntry(entries, seen, name, label, widgetGlyph(widget.type, &widget), WidgetReferenceKind::Named);
-    }
-
-    // Plugin [[widget]] entries appear as one-click adds (value = entry id).
-    scripting::PluginRegistry::instance().ensureScanned();
-    for (const auto& entry : scripting::PluginRegistry::instance().entriesOfKind(scripting::PluginEntryKind::Widget)) {
-      const std::string entryId = entry.fullId();
-      if (!seen.insert(entryId).second) {
-        continue;
-      }
-      std::string label = pluginWidgetDisplayLabel(entry);
-      entries.push_back(
-          WidgetPickerEntry{
-              .value = entryId,
-              .label = std::move(label),
-              .icon = entry.manifest->icon.empty() ? "apps" : entry.manifest->icon,
-              .kind = WidgetReferenceKind::Plugin,
-          }
-      );
-    }
-
-    for (const auto& bar : cfg.bars) {
-      collectLaneUnknowns(bar.startWidgets, entries, seen, cfg);
-      collectLaneUnknowns(bar.centerWidgets, entries, seen, cfg);
-      collectLaneUnknowns(bar.endWidgets, entries, seen, cfg);
-      for (const auto& ovr : bar.monitorOverrides) {
-        if (ovr.startWidgets.has_value()) {
-          collectLaneUnknowns(*ovr.startWidgets, entries, seen, cfg);
-        }
-        if (ovr.centerWidgets.has_value()) {
-          collectLaneUnknowns(*ovr.centerWidgets, entries, seen, cfg);
-        }
-        if (ovr.endWidgets.has_value()) {
-          collectLaneUnknowns(*ovr.endWidgets, entries, seen, cfg);
-        }
-      }
-    }
-
-    std::ranges::sort(entries, [](const auto& a, const auto& b) {
-      const int result = std::strcoll(a.label.c_str(), b.label.c_str());
-      if (result == 0) {
-        return a.value < b.value;
-      }
-      return result < 0;
-    });
-    return entries;
+    return widgets;
   }
 
   std::vector<WidgetSettingSpec> commonWidgetSettingSpecs(std::string_view shellFontFamily, bool populateFontCatalogs) {
