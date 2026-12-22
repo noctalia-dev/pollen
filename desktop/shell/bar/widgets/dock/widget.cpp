@@ -403,8 +403,8 @@ void DockWidget::addGroup(std::size_t index) {
          }
        }}
   );
-  auto box =
-      ui::box({.out = &view.box, .fill = colorSpecFromRole(ColorRole::SurfaceContainer), .radius = m_size.cross * .5F});
+  const float radius = m_size.cross * .5F;
+  auto box = ui::box({.out = &view.box, .fill = colorSpecFromRole(ColorRole::SurfaceContainer), .styleRadius = radius});
   box->setHitTestVisible(false);
   const auto mode = m_options.workspaceGroupContent;
   if (m_options.workspaceLabel != pollen::desktop::ipc::dock::WorkspaceLabel::None
@@ -431,7 +431,7 @@ void DockWidget::addGroup(std::size_t index) {
   }
   area->addChild(std::move(box));
   Box* hover = nullptr;
-  area->addChild(ui::box({.out = &hover, .radius = m_size.cross * .5F}));
+  area->addChild(ui::box({.out = &hover, .styleRadius = radius}));
   hover->setHitTestVisible(false);
   bindItemHover(*area, *hover);
   m_strip->addChild(std::move(area));
