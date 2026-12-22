@@ -32,9 +32,6 @@ namespace pollen::desktop {
       if (fields::percentUnit(field.unit)) {
         return 100;
       }
-      if (field.unit == " × 0.1 px") {
-        return 10;
-      }
       return field.id == "bar.capsule_padding" ? 1 : 0;
     }
   } // namespace

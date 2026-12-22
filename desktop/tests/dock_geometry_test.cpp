@@ -44,16 +44,24 @@ int main() {
   TEST_CHECK(drag.shift(0, run) == 0 && !drag.owns(0));
 
   BarConfig bar;
-  bar.fitContent = true;
   bar.thickness = 64;
+  bar.marginEnds = LengthSpec::fromPixels(12);
+  bar.concaveEdgeCorners = true;
   for (const auto* edge : {"left", "right", "top", "bottom"}) {
     bar.position = edge;
     const bool vertical = bar.position == "left" || bar.position == "right";
+    bar.fitContent = false;
+    const auto full = computeBarSurfaceSpec(bar, large.outset);
+    TEST_CHECK((vertical ? full.marginTop : full.marginLeft) == 12);
+    TEST_CHECK((vertical ? full.marginBottom : full.marginRight) == 12);
+    bar.fitContent = true;
     const auto spec = computeBarSurfaceSpec(bar, large.outset);
     TEST_CHECK(spec.exclusiveZone == computeBarSurfaceSpec(bar).exclusiveZone);
     const int extent = static_cast<int>(vertical ? spec.surfaceWidth : spec.surfaceHeight);
     TEST_CHECK(extent == 64 + large.outset);
     const auto available = barBodyRect(bar, vertical ? extent : 800, vertical ? 800 : extent);
+    TEST_CHECK((vertical ? available.y : available.x) == 0);
+    TEST_CHECK((vertical ? available.height : available.width) == 800);
     const auto body = fittedBarBody(available, vertical, 200);
     TEST_CHECK((vertical ? body.y : body.x) == 300);
     TEST_CHECK(

@@ -62,13 +62,8 @@ void ScreenCorners::onConfigReload() {
     return;
   }
 
-  // Bars share the Top layer with the corners, and wlr-layer-shell stacks
-  // same-layer surfaces by creation order with no way to restack afterwards. A config
-  // change that makes either recreate its surfaces (a bar corner radius resizes the
-  // surface, or a shadow change alters bar surface metrics, for instance) puts
-  // them above the corners, which then get clipped away wherever the bar sits.
-  // Recreate ours too so they climb back on top; this callback is registered after
-  // the bar's, so the rebuild lands last.
+  // Layer-shell stacks Top surfaces by creation order. Rebuild the black overlays
+  // last so they stay above any new bar or frame.
   const auto& changed = m_config->lastChange();
   const bool stackingMayHaveChanged = changed.bars || changed.widgets || changed.shell;
 

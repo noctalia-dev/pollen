@@ -68,7 +68,7 @@ namespace pollen {
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
   struct DesktopCodec {
-    enum class Unit { Native, Percent, Minutes };
+    enum class Unit { Native, Percent, Tenths, Minutes };
     Unit unit = Unit::Native;
     bool normalizedChoices = false;
     std::vector<std::pair<std::string, std::string>> tokens;
@@ -223,6 +223,11 @@ namespace pollen {
 
     template <class Self> Self&& desktopPercent(this Self&& self) {
       self.desktop.unit = DesktopCodec::Unit::Percent;
+      return std::forward<Self>(self);
+    }
+
+    template <class Self> Self&& desktopTenths(this Self&& self) {
+      self.desktop.unit = DesktopCodec::Unit::Tenths;
       return std::forward<Self>(self);
     }
 

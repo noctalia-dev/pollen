@@ -21,11 +21,7 @@ namespace pollen::desktop::config::schema {
     // optional BarMonitorOverride fields, declared once so the two schemas can't
     // drift apart.
     constexpr Range<std::int64_t> kBarThicknessRange{10, 300};
-    constexpr Range<std::int64_t> kBarFrameThicknessRange{0, 32};
-    constexpr Range<std::int64_t> kBarRadiusRange{0, 500};
     constexpr Range<float> kBarCapsuleThicknessRange{0.1F, 1.0F};
-    constexpr Range<float> kBarOpacityRange{0.0F, 1.0F};
-    constexpr Range<float> kBarBorderWidthRange{0.0F, 20.0F};
     constexpr Range<float> kBarScaleRange{0.5F, 4.0F};
     constexpr Range<float> kBarCapsulePaddingRange{0.0F, 48.0F};
     constexpr Range<float> kBarCapsuleRadiusRangeF{0.0F, 80.0F};
@@ -90,7 +86,7 @@ namespace pollen::desktop::config::schema {
           optionalColorField(&BarCapsuleGroupStyle::foreground, "foreground"),
           field(&BarCapsuleGroupStyle::padding, "padding", kBarCapsulePaddingRange),
           optionalFloatField(&BarCapsuleGroupStyle::radius, "radius", kBarCapsuleRadiusRangeF),
-          field(&BarCapsuleGroupStyle::opacity, "opacity", kBarOpacityRange),
+          field(&BarCapsuleGroupStyle::opacity, "opacity", kUnitRange),
           field(&BarCapsuleGroupStyle::accordion, "accordion"),
           enumField(&BarCapsuleGroupStyle::accordionDirection, "accordion_direction", kBarAccordionDirections),
           optionalIntField(
@@ -127,7 +123,7 @@ namespace pollen::desktop::config::schema {
           "radius",
           [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
             if (auto v = tbl["radius"].value<std::int64_t>()) {
-              const auto r = static_cast<std::int32_t>(std::clamp<std::int64_t>(*v, 0, 500));
+              const auto r = static_cast<std::int32_t>(applyRange(*v, kShellRadiusRange));
               out.radius = r;
               out.radiusTopLeft = r;
               out.radiusTopRight = r;
@@ -172,23 +168,17 @@ namespace pollen::desktop::config::schema {
         barLayerField(),
         field(&BarConfig::thickness, "thickness", kBarThicknessRange),
         field(&BarConfig::fitContent, ipc::kFitContent),
-        field(&BarConfig::frameThickness, "frame_thickness", kBarFrameThicknessRange),
-        field(&BarConfig::backgroundOpacity, "background_opacity", kBarOpacityRange),
-        field(&BarConfig::compositorBlur, "compositor_blur"),
-        colorField(&BarConfig::border, "border"),
-        field(&BarConfig::borderWidth, "border_width", kBarBorderWidthRange),
         barRadiusField(),
-        field(&BarConfig::radiusTopLeft, "radius_top_left", kBarRadiusRange),
-        field(&BarConfig::radiusTopRight, "radius_top_right", kBarRadiusRange),
-        field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
-        field(&BarConfig::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
+        field(&BarConfig::radiusTopLeft, "radius_top_left", kShellRadiusRange),
+        field(&BarConfig::radiusTopRight, "radius_top_right", kShellRadiusRange),
+        field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
+        field(&BarConfig::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
         field(&BarConfig::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
         field(&BarConfig::marginEdge, "margin_edge"),
         field(&BarConfig::marginOppositeEdge, "margin_opposite_edge"),
         field(&BarConfig::padding, "padding"),
         field(&BarConfig::widgetSpacing, "widget_spacing"),
-        field(&BarConfig::shadow, "shadow"),
         field(&BarConfig::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         field(&BarConfig::scale, "scale", kBarScaleRange),
         field(&BarConfig::fontScale, "font_scale", kBarFontScaleRange),
@@ -208,7 +198,7 @@ namespace pollen::desktop::config::schema {
         ),
         field(&BarConfig::widgetCapsulePadding, "capsule_padding", kBarCapsulePaddingRange),
         optionalDoubleField(&BarConfig::widgetCapsuleRadius, "capsule_radius", kBarCapsuleRadiusRangeD),
-        field(&BarConfig::widgetCapsuleOpacity, "capsule_opacity", kBarOpacityRange),
+        field(&BarConfig::widgetCapsuleOpacity, "capsule_opacity", kUnitRange),
         capsuleBorderField(&BarConfig::widgetCapsuleBorder, &BarConfig::widgetCapsuleBorderSpecified, "capsule_border"),
         field(&BarConfig::widgetCapsuleBorderWidth, "capsule_border_width", kBarCapsuleBorderWidthRange),
         field(&BarConfig::hoverHighlight, "hover_highlight"),
@@ -252,16 +242,11 @@ namespace pollen::desktop::config::schema {
         ),
         optionalIntField(&BarMonitorOverride::thickness, "thickness", kBarThicknessRange),
         optionalBoolField(&BarMonitorOverride::fitContent, ipc::kFitContent),
-        optionalIntField(&BarMonitorOverride::frameThickness, "frame_thickness", kBarFrameThicknessRange),
-        optionalFloatField(&BarMonitorOverride::backgroundOpacity, "background_opacity", kBarOpacityRange),
-        optionalBoolField(&BarMonitorOverride::compositorBlur, "compositor_blur"),
-        optionalColorField(&BarMonitorOverride::border, "border"),
-        optionalFloatField(&BarMonitorOverride::borderWidth, "border_width", kBarBorderWidthRange),
-        optionalIntField(&BarMonitorOverride::radius, "radius", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopLeft, "radius_top_left", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopRight, "radius_top_right", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radius, "radius", kShellRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopLeft, "radius_top_left", kShellRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopRight, "radius_top_right", kShellRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kShellRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kShellRadiusRange),
         optionalBoolField(&BarMonitorOverride::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
         optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge"),
@@ -271,7 +256,6 @@ namespace pollen::desktop::config::schema {
         optionalFloatField(&BarMonitorOverride::scale, "scale", kBarScaleRange),
         optionalFloatField(&BarMonitorOverride::fontScale, "font_scale", kBarFontScaleRange),
         optionalIntField(&BarMonitorOverride::fontWeight, "font_weight"),
-        optionalBoolField(&BarMonitorOverride::shadow, "shadow"),
         optionalFloatField(&BarMonitorOverride::capsuleThickness, "capsule_thickness", kBarCapsuleThicknessRange),
         optionalTrimmedStringField(&BarMonitorOverride::fontFamily, "font_family"),
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),

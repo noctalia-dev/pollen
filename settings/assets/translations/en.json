@@ -580,7 +580,6 @@
         "device": "Device",
         "display-features": "Display features",
         "dwindle-layout": "Dwindle layout",
-        "effects": "Effects",
         "enabled-plugins": "Enabled plugins",
         "file-type-associations": "File type associations",
         "files-folders": "Files & Folders",
@@ -618,6 +617,7 @@
         "readability": "Readability",
         "scratchpad": "Scratchpad",
         "screen-corners": "Screen corners",
+        "screen-frame": "Screen frame",
         "scrolling": "Scrolling",
         "scrolling-layout": "Scrolling layout",
         "selected-display": "Selected display",
@@ -625,6 +625,7 @@
         "session-panel": "Session panel",
         "shadow": "Shadow",
         "shape": "Shape",
+        "shell-material": "Bars, frame and attached panels",
         "sign-in-screen": "Sign-in screen",
         "size-position": "Size & Position",
         "size-text": "Size & Text",
@@ -1385,18 +1386,6 @@
           "description": "On hides when the pointer leaves. Smart hides while the active workspace has windows.",
           "label": "Auto-hide"
         },
-        "background-opacity": {
-          "description": "Background opacity of the bar.",
-          "label": "Background opacity"
-        },
-        "border": {
-          "description": "Color role for the bar outline; fixed hex colors are also supported.",
-          "label": "Border color"
-        },
-        "border-width": {
-          "description": "Inside outline width for the bar.",
-          "label": "Border width"
-        },
         "capsule": {
           "description": "Widget capsules for this bar.",
           "label": "Widget capsules"
@@ -1425,12 +1414,8 @@
           "description": "Widget text color for this bar.",
           "label": "Widget text color"
         },
-        "compositor-blur": {
-          "description": "Blur what’s behind this bar and its attached panels.",
-          "label": "Background blur"
-        },
         "concave-edge-corners": {
-          "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved.",
+          "description": "Curve the corners inward where this bar meets the screen edge, the frame or another bar.",
           "label": "Concave edge corners"
         },
         "enabled": {
@@ -1456,10 +1441,6 @@
         "fit-content": {
           "description": "Center the bar around its widgets instead of filling the available edge.",
           "label": "Fit to contents"
-        },
-        "frame-thickness": {
-          "description": "Extend the bar background around the screen on Umbriel. Set to 0 to disable the frame.",
-          "label": "Screen frame thickness"
         },
         "icon-color": {
           "description": "Widget icon color for this bar.",
@@ -1492,10 +1473,6 @@
         "scale": {
           "description": "Content scale for this bar.",
           "label": "Content scale"
-        },
-        "shadow": {
-          "description": "Cast the global surface shadow from the bar.",
-          "label": "Shadow"
         },
         "show-on-workspace-switch": {
           "description": "Briefly reveal the bar when the active workspace changes.",
@@ -2964,6 +2941,28 @@
             "label": "Launcher width"
           }
         },
+        "material": {
+          "background-opacity": {
+            "description": "Adjust the background of every bar, the screen frame and attached panels together.",
+            "label": "Background opacity"
+          },
+          "border": {
+            "description": "Choose a theme color or a custom hex color for the shared outline.",
+            "label": "Border color"
+          },
+          "border-width": {
+            "description": "Draw the outline inside the edge. Set to 0 to hide it.",
+            "label": "Border width"
+          },
+          "compositor-blur": {
+            "description": "Blur what shows through translucent backgrounds.",
+            "label": "Background blur"
+          },
+          "shadow": {
+            "description": "Cast a single shadow around surfaces that touch.",
+            "label": "Shadow"
+          }
+        },
         "offline-mode": {
           "description": "Block desktop shell HTTP requests.",
           "label": "Offline mode"
@@ -3004,7 +3003,7 @@
             "label": "Position"
           },
           "shadow": {
-            "description": "Cast the global surface shadow from panel surfaces.",
+            "description": "Cast a shadow behind floating panels.",
             "label": "Shadow"
           },
           "transparency-mode": {
@@ -3042,6 +3041,16 @@
           "size": {
             "description": "Radius of the rounded screen corners in pixels.",
             "label": "Corner size"
+          }
+        },
+        "screen-frame": {
+          "radius": {
+            "description": "Round the inside corners of the frame. Set to 0 for square corners.",
+            "label": "Inside corner radius"
+          },
+          "thickness": {
+            "description": "Reserve space around each screen, even when bars are hidden. Set to 0 to turn off the frame.",
+            "label": "Frame thickness"
           }
         },
         "screenshot": {

@@ -12,7 +12,7 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 
 Toggle a panel again while it closes to reopen it in place. In the launcher, you can keep typing your search where you left off.
 
-An attached panel shares its bar's background, blur, outline and shadow. A floating panel uses its own style. By default a panel follows the bar you clicked. To always use a particular bar, set `panel_anchor_bar` in `[shell]` to its name.
+Attached panels use the [same appearance as all bars and the screen frame](shell.md#shell-material). A floating panel uses its own style. By default a panel follows the bar you clicked. To always use a particular bar, set `panel_anchor_bar` in `[shell]` to its name.
 
 When bars stack on the same edge, the panel opens on the desktop side of the stack and joins the bar it touches.
 
@@ -38,8 +38,8 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `open_near_click_wallpaper` | bool | `false` | Open the wallpaper panel near the clicked widget. |
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
-| `shadow` | bool | `true` | Use the window shadow on floating panels. Attached panels share the bar's shadow. |
-| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Panels. Attached backgrounds keep the bar's opacity. |
+| `shadow` | bool | `true` | Use the window shadow on floating panels. |
+| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Panels. |
 | `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
 | `wallpaper_show_names` | bool | `true` | Caption wallpaper picker thumbnails with file names. |

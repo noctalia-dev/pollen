@@ -10,6 +10,7 @@
 #include "shell/bar/widget_action_dispatcher.h"
 #include "system/process/process.h"
 #include "test_check.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <atomic>
@@ -220,16 +221,31 @@ int main(int argc, char** argv) {
 
   writeFile(
       configHome / "pollen" / "01-bars.toml",
-      "[bar.default]\nframe_thickness = 80\nposition = \"right\"\nthickness = 34\nmargin_edge = 9\n"
-      "margin_ends = 16\nmargin_opposite_edge = 3\nshadow = true\n"
-      "[bar.default.monitor.desk]\nframe_thickness = 0\nsmart_auto_hide = true\nshadow = false\n"
+      "[shell.screen_frame]\nthickness = 80\nradius = 600\n"
+      "[shell.screen_frame.monitor.DP-1]\nthickness = 0\n"
+      "[shell.screen_frame.monitor.backup]\nmatch = \"DP-2\"\n"
+      "[shell.screen_frame.monitor.desk]\nmatch = \"Studio\"\nthickness = 8\n"
+      "[bar.default]\nposition = \"right\"\nthickness = 34\nmargin_edge = 9\n"
+      "margin_ends = 16\nmargin_opposite_edge = 3\n"
+      "[bar.default.monitor.desk]\nsmart_auto_hide = true\n"
   );
   config.forceReload();
   {
     TEST_CHECK(config.config().bars.size() == 1);
     auto bar = config.config().bars.front();
     TEST_CHECK(!bar.fitContent && bar.startWidgets == BarConfig{}.startWidgets);
-    TEST_CHECK(bar.frameThickness == 32);
+    using pollen::desktop::config::resolveScreenFrameThickness;
+    const auto& frame = config.config().shell.screenFrame;
+    TEST_CHECK(frame.thickness == 32 && frame.radius == 500);
+    WaylandOutput output;
+    output.connectorName = "DP-1";
+    TEST_CHECK(resolveScreenFrameThickness(frame, output) == 0);
+    output.connectorName = "DP-3";
+    TEST_CHECK(resolveScreenFrameThickness(frame, output) == 32);
+    output.model = "Studio";
+    TEST_CHECK(resolveScreenFrameThickness(frame, output) == 8);
+    output.connectorName = "DP-2";
+    TEST_CHECK(resolveScreenFrameThickness(frame, output) == 32); // First match omits thickness.
     TEST_CHECK(bar.monitorOverrides.size() == 1);
     const auto fixed = computeBarSurfaceSpec(bar);
     TEST_CHECK(fixed.marginRight == 9 && fixed.surfaceWidth == 34 && fixed.exclusiveZone == 37);
@@ -237,7 +253,6 @@ int main(int argc, char** argv) {
     TEST_CHECK(reservedBarEdgeDistance(bar) == 46);
 
     pollen::desktop::config::applyBarMonitorOverride(bar, bar.monitorOverrides.front());
-    TEST_CHECK(bar.frameThickness == 0);
     const auto sliding = computeBarSurfaceSpec(bar);
     TEST_CHECK(sliding.marginRight == 0 && sliding.surfaceWidth == 43 && sliding.exclusiveZone == 46);
     TEST_CHECK(reservedBarEdgeDistance(bar) == 46);
@@ -253,22 +268,45 @@ int main(int argc, char** argv) {
     bar.radiusTopLeft = 24;
     bar.radiusTopRight = 8;
     const auto full = computeBarSurfaceSpec(bar);
-    TEST_CHECK(full.surfaceHeight == 53 && full.exclusiveZone == 35);
+    TEST_CHECK(full.surfaceHeight == 35 && full.exclusiveZone == 35);
     const auto body = barBodyRect(bar, 1280, static_cast<int>(full.surfaceHeight));
-    TEST_CHECK(body.y == 18 && body.y + body.height == 53);
+    TEST_CHECK(body.y == 0 && body.height == 35);
 
     bar.marginEnds = LengthSpec::fromPixels(12);
     bar.radiusBottomLeft = 7;
     bar.radiusBottomRight = 20;
     const auto inset = computeBarSurfaceSpec(bar);
-    TEST_CHECK(inset.marginLeft == 5 && inset.marginRight == 0);
+    TEST_CHECK(inset.marginLeft == 12 && inset.marginRight == 12);
     const auto insetBody = barBodyRect(bar, 1280 - inset.marginLeft - inset.marginRight, 35);
     TEST_CHECK(inset.marginLeft + insetBody.x == 12 && insetBody.width == 1256);
   }
 
+  writeFile(
+      configHome / "pollen" / "02-material.toml",
+      "[shell.material]\nbackground_opacity = 0.61\ncompositor_blur = false\nshadow = false\n"
+      "border = \"primary\"\nborder_width = 1.5\n"
+  );
+  config.forceReload();
+  {
+    TEST_CHECK(config.lastChange().shell && !config.lastChange().bars);
+    const auto& material = config.config().shell.material;
+    TEST_NEAR(material.backgroundOpacity, 0.61, 0.0001);
+    TEST_CHECK(!material.compositorBlur && !material.shadow);
+    TEST_CHECK(material.border == colorSpecFromRole(ColorRole::Primary) && material.borderWidth == 1.5F);
+    const auto dump = config.configDumpJson();
+    const auto& bar = dump.at("effective").at("bar").at("default");
+    for (const auto* key :
+         {"background_opacity", "compositor_blur", "shadow", "border", "border_width", "frame_thickness"}) {
+      TEST_CHECK(!bar.contains(key) && !bar.at("monitor").at("desk").contains(key));
+    }
+  }
+
   // The Settings client exercises edits to the built-in layout, not the explicit geometry fixture.
   TEST_CHECK(std::filesystem::remove(configHome / "pollen" / "01-bars.toml"));
+  TEST_CHECK(std::filesystem::remove(configHome / "pollen" / "02-material.toml"));
   config.forceReload();
+  TEST_CHECK(config.config().shell.screenFrame == ShellConfig::ScreenFrameConfig{});
+  TEST_CHECK(config.config().shell.material == ShellConfig::MaterialConfig{});
 
   IpcService commands;
   config.registerIpc(commands);

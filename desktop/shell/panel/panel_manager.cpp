@@ -974,7 +974,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_panelOutputInputRect.reset();
     m_panelFillWidth = false;
     m_panelFillHeight = false;
-    m_attachedBackgroundOpacity = 1.0F;
     m_detachedBackgroundOpacity = 1.0F;
     m_revealProgress = 0.0F;
     m_attachedRevealDirection = AttachedRevealDirection::Down;
@@ -1061,9 +1060,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
       visualY = barIsBottom ? barTop - static_cast<std::int32_t>(panelHeight) : barBottom;
     }
 
-    m_attachedBackgroundOpacity = m_activePanel->inheritsBarBackgroundOpacity()
-        ? barConfig.backgroundOpacity
-        : m_activePanel->attachedBackgroundOpacityOverride();
     m_attachedRevealDirection = attached_panel::revealDirection(barPosition);
     m_keyboardRelaxTimer.stop();
     m_attachedToBar = true;
@@ -1142,7 +1138,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_layerSurface = nullptr;
     m_attachedToBar = false;
     m_panelVisual = {};
-    m_attachedBackgroundOpacity = 1.0F;
     m_detachedBackgroundOpacity = 1.0F;
     m_attachedRevealDirection = AttachedRevealDirection::Down;
     m_keyboardRelaxTimer.stop();
@@ -1164,7 +1159,6 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     (isLeft || isRight ? m_contentFit.y : m_contentFit.x).anchor =
         isLeft || isRight ? request.anchorY : request.anchorX;
   }
-  m_attachedBackgroundOpacity = 1.0F;
   m_detachedBackgroundOpacity = 1.0F;
   m_attachedRevealDirection = AttachedRevealDirection::Down;
   m_attachedToBar = false;
@@ -1394,7 +1388,6 @@ void PanelManager::destroyPanel() {
   m_panelOutputInputRect.reset();
   m_panelFillWidth = false;
   m_panelFillHeight = false;
-  m_attachedBackgroundOpacity = 1.0F;
   m_detachedBackgroundOpacity = 1.0F;
   m_revealProgress = 0.0F;
   m_revealAnimation = 0;
@@ -1999,19 +1992,23 @@ void PanelManager::applyAttachedReveal() {
   const bool vertical = m_attachedRevealDirection == AttachedRevealDirection::Right
       || m_attachedRevealDirection == AttachedRevealDirection::Left;
   const float depth = (vertical ? panelW : panelH) * m_revealProgress;
+  const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
   // Bar recreation can replace the wl_surface without changing the output or bar name.
   const auto* host = m_panelHostProvider(m_output, m_sourceBarName);
   if (host && m_attachedPanelBarSettledCallback(m_output, m_sourceBarName)) {
     m_layerSurface->setPanelMaterial(
-        host->wlSurface(), m_panelVisual.x, m_panelVisual.y, panelW, panelH,
-        Style::scaledRadiusXl(m_activePanel->contentScale()), depth
+        host->wlSurface(), m_panelVisual.x, m_panelVisual.y, panelW, panelH, radius, depth
     );
   } else if (depth > 0) {
-    shell::panel_surface::setMaterial(
-        *m_layerSurface, *m_config, m_attachedBackgroundOpacity, m_activePanel->contentScale(),
-        {m_panelVisual.x + std::max(0.0F, contentX), m_panelVisual.y + std::max(0.0F, contentY),
-         vertical ? depth : panelW, vertical ? panelH : depth}
-    );
+    auto material = shell::sharedMaterial(m_config->config().shell.material);
+    material.detached = true;
+    material.edge = static_cast<int>(m_attachedRevealDirection);
+    material.x = m_panelVisual.x + std::max(0.0F, contentX);
+    material.y = m_panelVisual.y + std::max(0.0F, contentY);
+    material.width = vertical ? depth : panelW;
+    material.height = vertical ? panelH : depth;
+    material.radii = radius;
+    m_layerSurface->setMaterial(material);
   } else {
     m_layerSurface->clearMaterial();
   }
@@ -2063,6 +2060,12 @@ float PanelManager::activeDetachedBackgroundOpacity() const noexcept {
   return shell::panel_surface::backgroundOpacity(m_config);
 }
 
+void PanelManager::updateCardOpacity() {
+  const float opacity =
+      m_attachedToBar ? m_config->config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
+  m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, opacity));
+}
+
 void PanelManager::onConfigReloaded() {
   m_persistentHost.onConfigReloaded();
   if (!isOpen() || m_config == nullptr || m_activePanel == nullptr) {
@@ -2081,9 +2084,6 @@ void PanelManager::onConfigReloaded() {
     if (const auto host = m_barConfigProvider(m_output, m_sourceBarName)) {
       m_attachedPanelStateCallback(m_output, m_sourceBarName, true);
       onAttachedBarLayerChanged(m_output, m_sourceBarName, host->layer);
-      if (m_activePanel->inheritsBarBackgroundOpacity()) {
-        m_attachedBackgroundOpacity = host->backgroundOpacity;
-      }
       auto& x = m_contentFit.x;
       auto& y = m_contentFit.y;
       const auto direction = attached_panel::revealDirection(host->position);
@@ -2117,8 +2117,7 @@ void PanelManager::onConfigReloaded() {
     m_detachedBackgroundOpacity = activeDetachedBackgroundOpacity();
     applyReveal();
   }
-  const float opacity = m_attachedToBar ? m_attachedBackgroundOpacity : m_detachedBackgroundOpacity;
-  m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, opacity));
+  updateCardOpacity();
   m_surface->requestUpdate();
   m_surface->requestRedraw();
 }
@@ -2164,8 +2163,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
     auto contentWrapper = ui::node({});
     m_contentNode = contentWrapper.get();
     m_activePanel->setAnimationManager(&m_animations);
-    const float panelBackgroundOpacity = m_attachedToBar ? m_attachedBackgroundOpacity : m_detachedBackgroundOpacity;
-    m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, panelBackgroundOpacity));
+    updateCardOpacity();
     m_activePanel->create();
     m_activePanel->onOpen(m_pendingOpenContext);
     m_pendingOpenContext.clear();

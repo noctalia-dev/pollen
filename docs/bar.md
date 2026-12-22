@@ -5,6 +5,8 @@ icon: bar
 label: Arrange the bar
 references:
   Bar placement: reference/bars.md#bar-name
+  Shared appearance: reference/shell.md#shell-material
+  Screen frame: reference/shell.md#shell.screen_frame.thickness
   Widget options: reference/bar-widgets.md
   Clocks: reference/bar-widgets.md#widget-clock
 ---
@@ -43,4 +45,10 @@ In **Settings → Desktop → Bars & Widgets**, choose the **Screen edge** you w
 
 Choose **Smart** to keep the bar visible on an empty workspace. To hide the [dock](dock.md) and launcher together, change auto-hide on the bottom bar.
 
-Choose **More options** to change spacing, shape, fonts and colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.
+Choose **More options** to change spacing, shape, fonts and widget colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.
+
+## Join the dock to a screen frame
+
+In **Settings → Appearance**, set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
+
+Change the opacity, blur, shadow or border for all bars, the frame and attached panels under **Bars, frame and attached panels**. Resetting a bar leaves these settings alone.

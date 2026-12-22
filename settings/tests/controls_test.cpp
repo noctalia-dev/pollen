@@ -115,19 +115,27 @@ namespace {
 
   void sliderValues() {
     Model model;
-    const auto& field = setting("bar.border_width");
     TEST_CHECK(model.addMonitorOverride("DP-1"));
+    const auto& radius = setting("bar.radius");
+    auto corners = parts::sliderControl(model, radius, true, [] {});
+    auto& radiusInput = child<Input>(*corners, 1);
+    submit(radiusInput, radiusInput.value());
+    TEST_CHECK(model.inherited(radius));
+    submit(radiusInput, "20");
+    TEST_CHECK(!model.inherited(radius) && model.get(radius) == Value{20});
+
+    const auto& field = setting("shell.material.border_width");
     int commits = 0;
     auto row = parts::sliderControl(model, field, true, [] {}, [&] { ++commits; });
     auto& slider = child<Slider>(*row, 0);
     auto& input = child<Input>(*row, 1);
     TEST_CHECK(slider.width() == Style::sliderDefaultWidth);
     submit(input, input.value());
-    TEST_CHECK(commits == 0 && model.inherited(field));
+    TEST_CHECK(commits == 0 && !model.changed(field));
     submit(input, "1.6");
     TEST_CHECK(!input.invalid() && input.value() == "1.5");
     TEST_CHECK(slider.value() == 15 && std::get<int>(model.get(field)) == 15);
-    TEST_CHECK(commits == 1 && !model.inherited(field));
+    TEST_CHECK(commits == 1 && model.changed(field));
     for (const auto* bad : {"", "NaN", "5px", "-1", "21"}) {
       submit(input, bad);
       TEST_CHECK(input.invalid() && std::get<int>(model.get(field)) == 15 && commits == 1);
@@ -135,12 +143,12 @@ namespace {
     slider.setValue(20);
     TEST_CHECK(!input.invalid() && input.value() == "2.0");
     model.selectMonitorScope("");
-    TEST_CHECK(std::get<int>(model.get(field)) == 0);
-    auto opacity = parts::sliderControl(model, setting("bar.background_opacity"), true, [] {});
+    TEST_CHECK(model.get(radius) == radius.initial && model.get(field) == Value{20});
+    auto opacity = parts::sliderControl(model, setting("shell.material.background_opacity"), true, [] {});
     auto& percent = child<Input>(*opacity, 1);
     TEST_CHECK(percent.value() == "100");
-    submit(percent, "82");
-    TEST_CHECK(std::get<int>(model.get("bar.background_opacity")) == 82);
+    submit(percent, "61");
+    TEST_CHECK(model.get("shell.material.background_opacity") == Value{61});
 
     model.selectWidget("dock");
     const auto& zoom = setting("widget.dock.magnification_scale");

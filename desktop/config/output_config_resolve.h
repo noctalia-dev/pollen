@@ -6,6 +6,9 @@ struct WaylandOutput;
 
 namespace pollen::desktop::config {
 
+  [[nodiscard]] std::int32_t
+  resolveScreenFrameThickness(const ShellConfig::ScreenFrameConfig& frame, const WaylandOutput& output);
+
   void applyBarMonitorOverride(BarConfig& resolved, const BarMonitorOverride& ovr);
 
   // Applies the first `[bar.<name>.monitor.*]` override matching `output`.

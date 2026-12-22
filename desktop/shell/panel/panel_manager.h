@@ -188,6 +188,7 @@ private:
   void applyDetachedReveal();
   void startAttachedOpenAnimation();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
+  void updateCardOpacity();
   void placePanelChrome();
   void layoutActivePanel(Renderer& renderer, bool contentUpdated, std::unique_ptr<Node> previous);
   void finishCollapse();
@@ -277,7 +278,6 @@ private:
   // Filled axes follow the compositor-configured size.
   bool m_panelFillWidth = false;
   bool m_panelFillHeight = false;
-  float m_attachedBackgroundOpacity = 1.0F;
   float m_detachedBackgroundOpacity = 1.0F;
   float m_revealProgress = 0.0F;
   AnimationManager::Id m_revealAnimation = 0;

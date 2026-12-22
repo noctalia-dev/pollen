@@ -78,7 +78,7 @@ namespace pollen::desktop::config::schema {
           enumField(&ShellConfig::PanelConfig::transparencyMode, "transparency_mode", kPanelTransparencyModes),
           field(&ShellConfig::PanelConfig::borders, "borders"),
           colorField(&ShellConfig::PanelConfig::borderColor, "border_color"),
-          field(&ShellConfig::PanelConfig::borderWidth, "border_width", kPanelBorderWidthRange),
+          field(&ShellConfig::PanelConfig::borderWidth, "border_width", kShellBorderWidthRange),
           field(&ShellConfig::PanelConfig::shadow, "shadow"),
           field(&ShellConfig::PanelConfig::listItemBackground, "list_item_background"),
           field(&ShellConfig::PanelConfig::wallpaperShowNames, "wallpaper_show_names"),
@@ -161,6 +161,36 @@ namespace pollen::desktop::config::schema {
     const Schema<ShellConfig::KeyboardLayoutConfig>& shellKeyboardLayoutSchema() {
       static const Schema<ShellConfig::KeyboardLayoutConfig> s = {
           field(&ShellConfig::KeyboardLayoutConfig::customLabels, "custom_labels"),
+      };
+      return s;
+    }
+
+    const Schema<ShellConfig::MaterialConfig>& shellMaterialSchema() {
+      using Material = ShellConfig::MaterialConfig;
+      static const Schema<Material> s = {
+          field(&Material::backgroundOpacity, "background_opacity", kUnitRange),
+          field(&Material::compositorBlur, "compositor_blur"),
+          field(&Material::shadow, "shadow"),
+          colorField(&Material::border, "border"),
+          field(&Material::borderWidth, "border_width", kShellBorderWidthRange),
+      };
+      return s;
+    }
+
+    const Schema<ShellConfig::ScreenFrameConfig>& shellScreenFrameSchema() {
+      using Frame = ShellConfig::ScreenFrameConfig;
+      using Monitor = ShellConfig::ScreenFrameMonitorOverride;
+      static const Schema<Monitor> monitor = {
+          field(&Monitor::match, "match"),
+          optionalIntField(&Monitor::thickness, "thickness", kScreenFrameThicknessRange),
+      };
+      static const Schema<Frame> s = {
+          field(&Frame::thickness, "thickness", kScreenFrameThicknessRange),
+          field(&Frame::radius, "radius", kShellRadiusRange),
+          namedMap<Frame, Monitor>(
+              &Frame::monitorOverrides, "monitor", monitor, [](Monitor& o, std::string_view name) { o.match = name; },
+              [](const Monitor& o) { return o.match; }
+          ),
       };
       return s;
     }
@@ -367,6 +397,8 @@ namespace pollen::desktop::config::schema {
         subTable(&ShellConfig::panel, "panel", shellPanelSchema()),
         subTable(&ShellConfig::launcher, "launcher", shellLauncherSchema()),
         subTable(&ShellConfig::keyboardLayout, "keyboard_layout", shellKeyboardLayoutSchema()),
+        subTable(&ShellConfig::material, "material", shellMaterialSchema()),
+        subTable(&ShellConfig::screenFrame, "screen_frame", shellScreenFrameSchema()),
         subTable(&ShellConfig::screenCorners, "screen_corners", shellScreenCornersSchema()),
         subTable(&ShellConfig::mpris, "mpris", shellMprisSchema()),
         subTable(&ShellConfig::screenshot, "screenshot", shellScreenshotSchema()),

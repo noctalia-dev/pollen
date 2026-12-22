@@ -26,7 +26,7 @@ struct BarCapsuleGroupStyle {
   std::vector<std::string> members; // ordered member widget references
   bool enabled = true;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // True when `border` is explicitly present (empty value = no outline); mirrors bar/widget border semantics.
+  // True when `border` is explicitly present (empty value = no outline).
   bool borderSpecified = false;
   std::optional<ColorSpec> border;
   // Outline thickness in logical pixels before content-scale; only drawn when `border` is set.
@@ -102,11 +102,6 @@ struct BarMonitorOverride {
   std::optional<std::string> layer; // top | overlay | auto
   std::optional<std::int32_t> thickness;
   std::optional<bool> fitContent;
-  std::optional<std::int32_t> frameThickness;
-  std::optional<float> backgroundOpacity;
-  std::optional<bool> compositorBlur;
-  std::optional<ColorSpec> border;
-  std::optional<float> borderWidth;
   std::optional<std::int32_t> radius;
   std::optional<std::int32_t> radiusTopLeft;
   std::optional<std::int32_t> radiusTopRight;
@@ -118,7 +113,6 @@ struct BarMonitorOverride {
   std::optional<std::int32_t> marginOppositeEdge; // extra reserved space on the inward side of the bar
   std::optional<std::int32_t> padding;            // main-axis padding from bar edges to start/end sections
   std::optional<std::int32_t> widgetSpacing;      // gap between widgets within a section
-  std::optional<bool> shadow;                     // use the global shell shadow on this bar
   std::optional<float> capsuleThickness;          // capsule cross-size as a fraction of bar thickness
   std::optional<std::string> fontFamily;          // unset = inherit shell.font_family
   std::optional<float> scale;
@@ -179,12 +173,6 @@ struct BarConfig {
   std::string layer = "top"; // top | overlay | auto; auto promotes while an attached panel is open
   std::int32_t thickness = Style::barThicknessDefault;
   bool fitContent = false;
-  std::int32_t frameThickness = 0;
-  float backgroundOpacity = 1.0F;
-  bool compositorBlur = true;
-  // Inside outline for the bar background; attached panels inherit the resolved values.
-  ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
-  float borderWidth = 0.0F;
   std::int32_t radius = static_cast<std::int32_t>(Style::radiusXl);
   std::int32_t radiusTopLeft = static_cast<std::int32_t>(Style::radiusXl);
   std::int32_t radiusTopRight = static_cast<std::int32_t>(Style::radiusXl);
@@ -198,7 +186,6 @@ struct BarConfig {
   std::int32_t marginOppositeEdge = 0; // extra reserved space on the inward side of the bar
   std::int32_t padding = 14;           // main-axis padding from bar edges to start/end sections
   std::int32_t widgetSpacing = 6;      // gap between widgets within a section
-  bool shadow = true;                  // use the global shell shadow
   float capsuleThickness = 0.76F;      // capsule cross-size as a fraction of bar thickness
   float scale = 1.0F;                  // content scale multiplier for glyphs and text
   float fontScale = 1.0F;              // font scale multiplier, independent of content scale

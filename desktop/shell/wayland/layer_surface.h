@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/config_types.h"
 #include "render/core/render_styles.h"
 #include "wayland/surface.h"
 
@@ -19,6 +20,7 @@ struct LayerMaterial {
   float x, y, width, height;
   Radii radii;
   float frame = 0;
+  bool concave = false;
   std::uint32_t tint = 0;
   std::uint32_t border = 0;
   float borderWidth = 0;
@@ -28,6 +30,11 @@ struct LayerMaterial {
   float opacity = 1.0F;
   bool operator==(const LayerMaterial&) const = default;
 };
+
+namespace shell {
+  std::uint32_t materialColor(Color color);
+  LayerMaterial sharedMaterial(const ShellConfig::MaterialConfig& config);
+} // namespace shell
 
 enum class LayerShellLayer : std::uint32_t {
   Background = 0,

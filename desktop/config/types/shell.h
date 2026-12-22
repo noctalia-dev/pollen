@@ -178,6 +178,31 @@ struct ShellConfig {
     bool operator==(const KeyboardLayoutConfig&) const = default;
   };
 
+  struct MaterialConfig {
+    float backgroundOpacity = 1.0F;
+    bool compositorBlur = true;
+    bool shadow = true;
+    ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
+    float borderWidth = 0.0F;
+
+    bool operator==(const MaterialConfig&) const = default;
+  };
+
+  struct ScreenFrameMonitorOverride {
+    std::string match;
+    std::optional<std::int32_t> thickness;
+
+    bool operator==(const ScreenFrameMonitorOverride&) const = default;
+  };
+
+  struct ScreenFrameConfig {
+    std::int32_t thickness = 0;
+    std::int32_t radius = static_cast<std::int32_t>(Style::radiusXl);
+    std::vector<ScreenFrameMonitorOverride> monitorOverrides;
+
+    bool operator==(const ScreenFrameConfig&) const = default;
+  };
+
   struct ScreenCornersConfig {
     bool enabled = false;
     std::int32_t size = 32;
@@ -273,6 +298,8 @@ struct ShellConfig {
   PanelConfig panel;
   LauncherConfig launcher;
   KeyboardLayoutConfig keyboardLayout;
+  MaterialConfig material;
+  ScreenFrameConfig screenFrame;
   ScreenCornersConfig screenCorners;
   MprisConfig mpris;
   ScreenshotConfig screenshot;

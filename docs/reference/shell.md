@@ -81,6 +81,20 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | --- | --- | --- | --- |
 | `<layout>` | string |  | Short label to show for a full keyboard layout name. |
 
+## `[shell.material]`
+
+Set the appearance of every bar, the screen frame and attached panels together in **Settings → Appearance**. Floating panels use [their own settings](panels.md#shell-panel). Widget and capsule colors stay separate.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `background_opacity` | float | `1.0` | Opacity of the theme’s surface color, from `0.0` (transparent) to `1.0` (opaque). |
+| `border` | color | `"outline_variant"` | Outline color role or hex color. |
+| `border_width` | float | `0.0` | Inside outline width in logical pixels (`0` to `20`). `0` hides it. |
+| `compositor_blur` | bool | `true` | Blur what shows through the background. |
+| `shadow` | bool | `true` | Cast a shadow along exposed edges. |
+
+If your files or [saved Settings overrides](README.md#which-file-wins) set these keys on individual bars or monitors, move one set to `[shell.material]` and remove the others. Move `frame_thickness` to `thickness` under `[shell.screen_frame]`. Pollen does not transfer these values automatically.
+
 ## `[shell.mpris]`
 
 | Key | Type | Default | What it controls |
@@ -101,6 +115,32 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Overlay black rounded corners on each screen. |
 | `size` | int | `32` | Corner radius in logical pixels (`1` to `100`). |
+
+## `[shell.screen_frame]`
+
+The frame reserves space around each screen even if all [bars](bars.md) are hidden, disabled or absent. The larger reservation wins on each edge. With a 34 px reserved top bar and an 8 px frame, windows start 34 px from the top and 8 px from the other edges. To slide a dock over windows without moving them, set `reserve_space = false` on its bar.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `thickness` | int | `0` | Frame width in logical pixels (`0` to `32`). `0` turns off the frame and its reservation. |
+| `radius` | int | `12` | Inside corner radius in logical pixels (`0` to `500`), independent of bar corners and the black screen corner overlay. |
+
+## `[shell.screen_frame.monitor.<selector>]`
+
+To leave the frame off one display, add an override in your file. The first matching entry wins.
+
+```toml
+[shell.screen_frame]
+thickness = 8
+
+[shell.screen_frame.monitor.DP-1]
+thickness = 0
+```
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `match` | string |  | Display connector or a whole word in its description, make, model or serial number. Defaults to the table’s selector. |
+| `thickness` | int |  | Override the global thickness for this display (`0` to `32`). Omit to use the global value. |
 
 ## `[storage]`
 

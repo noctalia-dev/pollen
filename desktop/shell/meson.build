@@ -178,6 +178,7 @@ _desktop_shell_sources = files(
   'render/weather_effect_snow_simulation.cpp',
   'screen_corners/screen_corner.cpp',
   'screen_corners/screen_corners.cpp',
+  'screen_frame/screen_frame.cpp',
   'session/countdown_ring.cpp',
   'session/session_action_meta.cpp',
   'session/session_action_runner.cpp',

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "shell/bar/bar_corner_shape.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "wayland/surface.h"
 
@@ -19,43 +18,32 @@ struct BarSurfaceSpec {
 };
 
 inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOutset = 0) {
-  const auto shape = barConcaveShape(bar);
-  const auto endMargin = [&](float inset) {
-    return std::max(0, bar.marginEnds.px() - static_cast<int>(std::ceil(inset)));
-  };
   const auto edge = barEdgeLayerMargin(bar);
-  const auto extent = static_cast<std::uint32_t>(
-      bar.thickness + barAutoHideEdgeGutter(bar) + std::max(inwardOutset, static_cast<int>(std::ceil(shape.innerBulge)))
-  );
+  const auto extent =
+      static_cast<std::uint32_t>(bar.thickness + barAutoHideEdgeGutter(bar) + std::max(0, inwardOutset));
   BarSurfaceSpec spec;
   if (bar.position == "left" || bar.position == "right") {
     spec.surfaceWidth = extent;
-    spec.marginTop = endMargin(shape.logicalInset.top);
-    spec.marginBottom = endMargin(shape.logicalInset.bottom);
+    spec.marginTop = spec.marginBottom = bar.marginEnds.px();
     (bar.position == "right" ? spec.marginRight : spec.marginLeft) = edge;
   } else {
     spec.surfaceHeight = extent;
-    spec.marginLeft = endMargin(shape.logicalInset.left);
-    spec.marginRight = endMargin(shape.logicalInset.right);
+    spec.marginLeft = spec.marginRight = bar.marginEnds.px();
     (bar.position == "bottom" ? spec.marginBottom : spec.marginTop) = edge;
   }
   spec.exclusiveZone = bar.reserveSpace ? reservedBarExclusiveZone(bar) : 0;
   return spec;
 }
 
-// The body drives widget layout, input and material geometry. Corner flares occupy
-// the rest of the surface, not the body's end margins or its reserved space.
+// The body drives widget layout, input and material geometry.
 inline InputRect barBodyRect(const BarConfig& bar, int width, int height) {
-  const auto inset = barConcaveShape(bar).logicalInset;
   const int gutter = barAutoHideEdgeGutter(bar);
   if (bar.position == "left" || bar.position == "right") {
     const int x = bar.position == "right" ? width - gutter - bar.thickness : gutter;
-    const int y = static_cast<int>(std::ceil(inset.top));
-    return {x, y, bar.thickness, height - y - static_cast<int>(std::ceil(inset.bottom))};
+    return {x, 0, bar.thickness, height};
   }
-  const int x = static_cast<int>(std::ceil(inset.left));
   const int y = bar.position == "bottom" ? height - gutter - bar.thickness : gutter;
-  return {x, y, width - x - static_cast<int>(std::ceil(inset.right)), bar.thickness};
+  return {0, y, width, bar.thickness};
 }
 
 // Measure from the configured surface each time, never the previous fitted body.

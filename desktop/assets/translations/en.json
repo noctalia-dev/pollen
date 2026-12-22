@@ -1751,17 +1751,6 @@
           "description": "With auto-hide or smart auto-hide, reserve layout only while the bar is visible so hidden windows use the full screen",
           "label": "Reserve Space While Visible"
         },
-        "background-opacity": {
-          "description": "Background opacity of the bar"
-        },
-        "border": {
-          "description": "Color role for the bar outline; fixed hex colors are also supported",
-          "label": "Border"
-        },
-        "border-width": {
-          "description": "Inside outline width for the bar",
-          "label": "Border Width"
-        },
         "capsule-border": {
           "description": "Default capsule outline color role; fixed hex colors are also supported",
           "label": "Capsule Border"
@@ -1798,12 +1787,8 @@
           "description": "Widgets in the center of the bar",
           "label": "Center Widgets"
         },
-        "compositor-blur": {
-          "description": "Blur what’s behind this bar and its attached panels",
-          "label": "Background Blur"
-        },
         "concave-edge-corners": {
-          "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved",
+          "description": "Curve the corners inward where this bar meets the screen edge, the frame or another bar",
           "label": "Concave Edge Corners"
         },
         "content-padding": {
@@ -1877,9 +1862,6 @@
         },
         "reserve-space": {
           "description": "Push windows away from the bar edge"
-        },
-        "shadow": {
-          "description": "Cast the global surface shadow from the bar"
         },
         "show-on-workspace-switch": {
           "description": "Briefly reveal the bar when the active workspace changes",

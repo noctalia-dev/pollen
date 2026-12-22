@@ -2,12 +2,14 @@
 
 #include "core/log.h"
 #include "shell/wayland/layer_shell.h"
+#include "ui/palette.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
 #include "util/sys_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -43,6 +45,23 @@ namespace {
   }
 
 } // namespace
+
+std::uint32_t shell::materialColor(Color color) {
+  const auto byte = [](float value) {
+    return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.0F, 1.0F) * 255.0F));
+  };
+  return byte(color.r) << 24U | byte(color.g) << 16U | byte(color.b) << 8U | byte(color.a);
+}
+
+LayerMaterial shell::sharedMaterial(const ShellConfig::MaterialConfig& config) {
+  LayerMaterial material{};
+  material.tint = materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity));
+  material.border = materialColor(resolveColorSpec(config.border));
+  material.borderWidth = config.borderWidth;
+  material.shadow = config.shadow ? 1.0F : 0.0F;
+  material.blur = config.compositorBlur;
+  return material;
+}
 
 LayerShellLayer layerShellLayerFromConfig(std::string_view layer) {
   if (layer == "overlay") {
@@ -92,16 +111,19 @@ void LayerSurface::setMaterial(const LayerMaterial& m) {
   m_alphaBlur = false;
   m_lastMaterial = m;
   const auto fixed = wl_fixed_from_double;
-  if (m.detached) {
+  if (m.frame > 0.0F) {
+    umbriel_shell_material_v1_set_frame(
+        state, fixed(m.frame), fixed(m.radii.tl), m.tint, m.border, fixed(m.borderWidth), fixed(m.shadow), m.blur
+    );
+  } else if (m.detached) {
     umbriel_shell_material_v1_set_detached(
         state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), m.tint, m.border,
         fixed(m.borderWidth), fixed(m.shadow), m.blur, fixed(m.opacity)
     );
   } else {
-    umbriel_shell_material_v1_set_bar(
+    umbriel_shell_material_v1_set_bar_body(
         state, m.edge, fixed(m.x), fixed(m.y), fixed(m.width), fixed(m.height), fixed(m.radii.tl), fixed(m.radii.tr),
-        fixed(m.radii.br), fixed(m.radii.bl), fixed(m.frame), m.tint, m.border, fixed(m.borderWidth), fixed(m.shadow),
-        m.blur
+        fixed(m.radii.br), fixed(m.radii.bl), m.concave, m.tint, m.border, fixed(m.borderWidth), fixed(m.shadow), m.blur
     );
   }
 }

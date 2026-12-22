@@ -86,6 +86,7 @@ void Application::recoverGraphicsAfterReset() {
     m_thumbnailService.invalidateGpuResources(m_renderContext.backend().textureManager());
     m_wallpaper.onGpuResourcesInvalidated();
     m_trayMenu.requestLayout();
+    m_screenFrame.requestRedraw();
     m_screenCorners.requestRedraw();
     requestAllSurfacesRedraw();
     m_graphicsRecoveryAttempts = 0;

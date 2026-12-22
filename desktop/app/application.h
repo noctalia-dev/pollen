@@ -60,6 +60,7 @@
 #include "shell/panel/panel_manager.h"
 #include "shell/plugin_layer/plugin_layer_host.h"
 #include "shell/screen_corners/screen_corners.h"
+#include "shell/screen_frame/screen_frame.h"
 #include "shell/session/session_action_runner.h"
 #include "shell/tray/tray_menu.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
@@ -348,6 +349,7 @@ private:
   PixelStreamService m_pixelStreamService;
   ThumbnailService m_thumbnailService;
   WallpaperScanner m_wallpaperScanner;
+  ScreenFrame m_screenFrame;
   Bar m_bar;
   DesktopWidgetsController m_desktopWidgetsController;
   SessionActionRunner m_sessionActionRunner{m_compositorPlatform};

@@ -1130,8 +1130,9 @@ void WaylandConnection::bindGlobal(
   }
 
   if (interfaceName == umbriel_shell_material_manager_v1_interface.name && version >= 2) {
+    const auto bindVersion = std::min(version, 3U);
     m_materials = static_cast<umbriel_shell_material_manager_v1*>(
-        wl_registry_bind(registry, name, &umbriel_shell_material_manager_v1_interface, 2)
+        wl_registry_bind(registry, name, &umbriel_shell_material_manager_v1_interface, bindVersion)
     );
     return;
   }

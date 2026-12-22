@@ -11,7 +11,6 @@
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
 #include "render/text/font_family.h"
-#include "shell/bar/bar_corner_shape.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/section_layout.h"
@@ -317,12 +316,6 @@ namespace {
         && a.layer == b.layer
         && a.thickness == b.thickness
         && a.fitContent == b.fitContent
-        // Corner radii feed the concave-corner bulge, which changes the surface size.
-        && a.radiusTopLeft == b.radiusTopLeft
-        && a.radiusTopRight == b.radiusTopRight
-        && a.radiusBottomLeft == b.radiusBottomLeft
-        && a.radiusBottomRight == b.radiusBottomRight
-        && a.concaveEdgeCorners == b.concaveEdgeCorners
         && a.marginEnds == b.marginEnds
         && a.marginEdge == b.marginEdge;
   }
@@ -573,6 +566,10 @@ bool Bar::initialize(const BarServices& services) {
         }
         if (cfg.bars != m_lastBars || cfg.widgets != m_lastWidgets || cfg.plugins != m_lastPlugins) {
           reload();
+        } else if (m_config->lastChange().shell) {
+          for (const auto& instance : m_instances) {
+            applyBarMaterial(*instance);
+          }
         }
       },
       "bar"
@@ -2339,29 +2336,17 @@ void Bar::applyBarMaterial(BarInstance& instance) const {
     instance.surface->clearMaterial();
     return;
   }
-  const auto shape = barConcaveShape(config);
-  const auto radius = [&](float value, CornerShape corner) {
-    return corner == CornerShape::Concave ? -std::min(value, 0.5F * static_cast<float>(config.thickness)) : value;
+  auto material = shell::sharedMaterial(m_config->config().shell.material);
+  material.edge = static_cast<int>(attached_panel::revealDirection(config.position));
+  Node::absolutePosition(instance.contentClip, material.x, material.y);
+  material.width = instance.contentClip->width();
+  material.height = instance.contentClip->height();
+  material.radii = {
+      static_cast<float>(config.radiusTopLeft), static_cast<float>(config.radiusTopRight),
+      static_cast<float>(config.radiusBottomRight), static_cast<float>(config.radiusBottomLeft)
   };
-  float x = 0;
-  float y = 0;
-  Node::absolutePosition(instance.contentClip, x, y);
-  instance.surface->setMaterial(
-      {.edge = static_cast<int>(attached_panel::revealDirection(config.position)),
-       .x = x,
-       .y = y,
-       .width = instance.contentClip->width(),
-       .height = instance.contentClip->height(),
-       .radii =
-           {radius(shape.radii.tl, shape.corners.tl), radius(shape.radii.tr, shape.corners.tr),
-            radius(shape.radii.br, shape.corners.br), radius(shape.radii.bl, shape.corners.bl)},
-       .frame = static_cast<float>(config.frameThickness),
-       .tint = shell::materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity)),
-       .border = shell::materialColor(resolveColorSpec(config.border)),
-       .borderWidth = config.borderWidth,
-       .shadow = config.shadow ? 1.0F : 0.0F,
-       .blur = config.compositorBlur}
-  );
+  material.concave = config.concaveEdgeCorners;
+  instance.surface->setMaterial(material);
 }
 
 void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
@@ -2523,8 +2508,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
     instance.hoverUnderlay->setSize(w, h);
   }
 
-  // The surface includes the gutter and concave flares. IPC hide also has to
-  // cross the external margin of a floating bar before its material clears.
+  // IPC hide also has to cross the external margin of a floating bar.
   const float travel =
       (isVertical ? w : h) + static_cast<float>(barEdgeLayerMargin(instance.barConfig)) + kAutoHideSlideExtraPx;
   instance.slideHiddenDx = isVertical ? (isRight ? travel : -travel) : 0.0F;

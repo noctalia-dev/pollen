@@ -74,6 +74,7 @@
 #include "system/system_monitor_service.h"
 #include "ui/controls/input.h"
 #include "ui/style.h"
+#include "umbriel-shell-material-v1-client-protocol.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
 #include "umbriel/umbriel_runtime.h"
@@ -713,8 +714,10 @@ void Application::initStyleThemeAndWayland() {
   if (!m_wayland.connect()) {
     throw std::runtime_error("failed to connect to Wayland display");
   }
-  if (m_wayland.materials() == nullptr) {
-    throw std::runtime_error("Pollen requires Umbriel with umbriel_shell_material_manager_v1 version 2");
+  auto* materials = m_wayland.materials();
+  if (!materials
+      || umbriel_shell_material_manager_v1_get_version(materials) < UMBRIEL_SHELL_MATERIAL_V1_SET_FRAME_SINCE_VERSION) {
+    throw std::runtime_error("Pollen requires Umbriel with umbriel_shell_material_manager_v1 version 3");
   }
   {
     const auto& compositorGlobals = m_wayland.extension<CompositorGlobals>();
@@ -767,13 +770,9 @@ void Application::initStyleThemeAndWayland() {
 }
 
 void Application::reconcileOutputSurfaces() {
-  // Canonical bottom-to-top (re)creation order for per-output layer surfaces.
-  // This is the ONLY place this order is defined: it runs once after initUi()
-  // wiring for first creation and again on every output change, so same-layer
-  // stacking (e.g. screen corners above bars) is identical in both cases.
-  // Each owner's onOutputChange() reconciles idempotently against the current
-  // output set, so re-running it is safe. initialize() only wires dependencies.
+  // Keep the same bottom-to-top order on startup and hotplug, including corners above bars.
   m_wallpaper.onOutputChange();
+  m_screenFrame.onOutputChange();
   m_bar.onOutputChange();
   m_desktopWidgetsController.onOutputChange();
   m_screenCorners.onOutputChange();

@@ -12,6 +12,15 @@ namespace pollen::desktop::config {
     constexpr Logger kLog("config");
   } // namespace
 
+  std::int32_t resolveScreenFrameThickness(const ShellConfig::ScreenFrameConfig& frame, const WaylandOutput& output) {
+    for (const auto& ovr : frame.monitorOverrides) {
+      if (outputMatchesSelector(ovr.match, output)) {
+        return ovr.thickness.value_or(frame.thickness);
+      }
+    }
+    return frame.thickness;
+  }
+
   void applyBarMonitorOverride(BarConfig& resolved, const BarMonitorOverride& ovr) {
     if (ovr.position) {
       resolved.position = *ovr.position;
@@ -45,21 +54,6 @@ namespace pollen::desktop::config {
     }
     if (ovr.fitContent) {
       resolved.fitContent = *ovr.fitContent;
-    }
-    if (ovr.frameThickness) {
-      resolved.frameThickness = *ovr.frameThickness;
-    }
-    if (ovr.backgroundOpacity) {
-      resolved.backgroundOpacity = *ovr.backgroundOpacity;
-    }
-    if (ovr.compositorBlur) {
-      resolved.compositorBlur = *ovr.compositorBlur;
-    }
-    if (ovr.border) {
-      resolved.border = *ovr.border;
-    }
-    if (ovr.borderWidth) {
-      resolved.borderWidth = *ovr.borderWidth;
     }
     if (ovr.radius) {
       resolved.radius = *ovr.radius;
@@ -97,9 +91,6 @@ namespace pollen::desktop::config {
     }
     if (ovr.widgetSpacing) {
       resolved.widgetSpacing = *ovr.widgetSpacing;
-    }
-    if (ovr.shadow) {
-      resolved.shadow = *ovr.shadow;
     }
     if (ovr.capsuleThickness) {
       resolved.capsuleThickness = *ovr.capsuleThickness;

@@ -56,14 +56,13 @@ These defaults apply to each bar you define, even one named `bottom`. With `fit_
 
 With `reserve_space` on, even a short bar reserves the **whole screen edge**. For auto-hide, set `auto_hide_reserve_space = true` to release that space while hidden. Smart auto-hide leaves the bar visible on empty workspaces.
 
+All bars use the [shared appearance](shell.md#shell-material), even when floating. Bars that overlap or share an edge with another bar or the [screen frame](shell.md#shell.screen_frame.thickness) have one outline and shadow. A gap of even 1 px or contact at a single point keeps them separate.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `auto_hide` | bool | `false` | Slide the bar out of view when the pointer leaves. |
 | `auto_hide_delay_ms` | int | `0` | Wait this many milliseconds before hiding. |
 | `auto_hide_reserve_space` | bool | `false` | Apply `reserve_space` only while the auto-hiding bar is visible. |
-| `background_opacity` | float | `1.0` | `0.0` (transparent) to `1.0` (opaque). |
-| `border` | color | `"outline_variant"` | Outline color role or hex color. |
-| `border_width` | float | `0.0` | Inside outline width in pixels. `0` disables it. |
 | `capsule` | bool | `false` | `true` gives every widget a capsule unless `[widget.*]` sets `capsule = false`. |
 | `capsule_border` | color |  | Color role for the capsule border or hex value. |
 | `capsule_border_width` | float | `1.0` | Capsule outline thickness in logical pixels before `scale` is applied (clamped 0 to 8). |
@@ -75,15 +74,13 @@ With `reserve_space` on, even a short bar reserves the **whole screen edge**. Fo
 | `capsule_thickness` | float | `0.76` | Widget capsule size across the bar, as a fraction of bar thickness. |
 | `center` | string array | `["clock"]` | Ordered list of widgets in the center area. |
 | `color` | color |  | Default icon + label color role for every widget on this bar or hex value. |
-| `compositor_blur` | bool | `true` | Blur the background behind the bar, its attached panel and the optional screen frame. |
-| `concave_edge_corners` | bool | `true` | Carve the screen-edge corners inward unless `fit_content` is on. |
+| `concave_edge_corners` | bool | `true` | Curve joins inward where the bar meets the screen edge, frame or another bar, including with `fit_content`. Set to `false` or use a zero radius for square joins. |
 | `enabled` | bool | `true` | Show or hide this bar. |
 | `end` | string array | `["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]` | Ordered list of widgets in the end area. |
 | `fit_content` | bool | `false` | Size the bar to its widgets, keeping `margin_ends` as a minimum at each end. |
 | `font_family` | string |  | Typeface for this bar's widgets. |
 | `font_scale` | float | `1.0` | Text-only multiplier, `0.2` to `2.5`. |
 | `font_weight` | int | `500` | CSS weight `100` to `1000` (400 regular, 700 bold) for widget labels. |
-| `frame_thickness` | int | `0` | On Umbriel, extend the bar background around the screen. Thickness in logical pixels, clamped to 0 through 32. `0` disables the frame. |
 | `hover_highlight` | bool | `true` | Softly tint the widget under the mouse pointer with its own foreground color. |
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
 | `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
@@ -99,7 +96,6 @@ With `reserve_space` on, even a short bar reserves the **whole screen edge**. Fo
 | `radius_top_right` | int | `12` | Radius of the top right corner. |
 | `reserve_space` | bool | `true` | Reserve a compositor exclusive zone so windows are pushed away. |
 | `scale` | float | `1.0` | Content scale for icons, spacing and base text size. |
-| `shadow` | bool | `true` | Cast the global shadow. |
 | `show_on_workspace_switch` | bool | `true` | Briefly show the bar when switching workspaces. |
 | `show_tooltip` | bool | `true` | Show hover tooltips for widgets on this bar. |
 | `smart_auto_hide` | bool | `false` | Keep the bar visible on empty workspaces. |
@@ -129,8 +125,6 @@ group_by_workspace = true
 ```
 
 Reusing `dock` would share its settings and pins. The name `dock_2` keeps them separate.
-
-Set `frame_thickness = 0` here to turn off the frame on just this display. The frame reserves space only where the bar hasn't already done so. With a 34 px reserved top bar and an 8 px frame, normal windows start 34 px from the top and 8 px from the other edges.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

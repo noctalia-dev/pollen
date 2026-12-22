@@ -215,6 +215,8 @@ namespace pollen {
       switch (field.desktop.unit) {
       case DesktopCodec::Unit::Percent:
         return *n / 100.0;
+      case DesktopCodec::Unit::Tenths:
+        return *n / 10.0;
       case DesktopCodec::Unit::Minutes:
         return *n * 60;
       case DesktopCodec::Unit::Native:
@@ -326,6 +328,9 @@ namespace pollen {
       switch (field.desktop.unit) {
       case DesktopCodec::Unit::Percent:
         n *= 100;
+        break;
+      case DesktopCodec::Unit::Tenths:
+        n *= 10;
         break;
       case DesktopCodec::Unit::Minutes:
         n /= 60;

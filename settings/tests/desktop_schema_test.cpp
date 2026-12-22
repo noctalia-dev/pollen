@@ -118,18 +118,29 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("bar.position"), std::string("Left")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("12%")));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
-  TEST_CHECK(model.set(setting("bar.background_opacity"), 61));
-  TEST_CHECK(model.set(setting("bar.border_width"), 15));
+  TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
+  TEST_CHECK(model.set(setting("shell.material.border_width"), 15));
+  TEST_CHECK(model.set(setting("shell.screen_frame.thickness"), 8));
   TEST_CHECK(model.set(setting("bar.capsule"), true));
   TEST_CHECK(model.set(setting("bar.capsule_fill"), std::string("primary")));
   TEST_CHECK(model.set(setting("bar.radius"), 18));
   save();
   TEST_CHECK(store.load(model) && model.bars().size() == 3 && model.selectedBar() == 2);
-  const auto side = store.read()->effective.at("bar").at("side");
+  const auto savedLayout = store.read();
+  TEST_CHECK(savedLayout);
+  const auto& side = savedLayout->effective.at("bar").at("side");
   TEST_CHECK(side.at("position") == "left" && side.at("margin_ends") == "12%");
   TEST_CHECK(side.at("smart_auto_hide") == true && side.at("auto_hide") == false);
-  TEST_NEAR(side.at("background_opacity").get<double>(), 0.61, 0.0001);
-  TEST_CHECK(side.at("border_width") == 1.5 && model.get("bar.radius") == Value{18});
+  TEST_CHECK(
+      !side.contains("background_opacity") && !side.contains("border_width") && !side.contains("frame_thickness")
+  );
+  const auto& shell = savedLayout->overrides.at("shell");
+  TEST_NEAR(shell.at("material").at("background_opacity").get<double>(), 0.61, 0.0001);
+  TEST_CHECK(shell.at("material").at("border_width") == 1.5 && shell.at("screen_frame").at("thickness") == 8);
+  TEST_CHECK(model.get("shell.material.background_opacity") == Value{61});
+  TEST_CHECK(model.get("shell.material.border_width") == Value{15});
+  TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{8});
+  TEST_CHECK(model.get("bar.radius") == Value{18});
   TEST_CHECK(model.get("bar.capsule_fill") == Value{"primary"});
   TEST_CHECK(model.addMonitorOverride("DP-1"));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
@@ -172,6 +183,13 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(model.bars().size() == 3 && model.surfaceProfile().name == "left");
   TEST_CHECK(model.get("bar.position") == Value{"Top"} && model.changedCount("bars") == 0);
+  TEST_CHECK(store.read()->overrides.at("shell") == shell);
+  TEST_CHECK(model.resetPage("appearance"));
+  save();
+  TEST_CHECK(model.get("shell.material.background_opacity") == Value{100});
+  TEST_CHECK(model.get("shell.material.border_width") == Value{0});
+  TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{0});
+  TEST_CHECK(model.get("bar.position") == Value{"Top"});
   TEST_CHECK(model.deleteBar());
   save();
   TEST_CHECK(model.bars().size() == 2 && model.surfaceProfile().name == "bottom");
