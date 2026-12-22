@@ -38,7 +38,7 @@ Umbriel reads `pollen-theme.toml` from its configuration folder. Colors you set 
 
 ## `[appearance.shadow]`
 
-Windows, bars, floating panels and popups share one shadow style. In Settings, open Motion & Effects → Shadow to adjust it. Individual desktop components can turn their shadows off, but cannot override the global off switch.
+Windows, bars, floating panels and popups share one shadow style. In Settings, open Motion & Effects → Shadow to turn it on or off and set its softness. The color is `shadow` under `[colors]`. Individual desktop components can turn their shadows off, but cannot override the global off switch.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

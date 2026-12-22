@@ -415,36 +415,13 @@ namespace pollen {
                   .desktopToken("Celsius", "metric")
                   .desktopToken("Fahrenheit", "imperial")
                   .asEssential(),
-              toggle("animation.border.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.dialogs.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.dim_unfocused.enabled", "effects", "window-animations", O::Compositor, true),
-              range("animation.dim_unfocused.dim", "effects", "window-animations", O::Compositor, 0, 0, 100, 1, "%"),
               stepper("animation.duration_ms", "effects", "desktop-motion", O::Compositor, 250, 1, 10000, 1, "ms"),
-              toggle("animation.layers.enabled", "effects", "window-animations", O::Compositor, false),
-              toggle("animation.overview.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.scratchpad.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.windows_drag.physics", "effects", "window-animations", O::Compositor, false),
-              toggle("animation.windows_in.enabled", "effects", "window-animations", O::Compositor, true),
-              choice(
-                  "animation.windows_in.style", "effects", "window-animations", O::Compositor,
-                  {"Popin", "Zoom", "Slide", "Fade", "None"}, 0
-              ),
-              toggle("animation.windows_minimize.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.windows_move.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.windows_opacity.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.windows_out.enabled", "effects", "window-animations", O::Compositor, true),
-              choice(
-                  "animation.windows_out.style", "effects", "window-animations", O::Compositor,
-                  {"Fade", "Slide", "Popin", "Zoom"}, 2
-              ),
-              toggle("animation.windows_resize.enabled", "effects", "window-animations", O::Compositor, true),
-              toggle("animation.workspaces.enabled", "effects", "window-animations", O::Compositor, true),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
               range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
               range("appearance.border_width", "decorations", "window-frame", O::Compositor, 2, 0, 100, 1, " px"),
               range("appearance.drag_opacity", "decorations", "window-frame", O::Compositor, 75, 0, 100, 1, "%"),
+              range("animation.dim_unfocused.dim", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, "%"),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
-              colorPicker("colors.shadow", "effects", "shadow", O::Compositor, "#0000007f"),
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 0, 200, 1, " px"),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
               choice(

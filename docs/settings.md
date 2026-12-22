@@ -36,7 +36,7 @@ In **Night Light & Color**, the day temperature stays at least 100 K above the n
 
 ## If you can’t find an option
 
-Clear the search box to browse by category again. Settings leaves out rarely used options, such as the speed of a single animation. You can set those in the [configuration files](reference/README.md).
+Clear the search box to browse by category again. Settings leaves out rarely used options, such as turning off or restyling a single window animation. You can set those in the [configuration files](reference/README.md).
 
 Options marked **Not connected yet** don’t do anything in this version.
 

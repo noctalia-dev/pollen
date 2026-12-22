@@ -666,7 +666,6 @@
         "workspaces": "Workspaces",
         "workspace-behavior": "Workspace behavior",
         "workspace-overview": "Workspace overview",
-        "window-animations": "Window animations",
         "calendar": "Calendar"
       },
       "sections": {
@@ -1025,7 +1024,6 @@
       "photo": "Photo",
       "pinned": "Pinned",
       "pixel": "Pixel",
-      "popin": "Popin",
       "primary": "Primary",
       "pulse": "Pulse",
       "ram-used": "RAM Used",
@@ -1048,7 +1046,6 @@
       "short": "Short",
       "simple": "Simple",
       "single-click": "Single click",
-      "slide": "Slide",
       "sloppy": "Sloppy",
       "smart": "Smart",
       "smooth": "Smooth",
@@ -1168,25 +1165,12 @@
         }
       },
       "animation": {
-        "border": {
-          "enabled": {
-            "label": "Window borders"
-          }
-        },
         "curve": {
           "description": "Choose how movement speeds up and slows down.",
           "label": "Animation curve"
         },
-        "dialogs": {
-          "enabled": {
-            "label": "Dialogs"
-          }
-        },
         "dim-unfocused": {
           "dim": {
-            "label": "Dimming strength"
-          },
-          "enabled": {
             "label": "Dim inactive windows"
           }
         },
@@ -1197,67 +1181,6 @@
         "enabled": {
           "description": "Animate changes in window geometry and navigation.",
           "label": "Animate windows and workspaces"
-        },
-        "layers": {
-          "enabled": {
-            "label": "Panels"
-          }
-        },
-        "overview": {
-          "enabled": {
-            "label": "Overview"
-          }
-        },
-        "scratchpad": {
-          "enabled": {
-            "label": "Scratchpads"
-          }
-        },
-        "windows-drag": {
-          "physics": {
-            "label": "Window drag physics"
-          }
-        },
-        "windows-in": {
-          "enabled": {
-            "label": "Opening windows"
-          },
-          "style": {
-            "label": "Opening style"
-          }
-        },
-        "windows-minimize": {
-          "enabled": {
-            "label": "Minimizing windows"
-          }
-        },
-        "windows-move": {
-          "enabled": {
-            "label": "Moving windows"
-          }
-        },
-        "windows-opacity": {
-          "enabled": {
-            "label": "Opacity changes"
-          }
-        },
-        "windows-out": {
-          "enabled": {
-            "label": "Closing windows"
-          },
-          "style": {
-            "label": "Closing style"
-          }
-        },
-        "windows-resize": {
-          "enabled": {
-            "label": "Resizing windows"
-          }
-        },
-        "workspaces": {
-          "enabled": {
-            "label": "Switching workspaces"
-          }
         }
       },
       "appearance": {
@@ -1553,12 +1476,6 @@
             "description": "Notify before an event starts.",
             "label": "Calendar reminders"
           }
-        }
-      },
-      "colors": {
-        "shadow": {
-          "label": "Shadow color and opacity",
-          "description": "The last two hex digits set opacity, from 00 (transparent) to FF (opaque)."
         }
       },
       "control-center": {
