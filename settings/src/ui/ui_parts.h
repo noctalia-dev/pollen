@@ -2,6 +2,7 @@
 
 #include "model/model.h"
 #include "ui/builders.h"
+#include "ui/item_state.h"
 
 #include <algorithm>
 #include <memory>
@@ -38,13 +39,22 @@ namespace pollen::parts {
   }
   inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
   inline auto row(float gap = Style::spaceSm) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
+  // Blend against the card fill so the pane behind it can't wash out the stroke.
+  inline constexpr ColorSpec kSubtleOutline{
+      .role = ColorRole::SurfaceContainerLow, .tint = ColorRole::OutlineVariant, .tintAmount = 0.16F
+  };
+  inline constexpr ItemStyle kCardStyle{
+      .restFill = {.role = ColorRole::SurfaceContainerLow}, .restBorder = kSubtleOutline
+  };
   inline auto card(float padding = Style::spaceLg, float gap = Style::spaceSm) {
     return ui::column({
         .align = FlexAlign::Stretch,
         .gap = gap,
         .padding = padding,
-        .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+        .fill = kCardStyle.restFill,
         .styleRadius = Style::radiusLg,
+        .border = kCardStyle.restBorder,
+        .borderWidth = Style::borderWidth,
     });
   }
   // Names a section. It goes above the section's card, never inside it.

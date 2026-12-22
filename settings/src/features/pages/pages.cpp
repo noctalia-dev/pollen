@@ -275,7 +275,7 @@ namespace pollen {
               change(setting("profile.portrait"), item);
             }
           },
-          {.chosen = active, .parts = {{label}}}
+          {.chosen = active, .style = kCardStyle, .parts = {{label}}}
       );
       options->addChild(std::move(tile));
     }
@@ -305,6 +305,7 @@ namespace pollen {
     desc->setMaxWidth(w - 114);
     auto chevron = icon("chevron-right", Style::fontSizeTitle);
     ActionOverlayOptions options{
+        .style = kCardStyle,
         .parts = {
             {title.get()}, {desc.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}
         }
@@ -748,7 +749,9 @@ namespace pollen {
         desc->setMaxWidth(tileW - 22);
         auto* detail = place(*tile, std::move(desc), 11, 132);
         ActionOverlayOptions options{
-            .chosen = active, .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {check, ColorRole::Primary}}
+            .chosen = active,
+            .style = kCardStyle,
+            .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {check, ColorRole::Primary}}
         };
         if (controlEnabled(def)) {
           addActionOverlay(
@@ -835,6 +838,7 @@ namespace pollen {
             requestBody(true);
           },
           {.chosen = selected,
+           .style = kCardStyle,
            .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {radio, ColorRole::OnSurfaceVariant}}}
       );
       content.addChild(std::move(tile));

@@ -3,6 +3,7 @@
 #include "ui/palette.h"
 
 #include <concepts>
+#include <optional>
 #include <span>
 #include <variant>
 
@@ -28,7 +29,7 @@ enum class ChoiceSurface { Item, Decoration };
 
 struct ItemStyle {
   ColorSpec restFill = clearColorSpec();
-  bool borderAtRest = false;
+  std::optional<ColorSpec> restBorder;
   float scale = 1.0F;
   ChoiceSurface choiceSurface = ChoiceSurface::Item;
 };

@@ -29,8 +29,8 @@ ColorSpec applyItemState(Surface& surface, ItemState state, std::span<const Item
     surface.setBorder(colorSpecFromRole(ColorRole::Primary), Style::focusRingWidth * style.scale);
   } else if (target) {
     surface.setBorder(focusRingColorSpec(), Style::focusRingWidth * style.scale);
-  } else if (style.borderAtRest) {
-    surface.setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth * style.scale);
+  } else if (style.restBorder) {
+    surface.setBorder(*style.restBorder, Style::borderWidth * style.scale);
   } else {
     surface.clearBorder();
   }

@@ -745,7 +745,10 @@ namespace pollen {
     addAccount(*sidebar);
     place(*m_root, std::move(sidebar), 0, kHeader);
 
-    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth, m_bodyHeight), rail, kHeader);
+    // Let the window clip the bottom and right strokes, leaving only the shared edge with the header and sidebar.
+    constexpr float stroke = Style::borderWidth;
+    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth + stroke, m_bodyHeight + stroke), rail, kHeader);
+    m_body->setBorder(kSubtleOutline, stroke);
     m_body->setStyleRadii({2 * Style::radiusXl, 0, 0, 0});
 
     m_surface.setSceneRoot(m_root.get());
@@ -812,8 +815,9 @@ namespace pollen {
     if (const float height = addProblems(left, scrollTop, problems()); height > 0) {
       scrollTop += height + 10;
     } else if (m_query.empty() && m_location.page.empty()) {
-      // Nothing sits above the scroll area, so it reaches the header.
-      contentTop += std::exchange(scrollTop, 0.0F);
+      // Keep scrolling cards below the rounded outline without moving the first card.
+      scrollTop = Style::spaceXs;
+      contentTop = kBodyPad - scrollTop;
     }
     float scrollBottom = m_bodyHeight;
     if (m_model.displayDirty() && !m_model.displayPreviewing()) {

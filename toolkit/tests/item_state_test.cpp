@@ -63,11 +63,12 @@ namespace {
 
   void cardStates() {
     Box card;
-    const ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .borderAtRest = true};
+    const auto outline = colorSpecFromRole(ColorRole::OutlineVariant, 0.25F);
+    const ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .restBorder = outline};
     const auto ink = applyItemState(card, {.hovered = true}, {}, style);
     TEST_CHECK(resolveColorSpec(ink) == palette.onSurface);
     TEST_CHECK(card.style().fill == lerpColor(palette.surfaceContainerLow, palette.onSurface, 0.10F));
-    TEST_CHECK(card.style().border == palette.outlineVariant && card.style().borderWidth == Style::borderWidth);
+    TEST_CHECK(card.style().border == resolveColorSpec(outline) && card.style().borderWidth == Style::borderWidth);
     applyItemState(card, {.hovered = true, .pressed = true}, {}, style);
     TEST_CHECK(card.style().fill == lerpColor(palette.surfaceContainerLow, palette.onSurface, 0.16F));
     applyItemState(card, {.chosen = true, .target = true, .hovered = true}, {}, style);
@@ -78,7 +79,7 @@ namespace {
     applyItemState(card, {.chosen = true, .pressed = true}, {}, style);
     TEST_CHECK(card.style().fill == lerpColor(palette.surface, palette.primary, 0.35F));
     applyItemState(card, {}, {}, style);
-    TEST_CHECK(card.style().border == palette.outlineVariant && card.style().fill == palette.surfaceContainerLow);
+    TEST_CHECK(card.style().border == resolveColorSpec(outline) && card.style().fill == palette.surfaceContainerLow);
   }
 
   void selection() {
@@ -117,7 +118,7 @@ namespace {
 
   void disabledAndDestructive() {
     Box card;
-    const ItemStyle style{.borderAtRest = true};
+    const ItemStyle style{.restBorder = colorSpecFromRole(ColorRole::OutlineVariant)};
     const auto warning = applyItemState(card, {.hovered = true, .destructive = true}, {}, style);
     TEST_CHECK(
         card.style().fill == lerpColor(palette.errorContainer, palette.onErrorContainer, 0.1F)

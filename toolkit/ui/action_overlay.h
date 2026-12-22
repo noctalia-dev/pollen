@@ -12,7 +12,10 @@ class Flex;
 
 struct ActionOverlayOptions {
   bool chosen = false;
-  ItemStyle style{.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow), .borderAtRest = true};
+  ItemStyle style{
+      .restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+      .restBorder = colorSpecFromRole(ColorRole::OutlineVariant)
+  };
   // Borrowed nodes must live as long as the action.
   std::vector<ItemPart> parts;
   std::function<void()> requestRedraw;
