@@ -27,10 +27,7 @@ namespace pollen {
         sectionTitle(i18n::trp("settings.keybinds.count", static_cast<long>(m_host.model.keybinds.items().size())))
     );
     heading->addChild(ui::spacer());
-    auto add = button(
-        i18n::tr("settings.keybinds.add"), "plus", [this] { edit(std::nullopt); }, ButtonVariant::Primary,
-        Style::controlHeight
-    );
+    auto add = addButton(i18n::tr("settings.keybinds.add"), [this] { edit(std::nullopt); });
     add->inputArea()->setTabFocusKey("add-keybind");
     heading->addChild(std::move(add));
     section->addChild(std::move(heading));

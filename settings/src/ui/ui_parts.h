@@ -114,6 +114,10 @@ namespace pollen::parts {
     control->setTabStop(true);
     return control;
   }
+  // The one style for buttons that add an entry to a list or section.
+  inline auto addButton(std::string_view title, std::function<void()> fn) {
+    return button(title, "plus", std::move(fn), ButtonVariant::Outline, Style::controlHeightSm);
+  }
   // Any number of options can be on at once; ui::segmented covers exclusive choices.
   inline auto toggleChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
     auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceXs, .fillWidth = true});

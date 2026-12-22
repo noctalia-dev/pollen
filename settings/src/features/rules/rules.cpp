@@ -127,10 +127,7 @@ namespace pollen {
       );
     }
     heading->addChild(ui::spacer());
-    auto add = button(
-        i18n::tr("settings.rules.add"), "plus", [this, page] { edit(page, {}); }, ButtonVariant::Primary,
-        Style::controlHeight
-    );
+    auto add = addButton(i18n::tr("settings.rules.add"), [this, page] { edit(page, {}); });
     add->inputArea()->setTabFocusKey("add-rule");
     heading->addChild(std::move(add));
     section->addChild(std::move(heading));
@@ -501,15 +498,11 @@ namespace pollen {
         line->addChild(std::move(target));
       } else {
         manual = true;
-        line->addChild(button(
-            i18n::tr("settings.rules.alternative"), "plus",
-            [this, &field] {
-              auto& values = m_patterns.at(field.id);
-              values.push_back({values.back().mode, {}});
-              refresh(field.id + "-" + std::to_string(values.size() - 1));
-            },
-            ButtonVariant::Ghost, Style::controlHeightSm
-        ));
+        line->addChild(addButton(i18n::tr("settings.rules.alternative"), [this, &field] {
+          auto& values = m_patterns.at(field.id);
+          values.push_back({values.back().mode, {}});
+          refresh(field.id + "-" + std::to_string(values.size() - 1));
+        }));
       }
     } else if (!full) {
       line->addChild(m_host.makeControl(field));
@@ -544,10 +537,9 @@ namespace pollen {
     heading->addChild(ui::spacer());
     const bool available = !options(kind).empty();
     if (available) {
-      auto add = button(
-          i18n::tr(conditions ? "settings.rules.condition" : "settings.rules.effect"), "plus",
-          [this, kind] { openPicker(kind); }, ButtonVariant::Ghost, Style::controlHeightSm
-      );
+      auto add = addButton(i18n::tr(conditions ? "settings.rules.condition" : "settings.rules.effect"), [this, kind] {
+        openPicker(kind);
+      });
       add->inputArea()->setTabFocusKey(conditions ? "add-condition" : "add-action");
       heading->addChild(std::move(add));
     }

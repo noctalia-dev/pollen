@@ -495,16 +495,12 @@ namespace pollen {
       ));
     }
     line->addChild(ui::spacer());
-    line->addChild(button(
-        i18n::tr("settings.collections.add", "name", i18n::tr(collection.itemKey)), "plus",
-        [this, &collection] {
-          collection.add();
-          m_listPicker.clear();
-          m_highlight.clear();
-          requestBody(true);
-        },
-        ButtonVariant::Primary, Style::controlHeight
-    ));
+    line->addChild(addButton(i18n::tr("settings.scratchpads.add"), [this, &collection] {
+      collection.add();
+      m_listPicker.clear();
+      m_highlight.clear();
+      requestBody(true);
+    }));
     panel->addChild(std::move(line));
     if (collection.kind == CollectionKind::Scratchpads && collection.names().empty()) {
       panel->addChild(text(

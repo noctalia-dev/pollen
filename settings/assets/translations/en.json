@@ -345,6 +345,7 @@
     "scratchpads": {
       "choose": "Choose a scratchpad",
       "duplicate": "A scratchpad named “{name}” already exists.",
+      "add": "Add scratchpad",
       "first": "Your first named scratchpad takes over the default scratchpad’s shortcuts and window rules.",
       "implicit": "Using the default scratchpad",
       "invalid-keybind": "Choose an existing scratchpad for {keys}.",
@@ -399,7 +400,6 @@
     },
     "collections": {
       "all-windows": "All windows",
-      "add": "Add {name}",
       "device": "Device",
       "empty": "No entries yet",
       "layer": "Layer rule",
