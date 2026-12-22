@@ -32,7 +32,7 @@ struct BrightnessMonitorOverride {
 };
 
 struct BrightnessConfig {
-  bool enableDdcutil = false;
+  bool enableDdcutil = true;
   bool syncBrightnessOfAllMonitors = false;
   std::vector<std::string> ddcutilIgnoreMmids;
   std::vector<BrightnessMonitorOverride> monitorOverrides;

@@ -51,7 +51,7 @@ Quote the device path, for example `[battery.device."/org/freedesktop/UPower/dev
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `enable_ddcutil` | bool | `false` | Use DDC/CI controls for external screens. |
+| `enable_ddcutil` | bool | `true` | Use DDC/CI controls for external screens. Requires `ddcutil`. |
 | `enable_scheduled_brightness` | bool | `false` | Adjust brightness automatically by time of day. |
 | `ignore_mmids` | string array | `[]` | Monitor IDs to skip when using ddcutil. |
 | `minimum_brightness` | float | `0.0` | Lower limit for the brightness slider, from 0 to 1. |

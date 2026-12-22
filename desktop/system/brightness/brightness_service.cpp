@@ -99,7 +99,7 @@ struct BrightnessService::Impl {
   BrightnessDdcRetryDelays retryDelays;
   std::size_t discoveryRetryCount = 0;
   bool discoveryExhausted = false;
-  bool warnedMissingDdcutil = false;
+  bool loggedMissingDdcutil = false;
 
   brightness::DdcWorker ddcWorker;
 
@@ -435,14 +435,14 @@ struct BrightnessService::Impl {
       return;
     }
     if (!process::commandExists("ddcutil")) {
-      if (!warnedMissingDdcutil) {
-        kLog.warn("brightness.enable_ddcutil is set but ddcutil is not installed");
-        warnedMissingDdcutil = true;
+      if (!loggedMissingDdcutil) {
+        kLog.info("install ddcutil to control the brightness of external displays");
+        loggedMissingDdcutil = true;
       }
       return;
     }
 
-    warnedMissingDdcutil = false;
+    loggedMissingDdcutil = false;
     ddc::DetectJob job{
         .generation = generation,
         .discoveryEpoch = discoveryEpoch,
