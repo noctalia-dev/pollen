@@ -64,6 +64,7 @@ namespace pollen {
                   .effect(Effect::Theme)
                   .desktopPercent()
                   .asEssential(),
+              toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
               fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
                   .effect(Effect::Font)
                   .emptyLabel("settings.options.sans-serif"),
@@ -79,9 +80,17 @@ namespace pollen {
                   "appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}
               )
                   .asEssential(),
-              toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
-
-              toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
+              choice(
+                  "appearance.title_bar.button_glyph", "decorations", "title-bar", O::Compositor,
+                  {"Always", "Hover", "Never"}, 1
+              ),
+              choice(
+                  "appearance.title_bar.title_align", "decorations", "title-bar", O::Compositor,
+                  {"Left", "Center", "Right"}, 0
+              ),
+              range("appearance.border_width", "decorations", "window-frame", O::Compositor, 2, 0, 100, 1, " px"),
+              range("appearance.drag_opacity", "decorations", "window-frame", O::Compositor, 75, 0, 100, 1, "%"),
+              range("animation.dim_unfocused.dim", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, "%"),
               segmented(
                   "wallpaper.fill_mode", "wallpaper", "background", O::Shell,
                   {"Crop", "Fit", "Center", "Stretch", "Repeat", "Span"}
@@ -103,10 +112,12 @@ namespace pollen {
                   .showWhen("wallpaper.automation.enabled")
                   .desktopToken("Random", "random")
                   .desktopToken("Alphabetical", "alphabetical"),
+              toggle("wallpaper.automation.pause_on_fullscreen", "wallpaper", "slideshow", O::Shell, false)
+                  .showWhen("wallpaper.automation.enabled"),
               range(
                   "wallpaper.transition_duration", "wallpaper", "transitions", O::Shell, 1500, 100, 30000, 100, " ms"
               ),
-
+              toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
           }
       );
       result.append_range(inStorage(
@@ -237,11 +248,6 @@ namespace pollen {
               )
                   .storeIn(Storage::Output),
 
-              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
-              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
-              range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
-                  .desktopPercent(),
-
               choice(
                   "input.keyboard.layout", "keyboard", "layout", O::Compositor,
                   {"English (US)", "German", "French", "English (UK)"}
@@ -250,16 +256,18 @@ namespace pollen {
                   .custom()
                   .asEssential(),
               toggle("input.keyboard.numlock_toggle", "keyboard", "layout", O::Compositor, false).asEssential(),
+              entry("input.keyboard.variant", "keyboard", "layout", O::Compositor, ""),
+              entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
               stepper("input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms")
                   .readRange(0, 10000),
               stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s")
                   .readRange(0, 1000),
-              entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
 
               range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%").asEssential(),
               choice("input.mouse.accel_profile", "pointer", "mouse", O::Compositor, {"Adaptive", "Flat"}),
               toggle("input.mouse.natural_scroll", "pointer", "mouse", O::Compositor, false).asEssential(),
               toggle("input.mouse.left_handed", "pointer", "mouse", O::Compositor, false),
+              toggle("input.touchpad.enabled", "touchpad", "touchpad", O::Compositor, true).asEssential(),
               toggle("input.touchpad.tap", "touchpad", "touchpad", O::Compositor, true)
                   .showWhen("input.touchpad.enabled")
                   .asEssential(),
@@ -332,7 +340,6 @@ namespace pollen {
                   .desktopPercent()
                   .showWhen("audio.enable_sounds")
                   .asEssential(),
-              toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
 
               toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false).asEssential(),
               toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
@@ -416,27 +423,20 @@ namespace pollen {
                   .asEssential(),
               toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
               range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
-              range("appearance.border_width", "decorations", "window-frame", O::Compositor, 2, 0, 100, 1, " px"),
-              range("appearance.drag_opacity", "decorations", "window-frame", O::Compositor, 75, 0, 100, 1, "%"),
-              range("animation.dim_unfocused.dim", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, "%"),
               toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
               // Below 4 px the shadow turns into a hard edge.
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 4, 200, 1, " px")
                   .readRange(0, 200),
+              toggle("shell.animation.enabled", "effects", "desktop-motion", O::Shell, true),
+              toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
+              range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
+                  .desktopPercent(),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
               choice(
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,
                   {"Top", "Bottom", "Left", "Right"}, 0
               ),
               toggle("appearance.tab_bar.visible", "decorations", "tab-bar", O::Compositor, true),
-              choice(
-                  "appearance.title_bar.button_glyph", "decorations", "title-bar", O::Compositor,
-                  {"Always", "Hover", "Never"}, 1
-              ),
-              choice(
-                  "appearance.title_bar.title_align", "decorations", "title-bar", O::Compositor,
-                  {"Left", "Center", "Right"}, 0
-              ),
               toggle("general.attach_modal_dialogs", "layout", "window-behavior", O::Compositor, true),
               toggle("general.focus_on_activate", "layout", "window-behavior", O::Compositor, false),
               toggle("general.show_cheatsheet", "startup", "when-you-sign-in", O::Compositor, true),
@@ -445,12 +445,10 @@ namespace pollen {
               range("input.cursor.size", "pointer", "cursor", O::Compositor, 24, 1, 512, 1, " px"),
               entry("input.cursor.theme", "pointer", "cursor", O::Compositor, ""),
               choice("input.keyboard.track_layout", "keyboard", "layout", O::Compositor, {"Global", "Window"}, 0),
-              entry("input.keyboard.variant", "keyboard", "layout", O::Compositor, ""),
               toggle("input.middle_click_paste", "pointer", "mouse", O::Compositor, true),
               toggle("input.tablet.enabled", "tablet", "tablet", O::Compositor, true),
               toggle("input.tablet.left_handed", "tablet", "tablet", O::Compositor, false),
               toggle("input.touch.enabled", "tablet", "touch", O::Compositor, true),
-              toggle("input.touchpad.enabled", "touchpad", "touchpad", O::Compositor, true),
               choice(
                   "input.touchpad.gestures.four_finger.down", "gestures", "four-finger-swipes", O::Compositor,
                   {"None", "Workspaces", "Workspace overview", "Window overview"}, 3

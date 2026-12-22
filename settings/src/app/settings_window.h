@@ -74,6 +74,7 @@ namespace pollen {
     bool recordingChord() const;
     void navigate(Location location, std::string highlight = {});
     void resolveSection(Location& loc, std::string_view highlight);
+    void showVisit(std::size_t index);
     void back();
     void forward();
     void clearSearch();
@@ -84,13 +85,14 @@ namespace pollen {
     void scheduleTooltip(InputArea* area);
     void updateTooltip(Renderer& renderer);
     bool canResetPage(const Page& p) const;
-    std::unique_ptr<Button> resetButton(const Page& p, std::string_view label);
-    void addLayoutPicker(Flex& content);
+    std::unique_ptr<Button> resetButton(const Page& p);
+    void addLayoutPicker(Flex& content, float width);
     void appPicker(Flex& content);
     void beginAppPicker(const Setting& setting);
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
-    void feedback(const std::string& msg = {}, Notice kind = Notice::Info);
+    // A message with `undo` offers it as a button and stays longer.
+    void feedback(const std::string& msg = {}, Notice kind = Notice::Info, std::function<void()> undo = {});
     void clearFeedback();
     void change(const Setting& s, const Value& value);
     enum class Backend { Desktop, Umbriel };
@@ -122,7 +124,8 @@ namespace pollen {
     std::unique_ptr<Node> wallpaperRow();
     void addPageCard(Flex& parent, const Page& page, float width);
     void addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields);
-    void addSections(Flex& content, const std::vector<const Setting*>& all);
+    // `nested` adds the groups to the card `content` sits on instead of giving each its own.
+    void addSections(Flex& content, const std::vector<const Setting*>& all, bool nested = false);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);
@@ -143,6 +146,8 @@ namespace pollen {
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
     void resetPage(const Page& current, std::string_view target = {});
+    // Saves everything `current` has pending. False when a backend failed.
+    bool commitPage(const Page& current);
     void removeKeybind(std::size_t index, std::string_view target = {});
     void removeEntry(Collection& collection, std::string_view target = {});
     std::unique_ptr<Node> scratchpadSelect(
@@ -256,7 +261,11 @@ namespace pollen {
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
     Node* m_highlightNode = nullptr;
     Location m_location;
-    std::vector<Location> m_history;
+    struct Visit {
+      Location location;
+      std::unordered_set<std::string_view> expanded; // As left, for returning from another category.
+    };
+    std::vector<Visit> m_history;
     std::size_t m_historyIndex = 0;
     std::string m_query, m_highlight, m_message;
     std::string m_appPicker, m_appCandidate;
@@ -291,5 +300,6 @@ namespace pollen {
     std::jthread m_refreshWorker;
     Timer m_toastTimer;
     Notice m_notice = Notice::Info;
+    std::function<void()> m_undo;
   };
 } // namespace pollen

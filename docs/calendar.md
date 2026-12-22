@@ -17,7 +17,7 @@ The first day of the week follows your computer’s regional settings. Changing 
 
 ## Connect a calendar
 
-1. Open **Settings → Online Accounts → Add Account**. You can also manage accounts under **Desktop → Calendar**.
+1. Open **Settings → Online Accounts → Add Account**.
 2. Choose a service. Keep the suggested account ID or enter one using lowercase letters, numbers and underscores. You can change the display name later.
 3. Enter the details below and save. Adding an account turns on sync for all accounts.
 

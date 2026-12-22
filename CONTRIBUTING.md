@@ -11,7 +11,7 @@ One Meson project builds the whole repository. Each component is a directory add
 Run `just run desktop` or `just run settings` from the repository root.
 Inside `desktop/` or `settings/`, use `just run` for the local app.
 Add `release` or `asan` before any app arguments, as in
-`just run settings release --page panels`. The default build is `debug`.
+`just run settings release --page style`. The default build is `debug`.
 
 On Nix, `nix develop` provides the full development shell. Use
 `nix develop .#pollen-toolkit`, `nix develop .#pollen-desktop` or

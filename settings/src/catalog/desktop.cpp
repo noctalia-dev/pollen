@@ -121,7 +121,7 @@ namespace pollen {
     }
 
     void panels(std::vector<Setting>& out) {
-      Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
+      Section backdrop{out, desktop, "style", "backdrop", "backdrop."};
       backdrop.flag("enabled").asEssential();
       backdrop.percent("tint_intensity", 30).showWhen("backdrop.enabled").desktopPercent();
       backdrop.percent("blur_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
@@ -132,7 +132,7 @@ namespace pollen {
                {"clipboard", "clipboard"},
                {"wallpaper", "wallpaper-picker"}
            }) {
-        Section panel{out, desktop, "panels", label, "shell.panel."};
+        Section panel{out, desktop, "style", label, "shell.panel."};
         const bool attached = key == "control_center" || key == "session" || key == "wallpaper";
         panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0).desktopChoices();
         panel
@@ -145,7 +145,7 @@ namespace pollen {
             .desktopChoices()
             .desktopToken("Automatic", "auto");
       }
-      Section center{out, desktop, "panels", "control-center", "control_center."};
+      Section center{out, desktop, "style", "control-center", "control_center."};
       const StringList shortcuts{"Wi-Fi", "Bluetooth", "Notifications", "Night light", "Keep awake"};
       auto choices = shortcuts;
       choices.append_range(
@@ -188,11 +188,11 @@ namespace pollen {
     void calendarSettings(std::vector<Setting>& out) {
       constexpr auto pageId = pollen::desktop::ipc::calendar::page;
       Section sync{out, desktop, pageId, "calendar", "calendar."};
-      sync.flag("enabled").keywords = "sync";
+      sync.flag("enabled").asEssential().keywords = "sync";
       sync.slider("refresh_minutes", 15, 5, 240, 5, " min");
       sync.flag("dedupe_events");
       Section reminders{out, desktop, pageId, "calendar-reminders", "calendar.reminders."};
-      reminders.flag("enabled", true);
+      reminders.flag("enabled", true).asEssential();
       reminders.visibleWhen = {Condition::whenTrue("calendar.reminders.enabled")};
       reminders.flag("use_event_reminders", true);
       reminders.slider("default_lead_minutes", 10, 0, 1440, 5, " min");
@@ -303,7 +303,6 @@ namespace pollen {
                 .withPath(PathKind::Directory),
             toggle("wallpaper.per_monitor_directories", "wallpaper", "wallpaper-details", O::Shell, false),
             toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", O::Shell, false),
-            toggle("wallpaper.automation.pause_on_fullscreen", "wallpaper", "slideshow", O::Shell, false),
             toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell, false),
             toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell, false),
             range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 32, 1, 100, 1, ""),
@@ -313,11 +312,12 @@ namespace pollen {
             toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher", O::Shell, true),
             toggle("shell.launcher.sort_by_usage", "launcher", "launcher", O::Shell, true),
             list("shell.launcher.pinned", "launcher", "launcher", O::Shell, {}).labels(ChoiceSource::Applications),
+            entry("shell.date_format", "general", "date-time", O::Shell, "%A, %x"),
             toggle("location.auto_locate", "general", "location", O::Shell, false).asEssential(),
             entry("location.address", "general", "location", O::Shell, "").asEssential(),
             toggle("location.custom_schedule", "general", "location", O::Shell, false),
-            entry("location.sunset", "general", "location", O::Shell, ""),
             entry("location.sunrise", "general", "location", O::Shell, ""),
+            entry("location.sunset", "general", "location", O::Shell, ""),
             toggle("weather.enabled", "general", "weather", O::Shell, true),
             toggle("brightness.enable_scheduled_brightness", "nightlight", "brightness", O::Shell, false),
             range("brightness.scheduled_day_brightness", "nightlight", "brightness", O::Shell, 100, 0, 100, 1, "%")
@@ -342,25 +342,25 @@ namespace pollen {
             stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
             toggle("notification.follow_focused_output", "notifications", "alerts", O::Shell, false),
             stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
-            range("shell.material.background_opacity", "panels", "shell-material", O::Shell, 100, 0, 100, 1, "%")
+            range("shell.material.background_opacity", "style", "shell-material", O::Shell, 100, 0, 100, 1, "%")
                 .desktopPercent()
                 .asEssential(),
-            toggle("shell.material.compositor_blur", "panels", "shell-material", O::Shell, true),
-            toggle("shell.material.shadow", "panels", "shell-material", O::Shell, true),
-            colorPicker("shell.material.border", "panels", "shell-material", O::Shell, "outline_variant"),
-            range("shell.material.border_width", "panels", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
+            toggle("shell.material.compositor_blur", "style", "shell-material", O::Shell, true),
+            toggle("shell.material.shadow", "style", "shell-material", O::Shell, true),
+            colorPicker("shell.material.border", "style", "shell-material", O::Shell, "outline_variant"),
+            range("shell.material.border_width", "style", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
                 .desktopTenths(),
             segmented(
-                "shell.panel.transparency_mode", "panels", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0
+                "shell.panel.transparency_mode", "style", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0
             )
                 .desktopToken("Solid", "solid")
                 .desktopToken("Soft", "soft")
                 .desktopToken("Glass", "glass")
                 .asEssential(),
-            toggle("shell.panel.borders", "panels", "floating-panels", O::Shell, true),
-            toggle("shell.panel.shadow", "panels", "floating-panels", O::Shell, true),
-            range("shell.screen_frame.thickness", "panels", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
-            range("shell.screen_frame.radius", "panels", "screen-frame", O::Shell, 12, 0, 100, 1, " px"),
+            toggle("shell.panel.borders", "style", "floating-panels", O::Shell, true),
+            toggle("shell.panel.shadow", "style", "floating-panels", O::Shell, true),
+            range("shell.screen_frame.thickness", "style", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
+            range("shell.screen_frame.radius", "style", "screen-frame", O::Shell, 12, 0, 100, 1, " px"),
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
             stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),
@@ -376,6 +376,7 @@ namespace pollen {
             toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_screenshot_sounds", "sound", "desktop-sounds", O::Shell, true),
+            toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
             range("brightness.minimum_brightness", "nightlight", "brightness", O::Shell, 0, 0, 100, 1, "%")
                 .desktopPercent(),
             toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),
@@ -384,7 +385,6 @@ namespace pollen {
                 .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
             toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
                 .effect(Effect::Chrome | Effect::Rebuild),
-            entry("shell.date_format", "general", "date-time", O::Shell, "%A, %x"),
             toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", O::Shell, true),
             toggle("shell.screenshot.freeze_screen", "screenshots", "capture", O::Shell, true),
             toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", O::Shell, false),
@@ -395,8 +395,8 @@ namespace pollen {
             ),
             toggle("shell.screenshot.show_cursor", "screenshots", "capture", O::Shell, false),
             toggle("shell.screenshot.annotate", "screenshots", "capture", O::Shell, false),
-            toggle("shell.screenshot.copy_to_clipboard", "screenshots", "capture", O::Shell, true),
-            toggle("shell.screenshot.save_to_file", "screenshots", "capture", O::Shell, true),
+            toggle("shell.screenshot.copy_to_clipboard", "screenshots", "capture", O::Shell, true).asEssential(),
+            toggle("shell.screenshot.save_to_file", "screenshots", "capture", O::Shell, true).asEssential(),
             entry("shell.screenshot.directory", "screenshots", "capture", O::Shell, "").withPath(PathKind::Directory),
             range("shell.screenshot.quality", "screenshots", "capture", O::Shell, 90, 1, 100, 1, ""),
             range("battery.warning_threshold", "power", "battery", O::Shell, 10, 0, 100, 1, ""),

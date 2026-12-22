@@ -44,6 +44,6 @@ For an item on the bar, such as a clock, click it with the middle mouse button t
 
 ## Undo your changes
 
-Expand the section you changed and choose its reset button at the bottom, such as **Reset Wallpaper**. If the section doesn’t expand, use the reset arrow beside its name. On a separate page, choose **Reset page**. Other sections keep their values.
+A section you’ve changed shows a reset arrow beside its name. Select it to reset the whole section, including the settings that are folded away. Choose **Undo** in the message that follows to get your values back. On a separate page, choose **Reset page**. Other sections keep their values.
 
 Resetting a page brings back its default values. If you also change settings by hand, the values from your configuration files take priority over the defaults.

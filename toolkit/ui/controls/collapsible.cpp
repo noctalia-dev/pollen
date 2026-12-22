@@ -107,7 +107,19 @@ void Collapsible::setSummary(std::unique_ptr<Node> summary) {
   }
   if (summary) {
     summary->setParticipatesInLayout(false);
-    m_summary = insertChildAt(1, std::move(summary));
+    m_summary = insertChildAt(m_surface ? 2 : 1, std::move(summary));
+  }
+}
+
+void Collapsible::setSurface(std::unique_ptr<Node> surface, float top) {
+  if (m_surface) {
+    removeChild(m_surface);
+    m_surface = nullptr;
+  }
+  m_surfaceTop = top;
+  if (surface) {
+    surface->setParticipatesInLayout(false);
+    m_surface = insertChildAt(0, std::move(surface));
   }
 }
 
@@ -251,6 +263,11 @@ void Collapsible::doLayout(Renderer& renderer) {
     if (m_bodyNode != nullptr && m_bodyNaturalHeight > 0.0F) {
       m_bodyNode->arrange(renderer, LayoutRect{0.0F, 0.0F, width(), m_bodyNaturalHeight});
     }
+  }
+
+  if (m_surface) {
+    const float top = m_headerInput->height() + m_surfaceTop;
+    m_surface->arrange(renderer, {0.0F, top, width(), std::max(0.0F, bodyTop + m_clipHeight - top)});
   }
 
   setFrameSize(width(), bodyTop + m_clipHeight);

@@ -426,6 +426,13 @@ namespace pollen {
     return true;
   }
 
+  void Model::restoreOverrides(const SettingsState::Edits& overrides) {
+    state.restore(overrides);
+    for (const auto& [id, value] : overrides) {
+      applyEffects(setting(id));
+    }
+  }
+
   std::size_t Model::changedCount(std::string_view id) const {
     std::size_t count = 0;
     for (const auto& s : settings()) {

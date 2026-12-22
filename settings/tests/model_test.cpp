@@ -192,6 +192,22 @@ namespace {
     );
   }
 
+  void undoReset() {
+    Model model;
+    const auto& mod = setting("general.mod_key");
+    const auto& motion = setting("accessibility.reduce_motion");
+    TEST_CHECK(model.state.load("input.keyboard.repeat_rate", 40, 55));
+    TEST_CHECK(model.set(mod, std::string("Alt")) && model.set(motion, true));
+    const auto before = model.state.overrides();
+    TEST_CHECK(model.resetPage("keyboard") && model.resetPage("accessibility"));
+    TEST_CHECK(model.get("input.keyboard.repeat_rate") == Value{40} && model.get(motion) == Value{false});
+    model.restoreOverrides(before);
+    TEST_CHECK(model.state.overrides() == before);
+    TEST_CHECK(!model.state.find("input.keyboard.repeat_rate")->pending());
+    TEST_CHECK(model.get("input.keyboard.repeat_rate") == Value{55} && model.get(motion) == Value{true});
+    TEST_CHECK(model.get(mod) == Value{"Alt"});
+  }
+
   // Storage is declared in the catalog. This pins it to the config-path grammar the
   // model used to read from ids, and is the only place allowed to read that grammar.
   void storageDeclarations() {
@@ -314,6 +330,7 @@ int main() {
   stateValues();
   displayLayout();
   stateEdits();
+  undoReset();
   storageDeclarations();
   declaredVisibility();
   declarationInvariants();

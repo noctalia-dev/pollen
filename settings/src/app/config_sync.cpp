@@ -224,6 +224,10 @@ namespace pollen {
     if (m_model.editingRule(field)) {
       return;
     }
+    // Undoing an earlier reset would overwrite this edit.
+    if (m_undo) {
+      clearFeedback();
+    }
     const auto* target = findPage(field.page);
     if (field.usesUmbriel() && target && target->extra != PageExtra::DisplayMap) {
       syncConfig(Backend::Umbriel, Operation::Save);
@@ -250,6 +254,10 @@ namespace pollen {
   }
 
   void SettingsWindow::resetPage(const Page& current, std::string_view target) {
+    SettingsState::Edits removed;
+    if (current.inlineSection()) {
+      removed = m_model.state.overrides();
+    }
     if (!m_model.resetPage(current.id, target, m_umbriel.writable())) {
       chooseScratchpad(
           {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
@@ -262,6 +270,27 @@ namespace pollen {
       requestBody(true);
       return;
     }
+    const bool ok = commitPage(current);
+    if (!ok) {
+      return;
+    }
+    if (!current.inlineSection()) {
+      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
+      return;
+    }
+    std::erase_if(removed, [this](const auto& item) {
+      return m_model.state.find(item.first)->overrideValue == item.second;
+    });
+    feedback(
+        i18n::tr("settings.window.section-reset", "name", current.title()), Notice::Success,
+        [this, &current, removed = std::move(removed)] {
+          m_model.restoreOverrides(removed);
+          commitPage(current);
+        }
+    );
+  }
+
+  bool SettingsWindow::commitPage(const Page& current) {
     bool desktop = false, umbriel = false;
     std::uint16_t effects = Effect::Rebuild;
     for (const auto& field : settings()) {
@@ -282,12 +311,6 @@ namespace pollen {
       ok &= syncConfig(Backend::Desktop, Operation::Save);
     }
     applyEffects(effects);
-    if (ok) {
-      feedback(
-          current.inlineSection() ? i18n::tr("settings.window.section-reset", "name", current.title())
-                                  : i18n::tr("settings.window.reset-done"),
-          Notice::Success
-      );
-    }
+    return ok;
   }
 } // namespace pollen

@@ -160,6 +160,7 @@ namespace pollen {
     bool restoreKeybind(std::size_t index, std::string_view target = {});
     bool changed(const Setting& s) const;
     bool resetPage(std::string_view pageId, std::string_view scratchpad = {}, bool umbrielEditable = true);
+    void restoreOverrides(const SettingsState::Edits& overrides);
     std::size_t changedCount(std::string_view pageId = {}) const;
 
     static SurfaceProfile defaultSurface(std::string name);

@@ -251,7 +251,17 @@ namespace pollen {
       if (accounts.empty()) {
         panel->addChild(note(i18n::tr("settings.calendar.empty")));
       } else if (!enabled) {
-        panel->addChild(note(i18n::tr("settings.calendar.paused")));
+        auto line = row();
+        auto paused = note(i18n::tr("settings.calendar.paused"));
+        paused->setFlexGrow(1);
+        line->addChild(std::move(paused));
+        auto enable = button(
+            i18n::tr("settings.calendar.enable"), "", [this] { m_host.enableSync(); }, ButtonVariant::Outline,
+            Style::controlHeightSm
+        );
+        enable->setEnabled(editable);
+        line->addChild(std::move(enable));
+        panel->addChild(std::move(line));
       }
       if (m_snapshot.at(wire::offline).get<bool>()) {
         panel->addChild(note(i18n::tr("settings.calendar.offline")));

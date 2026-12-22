@@ -44,6 +44,9 @@ namespace pollen {
     [[nodiscard]] SaveResult save(Storage storage, const Writer& write, bool additionalEdits = false);
     [[nodiscard]] static SaveResult validateScratchpads(const KeybindStore& keybinds, const Collections& collections);
     void discard(Storage storage);
+    // Every field's current override, to give back to restore() later.
+    Edits overrides() const;
+    void restore(const Edits& overrides);
 
   private:
     struct Entry {

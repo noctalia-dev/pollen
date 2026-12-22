@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
@@ -19,6 +20,26 @@
 
 namespace pollen {
   using namespace parts;
+
+  namespace {
+    // A card row that opens another surface or page.
+    auto linkRow(std::unique_ptr<Node> leading, std::string_view label, std::function<void()> open) {
+      auto title = text(label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+      title->setFlexGrow(1);
+      auto chevron = icon("chevron-right", Style::fontSizeTitle);
+      ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
+      auto line = row(Style::spaceMd);
+      line->setPadding(Style::spaceMd);
+      // Follows the card's corners, 3 px inside them.
+      line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
+      if (leading) {
+        line->addChild(std::move(leading));
+      }
+      line->addChild(std::move(title));
+      line->addChild(std::move(chevron));
+      return ui::actionItem(std::move(line), std::move(open), std::move(options));
+    }
+  } // namespace
 
   void SettingsWindow::syncDiscoverability(std::optional<bool> enabled) {
     auto reply = desktop::ipc::bluetoothDiscoverable(
@@ -57,31 +78,15 @@ namespace pollen {
         place(*thumbnail, std::move(image), 0, 0);
       }
     }
-    auto title =
-        text(i18n::tr("settings.picker.wallpaper"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
-    title->setFlexGrow(1);
-    auto chevron = icon("chevron-right", Style::fontSizeTitle);
-    ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
-    auto line = row(Style::spaceMd);
-    line->setPadding(Style::spaceMd);
-    // Follows the card's corners, 3 px inside them.
-    line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
-    line->addChild(std::move(thumbnail));
-    line->addChild(std::move(title));
-    line->addChild(std::move(chevron));
-    auto choose = ui::actionItem(
-        std::move(line),
-        [this] {
-          constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
-          if (!desktop::ipc::command(
-                  desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
-                  std::chrono::steady_clock::now() + std::chrono::seconds(2)
-              )) {
-            feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
-          }
-        },
-        std::move(options)
-    );
+    auto choose = linkRow(std::move(thumbnail), i18n::tr("settings.picker.wallpaper"), [this] {
+      constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
+      if (!desktop::ipc::command(
+              desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
+              std::chrono::steady_clock::now() + std::chrono::seconds(2)
+          )) {
+        feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+      }
+    });
     choose->setTabFocusKey("choose-wallpaper");
     if (!canEditDesktop()) {
       choose->setEnabled(false);
@@ -90,10 +95,16 @@ namespace pollen {
     return choose;
   }
 
-  std::unique_ptr<Button> SettingsWindow::resetButton(const Page& p, std::string_view label) {
-    auto reset = button(label, "refresh", [this, &p] { resetPage(p); }, ButtonVariant::Ghost, Style::controlHeightSm);
+  std::unique_ptr<Button> SettingsWindow::resetButton(const Page& p) {
+    const bool section = p.inlineSection();
+    auto reset = button(
+        section ? std::string{} : i18n::tr("settings.window.reset-page"), "refresh", [this, &p] { resetPage(p); },
+        ButtonVariant::Ghost, Style::controlHeightSm
+    );
+    if (section) {
+      reset->setTooltip(i18n::tr("settings.window.reset-section", "name", p.title()));
+    }
     reset->inputArea()->setTabFocusKey("reset-" + p.id);
-    reset->setEnabled(canResetPage(p));
     m_resetButtons.emplace_back(&p, reset.get());
     return reset;
   }
@@ -113,7 +124,7 @@ namespace pollen {
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()) {
-      titleRow->addChild(resetButton(page(m_location.page), i18n::tr("settings.window.reset-page")));
+      titleRow->addChild(resetButton(page(m_location.page)));
     }
     heading->addChild(std::move(titleRow));
     if (!subtitle.empty()) {
@@ -454,49 +465,54 @@ namespace pollen {
     auto title = sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title());
     title->setFlexGrow(1);
     heading->addChild(std::move(title));
-    auto summary = column(Style::spaceSm);
-    summary->setPadding(Style::spaceSm, 0, 0, 0);
+    if (!bars && !unavailable) {
+      // Keeps reset in one column and clear of the chevron, also where nothing expands.
+      const float clearance = Style::spaceMd + (expandable ? 0 : Style::controlHeightSm + Style::spaceXs);
+      heading->setPadding(0, clearance, 0, 0);
+      heading->addChild(resetButton(p));
+    }
+    // The section's one card spans the common settings and the ones that unfold below them.
+    constexpr float kInset = 3;
+    auto summary = column(0);
+    summary->setPadding(Style::spaceSm + kInset, kInset, kInset, kInset);
     if (p.extra == PageExtra::LayoutPicker) {
-      addLayoutPicker(*summary);
+      auto picker = column(0);
+      picker->setPadding(Style::spaceMd);
+      addLayoutPicker(*picker, m_contentWidth - 2 * (Style::spaceMd + kInset));
+      summary->addChild(std::move(picker));
       std::ranges::stable_partition(rest, [](const Setting* field) {
         return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
       });
     }
-    if (!essentials.empty()) {
-      auto rows = card(3, 0);
-      if (p.id == "wallpaper") {
-        rows->addChild(wallpaperRow());
-      }
-      addSettingRows(*rows, essentials);
-      summary->addChild(std::move(rows));
+    if (p.id == "wallpaper") {
+      summary->addChild(wallpaperRow());
     }
-    if (!expandable) {
-      if (!bars && !unavailable) {
-        auto reset = resetButton(p, "");
-        reset->setTooltip(i18n::tr("settings.window.reset-section", "name", p.title()));
-        heading->addChild(std::move(reset));
-      }
-      auto section = column(0);
-      section->addChild(std::move(heading));
-      section->addChild(std::move(summary));
-      content.addChild(std::move(section));
-      return;
+    if (p.id == desktop::ipc::calendar::page) {
+      auto accounts = linkRow({}, i18n::tr("settings.calendar.accounts"), [this] {
+        navigate({"online-accounts", "online-accounts"});
+      });
+      accounts->setTabFocusKey("calendar-accounts");
+      summary->addChild(std::move(accounts));
     }
+    addSettingRows(*summary, essentials);
 
     auto section = std::make_unique<Collapsible>();
     section->setFlushHeader();
     section->setHeader(std::move(heading));
-    section->headerInput()->setTabFocusKey("more-" + p.id);
-    if (!summary->children().empty()) {
-      section->setSummary(std::move(summary));
+    section->setSurface(card(0, 0), Style::spaceSm);
+    section->setSummary(std::move(summary));
+    if (!expandable) {
+      content.addChild(std::move(section));
+      return;
     }
-    auto body = column(Style::spaceLg);
-    body->setPadding(Style::spaceSm, 0, 0, 0);
-    auto populate = [this, &p, bars, body = body.get(), rest = std::move(rest)]() mutable {
+    section->headerInput()->setTabFocusKey("more-" + p.id);
+    auto body = column(0);
+    body->setPadding(0, kInset, kInset, kInset);
+    auto populate = [this, &p, body = body.get(), rest = std::move(rest)]() mutable {
       if (body->children().empty()) {
         if (p.extra == PageExtra::Bluetooth) {
-          auto panel = card(Style::cardPadding);
           auto line = row(Style::spaceMd);
+          line->setPadding(Style::spaceMd);
           line->addChild(copyBlock(
               i18n::tr("settings.bluetooth.visible"), i18n::tr("settings.bluetooth.hint"), Style::fontSizeBody
           ));
@@ -507,17 +523,10 @@ namespace pollen {
                   .configure = [](Toggle& toggle) { toggle.setTabFocusKey("bluetooth.discoverable"); },
               })
           );
-          panel->addChild(std::move(line));
-          body->addChild(std::move(panel));
+          subgroup(*body, {}).addChild(std::move(line));
         }
         std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
-        addSections(*body, rest);
-        if (!bars) {
-          auto actions = row();
-          actions->addChild(ui::spacer());
-          actions->addChild(resetButton(p, i18n::tr("settings.window.reset-section", "name", p.title())));
-          body->addChild(std::move(actions));
-        }
+        addSections(*body, rest, true);
       }
       if (p.extra == PageExtra::Bluetooth) {
         syncDiscoverability();
@@ -795,7 +804,7 @@ namespace pollen {
     addSections(content, fieldsToShow);
   }
 
-  void SettingsWindow::addLayoutPicker(Flex& content) {
+  void SettingsWindow::addLayoutPicker(Flex& content, float width) {
     const auto& def = setting("layout.mode");
     if (!m_model.state.find(def.id)->supported) {
       content.addChild(settingRow(def));
@@ -807,7 +816,7 @@ namespace pollen {
       return i18n::tr("settings.layout." + StringUtils::toLower(mode));
     };
     const std::size_t cols = m_contentWidth >= 760 ? 4 : 2;
-    const float tileW = (m_contentWidth - static_cast<float>(cols - 1) * 10 - 6) / static_cast<float>(cols);
+    const float tileW = (width - static_cast<float>(cols - 1) * Style::spaceSm) / static_cast<float>(cols);
     for (std::size_t start = 0; start < def.choices.size(); start += cols) {
       auto band = row(Style::spaceSm);
       for (std::size_t i = start; i < std::min(start + cols, def.choices.size()); ++i) {

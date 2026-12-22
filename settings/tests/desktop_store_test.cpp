@@ -311,7 +311,7 @@ int main() {
   TEST_CHECK(reopened.resetPage("screenshots") && reopenedStore.save(reopened));
 
   TEST_CHECK(std::get<std::string>(reopened.get("shell.panel.control_center_placement")) == "Attached");
-  TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));
+  TEST_CHECK(reopened.resetPage("style") && reopenedStore.save(reopened));
   TEST_CHECK(std::get<std::string>(reopened.get("shell.panel.control_center_placement")) == "Floating");
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).

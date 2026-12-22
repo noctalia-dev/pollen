@@ -28,6 +28,7 @@ namespace pollen {
     std::function<void(Color)> pickColor;
     std::function<void()> requestBody;
     std::function<void()> refreshDesktop;
+    std::function<void()> enableSync;
   };
 
   class CalendarAccounts {

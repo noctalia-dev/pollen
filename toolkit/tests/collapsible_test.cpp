@@ -78,6 +78,16 @@ int main() {
   dispatcher.setFocus(header);
   dispatcher.cycleTabFocus(false);
   TEST_CHECK(dispatcher.focusedArea() == control);
+  auto backdrop = std::make_unique<Node>();
+  auto* surface = backdrop.get();
+  section.setSurface(std::move(backdrop), 8);
+  layout();
+  TEST_NEAR(surface->y(), top + 8, 0.01F);
+  TEST_NEAR(surface->height(), 40 + 60 - 8, 0.01F);
+  section.setExpandedImmediate(false);
+  layout();
+  TEST_NEAR(surface->height(), 40 - 8, 0.01F);
+  section.setExpandedImmediate(true);
   section.setSummary(nullptr);
   layout();
   TEST_NEAR(section.height(), top + 60, 0.01F);

@@ -128,7 +128,7 @@ namespace pollen {
     }
   } // namespace
 
-  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all) {
+  void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
     std::vector<std::vector<const Setting*>> groups;
     for (const auto* field : all) {
       if (field->id != m_highlight && !m_model.isVisible(*field)) {
@@ -154,7 +154,7 @@ namespace pollen {
       } else if (groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
-      addSettingRows(optionGroup(content, title), rows);
+      addSettingRows(nested ? subgroup(content, title) : optionGroup(content, title), rows);
     }
   }
 

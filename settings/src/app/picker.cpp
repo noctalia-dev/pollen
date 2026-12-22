@@ -57,6 +57,13 @@ namespace pollen {
               }
             },
         .refreshDesktop = [this] { desktopChanged(); },
+        .enableSync =
+            [this] {
+              const auto& field = setting("calendar.enabled");
+              if (m_model.set(field, true)) {
+                commitSetting(field);
+              }
+            },
     };
   }
 

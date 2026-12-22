@@ -123,6 +123,20 @@ namespace pollen {
     return result;
   }
 
+  SettingsState::Edits SettingsState::overrides() const {
+    Edits result;
+    for (const auto& [id, entry] : m_entries) {
+      result.emplace_hint(result.end(), id, entry.state.overrideValue);
+    }
+    return result;
+  }
+
+  void SettingsState::restore(const Edits& overrides) {
+    for (const auto& [id, value] : overrides) {
+      m_entries.at(id).restore(value);
+    }
+  }
+
   void SettingsState::discard(Storage storage) {
     for (auto& [id, entry] : m_entries) {
       if (entry.field.storage == storage && entry.state.pending()) {

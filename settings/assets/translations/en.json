@@ -19,6 +19,7 @@
       "edit-account": "Edit account",
       "empty": "Adding an account enables sync. Pollen shows events and reminders without changing your calendars.",
       "paused": "Sync is paused. Editing keeps it paused, but adding an account turns sync on for all accounts.",
+      "enable": "Turn on sync",
       "offline": "Offline mode is on. Only local calendars can sync.",
       "unavailable": "Calendar service unavailable",
       "unconfirmed": "Couldn’t confirm whether the change was saved. Check the account list before trying again.",
@@ -619,8 +620,12 @@
           "summary": "Connect calendars and manage sign-ins.",
           "title": "Online Accounts"
         },
-        "surfaces": {
-          "summary": "Bars, launcher, notifications, calendar, widgets and screenshots.",
+        "bars-panels": {
+          "summary": "Bars, their widgets, the launcher and the look of panels.",
+          "title": "Bars & Panels"
+        },
+        "desktop": {
+          "summary": "Notifications, desktop widgets, calendar and screenshots.",
           "title": "Desktop"
         },
         "system": {
@@ -849,16 +854,16 @@
           "title": "Online Accounts"
         },
         "calendar": {
-          "summary": "Manage calendar accounts, sync and reminders.",
+          "summary": "Sync events, set reminders and merge duplicates.",
           "title": "Calendar"
         },
         "overview": {
           "summary": "Choose which windows appear and how to move between them.",
           "title": "Overview & Switcher"
         },
-        "panels": {
+        "style": {
           "summary": "Adjust bar opacity, the screen frame, panel style and placement.",
-          "title": "Bar Style & Panels"
+          "title": "Style"
         },
         "plugin-sources": {
           "summary": "Choose where plugins come from and when they update.",
@@ -4473,6 +4478,7 @@
       "reset-page": "Reset page",
       "reset-section": "Reset {name}",
       "section-reset": "{name} reset.",
+      "undo": "Undo",
       "retry": "Retry",
       "enable-overrides": "Umbriel settings are read-only because Umbriel started without an overrides file. Start your next session with `{command}`",
       "runtime-overrides": "These are your saved settings. Temporary changes in Umbriel take priority until they’re cleared.",

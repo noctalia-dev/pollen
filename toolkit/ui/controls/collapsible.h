@@ -18,6 +18,8 @@ public:
   // Always visible below the header, outside its click target.
   void setSummary(std::unique_ptr<Node> summary);
   void setBody(std::unique_ptr<Node> body);
+  // Drawn behind the summary and body, from `top` below the header. Stretches with the animation.
+  void setSurface(std::unique_ptr<Node> surface, float top);
   void setExpanded(bool expanded);
   void setExpandedImmediate(bool expanded);
   void setScale(float scale);
@@ -42,6 +44,8 @@ private:
   Flex* m_headerRow = nullptr;
   Node* m_userHeader = nullptr;
   Node* m_summary = nullptr;
+  Node* m_surface = nullptr;
+  float m_surfaceTop = 0.0F;
   Flex* m_chevronButton = nullptr;
   Glyph* m_chevron = nullptr;
   InputArea* m_headerInput = nullptr;

@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.bars().size() == 3 && model.surfaceProfile().name == "left");
   TEST_CHECK(model.get("bar.position") == Value{"Top"} && model.changedCount("bars") == 0);
   TEST_CHECK(store.read()->overrides.at("shell") == shell);
-  TEST_CHECK(model.resetPage("panels"));
+  TEST_CHECK(model.resetPage("style"));
   save();
   TEST_CHECK(model.get("shell.material.background_opacity") == Value{100});
   TEST_CHECK(model.get("shell.material.border_width") == Value{0});

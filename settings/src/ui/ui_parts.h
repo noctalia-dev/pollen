@@ -166,6 +166,29 @@ namespace pollen::parts {
     content.addChild(std::move(section));
     return result;
   }
+  // A group inside a card that already has a section title: a divider and a quiet label instead of a card of its own.
+  inline Flex& subgroup(Flex& content, std::string_view title) {
+    auto group = column(0);
+    auto top = column(Style::spaceMd);
+    top->setPadding(Style::spaceSm, Style::spaceMd, 0, Style::spaceMd);
+    top->addChild(
+        ui::separator(
+            {.color =
+                 ColorSpec{
+                     .role = ColorRole::SurfaceContainerLow, .tint = ColorRole::OutlineVariant, .tintAmount = 0.4F
+                 },
+             .thickness = Style::borderWidth,
+             .gradientEdges = false}
+        )
+    );
+    if (!title.empty()) {
+      top->addChild(text(title, Style::fontSizeCaption, ColorRole::Primary, FontWeight::SemiBold));
+    }
+    group->addChild(std::move(top));
+    auto& result = *group;
+    content.addChild(std::move(group));
+    return result;
+  }
   inline auto button(
       std::string_view title, std::string_view glyph, std::function<void()> fn,
       ButtonVariant variant = ButtonVariant::Ghost, float height = Style::controlHeight

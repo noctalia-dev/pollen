@@ -36,7 +36,7 @@ function personal() {
   ];
 }
 
-function surfaces() {
+function barsPanels() {
   return [
     // The bar: workspaces, clock and a status icon.
     panel(65, 14, 200, 23, 11.5),
@@ -44,11 +44,10 @@ function surfaces() {
     dot(103, 25.5, 3, 'muted'),
     line(152, 25.5, 178, 25.5, 4, 'glow'),
     dot(250, 25.5, 3.5, 'glow'),
-    // A notification.
-    panel(65, 48, 92, 32, 10, 'ink', 'glow'),
-    dot(82, 64, 7, 'base'),
-    line(97, 59, 142, 59, 4, 'base'),
-    line(97, 69, 124, 69, 3, 'base', 0.55),
+    // The launcher.
+    panel(65, 48, 92, 54, 12),
+    panel(76, 57, 70, 12, 6, 'shade', 'shade'),
+    ...[84, 102, 120, 138].map((x, i) => dot(x, 86, 6, ['ink', 'muted', 'glow', 'muted'][i])),
     // The control center.
     panel(169, 48, 96, 54, 12),
     panel(181, 59, 33, 16, 8, 'ink'),
@@ -56,8 +55,34 @@ function surfaces() {
     line(184, 88, 250, 88, 5, 'shade'),
     line(184, 88, 224, 88, 5),
     dot(224, 88, 5, 'glow'),
-    spark(96, 97, 6),
+    spark(44, 66, 6),
     spark(286, 50, 7),
+  ];
+}
+
+function desktop() {
+  const days = [0, 1, 2].flatMap((week) =>
+    [0, 1, 2, 3].map((day) => {
+      const today = week === 1 && day === 2;
+      return dot(95 + 16 * day, 60 + 14 * week, today ? 5 : 3, today ? 'ink' : 'muted');
+    }),
+  );
+  return [
+    // A calendar.
+    panel(78, 28, 82, 74, 10),
+    line(92, 42, 124, 42, 4, 'glow'),
+    ...days,
+    // A notification.
+    panel(142, 14, 118, 34, 10, 'ink', 'glow'),
+    dot(160, 31, 7, 'base'),
+    line(176, 26, 240, 26, 4, 'base'),
+    line(176, 36, 214, 36, 3, 'base', 0.55),
+    // A clock on the desktop.
+    '<circle cx="216" cy="80" r="23" class="shade stroke-ink" stroke-width="2"/>',
+    line(216, 80, 216, 66, 3, 'glow'),
+    line(216, 80, 226, 85, 3, 'glow'),
+    spark(60, 52, 6),
+    spark(280, 66, 7),
   ];
 }
 
@@ -227,7 +252,8 @@ const styles = Object.entries(colors).map(
   ([role, color]) => `.${role} { fill: ${color} } .stroke-${role} { stroke: ${color} }`,
 );
 for (const [id, draw] of Object.entries({
-  personal, surfaces, workflow, input, devices, 'online-accounts': onlineAccounts, security, system, extensions,
+  personal, 'bars-panels': barsPanels, desktop, workflow, input, devices, 'online-accounts': onlineAccounts, security,
+  system, extensions,
 })) {
   // Leave vertical bleed for a center crop at narrow window sizes.
   const svg = [

@@ -15,16 +15,18 @@
   <circle cx="103" cy="25.5" r="3" class="muted" opacity="1"/>
   <path d="M152 25.5 L178 25.5" class="stroke-glow" stroke-width="4" opacity="1"/>
   <circle cx="250" cy="25.5" r="3.5" class="glow" opacity="1"/>
-  <rect x="65" y="48" width="92" height="32" rx="10" class="ink stroke-glow"/>
-  <circle cx="82" cy="64" r="7" class="base" opacity="1"/>
-  <path d="M97 59 L142 59" class="stroke-base" stroke-width="4" opacity="1"/>
-  <path d="M97 69 L124 69" class="stroke-base" stroke-width="3" opacity="0.55"/>
+  <rect x="65" y="48" width="92" height="54" rx="12" class="base stroke-ink"/>
+  <rect x="76" y="57" width="70" height="12" rx="6" class="shade stroke-shade"/>
+  <circle cx="84" cy="86" r="6" class="ink" opacity="1"/>
+  <circle cx="102" cy="86" r="6" class="muted" opacity="1"/>
+  <circle cx="120" cy="86" r="6" class="glow" opacity="1"/>
+  <circle cx="138" cy="86" r="6" class="muted" opacity="1"/>
   <rect x="169" y="48" width="96" height="54" rx="12" class="base stroke-ink"/>
   <rect x="181" y="59" width="33" height="16" rx="8" class="ink stroke-ink"/>
   <rect x="220" y="59" width="33" height="16" rx="8" class="shade stroke-shade"/>
   <path d="M184 88 L250 88" class="stroke-shade" stroke-width="5" opacity="1"/>
   <path d="M184 88 L224 88" class="stroke-ink" stroke-width="5" opacity="1"/>
   <circle cx="224" cy="88" r="5" class="glow" opacity="1"/>
-  <path transform="translate(96 97)" class="glow" d="M0 -6 Q1 -1 6 0 Q1 1 0 6 Q-1 1 -6 0 Q-1 -1 0 -6Z"/>
+  <path transform="translate(44 66)" class="glow" d="M0 -6 Q1 -1 6 0 Q1 1 0 6 Q-1 1 -6 0 Q-1 -1 0 -6Z"/>
   <path transform="translate(286 50)" class="glow" d="M0 -7 Q1 -1 7 0 Q1 1 0 7 Q-1 1 -7 0 Q-1 -1 0 -7Z"/>
 </svg>

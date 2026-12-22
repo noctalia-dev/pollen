@@ -371,13 +371,13 @@ namespace pollen {
   bool SettingsWindow::open(std::uint32_t width, std::uint32_t height, Location initial) {
     resolveSection(initial, {});
     m_location = std::move(initial);
-    m_history = {m_location};
+    m_history = {{m_location, {}}};
     if (!m_surface.initialize(
             nullptr,
             {.width = width,
              .height = height,
              .minWidth = 800,
-             .minHeight = 530,
+             .minHeight = 580, // Fits every category and the account tile in the sidebar.
              .title = i18n::tr("settings.window.title"),
              .appId = kSettingsAppId}
         )) {
@@ -471,17 +471,18 @@ namespace pollen {
   void SettingsWindow::clearFeedback() {
     m_toastTimer.stop();
     m_message.clear();
+    m_undo = nullptr;
     m_actionsDirty = true;
   }
 
-  void SettingsWindow::feedback(const std::string& msg, Notice kind) {
+  void SettingsWindow::feedback(const std::string& msg, Notice kind, std::function<void()> undo) {
     if (!msg.empty()) {
       clearFeedback();
       m_notice = kind;
       m_message = msg;
-      m_toastTimer.start(std::chrono::milliseconds(3200), [this] {
-        m_message.clear();
-        m_actionsDirty = true;
+      m_undo = std::move(undo);
+      m_toastTimer.start(std::chrono::milliseconds(m_undo ? 8000 : 3200), [this] {
+        clearFeedback();
         m_surface.requestLayout();
       });
     }
@@ -510,13 +511,29 @@ namespace pollen {
       }
     }
     m_highlight = std::move(highlight);
+    if (loc.domain != m_location.domain) {
+      m_history[m_historyIndex].expanded = std::exchange(m_expandedSections, {});
+    }
     resolveSection(loc, m_highlight);
     if (loc != m_location) {
       m_history.resize(m_historyIndex + 1);
-      m_history.push_back(loc);
+      m_history.push_back({loc, {}});
       m_historyIndex = m_history.size() - 1;
     }
     m_location = std::move(loc);
+    clearFeedback();
+    m_chromeDirty = true;
+    requestBody();
+  }
+
+  void SettingsWindow::showVisit(std::size_t index) {
+    const auto& visit = m_history[index];
+    if (visit.location.domain != m_location.domain) {
+      m_history[m_historyIndex].expanded = std::exchange(m_expandedSections, visit.expanded);
+    }
+    m_historyIndex = index;
+    m_location = visit.location;
+    m_highlight.clear();
     clearFeedback();
     m_chromeDirty = true;
     requestBody();
@@ -535,14 +552,9 @@ namespace pollen {
       clearSearch();
       return;
     }
-    if (m_historyIndex == 0) {
-      return;
+    if (m_historyIndex > 0) {
+      showVisit(m_historyIndex - 1);
     }
-    m_location = m_history[--m_historyIndex];
-    m_highlight.clear();
-    clearFeedback();
-    m_chromeDirty = true;
-    requestBody();
   }
 
   void SettingsWindow::forward() {
@@ -552,11 +564,7 @@ namespace pollen {
       return;
     }
     m_query.clear();
-    m_location = m_history[++m_historyIndex];
-    m_highlight.clear();
-    clearFeedback();
-    m_chromeDirty = true;
-    requestBody();
+    showVisit(m_historyIndex + 1);
   }
 
   void SettingsWindow::clearSearch() {
@@ -932,7 +940,10 @@ namespace pollen {
   void SettingsWindow::updateActions() {
     m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty());
     for (const auto& [p, reset] : m_resetButtons) {
-      reset->setEnabled(canResetPage(*p));
+      const bool can = canResetPage(*p);
+      reset->setEnabled(can);
+      // In a heading the button also tells that something in the section has changed.
+      reset->setVisible(can || !p->inlineSection());
     }
     if (m_toast) {
       m_root->removeChild(m_toast);
@@ -941,15 +952,11 @@ namespace pollen {
     if (!m_message.empty()) {
       const bool editing = editingKeybind() || m_model.ruleDraft || editingCalendar();
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
-      auto anchor = column();
-      anchor->setSize(w, 100);
-      anchor->setAlign(editing ? FlexAlign::Center : FlexAlign::End);
-      anchor->setJustify(FlexJustify::End);
-      anchor->setHitTestVisible(false);
-      if (editing) {
-        anchor->setZIndex(101);
-      }
       auto toast = row(Style::spaceSm);
+      toast->setHitTestVisible(m_undo != nullptr);
+      if (editing) {
+        toast->setZIndex(101);
+      }
       toast->setPadding(Style::spaceMd, Style::spaceLg);
       toast->setStyleRadius(10);
       toast->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
@@ -969,13 +976,28 @@ namespace pollen {
         break;
       }
       auto label = text(m_message, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 3);
-      label->setMaxWidth(w - 60);
+      label->setMaxWidth(w - (m_undo ? 140 : 60));
       toast->addChild(std::move(label));
-      anchor->addChild(std::move(toast));
-      const auto x = editing ? (static_cast<float>(m_width) - w) * .5F : static_cast<float>(m_width) - w - 22;
+      if (m_undo) {
+        auto revert = button(
+            i18n::tr("settings.window.undo"), {},
+            [this] {
+              const auto undo = std::move(m_undo);
+              clearFeedback();
+              undo();
+            },
+            ButtonVariant::Outline, Style::controlHeightSm
+        );
+        revert->inputArea()->setTabFocusKey("undo");
+        toast->addChild(std::move(revert));
+      }
+      toast->layout(m_surface.renderTarget().renderer());
+      const auto windowWidth = static_cast<float>(m_width);
+      const auto x = editing ? (windowWidth - toast->width()) * .5F : windowWidth - toast->width() - 22;
       const auto height = static_cast<float>(m_height);
       const auto bottom = editing && m_pickerResults ? (height + m_pickerResults->height()) * .5F - 12 : height - 22;
-      m_toast = place(*m_root, std::move(anchor), x, bottom - 100);
+      const auto y = bottom - toast->height();
+      m_toast = place(*m_root, std::move(toast), x, y);
     }
     m_actionsDirty = false;
   }
