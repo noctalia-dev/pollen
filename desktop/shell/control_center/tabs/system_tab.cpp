@@ -134,14 +134,8 @@ std::unique_ptr<Flex> SystemTab::create() {
                .fontSize = scaled(Style::fontSizeBody),
                .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
                .maxLines = 1,
+               .flexGrow = 1.0F,
                .configure = [](Label& label) { label.setTooltip(kernelLabel()); }}
-          ),
-          ui::label(
-              {.text = "Umbriel",
-               .fontSize = scaled(Style::fontSizeBody),
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-               .maxLines = 1,
-               .flexGrow = 1.0F}
           ),
           ui::glyph({.glyph = "clock", .glyphSize = scaled(Style::baseGlyphSize)}),
           ui::label({.out = &m_uptime, .fontSize = scaled(Style::fontSizeBody)})
