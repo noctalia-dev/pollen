@@ -328,8 +328,10 @@ namespace {
       buildThemeSearchPaths(themeName, plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
     }
 
-    // hicolor is the mandatory base theme — always include it last
-    buildThemeSearchPaths("hicolor", plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
+    // hicolor is the mandatory base theme, but rarely has folder and file type icons. Adwaita does.
+    for (const char* fallback : {"hicolor", "Adwaita"}) {
+      buildThemeSearchPaths(fallback, plan.baseDirs, visited, plan.themeRoots, plan.searchDirs);
+    }
     plan.planSignature = planSignatureFor(plan);
     plan.contentSignature = contentSignatureFor(plan);
     return plan;

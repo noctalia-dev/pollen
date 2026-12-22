@@ -192,6 +192,13 @@ namespace {
 
     IconResolver::setThemeName("hicolor");
     TEST_CHECK(resolver.resolveAppIcon({.appId = "EditorClass"}, 32).icon.path == hicolor / "editor.svg");
+    const auto adwaita = theme.parent_path() / "Adwaita/scalable/apps";
+    fs::create_directories(adwaita);
+    std::ofstream(adwaita / "editor.svg") << "<svg/>";
+    std::ofstream(adwaita / "folder.svg") << "<svg/>";
+    IconResolver::invalidateThemeContent();
+    TEST_CHECK(resolver.resolveAppIcon({.appId = "EditorClass"}, 32).icon.path == hicolor / "editor.svg");
+    TEST_CHECK(resolver.resolveAppIcon({.desktopIcon = "folder"}, 32).icon.path == adwaita / "folder.svg");
     fs::remove(generic);
     IconResolver::invalidateThemeContent();
     TEST_CHECK(resolver.resolveAppIcon({}, 32).empty());

@@ -460,6 +460,10 @@ int main(int argc, char** argv) {
 
   TEST_CHECK(argc >= 2);
   checkCompletions(argv[1], socketPath, pluginQueries);
+  TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json(""));
+  TEST_CHECK(run("config-set", {"shell.icon_theme", "'Papirus'"}));
+  TEST_CHECK(ipc::iconTheme(socketPath, soon()) == json("Papirus"));
+  TEST_CHECK(ipc::configOverrides(socketPath, nullptr, json::array({"shell.icon_theme"}), false, soon()));
 
   if (argc == 3) {
     auto dir = tmp.path.string();

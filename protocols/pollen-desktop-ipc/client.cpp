@@ -103,6 +103,10 @@ namespace pollen::desktop::ipc {
     return reply;
   }
 
+  Reply iconTheme(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", cmd::iconTheme}}, deadline, json::value_t::string);
+  }
+
   Reply themePalette(std::string_view socket, Deadline deadline) {
     return query(socket, {{"cmd", cmd::themePalette}}, deadline);
   }

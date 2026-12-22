@@ -69,7 +69,7 @@ public:
   std::string resolveStatusVector(const std::string& iconName, int targetSize);
   void invalidateMissingCache();
 
-  // Selects the icon theme by name; empty or missing on disk uses hicolor alone.
+  // Selects the icon theme by name; empty or missing on disk uses hicolor, then Adwaita.
   // Returns true when the search plan changed.
   static bool setThemeName(std::string name);
   static bool checkThemeChanged();

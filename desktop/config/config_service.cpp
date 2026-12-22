@@ -569,6 +569,10 @@ void ConfigService::registerIpc(IpcService& ipc) {
     return configDumpJson();
   });
 
+  ipc.bindRequest(pollen::desktop::ipc::cmd::iconTheme, [this](const nlohmann::json&) -> IpcService::Result {
+    return m_config.shell.iconTheme;
+  });
+
   ipc.bindRequest(
       pollen::desktop::ipc::cmd::configOverrides, [this](const nlohmann::json& request) -> IpcService::Result {
         const auto unsetAll = request.find("unset_all");

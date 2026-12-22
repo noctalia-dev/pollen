@@ -282,7 +282,7 @@ toolkit_dep = declare_dependency(
 )
 
 executable('umbriel-app-icon', 'icons/app_icon_main.cpp',
-  dependencies: toolkit_dep,
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
   cpp_args: pollen_cpp_args,
   install: true,
   install_tag: 'pollen-toolkit',

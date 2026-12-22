@@ -2899,7 +2899,7 @@
           "label": "Text size"
         },
         "icon-theme": {
-          "description": "Icon theme for desktop surfaces. Default uses only the hicolor icons.",
+          "description": "Icon theme for the desktop and window switcher. Default uses the hicolor icons, then Adwaita.",
           "label": "Icon theme"
         },
         "input-borders": {

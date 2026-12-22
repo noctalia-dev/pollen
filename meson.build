@@ -68,14 +68,14 @@ if get_option('toolkit') or build_settings or build_desktop
   if get_option('toolkit_libdir') == '' or build_desktop
     subdir('third_party')
   endif
+  subdir('protocols/ipc')
+  subdir('protocols/pollen-desktop-ipc')
   subdir('toolkit')
   generated_headers += toolkit_protocol_headers
 endif
 
 if build_settings or build_desktop
-  subdir('protocols/ipc')
   subdir('protocols/umbriel-ipc')
-  subdir('protocols/pollen-desktop-ipc')
 endif
 
 if build_settings

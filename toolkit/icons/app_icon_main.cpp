@@ -1,13 +1,12 @@
-#include "icons/freedesktop_key_file.h"
 #include "icons/icon_resolver.h"
+#include "pollen-desktop-ipc/client.h"
 #include "render/codecs/codecs.h"
 #include "render/core/image_resize.h"
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstdio>
-#include <cstdlib>
-#include <filesystem>
 
 namespace {
   std::string_view themeKey(std::string_view name) {
@@ -15,21 +14,10 @@ namespace {
   }
 
   void selectTheme() {
-    std::filesystem::path root;
-    if (const char* config = std::getenv("XDG_CONFIG_HOME"); config && *config == '/') {
-      root = config;
-    } else if (const char* home = std::getenv("HOME"); home && *home == '/') {
-      root = std::filesystem::path(home) / ".config";
-    } else {
-      return;
-    }
-    for (const char* dir : {"gtk-4.0", "gtk-3.0"}) {
-      if (const auto settings = freedesktop::parseKeyFile(root / dir / "settings.ini")) {
-        if (auto name = settings->file.value("Settings", "gtk-icon-theme-name"); name && !themeKey(*name).empty()) {
-          IconResolver::setThemeName(std::string(*name));
-          return;
-        }
-      }
+    namespace ipc = pollen::desktop::ipc;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+    if (const auto theme = ipc::iconTheme(ipc::socketPath(), deadline)) {
+      IconResolver::setThemeName(std::string(themeKey(theme->get_ref<const std::string&>())));
     }
   }
 } // namespace

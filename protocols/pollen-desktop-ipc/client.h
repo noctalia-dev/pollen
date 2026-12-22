@@ -42,6 +42,8 @@ namespace pollen::desktop::ipc {
       std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll, Deadline deadline
   );
   Reply configReload(std::string_view socket, Deadline deadline);
+  // The configured icon theme name. Empty selects only hicolor.
+  Reply iconTheme(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);
