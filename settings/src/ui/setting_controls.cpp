@@ -432,7 +432,6 @@ namespace pollen {
           .value = std::get<int>(value),
           .enabled = active,
           .valueSuffix = s.unit,
-          .width = std::min(186.F, width),
           .height = Style::controlHeight,
           .onValueChanged =
               [this, &s](int n) {
@@ -454,7 +453,6 @@ namespace pollen {
               .step = 1,
               .value = n,
               .enabled = active,
-              .width = 160,
               .height = Style::controlHeight,
               .onValueChanged =
                   [this, &s, percent](int v) {
@@ -514,7 +512,6 @@ namespace pollen {
                 .value = n,
                 .enabled = active,
                 .valueSuffix = s.unit,
-                .width = 148,
                 .height = Style::controlHeight,
                 .onValueChanged =
                     [this, &s](int v) {
