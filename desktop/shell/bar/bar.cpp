@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <limits>
 #include <linux/input-event-codes.h>
 #include <optional>
 #include <ranges>
@@ -1145,6 +1146,43 @@ std::optional<LayerPopupParentContext> Bar::preferredPopupParentContext(wl_outpu
   return instance != nullptr && instance->surface != nullptr
       ? popupParentContextForSurface(instance->surface->wlSurface())
       : std::nullopt;
+}
+
+bool Bar::rightClickNearest(wl_output* output, float x, float y) {
+  const auto* info = m_platform != nullptr ? m_platform->findOutputByWl(output) : nullptr;
+  if (info == nullptr) {
+    return false;
+  }
+  BarInstance* nearest = nullptr;
+  float nearestDistance = std::numeric_limits<float>::max();
+  std::pair<float, float> nearestOrigin;
+  for (const auto& instance : m_instances) {
+    if (instance->output != output
+        || !instance->barConfig.enabled
+        || instance->surface == nullptr
+        || !instanceAcceptsPointerInput(*instance)) {
+      continue;
+    }
+    const auto origin = surfaceOriginForOutputLocal(*instance, *info);
+    const auto& body = instance->body;
+    const float left = origin.first + static_cast<float>(body.x);
+    const float top = origin.second + static_cast<float>(body.y);
+    const float dx = x - std::clamp(x, left, left + static_cast<float>(body.width));
+    const float dy = y - std::clamp(y, top, top + static_cast<float>(body.height));
+    if (const float distance = std::hypot(dx, dy); distance < nearestDistance) {
+      nearest = instance.get();
+      nearestDistance = distance;
+      nearestOrigin = origin;
+    }
+  }
+  if (nearest == nullptr) {
+    return false;
+  }
+  dispatchBarDeadZoneGesture(
+      *nearest, pollen::desktop::bar::Gesture::Right, x - nearestOrigin.first, y - nearestOrigin.second, m_platform,
+      m_actionDispatcher
+  );
+  return true;
 }
 
 std::vector<InputRect> Bar::surfaceRectsForOutput(wl_output* output) const {

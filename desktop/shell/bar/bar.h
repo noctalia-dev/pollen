@@ -99,6 +99,8 @@ public:
   // already been mutated in place and only a repaint is needed.
   void requestRedraw();
   bool onPointerEvent(const PointerEvent& event);
+  // Runs the right-click action for empty space on the bar nearest a point on the output. False without a bar.
+  bool rightClickNearest(wl_output* output, float x, float y);
   bool isRunning() const noexcept;
   std::optional<LayerPopupParentContext> popupParentContextForSurface(wl_surface* surface) const noexcept;
   std::optional<LayerPopupParentContext> preferredPopupParentContext(wl_output* output) const noexcept;

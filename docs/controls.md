@@ -10,7 +10,7 @@ references:
 
 # Change a setting from Control Center
 
-Click the Control Center button on the bar or right-click an empty part of the bar. On **Home**, use the sun slider to [adjust screen brightness](display.md). Use the speaker and microphone sliders to change their levels. Click either audio icon to mute it.
+Click the Control Center button on the bar or right-click an empty part of the bar or the screen frame. On **Home**, use the sun slider to [adjust screen brightness](display.md). Use the speaker and microphone sliders to change their levels. Click either audio icon to mute it.
 
 Hover over an audio percentage or focus it with **Tab** to reveal the **Audio** button. Open it to [switch speakers or headphones](sound.md). Hover over the current track or use **Tab** to reveal the playback controls.
 

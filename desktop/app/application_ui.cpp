@@ -179,6 +179,9 @@ void Application::initInputDispatch() {
     if (m_panelManager.onPointerEvent(event)) {
       return;
     }
+    if (m_screenFrame.onPointerEvent(event)) {
+      return;
+    }
     m_notificationToast.onPointerEvent(event);
   });
 
@@ -545,6 +548,11 @@ void Application::initBarAndLayout() {
       .fileWatcher = &m_fileWatcher,
       .screenshots = &m_screenshotService,
       .scriptApi = &m_scriptApi,
+  });
+  m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {
+    if (!m_bar.rightClickNearest(output, x, y)) {
+      m_panelManager.togglePanel("control-center", PanelOpenRequest{.output = output, .context = "home"});
+    }
   });
   m_idleInhibitor.setAnchorSurfacesProvider([this] { return m_bar.caffeineAnchorSurfaces(); });
   m_panelManager.setClickShieldExcludeRectsProvider([this](wl_output* output) {
