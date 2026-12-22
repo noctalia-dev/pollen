@@ -9,6 +9,11 @@
 #include <algorithm>
 #include <memory>
 
+namespace {
+  // Length of the fade at each end. Rules shorter than twice this fade all the way to the middle.
+  constexpr float kEdgeFade = 48.0F;
+} // namespace
+
 Separator::Separator() {
   m_rectStart = static_cast<RectNode*>(addChild(std::make_unique<RectNode>()));
   m_rectEnd = static_cast<RectNode*>(addChild(std::make_unique<RectNode>()));
@@ -118,6 +123,8 @@ void Separator::applyPalette() {
   const Color startEdge = m_gradientEdges ? Color{opaque.r, opaque.g, opaque.b, 0.0F} : opaque;
   const Color endEdge = startEdge;
   const GradientDirection dir = horiz ? GradientDirection::Horizontal : GradientDirection::Vertical;
+  const float half = (horiz ? width() : height()) * 0.5F;
+  const float fade = half > kEdgeFade ? kEdgeFade / half : 1.0F;
 
   m_rectStart->setStyle(
       RoundedRectStyle{
@@ -126,7 +133,7 @@ void Separator::applyPalette() {
           .fillMode = FillMode::LinearGradient,
           .gradientDirection = dir,
           .gradientStops =
-              {GradientStop{0.0F, startEdge}, GradientStop{0.0F, startEdge}, GradientStop{1.0F, opaque},
+              {GradientStop{0.0F, startEdge}, GradientStop{0.0F, startEdge}, GradientStop{fade, opaque},
                GradientStop{1.0F, opaque}},
           .radius = 0.0F,
           .softness = 0.0F,
@@ -141,7 +148,7 @@ void Separator::applyPalette() {
           .fillMode = FillMode::LinearGradient,
           .gradientDirection = dir,
           .gradientStops =
-              {GradientStop{0.0F, opaque}, GradientStop{0.0F, opaque}, GradientStop{1.0F, endEdge},
+              {GradientStop{0.0F, opaque}, GradientStop{1.0F - fade, opaque}, GradientStop{1.0F, endEdge},
                GradientStop{1.0F, endEdge}},
           .radius = 0.0F,
           .softness = 0.0F,
