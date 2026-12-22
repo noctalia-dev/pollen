@@ -142,8 +142,7 @@ namespace pollen {
           || *label == "Any"
           || std::ranges::contains(field.umbriel.inheritLabels, *label);
     }
-    return label->empty()
-        && (field.control == Control::Color || field.umbriel.emptyInherits || field.storage == Storage::Entry);
+    return label->empty() && (field.control == Control::Color || field.storage == Storage::Entry);
   }
 
   std::optional<ConfigValue> configValue(const Setting& field, const Value& value) {
@@ -160,14 +159,6 @@ namespace pollen {
             && !std::ranges::contains(field.choices, *text)) {
           return {};
         }
-        if (field.desktop.stringInt) {
-          int number;
-          const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), number);
-          if (error != std::errc{} || end != text->data() + text->size()) {
-            return {};
-          }
-          return number;
-        }
         return desktopToken(field, *text);
       }
       if (field.control == Control::Choice) {
@@ -178,20 +169,6 @@ namespace pollen {
           return {};
         }
         return choice(field, *text);
-      }
-      if (field.umbriel.shape == WireShape::Numbers6) {
-        NumberList numbers;
-        for (auto part : StringUtils::splitWhitespace(StringUtils::replaceAll(*text, ",", " "))) {
-          auto n = StringUtils::parseDotDecimal<double>(part);
-          if (!n || !std::isfinite(*n)) {
-            return {};
-          }
-          numbers.push_back(*n);
-        }
-        if (numbers.size() != 6) {
-          return {};
-        }
-        return numbers;
       }
       // Umbriel treats a quoted number as a workspace name. See checkRuleDrafts.
       if (field.workspaceTarget) {
@@ -236,8 +213,6 @@ namespace pollen {
     }
     if (field.storage == Storage::Desktop) {
       switch (field.desktop.unit) {
-      case DesktopCodec::Unit::Tenths:
-        return *n / 10.0;
       case DesktopCodec::Unit::Percent:
         return *n / 100.0;
       case DesktopCodec::Unit::Minutes:
@@ -254,17 +229,6 @@ namespace pollen {
 
   std::optional<Value> displayValue(const Setting& field, const ConfigValue& value) {
     if (field.storage == Storage::Desktop && std::holds_alternative<std::string>(field.initial)) {
-      if (field.desktop.stringInt) {
-        const auto* number = std::get_if<int>(&value);
-        if (!number) {
-          return {};
-        }
-        auto label = std::to_string(*number);
-        if (!std::ranges::contains(field.choices, label)) {
-          return {};
-        }
-        return label;
-      }
       const auto* text = std::get_if<std::string>(&value);
       if (!text) {
         return {};
@@ -311,9 +275,6 @@ namespace pollen {
       if (field.umbriel.shape == WireShape::ExtentPresets && configValue(field, parts)) {
         return parts;
       }
-      if (field.umbriel.shape == WireShape::Numbers6 && parts.size() == 6) {
-        return StringUtils::join(parts, " ");
-      }
       return {};
     }
     if (field.rulePattern() && std::holds_alternative<StringList>(value)) {
@@ -324,14 +285,12 @@ namespace pollen {
     }
     if (field.control == Control::Text || field.control == Control::Scratchpad || field.control == Control::Color) {
       const auto* text = std::get_if<std::string>(&value);
-      if (text && field.umbriel.shape != WireShape::Numbers6 && validText(field, *text)) {
+      if (text && validText(field, *text)) {
         return *text;
       }
       return {};
     }
-    if (field.control == Control::MultiSelect
-        || field.control == Control::List
-        || field.control == Control::ChordList) {
+    if (field.control == Control::MultiSelect || field.control == Control::List) {
       const auto* items = std::get_if<StringList>(&value);
       if (!items) {
         return {};
@@ -365,9 +324,6 @@ namespace pollen {
         return {};
       }
       switch (field.desktop.unit) {
-      case DesktopCodec::Unit::Tenths:
-        n *= 10;
-        break;
       case DesktopCodec::Unit::Percent:
         n *= 100;
         break;

@@ -72,6 +72,14 @@ Pollen runs the idle timers. The greeter displays the lock screen. These setting
 | --- | --- | --- | --- |
 | `enabled` | bool | `false` | Display widgets on the lock screen. |
 
+## `[lockscreen_widgets.grid]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `cell_size` | int | `16` | Space between grid lines. |
+| `major_interval` | int | `4` | Number of grid cells between heavier lines. |
+| `visible` | bool | `true` | Show the alignment grid in the editor. |
+
 ## `[lockscreen_widgets.widget.<name>.settings]`
 
 These keys apply to the login box. Other widgets use their [desktop widget settings](desktop.md).

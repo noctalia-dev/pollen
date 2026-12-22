@@ -93,9 +93,7 @@ namespace screenshot::annotate {
     }
 
     // Editor controls lead the bar, keeping Close well away from Done at the trailing end.
-    if (Style::closeButtonsEnabled()) {
-      addGhostButton("x", "bar.annotate.close", actions.close);
-    }
+    addGhostButton("x", "bar.annotate.close", actions.close);
     addSeparator();
 
     m_undoButton = addGhostButton("arrow-back-up", "bar.annotate.undo", actions.undo);

@@ -19,6 +19,24 @@
 namespace pollen {
   using namespace parts;
 
+  std::unique_ptr<Button> SettingsWindow::wallpaperButton() {
+    auto choose = button(
+        i18n::tr("settings.picker.wallpaper"), "photo",
+        [this] {
+          constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
+          if (!desktop::ipc::command(
+                  desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
+                  std::chrono::steady_clock::now() + std::chrono::seconds(2)
+              )) {
+            feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
+          }
+        },
+        ButtonVariant::Outline, Style::controlHeightSm
+    );
+    choose->setEnabled(canEditDesktop());
+    return choose;
+  }
+
   void
   SettingsWindow::addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle) {
     auto heading = column(Style::spaceSm);
@@ -35,21 +53,7 @@ namespace pollen {
         && m_query.empty()
         && m_appPicker.empty()) {
       if (m_location.page == "wallpaper") {
-        auto choose = button(
-            i18n::tr("settings.picker.wallpaper"), "photo",
-            [this] {
-              constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
-              if (!desktop::ipc::command(
-                      desktop::ipc::socketPath(), desktop::ipc::cmd::panelOpen, args, {},
-                      std::chrono::steady_clock::now() + std::chrono::seconds(2)
-                  )) {
-                feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
-              }
-            },
-            ButtonVariant::Outline, Style::controlHeightSm
-        );
-        choose->setEnabled(canEditDesktop());
-        titleRow->addChild(std::move(choose));
+        titleRow->addChild(wallpaperButton());
       }
       auto reset = button(
           i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost,
@@ -194,8 +198,9 @@ namespace pollen {
   }
 
   void SettingsWindow::addProfile(Flex& content) {
-    auto panel = card(Style::spaceLg, Style::spaceLg);
+    auto panel = card(3, 0);
     auto identity = row(Style::spaceLg);
+    identity->setPadding(Style::spaceMd);
     auto slot = ui::node({.width = 74, .height = 74});
     m_profileAvatar = slot.get();
     slot->addChild(avatar(74, selected(m_model, "profile.portrait")));
@@ -209,19 +214,19 @@ namespace pollen {
     details->addChild(text(i18n::tr("settings.profile.session"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     identity->addChild(std::move(details));
     panel->addChild(std::move(identity));
-    panel->addChild(dividerLine(1));
+    panel->addChild(ui::separator({}));
     panel->addChild(settingRow(setting("profile.display_name")));
     content.addChild(std::move(panel));
 
     const auto& portrait = setting("profile.portrait");
-    auto choices = card(Style::spaceLg, Style::spaceMd);
+    auto picture = column(Style::spaceSm);
+    picture->addChild(sectionTitle(i18n::tr("settings.profile.picture")));
+    auto choices = card(3, 0);
     if (m_highlight == portrait.id) {
       m_highlightNode = choices.get();
     }
-    choices->addChild(
-        text(i18n::tr("settings.profile.picture"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
-    );
     auto options = row(Style::spaceSm);
+    options->setPadding(Style::spaceMd);
     options->setWrap(true);
     for (const auto& item : portrait.choices) {
       const bool active = item == selected(m_model, portrait.id);
@@ -251,15 +256,16 @@ namespace pollen {
     }
     choices->addChild(std::move(options));
     if (selected(m_model, portrait.id) == "Photo" || m_highlight == "shell.avatar_path") {
+      choices->addChild(ui::separator({}));
       choices->addChild(settingRow(setting("shell.avatar_path")));
     }
-    choices->addChild(dividerLine(1));
+    choices->addChild(ui::separator({}));
     choices->addChild(settingRow(setting("shell.circular_avatar")));
-    content.addChild(std::move(choices));
+    picture->addChild(std::move(choices));
+    content.addChild(std::move(picture));
   }
 
-  void SettingsWindow::addPageCard(Flex& parent, const Page& p) {
-    const float w = m_contentWidth >= 705 ? (m_contentWidth - 14) / 2 : m_contentWidth - 2;
+  void SettingsWindow::addPageCard(Flex& parent, const Page& p, float w) {
     auto tile = box(ColorRole::SurfaceContainerLow, w, 94, Style::radiusLg);
     // A centered row keeps one- and two-line summaries vertically balanced.
     auto line = row(Style::spaceMd);
@@ -292,22 +298,70 @@ namespace pollen {
   void SettingsWindow::domainHub(Flex& content) {
     const auto& d = domain(m_location.domain);
     content.addChild(categoryBanner(m_surface.renderTarget().renderer(), d, m_contentWidth - 2));
-    auto grid = column(Style::spaceMd);
-    auto band = row(Style::spaceMd);
+    std::vector<const Page*> tiles;
+    const auto addTiles = [&] {
+      if (tiles.empty()) {
+        return;
+      }
+      const std::size_t columns = m_contentWidth >= 705 ? 2 : 1;
+      auto grid = column(Style::spaceMd);
+      for (std::size_t start = 0; start < tiles.size(); start += columns) {
+        const auto count = std::min(columns, tiles.size() - start);
+        auto band = row(Style::spaceMd);
+        for (std::size_t i = start; i < start + count; ++i) {
+          addPageCard(*band, *tiles[i], count == 2 ? (m_contentWidth - 14) / 2 : m_contentWidth - 2);
+        }
+        grid->addChild(std::move(band));
+      }
+      content.addChild(std::move(grid));
+      tiles.clear();
+    };
     for (const auto& p : pages()) {
-      if (p.domain != d.id) {
+      // The account tile in the sidebar opens the profile.
+      if (p.domain != d.id || p.view == PageView::Profile) {
         continue;
       }
-      addPageCard(*band, p);
-      if (m_contentWidth < 705 || band->children().size() == 2) {
-        grid->addChild(std::move(band));
-        band = row(Style::spaceMd);
+      std::vector<const Setting*> essentials;
+      for (const auto& s : settings()) {
+        if (s.page == p.id && s.essential && s.listed && m_model.isVisible(s)) {
+          essentials.push_back(&s);
+        }
+      }
+      if (essentials.empty()) {
+        tiles.push_back(&p);
+      } else {
+        addTiles();
+        addEssentials(content, p, essentials);
       }
     }
-    if (!band->children().empty()) {
-      grid->addChild(std::move(band));
+    addTiles();
+  }
+
+  void SettingsWindow::addEssentials(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
+    auto section = column(Style::spaceSm);
+    auto heading = row(Style::spaceSm);
+    auto title = sectionTitle(p.title());
+    title->setFlexGrow(1);
+    heading->addChild(std::move(title));
+    if (p.id == "wallpaper") {
+      heading->addChild(wallpaperButton());
     }
-    content.addChild(std::move(grid));
+    if (std::ranges::any_of(settings(), [&](const Setting& s) { return s.page == p.id && s.listed && !s.essential; })) {
+      auto more = button(
+          i18n::tr("settings.window.more-options"), "", [this, loc = Location{p.domain, p.id}] { navigate(loc); },
+          ButtonVariant::Ghost, Style::controlHeightSm
+      );
+      more->inputArea()->setTabFocusKey("more-" + p.id);
+      heading->addChild(std::move(more));
+    }
+    section->addChild(std::move(heading));
+    if (p.extra == PageExtra::LayoutPicker) {
+      addLayoutPicker(*section);
+    }
+    auto rows = card(3, 0);
+    addSettingRows(*rows, fields);
+    section->addChild(std::move(rows));
+    content.addChild(std::move(section));
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
@@ -386,7 +440,6 @@ namespace pollen {
         [this, &collection] {
           collection.add();
           m_listPicker.clear();
-          m_expandedGroups.erase(m_location.page);
           m_highlight.clear();
           requestBody(true);
         },
@@ -457,7 +510,7 @@ namespace pollen {
       );
       list->addChild(std::move(line));
       if (i + 1 < count) {
-        list->addChild(dividerLine(1));
+        list->addChild(ui::separator({}));
       }
     }
     content.addChild(std::move(list));
@@ -483,23 +536,17 @@ namespace pollen {
       return;
     }
     if (fields != UmbrielFields::None && m_umbriel.hasRuntimeOverrides() && m_umbriel.writable()) {
-      content.addChild(text(
-          i18n::tr("settings.window.runtime-overrides"), Style::fontSizeBody, ColorRole::OnSurfaceVariant,
-          FontWeight::Normal, 0
-      ));
+      content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
     }
     switch (p.view) {
     case PageView::Profile:
       addProfile(content);
-      addRelated(content, p);
       return;
     case PageView::Rules:
       m_rules.addList(content, m_location.page);
-      addRelated(content, p);
       return;
     case PageView::Keybinds:
       m_keybinds.addList(content, m_contentWidth);
-      addRelated(content, p);
       return;
     case PageView::Settings:
       break;
@@ -519,7 +566,7 @@ namespace pollen {
         auto panel = card(Style::cardPadding, Style::spaceSm);
         auto scope = row(Style::spaceMd);
         scope->addChild(copyBlock(
-            i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), Style::fontSizeTitle
+            i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), Style::fontSizeBody
         ));
         scope->addChild(
             ui::select({
@@ -537,15 +584,9 @@ namespace pollen {
         content.addChild(std::move(panel));
       }
       break;
-    case PageExtra::AppsHint: {
-      auto hint = card(Style::spaceMd, Style::spaceXs);
-      auto r = row(Style::spaceSm);
-      r->addChild(icon("apps", Style::fontSizeHeader * 1.15F));
-      r->addChild(copyBlock(i18n::tr("settings.apps.choose"), i18n::tr("settings.apps.hint"), Style::fontSizeTitle));
-      hint->addChild(std::move(r));
-      content.addChild(std::move(hint));
+    case PageExtra::AppsHint:
+      content.addChild(infoBox(i18n::tr("settings.apps.hint")));
       break;
-    }
     case PageExtra::BarManager:
       m_widgets.addSurfaceManagement(content, m_contentWidth);
       break;
@@ -587,8 +628,8 @@ namespace pollen {
         return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
       });
     }
+    std::ranges::stable_partition(fieldsToShow, [](const Setting* field) { return !field->placeholder(); });
     addSections(content, fieldsToShow);
-    addRelated(content, p);
   }
 
   void SettingsWindow::addLayoutPicker(Flex& content) {
@@ -633,7 +674,6 @@ namespace pollen {
               *tile,
               [this, mode] {
                 m_highlight.clear();
-                m_expandedGroups["layout"].insert(StringUtils::toLower(mode) + "-layout");
                 change(setting("layout.mode"), mode);
               },
               std::move(options)
@@ -684,9 +724,7 @@ namespace pollen {
     current->addChild(std::move(r));
     content.addChild(std::move(current));
     auto heading = row(Style::spaceSm);
-    heading->addChild(
-        text(i18n::tr("settings.apps.compatible"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0)
-    );
+    heading->addChild(sectionTitle(i18n::tr("settings.apps.compatible")));
     heading->addChild(ui::spacer());
     heading->addChild(text(std::to_string(s.choices.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     content.addChild(std::move(heading));
@@ -739,25 +777,5 @@ namespace pollen {
     confirm->setEnabled(m_appCandidate != old.id);
     actions->addChild(std::move(confirm));
     content.addChild(std::move(actions));
-  }
-
-  void SettingsWindow::addRelated(Flex& content, const Page& p) {
-    auto related = column(Style::spaceSm);
-    related->addChild(
-        text(i18n::tr("settings.window.related"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
-    );
-    auto options = row(Style::spaceSm);
-    options->setWrap(true);
-    for (const auto& id : p.related) {
-      const auto& target = page(id);
-      auto b = button(
-          target.title(), target.icon, [this, loc = Location{target.domain, target.id}] { navigate(loc); },
-          ButtonVariant::Outline, Style::controlHeight
-      );
-      b->setFontSize(Style::fontSizeCaption);
-      options->addChild(std::move(b));
-    }
-    related->addChild(std::move(options));
-    content.addChild(std::move(related));
   }
 } // namespace pollen

@@ -89,7 +89,7 @@ namespace pollen {
             .addEntryActions = [this](
                                    Flex& line, Collection& collection, std::size_t index
                                ) { addEntryActions(line, collection, index); },
-            .makeControl = [this](const Setting& field) { return control(field, nullptr); },
+            .makeControl = [this](const Setting& field) { return control(field); },
             .addListEditor = [this](Flex& block, const Setting& field) { m_widgets.addListEditor(block, field); },
         }),
         m_display({
@@ -118,7 +118,6 @@ namespace pollen {
         }),
         m_keybinds({
             .model = m_model,
-            .navigate = [this](Location loc) { navigate(std::move(loc)); },
             .removeKeybind = [this](std::size_t i) { removeKeybind(i); },
             .scratchpadSelect =
                 [this](const std::string& target, float width, bool empty, std::function<void(const std::string&)> cb) {
@@ -746,7 +745,9 @@ namespace pollen {
     m_contentWidth = std::min(available, kMaxContentWidth);
     const float inset = (available - m_contentWidth) / 2;
     const float left = kBodyPad + inset;
-    float scrollTop = 22;
+    // The first card lines up with the navigation rail.
+    float scrollTop = 11;
+    float contentTop = Style::spaceXs;
     if (!m_query.empty() || !m_location.page.empty()) {
       auto crumb = row(Style::spaceXs);
       crumb->setSize(m_contentWidth + 10, 0);
@@ -779,17 +780,20 @@ namespace pollen {
         }
       }
       place(*m_body, std::move(crumb), left, 9);
-      scrollTop = 52;
+      scrollTop = 48;
     }
     if (const float height = addProblems(left, scrollTop, problems()); height > 0) {
       scrollTop += height + 10;
+    } else if (m_query.empty() && m_location.page.empty()) {
+      // Nothing sits above the scroll area, so it reaches the header.
+      contentTop += std::exchange(scrollTop, 0.0F);
     }
-    float scrollBottom = m_bodyHeight - 4;
+    float scrollBottom = m_bodyHeight;
     if (m_model.displayDirty() && !m_model.displayPreviewing()) {
       auto actions = column(0);
       actions->setSize(m_contentWidth, 0);
       m_display.addActions(*actions, m_contentWidth);
-      scrollBottom -= 78;
+      scrollBottom -= 82;
       place(*m_body, std::move(actions), left, scrollBottom + 6);
     }
     auto scroll = ui::scrollView({
@@ -798,13 +802,14 @@ namespace pollen {
         .height = scrollBottom - scrollTop,
         .configure = [](ScrollView& view) {
           view.setReserveScrollbarGutter(true);
+          view.setViewportPaddingV(0);
           view.content()->setAlign(FlexAlign::Stretch);
           view.content()->setGap(Style::spaceLg);
         },
     });
     m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
     auto& content = *m_scroll->content();
-    content.setPadding(Style::spaceXs, 1 + inset, Style::spaceLg * 1.5F, 1 + inset);
+    content.setPadding(contentTop, 1 + inset, Style::spaceLg, 1 + inset);
     if (!m_query.empty()) {
       results(content);
     } else if (!m_appPicker.empty()) {

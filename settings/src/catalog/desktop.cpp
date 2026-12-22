@@ -84,27 +84,16 @@ namespace pollen {
                                    "Vortex", "Pixel", "Diamond", "Golden",  "Melt", "CRT"};
       for (const bool lock : {false, true}) {
         Section background{
-            out, lock ? Owner::Greeter : desktop, lock ? "login" : "wallpaper", "transitions",
+            out, lock ? Owner::Greeter : desktop, lock ? "login" : "wallpaper", lock ? "lock-screen" : "transitions",
             lock ? "lockscreen." : "wallpaper."
         };
         background.checks("transition", transitions, transitions);
-        Section grid{
-            out,
-            desktop,
-            lock ? "login" : "desktop-widgets",
-            "widget-grid",
-            lock ? "lockscreen_widgets.grid." : "desktop_widgets.grid.",
-            Storage::Desktop
-        };
-        grid.flag("visible", true);
-        grid.number("cell_size", 16, 8, 256, " px");
-        grid.number("major_interval", 4, 1, 16, {});
       }
     }
 
     void launcherSettings(std::vector<Setting>& out) {
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
-      launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts));
+      launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts)).asEssential();
       launcher.select("default_view", enumChoices(pollen::desktop::ipc::kLauncherDefaultViews))
           .showWhen("shell.launcher.layout", std::string("full"));
       launcher.flag("categories", true).showWhen("shell.launcher.layout", std::string("simple"));
@@ -113,7 +102,6 @@ namespace pollen {
           .showWhen("shell.launcher.layout", std::string("full"))
           .desktopToken("Bottom", "bottom")
           .desktopToken("Top", "top");
-      launcher.items("panels.ignored", {"polkit", "launcher"}, {});
       const StringList paste{"Automatic", "Off", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"};
       launcher.select("auto_paste", paste)
           .desktopToken("Automatic", "auto")
@@ -133,7 +121,7 @@ namespace pollen {
 
     void panels(std::vector<Setting>& out) {
       Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
-      backdrop.flag("enabled");
+      backdrop.flag("enabled").asEssential();
       backdrop.percent("tint_intensity", 30).showWhen("backdrop.enabled").desktopPercent();
       backdrop.percent("blur_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
       for (const auto& [key, label] : std::initializer_list<std::pair<std::string, std::string>>{
@@ -155,16 +143,13 @@ namespace pollen {
             )
             .desktopChoices()
             .desktopToken("Automatic", "auto");
-        panel.flag("open_near_click_" + key);
       }
       Section center{out, desktop, "panels", "control-center", "control_center."};
       center.slider("width", 700, 600, 1200, 10, " px");
-      for (const auto* key : {"sidebar", "sidebar_section"}) {
-        center.segments(key, {"Icons only", "Icons and labels", "Hidden"}, 2)
-            .desktopToken("Icons only", "compact")
-            .desktopToken("Icons and labels", "full")
-            .desktopToken("Hidden", "none");
-      }
+      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"}, 2)
+          .desktopToken("Icons only", "compact")
+          .desktopToken("Icons and labels", "full")
+          .desktopToken("Hidden", "none");
       const StringList shortcuts{"Wi-Fi", "Bluetooth", "Notifications", "Night light", "Keep awake"};
       auto choices = shortcuts;
       choices.append_range(
@@ -186,15 +171,7 @@ namespace pollen {
                "Wallpaper", "Weather"}
           )
           .invert();
-      center.flag("calendar.show_events_card", true);
-      center.flag("media.show_visualizer", true);
-      center.group = "home";
-      center.flag("show_shortcut_labels", true);
-      center.flag("show_session_button", true);
-      center.flag("show_avatar_border", true);
-      Section notification{out, desktop, "notifications", "toasts", "notification."};
-      notification.slider("width", 360, 240, 500, 10, " px");
-      Section shot{out, desktop, "screenshots", "save-images", "shell.screenshot."};
+      Section shot{out, desktop, "screenshots", "capture", "shell.screenshot."};
       shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"})
           .desktopToken("PNG", "png")
           .desktopToken("JPEG", "jpeg")
@@ -208,12 +185,6 @@ namespace pollen {
         }
       }
       audio.select("sound_theme", std::move(themes)).labels(ChoiceSource::SoundThemes).showWhen("audio.enable_sounds");
-      audio.select("spectrum_frame_rate", {"30", "60", "100", "120", "144", "165", "240"}, 1)
-          .labels(ChoiceSource::FrameRates)
-          .desktopStringInt();
-      audio.items("application_volume_sinks", {}, {});
-      Section brightness{out, desktop, "nightlight", "brightness", "brightness."};
-      brightness.items("ignore_mmids", {}, {});
       Section plugins{out, desktop, "plugin-sources", "sources-updates", "plugins."};
       plugins.select("auto_update", {"All sources", "Official only", "Off"})
           .desktopToken("All sources", "all")
@@ -243,75 +214,11 @@ namespace pollen {
           .desktopToken("Restart to firmware", "reboot_uefi")
           .desktopToken("Shut down", "shutdown");
       Section idle{out, desktop, "power", "when-idle", "idle.behavior."};
-      idle.flag("lock-and-suspend.enabled");
+      idle.flag("lock-and-suspend.enabled").asEssential();
       idle.number("lock-and-suspend.timeout", 15, 1, 120, " min")
           .showWhen("idle.behavior.lock-and-suspend.enabled")
-          .desktopMinutes();
-      for (const auto& [name, title] : std::initializer_list<std::pair<std::string, std::string>>{
-               {"lock", "lock-screen"}, {"screen-off", "screen-off"}, {"lock-and-suspend", "lock-and-suspend"}
-           }) {
-        Section behavior{out, desktop, "power", title, "idle.behavior." + name + "."};
-        behavior.number("locked_timeout", 0, 0, 86400, " s");
-        behavior.text("command");
-        behavior.text("resume_command");
-      }
-      Section hooks{out, desktop, "startup", "event-commands", "hooks."};
-      for (const std::string event :
-           {"started", "logging_out", "session_locked", "session_unlocked", "shutting_down", "rebooting",
-            "wallpaper_changed", "colors_changed", "theme_mode_changed", "power_profile_changed", "battery_charging",
-            "battery_discharging", "battery_plugged", "battery_percentage_changed", "bluetooth_enabled",
-            "bluetooth_disabled", "wifi_enabled", "wifi_disabled"}) {
-        hooks.items(event, {});
-      }
-      Section monitor{
-          out,
-          desktop,
-          "monitor",
-          "refresh-intervals",
-          "system.monitor.",
-          Storage::Local,
-          false,
-          {Condition::whenTrue("system.monitor.enabled")}
-      };
-      for (const auto& [key, seconds] : std::initializer_list<std::pair<std::string, int>>{
-               {"cpu", 2}, {"gpu", 5}, {"disk", 10}, {"memory", 2}, {"network", 3}
-           }) {
-        monitor.slider(key + "_poll_seconds", seconds, 0, 120, 1, " s");
-      }
-      for (const auto& [key, label, active, critical] :
-           std::initializer_list<std::tuple<std::string, std::string, int, int>>{
-               {"cpu_usage", "cpu-usage", 50, 90},
-               {"gpu_usage", "gpu-usage", 50, 95},
-               {"gpu_vram", "graphics-memory", 50, 90},
-               {"ram_pct", "memory", 60, 90},
-               {"swap_pct", "swap", 20, 80},
-               {"disk_used_pct", "disk-usage", 80, 95},
-               {"disk_free_pct", "free-space", 80, 95},
-               {"disk_used", "disk-used-size", 80, 95},
-               {"disk_free", "disk-free-size", 80, 95},
-               {"cpu_temp", "cpu-temperature", 60, 85},
-               {"gpu_temp", "gpu-temperature", 60, 85}
-           }) {
-        monitor.group = label;
-        const bool temp = key.ends_with("_temp");
-        monitor.slider(key + "_activity_threshold", active, 0, temp ? 150 : 100, 1, temp ? " °C" : "%")
-            .pair("system.monitor." + key + "_critical_threshold");
-        monitor.slider(key + "_critical_threshold", critical, 0, temp ? 150 : 100, 1, temp ? " °C" : "%");
-      }
-      for (const auto& [key, group, lo, hi, max, unit] :
-           std::initializer_list<std::tuple<std::string, std::string, int, int, int, std::string>>{
-               {"cpu_freq", "cpu-frequency", 25, 45, 80, " × 0.1 GHz"},
-               {"net_rx", "network-receive", 10, 500, 1000, " × 0.1 MiB/s"},
-               {"net_tx", "network-send", 10, 500, 1000, " × 0.1 MiB/s"}
-           }) {
-        monitor.group = group;
-        monitor.slider(key + "_activity_threshold", lo, 0, max, 1, unit)
-            .pair("system.monitor." + key + "_critical_threshold")
-            .desktop.unit = DesktopCodec::Unit::Tenths;
-        monitor.slider(key + "_critical_threshold", hi, 0, max, 1, unit).desktop.unit = DesktopCodec::Unit::Tenths;
-      }
-      monitor.group = "monitoring";
-      monitor.text("cpu_temp_sensor_path");
+          .desktopMinutes()
+          .asEssential();
     }
   } // namespace
 
@@ -319,23 +226,28 @@ namespace pollen {
     using namespace fields;
     Section theme{out, Owner::Shell, "appearance", "color-style", "theme."};
     theme.segments("mode", {"Dark", "Light", "Automatic"})
+        .asEssential()
         .effect(Effect::Theme)
         .desktopChoices()
         .desktopToken("Automatic", "auto");
     theme.segments("source", {"Built-in", "From wallpaper", "Community", "Custom"})
+        .asEssential()
         .desktopToken("Built-in", "builtin")
         .desktopToken("From wallpaper", "wallpaper")
         .desktopChoices()
         .effect(Effect::Theme)
         .keywords = "theme accent colors scheme";
     theme.select("builtin", {"Pollen"})
+        .asEssential()
         .showWhen("theme.source", std::string("Built-in"))
         .labels(ChoiceSource::Palettes)
         .effect(Effect::Theme);
     theme.text("community_palette", "Oxocarbon")
+        .asEssential()
         .effect(Effect::Theme)
         .showWhen("theme.source", std::string("Community"));
     theme.text("custom_palette")
+        .asEssential()
         .effect(Effect::Theme)
         .withPath(PathKind::Palette)
         .showWhen("theme.source", std::string("Custom"));
@@ -344,6 +256,7 @@ namespace pollen {
       schemes.emplace_back(name);
     }
     theme.select("wallpaper_scheme", std::move(schemes), pollen::desktop::theme::kDefaultSchemeIndex)
+        .asEssential()
         .effect(Effect::Theme)
         .showWhen("theme.source", std::string("From wallpaper"));
     theme.segments("terminal_colors", {"Palette", "Standard"}, 0)
@@ -359,16 +272,7 @@ namespace pollen {
     out.append_range(
         std::vector<Setting>{
             toggle("theme.sync_color_scheme", "appearance", "color-style", O::Shell, true),
-            segmented("shell.app_icon_source", "appearance", "interface", O::Shell, {"Desktop", "Window"})
-                .desktopChoices(),
             colorPicker("shell.app_icon_color", "appearance", "interface", O::Shell, ""),
-            segmented("shell.password_style", "appearance", "interface", O::Shell, {"Dots", "Random icons"})
-                .desktopToken("Dots", "default")
-                .desktopToken("Random icons", "random"),
-            toggle("shell.launch_apps_as_systemd_services", "general", "desktop-preferences", O::Shell, false),
-            toggle("shell.disable_mipmaps", "general", "rendering", O::Shell, false),
-            toggle("shell.shared_gl_context", "general", "rendering", O::Shell, true),
-            toggle("shell.show_close_buttons", "appearance", "interface", O::Shell, true).effect(Effect::Theme),
             choice(
                 "shell.icon_theme", "appearance", "interface", O::Shell,
                 [] {
@@ -379,67 +283,42 @@ namespace pollen {
                   return ids;
                 }()
             )
-                .labels(ChoiceSource::IconThemes),
+                .labels(ChoiceSource::IconThemes)
+                .asEssential(),
             toggle("shell.button_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.input_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.popup_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
             toggle("shell.card_borders", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
-            toggle("shell.popup_shadows", "appearance", "effects", O::Shell, true).effect(Effect::Theme),
-            colorPicker("wallpaper.fill_color", "wallpaper", "wallpaper-details", O::Shell, ""),
+            toggle("shell.popup_shadows", "appearance", "borders", O::Shell, true).effect(Effect::Theme),
+            colorPicker("wallpaper.fill_color", "wallpaper", "background", O::Shell, ""),
             entry("wallpaper.directory", "wallpaper", "wallpaper-details", O::Shell, "").withPath(PathKind::Directory),
             entry("wallpaper.directory_light", "wallpaper", "wallpaper-details", O::Shell, "")
                 .withPath(PathKind::Directory),
             entry("wallpaper.directory_dark", "wallpaper", "wallpaper-details", O::Shell, "")
                 .withPath(PathKind::Directory),
             toggle("wallpaper.per_monitor_directories", "wallpaper", "wallpaper-details", O::Shell, false),
-            range("wallpaper.edge_smoothness", "wallpaper", "wallpaper-details", O::Shell, 30, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("wallpaper.transition_on_startup", "wallpaper", "wallpaper-details", O::Shell, false),
-            toggle("wallpaper.sync_transitions", "wallpaper", "wallpaper-details", O::Shell, true),
             toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", O::Shell, false),
-            toggle("wallpaper.automation.pause_on_fullscreen", "wallpaper", "wallpaper-details", O::Shell, false),
-            toggle("shell.umbriel_audio_provider_enabled", "effects", "compositor-integration", O::Shell, false),
-            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "launcher", O::Shell, false),
-            toggle("shell.umbriel_overview_close_on_launch_enabled", "overview", "launcher", O::Shell, false),
+            toggle("wallpaper.automation.pause_on_fullscreen", "wallpaper", "slideshow", O::Shell, false),
+            toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell, false),
             toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell, false),
             range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 32, 1, 100, 1, ""),
-            toggle("shell.launcher.category_icons_only", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.show_navigation_labels", "launcher", "launcher-details", O::Shell, true)
-                .showWhen("shell.launcher.layout", std::string("full")),
-            toggle("shell.launcher.show_settings_button", "launcher", "launcher-details", O::Shell, true)
-                .showUnless("shell.launcher.layout", std::string("simple")),
-            toggle("shell.launcher.show_session_button", "launcher", "launcher-details", O::Shell, true)
-                .showUnless("shell.launcher.layout", std::string("simple")),
-            toggle("shell.launcher.show_icons", "launcher", "launcher-details", O::Shell, true),
-            toggle("shell.launcher.colorize_icons", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.show_app_origin_indicator", "launcher", "launcher-details", O::Shell, true),
-            toggle("shell.launcher.app_grid", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.compact", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.show_app_actions", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.ignore_mouse", "launcher", "launcher-details", O::Shell, false),
-            toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher-details", O::Shell, true),
-            toggle("shell.launcher.track_usage", "launcher", "launcher-details", O::Shell, true),
-            toggle("shell.launcher.sort_by_usage", "launcher", "launcher-details", O::Shell, true),
-            list("shell.launcher.pinned", "launcher", "launcher-details", O::Shell, {})
-                .labels(ChoiceSource::Applications),
-            entry("shell.launcher.provider_prefix", "launcher", "launcher-details", O::Shell, "/"),
-            toggle("location.auto_locate", "general", "location", O::Shell, false),
-            entry("location.address", "general", "location", O::Shell, ""),
+            toggle("shell.launcher.app_grid", "launcher", "launcher", O::Shell, false),
+            toggle("shell.launcher.compact", "launcher", "launcher", O::Shell, false),
+            toggle("shell.launcher.show_app_actions", "launcher", "launcher", O::Shell, false),
+            toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher", O::Shell, true),
+            toggle("shell.launcher.sort_by_usage", "launcher", "launcher", O::Shell, true),
+            list("shell.launcher.pinned", "launcher", "launcher", O::Shell, {}).labels(ChoiceSource::Applications),
+            toggle("location.auto_locate", "general", "location", O::Shell, false).asEssential(),
+            entry("location.address", "general", "location", O::Shell, "").asEssential(),
             toggle("location.custom_schedule", "general", "location", O::Shell, false),
             entry("location.sunset", "general", "location", O::Shell, ""),
             entry("location.sunrise", "general", "location", O::Shell, ""),
             toggle("weather.enabled", "general", "weather", O::Shell, true),
-            toggle("shell.show_location", "general", "weather", O::Shell, true),
-            toggle("weather.effects", "general", "weather", O::Shell, true),
-            range("weather.refresh_minutes", "general", "weather", O::Shell, 30, 5, 240, 5, " min"),
             toggle("brightness.enable_scheduled_brightness", "nightlight", "brightness", O::Shell, false),
             range("brightness.scheduled_day_brightness", "nightlight", "brightness", O::Shell, 100, 0, 100, 1, "%")
                 .desktopPercent(),
             range("brightness.scheduled_night_brightness", "nightlight", "brightness", O::Shell, 50, 0, 100, 1, "%")
                 .desktopPercent(),
-            toggle("osd.enabled", "notifications", "osd", O::Shell, true),
-            segmented("osd.orientation", "notifications", "osd", O::Shell, {"Horizontal", "Vertical"}, 0)
-                .desktopChoices(),
             choice(
                 "osd.position", "notifications", "osd", O::Shell,
                 {"Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center", "Center Right",
@@ -447,112 +326,33 @@ namespace pollen {
                 2
             )
                 .desktopChoices(),
-            choice(
-                "osd.position_vertical", "notifications", "osd", O::Shell,
-                {"Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center", "Center Right",
-                 "Center Left", "Center"},
-                2
-            )
-                .desktopChoices(),
             range("osd.scale", "notifications", "osd", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
-            stepper("osd.offset_x", "notifications", "osd", O::Shell, 20, 0, 200, 1, "px"),
-            stepper("osd.offset_y", "notifications", "osd", O::Shell, 8, 0, 200, 1, "px"),
-            range("osd.background_opacity", "notifications", "osd", O::Shell, 97, 0, 100, 1, "%").desktopPercent(),
-            toggle("osd.border", "notifications", "osd", O::Shell, true),
-            colorPicker("osd.border_color", "notifications", "osd", O::Shell, "outline_variant"),
-            range("osd.border_width", "notifications", "osd", O::Shell, 100, 0, 600, 50, " × 0.01 px").desktopPercent(),
             toggle("osd.follow_focused_output", "notifications", "osd", O::Shell, false),
-            list("osd.monitors", "notifications", "osd", O::Shell, {}),
-            toggle("osd.kinds.volume_output", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.volume_input", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.wifi", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.bluetooth", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.power_profile", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.caffeine", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.nightlight", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.dnd", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.lock_keys", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.keyboard_layout", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.media", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.media_volume", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.privacy", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.keyboard_backlight", "notifications", "kinds", O::Shell, true),
-            toggle("osd.kinds.custom", "notifications", "kinds", O::Shell, true),
-            toggle("notification.colorize_icons", "notifications", "general", O::Shell, false),
-            toggle("notification.show_app_name", "notifications", "general", O::Shell, true),
-            toggle("notification.show_actions", "notifications", "general", O::Shell, true),
-            toggle("notification.show_progress_bar", "notifications", "general", O::Shell, true),
-            toggle("notification.collapse_on_dismiss", "notifications", "general", O::Shell, true),
-            segmented("notification.layer", "notifications", "toasts", O::Shell, {"Top", "Overlay"}, 1)
-                .desktopChoices(),
-            toggle("notification.newest_on_edge", "notifications", "toasts", O::Shell, false),
-            range("notification.scale", "notifications", "toasts", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
-            stepper("notification.offset_x", "notifications", "toasts", O::Shell, 20, 0, 200, 1, "px"),
-            stepper("notification.offset_y", "notifications", "toasts", O::Shell, 8, 0, 200, 1, "px"),
-            stepper("notification.max_visible", "notifications", "toasts", O::Shell, 0, 0, 20, 1, ""),
-            range("notification.background_opacity", "notifications", "toasts", O::Shell, 97, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("notification.border", "notifications", "toasts", O::Shell, true),
-            colorPicker("notification.border_color", "notifications", "toasts", O::Shell, "outline_variant"),
-            range("notification.border_width", "notifications", "toasts", O::Shell, 100, 0, 600, 50, " × 0.01 px")
-                .desktopPercent(),
-            toggle("notification.follow_focused_output", "notifications", "toasts", O::Shell, false),
-            list("notification.monitors", "notifications", "toasts", O::Shell, {}),
+            toggle("osd.kinds.lock_keys", "notifications", "osd", O::Shell, true),
+            toggle("osd.kinds.keyboard_layout", "notifications", "osd", O::Shell, true),
+            toggle("osd.kinds.media", "notifications", "osd", O::Shell, true),
+            toggle("notification.show_app_name", "notifications", "alerts", O::Shell, true),
+            toggle("notification.show_actions", "notifications", "alerts", O::Shell, true),
+            range("notification.scale", "notifications", "alerts", O::Shell, 100, 50, 250, 5, "%").desktopPercent(),
+            stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
+            toggle("notification.follow_focused_output", "notifications", "alerts", O::Shell, false),
             stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
-            segmented("shell.panel.floating_layer", "panels", "general", O::Shell, {"Top", "Overlay"}, 1)
-                .desktopChoices(),
-            toggle("shell.panel.borders", "panels", "effects", O::Shell, true),
-            colorPicker("shell.panel.border_color", "panels", "effects", O::Shell, "outline_variant"),
-            range("shell.panel.border_width", "panels", "effects", O::Shell, 100, 0, 2000, 50, " × 0.01 px")
-                .desktopPercent(),
-            toggle("shell.panel.shadow", "panels", "effects", O::Shell, true),
-            toggle("shell.panel.list_item_background", "panels", "effects", O::Shell, false),
-            stepper("shell.panel.floating_offset", "panels", "effects", O::Shell, 8, 0, 100, 1, "px"),
-            toggle("shell.panel.wallpaper_show_names", "wallpaper", "wallpaper-picker", O::Shell, true),
+            toggle("shell.panel.borders", "panels", "appearance", O::Shell, true),
+            toggle("shell.panel.shadow", "panels", "appearance", O::Shell, true),
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
-            stepper("shell.session.grid_columns", "power", "session-panel", O::Shell, 3, 1, 5, 1, "")
-                .showWhen("shell.session.grid"),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
-            stepper("idle.pre_action_fade_seconds", "power", "idle", O::Shell, 2, 0, 30, 1, "s"),
-            toggle("shell.external_ip_enabled", "privacy", "network", O::Shell, false),
-            entry("shell.privacy.mic_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),
-            entry("shell.privacy.cam_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),
-            entry("shell.privacy.screen_filter_regex", "privacy", "privacy-indicators", O::Shell, ""),
-            toggle("lockscreen.enabled", "login", "lock-screen-details", O::Shell, true),
-            toggle("lockscreen.dnd", "login", "lock-screen-details", O::Shell, false),
-            stepper("lockscreen.grace_period_seconds", "login", "lock-screen-details", O::Shell, 0, 0, 60, 1, "s"),
-            list("lockscreen.monitors", "login", "lock-screen-details", O::Shell, {}),
-            entry("lockscreen.wallpaper", "login", "lock-screen-details", O::Shell, "").withPath(PathKind::Image),
-            range("lockscreen.blur_intensity", "login", "lock-screen-details", O::Shell, 50, 0, 100, 1, "%")
-                .desktopPercent(),
-            range("lockscreen.tint_intensity", "login", "lock-screen-details", O::Shell, 30, 0, 100, 1, "%")
-                .desktopPercent(),
-            colorPicker("lockscreen.tint_color", "login", "lock-screen-details", O::Shell, "surface"),
-            range(
-                "lockscreen.transition_duration", "login", "lock-screen-details", O::Shell, 1500, 100, 30000, 100, " ms"
-            ),
-            range("lockscreen.edge_smoothness", "login", "lock-screen-details", O::Shell, 30, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("calendar.enabled", "general", "general", O::Shell, false),
-            entry("calendar.event_date_format", "general", "general", O::Shell, "%A %e %B"),
-            entry("calendar.event_time_format", "general", "general", O::Shell, "%H:%M"),
-            toggle("calendar.dedupe_events", "general", "general", O::Shell, false),
-            list("calendar.dedupe_ignore_patterns", "general", "general", O::Shell, {}),
-            toggle("control_center.calendar.show_events_location", "panels", "control-center", O::Shell, false),
-            toggle("control_center.calendar.hide_past_events", "panels", "control-center", O::Shell, false),
-            range(
-                "control_center.calendar.past_events_threshold_minutes", "panels", "control-center", O::Shell, 30, 0,
-                1440, 5, " min"
-            ),
-            toggle("calendar.reminders.enabled", "general", "calendar-reminders", O::Shell, true),
-            toggle("calendar.reminders.use_event_reminders", "general", "calendar-reminders", O::Shell, true),
-            range(
-                "calendar.reminders.default_lead_minutes", "general", "calendar-reminders", O::Shell, 10, 0, 1440, 5,
-                " min"
-            ),
-            entry("calendar.reminders.all_day_digest_time", "general", "calendar-reminders", O::Shell, "09:00"),
-            range("calendar.refresh_minutes", "general", "calendar-accounts", O::Shell, 15, 5, 240, 5, " min"),
-            toggle("audio.colorize_icons", "sound", "desktop-sounds", O::Shell, false),
+            stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),
+            toggle("lockscreen.enabled", "login", "lock-screen", O::Shell, true),
+            toggle("lockscreen.dnd", "login", "lock-screen", O::Shell, false),
+            stepper("lockscreen.grace_period_seconds", "login", "lock-screen", O::Shell, 0, 0, 60, 1, "s"),
+            entry("lockscreen.wallpaper", "login", "lock-screen", O::Shell, "").withPath(PathKind::Image),
+            range("lockscreen.blur_intensity", "login", "lock-screen", O::Shell, 50, 0, 100, 1, "%").desktopPercent(),
+            range("lockscreen.tint_intensity", "login", "lock-screen", O::Shell, 30, 0, 100, 1, "%").desktopPercent(),
+            toggle("lockscreen_widgets.enabled", "login", "lock-screen", O::Shell, false, "edit widgets widget editor")
+                .showWhen("lockscreen.enabled"),
+            toggle("calendar.enabled", "general", "calendar", O::Shell, false),
+            toggle("calendar.reminders.enabled", "general", "calendar", O::Shell, true),
+            range("calendar.reminders.default_lead_minutes", "general", "calendar", O::Shell, 10, 0, 1440, 5, " min"),
             toggle("audio.enable_volume_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell, true),
@@ -560,18 +360,13 @@ namespace pollen {
             range("brightness.minimum_brightness", "nightlight", "brightness", O::Shell, 0, 0, 100, 1, "%")
                 .desktopPercent(),
             toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),
-            list("shell.mpris.blacklist", "general", "media", O::Shell, {}),
             entry("shell.avatar_path", "profile", "picture", O::Shell, "")
                 .effect(Effect::Chrome | Effect::Avatar)
                 .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
             toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
                 .effect(Effect::Chrome | Effect::Rebuild),
-            toggle("shell.settings_expand_all_groups", "general", "desktop-preferences", O::Shell, false)
-                .effect(Effect::Rebuild),
-            entry("shell.date_format", "general", "desktop-preferences", O::Shell, "%A, %x"),
-            entry("shell.launch_apps_custom_command", "general", "desktop-preferences", O::Shell, ""),
+            entry("shell.date_format", "general", "date-time", O::Shell, "%A, %x"),
             toggle("shell.clipboard_confirm_clear_history", "clipboard", "clipboard", O::Shell, true),
-            entry("shell.clipboard_image_action_command", "clipboard", "clipboard", O::Shell, ""),
             toggle("shell.screenshot.freeze_screen", "screenshots", "capture", O::Shell, true),
             toggle("shell.screenshot.confirm_region", "screenshots", "capture-area", O::Shell, false),
             toggle("shell.screenshot.remember_last_region", "screenshots", "capture-area", O::Shell, false),
@@ -579,29 +374,13 @@ namespace pollen {
                 "shell.screenshot.region_modifier", "screenshots", "capture-area", O::Shell,
                 enumChoices(pollen::desktop::ipc::kScreenshotRegionModifiers)
             ),
-            range(
-                "shell.screenshot.region_border_width", "screenshots", "capture-area", O::Shell, 200, 0, 2000, 50,
-                " × 0.01 px"
-            )
-                .desktopPercent(),
-            range("shell.screenshot.region_dim_opacity", "screenshots", "capture-area", O::Shell, 65, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("shell.screenshot.show_region_hint", "screenshots", "capture-area", O::Shell, true),
-            toggle("shell.screenshot.show_region_dimensions", "screenshots", "capture-area", O::Shell, true),
             toggle("shell.screenshot.show_cursor", "screenshots", "capture", O::Shell, false),
             toggle("shell.screenshot.annotate", "screenshots", "capture", O::Shell, false),
-            toggle("shell.screenshot.skip_annotate_on_copy_save", "screenshots", "capture", O::Shell, false),
             toggle("shell.screenshot.copy_to_clipboard", "screenshots", "capture", O::Shell, true),
-            toggle("shell.screenshot.delete_clears_clipboard", "screenshots", "capture", O::Shell, true),
             toggle("shell.screenshot.save_to_file", "screenshots", "capture", O::Shell, true),
             entry("shell.screenshot.directory", "screenshots", "capture", O::Shell, "").withPath(PathKind::Directory),
-            entry("shell.screenshot.filename_pattern", "screenshots", "capture", O::Shell, ""),
-            toggle("shell.screenshot.append_mode_suffix", "screenshots", "capture", O::Shell, true),
             range("shell.screenshot.quality", "screenshots", "capture", O::Shell, 90, 1, 100, 1, ""),
-            toggle("shell.screenshot.pipe_to_command", "screenshots", "capture", O::Shell, false),
-            entry("shell.screenshot.pipe_command", "screenshots", "capture", O::Shell, ""),
-            range("battery.warning_threshold", "general", "battery", O::Shell, 10, 0, 100, 1, ""),
-            toggle("system.monitor.enabled", "monitor", "monitoring", O::Shell, true),
+            range("battery.warning_threshold", "power", "battery", O::Shell, 10, 0, 100, 1, ""),
         }
     );
     appearance(out);

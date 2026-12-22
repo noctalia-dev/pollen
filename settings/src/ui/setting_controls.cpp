@@ -4,7 +4,6 @@
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/checkbox.h"
-#include "ui/controls/collapsible.h"
 #include "ui/controls/input.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
@@ -107,175 +106,67 @@ namespace pollen {
       }
     }
 
-    struct SettingGroup {
-      std::string id, title;
-      std::vector<const Setting*> rows;
-      const Setting* toggle = nullptr;
-    };
-
-    std::vector<SettingGroup> settingGroups(const std::vector<const Setting*>& fields, const Model& model) {
-      std::vector<SettingGroup> groups;
-      for (const auto* field : fields) {
-        auto group = std::ranges::find(groups, field->group, &SettingGroup::id);
-        if (group == groups.end()) {
-          groups.push_back({field->group, i18n::tr("settings.navigation.groups." + field->group), {field}});
-        } else {
-          group->rows.push_back(field);
-        }
+    std::unique_ptr<Flex> settingCopy(const Setting& s) {
+      auto copy = copyBlock(s.title(), s.description(), Style::fontSizeBody);
+      if (s.placeholder()) {
+        copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
-      if (groups.size() < 2 || pageOf(*fields.front()).extra != PageExtra::GroupedToggles) {
-        return groups;
-      }
-      std::ranges::sort(groups, {}, &SettingGroup::title);
-      for (auto& group : groups) {
-        auto toggle = std::ranges::find_if(group.rows, &Setting::groupToggle);
-        if (group.rows.size() > 1 && toggle != group.rows.end() && model.supported(**toggle)) {
-          group.toggle = *toggle;
-          group.rows.erase(toggle);
-        }
-      }
-      return groups;
+      return copy;
     }
-
   } // namespace
 
   void SettingsWindow::addSections(Flex& content, const std::vector<const Setting*>& all) {
-    std::vector<const Setting*> fields;
+    std::vector<std::vector<const Setting*>> groups;
     for (const auto* field : all) {
-      if (field->id == m_highlight || m_model.isVisible(*field)) {
-        fields.push_back(field);
+      if (field->id != m_highlight && !m_model.isVisible(*field)) {
+        continue;
+      }
+      auto group = std::ranges::find_if(groups, [&](const auto& rows) { return rows.front()->group == field->group; });
+      if (group == groups.end()) {
+        groups.push_back({field});
+      } else {
+        group->push_back(field);
       }
     }
-    auto groups = settingGroups(fields, m_model);
-    if (groups.empty()) {
-      return;
-    }
-    auto stack = column(0);
-    stack->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
-    stack->setStyleRadius(10);
-    stack->setPadding(Style::spaceXs);
-    if (groups.size() == 1) {
-      addSettingRows(*stack, fields);
-      content.addChild(std::move(stack));
-      return;
-    }
-
-    const bool expandAll = enabled(m_model, "shell.settings_expand_all_groups");
-    if (m_expandAllGroups != expandAll) {
-      m_expandedGroups.clear();
-      m_expandAllGroups = expandAll;
-    }
-    const auto key =
-        fields.front()->storage == Storage::Widget ? "widget." + m_model.selectedWidget() : m_location.page;
-    auto [it, fresh] = m_expandedGroups.try_emplace(key);
-    auto& expanded = it->second;
-    for (auto& group : groups) {
-      const bool first = &group == &groups.front();
-      if (!first) {
-        stack->addChild(dividerLine(1));
+    for (const auto& rows : groups) {
+      if (std::ranges::contains(barSlots, std::string_view(rows.front()->id), &BarSlot::id)) {
+        m_widgets.addWidgetSections(content, m_contentWidth);
+        continue;
       }
-      auto section = std::make_unique<Collapsible>();
-      // Group headers outrank row titles by size and spacing; rows use inset dividers, groups full-width ones.
-      section->setHeaderPadding(6, 12);
-      section->headerInput()->setTabFocusKey("section-" + group.id);
-      auto heading = row(Style::spaceMd);
-      heading->setMinHeight(48);
-      auto title = text(group.title, Style::fontSizeTitle + 1, ColorRole::OnSurface, FontWeight::Bold, 0);
-      title->setFlexGrow(1);
-      heading->addChild(std::move(title));
-      if (group.toggle) {
-        heading->addChild(control(*group.toggle, nullptr));
-        if (group.toggle->id == m_highlight) {
-          heading->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
-          m_highlightNode = heading.get();
-        }
-      }
-      section->setHeader(std::move(heading));
-      const bool highlightRow = std::ranges::contains(group.rows, m_highlight, &Setting::id);
-      if ((fresh && (expandAll || first)) || highlightRow) {
-        expanded.insert(group.id);
-      }
-      auto body = column(0);
-      auto update = [this, rows = body.get(), fields = std::move(group.rows)](bool open) {
-        // Build expensive controls such as font lists only on first expansion.
-        if (open && rows->children().empty() && !fields.empty()) {
-          addSettingRows(*rows, fields);
-        }
-      };
-      section->setBody(std::move(body));
-      section->setExpandedImmediate(expanded.contains(group.id));
-      update(section->expanded());
-      section->setOnToggle([this, key, id = group.id, update = std::move(update), highlightRow](bool open) {
-        if (open) {
-          m_expandedGroups[key].insert(id);
-        } else {
-          m_expandedGroups[key].erase(id);
-          if (highlightRow) {
-            m_highlight.clear();
-          }
-        }
-        update(open);
-      });
-      stack->addChild(std::move(section));
+      const auto title =
+          groups.size() > 1 ? i18n::tr("settings.navigation.groups." + rows.front()->group) : std::string{};
+      addSettingRows(optionGroup(content, title), rows);
     }
-    content.addChild(std::move(stack));
   }
 
   void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
-    if (std::ranges::contains(barSlots, std::string_view(fields.front()->id), &BarSlot::id)) {
-      m_widgets.addWidgetSections(rows, m_contentWidth);
-      return;
-    }
-    if (fields.size() == 2 && fields.front()->pairedWith == fields.back()->id) {
-      rows.addChild(settingRow(*fields.front(), fields.back()));
-      return;
-    }
     for (const auto* field : fields) {
       if (field != fields.front()) {
-        auto inset = column(0);
-        inset->setPadding(0, Style::spaceMd);
-        inset->addChild(dividerLine(1));
-        rows.addChild(std::move(inset));
+        rows.addChild(ui::separator({}));
       }
       rows.addChild(settingRow(*field));
     }
   }
 
-  std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s, const Setting* upper) {
-    if (!m_model.supported(s) || (upper && !m_model.supported(*upper))) {
+  std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s) {
+    if (!m_model.supported(s)) {
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceMd);
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
       return line;
     }
-    if (s.control == Control::List || s.control == Control::ChordList || s.control == Control::MultiSelect) {
+    if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(Style::spaceSm);
       block->setPadding(Style::spaceMd);
       if (s.id != "theme.templates.builtin_ids") {
-        block->addChild(copyBlock(s.title(), s.description(), Style::fontSizeBody));
-      }
-      if (!s.inheritsFrom.empty() && s.storage == Storage::Entry) {
-        const auto& group = m_model.collections.at(s.page);
-        if (!group.entries.empty() && group.entries.at(group.selected).fields.contains(s.id)) {
-          block->addChild(button(
-              i18n::tr("settings.controls.inherit"), "refresh",
-              [this, &s] {
-                auto& current = m_model.collections.at(s.page);
-                current.entries.at(current.selected).resetField(s.id);
-                commitSetting(s);
-              },
-              ButtonVariant::Ghost, 28
-          ));
-        } else {
-          block->addChild(
-              text(i18n::tr("settings.controls.inherited"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
-          );
-        }
+        block->addChild(settingCopy(s));
       }
       if (!controlEnabled(s)) {
-        block->addChild(
-            text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
-        );
+        if (!s.placeholder()) {
+          block->addChild(
+              text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+          );
+        }
       } else if (s.id == "theme.templates.builtin_ids") {
         templateGrid(
             *block, m_model, s, m_contentWidth - 2 * (Style::spaceMd + Style::spaceXs),
@@ -286,10 +177,10 @@ namespace pollen {
         for (const auto& id : std::get<StringList>(m_model.get(s))) {
           block->addChild(text(id));
         }
-      } else if (s.control == Control::List || s.control == Control::ChordList) {
+      } else if (s.control == Control::List) {
         m_widgets.addListEditor(*block, s);
       } else {
-        block->addChild(control(s, nullptr));
+        block->addChild(control(s));
       }
       if (m_highlight == s.id) {
         m_highlightNode = block.get();
@@ -300,11 +191,7 @@ namespace pollen {
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
-    auto copy = upper ? copyBlock(
-                            i18n::tr("settings.controls.thresholds"), i18n::tr("settings.controls.thresholds-hint"),
-                            Style::fontSizeBody
-                        )
-                      : copyBlock(s.title(), s.description(), Style::fontSizeBody);
+    auto copy = settingCopy(s);
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
@@ -344,7 +231,7 @@ namespace pollen {
       }
     }
     line->addChild(std::move(copy));
-    if (m_highlight == s.id || (upper && m_highlight == upper->id)) {
+    if (m_highlight == s.id) {
       line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
       line->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
       line->setRadius(Style::radiusLg);
@@ -353,16 +240,19 @@ namespace pollen {
     if (rowWidth < 650) {
       auto controls = row(Style::spaceSm);
       controls->setJustify(FlexJustify::End);
-      controls->addChild(control(s, upper));
+      controls->addChild(control(s));
       line->addChild(std::move(controls));
     } else {
-      line->addChild(control(s, upper));
+      line->addChild(control(s));
     }
     return line;
   }
 
   bool SettingsWindow::controlEnabled(const Setting& s) const {
-    if (!m_model.supported(s) || (s.usesDesktop() && !canEditDesktop()) || (s.usesUmbriel() && !m_umbriel.writable())) {
+    if (s.placeholder()
+        || !m_model.supported(s)
+        || (s.usesDesktop() && !canEditDesktop())
+        || (s.usesUmbriel() && !m_umbriel.writable())) {
       return false;
     }
     if (m_model.editingRule(s)) {
@@ -380,14 +270,13 @@ namespace pollen {
     return m_model.isEnabled(s);
   }
 
-  std::unique_ptr<Node> SettingsWindow::control(const Setting& s, const Setting* upper) {
+  std::unique_ptr<Node> SettingsWindow::control(const Setting& s) {
     const Value& value = m_model.get(s);
-    const bool active = controlEnabled(s) && (!upper || controlEnabled(*upper));
+    const bool active = controlEnabled(s);
     const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
     const auto width = m_model.editingRule(s) ? 310.F : std::clamp(rowWidth * .43F, 232.F, 310.F);
     switch (s.control) {
     case Control::List:
-    case Control::ChordList:
       return column(0);
     case Control::MultiSelect:
       return checkChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
@@ -427,7 +316,6 @@ namespace pollen {
       if (m_model.editingRule(s) && !s.alwaysInRule && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
-      std::erase_if(choices, [&](const std::string& choice) { return !m_model.allowed(s, Value{choice}); });
       if (s.source == ChoiceSource::Outputs) {
         for (auto& name : m_model.outputNames()) {
           choices.push_back(std::move(name));
@@ -455,11 +343,6 @@ namespace pollen {
       case ChoiceSource::IconThemes:
         for (const auto& id : s.choices) {
           labels.push_back(id.empty() ? i18n::tr("settings.options.default") : iconThemes().at(id));
-        }
-        break;
-      case ChoiceSource::FrameRates:
-        for (const auto& fps : s.choices) {
-          labels.push_back(i18n::tr("settings.schema.audio.spectrum-frame-rate.option", "fps", fps));
         }
         break;
       case ChoiceSource::Palettes:
@@ -604,7 +487,7 @@ namespace pollen {
         controls->addChild(
             ui::stepper({
                 .minValue = s.minimum,
-                .maxValue = s.maxFrom.empty() ? s.maximum : std::get<int>(m_model.get(s.maxFrom)),
+                .maxValue = s.maximum,
                 .step = 1,
                 .value = *n,
                 .enabled = active,
@@ -629,7 +512,7 @@ namespace pollen {
         onCommit = [this, &s] { commitSetting(s); };
       }
       return sliderControl(
-          m_model, s, upper, active,
+          m_model, s, active,
           [this] {
             m_previewDirty = true;
             feedback();
@@ -790,10 +673,12 @@ namespace pollen {
       auto name = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
       name->setFlexGrow(1);
       b->addChild(std::move(name));
-      b->addChild(button(
+      auto change = button(
           i18n::tr("settings.controls.change"), "chevron-right", [this, &s] { beginAppPicker(s); },
           ButtonVariant::Outline, Style::controlHeight
-      ));
+      );
+      change->setEnabled(active);
+      b->addChild(std::move(change));
       return b;
     }
     }

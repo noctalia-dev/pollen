@@ -97,10 +97,6 @@ namespace pollen::fields {
     return {std::move(id), std::move(page), std::move(group), owner, Control::List, std::move(initial)};
   }
 
-  inline Setting chordList(std::string id, std::string page, std::string group, O owner, StringList initial) {
-    return {std::move(id), std::move(page), std::move(group), owner, Control::ChordList, std::move(initial)};
-  }
-
   // Declares the settings of one widget type; ids must live under "widget.<type>.".
   inline void forWidget(std::vector<Setting>& out, std::string_view type, std::initializer_list<Setting> list) {
     const auto prefix = "widget." + std::string(type) + ".";

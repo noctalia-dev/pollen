@@ -21,19 +21,19 @@ namespace pollen {
   KeybindsEditor::KeybindsEditor(KeybindsHost host) : m_host(std::move(host)) {}
 
   void KeybindsEditor::addList(Flex& content, float contentWidth) {
-    auto introduction = card(Style::cardPadding, Style::spaceSm);
+    auto section = column(Style::spaceSm);
     auto heading = row(Style::spaceSm);
-    heading->addChild(copyBlock(
-        i18n::tr("settings.keybinds.title"),
-        i18n::trp("settings.keybinds.count", static_cast<long>(m_host.model.keybinds.items().size())), 16
-    ));
+    heading->addChild(
+        sectionTitle(i18n::trp("settings.keybinds.count", static_cast<long>(m_host.model.keybinds.items().size())))
+    );
+    heading->addChild(ui::spacer());
     auto add = button(
         i18n::tr("settings.keybinds.add"), "plus", [this] { edit(std::nullopt); }, ButtonVariant::Primary,
-        Style::controlHeightLg
+        Style::controlHeight
     );
     add->inputArea()->setTabFocusKey("add-keybind");
     heading->addChild(std::move(add));
-    introduction->addChild(std::move(heading));
+    section->addChild(std::move(heading));
     auto filter = row(Style::spaceSm);
     filter->addChild(
         ui::input({
@@ -65,8 +65,7 @@ namespace pollen {
             },
         })
     );
-    introduction->addChild(std::move(filter));
-    content.addChild(std::move(introduction));
+    section->addChild(std::move(filter));
 
     const auto overlaps = m_host.model.keybinds.overlaps(std::get<std::string>(m_host.model.get("general.mod_key")));
     auto list = card(Style::spaceXs, 0);
@@ -80,7 +79,7 @@ namespace pollen {
         continue;
       }
       if (matches++) {
-        list->addChild(dividerLine(1));
+        list->addChild(ui::separator({}));
       }
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceSm, Style::spaceMd);
@@ -150,20 +149,9 @@ namespace pollen {
           ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
       ));
     }
-    content.addChild(std::move(list));
-    auto note = card(Style::spaceMd, Style::spaceXs);
-    note->addChild(text(
-        i18n::tr("settings.keybinds.app-shortcuts"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
-    ));
-    note->addChild(text(
-        i18n::tr("settings.keybinds.app-hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal,
-        0
-    ));
-    note->addChild(button(
-        i18n::tr("settings.keybinds.navigation"), "keyboard", [this] { m_host.navigate({"input", "navigation-keys"}); },
-        ButtonVariant::Outline, Style::controlHeight
-    ));
-    content.addChild(std::move(note));
+    section->addChild(std::move(list));
+    content.addChild(std::move(section));
+    content.addChild(infoBox(i18n::tr("settings.keybinds.app-hint")));
   }
 
   void KeybindsEditor::edit(std::optional<std::size_t> index) {
@@ -200,7 +188,7 @@ namespace pollen {
   namespace {
     auto optionRow(Flex& group, std::string_view title, std::string_view detail = {}) {
       if (group.children().size() > 1) {
-        group.addChild(dividerLine(1));
+        group.addChild(ui::separator({}));
       }
       auto line = row(Style::spaceMd);
       line->setPadding(Style::spaceSm, Style::spaceMd);

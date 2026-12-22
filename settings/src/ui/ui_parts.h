@@ -15,7 +15,7 @@ namespace pollen::parts {
   std::unique_ptr<Box>
   displayMap(Model& model, float width, bool editable, std::function<void()> onChange, DisplayDrag drag = {});
   std::unique_ptr<Flex> sliderControl(
-      Model& model, const Setting& field, const Setting* upper, bool active, std::function<void()> onChange,
+      Model& model, const Setting& field, bool active, std::function<void()> onChange,
       std::function<void()> onCommit = {}
   );
   std::unique_ptr<Select>
@@ -75,10 +75,29 @@ namespace pollen::parts {
         .border = colorSpecFromRole(ColorRole::OutlineVariant),
     });
   }
+  // Names a section. It goes above the section's card, never inside it.
+  inline auto sectionTitle(std::string_view title) {
+    return text(title, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold);
+  }
+  // A note that has nothing to set.
+  inline auto infoBox(std::string_view message) {
+    auto box = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceSm,
+        .padding = Style::spaceMd,
+        .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+        .styleRadius = Style::radiusLg,
+    });
+    box->addChild(icon("info-circle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+    auto label = text(message, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0);
+    label->setFlexGrow(1);
+    box->addChild(std::move(label));
+    return box;
+  }
   inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
-    auto section = column(Style::spaceXs);
+    auto section = column(Style::spaceSm);
     if (!title.empty()) {
-      section->addChild(text(title, Style::fontSizeTitle, ColorRole::Primary, FontWeight::SemiBold));
+      section->addChild(sectionTitle(title));
     }
     if (!hint.empty()) {
       section->addChild(text(hint, Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0));
@@ -122,6 +141,7 @@ namespace pollen::parts {
     parent.addChild(std::move(child));
     return ptr;
   }
+  // A solid line for the window frame. Rows use ui::separator.
   inline auto dividerLine(float width, float height = 1) {
     return ui::separator({
         .color = colorSpecFromRole(ColorRole::OutlineVariant),

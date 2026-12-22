@@ -26,6 +26,6 @@ If the coffee cup is missing, [add Caffeine to the bar](bar.md) or look for it a
 
 ## Change what happens when you walk away
 
-Open **Settings → Power → Idle**. Choose what should happen and how long the computer should wait. For example, you can have it [lock the session](session.md) first and turn the display off later.
+Open **Settings → Power & Security → Power & Idle**. Choose what should happen and how long the computer should wait. For example, you can have it [lock the session](session.md) first and turn the display off later.
 
 If the screen stays on longer than expected, check Caffeine before changing the delay.

@@ -11,7 +11,7 @@ references:
 
 # Solve common desktop problems
 
-Start with what you see on screen. If you just changed a setting, try [undoing that one change](settings.md#undo-one-change).
+Start with what you see on screen. If you just changed a setting, try [resetting that page](settings.md#undo-your-changes).
 
 ## An app is open but I can’t see it
 

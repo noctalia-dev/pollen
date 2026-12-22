@@ -100,7 +100,7 @@ namespace {
     TEST_CHECK(model.resetPage("keybinds"));
     TEST_CHECK(model.removeScratchpad("Music") && model.resetPage("rules") && model.resetPage("keybinds"));
     TEST_CHECK(!model.scratchpadReferenced("Notes") && model.scratchpadReferenced("Music"));
-    TEST_CHECK(model.state.validate(model.keybinds, model.collections));
+    TEST_CHECK(SettingsState::validateScratchpads(model.keybinds, model.collections));
   }
 
   void checkRulePatterns() {
@@ -227,16 +227,13 @@ namespace {
       Json base;
       base[kind].push_back({{"name", "Chat"}, {"layout", layout}});
       TEST_CHECK(umbriel::readCollections(model.collections, saved, base));
-      TEST_CHECK(model.get(prefix + "tabs.wrap_focus") == Value{"No"});
-      TEST_CHECK(model.get(prefix + "stacking.drop_zone_actions.top") == Value{"Snap to half"});
-      TEST_CHECK(model.get(prefix + "struts.left") == Value{std::optional{-14}});
-      TEST_CHECK(std::get<StringList>(model.get(prefix + "new_exits_fullscreen")).size() == 3);
-      TEST_CHECK(model.set(setting(prefix + "tabs.wrap_focus"), std::string("Inherit")));
-      TEST_CHECK(model.set(setting(prefix + "scrolling.center_focused"), std::string("On overflow")));
+      TEST_CHECK(model.set(setting(prefix + "gap"), std::optional{12}));
+      TEST_CHECK(model.set(setting(prefix + "mode"), std::string("Master")));
       TEST_CHECK(umbriel::writeCollections(model.collections, saved, base));
+      // Layout keys without a control stay as written.
       auto expected = layout;
-      expected.erase("tabs");
-      expected["scrolling"]["center_focused"] = "on_overflow";
+      expected["gap"] = 12;
+      expected["mode"] = "master";
       TEST_CHECK(saved[kind][0]["layout"] == expected);
     }
   }

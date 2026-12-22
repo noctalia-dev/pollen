@@ -13,7 +13,7 @@ You can limit online features and decide which histories to keep.
 
 ## Limit online features
 
-Turn on **Offline Mode** under **Settings → Privacy & Security**. This stops the desktop from fetching weather reports, community palettes and album covers. Your browser and other apps can still connect to the internet.
+Turn on **Offline mode** under **Settings → Power & Security → Privacy & Permissions**. This stops the desktop from fetching weather reports, community palettes and album covers. Your browser and other apps can still connect to the internet.
 
 To hide the place name while keeping the forecast, see [Weather and location](weather.md).
 

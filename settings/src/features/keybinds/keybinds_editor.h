@@ -15,11 +15,9 @@ class Node;
 class ScrollView;
 
 namespace pollen {
-  struct Location;
 
   struct KeybindsHost {
     Model& model;
-    std::function<void(Location)> navigate;
     std::function<void(std::size_t)> removeKeybind;
     std::function<std::unique_ptr<Node>(const std::string&, float, bool, std::function<void(const std::string&)>)>
         scratchpadSelect;

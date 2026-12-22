@@ -42,11 +42,10 @@ namespace pollen {
     bool reset(std::string_view id);
     bool pending(Storage storage) const;
     [[nodiscard]] SaveResult save(Storage storage, const Writer& write, bool additionalEdits = false);
-    [[nodiscard]] SaveResult validate(const KeybindStore& keybinds, const Collections& collections) const;
+    [[nodiscard]] static SaveResult validateScratchpads(const KeybindStore& keybinds, const Collections& collections);
     void discard(Storage storage);
 
   private:
-    [[nodiscard]] static SaveResult validateScratchpads(const KeybindStore& keybinds, const Collections& collections);
     struct Entry {
       const Setting& field;
       State state;

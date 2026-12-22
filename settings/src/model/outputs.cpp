@@ -151,11 +151,6 @@ namespace pollen {
         return false;
       }
     }
-    if (field.id == "output.focus_at_startup" && std::get<bool>(value)) {
-      for (auto& output : m_draft.outputs) {
-        output.erase(field.id);
-      }
-    }
     auto& values = display ? m_draft.outputs[m_display] : m_workspaceOutputs[m_workspaceOutput];
     if (inherits(field, value)) {
       values.erase(field.id);

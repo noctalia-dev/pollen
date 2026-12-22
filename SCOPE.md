@@ -4,7 +4,7 @@ What Pollen is, for whom, and what it is not.
 
 ## Goal
 
-A coherent desktop environment that people can find their way around without looking anything up. Settings explain themselves. Advanced options exist but stay hidden until the user turns them on.
+A coherent desktop environment that people can find their way around without looking anything up. Settings explain themselves. Each category opens on its essential settings; everything else is one step deeper, and rarely used options live in the configuration files.
 
 ## Audience
 

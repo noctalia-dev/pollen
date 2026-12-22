@@ -118,7 +118,6 @@ namespace pollen::desktop::config::schema {
         field(&NotificationConfig::showProgressBar, "show_progress_bar"),
         field(&NotificationConfig::groupByApp, "group_by_app"),
         field(&NotificationConfig::position, "position"),
-        field(&NotificationConfig::layer, "layer"),
         field(&NotificationConfig::scale, "scale", kScaleRange),
         field(&NotificationConfig::width, "width", kNotificationWidthRange),
         field(&NotificationConfig::backgroundOpacity, "background_opacity", kUnitRange),

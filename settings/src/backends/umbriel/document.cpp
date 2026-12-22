@@ -15,9 +15,8 @@ namespace pollen::umbriel {
       }
     }
     const auto& node = atPath(document, path);
-    // Umbriel reports unset decoration sizes as -1 and an unspecified XKB layout as an empty string.
+    // Umbriel reports an unspecified XKB layout as an empty string.
     if (node.is_null()
-        || (field.storage == Storage::Compositor && field.control == Control::OptionalStepper && node == -1)
         || (field.umbriel.emptyAbsent && node.is_string() && node.get_ref<const std::string&>().empty())) {
       return std::nullopt;
     }
@@ -25,14 +24,10 @@ namespace pollen::umbriel {
       return node.get<bool>();
     }
     if (node.is_string()) {
-      auto text = node.get<std::string>();
-      if (field.umbriel.shape == WireShape::AllOrList) {
-        return text == "all" ? StringList{"tiled", "floating", "pinned"} : StringList{text};
-      }
-      return text;
+      return node.get<std::string>();
     }
     if (node.is_array()) {
-      if (field.umbriel.shape == WireShape::ExtentPresets || field.umbriel.shape == WireShape::Numbers6) {
+      if (field.umbriel.shape == WireShape::ExtentPresets) {
         if (std::ranges::all_of(node, &Json::is_number)) {
           return node.get<NumberList>();
         }

@@ -30,4 +30,4 @@ Open **Settings → Calendar → Reminders** and turn on reminders. If you’re 
 
 ## Remove duplicate events
 
-When an invitation appears in two calendars, turn on **Settings → Calendar → General → Merge Duplicate Events**. Both calendars keep their copies.
+When an invitation appears in two calendars, set `dedupe_events` to `true` under [`[calendar]`](reference/activity.md#calendar) in your configuration file. Both calendars keep their copies.

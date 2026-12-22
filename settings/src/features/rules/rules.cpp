@@ -60,7 +60,8 @@ namespace pollen {
       return number && *number ? std::to_string(**number) : std::string{};
     }
 
-    std::string summary(const Record& rule, std::string_view page, bool conditions) {
+    // The row's icon stands for the label field, so its title is left out.
+    std::string summary(const Record& rule, std::string_view page, bool conditions, std::string_view labelKey) {
       StringList parts;
       std::set<std::string_view> shownInPair;
       for (const auto& field : settings()) {
@@ -84,7 +85,7 @@ namespace pollen {
         const auto value = ruleValue(field, rule.fields.at(field.id));
         if (field.rulePattern()) {
           if (!value.empty()) {
-            parts.push_back(field.title() + " · " + value);
+            parts.push_back(field.id == labelKey ? value : field.title() + " · " + value);
           }
         } else if (field.bareSummary) {
           parts.push_back(value);
@@ -116,10 +117,12 @@ namespace pollen {
     auto& rules = m_host.model.collections.at(page);
     auto section = column(Style::spaceSm);
     auto heading = row();
-    heading->addChild(text(
-        i18n::trp("settings.rules.count", static_cast<long>(rules.entries.size())), Style::fontSizeTitle,
-        ColorRole::OnSurface, FontWeight::SemiBold
-    ));
+    heading->addChild(sectionTitle(i18n::trp("settings.rules.count", static_cast<long>(rules.entries.size()))));
+    if (!rules.entries.empty() && !rules.changed()) {
+      heading->addChild(
+          text("· " + i18n::tr("settings.controls.inherited"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
+      );
+    }
     heading->addChild(ui::spacer());
     auto add = button(
         i18n::tr("settings.rules.add"), "plus", [this, page] { edit(page, {}); }, ButtonVariant::Primary,
@@ -132,23 +135,19 @@ namespace pollen {
     for (std::size_t i = 0; i < rules.entries.size(); ++i) {
       const auto& rule = rules.entries[i];
       if (i) {
-        list->addChild(dividerLine(1));
+        list->addChild(ui::separator({}));
       }
       auto line = row(Style::spaceSm);
-      line->setPadding(Style::spaceMd, Style::spaceSm);
+      line->setPadding(Style::spaceSm);
       line->addChild(icon(
           collectionKind(page) == CollectionKind::LayerRules ? "layers-subtract"
               : rule.fields.contains(rules.labelKey)         ? "apps"
                                                              : "app-window",
-          Style::fontSizeHeader
+          Style::fontSizeTitle
       ));
-      line->addChild(copyBlock(summary(rule, page, true), summary(rule, page, false)));
-      if (!rules.changed()) {
-        line->addChild(text(
-            i18n::tr("settings.controls.inherited"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant,
-            FontWeight::Medium
-        ));
-      }
+      line->addChild(copyBlock(
+          summary(rule, page, true, rules.labelKey), summary(rule, page, false, rules.labelKey), Style::fontSizeBody
+      ));
       auto editButton =
           button("", "edit", [this, page, i] { edit(page, i); }, ButtonVariant::Ghost, Style::controlHeightSm);
       editButton->inputArea()->setTabFocusKey("edit-rule-" + std::to_string(i));
@@ -539,9 +538,9 @@ namespace pollen {
       return field->ruleCondition == conditions;
     });
     const auto* title = conditions ? "settings.rules.conditions" : "settings.rules.settings";
-    auto section = column(Style::spaceXs);
+    auto section = column(Style::spaceSm);
     auto heading = row(Style::spaceSm);
-    heading->addChild(text(i18n::tr(title), Style::fontSizeTitle, ColorRole::Primary, FontWeight::SemiBold));
+    heading->addChild(sectionTitle(i18n::tr(title)));
     heading->addChild(ui::spacer());
     const bool available = !options(kind).empty();
     if (available) {
@@ -569,7 +568,7 @@ namespace pollen {
         continue;
       }
       if (!first) {
-        group->addChild(dividerLine(1));
+        group->addChild(ui::separator({}));
       }
       first = false;
       auto block = fieldRow(*field, conditions && available, conditions && count == 1);

@@ -14,7 +14,7 @@ Use your second display for a call, a browser or a document you want to keep in 
 
 ## Arrange your screens
 
-Open **Settings → Displays & Sound → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
+Open **Settings → Devices → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
 
 Choose **Preview** to try the layout. Choose **Keep changes** within 15 seconds to save it. To go back, choose **Revert**, press **Esc** or let the countdown finish. Umbriel restores the previous layout even if Settings closes.
 

@@ -178,7 +178,6 @@ private:
   bool canKeepPlacement(const PopupEntry& entry, std::optional<uint32_t> ignoreNotificationId = std::nullopt) const;
   bool fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const;
   std::string notificationPosition() const;
-  std::string_view notificationLayer() const;
   std::vector<std::string> notificationMonitors() const;
   bool shouldRenderOnOutput(const WaylandOutput& output) const;
   bool entryTargetsOutput(const PopupEntry& entry, wl_output* output) const;
@@ -221,7 +220,6 @@ private:
   std::unordered_set<std::string> m_pendingRemoteIconDownloads;
   std::unordered_set<std::string> m_failedRemoteIconDownloads;
   std::string m_lastPosition;
-  std::string m_lastLayer;
   std::vector<std::string> m_lastMonitorSelectors;
   bool m_followFocusedOutput = false;
   wl_output* m_focusedOutput = nullptr;

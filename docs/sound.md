@@ -30,4 +30,4 @@ For playback controls, open **Control Center → Media**. If several players are
 
 ## Turn off desktop sounds
 
-Open **Settings → Services → Audio**. You can silence individual events, such as taking a screenshot or changing the volume, or turn off desktop sounds together. Apps can still play their own sounds.
+Open **Settings → Devices → Sound**. You can silence individual events, such as taking a screenshot or changing the volume, or turn off desktop sounds together. Apps can still play their own sounds.

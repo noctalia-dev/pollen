@@ -26,7 +26,6 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `group_by_app` | bool | `true` | Group history by app and app icon. Sender avatars stay on individual messages. |
 | `history_retention_hours` | int | `0` | Hours to keep a message. |
 | `keep_dismissed_in_history` | bool | `true` | Keep dismissed messages in history. |
-| `layer` | string | `"overlay"` | Drawing layer for pop-ups. |
 | `max_visible` | int | `0` | Limit simultaneous pop-ups. |
 | `monitors` | string array | `[]` | Displays that can show notifications. |
 | `newest_on_edge` | bool | `false` | Place the newest pop-up nearest the screen edge. |

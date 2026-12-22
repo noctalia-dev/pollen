@@ -41,6 +41,17 @@ Each event except window dragging accepts `enabled`, `duration_ms` and `curve`. 
 | `[animation.layers]` | Layer-shell map and unmap |
 | `[animation.windows_drag]` | Drag physics |
 
+Some events have extra keys. For example, `scale` under `[animation.windows_in]` sets how large a window starts.
+
+| Key | Events | What it controls |
+| --- | --- | --- |
+| `blur` | `scratchpad` | Blur the output behind a visible scratchpad. |
+| `dim` | `scratchpad`, `dialogs`, `dim_unfocused` | Opacity of the dark shade, 0 to 1. |
+| `effect` | All except `windows_minimize`, `windows_resize`, `windows_opacity`, `dialogs` and `windows_drag` | Name of an `animation` [effect preset](#effects-preset-name). |
+| `scale` | `windows_in`, `windows_out`, `windows_minimize` | Window size at the small end of the animation, 0.1 to 1. |
+| `style` | `windows_in`, `windows_out`, `workspaces` | Built-in movement, such as `popin`, `zoom`, `slide` or `fade` for windows. `workspaces` accepts `slide` or, with an `effect`, `reveal`. |
+| `workspace_curve` | `overview` | Curve for moving between workspaces inside the overview. |
+
 ## `[animation.windows_drag]`
 
 | Key | Type | Default | What it controls |

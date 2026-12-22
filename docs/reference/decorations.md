@@ -51,6 +51,7 @@ label: Title bars and tabs
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
+| `attach` | enum | `"none"` | `"none"` keeps the bar apart by `gap`. `"joined"` sets it against the window's border. `"framed"` draws one border around both. |
 | `corner_radius` | int | `-1` | Slot corner radius. `-1` follows `corner_radius`. |
 | `font` | string | `"sans 10"` | Title font as a Pango description, such as `"Inter Bold 9"`. |
 | `gap` | int | `-1` | Space between the bar and its window, from 0 to 500. `-1` follows the layout `gap`. |
@@ -75,6 +76,7 @@ label: Title bars and tabs
 | `active_unfocused` | color | `"#292933ff"` | The active tab's slot in any other column. |
 | `active_unfocused_text` | color | `"#e8e8eaff"` | Its title. |
 | `background` | color | `"#1a1a1fff"` | Slots of tabs that are neither active nor urgent. |
+| `tab_gap` | color | `"#0d0d10ff"` | Space between neighbouring slots. |
 | `text` | color | `"#8a8a92ff"` | Their titles. |
 | `urgent` | color | `"#ff6b6bff"` | The slot of a hidden tab that asks for attention. |
 | `urgent_text` | color | `"#141419ff"` | Its title. |

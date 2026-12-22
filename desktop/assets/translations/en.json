@@ -1705,10 +1705,6 @@
           "description": "Pin Pollen Desktop's own light or dark mode; Follow keeps it in sync with Theme Mode",
           "label": "Shell Theme Mode"
         },
-        "show-close-buttons": {
-          "description": "Show close buttons on notification toasts, popups, dialogs and the settings window",
-          "label": "Show Close Buttons"
-        },
         "sync-color-scheme": {
           "description": "Set the system dark/light preference read by browsers and other apps to follow Theme Mode",
           "label": "Sync App Color Scheme"

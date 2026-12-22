@@ -84,9 +84,8 @@ struct ShellConfig {
     ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
     float borderWidth = Style::borderWidth;
     bool shadow = true;
-    bool listItemBackground = false;       // filled rounded background behind launcher/clipboard list items
-    bool wallpaperShowNames = true;        // caption wallpaper picker thumbnails with their file name
-    std::string floatingLayer = "overlay"; // top | overlay; attached panels follow their bar
+    bool listItemBackground = false; // filled rounded background behind launcher/clipboard list items
+    bool wallpaperShowNames = true;  // caption wallpaper picker thumbnails with their file name
     PanelPlacement launcherPlacement = PanelPlacement::Floating;
     PanelPlacement clipboardPlacement = PanelPlacement::Floating;
     PanelPlacement controlCenterPlacement = PanelPlacement::Attached;
@@ -232,7 +231,6 @@ struct ShellConfig {
   bool popupBorders = true;
   bool popupShadows = true;
   bool cardBorders = true;
-  bool showCloseButtons = true;
   std::string fontFamily;     // empty = fontconfig sans-serif
   std::int32_t fontSize = 14; // logical px of body text; Style::fontSizeBody is the 1.0 text scale
   std::string iconTheme;      // empty = hicolor only
@@ -254,7 +252,6 @@ struct ShellConfig {
   AnimationConfig animation;
   std::string avatarPath;
   bool circularAvatar = true;
-  bool settingsExpandAllGroups = false;
   bool showLocation = true;
   AppIconSource appIconSource = AppIconSource::DESKTOP;
   std::optional<ColorSpec> appIconColor;

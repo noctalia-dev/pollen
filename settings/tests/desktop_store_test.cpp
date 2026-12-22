@@ -46,36 +46,17 @@ namespace {
           {"fill_mode", "fit"},
           {"automation", {{"order", "alphabetical"}}},
           {"transition_duration", 1500}}},
-        {"notification", {{"width", 400}}},
-        {"audio", {{"sound_theme", "freedesktop"}, {"spectrum_frame_rate", 120}}},
-        {"desktop_widgets", {{"grid", {{"visible", false}, {"cell_size", 32}}}}},
-        {"control_center",
-         {{"width", 800},
-          {"sidebar", "full"},
-          {"show_shortcut_labels", false},
-          {"show_session_button", false},
-          {"show_avatar_border", false},
-          {"calendar", {{"show_events_card", false}}}}},
+        {"notification", {{"max_visible", 9.6}, {"history_retention_hours", 9999.0}, {"scale", 1.5}}},
+        {"audio", {{"sound_theme", "freedesktop"}}},
+        {"desktop_widgets", {{"enabled", false}}},
+        {"control_center", {{"width", 800}, {"sidebar", "full"}}},
         {"shell",
          {{"corner_radius_scale", 1.25},
           {"font_family", "Inter"},
           {"font_size", 16},
           {"launcher", {{"search_position", "top"}, {"auto_paste", "ctrl_v"}}},
-          {"screenshot",
-           {{"format", "webp"},
-            {"confirm_region", true},
-            {"region_modifier", "space"},
-            {"region_border_width", 2.5},
-            {"region_dim_opacity", 0.4},
-            {"show_region_hint", false},
-            {"show_region_dimensions", false},
-            {"skip_annotate_on_copy_save", true}}}}},
-        {"system",
-         {{"monitor",
-           {{"cpu_poll_seconds", 5.0},
-            {"gpu_poll_seconds", 9.6},
-            {"disk_poll_seconds", 999.0},
-            {"cpu_usage_critical_threshold", 95}}}}}
+          {"screenshot", {{"format", "webp"}, {"confirm_region", true}, {"region_modifier", "space"}}}}},
+        {"calendar", {{"reminders", {{"default_lead_minutes", 95}}}}}
     };
     json overrides = json::object();
 
@@ -244,8 +225,6 @@ int main() {
   Model model;
 
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Hidden");
-  TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar_section")) == "Hidden");
-  TEST_CHECK(std::get<bool>(model.get("control_center.show_shortcut_labels")));
 
   // 1. Load hydrates inherited base values that differ from catalog defaults.
   TEST_CHECK(store.load(model).has_value());
@@ -267,35 +246,23 @@ int main() {
   TEST_CHECK(std::get<std::string>(model.get("wallpaper.automation.order")) == "Alphabetical");
   TEST_CHECK(std::get<int>(model.get("wallpaper.transition_duration")) == 1500);
   TEST_CHECK(std::get<int>(model.get("control_center.width")) == 800);
-  TEST_CHECK(!std::get<bool>(model.get("control_center.calendar.show_events_card")));
-  TEST_CHECK(std::get<int>(model.get("notification.width")) == 400);
+  TEST_CHECK(std::get<int>(model.get("notification.scale")) == 150);
+  TEST_CHECK(std::get<int>(model.get("notification.max_visible")) == 10);
+  TEST_CHECK(std::get<int>(model.get("notification.history_retention_hours")) == 8760);
   TEST_CHECK(std::get<std::string>(model.get("theme.wallpaper_scheme")) == "m3-rainbow");
   TEST_CHECK(std::get<std::string>(model.get("audio.sound_theme")) == "freedesktop");
-  TEST_CHECK(std::get<std::string>(model.get("audio.spectrum_frame_rate")) == "120");
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.format")) == "WebP");
   TEST_CHECK(std::get<bool>(model.get("shell.screenshot.confirm_region")));
-  TEST_CHECK(std::get<bool>(model.get("shell.screenshot.skip_annotate_on_copy_save")));
   TEST_CHECK(std::get<std::string>(model.get("shell.screenshot.region_modifier")) == "space");
-  TEST_CHECK(std::get<int>(model.get("shell.screenshot.region_border_width")) == 250);
-  TEST_CHECK(std::get<int>(model.get("shell.screenshot.region_dim_opacity")) == 40);
-  TEST_CHECK(!std::get<bool>(model.get("shell.screenshot.show_region_hint")));
-  TEST_CHECK(!std::get<bool>(model.get("shell.screenshot.show_region_dimensions")));
   TEST_CHECK(std::get<std::string>(model.get("control_center.sidebar")) == "Icons and labels");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.search_position")) == "Top");
   TEST_CHECK(std::get<std::string>(model.get("shell.launcher.auto_paste")) == "Ctrl+V");
-  TEST_CHECK(!std::get<bool>(model.get("desktop_widgets.grid.visible")));
-  TEST_CHECK(std::get<int>(model.get("desktop_widgets.grid.cell_size")) == 32);
-  TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_poll_seconds")) == 5);
-  TEST_CHECK(std::get<int>(model.get("system.monitor.gpu_poll_seconds")) == 10);
-  TEST_CHECK(std::get<int>(model.get("system.monitor.disk_poll_seconds")) == 120);
-  TEST_CHECK(std::get<int>(model.get("system.monitor.cpu_usage_critical_threshold")) == 95);
+  TEST_CHECK(!std::get<bool>(model.get("desktop_widgets.enabled")));
+  TEST_CHECK(std::get<int>(model.get("calendar.reminders.default_lead_minutes")) == 95);
 
-  TEST_CHECK(!std::get<bool>(model.get("control_center.show_shortcut_labels")));
-  TEST_CHECK(!std::get<bool>(model.get("control_center.show_session_button")));
-  TEST_CHECK(!std::get<bool>(model.get("control_center.show_avatar_border")));
-  TEST_CHECK(model.set(setting("control_center.show_shortcut_labels"), true));
+  TEST_CHECK(model.set(setting("control_center.width"), 900));
   TEST_CHECK(store.save(model).has_value());
-  TEST_CHECK(server.overrides["control_center"]["show_shortcut_labels"] == true);
+  TEST_CHECK(server.overrides["control_center"]["width"] == 900);
 
   // 2. Setting pure_black_dark to false (the catalog default, NOT base!) must send `set`, not `unset`.
   TEST_CHECK(model.set(setting("theme.pure_black_dark"), false));
@@ -304,12 +271,8 @@ int main() {
   TEST_CHECK(server.overrides["theme"]["pure_black_dark"] == false);
 
   TEST_CHECK(model.set(setting("shell.screenshot.region_modifier"), std::string("ctrl")));
-  TEST_CHECK(model.set(setting("shell.screenshot.region_border_width"), 150));
-  TEST_CHECK(model.set(setting("shell.screenshot.region_dim_opacity"), 75));
   TEST_CHECK(store.save(model).has_value());
   TEST_CHECK(server.overrides["shell"]["screenshot"]["region_modifier"] == "ctrl");
-  TEST_CHECK(server.overrides["shell"]["screenshot"]["region_border_width"] == 1.5);
-  TEST_CHECK(server.overrides["shell"]["screenshot"]["region_dim_opacity"] == 0.75);
 
   // Enum keys translate UI labels <-> wire values bidirectionally.
   TEST_CHECK(model.set(setting("theme.mode"), std::string("Light")));
@@ -334,13 +297,11 @@ int main() {
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 150);
 
   TEST_CHECK(std::get<std::string>(reopened.get("shell.screenshot.region_modifier")) == "ctrl");
-  TEST_CHECK(std::get<int>(reopened.get("shell.screenshot.region_border_width")) == 150);
-  TEST_CHECK(std::get<int>(reopened.get("shell.screenshot.region_dim_opacity")) == 75);
   TEST_CHECK(reopened.resetPage("screenshots") && reopenedStore.save(reopened));
 
-  TEST_CHECK(std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(std::get<int>(reopened.get("control_center.width")) == 900);
   TEST_CHECK(reopened.resetPage("panels") && reopenedStore.save(reopened));
-  TEST_CHECK(!std::get<bool>(reopened.get("control_center.show_shortcut_labels")));
+  TEST_CHECK(std::get<int>(reopened.get("control_center.width")) == 800);
 
   // 4. Reset page sends `unset` for appearance keys and hydrates back to inherited base (auto/wallpaper/true/125%).
   TEST_CHECK(reopened.resetPage("appearance") && reopenedStore.save(reopened));
@@ -358,59 +319,59 @@ int main() {
   TEST_CHECK(reopened.set(black, true) && reopenedStore.save(reopened));
   TEST_CHECK(server.overrides.empty());
 
-  const auto& high = setting("system.monitor.cpu_usage_critical_threshold");
-  const auto& sensor = setting("system.monitor.cpu_temp_sensor_path");
-  TEST_CHECK(reopened.set(high, 80) && reopened.set(sensor, std::string("/tmp/sensor")));
+  const auto& lead = setting("calendar.reminders.default_lead_minutes");
+  const auto& date = setting("shell.date_format");
+  TEST_CHECK(reopened.set(lead, 80) && reopened.set(date, std::string("%d %B")));
   server.rejectWrites = true;
   TEST_CHECK(!reopenedStore.save(reopened));
-  TEST_CHECK(reopened.changed(high) && server.overrides.empty());
+  TEST_CHECK(reopened.changed(lead) && server.overrides.empty());
   server.rejectWrites = false;
   TEST_CHECK(reopenedStore.save(reopened));
-  const auto& monitor = server.overrides.at("system").at("monitor");
-  TEST_CHECK(monitor.at("cpu_usage_critical_threshold") == 80);
-  TEST_CHECK(!monitor.contains("cpu_usage_activity_threshold"));
-  TEST_CHECK(monitor.at("cpu_temp_sensor_path") == "/tmp/sensor");
+  const auto& reminders = server.overrides.at("calendar").at("reminders");
+  TEST_CHECK(reminders.at("default_lead_minutes") == 80);
+  TEST_CHECK(!reminders.contains("enabled"));
+  TEST_CHECK(server.overrides.at("shell").at("date_format") == "%d %B");
   server.rejectWrites = true;
-  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.save(reopened));
-  TEST_CHECK(reopened.get(high) == pollen::Value{95} && reopened.state.find(high.id)->pending());
-  TEST_CHECK(server.overrides.at("system").at("monitor").at("cpu_usage_critical_threshold") == 80);
+  TEST_CHECK(reopened.resetPage("general") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.get(lead) == pollen::Value{95} && reopened.state.find(lead.id)->pending());
+  TEST_CHECK(server.overrides.at("calendar").at("reminders").at("default_lead_minutes") == 80);
   server.rejectWrites = false;
   TEST_CHECK(reopenedStore.save(reopened));
-  TEST_CHECK(reopened.get(high) == pollen::Value{95} && !reopened.changed(high));
-  TEST_CHECK(std::get<std::string>(reopened.get(sensor)).empty());
+  TEST_CHECK(reopened.get(lead) == pollen::Value{95} && !reopened.changed(lead));
+  TEST_CHECK(reopened.get(date) == date.initial);
 
   // A second client may change a different key, but not overwrite a pending edit.
   TEST_CHECK(store.load(model));
-  TEST_CHECK(model.set(high, 85) && store.save(model));
+  TEST_CHECK(model.set(lead, 85) && store.save(model));
   TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == true);
-  TEST_CHECK(reopened.get(high) == pollen::Value{85});
-  TEST_CHECK(reopened.set(high, 75));
-  TEST_CHECK(model.set(high, 70) && store.save(model));
+  TEST_CHECK(reopened.get(lead) == pollen::Value{85});
+  TEST_CHECK(reopened.set(lead, 75));
+  TEST_CHECK(model.set(lead, 70) && store.save(model));
   TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == false);
   TEST_CHECK(!reopenedStore.save(reopened));
-  TEST_CHECK(reopened.get(high) == pollen::Value{75});
-  TEST_CHECK(reopened.resetPage("monitor") && !reopenedStore.save(reopened));
-  TEST_CHECK(reopened.state.find(high.id)->pending());
-  TEST_CHECK(reopenedStore.load(reopened) && reopened.get(high) == pollen::Value{70});
+  TEST_CHECK(reopened.get(lead) == pollen::Value{75});
+  TEST_CHECK(reopened.resetPage("general") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.state.find(lead.id)->pending());
+  TEST_CHECK(reopenedStore.load(reopened) && reopened.get(lead) == pollen::Value{70});
   TEST_CHECK(model.set(black, false) && store.save(model));
-  TEST_CHECK(reopened.set(high, 65) && reopenedStore.save(reopened));
+  TEST_CHECK(reopened.set(lead, 65) && reopenedStore.save(reopened));
   TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == true);
   TEST_CHECK(reopened.get(black) == pollen::Value{false});
-  TEST_CHECK(store.load(model) && model.get(high) == pollen::Value{65} && model.get(black) == pollen::Value{false});
+  TEST_CHECK(store.load(model) && model.get(lead) == pollen::Value{65} && model.get(black) == pollen::Value{false});
 
   TEST_CHECK(model.set(setting("idle.behavior.lock.timeout"), 12));
-  TEST_CHECK(model.set(setting("notification.background_opacity"), 63));
+  TEST_CHECK(model.set(setting("notification.scale"), 63));
   TEST_CHECK(model.set(setting("notification.show_actions"), false));
   TEST_CHECK(model.set(setting("nightlight.temperature_night"), 6500));
   TEST_CHECK(model.get("nightlight.temperature_day") == pollen::Value{6600});
   TEST_CHECK(store.save(model));
   TEST_CHECK(server.overrides["idle"]["behavior"]["lock"]["timeout"] == 720);
-  TEST_CHECK(server.overrides["notification"]["background_opacity"] == 0.63);
+  TEST_CHECK(server.overrides["notification"]["scale"] == 0.63);
   TEST_CHECK(server.overrides["notification"]["show_actions"] == false);
   TEST_CHECK(server.overrides["nightlight"]["temperature_day"] == 6600);
   TEST_CHECK(reopenedStore.load(reopened));
   TEST_CHECK(reopened.get("idle.behavior.lock.timeout") == pollen::Value{12});
-  TEST_CHECK(reopened.get("notification.background_opacity") == pollen::Value{63});
+  TEST_CHECK(reopened.get("notification.scale") == pollen::Value{63});
   TEST_CHECK(reopened.set(setting("nightlight.temperature_day"), 4000));
   TEST_CHECK(reopenedStore.save(reopened));
   TEST_CHECK(server.overrides["nightlight"]["temperature_night"] == 3900);
@@ -422,7 +383,7 @@ int main() {
   TEST_CHECK(!model.set(mode, std::string("Light")));
   TEST_CHECK(model.resetPage("appearance") && store.save(model));
   TEST_CHECK(server.overrides["theme"]["mode"] == "unrecognized");
-  TEST_CHECK(model.set(high, 60) && store.save(model));
+  TEST_CHECK(model.set(lead, 60) && store.save(model));
   TEST_CHECK(server.overrides["theme"]["mode"] == "unrecognized");
   server.overrides["theme"]["mode"] = "light";
   TEST_CHECK(store.refresh(model, store.read().value()) == true);

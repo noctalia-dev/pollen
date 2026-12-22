@@ -19,8 +19,7 @@ namespace scripting {
   // default. An attached panel always sits at its host bar's layer.
   inline constexpr std::array<std::string_view, 3> kPanelLayers = {"follow", "top", "overlay"};
 
-  // Tracks [shell.panel] floating_layer, so a plugin panel defaults to the same
-  // layer as the built-in ones.
+  // Places a plugin panel on the overlay layer the built-in panels use.
   inline constexpr std::string_view kPanelLayerFollow = "follow";
 
   struct PluginPanelShellConfig {
@@ -44,7 +43,7 @@ namespace scripting {
   bool isValidPanelPosition(std::string_view value) noexcept;
   bool isValidPanelKeyboardFocus(std::string_view value) noexcept;
   bool isValidPanelLayer(std::string_view value) noexcept;
-  // True when the panel defers to [shell.panel] floating_layer instead of pinning a layer.
+  // True when the panel uses the overlay layer the built-in panels use instead of pinning its own.
   bool panelLayerFollowsFloating(std::string_view value) noexcept;
   bool isPanelShellSettingKey(std::string_view entryId, std::string_view key) noexcept;
 

@@ -28,7 +28,7 @@ Click the picture or the crossed-out photo icon to [change the wallpaper](wallpa
 
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
-In **Settings → Desktop → Panels**, you can hide shortcut labels, hide the session controls or change the border around your picture.
+You can hide the shortcut labels, the session controls or the border around your picture under [`[control_center]`](reference/panels.md#controlcenter) in your configuration file.
 
 ## Find a tab quickly
 
@@ -36,4 +36,4 @@ Open the launcher, type **/pan** and start typing the tab name. For example, sea
 
 ## Check what the computer is doing
 
-On **Home**, **Up** shows how many hours and minutes your computer has been running. Click the row with CPU, RAM and GPU usage to open **System**. If the graphs are empty, check **System Monitor** in **Settings → Services**.
+On **Home**, **Up** shows how many hours and minutes your computer has been running. Click the row with CPU, RAM and GPU usage to open **System**. If the graphs are empty, check that `enabled` isn’t `false` under [`[system.monitor]`](reference/devices.md#system-monitor) in your configuration file.

@@ -22,7 +22,7 @@ For a keyboard shortcut that opens the editor, bind `spawn pollen-msg screenshot
 
 With **Confirm region** on, press **Ctrl+C** to copy or **Ctrl+S** to save. **Enter** uses your usual destinations. **Space** does too unless you use it as the modifier. Enable **Skip editor on copy or save** to send the selection directly. These shortcuts leave any configured pipe command in place.
 
-Under **Settings → System → Screenshots → Capture area**, choose **Move and resize modifier** if you want to draw a new box even inside the previous one. Hold that key and left-drag to move the box. Right-drag with the key held in an outer third of the box to resize an edge or corner.
+Under **Settings → Desktop → Screenshots → Capture area**, choose **Move and resize modifier** if you want to draw a new box even inside the previous one. Hold that key and left-drag to move the box. Right-drag with the key held in an outer third of the box to resize an edge or corner.
 
 The modifier, border, dimming, hint and dimensions apply to Pollen captures with version 2 of Umbriel’s capture interface. Standalone captures use Umbriel’s own settings.
 
@@ -42,8 +42,8 @@ Run `pollen-msg color-pick` to freeze the screen. The magnifier shows the pixel�
 
 ## Mark up a picture before sharing
 
-Turn on the editor in **Settings → Screenshot → Annotation**. After you take a screenshot, make your changes and choose **Done**. To start over, press **Ctrl + R** and select a new area.
+Turn on **Annotate before delivering** in **Settings → Desktop → Screenshots**. After you take a screenshot, make your changes and choose **Done**. To start over, press **Ctrl + R** and select a new area.
 
 Run `pollen-msg screenshot-annotate` to freeze every display at its own resolution. To draw over the live desktop, run `pollen-msg annotate` and press **Z** when you want to freeze it. **Ctrl + W** captures the window that had focus when the editor opened.
 
-You can change the **Save Folder** in **Settings → Screenshot**. If pasting a capture doesn’t work, check that copying is enabled there and that [clipboard history](clipboard.md) is on.
+You can change the **Output directory** in **Settings → Desktop → Screenshots**. If pasting a capture doesn’t work, check that copying is enabled there and that [clipboard history](clipboard.md) is on.

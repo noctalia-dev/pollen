@@ -150,8 +150,6 @@ namespace pollen {
     bool isVisible(const Setting& s) const;
     bool isEnabled(const Setting& s) const;
     bool hasDependents(std::string_view id) const;
-    // False when a declared constraint (maxFrom, choiceWhen) rejects the value.
-    bool allowed(const Setting& s, const Value& value) const;
     bool set(const Setting& s, Value value);
     bool supported(const Setting& s) const;
     StringList scratchpadTargets(bool inherited = false) const;

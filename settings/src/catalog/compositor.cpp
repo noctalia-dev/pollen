@@ -16,7 +16,7 @@ namespace pollen {
     void inputSettings(std::vector<Setting>& out) {
       Section keys{out, compositor, "keyboard", "layout", "general."};
       keys.select("mod_key", {"Automatic", "Super", "Alt", "Ctrl", "Shift"}).raw().effect(Effect::KeybindModifier);
-      Section mouse{out, compositor, "pointer", "button-scrolling", "input.mouse."};
+      Section mouse{out, compositor, "pointer", "scrolling", "input.mouse."};
       mouse.select("scroll_button", {"Device default", "Left", "Right", "Middle", "Back", "Forward"})
           .token("Left", std::string("MouseLeft"))
           .token("Right", std::string("MouseRight"))
@@ -32,7 +32,6 @@ namespace pollen {
       pad.flag("left_handed");
       pad.group = "tapping-dragging";
       pad.select("click_method", {"Device default", "Button areas", "Finger count"});
-      pad.select("tap_button_map", {"Device default", "Right button", "Middle button"});
       pad.flag("tap_and_drag", true);
       pad.select("drag_lock", {"Device default", "Off", "Briefly", "Until the next tap"});
       pad.group = "scrolling";
@@ -48,12 +47,6 @@ namespace pollen {
         scroll.percent("vertical", 100, 10, 1000).scalarParent();
         scroll.percent("horizontal", 100, 10, 1000).scalarParent();
       }
-      Section pointer{out, compositor, "pointer", "drag-edge-scroll", "input."};
-      pointer.number("drag_edge_scroll.max_speed", 1500, 1, 100000, " px/s").scale(1);
-      pointer.group = "focus";
-      pointer.optional("focus.follows_mouse_max_scroll", 0, 100).scale(1);
-      Section tablet{out, compositor, "tablet", "tablet", "input.tablet."};
-      tablet.text("calibration_matrix").shape(WireShape::Numbers6).emptyInherits();
       for (const std::string edge : {"top_left", "top_right", "bottom_left", "bottom_right"}) {
         Section corner{out, compositor, "gestures", i18n::keySegment(edge) + "-corner", "hot_corners." + edge + "."};
         corner.flag("enabled");
@@ -64,7 +57,6 @@ namespace pollen {
             .token("Launcher", std::string("spawn pollen-msg panel-toggle launcher"))
             .inheritLabel("None")
             .showWhen("hot_corners." + edge + ".enabled");
-        corner.number("delay_ms", 500, 0, 10000, " ms");
       }
       Section device{out, compositor, "input-devices", "device", "input.device[].", Storage::Entry};
       device.text("name");
@@ -99,27 +91,10 @@ namespace pollen {
     }
 
     void workspaceSettings(std::vector<Setting>& out) {
-      Section stacking{
-          out,
-          compositor,
-          "layout",
-          "stacking-layout",
-          "layout.stacking.drop_zone_actions.",
-          Storage::Local,
-          false,
-          {Condition::whenTrue("layout.stacking.drop_zones"), Condition::equal("layout.mode", std::string("Stacking"))}
-      };
-      for (const std::string edge :
-           {"top", "right", "bottom", "left", "top_left", "top_right", "bottom_left", "bottom_right"}) {
-        stacking.select(edge, {edge.contains('_') ? "Snap to quarter" : "Snap to half", "Maximize", "Do nothing"});
-      }
       Section layout{out, compositor, "layout", "window-behavior", "layout."};
-      layout.checks("new_exits_fullscreen", {}, {"Tiled", "Floating", "Pinned"}).shape(WireShape::AllOrList);
       layout.items("extent_presets", {"0.333", "0.5", "0.667"}, {}).shape(WireShape::ExtentPresets);
       Section decor{out, compositor, "decorations", "title-bar", "appearance.title_bar."};
       decor.items("buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
-      Section output{out, compositor, "workspaces", "per-monitor-setup", "output.", Storage::Output};
-      output.optional("layout.scrolling.default_extent_fraction", 10, 400).scale(100);
       Section workspace{out, compositor, "workspace-rules", "workspace", "workspace[].", Storage::Entry};
       workspace.text("name");
       workspace.select("output", outputChoices).labels(ChoiceSource::Outputs);
@@ -135,47 +110,10 @@ namespace pollen {
       pad.flag("sticky");
       pad.flag("modal", true);
       pad.flag("proportional_size", false);
-      const auto globalCount = out.size();
       for (const auto* section : {&workspace, &pad}) {
         Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout.", Storage::Entry};
         custom.select("mode", layouts);
         custom.optional("gap", 0, 500);
-        custom.select("stacking.drop_zones", inherit);
-        custom.optional("master.default_width_fraction", 10, 90).scale(100);
-        custom.select("master.position", {"Inherit", "Left", "Center", "Right"}, 0);
-        custom.optional("scrolling.default_extent_fraction", 10, 400).scale(100);
-        custom.select("dwindle.preserve_split", inherit, 0);
-
-        // Share the global labels, groups and choices. Scrolling step is desktop-wide.
-        for (std::size_t i = 0; i < globalCount; ++i) {
-          const auto& id = out[i].id;
-          if (!id.starts_with("layout.")
-              || id == "layout.scrolling.scroll_step"
-              || std::ranges::contains(out, section->prefix + id, &Setting::id)) {
-            continue;
-          }
-          auto field = out[i];
-          field.id = section->prefix + id;
-          field.page = section->page;
-          field.storage = Storage::Entry;
-          field.inheritsFrom = id;
-          field.visibleWhen.clear();
-          if (field.control == Control::Toggle || field.control == Control::Choice) {
-            if (field.control == Control::Toggle) {
-              field.choices = inherit;
-            } else {
-              field.choices.insert(field.choices.begin(), "Inherit");
-            }
-            field.control = Control::Choice;
-            field.initial = "Inherit";
-          } else if (field.control == Control::Stepper) {
-            field.control = Control::OptionalStepper;
-            field.initial = std::optional<int>{};
-          } else if (field.control == Control::List || field.control == Control::MultiSelect) {
-            field.initial = StringList{};
-          }
-          out.push_back(std::move(field));
-        }
       }
     }
 
@@ -294,13 +232,6 @@ namespace pollen {
       display.select("color_profile", {"None", "From display (EDID)"});
       display.select("bit_depth", {"8 bit", "10 bit"}).token("8 bit", 8).token("10 bit", 10);
       display.number("sdr_white", 203, 80, 1000, " nits").scale(1);
-      display.select("sdr_transfer", {"Gamma 2.2", "sRGB"}, 0);
-      display.group = "display-features";
-      display.flag("focus_at_startup");
-      display.flag("direct_scanout", true);
-      display.flag("tearing", false);
-      display.text("screen_effect");
-      display.text("screen_cast_effect");
     }
 
     void motionSettings(std::vector<Setting>& out) {
@@ -308,31 +239,6 @@ namespace pollen {
       motion.select("curve", {"Ease out", "Linear", "Ease", "Snappy", "Bounce", "Elastic"})
           .labels(ChoiceSource::AnimationCurves)
           .custom();
-      for (const auto& [name, group] : std::initializer_list<std::pair<std::string, std::string>>{
-               {"windows_in", "opening-windows"},
-               {"windows_out", "closing-windows"},
-               {"windows_minimize", "minimizing-windows"},
-               {"windows_move", "moving-windows"},
-               {"windows_resize", "resizing-windows"},
-               {"windows_opacity", "opacity-changes"},
-               {"workspaces", "switching-workspaces"},
-               {"overview", "overview"},
-               {"scratchpad", "scratchpads"},
-               {"dialogs", "dialogs"},
-               {"layers", "panels"},
-               {"dim_unfocused", "inactive-windows"},
-               {"border", "window-borders"}
-           }) {
-        Section animation{out, compositor, "animations", group, "animation." + name + "."};
-        if (name != "dialogs" && name != "layers" && name != "dim_unfocused") {
-          animation.optional("duration_ms", 1, 10000);
-        }
-        const StringList curves{"Default", "Ease out", "Linear", "Ease", "Snappy", "Bounce", "Elastic"};
-        animation.select("curve", curves).labels(ChoiceSource::AnimationCurves).custom();
-        if (name == "overview") {
-          animation.select("workspace_curve", curves, 0).labels(ChoiceSource::AnimationCurves).custom();
-        }
-      }
     }
   } // namespace
 
@@ -343,12 +249,8 @@ namespace pollen {
     displaySettings(out);
     motionSettings(out);
     Section switcher{out, compositor, "overview", "window-switcher", "overview.switcher."};
-    switcher.select("style", {"Carousel", "Compact", "Grid", "Icons"});
+    switcher.select("style", {"Carousel", "Compact", "Grid", "Icons"}).asEssential();
     switcher.flag("mru");
-    switcher.flag("show_caption", true);
-    switcher.flag("show_count", true);
-    switcher.flag("show_app_icon", true);
-    switcher.flag("colorize_icons");
     switcher.flag("show_all_outputs", true);
     switcher.flag("current_workspace_only");
   }

@@ -24,7 +24,7 @@ If you see a request to use a service, **Accept** allows it once. **Trust and al
 
 Select a paired device in the Bluetooth panel to connect it. If it keeps connecting to a phone instead, disconnect it from the phone and try again.
 
-For a device you use every day, check **Auto-reconnect**. If it still waits for you to connect after login, turn on **Connect Devices When Bluetooth Turns On** in **Settings → Services → Bluetooth**.
+For a device you use every day, check **Auto-reconnect**. If it still waits for you to connect after login, turn on **Reconnect trusted devices** in **Settings → Devices → Bluetooth**.
 
 ## Check the battery
 

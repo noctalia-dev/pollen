@@ -115,7 +115,7 @@ namespace {
     for (const auto& [id, group] : model.collections) {
       TEST_CHECK(page(id).umbrielFields() == UmbrielFields::All);
     }
-    TEST_CHECK(page("startup").umbrielFields() == UmbrielFields::Some);
+    TEST_CHECK(page("overview").umbrielFields() == UmbrielFields::Some);
     TEST_CHECK(page("profile").umbrielFields() == UmbrielFields::None);
     const std::vector<Keybind> entries{{.trigger = "Mod+Q", .action = "spawn private-app"}};
     TEST_CHECK(!search("private-app", entries).empty());
@@ -155,7 +155,6 @@ namespace {
     umbriel::Store store;
     peer.layers["base"]["layout"]["gap"] = 7;
     peer.layers["base"]["input"]["keyboard"]["layout"] = "us,de";
-    peer.layers["base"]["appearance"]["title_bar"]["button_size"] = -1;
     peer.layers["overrides"]["layout"]["gap"] = 10;
     peer.layers["runtime_overrides"]["layout"]["gap"] = 20;
     peer.layers["effective"]["layout"]["gap"] = 20;
@@ -203,21 +202,21 @@ namespace {
       return *result;
     };
     peer.outputs = Json::parse(R"([{"name":"DP-1"},{"name":"DP-2"}])");
-    peer.layers["base"]["appearance"]["corner_shape"] = "smooth";
+    peer.layers["base"]["appearance"]["title_bar"]["button_position"] = "right";
     TEST_CHECK(peer.load(store, model) && !refresh());
-    TEST_CHECK(model.get("appearance.corner_shape") == Value{"Smooth"});
+    TEST_CHECK(model.get("appearance.title_bar.button_position") == Value{"Right"});
     model.selectDisplay(1);
     model.selectWorkspaceOutput(1);
     peer.outputs[0]["focused"] = true;
     TEST_CHECK(!refresh());
-    peer.layers["overrides"]["appearance"]["corner_shape"] = "circular";
+    peer.layers["overrides"]["appearance"]["title_bar"]["button_position"] = "left";
     TEST_CHECK(model.set(setting("layout.gap"), 14));
     TEST_CHECK(!refresh() && model.get("layout.gap") == Value{14});
     TEST_CHECK(model.state.reset("layout.gap"));
     model.editRule("rules", {});
     TEST_CHECK(!refresh() && model.ruleDraft);
     model.ruleDraft.reset();
-    TEST_CHECK(refresh() && model.get("appearance.corner_shape") == Value{"Circular"});
+    TEST_CHECK(refresh() && model.get("appearance.title_bar.button_position") == Value{"Left"});
     TEST_CHECK(model.selectedDisplay() == 1 && model.workspaceOutput() == 1);
     peer.outputs.erase(0);
     TEST_CHECK(refresh() && model.selectedDisplay() == 0 && model.outputNames() == StringList{"DP-2"});
@@ -266,30 +265,24 @@ namespace {
     base = Json::parse(R"({
       "animation": {
         "beziers": {"CustomFlow": [0.2, 0.9, 0.4, 1.0]},
-        "curve": "CustomFlow",
-        "windows_in": {"curve": "easeoutcubic"},
-        "overview": {"workspace_curve": "easeinoutcubic"}
+        "curve": "CustomFlow"
       },
       "keybinds": {"Mod+Q": "window-close"}
     })");
     saved["animation"]["springs"]["SoftSpring"] = {{"damping", 0.8}, {"stiffness", 125}};
-    saved["animation"]["overview"]["workspace_curve"] = "SoftSpring";
+    saved["animation"]["curve"] = "SoftSpring";
     TEST_CHECK(peer.load(store, model) && store.writable());
     TEST_CHECK(model.animationCurves == StringList({"CustomFlow", "SoftSpring"}));
-    TEST_CHECK(model.get("animation.curve") == Value{"CustomFlow"});
-    TEST_CHECK(model.get("animation.windows_in.curve") == Value{"easeoutcubic"});
-    TEST_CHECK(model.get("animation.overview.workspace_curve") == Value{"SoftSpring"});
+    TEST_CHECK(model.get("animation.curve") == Value{"SoftSpring"});
     TEST_CHECK(model.keybinds.items().size() == 1 && store.save(model));
     TEST_CHECK(model.keybinds.save({.trigger = "Mod+Q", .action = "spawn kitty"}, 0));
     const auto edit = peer.save(store, model);
     TEST_CHECK((edit.at("set") == Json{{"keybinds.\"Mod+Q\"", "spawn kitty"}}));
     TEST_CHECK(edit.at("unset").empty());
-    TEST_CHECK(model.set(setting("animation.curve"), std::string("SoftSpring")));
-    TEST_CHECK(model.state.reset("animation.overview.workspace_curve"));
-    TEST_CHECK(model.get("animation.overview.workspace_curve") == Value{"easeinoutcubic"});
+    TEST_CHECK(model.state.reset("animation.curve"));
+    TEST_CHECK(model.get("animation.curve") == Value{"CustomFlow"});
     const auto change = peer.save(store, model);
-    TEST_CHECK((change.at("set") == Json{{"animation.curve", "SoftSpring"}}));
-    TEST_CHECK(change.at("unset") == Json::array({"animation.overview.workspace_curve"}));
+    TEST_CHECK(change.at("set").empty() && change.at("unset") == Json::array({"animation.curve"}));
     base.clear();
     saved.clear();
   }
@@ -408,22 +401,13 @@ namespace {
       }
       auto value = field.initial;
       if (field.control == Control::Choice) {
-        value = field.id == "animation.workspaces.style" ? field.choices.front() : field.choices.back();
-      }
-      if (field.control == Control::OptionalStepper) {
-        value = std::optional(field.id == "appearance.title_bar.button_size" ? 22 : field.maximum);
+        value = field.choices.back();
       }
       if (field.control == Control::Toggle) {
         value = !std::get<bool>(value);
       }
-      if (field.id == "input.tablet.calibration_matrix") {
-        value = "1 0 0 0 1 0";
-      }
       if (field.id == "general.autostart") {
         value = StringList{"example"};
-      }
-      if (field.id == "layout.new_exits_fullscreen") {
-        value = StringList{"Tiled", "Pinned"};
       }
       if (field.source == ChoiceSource::Outputs) {
         value = "HDMI-A-1";
@@ -462,10 +446,7 @@ namespace {
       TEST_CHECK(model.get(field) == reopened.get(field));
       TEST_CHECK(reopened.state.find(field.id)->savedOverride == model.state.find(field.id)->overrideValue);
     }
-    TEST_CHECK(doc["animation"]["windows_drag"]["settle_after_pause_s"] == 0.25);
     TEST_CHECK(doc["input"]["keyboard"]["layout"] == "gb");
-    TEST_CHECK(doc["input"]["tablet"]["calibration_matrix"].size() == 6);
-    TEST_CHECK(doc["layout"]["new_exits_fullscreen"][0] == "tiled");
     TEST_CHECK(doc["appearance"]["title_bar"]["buttons"][0] == "minimize");
     for (const auto& field : settings()) {
       if (field.storage == Storage::Compositor) {

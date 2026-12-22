@@ -65,11 +65,10 @@ namespace pollen {
   }
 
   void DisplayController::addMap(Flex& content, float width) {
+    auto section = column(Style::spaceSm);
     auto map = card(Style::spaceLg, Style::spaceMd);
     auto header = row(Style::spaceSm);
-    header->addChild(text(
-        i18n::tr("settings.displays.arrangement"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
-    ));
+    header->addChild(sectionTitle(i18n::tr("settings.displays.arrangement")));
     header->addChild(ui::spacer());
     const auto selected = m_host.model.selectedDisplay();
     const auto layout = m_host.model.displayLayout();
@@ -91,7 +90,7 @@ namespace pollen {
             },
         })
     );
-    map->addChild(std::move(header));
+    section->addChild(std::move(header));
     auto details = row(Style::spaceSm);
     if (editable && layout.size() > 1) {
       const bool connected = displaysConnected(layout);
@@ -120,7 +119,8 @@ namespace pollen {
       ));
     }
     map->addChild(std::move(details));
-    content.addChild(std::move(map));
+    section->addChild(std::move(map));
+    content.addChild(std::move(section));
   }
 
   DisplayController::~DisplayController() {

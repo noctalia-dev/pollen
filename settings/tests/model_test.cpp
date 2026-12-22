@@ -166,10 +166,10 @@ namespace {
     TEST_CHECK(model.get(speed) == Value{12} && state.find(speed.id)->overrideValue == ConfigValue{0.1234});
     TEST_CHECK(state.save(Storage::Compositor, write) && writes == 1);
 
-    const auto& interval = setting("system.monitor.gpu_poll_seconds");
-    TEST_CHECK(state.load(interval.id, 5.0, 9.6));
-    TEST_CHECK(model.set(interval, 12) && model.set(interval, 10));
-    TEST_CHECK(!state.pending(Storage::Desktop) && state.find(interval.id)->overrideValue == ConfigValue{9.6});
+    const auto& retention = setting("notification.history_retention_hours");
+    TEST_CHECK(state.load(retention.id, 5.0, 9.6));
+    TEST_CHECK(model.set(retention, 12) && model.set(retention, 10));
+    TEST_CHECK(!state.pending(Storage::Desktop) && state.find(retention.id)->overrideValue == ConfigValue{9.6});
     TEST_CHECK(model.set(speed, 24) && model.set(speed, 12));
     TEST_CHECK(!state.pending(Storage::Compositor) && state.find(speed.id)->overrideValue == ConfigValue{0.1234});
 
@@ -244,11 +244,8 @@ namespace {
             TEST_CHECK(exists(c.key));
           }
         }
-        for (const auto* ref : {&s.maxFrom, &s.inheritsFrom, &s.pairedWith, &s.fontFamilyFrom}) {
+        for (const auto* ref : {&s.inheritsFrom, &s.pairedWith, &s.fontFamilyFrom}) {
           TEST_CHECK(ref->empty() || exists(*ref));
-        }
-        for (const auto& rule : s.choiceWhen) {
-          TEST_CHECK(exists(rule.when.key) && std::ranges::contains(s.choices, rule.choice));
         }
         TEST_CHECK(s.path == PathKind::None || s.control == Control::Text);
         TEST_CHECK((s.storage == Storage::Widget) == !s.widgetType.empty());
@@ -260,20 +257,16 @@ namespace {
     }
     for (const auto& d : domains()) {
       TEST_CHECK(!d.summary().empty() && endsSentence(d.summary()));
+      // Category screens show only what most people look for. The rest belongs on the pages behind them.
+      const auto essentials = std::ranges::count_if(settings(), [&](const Setting& s) {
+        return s.essential && page(s.page).domain == d.id;
+      });
+      TEST_CHECK(essentials <= 16);
     }
-  }
-
-  void declaredConstraints() {
-    Model m;
-    const auto& height = setting("appearance.title_bar.height");
-    const auto& size = setting("appearance.title_bar.button_size");
-    TEST_CHECK(m.set(height, 30) && m.set(size, std::optional<int>{28}));
-    TEST_CHECK(m.set(height, 20));
-    TEST_CHECK(m.get(size) == Value{std::optional<int>{20}});
-    TEST_CHECK(!m.set(size, std::optional<int>{25}));
-    const auto& style = setting("animation.workspaces.style");
-    TEST_CHECK(m.set(setting("animation.workspaces.effect"), std::string{}));
-    TEST_CHECK(!m.set(style, std::string("Reveal")));
+    // Per-monitor and per-item settings need the selector on their own page.
+    for (const auto& s : settings()) {
+      TEST_CHECK(!s.essential || s.scalar() || s.storage == Storage::Motion);
+    }
   }
 
   void declaredVisibility() {
@@ -318,7 +311,6 @@ int main() {
   stateEdits();
   storageDeclarations();
   declaredVisibility();
-  declaredConstraints();
   declarationInvariants();
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen.json")));
   TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("pollen-mark.svg")));
@@ -356,9 +348,6 @@ int main() {
     TEST_CHECK(!p.summary().empty() && !p.summary().starts_with("!!"));
     TEST_CHECK(GlyphRegistry::contains(p.icon));
     TEST_CHECK(!domain(p.domain).title().empty());
-    for (const auto& related : p.related) {
-      TEST_CHECK(!page(related).title().empty());
-    }
   }
   for (const auto& category : domains()) {
     TEST_CHECK(!category.title().empty() && !category.title().starts_with("!!"));
@@ -367,20 +356,6 @@ int main() {
     TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
-
-  Model connections;
-  TEST_CHECK(connections.hasDependents("network.wifi"));
-  TEST_CHECK(connections.isVisible(setting("network.active")));
-  TEST_CHECK(connections.set(setting("network.wifi"), false));
-  TEST_CHECK(!connections.isVisible(setting("network.active")));
-  TEST_CHECK(connections.set(setting("network.wifi"), true));
-  TEST_CHECK(connections.isVisible(setting("network.active")));
-  TEST_CHECK(connections.set(setting("network.wifi"), false));
-  TEST_CHECK(connections.set(setting("bluetooth.enabled"), false));
-  TEST_CHECK(connections.resetPage("network"));
-  TEST_CHECK(std::get<bool>(connections.get("network.wifi")));
-  TEST_CHECK(!std::get<bool>(connections.get("bluetooth.enabled")));
-  TEST_CHECK(connections.resetPage("bluetooth") && connections.changedCount() == 0);
 
   // Profile edits and reset use a snapshot. Tests never need a system bus or a real account.
   Model account({"Dana Green", "/tmp/example.png"});
@@ -443,12 +418,9 @@ int main() {
   TEST_CHECK(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));
   TEST_CHECK(m.set(setting("plugins.enabled"), StringList{"example/timer", "example/notes"}));
   m.resetPage("plugins");
-  TEST_CHECK(m.set(setting("output.focus_at_startup"), true));
   m.selectDisplay(1);
-  TEST_CHECK(m.set(setting("output.focus_at_startup"), true));
   TEST_CHECK(m.set(setting("output.sdr_white"), 400));
   m.selectDisplay(0);
-  TEST_CHECK(!std::get<bool>(m.get("output.focus_at_startup")));
   TEST_CHECK(std::get<int>(m.get("output.sdr_white")) == 203);
   TEST_CHECK(m.beginDisplayPreview());
   m.revertDisplays();
@@ -628,8 +600,6 @@ int main() {
   m.resetPage("apps");
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
-  TEST_CHECK(setting("audio.spectrum_frame_rate").control == Control::Choice);
-  TEST_CHECK(!m.set(setting("audio.spectrum_frame_rate"), std::string("61")));
   TEST_CHECK(setting("bar.font_family").control == Control::FontFamily);
   TEST_CHECK(setting("bar.font_weight").control == Control::FontWeight);
   TEST_CHECK(setting("widget.common.color").control == Control::Color);
@@ -641,20 +611,14 @@ int main() {
   TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
   TEST_CHECK(setting("control_center.hidden_tabs").control == Control::MultiSelect);
   TEST_CHECK(setting("control_center.shortcuts").control == Control::List);
-  for (const auto* id :
-       {"input.tablet.map_to_output", "input.touch.map_to_output", "general.xwayland_primary_output"}) {
+  for (const auto* id : {"input.tablet.map_to_output", "input.touch.map_to_output"}) {
     TEST_CHECK(setting(id).control == Control::Choice);
     TEST_CHECK(setting(id).choices == setting("workspace[].output").choices);
   }
   TEST_CHECK(setting("theme.mode").control == Control::Segmented);
   TEST_CHECK(!m.set(setting("theme.mode"), std::string("Bogus")));
   TEST_CHECK(setting("shell.clipboard_history_max_entries").control == Control::Stepper);
-  TEST_CHECK(setting("input.cursor.hide_timeout_ms").control == Control::Stepper);
-  TEST_CHECK(setting("layout.struts.left").control == Control::Stepper);
-  TEST_CHECK(setting("animation.windows_drag.settle_after_pause_s").unit == "ms");
-  const auto& glyphSize = setting("appearance.title_bar.button_glyph_size");
-  TEST_CHECK(glyphSize.control == Control::OptionalStepper && !std::get<std::optional<int>>(m.get(glyphSize)));
-  TEST_CHECK(!m.set(glyphSize, std::optional<int>(0)));
+  TEST_CHECK(setting("input.focus.hover_raise_delay_ms").control == Control::Stepper);
   TEST_CHECK(setting("bar.auto_hide_delay_ms").control == Control::Stepper);
   TEST_CHECK(setting("bar.margin_ends").control == Control::Length);
   TEST_CHECK(m.moveWidget("bar.start", 0, "bar.center", 1));

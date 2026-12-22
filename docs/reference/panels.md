@@ -27,7 +27,6 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `clipboard_position` | string | `"center"` | Screen position of the clipboard panel. |
 | `control_center_placement` | enum | `"attached"` | Attach the control center panel to a bar or let it float. |
 | `control_center_position` | string | `"auto"` | Screen position of the control center panel. |
-| `floating_layer` | string | `"overlay"` | Drawing layer for floating panels. |
 | `floating_offset` | int | `8` | Gap in pixels between a floating panel and the bar edge, or the screen edge when pinned. |
 | `launcher_placement` | enum | `"floating"` | Attach the launcher panel to a bar or let it float. |
 | `launcher_position` | enum | `"center"` | Screen position of the launcher panel. |

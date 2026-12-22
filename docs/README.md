@@ -33,7 +33,7 @@ Take a quick tour of Pollen or go straight to the task you want to do. This prev
 ## Common questions
 
 - [How do I make the text bigger?](reading.md#make-text-larger)
-- [How do I undo a change in Settings?](settings.md#undo-one-change)
+- [How do I undo a change in Settings?](settings.md#undo-your-changes)
 - [How do I keep my screen awake during a presentation?](power.md#keep-the-screen-awake)
 - [Why is sound still coming from the speakers?](sound.md#switch-to-headphones)
 - [Can I paste something I copied earlier?](clipboard.md)

@@ -107,6 +107,12 @@ With `reserve_space` on, even a short bar reserves the **whole screen edge**. Fo
 | `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical). |
 | `widget_spacing` | int | `6` | Gap between widgets within a section. |
 
+## `[bar.<name>.dead_zone]`
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `click_through` | bool | `false` | Let clicks in empty bar space reach the window below. |
+
 ## `[bar.<name>.monitor.<name>]`
 
 Use the same keys as the bar to override individual options. For example, to give the slim `main` bar above a different dock on one display, add:

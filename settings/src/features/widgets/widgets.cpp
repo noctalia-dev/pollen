@@ -1,11 +1,9 @@
-#include "core/input/key_chord.h"
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
 #include "ui/controls/drag_source.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
-#include "ui/controls/keybind_recorder.h"
 #include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/select.h"
@@ -53,7 +51,7 @@ namespace pollen {
       auto header = row(Style::spaceSm);
       header->setWrap(true);
       header->addChild(
-          text(i18n::tr("settings.widgets.bar"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+          text(i18n::tr("settings.widgets.bar"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold)
       );
       header->addChild(ui::spacer());
       std::vector<std::string> names;
@@ -191,11 +189,11 @@ namespace pollen {
         confirm->addChild(std::move(actions));
         manager->addChild(std::move(confirm));
       }
-      manager->addChild(dividerLine(1));
+      manager->addChild(ui::separator({}));
     }
     auto scope = row(Style::spaceSm);
     scope->addChild(text(
-        i18n::tr("settings.widgets.monitor-scope"), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold
+        i18n::tr("settings.widgets.monitor-scope"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold
     ));
     scope->addChild(ui::spacer());
     std::vector<std::string> scopes{i18n::tr("settings.widgets.all-displays")};
@@ -332,12 +330,9 @@ namespace pollen {
 
   void WidgetsEditor::addWidgetSections(Flex& content, float contentWidth) {
     const auto types = barWidgetTypes();
-    content.setGap(Style::spaceSm);
-    content.setPadding(0, Style::spaceMd, Style::spaceMd, Style::spaceMd);
-    content.addChild(text(
-        i18n::tr("settings.widgets.hint"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-    ));
-    const float sectionW = contentWidth - 4 * Style::spaceMd - 2 * Style::spaceSm;
+    auto sections = column(Style::spaceSm);
+    sections->addChild(sectionTitle(i18n::tr("settings.navigation.groups.widget-sections")));
+    const float sectionW = contentWidth - 2 * Style::spaceMd - Style::spaceSm;
     const float marker = 2 * Style::focusRingWidth;
     const float gap = Style::spaceXs;
     const float columns = std::clamp(std::floor(sectionW / (Style::controlHeightLg * 5)), 1.F, 3.F);
@@ -352,9 +347,9 @@ namespace pollen {
         m_host.setHighlightNode(section.get());
       }
       auto title = row(Style::spaceSm);
-      title->addChild(icon(std::string(slot.icon), Style::fontSizeHeader));
+      title->addChild(icon(std::string(slot.icon), Style::fontSizeTitle));
       title->addChild(
-          text(i18n::tr(std::string(slot.titleKey)), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+          text(i18n::tr(std::string(slot.titleKey)), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold)
       );
       title->addChild(text(std::to_string(items.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
       title->addChild(ui::spacer());
@@ -471,8 +466,9 @@ namespace pollen {
         itemsFlow->addChild(zone(items.size(), sectionW - static_cast<float>(used) * (chipW + 2 * marker) - gap));
       }
       section->addChild(std::move(itemsFlow));
-      content.addChild(std::move(section));
+      sections->addChild(std::move(section));
     }
+    content.addChild(std::move(sections));
   }
 
   void WidgetsEditor::openPicker(std::string target) {
@@ -564,63 +560,6 @@ namespace pollen {
   void WidgetsEditor::addListEditor(Flex& content, const Setting& s) {
     auto current = std::get<StringList>(m_host.model.get(s));
     auto& listPicker = m_host.listPicker();
-    if (s.control == Control::ChordList) {
-      for (std::size_t i = 0; i < current.size() + (listPicker == s.id && current.size() < 4 ? 1 : 0); ++i) {
-        auto line = parts::row(Style::spaceSm);
-        auto record = std::make_unique<KeybindRecorder>();
-        record->setModifierPolicy(ModifierPolicy::Optional);
-        record->setUnsetPlaceholder(i18n::tr("settings.controls.record"));
-        record->setRecordingPlaceholder(i18n::tr("settings.controls.press"));
-        record->setSize(220, Style::controlHeight);
-        if (i < current.size()) {
-          record->setChord(parseKeyChordSpec(current[i], false));
-        }
-        record->setOnCommit([this, &s, i](KeyChord chord) {
-          auto values = std::get<StringList>(m_host.model.get(s));
-          std::string key = keyChordToString(chord);
-          if (i >= values.size()) {
-            values.push_back(std::move(key));
-          } else {
-            values[i] = std::move(key);
-          }
-          if (m_host.model.set(s, std::move(values))) {
-            m_host.commitSetting(s);
-          }
-          m_host.listPicker().clear();
-          m_host.requestBody();
-        });
-        line->addChild(std::move(record));
-        auto remove = button(
-            "", "x",
-            [this, &s, i] {
-              auto values = std::get<StringList>(m_host.model.get(s));
-              if (i < values.size()) {
-                values.erase(values.begin() + static_cast<std::ptrdiff_t>(i));
-              }
-              if (m_host.model.set(s, std::move(values))) {
-                m_host.commitSetting(s);
-              }
-              m_host.listPicker().clear();
-              m_host.requestBody();
-            },
-            ButtonVariant::Ghost, Style::controlHeightSm
-        );
-        remove->setTooltip(i18n::tr("settings.controls.remove-key"));
-        line->addChild(std::move(remove));
-        content.addChild(std::move(line));
-      }
-      auto add = button(
-          i18n::tr("settings.controls.add-key"), "plus",
-          [this, id = s.id] {
-            m_host.listPicker() = id;
-            m_host.requestBody();
-          },
-          ButtonVariant::Outline, Style::controlHeight
-      );
-      add->setEnabled(current.size() < 4 && listPicker != s.id);
-      content.addChild(std::move(add));
-      return;
-    }
     std::vector<ListEditorOption> options;
     if (s.source == ChoiceSource::Applications) {
       for (const auto& app : desktopEntries()) {

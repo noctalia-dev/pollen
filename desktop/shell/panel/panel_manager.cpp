@@ -286,7 +286,7 @@ namespace {
     return "auto";
   }
 
-  bool usesConfiguredFloatingLayer(std::string_view panelId) {
+  bool isBuiltinPanel(std::string_view panelId) {
     return panelId == "clipboard"
         || panelId == "control-center"
         || panelId == "launcher"
@@ -294,15 +294,10 @@ namespace {
         || panelId == "wallpaper";
   }
 
-  LayerShellLayer
-  resolveFloatingPanelLayer(const ConfigService* configService, std::string_view panelId, const Panel& panel) {
-    if (configService == nullptr) {
-      return panel.layer();
-    }
-    if (usesConfiguredFloatingLayer(panelId) || scripting::panelLayerFollowsFloating(panel.panelLayerToken())) {
-      return layerShellLayerFromConfig(configService->config().shell.panel.floatingLayer);
-    }
-    return panel.layer();
+  LayerShellLayer resolveFloatingPanelLayer(std::string_view panelId, const Panel& panel) {
+    return isBuiltinPanel(panelId) || scripting::panelLayerFollowsFloating(panel.panelLayerToken())
+        ? LayerShellLayer::Overlay
+        : panel.layer();
   }
 
   LayerShellLayer attachedPanelLayerFromBarPolicy(std::string_view layer) {
@@ -906,7 +901,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   // A fitted host can be narrower than the panel. Keep its edge and click anchor without joining materials.
   const bool useAttachedPlacement =
       host != nullptr && !barConfig.fitContent && barConfig.thickness > 0 && outputWidth > 0 && outputHeight > 0;
-  const LayerShellLayer floatingPanelLayer = resolveFloatingPanelLayer(m_config, m_activePanelId, *m_activePanel);
+  const LayerShellLayer floatingPanelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
   const LayerShellLayer panelLayer =
       useAttachedPlacement ? attachedPanelLayerFromBarPolicy(barConfig.layer) : floatingPanelLayer;
   m_panelLayer = panelLayer;
@@ -2074,7 +2069,7 @@ void PanelManager::onConfigReloaded() {
     return;
   }
   if (!m_attachedToBar && m_layerSurface != nullptr) {
-    const LayerShellLayer panelLayer = resolveFloatingPanelLayer(m_config, m_activePanelId, *m_activePanel);
+    const LayerShellLayer panelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
     if (panelLayer != m_panelLayer) {
       m_layerSurface->setLayer(panelLayer);
       m_panelLayer = panelLayer;

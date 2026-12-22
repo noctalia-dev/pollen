@@ -28,8 +28,9 @@ namespace pollen {
       m_desktop.setPalette(std::move(changes.palette));
       m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
       m_logoDirty = true;
-      if (m_location.page.empty() && m_query.empty()) {
-        // Category banners bake the palette into a texture when the hub is built.
+      if (m_location.page.empty() && m_query.empty() && canRefreshConfig()) {
+        // Category banners bake the palette into a texture when the screen is built. During an edit they wait for the
+        // next rebuild, which would discard a drag or unsaved text.
         requestBody(true);
       } else {
         m_surface.requestUpdateOnly();
@@ -166,7 +167,7 @@ namespace pollen {
     }
     if (m_umbrielFailure == Operation::Save) {
       // Only show translated validation messages. Keep raw IPC errors in the log.
-      auto valid = m_model.state.validate(m_model.keybinds, m_model.collections);
+      auto valid = SettingsState::validateScratchpads(m_model.keybinds, m_model.collections);
       add(Backend::Umbriel, Operation::Save, valid ? i18n::tr("settings.window.save-failed") : valid.error());
     } else if (m_umbrielFailure) {
       add(Backend::Umbriel, Operation::Load, i18n::tr("settings.window.load-failed"));
@@ -191,7 +192,6 @@ namespace pollen {
       Style::setPopupBordersEnabled(flag("shell.popup_borders"));
       Style::setCardBordersEnabled(flag("shell.card_borders"));
       Style::setPopupShadowsEnabled(flag("shell.popup_shadows"));
-      Style::setCloseButtonsEnabled(flag("shell.show_close_buttons"));
       m_theme(selected(m_model, "theme.mode") == "Light", m_desktop.palette());
     }
     if (effects & Effect::Font) {

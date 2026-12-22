@@ -7,7 +7,6 @@
   },
   "settings": {
     "apps": {
-      "choose": "Choose applications",
       "choose-one": "Choose an application",
       "compatible": "Compatible installed applications",
       "current": "Current default",
@@ -239,8 +238,7 @@
       },
       "add": "Add shortcut",
       "advanced": "Advanced",
-      "app-hint": "Manage app shortcuts in each app. For panel shortcuts, open Desktop navigation keys.",
-      "app-shortcuts": "Application shortcuts",
+      "app-hint": "Shortcuts inside an app are set in that app. The keys that move around desktop panels live in the configuration file.",
       "arguments": "Arguments",
       "behavior": "Behavior",
       "capture-unavailable": "Couldn’t record this shortcut. Open Advanced and turn on Enter manually to type it.",
@@ -298,7 +296,6 @@
       "missing-action": "Choose what happens when you press or release the shortcut.",
       "missing-keybind": "This shortcut no longer exists.",
       "move": "Move window to workspace {index}",
-      "navigation": "Desktop navigation keys",
       "new-submap": "New submap…",
       "no-actions": "No actions match. Try another search or category.",
       "none": "None",
@@ -333,7 +330,6 @@
       "switch-named": "Switch to submap {name}",
       "target-submap": "Target submap",
       "terminal": "Open terminal",
-      "title": "Shortcuts",
       "trigger": "Shortcut",
       "trigger-hint": "For example, Mod+Return or Mod+WheelUp.",
       "value": "Option",
@@ -352,10 +348,6 @@
       "remove": "Where should the shortcuts and window rules for “{name}” point after you remove it?",
       "reset": "Which scratchpad should replace missing targets after you reset this page?",
       "restore": "Which scratchpad should this shortcut use when you restore its inherited action?"
-    },
-    "validation": {
-      "title-bar": "The title bar buttons must fit within the title bar height.",
-      "workspace-effect": "Choose a workspace effect before using Reveal."
     },
     "rules": {
       "add": "Add rule",
@@ -415,7 +407,6 @@
     "controls": {
       "add-app": "Add application",
       "add-item": "Add item",
-      "add-key": "Add key",
       "automatic": "Automatic",
       "change": "Change",
       "colors": {
@@ -469,14 +460,11 @@
       "inherited": "Inherited",
       "overridden": "Overridden",
       "press": "Press keys…",
-      "record": "Record key",
-      "remove-key": "Remove key",
       "reorder": "Drag to reorder",
-      "thresholds": "Activity and critical thresholds",
-      "thresholds-hint": "The first value marks activity. The second marks the critical level.",
       "unavailable": "That value is not available in this preview.",
       "unsupported": "Settings can’t edit this value. Your Umbriel configuration will keep it unchanged.",
-      "unused": "Not used in the current setup"
+      "unused": "Not used in the current setup",
+      "placeholder": "Not connected yet"
     },
     "displays": {
       "arrangement": "Display arrangement",
@@ -518,13 +506,9 @@
     },
     "navigation": {
       "categories": {
-        "connections": {
-          "summary": "Wi-Fi networks and Bluetooth devices.",
-          "title": "Connections"
-        },
         "devices": {
-          "summary": "Monitors, night light and audio devices.",
-          "title": "Displays & Sound"
+          "summary": "Displays, night light, sound and Bluetooth.",
+          "title": "Devices"
         },
         "extensions": {
           "summary": "Turn plugins on or off and choose where they come from.",
@@ -535,15 +519,19 @@
           "title": "Input & Shortcuts"
         },
         "personal": {
-          "summary": "Profile, colors, window style, effects and animations.",
+          "summary": "Colors, wallpaper, window style and effects.",
           "title": "Look & Feel"
         },
+        "security": {
+          "summary": "Idle behavior, lock screen and privacy.",
+          "title": "Power & Security"
+        },
         "surfaces": {
-          "summary": "Bars, widgets, launcher and panels.",
+          "summary": "Bars, launcher, notifications, widgets and screenshots.",
           "title": "Desktop"
         },
         "system": {
-          "summary": "Notifications, startup, power, privacy and accessibility.",
+          "summary": "Region, default apps, startup, clipboard and accessibility.",
           "title": "System"
         },
         "workflow": {
@@ -556,135 +544,80 @@
         "builtin-templates": "Built-in templates",
         "community-templates": "Community templates",
         "appearance": "Appearance",
-        "application-permissions": "Application permissions",
         "apps": "Apps",
-        "authentication": "Authentication",
         "backdrop": "Backdrop",
         "background": "Background",
         "battery": "Battery",
         "behavior": "Behavior",
-        "bluetooth": "Bluetooth",
         "blur": "Blur",
         "border-colors": "Border colors",
-        "borders": "Borders",
+        "borders": "Borders & shadows",
         "bottom-left-corner": "Bottom left corner",
         "bottom-right-corner": "Bottom right corner",
         "brightness": "Brightness",
-        "button-scrolling": "Button scrolling",
-        "calendar-accounts": "Calendar accounts",
-        "calendar-reminders": "Calendar reminders",
         "capsule": "Capsule",
         "capture": "Capture",
         "capture-area": "Capture area",
         "clipboard": "Clipboard",
-        "closing-windows": "Closing windows",
         "color": "Color",
         "color-style": "Color & Style",
         "colors": "Colors",
         "compatibility": "Compatibility",
-        "compositor-integration": "Compositor integration",
         "content": "Content",
         "control-center": "Control center",
-        "cpu-temperature": "CPU temperature",
-        "cpu-usage": "CPU usage",
         "cursor": "Cursor",
         "date-time": "Date & Time",
         "default-layout": "Default layout",
         "desktop-motion": "Desktop motion",
-        "desktop-preferences": "Desktop preferences",
         "desktop-privacy": "Desktop privacy",
         "desktop-sounds": "Desktop sounds",
         "desktop-widgets": "Desktop widgets",
         "device": "Device",
-        "dialogs": "Dialogs",
-        "disk-usage": "Disk usage",
         "display-features": "Display features",
-        "drag-edge-scroll": "Drag edge scroll",
         "dwindle-layout": "Dwindle layout",
         "effects": "Effects",
         "enabled-plugins": "Enabled plugins",
-        "event-commands": "Event commands",
         "file-type-associations": "File type associations",
         "files-folders": "Files & Folders",
         "focus": "Focus",
         "four-finger-swipes": "Four-finger swipes",
-        "free-space": "Free space",
         "general": "General",
-        "gpu-temperature": "GPU temperature",
-        "gpu-usage": "GPU usage",
-        "graphics-memory": "Graphics memory",
         "history": "History",
-        "home": "Home",
-        "idle": "Idle",
-        "inactive-windows": "Inactive windows",
-        "input-behavior": "Input behavior",
-        "interaction": "Interaction",
         "interface": "Interface",
         "key-repeat": "Key repeat",
         "keyboard": "Keyboard",
-        "keyboard-details": "Keyboard details",
-        "kinds": "Kinds",
         "language-region": "Language & Region",
         "laptop-lid": "Laptop lid",
         "launcher": "Launcher",
-        "launcher-details": "Launcher details",
         "layout": "Layout",
-        "layout-behavior": "Layout behavior",
         "layout-spacing": "Layout & Spacing",
         "scope": "Scope",
         "location": "Location",
-        "lock-and-suspend": "Lock and suspend",
         "lock-screen": "Lock screen",
-        "lock-screen-details": "Lock screen details",
         "master-layout": "Master layout",
         "match-layers": "Match layers",
         "match-windows": "Match windows",
-        "media": "Media",
-        "memory": "Memory",
-        "minimizing-windows": "Minimizing windows",
-        "monitoring": "Monitoring",
-        "motion": "Motion",
         "mouse": "Mouse",
-        "moving-windows": "Moving windows",
-        "navigation": "Navigation",
-        "network": "Network",
         "night-light": "Night light",
-        "on-screen-feedback": "On-screen feedback",
-        "opacity-changes": "Opacity changes",
         "open-on": "Open on",
         "opening-behavior": "Opening behavior",
-        "opening-windows": "Opening windows",
         "osd": "On-screen display",
-        "overview": "Overview",
-        "panel-navigation": "Panel navigation",
-        "panels": "Panels",
         "per-monitor-setup": "Per-monitor setup",
         "personal-details": "Personal details",
         "picture": "Picture",
         "playback": "Playback",
         "pointer": "Pointer",
-        "power-profile": "Power profile",
         "preferred-applications": "Preferred applications",
         "preferred-terminal": "Preferred terminal",
         "privacy-blur": "Privacy & Blur",
-        "privacy-indicators": "Privacy indicators",
         "readability": "Readability",
-        "recording": "Recording",
-        "refresh-intervals": "Refresh intervals",
-        "resizing-windows": "Resizing windows",
-        "save-images": "Save images",
         "scratchpad": "Scratchpad",
-        "scratchpads": "Scratchpads",
         "screen-corners": "Screen corners",
-        "screen-margins": "Screen margins",
-        "screen-off": "Screen off",
-        "screen-sharing": "Screen sharing",
         "scrolling": "Scrolling",
         "scrolling-layout": "Scrolling layout",
         "selected-display": "Selected display",
         "session-menu": "Session menu",
         "session-panel": "Session panel",
-        "shader-effects": "Shader effects",
         "shadow": "Shadow",
         "shape": "Shape",
         "sign-in-screen": "Sign-in screen",
@@ -694,41 +627,27 @@
         "sources-updates": "Sources & Updates",
         "spacing": "Spacing",
         "stacking-layout": "Stacking layout",
-        "suspend": "Suspend",
-        "swap": "Swap",
-        "switching": "Switching",
-        "switching-workspaces": "Switching workspaces",
         "tab-bar": "Tab bar",
-        "tab-bar-colors": "Tab bar colors",
         "tabbed-windows": "Tabbed windows",
         "tablet": "Tablet",
         "tapping-dragging": "Tapping & Dragging",
         "three-finger-swipes": "Three-finger swipes",
         "title-bar": "Title bar",
         "title-bar-colors": "Title bar colors",
-        "toasts": "Toasts",
         "top-left-corner": "Top left corner",
         "top-right-corner": "Top right corner",
         "touch": "Touch",
         "touchpad": "Touchpad",
         "transitions": "Transitions",
         "typography": "Typography",
-        "units": "Units",
-        "visual-effects": "Visual effects",
-        "wallpaper-details": "Wallpaper details",
+        "wallpaper-details": "Folders",
         "wallpaper-picker": "Wallpaper picker",
         "weather": "Weather",
         "when-idle": "When idle",
         "when-you-sign-in": "When you sign in",
-        "wi-fi": "Wi-Fi",
         "widget-defaults": "Widget defaults",
-        "widget-grid": "Widget grid",
         "widget-sections": "Widget sections",
-        "widgets": "Widgets",
         "window-behavior": "Window behavior",
-        "window-borders": "Window borders",
-        "window-colors": "Window colors",
-        "window-drag-physics": "Window drag physics",
         "window-frame": "Window frame",
         "window-layout": "Window layout",
         "window-spread": "Window spread",
@@ -736,24 +655,14 @@
         "workspace": "Workspace",
         "workspaces": "Workspaces",
         "workspace-behavior": "Workspace behavior",
-        "workspace-model": "Workspace model",
         "workspace-overview": "Workspace overview",
-        "workspace-overview-colors": "Workspace overview colors",
-        "rendering": "Rendering",
-        "cpu-frequency": "CPU frequency",
-        "network-receive": "Download speed",
-        "network-send": "Upload speed",
-        "disk-used-size": "Disk space used (size widget)",
-        "disk-free-size": "Disk space free (size widget)"
+        "window-animations": "Window animations",
+        "calendar": "Calendar"
       },
       "sections": {
         "accessibility": {
           "summary": "Adjust readability, motion and interaction.",
           "title": "Accessibility"
-        },
-        "animations": {
-          "summary": "Tune the timing and movement of individual transitions.",
-          "title": "Window animations"
         },
         "appearance": {
           "summary": "Choose colors, fonts and the shape of desktop controls.",
@@ -831,18 +740,6 @@
           "summary": "Choose a background, lock screen widgets and unlock options.",
           "title": "Lock & Login Screens"
         },
-        "monitor": {
-          "summary": "Set refresh rates and resource warning levels.",
-          "title": "Resource monitor"
-        },
-        "navigation-keys": {
-          "summary": "Change keys that navigate and activate controls in desktop panels.",
-          "title": "Desktop navigation keys"
-        },
-        "network": {
-          "summary": "Turn Wi-Fi on or off and choose a network.",
-          "title": "Network"
-        },
         "nightlight": {
           "summary": "Warm the display in the evening and manage brightness.",
           "title": "Night Light & Color"
@@ -900,7 +797,7 @@
           "title": "Screenshots"
         },
         "sound": {
-          "summary": "Choose playback and recording devices and desktop sounds.",
+          "summary": "Choose which events play a sound.",
           "title": "Sound"
         },
         "startup": {
@@ -973,7 +870,6 @@
       "automatic": "Automatic",
       "back": "Back",
       "background": "Background",
-      "balanced": "Balanced",
       "bars": "Bars",
       "bars-rings": "Bars rings",
       "blue-hour": "Blue hour",
@@ -986,8 +882,6 @@
       "bounce": "Bounce",
       "briefly": "Briefly",
       "built-in": "Built-in",
-      "built-in-microphone": "Built-in microphone",
-      "built-in-speakers": "Built-in speakers",
       "button-areas": "Button areas",
       "calendar": "Calendar",
       "carousel": "Carousel",
@@ -999,7 +893,6 @@
       "center-right": "Center Right",
       "centered": "Centered",
       "circular": "Circular",
-      "column": "Column",
       "community": "Community",
       "compact": "Compact",
       "content": "Content",
@@ -1030,7 +923,6 @@
       "ease": "Ease",
       "ease-out": "Ease out",
       "edge": "Edge",
-      "edges": "Edges",
       "elastic": "Elastic",
       "end": "End",
       "english": "English",
@@ -1046,7 +938,6 @@
       "follow-apps": "Follow apps",
       "forced": "Forced",
       "forward": "Forward",
-      "framed": "Framed",
       "french": "French",
       "from-wallpaper": "From wallpaper",
       "full": "Full",
@@ -1068,10 +959,7 @@
       "graph": "Graph",
       "graphic": "Graphic",
       "grid": "Grid",
-      "guest": "Guest",
-      "headphones": "Headphones",
       "hidden": "Hidden",
-      "home": "Home",
       "honeycomb": "Honeycomb",
       "horizontal": "Horizontal",
       "hover": "Hover",
@@ -1085,7 +973,6 @@
       "initials": "Initials",
       "input": "Input",
       "inside-pill": "Inside Pill",
-      "joined": "Joined",
       "kaomoji": "Kaomoji",
       "landscape": "Landscape",
       "launcher": "Launcher",
@@ -1107,7 +994,6 @@
       "move-size": "Move & Size",
       "name": "Name",
       "named": "Named",
-      "native": "Native",
       "negotiated": "Negotiated",
       "network": "Network",
       "network-rx": "Network RX",
@@ -1128,14 +1014,11 @@
       "overview": "Overview",
       "palette": "Palette",
       "percent": "Percent",
-      "performance": "Performance",
       "photo": "Photo",
       "pinned": "Pinned",
       "pixel": "Pixel",
       "popin": "Popin",
-      "power-saver": "Power saver",
       "primary": "Primary",
-      "pull": "Pull",
       "pulse": "Pulse",
       "ram-used": "RAM Used",
       "random": "Random",
@@ -1151,12 +1034,10 @@
       "sans-serif": "Sans Serif",
       "scratchpad": "Scratchpad",
       "screencasting": "Screencasting",
-      "scroll": "Scroll",
       "scrolling": "Scrolling",
       "secondary": "Secondary",
       "shift": "Shift",
       "short": "Short",
-      "shrink": "Shrink",
       "simple": "Simple",
       "single-click": "Single click",
       "slide": "Slide",
@@ -1177,7 +1058,6 @@
       "steps": "Steps",
       "stretch": "Stretch",
       "stripes": "Stripes",
-      "studio": "Studio",
       "super": "Super",
       "symbolic": "Symbolic",
       "system": "System",
@@ -1195,8 +1075,6 @@
       "trail": "Trail",
       "two-fingers": "Two fingers",
       "until-the-next-tap": "Until the next tap",
-      "usb-audio": "USB audio",
-      "usb-microphone": "USB microphone",
       "verdant-hills": "Verdant hills",
       "vertical": "Vertical",
       "video": "Video",
@@ -1241,7 +1119,6 @@
       "monitor": "Monitor",
       "power": "Power",
       "startmenu": "Start Menu",
-      "random-icons": "Random icons",
       "mute-microphone": "Mute microphone",
       "m3-content": "Content",
       "m3-tonal-spot": "Tonal spot",
@@ -1284,18 +1161,8 @@
       },
       "animation": {
         "border": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Window borders"
           }
         },
         "curve": {
@@ -1303,34 +1170,16 @@
           "label": "Animation curve"
         },
         "dialogs": {
-          "curve": {
-            "label": "Curve"
-          },
-          "dim": {
-            "label": "Dim"
-          },
-          "duration-ms": {
-            "label": "Duration"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Dialogs"
           }
         },
         "dim-unfocused": {
-          "curve": {
-            "label": "Curve"
-          },
           "dim": {
-            "label": "Dim"
-          },
-          "duration-ms": {
-            "label": "Duration"
-          },
-          "effect": {
-            "label": "Effect preset"
+            "label": "Dimming strength"
           },
           "enabled": {
-            "label": "Animate"
+            "label": "Dim inactive windows"
           }
         },
         "duration-ms": {
@@ -1342,230 +1191,76 @@
           "label": "Animate windows and workspaces"
         },
         "layers": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "label": "Duration"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Panels"
           }
         },
         "overview": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
-          },
-          "workspace-curve": {
-            "label": "Workspace curve"
+            "label": "Overview"
           }
         },
         "scratchpad": {
-          "blur": {
-            "label": "Blur"
-          },
-          "curve": {
-            "label": "Curve"
-          },
-          "dim": {
-            "label": "Dim"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Scratchpads"
           }
         },
         "windows-drag": {
-          "coupling": {
-            "label": "Coupling"
-          },
-          "damping": {
-            "label": "Damping"
-          },
-          "max-displacement-px": {
-            "label": "Maximum displacement",
-            "description": "Limit how far the window can stretch."
-          },
           "physics": {
-            "label": "Physics"
-          },
-          "pointer-response": {
-            "label": "Pointer response"
-          },
-          "settle-after-pause-s": {
-            "label": "Settle after a pause",
-            "description": "Stop the wobble if rendering pauses for this long."
-          },
-          "stiffness": {
-            "label": "Stiffness"
+            "label": "Window drag physics"
           }
         },
         "windows-in": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
-          },
-          "scale": {
-            "label": "Scale"
+            "label": "Opening windows"
           },
           "style": {
-            "label": "Style"
+            "label": "Opening style"
           }
         },
         "windows-minimize": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
           "enabled": {
-            "label": "Animate"
-          },
-          "scale": {
-            "label": "Scale"
+            "label": "Minimizing windows"
           }
         },
         "windows-move": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Moving windows"
           }
         },
         "windows-opacity": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Opacity changes"
           }
         },
         "windows-out": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
-          },
-          "scale": {
-            "label": "Scale"
+            "label": "Closing windows"
           },
           "style": {
-            "label": "Style"
+            "label": "Closing style"
           }
         },
         "windows-resize": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
           "enabled": {
-            "label": "Animate"
+            "label": "Resizing windows"
           }
         },
         "workspaces": {
-          "curve": {
-            "label": "Curve"
-          },
-          "duration-ms": {
-            "description": "Use a custom time for this transition.",
-            "label": "Duration (ms)"
-          },
-          "effect": {
-            "label": "Effect preset"
-          },
           "enabled": {
-            "label": "Animate"
-          },
-          "style": {
-            "label": "Style",
-            "description": "Reveal requires an animation effect preset with a shader."
+            "label": "Switching workspaces"
           }
         }
       },
       "appearance": {
         "blur": {
-          "brightness": {
-            "label": "Brightness"
-          },
-          "client-requests": {
-            "description": "Let compatible applications blur the background.",
-            "label": "Allow app-requested blur"
-          },
-          "contrast": {
-            "label": "Contrast"
-          },
           "enabled": {
             "description": "Soften the desktop behind translucent surfaces.",
             "label": "Background blur"
           },
-          "noise": {
-            "label": "Noise"
-          },
-          "optimized": {
-            "label": "Optimized"
-          },
-          "passes": {
-            "label": "Passes"
-          },
           "radius": {
             "description": "Strength of compositor blur.",
             "label": "Blur radius"
-          },
-          "saturation": {
-            "label": "Saturation"
           }
         },
         "border-width": {
@@ -1576,9 +1271,6 @@
           "description": "Round the corners of application windows.",
           "label": "Window corner radius"
         },
-        "corner-shape": {
-          "label": "Window corner shape"
-        },
         "drag-opacity": {
           "label": "Drag opacity"
         },
@@ -1586,116 +1278,41 @@
           "description": "Keep the login screen minimal.",
           "label": "Hide sign-in logo"
         },
-        "opaque-fullscreen": {
-          "label": "Opaque fullscreen"
-        },
-        "outer-border-width": {
-          "label": "Outer border width"
-        },
         "password-style": {
           "description": "Choose the password field presentation.",
           "label": "Password mask"
-        },
-        "prefer-no-csd": {
-          "label": "Prefer no csd"
         },
         "shadow": {
           "enabled": {
             "description": "Use the same shadow for windows, bars, panels and popups.",
             "label": "Shadows"
           },
-          "offset-x": {
-            "label": "Offset x"
-          },
-          "offset-y": {
-            "label": "Offset y"
-          },
           "softness": {
             "label": "Softness"
           }
         },
         "tab-bar": {
-          "attach": {
-            "label": "Attach"
-          },
-          "corner-radius": {
-            "label": "Corner radius"
-          },
-          "font": {
-            "label": "Font"
-          },
-          "gap": {
-            "label": "Gap"
-          },
-          "height": {
-            "label": "Height"
-          },
           "hide-when-single": {
             "label": "Hide when single"
           },
-          "max-tabs": {
-            "label": "Max tabs"
-          },
-          "overflow": {
-            "label": "Overflow"
-          },
-          "padding": {
-            "label": "Padding"
-          },
           "position": {
             "label": "Position"
-          },
-          "tab-gap": {
-            "label": "Tab gap"
-          },
-          "title-align": {
-            "label": "Title align"
-          },
-          "title-format": {
-            "label": "Title format"
           },
           "visible": {
             "label": "Visible"
           }
         },
         "title-bar": {
-          "button-background": {
-            "label": "Button background"
-          },
-          "button-corner-radius": {
-            "label": "Button corner radius"
-          },
-          "button-gap": {
-            "label": "Button gap"
-          },
           "button-glyph": {
             "label": "Button glyph"
-          },
-          "button-glyph-size": {
-            "label": "Button glyph size"
-          },
-          "button-glyph-stroke": {
-            "label": "Button glyph stroke"
-          },
-          "button-padding": {
-            "label": "Button padding"
           },
           "button-position": {
             "description": "Place close, maximize and minimize controls.",
             "label": "Window buttons"
           },
-          "button-size": {
-            "label": "Button size"
-          },
           "buttons": {
             "description": "Drag to reorder the controls on the title bar.",
             "label": "Window buttons"
-          },
-          "font": {
-            "label": "Font"
-          },
-          "height": {
-            "label": "Height"
           },
           "mode": {
             "description": "Follow apps or choose a consistent decoration policy.",
@@ -1707,14 +1324,6 @@
         }
       },
       "audio": {
-        "application-volume-sinks": {
-          "description": "Restrict app volume controls to these outputs.",
-          "label": "Audio outputs"
-        },
-        "colorize-icons": {
-          "description": "Recolor application icons here using the shared App Icon Color from Appearance.",
-          "label": "Colorize app icons"
-        },
         "enable-notification-sounds": {
           "description": "Play a sound when notifications arrive.",
           "label": "Notification sounds"
@@ -1746,10 +1355,6 @@
         "sound-volume": {
           "description": "Volume of desktop feedback.",
           "label": "Sound effects volume"
-        },
-        "spectrum-frame-rate": {
-          "label": "Visualizer frame rate",
-          "option": "{fps} fps"
         }
       },
       "backdrop": {
@@ -1775,10 +1380,6 @@
           "description": "On hides when the pointer leaves. Smart hides while the active workspace has windows.",
           "label": "Auto-hide"
         },
-        "auto-hide-reserve-space": {
-          "description": "With auto-hide or smart auto-hide, reserve layout only while the bar is visible so hidden windows use the full screen.",
-          "label": "Reserve space only while visible"
-        },
         "background-opacity": {
           "description": "Background opacity of the bar.",
           "label": "Background opacity"
@@ -1795,21 +1396,9 @@
           "description": "Widget capsules for this bar.",
           "label": "Widget capsules"
         },
-        "capsule-border": {
-          "description": "Default capsule outline color role; fixed hex colors are also supported.",
-          "label": "Capsule border"
-        },
-        "capsule-border-width": {
-          "description": "Thickness of the capsule outline in pixels; only drawn when a capsule border color is set.",
-          "label": "Capsule border width"
-        },
         "capsule-fill": {
           "description": "Default capsule background color role; fixed hex colors are also supported.",
           "label": "Capsule fill"
-        },
-        "capsule-foreground": {
-          "description": "Default icon and label color role inside capsules; fixed hex colors are also supported.",
-          "label": "Capsule foreground"
         },
         "capsule-opacity": {
           "description": "Opacity of widget capsule backgrounds.",
@@ -1818,10 +1407,6 @@
         "capsule-padding": {
           "description": "Padding inside widget capsules.",
           "label": "Capsule padding"
-        },
-        "capsule-radius": {
-          "description": "Default corner radius for widget capsules, workspace pills and Dock workspace groups. Leave blank for a pill shape or set 0 for square corners.",
-          "label": "Capsule radius"
         },
         "capsule-thickness": {
           "description": "Capsule size across the bar as a fraction of the bar thickness (1.0 fills the bar).",
@@ -1842,12 +1427,6 @@
         "concave-edge-corners": {
           "description": "Carve concave notches into two of the bar's corners (requires Edge Margin to be 0); with Ends Margin at 0, the corners on the bar's inner edge are carved, otherwise the corners touching the screen edge are carved.",
           "label": "Concave edge corners"
-        },
-        "dead-zone": {
-          "click-through": {
-            "description": "Allow clicks in empty bar space to reach the window below.",
-            "label": "Click through empty bar space"
-          }
         },
         "enabled": {
           "description": "Show or hide this bar.",
@@ -1877,17 +1456,9 @@
           "description": "Extend the bar background around the screen on Umbriel. Set to 0 to disable the frame.",
           "label": "Screen frame thickness"
         },
-        "hover-highlight": {
-          "description": "Softly tint the widget under the mouse pointer with its own foreground color.",
-          "label": "Hover highlight"
-        },
         "icon-color": {
           "description": "Widget icon color for this bar.",
           "label": "Widget icon color"
-        },
-        "layer": {
-          "description": "Top stays below fullscreen apps, Overlay stays above them, and Auto moves above only while an attached panel is open.",
-          "label": "Surface layer"
         },
         "margin-edge": {
           "description": "Edge margin for this bar.",
@@ -1896,10 +1467,6 @@
         "margin-ends": {
           "description": "End margins for this bar.",
           "label": "End margins"
-        },
-        "margin-opposite-edge": {
-          "description": "Opposite edge margin for this bar.",
-          "label": "Opposite edge margin"
         },
         "padding": {
           "description": "Content padding for this bar.",
@@ -1912,22 +1479,6 @@
         "radius": {
           "description": "Corner radius for this bar.",
           "label": "Corner radius"
-        },
-        "radius-bottom-left": {
-          "description": "Radius bottom left for this bar.",
-          "label": "Radius bottom left"
-        },
-        "radius-bottom-right": {
-          "description": "Radius bottom right for this bar.",
-          "label": "Radius bottom right"
-        },
-        "radius-top-left": {
-          "description": "Radius top left for this bar.",
-          "label": "Radius top left"
-        },
-        "radius-top-right": {
-          "description": "Radius top right for this bar.",
-          "label": "Radius top right"
         },
         "reserve-space": {
           "description": "Keep windows clear of the entire screen edge, even when the bar fits its contents.",
@@ -1976,10 +1527,6 @@
         "connection-notifications": {
           "description": "Show when devices connect or disconnect.",
           "label": "Connection notifications"
-        },
-        "enabled": {
-          "description": "Enable nearby Bluetooth devices.",
-          "label": "Bluetooth"
         }
       },
       "brightness": {
@@ -1990,14 +1537,6 @@
         "enable-scheduled-brightness": {
           "description": "Enable automatic brightness changes based on sunrise/sunset schedule.",
           "label": "Scheduled brightness"
-        },
-        "ignore-mmids": {
-          "description": "Skip the listed monitor identifiers for brightness control.",
-          "label": "Ignore displays"
-        },
-        "level": {
-          "description": "Simulated brightness level.",
-          "label": "Display brightness"
         },
         "minimum-brightness": {
           "description": "Prevent the screen from going completely dark.",
@@ -2017,35 +1556,11 @@
         }
       },
       "calendar": {
-        "dedupe-events": {
-          "description": "Collapse an event that appears in more than one of your calendars into a single entry.",
-          "label": "Merge duplicate events"
-        },
-        "dedupe-ignore-patterns": {
-          "description": "Regular expressions removed from an event title before it is compared, so titles that differ only by a matched part still merge.",
-          "label": "Ignore in title when merging"
-        },
         "enabled": {
           "description": "Show events from your online calendar accounts.",
           "label": "Calendar"
         },
-        "event-date-format": {
-          "description": "The date format shown above the event list in calendar views.",
-          "label": "Event date format"
-        },
-        "event-time-format": {
-          "description": "The time format shown for calendar events in calendar views.",
-          "label": "Event time format"
-        },
-        "refresh-minutes": {
-          "description": "How often to sync calendar events (minutes).",
-          "label": "Refresh interval"
-        },
         "reminders": {
-          "all-day-digest-time": {
-            "description": "Time of day for a single notification listing all-day events. Leave empty to disable.",
-            "label": "All-day digest time"
-          },
           "default-lead-minutes": {
             "description": "How far ahead to notify for events that set no reminder of their own.",
             "label": "Default reminder lead"
@@ -2053,156 +1568,17 @@
           "enabled": {
             "description": "Notify before an event starts.",
             "label": "Calendar reminders"
-          },
-          "use-event-reminders": {
-            "description": "Honor the reminder set on each event. When off, every event uses the default lead time.",
-            "label": "Use event reminders"
           }
         }
       },
       "colors": {
-        "accent-primary": {
-          "label": "Accent primary"
-        },
-        "accent-secondary": {
-          "label": "Accent secondary"
-        },
-        "backdrop": {
-          "label": "Backdrop"
-        },
-        "background": {
-          "label": "Background"
-        },
-        "border": {
-          "focused": {
-            "label": "Focused"
-          },
-          "outer": {
-            "label": "Outer"
-          },
-          "unfocused": {
-            "label": "Unfocused"
-          }
-        },
-        "error": {
-          "label": "Error"
-        },
-        "insert-hint": {
-          "label": "Insert hint"
-        },
-        "overview": {
-          "background-tint": {
-            "label": "Background tint"
-          },
-          "badge": {
-            "label": "Badge"
-          },
-          "workspace-background": {
-            "label": "Workspace background"
-          }
-        },
         "shadow": {
           "label": "Shadow color and opacity",
           "description": "The last two hex digits set opacity, from 00 (transparent) to FF (opaque)."
-        },
-        "tab-bar": {
-          "active": {
-            "label": "Active"
-          },
-          "active-text": {
-            "label": "Active text"
-          },
-          "active-unfocused": {
-            "label": "Active unfocused"
-          },
-          "active-unfocused-text": {
-            "label": "Active unfocused text"
-          },
-          "background": {
-            "label": "Background"
-          },
-          "tab-gap": {
-            "label": "Tab gap"
-          },
-          "text": {
-            "label": "Text"
-          },
-          "urgent": {
-            "label": "Urgent"
-          },
-          "urgent-text": {
-            "label": "Urgent text"
-          }
-        },
-        "text-muted": {
-          "label": "Text muted"
-        },
-        "text-primary": {
-          "label": "Text primary"
-        },
-        "title-bar": {
-          "background": {
-            "label": "Background"
-          },
-          "background-unfocused": {
-            "label": "Background unfocused"
-          },
-          "close": {
-            "label": "Close"
-          },
-          "close-glyph": {
-            "label": "Close glyph"
-          },
-          "close-glyph-hover": {
-            "label": "Close glyph hover"
-          },
-          "maximize": {
-            "label": "Maximize"
-          },
-          "maximize-glyph": {
-            "label": "Maximize glyph"
-          },
-          "maximize-glyph-hover": {
-            "label": "Maximize glyph hover"
-          },
-          "minimize": {
-            "label": "Minimize"
-          },
-          "minimize-glyph": {
-            "label": "Minimize glyph"
-          },
-          "minimize-glyph-hover": {
-            "label": "Minimize glyph hover"
-          },
-          "text": {
-            "label": "Text"
-          },
-          "text-unfocused": {
-            "label": "Text unfocused"
-          }
-        },
-        "warning": {
-          "label": "Warning"
         }
       },
       "control-center": {
         "calendar": {
-          "hide-past-events": {
-            "description": "Hide today's finished events from the event list; when off, all past events are shown.",
-            "label": "Hide past events"
-          },
-          "past-events-threshold-minutes": {
-            "description": "With Hide Past Events on, keep today's events visible for this many minutes after they end (0 hides them as soon as they end).",
-            "label": "Past events threshold"
-          },
-          "show-events-card": {
-            "description": "Show upcoming events on the calendar tab.",
-            "label": "Calendar events"
-          },
-          "show-events-location": {
-            "description": "Show each event's location below its time in the event list.",
-            "label": "Show event location"
-          },
           "show-week-numbers": {
             "description": "Display ISO week numbers in the calendar.",
             "label": "Show week numbers"
@@ -2212,35 +1588,13 @@
           "description": "Choose which tabs appear in the Control Center.",
           "label": "Visible tabs"
         },
-        "media": {
-          "show-visualizer": {
-            "description": "Animate a spectrum while music plays.",
-            "label": "Audio visualizer"
-          }
-        },
         "shortcuts": {
           "description": "Drag to rearrange the controls on the home screen.",
           "label": "Quick controls"
         },
-        "show-avatar-border": {
-          "description": "Show a border around your picture in Control Center.",
-          "label": "Show avatar border"
-        },
-        "show-session-button": {
-          "description": "Show lock and power buttons in Control Center.",
-          "label": "Show session controls"
-        },
-        "show-shortcut-labels": {
-          "description": "Show names and live status beside shortcut icons on Home.",
-          "label": "Show shortcut labels"
-        },
         "sidebar": {
           "description": "Choose how tabs appear on the home screen.",
           "label": "Sidebar"
-        },
-        "sidebar-section": {
-          "description": "Choose how tabs appear when you open a specific section.",
-          "label": "Opening a tab directly"
         },
         "width": {
           "label": "Panel width"
@@ -2588,49 +1942,6 @@
         "enabled": {
           "description": "Display clocks and other widgets on the wallpaper.",
           "label": "Show desktop widgets"
-        },
-        "grid": {
-          "cell-size": {
-            "description": "Distance between snap points.",
-            "label": "Grid spacing"
-          },
-          "major-interval": {
-            "description": "Number of cells between heavier lines.",
-            "label": "Major lines"
-          },
-          "visible": {
-            "description": "Display guides when positioning widgets.",
-            "label": "Show grid"
-          }
-        }
-      },
-      "effects": {
-        "border": {
-          "description": "Enter a border preset name or “off”.",
-          "label": "Border effect"
-        },
-        "border-unfocused": {
-          "description": "Draw border effects beyond the active window.",
-          "label": "Effects on unfocused windows"
-        },
-        "cursor": {
-          "description": "Enter a cursor preset name or “off”.",
-          "label": "Pointer effect"
-        },
-        "in-capture": {
-          "label": "In capture"
-        },
-        "max-fps": {
-          "label": "Max fps"
-        },
-        "screen": {
-          "label": "Screen"
-        },
-        "screen-cast": {
-          "label": "Screen cast"
-        },
-        "window": {
-          "label": "Window"
         }
       },
       "events": {
@@ -2674,31 +1985,15 @@
           "description": "Switch to an app when it requests activation.",
           "label": "Allow apps to take focus"
         },
-        "honor-restored-maximize": {
-          "description": "Respect the maximized state saved by an app.",
-          "label": "Restore maximized windows"
-        },
         "mod-key": {
           "description": "The main modifier for window and workspace shortcuts.",
           "label": "Shortcut modifier"
-        },
-        "nvidia-sync-workaround": {
-          "label": "Nvidia sync workaround"
         },
         "show-cheatsheet": {
           "label": "Show cheatsheet"
         },
         "xwayland": {
           "label": "Xwayland"
-        },
-        "xwayland-native-resolution": {
-          "label": "Xwayland native resolution"
-        },
-        "xwayland-primary-output": {
-          "label": "Xwayland primary output"
-        },
-        "xwayland-xsettings": {
-          "label": "Xwayland xsettings"
         }
       },
       "greeter": {
@@ -2707,71 +2002,11 @@
           "label": "Match desktop appearance"
         }
       },
-      "hooks": {
-        "battery-charging": {
-          "label": "Battery charges"
-        },
-        "battery-discharging": {
-          "label": "Battery discharges"
-        },
-        "battery-percentage-changed": {
-          "label": "Battery level changes"
-        },
-        "battery-plugged": {
-          "label": "Charger connects"
-        },
-        "bluetooth-disabled": {
-          "label": "Bluetooth turns off"
-        },
-        "bluetooth-enabled": {
-          "label": "Bluetooth turns on"
-        },
-        "colors-changed": {
-          "label": "Colors change"
-        },
-        "logging-out": {
-          "label": "Logging out"
-        },
-        "power-profile-changed": {
-          "label": "Power profile changes"
-        },
-        "rebooting": {
-          "label": "Restarting"
-        },
-        "session-locked": {
-          "label": "Screen locks"
-        },
-        "session-unlocked": {
-          "label": "Screen unlocks"
-        },
-        "shutting-down": {
-          "label": "Shutting down"
-        },
-        "started": {
-          "label": "Desktop starts"
-        },
-        "theme-mode-changed": {
-          "label": "Color mode changes"
-        },
-        "wallpaper-changed": {
-          "label": "Wallpaper changes"
-        },
-        "wifi-disabled": {
-          "label": "Wi-Fi turns off"
-        },
-        "wifi-enabled": {
-          "label": "Wi-Fi turns on"
-        }
-      },
       "hot-corners": {
         "bottom-left": {
           "action": {
             "description": "Choose what opens here.",
             "label": "Action"
-          },
-          "delay-ms": {
-            "description": "How long the pointer must stay in the corner.",
-            "label": "Activation delay"
           },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
@@ -2783,10 +2018,6 @@
             "description": "Choose what opens here.",
             "label": "Action"
           },
-          "delay-ms": {
-            "description": "How long the pointer must stay in the corner.",
-            "label": "Activation delay"
-          },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
             "label": "Enable corner"
@@ -2796,10 +2027,6 @@
           "action": {
             "description": "Choose what opens here.",
             "label": "Action"
-          },
-          "delay-ms": {
-            "description": "How long the pointer must stay in the corner.",
-            "label": "Activation delay"
           },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
@@ -2811,10 +2038,6 @@
             "description": "Choose what opens here.",
             "label": "Action"
           },
-          "delay-ms": {
-            "description": "How long the pointer must stay in the corner.",
-            "label": "Activation delay"
-          },
           "enabled": {
             "description": "Trigger an action when the pointer rests in this corner.",
             "label": "Enable corner"
@@ -2824,21 +2047,9 @@
       "idle": {
         "behavior": {
           "lock": {
-            "command": {
-              "description": "Command to run when the idle action starts.",
-              "label": "Custom command"
-            },
             "enabled": {
               "description": "Lock the session after inactivity.",
               "label": "Lock automatically"
-            },
-            "locked-timeout": {
-              "description": "Use a separate delay while the screen is locked.",
-              "label": "When already locked"
-            },
-            "resume-command": {
-              "description": "Command for when you return.",
-              "label": "Resume command"
             },
             "timeout": {
               "description": "Minutes of inactivity before locking.",
@@ -2846,21 +2057,9 @@
             }
           },
           "lock-and-suspend": {
-            "command": {
-              "description": "Command to run when the idle action starts.",
-              "label": "Custom command"
-            },
             "enabled": {
               "description": "Suspend the computer after locking the screen.",
               "label": "Lock and suspend"
-            },
-            "locked-timeout": {
-              "description": "Use a separate delay while the screen is locked.",
-              "label": "When already locked"
-            },
-            "resume-command": {
-              "description": "Command for when you return.",
-              "label": "Resume command"
             },
             "timeout": {
               "description": "Minutes of inactivity before suspending.",
@@ -2868,21 +2067,9 @@
             }
           },
           "screen-off": {
-            "command": {
-              "description": "Command to run when the idle action starts.",
-              "label": "Custom command"
-            },
             "enabled": {
               "description": "Save power when you step away.",
               "label": "Turn off displays"
-            },
-            "locked-timeout": {
-              "description": "Use a separate delay while the screen is locked.",
-              "label": "When already locked"
-            },
-            "resume-command": {
-              "description": "Command for when you return.",
-              "label": "Resume command"
             },
             "timeout": {
               "description": "Minutes of inactivity before screen-off.",
@@ -2896,22 +2083,7 @@
         }
       },
       "input": {
-        "client-window-drag": {
-          "label": "Client window drag"
-        },
         "cursor": {
-          "follows-focus": {
-            "label": "Follows focus"
-          },
-          "hardware-cursor": {
-            "label": "Hardware cursor"
-          },
-          "hide-on-touch": {
-            "label": "Hide on touch"
-          },
-          "hide-timeout-ms": {
-            "label": "Hide timeout ms"
-          },
           "hide-when-typing": {
             "description": "Show the pointer again when you move it.",
             "label": "Hide while typing"
@@ -2923,9 +2095,6 @@
           "theme": {
             "description": "Leave this blank to follow the system cursor theme.",
             "label": "Pointer theme"
-          },
-          "warp-on-open": {
-            "label": "Warp on open"
           }
         },
         "device": {
@@ -2997,29 +2166,10 @@
             "label": "Layout variant"
           }
         },
-        "drag-edge-scroll": {
-          "delay-ms": {
-            "label": "Delay ms"
-          },
-          "enabled": {
-            "label": "Enabled"
-          },
-          "max-speed": {
-            "description": "Limit how fast the workspace scrolls during a drag.",
-            "label": "Maximum speed"
-          },
-          "trigger-zone": {
-            "label": "Trigger zone"
-          }
-        },
         "focus": {
           "follows-mouse": {
             "description": "Choose when pointer movement changes window focus.",
             "label": "Focus follows pointer"
-          },
-          "follows-mouse-max-scroll": {
-            "description": "Limit scrolling when focus follows the pointer.",
-            "label": "Focus scroll limit"
           },
           "hover-raise-delay-ms": {
             "description": "Wait before raising the hovered window.",
@@ -3028,18 +2178,12 @@
           "hover-raises": {
             "description": "Raise a window after it receives pointer focus.",
             "label": "Raise on hover"
-          },
-          "refocus-raises": {
-            "label": "Refocus raises"
           }
         },
         "keyboard": {
           "layout": {
             "description": "Choose the primary keymap.",
             "label": "Keyboard layout"
-          },
-          "model": {
-            "label": "Model"
           },
           "numlock-toggle": {
             "description": "Enable Num Lock for the first physical keyboard.",
@@ -3068,9 +2212,6 @@
         "middle-click-paste": {
           "description": "Paste the current text selection with the middle mouse button.",
           "label": "Middle-click to paste"
-        },
-        "mod-right-double-click": {
-          "label": "Mod right double click"
         },
         "mouse": {
           "accel-profile": {
@@ -3109,21 +2250,11 @@
           }
         },
         "tablet": {
-          "calibration-matrix": {
-            "description": "Six numbers for the tablet transform. Leave blank for the device default.",
-            "label": "Calibration matrix"
-          },
           "enabled": {
             "label": "Enabled"
           },
           "left-handed": {
             "label": "Left handed"
-          },
-          "map-to-focused-output": {
-            "label": "Map to focused output"
-          },
-          "map-to-focused-window": {
-            "label": "Map to focused window"
           },
           "map-to-output": {
             "label": "Map to output"
@@ -3237,76 +2368,11 @@
           "tap-and-drag": {
             "description": "Tap twice and hold the second tap to move a window or select text.",
             "label": "Tap and drag"
-          },
-          "tap-button-map": {
-            "description": "Choose which button a two-finger tap sends. Three fingers send the other button.",
-            "label": "Two-finger tap"
           }
-        },
-        "window-drag-toggle": {
-          "label": "Window drag toggle"
         },
         "x11-input-allow": {
           "description": "Legacy applications may control desktop input without a prompt.",
           "label": "Allow unprompted X11 input"
-        }
-      },
-      "keybinds": {
-        "cancel": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Cancel or dismiss"
-        },
-        "category-next": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Next category"
-        },
-        "category-previous": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Previous category"
-        },
-        "copy": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Copy"
-        },
-        "delete": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Delete"
-        },
-        "down": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Move down"
-        },
-        "left": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Move left"
-        },
-        "right": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Move right"
-        },
-        "save": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Save"
-        },
-        "select-all": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Select all"
-        },
-        "tab-next": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Next control"
-        },
-        "tab-previous": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Previous control"
-        },
-        "up": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Move up"
-        },
-        "validate": {
-          "description": "Keys used by the desktop shell for this action.",
-          "label": "Activate or confirm"
         }
       },
       "layer-rule": {
@@ -3344,9 +2410,6 @@
         }
       },
       "layout": {
-        "client-maximize": {
-          "label": "Client maximize"
-        },
         "dwindle": {
           "new-toward-cursor": {
             "description": "Place new windows on the side closest to the pointer.",
@@ -3387,83 +2450,23 @@
           "description": "Choose how windows are organized on a workspace.",
           "label": "Window arrangement"
         },
-        "new-exits-fullscreen": {
-          "description": "Choose which new windows should interrupt fullscreen.",
-          "label": "Leave fullscreen for"
-        },
         "scrolling": {
           "center-focused": {
             "description": "Choose how the scrolling strip follows focus.",
             "label": "Center focused column"
           },
-          "center-on-overview-select": {
-            "description": "Center a window when you select it in the overview.",
-            "label": "Center selected window"
-          },
-          "center-underfull-strip": {
-            "description": "Center columns when they fit on the screen.",
-            "label": "Center short rows"
-          },
           "default-extent-fraction": {
             "description": "Initial size relative to the work area.",
             "label": "New column width"
-          },
-          "scroll-step": {
-            "description": "Distance to move along the row of windows.",
-            "label": "Scroll step"
           }
         },
         "stacking": {
-          "drop-zone-actions": {
-            "bottom": {
-              "label": "Bottom"
-            },
-            "bottom-left": {
-              "label": "Bottom left"
-            },
-            "bottom-right": {
-              "label": "Bottom right"
-            },
-            "left": {
-              "label": "Left"
-            },
-            "right": {
-              "label": "Right"
-            },
-            "top": {
-              "label": "Top"
-            },
-            "top-left": {
-              "label": "Top left"
-            },
-            "top-right": {
-              "label": "Top right"
-            }
-          },
           "drop-zones": {
             "description": "Drag to a screen edge or corner to place a window.",
             "label": "Snap windows to edges"
           }
         },
-        "struts": {
-          "bottom": {
-            "label": "Bottom"
-          },
-          "left": {
-            "label": "Left"
-          },
-          "right": {
-            "label": "Right"
-          },
-          "top": {
-            "label": "Top"
-          }
-        },
         "tabs": {
-          "default-display": {
-            "description": "Show all windows in a column or one tab at a time.",
-            "label": "Column style"
-          },
           "middle-click-closes": {
             "description": "Close a window by middle-clicking its tab.",
             "label": "Middle-click to close"
@@ -3475,10 +2478,6 @@
           "scroll-switches-tabs": {
             "description": "Use the wheel over the tab bar to switch windows.",
             "label": "Scroll to change tabs"
-          },
-          "wrap-focus": {
-            "description": "Move from the last tab back to the first.",
-            "label": "Wrap around"
           }
         }
       },
@@ -3513,10 +2512,6 @@
           "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock.",
           "label": "Do not disturb"
         },
-        "edge-smoothness": {
-          "description": "Feathering of the lock screen transition edges.",
-          "label": "Transition edge smoothness"
-        },
         "enabled": {
           "description": "Enable session lock, logind integration, and lock actions.",
           "label": "Lock screen"
@@ -3529,14 +2524,6 @@
           "description": "Protect the session on sleep.",
           "label": "Lock before suspend"
         },
-        "monitors": {
-          "description": "Choose which monitors show the lock screen; leave empty to show on all monitors.",
-          "label": "Monitors"
-        },
-        "tint-color": {
-          "description": "Color of the tint over the lock screen background.",
-          "label": "Tint color"
-        },
         "tint-intensity": {
           "description": "Strength of the tint over the lock screen background.",
           "label": "Tint intensity"
@@ -3544,10 +2531,6 @@
         "transition": {
           "description": "Choose the effects to cycle through.",
           "label": "Transition effects"
-        },
-        "transition-duration": {
-          "description": "Length of the lock and unlock animations in milliseconds.",
-          "label": "Transition duration"
         },
         "wallpaper": {
           "description": "Custom image for the lock screen background; leave empty to use the desktop wallpaper.",
@@ -3558,30 +2541,6 @@
         "enabled": {
           "description": "Display clocks and other widgets on the lock screen.",
           "label": "Show lock screen widgets"
-        },
-        "grid": {
-          "cell-size": {
-            "description": "Distance between snap points.",
-            "label": "Grid spacing"
-          },
-          "major-interval": {
-            "description": "Number of cells between heavier lines.",
-            "label": "Major lines"
-          },
-          "visible": {
-            "description": "Display guides when positioning widgets.",
-            "label": "Show grid"
-          }
-        }
-      },
-      "network": {
-        "active": {
-          "description": "Choose a sample wireless network.",
-          "label": "Connected network"
-        },
-        "wifi": {
-          "description": "Enable wireless networking (sample state).",
-          "label": "Wi-Fi"
         }
       },
       "nightlight": {
@@ -3603,30 +2562,6 @@
         }
       },
       "notification": {
-        "background-opacity": {
-          "description": "Background opacity of notification toasts.",
-          "label": "Background opacity"
-        },
-        "border": {
-          "description": "Draw an outline around notification toasts.",
-          "label": "Border"
-        },
-        "border-color": {
-          "description": "Color role for the notification toast outline; fixed hex colors are also supported.",
-          "label": "Border color"
-        },
-        "border-width": {
-          "description": "Outline width of notification toasts in pixels; 0 hides the outline.",
-          "label": "Border width"
-        },
-        "collapse-on-dismiss": {
-          "description": "Slide remaining toasts to close gaps when one is dismissed.",
-          "label": "Collapse on dismiss"
-        },
-        "colorize-icons": {
-          "description": "Recolor application icons here using the shared App Icon Color from Appearance.",
-          "label": "Colorize app icons"
-        },
         "enable-daemon": {
           "description": "Receive and display desktop notifications.",
           "label": "Enable notification daemon"
@@ -3647,29 +2582,9 @@
           "description": "Retain dismissed banners in notification history.",
           "label": "Keep dismissed notifications"
         },
-        "layer": {
-          "description": "Use Overlay to show notification toasts above fullscreen apps.",
-          "label": "Wayland layer"
-        },
         "max-visible": {
           "description": "Maximum number of notification toasts visible on screen at once (0 to fill all available space).",
           "label": "Max visible toasts"
-        },
-        "monitors": {
-          "description": "Choose which monitors show notification toasts; leave empty to show on all monitors.",
-          "label": "Monitors"
-        },
-        "newest-on-edge": {
-          "description": "Place each new toast against the screen edge of its position and push older toasts away, instead of appending it at the far end of the stack.",
-          "label": "Newest toast on edge"
-        },
-        "offset-x": {
-          "description": "Absolute horizontal margin from the screen or bar edge.",
-          "label": "Horizontal margin"
-        },
-        "offset-y": {
-          "description": "Absolute vertical margin from the screen or bar edge.",
-          "label": "Vertical margin"
         },
         "position": {
           "description": "Choose where notification banners appear.",
@@ -3686,32 +2601,9 @@
         "show-app-name": {
           "description": "Show the sending application's name in notification toasts.",
           "label": "Show app name"
-        },
-        "show-progress-bar": {
-          "description": "Show the progress bar on notification toasts for the remaining timeout, and as a static accent on persistent critical toasts.",
-          "label": "Show progress bar"
-        },
-        "width": {
-          "label": "Notification width"
         }
       },
       "osd": {
-        "background-opacity": {
-          "description": "Background opacity of OSD popups.",
-          "label": "Background opacity"
-        },
-        "border": {
-          "description": "Draw an outline around OSD popups.",
-          "label": "Border"
-        },
-        "border-color": {
-          "description": "Color role for the OSD popup outline; fixed hex colors are also supported.",
-          "label": "Border color"
-        },
-        "border-width": {
-          "description": "Outline width of OSD popups in pixels; 0 hides the outline.",
-          "label": "Border width"
-        },
         "enabled": {
           "description": "Master switch for all OSD popups; when off no OSD is shown.",
           "label": "Enable OSD"
@@ -3725,29 +2617,9 @@
           "label": "Indicator duration"
         },
         "kinds": {
-          "bluetooth": {
-            "description": "Show an OSD popup when Bluetooth is toggled.",
-            "label": "Bluetooth"
-          },
           "brightness": {
             "description": "Show an indicator when brightness changes.",
             "label": "Brightness indicator"
-          },
-          "caffeine": {
-            "description": "Show an OSD popup when the caffeine (idle inhibitor) state changes.",
-            "label": "Caffeine"
-          },
-          "custom": {
-            "description": "Show custom OSD popups sent by plugins or scripts.",
-            "label": "Custom"
-          },
-          "dnd": {
-            "description": "Show an OSD popup when Do Not Disturb is toggled.",
-            "label": "Do not disturb"
-          },
-          "keyboard-backlight": {
-            "description": "Show an OSD popup when the keyboard backlight level changes.",
-            "label": "Keyboard backlight"
           },
           "keyboard-layout": {
             "description": "Show an OSD popup when the input keyboard layout changes.",
@@ -3761,62 +2633,14 @@
             "description": "Show an OSD popup when a new track starts playing.",
             "label": "Now playing"
           },
-          "media-volume": {
-            "description": "Show an OSD popup when a media player's volume changes.",
-            "label": "Media volume"
-          },
-          "nightlight": {
-            "description": "Show an OSD popup when night light is toggled.",
-            "label": "Night light"
-          },
-          "power-profile": {
-            "description": "Show an OSD popup when the power profile changes.",
-            "label": "Power profile"
-          },
-          "privacy": {
-            "description": "Show an OSD popup when microphone, camera, or screen-share capture starts or stops.",
-            "label": "Privacy"
-          },
           "volume": {
             "description": "Show an indicator when volume changes.",
             "label": "Volume indicator"
-          },
-          "volume-input": {
-            "description": "Show an OSD popup when input (microphone) volume changes.",
-            "label": "Input volume"
-          },
-          "volume-output": {
-            "description": "Show an OSD popup when output (speaker) volume changes.",
-            "label": "Output volume"
-          },
-          "wifi": {
-            "description": "Show an OSD popup when Wi-Fi is toggled.",
-            "label": "Wi-Fi"
           }
-        },
-        "monitors": {
-          "description": "Choose which monitors show OSD popups; leave empty to show on all monitors.",
-          "label": "Monitors"
-        },
-        "offset-x": {
-          "description": "Absolute horizontal margin from the screen edge.",
-          "label": "Horizontal margin"
-        },
-        "offset-y": {
-          "description": "Absolute vertical margin from the screen edge.",
-          "label": "Vertical margin"
-        },
-        "orientation": {
-          "description": "Layout direction for OSD popups.",
-          "label": "Orientation"
         },
         "position": {
           "description": "Screen position for OSD popups.",
           "label": "Screen position"
-        },
-        "position-vertical": {
-          "description": "Screen position when slider orientation is vertical.",
-          "label": "Vertical position"
         },
         "scale": {
           "description": "Scale OSD popups relative to the shell UI scale (1.0 keeps the default size).",
@@ -3836,17 +2660,9 @@
           "description": "Switch from last to first workspace and vice versa.",
           "label": "Wrap workspace switching"
         },
-        "direct-scanout": {
-          "description": "Let compatible fullscreen apps present frames directly.",
-          "label": "Direct scanout"
-        },
         "enabled": {
           "description": "Include this screen in the desktop arrangement.",
           "label": "Enable display"
-        },
-        "focus-at-startup": {
-          "description": "Start the session on this display.",
-          "label": "Focus at startup"
         },
         "hdr": {
           "description": "Choose HDR behavior for compatible displays.",
@@ -3856,12 +2672,6 @@
           "mode": {
             "description": "Override the default window layout on this monitor.",
             "label": "Default layout"
-          },
-          "scrolling": {
-            "default-extent-fraction": {
-              "description": "Override the initial column width on this screen.",
-              "label": "Column width (%)"
-            }
           }
         },
         "min-workspaces": {
@@ -3880,29 +2690,9 @@
           "description": "Adjust the logical size of content on this screen.",
           "label": "Scale"
         },
-        "screen-cast-effect": {
-          "description": "Use a different preset when sharing this display.",
-          "label": "Sharing effect"
-        },
-        "screen-effect": {
-          "description": "Override the desktop effect preset on this display.",
-          "label": "Screen effect"
-        },
-        "sdr-gamut": {
-          "description": "Map standard content into the display gamut.",
-          "label": "SDR color gamut"
-        },
-        "sdr-transfer": {
-          "description": "Choose how standard content is mapped to the display.",
-          "label": "SDR transfer curve"
-        },
         "sdr-white": {
           "description": "Set the brightness of white for standard content in HDR.",
           "label": "SDR white level"
-        },
-        "tearing": {
-          "description": "Reduce latency for apps requesting asynchronous presentation.",
-          "label": "Allow tearing"
         },
         "transform": {
           "description": "Rotate the display to match its position.",
@@ -3934,23 +2724,6 @@
           "description": "Soften the desktop behind the overview.",
           "label": "Blur the background"
         },
-        "close-buttons": {
-          "description": "Close windows directly from their previews.",
-          "label": "Show close buttons"
-        },
-        "right-button-pan": {
-          "description": "Hold the right mouse button and drag to move around the overview.",
-          "label": "Pan with right-click"
-        },
-        "scroll-factor-horizontal": {
-          "label": "Scroll factor horizontal"
-        },
-        "scroll-factor-vertical": {
-          "label": "Scroll factor vertical"
-        },
-        "shortcut-keys": {
-          "label": "Shortcut keys"
-        },
         "shortcuts": {
           "description": "Select windows using keys shown in the overview.",
           "label": "Keyboard shortcuts"
@@ -3963,17 +2736,9 @@
           "all-workspaces": {
             "description": "Include windows outside the current workspace.",
             "label": "Include all workspaces"
-          },
-          "workspace-strip": {
-            "description": "Show a row of workspaces alongside the window spread.",
-            "label": "Workspace strip"
           }
         },
         "switcher": {
-          "colorize-icons": {
-            "description": "Recolor application icons in the window switcher.",
-            "label": "Colorize app icons"
-          },
           "current-workspace-only": {
             "description": "List only windows on the active workspace; turn off to include windows from every workspace.",
             "label": "Current workspace only"
@@ -3986,26 +2751,10 @@
             "description": "List windows from every monitor; turn off to list only windows on the monitor showing the switcher.",
             "label": "Show all monitors"
           },
-          "show-app-icon": {
-            "description": "Show each application's icon over its window preview; icons are always shown in Icons Only.",
-            "label": "Show application icon"
-          },
-          "show-caption": {
-            "description": "Show captions below previews, or the selected window title below the icon grid.",
-            "label": "Show caption"
-          },
-          "show-count": {
-            "description": "Show the current position and total window count above the switcher.",
-            "label": "Show window count"
-          },
           "style": {
             "description": "Choose the Alt+Tab presentation.",
             "label": "Switcher style"
           }
-        },
-        "titles": {
-          "description": "Show the title of each window under its preview.",
-          "label": "Window titles"
         },
         "workspace-wallpaper": {
           "description": "Use the desktop background in each workspace preview.",
@@ -4030,12 +2779,6 @@
           "label": "Plugin sources"
         }
       },
-      "power": {
-        "profile": {
-          "description": "Balance performance and battery life.",
-          "label": "Power mode"
-        }
-      },
       "profile": {
         "display-name": {
           "description": "The name shown beside your picture.",
@@ -4056,36 +2799,13 @@
           "label": "Hide when empty"
         },
         "layout": {
-          "dwindle": {
-            "preserve-split": {
-              "label": "Keep split direction"
-            }
-          },
           "gap": {
             "description": "Set a different space between windows.",
             "label": "Window gaps (px)"
           },
-          "master": {
-            "default-width-fraction": {
-              "label": "Main window width (%)"
-            },
-            "position": {
-              "label": "Main window position"
-            }
-          },
           "mode": {
             "description": "Override the desktop layout for these windows.",
             "label": "Layout"
-          },
-          "scrolling": {
-            "default-extent-fraction": {
-              "label": "New column width (%)"
-            }
-          },
-          "stacking": {
-            "drop-zones": {
-              "label": "Snap to edges"
-            }
           }
         },
         "modal": {
@@ -4158,10 +2878,6 @@
           "description": "Number of recent unpinned items to keep.",
           "label": "History size"
         },
-        "clipboard-image-action-command": {
-          "description": "Command to run from image clipboard entries; use {path} for the file path, {stdin} to mark the stdin position, or omit {path} to pipe automatically.",
-          "label": "Image action command"
-        },
         "clipboard-keep-from-closed-apps": {
           "description": "Keep the last copied item after its source app closes.",
           "label": "Keep items from closed apps"
@@ -4173,10 +2889,6 @@
         "date-format": {
           "description": "Default date format for shell UI without its own setting.",
           "label": "Date format"
-        },
-        "external-ip-enabled": {
-          "description": "Show your public IP address in Control Center.",
-          "label": "Show WAN IP"
         },
         "font-family": {
           "description": "Font used by desktop surfaces.",
@@ -4198,10 +2910,6 @@
           "description": "Language used for desktop surfaces.",
           "label": "Desktop language"
         },
-        "launch-apps-custom-command": {
-          "description": "Wraps apps launched from the launcher and Dock. Use $CMD for the original command.",
-          "label": "Custom app launch command"
-        },
         "launcher": {
           "app-grid": {
             "description": "Show grid-capable provider results and the provider overview as an icon grid instead of rows.",
@@ -4215,14 +2923,6 @@
             "description": "Browse groups of applications in simple layout.",
             "label": "Show category chips"
           },
-          "category-icons-only": {
-            "description": "Show only icons in category filters and the Start Menu sidebar. Hover to see names.",
-            "label": "Category icons only"
-          },
-          "colorize-icons": {
-            "description": "Recolor application icons here using the shared App Icon Color from Appearance.",
-            "label": "Colorize app icons"
-          },
           "compact": {
             "description": "Use smaller icons and tighter result rows.",
             "label": "Compact rows"
@@ -4235,27 +2935,13 @@
             "description": "Fetch rates from third party online sources.",
             "label": "Currency exchange conversion"
           },
-          "ignore-mouse": {
-            "description": "Ignore mouse hover, motion, and clicks inside the launcher for keyboard-only navigation.",
-            "label": "Ignore mouse input"
-          },
           "layout": {
             "description": "Full uses tabs, Simple focuses on search, and Start Menu puts categories in a sidebar.",
             "label": "Launcher layout"
           },
-          "panels": {
-            "ignored": {
-              "description": "Exclude these panels from launcher results.",
-              "label": "Hidden panels"
-            }
-          },
           "pinned": {
             "description": "Desktop entry IDs in the default order for the Pinned view.",
             "label": "Pinned apps"
-          },
-          "provider-prefix": {
-            "description": "Common prefix character used to trigger all provider prefixes (e.g. /).",
-            "label": "Common prefix character"
           },
           "search-position": {
             "description": "Position the toolbar in the full launcher.",
@@ -4265,42 +2951,12 @@
             "description": "Show application action entries alongside applications in results.",
             "label": "Show app actions"
           },
-          "show-app-origin-indicator": {
-            "description": "Show package origin indicators on application results.",
-            "label": "Show app origin indicators"
-          },
-          "show-icons": {
-            "description": "Show application icons in launcher results.",
-            "label": "Show app icons"
-          },
-          "show-navigation-labels": {
-            "description": "Show text beside the Recent, Pinned, All, Categories, and Providers icons when space allows.",
-            "label": "Show navigation labels"
-          },
-          "show-session-button": {
-            "description": "Show a shortcut to the configured session actions.",
-            "label": "Show session button"
-          },
-          "show-settings-button": {
-            "description": "Show a shortcut to Settings.",
-            "label": "Show settings button"
-          },
           "sort-by-usage": {
             "description": "Prioritize frequently used results in normal browsing and search.",
             "label": "Sort by usage"
           },
-          "track-usage": {
-            "description": "Record launcher history for Recent and usage-based sorting.",
-            "label": "Track usage"
-          },
           "width": {
             "label": "Launcher width"
-          }
-        },
-        "mpris": {
-          "blacklist": {
-            "description": "Players to ignore for media controls and Now Playing.",
-            "label": "MPRIS player blacklist"
           }
         },
         "offline-mode": {
@@ -4308,14 +2964,6 @@
           "label": "Offline mode"
         },
         "panel": {
-          "border-color": {
-            "description": "Outline color for floating panels; a theme role name follows the active theme, or pick a custom color.",
-            "label": "Border color"
-          },
-          "border-width": {
-            "description": "Outline width for floating panels in pixels, 0 hides the stroke.",
-            "label": "Border width"
-          },
           "borders": {
             "description": "Draw an outline on floating panels.",
             "label": "Borders"
@@ -4332,43 +2980,11 @@
           "control-center-position": {
             "label": "Position"
           },
-          "floating-layer": {
-            "description": "Use Top if input method candidate windows are hidden behind floating panels; Overlay keeps panels above fullscreen content.",
-            "label": "Floating panel layer"
-          },
-          "floating-offset": {
-            "description": "Gap in pixels between a floating or detached panel and the bar edge.",
-            "label": "Floating offset"
-          },
           "launcher-placement": {
             "label": "Placement"
           },
           "launcher-position": {
             "label": "Position"
-          },
-          "list-item-background": {
-            "description": "Draw a rounded background behind each launcher and clipboard list item.",
-            "label": "List item background"
-          },
-          "open-near-click-clipboard": {
-            "description": "Position the panel near the click that opened it.",
-            "label": "Open near the pointer"
-          },
-          "open-near-click-control-center": {
-            "description": "Position the panel near the click that opened it.",
-            "label": "Open near the pointer"
-          },
-          "open-near-click-launcher": {
-            "description": "Position the panel near the click that opened it.",
-            "label": "Open near the pointer"
-          },
-          "open-near-click-session": {
-            "description": "Position the panel near the click that opened it.",
-            "label": "Open near the pointer"
-          },
-          "open-near-click-wallpaper": {
-            "description": "Position the panel near the click that opened it.",
-            "label": "Open near the pointer"
           },
           "polkit-placement": {
             "label": "Placement"
@@ -4395,10 +3011,6 @@
           },
           "wallpaper-position": {
             "label": "Position"
-          },
-          "wallpaper-show-names": {
-            "description": "Caption each thumbnail with its file name in the wallpaper picker.",
-            "label": "Show file names"
           }
         },
         "polkit-agent": {
@@ -4417,24 +3029,6 @@
           "description": "Draw drop shadows behind popups and dropdowns.",
           "label": "Popup shadows"
         },
-        "privacy": {
-          "cam-filter-regex": {
-            "description": "Regex for camera apps to ignore in privacy indicators and OSDs.",
-            "label": "Camera filter regex"
-          },
-          "mic-filter-regex": {
-            "description": "Regex for microphone apps to ignore in privacy indicators and OSDs.",
-            "label": "Microphone filter regex"
-          },
-          "screen-filter-regex": {
-            "description": "Regex for screen-sharing apps to ignore in privacy indicators and OSDs.",
-            "label": "Screen sharing filter regex"
-          }
-        },
-        "readline-shortcuts": {
-          "description": "Use familiar readline shortcuts in desktop text fields.",
-          "label": "Readline editing shortcuts"
-        },
         "screen-corners": {
           "enabled": {
             "description": "Round the screen corners with a black overlay.",
@@ -4450,10 +3044,6 @@
             "description": "Open the annotation editor on every screenshot; Done applies the save, clipboard, and pipe settings.",
             "label": "Annotate before delivering"
           },
-          "append-mode-suffix": {
-            "description": "Append a capture-mode suffix such as -region, -annotated, -window, or -desktop to saved filenames.",
-            "label": "Append mode suffix"
-          },
           "confirm-region": {
             "description": "Adjust the selection before capturing it with Enter.",
             "label": "Confirm region"
@@ -4462,17 +3052,9 @@
             "description": "Place the captured PNG on the clipboard selection.",
             "label": "Copy to clipboard"
           },
-          "delete-clears-clipboard": {
-            "description": "Delete in the saved notification also removes the capture from the clipboard and its history.",
-            "label": "Delete clears clipboard"
-          },
           "directory": {
             "description": "Folder for saved screenshot files; leave empty to use the standard XDG Pictures directory.",
             "label": "Output directory"
-          },
-          "filename-pattern": {
-            "description": "strftime pattern without extension (the format's extension is added); use %s for unix epoch.",
-            "label": "Filename pattern"
           },
           "format": {
             "description": "Choose how screenshots are saved to disk.",
@@ -4482,25 +3064,9 @@
             "description": "Capture the desktop before region selection so moving content stays still.",
             "label": "Freeze screen"
           },
-          "pipe-command": {
-            "description": "Command run as /bin/sh -lc with the PNG on stdin; for annotators or uploaders (for example: swappy -f - or satty -f -).",
-            "label": "Pipe command"
-          },
-          "pipe-to-command": {
-            "description": "Send the captured PNG to a shell command on stdin.",
-            "label": "Pipe to command"
-          },
           "quality": {
             "description": "Compression quality for JPEG, WebP, and JPEG XL files; 100 saves WebP and JPEG XL losslessly.",
             "label": "Quality"
-          },
-          "region-border-width": {
-            "description": "Set the thickness of the selection outline.",
-            "label": "Border width"
-          },
-          "region-dim-opacity": {
-            "description": "Darken the area outside the selection.",
-            "label": "Dimming"
           },
           "region-modifier": {
             "description": "Hold this key and drag with the left button to move or the right button to resize. Drag without it to draw a new region.",
@@ -4517,18 +3083,6 @@
           "show-cursor": {
             "description": "Include the mouse pointer in screenshots.",
             "label": "Show cursor"
-          },
-          "show-region-dimensions": {
-            "description": "Show the selection size in pixels.",
-            "label": "Show region dimensions"
-          },
-          "show-region-hint": {
-            "description": "Show keyboard shortcuts and instructions while selecting a region.",
-            "label": "Show region hint"
-          },
-          "skip-annotate-on-copy-save": {
-            "description": "Use Ctrl+C or Ctrl+S to copy or save directly. Enter still opens the editor when enabled.",
-            "label": "Skip editor on copy or save"
           }
         },
         "session": {
@@ -4540,199 +3094,26 @@
             "description": "Display session panel actions in a grid layout.",
             "label": "Grid layout"
           },
-          "grid-columns": {
-            "description": "Number of columns for the grid layout.",
-            "label": "Columns"
-          },
           "show-shortcuts": {
             "description": "Show or hide the shortcut hints.",
             "label": "Show shortcuts"
           }
         },
-        "settings-expand-all-groups": {
-          "description": "Open every settings group expanded instead of only the first one on each page.",
-          "label": "Expand all settings groups"
-        },
         "settings-window-translucent": {
           "description": "Make the Settings background translucent for compositor effects.",
           "label": "Settings translucent background"
-        },
-        "show-close-buttons": {
-          "description": "Show close buttons on notification toasts, popups, dialogs and the settings window.",
-          "label": "Show close buttons"
-        },
-        "show-location": {
-          "description": "Show location name in weather widgets.",
-          "label": "Show location"
         },
         "time-format": {
           "description": "Use {:%H:%M} for a 24-hour clock or {:%I:%M %p} for a 12-hour clock.",
           "label": "Clock format"
         },
-        "umbriel-audio-provider-enabled": {
-          "description": "Share the audio spectrum with Umbriel effects, even without a visualizer widget.",
-          "label": "Provide audio to Umbriel"
-        },
-        "umbriel-overview-close-on-launch-enabled": {
-          "description": "Close the overview when an app launches from the launcher while the umbriel overview is open.",
-          "label": "Close on launch"
-        },
         "umbriel-overview-type-to-launch-enabled": {
           "description": "Open the launcher when typing in umbriel overview; uses a tiny keyboard-focus surface while overview is open.",
           "label": "Type to launch"
         },
-        "app-icon-source": {
-          "description": "Use the installed app icon or the icon supplied by the window.",
-          "label": "Preferred app icon"
-        },
-        "password-style": {
-          "description": "Choose how Desktop hides characters as you type.",
-          "label": "Password masking"
-        },
-        "launch-apps-as-systemd-services": {
-          "description": "Start apps in separate user services.",
-          "label": "Launch apps as systemd services"
-        },
-        "disable-mipmaps": {
-          "description": "Skip lower-resolution copies of textures. Restart Desktop to apply.",
-          "label": "Disable mipmaps"
-        },
-        "shared-gl-context": {
-          "description": "Reuse graphics resources between surfaces. Restart Desktop to apply.",
-          "label": "Share graphics resources"
-        },
         "app-icon-color": {
           "description": "Choose a tint for colorized application icons.",
           "label": "App icon tint"
-        }
-      },
-      "sound": {
-        "input": {
-          "description": "Choose a microphone.",
-          "label": "Input device"
-        },
-        "input-volume": {
-          "description": "Microphone gain.",
-          "label": "Input volume"
-        },
-        "output": {
-          "description": "Choose where you hear audio.",
-          "label": "Output device"
-        },
-        "volume": {
-          "description": "Master playback volume.",
-          "label": "Output volume"
-        }
-      },
-      "system": {
-        "monitor": {
-          "cpu-poll-seconds": {
-            "label": "Processor"
-          },
-          "cpu-temp-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "cpu-temp-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "cpu-temp-sensor-path": {
-            "description": "Path to the CPU temperature sensor.",
-            "label": "Temperature sensor"
-          },
-          "cpu-usage-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "cpu-usage-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "disk-free-pct-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "disk-free-pct-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "disk-poll-seconds": {
-            "label": "Storage"
-          },
-          "disk-used-pct-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "disk-used-pct-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "enabled": {
-            "description": "Sample CPU, memory, network, load, temperature, and disk statistics.",
-            "label": "System monitor"
-          },
-          "gpu-poll-seconds": {
-            "label": "Graphics"
-          },
-          "gpu-temp-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "gpu-temp-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "gpu-usage-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "gpu-usage-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "gpu-vram-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "gpu-vram-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "memory-poll-seconds": {
-            "label": "Memory"
-          },
-          "network-poll-seconds": {
-            "label": "Network"
-          },
-          "ram-pct-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "ram-pct-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "swap-pct-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "swap-pct-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "cpu-freq-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "cpu-freq-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "net-rx-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "net-rx-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "net-tx-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "net-tx-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "disk-used-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "disk-used-critical-threshold": {
-            "label": "Critical threshold"
-          },
-          "disk-free-activity-threshold": {
-            "label": "Activity threshold"
-          },
-          "disk-free-critical-threshold": {
-            "label": "Critical threshold"
-          }
         }
       },
       "theme": {
@@ -4830,10 +3211,6 @@
           "description": "Wallpaper folder used in light theme mode.",
           "label": "Light mode directory"
         },
-        "edge-smoothness": {
-          "description": "Feathering of transition edges between wallpapers.",
-          "label": "Edge smoothness"
-        },
         "enabled": {
           "description": "Display a background behind windows.",
           "label": "Show wallpaper"
@@ -4850,10 +3227,6 @@
           "description": "Use separate wallpaper folders for each monitor.",
           "label": "Per-monitor directories"
         },
-        "sync-transitions": {
-          "description": "Use the same transition effect on all monitors when wallpapers change.",
-          "label": "Sync transitions across monitors"
-        },
         "transition": {
           "description": "Choose the effects to cycle through.",
           "label": "Transition effects"
@@ -4861,24 +3234,12 @@
         "transition-duration": {
           "description": "Time to animate between backgrounds.",
           "label": "Transition duration"
-        },
-        "transition-on-startup": {
-          "description": "Play a transition when the shell first shows a wallpaper.",
-          "label": "Animate on startup"
         }
       },
       "weather": {
-        "effects": {
-          "description": "Show visual weather effects.",
-          "label": "Weather effects"
-        },
         "enabled": {
           "description": "Enable the weather service via open-meteo.com.",
           "label": "Weather"
-        },
-        "refresh-minutes": {
-          "description": "How often to refresh weather data (minutes).",
-          "label": "Refresh interval"
         },
         "unit": {
           "description": "Choose the unit used in weather information.",
@@ -5205,36 +3566,13 @@
           "label": "Workspace number"
         },
         "layout": {
-          "dwindle": {
-            "preserve-split": {
-              "label": "Keep split direction"
-            }
-          },
           "gap": {
             "description": "Set a different space between windows.",
             "label": "Window gaps (px)"
           },
-          "master": {
-            "default-width-fraction": {
-              "label": "Main window width (%)"
-            },
-            "position": {
-              "label": "Main window position"
-            }
-          },
           "mode": {
             "description": "Override the desktop layout for these windows.",
             "label": "Layout"
-          },
-          "scrolling": {
-            "default-extent-fraction": {
-              "label": "New column width (%)"
-            }
-          },
-          "stacking": {
-            "drop-zones": {
-              "label": "Snap to edges"
-            }
           }
         },
         "name": {
@@ -5259,9 +3597,6 @@
           "description": "Selecting the current workspace again returns to the last one.",
           "label": "Switch back to previous workspace"
         },
-        "cross-output-switch": {
-          "label": "Cross output switch"
-        },
         "empty-above": {
           "description": "Provide an empty space above occupied workspaces.",
           "label": "Keep an empty workspace above"
@@ -5270,7 +3605,7 @@
     },
     "search": {
       "empty": "No matching settings",
-      "hint": "Try a task or everyday term such as “monitor”, “tiling”, “tap” or “shortcut”.",
+      "hint": "Try an everyday term such as “monitor”, “tiling” or “shortcut”. Rarely used options live in the configuration files.",
       "matches": "{count} match for “{query}”",
       "matches-plural": "{count} matches for “{query}”",
       "more": "Show more results",
@@ -5296,7 +3631,6 @@
       "editing": "Editing {name}",
       "empty": "No widgets match.",
       "end": "End",
-      "hint": "Drag widgets to reorder or move them between Start, Center and End. Click a widget to configure it.",
       "inheritance": "Unchanged settings inherit from All displays. Override only what you need.",
       "invalid-name": "Choose a unique bar name using letters, numbers, hyphens or underscores.",
       "monitor-scope": "Monitor scope",
@@ -6055,7 +4389,6 @@
       "load-failed": "Couldn’t load Umbriel settings. Check the Settings log for details.",
       "maximize": "Maximize / restore",
       "minimize": "Minimize",
-      "related": "Related settings",
       "reset-done": "Page reset.",
       "reset-page": "Reset page",
       "retry": "Retry",
@@ -6064,7 +4397,8 @@
       "save-failed": "Umbriel couldn’t save your changes. Retry or discard your edits to reload the current settings.",
       "search": "Search",
       "search-placeholder": "Search settings",
-      "title": "Settings"
+      "title": "Settings",
+      "more-options": "More options"
     }
   },
   "ui": {

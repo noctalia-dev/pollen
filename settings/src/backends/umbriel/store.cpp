@@ -192,7 +192,7 @@ namespace pollen::umbriel {
     if (!writable()) {
       return std::unexpected("Umbriel requires --overrides to save settings");
     }
-    if (auto result = model.state.validate(model.keybinds, model.collections); !result) {
+    if (auto result = SettingsState::validateScratchpads(model.keybinds, model.collections); !result) {
       return result;
     }
     auto next = m_saved;

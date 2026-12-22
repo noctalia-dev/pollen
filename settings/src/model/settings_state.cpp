@@ -1,7 +1,6 @@
 #include "model/settings_state.h"
 
 #include "catalog/value_codec.h"
-#include "i18n/i18n.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -97,20 +96,6 @@ namespace pollen {
     }
     it->second.restore({});
     return true;
-  }
-
-  SettingsState::SaveResult
-  SettingsState::validate(const KeybindStore& keybinds, const Collections& collections) const {
-    // Check related fields together before asking Umbriel to apply the batch.
-    const auto& size = std::get<std::optional<int>>(find("appearance.title_bar.button_size")->displayed);
-    if (size && *size > std::get<int>(find("appearance.title_bar.height")->displayed)) {
-      return std::unexpected(i18n::tr("settings.validation.title-bar"));
-    }
-    if (find("animation.workspaces.style")->displayed == Value{"Reveal"}
-        && std::get<std::string>(find("animation.workspaces.effect")->displayed).empty()) {
-      return std::unexpected(i18n::tr("settings.validation.workspace-effect"));
-    }
-    return validateScratchpads(keybinds, collections);
   }
 
   bool SettingsState::pending(Storage storage) const {

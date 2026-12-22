@@ -96,10 +96,7 @@ std::optional<LayerPopupParentContext> PersistentPanelHost::popupParentContext(s
 }
 
 LayerShellLayer PersistentPanelHost::resolveLayer(const Panel& panel) const {
-  if (m_config != nullptr && scripting::panelLayerFollowsFloating(panel.panelLayerToken())) {
-    return layerShellLayerFromConfig(m_config->config().shell.panel.floatingLayer);
-  }
-  return panel.layer();
+  return scripting::panelLayerFollowsFloating(panel.panelLayerToken()) ? LayerShellLayer::Overlay : panel.layer();
 }
 
 PersistentPanelHost::Instance* PersistentPanelHost::findInstance(std::string_view id) noexcept {

@@ -331,8 +331,6 @@ namespace {
     return config == nullptr || config->config().notification.showActions;
   }
 
-  bool shouldShowCloseButton() { return Style::closeButtonsEnabled(); }
-
   std::unique_ptr<Button>
   makeNotificationActionButton(std::string_view actionKey, std::string_view label, bool icon, float scale) {
     if (icon) {
@@ -460,9 +458,7 @@ namespace {
     const bool showActions = shouldShowNotificationActions(config);
     const float iconSize = notificationIconSize(scale, showActions);
     const float textMaxWidth = notificationTextMaxWidth(scale, width, showActions);
-    const float topTextMaxWidth = shouldShowCloseButton()
-        ? std::max(0.0F, textMaxWidth - closeButtonSize(scale) - Style::spaceSm * scale)
-        : textMaxWidth;
+    const float topTextMaxWidth = std::max(0.0F, textMaxWidth - closeButtonSize(scale) - Style::spaceSm * scale);
     const bool showAppName = shouldShowNotificationAppName(config, appName);
 
     auto card = ui::column({.maxHeight = maxCardHeight, .clipChildren = true, .width = cardW});
@@ -1803,17 +1799,6 @@ std::string NotificationToast::notificationPosition() const {
   return m_config->config().notification.position;
 }
 
-std::string_view NotificationToast::notificationLayer() const {
-  if (m_config == nullptr) {
-    return "overlay";
-  }
-  const std::string& configured = m_config->config().notification.layer;
-  if (configured == "top") {
-    return "top";
-  }
-  return "overlay";
-}
-
 std::vector<std::string> NotificationToast::notificationMonitors() const {
   if (m_config == nullptr) {
     return {};
@@ -2308,7 +2293,6 @@ void NotificationToast::ensureSurfaces() {
 
   const float scale = notificationUiScale(m_config);
   const std::string position = notificationPosition();
-  const std::string_view layer = notificationLayer();
   const bool wasFollowingFocusedOutput = m_followFocusedOutput;
   m_followFocusedOutput = m_config->config().notification.followFocusedOutput;
   m_focusedOutput = m_followFocusedOutput && m_platform != nullptr ? m_platform->preferredInteractiveOutput() : nullptr;
@@ -2342,8 +2326,7 @@ void NotificationToast::ensureSurfaces() {
   const auto surfaceWidth = ::surfaceWidth(scale, width, horizontalInnerPad(scale));
   const std::uint32_t anchor = toastSurfaceAnchor(position);
   const ToastSurfaceMargins margins = toastSurfaceMargins(position, offX, offY, scale);
-  if (!m_instances.empty()
-      && (position != m_lastPosition || layer != m_lastLayer || selectedMonitors != m_lastMonitorSelectors)) {
+  if (!m_instances.empty() && (position != m_lastPosition || selectedMonitors != m_lastMonitorSelectors)) {
     for (auto& inst : m_instances) {
       if (inst->surface != nullptr) {
         TooltipManager::instance().forceDestroyForParent(inst->surface->layerSurface());
@@ -2354,7 +2337,6 @@ void NotificationToast::ensureSurfaces() {
     m_instances.clear();
   }
   m_lastPosition = position;
-  m_lastLayer = layer;
   m_lastMonitorSelectors = selectedMonitors;
 
   // Monitor selection is a filter, not a binding: if none of the configured monitors are
@@ -2418,7 +2400,7 @@ void NotificationToast::ensureSurfaces() {
 
     auto surfaceConfig = LayerSurfaceConfig{
         .nameSpace = "pollen-notification",
-        .layer = layer == "overlay" ? LayerShellLayer::Overlay : LayerShellLayer::Top,
+        .layer = LayerShellLayer::Overlay,
         .anchor = anchor,
         .width = surfaceWidth,
         .height = 0,
@@ -2630,9 +2612,7 @@ InputArea* NotificationToast::buildCard(
   const float cardW = cardWidth(scale, width);
   const float maxCardHeight = maxToastCardHeight(scale);
   const float textMaxWidth = notificationTextMaxWidth(scale, width, showActions);
-  const float topTextMaxWidth = shouldShowCloseButton()
-      ? std::max(0.0F, textMaxWidth - closeButtonSize(scale) - Style::spaceSm * scale)
-      : textMaxWidth;
+  const float topTextMaxWidth = std::max(0.0F, textMaxWidth - closeButtonSize(scale) - Style::spaceSm * scale);
   const bool showAppName = shouldShowNotificationAppName(m_config, entry.appName);
 
   auto viewport = ui::inputArea({});
@@ -3050,27 +3030,25 @@ InputArea* NotificationToast::buildCard(
   );
 
   cardRoot->addChild(std::move(foreground));
-  if (shouldShowCloseButton()) {
-    cardRoot->addChild(
-        ui::button({
-            .glyph = "close",
-            .glyphSize = kCloseGlyphSize * scale,
-            .variant = ButtonVariant::Ghost,
-            .minWidth = closeButtonSize(scale),
-            .minHeight = closeButtonSize(scale),
-            .padding = 0.0F,
-            .onClick = [this, id = entry.notificationId] { requestClose(id, CloseReason::Dismissed); },
-            .onEnter = [this, notificationId = entry.notificationId] { beginPopupHover(notificationId); },
-            .onLeave = [this, notificationId = entry.notificationId,
-                        totalDuration = entry.displayDurationMs] { endPopupHover(notificationId, totalDuration); },
-            .configure =
-                [cardW, scale](Button& button) {
-                  button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-                  button.setPosition(cardW - cardInnerPad(scale) - closeButtonSize(scale), cardInnerPad(scale));
-                },
-        })
-    );
-  }
+  cardRoot->addChild(
+      ui::button({
+          .glyph = "close",
+          .glyphSize = kCloseGlyphSize * scale,
+          .variant = ButtonVariant::Ghost,
+          .minWidth = closeButtonSize(scale),
+          .minHeight = closeButtonSize(scale),
+          .padding = 0.0F,
+          .onClick = [this, id = entry.notificationId] { requestClose(id, CloseReason::Dismissed); },
+          .onEnter = [this, notificationId = entry.notificationId] { beginPopupHover(notificationId); },
+          .onLeave = [this, notificationId = entry.notificationId,
+                      totalDuration = entry.displayDurationMs] { endPopupHover(notificationId, totalDuration); },
+          .configure =
+              [cardW, scale](Button& button) {
+                button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
+                button.setPosition(cardW - cardInnerPad(scale) - closeButtonSize(scale), cardInnerPad(scale));
+              },
+      })
+  );
   cardRoot->layout(renderer);
   viewport->addChild(std::move(cardRoot));
 

@@ -35,7 +35,6 @@ namespace pollen {
     Application,
     MultiSelect,
     List,
-    ChordList,
     Scratchpad
   };
   // Where a choice control gets its options and labels.
@@ -46,7 +45,6 @@ namespace pollen {
     Languages,
     SoundThemes,
     IconThemes,
-    FrameRates,
     AnimationCurves,
     Outputs,
     DisplayModes,
@@ -54,7 +52,7 @@ namespace pollen {
   };
   enum class PathKind { None, Image, Directory, Palette };
   // How a value is laid out in Umbriel's config when it is not a plain scalar.
-  enum class WireShape { Scalar, Numbers6, ExtentPresets, AllOrList, StringOrList };
+  enum class WireShape { Scalar, ExtentPresets, StringOrList };
 
   // How a setting's value maps to Umbriel's config.
   struct UmbrielCodec {
@@ -63,7 +61,6 @@ namespace pollen {
     StringList inheritLabels;                                // Extra labels that remove the key.
     bool raw = false;                                        // Labels are written verbatim.
     WireShape shape = WireShape::Scalar;
-    bool emptyInherits = false;          // Empty text removes the key.
     bool emptyAbsent = false;            // An empty config string reads as unset.
     bool scalarParent = false;           // The parent table may hold one number for both.
     std::optional<int> readMin, readMax; // Accepted on read; defaults to the control range.
@@ -71,9 +68,8 @@ namespace pollen {
 
   // How a setting's value maps to pollen-desktop's config over pollen-desktop-ipc.
   struct DesktopCodec {
-    enum class Unit { Native, Percent, Minutes, Tenths };
+    enum class Unit { Native, Percent, Minutes };
     Unit unit = Unit::Native;
-    bool stringInt = false;
     bool normalizedChoices = false;
     std::vector<std::pair<std::string, std::string>> tokens;
   };
@@ -105,21 +101,11 @@ namespace pollen {
   // A page that replaces the settings list with its own view.
   enum class PageView { Settings, Profile, Rules, Keybinds };
   // A custom block a settings page shows above its settings.
-  enum class PageExtra {
-    None,
-    LayoutPicker,
-    DisplayMap,
-    WorkspaceOutput,
-    AppsHint,
-    BarManager,
-    DesktopWidgets,
-    GroupedToggles
-  };
+  enum class PageExtra { None, LayoutPicker, DisplayMap, WorkspaceOutput, AppsHint, BarManager, DesktopWidgets };
 
   struct Page {
     UmbrielFields umbrielFields() const;
     std::string id, domain, icon;
-    std::vector<std::string> related;
     bool rebuildOnChange = false; // Any change redraws the page body.
     PageView view = PageView::Settings;
     PageExtra extra = PageExtra::None;
@@ -144,12 +130,6 @@ namespace pollen {
     }
   };
 
-  // A choice that is only allowed while a condition holds.
-  struct ChoiceRule {
-    std::string choice;
-    Condition when;
-  };
-
   struct Setting {
     Setting(std::string key, std::string pageId, std::string groupId, Owner ownedBy, Control kind, Value value);
     std::string id, page, group, keywords;
@@ -171,9 +151,9 @@ namespace pollen {
     bool acceptsCustom = false;   // Unknown config strings round-trip as raw text.
     bool workspaceTarget = false; // Text that names a workspace by index or name.
     bool alwaysInRule = false;    // Shown on every rule; cannot be removed from it.
-    bool groupToggle = false;     // Becomes its group's header switch.
     bool inverted = false;        // The stored list holds the unchecked options.
     bool listed = true;           // False when a page draws it with a custom view.
+    bool essential = false;       // Shown on its category's screen.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
     bool bareSummary = false;     // Rule summaries show the value without the title.
     std::string emptyLabelKey;    // Label for the empty choice; default "inherit".
@@ -185,21 +165,9 @@ namespace pollen {
     UmbrielCodec umbriel;
     DesktopCodec desktop;
     std::uint16_t effects = 0;
-    std::string maxFrom; // The value may not exceed this setting's value.
-    std::vector<ChoiceRule> choiceWhen;
 
     template <class Self> Self&& effect(this Self&& self, std::uint16_t flags) {
       self.effects |= flags;
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& capAt(this Self&& self, std::string other) {
-      self.maxFrom = std::move(other);
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& allowChoiceWhen(this Self&& self, std::string choice, Condition when) {
-      self.choiceWhen.push_back({std::move(choice), std::move(when)});
       return std::forward<Self>(self);
     }
 
@@ -228,11 +196,6 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& emptyInherits(this Self&& self) {
-      self.umbriel.emptyInherits = true;
-      return std::forward<Self>(self);
-    }
-
     template <class Self> Self&& emptyAbsent(this Self&& self) {
       self.umbriel.emptyAbsent = true;
       return std::forward<Self>(self);
@@ -256,11 +219,6 @@ namespace pollen {
 
     template <class Self> Self&& desktopMinutes(this Self&& self) {
       self.desktop.unit = DesktopCodec::Unit::Minutes;
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& desktopStringInt(this Self&& self) {
-      self.desktop.stringInt = true;
       return std::forward<Self>(self);
     }
 
@@ -305,8 +263,8 @@ namespace pollen {
       return std::forward<Self>(self);
     }
 
-    template <class Self> Self&& headerToggle(this Self&& self) {
-      self.groupToggle = true;
+    template <class Self> Self&& asEssential(this Self&& self) {
+      self.essential = true;
       return std::forward<Self>(self);
     }
 
@@ -382,6 +340,8 @@ namespace pollen {
       return storage == Storage::Desktop || storage == Storage::Motion || surface() || storage == Storage::Widget;
     }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
+    // Has no backend yet. The profile page previews its own local values.
+    bool placeholder() const { return storage == Storage::Local && page != "profile"; }
     bool surface() const { return storage == Storage::Bar; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 

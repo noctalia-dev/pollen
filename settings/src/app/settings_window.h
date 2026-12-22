@@ -22,7 +22,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <thread>
 #include <variant>
@@ -111,11 +110,13 @@ namespace pollen {
     void detail(Flex& content);
     void results(Flex& content);
     void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
-    void addPageCard(Flex& parent, const Page& page);
+    std::unique_ptr<Button> wallpaperButton();
+    void addPageCard(Flex& parent, const Page& page, float width);
+    void addEssentials(Flex& content, const Page& page, const std::vector<const Setting*>& fields);
     void addSections(Flex& content, const std::vector<const Setting*>& fields);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
-    std::unique_ptr<Node> settingRow(const Setting& s, const Setting* upper = nullptr);
-    std::unique_ptr<Node> control(const Setting& s, const Setting* upper);
+    std::unique_ptr<Node> settingRow(const Setting& s);
+    std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
     bool pickerOpen() const;
     void closePicker();
@@ -152,7 +153,6 @@ namespace pollen {
 
     void addOptionPicker(Box& dialog, Renderer& renderer);
     void refreshOptionResults();
-    void addRelated(Flex& content, const Page& page);
     bool controlEnabled(const Setting& s) const;
 
     WaylandConnection& m_wayland;
@@ -229,8 +229,6 @@ namespace pollen {
     std::size_t m_historyIndex = 0;
     std::string m_query, m_highlight, m_message;
     std::string m_appPicker, m_appCandidate;
-    std::map<std::string, std::set<std::string>> m_expandedGroups;
-    bool m_expandAllGroups = false;
     std::string m_listPicker, m_newListItem;
     std::string m_pickerFocus;
     bool editingKeybind() const {

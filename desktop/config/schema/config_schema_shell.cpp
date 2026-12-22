@@ -82,24 +82,6 @@ namespace pollen::desktop::config::schema {
           field(&ShellConfig::PanelConfig::shadow, "shadow"),
           field(&ShellConfig::PanelConfig::listItemBackground, "list_item_background"),
           field(&ShellConfig::PanelConfig::wallpaperShowNames, "wallpaper_show_names"),
-          custom<ShellConfig::PanelConfig>(
-              "floating_layer",
-              [](const toml::table& tbl, ShellConfig::PanelConfig& out, std::string_view parentPath,
-                 Diagnostics& diag) {
-                if (auto v = tbl["floating_layer"].value<std::string>()) {
-                  if (*v == "top" || *v == "overlay") {
-                    out.floatingLayer = *v;
-                  } else {
-                    diag.warn(joinPath(parentPath, "floating_layer"), "expected top or overlay, got \"" + *v + "\"");
-                  }
-                } else {
-                  warnWrongType(tbl, "floating_layer", parentPath, diag, "a string");
-                }
-              },
-              [](toml::table& tbl, const ShellConfig::PanelConfig& in) {
-                tbl.insert_or_assign("floating_layer", in.floatingLayer);
-              }
-          ),
           enumField(&ShellConfig::PanelConfig::launcherPlacement, "launcher_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::clipboardPlacement, "clipboard_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::controlCenterPlacement, "control_center_placement", kPanelPlacements),
@@ -335,7 +317,6 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::popupBorders, "popup_borders"),
         field(&ShellConfig::popupShadows, "popup_shadows"),
         field(&ShellConfig::cardBorders, "card_borders"),
-        field(&ShellConfig::showCloseButtons, "show_close_buttons"),
         // font_family is trimmed; empty means sans-serif (text::resolveFontFamily).
         custom<ShellConfig>(
             "font_family",
@@ -365,7 +346,6 @@ namespace pollen::desktop::config::schema {
         field(&ShellConfig::umbrielOverviewCloseOnLaunchEnabled, "umbriel_overview_close_on_launch_enabled"),
         enumField(&ShellConfig::passwordMaskStyle, "password_style", kPasswordMaskStyles),
         field(&ShellConfig::readlineShortcuts, "readline_shortcuts"),
-        field(&ShellConfig::settingsExpandAllGroups, "settings_expand_all_groups"),
         field(&ShellConfig::showLocation, "show_location"),
         enumField(&ShellConfig::appIconSource, "app_icon_source", kAppIconSources),
         colorSpecField(&ShellConfig::appIconColor, "app_icon_color", /*alwaysEmit=*/false),

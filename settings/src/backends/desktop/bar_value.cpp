@@ -35,7 +35,7 @@ namespace pollen::desktop {
       if (field.unit == " × 0.1 px") {
         return 10;
       }
-      return field.id == "bar.capsule_radius" || field.id == "bar.capsule_padding" ? 1 : 0;
+      return field.id == "bar.capsule_padding" ? 1 : 0;
     }
   } // namespace
 
@@ -97,9 +97,6 @@ namespace pollen::desktop {
     case Control::Color:
       if (node.is_string()) {
         const auto text = StringUtils::trimView(node.get_ref<const std::string&>());
-        if (text.empty() && field.id == "bar.capsule_border") {
-          return std::string{};
-        }
         if (auto role = colorRoleFromToken(text)) {
           return std::string(colorRoleToken(*role));
         }
@@ -135,8 +132,7 @@ namespace pollen::desktop {
       if (field.control == Control::Choice || field.control == Control::Segmented) {
         return barToken(*text);
       }
-      // An explicit empty bar capsule border disables the inherited outline.
-      if (text->empty() && field.control != Control::Text && field.id != "bar.capsule_border") {
+      if (text->empty() && field.control != Control::Text) {
         return nullptr;
       }
       if (field.control == Control::FontWeight) {

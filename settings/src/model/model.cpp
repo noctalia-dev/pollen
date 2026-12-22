@@ -76,9 +76,6 @@ namespace pollen {
         if (value != it->second.end()) {
           return value->second;
         }
-        if (s.id.starts_with("bar.radius_") && it->second.contains("bar.radius")) {
-          return it->second.at("bar.radius");
-        }
       }
       return profile.base.at(s.id);
     }
@@ -139,53 +136,9 @@ namespace pollen {
       // Scale and outline affect the usable thickness of an auto-styled Dock.
       keys.insert("widget.common.scale");
       keys.insert("widget.common.capsule_border");
-      for (const auto& s : settings()) {
-        if (!s.maxFrom.empty()) {
-          keys.insert(s.maxFrom);
-        }
-        for (const auto& rule : s.choiceWhen) {
-          keys.insert(rule.when.key);
-        }
-      }
       return keys;
     }();
     return controllers.contains(id);
-  }
-
-  namespace {
-    // Settings whose allowed values depend on the given setting's value.
-    const std::vector<const Setting*>& constrainedBy(std::string_view id) {
-      static const auto index = [] {
-        std::map<std::string, std::vector<const Setting*>, std::less<>> found;
-        for (const auto& s : settings()) {
-          if (!s.maxFrom.empty()) {
-            found[s.maxFrom].push_back(&s);
-          }
-          for (const auto& rule : s.choiceWhen) {
-            found[rule.when.key].push_back(&s);
-          }
-        }
-        return found;
-      }();
-      static const std::vector<const Setting*> none;
-      const auto it = index.find(id);
-      return it == index.end() ? none : it->second;
-    }
-  } // namespace
-
-  bool Model::allowed(const Setting& s, const Value& value) const {
-    if (!s.maxFrom.empty()) {
-      const int cap = std::get<int>(get(s.maxFrom));
-      if (const auto* n = std::get_if<std::optional<int>>(&value); n && n->value_or(0) > cap) {
-        return false;
-      }
-      if (const auto* n = std::get_if<int>(&value); n && *n > cap) {
-        return false;
-      }
-    }
-    return std::ranges::none_of(s.choiceWhen, [&](const ChoiceRule& rule) {
-      return value == Value{rule.choice} && !matchesConditions({rule.when});
-    });
   }
 
   void Model::syncAvatar() {
@@ -253,25 +206,11 @@ namespace pollen {
               || !std::ranges::contains(palettes, std::get<std::string>(value)))) {
         return false;
       }
-      if (!allowed(s, value)) {
-        return false;
-      }
       if (s.id == "nightlight.temperature_day" || s.id == "nightlight.temperature_night") {
         return setTemperature(s, value);
       }
       if (!state.set(s.id, value)) {
         return false;
-      }
-      for (const auto* dependent : constrainedBy(s.id)) {
-        const auto& current = get(*dependent);
-        if (allowed(*dependent, current)) {
-          continue;
-        }
-        if (dependent->maxFrom == s.id && std::holds_alternative<std::optional<int>>(current)) {
-          state.set(dependent->id, std::optional(std::get<int>(get(s))));
-        } else {
-          state.reset(dependent->id);
-        }
       }
       applyEffects(s);
       return true;

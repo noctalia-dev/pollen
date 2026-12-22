@@ -86,8 +86,6 @@ int main(int argc, char** argv) {
   checkEffects(true);
   TEST_CHECK(model.set(setting("widget.common.capsule"), true) && model.set(setting("bar.capsule_thickness"), 75));
   checkEffects(true);
-  TEST_CHECK(model.set(setting("bar.capsule_border"), std::string("primary")));
-  checkEffects(false);
   TEST_CHECK(model.resetPage("bars"));
   save();
   model.selectBar(1);
@@ -122,21 +120,16 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
   TEST_CHECK(model.set(setting("bar.background_opacity"), 61));
   TEST_CHECK(model.set(setting("bar.border_width"), 15));
-  TEST_CHECK(model.set(setting("bar.dead_zone.click_through"), true));
   TEST_CHECK(model.set(setting("bar.capsule"), true));
-  TEST_CHECK(model.set(setting("bar.capsule_radius"), std::optional(7)));
   TEST_CHECK(model.set(setting("bar.capsule_fill"), std::string("primary")));
   TEST_CHECK(model.set(setting("bar.radius"), 18));
-  TEST_CHECK(model.set(setting("bar.radius_bottom_left"), 3));
   save();
   TEST_CHECK(store.load(model) && model.bars().size() == 3 && model.selectedBar() == 2);
   const auto side = store.read()->effective.at("bar").at("side");
   TEST_CHECK(side.at("position") == "left" && side.at("margin_ends") == "12%");
   TEST_CHECK(side.at("smart_auto_hide") == true && side.at("auto_hide") == false);
-  TEST_CHECK(side.at("dead_zone").at("click_through") == true);
   TEST_NEAR(side.at("background_opacity").get<double>(), 0.61, 0.0001);
-  TEST_CHECK(side.at("border_width") == 1.5 && side.at("capsule_radius") == 7);
-  TEST_CHECK(model.get("bar.radius_top_left") == Value{18} && model.get("bar.radius_bottom_left") == Value{3});
+  TEST_CHECK(side.at("border_width") == 1.5 && model.get("bar.radius") == Value{18});
   TEST_CHECK(model.get("bar.capsule_fill") == Value{"primary"});
   TEST_CHECK(model.addMonitorOverride("DP-1"));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
@@ -218,8 +211,6 @@ int main(int argc, char** argv) {
           continue;
         } else if (field.id == "plugins.source") {
           value = pass ? model.pluginSources : StringList{};
-        } else if (field.control == Control::ChordList) {
-          value = pass ? StringList{"Ctrl+k"} : StringList{"F1", "Escape"};
         } else if (field.id == "plugins.enabled") {
           value = pass ? StringList{} : StringList{"author/plugin"};
         } else {
@@ -240,14 +231,8 @@ int main(int argc, char** argv) {
         value = pass ? std::string("#505050") : std::string("#ABCDEF");
       } else if (field.path != PathKind::None) {
         value = pass ? std::string{} : std::string("/tmp/example");
-      } else if (
-          field.id == "location.sunrise"
-          || field.id == "location.sunset"
-          || field.id == "calendar.reminders.all_day_digest_time"
-      ) {
+      } else if (field.id == "location.sunrise" || field.id == "location.sunset") {
         value = pass ? std::string("09:00") : std::string("18:30");
-      } else if (field.id == "shell.launcher.provider_prefix") {
-        value = pass ? std::string("/") : std::string("!");
       } else {
         value = pass == 0 ? std::string("Sans") : std::string{};
       }

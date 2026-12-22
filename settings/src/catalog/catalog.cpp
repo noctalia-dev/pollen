@@ -62,18 +62,23 @@ namespace pollen {
           std::vector<Setting>{
               range("shell.corner_radius_scale", "appearance", "color-style", O::Shell, 100, 0, 200, 10, "%")
                   .effect(Effect::Theme)
-                  .desktopPercent(),
+                  .desktopPercent()
+                  .asEssential(),
               fontFamily("shell.font_family", "appearance", "typography", O::Shell, "")
                   .effect(Effect::Font)
                   .emptyLabel("settings.options.sans-serif"),
-              range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px").effect(Effect::Font),
+              range("shell.font_size", "appearance", "typography", O::Shell, 14, 10, 24, 1, " px")
+                  .effect(Effect::Font)
+                  .asEssential(),
               choice(
                   "appearance.title_bar.mode", "decorations", "title-bar", O::Compositor,
                   {"On", "Negotiated", "Forced", "Off"}, 1
-              ),
+              )
+                  .asEssential(),
               choice(
                   "appearance.title_bar.button_position", "decorations", "title-bar", O::Compositor, {"Right", "Left"}
-              ),
+              )
+                  .asEssential(),
               toggle("theme.pure_black_dark", "appearance", "color-style", O::Shell, false).effect(Effect::Theme),
 
               toggle("wallpaper.enabled", "wallpaper", "background", O::Shell, true),
@@ -86,12 +91,14 @@ namespace pollen {
                   .desktopToken("Center", "center")
                   .desktopToken("Stretch", "stretch")
                   .desktopToken("Repeat", "repeat")
-                  .desktopToken("Span", "span"),
-              toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false),
+                  .desktopToken("Span", "span")
+                  .asEssential(),
+              toggle("wallpaper.automation.enabled", "wallpaper", "slideshow", O::Shell, false).asEssential(),
               stepper(
                   "wallpaper.automation.interval_seconds", "wallpaper", "slideshow", O::Shell, 1800, 1, 86400, 1, "s"
               )
-                  .showWhen("wallpaper.automation.enabled"),
+                  .showWhen("wallpaper.automation.enabled")
+                  .asEssential(),
               segmented("wallpaper.automation.order", "wallpaper", "slideshow", O::Shell, {"Random", "Alphabetical"})
                   .showWhen("wallpaper.automation.enabled")
                   .desktopToken("Random", "random")
@@ -105,6 +112,13 @@ namespace pollen {
       result.append_range(inStorage(
           Storage::Bar,
           {
+              list("bar.start", "bars", "widget-sections", O::Shell, {"launcher", "wallpaper", "workspaces"}),
+              list("bar.center", "bars", "widget-sections", O::Shell, {"clock"}),
+              list(
+                  "bar.end", "bars", "widget-sections", O::Shell,
+                  {"media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness",
+                   "battery", "control-center", "session"}
+              ),
               toggle("bar.enabled", "bars", "behavior", O::Shell, true),
               segmented("bar.position", "bars", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0),
               segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0),
@@ -113,24 +127,15 @@ namespace pollen {
               toggle("bar.show_on_workspace_switch", "bars", "behavior", O::Shell, true)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
               toggle("bar.reserve_space", "bars", "behavior", O::Shell, true),
-              toggle("bar.auto_hide_reserve_space", "bars", "behavior", O::Shell, false)
-                  .showUnless("bar.auto_hide_mode", std::string("Off")),
-              segmented("bar.layer", "bars", "behavior", O::Shell, {"Top", "Overlay", "Auto"}, 0),
-              toggle("bar.dead_zone.click_through", "bars", "behavior", O::Shell, false),
               range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px"),
               toggle("bar." + std::string(desktop::ipc::kFitContent), "bars", "layout-spacing", O::Shell, false),
               range("bar.frame_thickness", "bars", "layout-spacing", O::Shell, 0, 0, 32, 1, " px"),
               range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
               length("bar.margin_ends", "bars", "layout-spacing", O::Shell, 100),
               stepper("bar.margin_edge", "bars", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
-              stepper("bar.margin_opposite_edge", "bars", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
               range("bar.padding", "bars", "layout-spacing", O::Shell, 14, 0, 80, 1, " px"),
               range("bar.widget_spacing", "bars", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
               range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_top_left", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_top_right", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_bottom_left", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
-              range("bar.radius_bottom_right", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
               toggle("bar.concave_edge_corners", "bars", "shape", O::Shell, true),
               colorPicker("bar.border", "bars", "shape", O::Shell, "outline_variant"),
               range("bar.border_width", "bars", "shape", O::Shell, 0, 0, 200, 5, " × 0.1 px"),
@@ -142,31 +147,16 @@ namespace pollen {
               range("bar.font_scale", "bars", "widget-defaults", O::Shell, 100, 20, 250, 1, "%"),
               colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
               colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
-              toggle("bar.hover_highlight", "bars", "widget-defaults", O::Shell, true),
               toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
               toggle("bar.capsule", "bars", "widget-defaults", O::Shell, false),
               range("bar.capsule_thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
                   .showWhen("bar.capsule"),
-              optionalStepper("bar.capsule_radius", "bars", "widget-defaults", O::Shell, 0, 80, "px")
-                  .showWhen("bar.capsule"),
               colorPicker("bar.capsule_fill", "bars", "widget-defaults", O::Shell, "surface_container")
-                  .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_foreground", "bars", "widget-defaults", O::Shell, "on_surface")
-                  .showWhen("bar.capsule"),
-              colorPicker("bar.capsule_border", "bars", "widget-defaults", O::Shell, "").showWhen("bar.capsule"),
-              range("bar.capsule_border_width", "bars", "widget-defaults", O::Shell, 10, 0, 80, 5, " × 0.1 px")
                   .showWhen("bar.capsule"),
               range("bar.capsule_padding", "bars", "widget-defaults", O::Shell, 6, 0, 48, 1, " px")
                   .showWhen("bar.capsule"),
               range("bar.capsule_opacity", "bars", "widget-defaults", O::Shell, 100, 0, 100, 1, "%")
                   .showWhen("bar.capsule"),
-              list("bar.start", "bars", "widget-sections", O::Shell, {"launcher", "wallpaper", "workspaces"}),
-              list("bar.center", "bars", "widget-sections", O::Shell, {"clock"}),
-              list(
-                  "bar.end", "bars", "widget-sections", O::Shell,
-                  {"media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness",
-                   "battery", "control-center", "session"}
-              ),
           }
       ));
       result.append_range(
@@ -175,42 +165,46 @@ namespace pollen {
               toggle(
                   "desktop_widgets.enabled", "desktop-widgets", "desktop-widgets", O::Shell, true,
                   "edit widgets widget editor"
-              ),
+              )
+                  .asEssential(),
               segmented(
                   "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
               )
                   .desktopToken("Solid", "solid")
                   .desktopToken("Soft", "soft")
-                  .desktopToken("Glass", "glass"),
+                  .desktopToken("Glass", "glass")
+                  .asEssential(),
 
               toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
               choice(
                   "notification.position", "notifications", "alerts", O::Shell,
                   {"Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"}
               )
-                  .desktopChoices(),
+                  .desktopChoices()
+                  .asEssential(),
               toggle("notification.group_by_app", "notifications", "history", O::Shell, true),
               toggle("notification.keep_dismissed_in_history", "notifications", "history", O::Shell, true),
-              toggle("osd.kinds.volume", "notifications", "on-screen-feedback", O::Shell, true),
-              toggle("osd.kinds.brightness", "notifications", "on-screen-feedback", O::Shell, true),
-              stepper("osd.hide_delay_ms", "notifications", "on-screen-feedback", O::Shell, 1400, 250, 10000, 50, "ms"),
+              toggle("osd.enabled", "notifications", "osd", O::Shell, true).asEssential(),
+              toggle("osd.kinds.volume", "notifications", "osd", O::Shell, true),
+              toggle("osd.kinds.brightness", "notifications", "osd", O::Shell, true),
+              stepper("osd.hide_delay_ms", "notifications", "osd", O::Shell, 1400, 250, 10000, 50, "ms"),
 
               toggle("greeter.sync_appearance", "login", "sign-in-screen", O::Greeter, true),
               toggle("appearance.hide_logo", "login", "sign-in-screen", O::Greeter, false),
               choice("appearance.password_style", "login", "sign-in-screen", O::Greeter, {"Default", "Random"}, 0),
-              toggle("lockscreen_widgets.enabled", "login", "widgets", O::Shell, false, "edit widgets widget editor")
-                  .showWhen("lockscreen.enabled"),
 
               choice(
                   "layout.mode", "layout", "default-layout", O::Compositor,
                   {"Stacking", "Scrolling", "Dwindle", "Master"}, 0, "tiling tiled floating split layout arrangement"
               )
                   .effect(Effect::Rebuild)
-                  .unlisted(),
-              range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px").readRange(0, 500),
-              range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px"),
-              choice("appearance.corner_shape", "layout", "spacing", O::Compositor, {"Smooth", "Circular"}),
-              toggle("input.tiled_edge_resize", "layout", "interaction", O::Compositor, false),
+                  .unlisted()
+                  .asEssential(),
+              range("layout.gap", "layout", "spacing", O::Compositor, 8, 0, 40, 2, " px")
+                  .readRange(0, 500)
+                  .asEssential(),
+              range("appearance.corner_radius", "layout", "spacing", O::Compositor, 10, 0, 100, 2, " px").asEssential(),
+              toggle("input.tiled_edge_resize", "layout", "window-behavior", O::Compositor, false),
               choice(
                   "layout.scrolling.center_focused", "layout", "scrolling-layout", O::Compositor,
                   {"On overflow", "Always", "Never"}, 2
@@ -247,9 +241,8 @@ namespace pollen {
                   .storeIn(Storage::Output),
               toggle("output.cyclic_workspaces", "workspaces", "per-monitor-setup", O::Compositor, false)
                   .storeIn(Storage::Output),
-              toggle("layout.scrolling.center_on_overview_select", "overview", "navigation", O::Compositor, false),
-              toggle("workspaces.back_and_forth", "workspaces", "switching", O::Compositor, false),
-              toggle("workspaces.empty_above", "workspaces", "workspace-model", O::Compositor, false),
+              toggle("workspaces.back_and_forth", "workspaces", "workspace-behavior", O::Compositor, false),
+              toggle("workspaces.empty_above", "workspaces", "workspace-behavior", O::Compositor, false),
               choice(
                   "output.layout.mode", "workspaces", "per-monitor-setup", O::Compositor,
                   {"Inherit default", "Stacking", "Scrolling", "Dwindle", "Master"}
@@ -260,34 +253,31 @@ namespace pollen {
               toggle("animation.enabled", "effects", "desktop-motion", O::Compositor, true),
               range("shell.animation.speed", "effects", "desktop-motion", O::Shell, 100, 50, 200, 10, "%")
                   .desktopPercent(),
-              toggle("appearance.blur.client_requests", "effects", "visual-effects", O::Compositor, true),
-              range("appearance.blur.radius", "effects", "visual-effects", O::Compositor, 5, 0, 12, 1, " px")
-                  .readRange(0, 100),
-              entry("effects.border", "effects", "visual-effects", O::Compositor, ""),
-              entry("effects.cursor", "effects", "visual-effects", O::Compositor, ""),
-              toggle("effects.border_unfocused", "effects", "visual-effects", O::Compositor, false),
 
               choice(
                   "input.keyboard.layout", "keyboard", "layout", O::Compositor,
                   {"English (US)", "German", "French", "English (UK)"}
               )
                   .emptyAbsent()
-                  .custom(),
-              toggle("input.keyboard.numlock_toggle", "keyboard", "layout", O::Compositor, false),
+                  .custom()
+                  .asEssential(),
+              toggle("input.keyboard.numlock_toggle", "keyboard", "layout", O::Compositor, false).asEssential(),
               stepper("input.keyboard.repeat_delay", "keyboard", "key-repeat", O::Compositor, 600, 100, 1000, 50, " ms")
                   .readRange(0, 10000),
               stepper("input.keyboard.repeat_rate", "keyboard", "key-repeat", O::Compositor, 25, 5, 60, 5, "/s")
                   .readRange(0, 1000),
               entry("input.keyboard.options", "keyboard", "layout", O::Compositor, ""),
 
-              range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%"),
+              range("input.mouse.sensitivity", "pointer", "mouse", O::Compositor, 0, -100, 100, 10, "%").asEssential(),
               choice("input.mouse.accel_profile", "pointer", "mouse", O::Compositor, {"Adaptive", "Flat"}),
-              toggle("input.mouse.natural_scroll", "pointer", "mouse", O::Compositor, false),
+              toggle("input.mouse.natural_scroll", "pointer", "mouse", O::Compositor, false).asEssential(),
               toggle("input.mouse.left_handed", "pointer", "mouse", O::Compositor, false),
               toggle("input.touchpad.tap", "touchpad", "touchpad", O::Compositor, true)
-                  .showWhen("input.touchpad.enabled"),
+                  .showWhen("input.touchpad.enabled")
+                  .asEssential(),
               toggle("input.touchpad.natural_scroll", "touchpad", "touchpad", O::Compositor, true)
-                  .showWhen("input.touchpad.enabled"),
+                  .showWhen("input.touchpad.enabled")
+                  .asEssential(),
               toggle("input.touchpad.disable_while_typing", "touchpad", "touchpad", O::Compositor, true)
                   .showWhen("input.touchpad.enabled"),
               choice("input.focus.follows_mouse", "pointer", "focus", O::Compositor, {"Off", "Sloppy", "Always"}),
@@ -301,30 +291,6 @@ namespace pollen {
                   .labels(ChoiceSource::Outputs),
               choice("input.touch.map_to_output", "tablet", "touch", O::Compositor, outputChoices)
                   .labels(ChoiceSource::Outputs),
-              choice("general.xwayland_primary_output", "startup", "compatibility", O::Compositor, outputChoices)
-                  .labels(ChoiceSource::Outputs),
-
-              chordList("keybinds.cancel", "navigation-keys", "panel-navigation", O::Shell, {"Escape"}),
-              chordList("keybinds.category_next", "navigation-keys", "panel-navigation", O::Shell, {"Ctrl+Tab"}),
-              chordList(
-                  "keybinds.category_previous", "navigation-keys", "panel-navigation", O::Shell,
-                  {"Ctrl+Shift+ISO_Left_Tab"}
-              ),
-              chordList("keybinds.copy", "navigation-keys", "panel-navigation", O::Shell, {"Ctrl+c"}),
-              chordList("keybinds.delete", "navigation-keys", "panel-navigation", O::Shell, {"Delete"}),
-              chordList("keybinds.down", "navigation-keys", "panel-navigation", O::Shell, {"Down"}),
-              chordList("keybinds.left", "navigation-keys", "panel-navigation", O::Shell, {"Left"}),
-              chordList("keybinds.right", "navigation-keys", "panel-navigation", O::Shell, {"Right"}),
-              chordList("keybinds.save", "navigation-keys", "panel-navigation", O::Shell, {"Ctrl+s"}),
-              chordList("keybinds.select_all", "navigation-keys", "panel-navigation", O::Shell, {"Ctrl+a"}),
-              chordList("keybinds.tab_next", "navigation-keys", "panel-navigation", O::Shell, {"Tab"}),
-              chordList(
-                  "keybinds.tab_previous", "navigation-keys", "panel-navigation", O::Shell, {"Shift+ISO_Left_Tab"}
-              ),
-              chordList("keybinds.up", "navigation-keys", "panel-navigation", O::Shell, {"Up"}),
-              chordList(
-                  "keybinds.validate", "navigation-keys", "panel-navigation", O::Shell, {"Return", "KP_Enter", "space"}
-              ),
 
               toggle("output.enabled", "displays", "selected-display", O::Compositor, true).storeIn(Storage::Output),
               choice("output.mode", "displays", "selected-display", O::Compositor, {"Automatic"})
@@ -362,53 +328,38 @@ namespace pollen {
               )
                   .showWhen("output.enabled")
                   .storeIn(Storage::Output),
-              choice("output.sdr_gamut", "displays", "display-features", O::Compositor, {"Native", "sRGB"}, 0)
-                  .showWhen("output.enabled")
-                  .storeIn(Storage::Output),
 
-              toggle("nightlight.enabled", "nightlight", "night-light", O::Shell, false),
+              toggle("nightlight.enabled", "nightlight", "night-light", O::Shell, false).asEssential(),
               range("nightlight.temperature_night", "nightlight", "night-light", O::Shell, 4000, 2500, 6500, 100, " K")
                   .effect(Effect::Rebuild)
-                  .showWhen("nightlight.enabled"),
+                  .showWhen("nightlight.enabled")
+                  .asEssential(),
               range("nightlight.temperature_day", "nightlight", "night-light", O::Shell, 6500, 4000, 7500, 100, " K")
                   .effect(Effect::Rebuild)
                   .showWhen("nightlight.enabled"),
               toggle("nightlight.force", "nightlight", "night-light", O::Shell, false).showWhen("nightlight.enabled"),
-              // TODO: fake data. Constant brightness; read and set it through the brightness service.
-              range("brightness.level", "nightlight", "brightness", O::Service, 80, 10, 100, 5, "%"),
-              toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, false),
-
-              // TODO: fake data. Invented audio devices and volumes; list real sinks and sources.
-              choice("sound.output", "sound", "playback", O::Service, {"Built-in speakers", "USB audio", "Headphones"}),
-              range("sound.volume", "sound", "playback", O::Service, 60, 0, 100, 1, "%"),
-              choice("sound.input", "sound", "recording", O::Service, {"Built-in microphone", "USB microphone"}),
-              range("sound.input_volume", "sound", "recording", O::Service, 70, 0, 100, 1, "%"),
-              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true),
+              toggle("brightness.enable_ddcutil", "nightlight", "brightness", O::Shell, true),
+              toggle("audio.enable_sounds", "sound", "desktop-sounds", O::Shell, true).asEssential(),
               range("audio.sound_volume", "sound", "desktop-sounds", O::Shell, 50, 0, 100, 5, "%")
                   .desktopPercent()
-                  .showWhen("audio.enable_sounds"),
+                  .showWhen("audio.enable_sounds")
+                  .asEssential(),
               toggle("audio.enable_overdrive", "sound", "playback", O::Shell, false),
 
-              // TODO: fake data. Invented Wi-Fi state and networks; read them from the network service.
-              toggle("network.wifi", "network", "wi-fi", O::Service, true),
-              choice("network.active", "network", "wi-fi", O::Service, {"Home", "Studio", "Guest"})
-                  .showWhen("network.wifi"),
-              // TODO: fake data. Constant Bluetooth state; read it from the Bluetooth service.
-              toggle("bluetooth.enabled", "bluetooth", "general", O::Service, true),
-              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
+              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false).asEssential(),
               toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
 
-              // TODO: fake data. Constant power profile; read it from the power profiles service.
-              choice("power.profile", "power", "power-profile", O::Service, {"Balanced", "Power saver", "Performance"}),
-              toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false),
+              toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false).asEssential(),
               stepper("idle.behavior.lock.timeout", "power", "when-idle", O::Shell, 10, 1, 60, 1, " min")
                   .desktopMinutes()
-                  .showWhen("idle.behavior.lock.enabled"),
-              toggle("idle.behavior.screen-off.enabled", "power", "when-idle", O::Shell, false),
+                  .showWhen("idle.behavior.lock.enabled")
+                  .asEssential(),
+              toggle("idle.behavior.screen-off.enabled", "power", "when-idle", O::Shell, false).asEssential(),
               stepper("idle.behavior.screen-off.timeout", "power", "when-idle", O::Shell, 11, 1, 60, 1, " min")
                   .desktopMinutes()
-                  .showWhen("idle.behavior.screen-off.enabled"),
-              toggle("lockscreen.lock_before_suspend", "power", "suspend", O::Shell, true),
+                  .showWhen("idle.behavior.screen-off.enabled")
+                  .asEssential(),
+              toggle("lockscreen.lock_before_suspend", "power", "when-idle", O::Shell, true),
 
               // TODO: fake data. Default app candidates come from the sample applications() list.
               appDefault(
@@ -453,292 +404,86 @@ namespace pollen {
               toggle("shell.clipboard_keep_from_closed_apps", "clipboard", "clipboard", O::Shell, true)
                   .showWhen("shell.clipboard_enabled"),
               toggle("shell.offline_mode", "privacy", "desktop-privacy", O::Shell, false),
-              toggle("screencast.disable_dynamic_confirmation", "privacy", "screen-sharing", O::Compositor, false),
-              toggle("input.x11_input_allow", "privacy", "application-permissions", O::Compositor, false),
+              toggle("screencast.disable_dynamic_confirmation", "privacy", "desktop-privacy", O::Compositor, false),
+              toggle("input.x11_input_allow", "privacy", "desktop-privacy", O::Compositor, false),
 
               range("accessibility.ui_scale", "accessibility", "readability", O::Shell, 100, 75, 175, 5, "%")
-                  .desktopPercent(),
+                  .desktopPercent()
+                  .asEssential(),
               toggle("accessibility.high_contrast", "accessibility", "readability", O::Shell, false)
-                  .effect(Effect::Theme),
-              toggle("accessibility.reduce_motion", "accessibility", "motion", O::Shell, false)
-                  .storeIn(Storage::Motion),
-              toggle("shell.readline_shortcuts", "accessibility", "interaction", O::Shell, false),
+                  .effect(Effect::Theme)
+                  .asEssential(),
+              toggle("accessibility.reduce_motion", "accessibility", "readability", O::Shell, false)
+                  .storeIn(Storage::Motion)
+                  .asEssential(),
 
               choice("shell.lang", "general", "language-region", O::Shell, {"", "en"})
                   .labels(ChoiceSource::Languages)
-                  .effect(Effect::Language),
-              entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}"),
-              toggle("control_center.calendar.show_week_numbers", "general", "date-time", O::Shell, false),
-              segmented("weather.unit", "general", "units", O::Shell, {"Celsius", "Fahrenheit"})
+                  .effect(Effect::Language)
+                  .asEssential(),
+              entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}").asEssential(),
+              toggle("control_center.calendar.show_week_numbers", "general", "calendar", O::Shell, false),
+              segmented("weather.unit", "general", "weather", O::Shell, {"Celsius", "Fahrenheit"})
                   .desktopToken("Celsius", "metric")
-                  .desktopToken("Fahrenheit", "imperial"),
-              entry("animation.border.effect", "animations", "window-borders", O::Compositor, ""),
-              toggle("animation.border.enabled", "animations", "window-borders", O::Compositor, true).headerToggle(),
-              range("animation.dialogs.dim", "animations", "dialogs", O::Compositor, 30, 0, 100, 1, "%"),
-              stepper("animation.dialogs.duration_ms", "animations", "dialogs", O::Compositor, 250, 1, 10000, 1, "ms"),
-              toggle("animation.dialogs.enabled", "animations", "dialogs", O::Compositor, true).headerToggle(),
-              range("animation.dim_unfocused.dim", "animations", "inactive-windows", O::Compositor, 0, 0, 100, 1, "%"),
-              stepper(
-                  "animation.dim_unfocused.duration_ms", "animations", "inactive-windows", O::Compositor, 250, 1, 10000,
-                  1, "ms"
-              ),
-              entry("animation.dim_unfocused.effect", "animations", "inactive-windows", O::Compositor, ""),
-              toggle("animation.dim_unfocused.enabled", "animations", "inactive-windows", O::Compositor, true)
-                  .headerToggle(),
+                  .desktopToken("Fahrenheit", "imperial")
+                  .asEssential(),
+              toggle("animation.border.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.dialogs.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.dim_unfocused.enabled", "effects", "window-animations", O::Compositor, true),
+              range("animation.dim_unfocused.dim", "effects", "window-animations", O::Compositor, 0, 0, 100, 1, "%"),
               stepper("animation.duration_ms", "effects", "desktop-motion", O::Compositor, 250, 1, 10000, 1, "ms"),
-              stepper("animation.layers.duration_ms", "animations", "panels", O::Compositor, 250, 1, 10000, 1, "ms"),
-              entry("animation.layers.effect", "animations", "panels", O::Compositor, ""),
-              toggle("animation.layers.enabled", "animations", "panels", O::Compositor, false).headerToggle(),
-              entry("animation.overview.effect", "animations", "overview", O::Compositor, ""),
-              toggle("animation.overview.enabled", "animations", "overview", O::Compositor, true).headerToggle(),
-              toggle("animation.scratchpad.blur", "animations", "scratchpads", O::Compositor, false),
-              range("animation.scratchpad.dim", "animations", "scratchpads", O::Compositor, 80, 0, 100, 1, "%"),
-              entry("animation.scratchpad.effect", "animations", "scratchpads", O::Compositor, ""),
-              toggle("animation.scratchpad.enabled", "animations", "scratchpads", O::Compositor, true).headerToggle(),
-              range(
-                  "animation.windows_drag.coupling", "animations", "window-drag-physics", O::Compositor, 10000, 0,
-                  1000000, 1, " × 0.01"
-              ),
-              range(
-                  "animation.windows_drag.damping", "animations", "window-drag-physics", O::Compositor, 650, 100, 10000,
-                  1, " × 0.01"
-              ),
-              range(
-                  "animation.windows_drag.max_displacement_px", "animations", "window-drag-physics", O::Compositor,
-                  20000, 100, 400000, 1, " × 0.01 px"
-              ),
-              toggle("animation.windows_drag.physics", "animations", "window-drag-physics", O::Compositor, false)
-                  .headerToggle(),
-              range(
-                  "animation.windows_drag.pointer_response", "animations", "window-drag-physics", O::Compositor, 200, 0,
-                  1000, 1, " × 0.01"
-              ),
-              stepper(
-                  "animation.windows_drag.settle_after_pause_s", "animations", "window-drag-physics", O::Compositor,
-                  250, 100, 5000, 10, "ms"
-              )
-                  .scale(1000),
-              range(
-                  "animation.windows_drag.stiffness", "animations", "window-drag-physics", O::Compositor, 3600, 100,
-                  1000000, 1, " × 0.01"
-              ),
-              entry("animation.windows_in.effect", "animations", "opening-windows", O::Compositor, ""),
-              toggle("animation.windows_in.enabled", "animations", "opening-windows", O::Compositor, true)
-                  .headerToggle(),
-              range("animation.windows_in.scale", "animations", "opening-windows", O::Compositor, 50, 10, 100, 1, "%"),
+              toggle("animation.layers.enabled", "effects", "window-animations", O::Compositor, false),
+              toggle("animation.overview.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.scratchpad.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.windows_drag.physics", "effects", "window-animations", O::Compositor, false),
+              toggle("animation.windows_in.enabled", "effects", "window-animations", O::Compositor, true),
               choice(
-                  "animation.windows_in.style", "animations", "opening-windows", O::Compositor,
+                  "animation.windows_in.style", "effects", "window-animations", O::Compositor,
                   {"Popin", "Zoom", "Slide", "Fade", "None"}, 0
               ),
-              toggle("animation.windows_minimize.enabled", "animations", "minimizing-windows", O::Compositor, true)
-                  .headerToggle(),
-              range(
-                  "animation.windows_minimize.scale", "animations", "minimizing-windows", O::Compositor, 50, 10, 100, 1,
-                  "%"
-              ),
-              entry("animation.windows_move.effect", "animations", "moving-windows", O::Compositor, ""),
-              toggle("animation.windows_move.enabled", "animations", "moving-windows", O::Compositor, true)
-                  .headerToggle(),
-              toggle("animation.windows_opacity.enabled", "animations", "opacity-changes", O::Compositor, true)
-                  .headerToggle(),
-              entry("animation.windows_out.effect", "animations", "closing-windows", O::Compositor, ""),
-              toggle("animation.windows_out.enabled", "animations", "closing-windows", O::Compositor, true)
-                  .headerToggle(),
-              range("animation.windows_out.scale", "animations", "closing-windows", O::Compositor, 80, 10, 100, 1, "%"),
+              toggle("animation.windows_minimize.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.windows_move.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.windows_opacity.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.windows_out.enabled", "effects", "window-animations", O::Compositor, true),
               choice(
-                  "animation.windows_out.style", "animations", "closing-windows", O::Compositor,
+                  "animation.windows_out.style", "effects", "window-animations", O::Compositor,
                   {"Fade", "Slide", "Popin", "Zoom"}, 2
               ),
-              toggle("animation.windows_resize.enabled", "animations", "resizing-windows", O::Compositor, true)
-                  .headerToggle(),
-              entry("animation.workspaces.effect", "animations", "switching-workspaces", O::Compositor, ""),
-              toggle("animation.workspaces.enabled", "animations", "switching-workspaces", O::Compositor, true)
-                  .headerToggle(),
-              choice(
-                  "animation.workspaces.style", "animations", "switching-workspaces", O::Compositor,
-                  {"Slide", "Reveal"}, 0
-              )
-                  .allowChoiceWhen("Reveal", Condition::notEqual("animation.workspaces.effect", std::string{})),
-              range("appearance.blur.brightness", "effects", "blur", O::Compositor, 90, 0, 200, 1, "%"),
-              range("appearance.blur.contrast", "effects", "blur", O::Compositor, 90, 0, 200, 1, "%"),
-              toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true),
-              range("appearance.blur.noise", "effects", "blur", O::Compositor, 2, 0, 100, 1, "%"),
-              toggle("appearance.blur.optimized", "effects", "blur", O::Compositor, true),
-              stepper("appearance.blur.passes", "effects", "blur", O::Compositor, 2, 0, 8, 1),
-              range("appearance.blur.saturation", "effects", "blur", O::Compositor, 110, 0, 200, 1, "%"),
+              toggle("animation.windows_resize.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("animation.workspaces.enabled", "effects", "window-animations", O::Compositor, true),
+              toggle("appearance.blur.enabled", "effects", "blur", O::Compositor, true).asEssential(),
+              range("appearance.blur.radius", "effects", "blur", O::Compositor, 5, 0, 12, 1, " px").readRange(0, 100),
               range("appearance.border_width", "decorations", "window-frame", O::Compositor, 2, 0, 100, 1, " px"),
               range("appearance.drag_opacity", "decorations", "window-frame", O::Compositor, 75, 0, 100, 1, "%"),
-              toggle("appearance.opaque_fullscreen", "decorations", "window-frame", O::Compositor, true),
-              range("appearance.outer_border_width", "decorations", "window-frame", O::Compositor, 0, 0, 100, 1, " px"),
-              toggle("appearance.prefer_no_csd", "decorations", "window-frame", O::Compositor, true),
-              toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true),
+              toggle("appearance.shadow.enabled", "effects", "shadow", O::Compositor, true).asEssential(),
               colorPicker("colors.shadow", "effects", "shadow", O::Compositor, "#0000007f"),
-              range("appearance.shadow.offset_x", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
-              range("appearance.shadow.offset_y", "effects", "shadow", O::Compositor, 2, -200, 200, 1, " px"),
               range("appearance.shadow.softness", "effects", "shadow", O::Compositor, 10, 0, 200, 1, " px"),
-              choice(
-                  "appearance.tab_bar.attach", "decorations", "tab-bar", O::Compositor, {"None", "Joined", "Framed"}, 0
-              ),
-              optionalStepper(
-                  "appearance.tab_bar.corner_radius", "decorations", "tab-bar", O::Compositor, 0, 100, "px"
-              ),
-              entry("appearance.tab_bar.font", "decorations", "tab-bar", O::Compositor, "sans 10"),
-              optionalStepper("appearance.tab_bar.gap", "decorations", "tab-bar", O::Compositor, 0, 500, "px"),
-              range("appearance.tab_bar.height", "decorations", "tab-bar", O::Compositor, 24, 2, 400, 1, " px"),
               toggle("appearance.tab_bar.hide_when_single", "decorations", "tab-bar", O::Compositor, false),
-              stepper("appearance.tab_bar.max_tabs", "decorations", "tab-bar", O::Compositor, 0, 0, 64, 1),
-              choice("appearance.tab_bar.overflow", "decorations", "tab-bar", O::Compositor, {"Scroll", "Shrink"}, 0),
-              range("appearance.tab_bar.padding", "decorations", "tab-bar", O::Compositor, 8, 0, 64, 1, " px"),
               choice(
                   "appearance.tab_bar.position", "decorations", "tab-bar", O::Compositor,
                   {"Top", "Bottom", "Left", "Right"}, 0
               ),
-              range("appearance.tab_bar.tab_gap", "decorations", "tab-bar", O::Compositor, 2, 0, 64, 1, " px"),
-              choice(
-                  "appearance.tab_bar.title_align", "decorations", "tab-bar", O::Compositor,
-                  {"Left", "Center", "Right"}, 1
-              ),
-              entry("appearance.tab_bar.title_format", "decorations", "tab-bar", O::Compositor, "{title}"),
               toggle("appearance.tab_bar.visible", "decorations", "tab-bar", O::Compositor, true),
-              toggle("appearance.title_bar.button_background", "decorations", "title-bar", O::Compositor, true),
-              optionalStepper(
-                  "appearance.title_bar.button_corner_radius", "decorations", "title-bar", O::Compositor, 0, 100, "px"
-              ),
-              range("appearance.title_bar.button_gap", "decorations", "title-bar", O::Compositor, 8, 0, 100, 1, " px"),
               choice(
                   "appearance.title_bar.button_glyph", "decorations", "title-bar", O::Compositor,
                   {"Always", "Hover", "Never"}, 1
               ),
-              optionalStepper(
-                  "appearance.title_bar.button_glyph_size", "decorations", "title-bar", O::Compositor, 1, 128, "px"
-              ),
-              range(
-                  "appearance.title_bar.button_glyph_stroke", "decorations", "title-bar", O::Compositor, -100, -100,
-                  1600, 1, " × 0.01 px"
-              ),
-              optionalStepper(
-                  "appearance.title_bar.button_padding", "decorations", "title-bar", O::Compositor, 0, 100, "px"
-              ),
-              optionalStepper(
-                  "appearance.title_bar.button_size", "decorations", "title-bar", O::Compositor, 1, 128, "px"
-              )
-                  .capAt("appearance.title_bar.height"),
-              entry("appearance.title_bar.font", "decorations", "title-bar", O::Compositor, "sans 10"),
-              range("appearance.title_bar.height", "decorations", "title-bar", O::Compositor, 28, 16, 128, 1, " px"),
               choice(
                   "appearance.title_bar.title_align", "decorations", "title-bar", O::Compositor,
                   {"Left", "Center", "Right"}, 0
               ),
-              colorPicker("colors.accent_primary", "appearance", "window-colors", O::Compositor, "#7aa3ffff"),
-              colorPicker("colors.accent_secondary", "appearance", "window-colors", O::Compositor, "#f5c96bff"),
-              colorPicker("colors.backdrop", "appearance", "window-colors", O::Compositor, "#000000ff"),
-              colorPicker("colors.background", "appearance", "window-colors", O::Compositor, "#141419ff"),
-              colorPicker("colors.border.focused", "decorations", "border-colors", O::Compositor, "#7aa3ffff"),
-              colorPicker("colors.border.outer", "decorations", "border-colors", O::Compositor, "#1a1a1fff"),
-              colorPicker("colors.border.unfocused", "decorations", "border-colors", O::Compositor, "#292933ff"),
-              colorPicker("colors.error", "appearance", "window-colors", O::Compositor, "#ff6b6bff"),
-              colorPicker("colors.insert_hint", "appearance", "window-colors", O::Compositor, "#7fc8ff80"),
-              colorPicker(
-                  "colors.overview.background_tint", "decorations", "workspace-overview-colors", O::Compositor,
-                  "#10101430"
-              ),
-              colorPicker(
-                  "colors.overview.badge", "decorations", "workspace-overview-colors", O::Compositor, "#7aa3ffff"
-              ),
-              colorPicker(
-                  "colors.overview.workspace_background", "decorations", "workspace-overview-colors", O::Compositor,
-                  "#00000044"
-              ),
-              colorPicker("colors.tab_bar.active", "decorations", "tab-bar-colors", O::Compositor, "#7aa3ffff"),
-              colorPicker("colors.tab_bar.active_text", "decorations", "tab-bar-colors", O::Compositor, "#141419ff"),
-              colorPicker(
-                  "colors.tab_bar.active_unfocused", "decorations", "tab-bar-colors", O::Compositor, "#292933ff"
-              ),
-              colorPicker(
-                  "colors.tab_bar.active_unfocused_text", "decorations", "tab-bar-colors", O::Compositor, "#e8e8eaff"
-              ),
-              colorPicker("colors.tab_bar.background", "decorations", "tab-bar-colors", O::Compositor, "#1a1a1fff"),
-              colorPicker("colors.tab_bar.tab_gap", "decorations", "tab-bar-colors", O::Compositor, "#0d0d10ff"),
-              colorPicker("colors.tab_bar.text", "decorations", "tab-bar-colors", O::Compositor, "#8a8a92ff"),
-              colorPicker("colors.tab_bar.urgent", "decorations", "tab-bar-colors", O::Compositor, "#ff6b6bff"),
-              colorPicker("colors.tab_bar.urgent_text", "decorations", "tab-bar-colors", O::Compositor, "#141419ff"),
-              colorPicker("colors.text_muted", "appearance", "window-colors", O::Compositor, "#8a8a92ff"),
-              colorPicker("colors.text_primary", "appearance", "window-colors", O::Compositor, "#e8e8eaff"),
-              colorPicker("colors.title_bar.background", "decorations", "title-bar-colors", O::Compositor, "#292933ff"),
-              colorPicker(
-                  "colors.title_bar.background_unfocused", "decorations", "title-bar-colors", O::Compositor, "#1a1a1fff"
-              ),
-              colorPicker("colors.title_bar.close", "decorations", "title-bar-colors", O::Compositor, "#ff6b6bff"),
-              colorPicker(
-                  "colors.title_bar.close_glyph", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker(
-                  "colors.title_bar.close_glyph_hover", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker("colors.title_bar.maximize", "decorations", "title-bar-colors", O::Compositor, "#7aa3ffff"),
-              colorPicker(
-                  "colors.title_bar.maximize_glyph", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker(
-                  "colors.title_bar.maximize_glyph_hover", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker("colors.title_bar.minimize", "decorations", "title-bar-colors", O::Compositor, "#ffd166ff"),
-              colorPicker(
-                  "colors.title_bar.minimize_glyph", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker(
-                  "colors.title_bar.minimize_glyph_hover", "decorations", "title-bar-colors", O::Compositor, "#141419ff"
-              ),
-              colorPicker("colors.title_bar.text", "decorations", "title-bar-colors", O::Compositor, "#e8e8eaff"),
-              colorPicker(
-                  "colors.title_bar.text_unfocused", "decorations", "title-bar-colors", O::Compositor, "#8a8a92ff"
-              ),
-              colorPicker("colors.warning", "appearance", "window-colors", O::Compositor, "#f5c96bff"),
-              toggle("effects.in_capture", "effects", "shader-effects", O::Compositor, false),
-              stepper("effects.max_fps", "effects", "shader-effects", O::Compositor, 0, 0, 240, 1, "fps"),
-              entry("effects.screen", "effects", "shader-effects", O::Compositor, ""),
-              entry("effects.screen_cast", "effects", "shader-effects", O::Compositor, ""),
-              entry("effects.window", "effects", "shader-effects", O::Compositor, ""),
               toggle("general.attach_modal_dialogs", "layout", "window-behavior", O::Compositor, true),
               toggle("general.focus_on_activate", "layout", "window-behavior", O::Compositor, false),
-              toggle("general.honor_restored_maximize", "layout", "window-behavior", O::Compositor, false),
-              toggle("general.nvidia_sync_workaround", "startup", "compatibility", O::Compositor, true),
-              toggle("general.show_cheatsheet", "startup", "compatibility", O::Compositor, true),
+              toggle("general.show_cheatsheet", "startup", "when-you-sign-in", O::Compositor, true),
               toggle("general.xwayland", "startup", "compatibility", O::Compositor, true),
-              toggle("general.xwayland_native_resolution", "startup", "compatibility", O::Compositor, false),
-              toggle("general.xwayland_xsettings", "startup", "compatibility", O::Compositor, true),
-              toggle("input.client_window_drag", "pointer", "input-behavior", O::Compositor, true),
-              toggle("input.cursor.follows_focus", "pointer", "cursor", O::Compositor, false),
-              toggle("input.cursor.hardware_cursor", "pointer", "cursor", O::Compositor, true),
-              toggle("input.cursor.hide_on_touch", "pointer", "cursor", O::Compositor, true),
-              stepper("input.cursor.hide_timeout_ms", "pointer", "cursor", O::Compositor, 0, 0, 3600000, 1, "ms"),
               toggle("input.cursor.hide_when_typing", "pointer", "cursor", O::Compositor, false),
               range("input.cursor.size", "pointer", "cursor", O::Compositor, 24, 1, 512, 1, " px"),
               entry("input.cursor.theme", "pointer", "cursor", O::Compositor, ""),
-              toggle("input.cursor.warp_on_open", "pointer", "cursor", O::Compositor, false),
-              stepper(
-                  "input.drag_edge_scroll.delay_ms", "pointer", "drag-edge-scroll", O::Compositor, 100, 0, 10000, 1,
-                  "ms"
-              ),
-              toggle("input.drag_edge_scroll.enabled", "pointer", "drag-edge-scroll", O::Compositor, true),
-              range(
-                  "input.drag_edge_scroll.trigger_zone", "pointer", "drag-edge-scroll", O::Compositor, 30, 1, 1000, 1,
-                  " px"
-              ),
-              toggle("input.focus.refocus_raises", "pointer", "focus", O::Compositor, true),
-              entry("input.keyboard.model", "keyboard", "keyboard-details", O::Compositor, ""),
-              choice(
-                  "input.keyboard.track_layout", "keyboard", "keyboard-details", O::Compositor, {"Global", "Window"}, 0
-              ),
-              entry("input.keyboard.variant", "keyboard", "keyboard-details", O::Compositor, ""),
-              toggle("input.middle_click_paste", "pointer", "input-behavior", O::Compositor, true),
-              choice(
-                  "input.mod_right_double_click", "pointer", "input-behavior", O::Compositor, {"None", "Maximize"}, 0
-              ),
+              choice("input.keyboard.track_layout", "keyboard", "layout", O::Compositor, {"Global", "Window"}, 0),
+              entry("input.keyboard.variant", "keyboard", "layout", O::Compositor, ""),
+              toggle("input.middle_click_paste", "pointer", "mouse", O::Compositor, true),
               toggle("input.tablet.enabled", "tablet", "tablet", O::Compositor, true),
               toggle("input.tablet.left_handed", "tablet", "tablet", O::Compositor, false),
-              toggle("input.tablet.map_to_focused_output", "tablet", "tablet", O::Compositor, false),
-              toggle("input.tablet.map_to_focused_window", "tablet", "tablet", O::Compositor, false),
               toggle("input.touch.enabled", "tablet", "touch", O::Compositor, true),
               toggle("input.touchpad.enabled", "touchpad", "touchpad", O::Compositor, true),
               choice(
@@ -773,11 +518,6 @@ namespace pollen {
                   "input.touchpad.gestures.three_finger.up", "gestures", "three-finger-swipes", O::Compositor,
                   {"None", "Workspaces", "Workspace overview", "Window overview"}, 1
               ),
-              choice(
-                  "input.window_drag_toggle", "pointer", "input-behavior", O::Compositor,
-                  {"None", "Floating", "Pinned"}, 0
-              ),
-              choice("layout.client_maximize", "layout", "layout-behavior", O::Compositor, {"Column", "Edges"}, 0),
               toggle("layout.dwindle.new_toward_cursor", "layout", "dwindle-layout", O::Compositor, false)
                   .showWhen("layout.mode", std::string("Dwindle")),
               toggle("layout.dwindle.preserve_split", "layout", "dwindle-layout", O::Compositor, false)
@@ -793,45 +533,17 @@ namespace pollen {
                   .showWhen("layout.mode", std::string("Master")),
               choice("layout.master.position", "layout", "master-layout", O::Compositor, {"Left", "Right", "Center"}, 0)
                   .showWhen("layout.mode", std::string("Master")),
-              toggle("layout.scrolling.center_underfull_strip", "layout", "scrolling-layout", O::Compositor, true)
-                  .showWhen("layout.mode", std::string("Scrolling")),
-              range("layout.scrolling.scroll_step", "layout", "scrolling-layout", O::Compositor, 60, 1, 1000, 1, " px")
-                  .showWhen("layout.mode", std::string("Scrolling")),
               toggle("layout.stacking.drop_zones", "layout", "stacking-layout", O::Compositor, true)
-                  .showWhen("layout.mode", std::string("Stacking")),
-              stepper("layout.struts.bottom", "layout", "screen-margins", O::Compositor, 0, -65535, 65535, 1, "px"),
-              stepper("layout.struts.left", "layout", "screen-margins", O::Compositor, 0, -65535, 65535, 1, "px"),
-              stepper("layout.struts.right", "layout", "screen-margins", O::Compositor, 0, -65535, 65535, 1, "px"),
-              stepper("layout.struts.top", "layout", "screen-margins", O::Compositor, 0, -65535, 65535, 1, "px"),
-              choice(
-                  "layout.tabs.default_display", "decorations", "tabbed-windows", O::Compositor, {"Normal", "Tabbed"}, 0
-              ),
+                  .showWhen("layout.mode", std::string("Stacking"))
+                  .asEssential(),
               toggle("layout.tabs.middle_click_closes", "decorations", "tabbed-windows", O::Compositor, false),
               toggle("layout.tabs.scroll_switches_tabs", "decorations", "tabbed-windows", O::Compositor, true),
-              toggle("layout.tabs.wrap_focus", "decorations", "tabbed-windows", O::Compositor, true),
               toggle("overview.background_blur", "overview", "workspace-overview", O::Compositor, true),
-              toggle("overview.close_buttons", "overview", "workspace-overview", O::Compositor, true),
-              toggle("overview.right_button_pan", "overview", "workspace-overview", O::Compositor, false),
-              range(
-                  "overview.scroll_factor_horizontal", "overview", "workspace-overview", O::Compositor, 100, 10, 1000,
-                  1, " × 0.01"
-              ),
-              range(
-                  "overview.scroll_factor_vertical", "overview", "workspace-overview", O::Compositor, 100, 10, 1000, 1,
-                  " × 0.01"
-              ),
-              entry("overview.shortcut_keys", "overview", "workspace-overview", O::Compositor, "1234567890"),
               toggle("overview.shortcuts", "overview", "workspace-overview", O::Compositor, true),
               toggle("overview.spread.all_outputs", "overview", "window-spread", O::Compositor, true),
               toggle("overview.spread.all_workspaces", "overview", "window-spread", O::Compositor, true),
-              toggle("overview.spread.workspace_strip", "overview", "window-spread", O::Compositor, true),
-              toggle("overview.titles", "overview", "workspace-overview", O::Compositor, true),
               toggle("overview.workspace_wallpaper", "overview", "workspace-overview", O::Compositor, true),
               range("overview.zoom", "overview", "workspace-overview", O::Compositor, 50, 10, 75, 1, "%"),
-              choice(
-                  "workspaces.cross_output_switch", "workspaces", "workspace-behavior", O::Compositor,
-                  {"Focus", "Pull"}, 0
-              ),
           }
       );
       addCompositorSettings(result);
