@@ -6,6 +6,7 @@
 
 #include <cctype>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -49,12 +50,14 @@ namespace calendar {
     }
 
     HttpRequest req;
-    req.url = url;
+    req.url = std::move(url);
+    req.sensitiveUrl = true;
     req.followRedirects = true;
     req.headers.emplace_back("Accept: text/calendar, */*;q=0.5");
 
     http.request(
-        req, [accountId, displayName, colorHex, windowStart, windowEnd, done = std::move(done)](HttpResponse resp) {
+        std::move(req),
+        [accountId, displayName, colorHex, windowStart, windowEnd, done = std::move(done)](HttpResponse resp) {
           if (!resp.transportOk || resp.status != 200) {
             kLog.warn("failed to fetch ics for account {}: http status {}", accountId, resp.status);
             done(syncFailureFromResponse(resp), {});

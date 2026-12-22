@@ -181,6 +181,7 @@ _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
 
 _desktop_services_lib = static_library('pollen-desktop-services',
   files(
+    'calendar/account_manager.cpp',
     'calendar/caldav_client.cpp',
     'calendar/caldav_discovery.cpp',
     'calendar/calendar_cache.cpp',
@@ -650,7 +651,7 @@ if build_tests
 
   test('desktop-ipc-config',
     executable('desktop-ipc-config-test',
-      files('tests/ipc_config_test.cpp', 'app/build_info.cpp'),
+      files('tests/ipc_config_test.cpp', 'tests/calendar_accounts_test.cpp', 'app/build_info.cpp'),
       desktop_protocol_headers,
       _desktop_protocol_sources,
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],

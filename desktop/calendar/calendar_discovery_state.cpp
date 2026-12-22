@@ -45,12 +45,14 @@ namespace calendar {
         source.id = item.value("id", std::string{});
         source.name = item.value("name", std::string{});
         source.defaultSelected = item.value("default_selected", true);
-        if (!source.id.empty()) {
-          sources.push_back(std::move(source));
+        if (source.id.empty()) {
+          return {};
         }
+        sources.push_back(std::move(source));
       }
-    } catch (const std::exception& e) {
-      kLog.warn("calendar discovery state parse error: {}", e.what());
+    } catch (const nlohmann::json::exception&) {
+      kLog.warn("ignoring invalid calendar discovery state");
+      return {};
     }
     return sources;
   }
@@ -79,38 +81,25 @@ namespace calendar {
     return ids;
   }
 
-  std::vector<std::string> setCalendarSourceChecked(
-      const std::vector<CalendarSource>& sources, const std::vector<std::string>& selectedIds,
-      const std::string& sourceId, bool checked
-  ) {
-    if (sources.empty()) {
-      return selectedIds;
-    }
-
-    std::vector<std::string> next = selectedIds;
-    if (next.empty()) {
-      next = selectedCalendarSourceIds(sources, {});
-    }
-
-    if (checked) {
-      if (!std::ranges::contains(next, sourceId)) {
-        next.push_back(sourceId);
-      }
-    } else {
-      std::erase(next, sourceId);
-      if (next.empty()) {
-        next.push_back(sourceId);
-      }
-    }
-
+  std::vector<std::string>
+  normalizeCalendarSelection(const std::vector<CalendarSource>& sources, std::vector<std::string> selectedIds) {
     // A selection equal to the defaults is stored as [], so a Google account follows its sidebar ticks again.
-    const bool matchesDefault = std::ranges::all_of(sources, [&](const CalendarSource& source) {
-      return std::ranges::contains(next, source.id) == source.defaultSelected;
-    });
-    if (matchesDefault) {
-      next.clear();
+    if (selectedIds.empty()) {
+      return {};
     }
-    return next;
+    std::size_t defaults = 0;
+    for (const auto& source : sources) {
+      if (source.defaultSelected) {
+        if (!std::ranges::contains(selectedIds, source.id)) {
+          return selectedIds;
+        }
+        ++defaults;
+      }
+    }
+    if (defaults == selectedIds.size()) {
+      selectedIds.clear();
+    }
+    return selectedIds;
   }
 
 } // namespace calendar

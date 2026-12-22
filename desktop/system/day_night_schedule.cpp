@@ -1,9 +1,9 @@
 #include "system/day_night_schedule.h"
 
 #include "config/config_types.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <ctime>
 #include <numbers>
@@ -12,11 +12,6 @@
 namespace day_night_schedule {
 
   namespace {
-
-    // Callers must have accepted the string through normalizedClock first.
-    int timeToMinutes(std::string_view hhmm) {
-      return (hhmm[0] - '0') * 600 + (hhmm[1] - '0') * 60 + (hhmm[3] - '0') * 10 + (hhmm[4] - '0');
-    }
 
     std::pair<int, int> currentLocalTime(std::chrono::system_clock::time_point now) {
       const std::time_t t = std::chrono::system_clock::to_time_t(now);
@@ -98,24 +93,6 @@ namespace day_night_schedule {
 
   } // namespace
 
-  std::optional<std::string> normalizedClock(std::string_view value) {
-    if (value.size() != 5 || value[2] != ':') {
-      return std::nullopt;
-    }
-    if (!std::isdigit(static_cast<unsigned char>(value[0]))
-        || !std::isdigit(static_cast<unsigned char>(value[1]))
-        || !std::isdigit(static_cast<unsigned char>(value[3]))
-        || !std::isdigit(static_cast<unsigned char>(value[4]))) {
-      return std::nullopt;
-    }
-    const int hour = (value[0] - '0') * 10 + (value[1] - '0');
-    const int minute = (value[3] - '0') * 10 + (value[4] - '0');
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-      return std::nullopt;
-    }
-    return std::string(value);
-  }
-
   GeoCoordinates resolveCoordinates(
       const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude
   ) {
@@ -129,7 +106,7 @@ namespace day_night_schedule {
   }
 
   bool hasUsableCustomTimes(const LocationConfig& config) {
-    return normalizedClock(config.sunset).has_value() && normalizedClock(config.sunrise).has_value();
+    return StringUtils::clockMinutes(config.sunset) && StringUtils::clockMinutes(config.sunrise);
   }
 
   bool isManualMode(const LocationConfig& config) { return config.customSchedule && hasUsableCustomTimes(config); }
@@ -140,22 +117,26 @@ namespace day_night_schedule {
   ) {
     const auto [nowMin, nowSec] = currentLocalTime(now);
 
-    if (isManualMode(config)) {
-      const int sunsetMin = timeToMinutes(config.sunset);
-      const int sunriseMin = timeToMinutes(config.sunrise);
-      const bool night = sunsetMin < sunriseMin ? (nowMin >= sunsetMin && nowMin < sunriseMin)
-                                                : (nowMin >= sunsetMin || nowMin < sunriseMin);
-      const int targetMin = night ? sunriseMin : sunsetMin;
-      int diffMin = targetMin - nowMin;
-      if (diffMin <= 0) {
-        diffMin += 1440;
+    if (config.customSchedule) {
+      const auto sunset = StringUtils::clockMinutes(config.sunset);
+      const auto sunrise = StringUtils::clockMinutes(config.sunrise);
+      if (sunset && sunrise) {
+        const int sunsetMin = *sunset;
+        const int sunriseMin = *sunrise;
+        const bool night = sunsetMin < sunriseMin ? (nowMin >= sunsetMin && nowMin < sunriseMin)
+                                                  : (nowMin >= sunsetMin || nowMin < sunriseMin);
+        const int targetMin = night ? sunriseMin : sunsetMin;
+        int diffMin = targetMin - nowMin;
+        if (diffMin <= 0) {
+          diffMin += 1440;
+        }
+        const auto ms = std::chrono::milliseconds(diffMin * 60 * 1000 - nowSec * 1000);
+        return Evaluation{
+            .night = night,
+            .untilBoundary = std::max(ms, std::chrono::milliseconds(1000)),
+            .sinceBoundary = sinceBoundaryMs(nowMin, nowSec, night ? sunsetMin : sunriseMin),
+        };
       }
-      const auto ms = std::chrono::milliseconds(diffMin * 60 * 1000 - nowSec * 1000);
-      return Evaluation{
-          .night = night,
-          .untilBoundary = std::max(ms, std::chrono::milliseconds(1000)),
-          .sinceBoundary = sinceBoundaryMs(nowMin, nowSec, night ? sunsetMin : sunriseMin),
-      };
     }
 
     const auto coords = resolveCoordinates(config, resolvedLatitude, resolvedLongitude);

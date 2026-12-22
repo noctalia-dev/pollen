@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <expected>
+#include <memory>
 #include <poll.h>
 #include <string>
 #include <string_view>
@@ -31,9 +32,10 @@ namespace pollen::desktop {
     void dispatchPoll(const std::vector<pollfd>& fds, std::size_t startIdx);
 
   private:
+    struct ReadBuffer;
     struct Client {
       int fd = -1;
-      std::string readBuf;
+      std::unique_ptr<ReadBuffer> readBuf;
       std::string writeBuf;
       std::size_t writeOffset = 0;
       std::chrono::steady_clock::time_point deadline;

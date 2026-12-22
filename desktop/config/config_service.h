@@ -120,6 +120,7 @@ public:
   bool clearStateOwner(std::string_view owner);
   bool hasOverride(const std::vector<std::string>& path) const;
   bool hasEffectiveOverride(const std::vector<std::string>& path) const;
+  bool isOverrideOnlyCalendarAccount(std::string_view id) const;
   bool isOverrideOnlyBar(std::string_view name) const;
   bool isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value);
@@ -198,6 +199,7 @@ private:
   StateStore m_stateStore;
   toml::table m_overridesTable;
   toml::table m_persistedOverridesTable;
+  std::unordered_set<std::string> m_configFileCalendarAccountNames;
   std::unordered_set<std::string> m_configFileBarNames;
   std::unordered_map<std::string, std::unordered_set<std::string>> m_configFileMonitorOverrideNames;
   pollen::desktop::config::WallpaperState m_wallpaperState;

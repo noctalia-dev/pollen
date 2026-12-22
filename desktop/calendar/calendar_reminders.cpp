@@ -1,6 +1,6 @@
 #include "calendar/calendar_reminders.h"
 
-#include "system/day_night_schedule.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <charconv>
@@ -38,13 +38,11 @@ namespace calendar {
 
     // `hhmm` ("HH:MM") local time on `day`, or nullopt when `hhmm` is malformed.
     std::optional<system_clock::time_point> digestInstantOn(local_days day, std::string_view hhmm) {
-      const auto normalized = day_night_schedule::normalizedClock(hhmm);
-      if (!normalized.has_value()) {
+      const auto lead = StringUtils::clockMinutes(hhmm);
+      if (!lead) {
         return std::nullopt;
       }
-      const int hour = ((*normalized)[0] - '0') * 10 + ((*normalized)[1] - '0');
-      const int minute = ((*normalized)[3] - '0') * 10 + ((*normalized)[4] - '0');
-      return toSystemLenient(local_seconds{day} + hours{hour} + minutes{minute});
+      return toSystemLenient(local_seconds{day} + minutes{*lead});
     }
 
     // Identity for an event instance when the feed supplies no UID.

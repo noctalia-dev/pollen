@@ -536,6 +536,7 @@ void Application::initIpc() {
   m_themeService.registerIpc(m_ipcService);
   m_templateApplyService.registerIpc(m_ipcService);
   m_wallpaper.registerIpc(m_ipcService);
+  m_calendarAccounts.registerIpc(m_ipcService);
 
   namespace ipc = pollen::desktop::ipc;
   m_ipcService.bindRequest(ipc::cmd::palettes, [](const nlohmann::json&) -> IpcService::Result {

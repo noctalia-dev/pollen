@@ -81,14 +81,10 @@ CalendarService::CalendarService(
                                  const std::string& accountId, calendar::SyncFailure failure,
                                  std::vector<CalendarEvent> events
                              ) { accountDone(accountId, failure, std::move(events)); },
+              .refreshCurrent = [this] { return m_runningRefreshGeneration == m_refreshGeneration; },
               .downloading =
                   [this](const std::string& accountId) { setSyncPhase(accountId, AccountStatus::Phase::Downloading); },
-              .sourcesDiscovered =
-                  [this](const std::string& accountId, const std::vector<CalendarSource>& sources) {
-                    (void)m_configService.setStateString(
-                        kCalendarDiscoveryOwner, accountId + "_calendars", calendar::serializeCalendarSources(sources)
-                    );
-                  },
+              .sourcesDiscovered = [this](const auto& id, const auto& sources) { storeSources(id, sources); },
               .authorized = [this] { m_nextRefreshAt = std::chrono::steady_clock::now(); },
               .changed = [this] { notifyChanged(); },
           }
@@ -172,11 +168,28 @@ void CalendarService::syncCachePersistence() {
     return;
   }
   m_cacheStore.sync([this](calendar::EventCacheStore::Events events) {
-    m_eventsByAccount = std::move(events);
+    std::erase_if(events, [this](const auto& entry) {
+      if (!std::ranges::contains(m_activeConfig.accounts, entry.first, &CalendarConfig::Account::id)) {
+        m_invalidatedCacheAccounts.insert(entry.first);
+      }
+      return m_invalidatedCacheAccounts.contains(entry.first);
+    });
+    // Local sync can finish before the keyring opens. Never replace newer events with the disk copy.
+    m_eventsByAccount.merge(events);
     if (!m_eventsByAccount.empty()) {
       rebuildSnapshot();
     }
   });
+  savePrunedCache();
+}
+
+void CalendarService::savePrunedCache() {
+  if (!m_invalidatedCacheAccounts.empty() && m_cacheStore.state() == CachePersistenceState::Ready) {
+    m_cacheStore.save(m_eventsByAccount);
+    if (m_cacheStore.state() == CachePersistenceState::Ready) {
+      m_invalidatedCacheAccounts.clear();
+    }
+  }
 }
 
 void CalendarService::retryCachePersistence() { m_storageKeyProvider.retry(); }
@@ -190,34 +203,58 @@ void CalendarService::onConfigReload() {
   if (next == m_activeConfig) {
     return;
   }
-  m_activeConfig = next;
-  // A refresh still running was started with the old config; its results are dropped.
-  ++m_refreshGeneration;
-  loadLastSynced();
-  updateVdirWatches();
-  std::unordered_set<std::string> activeAccountIds;
-  activeAccountIds.reserve(m_activeConfig.accounts.size());
-  for (const CalendarConfig::Account& account : m_activeConfig.accounts) {
-    activeAccountIds.insert(account.id);
-  }
-  m_credentials.retainAccounts(activeAccountIds);
-  m_googleAccounts.retainSessions(activeAccountIds);
-  if (!m_activeConfig.enabled) {
-    m_eventsByAccount.clear();
-    {
-      std::scoped_lock lock(m_snapshotMutex);
-      m_snapshot = std::make_shared<CalendarSnapshot>();
+  // Personalization and filters don't change the source. Never transfer history to a different one.
+  for (const auto& old : m_activeConfig.accounts) {
+    const auto current = std::ranges::find(next.accounts, old.id, &CalendarConfig::Account::id);
+    if (current != next.accounts.end()
+        && current->type == old.type
+        && current->provider == old.provider
+        && current->serverUrl == old.serverUrl
+        && current->username == old.username
+        && current->path == old.path
+        && current->clientCertFile == old.clientCertFile
+        && current->clientKeyFile == old.clientKeyFile) {
+      continue;
     }
-    notifyChanged();
-    return;
+    if (!m_configService.setStateString(kCalendarDiscoveryOwner, old.id + "_calendars", "")) {
+      kLog.warn("could not clear calendar discovery for account {}", old.id);
+    }
+    if (!m_configService.setStateString(kCalendarSyncOwner, old.id + "_last_synced", "")) {
+      kLog.warn("could not clear last sync time for calendar account {}", old.id);
+    }
+    if (m_eventsByAccount.erase(old.id) || m_cacheStore.state() != CachePersistenceState::Ready) {
+      m_invalidatedCacheAccounts.insert(old.id);
+    }
+    m_lastFailures.erase(old.id);
+    m_lastSynced.erase(old.id);
+    m_syncPhases.erase(old.id);
+    m_discoveredVdirPathsByAccount.erase(old.id);
+    ++m_syncStatusRevision;
   }
-  if (hasData()) {
-    // Drops the events of calendars that are no longer selected right away.
+  m_activeConfig = next;
+  ++m_refreshGeneration;
+  updateVdirWatches();
+  std::unordered_set<std::string> passwordIds;
+  std::unordered_set<std::string> googleIds;
+  for (const auto& account : m_activeConfig.accounts) {
+    if (account.type == "google") {
+      googleIds.insert(account.id);
+    } else if (account.type == "caldav" && account.credentialSource == CalendarCredentialSource::SecretService) {
+      passwordIds.insert(account.id);
+    }
+  }
+  m_credentials.retainAccounts(passwordIds, googleIds);
+  m_googleAccounts.retainSessions(googleIds);
+  if (hasData() || !m_eventsByAccount.empty()) {
     rebuildSnapshot();
   }
-  // Re-sync soon after any account/config change.
+  savePrunedCache();
   m_nextRefreshAt = std::chrono::steady_clock::now();
   notifyChanged();
+}
+
+bool CalendarService::canStartRefresh() const {
+  return m_credentialsInitialized && m_activeConfig.enabled && !m_refreshing && !m_credentialMutationPending;
 }
 
 int CalendarService::pollTimeoutMs() const {
@@ -236,7 +273,7 @@ int CalendarService::pollTimeoutMs() const {
   if (const auto pollAt = m_googleAccounts.nextConnectPollAt(); pollAt.has_value()) {
     consider(*pollAt);
   }
-  if (m_credentialsInitialized && m_activeConfig.enabled && !m_refreshing) {
+  if (canStartRefresh()) {
     consider(m_nextRefreshAt);
   }
   return timeout;
@@ -252,7 +289,7 @@ void CalendarService::tick() {
 
   m_googleAccounts.tick(now);
 
-  if (m_credentialsInitialized && m_activeConfig.enabled && !m_refreshing && now >= m_nextRefreshAt) {
+  if (canStartRefresh() && now >= m_nextRefreshAt) {
     startRefresh();
   }
 }
@@ -366,8 +403,10 @@ void CalendarService::accountDone(
   }
   if (m_pendingAccounts == 0) {
     m_refreshing = false;
-    rebuildSnapshot();
-    m_cacheStore.save(m_eventsByAccount);
+    if (!outdated) {
+      rebuildSnapshot();
+      m_cacheStore.save(m_eventsByAccount);
+    }
     scheduleNextRefresh();
   }
   // Each account's status changes when it finishes, not only when the last one does.
@@ -385,7 +424,23 @@ void CalendarService::recordSyncResult(const std::string& accountId, calendar::S
   m_lastFailures.erase(accountId);
   const auto now = std::chrono::system_clock::now();
   m_lastSynced[accountId] = now;
-  m_configService.setStateString(kCalendarSyncOwner, accountId + "_last_synced", std::to_string(toUnix(now)));
+  if (!m_configService.setStateString(kCalendarSyncOwner, accountId + "_last_synced", std::to_string(toUnix(now)))) {
+    kLog.warn("could not save last sync time for calendar account {}", accountId);
+  }
+}
+
+std::vector<CalendarSource> CalendarService::accountSources(std::string_view id) const {
+  const auto value = m_configService.stateString(kCalendarDiscoveryOwner, std::string(id) + "_calendars");
+  return value ? calendar::parseCalendarSources(*value) : std::vector<CalendarSource>{};
+}
+
+void CalendarService::storeSources(const std::string& accountId, const std::vector<CalendarSource>& sources) {
+  if (m_runningRefreshGeneration == m_refreshGeneration
+      && !m_configService.setStateString(
+          kCalendarDiscoveryOwner, accountId + "_calendars", calendar::serializeCalendarSources(sources)
+      )) {
+    kLog.warn("could not save calendar discovery for account {}", accountId);
+  }
 }
 
 CalendarService::AccountStatus CalendarService::accountStatus(const CalendarConfig::Account& account) const {
@@ -437,6 +492,9 @@ std::string CalendarService::accountStatusText(const CalendarConfig::Account& ac
 }
 
 void CalendarService::setSyncPhase(const std::string& accountId, AccountStatus::Phase phase) {
+  if (m_runningRefreshGeneration != m_refreshGeneration) {
+    return;
+  }
   m_syncPhases[accountId] = phase;
   ++m_syncStatusRevision;
   notifyChanged();
@@ -446,7 +504,7 @@ void CalendarService::loadLastSynced() {
   m_lastSynced.clear();
   for (const CalendarConfig::Account& account : m_activeConfig.accounts) {
     const auto stored = m_configService.stateString(kCalendarSyncOwner, account.id + "_last_synced");
-    if (!stored.has_value()) {
+    if (!stored.has_value() || stored->empty()) {
       continue;
     }
     try {
@@ -458,19 +516,10 @@ void CalendarService::loadLastSynced() {
 }
 
 void CalendarService::rebuildSnapshot() {
-  // Drop the sync status of accounts no longer configured.
-  const auto unconfigured = [&](const auto& entry) {
-    return !std::ranges::contains(m_activeConfig.accounts, entry.first, &CalendarConfig::Account::id);
-  };
-  const auto removed = std::erase_if(m_lastFailures, unconfigured) + std::erase_if(m_lastSynced, unconfigured);
-  if (removed > 0) {
-    ++m_syncStatusRevision;
-  }
-  // Drop cached events for accounts no longer configured.
-  for (auto it = m_eventsByAccount.begin(); it != m_eventsByAccount.end();) {
-    const bool stillConfigured =
-        std::ranges::contains(m_activeConfig.accounts, it->first, &CalendarConfig::Account::id);
-    it = stillConfigured ? std::next(it) : m_eventsByAccount.erase(it);
+  if (!m_activeConfig.enabled || m_activeConfig.accounts.empty()) {
+    std::scoped_lock lock(m_snapshotMutex);
+    m_snapshot = std::make_shared<CalendarSnapshot>();
+    return;
   }
   // Drop cached events of CalDAV calendars no longer selected. An empty selection means all calendars.
   for (const CalendarConfig::Account& account : m_activeConfig.accounts) {
@@ -481,11 +530,6 @@ void CalendarService::rebuildSnapshot() {
     std::erase_if(it->second, [&account](const CalendarEvent& event) {
       return !event.sourceId.empty() && !std::ranges::contains(account.calendars, event.sourceId);
     });
-  }
-  for (auto it = m_discoveredVdirPathsByAccount.begin(); it != m_discoveredVdirPathsByAccount.end();) {
-    const bool stillConfigured =
-        std::ranges::contains(m_activeConfig.accounts, it->first, &CalendarConfig::Account::id);
-    it = stillConfigured ? std::next(it) : m_discoveredVdirPathsByAccount.erase(it);
   }
 
   auto next = std::make_shared<CalendarSnapshot>();
@@ -524,6 +568,10 @@ void CalendarService::fetchCalDav(const CalendarConfig::Account& account) {
       account,
       [this, account, serverUrl, username,
        tls](security::SecretStoreStatus status, const calendar::CalendarCredentialStore::Secret& password) mutable {
+        if (m_runningRefreshGeneration != m_refreshGeneration) {
+          accountDone(account.id, calendar::SyncFailure::Cancelled, {});
+          return;
+        }
         if (status != security::SecretStoreStatus::Success || !password || password->empty()) {
           if (status == security::SecretStoreStatus::NotFound) {
             kLog.warn("caldav account {} has no stored password", account.id);
@@ -542,17 +590,15 @@ void CalendarService::fetchCalDav(const CalendarConfig::Account& account) {
             m_httpClient, serverUrl, username, password, allowRedirectAuth, tls,
             [this, accountId, username, password, accountColor, selectedCalendars, allowRedirectAuth, tls,
              now](calendar::SyncFailure discoveryFailure, std::vector<calendar::CalDavCollection> collections) {
-              if (discoveryFailure != calendar::SyncFailure::None) {
+              if (m_runningRefreshGeneration != m_refreshGeneration
+                  || discoveryFailure != calendar::SyncFailure::None) {
                 accountDone(accountId, discoveryFailure, {});
                 return;
               }
               setSyncPhase(accountId, AccountStatus::Phase::Downloading);
 
               const std::vector<CalendarSource> discoveredSources = sourcesFromCollections(collections);
-              m_configService.setStateString(
-                  kCalendarDiscoveryOwner, accountId + "_calendars",
-                  calendar::serializeCalendarSources(discoveredSources)
-              );
+              storeSources(accountId, discoveredSources);
 
               const std::vector<std::string> selectedIds =
                   calendar::selectedCalendarSourceIds(discoveredSources, selectedCalendars);
@@ -632,7 +678,7 @@ void CalendarService::lookupCalDavPassword(
     const CalendarConfig::Account& account, calendar::CalendarCredentialStore::LookupCallback callback
 ) {
   if (account.credentialSource == CalendarCredentialSource::SecretService) {
-    m_credentials.lookupPassword(account.id, std::move(callback));
+    m_credentials.lookup(calendar::CredentialKind::Password, account.id, std::move(callback));
     return;
   }
 
@@ -754,13 +800,13 @@ void CalendarService::fetchVdir(const CalendarConfig::Account& account) {
                       calendar::SyncFailure failure, const std::vector<CalendarSource>& sources,
                       std::vector<std::filesystem::path> watchedPaths, std::vector<CalendarEvent> events
                   ) {
-        if (failure == calendar::SyncFailure::None) {
-          m_configService.setStateString(
-              kCalendarDiscoveryOwner, accountId + "_calendars", calendar::serializeCalendarSources(sources)
-          );
+        if (m_runningRefreshGeneration == m_refreshGeneration) {
+          if (failure == calendar::SyncFailure::None) {
+            storeSources(accountId, sources);
+          }
+          m_discoveredVdirPathsByAccount[accountId] = std::move(watchedPaths);
+          updateVdirWatches();
         }
-        m_discoveredVdirPathsByAccount[accountId] = std::move(watchedPaths);
-        updateVdirWatches();
         accountDone(accountId, failure, std::move(events));
       },
   };
@@ -777,11 +823,22 @@ void CalendarService::connectGoogleAccount(const std::string& accountId, const s
   m_googleAccounts.connect(accountId, configured, activationToken);
 }
 
+CalendarService::CredentialOperationCallback
+CalendarService::beginCredentialMutation(CredentialOperationCallback callback) {
+  // AccountManager serializes writes. Hold sync until either commit or rollback has finished.
+  m_credentialMutationPending = true;
+  return [this, callback = std::move(callback)](CredentialOperationResult result) {
+    m_credentialMutationPending = false;
+    callback(result);
+  };
+}
+
 void CalendarService::saveCalDavAccount(
     const std::string& accountId, CalendarCredentialSource credentialSource, const std::string& passwordFile,
     std::string password, ConfigMutation persistConfig, CredentialOperationCallback callback
 ) {
   if (!persistConfig || !callback) {
+    calendar::wipeString(password);
     return;
   }
 
@@ -797,9 +854,10 @@ void CalendarService::saveCalDavAccount(
     return;
   }
 
+  callback = beginCredentialMutation(std::move(callback));
   if (password.empty()) {
-    m_credentials.lookupPassword(
-        accountId,
+    m_credentials.lookup(
+        calendar::CredentialKind::Password, accountId,
         [persistConfig = std::move(persistConfig), callback = std::move(callback)](
             security::SecretStoreStatus status, const calendar::CalendarCredentialStore::Secret& passwordValue
         ) mutable {
@@ -818,45 +876,9 @@ void CalendarService::saveCalDavAccount(
 
   auto newPassword = std::make_shared<security::SecureBuffer>(calendar::secureBuffer(password));
   calendar::wipeString(password);
-  m_credentials.lookupPassword(
-      accountId,
-      [this, accountId, newPassword = std::move(newPassword), persistConfig = std::move(persistConfig),
-       callback = std::move(callback)](
-          security::SecretStoreStatus lookupStatus, calendar::CalendarCredentialStore::Secret oldPassword
-      ) mutable {
-        if (lookupStatus != security::SecretStoreStatus::Success
-            && lookupStatus != security::SecretStoreStatus::NotFound) {
-          callback(operationResult(lookupStatus));
-          return;
-        }
-        m_credentials.storePassword(
-            accountId, std::move(*newPassword),
-            [this, accountId, oldPassword = std::move(oldPassword), persistConfig = std::move(persistConfig),
-             callback = std::move(callback)](security::SecretStoreStatus storeStatus) mutable {
-              if (storeStatus != security::SecretStoreStatus::Success) {
-                callback(operationResult(storeStatus));
-                return;
-              }
-              if (persistConfig()) {
-                callback(CredentialOperationResult::Success);
-                return;
-              }
-
-              const auto cleanupDone = [callback = std::move(callback)](security::SecretStoreStatus cleanupStatus) {
-                const bool cleaned = cleanupStatus == security::SecretStoreStatus::Success
-                    || cleanupStatus == security::SecretStoreStatus::NotFound;
-                callback(cleaned ? CredentialOperationResult::ConfigError : CredentialOperationResult::CleanupError);
-              };
-              if (oldPassword) {
-                m_credentials.storePassword(
-                    accountId, security::SecureBuffer(oldPassword->bytes()), std::move(cleanupDone)
-                );
-              } else {
-                m_credentials.erasePassword(accountId, std::move(cleanupDone));
-              }
-            }
-        );
-      }
+  changeCredential(
+      calendar::CredentialKind::Password, accountId, std::move(newPassword), std::move(persistConfig),
+      std::move(callback)
   );
 }
 
@@ -871,21 +893,66 @@ void CalendarService::deleteAccount(
     callback(CredentialOperationResult::ConfigError);
     return;
   }
-  if (account->type == "caldav" && account->credentialSource == CalendarCredentialSource::File) {
-    m_googleAccounts.clearSession(accountId);
+  const bool google = account->type == "google";
+  if (!google && (account->type != "caldav" || account->credentialSource == CalendarCredentialSource::File)) {
     callback(removeConfig() ? CredentialOperationResult::Success : CredentialOperationResult::ConfigError);
     return;
   }
-  m_credentials.eraseAccount(
-      accountId,
-      [this, accountId, removeConfig = std::move(removeConfig),
-       callback = std::move(callback)](security::SecretStoreStatus status) mutable {
-        if (status != security::SecretStoreStatus::Success && status != security::SecretStoreStatus::NotFound) {
-          callback(operationResult(status));
+
+  const auto kind = google ? calendar::CredentialKind::RefreshToken : calendar::CredentialKind::Password;
+  changeCredential(kind, accountId, {}, std::move(removeConfig), beginCredentialMutation(std::move(callback)));
+}
+
+void CalendarService::changeCredential(
+    calendar::CredentialKind kind, const std::string& id, std::shared_ptr<security::SecureBuffer> replacement,
+    ConfigMutation commit, CredentialOperationCallback done
+) {
+  using Status = security::SecretStoreStatus;
+  using Result = CredentialOperationResult;
+  m_credentials.lookup(
+      kind, id,
+      [this, kind, id, replacement = std::move(replacement), commit = std::move(commit),
+       done = std::move(done)](Status status, calendar::CalendarCredentialStore::Secret old) mutable {
+        if (status != Status::Success && status != Status::NotFound) {
+          done(operationResult(status));
           return;
         }
-        m_googleAccounts.clearSession(accountId);
-        callback(removeConfig() ? CredentialOperationResult::Success : CredentialOperationResult::ConfigError);
+        if (!replacement && !old) {
+          done(commit() ? Result::Success : Result::ConfigError);
+          return;
+        }
+        auto changed = [this, kind, id, removing = !replacement, old = std::move(old), commit = std::move(commit),
+                        done = std::move(done)](Status changeStatus) mutable {
+          const bool alreadyGone = removing && changeStatus == Status::NotFound;
+          if (changeStatus != Status::Success && !alreadyGone) {
+            done(operationResult(changeStatus));
+            return;
+          }
+          // Successful removal drops the Google session in onConfigReload.
+          if (commit()) {
+            done(Result::Success);
+            return;
+          }
+          if (alreadyGone) {
+            done(Result::ConfigError);
+            return;
+          }
+
+          auto restored = [restoring = bool(old), done = std::move(done)](Status rollback) {
+            const bool cleaned = rollback == Status::Success || (!restoring && rollback == Status::NotFound);
+            done(cleaned ? Result::ConfigError : Result::CleanupError);
+          };
+          if (old) {
+            m_credentials.store(kind, id, security::SecureBuffer(old->bytes()), std::move(restored));
+          } else {
+            m_credentials.erase(kind, id, std::move(restored));
+          }
+        };
+        if (replacement) {
+          m_credentials.store(kind, id, std::move(*replacement), std::move(changed));
+        } else {
+          m_credentials.erase(kind, id, std::move(changed));
+        }
       }
   );
 }

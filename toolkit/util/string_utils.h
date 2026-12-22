@@ -61,6 +61,19 @@ namespace StringUtils {
     return out;
   }
 
+  // Strict 24-hour HH:MM, shared by scheduled settings and their editors.
+  inline std::optional<int> clockMinutes(std::string_view value) {
+    if (value.size() != 5
+        || value[2] != ':'
+        || value.substr(0, 2) > "23"
+        || value.substr(3) > "59"
+        || value.substr(0, 2).find_first_not_of("0123456789") != value.npos
+        || value.substr(3).find_first_not_of("0123456789") != value.npos) {
+      return std::nullopt;
+    }
+    return (value[0] - '0') * 600 + (value[1] - '0') * 60 + (value[3] - '0') * 10 + (value[4] - '0');
+  }
+
   template <typename T> inline std::optional<T> parseDotDecimal(std::string_view text) {
     static_assert(std::is_floating_point_v<T>);
 

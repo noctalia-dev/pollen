@@ -39,8 +39,18 @@ namespace pollen::ipc {
 
   } // namespace
 
-  std::expected<std::string, std::string>
-  exchange(std::string_view peer, std::string_view path, std::string_view request, Clock::time_point deadline) {
+  bool sameUser(int fd) {
+    ucred peer{};
+    socklen_t size = sizeof(peer);
+    return ::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &size) == 0
+        && size == sizeof(peer)
+        && peer.uid == ::geteuid();
+  }
+
+  std::expected<std::string, std::string> exchange(
+      std::string_view peer, std::string_view path, std::string_view request, Clock::time_point deadline,
+      bool requireSameUser
+  ) {
     sockaddr_un address{.sun_family = AF_UNIX};
     if (path.empty() || path.size() >= sizeof(address.sun_path)) {
       return std::unexpected(std::format("Invalid {} socket path", peer));
@@ -49,6 +59,9 @@ namespace pollen::ipc {
     Socket stream;
     if (stream.fd < 0 || connect(stream.fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) < 0) {
       return std::unexpected(std::format("Cannot connect to {}", peer));
+    }
+    if (requireSameUser && !sameUser(stream.fd)) {
+      return std::unexpected(std::format("Cannot verify {} socket owner", peer));
     }
     while (!request.empty()) {
       if (!ready(stream.fd, POLLOUT, deadline)) {

@@ -1,4 +1,5 @@
 #include "app/shell_identity.h"
+#include "calendar_accounts_test.h"
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
 #include "core/application_identity.h"
@@ -26,7 +27,6 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/wait.h>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -52,6 +52,9 @@ namespace {
     }
   };
 
+} // namespace
+
+namespace ipc_test {
   void writeFile(const std::filesystem::path& path, const std::string& content) {
     std::filesystem::create_directories(path.parent_path());
     std::ofstream out(path);
@@ -64,6 +67,13 @@ namespace {
   }
 
   ipc::Deadline soon() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
+} // namespace ipc_test
+
+using ipc_test::readFile;
+using ipc_test::soon;
+using ipc_test::writeFile;
+
+namespace {
 
   void checkCompletions(const char* msg, const std::string& socket, const std::atomic<int>& queries) {
     process::RunOptions options{
@@ -193,6 +203,11 @@ namespace {
 
 } // namespace
 
+static void checkClients(
+    int argc, char** argv, const TempDir& tmp, const std::atomic<int>& pluginQueries, const std::string& socketPath,
+    const std::filesystem::path& overridesPath
+);
+
 int main(int argc, char** argv) {
   TempDir tmp;
   const auto configHome = tmp.path / "config";
@@ -203,6 +218,7 @@ int main(int argc, char** argv) {
   const auto overridesPath = stateHome / "pollen" / "pollen.toml";
   const auto socketPath = (tmp.path / "pollen-desktop.sock").string();
 
+  ::setenv("XDG_RUNTIME_DIR", tmp.path.c_str(), 1);
   ::setenv("XDG_CONFIG_HOME", configHome.c_str(), 1);
   ::setenv("XDG_STATE_HOME", stateHome.c_str(), 1);
   ::setenv("XDG_CACHE_HOME", cacheHome.c_str(), 1);
@@ -417,20 +433,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(!duplicateServer.start().has_value());
   TEST_CHECK(std::filesystem::exists(socketPath));
 
-  std::atomic<bool> stop{false};
-  std::thread loop([&] {
-    std::vector<pollfd> pfds;
-    while (!stop.load()) {
-      pfds.clear();
-      server.addPollFds(pfds);
-      const int timeout = server.pollTimeoutMs();
-      const int waitMs = timeout < 0 ? 20 : std::min(timeout, 20);
-      if (poll(pfds.data(), pfds.size(), waitMs) >= 0) {
-        server.dispatchPoll(pfds, 0);
-      }
-    }
+  ipc_test::runWithCalendarAccounts(config, commands, server, tmp.path, [&] {
+    checkClients(argc, argv, tmp, pluginQueries, socketPath, overridesPath);
   });
+  server.stop();
+  return 0;
+}
 
+static void checkClients(
+    int argc, char** argv, const TempDir& tmp, const std::atomic<int>& pluginQueries, const std::string& socketPath,
+    const std::filesystem::path& overridesPath
+) {
   ipc::Subscription events;
   events.start(socketPath);
   auto nextChange = [&] {
@@ -535,9 +548,4 @@ int main(int argc, char** argv) {
     int status;
     TEST_CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
   }
-
-  stop.store(true);
-  loop.join();
-  server.stop();
-  return 0;
 }

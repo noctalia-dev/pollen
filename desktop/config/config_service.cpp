@@ -439,6 +439,14 @@ void ConfigService::loadAll() {
     origins.record(std::filesystem::path(m_overridesPath), m_overridesTable);
   }
 
+  decltype(m_configFileCalendarAccountNames) calendarAccountNames;
+  if (const auto* accounts = merged["calendar"]["account"].as_table()) {
+    for (const auto& [id, account] : *accounts) {
+      if (account.is_table()) {
+        calendarAccountNames.emplace(id.str());
+      }
+    }
+  }
   decltype(m_configFileBarNames) configFileBarNames;
   decltype(m_configFileMonitorOverrideNames) configFileMonitorOverrideNames;
   if (auto* barTblMap = merged["bar"].as_table()) {
@@ -470,6 +478,7 @@ void ConfigService::loadAll() {
     kLog.info("no config files found, using defaults");
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
+    m_configFileCalendarAccountNames.clear();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
     m_wallpaperState.clear();
@@ -532,12 +541,16 @@ void ConfigService::loadAll() {
   if (semanticError.empty()) {
     m_lastChange = pollen::desktop::config::computeConfigChangeSet(m_config, nextConfig);
     m_config = std::move(nextConfig);
+    // An identical account moved into handwritten config can no longer be removed from Settings.
+    m_lastChange.calendar |= calendarAccountNames != m_configFileCalendarAccountNames;
+    m_configFileCalendarAccountNames = std::move(calendarAccountNames);
     m_configFileBarNames = std::move(configFileBarNames);
     m_configFileMonitorOverrideNames = std::move(configFileMonitorOverrideNames);
     m_wallpaperState.loadFromTable(merged);
   } else if (!m_configTable) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
+    m_configFileCalendarAccountNames.clear();
     m_configFileBarNames.clear();
     m_configFileMonitorOverrideNames.clear();
     m_wallpaperState.clear();

@@ -1,5 +1,7 @@
 #include "backends/desktop/store.h"
 #include "model/model.h"
+#include "pollen-desktop-ipc/calendar.h"
+#include "pollen-desktop-ipc/client.h"
 #include "test_check.h"
 
 #include <cstdio>
@@ -27,6 +29,46 @@ int main(int argc, char** argv) {
     }
     TEST_CHECK(result && !model.barsPending());
   };
+  // Account edits use the private IPC, not the scalar reset path. The server seeded two discovered folders.
+  namespace ipc = desktop::ipc;
+  namespace wire = ipc::calendar;
+  using Json = nlohmann::json;
+  const auto deadline = [] { return std::chrono::steady_clock::now() + std::chrono::seconds(2); };
+  const auto snapshot = [&] { return ipc::calendarAccounts(socket, deadline()).value(); };
+  const auto update = [&](bool create, Json fields) {
+    auto reply = ipc::calendarSave(
+        socket,
+        {{wire::id, "schema_local"},
+         {wire::create, create},
+         {wire::revision, snapshot().at(wire::revision)},
+         {wire::connect, false},
+         {wire::fields, std::move(fields)}},
+        deadline()
+    );
+    TEST_CHECK(reply && reply->at(wire::result) == wire::success);
+  };
+  update(true, {{wire::type, wire::vdir}, {wire::path, (dir / "vdir").string()}});
+  TEST_CHECK(store.load(model) && model.get("calendar.enabled") == Value{true});
+  update(false, {{wire::name, "Meetings"}, {wire::calendars, {"work"}}});
+  TEST_CHECK(model.set(setting("calendar.refresh_minutes"), 240));
+  TEST_CHECK(model.set(setting("calendar.reminders.enabled"), false));
+  TEST_CHECK(!model.isVisible(setting("calendar.reminders.default_lead_minutes")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("calendar.refresh_minutes") == Value{240});
+  TEST_CHECK(model.resetPage("calendar"));
+  save();
+  TEST_CHECK(model.isVisible(setting("calendar.reminders.default_lead_minutes")));
+  const auto paused = snapshot();
+  TEST_CHECK(paused.at(wire::enabled) == false);
+  const auto& account = paused.at(wire::accounts).front();
+  TEST_CHECK(account.at(wire::name) == "Meetings" && account.at(wire::calendars) == Json::array({"work"}));
+  TEST_CHECK(account.at(wire::sources).at(0).at(wire::selected) == true);
+  TEST_CHECK(account.at(wire::sources).at(1).at(wire::selected) == false);
+  const auto removed =
+      ipc::calendarRemove(socket, "schema_local", paused.at(wire::revision).get<std::string>(), deadline());
+  TEST_CHECK(removed && removed->at(wire::result) == wire::success);
+  TEST_CHECK(store.load(model));
+
   for (const std::string layout : {"simple", "startmenu", "full"}) {
     TEST_CHECK(model.set(setting("shell.launcher.layout"), layout));
     save();
@@ -250,6 +292,8 @@ int main(int argc, char** argv) {
         value = pass ? std::string("#505050") : std::string("#ABCDEF");
       } else if (field.path != PathKind::None) {
         value = pass ? std::string{} : std::string("/tmp/example");
+      } else if (field.id == "calendar.reminders.all_day_digest_time") {
+        value = pass ? std::string{} : std::string("07:45");
       } else if (field.id == "location.sunrise" || field.id == "location.sunset") {
         value = pass ? std::string("09:00") : std::string("18:30");
       } else {

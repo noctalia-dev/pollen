@@ -644,6 +644,12 @@ namespace pollen {
         content.addChild(std::move(panel));
       }
       break;
+    case PageExtra::CalendarAccounts:
+      if (!m_restoreFocus && !editingCalendar()) {
+        m_calendar.refresh();
+      }
+      m_calendar.addList(content);
+      break;
     case PageExtra::Bluetooth: {
       auto panel = card(Style::cardPadding);
       auto line = row(Style::spaceMd);

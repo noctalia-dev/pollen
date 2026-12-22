@@ -34,6 +34,7 @@ namespace calendar {
     if (now >= m_connect.deadline) {
       kLog.warn("google connect timed out for account {}", m_connect.accountId);
       notifyConnectFailure(i18n::tr("notifications.internal.calendar-google-connect-timeout"));
+      wipeString(m_connect.pollToken);
       m_connect.state = ConnectState::Failed;
       m_hooks.changed();
     } else {
@@ -42,6 +43,10 @@ namespace calendar {
   }
 
   void GoogleAccounts::retainSessions(const std::unordered_set<std::string>& accountIds) {
+    if (!m_connect.accountId.empty() && !accountIds.contains(m_connect.accountId)) {
+      wipeString(m_connect.pollToken);
+      m_connect = ConnectFlow{.generation = m_connect.generation + 1};
+    }
     for (auto it = m_sessions.begin(); it != m_sessions.end();) {
       if (accountIds.contains(it->first)) {
         ++it;
@@ -78,11 +83,15 @@ namespace calendar {
   }
 
   void GoogleAccounts::refreshToken(const std::string& accountId, std::function<void(SyncFailure, std::string)> cb) {
-    m_credentials.lookupRefreshToken(
-        accountId,
+    m_credentials.lookup(
+        CredentialKind::RefreshToken, accountId,
         [this, accountId, cb = std::move(cb)](
             security::SecretStoreStatus status, const CalendarCredentialStore::Secret& storedRefreshToken
         ) mutable {
+          if (!m_hooks.refreshCurrent()) {
+            cb(SyncFailure::Cancelled, {});
+            return;
+          }
           if (status == security::SecretStoreStatus::DeniedOrLocked) {
             if (!m_lockedNotificationShown) {
               m_lockedNotificationShown = true;
@@ -118,22 +127,32 @@ namespace calendar {
           }
           if (!storedRefreshToken || storedRefreshToken->empty()) {
             kLog.warn("google account {} has an empty refresh token; reconnect required", accountId);
-            m_credentials.eraseRefreshToken(accountId, [](security::SecretStoreStatus) {});
-            cb(SyncFailure::Credentials, {});
+            m_credentials.erase(
+                CredentialKind::RefreshToken, accountId,
+                [cb = std::move(cb)](security::SecretStoreStatus) { cb(SyncFailure::Credentials, {}); }
+            );
             return;
           }
           std::string refreshToken = secretString(storedRefreshToken);
           m_oauth.refresh(
               refreshToken,
               [this, accountId, cb = std::move(cb)](bool ok, bool invalidGrant, OAuthTokens tokens) mutable {
+                if (!m_hooks.refreshCurrent()) {
+                  cb(SyncFailure::Cancelled, {});
+                  return;
+                }
+                if (invalidGrant) {
+                  kLog.warn("google account {} refresh token rejected; reconnect required", accountId);
+                  clearSession(accountId);
+                  // Keep the sync phase active until the keyring write has finished.
+                  m_credentials.erase(
+                      CredentialKind::RefreshToken, accountId,
+                      [cb = std::move(cb)](security::SecretStoreStatus) { cb(SyncFailure::Authentication, {}); }
+                  );
+                  return;
+                }
                 if (!ok) {
-                  if (invalidGrant) {
-                    kLog.warn("google account {} refresh token rejected; reconnect required", accountId);
-                    clearSession(accountId);
-                    m_credentials.eraseRefreshToken(accountId, [](security::SecretStoreStatus) {});
-                  }
-                  // Without a rejected grant, the token broker couldn't be reached or answered with an error.
-                  cb(invalidGrant ? SyncFailure::Authentication : SyncFailure::Network, {});
+                  cb(SyncFailure::Network, {});
                   return;
                 }
                 storeTokens(
@@ -164,6 +183,10 @@ namespace calendar {
         [this, accountId, selectedCalendars, allowRefreshRetry](
             SyncFailure failure, const std::vector<CalendarSource>& sources, std::vector<CalendarEvent> events
         ) {
+          if (!m_hooks.refreshCurrent()) {
+            m_hooks.accountDone(accountId, SyncFailure::Cancelled, {});
+            return;
+          }
           if (failure == SyncFailure::Authentication && allowRefreshRetry) {
             refreshToken(
                 accountId,
@@ -223,7 +246,7 @@ namespace calendar {
     const std::uint64_t generation = ++m_connect.generation;
     m_connect.accountId = accountId;
     m_connect.inFlight = true;
-    m_connect.pollToken.clear();
+    wipeString(m_connect.pollToken);
     m_hooks.changed();
 
     m_oauth.start([this, accountId, activationToken, generation](bool ok, GoogleOAuthBroker::StartResult result) {
@@ -231,7 +254,7 @@ namespace calendar {
         return;
       }
       m_connect.inFlight = false;
-      if (!ok) {
+      if (!ok || result.pollToken.empty()) {
         kLog.warn("google oauth start failed for account {}", accountId);
         if (result.httpStatus == 429) {
           notifyConnectFailure(i18n::tr("notifications.internal.calendar-google-connect-rate-limited"));
@@ -246,14 +269,28 @@ namespace calendar {
         m_hooks.changed();
         return;
       }
-      m_connect.pollToken = result.pollToken;
+      m_connect.pollToken = std::move(result.pollToken);
       const int expiresIn = result.expiresIn > 0 ? result.expiresIn : 600;
       m_connect.deadline = std::chrono::steady_clock::now() + std::chrono::seconds{expiresIn};
       m_connect.nextPollAt = std::chrono::steady_clock::now() + kConnectPollInterval;
-      if (!net::openInBrowser(result.authUrl, activationToken)) {
-        kLog.warn("failed to open browser for google consent; url logged at debug");
-        kLog.debug("google consent url: {}", result.authUrl);
+      const std::weak_ptr<void> lifetime = m_lifetime;
+      const auto browserFailed = [this, lifetime, generation] {
+        if (lifetime.expired()
+            || generation != m_connect.generation
+            || m_connect.state != ConnectState::Pending
+            || m_connect.pollToken.empty()) {
+          return;
+        }
+        ++m_connect.generation;
+        m_connect.inFlight = false;
+        wipeString(m_connect.pollToken);
+        m_connect.state = ConnectState::Failed;
         notifyConnectFailure(i18n::tr("notifications.internal.calendar-google-connect-browser-failed"));
+        m_hooks.changed();
+      };
+      if (!net::openInBrowser(result.authUrl, activationToken, browserFailed)) {
+        browserFailed();
+        return;
       }
       m_hooks.changed();
     });
@@ -273,6 +310,9 @@ namespace calendar {
             return; // a newer flow superseded this one
           }
           using PollStatus = GoogleOAuthBroker::PollStatus;
+          if (status != PollStatus::Pending) {
+            wipeString(m_connect.pollToken);
+          }
           switch (status) {
           case PollStatus::Pending:
             m_connect.nextPollAt = std::chrono::steady_clock::now() + kConnectPollInterval;
@@ -286,7 +326,8 @@ namespace calendar {
             }
             m_connect.inFlight = true;
             storeTokens(
-                accountId, std::move(tokens), [this, accountId, generation](security::SecretStoreStatus storeStatus) {
+                accountId, std::move(tokens),
+                [this, accountId, generation](security::SecretStoreStatus storeStatus) {
                   if (m_connect.generation != generation) {
                     return;
                   }
@@ -306,7 +347,8 @@ namespace calendar {
                   m_connect.state = ConnectState::Success;
                   m_hooks.authorized();
                   m_hooks.changed();
-                }
+                },
+                generation
             );
             break;
           case PollStatus::Expired:
@@ -325,7 +367,8 @@ namespace calendar {
   }
 
   void GoogleAccounts::storeTokens(
-      const std::string& accountId, OAuthTokens tokens, std::function<void(security::SecretStoreStatus)> callback
+      const std::string& accountId, OAuthTokens tokens, std::function<void(security::SecretStoreStatus)> callback,
+      std::optional<std::uint64_t> connectGeneration
   ) {
     const bool hasRefreshToken = !tokens.refreshToken.empty();
     security::SecureBuffer refreshToken;
@@ -333,8 +376,13 @@ namespace calendar {
       refreshToken = secureBuffer(tokens.refreshToken);
       wipeString(tokens.refreshToken);
     }
-    auto retainAccessToken = [this, accountId, tokens = std::move(tokens),
+    auto retainAccessToken = [this, accountId, connectGeneration, tokens = std::move(tokens),
                               callback = std::move(callback)](security::SecretStoreStatus status) mutable {
+      if (connectGeneration ? *connectGeneration != m_connect.generation : !m_hooks.refreshCurrent()) {
+        wipeString(tokens.accessToken);
+        callback(security::SecretStoreStatus::Cancelled);
+        return;
+      }
       if (status == security::SecretStoreStatus::Success) {
         clearSession(accountId);
         m_sessions.insert_or_assign(
@@ -350,7 +398,7 @@ namespace calendar {
       retainAccessToken(security::SecretStoreStatus::Success);
       return;
     }
-    m_credentials.storeRefreshToken(accountId, std::move(refreshToken), std::move(retainAccessToken));
+    m_credentials.store(CredentialKind::RefreshToken, accountId, std::move(refreshToken), std::move(retainAccessToken));
   }
 
   void GoogleAccounts::clearSession(const std::string& accountId) {

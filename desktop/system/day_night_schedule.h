@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <optional>
-#include <string_view>
 
 struct LocationConfig;
 
@@ -26,7 +25,6 @@ namespace day_night_schedule {
   // config are used. Fixed sunrise/sunset times are used only when
   // LocationConfig::customSchedule is explicitly true. They are not an automatic
   // fallback when coordinates are unavailable.
-  std::optional<std::string> normalizedClock(std::string_view value);
   GeoCoordinates resolveCoordinates(
       const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude
   );

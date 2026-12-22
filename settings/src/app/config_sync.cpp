@@ -40,12 +40,16 @@ namespace pollen {
       changes.config |= m_refresh && m_desktopDirty;
     }
     if (changes.config) {
-      m_desktopDirty = true;
-      if (m_refresh) {
-        m_refresh->staleDesktop = true;
-      }
-      refreshConfig(true);
+      desktopChanged();
     }
+  }
+
+  void SettingsWindow::desktopChanged() {
+    m_desktopDirty = true;
+    if (m_refresh) {
+      m_refresh->staleDesktop = true;
+    }
+    refreshConfig(true);
   }
 
   void SettingsWindow::refreshConfig(bool desktopOnly) {
@@ -146,6 +150,9 @@ namespace pollen {
       applyEffects(Effect::Theme | Effect::Font | Effect::Language);
     } else if ((!result || retry) && m_body) {
       requestBody(true);
+    }
+    if (desktop && result && operation == Operation::Save && calendarVisible()) {
+      m_calendar.refresh();
     }
     return result.has_value();
   }

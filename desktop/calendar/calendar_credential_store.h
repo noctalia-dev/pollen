@@ -58,14 +58,13 @@ namespace calendar {
     // Rechecks Secret Service availability, e.g. once the service starts.
     void reopen(StatusCallback callback = {});
 
-    void lookupPassword(const std::string& accountId, LookupCallback callback);
-    void lookupRefreshToken(const std::string& accountId, LookupCallback callback);
-    void storePassword(const std::string& accountId, security::SecureBuffer value, StatusCallback callback);
-    void storeRefreshToken(const std::string& accountId, security::SecureBuffer value, StatusCallback callback);
-    void erasePassword(const std::string& accountId, StatusCallback callback);
-    void eraseRefreshToken(const std::string& accountId, StatusCallback callback);
-    void eraseAccount(const std::string& accountId, StatusCallback callback);
-    void retainAccounts(const std::unordered_set<std::string>& accountIds);
+    void lookup(CredentialKind kind, const std::string& accountId, LookupCallback callback);
+    void
+    store(CredentialKind kind, const std::string& accountId, security::SecureBuffer value, StatusCallback callback);
+    void erase(CredentialKind kind, const std::string& accountId, StatusCallback callback);
+    void retainAccounts(
+        const std::unordered_set<std::string>& passwordIds, const std::unordered_set<std::string>& googleIds
+    );
 
     void setChangeCallback(ChangeCallback callback);
     CredentialState state() const noexcept { return m_state; }
@@ -82,10 +81,6 @@ namespace calendar {
     void setState(CredentialState state, bool forceNotify = false);
     bool
     updateRefreshTokenStatus(CredentialKind kind, const std::string& accountId, security::SecretStoreStatus status);
-    void lookup(CredentialKind kind, const std::string& accountId, LookupCallback callback);
-    void
-    store(CredentialKind kind, const std::string& accountId, security::SecureBuffer value, StatusCallback callback);
-    void erase(CredentialKind kind, const std::string& accountId, StatusCallback callback);
     security::SecretId secretId(CredentialKind kind, const std::string& accountId) const;
 
     security::SecretStore& m_secretStore;

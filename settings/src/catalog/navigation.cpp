@@ -1,6 +1,7 @@
 #include "catalog/catalog.h"
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/calendar.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -85,6 +86,10 @@ namespace pollen {
         {"panels", "surfaces", "layout-sidebar"},
         {"launcher", "surfaces", "apps"},
         {"notifications", "surfaces", "bell"},
+        {.id = desktop::ipc::calendar::page,
+         .domain = "surfaces",
+         .icon = "calendar-event",
+         .extra = PageExtra::CalendarAccounts},
         {.id = "desktop-widgets", .domain = "surfaces", .icon = "layout-dashboard", .extra = PageExtra::DesktopWidgets},
         {"screenshots", "surfaces", "camera"},
         {.id = "layout", .domain = "workflow", .icon = "layout-grid", .extra = PageExtra::LayoutPicker},

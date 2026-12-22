@@ -109,6 +109,7 @@ namespace pollen {
     AppsHint,
     BarManager,
     DesktopWidgets,
+    CalendarAccounts,
     Bluetooth
   };
 

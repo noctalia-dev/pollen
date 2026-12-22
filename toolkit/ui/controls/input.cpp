@@ -428,17 +428,18 @@ Input::Input() {
 
 Input::~Input() {
   m_aliveToken.reset();
+  wipePassword();
   if (m_textInputService != nullptr) {
     m_textInputService->clearFocusedClient(this);
   }
 }
 
 void Input::setValue(std::string_view value) {
-  m_value = std::string(value);
-  m_cursorPos = m_value.size();
-  m_selectionAnchor = m_cursorPos;
-  m_preeditStart = 0;
-  m_preeditLen = 0;
+  std::string next(value);
+  wipePassword();
+  m_value = std::move(next);
+  m_cursorPos = m_selectionAnchor = m_value.size();
+  m_preeditStart = m_preeditLen = 0;
   m_preeditReplaced.reset();
   m_goalCaretX = -1.0F;
   clearEditHistory();
@@ -1946,14 +1947,12 @@ void Input::clearFromButton() {
     return;
   }
   pushUndoSnapshot(EditCoalesceKind::Discrete);
+  wipePassword();
   m_value.clear();
-  m_cursorPos = 0;
-  m_selectionAnchor = 0;
-  m_preeditStart = 0;
-  m_preeditLen = 0;
+  m_cursorPos = m_selectionAnchor = 0;
+  m_preeditStart = m_preeditLen = 0;
   m_preeditReplaced.reset();
-  m_scrollOffset = 0.0F;
-  m_scrollOffsetY = 0.0F;
+  m_scrollOffset = m_scrollOffsetY = 0.0F;
   m_goalCaretX = -1.0F;
   updateDisplayText();
   if (m_clearButtonArea != nullptr) {
