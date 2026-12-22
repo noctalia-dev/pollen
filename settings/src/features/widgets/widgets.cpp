@@ -53,42 +53,13 @@ namespace pollen {
         summary += " · " + i18n::tr("settings.options.off");
       }
 
-      auto tile = row(Style::spaceMd);
-      tile->setFlexGrow(1);
-      tile->setPadding(Style::spaceSm, Style::spaceMd);
-      tile->setStyleRadius(Style::radiusMd);
-      auto glyph = icon(
-          edge == "Bottom"      ? "layout-bottombar"
-              : edge == "Left"  ? "layout-sidebar"
-              : edge == "Right" ? "layout-sidebar-right"
-                                : "layout-navbar"
+      const auto* glyph = edge == "Bottom" ? "layout-bottombar"
+          : edge == "Left"                 ? "layout-sidebar"
+          : edge == "Right"                ? "layout-sidebar-right"
+                                           : "layout-navbar";
+      auto item = choiceCard(
+          glyph, managing ? std::to_string(index + 1) + ". " + bar.name : bar.name, summary, chosen, std::move(select)
       );
-      auto title = text(
-          managing ? std::to_string(index + 1) + ". " + bar.name : bar.name, Style::fontSizeBody, ColorRole::OnSurface,
-          FontWeight::SemiBold
-      );
-      title->setEllipsize(TextEllipsize::End);
-      auto detail = text(summary, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
-      detail->setEllipsize(TextEllipsize::End);
-      ActionOverlayOptions options{
-          .chosen = chosen,
-          .style = kCardStyle,
-          .parts = {
-              {glyph.get(), ColorRole::OnSurfaceVariant}, {title.get()}, {detail.get(), ColorRole::OnSurfaceVariant}
-          }
-      };
-      auto copy = column(Style::spaceXs);
-      copy->setFlexGrow(1);
-      copy->addChild(std::move(title));
-      copy->addChild(std::move(detail));
-      tile->addChild(std::move(glyph));
-      tile->addChild(std::move(copy));
-      if (chosen) {
-        auto check = icon("check", Style::fontSizeTitle);
-        options.parts.push_back({check.get()});
-        tile->addChild(std::move(check));
-      }
-      auto item = ui::actionItem(std::move(tile), std::move(select), std::move(options));
       item->setTabFocusKey("bar-select-" + bar.name);
       return item;
     }
@@ -142,21 +113,19 @@ namespace pollen {
           FontWeight::Normal, 0
       ));
     }
-    const auto columns =
-        m_manageBars ? 1U : static_cast<std::size_t>(std::clamp(contentWidth / (Style::fontSizeBody * 15), 1.F, 3.F));
-    for (std::size_t start = 0; start < bars.size(); start += columns) {
-      auto band = row();
-      for (auto i = start; i < std::min(start + columns, bars.size()); ++i) {
-        band->addChild(barCard(m_host.model, i, m_manageBars, [this, i] {
-          if (m_host.model.selectedBar() != i) {
-            m_host.model.selectBar(i);
-            m_barAction = BarAction::None;
-            m_host.requestBody();
-          }
-        }));
-      }
-      manager->addChild(std::move(band));
-    }
+    addChoiceRows(
+        *manager, contentWidth, bars.size(),
+        [this](std::size_t i) {
+          return barCard(m_host.model, i, m_manageBars, [this, i] {
+            if (m_host.model.selectedBar() != i) {
+              m_host.model.selectBar(i);
+              m_barAction = BarAction::None;
+              m_host.requestBody();
+            }
+          });
+        },
+        m_manageBars
+    );
     const bool canRename = editable && !profile.fromFile;
     const bool canRemove = canRename && bars.size() > 1;
     if (m_manageBars && m_barAction == BarAction::None) {

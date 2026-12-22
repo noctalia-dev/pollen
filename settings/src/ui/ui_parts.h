@@ -1,6 +1,8 @@
 #pragma once
 
+#include "i18n/i18n.h"
 #include "model/model.h"
+#include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/item_state.h"
 
@@ -76,6 +78,80 @@ namespace pollen::parts {
     box->addChild(std::move(label));
     return box;
   }
+  inline std::unique_ptr<ui::ActionItem> choiceCard(
+      std::string_view glyphName, std::string_view name, std::string_view summary, bool chosen,
+      std::function<void()> select
+  ) {
+    auto tile = row(Style::spaceMd);
+    tile->setFlexGrow(1);
+    tile->setPadding(Style::spaceSm, Style::spaceMd);
+    tile->setStyleRadius(Style::radiusMd);
+    auto glyph = icon(glyphName);
+    auto title = text(name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    title->setEllipsize(TextEllipsize::End);
+    auto detail = text(summary, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+    detail->setEllipsize(TextEllipsize::End);
+    ActionOverlayOptions options{
+        .chosen = chosen,
+        .style = kCardStyle,
+        .parts = {
+            {glyph.get(), ColorRole::OnSurfaceVariant}, {title.get()}, {detail.get(), ColorRole::OnSurfaceVariant}
+        }
+    };
+    auto copy = column(Style::spaceXs);
+    copy->setFlexGrow(1);
+    copy->addChild(std::move(title));
+    copy->addChild(std::move(detail));
+    tile->addChild(std::move(glyph));
+    tile->addChild(std::move(copy));
+    if (chosen) {
+      auto check = icon("check", Style::fontSizeTitle);
+      options.parts.push_back({check.get()});
+      tile->addChild(std::move(check));
+    }
+    return ui::actionItem(std::move(tile), std::move(select), std::move(options));
+  }
+
+  template <class MakeCard>
+  void addChoiceRows(Flex& parent, float width, std::size_t count, MakeCard makeCard, bool singleColumn = false) {
+    const auto columns =
+        singleColumn ? 1U : static_cast<std::size_t>(std::clamp(width / (Style::fontSizeBody * 15), 1.F, 3.F));
+    for (std::size_t start = 0; start < count; start += columns) {
+      auto band = row();
+      for (auto i = start; i < std::min(start + columns, count); ++i) {
+        band->addChild(makeCard(i));
+      }
+      parent.addChild(std::move(band));
+    }
+  }
+
+  inline std::unique_ptr<Flex> workspaceOutputs(Model& model, float width, const std::function<void()>& onChange) {
+    auto section = column();
+    const auto& monitors = model.monitors();
+    if (monitors.empty()) {
+      section->addChild(infoBox(i18n::tr("settings.displays.empty")));
+      return section;
+    }
+    section->addChild(sectionTitle(i18n::tr("settings.displays.connected")));
+    const auto& mode = setting("output.workspaces");
+    addChoiceRows(*section, width, monitors.size(), [&](std::size_t i) {
+      const auto& name = monitors[i].name;
+      auto summary = optionLabel(std::get<std::string>(model.outputValueAt(mode, i)));
+      if (!model.displayEnabled(i)) {
+        summary += " · " + i18n::tr("settings.options.off");
+      }
+      auto item = choiceCard("device-desktop", name, summary, model.workspaceOutput() == i, [&model, i, onChange] {
+        if (model.workspaceOutput() != i) {
+          model.selectWorkspaceOutput(i);
+          onChange();
+        }
+      });
+      item->setTabFocusKey("workspace-output-" + name);
+      return item;
+    });
+    return section;
+  }
+
   inline Flex& optionGroup(Flex& content, std::string_view title, std::string_view hint = {}) {
     auto section = column(Style::spaceSm);
     if (!title.empty()) {

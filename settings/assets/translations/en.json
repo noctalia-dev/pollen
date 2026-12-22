@@ -568,7 +568,6 @@
       "keep-one": "Keep at least one display enabled.",
       "keep-question": "Keep these display changes?",
       "kept": "Display settings saved.",
-      "monitor": "Monitor",
       "outdated": "Displays or their settings changed. Discard the draft and try again.",
       "position": "Position  {x}, {y}",
       "preview": "Preview",
@@ -581,8 +580,7 @@
       "rollback-failed": "Couldn’t verify that Umbriel restored the previous layout.",
       "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
       "settings-for": "Settings for {name}",
-      "timeout": "Display preview timed out. Previous layout restored.",
-      "workspace-scope": "Workspace arrangements are configured per output."
+      "timeout": "Display preview timed out. Previous layout restored."
     },
     "languages": {
       "en": "English"
@@ -749,7 +747,7 @@
         "window-switcher": "Window switcher",
         "workspace": "Workspace",
         "workspaces": "Workspaces",
-        "workspace-behavior": "Workspace behavior",
+        "workspace-behavior": "All monitors",
         "workspace-overview": "Workspace overview",
         "calendar": "Sync",
         "calendar-reminders": "Reminders",

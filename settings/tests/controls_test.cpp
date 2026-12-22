@@ -113,6 +113,49 @@ namespace {
     TEST_CHECK(changes == 1 && (model.displays().positions.at(1) == DisplayPosition{0, -900}));
   }
 
+  void workspaceTiles() {
+    Model model;
+    int changes = 0;
+    const auto build = [&](float width) { return parts::workspaceOutputs(model, width, [&] { ++changes; }); };
+    const auto shows = [](this const auto& self, const Node& node, std::string_view text) -> bool {
+      if (const auto* label = dynamic_cast<const Label*>(&node)) {
+        return label->text() == text;
+      }
+      return std::ranges::any_of(node.children(), [&](const auto& item) { return self(*item, text); });
+    };
+    const auto wide = Style::fontSizeBody * 32;
+    TEST_CHECK(shows(*build(wide), "No displays detected."));
+
+    model.setMonitors({
+        {.name = "DP-1",
+         .defaults = {{"output.workspaces", std::string("Fixed count")}, {"output.workspaces.count", 5}}},
+        {.name = "DP-2"},
+    });
+    auto tiles = build(wide);
+    auto& row = child<Flex>(*tiles, 1);
+    auto& first = child<ui::ActionItem>(row, 0);
+    auto& second = child<ui::ActionItem>(row, 1);
+    TEST_CHECK(shows(first, "DP-1") && shows(first, "Fixed count"));
+    TEST_CHECK(shows(second, "DP-2") && shows(second, "Dynamic"));
+    second.dispatchKey(XKB_KEY_space, 0, 0, true);
+    TEST_CHECK(changes == 1 && model.workspaceOutput() == 1 && model.selectedDisplay() == 0);
+    TEST_CHECK(model.get("output.workspaces") == Value{"Dynamic"});
+    TEST_CHECK(model.set(setting("output.min_workspaces"), 3));
+
+    auto narrow = build(Style::fontSizeBody * 16);
+    TEST_CHECK(shows(child<Flex>(*narrow, 2), "DP-2"));
+    child<ui::ActionItem>(child<Flex>(*narrow, 1), 0).dispatchKey(XKB_KEY_Return, 0, 0, true);
+    TEST_CHECK(model.get("output.workspaces.count") == Value{5});
+    TEST_CHECK(model.outputValueAt(setting("output.min_workspaces"), 1) == Value{3});
+
+    TEST_CHECK(model.setDisplayEnabled(1, false));
+    auto disabled = build(wide);
+    auto& off = child<ui::ActionItem>(child<Flex>(*disabled, 1), 1);
+    TEST_CHECK(shows(off, "Dynamic · Off"));
+    off.dispatchKey(XKB_KEY_space, 0, 0, true);
+    TEST_CHECK(model.workspaceOutput() == 1 && !model.displayEnabled(1));
+  }
+
   void sliderValues() {
     Model model;
     model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
@@ -240,6 +283,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
   dragDisplay();
+  workspaceTiles();
   sliderValues();
   registeredSliders();
   toggles();
