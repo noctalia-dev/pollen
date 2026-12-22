@@ -53,8 +53,8 @@ struct PluginsConfig {
   bool operator==(const PluginsConfig&) const = default;
 };
 
-// Default sources seeded when [plugins] declares no [[plugins.source]]: the
-// official + community plugin repos.
+// Default source seeded when [plugins] declares no [[plugins.source]]: the
+// official plugin repo.
 std::vector<PluginSourceConfig> defaultPluginSources();
 bool isDefaultPluginSourceName(std::string_view name);
 // Whether the background auto-update mode covers `source` (kind, enabled state, and

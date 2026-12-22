@@ -25,7 +25,7 @@ To add a local plugin folder, open **Settings → Plugins → Add source**. You 
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | Make this source available. |
 | `kind` | enum | `"git"` | Use `git` for a repository or `path` for a local folder. |
-| `location` | string | `"https://github.com/noctalia-dev/official-plugins"` | Repository address or local folder. |
+| `location` | string | `"https://github.com/noctalia-dev/pollen-plugins"` | Repository address or local folder. |
 | `name` | string | `"official"` | Unique source name. |
 
 ## `[plugin_settings."<author>/<plugin>"]`

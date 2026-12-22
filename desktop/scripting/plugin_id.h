@@ -29,9 +29,9 @@ namespace scripting {
     return std::string(id.substr(id.find('/') + 1));
   }
 
-  // Public plugin page on noctalia.dev for official/community catalog entries.
+  // Public plugin page on noctalia.dev for official catalog entries.
   inline std::optional<std::string> pluginWebsitePageUrl(std::string_view source, std::string_view id) {
-    if (source != "official" && source != "community") {
+    if (source != "official") {
       return std::nullopt;
     }
     const auto subdir = pluginSubdirFromId(id);

@@ -27,7 +27,7 @@ namespace scripting {
     bool validKey(std::string_view key) {
       const auto colon = key.find(':');
       return colon != std::string_view::npos
-          && (key.substr(0, colon) == "official" || key.substr(0, colon) == "community")
+          && key.substr(0, colon) == "official"
           && isValidPluginId(key.substr(colon + 1));
     }
 
@@ -149,10 +149,13 @@ namespace scripting {
         return std::nullopt;
       }
       const auto key = item["key"].get<std::string>();
+      // The service also counts plugins from sources Pollen does not ship.
+      if (!validKey(key)) {
+        continue;
+      }
       const auto count = parseCount(item["recommendations"]);
       const auto trending = item["trending_score"].get<double>();
-      if (!validKey(key)
-          || !count.has_value()
+      if (!count.has_value()
           || !std::isfinite(trending)
           || trending < 0
           || !metrics.emplace(key, PluginMetric{*count, trending}).second) {

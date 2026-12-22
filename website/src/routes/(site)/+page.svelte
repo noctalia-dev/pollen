@@ -101,7 +101,7 @@
   <section class="feature-section container" id="plugins" aria-labelledby="plugins-title">
     <div class="feature-copy">
       <h2 id="plugins-title">Plugins</h2>
-      <p>Extend Pollen with plugins from the community or write your own in Luau.</p>
+      <p>Extend Pollen with plugins, or write your own in Luau.</p>
     </div>
     <PluginPreview />
   </section>
