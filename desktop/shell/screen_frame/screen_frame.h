@@ -16,7 +16,7 @@ public:
 
 private:
   struct Frame {
-    Frame(WaylandConnection& wayland, RenderContext* renderContext);
+    explicit Frame(WaylandConnection& wayland);
     Node root;
     LayerSurface surface;
   };

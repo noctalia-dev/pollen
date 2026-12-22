@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
     TEST_CHECK(!bar.fitContent && bar.startWidgets == BarConfig{}.startWidgets);
     using pollen::desktop::config::resolveScreenFrameThickness;
     const auto& frame = config.config().shell.screenFrame;
-    TEST_CHECK(frame.thickness == 32 && frame.radius == 500);
+    TEST_CHECK(frame.thickness == 32 && frame.radius == 100);
     WaylandOutput output;
     output.connectorName = "DP-1";
     TEST_CHECK(resolveScreenFrameThickness(frame, output) == 0);

@@ -1501,11 +1501,11 @@
           "label": "Open Near Clicked Widget"
         },
         "placement": {
-          "description": "Attach the panel to the bar or float it near the bar edge",
+          "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap",
           "label": "Placement"
         },
         "position": {
-          "description": "Floating: where the panel sits on screen; Follow Bar keeps it near the bar. Attached: a position along the bar's edge aligns it to that end of the bar",
+          "description": "Where the panel opens on the screen. Follow Bar opens it at the bar",
           "label": "Position"
         }
       },

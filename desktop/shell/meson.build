@@ -149,6 +149,7 @@ _desktop_shell_sources = files(
   'palette_swatch_preview.cpp',
   'panel/panel_click_shield.cpp',
   'panel/panel_manager.cpp',
+  'panel/panel_placement.cpp',
   'panel/persistent_panel_host.cpp',
   'panel/plugin_panel.cpp',
   'plugin_layer/plugin_layer.cpp',

@@ -3,12 +3,14 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
+#include "shell/panel/panel_placement.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
 
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -48,9 +50,10 @@ public:
   bool hasPanel(std::string_view id) const noexcept;
   void appendPanelIds(std::vector<std::string>& out) const;
 
-  void open(const std::string& id, wl_output* output, std::string_view context);
+  void open(
+      const std::string& id, wl_output* output, std::string_view context, std::span<const panel_placement::BarSlot> bars
+  );
   void close(const std::string& id);
-  void toggle(const std::string& id, wl_output* output, std::string_view context);
   void closeAll();
   bool isOpen(std::string_view id) const noexcept;
   bool anyOpen() const noexcept { return !m_instances.empty(); }

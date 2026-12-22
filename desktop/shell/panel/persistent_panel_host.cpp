@@ -1,6 +1,7 @@
 #include "shell/panel/persistent_panel_host.h"
 
 #include "config/config_service.h"
+#include "config/output_config_resolve.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
 #include "render/render_context.h"
@@ -8,7 +9,6 @@
 #include "scripting/plugin_panel_shell.h"
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_surface_style.h"
-#include "shell/screen_position.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
@@ -23,9 +23,6 @@
 namespace {
 
   constexpr Logger kLog("persistent-panel");
-
-  // Gap between the panel and the screen edge it is pinned to.
-  std::int32_t screenPadding() { return static_cast<std::int32_t>(Style::spaceSm); }
 
 } // namespace
 
@@ -120,7 +117,9 @@ PersistentPanelHost::Instance* PersistentPanelHost::findInstanceForSurface(wl_su
   return nullptr;
 }
 
-void PersistentPanelHost::open(const std::string& id, wl_output* output, std::string_view context) {
+void PersistentPanelHost::open(
+    const std::string& id, wl_output* output, std::string_view context, std::span<const panel_placement::BarSlot> bars
+) {
   if (m_platform == nullptr || m_renderContext == nullptr || m_config == nullptr) {
     return;
   }
@@ -131,7 +130,8 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
   if (isOpen(id)) {
     return;
   }
-  if (output == nullptr) {
+  const auto* wlOutput = m_platform->findOutputByWl(output);
+  if (wlOutput == nullptr || !wlOutput->hasUsableGeometry()) {
     kLog.warn("no output for \"{}\"", id);
     return;
   }
@@ -140,60 +140,27 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
   panel->setContentScale(shell::panel_surface::contentScale(m_config));
   panel->setPendingOpenContext(context);
 
-  const auto* wlOutput = m_platform->findOutputByWl(output);
-  const auto outputWidth = wlOutput != nullptr ? static_cast<std::int32_t>(wlOutput->logicalWidth) : 0;
-  const auto outputHeight = wlOutput != nullptr ? static_cast<std::int32_t>(wlOutput->logicalHeight) : 0;
-
   const bool fillWidth = panel->fillsWidth();
   const bool fillHeight = panel->fillsHeight();
-  auto panelWidth = static_cast<std::uint32_t>(std::max(1.0F, std::round(panel->preferredWidth())));
-  auto panelHeight = static_cast<std::uint32_t>(std::max(1.0F, std::round(panel->preferredHeight())));
-  const auto padding = screenPadding();
-  if (outputWidth > 0) {
-    panelWidth = std::min(panelWidth, static_cast<std::uint32_t>(std::max(1, outputWidth - padding * 2)));
-  }
-  if (outputHeight > 0) {
-    panelHeight = std::min(panelHeight, static_cast<std::uint32_t>(std::max(1, outputHeight - padding * 2)));
-  }
-
-  // Screen-position placement only: a persistent panel has no bar to anchor to.
+  // A persistent panel has no bar to follow, so without a position it opens in the center.
   const std::string position = panel->panelScreenPosition();
-  const bool centered = position == "center" || position == "auto";
-  std::uint32_t anchor = LayerShellAnchor::Top | LayerShellAnchor::Left;
-  std::int32_t marginTop = 0;
-  std::int32_t marginRight = 0;
-  std::int32_t marginBottom = 0;
-  std::int32_t marginLeft = 0;
-  if (centered) {
-    marginLeft = (outputWidth - static_cast<std::int32_t>(panelWidth)) / 2;
-    marginTop = (outputHeight - static_cast<std::int32_t>(panelHeight)) / 2;
-  } else {
-    const auto placed = shell::screenPositionAnchor(position, padding);
-    anchor = placed.anchor;
-    marginTop = placed.marginTop;
-    marginRight = placed.marginRight;
-    marginBottom = placed.marginBottom;
-    marginLeft = placed.marginLeft;
-  }
-
-  std::uint32_t requestedWidth = panelWidth;
-  std::uint32_t requestedHeight = panelHeight;
-  std::uint32_t fallbackWidth = requestedWidth;
-  std::uint32_t fallbackHeight = requestedHeight;
-  // A filled axis is dual-anchored with a requested size of 0 so the compositor
-  // assigns it, subtracting every exclusive zone on the output.
-  if (fillWidth) {
-    anchor |= LayerShellAnchor::Left | LayerShellAnchor::Right;
-    marginLeft = marginRight = padding;
-    requestedWidth = 0;
-    fallbackWidth = static_cast<std::uint32_t>(std::max(1, outputWidth - marginLeft - marginRight));
-  }
-  if (fillHeight) {
-    anchor |= LayerShellAnchor::Top | LayerShellAnchor::Bottom;
-    marginTop = marginBottom = padding;
-    requestedHeight = 0;
-    fallbackHeight = static_cast<std::uint32_t>(std::max(1, outputHeight - marginTop - marginBottom));
-  }
+  const auto placement = panel_placement::resolve(
+      {
+          .position = position == "auto" ? "center" : position,
+          .width = static_cast<int>(std::round(panel->preferredWidth())),
+          .height = static_cast<int>(std::round(panel->preferredHeight())),
+          .fillWidth = fillWidth,
+          .fillHeight = fillHeight,
+          .outputWidth = wlOutput->effectiveLogicalWidth(),
+          .outputHeight = wlOutput->effectiveLogicalHeight(),
+          .frame =
+              pollen::desktop::config::resolveScreenFrameThickness(m_config->config().shell.screenFrame, *wlOutput),
+          .gap = static_cast<int>(Style::spaceSm),
+      },
+      bars
+  );
+  const auto panelWidth = static_cast<std::uint32_t>(placement.rect.width);
+  const auto panelHeight = static_cast<std::uint32_t>(placement.rect.height);
 
   auto instance = std::make_unique<Instance>();
   instance->id = id;
@@ -207,18 +174,18 @@ void PersistentPanelHost::open(const std::string& id, wl_output* output, std::st
   auto surfaceConfig = LayerSurfaceConfig{
       .nameSpace = "pollen-panel",
       .layer = resolveLayer(*panel),
-      .anchor = anchor,
-      .width = requestedWidth,
-      .height = requestedHeight,
-      // Never reserve space: a persistent panel overlays the workspace.
-      .exclusiveZone = 0,
-      .marginTop = marginTop,
-      .marginRight = marginRight,
-      .marginBottom = marginBottom,
-      .marginLeft = marginLeft,
+      .anchor = placement.anchor,
+      // The compositor sizes a filled axis, subtracting bars and other clients.
+      .width = fillWidth ? 0 : panelWidth,
+      .height = fillHeight ? 0 : panelHeight,
+      .exclusiveZone = placement.exclusiveZone,
+      .marginTop = placement.marginTop,
+      .marginRight = placement.marginRight,
+      .marginBottom = placement.marginBottom,
+      .marginLeft = placement.marginLeft,
       .keyboard = panel->keyboardMode(),
-      .defaultWidth = fallbackWidth,
-      .defaultHeight = fallbackHeight,
+      .defaultWidth = panelWidth,
+      .defaultHeight = panelHeight,
   };
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
@@ -290,14 +257,6 @@ void PersistentPanelHost::destroyInstance(std::vector<std::unique_ptr<Instance>>
   if (m_panelClosedCallback) {
     m_panelClosedCallback();
   }
-}
-
-void PersistentPanelHost::toggle(const std::string& id, wl_output* output, std::string_view context) {
-  if (isOpen(id)) {
-    close(id);
-    return;
-  }
-  open(id, output, context);
 }
 
 void PersistentPanelHost::buildScene(Instance& instance, std::uint32_t width, std::uint32_t height) {

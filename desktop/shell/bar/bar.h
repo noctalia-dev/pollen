@@ -7,6 +7,7 @@
 #include "shell/bar/widget_action_dispatcher.h"
 #include "shell/bar/widget_factory.h"
 #include "shell/dialogs/layer_popup_host.h"
+#include "shell/panel/panel_placement.h"
 #include "wayland/surface.h"
 
 #include <chrono>
@@ -110,7 +111,8 @@ public:
   // Promotes/demotes an Auto-layer bar as an attached panel opens/closes.
   void setAttachedPanelOpen(wl_output* output, std::string_view barName, bool open);
   LayerSurface* panelHostSurface(wl_output* output, std::string_view barName) const noexcept;
-  std::optional<BarConfig> configForBar(wl_output* output, std::string_view barName) const;
+  // Every bar on the output as the panel placement sees it. Borrows each instance's config.
+  std::vector<panel_placement::BarSlot> panelBarSlots(wl_output* output) const;
   // Highest resting layer-shell layer of any enabled bar on the given output (defaults to Top when no bar is present).
   // Hot corners use this to sit on the highest bar's layer so they are always activable; an Auto bar rests on Top.
   LayerShellLayer highestLayerForOutput(wl_output* output) const noexcept;

@@ -2964,21 +2964,27 @@
             "label": "Borders"
           },
           "clipboard-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Placement"
           },
           "clipboard-position": {
+            "description": "Where it opens on the screen. Automatic follows the bar.",
             "label": "Position"
           },
           "control-center-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Placement"
           },
           "control-center-position": {
+            "description": "Where it opens on the screen. Automatic follows the bar.",
             "label": "Position"
           },
           "launcher-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Placement"
           },
           "launcher-position": {
+            "description": "Where it opens on the screen. Automatic follows the bar.",
             "label": "Position"
           },
           "polkit-placement": {
@@ -2988,9 +2994,11 @@
             "label": "Position"
           },
           "session-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Placement"
           },
           "session-position": {
+            "description": "Where it opens on the screen. Automatic follows the bar.",
             "label": "Position"
           },
           "shadow": {
@@ -3002,9 +3010,11 @@
             "label": "Panel material"
           },
           "wallpaper-placement": {
+            "description": "Attached joins the bar, frame or screen edge. Floating keeps a gap.",
             "label": "Placement"
           },
           "wallpaper-position": {
+            "description": "Where it opens on the screen. Automatic follows the bar.",
             "label": "Position"
           }
         },

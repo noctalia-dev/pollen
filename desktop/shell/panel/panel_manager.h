@@ -6,6 +6,7 @@
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_click_shield.h"
+#include "shell/panel/panel_placement.h"
 #include "shell/panel/persistent_panel_host.h"
 #include "ui/signal.h"
 #include "wayland/popup_grab_host.h"
@@ -88,7 +89,7 @@ public:
   void setPanelClosedCallback(std::function<void()> callback);
   void setPanelOpenedCallback(std::function<void()> callback);
   void setPanelHostProvider(std::function<LayerSurface*(wl_output*, std::string_view)> callback);
-  void setBarConfigProvider(std::function<std::optional<BarConfig>(wl_output*, std::string_view)> provider);
+  void setBarSlotsProvider(std::function<std::vector<panel_placement::BarSlot>(wl_output*)> provider);
   void setAttachedPanelStateCallback(std::function<void(wl_output*, std::string_view, bool)> callback);
   void setAttachedPanelBarSettledCallback(std::function<bool(wl_output*, std::string_view)> callback);
   // Called when an auto-hide bar finishes revealing for an attached panel open.
@@ -125,6 +126,8 @@ public:
   wl_output* attachedPanelOutput() const noexcept;
   // Bar that opened the active panel; empty when none was recorded.
   std::string_view attachedSourceBarName() const noexcept;
+  // Bar the active panel is joined to. Empty when it floats or grows from the frame or display edge.
+  std::string_view hostBarName() const noexcept;
   const std::string& activePanelId() const noexcept;
   Panel* activePanel() const noexcept { return m_activePanel; }
   // True when a panel is open and it reports the given context as active (e.g. control-center tab).
@@ -187,6 +190,10 @@ private:
   void applyReveal();
   void updateBackdrop(float progress);
   void applyAttachedReveal();
+  LayerSurface* hostSurface() const;
+  void measureOutput();
+  void adoptPlacement(const panel_placement::Placement& placement);
+  void resetPanelState();
   void applyDetachedReveal();
   void startAttachedOpenAnimation();
   [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
@@ -210,7 +217,7 @@ private:
   std::function<void()> m_panelClosedCallback;
   std::function<void()> m_panelOpenedCallback;
   std::function<LayerSurface*(wl_output*, std::string_view)> m_panelHostProvider;
-  std::function<std::optional<BarConfig>(wl_output*, std::string_view)> m_barConfigProvider;
+  std::function<std::vector<panel_placement::BarSlot>(wl_output*)> m_barSlotsProvider;
   std::function<void(wl_output*, std::string_view, bool)> m_attachedPanelStateCallback;
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
   std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_backdrops;
@@ -248,21 +255,17 @@ private:
   // Reserve one surface at the maximum size. Each axis keeps its edge or
   // click anchor as the visible card grows and shrinks inside that surface.
   struct CardAxis {
+    using Align = panel_placement::Align;
     int origin = 0;
     int extent = 0;
     float target = 0.0F;
-    enum class Align : std::uint8_t { Start, Center, End };
     Align align = Align::Center;
-    std::optional<double> anchor;
-
-    static Align alignment(bool start, bool end) {
-      return start == end ? Align::Center : (start ? Align::Start : Align::End);
-    }
+    std::optional<float> anchor;
 
     float offset(float size) const {
       const float slack = std::max(0.0F, static_cast<float>(extent) - size);
       if (anchor) {
-        return std::clamp(static_cast<float>(*anchor - origin) - size * 0.5F, 0.0F, slack);
+        return std::clamp(*anchor - static_cast<float>(origin) - size * 0.5F, 0.0F, slack);
       }
       return align == Align::Center ? slack * 0.5F : (align == Align::End ? slack : 0.0F);
     }
@@ -290,10 +293,12 @@ private:
   wl_callback* m_captureCloseFrame = nullptr;
   std::function<void()> m_afterCaptureClose;
   std::string m_sourceBarName; // name of the bar that opened the current panel
+  std::string m_hostBarName;   // name of the bar it is joined to
+  panel_placement::Request m_placementRequest;
   bool m_pointerInside = false;
   bool m_inTransition = false;
   bool m_closing = false;
-  bool m_attachedToBar = false;
+  bool m_attached = false; // to a bar, the screen frame or the display edge
   bool m_attachedOpenAnimationPending = false;
   std::size_t m_attachedPopupCount = 0;
   ContextMenuPopup* m_activePopup = nullptr;

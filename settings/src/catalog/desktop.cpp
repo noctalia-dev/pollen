@@ -343,7 +343,7 @@ namespace pollen {
             toggle("shell.panel.borders", "panels", "floating-panels", O::Shell, true),
             toggle("shell.panel.shadow", "panels", "floating-panels", O::Shell, true),
             range("shell.screen_frame.thickness", "panels", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
-            range("shell.screen_frame.radius", "panels", "screen-frame", O::Shell, 12, 0, 500, 1, " px"),
+            range("shell.screen_frame.radius", "panels", "screen-frame", O::Shell, 12, 0, 100, 1, " px"),
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
             stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),
