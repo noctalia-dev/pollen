@@ -116,7 +116,7 @@ namespace pollen {
       }
       line->addChild(std::move(copy));
       auto key = column(3);
-      key->setRadius(Style::radiusMd);
+      key->setStyleRadius(Style::radiusMd);
       key->setPadding(Style::spaceSm, Style::spaceSm);
       key->setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
       key->setSize(std::min(228.F, contentWidth * .36F), 0);

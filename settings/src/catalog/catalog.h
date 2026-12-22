@@ -153,7 +153,7 @@ namespace pollen {
     bool alwaysInRule = false;    // Shown on every rule; cannot be removed from it.
     bool inverted = false;        // The stored list holds the unchecked options.
     bool listed = true;           // False when a page draws it with a custom view.
-    bool essential = false;       // Shown on its category's screen.
+    bool essential = false;       // Shown on its category's screen, or before "More options" on the bars page.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
     bool bareSummary = false;     // Rule summaries show the value without the title.
     std::string emptyLabelKey;    // Label for the empty choice; default "inherit".

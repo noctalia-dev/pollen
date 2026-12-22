@@ -323,7 +323,8 @@ namespace pollen {
       }
       std::vector<const Setting*> essentials;
       for (const auto& s : settings()) {
-        if (s.page == p.id && s.essential && s.listed && m_model.isVisible(s)) {
+        // Bar options need the bar selector on their own page.
+        if (s.page == p.id && s.essential && !s.surface() && s.listed && m_model.isVisible(s)) {
           essentials.push_back(&s);
         }
       }
@@ -362,6 +363,41 @@ namespace pollen {
     addSettingRows(*rows, fields);
     section->addChild(std::move(rows));
     content.addChild(std::move(section));
+  }
+
+  void SettingsWindow::addBarOptions(Flex& content, const std::vector<const Setting*>& fields) {
+    std::vector<const Setting*> slots, essentials, rest;
+    for (const auto* field : fields) {
+      (field->control == Control::List ? slots : field->essential ? essentials : rest).push_back(field);
+    }
+    addSections(content, slots);
+    if (essentials.empty()) {
+      return;
+    }
+    auto section = column(Style::spaceSm);
+    auto heading = row(Style::spaceSm);
+    auto title = sectionTitle(i18n::tr("settings.widgets.bar-options"));
+    title->setFlexGrow(1);
+    heading->addChild(std::move(title));
+    auto more = button(
+        i18n::tr(m_moreBarOptions ? "settings.window.fewer-options" : "settings.window.more-options"), "",
+        [this] {
+          m_moreBarOptions = !m_moreBarOptions;
+          m_highlight.clear();
+          requestBody(true);
+        },
+        ButtonVariant::Ghost, Style::controlHeightSm
+    );
+    more->inputArea()->setTabFocusKey("more-bars");
+    heading->addChild(std::move(more));
+    section->addChild(std::move(heading));
+    auto rows = card(3, 0);
+    addSettingRows(*rows, essentials);
+    section->addChild(std::move(rows));
+    content.addChild(std::move(section));
+    if (m_moreBarOptions) {
+      addSections(content, rest);
+    }
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
@@ -627,6 +663,10 @@ namespace pollen {
       std::ranges::stable_partition(fieldsToShow, [](const Setting* field) {
         return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
       });
+    }
+    if (surface) {
+      addBarOptions(content, fieldsToShow);
+      return;
     }
     std::ranges::stable_partition(fieldsToShow, [](const Setting* field) { return !field->placeholder(); });
     addSections(content, fieldsToShow);

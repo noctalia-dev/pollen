@@ -384,8 +384,9 @@ void ScrollView::requestScrollToBottom() {
   markLayoutDirty();
 }
 
-void ScrollView::requestScrollIntoView(const Node* target) {
+void ScrollView::requestScrollIntoView(const Node* target, float margin) {
   m_pendingScrollIntoView = target;
+  m_scrollIntoViewMargin = margin;
   markLayoutDirty();
 }
 
@@ -623,7 +624,7 @@ void ScrollView::doLayout(Renderer& renderer) {
 
   const Node* target = std::exchange(m_pendingScrollIntoView, nullptr);
   if (target != nullptr && subtreeContains(*m_content, target)) {
-    scrollNodeIntoScrollView(*this, m_boundState, *target, 0.0F);
+    scrollNodeIntoScrollView(*this, m_boundState, *target, m_scrollIntoViewMargin);
   }
 }
 

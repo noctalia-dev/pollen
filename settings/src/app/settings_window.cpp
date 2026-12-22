@@ -496,6 +496,8 @@ namespace pollen {
       }
     }
     m_highlight = std::move(highlight);
+    // A search result may be one of the options behind "More options".
+    m_moreBarOptions = !m_highlight.empty() && setting(m_highlight).surface() && !setting(m_highlight).essential;
     if (loc != m_location) {
       m_history.resize(m_historyIndex + 1);
       m_history.push_back(loc);
@@ -820,7 +822,8 @@ namespace pollen {
       detail(content);
     }
     if (m_highlightNode && m_restoreScroll == 0) {
-      m_scroll->requestScrollIntoView(m_highlightNode);
+      // Lands around the middle, with the settings next to it in view.
+      m_scroll->requestScrollIntoView(m_highlightNode, m_scroll->height() / 3);
     } else {
       m_scroll->requestScrollToOffset(m_restoreScroll);
     }

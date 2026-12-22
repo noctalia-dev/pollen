@@ -119,15 +119,16 @@ namespace pollen {
                   {"media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness",
                    "battery", "control-center", "session"}
               ),
-              toggle("bar.enabled", "bars", "behavior", O::Shell, true),
-              segmented("bar.position", "bars", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0),
-              segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0),
+              toggle("bar.enabled", "bars", "behavior", O::Shell, true).asEssential(),
+              segmented("bar.position", "bars", "behavior", O::Shell, {"Top", "Bottom", "Left", "Right"}, 0)
+                  .asEssential(),
+              segmented("bar.auto_hide_mode", "bars", "behavior", O::Shell, {"Off", "On", "Smart"}, 0).asEssential(),
               stepper("bar.auto_hide_delay_ms", "bars", "behavior", O::Shell, 0, 0, 600000, 1000, "ms")
                   .showWhen("bar.auto_hide_mode", std::string("On")),
               toggle("bar.show_on_workspace_switch", "bars", "behavior", O::Shell, true)
                   .showUnless("bar.auto_hide_mode", std::string("Off")),
               toggle("bar.reserve_space", "bars", "behavior", O::Shell, true),
-              range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px"),
+              range("bar.thickness", "bars", "layout-spacing", O::Shell, 34, 10, 120, 1, " px").asEssential(),
               toggle("bar." + std::string(desktop::ipc::kFitContent), "bars", "layout-spacing", O::Shell, false),
               range("bar.frame_thickness", "bars", "layout-spacing", O::Shell, 0, 0, 32, 1, " px"),
               range("bar.scale", "bars", "layout-spacing", O::Shell, 100, 50, 400, 5, "%"),
@@ -135,11 +136,11 @@ namespace pollen {
               stepper("bar.margin_edge", "bars", "layout-spacing", O::Shell, 0, 0, 4096, 1, "px"),
               range("bar.padding", "bars", "layout-spacing", O::Shell, 14, 0, 80, 1, " px"),
               range("bar.widget_spacing", "bars", "layout-spacing", O::Shell, 6, 0, 32, 1, " px"),
-              range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px"),
+              range("bar.radius", "bars", "shape", O::Shell, 12, 0, 80, 1, " px").asEssential(),
               toggle("bar.concave_edge_corners", "bars", "shape", O::Shell, true),
               colorPicker("bar.border", "bars", "shape", O::Shell, "outline_variant"),
               range("bar.border_width", "bars", "shape", O::Shell, 0, 0, 200, 5, " × 0.1 px"),
-              range("bar.background_opacity", "bars", "effects", O::Shell, 100, 0, 100, 1, "%"),
+              range("bar.background_opacity", "bars", "effects", O::Shell, 100, 0, 100, 1, "%").asEssential(),
               toggle("bar.compositor_blur", "bars", "effects", O::Shell, true),
               toggle("bar.shadow", "bars", "effects", O::Shell, true),
               fontFamily("bar.font_family", "bars", "widget-defaults", O::Shell, "").inherit("shell.font_family"),
@@ -148,7 +149,7 @@ namespace pollen {
               colorPicker("bar.color", "bars", "widget-defaults", O::Shell, "on_surface"),
               colorPicker("bar.icon_color", "bars", "widget-defaults", O::Shell, "on_surface"),
               toggle("bar.show_tooltip", "bars", "widget-defaults", O::Shell, true),
-              toggle("bar.capsule", "bars", "widget-defaults", O::Shell, false),
+              toggle("bar.capsule", "bars", "widget-defaults", O::Shell, false).asEssential(),
               range("bar.capsule_thickness", "bars", "widget-defaults", O::Shell, 76, 10, 100, 1, "%")
                   .showWhen("bar.capsule"),
               colorPicker("bar.capsule_fill", "bars", "widget-defaults", O::Shell, "surface_container")

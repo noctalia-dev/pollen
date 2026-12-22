@@ -113,8 +113,10 @@ namespace pollen {
     std::unique_ptr<Button> wallpaperButton();
     void addPageCard(Flex& parent, const Page& page, float width);
     void addEssentials(Flex& content, const Page& page, const std::vector<const Setting*>& fields);
+    void addBarOptions(Flex& content, const std::vector<const Setting*>& fields);
     void addSections(Flex& content, const std::vector<const Setting*>& fields);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
+    void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);
     std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
@@ -218,6 +220,7 @@ namespace pollen {
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
+    bool m_moreBarOptions = false;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
     std::size_t m_searchBatches = 1;

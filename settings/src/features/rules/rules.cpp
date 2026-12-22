@@ -82,7 +82,10 @@ namespace pollen {
           shownInPair.insert(second.id);
           continue;
         }
-        const auto value = ruleValue(field, rule.fields.at(field.id));
+        auto value = ruleValue(field, rule.fields.at(field.id));
+        if (field.control == Control::OptionalStepper && !value.empty()) {
+          value += field.unit;
+        }
         if (field.rulePattern()) {
           if (!value.empty()) {
             parts.push_back(field.id == labelKey ? value : field.title() + " · " + value);

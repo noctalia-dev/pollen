@@ -113,7 +113,7 @@ namespace pollen {
       for (const auto* section : {&workspace, &pad}) {
         Section custom{out, compositor, section->page, "window-layout", section->prefix + "layout.", Storage::Entry};
         custom.select("mode", layouts);
-        custom.optional("gap", 0, 500);
+        custom.optional("gap", 0, 500, " px");
       }
     }
 
@@ -148,7 +148,7 @@ namespace pollen {
       rule.text("default_scrolling_column");
       rule.optional("default_scrolling_column_order", std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
       rule.percent("default_scrolling_extent", 50, 10, 400);
-      rule.optional("default_scrolling_extent_px", 1, 100000);
+      rule.optional("default_scrolling_extent_px", 1, 100000, " px");
       rule.group = "size-position";
       rule.percent("default_floating_size.width", 50, 10, 100);
       rule.percent("default_floating_size.height", 50, 10, 100);
@@ -157,19 +157,19 @@ namespace pollen {
               {"Center", "Top", "Bottom", "Left", "Right", "Top left", "Top right", "Bottom left", "Bottom right"}
       )
           .bareInSummary();
-      rule.optional("default_position.x", -100000, 100000)
+      rule.optional("default_position.x", -100000, 100000, " px")
           .pair("window_rule[].default_position.y", "settings.rules.offset");
-      rule.optional("default_position.y", -100000, 100000);
-      rule.optional("default_floating_size_px.width", 1, 100000)
+      rule.optional("default_position.y", -100000, 100000, " px");
+      rule.optional("default_floating_size_px.width", 1, 100000, " px")
           .pair("window_rule[].default_floating_size_px.height", "settings.rules.size");
-      rule.optional("default_floating_size_px.height", 1, 100000);
+      rule.optional("default_floating_size_px.height", 1, 100000, " px");
       rule.group = "appearance";
       rule.percent("opacity", 100);
       rule.select("title_bar", {"Inherit", "On", "Negotiated", "Forced", "Off"});
       rule.select("shadow", inherit);
-      rule.optional("border_width", 0, 100);
-      rule.optional("outer_border_width", 0, 100);
-      rule.optional("corner_radius", 0, 100);
+      rule.optional("border_width", 0, 100, " px");
+      rule.optional("outer_border_width", 0, 100, " px");
+      rule.optional("corner_radius", 0, 100, " px");
       rule.text("backdrop_effect");
       rule.text("border_effect");
       rule.select("border_effect_unfocused", inherit);
@@ -179,17 +179,17 @@ namespace pollen {
         rule.add(colorPicker(rule.prefix + key, rule.page, rule.group, compositor, ""));
       }
       rule.group = "title-bar";
-      rule.optional("title_bar_height", 16, 128);
+      rule.optional("title_bar_height", 16, 128, " px");
       rule.text("title_bar_font");
       rule.select("title_bar_title_align", {"Inherit", "Left", "Center", "Right"});
       rule.items("title_bar_buttons", {"Minimize", "Maximize", "Close"}, {"Minimize", "Maximize", "Close"});
       rule.select("title_bar_button_position", {"Inherit", "Left", "Right"});
-      rule.optional("title_bar_button_size", -1, 128);
-      rule.optional("title_bar_button_padding", -1, 100);
-      rule.optional("title_bar_button_corner_radius", -1, 100);
-      rule.optional("title_bar_button_gap", 0, 100);
+      rule.optional("title_bar_button_size", -1, 128, " px");
+      rule.optional("title_bar_button_padding", -1, 100, " px");
+      rule.optional("title_bar_button_corner_radius", -1, 100, " px");
+      rule.optional("title_bar_button_gap", 0, 100, " px");
       rule.select("title_bar_button_glyph", {"Inherit", "Always", "Hover", "Never"});
-      rule.optional("title_bar_button_glyph_size", -1, 128);
+      rule.optional("title_bar_button_glyph_size", -1, 128, " px");
       rule.slider("title_bar_button_glyph_stroke", -100, -100, 1600, 1, " × 0.01 px");
       rule.select("title_bar_button_background", inherit);
       rule.group = "title-bar-colors";

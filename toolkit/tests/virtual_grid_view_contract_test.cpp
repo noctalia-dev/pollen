@@ -337,6 +337,10 @@ namespace {
     float x = 0, y = 0;
     Node::absolutePosition(tiles.back(), x, y);
     TEST_CHECK(x >= viewport.x - 0.1F && x + 80 <= viewport.x + viewport.width + 0.1F);
+    scroll.requestScrollIntoView(tiles[5], 60);
+    scroll.arrange(renderer, {.width = 200, .height = 60});
+    Node::absolutePosition(tiles[5], x, y);
+    TEST_NEAR(x - viewport.x, 60, 0.1F);
     scroll.requestScrollIntoView(tiles.front());
     scroll.arrange(renderer, {.width = 200, .height = 60});
     TEST_NEAR(scroll.scrollOffset(), 0, 0.1F);

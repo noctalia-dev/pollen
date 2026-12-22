@@ -38,9 +38,10 @@ public:
   // One-shot jump to the bottom under the same layout-time semantics.
   void requestScrollToBottom();
   // One-shot minimal scroll that brings a descendant of content() fully into the
-  // viewport, under the same layout-time semantics. Ignored once the node has
-  // left content(), so callers need not clear it when they drop the node.
-  void requestScrollIntoView(const Node* target);
+  // viewport, under the same layout-time semantics. Keeps `margin` free on both
+  // sides of it where the content allows. Ignored once the node has left
+  // content(), so callers need not clear it when they drop the node.
+  void requestScrollIntoView(const Node* target, float margin = 0.0F);
   void scrollBy(float delta);
   // Lower bound for the distance one wheel detent scrolls, in logical px. Defaults to Style::scrollWheelStep.
   void setMinScrollWheelStep(float step) noexcept { m_minScrollWheelStep = step; }
@@ -114,6 +115,7 @@ private:
   std::optional<float> m_pendingScrollOffset;
   // May dangle by layout time; located under content() before it is dereferenced.
   const Node* m_pendingScrollIntoView = nullptr;
+  float m_scrollIntoViewMargin = 0.0F;
   std::function<void(float)> m_onScrollChanged;
   ColorSpec m_backgroundFill = clearColorSpec();
   ColorSpec m_backgroundBorder = clearColorSpec();

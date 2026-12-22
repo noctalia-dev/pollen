@@ -15,7 +15,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 ## Add or move a widget
 
-1. Open **Settings → Bars & Widgets** and choose a bar.
+1. Open **Settings → Desktop → Bars & Widgets** and choose a bar.
 2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
@@ -27,7 +27,7 @@ Add a second **Clock**. Settings gives it a separate name so you can change it i
 
 ## Change one display
 
-Choose **Add override** under **Monitor scope** and select a display. Only the options you change there differ from **All displays**. Choose **Inherit** to undo one override or **Reset page** to undo the changes for the selected bar and scope.
+With more than one display connected, choose **Add override** beside **Monitor scope** and select a display. Only the options you change there differ from **All displays**. Choose **Inherit** to undo one override or **Reset page** to undo the changes for the selected bar and scope.
 
 You can reorder bars and edit their settings even if you defined them in a configuration file. To rename or remove a bar or monitor entry defined in a file, edit that file.
 
@@ -39,8 +39,8 @@ To save space, turn on **Accordion**. Only the first item stays visible until yo
 
 ## Move or hide the bar
 
-In **Settings → Bars & Widgets**, choose the screen edge you want. Turn on auto-hide to hide the bar when you move away. Move the pointer to that edge to bring the bar back.
+In **Settings → Desktop → Bars & Widgets**, choose the **Screen edge** you want under **Bar options**. Turn on auto-hide to hide the bar when you move away. Move the pointer to that edge to bring the bar back.
 
 Choose **Smart** to keep the bar visible on an empty workspace. To hide the [dock](dock.md) and launcher together, change auto-hide on the bottom bar.
 
-**Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve space** to let windows use that area.
+Choose **More options** to change spacing, shape, fonts and colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.

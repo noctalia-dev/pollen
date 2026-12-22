@@ -49,11 +49,6 @@ namespace pollen {
       const bool canRename = editable && !profile.fromFile;
       const bool canRemove = canRename && m_host.model.bars().size() > 1;
       auto header = row(Style::spaceSm);
-      header->setWrap(true);
-      header->addChild(
-          text(i18n::tr("settings.widgets.bar"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold)
-      );
-      header->addChild(ui::spacer());
       std::vector<std::string> names;
       for (const auto& b : m_host.model.bars()) {
         names.push_back(b.name);
@@ -62,7 +57,7 @@ namespace pollen {
           ui::select({
               .options = std::move(names),
               .selectedIndex = m_host.model.selectedBar(),
-              .width = std::min(210.F, contentWidth * .29F),
+              .width = std::min(330.F, contentWidth - 320),
               .height = Style::controlHeight,
               .onSelectionChanged = [this](std::size_t i, std::string_view) {
                 m_host.model.selectBar(i);
@@ -84,9 +79,7 @@ namespace pollen {
           ButtonVariant::Primary, Style::controlHeight
       );
       addBar->setEnabled(editable);
-      header->addChild(std::move(addBar));
       auto commands = row(Style::spaceXs);
-      commands->setWrap(true);
       auto rename = button(
           "", "edit",
           [this] {
@@ -129,6 +122,8 @@ namespace pollen {
       remove->setEnabled(canRemove);
       commands->addChild(std::move(remove));
       header->addChild(std::move(commands));
+      header->addChild(ui::spacer());
+      header->addChild(std::move(addBar));
       manager->addChild(std::move(header));
       if ((m_addBar && editable) || (m_renameBar && canRename)) {
         auto field = row(Style::spaceSm);
@@ -189,8 +184,13 @@ namespace pollen {
         confirm->addChild(std::move(actions));
         manager->addChild(std::move(confirm));
       }
-      manager->addChild(ui::separator({}));
     }
+    // Overrides only matter with several displays, but existing ones stay editable.
+    if (m_host.model.monitors().size() < 2 && profile.overrides.empty()) {
+      content.addChild(std::move(manager));
+      return;
+    }
+    manager->addChild(ui::separator({}));
     auto scope = row(Style::spaceSm);
     scope->addChild(text(
         i18n::tr("settings.widgets.monitor-scope"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold
@@ -332,8 +332,10 @@ namespace pollen {
     const auto types = barWidgetTypes();
     auto sections = column(Style::spaceSm);
     sections->addChild(sectionTitle(i18n::tr("settings.navigation.groups.widget-sections")));
-    const float sectionW = contentWidth - 2 * Style::spaceMd - Style::spaceSm;
     const float marker = 2 * Style::focusRingWidth;
+    // Drop markers sit in the card's padding, so the widgets line up with the header on both sides.
+    const float lanePad = Style::spaceMd - marker;
+    const float sectionW = contentWidth - 2 - 2 * lanePad;
     const float gap = Style::spaceXs;
     const float columns = std::clamp(std::floor(sectionW / (Style::controlHeightLg * 5)), 1.F, 3.F);
     const float chipW = sectionW / columns - 2 * marker;
@@ -343,10 +345,12 @@ namespace pollen {
       const auto& items = std::get<StringList>(m_host.model.get(def));
       const bool editable = m_host.canEditDesktop() && m_host.model.supported(def);
       auto section = card(Style::spaceMd, Style::spaceMd);
+      section->setPadding(Style::spaceMd, lanePad);
       if (key == m_host.highlight()) {
         m_host.setHighlightNode(section.get());
       }
       auto title = row(Style::spaceSm);
+      title->setPadding(0, marker);
       title->addChild(icon(std::string(slot.icon), Style::fontSizeTitle));
       title->addChild(
           text(i18n::tr(std::string(slot.titleKey)), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold)
@@ -454,7 +458,8 @@ namespace pollen {
         itemsFlow->addChild(std::move(chunk));
       }
       if (items.empty()) {
-        auto emptySection = zone(0, sectionW);
+        itemsFlow->setPadding(0, marker);
+        auto emptySection = zone(0, sectionW - 2 * marker);
         emptySection->setZoneBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
         emptySection->setPadding(Style::spaceSm, Style::spaceMd);
         emptySection->addChild(

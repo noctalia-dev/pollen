@@ -259,13 +259,13 @@ namespace {
       TEST_CHECK(!d.summary().empty() && endsSentence(d.summary()));
       // Category screens show only what most people look for. The rest belongs on the pages behind them.
       const auto essentials = std::ranges::count_if(settings(), [&](const Setting& s) {
-        return s.essential && page(s.page).domain == d.id;
+        return s.essential && !s.surface() && page(s.page).domain == d.id;
       });
       TEST_CHECK(essentials <= 16);
     }
-    // Per-monitor and per-item settings need the selector on their own page.
+    // Per-monitor and per-item settings need the selector on their own page. Bar essentials stay on theirs.
     for (const auto& s : settings()) {
-      TEST_CHECK(!s.essential || s.scalar() || s.storage == Storage::Motion);
+      TEST_CHECK(!s.essential || s.scalar() || s.surface() || s.storage == Storage::Motion);
     }
   }
 

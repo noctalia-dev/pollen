@@ -157,8 +157,8 @@ namespace pollen::fields {
       return add(stepper(prefix + key, page, group, owner, value, lo, hi, 1, std::move(unit)));
     }
 
-    Setting& optional(const std::string& key, int lo, int hi) const {
-      return add(optionalStepper(prefix + key, page, group, owner, lo, hi));
+    Setting& optional(const std::string& key, int lo, int hi, std::string unit = {}) const {
+      return add(optionalStepper(prefix + key, page, group, owner, lo, hi, std::move(unit)));
     }
 
     Setting& slider(const std::string& key, int value, int lo, int hi, int step, std::string unit) const {

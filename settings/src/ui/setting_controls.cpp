@@ -148,6 +148,17 @@ namespace pollen {
     }
   }
 
+  // Marks the row a search result opened. A neutral fill keeps its text and controls readable.
+  void SettingsWindow::markHighlight(Flex& line, const Setting& s) {
+    if (m_highlight != s.id) {
+      return;
+    }
+    line.setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
+    // Follows the card's corners, 3 px inside them.
+    line.setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
+    m_highlightNode = &line;
+  }
+
   std::unique_ptr<Node> SettingsWindow::settingRow(const Setting& s) {
     if (!m_model.supported(s)) {
       auto line = row(Style::spaceSm);
@@ -182,9 +193,7 @@ namespace pollen {
       } else {
         block->addChild(control(s));
       }
-      if (m_highlight == s.id) {
-        m_highlightNode = block.get();
-      }
+      markHighlight(*block, s);
       return block;
     }
     const float rowWidth = s.storage == Storage::Widget && m_pickerResults ? m_pickerResults->width() : m_contentWidth;
@@ -231,12 +240,7 @@ namespace pollen {
       }
     }
     line->addChild(std::move(copy));
-    if (m_highlight == s.id) {
-      line->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
-      line->setBorder(colorSpecFromRole(ColorRole::Primary), 1);
-      line->setRadius(Style::radiusLg);
-      m_highlightNode = line.get();
-    }
+    markHighlight(*line, s);
     if (rowWidth < 650) {
       auto controls = row(Style::spaceSm);
       controls->setJustify(FlexJustify::End);

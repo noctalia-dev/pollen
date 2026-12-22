@@ -21,7 +21,7 @@ namespace pollen {
     auto panel = row(Style::spaceSm);
     panel->setSize(width, 60);
     panel->setPadding(Style::spaceSm, Style::spaceMd);
-    panel->setRadius(Style::radiusLg);
+    panel->setStyleRadius(Style::radiusLg);
     panel->setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
     panel->addChild(icon("device-desktop", Style::fontSizeHeader * 1.1F));
     panel->addChild(

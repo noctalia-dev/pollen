@@ -777,7 +777,7 @@
           "title": "Power & Idle"
         },
         "privacy": {
-          "summary": "Review clipboard, privacy indicators and portal behavior.",
+          "summary": "Offline mode, screen sharing and input access.",
           "title": "Privacy & Permissions"
         },
         "profile": {
@@ -1268,7 +1268,7 @@
           "label": "Border width"
         },
         "corner-radius": {
-          "description": "Round the corners of application windows.",
+          "description": "Round the outer corners of each window. Set to 0 for square corners.",
           "label": "Window corner radius"
         },
         "drag-opacity": {
@@ -2801,7 +2801,7 @@
         "layout": {
           "gap": {
             "description": "Set a different space between windows.",
-            "label": "Window gaps (px)"
+            "label": "Window gaps"
           },
           "mode": {
             "description": "Override the desktop layout for these windows.",
@@ -2883,8 +2883,8 @@
           "label": "Keep items from closed apps"
         },
         "corner-radius-scale": {
-          "description": "Shape the panels, menus and controls.",
-          "label": "Rounded corners"
+          "description": "Scale the corners of desktop controls and panels. 100% uses their default shapes. 0% makes them square.",
+          "label": "Interface rounding scale"
         },
         "date-format": {
           "description": "Default date format for shell UI without its own setting.",
@@ -3297,13 +3297,13 @@
           "label": "Animate unfocused borders"
         },
         "border-width": {
-          "label": "Border width (px)"
+          "label": "Border width"
         },
         "confine-pointer": {
           "label": "Confine pointer"
         },
         "corner-radius": {
-          "label": "Corner radius (px)"
+          "label": "Corner radius"
         },
         "default-column-display": {
           "label": "Column style"
@@ -3313,18 +3313,18 @@
         },
         "default-floating-size": {
           "height": {
-            "label": "Floating height (%)"
+            "label": "Relative floating height"
           },
           "width": {
-            "label": "Floating width (%)"
+            "label": "Relative floating width"
           }
         },
         "default-floating-size-px": {
           "height": {
-            "label": "Height (px)"
+            "label": "Fixed floating height"
           },
           "width": {
-            "label": "Width (px)"
+            "label": "Fixed floating width"
           }
         },
         "default-focused": {
@@ -3350,10 +3350,10 @@
             "label": "Anchor"
           },
           "x": {
-            "label": "Horizontal offset (px)"
+            "label": "Horizontal offset"
           },
           "y": {
-            "label": "Vertical offset (px)"
+            "label": "Vertical offset"
           }
         },
         "default-scratchpad": {
@@ -3367,10 +3367,10 @@
           "label": "Order in column"
         },
         "default-scrolling-extent": {
-          "label": "Column width (%)"
+          "label": "Relative column width"
         },
         "default-scrolling-extent-px": {
-          "label": "Column width (px)"
+          "label": "Fixed column width"
         },
         "default-workspace": {
           "description": "Enter a name or number.",
@@ -3452,7 +3452,7 @@
           "label": "Opacity"
         },
         "outer-border-width": {
-          "label": "Outer border width (px)"
+          "label": "Outer border width"
         },
         "shadow": {
           "label": "Shadow"
@@ -3473,28 +3473,28 @@
           "label": "Show button backgrounds"
         },
         "title-bar-button-corner-radius": {
-          "label": "Button radius (px)"
+          "label": "Button radius"
         },
         "title-bar-button-gap": {
-          "label": "Button spacing (px)"
+          "label": "Button spacing"
         },
         "title-bar-button-glyph": {
           "label": "Show button icons"
         },
         "title-bar-button-glyph-size": {
-          "label": "Button icon size (px)"
+          "label": "Button icon size"
         },
         "title-bar-button-glyph-stroke": {
           "label": "Button icon stroke"
         },
         "title-bar-button-padding": {
-          "label": "Button padding (px)"
+          "label": "Button padding"
         },
         "title-bar-button-position": {
           "label": "Button position"
         },
         "title-bar-button-size": {
-          "label": "Button size (px)"
+          "label": "Button size"
         },
         "title-bar-buttons": {
           "label": "Title bar buttons"
@@ -3513,7 +3513,7 @@
           "description": "For example, Sans 10."
         },
         "title-bar-height": {
-          "label": "Title bar height (px)"
+          "label": "Title bar height"
         },
         "title-bar-maximize": {
           "label": "Maximize button color"
@@ -3568,7 +3568,7 @@
         "layout": {
           "gap": {
             "description": "Set a different space between windows.",
-            "label": "Window gaps (px)"
+            "label": "Window gaps"
           },
           "mode": {
             "description": "Override the desktop layout for these windows.",
@@ -3620,8 +3620,8 @@
       "add-override": "Add override",
       "all-displays": "All displays",
       "back": "Back to widget section",
-      "bar": "Bar",
       "bar-name": "Bar name",
+      "bar-options": "Bar options",
       "center": "Center",
       "configure": "Configure {name}",
       "confirm-remove": "Remove {name} and its monitor overrides?",
@@ -4398,6 +4398,7 @@
       "search": "Search",
       "search-placeholder": "Search settings",
       "title": "Settings",
+      "fewer-options": "Fewer options",
       "more-options": "More options"
     }
   },
