@@ -158,8 +158,7 @@ namespace pollen::desktop::cli {
       entries.reserve(children.size());
       for (const Command* child : children) {
         std::string left{child->name};
-        const std::string args =
-            command.name == "pollen-desktop" && !child->subcommands.empty() ? "<command>" : renderArgsSpec(*child);
+        const std::string args = renderArgsSpec(*child);
         if (!args.empty()) {
           left.push_back(' ');
           left.append(args);

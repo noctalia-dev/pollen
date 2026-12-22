@@ -67,13 +67,11 @@ namespace pollen::desktop::cli {
     return result;
   }
 
-  std::expected<ParsedArgs, std::string> parseArgs(const Command& root, std::span<const std::string_view> args) {
-    ParsedArgs result;
-    const Command* current = &root;
-    while (!current->subcommands.empty()) {
-      if (args.empty()) {
-        return std::unexpected("missing subcommand for " + std::string(current->name));
-      }
+  std::expected<ArgScan, std::string> scanArgs(const Command& root, std::span<const std::string_view> args) {
+    ArgScan scan{.command = &root};
+    auto& result = scan.parsed;
+    auto& current = scan.command;
+    while (!current->subcommands.empty() && !args.empty()) {
       const auto child = std::ranges::find(current->subcommands, args.front(), &Command::name);
       if (child == current->subcommands.end()) {
         return std::unexpected("unknown subcommand: " + std::string(args.front()));
@@ -83,24 +81,23 @@ namespace pollen::desktop::cli {
       args = args.subspan(1);
     }
     const auto& command = *current;
-    const auto first = result.positionals.size();
-    bool options = true;
+    scan.first = result.positionals.size();
 
     for (std::size_t i = 0; i < args.size(); ++i) {
       const std::string_view token{args[i]};
-      if (options && token == "--") {
-        options = false;
+      if (scan.options && token == "--") {
+        scan.options = false;
         continue;
       }
-      if (options && (token == "-h" || token == "--help")) {
+      if (scan.options && (token == "-h" || token == "--help")) {
         result.helpRequested = true;
-        return result;
+        return scan;
       }
 
       const Flag* flag = nullptr;
       std::string_view inlineValue;
       bool hasInlineValue = false;
-      if (options && !command.flags.empty() && token.size() > 1 && token.front() == '-') {
+      if (scan.options && !command.flags.empty() && token.size() > 1 && token.front() == '-') {
         flag = findFlag(command, token);
         if (flag == nullptr && token.starts_with("--")) {
           const std::size_t equals = token.find('=');
@@ -125,7 +122,8 @@ namespace pollen::desktop::cli {
             flagValue = inlineValue;
           } else {
             if (i + 1 >= args.size()) {
-              return std::unexpected(std::string(token) + " requires a value");
+              scan.pending = flag;
+              return scan;
             }
             flagValue = args[++i];
           }
@@ -144,11 +142,29 @@ namespace pollen::desktop::cli {
       result.positionals.push_back(token);
     }
 
-    auto index = first;
+    return scan;
+  }
+
+  std::expected<ParsedArgs, std::string> parseArgs(const Command& root, std::span<const std::string_view> args) {
+    auto scan = scanArgs(root, args);
+    if (!scan) {
+      return std::unexpected(std::move(scan.error()));
+    }
+    const auto& command = *scan->command;
+    if (!command.subcommands.empty()) {
+      return std::unexpected("missing subcommand for " + std::string(command.name));
+    }
+    if (scan->pending) {
+      return std::unexpected(std::string(args.back()) + " requires a value");
+    }
+    auto result = std::move(scan->parsed);
+    if (result.helpRequested) {
+      return result;
+    }
+    auto index = scan->first;
     auto required = static_cast<std::size_t>(std::ranges::count(command.positionals, true, &Positional::required));
     for (const auto& positional : command.positionals) {
-      // Reserve enough words for required arguments after an optional target.
-      if (!positional.required && result.positionals.size() - index <= required) {
+      if (skipOptional(positional, result.positionals.size() - index, required)) {
         continue;
       }
       if (index == result.positionals.size()) {

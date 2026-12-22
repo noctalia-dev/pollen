@@ -1,0 +1,32 @@
+#compdef pollen-msg
+
+local -a args lines values displays
+local line value description code=0
+args=("${(@Q)words[2,CURRENT]}")
+if [[ -n $compstate[quote] ]]; then
+    args[-1]=${args[-1]#$compstate[quote]}
+fi
+lines=("${(@f)$(pollen-msg complete -- "${args[@]}" 2>/dev/null)}") || code=$?
+case $code in
+    2|3)
+        compset -P '--[^=]##='
+        if (( code == 2 )); then _path_files; else _command_names; fi
+        return ;;
+    0) ;;
+    *) return 1 ;;
+esac
+for line in "${lines[@]}"; do
+    [[ -n $line ]] || continue
+    value=${line%%$'\t'*}
+    if [[ $value == *: ]]; then
+        compadd -S '' -- "$value"
+        continue
+    fi
+    description=''
+    [[ $line == *$'\t'* ]] && description=${line#*$'\t'}
+    values+=("${value//:/\\:}")
+    displays+=("${value//:/\\:}:$description")
+done
+if (( ${#values} )); then
+    _describe -V 'pollen-msg' displays values
+fi

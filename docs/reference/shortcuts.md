@@ -26,6 +26,8 @@ To run a desktop command such as opening the launcher, spawn `pollen-msg`. Run `
 "Mod+Space" = "spawn pollen-msg panel-toggle launcher"
 ```
 
+In Bash, Zsh or Fish, press **Tab** to complete `pollen-msg` commands, options and values. Plugin suggestions need a running desktop.
+
 Use `pollen-msg <command> --help` for arguments and options. In a terminal, quote each argument that contains spaces. For example:
 
 ```sh

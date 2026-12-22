@@ -35,10 +35,10 @@ namespace pollen::desktop::cli {
   };
 
   inline constexpr std::array kMsgPluginEnablePositionals{
-      Positional{"author/plugin", {}, {}, true, false, false, "plugins_disabled"},
+      Positional{"author/plugin", {}, {}, true, false, false, Completion::DisabledPlugins},
   };
   inline constexpr std::array kMsgPluginDisablePositionals{
-      Positional{"author/plugin", {}, {}, true, false, false, "plugins_enabled"},
+      Positional{"author/plugin", {}, {}, true, false, false, Completion::EnabledPlugins},
   };
   inline constexpr std::array kMsgPluginSourceUpdatePositionals{
       Positional{"name", {}, {}, true, false, false},
@@ -64,7 +64,7 @@ namespace pollen::desktop::cli {
   inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{"dark", "light", "auto"};
 
   inline constexpr std::array kMsgAnnotatePositionals{
-      Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true},
+      Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true, Completion::Path},
   };
   inline constexpr std::array kMsgBarAutoHideSetPositionals{
       Positional{"state", {}, kMsgBarAutoHideSetStateChoices, true, false, false},
@@ -183,7 +183,7 @@ namespace pollen::desktop::cli {
       Positional{"context", {}, {}, false, false, true},
   };
   inline constexpr std::array kMsgPluginDispatchPositionals{
-      Positional{"author/plugin:entry", {}, {}, true, false, false, "plugin_prefix"},
+      Positional{"author/plugin:entry", {}, {}, true, false, false, Completion::PluginPrefix},
       Positional{"target[:bar-name]", {}, {}, true, false, false},
       Positional{"event", {}, {}, true, false, false},
       Positional{"payload", {}, {}, false, false, false},
@@ -249,7 +249,7 @@ namespace pollen::desktop::cli {
   };
   inline constexpr std::array kMsgWallpaperSetPositionals{
       Positional{"connector", {}, {}, false, false, false},
-      Positional{"path", {}, {}, true, false, false},
+      Positional{"path", {}, {}, true, false, false, Completion::Path},
   };
   inline constexpr std::array<std::string_view, 5> kMsgWindowSwitcherChoices{
       "all", "output", "workspace", "current", "reverse"
@@ -310,16 +310,14 @@ namespace pollen::desktop::cli {
           false,
           false
       },
-      Flag{"--pipe-command", {}, "<command>", "Set pipe_command for this call", {}, {}, false, false},
       Flag{
-          "--directory",
-          {},
-          "<dir>",
-          "Set directory for this call; relative paths resolve against the caller's directory",
-          {},
-          {},
-          false,
-          false
+          "--pipe-command", {}, "<command>", "Set pipe_command for this call", {}, {}, false, false, Completion::Command
+      },
+      Flag{
+          .longName = "--directory",
+          .valueName = "<dir>",
+          .description = "Set directory for this call; relative paths resolve against the caller's directory",
+          .completion = Completion::Path
       },
       Flag{"--filename-pattern", {}, "<pattern>", "Set filename_pattern for this call", {}, {}, false, false},
       Flag{"--append-mode-suffix", {}, {}, "Set append_mode_suffix = true for this call", {}, {}, false, false},

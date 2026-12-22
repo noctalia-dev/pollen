@@ -111,9 +111,10 @@ pollen_theme_exe = executable('pollen-theme',
   install_tag: 'pollen-desktop',
 )
 
-executable('pollen-msg',
+pollen_msg_exe = executable('pollen-msg',
   'msg/main.cpp',
   'msg/dmenu.cpp',
+  'cli/completions.cpp',
   'cli/help.cpp',
   'cli/parse.cpp',
   'launcher/dmenu_socket_path.cpp',
@@ -123,6 +124,17 @@ executable('pollen-msg',
   install: true,
   install_tag: 'pollen-desktop',
 )
+
+foreach _desktop_completion : [
+  ['pollen-msg', 'bash-completion/completions'],
+  ['_pollen-msg', 'zsh/site-functions'],
+  ['pollen-msg.fish', 'fish/vendor_completions.d'],
+]
+  install_data('cli/completions' / _desktop_completion[0],
+    install_dir: get_option('datadir') / _desktop_completion[1],
+    install_tag: 'pollen-desktop',
+  )
+endforeach
 
 install_subdir('assets/templates',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
@@ -220,7 +232,6 @@ _desktop_services_lib = static_library('pollen-desktop-services',
     'security/storage_key_provider.cpp',
     'time/time_format.cpp',
     'time/time_service.cpp',
-    'cli/completions.cpp',
     'cli/help.cpp',
     'cli/parse.cpp',
   ),
@@ -665,7 +676,7 @@ if build_tests
       cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"'],
       build_by_default: false,
     ),
-    args: build_settings ? [_settings_schema_client] : [],
+    args: [pollen_msg_exe] + (build_settings ? [_settings_schema_client] : []),
     env: _desktop_env,
   )
 

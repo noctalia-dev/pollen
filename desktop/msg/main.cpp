@@ -1,3 +1,4 @@
+#include "cli/completions.h"
 #include "cli/help.h"
 #include "cli/schema_msg.h"
 #include "msg/dmenu.h"
@@ -14,6 +15,14 @@ namespace cli = pollen::desktop::cli;
 namespace ipc = pollen::desktop::ipc;
 
 int main(int argc, char* argv[]) {
+  if (argc >= 2 && std::string_view(argv[1]) == "complete") {
+    if (argc < 3 || std::string_view(argv[2]) != "--") {
+      return 1;
+    }
+    const std::vector<std::string_view> words(argv + 3, argv + argc);
+    return cli::completeWords(words);
+  }
+
   const auto help = [](std::string_view token) { return token == "--help" || token == "-h"; };
   if (argc < 2 || help(argv[1])) {
     std::print(argc < 2 ? stderr : stdout, "{}", cli::renderHelp(cli::kMsgCmd, "pollen-msg"));

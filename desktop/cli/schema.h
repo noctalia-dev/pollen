@@ -5,6 +5,8 @@
 
 namespace pollen::desktop::cli {
 
+  enum class Completion { None, Path, Command, DisabledPlugins, EnabledPlugins, PluginPrefix };
+
   struct Flag {
     std::string_view longName;
     std::string_view shortName;
@@ -14,6 +16,7 @@ namespace pollen::desktop::cli {
     std::string_view defaultValue;
     bool repeatable = false;
     bool required = false;
+    Completion completion = Completion::None;
   };
 
   struct Positional {
@@ -23,7 +26,7 @@ namespace pollen::desktop::cli {
     bool required = false;
     bool variadic = false;
     bool joinRemaining = false;
-    std::string_view runtimeProvider;
+    Completion completion = Completion::None;
   };
 
   struct Command {
@@ -47,6 +50,9 @@ namespace pollen::desktop::cli {
       if (flag.longName.empty() && flag.shortName.empty()) {
         return false;
       }
+      if (flag.completion != Completion::None && (flag.valueName.empty() || !flag.choices.empty())) {
+        return false;
+      }
       if (flag.valueName.empty() && (!flag.choices.empty() || !flag.defaultValue.empty() || flag.required)) {
         return false;
       }
@@ -66,6 +72,9 @@ namespace pollen::desktop::cli {
     bool foundCollector = false;
     for (std::size_t i = 0; i < command.positionals.size(); ++i) {
       const Positional& positional = command.positionals[i];
+      if (positional.completion != Completion::None && !positional.choices.empty()) {
+        return false;
+      }
       if (positional.variadic && positional.joinRemaining) {
         return false;
       }

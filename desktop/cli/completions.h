@@ -1,15 +1,11 @@
 #pragma once
 
-#include "cli/schema.h"
-
-#include <string>
+#include <span>
+#include <string_view>
 
 namespace pollen::desktop::cli {
 
-  std::string generateBash(const Command& root);
-  std::string generateZsh(const Command& root);
-  std::string generateFish(const Command& root);
-
-  int runCompletionsCli(int argc, char* argv[]);
+  // The last word is the partial at the cursor. Exit 2 delegates paths to the shell, 3 command names.
+  int completeWords(std::span<const std::string_view> words);
 
 } // namespace pollen::desktop::cli

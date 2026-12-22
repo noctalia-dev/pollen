@@ -8,6 +8,7 @@
 #include "screenshot/screenshot_ipc.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
+#include "system/process/process.h"
 #include "test_check.h"
 
 #include <algorithm>
@@ -62,6 +63,51 @@ namespace {
   }
 
   ipc::Deadline soon() { return std::chrono::steady_clock::now() + std::chrono::seconds(2); }
+
+  void checkCompletions(const char* msg, const std::string& socket, const std::atomic<int>& queries) {
+    process::RunOptions options{
+        .timeout = std::chrono::seconds(1), .env = {{"POLLEN_DESKTOP_SOCKET", socket}}, .stdinData = ""
+    };
+    const auto complete = [&](std::initializer_list<const char*> words, int status = 0) {
+      std::vector<std::string> args{msg, "complete", "--"};
+      args.insert(args.end(), words.begin(), words.end());
+      auto reply = process::runSync(args, options);
+      TEST_CHECK(!reply.timedOut && reply.exitCode == status && reply.err.empty());
+      return std::move(reply.out);
+    };
+
+    const auto help = process::runSync(std::vector<std::string>{msg, "--help"}, options);
+    TEST_CHECK(help && help.out.contains("screenshot-region") && !help.out.contains("\n  complete "));
+    TEST_CHECK(complete({"scr"}).contains("screenshot-region\t"));
+    TEST_CHECK(complete({"color-scheme-set", "builtin", "Ros"}) == "Rosé Pine");
+    TEST_CHECK(complete({"notification-show", "--urgency", "cr"}) == "critical");
+    TEST_CHECK(complete({"screenshot-region", "--format=jp"}) == "--format=jpeg");
+    TEST_CHECK(complete({"window-switcher-cycle", "reverse", "wo"}) == "workspace");
+    TEST_CHECK(complete({"dmenu", "-p", ""}).empty());
+    TEST_CHECK(complete({"config-get", ""}).empty());
+    TEST_CHECK(complete({"notification-show", "--", "--u"}).empty());
+    TEST_CHECK(complete({"unknown", ""}).empty());
+    TEST_CHECK(complete({"screenshot-region", "--format", "png", "--for"}).empty());
+    TEST_CHECK(complete({"annotate", ""}, 2).empty());
+    TEST_CHECK(complete({"wallpaper-set", ""}, 2).empty());
+    TEST_CHECK(complete({"wallpaper-set", "DP-1", ""}, 2).empty());
+    TEST_CHECK(complete({"wallpaper-set", "DP-1", "image.png", ""}).empty());
+    TEST_CHECK(complete({"screenshot-region", "--directory", ""}, 2).empty());
+    TEST_CHECK(complete({"screenshot-region", "--pipe-command", ""}, 3).empty());
+    TEST_CHECK(queries == 0);
+
+    TEST_CHECK(complete({"plugin-enable", ""}) == "a/off" && queries == 1);
+    TEST_CHECK(complete({"plugin-disable", "a/"}) == "a/on" && queries == 2);
+    TEST_CHECK(complete({"plugin-dispatch", ""}) == "a/on:" && queries == 3);
+    TEST_CHECK(complete({"plugin-dispatch", "a/on:"}).empty() && queries == 3);
+
+    IpcService idle;
+    DesktopIpcServer stalled(socket + ".idle", idle);
+    options.env.front().value = stalled.socketPath();
+    TEST_CHECK(complete({"plugin-enable", ""}).empty());
+    TEST_CHECK(stalled.start());
+    TEST_CHECK(complete({"plugin-enable", ""}).empty());
+  }
 
   void checkImplicitBars(ConfigService& config) {
     const auto initial = config.configDumpJson();
@@ -226,6 +272,17 @@ int main(int argc, char** argv) {
 
   IpcService commands;
   config.registerIpc(commands);
+  std::atomic<int> pluginQueries{0};
+  commands.bind(cli::msg::pluginList, [&](const IpcService::Args&) -> IpcService::Result {
+    ++pluginQueries;
+    return json::array(
+        {{{"id", "a/on"}, {"enabled", true}},
+         {{"id", "a/off"}, {"enabled", false}},
+         {{"id", "a/b\nbad"}, {"enabled", true}},
+         {{"id", "a/bad"}, {"enabled", "false"}},
+         {{"id", 1}, {"enabled", false}}}
+    );
+  });
   commands.bindRequest(ipc::cmd::palettes, [](const json&) -> IpcService::Result {
     return json::array({{{"id", "Pollen"}, {"name", "Pollen"}, {"source", "builtin"}}});
   });
@@ -269,6 +326,9 @@ int main(int argc, char** argv) {
   auto notification = cli::parseArgs(cli::msg::notificationShow, notice);
   TEST_CHECK(notification && notification->value("--urgency") == "critical");
   TEST_CHECK(notification->positionals.at(0) == "{not json}" && notification->joinedRemaining == "--help two  words");
+  constexpr std::string_view missingValue[] = {"--urgency"};
+  TEST_CHECK(!cli::parseArgs(cli::msg::notificationShow, missingValue));
+  TEST_CHECK(!cli::parseArgs(cli::msg::colorSchemeSet, {}));
   constexpr std::string_view schemeArgs[] = {"builtin", "Rosé Pine"};
   const auto scheme = cli::parseArgs(cli::msg::colorSchemeSet, schemeArgs);
   TEST_CHECK(scheme && scheme->positionals.at(1) == "Rosé Pine");
@@ -398,11 +458,14 @@ int main(int argc, char** argv) {
   TEST_CHECK(ipc::configOverrides(socketPath, nullptr, json::array({"theme.mode"}), false, soon()));
   TEST_CHECK(run("config-get", {"theme.mode"}) == json("dark"));
 
-  if (argc == 2) {
+  TEST_CHECK(argc >= 2);
+  checkCompletions(argv[1], socketPath, pluginQueries);
+
+  if (argc == 3) {
     auto dir = tmp.path.string();
-    char* args[] = {argv[1], dir.data(), nullptr};
+    char* args[] = {argv[2], dir.data(), nullptr};
     pid_t child;
-    TEST_CHECK(posix_spawn(&child, argv[1], nullptr, nullptr, args, environ) == 0);
+    TEST_CHECK(posix_spawn(&child, argv[2], nullptr, nullptr, args, environ) == 0);
     int status;
     TEST_CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
   }
