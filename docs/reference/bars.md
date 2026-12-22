@@ -52,7 +52,7 @@ Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg ba
 
 ## `[bar.<name>]`
 
-These defaults apply to each bar you define, even one named `bottom`. With `fit_content = true`, the bar packs its sections together in order and centers them. Attached panels open beside it at their usual size. An empty fitted bar reserves no space.
+These defaults apply to each bar you define, even one named `bottom`. With `fit_content = true`, the bar packs its sections together in order and centers them. Attached panels join it at their usual size. An empty fitted bar reserves no space.
 
 With `reserve_space` on, even a short bar reserves the **whole screen edge**. For auto-hide, set `auto_hide_reserve_space = true` to release that space while hidden. Smart auto-hide leaves the bar visible on empty workspaces.
 

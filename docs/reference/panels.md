@@ -12,7 +12,14 @@ The launcher, the clipboard and Control Center share panel controls. For clipboa
 
 Toggle a panel again while it closes to reopen it in place. In the launcher, you can keep typing your search where you left off.
 
-Attached panels use the [same appearance as all bars and the screen frame](shell.md#shell-material). A floating panel uses its own style. By default a panel follows the bar you clicked. To always use a particular bar, set `panel_anchor_bar` in `[shell]` to its name.
+Two settings decide where a panel opens:
+
+- **Position** names a place on the screen. `auto` follows the bar you clicked, or the first bar if you used a shortcut.
+- **Placement** decides how it sits there. `attached` joins whatever is at that edge: a bar, the [screen frame](shell.md#shell.screen_frame.thickness) or the display edge. `floating` keeps a gap and never covers the frame.
+
+For example, an attached launcher at `bottom_left` fills the bottom left corner even if you open it from the top bar. If the dock is in the way, the panel opens on top of the dock. An attached panel at `center` follows the bar.
+
+Attached panels use the [same appearance as all bars and the screen frame](shell.md#shell-material). A floating panel uses its own style. To make `auto` always use a particular bar, set `panel_anchor_bar` in `[shell]` to its name.
 
 When bars stack on the same edge, the panel opens on the desktop side of the stack and joins the bar it touches.
 
@@ -27,7 +34,7 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `clipboard_position` | string | `"center"` | Screen position of the clipboard panel. |
 | `control_center_placement` | enum | `"attached"` | Attach the control center panel to a bar or let it float. |
 | `control_center_position` | string | `"auto"` | Screen position of the control center panel. |
-| `floating_offset` | int | `8` | Gap in pixels between a floating panel and the bar edge, or the screen edge when pinned. |
+| `floating_offset` | int | `8` | Gap in pixels between a floating panel and the bar, screen frame or display edge. |
 | `launcher_placement` | enum | `"floating"` | Attach the launcher panel to a bar or let it float. |
 | `launcher_position` | enum | `"center"` | Screen position of the launcher panel. |
 | `list_item_background` | bool | `false` | Filled rounded background behind launcher results and clipboard history rows. |

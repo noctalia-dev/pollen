@@ -1221,12 +1221,27 @@ LayerSurface* Bar::panelHostSurface(wl_output* output, std::string_view barName)
   return instance->surface.get();
 }
 
-std::optional<BarConfig> Bar::configForBar(wl_output* output, std::string_view barName) const {
-  const BarInstance* instance = instanceForBar(output, barName);
-  if (instance == nullptr || !instance->barConfig.enabled) {
-    return std::nullopt;
+std::vector<panel_placement::BarSlot> Bar::panelBarSlots(wl_output* output) const {
+  std::vector<panel_placement::BarSlot> slots;
+  for (const auto& instance : m_instances) {
+    const auto& config = instance->barConfig;
+    if (instance->output != output || !config.enabled) {
+      continue;
+    }
+    const bool vertical = config.position == "left" || config.position == "right";
+    const int length = vertical ? instance->body.height : instance->body.width;
+    // A full bar keeps its place before its first layout. One that fits its content has no size until then.
+    const bool sized = !config.fitContent || length > 0;
+    slots.push_back(
+        {.config = &config,
+         .length = length,
+         .layer = effectiveBarLayer(*instance),
+         .joinable = sized && panelHostSurface(output, config.name) != nullptr,
+         .reserves = sized
+             && barShouldReserveExclusiveZone(config, instance->ipcLayoutReleased, barContentVisuallyShown(*instance))}
+    );
   }
-  return instance->barConfig;
+  return slots;
 }
 
 LayerShellLayer Bar::highestLayerForOutput(wl_output* output) const noexcept {

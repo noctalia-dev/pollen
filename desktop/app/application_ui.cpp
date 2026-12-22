@@ -368,10 +368,8 @@ void Application::initPanelManagerAndPanels() {
   m_configService.addReloadCallback([this] { m_pluginLayerHost.onConfigReload(); });
   m_compositorPlatform.setOverviewChangeCallback([this] { m_bar.scheduleSmartAutoHideReevaluation(); });
   m_panelManager.setPanelOpenedCallback([this] {
-    if (m_panelManager.isAttachedOpen()) {
-      m_bar.revealAutoHideForAttachedPanel(
-          m_panelManager.attachedPanelOutput(), m_panelManager.attachedSourceBarName()
-      );
+    if (!m_panelManager.hostBarName().empty()) {
+      m_bar.revealAutoHideForAttachedPanel(m_panelManager.attachedPanelOutput(), m_panelManager.hostBarName());
     }
   });
   m_panelManager.setPanelClosedCallback([this] {
@@ -555,9 +553,7 @@ void Application::initBarAndLayout() {
   m_panelManager.setPanelHostProvider([this](wl_output* output, std::string_view barName) {
     return m_bar.panelHostSurface(output, barName);
   });
-  m_panelManager.setBarConfigProvider([this](wl_output* output, std::string_view barName) {
-    return m_bar.configForBar(output, barName);
-  });
+  m_panelManager.setBarSlotsProvider([this](wl_output* output) { return m_bar.panelBarSlots(output); });
   m_panelManager.setAttachedPanelStateCallback([this](wl_output* output, std::string_view barName, bool open) {
     m_bar.setAttachedPanelOpen(output, barName, open);
   });
@@ -568,9 +564,8 @@ void Application::initBarAndLayout() {
     if (m_trayMenu.isOpen()) {
       return true;
     }
-    return m_panelManager.isAttachedOpen()
-        && m_panelManager.attachedPanelOutput() == instance.output
-        && m_panelManager.attachedSourceBarName() == instance.barConfig.name;
+    return m_panelManager.attachedPanelOutput() == instance.output
+        && m_panelManager.hostBarName() == instance.barConfig.name;
   });
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {

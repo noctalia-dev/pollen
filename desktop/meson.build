@@ -621,6 +621,19 @@ if build_tests
     env: _desktop_env,
   )
 
+  test('desktop-panel-placement',
+    executable('desktop-panel-placement-test',
+      'tests/panel_placement_test.cpp',
+      'shell/panel/panel_placement.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      dependencies: [toolkit_dep, _desktop_toml_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    suite: 'desktop',
+    env: _desktop_env,
+  )
+
   test('desktop-dock-geometry',
     executable('desktop-dock-geometry-test',
       'tests/dock_geometry_test.cpp',

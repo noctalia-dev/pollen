@@ -13,11 +13,9 @@
 #include "render/scene/input_area.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_panel_shell.h"
-#include "shell/bar/bar_reserved_zone.h"
 #include "shell/panel/panel.h"
 #include "shell/panel/panel_resize.h"
 #include "shell/panel/panel_surface_style.h"
-#include "shell/screen_position.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/layer_surface.h"
@@ -35,6 +33,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <wayland-client-protocol.h>
@@ -62,207 +61,26 @@ namespace {
     return {.initial = mode};
   }
 
-  struct BarVisibleRect {
-    std::int32_t left = 0;
-    std::int32_t top = 0;
-    std::int32_t right = 0;
-    std::int32_t bottom = 0;
-  };
-
-  BarVisibleRect
-  resolveBarVisibleRect(const BarConfig& barConfig, std::int32_t outputWidth, std::int32_t outputHeight) {
-    const bool barIsBottom = barConfig.position == "bottom";
-    const bool barIsLeft = barConfig.position == "left";
-    const bool barIsRight = barConfig.position == "right";
-    const bool barIsVertical = barIsLeft || barIsRight;
-    const std::int32_t mEdge = std::max(0, barConfig.marginEdge);
-    const std::int32_t mEnds = std::max(0, barConfig.marginEnds.px());
-    const std::int32_t thickness = std::max(0, barConfig.thickness);
-
-    const std::int32_t left =
-        barIsRight ? std::max(0, outputWidth - mEdge - thickness) : (barIsVertical ? mEdge : mEnds);
-    const std::int32_t top =
-        barIsBottom ? std::max(0, outputHeight - mEdge - thickness) : (barIsVertical ? mEnds : mEdge);
-    const std::int32_t right = barIsVertical ? left + thickness : std::max(left, outputWidth - mEnds);
-    const std::int32_t bottom = barIsVertical ? std::max(top, outputHeight - mEnds) : top + thickness;
-
-    return BarVisibleRect{
-        .left = left,
-        .top = top,
-        .right = right,
-        .bottom = bottom,
-    };
-  }
-
-  std::int32_t anchoredSurfaceOrigin(
-      std::uint32_t anchor, std::uint32_t startAnchor, std::uint32_t endAnchor, std::int32_t startMargin,
-      std::int32_t endMargin, std::int32_t outputExtent, std::int32_t surfaceExtent
+  // `shell.panel_anchor_bar` wins, then the bar that opened the panel, then the first one on screen.
+  std::string resolveSourceBar(
+      std::span<const panel_placement::BarSlot> bars, std::string_view anchorBar, std::string_view openingBar
   ) {
-    const bool anchoredStart = (anchor & startAnchor) != 0;
-    const bool anchoredEnd = (anchor & endAnchor) != 0;
-    if (anchoredStart != anchoredEnd) {
-      return anchoredStart ? startMargin : outputExtent - surfaceExtent - endMargin;
-    }
-    return (outputExtent - surfaceExtent) / 2;
-  }
-
-  InputRect panelInputRectForSurface(
-      std::uint32_t anchor, std::int32_t marginTop, std::int32_t marginRight, std::int32_t marginBottom,
-      std::int32_t marginLeft, std::int32_t outputWidth, std::int32_t outputHeight, std::uint32_t surfaceWidth,
-      std::uint32_t surfaceHeight
-  ) {
-    const auto resolvedSurfaceWidth = static_cast<std::int32_t>(surfaceWidth);
-    const auto resolvedSurfaceHeight = static_cast<std::int32_t>(surfaceHeight);
-    const auto surfaceX = anchoredSurfaceOrigin(
-        anchor, LayerShellAnchor::Left, LayerShellAnchor::Right, marginLeft, marginRight, outputWidth,
-        resolvedSurfaceWidth
-    );
-    const auto surfaceY = anchoredSurfaceOrigin(
-        anchor, LayerShellAnchor::Top, LayerShellAnchor::Bottom, marginTop, marginBottom, outputHeight,
-        resolvedSurfaceHeight
-    );
-    return InputRect{surfaceX, surfaceY, resolvedSurfaceWidth, resolvedSurfaceHeight};
-  }
-
-  // Resolves the bar a panel should attach to / position relative to.
-  // `shell.panel_anchor_bar` wins when set; otherwise `barName` is the opening
-  // source bar. Keep a missing host's name for floating placement.
-  // Active bar instances are authoritative because temporary IPC state lives
-  // there. Without an active instance, retain the configured bar so a panel can
-  // use its floating or center-screen placement.
-  BarConfig resolvePanelBarConfig(
-      ConfigService* configService, CompositorPlatform* platform, wl_output* output,
-      const std::function<std::optional<BarConfig>(wl_output*, std::string_view)>& barConfigProvider,
-      std::string_view barName = {}
-  ) {
-    if (configService == nullptr || configService->config().bars.empty()) {
-      return BarConfig{};
-    }
-
-    const auto& bars = configService->config().bars;
-    const std::string_view panelAnchorBar = configService->config().shell.panelAnchorBar;
-    const std::string_view effectiveName = !panelAnchorBar.empty() ? panelAnchorBar : barName;
-
-    const WaylandOutput* wlOutput = nullptr;
-    if (platform != nullptr && output != nullptr) {
-      wlOutput = platform->findOutputByWl(output);
-    }
-
-    const auto resolve = [wlOutput](const BarConfig& bar) {
-      return wlOutput != nullptr ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
-    };
-    const auto runtimeConfig = [&](std::string_view name) -> std::optional<BarConfig> {
-      if (!barConfigProvider || output == nullptr) {
-        return std::nullopt;
-      }
-      return barConfigProvider(output, name);
-    };
-
-    if (!effectiveName.empty()) {
-      for (const auto& bar : bars) {
-        if (bar.name != effectiveName) {
-          continue;
-        }
-        if (auto runtime = runtimeConfig(effectiveName); runtime.has_value()) {
-          return std::move(*runtime);
-        }
-        BarConfig resolved = resolve(bar);
-        if (!resolved.enabled) {
-          kLog.warn("panel: bar \"{}\" is disabled on this output; opening without bar attachment", effectiveName);
-        }
-        return resolved;
-      }
-      BarConfig missing;
-      missing.name = effectiveName;
-      missing.enabled = false;
-      missing.thickness = 0;
-      return missing;
-    }
-
-    if (auto runtime = runtimeConfig({}); runtime.has_value()) {
-      return std::move(*runtime);
-    }
+    const std::string_view wanted = !anchorBar.empty() ? anchorBar : openingBar;
+    const panel_placement::BarSlot* first = nullptr;
     for (const auto& bar : bars) {
-      BarConfig resolved = resolve(bar);
-      if (resolved.enabled) {
-        return resolved;
-      }
-    }
-
-    // Bar-less output: keep opening panels on floating surfaces rather than aborting.
-    return resolve(bars.front());
-  }
-
-  bool hasMultipleEnabledBarsOnEdge(
-      ConfigService* configService, CompositorPlatform* platform, wl_output* output, std::string_view position
-  ) {
-    if (configService == nullptr || position.empty()) {
-      return false;
-    }
-
-    const WaylandOutput* wlOutput = nullptr;
-    if (platform != nullptr && output != nullptr) {
-      wlOutput = platform->findOutputByWl(output);
-    }
-
-    std::size_t count = 0;
-    for (const auto& bar : configService->config().bars) {
-      const BarConfig resolved = wlOutput != nullptr ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
-      if (!resolved.enabled || resolved.position != position) {
+      if (!bar.joinable) {
         continue;
       }
-      ++count;
-      if (count > 1) {
-        return true;
+      if (bar.config->name == wanted) {
+        return bar.config->name;
       }
+      first = first ? first : &bar;
     }
-    return false;
+    return first ? first->config->name : std::string();
   }
 
-  // Layer placement accounts for exclusive bars, not the frame's window-only inset.
-  struct AttachedPlacement {
-    std::uint32_t anchor;
-    int top, right, bottom, left;
-  };
-
-  AttachedPlacement attachedPlacement(
-      ConfigService* configService, CompositorPlatform* platform, wl_output* output, const BarConfig& host, int visualX,
-      int visualY
-  ) {
-    const bool bottom = host.position == "bottom";
-    const bool right = host.position == "right";
-    const bool vertical = right || host.position == "left";
-    const std::string_view crossEdge = vertical ? "top" : "left";
-    const auto* wlOutput = platform->findOutputByWl(output);
-    std::int32_t cross = 0;
-    for (const auto& bar : configService->config().bars) {
-      if (bar.name == host.name) {
-        continue;
-      }
-      const auto resolved = wlOutput ? pollen::desktop::config::resolveForOutput(bar, *wlOutput) : bar;
-      if (!resolved.enabled) {
-        continue;
-      }
-      if (resolved.reserveSpace && resolved.position == crossEdge) {
-        cross += reservedBarEdgeDistance(resolved);
-      }
-    }
-    // A non-exclusive host and its panel both start at the same inset.
-    const auto main = host.reserveSpace ? reservedBarEdgeDistance(host) : 0;
-    const int mainMargin = std::max(0, host.marginEdge) + host.thickness - main;
-    const int crossMargin = (vertical ? visualY : visualX) - cross;
-    return {
-        .anchor = (bottom ? LayerShellAnchor::Bottom : LayerShellAnchor::Top)
-            | (right ? LayerShellAnchor::Right : LayerShellAnchor::Left),
-        .top = vertical ? crossMargin : (bottom ? 0 : mainMargin),
-        .right = right ? mainMargin : 0,
-        .bottom = bottom ? mainMargin : 0,
-        .left = vertical ? (right ? 0 : mainMargin) : crossMargin,
-    };
-  }
-
-  // Floating screen position for a built-in panel (one of kPanelPositions).
-  // "auto" = bar-relative (and the default for any non-built-in panel).
+  // Screen position of a built-in panel (one of kPanelPositions).
+  // "auto" follows the bar, and is the default for any non-built-in panel.
   std::string resolvePanelPosition(const ConfigService* configService, std::string_view panelId) {
     if (configService == nullptr) {
       return "auto";
@@ -525,10 +343,8 @@ void PanelManager::setPanelHostProvider(std::function<LayerSurface*(wl_output*, 
   m_panelHostProvider = std::move(callback);
 }
 
-void PanelManager::setBarConfigProvider(
-    std::function<std::optional<BarConfig>(wl_output*, std::string_view)> provider
-) {
-  m_barConfigProvider = std::move(provider);
+void PanelManager::setBarSlotsProvider(std::function<std::vector<panel_placement::BarSlot>(wl_output*)> provider) {
+  m_barSlotsProvider = std::move(provider);
 }
 
 void PanelManager::setAttachedPanelStateCallback(std::function<void(wl_output*, std::string_view, bool)> callback) {
@@ -540,10 +356,7 @@ void PanelManager::setAttachedPanelBarSettledCallback(std::function<bool(wl_outp
 }
 
 void PanelManager::onAttachedBarRevealSettled(wl_output* output, std::string_view barName) {
-  if (!isAttachedOpen() || m_output != output || m_closing) {
-    return;
-  }
-  if (!m_sourceBarName.empty() && !barName.empty() && m_sourceBarName != barName) {
+  if (!isAttachedOpen() || m_output != output || m_closing || m_hostBarName != barName) {
     return;
   }
   if (m_attachedOpenAnimationPending) {
@@ -558,10 +371,7 @@ void PanelManager::onAttachedBarRevealSettled(wl_output* output, std::string_vie
 void PanelManager::onAttachedBarLayerChanged(
     wl_output* output, std::string_view barName, std::string_view layerPolicy
 ) {
-  if (!isAttachedOpen() || m_output != output || m_layerSurface == nullptr) {
-    return;
-  }
-  if (!m_sourceBarName.empty() && !barName.empty() && m_sourceBarName != barName) {
+  if (!isAttachedOpen() || m_output != output || m_layerSurface == nullptr || m_hostBarName != barName) {
     return;
   }
   const LayerShellLayer layer = attachedPanelLayerFromBarPolicy(layerPolicy);
@@ -653,7 +463,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   // Persistent panels live in their own host: opening one must leave the active
   // panel (and any other persistent panel) alone.
   if (m_persistentHost.hasPanel(panelId)) {
-    m_persistentHost.open(panelId, request.output, request.context);
+    m_persistentHost.open(panelId, request.output, request.context, m_barSlotsProvider(request.output));
     return;
   }
 
@@ -669,8 +479,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     m_closeDesktopWidgetsEditor();
   }
 
-  const auto barConfig =
-      resolvePanelBarConfig(m_config, m_platform, request.output, m_barConfigProvider, request.sourceBarName);
+  const auto bars = m_barSlotsProvider(request.output);
+  std::string sourceBar = resolveSourceBar(bars, m_config->config().shell.panelAnchorBar, request.sourceBarName);
   const auto sameAnchor = [&] {
     if (!openNearClickEnabled(m_activePanel, panelId, m_config)) {
       return true;
@@ -684,7 +494,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
       && isOpenPanel(panelId)
       && !m_externalDialogActive
       && request.output == m_output
-      && barConfig.name == m_sourceBarName
+      && sourceBar == m_sourceBarName
       && sameAnchor()
       && (request.context.empty() || m_activePanel->isContextActive(request.context))) {
     // A close can already have queued destruction for the next event-loop turn.
@@ -713,6 +523,11 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     kLog.warn("panel manager: unknown panel \"{}\"", panelId);
     return;
   }
+  const auto* output = m_platform->findOutputByWl(request.output);
+  if (output == nullptr || !output->hasUsableGeometry()) {
+    kLog.warn("panel manager: no usable output for panel \"{}\"", panelId);
+    return;
+  }
 
   m_activePanel = it->second.get();
   m_activePanelId = panelId;
@@ -720,48 +535,8 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   m_pendingOpenContext = std::string(request.context);
   m_activePanel->setPendingOpenContext(request.context);
 
-  auto panelWidth = static_cast<std::uint32_t>(m_activePanel->preferredWidth());
-  auto panelHeight = static_cast<std::uint32_t>(m_activePanel->preferredHeight());
-  m_sourceBarName = barConfig.name;
-  const bool isBottom = barConfig.position == "bottom";
-  const bool isLeft = barConfig.position == "left";
-  const bool isRight = barConfig.position == "right";
-  const std::int32_t panelGap = m_config->config().shell.panel.floatingOffset;
-  const auto screenPadding = static_cast<std::int32_t>(Style::spaceSm);
-
-  std::int32_t resolvedOutputWidth = 0;
-  std::int32_t resolvedOutputHeight = 0;
-  if (m_platform != nullptr) {
-    const auto* wlOutput = m_platform->findOutputByWl(request.output);
-    if (wlOutput != nullptr && wlOutput->effectiveLogicalWidth() > 0) {
-      resolvedOutputWidth = wlOutput->effectiveLogicalWidth();
-    }
-    if (wlOutput != nullptr && wlOutput->effectiveLogicalHeight() > 0) {
-      resolvedOutputHeight = wlOutput->effectiveLogicalHeight();
-    }
-  }
-  // Backstop clamp: never request a surface larger than the output; the
-  // compositor renders such a surface broken. This is sanity capping, not
-  // work-area layout; if the compositor still configures smaller (exclusive
-  // zones), buildScene lays out at the configured size.
-  if (resolvedOutputWidth > 0) {
-    panelWidth = std::min(panelWidth, static_cast<std::uint32_t>(std::max(1, resolvedOutputWidth - screenPadding * 2)));
-  }
-  if (resolvedOutputHeight > 0) {
-    panelHeight =
-        std::min(panelHeight, static_cast<std::uint32_t>(std::max(1, resolvedOutputHeight - screenPadding * 2)));
-  }
-  const std::int32_t outputWidth =
-      resolvedOutputWidth > 0 ? resolvedOutputWidth : static_cast<std::int32_t>(panelWidth);
-  const std::int32_t outputHeight =
-      resolvedOutputHeight > 0 ? resolvedOutputHeight : static_cast<std::int32_t>(panelHeight);
-
-  const auto clampMargin = [](float desired, std::int32_t panelSize, std::int32_t outputSize,
-                              std::int32_t padding) -> std::int32_t {
-    const std::int32_t maxValue = std::max(padding, outputSize - panelSize - padding);
-    return static_cast<std::int32_t>(std::clamp(desired, static_cast<float>(padding), static_cast<float>(maxValue)));
-  };
-
+  m_output = request.output;
+  m_sourceBarName = std::move(sourceBar);
   const PanelPlacement activePlacement = m_activePanel->panelPlacement();
   // Fill sizing is floating-only (see Panel::fillsWidth): every other placement sizes the
   // surface from the panel's preferred extent.
@@ -781,225 +556,60 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   m_contentFit = {};
   m_contentFit.enabled =
       !fillHeight && (m_activePanel->fitsContentHeight() || m_activePanel->fittedCardSize().has_value());
-  const bool pluginPanel = m_activePanelId.contains(':');
-  const std::string panelPosition =
-      pluginPanel ? m_activePanel->panelScreenPosition() : resolvePanelPosition(m_config, m_activePanelId);
-  const bool useScreenPosition =
-      activePlacement == PanelPlacement::Floating && panelPosition != "auto" && panelPosition != "center";
-  const auto* host = activePlacement == PanelPlacement::Attached && m_panelHostProvider
-      ? m_panelHostProvider(request.output, m_sourceBarName)
-      : nullptr;
-  const bool useCenterScreenLayout = (activePlacement == PanelPlacement::Floating && panelPosition == "center")
-      || (activePlacement == PanelPlacement::Attached && host == nullptr);
-  const bool useFloatingAnchor = !useCenterScreenLayout
-      && request.hasAnchorPosition
-      && openNearClickEnabled(m_activePanel, m_activePanelId, m_config);
-  const auto barRect = resolveBarVisibleRect(barConfig, outputWidth, outputHeight);
-  // A content-fitted slot reserves the panel's maximum height up front, so it must fit
-  // on the panel's side of a horizontal bar; otherwise the placement clamps would push it
-  // over the bar. Fixed-size panels keep their size and the clamps as before.
-  if (m_contentFit.enabled && !useCenterScreenLayout && !isLeft && !isRight && barConfig.thickness > 0) {
-    const std::int32_t room =
-        isBottom ? barRect.top - panelGap - screenPadding : outputHeight - barRect.bottom - panelGap - screenPadding;
-    panelHeight = std::min(panelHeight, static_cast<std::uint32_t>(std::max(1, room)));
+  m_placementRequest = {
+      .placement = activePlacement,
+      .position = m_activePanelId.contains(':') ? m_activePanel->panelScreenPosition()
+                                                : resolvePanelPosition(m_config, m_activePanelId),
+      .sourceBar = m_sourceBarName,
+      .width = static_cast<int>(m_activePanel->preferredWidth()),
+      .height = static_cast<int>(m_activePanel->preferredHeight()),
+      .fillWidth = fillWidth,
+      .fillHeight = fillHeight,
+      .gap = m_config->config().shell.panel.floatingOffset,
+      .radius = Style::scaledRadiusXl(m_activePanel->contentScale()),
+  };
+  if (request.hasAnchorPosition && openNearClickEnabled(m_activePanel, m_activePanelId, m_config)) {
+    m_placementRequest.anchor = {request.anchorX, request.anchorY};
   }
-  const bool multipleBarsOnEdge =
-      hasMultipleEnabledBarsOnEdge(m_config, m_platform, request.output, barConfig.position);
-  const bool useReservedEdgePlacement = !useCenterScreenLayout
-      && !useScreenPosition
-      && multipleBarsOnEdge
-      && barConfig.reserveSpace
-      && barConfig.thickness > 0;
-  const auto marginLeftFromAnchor = clampMargin(
-      request.anchorX - static_cast<float>(panelWidth) * 0.5F, static_cast<std::int32_t>(panelWidth), outputWidth,
-      screenPadding
-  );
-  const auto marginTopFromAnchor = clampMargin(
-      request.anchorY - static_cast<float>(panelHeight) * 0.5F, static_cast<std::int32_t>(panelHeight), outputHeight,
-      screenPadding
-  );
+  measureOutput();
+  const auto placement = panel_placement::resolve(m_placementRequest, bars);
+  adoptPlacement(placement);
+  m_hostBarName = placement.hostBar;
+  const auto& rect = placement.rect;
+  m_panelVisual = m_contentFit.bounds(static_cast<float>(rect.width), static_cast<float>(rect.height));
 
-  std::uint32_t standaloneAnchor = 0;
-  std::int32_t standaloneMarginTop = 0;
-  std::int32_t standaloneMarginRight = 0;
-  std::int32_t standaloneMarginBottom = 0;
-  std::int32_t standaloneMarginLeft = 0;
-  if (!useCenterScreenLayout) {
-    const std::int32_t barWidth = std::max(0, barRect.right - barRect.left);
-    const std::int32_t barHeight = std::max(0, barRect.bottom - barRect.top);
-    const auto centeredAlongBarX = clampMargin(
-        static_cast<float>(barRect.left) + (static_cast<float>(barWidth) - static_cast<float>(panelWidth)) * 0.5F,
-        static_cast<std::int32_t>(panelWidth), outputWidth, screenPadding
-    );
-    const auto centeredAlongBarY = clampMargin(
-        static_cast<float>(barRect.top) + (static_cast<float>(barHeight) - static_cast<float>(panelHeight)) * 0.5F,
-        static_cast<std::int32_t>(panelHeight), outputHeight, screenPadding
-    );
-
-    if (useScreenPosition) {
-      // Pinned to a screen edge/corner, independent of the bar.
-      const auto sp = shell::screenPositionAnchor(panelPosition, panelGap);
-      standaloneAnchor = sp.anchor;
-      standaloneMarginTop = sp.marginTop;
-      standaloneMarginRight = sp.marginRight;
-      standaloneMarginBottom = sp.marginBottom;
-      standaloneMarginLeft = sp.marginLeft;
-    } else if (useReservedEdgePlacement) {
-      if (isLeft) {
-        standaloneAnchor = LayerShellAnchor::Left | LayerShellAnchor::Top;
-        standaloneMarginLeft = panelGap;
-        standaloneMarginTop = useFloatingAnchor ? marginTopFromAnchor : centeredAlongBarY;
-      } else if (isRight) {
-        standaloneAnchor = LayerShellAnchor::Right | LayerShellAnchor::Top;
-        standaloneMarginRight = panelGap;
-        standaloneMarginTop = useFloatingAnchor ? marginTopFromAnchor : centeredAlongBarY;
-      } else if (isBottom) {
-        standaloneAnchor = LayerShellAnchor::Bottom | LayerShellAnchor::Left;
-        standaloneMarginBottom = panelGap;
-        standaloneMarginLeft = useFloatingAnchor ? marginLeftFromAnchor : centeredAlongBarX;
-      } else {
-        standaloneAnchor = LayerShellAnchor::Top | LayerShellAnchor::Left;
-        standaloneMarginTop = panelGap;
-        standaloneMarginLeft = useFloatingAnchor ? marginLeftFromAnchor : centeredAlongBarX;
-      }
-    } else {
-      standaloneAnchor = LayerShellAnchor::Top | LayerShellAnchor::Left;
-      if (isLeft) {
-        standaloneMarginLeft = clampMargin(
-            static_cast<float>(barRect.right + panelGap), static_cast<std::int32_t>(panelWidth), outputWidth,
-            screenPadding
-        );
-        standaloneMarginTop = useFloatingAnchor ? marginTopFromAnchor : centeredAlongBarY;
-      } else if (isRight) {
-        standaloneMarginLeft = clampMargin(
-            static_cast<float>(barRect.left - static_cast<std::int32_t>(panelWidth) - panelGap),
-            static_cast<std::int32_t>(panelWidth), outputWidth, screenPadding
-        );
-        standaloneMarginTop = useFloatingAnchor ? marginTopFromAnchor : centeredAlongBarY;
-      } else if (isBottom) {
-        standaloneMarginTop = clampMargin(
-            static_cast<float>(barRect.top - static_cast<std::int32_t>(panelHeight) - panelGap),
-            static_cast<std::int32_t>(panelHeight), outputHeight, screenPadding
-        );
-        standaloneMarginLeft = useFloatingAnchor ? marginLeftFromAnchor : centeredAlongBarX;
-      } else {
-        standaloneMarginTop = clampMargin(
-            static_cast<float>(barRect.bottom + panelGap), static_cast<std::int32_t>(panelHeight), outputHeight,
-            screenPadding
-        );
-        standaloneMarginLeft = useFloatingAnchor ? marginLeftFromAnchor : centeredAlongBarX;
-      }
-    }
-  }
-  const auto xAlign = useScreenPosition
-      ? CardAxis::alignment(standaloneAnchor & LayerShellAnchor::Left, standaloneAnchor & LayerShellAnchor::Right)
-      : CardAxis::alignment(!useCenterScreenLayout && isLeft, !useCenterScreenLayout && isRight);
-  const auto yAlign = useScreenPosition
-      ? CardAxis::alignment(standaloneAnchor & LayerShellAnchor::Top, standaloneAnchor & LayerShellAnchor::Bottom)
-      : CardAxis::alignment(
-            !useCenterScreenLayout && !isBottom && !isLeft && !isRight, !useCenterScreenLayout && isBottom
-        );
-
-  if (useCenterScreenLayout) {
-    standaloneAnchor = LayerShellAnchor::Top | LayerShellAnchor::Left;
-    standaloneMarginLeft = (outputWidth - static_cast<std::int32_t>(panelWidth)) / 2;
-    standaloneMarginTop = (outputHeight - static_cast<std::int32_t>(panelHeight)) / 2;
-  }
-
-  InputRect detachedPanelInputRect = panelInputRectForSurface(
-      standaloneAnchor, standaloneMarginTop, standaloneMarginRight, standaloneMarginBottom, standaloneMarginLeft,
-      outputWidth, outputHeight, panelWidth, panelHeight
-  );
-
-  // Single-bar detached panels are placed relative to the bar's config edge. Honor
-  // other surfaces' exclusive zones (exclusive_zone = 0 below) and anchor to the
-  // bar's reserved edge so the panel tracks the bar's real on-screen position;
-  // subtract the bar's own reservation on the main axis to avoid double-counting.
-  // Reproduces the prior absolute placement when nothing else reserves space.
-  const bool useBarRelativeDetached = !useCenterScreenLayout && !useScreenPosition && !useReservedEdgePlacement;
-  if (useBarRelativeDetached) {
-    const std::int32_t barReserved = barConfig.reserveSpace ? reservedBarEdgeDistance(barConfig) : 0;
-    if (isBottom) {
-      standaloneAnchor = LayerShellAnchor::Bottom | LayerShellAnchor::Left;
-      standaloneMarginBottom = outputHeight - detachedPanelInputRect.height - standaloneMarginTop - barReserved;
-      standaloneMarginTop = 0;
-    } else if (isRight) {
-      standaloneAnchor = LayerShellAnchor::Top | LayerShellAnchor::Right;
-      standaloneMarginRight = outputWidth - detachedPanelInputRect.width - standaloneMarginLeft - barReserved;
-      standaloneMarginLeft = 0;
-    } else if (isLeft) {
-      standaloneMarginLeft -= barReserved;
-    } else {
-      standaloneMarginTop -= barReserved;
-    }
-  }
-
-  // A filled axis dual-anchors the surface with a requested size of 0: the
-  // compositor assigns the extent, subtracting every exclusive zone on the
-  // output (all bars and any third-party client); the shell never computes
-  // the work area itself. Keep only the screen padding on a filled axis.
-  std::uint32_t requestedSurfaceWidth = panelWidth;
-  std::uint32_t requestedSurfaceHeight = panelHeight;
-  std::uint32_t fallbackSurfaceWidth = panelWidth;
-  std::uint32_t fallbackSurfaceHeight = panelHeight;
-  if (fillWidth) {
-    standaloneAnchor |= LayerShellAnchor::Left | LayerShellAnchor::Right;
-    standaloneMarginLeft = standaloneMarginRight = screenPadding;
-    requestedSurfaceWidth = 0;
-    fallbackSurfaceWidth =
-        static_cast<std::uint32_t>(std::max(1, outputWidth - standaloneMarginLeft - standaloneMarginRight));
-    detachedPanelInputRect.x = screenPadding;
-    detachedPanelInputRect.width = std::max(1, outputWidth - screenPadding * 2);
-  }
-  if (fillHeight) {
-    standaloneAnchor |= LayerShellAnchor::Top | LayerShellAnchor::Bottom;
-    standaloneMarginTop = standaloneMarginBottom = screenPadding;
-    requestedSurfaceHeight = 0;
-    fallbackSurfaceHeight =
-        static_cast<std::uint32_t>(std::max(1, outputHeight - standaloneMarginTop - standaloneMarginBottom));
-    detachedPanelInputRect.y = screenPadding;
-    detachedPanelInputRect.height = std::max(1, outputHeight - screenPadding * 2);
-  }
-
-  // A fitted host can be narrower than the panel. Keep its edge and click anchor without joining materials.
-  const bool useAttachedPlacement =
-      host != nullptr && !barConfig.fitContent && barConfig.thickness > 0 && outputWidth > 0 && outputHeight > 0;
-  const LayerShellLayer floatingPanelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
-  const LayerShellLayer panelLayer =
-      useAttachedPlacement ? attachedPanelLayerFromBarPolicy(barConfig.layer) : floatingPanelLayer;
-  m_panelLayer = panelLayer;
-
-  if (useAttachedPlacement && m_attachedPanelStateCallback != nullptr) {
+  m_panelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
+  if (!m_hostBarName.empty()) {
+    const auto host = std::ranges::find(bars, m_hostBarName, [](const auto& bar) { return bar.config->name; });
+    m_panelLayer = attachedPanelLayerFromBarPolicy(host->config->layer);
     // Promote an Auto host bar before either surface commits, so the bar and its
     // attached panel enter the Overlay layer together.
-    m_attachedPanelStateCallback(request.output, m_sourceBarName, true);
+    m_attachedPanelStateCallback(m_output, m_hostBarName, true);
   }
 
   const auto keyboard = m_activePanel->keyboardMode();
   const bool wantsOutsideDismiss = m_activePanel->dismissOnOutsideClick() && keyboard != LayerShellKeyboard::None;
-  const auto keyboardPlan = resolvePanelKeyboardPlan(keyboard, false);
-  const auto attachedKeyboardPlan = resolvePanelKeyboardPlan(keyboard, true);
+  const auto keyboardPlan = resolvePanelKeyboardPlan(keyboard, m_attached);
   // Keep the input-only shield out of the material group's stacking interval.
-  if (wantsOutsideDismiss && !useAttachedPlacement) {
+  if (wantsOutsideDismiss && !m_attached) {
     activateClickShield();
   }
 
   auto surfaceConfig = LayerSurfaceConfig{
-      .nameSpace = "pollen-panel",
-      .layer = floatingPanelLayer,
-      .anchor = standaloneAnchor,
-      .width = requestedSurfaceWidth,
-      .height = requestedSurfaceHeight,
-      // Floating panels at the center position ignore exclusive zones; filled axes
-      // must respect them so the compositor subtracts bars and other clients.
-      .exclusiveZone = useCenterScreenLayout && !fillWidth && !fillHeight ? -1 : 0,
-      .marginTop = standaloneMarginTop,
-      .marginRight = standaloneMarginRight,
-      .marginBottom = standaloneMarginBottom,
-      .marginLeft = standaloneMarginLeft,
+      .nameSpace = m_attached ? "pollen-attached-panel" : "pollen-panel",
+      .layer = m_panelLayer,
+      .anchor = placement.anchor,
+      // The compositor sizes a filled axis, subtracting bars and other clients.
+      .width = fillWidth ? 0 : static_cast<std::uint32_t>(rect.width),
+      .height = fillHeight ? 0 : static_cast<std::uint32_t>(rect.height),
+      .exclusiveZone = placement.exclusiveZone,
+      .marginTop = placement.marginTop,
+      .marginRight = placement.marginRight,
+      .marginBottom = placement.marginBottom,
+      .marginLeft = placement.marginLeft,
       .keyboard = keyboardPlan.initial,
-      .defaultWidth = fallbackSurfaceWidth,
-      .defaultHeight = fallbackSurfaceHeight,
+      .defaultWidth = static_cast<std::uint32_t>(rect.width),
+      .defaultHeight = static_cast<std::uint32_t>(rect.height),
   };
 
   const auto configureSurfaceCallbacks = [this](Surface& surface) {
@@ -1023,232 +633,75 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
     surface.setAnimationManager(&m_animations);
   };
 
-  const auto resetPanelOpenState = [this] {
-    deactivateOutsideClickHandlers();
-    m_surface.reset();
-    m_layerSurface = nullptr;
-    m_output = nullptr;
-    m_wlSurface = nullptr;
-    m_panelLayer = LayerShellLayer::Top;
-    m_activePanel = nullptr;
-    m_activePanelId.clear();
-    m_pendingOpenContext.clear();
-    m_panelVisual = {};
-    m_panelOutputInputRect.reset();
-    m_panelFillWidth = false;
-    m_panelFillHeight = false;
-    m_detachedBackgroundOpacity = 1.0F;
-    m_revealProgress = 0.0F;
-    m_attachedRevealDirection = AttachedRevealDirection::Down;
-    m_keyboardRelaxTimer.stop();
-    m_sourceBarName.clear();
-    m_contentFit = {};
-    m_attachedToBar = false;
-    m_attachedOpenAnimationPending = false;
-  };
-
-  if (useAttachedPlacement) {
-    const std::string_view barPosition = barConfig.position;
-    const bool barIsBottom = barPosition == "bottom";
-    const bool barIsLeft = barPosition == "left";
-    const bool barIsRight = barPosition == "right";
-    const bool barIsVertical = barIsLeft || barIsRight;
-
-    const float scale = m_activePanel->contentScale();
-    const float cornerRadius = Style::scaledRadiusXl(scale);
-    // A card taller (or wider, beside a side bar) than the room the bar leaves would run off the
-    // output; shrink it to fit so a small screen keeps the whole card visible.
-    if (resolvedOutputHeight > 0 && !barIsVertical) {
-      const std::int32_t room = (barIsBottom ? barRect.top : outputHeight - barRect.bottom) - screenPadding;
-      panelHeight = std::min(panelHeight, static_cast<std::uint32_t>(std::max(1, room)));
-    } else if (resolvedOutputWidth > 0 && barIsVertical) {
-      const std::int32_t room = (barIsLeft ? outputWidth - barRect.right : barRect.left) - screenPadding;
-      panelWidth = std::min(panelWidth, static_cast<std::uint32_t>(std::max(1, room)));
-    }
-    const std::int32_t barLeft = barRect.left;
-    const std::int32_t barTop = barRect.top;
-    const std::int32_t barRight = barRect.right;
-    const std::int32_t barBottom = barRect.bottom;
-
-    // Place panel along bar main axis using click anchor or center fallback.
-    // Inset from bar end equals barR plus panelR for concave cutout nesting.
-    const auto computeTotalInset = [&](float barR) -> std::int32_t {
-      return static_cast<std::int32_t>(std::ceil(barR + cornerRadius));
-    };
-    // Bar corner radii at the attachment edge.
-    const auto barRStart = static_cast<float>(
-        barIsVertical ? (barIsLeft ? barConfig.radiusTopRight : barConfig.radiusTopLeft)
-                      : (barIsBottom ? barConfig.radiusTopLeft : barConfig.radiusBottomLeft)
-    );
-    const auto barREnd = static_cast<float>(
-        barIsVertical ? (barIsLeft ? barConfig.radiusBottomRight : barConfig.radiusBottomLeft)
-                      : (barIsBottom ? barConfig.radiusTopRight : barConfig.radiusBottomRight)
-    );
-    const auto totalStartInset = computeTotalInset(barRStart);
-    const auto totalEndInset = computeTotalInset(barREnd);
-    std::int32_t visualX = 0;
-    std::int32_t visualY = 0;
-    const bool useAnchorForAttached =
-        request.hasAnchorPosition && openNearClickEnabled(m_activePanel, m_activePanelId, m_config);
-    // A position on the bar's own edge aligns the panel to that end of the bar, at the
-    // same inset bound the click anchor clamps to; anything else stays bar-centered.
-    const auto attachedAlign = shell::attachedPositionAlign(panelPosition, barPosition);
-    const auto alongBar = [&](std::int32_t minPos, std::int32_t maxPos, std::int32_t centered, std::int32_t desired) {
-      if (useAnchorForAttached) {
-        return std::clamp(desired, minPos, maxPos);
-      }
-      if (attachedAlign.start) {
-        return minPos;
-      }
-      if (attachedAlign.end) {
-        return maxPos;
-      }
-      return centered;
-    };
-    if (barIsVertical) {
-      const auto minY = barTop + totalStartInset;
-      const auto maxY = std::max(minY, barBottom - static_cast<std::int32_t>(panelHeight) - totalEndInset);
-      const auto centeredY = barTop + (barBottom - barTop - static_cast<std::int32_t>(panelHeight)) / 2;
-      const auto desiredY =
-          static_cast<std::int32_t>(std::lround(request.anchorY - static_cast<float>(panelHeight) * 0.5F));
-      visualY = alongBar(minY, maxY, centeredY, desiredY);
-      visualX = barIsLeft ? barRight : barLeft - static_cast<std::int32_t>(panelWidth);
-    } else {
-      const auto minX = barLeft + totalStartInset;
-      const auto maxX = std::max(minX, barRight - static_cast<std::int32_t>(panelWidth) - totalEndInset);
-      const auto centeredX = barLeft + (barRight - barLeft - static_cast<std::int32_t>(panelWidth)) / 2;
-      const auto desiredX =
-          static_cast<std::int32_t>(std::lround(request.anchorX - static_cast<float>(panelWidth) * 0.5F));
-      visualX = alongBar(minX, maxX, centeredX, desiredX);
-      visualY = barIsBottom ? barTop - static_cast<std::int32_t>(panelHeight) : barBottom;
-    }
-
-    m_attachedRevealDirection = attached_panel::revealDirection(barPosition);
-    m_keyboardRelaxTimer.stop();
-    m_attachedToBar = true;
-    const auto along = CardAxis::alignment(attachedAlign.start, attachedAlign.end);
-    m_contentFit.x = {
-        visualX, static_cast<int>(panelWidth), 0, barIsVertical ? CardAxis::alignment(barIsLeft, barIsRight) : along
-    };
-    m_contentFit.y = {
-        visualY, static_cast<int>(panelHeight), 0,
-        barIsVertical ? along : CardAxis::alignment(!barIsBottom, barIsBottom)
-    };
-    if (useAnchorForAttached) {
-      (barIsVertical ? m_contentFit.y : m_contentFit.x).anchor = barIsVertical ? request.anchorY : request.anchorX;
-    }
-    m_panelVisual = m_contentFit.bounds(static_cast<float>(panelWidth), static_cast<float>(panelHeight));
-
-    // Anchor against the bar's reserved edge and honor other surfaces' exclusive
-    // zones (exclusive_zone = 0). The compositor stacks the panel past any external
-    // reservation on that edge exactly as it does the bar, so the panel tracks the
-    // bar's real on-screen position. The surface covers only the content slot.
-    const auto placement = attachedPlacement(m_config, m_platform, request.output, barConfig, visualX, visualY);
-    auto attachedConfig = LayerSurfaceConfig{
-        .nameSpace = "pollen-attached-panel",
-        .layer = panelLayer,
-        .anchor = placement.anchor,
-        .width = panelWidth,
-        .height = panelHeight,
-        .exclusiveZone = 0,
-        .marginTop = placement.top,
-        .marginRight = placement.right,
-        .marginBottom = placement.bottom,
-        .marginLeft = placement.left,
-        .keyboard = attachedKeyboardPlan.initial,
-        .defaultWidth = panelWidth,
-        .defaultHeight = panelHeight,
-    };
-
-    auto layerSurfaceUnique = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(attachedConfig));
-    m_layerSurface = layerSurfaceUnique.get();
-    m_surface = std::move(layerSurfaceUnique);
-    configureSurfaceCallbacks(*m_surface);
-    m_inTransition = true;
-    const bool ok = m_layerSurface->initialize(request.output);
-    m_inTransition = false;
-    if (wantsOutsideDismiss) {
-      activateClickShield();
-    }
-    if (ok) {
-      m_output = request.output;
-      if (wantsOutsideDismiss) {
-        m_panelOutputInputRect =
-            InputRect{visualX, visualY, static_cast<int>(panelWidth), static_cast<int>(panelHeight)};
-        m_clickShield.setPanelInputRect(request.output, *m_panelOutputInputRect);
-      }
-      m_wlSurface = m_surface->wlSurface();
-      m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
-      m_surface->requestRedraw();
-      if (attachedKeyboardPlan.relaxed.has_value()) {
-        const std::uint64_t gen = m_destroyGeneration;
-        const LayerShellKeyboard relaxed = *attachedKeyboardPlan.relaxed;
-        m_keyboardRelaxTimer.start(kKeyboardRelaxDelay, [this, gen, relaxed] {
-          if (m_destroyGeneration != gen || !isAttachedOpen() || m_layerSurface == nullptr || m_closing) {
-            return;
-          }
-          applyKeyboardRelaxation(relaxed);
-        });
-      }
-      kLog.debug("panel manager: opened \"{}\" as attached layer-shell", panelId);
-      if (m_panelOpenedCallback) {
-        m_panelOpenedCallback();
-      }
-      return;
-    }
-
-    m_surface.reset();
-    m_layerSurface = nullptr;
-    m_attachedToBar = false;
-    m_panelVisual = {};
-    m_detachedBackgroundOpacity = 1.0F;
-    m_attachedRevealDirection = AttachedRevealDirection::Down;
-    m_keyboardRelaxTimer.stop();
-    m_attachedOpenAnimationPending = false;
-    kLog.warn("panel manager: attached layer-shell failed for \"{}\", falling back to standalone", panelId);
-    if (m_attachedPanelStateCallback != nullptr) {
-      m_attachedPanelStateCallback(request.output, m_sourceBarName, false);
-    }
-    m_panelLayer = floatingPanelLayer;
-  }
-
   auto layerSurface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
   m_layerSurface = layerSurface.get();
   m_surface = std::move(layerSurface);
-  m_contentFit.x = {detachedPanelInputRect.x, static_cast<int>(panelWidth), 0, xAlign};
-  m_contentFit.y = {detachedPanelInputRect.y, static_cast<int>(panelHeight), 0, yAlign};
-  m_panelVisual = m_contentFit.bounds(static_cast<float>(panelWidth), static_cast<float>(panelHeight));
-  if (useFloatingAnchor && !useScreenPosition) {
-    (isLeft || isRight ? m_contentFit.y : m_contentFit.x).anchor =
-        isLeft || isRight ? request.anchorY : request.anchorX;
-  }
-  m_detachedBackgroundOpacity = 1.0F;
-  m_attachedRevealDirection = AttachedRevealDirection::Down;
-  m_attachedToBar = false;
   configureSurfaceCallbacks(*m_surface);
-  if (wantsOutsideDismiss) {
-    m_panelOutputInputRect = detachedPanelInputRect;
-    m_clickShield.setPanelInputRect(request.output, *m_panelOutputInputRect);
-  }
 
   // Guard against re-entrancy: initialize can process queued Wayland events.
   m_inTransition = true;
-  bool ok = m_layerSurface->initialize(request.output);
+  const bool ok = m_layerSurface->initialize(m_output);
   m_inTransition = false;
 
   if (!ok) {
     kLog.warn("panel manager: failed to initialize surface for panel \"{}\"", panelId);
-    resetPanelOpenState();
+    deactivateOutsideClickHandlers();
+    if (!m_hostBarName.empty()) {
+      m_attachedPanelStateCallback(m_output, m_hostBarName, false);
+    }
+    resetPanelState();
     return;
   }
 
-  m_output = request.output;
+  if (wantsOutsideDismiss) {
+    if (m_attached) {
+      activateClickShield();
+    }
+    m_panelOutputInputRect = rect;
+    m_clickShield.setPanelInputRect(m_output, rect);
+  }
   m_wlSurface = m_surface->wlSurface();
   m_surface->setInputRegion({InputRect::fromLayout(m_panelVisual)});
+  m_surface->requestRedraw();
+  if (keyboardPlan.relaxed.has_value()) {
+    const std::uint64_t gen = m_destroyGeneration;
+    m_keyboardRelaxTimer.start(kKeyboardRelaxDelay, [this, gen, relaxed = *keyboardPlan.relaxed] {
+      if (m_destroyGeneration != gen || !isAttachedOpen() || m_layerSurface == nullptr || m_closing) {
+        return;
+      }
+      applyKeyboardRelaxation(relaxed);
+    });
+  }
   kLog.debug("panel manager: opened \"{}\"", panelId);
   if (m_panelOpenedCallback) {
     m_panelOpenedCallback();
   }
+}
+
+void PanelManager::measureOutput() {
+  const auto& output = *m_platform->findOutputByWl(m_output);
+  m_placementRequest.outputWidth = output.effectiveLogicalWidth();
+  m_placementRequest.outputHeight = output.effectiveLogicalHeight();
+  m_placementRequest.frame =
+      pollen::desktop::config::resolveScreenFrameThickness(m_config->config().shell.screenFrame, output);
+}
+
+// Take over everything but the size of the visible card, which follows the content.
+void PanelManager::adoptPlacement(const panel_placement::Placement& placement) {
+  const auto adopt = [](CardAxis& axis, int origin, int extent, CardAxis::Align align, std::optional<float> anchor) {
+    axis.origin = origin;
+    axis.extent = extent;
+    axis.align = align;
+    axis.anchor = anchor;
+  };
+  adopt(m_contentFit.x, placement.rect.x, placement.rect.width, placement.alignX, placement.clickX);
+  adopt(m_contentFit.y, placement.rect.y, placement.rect.height, placement.alignY, placement.clickY);
+  m_attached = placement.attached();
+  m_attachedRevealDirection = attached_panel::revealDirection(placement.edge);
+}
+
+LayerSurface* PanelManager::hostSurface() const {
+  return m_hostBarName.empty() ? nullptr : m_panelHostProvider(m_output, m_hostBarName);
 }
 
 void PanelManager::activateClickShield() {
@@ -1288,7 +741,7 @@ void PanelManager::setExternalDialogActive(bool active) {
 }
 
 void PanelManager::restorePanelInput() {
-  const auto plan = resolvePanelKeyboardPlan(m_activePanel->keyboardMode(), m_attachedToBar);
+  const auto plan = resolvePanelKeyboardPlan(m_activePanel->keyboardMode(), m_attached);
   m_keyboardRelaxTimer.stop();
   applyKeyboardRelaxation(plan.relaxed.value_or(plan.initial));
   if (m_panelOutputInputRect) {
@@ -1409,8 +862,8 @@ void PanelManager::handleCaptureCloseFrame(void* data, wl_callback* callback, st
 }
 
 void PanelManager::destroyPanel() {
-  wl_output* const attachedOutput = m_attachedToBar ? m_output : nullptr;
-  const std::string attachedBarName = m_sourceBarName;
+  wl_output* const attachedOutput = m_output;
+  const std::string attachedBarName = m_hostBarName;
   m_captureCloseTimer.stop();
   if (m_captureCloseFrame != nullptr) {
     wl_callback_destroy(m_captureCloseFrame);
@@ -1443,10 +896,28 @@ void PanelManager::destroyPanel() {
   updateBackdrop(0);
   m_selectPopup.reset();
   m_sceneRoot.reset();
+  resetPanelState();
+  if (m_platform != nullptr) {
+    m_platform->stopKeyRepeat();
+  }
+  if (!attachedBarName.empty()) {
+    m_attachedPanelStateCallback(attachedOutput, attachedBarName, false);
+  }
+  if (m_panelClosedCallback) {
+    m_panelClosedCallback();
+  }
+  if (m_afterCaptureClose) {
+    m_afterCaptureClose();
+    m_afterCaptureClose = {};
+  }
+}
+
+void PanelManager::resetPanelState() {
   m_surface.reset();
   m_layerSurface = nullptr;
   m_output = nullptr;
   m_wlSurface = nullptr;
+  m_panelLayer = LayerShellLayer::Top;
   m_activePanel = nullptr;
   m_activePanelId.clear();
   m_pendingOpenContext.clear();
@@ -1460,22 +931,11 @@ void PanelManager::destroyPanel() {
   m_attachedRevealDirection = AttachedRevealDirection::Down;
   m_keyboardRelaxTimer.stop();
   m_sourceBarName.clear();
+  m_hostBarName.clear();
+  m_placementRequest = {};
   m_contentFit = {};
-  m_attachedToBar = false;
+  m_attached = false;
   m_attachedOpenAnimationPending = false;
-  if (m_platform != nullptr) {
-    m_platform->stopKeyRepeat();
-  }
-  if (attachedOutput != nullptr && m_attachedPanelStateCallback) {
-    m_attachedPanelStateCallback(attachedOutput, attachedBarName, false);
-  }
-  if (m_panelClosedCallback) {
-    m_panelClosedCallback();
-  }
-  if (m_afterCaptureClose) {
-    m_afterCaptureClose();
-    m_afterCaptureClose = {};
-  }
 }
 
 void PanelManager::togglePanel(const std::string& panelId, PanelOpenRequest request) {
@@ -1669,11 +1129,13 @@ bool PanelManager::isPanelTransitionActive() const noexcept {
   return m_revealProgress < 0.999F;
 }
 
-bool PanelManager::isAttachedOpen() const noexcept { return isOpen() && m_attachedToBar; }
+bool PanelManager::isAttachedOpen() const noexcept { return isOpen() && m_attached; }
 
 wl_output* PanelManager::attachedPanelOutput() const noexcept { return m_output; }
 
 std::string_view PanelManager::attachedSourceBarName() const noexcept { return m_sourceBarName; }
+
+std::string_view PanelManager::hostBarName() const noexcept { return m_hostBarName; }
 
 const std::string& PanelManager::activePanelId() const noexcept { return m_activePanelId; }
 
@@ -2004,7 +1466,7 @@ void PanelManager::applyReveal() {
     return;
   }
   updateBackdrop(m_revealProgress);
-  if (m_attachedToBar) {
+  if (m_attached) {
     applyAttachedReveal();
   } else {
     applyDetachedReveal();
@@ -2061,14 +1523,16 @@ void PanelManager::applyAttachedReveal() {
   const float depth = (vertical ? panelW : panelH) * m_revealProgress;
   const float radius = Style::scaledRadiusXl(m_activePanel->contentScale());
   // Bar recreation can replace the wl_surface without changing the output or bar name.
-  const auto* host = m_panelHostProvider(m_output, m_sourceBarName);
-  if (host && m_attachedPanelBarSettledCallback(m_output, m_sourceBarName)) {
+  const auto* host = hostSurface();
+  if (host && m_attachedPanelBarSettledCallback(m_output, m_hostBarName)) {
     m_layerSurface->setPanelMaterial(
         host->wlSurface(), m_panelVisual.x, m_panelVisual.y, panelW, panelH, radius, depth
     );
   } else if (depth > 0) {
     auto material = shell::sharedMaterial(m_config->config().shell.material);
-    material.detached = true;
+    // The compositor joins a body that touches the screen frame or the display edge, as it does for bars.
+    material.detached = !m_hostBarName.empty();
+    material.concave = true;
     material.edge = static_cast<int>(m_attachedRevealDirection);
     material.x = m_panelVisual.x + std::max(0.0F, contentX);
     material.y = m_panelVisual.y + std::max(0.0F, contentY);
@@ -2107,10 +1571,10 @@ void PanelManager::applyDetachedReveal() {
 }
 
 void PanelManager::startAttachedOpenAnimation() {
-  if (!m_attachedOpenAnimationPending || !m_attachedToBar || m_attachedRevealClipNode == nullptr || m_closing) {
+  if (!m_attachedOpenAnimationPending || !m_attached || m_attachedRevealClipNode == nullptr || m_closing) {
     return;
   }
-  if (m_panelHostProvider(m_output, m_sourceBarName) && !m_attachedPanelBarSettledCallback(m_output, m_sourceBarName)) {
+  if (hostSurface() && !m_attachedPanelBarSettledCallback(m_output, m_hostBarName)) {
     return;
   }
 
@@ -2128,8 +1592,7 @@ float PanelManager::activeDetachedBackgroundOpacity() const noexcept {
 }
 
 void PanelManager::updateCardOpacity() {
-  const float opacity =
-      m_attachedToBar ? m_config->config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
+  const float opacity = m_attached ? m_config->config().shell.material.backgroundOpacity : m_detachedBackgroundOpacity;
   m_activePanel->setPanelCardOpacity(shell::panel_surface::cardOpacity(m_config, opacity));
 }
 
@@ -2138,7 +1601,7 @@ void PanelManager::onConfigReloaded() {
   if (!isOpen() || m_config == nullptr || m_activePanel == nullptr) {
     return;
   }
-  if (!m_attachedToBar && m_layerSurface != nullptr) {
+  if (m_hostBarName.empty() && m_layerSurface != nullptr) {
     const LayerShellLayer panelLayer = resolveFloatingPanelLayer(m_activePanelId, *m_activePanel);
     if (panelLayer != m_panelLayer) {
       m_layerSurface->setLayer(panelLayer);
@@ -2146,37 +1609,29 @@ void PanelManager::onConfigReloaded() {
     }
   }
 
-  if (m_attachedToBar) {
-    // Rebind only the original host. The reload may have replaced its surface.
-    if (const auto host = m_barConfigProvider(m_output, m_sourceBarName)) {
-      m_attachedPanelStateCallback(m_output, m_sourceBarName, true);
-      onAttachedBarLayerChanged(m_output, m_sourceBarName, host->layer);
-      auto& x = m_contentFit.x;
-      auto& y = m_contentFit.y;
-      const auto direction = attached_panel::revealDirection(host->position);
-      const bool vertical = host->position == "left" || host->position == "right";
-      if (const auto* output = m_platform->findOutputByWl(m_output)) {
-        const auto rect =
-            resolveBarVisibleRect(*host, output->effectiveLogicalWidth(), output->effectiveLogicalHeight());
-        if (direction != m_attachedRevealDirection) {
-          x.anchor.reset();
-          y.anchor.reset();
-          x.align = CardAxis::alignment(host->position == "left", host->position == "right");
-          y.align = CardAxis::alignment(host->position == "top", host->position == "bottom");
-          x.origin = (rect.left + rect.right - x.extent) / 2;
-          y.origin = (rect.top + rect.bottom - y.extent) / 2;
-          m_attachedRevealDirection = direction;
-        }
-        if (vertical) {
-          x.origin = host->position == "left" ? rect.right : rect.left - x.extent;
-        } else {
-          y.origin = host->position == "bottom" ? rect.top - y.extent : rect.bottom;
-        }
-        const auto placement = attachedPlacement(m_config, m_platform, m_output, *host, x.origin, y.origin);
+  if (m_attached) {
+    const auto bars = m_barSlotsProvider(m_output);
+    const auto host = std::ranges::find(bars, m_hostBarName, [](const auto& bar) { return bar.config->name; });
+    if (host != bars.end()) {
+      // The reload may have replaced the bar's surface.
+      m_attachedPanelStateCallback(m_output, m_hostBarName, true);
+      onAttachedBarLayerChanged(m_output, m_hostBarName, host->config->layer);
+    }
+    if (const auto* output = m_platform->findOutputByWl(m_output); output && output->hasUsableGeometry()) {
+      measureOutput();
+      const auto placement = panel_placement::resolve(m_placementRequest, bars);
+      // Follow the original host only. A panel does not jump to another bar while it is open.
+      if (placement.attached() && placement.hostBar == m_hostBarName) {
+        adoptPlacement(placement);
+        const auto& rect = placement.rect;
+        m_panelVisual.width = std::min(m_panelVisual.width, static_cast<float>(rect.width));
+        m_panelVisual.height = std::min(m_panelVisual.height, static_cast<float>(rect.height));
         m_layerSurface->setAnchorAndSize(
-            placement.anchor, static_cast<std::uint32_t>(x.extent), static_cast<std::uint32_t>(y.extent)
+            placement.anchor, static_cast<std::uint32_t>(rect.width), static_cast<std::uint32_t>(rect.height)
         );
-        m_layerSurface->setMargins(placement.top, placement.right, placement.bottom, placement.left);
+        m_layerSurface->setMargins(
+            placement.marginTop, placement.marginRight, placement.marginBottom, placement.marginLeft
+        );
       }
     }
     setCardSize(m_panelVisual.width, m_panelVisual.height);
@@ -2210,7 +1665,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
     m_sceneRoot->setSize(w, h);
 
     Node* sceneParent = m_sceneRoot.get();
-    if (m_attachedToBar) {
+    if (m_attached) {
       auto revealClip = ui::node({});
       revealClip->setClipChildren(true);
       m_attachedRevealClipNode = m_sceneRoot->addChild(std::move(revealClip));
@@ -2255,7 +1710,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
       }
     });
 
-    if (m_attachedToBar) {
+    if (m_attached) {
       m_attachedOpenAnimationPending = true;
     } else {
       animateReveal();
@@ -2277,7 +1732,7 @@ void PanelManager::buildScene(std::uint32_t width, std::uint32_t height) {
   }
 
   // Fill the configured extent or shrink a fixed card to fit a smaller surface.
-  if (!m_attachedToBar) {
+  if (!m_attached) {
     const auto fitAxis = [this](CardAxis& slot, int available, bool fill, float& visual) {
       const int room = std::max(1, available);
       if (m_contentFit.enabled) {
