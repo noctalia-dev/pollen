@@ -1,14 +1,11 @@
 #include "cli/completions.h"
 
 #include "cli/parse.h"
-#include "cli/schema_msg.h"
-#include "pollen-desktop-ipc/client.h"
-#include "pollen-desktop-ipc/plugin_id.h"
 
 #include <algorithm>
-#include <chrono>
 #include <print>
 #include <utility>
+#include <vector>
 
 namespace pollen::desktop::cli {
   namespace {
@@ -28,38 +25,9 @@ namespace pollen::desktop::cli {
       }
     }
 
-    void completePlugins(Completion kind, std::string_view partial) {
-      if (partial.contains(':')) {
-        return;
-      }
-      const auto socket = ipc::socketPath();
-      if (socket.empty()) {
-        return;
-      }
-      // A missing or stalled desktop must not hold up Tab (desktop-ipc-config).
-      const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
-      const auto plugins = ipc::command(socket, msg::pluginList.name, {}, {}, deadline);
-      if (!plugins || !plugins->is_array()) {
-        return;
-      }
-      for (const auto& plugin : *plugins) {
-        const auto id = plugin.find("id");
-        const auto enabled = plugin.find("enabled");
-        if (id == plugin.end()
-            || !id->is_string()
-            || enabled == plugin.end()
-            || !enabled->is_boolean()
-            || enabled->get<bool>() != (kind != Completion::DisabledPlugins)) {
-          continue;
-        }
-        const auto& name = id->get_ref<const std::string&>();
-        if (name.starts_with(partial) && ipc::isValidPluginId(name)) {
-          std::println("{}{}", name, kind == Completion::PluginPrefix ? ":" : "");
-        }
-      }
-    }
-
-    int completeValue(const auto& spec, std::string_view partial, std::string_view prefix = {}) {
+    int completeValue(
+        PluginCompleter completePlugins, const auto& spec, std::string_view partial, std::string_view prefix = {}
+    ) {
       switch (spec.completion) {
       case Completion::None:
         for (const auto choice : spec.choices) {
@@ -73,7 +41,9 @@ namespace pollen::desktop::cli {
       case Completion::DisabledPlugins:
       case Completion::EnabledPlugins:
       case Completion::PluginPrefix:
-        completePlugins(spec.completion, partial);
+        if (completePlugins) {
+          completePlugins(spec.completion, partial);
+        }
         return 0;
       }
       std::unreachable();
@@ -81,23 +51,25 @@ namespace pollen::desktop::cli {
 
   } // namespace
 
-  int completeWords(std::span<const std::string_view> words) {
+  int completeWords(const Command& root, std::span<char* const> args, PluginCompleter completePlugins) {
+    const std::vector<std::string_view> storage(args.begin(), args.end());
+    const std::span<const std::string_view> words(storage);
     const auto partial = words.empty() ? std::string_view{} : words.back();
     const auto consumed = words.empty() ? words : words.first(words.size() - 1);
-    const auto scan = scanArgs(kMsgCmd, consumed);
+    const auto scan = scanArgs(root, consumed);
     if (!scan || scan->parsed.helpRequested) {
       return 0;
     }
     const auto& command = *scan->command;
     if (scan->pending) {
-      return completeValue(*scan->pending, partial);
+      return completeValue(completePlugins, *scan->pending, partial);
     }
     if (scan->options && partial.starts_with('-')) {
       const auto equals = partial.find('=');
       if (partial.starts_with("--") && equals != partial.npos) {
         const auto flag = std::ranges::find(command.flags, partial.substr(0, equals), &Flag::longName);
         if (flag != command.flags.end() && !flag->valueName.empty()) {
-          return completeValue(*flag, partial.substr(equals + 1), partial.substr(0, equals + 1));
+          return completeValue(completePlugins, *flag, partial.substr(equals + 1), partial.substr(0, equals + 1));
         }
         return 0;
       }
@@ -129,7 +101,7 @@ namespace pollen::desktop::cli {
         continue;
       }
       if (remaining == 1 || positional.variadic || positional.joinRemaining) {
-        return completeValue(positional, partial);
+        return completeValue(completePlugins, positional, partial);
       }
       --remaining;
       if (positional.required) {

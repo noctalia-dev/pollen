@@ -1,4 +1,4 @@
-#compdef pollen-msg
+#compdef @program@
 
 local -a args lines values displays
 local line value description code=0
@@ -6,7 +6,7 @@ args=("${(@Q)words[2,CURRENT]}")
 if [[ -n $compstate[quote] ]]; then
     args[-1]=${args[-1]#$compstate[quote]}
 fi
-lines=("${(@f)$(pollen-msg complete -- "${args[@]}" 2>/dev/null)}") || code=$?
+lines=("${(@f)$(@program@ complete -- "${args[@]}" 2>/dev/null)}") || code=$?
 case $code in
     2|3)
         compset -P '--[^=]##='
@@ -28,5 +28,5 @@ for line in "${lines[@]}"; do
     displays+=("${value//:/\\:}:$description")
 done
 if (( ${#values} )); then
-    _describe -V 'pollen-msg' displays values
+    _describe -V '@program@' displays values
 fi

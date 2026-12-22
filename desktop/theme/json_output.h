@@ -1,10 +1,14 @@
 #pragma once
 
+#include "theme/palette.h"
+
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
 
 namespace pollen::desktop::theme {
 
-  struct GeneratedPalette;
+  std::optional<GeneratedPalette> parseGeneratedPalette(const nlohmann::json& doc);
   enum class Scheme;
   enum class Variant { Dark, Light, Both };
 

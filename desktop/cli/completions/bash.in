@@ -1,4 +1,4 @@
-_pollen_msg() {
+_@function@() {
     # Readline splits --flag=value and plugin:entry, and replaces only the suffix
     # after an unquoted break. Recover literal words without expanding the input.
     local line=${COMP_LINE:0:COMP_POINT} breaks=${COMP_WORDBREAKS//[[:space:]\"\'\\]/}
@@ -37,7 +37,7 @@ _pollen_msg() {
 
     local output code=0 value
     COMPREPLY=()
-    output=$(pollen-msg complete -- "${words[@]:1}" 2>/dev/null) || code=$?
+    output=$(@program@ complete -- "${words[@]:1}" 2>/dev/null) || code=$?
     case $code in
         2) compopt -o default; return ;;
         3) mapfile -t COMPREPLY < <(compgen -c -- "${word#"$head"}" | sort -u); return ;;
@@ -54,4 +54,4 @@ _pollen_msg() {
         COMPREPLY+=("$value")
     done <<< "$output"
 }
-complete -F _pollen_msg pollen-msg
+complete -F _@function@ @program@

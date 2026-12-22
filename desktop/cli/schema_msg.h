@@ -2,6 +2,7 @@
 
 #include "cli/schema.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "theme/builtin_palette_names.h"
 #include "theme/scheme.h"
 
 #include <array>
@@ -9,12 +10,8 @@
 
 namespace pollen::desktop::cli {
 
-  inline constexpr std::array<std::string_view, 10> kBuiltinPaletteNames{
-      "Ayu", "Catppuccin", "Dracula", "Eldritch", "Gruvbox", "Kanagawa", "Nord", "Pollen", "Rosé Pine", "Tokyo-Night",
-  };
-
   inline constexpr std::array kMsgColorSchemeSetBuiltinPositionals{
-      Positional{"name", {}, kBuiltinPaletteNames, true, false, false},
+      Positional{"name", {}, theme::kBuiltinPaletteNames, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetWallpaperPositionals{
       Positional{"name", {}, pollen::desktop::theme::kSchemeNames, true, false, false},

@@ -6,6 +6,7 @@
 #include "theme/generator/palette_generator.h"
 #include "theme/generator/palette_transform.h"
 #include "theme/generator/template/template_engine.h"
+#include "theme/json_output.h"
 #include "theme/scheme.h"
 
 #include <cstdint>
@@ -53,6 +54,13 @@ static void testPaletteFormat() {
   for (const auto& builtin : builtinPalettes()) {
     checkPaletteRoles(expandBuiltinPalette(builtin));
   }
+  const auto colors = expandBuiltinPalette(builtinPalettes().front());
+  auto doc = nlohmann::json::parse(toJson(colors, Scheme::Content, Variant::Both));
+  TEST_CHECK(parseGeneratedPalette(doc));
+  doc["dark"]["primary"] = "#12zzzz";
+  TEST_CHECK(!parseGeneratedPalette(doc));
+  doc["dark"].erase("primary");
+  TEST_CHECK(!parseGeneratedPalette(doc));
 }
 
 static void testMaterialPaletteGeneration() {

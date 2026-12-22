@@ -3,6 +3,7 @@
 #include "cli/schema_msg.h"
 #include "msg/dmenu.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/plugin_id.h"
 
 #include <algorithm>
 #include <chrono>
@@ -14,13 +15,45 @@
 namespace cli = pollen::desktop::cli;
 namespace ipc = pollen::desktop::ipc;
 
+namespace {
+  void completePlugins(cli::Completion kind, std::string_view partial) {
+    if (partial.contains(':')) {
+      return;
+    }
+    const auto socket = ipc::socketPath();
+    if (socket.empty()) {
+      return;
+    }
+    // A missing or stalled desktop must not hold up Tab (desktop-ipc-config).
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
+    const auto plugins = ipc::command(socket, cli::msg::pluginList.name, {}, {}, deadline);
+    if (!plugins || !plugins->is_array()) {
+      return;
+    }
+    for (const auto& plugin : *plugins) {
+      const auto id = plugin.find("id");
+      const auto enabled = plugin.find("enabled");
+      if (id == plugin.end()
+          || !id->is_string()
+          || enabled == plugin.end()
+          || !enabled->is_boolean()
+          || enabled->get<bool>() != (kind != cli::Completion::DisabledPlugins)) {
+        continue;
+      }
+      const auto& name = id->get_ref<const std::string&>();
+      if (name.starts_with(partial) && ipc::isValidPluginId(name)) {
+        std::println("{}{}", name, kind == cli::Completion::PluginPrefix ? ":" : "");
+      }
+    }
+  }
+} // namespace
+
 int main(int argc, char* argv[]) {
   if (argc >= 2 && std::string_view(argv[1]) == "complete") {
     if (argc < 3 || std::string_view(argv[2]) != "--") {
       return 1;
     }
-    const std::vector<std::string_view> words(argv + 3, argv + argc);
-    return cli::completeWords(words);
+    return cli::completeWords(cli::kMsgCmd, {argv + 3, argv + argc}, completePlugins);
   }
 
   const auto help = [](std::string_view token) { return token == "--help" || token == "-h"; };

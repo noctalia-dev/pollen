@@ -1,7 +1,7 @@
-function __pollen_msg_complete
+function __@function@_complete
     set -l tokens (commandline -opc)
     set -l current (string unescape -- (commandline -ct))
-    set -l lines (pollen-msg complete -- $tokens[2..-1] "$current" 2>/dev/null)
+    set -l lines (@program@ complete -- $tokens[2..-1] "$current" 2>/dev/null)
     set -l code $status
     switch $code
         case 0
@@ -18,4 +18,4 @@ function __pollen_msg_complete
             end
     end
 end
-complete -c pollen-msg -f -a '(__pollen_msg_complete)'
+complete -c @program@ -f -a '(__@function@_complete)'

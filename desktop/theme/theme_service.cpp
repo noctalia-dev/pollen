@@ -12,10 +12,10 @@
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
+#include "theme/json_output.h"
 #include "theme/scheme.h"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -33,40 +33,6 @@ namespace pollen::desktop::theme {
 
     constexpr float kTransitionDurationMs = 400.0F;
     constexpr std::chrono::milliseconds kTransitionTick{8};
-
-    std::optional<uint32_t> parseHexArgb(std::string_view hex) {
-      if (hex.size() != 7 || hex.front() != '#') {
-        return std::nullopt;
-      }
-      uint32_t rgb = 0;
-      const auto [ptr, ec] = std::from_chars(hex.data() + 1, hex.data() + hex.size(), rgb, 16);
-      if (ec != std::errc{} || ptr != hex.data() + hex.size()) {
-        return std::nullopt;
-      }
-      return 0xff000000U | rgb;
-    }
-
-    bool parseTokenMap(const nlohmann::json& obj, std::unordered_map<std::string, uint32_t>& out) {
-      if (!obj.is_object()) {
-        return false;
-      }
-      for (const auto& [key, val] : obj.items()) {
-        if (val.is_null()) {
-          continue;
-        }
-        if (!val.is_string()) {
-          return false;
-        }
-        const auto parsed = parseHexArgb(val.get_ref<const std::string&>());
-        if (!parsed) {
-          return false;
-        }
-        out.insert_or_assign(key, *parsed);
-      }
-      return std::ranges::all_of(kColorRoleTokens, [&](const auto& role) {
-        return out.contains(std::string(role.token));
-      });
-    }
 
     std::string_view colorSchemeValue(const ThemeConfig& theme) {
       switch (theme.source) {
@@ -248,11 +214,8 @@ namespace pollen::desktop::theme {
       return std::nullopt;
     }
     const auto doc = nlohmann::json::parse(res.out, nullptr, false);
-    GeneratedPalette generated;
-    if (!doc.contains("dark")
-        || !doc.contains("light")
-        || !parseTokenMap(doc["dark"], generated.dark)
-        || !parseTokenMap(doc["light"], generated.light)) {
+    auto generated = parseGeneratedPalette(doc);
+    if (!generated) {
       kLog.warn("pollen-theme returned incomplete colors for '{}'", key.name);
       return std::nullopt;
     }

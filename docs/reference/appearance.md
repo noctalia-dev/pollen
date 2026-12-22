@@ -66,6 +66,8 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | `terminal_colors` | enum | `"palette"` | Use the palette or standard terminal colors. |
 | `wallpaper_scheme` | string | `"m3-content"` | Color generation method for wallpaper palettes. |
 
+Run `pollen-theme --help` to see how to generate palettes and render templates from the terminal. In Bash, Zsh or Fish, press **Tab** to complete options, built-in palette names and color schemes.
+
 ## `[theme.templates]`
 
 Built-in templates write a separate theme file. Umbriel and Luciole read `pollen-theme.toml` in their own configuration folders. Your [Umbriel colors](borders.md#colors) and [Luciole colors](luciole-colors.md) take priority over generated colors.

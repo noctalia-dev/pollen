@@ -99,11 +99,17 @@ _desktop_process_lib = static_library('pollen-desktop-process',
 
 subdir('theme')
 
+_desktop_cli = static_library('pollen-desktop-cli',
+  'cli/completions.cpp', 'cli/help.cpp', 'cli/parse.cpp',
+  include_directories: _desktop_include,
+  cpp_args: pollen_cpp_args,
+)
+
 # Keep the helper beside pollen-desktop in the build tree as well as at installation.
 pollen_theme_exe = executable('pollen-theme',
   'theme/generator/main.cpp',
   include_directories: _desktop_include,
-  link_with: _theme_generator_lib,
+  link_with: [_theme_generator_lib, _desktop_cli],
   dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],
   cpp_args: pollen_cpp_args,
   install: true,
@@ -114,10 +120,8 @@ pollen_theme_exe = executable('pollen-theme',
 pollen_msg_exe = executable('pollen-msg',
   'msg/main.cpp',
   'msg/dmenu.cpp',
-  'cli/completions.cpp',
-  'cli/help.cpp',
-  'cli/parse.cpp',
   'launcher/dmenu_socket_path.cpp',
+  link_with: _desktop_cli,
   include_directories: _desktop_include,
   dependencies: [toolkit_dep.partial_dependency(includes: true), pollen_desktop_ipc_dep],
   cpp_args: pollen_cpp_args,
@@ -125,16 +129,7 @@ pollen_msg_exe = executable('pollen-msg',
   install_tag: 'pollen-desktop',
 )
 
-foreach _desktop_completion : [
-  ['pollen-msg', 'bash-completion/completions'],
-  ['_pollen-msg', 'zsh/site-functions'],
-  ['pollen-msg.fish', 'fish/vendor_completions.d'],
-]
-  install_data('cli/completions' / _desktop_completion[0],
-    install_dir: get_option('datadir') / _desktop_completion[1],
-    install_tag: 'pollen-desktop',
-  )
-endforeach
+subdir('cli/completions')
 
 install_subdir('assets/templates',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
@@ -232,9 +227,8 @@ _desktop_services_lib = static_library('pollen-desktop-services',
     'security/storage_key_provider.cpp',
     'time/time_format.cpp',
     'time/time_service.cpp',
-    'cli/help.cpp',
-    'cli/parse.cpp',
   ),
+  link_with: _desktop_cli,
   include_directories: _desktop_include,
   dependencies: [
     toolkit_dep,

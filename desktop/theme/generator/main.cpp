@@ -1,4 +1,7 @@
 #include "app/shell_identity.h"
+#include "cli/completions.h"
+#include "cli/parse.h"
+#include "cli/schema_theme.h"
 #include "core/files/resource_paths.h"
 #include "render/codecs/codecs.h"
 #include "theme/builtin_palettes.h"
@@ -30,37 +33,6 @@ namespace {
 
   using namespace pollen::desktop::theme;
   using json = nlohmann::json;
-
-  void printUsage() {
-    std::println(
-        "Usage:\n"
-        "  pollen-theme <image> [options]\n"
-        "  pollen-theme --builtin <name> [options]\n"
-        "  pollen-theme --custom <name> [options]\n"
-        "  pollen-theme --list-palettes\n"
-        "  pollen-theme --list-templates\n"
-        "\n"
-        "Options:\n"
-        "  --scheme <name>                 Color scheme (default: m3-content)\n"
-        "  --dark | --light | --both       JSON output variant (default: both)\n"
-        "  --default-mode <dark|light>     Default mode for templates (default: dark)\n"
-        "  --pure-black                    Anchor dark surfaces to pure black\n"
-        "  --high-contrast                 Boost contrast against surfaces\n"
-        "  --terminal-colors <mode>        palette or standard (default: palette)\n"
-        "  --icon-theme <name>             Icon theme name for templates\n"
-        "  --palette-json <path>           Load precomputed dark/light palette JSON\n"
-        "  --image-path <path>             Wallpaper path metadata for templates\n"
-        "  --scheme-type <name>            Template scheme_type metadata (defaults to --scheme)\n"
-        "  --render <in>:<out>             Render a single template file (repeatable)\n"
-        "  --apply-templates               Render built-in templates to pollen-theme.<ext>\n"
-        "  --builtin-id <id>               Filter built-in templates (repeatable)\n"
-        "  --undo-builtin <id>             Run one built-in template's undo hook instead of rendering\n"
-        "  --skip-hooks-when-unchanged     Skip template hooks whose output did not change\n"
-        "  --base-dir <path>               Base directory for resolving relative paths in --config\n"
-        "  --config-table <path>           Effective config TOML snapshot for {{ config.* }}\n"
-        "  --config <path>                 Render templates declared in a user TOML file"
-    );
-  }
 
   int undoBuiltin(const std::string& id, const GeneratedPalette& palette, TemplateEngine::Options options) {
     const auto path = paths::assetPath("templates/builtin.toml");
@@ -145,179 +117,76 @@ namespace {
 } // namespace
 
 int main(int argc, char* argv[]) {
+  namespace cli = pollen::desktop::cli;
+  if (argc >= 3 && std::string_view(argv[1]) == "complete" && std::string_view(argv[2]) == "--") {
+    return cli::completeWords(cli::kThemeCmd, {argv + 3, argv + argc});
+  }
   setApplicationIdentity(shellApplicationIdentity());
   codecs::installImageDecoder();
-  std::optional<std::string> imagePath;
-  std::optional<std::string> imagePathMeta;
-  std::optional<std::string> schemeTypeMeta;
-  std::optional<std::string> builtinName;
-  std::optional<std::string> customName;
-  std::optional<std::filesystem::path> paletteJsonPath;
-  std::string schemeName{pollen::desktop::theme::kDefaultSchemeName};
-  Variant variant = Variant::Both;
-  std::string defaultMode = "dark";
-  bool pureBlack = false;
-  bool highContrast = false;
-  bool standardTerminalColors = false;
-  bool applyBuiltinTemplates = false;
-  bool skipHooksWhenUnchanged = false;
-  std::vector<std::string> builtinIds;
-  std::optional<std::string> undoBuiltinId;
-  std::string iconTheme;
-  std::optional<std::filesystem::path> baseDir;
-  std::optional<std::filesystem::path> configTablePath;
-  std::optional<std::filesystem::path> configPath;
-  std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
-
-  for (int i = 1; i < argc; ++i) {
-    const std::string_view arg = argv[i];
-    auto nextValue = [&](std::string_view flag) -> std::optional<std::string_view> {
-      if (i + 1 >= argc) {
-        std::println(stderr, "pollen-theme: missing value for {}", flag);
-        return std::nullopt;
-      }
-      return std::string_view(argv[++i]);
-    };
-
-    if (arg == "-h" || arg == "--help") {
-      printUsage();
-      return 0;
-    }
-    if (arg == "--list-palettes") {
+  const auto args =
+      cli::parseOrReport(cli::kThemeCmd, cli::kThemeCmd.name, {argv + 1, static_cast<std::size_t>(argc - 1)});
+  if (!args) {
+    return 1;
+  }
+  if (args->helpRequested) {
+    return 0;
+  }
+  for (const auto& [flag, value] : args->flagValues) {
+    if (flag->longName == "--list-palettes") {
       return listPalettes();
     }
-    if (arg == "--list-templates") {
+    if (flag->longName == "--list-templates") {
       return listTemplates();
     }
-    if (arg == "--dark") {
+  }
+
+  const auto option = [&](std::string_view name) -> std::optional<std::string> {
+    if (!args->has(name)) {
+      return std::nullopt;
+    }
+    return std::string(args->value(name));
+  };
+  std::optional<std::string> imagePath;
+  if (!args->positionals.empty()) {
+    imagePath.emplace(args->positionals.front());
+  }
+  const auto imagePathMeta = option("--image-path");
+  const auto schemeTypeMeta = option("--scheme-type");
+  const auto builtinName = option("--builtin");
+  const auto customName = option("--custom");
+  const std::optional<std::filesystem::path> paletteJsonPath = option("--palette-json");
+  const auto schemeName = args->valueOr("--scheme", kDefaultSchemeName);
+  Variant variant = Variant::Both;
+  for (const auto& [flag, value] : args->flagValues) {
+    if (flag->longName == "--dark") {
       variant = Variant::Dark;
-    } else if (arg == "--light") {
+    }
+    if (flag->longName == "--light") {
       variant = Variant::Light;
-    } else if (arg == "--both") {
+    }
+    if (flag->longName == "--both") {
       variant = Variant::Both;
-    } else if (arg == "--pure-black") {
-      pureBlack = true;
-    } else if (arg == "--high-contrast") {
-      highContrast = true;
-    } else if (arg == "--apply-templates") {
-      applyBuiltinTemplates = true;
-    } else if (arg == "--skip-hooks-when-unchanged") {
-      skipHooksWhenUnchanged = true;
-    } else if (arg == "--palette-json") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      paletteJsonPath = std::filesystem::path(*v);
-    } else if (arg == "--image-path") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      imagePathMeta = std::string(*v);
-    } else if (arg == "--scheme-type") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      schemeTypeMeta = std::string(*v);
-    } else if (arg == "--base-dir") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      baseDir = std::filesystem::path(*v);
-    } else if (arg == "--config-table") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      configTablePath = std::filesystem::path(*v);
-    } else if (arg == "--undo-builtin") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      undoBuiltinId = std::string(*v);
-    } else if (arg == "--builtin-id") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      builtinIds.emplace_back(*v);
-    } else if (arg == "--builtin") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      builtinName = std::string(*v);
-    } else if (arg == "--custom") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      customName = std::string(*v);
-    } else if (arg == "--scheme") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      schemeName = std::string(*v);
-    } else if (arg == "--default-mode") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      if (*v != "dark" && *v != "light") {
-        std::println(stderr, "pollen-theme: invalid --default-mode '{}' (expected dark or light)", *v);
-        return 1;
-      }
-      defaultMode = std::string(*v);
-    } else if (arg == "--terminal-colors") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      if (*v == "standard") {
-        standardTerminalColors = true;
-      } else if (*v == "palette") {
-        standardTerminalColors = false;
-      } else {
-        std::println(stderr, "pollen-theme: invalid --terminal-colors '{}' (expected palette or standard)", *v);
-        return 1;
-      }
-    } else if (arg == "--icon-theme") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      iconTheme = std::string(*v);
-    } else if (arg == "--config" || arg == "-c") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      configPath = std::filesystem::path(*v);
-    } else if (arg == "--render" || arg == "-r") {
-      auto v = nextValue(arg);
-      if (!v) {
-        return 1;
-      }
-      auto pair = parseRenderPair(*v);
-      if (!pair) {
-        std::println(stderr, "pollen-theme: invalid --render value '{}' (expected in:out)", *v);
-        return 1;
-      }
-      renders.push_back(std::move(*pair));
-    } else if (arg.starts_with("-")) {
-      std::println(stderr, "pollen-theme: unknown option '{}'", arg);
-      return 1;
-    } else if (!imagePath) {
-      imagePath = std::string(arg);
-    } else {
-      std::println(stderr, "pollen-theme: unexpected argument '{}'", arg);
+    }
+  }
+  const auto defaultMode = args->valueOr("--default-mode", "dark");
+  const bool pureBlack = args->has("--pure-black");
+  const bool highContrast = args->has("--high-contrast");
+  const bool standardTerminalColors = args->value("--terminal-colors") == "standard";
+  const bool applyBuiltinTemplates = args->has("--apply-templates");
+  const bool skipHooksWhenUnchanged = args->has("--skip-hooks-when-unchanged");
+  const auto undoBuiltinId = option("--undo-builtin");
+  const auto iconTheme = args->value("--icon-theme");
+  const std::optional<std::filesystem::path> baseDir = option("--base-dir");
+  const std::optional<std::filesystem::path> configTablePath = option("--config-table");
+  const std::optional<std::filesystem::path> configPath = option("--config");
+  std::vector<std::pair<std::filesystem::path, std::filesystem::path>> renders;
+  for (auto value : args->values("--render")) {
+    auto pair = parseRenderPair(value);
+    if (!pair) {
+      std::println(stderr, "pollen-theme: invalid --render value '{}' (expected in:out)", value);
       return 1;
     }
+    renders.push_back(std::move(*pair));
   }
 
   const int sourceCount =
@@ -336,26 +205,6 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-  auto parseTokenMap = [](const json& obj, std::unordered_map<std::string, std::uint32_t>& out) -> bool {
-    if (!obj.is_object()) {
-      return false;
-    }
-    for (const auto& [key, val] : obj.items()) {
-      if (!val.is_string()) {
-        continue;
-      }
-      const auto& hex = val.get_ref<const std::string&>();
-      if (hex.size() != 7 || hex[0] != '#') {
-        continue;
-      }
-      unsigned int rgb = 0;
-      if (std::sscanf(hex.c_str() + 1, "%6x", &rgb) == 1) {
-        out[key] = 0xff000000U | static_cast<std::uint32_t>(rgb);
-      }
-    }
-    return !out.empty();
-  };
-
   GeneratedPalette outPalette;
   if (paletteJsonPath) {
     std::ifstream in(*paletteJsonPath);
@@ -364,14 +213,12 @@ int main(int argc, char* argv[]) {
       return 1;
     }
     const auto doc = json::parse(in, nullptr, false);
-    if (doc.is_discarded()
-        || !doc.contains("dark")
-        || !doc.contains("light")
-        || !parseTokenMap(doc["dark"], outPalette.dark)
-        || !parseTokenMap(doc["light"], outPalette.light)) {
+    auto decoded = parseGeneratedPalette(doc);
+    if (!decoded) {
       std::println(stderr, "pollen-theme: invalid palette JSON '{}'", paletteJsonPath->string());
       return 1;
     }
+    outPalette = std::move(*decoded);
   } else if (builtinName) {
     const auto* builtin = findBuiltinPalette(*builtinName);
     if (builtin == nullptr) {
@@ -447,7 +294,9 @@ int main(int argc, char* argv[]) {
     }
     if (applyBuiltinTemplates) {
       TemplateEngine::Options builtinOptions = options;
-      builtinOptions.enabledTemplates.insert(builtinIds.begin(), builtinIds.end());
+      for (auto id : args->values("--builtin-id")) {
+        builtinOptions.enabledTemplates.emplace(id);
+      }
       TemplateConfigRunner builtinRunner(TemplateEngine::makeThemeData(outPalette), std::move(builtinOptions));
       const auto builtinPath = paths::assetPath("templates/builtin.toml");
       if (!builtinRunner.processConfigFile(builtinPath)) {
