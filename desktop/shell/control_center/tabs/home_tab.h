@@ -89,6 +89,7 @@ private:
   std::unique_ptr<Flex> glance();
   std::unique_ptr<Flex> controls();
   std::unique_ptr<Flex> media();
+  std::unique_ptr<Flex> systemSummary();
   std::unique_ptr<Flex> levelRow(LevelId id);
   const BrightnessDisplay* currentDisplay() const;
   std::unique_ptr<Flex> picture(Picture& slot, const char* fallback, float size, float radius);

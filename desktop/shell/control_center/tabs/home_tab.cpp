@@ -132,10 +132,7 @@ void HomeTab::Picture::load(Renderer& renderer, const std::string& path) {
 }
 
 std::unique_ptr<Flex> HomeTab::glance() {
-  const bool showSystem = visible("system");
-  const bool alignWithMedia = showSystem && visible("media");
-  auto column = ui::column({.align = FlexAlign::Stretch, .gap = scaled(2 * Style::panelPadding), .flexGrow = 1.07F});
-  column->setPadding(scaled(kColumnInset), 0, alignWithMedia ? 0 : scaled(kColumnInset), 0);
+  auto column = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceLg), .flexGrow = 1.0F});
   auto frame = ui::column({.align = FlexAlign::Stretch, .padding = scaled(Style::spaceXs), .flexGrow = 1.0F});
   auto preview = ui::column(
       {.out = &m_view.preview,
@@ -271,17 +268,13 @@ std::unique_ptr<Flex> HomeTab::glance() {
        {chevron}}
   );
   column->addChild(std::move(agenda));
+  column->addChild(media());
+  return column;
+}
 
-  // Keep the divider and the space above the metrics outside the interactive row.
-  auto system = ui::column(
-      {.align = FlexAlign::Stretch,
-       .justify = FlexJustify::SpaceBetween,
-       .gap = scaled(Style::spaceMd),
-       .minHeight = scaled(Style::controlHeightLg),
-       .visible = showSystem}
-  );
-  system->addChild(ui::separator({}));
+std::unique_ptr<Flex> HomeTab::systemSummary() {
   Glyph* activity = nullptr;
+  Glyph* chevron = nullptr;
   std::vector<ItemPart> systemParts;
   systemParts.reserve(10);
   const float metricSize = scaled(Style::fontSizeCaption);
@@ -306,9 +299,8 @@ std::unique_ptr<Flex> HomeTab::glance() {
       {.align = FlexAlign::Center,
        .justify = FlexJustify::SpaceBetween,
        .paddingH = scaled(Style::spaceXs),
-       .minHeight = scaled(
-           alignWithMedia ? control_center::kRowGlyphSize + control_center::kCompactTextGap : Style::controlHeight
-       )},
+       .minHeight = scaled(Style::controlHeightSm),
+       .visible = visible("system")},
       ui::glyph(
           {.out = &activity,
            .glyph = "activity-heartbeat",
@@ -322,9 +314,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
   systemParts.push_back({activity, ColorRole::Primary});
   systemParts.push_back({chevron});
   link(*metrics, "system", std::move(systemParts));
-  system->addChild(std::move(metrics));
-  column->addChild(std::move(system));
-  return column;
+  return metrics;
 }
 
 void HomeTab::syncUptime() {
@@ -613,12 +603,7 @@ void HomeTab::syncMedia(Renderer& renderer) {
 
 std::unique_ptr<Flex> HomeTab::controls() {
   const auto scale = contentScale();
-  auto column = ui::column(
-      {.align = FlexAlign::Stretch,
-       .justify = FlexJustify::SpaceBetween,
-       .paddingV = scaled(kColumnInset),
-       .flexGrow = 1.0F}
-  );
+  auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.0F});
   auto profile = ui::row(
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
       picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2),
@@ -657,6 +642,10 @@ std::unique_ptr<Flex> HomeTab::controls() {
   const bool showBrightness = visible("monitor");
   if (showAudio || showBrightness) {
     auto levels = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
+    if (visible("system")) {
+      // Balance the space above the sliders with the inset above the system labels in their hit target.
+      levels->setPadding(scaled((Style::controlHeightSm - Style::fontSizeCaption) * 0.5F), 0, 0, 0);
+    }
     if (showAudio) {
       levels->addChild(levelRow(Speaker));
       levels->addChild(levelRow(Microphone));
@@ -666,12 +655,17 @@ std::unique_ptr<Flex> HomeTab::controls() {
     }
     column->addChild(std::move(levels));
   }
-  column->addChild(media());
+  column->addChild(systemSummary());
   return column;
 }
 
 std::unique_ptr<Flex> HomeTab::create() {
-  auto row = ui::row({.out = &m_view.root, .align = FlexAlign::Stretch, .gap = scaled(Style::panelPadding)});
+  auto row = ui::row(
+      {.out = &m_view.root,
+       .align = FlexAlign::Stretch,
+       .gap = scaled(Style::panelPadding),
+       .paddingV = scaled(kColumnInset)}
+  );
   row->addChild(glance());
   row->addChild(ui::separator({}));
   row->addChild(controls());
