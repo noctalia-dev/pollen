@@ -128,16 +128,8 @@ namespace control_center {
     }
   }
 
-  std::unique_ptr<Flex> makeConnectionGroup(std::string title, float scale) {
-    return ui::column(
-        {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale},
-        ui::label(
-            {.text = std::move(title),
-             .fontSize = Style::fontSizeBody * scale,
-             .fontWeight = FontWeight::SemiBold,
-             .color = colorSpecFromRole(ColorRole::Primary)}
-        )
-    );
+  std::unique_ptr<Flex> makeConnectionGroup(std::unique_ptr<Flex> header, float scale) {
+    return ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale}, std::move(header));
   }
 
   void applyExpandableRowStyle(Collapsible& row, float scale) {

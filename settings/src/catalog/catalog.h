@@ -101,7 +101,16 @@ namespace pollen {
   // A page that replaces the settings list with its own view.
   enum class PageView { Settings, Profile, Rules, Keybinds };
   // A custom block a settings page shows above its settings.
-  enum class PageExtra { None, LayoutPicker, DisplayMap, WorkspaceOutput, AppsHint, BarManager, DesktopWidgets };
+  enum class PageExtra {
+    None,
+    LayoutPicker,
+    DisplayMap,
+    WorkspaceOutput,
+    AppsHint,
+    BarManager,
+    DesktopWidgets,
+    Bluetooth
+  };
 
   struct Page {
     UmbrielFields umbrielFields() const;

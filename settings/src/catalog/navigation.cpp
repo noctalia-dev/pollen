@@ -108,7 +108,7 @@ namespace pollen {
          .extra = PageExtra::DisplayMap},
         {"nightlight", "devices", "sun-moon"},
         {"sound", "devices", "volume"},
-        {"bluetooth", "devices", "bluetooth"},
+        {.id = "bluetooth", .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
         {"power", "security", "battery-charging"},
         {"login", "security", "lock"},
         {"privacy", "security", "shield-lock"},

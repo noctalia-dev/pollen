@@ -350,7 +350,7 @@ public:
         ui::glyph({
             .out = &m_signalGlyph,
             .glyph = cellularGlyphFor(m_modem),
-            .glyphSize = Style::baseGlyphSize * scale,
+            .glyphSize = kActionGlyphSize * scale,
             .color = colorSpecFromRole(ColorRole::OnSurface),
         })
     );
@@ -437,11 +437,11 @@ std::unique_ptr<Flex> NetworkTab::create() {
   auto header = makeExpandableRowHeader(scale);
   header->addChild(ui::glyph({.out = &m_currentIcon, .glyphSize = kActionGlyphSize * scale}));
   header->addChild(
-      ui::column(
-          {.align = FlexAlign::Stretch, .gap = kCompactTextGap * scale, .flexGrow = 1.0F},
+      ui::row(
+          {.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceSm * scale, .flexGrow = 1.0F},
           ui::label(
               {.out = &m_currentTitle,
-               .fontSize = Style::fontSizeTitle * scale,
+               .fontSize = Style::fontSizeBody * scale,
                .fontWeight = FontWeight::SemiBold,
                .color = colorSpecFromRole(ColorRole::OnSurface),
                .maxLines = 1}
@@ -470,7 +470,12 @@ std::unique_ptr<Flex> NetworkTab::create() {
   m_disconnectButton = action.get();
   header->addChild(std::move(action));
   current->setHeader(std::move(header));
-  tab->addChild(std::move(current));
+  auto connected = makeCardHeaderRow(i18n::tr("control-center.connections.connected"), scale);
+  m_connectedHeader = connected.get();
+  auto group = makeConnectionGroup(std::move(connected), scale);
+  m_currentGroup = group.get();
+  group->addChild(std::move(current));
+  tab->addChild(std::move(group));
 
   auto passwordPrompt = ui::column({
       .out = &m_passwordPrompt,
@@ -715,6 +720,8 @@ void NetworkTab::onClose() {
   m_listScroll = nullptr;
   m_list = nullptr;
   m_radio = {};
+  m_currentGroup = nullptr;
+  m_connectedHeader = nullptr;
   m_currentRow = nullptr;
   m_disconnectButton = nullptr;
   m_cellularToggle = nullptr;
@@ -995,11 +1002,12 @@ void NetworkTab::syncCurrentConnection() {
     return;
   }
   const bool available = networkAvailable();
-  m_currentRow->setVisible(available);
+  m_currentGroup->setVisible(available);
   if (!available) {
     return;
   }
   const NetworkState& s = m_network->state();
+  m_connectedHeader->setVisible(s.connected);
   m_currentIcon->setGlyph(network_display::glyphForState(s));
   m_currentIcon->setColor(colorSpecFromRole(s.connected ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
   if (m_actionPending) {
@@ -1118,6 +1126,7 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
   key += "\nwifi:";
   key += wirelessEnabled ? '1' : '0';
   if (m_network != nullptr) {
+    key += m_network->state().connected ? "\nconnected" : "\noffline";
     key += "\nactive:" + currentWifiSsid(m_network->state());
   }
   if (m_hasPendingSecret && !m_pendingVpn) {
@@ -1215,15 +1224,19 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     return;
   }
 
-  auto section = [&](const std::string& title, std::unique_ptr<Node> controls) {
-    m_list->addChild(ui::separator({}));
+  auto section = [&](const std::string& title, std::unique_ptr<Node> controls) -> Flex& {
     auto header = makeCardHeaderRow(title, scale);
+    // Match the row inset plus the action button's text padding.
+    header->setPadding(0, 2 * Style::spaceSm * scale, 0, 0);
     header->addChild(std::move(controls));
-    m_list->addChild(std::move(header));
+    auto group = makeConnectionGroup(std::move(header), scale);
+    auto& rows = *group;
+    m_list->addChild(std::move(group));
+    return rows;
   };
 
   const auto& state = m_network->state();
-  section(
+  auto& wifi = section(
       i18n::tr("control-center.network.wifi"),
       m_radio.create(
           scale, state.wirelessEnabled, [this](bool enabled) { requestWirelessEnabled(enabled); },
@@ -1243,12 +1256,18 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
       emptyText = i18n::tr("control-center.network.wifi-off");
     }
     if (!emptyText.empty()) {
-      m_list->addChild(
-          ui::label({
-              .text = std::move(emptyText),
-              .fontSize = Style::fontSizeBody * scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          })
+      wifi.addChild(
+          ui::row(
+              {.align = FlexAlign::Center,
+               .paddingH = Style::spaceSm * scale,
+               .minHeight = Style::controlHeight * scale},
+              ui::label({
+                  .text = std::move(emptyText),
+                  .fontSize = Style::fontSizeBody * scale,
+                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+                  .flexGrow = 1.0F,
+              })
+          )
       );
     }
   } else {
@@ -1273,7 +1292,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
       if (bucket.empty()) {
         return;
       }
-      auto group = makeConnectionGroup(title, scale);
+      auto group = makeConnectionGroup(makeCardHeaderRow(title, scale), scale);
       for (const auto& ap : bucket) {
         const bool prompting = m_hasPendingSecret
             && !m_pendingVpn
@@ -1326,7 +1345,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   }
 
   if (!vpns.empty()) {
-    section(
+    auto& vpnGroup = section(
         i18n::tr("control-center.network.vpns"),
         ui::toggle({
             .checkedImmediate = m_vpnVisible,
@@ -1348,9 +1367,12 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
 
     if (m_vpnVisible) {
       for (const auto& vpn : vpns) {
-        m_list->addChild(
+        vpnGroup.addChild(
             ui::row(
-                {.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .paddingH = Style::spaceSm * scale},
+                {.align = FlexAlign::Center,
+                 .gap = Style::spaceMd * scale,
+                 .paddingH = Style::spaceSm * scale,
+                 .minHeight = Style::controlHeight * scale},
                 ui::glyph(
                     {.glyph = network_display::vpnGlyph(),
                      .glyphSize = kActionGlyphSize * scale,
@@ -1383,7 +1405,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   }
 
   if (m_modem != nullptr && !m_modem->modems().empty()) {
-    section(
+    auto& cellular = section(
         i18n::tr("control-center.network.cellular"),
         ui::toggle({
             .out = &m_cellularToggle,
@@ -1397,7 +1419,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     for (const auto& modem : m_modem->modems()) {
       auto row = std::make_unique<CellularRow>(scale, modem);
       m_cellularRows.push_back(row.get());
-      m_list->addChild(std::move(row));
+      cellular.addChild(std::move(row));
     }
   }
   m_list->layout(renderer);

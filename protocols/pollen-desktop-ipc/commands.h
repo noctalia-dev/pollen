@@ -3,6 +3,7 @@
 #include <string_view>
 
 namespace pollen::desktop::ipc::cmd {
+  inline constexpr std::string_view bluetoothDiscoverable = "bluetooth-discoverable";
   inline constexpr std::string_view configDump = "config-dump";
   inline constexpr std::string_view configOverrides = "config-overrides";
   inline constexpr std::string_view configReload = "config-reload";

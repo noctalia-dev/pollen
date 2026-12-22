@@ -19,6 +19,19 @@
 namespace pollen {
   using namespace parts;
 
+  void SettingsWindow::syncDiscoverability(std::optional<bool> enabled) {
+    auto reply = desktop::ipc::bluetoothDiscoverable(
+        desktop::ipc::socketPath(), std::chrono::steady_clock::now() + std::chrono::milliseconds(150), enabled
+    );
+    m_discoverable->setEnabled(reply.has_value());
+    if (!enabled || !reply) {
+      m_discoverable->setCheckedImmediate(reply && reply->get<bool>());
+    }
+    if (enabled && !reply) {
+      feedback(i18n::tr("settings.bluetooth.error"), Notice::Error);
+    }
+  }
+
   std::unique_ptr<Button> SettingsWindow::wallpaperButton() {
     auto choose = button(
         i18n::tr("settings.picker.wallpaper"), "photo",
@@ -620,6 +633,24 @@ namespace pollen {
         content.addChild(std::move(panel));
       }
       break;
+    case PageExtra::Bluetooth: {
+      auto panel = card(Style::cardPadding);
+      auto line = row(Style::spaceMd);
+      line->addChild(
+          copyBlock(i18n::tr("settings.bluetooth.visible"), i18n::tr("settings.bluetooth.hint"), Style::fontSizeBody)
+      );
+      line->addChild(
+          ui::toggle({
+              .out = &m_discoverable,
+              .onChange = [this](bool enabled) { syncDiscoverability(enabled); },
+              .configure = [](Toggle& toggle) { toggle.setTabFocusKey("bluetooth.discoverable"); },
+          })
+      );
+      syncDiscoverability();
+      panel->addChild(std::move(line));
+      content.addChild(std::move(panel));
+      break;
+    }
     case PageExtra::AppsHint:
       content.addChild(infoBox(i18n::tr("settings.apps.hint")));
       break;

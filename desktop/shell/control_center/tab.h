@@ -58,7 +58,7 @@ namespace control_center {
 
   // Shared list layout for Bluetooth devices and Wi-Fi networks.
   inline constexpr float kDisclosureWidth = Style::fontSizeBody + Style::spaceXs;
-  std::unique_ptr<Flex> makeConnectionGroup(std::string title, float scale);
+  std::unique_ptr<Flex> makeConnectionGroup(std::unique_ptr<Flex> header, float scale);
   void applyExpandableRowStyle(Collapsible& row, float scale);
   std::unique_ptr<Flex> makeExpandableRowHeader(float scale);
   std::unique_ptr<Flex> makeExpandableRowBody(float scale);

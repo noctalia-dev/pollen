@@ -6,6 +6,11 @@
     "open": "Open"
   },
   "settings": {
+    "bluetooth": {
+      "visible": "Discoverable by nearby devices",
+      "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
+      "error": "Could not change Bluetooth visibility."
+    },
     "apps": {
       "choose-one": "Choose an application",
       "compatible": "Compatible installed applications",
@@ -681,7 +686,7 @@
           "title": "Bars & Widgets"
         },
         "bluetooth": {
-          "summary": "Manage device reconnection and notifications.",
+          "summary": "Manage visibility, device reconnection and notifications.",
           "title": "Bluetooth"
         },
         "clipboard": {

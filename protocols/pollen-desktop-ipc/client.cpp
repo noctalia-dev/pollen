@@ -69,6 +69,14 @@ namespace pollen::desktop::ipc {
     return std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
   }
 
+  Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled) {
+    json request{{"cmd", cmd::bluetoothDiscoverable}};
+    if (enabled) {
+      request["enabled"] = *enabled;
+    }
+    return query(socket, request, deadline, json::value_t::boolean);
+  }
+
   Reply configDump(std::string_view socket, Deadline deadline) {
     auto reply = configLayers(socket, {{"cmd", cmd::configDump}}, deadline);
     if (reply

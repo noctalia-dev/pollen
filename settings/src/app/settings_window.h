@@ -33,6 +33,7 @@ class Flex;
 class Image;
 class Input;
 class Label;
+class Toggle;
 class ScrollView;
 class Select;
 class RenderContext;
@@ -93,6 +94,7 @@ namespace pollen {
     bool canRefreshConfig() const;
     bool canEditDesktop() const { return !m_desktopFailure && m_desktop.writable(); }
     void refreshConfig(bool desktopOnly = false);
+    void syncDiscoverability(std::optional<bool> enabled = {});
     void applyConfigRefresh();
     bool syncConfig(Backend backend, Operation operation);
     void applyEffects(std::uint16_t effects);
@@ -252,6 +254,7 @@ namespace pollen {
     std::string m_failedPhoto;
     desktop::ipc::Subscription m_events;
     bool m_desktopDirty = false;
+    Toggle* m_discoverable = nullptr;
     Timer m_refreshTimer;
     struct Refresh {
       bool staleUmbriel = false, staleDesktop = false;
