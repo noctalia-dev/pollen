@@ -9,6 +9,7 @@
 #include "ui/signal.h"
 
 #include <array>
+#include <functional>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -35,6 +36,7 @@ private:
     Node* content = nullptr;
     Node* controls = nullptr;
     bool revealed = false;
+    std::function<void(float)> move; // optional motion alongside the crossfade, from 0 to 1
     void reveal(bool show);
   };
 
@@ -78,7 +80,7 @@ private:
     Button* play = nullptr;
     Button* next = nullptr;
     Flex* mediaCard = nullptr;
-    Node* blurredTrack = nullptr;
+    Flex* track = nullptr;
     Overlay playback;
     std::array<Level, LevelCount> levels{};
     std::vector<std::pair<Flex*, InputArea*>> links;
@@ -98,6 +100,7 @@ private:
   void syncGlance();
   void syncUptime();
   void syncMedia(Renderer& renderer);
+  void placePlayback(float progress);
   void syncLevels();
 
   ControlCenterServices m_services;

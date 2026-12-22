@@ -59,21 +59,6 @@ namespace {
   }
 
   std::string percent(double value) { return std::format("{:.0f}%", value); }
-
-  // A small box blur reuses the live labels' cached glyphs under the controls.
-  std::unique_ptr<Node> blurredTrack(const Node& track, float offset) {
-    auto blur = ui::node({.visible = false, .participatesInLayout = false, .hitTestVisible = false});
-    const std::array offsets{-offset, 0.0F, offset};
-    for (float x : offsets) {
-      for (float y : offsets) {
-        auto sample = std::make_unique<RenderProxyNode>(&track);
-        sample->setPosition(x, y);
-        sample->setOpacity(0.3F / (offsets.size() * offsets.size()));
-        blur->addChild(std::move(sample));
-      }
-    }
-    return blur;
-  }
 } // namespace
 
 // Put one focusable hit target over the whole summary, including its chevron.
@@ -516,7 +501,7 @@ std::unique_ptr<Flex> HomeTab::media() {
   );
   card->addChild(picture(m_view.art, "music", kArtworkSize, Style::radiusLg));
   auto info = ui::column(
-      {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
+      {.out = &m_view.track, .align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
       ui::label(
           {.out = &m_view.title,
            .fontSize = scaled(Style::fontSizeTitle),
@@ -530,23 +515,17 @@ std::unique_ptr<Flex> HomeTab::media() {
            .maxLines = 1}
       )
   );
-  m_view.playback.content = card->addChild(std::move(info));
-  auto* target = link(
-      *card, "media", {{m_view.title}, {m_view.artist, ColorRole::OnSurfaceVariant}},
-      colorSpecFromRole(ColorRole::SurfaceContainerHigh, panelCardOpacity())
-  );
+  card->addChild(std::move(info));
+  const std::vector<ItemPart> parts{{m_view.title}, {m_view.artist, ColorRole::OnSurfaceVariant}};
+  const auto restFill = colorSpecFromRole(ColorRole::SurfaceContainerHigh, panelCardOpacity());
+  auto* target = link(*card, "media", parts, restFill);
   if (!target) {
     return card;
   }
   auto controls = ui::row(
-      {.align = FlexAlign::Center,
-       .justify = FlexJustify::Center,
-       .gap = scaled(Style::spaceLg),
-       .opacity = 0.0F,
-       .participatesInLayout = false}
+      {.align = FlexAlign::Center, .gap = scaled(Style::spaceSm), .opacity = 0.0F, .participatesInLayout = false}
   );
   controls->setHitTestVisible(false);
-  m_view.blurredTrack = controls->addChild(blurredTrack(*m_view.playback.content, scaled(Style::spaceXs * 0.25F)));
   controls->addChild(iconButton(
       scale, "media-prev",
       [this] {
@@ -574,9 +553,43 @@ std::unique_ptr<Flex> HomeTab::media() {
       },
       &m_view.next
   ));
+  // Entering a button leaves the card's hit area. Keep the card painted as hovered so its fill does not flicker.
+  const auto paintCard = [surface = card.get(), target, parts, restFill, scale](bool hovered) {
+    applyItemState(
+        *surface, {.target = target->focused() && InputDispatcher::keyboardModality(), .hovered = hovered}, parts,
+        {.restFill = restFill, .scale = scale}
+    );
+    PanelManager::instance().requestRedraw();
+  };
+  auto colors = Button::defaultPalette(ButtonVariant::Ghost);
+  colors.hover = colors.normal;
+  colors.hover.label = colors.pressed.label = colorSpecFromRole(ColorRole::Primary);
+  for (auto* button : {m_view.previous, m_view.play, m_view.next}) {
+    button->setCustomPalette(colors);
+    button->setOnEnter([paintCard] { paintCard(true); });
+    button->setOnLeave([paintCard] { paintCard(false); });
+  }
   // Gaps in the controls must hit the same card target that revealed them.
-  m_view.playback.controls = target->addChild(std::move(controls));
+  m_view.playback = {
+      .content = m_view.artist, .controls = target->addChild(std::move(controls)), .move = [this](float progress) {
+        placePlayback(progress);
+      }
+  };
   return card;
+}
+
+// The controls rise into the artist's line and push the title up. Both states stay centered in the card.
+void HomeTab::placePlayback(float progress) {
+  const float height = m_view.mediaCard->height();
+  const float gap = scaled(Style::spaceXs);
+  const float buttonHeight = scaled(Style::controlHeightSm);
+  const float restY = (height - m_view.track->height()) * 0.5F;
+  const float raisedY = (height - m_view.title->height() - gap - buttonHeight) * 0.5F;
+  const float y = std::lerp(restY, raisedY, progress);
+  m_view.track->setPosition(m_view.track->x(), y);
+  // Align the first glyph, rather than its button's padding, with the title.
+  const float inset = scaled((Style::controlHeightSm - control_center::kActionGlyphSize) * 0.5F);
+  m_view.playback.controls->setPosition(m_view.track->x() - inset, y + m_view.title->height() + gap);
 }
 
 void HomeTab::syncMedia(Renderer& renderer) {
@@ -681,10 +694,10 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   }
   if (view.mediaCard && view.mediaCard->visible()) {
     auto& playback = view.playback;
-    playback.controls->setPosition(playback.content->x(), 0);
-    playback.controls->setSize(playback.content->width(), view.mediaCard->height());
-    view.blurredTrack->setPosition(0, playback.content->y());
+    playback.controls->setSize(view.track->width(), scaled(Style::controlHeightSm));
     playback.controls->layout(renderer);
+    // Layout can run mid-reveal and resets the track to its resting position.
+    placePlayback(playback.controls->opacity());
   }
   for (const auto& level : view.levels) {
     if (level.overlay.controls) {
@@ -700,14 +713,18 @@ void HomeTab::Overlay::reveal(bool show) {
     return;
   }
   revealed = show;
-  const auto fade = [label = content, actions = controls](float value) {
+  const auto fade = [label = content, actions = controls, move = move](float value) {
     label->setOpacity(1.0F - value);
     actions->setOpacity(value);
+    if (move) {
+      move(value);
+    }
   };
   if (auto* animations = controls->animationManager()) {
     animations->cancelForOwner(content);
     animations->animate(
-        controls->opacity(), show ? 1.0F : 0.0F, Style::animFast, Easing::EaseInOutQuad, fade, {}, content
+        controls->opacity(), show ? 1.0F : 0.0F, move ? Style::animNormal : Style::animFast, Easing::EaseInOutQuad,
+        fade, {}, content
     );
   } else {
     fade(show ? 1.0F : 0.0F);
@@ -728,7 +745,6 @@ void HomeTab::onFrameTick(float, Renderer&) {
   auto& playback = m_view.playback;
   if (playback.controls) {
     const bool show = playback.controls->visible() && active(m_view.mediaCard);
-    m_view.blurredTrack->setVisible(show || playback.controls->opacity() > 0.0F);
     playback.controls->setHitTestVisible(show);
     playback.reveal(show);
   }
