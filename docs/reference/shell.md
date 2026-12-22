@@ -36,7 +36,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `app_icon_source` | enum | `"desktop"` | Prefer the installed application icon (`"desktop"`) or the icon supplied by an individual window (`"window"`). If the preferred icon is missing, Desktop tries the other source. Grouped windows and app launchers use the application icon. |
 | `avatar_path` | string | `""` | Picture shown on the Home tab of Control Center. |
 | `button_borders` | bool | `true` | Outline buttons as their style defines. |
-| `card_borders` | bool | `true` | Outline section cards in Control Center tabs, launcher and clipboard previews, and Settings. |
+| `card_borders` | bool | `true` | Outline section cards in desktop panels. |
 | `circular_avatar` | bool | `true` | Keep the launcher and Control Center avatars circular. |
 | `clipboard_auto_paste` | enum | `"auto"` | How to paste a selected entry. Choose `off`, `auto`, `ctrl_v`, `ctrl_shift_v` or `shift_insert`. |
 | `clipboard_confirm_clear_history` | bool | `true` | Ask before Clear history and before deleting an unpinned entry. |

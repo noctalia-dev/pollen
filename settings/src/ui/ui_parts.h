@@ -45,7 +45,6 @@ namespace pollen::parts {
         .padding = padding,
         .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
         .styleRadius = Style::radiusLg,
-        .border = colorSpecFromRole(ColorRole::OutlineVariant),
     });
   }
   // Names a section. It goes above the section's card, never inside it.
@@ -137,14 +136,13 @@ namespace pollen::parts {
     parent.addChild(std::move(child));
     return ptr;
   }
-  // A solid line for the window frame. Rows use ui::separator.
-  inline auto dividerLine(float width, float height = 1) {
+  // A solid line above a footer.
+  inline auto dividerLine(float width) {
     return ui::separator({
         .color = colorSpecFromRole(ColorRole::OutlineVariant),
-        .orientation = height > 1 ? SeparatorOrientation::VerticalRule : SeparatorOrientation::HorizontalRule,
         .gradientEdges = false,
         .width = width,
-        .height = height,
+        .height = Style::borderWidth,
     });
   }
   inline std::string selected(const Model& m, std::string_view id) { return std::get<std::string>(m.get(id)); }

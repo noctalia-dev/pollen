@@ -145,7 +145,7 @@ namespace pollen {
     void chooseScratchpad(ScratchpadPrompt prompt);
     void addScratchpadPicker(Box& dialog);
     void addProfile(Flex& content);
-    void addAccount(Box& sidebar, float width);
+    void addAccount(Flex& sidebar);
     std::unique_ptr<Box> avatar(float size, std::string_view portrait);
     void updateIdentity();
     void addEditor(Box& dialog, Renderer& renderer);

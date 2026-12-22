@@ -60,8 +60,7 @@ namespace pollen {
           auto title = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
           title->setEllipsize(TextEllipsize::End);
           ActionOverlayOptions options{
-              .style = {.restFill = colorSpecFromRole(ColorRole::Surface), .borderAtRest = true},
-              .parts = {{title.get()}}
+              .style = {.restFill = colorSpecFromRole(ColorRole::Surface)}, .parts = {{title.get()}}
           };
           copy->addChild(std::move(title));
           if (!app.outputs.empty()) {
@@ -147,9 +146,6 @@ namespace pollen {
 
   void SettingsWindow::addSettingRows(Flex& rows, const std::vector<const Setting*>& fields) {
     for (const auto* field : fields) {
-      if (field != fields.front()) {
-        rows.addChild(ui::separator({}));
-      }
       rows.addChild(settingRow(*field));
     }
   }

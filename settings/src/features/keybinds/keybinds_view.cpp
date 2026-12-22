@@ -69,7 +69,7 @@ namespace pollen {
 
     const auto overlaps = m_host.model.keybinds.overlaps(std::get<std::string>(m_host.model.get("general.mod_key")));
     auto list = card(Style::spaceXs, 0);
-    std::size_t matches = 0;
+    bool hasMatches = false;
     for (std::size_t i = 0; i < m_host.model.keybinds.items().size(); ++i) {
       const auto& keybind = m_host.model.keybinds.items()[i];
       if (m_group != "All" && keybindGroup(keybind) != m_group) {
@@ -78,9 +78,7 @@ namespace pollen {
       if (!keybindMatches(keybind, m_filter)) {
         continue;
       }
-      if (matches++) {
-        list->addChild(ui::separator({}));
-      }
+      hasMatches = true;
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceSm, Style::spaceMd);
       line->addChild(icon(
@@ -137,7 +135,7 @@ namespace pollen {
       line->addChild(std::move(remove));
       list->addChild(std::move(line));
     }
-    if (matches == 0) {
+    if (!hasMatches) {
       const bool empty = m_host.model.keybinds.items().empty();
       list->setPadding(Style::spaceLg);
       list->addChild(text(
@@ -187,9 +185,6 @@ namespace pollen {
 
   namespace {
     auto optionRow(Flex& group, std::string_view title, std::string_view detail = {}) {
-      if (group.children().size() > 1) {
-        group.addChild(ui::separator({}));
-      }
       auto line = row(Style::spaceMd);
       line->setPadding(Style::spaceSm, Style::spaceMd);
       line->addChild(copyBlock(title, detail, Style::fontSizeBody));

@@ -53,6 +53,7 @@ namespace pollen {
       tip->setHitTestVisible(false);
       tip->setZIndex(102);
       tip->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
+      tip->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
       auto label = parts::text(*message, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Normal, 0);
       label->setMaxWidth(std::min(width - 4 * gap, Style::fontSizeCaption * 44));
       tip->addChild(std::move(label));

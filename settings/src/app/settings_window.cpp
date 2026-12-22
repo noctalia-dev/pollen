@@ -27,9 +27,8 @@
 namespace pollen {
   namespace {
     using namespace parts;
-    constexpr float kRail = 228;
     constexpr float kHeader = 66;
-    constexpr float kBodyPad = 26;
+    constexpr float kBodyPad = Style::spaceLg;
     constexpr float kMaxContentWidth = 1040;
 
     void empty(Box& n) {
@@ -588,22 +587,35 @@ namespace pollen {
     m_pickerResults = nullptr;
     m_pickerDirty = pickerOpen();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
-    const float rail = w < 900 ? 192 : kRail;
-    m_root = box(ColorRole::Surface, w, h);
+    const bool compact = w < 900;
+    auto sidebar = column(Style::spaceXs);
+    sidebar->setPadding(kBodyPad, Style::spaceMd, Style::spaceMd, Style::spaceMd);
+    for (const auto& d : domains()) {
+      auto b =
+          navButton(d.title(), d.icon, d.id == m_location.domain && !isProfilePage(m_location.page), [this, id = d.id] {
+            navigate({id, {}});
+          });
+      if (compact) {
+        b->setFontSize(Style::fontSizeCaption);
+      }
+      sidebar->addChild(std::move(b));
+    }
+    // Fit translated labels while keeping most of a narrow window for the page.
+    auto& renderer = m_surface.renderTarget().renderer();
+    const float navWidth = sidebar->measure(renderer, LayoutConstraints{}).width;
+    const float rail = std::min(w * .30F, std::max(compact ? 192.F : 228.F, navWidth));
+    m_root = box(ColorRole::SurfaceContainerLow, w, h);
     m_widgetDrag.setOverlayRoot(m_root.get());
     m_root->setAnimationManager(&m_animations);
     m_root->setPopupContext(&m_dropdown);
     m_dropdown.setParent(
         m_surface.xdgSurface(), m_surface.wlSurface(), m_wayland.outputForSurface(m_surface.wlSurface())
     );
-    auto header = box(ColorRole::Surface, w, kHeader);
+    auto header = ui::node({.width = w, .height = kHeader});
     m_logo = place(*header, ui::image({.width = 34, .height = 34}), 18, 16);
     m_logoDirty = true;
-    place(
-        *header,
-        text(i18n::tr("settings.window.title"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold), 60,
-        19
-    );
+    auto title =
+        text(i18n::tr("settings.window.title"), Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold);
     auto arrows = row(Style::spaceXs);
     auto prev = button("", "chevron-left", [this] { back(); });
     m_backButton = prev.get();
@@ -615,24 +627,44 @@ namespace pollen {
     next->setSize(36, 38);
     arrows->addChild(std::move(prev));
     arrows->addChild(std::move(next));
-    place(*header, std::move(arrows), rail + 10, 14);
-
-    const float searchX = rail + 104;
+    // Reserve equal space on both sides so search stays centered as the sidebar changes width.
+    const float titleX = m_logo->x() + m_logo->width() + Style::spaceSm;
+    const float arrowWidth = arrows->measure(renderer, LayoutConstraints{}).width;
+    const float leftControls = titleX + arrowWidth + 2 * Style::spaceMd;
+    constexpr float minSearchWidth = 240.F;
+    title->setMaxWidth((w - minSearchWidth) * .5F - leftControls);
+    title->setEllipsize(TextEllipsize::End);
+    title->measure(renderer);
     const float modeX = w - (m_serverDecorated ? 54 : 165);
-    const float searchW = std::min(460.F, modeX - searchX - 18);
-    auto searchFrame =
-        box(ColorRole::SurfaceContainerLow, searchW, Style::controlHeight + 2 * Style::borderWidth, Style::radiusLg);
-    searchFrame->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
-    place(*searchFrame, icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant), 12, 12);
+    const float side = std::max(leftControls + title->width(), w - modeX + Style::spaceMd);
+    const float titleY = (kHeader - title->height()) * .5F;
+    place(*header, std::move(title), titleX, titleY);
+    const float searchW = std::min(460.F, w - 2 * side);
+    const float searchX = (w - searchW) * .5F;
+    const float arrowsX = std::min(rail + Style::spaceSm, searchX - arrowWidth - Style::spaceMd);
+    constexpr float controlY = (kHeader - Style::controlHeight) * .5F;
+    place(*header, std::move(arrows), arrowsX, controlY);
+
+    auto searchFrame = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceMd,
+        .paddingH = Style::spaceMd,
+        .fill = colorSpecFromRole(ColorRole::Surface),
+        .styleRadius = Style::radiusLg,
+        .width = searchW,
+        .height = Style::controlHeight,
+    });
+    searchFrame->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
     auto input = ui::input({
+        .out = &m_search,
         .value = m_query,
         .placeholder = i18n::tr("settings.window.search-placeholder"),
         .fontSize = Style::fontSizeBody,
         .controlHeight = Style::controlHeight,
+        .horizontalPadding = 0,
         .clearButtonEnabled = true,
         .frameVisible = false,
-        .width = searchW - 42,
-        .height = Style::controlHeight,
+        .flexGrow = 1,
         .onSubmit =
             [this](const std::string& value) {
               const auto hits = search(value, m_model.keybinds.items(), m_umbriel.writable());
@@ -643,20 +675,27 @@ namespace pollen {
               }
             },
         .configure =
-            [](Input& field) {
+            [frame = searchFrame.get()](Input& field) {
               field.setSubmitOnEnter(true);
               field.inputArea()->setTabFocusKey("search");
+              field.setOnFocusGain([frame] { frame->setBorder(focusRingColorSpec(), Style::focusRingWidth); });
+              field.setOnFocusLoss([frame] { frame->clearBorder(); });
             },
     });
-    m_search = place(*searchFrame, std::move(input), 35, 1);
-    Box* keybind = nullptr;
+    searchFrame->addChild(std::move(input));
+    Flex* keybind = nullptr;
     if (searchW >= 315) {
-      auto hint = ui::box({.styleRadius = Style::radiusMd, .width = 51, .height = 22});
-      hint->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1);
-      place(*hint, text("Ctrl + F", Style::fontSizeMini, ColorRole::OnSurfaceVariant), 6, 4);
-      hint->setHitTestVisible(false);
-      hint->setVisible(m_query.empty());
-      keybind = place(*searchFrame, std::move(hint), searchW - 61, 9);
+      searchFrame->addChild(
+          ui::row(
+              {.out = &keybind,
+               .paddingV = Style::spaceXs,
+               .paddingH = Style::spaceSm,
+               .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+               .styleRadius = Style::radiusMd,
+               .visible = m_query.empty()},
+              text("Ctrl + F", Style::fontSizeMini, ColorRole::OnSurfaceVariant)
+          )
+      );
     }
     m_search->setOnChange([this, keybind](const std::string& value) {
       if (keybind) {
@@ -664,16 +703,14 @@ namespace pollen {
       }
       changeQuery(value);
     });
-    place(*header, std::move(searchFrame), searchX, 13);
+    place(*header, std::move(searchFrame), searchX, controlY);
     const bool light = isResolvedLightTheme();
-    auto mode = button(
-        "", light ? "moon" : "sun",
-        [this, light] { change(setting("theme.mode"), std::string(light ? "Dark" : "Light")); }, ButtonVariant::Outline,
-        Style::controlHeight
-    );
+    auto mode = button("", light ? "moon" : "sun", [this, light] {
+      change(setting("theme.mode"), std::string(light ? "Dark" : "Light"));
+    });
     mode->setEnabled(controlEnabled(setting("theme.mode")));
     mode->setTooltip(light ? i18n::tr("settings.window.dark-mode") : i18n::tr("settings.window.light-mode"));
-    place(*header, std::move(mode), modeX, 15);
+    place(*header, std::move(mode), modeX, controlY);
 
     if (!m_serverDecorated) {
       auto minimize = button("", "minus", [this] { m_surface.minimize(); });
@@ -691,7 +728,7 @@ namespace pollen {
       place(*header, std::move(close), w - 44, 17);
       // A free area of the header doubles as the client-side title bar.
       auto drag = std::make_unique<InputArea>();
-      drag->setSize(rail, kHeader);
+      drag->setSize(std::min(rail, arrowsX), kHeader);
       drag->setOnPress([this](const InputArea::PointerData& press) {
         if (press.pressed && press.button == BTN_LEFT) {
           m_surface.beginMove(press.serial);
@@ -700,30 +737,16 @@ namespace pollen {
       place(*header, std::move(drag), 0, 0);
     }
     place(*m_root, std::move(header), 0, 0);
-    place(*m_root, dividerLine(w), 0, kHeader);
 
-    auto railBox = box(ColorRole::Surface, rail, h - kHeader - 1);
-    addAccount(*railBox, rail);
-    auto nav = column(Style::spaceXs);
-    nav->setSize(rail - 24, 0);
-    for (const auto& d : domains()) {
-      auto b =
-          navButton(d.title(), d.icon, d.id == m_location.domain && !isProfilePage(m_location.page), [this, id = d.id] {
-            navigate({id, {}});
-          });
-      if (rail < 200) {
-        b->setFontSize(Style::fontSizeCaption);
-      }
-      nav->addChild(std::move(b));
-    }
-    place(*railBox, std::move(nav), 12, 15);
+    m_bodyWidth = w - rail;
+    m_bodyHeight = h - kHeader;
+    sidebar->setSize(rail, m_bodyHeight);
+    sidebar->addChild(ui::spacer());
+    addAccount(*sidebar);
+    place(*m_root, std::move(sidebar), 0, kHeader);
 
-    place(*m_root, std::move(railBox), 0, kHeader + 1);
-    place(*m_root, dividerLine(1, h - kHeader - 1), rail, kHeader + 1);
-
-    m_bodyWidth = w - rail - 1;
-    m_bodyHeight = h - kHeader - 1;
-    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth, m_bodyHeight), rail + 1, kHeader + 1);
+    m_body = place(*m_root, box(ColorRole::Surface, m_bodyWidth, m_bodyHeight), rail, kHeader);
+    m_body->setStyleRadii({2 * Style::radiusXl, 0, 0, 0});
 
     m_surface.setSceneRoot(m_root.get());
     m_dispatcher.setSceneRoot(m_root.get());
@@ -747,16 +770,14 @@ namespace pollen {
     m_resetButton = nullptr;
     m_scroll = nullptr;
     empty(*m_body);
-    const float available = m_bodyWidth - 2 * kBodyPad - 10;
-    m_contentWidth = std::min(available, kMaxContentWidth);
-    const float inset = (available - m_contentWidth) / 2;
-    const float left = kBodyPad + inset;
+    m_contentWidth = std::min(m_bodyWidth - 2 * kBodyPad, kMaxContentWidth);
+    const float left = (m_bodyWidth - m_contentWidth) / 2;
     // The first card lines up with the navigation rail.
-    float scrollTop = 11;
+    float scrollTop = kBodyPad - Style::spaceXs;
     float contentTop = Style::spaceXs;
     if (!m_query.empty() || !m_location.page.empty()) {
       auto crumb = row(Style::spaceXs);
-      crumb->setSize(m_contentWidth + 10, 0);
+      crumb->setSize(m_contentWidth, 0);
       if (!m_query.empty()) {
         crumb->addChild(icon("search", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
         crumb->addChild(text(i18n::tr("settings.window.search"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
@@ -804,18 +825,19 @@ namespace pollen {
     }
     auto scroll = ui::scrollView({
         .scrollbarVisible = true,
-        .width = m_bodyWidth - 2 * kBodyPad + 10,
+        .viewportPaddingV = 0,
+        .width = m_bodyWidth,
         .height = scrollBottom - scrollTop,
         .configure = [](ScrollView& view) {
           view.setReserveScrollbarGutter(true);
-          view.setViewportPaddingV(0);
           view.content()->setAlign(FlexAlign::Stretch);
           view.content()->setGap(Style::spaceLg);
         },
     });
-    m_scroll = place(*m_body, std::move(scroll), kBodyPad, scrollTop);
+    m_scroll = place(*m_body, std::move(scroll), 0, scrollTop);
     auto& content = *m_scroll->content();
-    content.setPadding(contentTop, 1 + inset, Style::spaceLg, 1 + inset);
+    const float inset = left - m_scroll->viewportPaddingH();
+    content.setPadding(contentTop, inset - m_scroll->scrollbarGutter(), kBodyPad, inset);
     if (!m_query.empty()) {
       results(content);
     } else if (!m_appPicker.empty()) {

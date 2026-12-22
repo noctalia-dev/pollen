@@ -169,25 +169,38 @@ namespace pollen {
     return frame;
   }
 
-  void SettingsWindow::addAccount(Box& sidebar, float width) {
-    auto tile = box(ColorRole::SurfaceContainerLow, width, 76);
-    const float top = sidebar.height() - tile->height();
-    place(sidebar, dividerLine(width), 0, top - 1);
-    auto slot = ui::node({.width = 38, .height = 38});
-    slot->addChild(avatar(38, selected(m_model, "profile.portrait")));
-    m_sidebarAvatar = place(*tile, std::move(slot), 20, 19);
+  void SettingsWindow::addAccount(Flex& sidebar) {
+    auto tile = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceMd,
+        .padding = Style::spaceSm,
+        .styleRadius = Style::radiusMd,
+    });
+    auto slot = ui::node({.out = &m_sidebarAvatar, .width = Style::controlHeight, .height = Style::controlHeight});
+    slot->addChild(avatar(Style::controlHeight, selected(m_model, "profile.portrait")));
+    tile->addChild(std::move(slot));
+    auto copy = column(Style::spaceXs);
+    copy->setFlexGrow(1);
     auto name = text(displayName(m_model), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
-    name->setMaxWidth(width - 108);
-    m_sidebarName = place(*tile, std::move(name), 70, 18);
-    auto* edit = place(*tile, text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption), 70, 40);
-    auto* chevron = place(*tile, icon("chevron-right", Style::fontSizeBody), width - 32, 31);
-    addActionOverlay(
-        *tile, [this] { navigate({"personal", "profile"}); },
-        {.chosen = isProfilePage(m_location.page),
-         .style = {.restFill = colorSpecFromRole(ColorRole::SurfaceContainerLow)},
-         .parts = {{m_sidebarName}, {edit, ColorRole::OnSurfaceVariant}, {chevron, ColorRole::OnSurfaceVariant}}}
+    name->setEllipsize(TextEllipsize::End);
+    m_sidebarName = name.get();
+    auto edit = text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption);
+    edit->setEllipsize(TextEllipsize::End);
+    auto chevron = icon("chevron-right", Style::fontSizeBody);
+    ActionOverlayOptions options{
+        .chosen = isProfilePage(m_location.page),
+        .style = {.restFill = colorSpecFromRole(ColorRole::Surface)},
+        .parts = {
+            {m_sidebarName}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}
+        }
+    };
+    copy->addChild(std::move(name));
+    copy->addChild(std::move(edit));
+    tile->addChild(std::move(copy));
+    tile->addChild(std::move(chevron));
+    sidebar.addChild(
+        ui::actionItem(std::move(tile), [this] { navigate({"personal", "profile"}); }, std::move(options))
     );
-    place(sidebar, std::move(tile), 0, top);
   }
 
   void SettingsWindow::updateIdentity() {
@@ -227,7 +240,6 @@ namespace pollen {
     details->addChild(text(i18n::tr("settings.profile.session"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
     identity->addChild(std::move(details));
     panel->addChild(std::move(identity));
-    panel->addChild(ui::separator({}));
     panel->addChild(settingRow(setting("profile.display_name")));
     content.addChild(std::move(panel));
 
@@ -269,10 +281,8 @@ namespace pollen {
     }
     choices->addChild(std::move(options));
     if (selected(m_model, portrait.id) == "Photo" || m_highlight == "shell.avatar_path") {
-      choices->addChild(ui::separator({}));
       choices->addChild(settingRow(setting("shell.avatar_path")));
     }
-    choices->addChild(ui::separator({}));
     choices->addChild(settingRow(setting("shell.circular_avatar")));
     picture->addChild(std::move(choices));
     content.addChild(std::move(picture));
@@ -558,9 +568,6 @@ namespace pollen {
            }}
       );
       list->addChild(std::move(line));
-      if (i + 1 < count) {
-        list->addChild(ui::separator({}));
-      }
     }
     content.addChild(std::move(list));
     if (count < hits.size()) {

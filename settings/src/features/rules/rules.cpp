@@ -137,9 +137,6 @@ namespace pollen {
     auto list = card(Style::spaceXs, 0);
     for (std::size_t i = 0; i < rules.entries.size(); ++i) {
       const auto& rule = rules.entries[i];
-      if (i) {
-        list->addChild(ui::separator({}));
-      }
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceSm);
       line->addChild(icon(
@@ -565,15 +562,10 @@ namespace pollen {
           text(allTargets(m_host.model.ruleDraft->page), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium)
       );
     }
-    bool first = true;
     for (const auto* field : m_fields) {
       if (field->ruleCondition != conditions) {
         continue;
       }
-      if (!first) {
-        group->addChild(ui::separator({}));
-      }
-      first = false;
       auto block = fieldRow(*field, conditions && available, conditions && count == 1);
       const auto& focus = m_host.pickerFocus();
       if (focus == field->id || focus.starts_with(field->id + "-")) {

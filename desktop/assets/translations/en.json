@@ -1637,7 +1637,7 @@
           "label": "Button Borders"
         },
         "card-borders": {
-          "description": "Draw outlines around section cards inside panels and the settings window",
+          "description": "Draw outlines around section cards in desktop panels",
           "label": "Card Borders"
         },
         "community-palette": {

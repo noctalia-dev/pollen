@@ -70,9 +70,6 @@ namespace pollen {
     const bool editable = m_host.umbriel.writable() && !model.displayPreviewing();
     auto& rows = optionGroup(content, i18n::tr("settings.displays.connected"));
     for (std::size_t i = 0; i < model.monitors().size(); ++i) {
-      if (i > 0) {
-        rows.addChild(ui::separator({}));
-      }
       const auto& name = model.monitors()[i].name;
       const bool enabled = model.displayEnabled(i);
       const bool selectable = enabled && model.canDisableDisplay(i);

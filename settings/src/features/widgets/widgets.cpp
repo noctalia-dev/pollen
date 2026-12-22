@@ -190,7 +190,6 @@ namespace pollen {
       content.addChild(std::move(manager));
       return;
     }
-    manager->addChild(ui::separator({}));
     auto scope = row(Style::spaceSm);
     scope->addChild(text(
         i18n::tr("settings.widgets.monitor-scope"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold
