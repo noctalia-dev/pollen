@@ -123,7 +123,7 @@ The frame reserves space around each screen even if all [bars](bars.md) are hidd
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `thickness` | int | `0` | Frame width in logical pixels (`0` to `32`). `0` turns off the frame and its reservation. |
-| `radius` | int | `12` | Inside corner radius in logical pixels (`0` to `500`), independent of bar corners and the black screen corner overlay. |
+| `radius` | int | `12` | Inside corner radius in logical pixels (`0` to `100`), independent of bar corners and the black screen corner overlay. |
 
 ## `[shell.screen_frame.monitor.<selector>]`
 

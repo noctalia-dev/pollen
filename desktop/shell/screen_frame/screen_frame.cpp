@@ -6,7 +6,7 @@
 #include "wayland/wayland_connection.h"
 
 // The empty surface owns the material. Only the compositor draws the perimeter.
-ScreenFrame::Frame::Frame(WaylandConnection& wayland, RenderContext* renderContext)
+ScreenFrame::Frame::Frame(WaylandConnection& wayland)
     : surface(
           wayland,
           {.nameSpace = "pollen-screen-frame",
@@ -20,7 +20,6 @@ ScreenFrame::Frame::Frame(WaylandConnection& wayland, RenderContext* renderConte
            .defaultHeight = 1}
       ) {
   surface.setClickThrough(true);
-  surface.setRenderContext(renderContext);
   surface.setSceneRoot(&root);
   surface.setConfigureCallback([this](std::uint32_t width, std::uint32_t height) {
     root.setFrameSize(static_cast<float>(width), static_cast<float>(height));
@@ -50,29 +49,29 @@ void ScreenFrame::onOutputChange() {
   }
   const auto& config = m_config->config().shell;
   const auto& frame = config.screenFrame;
-  if (frame.thickness == 0 && frame.monitorOverrides.empty()) {
-    m_frames.clear();
-    return;
-  }
   std::erase_if(m_frames, [this](const auto& entry) {
     return !entry.second.surface.isRunning() || !m_wayland->findOutputByWl(entry.first);
   });
   auto material = shell::sharedMaterial(config.material);
   material.radii.tl = static_cast<float>(frame.radius);
   for (const auto& output : m_wayland->outputs()) {
-    const auto thickness = output.done && output.output && output.hasUsableGeometry()
-        ? pollen::desktop::config::resolveScreenFrameThickness(frame, output)
-        : 0;
-    if (thickness == 0) {
-      m_frames.erase(output.output);
+    if (!output.done || !output.output || !output.hasUsableGeometry()) {
       continue;
     }
-    auto [it, created] = m_frames.try_emplace(output.output, *m_wayland, m_renderContext);
+    // Keep the surface while the frame is off. A new one would stack above the bars and paint over their widgets.
+    auto [it, created] = m_frames.try_emplace(output.output, *m_wayland);
     auto& surface = it->second.surface;
     if (created && !surface.initialize(output.output)) {
       m_frames.erase(it);
       continue;
     }
+    const auto thickness = pollen::desktop::config::resolveScreenFrameThickness(frame, output);
+    if (thickness == 0) {
+      surface.clearMaterial();
+      continue;
+    }
+    // Allocate a buffer only once the frame is first used.
+    surface.setRenderContext(m_renderContext);
     material.frame = static_cast<float>(thickness);
     surface.setMaterial(material);
   }
