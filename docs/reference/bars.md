@@ -85,7 +85,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `icon_color` | color |  | Overrides `color` for icons only on this bar or hex value. |
 | `layer` | string | `"top"` | `top`, `overlay` (above fullscreen apps) or `auto`. |
 | `margin_edge` | int | `0` | Distance from the nearest screen edge. |
-| `margin_ends` | int | `100` | Space at each end, in pixels or as a percentage of the screen length. |
+| `margin_ends` | int or string | `100` | Space at each end in logical pixels or a percentage such as `"10%"`. Each end is limited to 49% of the display width, or height for vertical bars. |
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |
 | `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections. |
 | `position` | string | `"top"` | `top`, `bottom`, `left` or `right`. |

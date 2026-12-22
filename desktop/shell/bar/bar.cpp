@@ -2178,14 +2178,10 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
   // Refresh section-level layout knobs that may have changed (gap; direction
   // doesn't change because position is part of the surface-fields gate).
   const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
-  if (instance.startSection != nullptr) {
-    instance.startSection->setGap(widgetSpacing);
-  }
-  if (instance.centerSection != nullptr) {
-    instance.centerSection->setGap(widgetSpacing);
-  }
-  if (instance.endSection != nullptr) {
-    instance.endSection->setGap(widgetSpacing);
+  for (auto* section : {instance.startSection, instance.centerSection, instance.endSection}) {
+    if (section != nullptr) {
+      section->setGap(widgetSpacing);
+    }
   }
 
   const int previousOutset = instance.inwardOutset;
@@ -2523,8 +2519,12 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
   if (!m_renderContext || !instance.surface || !instance.sceneRoot || (!needsUpdate && !needsLayout)) {
     return;
   }
-  m_renderContext->makeCurrent(instance.surface->renderTarget());
-  auto& renderer = instance.surface->renderTarget().renderer();
+  auto& target = instance.surface->renderTarget();
+  if (!target.isReady() || !m_renderContext->makeCurrent(target)) {
+    instance.surface->requestUpdate();
+    return;
+  }
+  auto& renderer = target.renderer();
   if (needsUpdate) {
     for (const auto* lane : {&instance.startWidgets, &instance.centerWidgets, &instance.endWidgets}) {
       for (const auto& widget : *lane) {

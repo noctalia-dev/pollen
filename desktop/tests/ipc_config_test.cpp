@@ -280,6 +280,30 @@ int main(int argc, char** argv) {
     const auto insetBody = barBodyRect(bar, 1280 - inset.marginLeft - inset.marginRight, 35);
     TEST_CHECK(inset.marginLeft + insetBody.x == 12 && insetBody.width == 1256);
   }
+  {
+    using pollen::desktop::config::resolveForOutput;
+    BarConfig bar;
+    bar.position = "bottom";
+    bar.marginEnds = LengthSpec::fromPixels(1000);
+    WaylandOutput output;
+    output.logicalWidth = 1920;
+    output.logicalHeight = 1080;
+    const auto narrow = computeBarSurfaceSpec(resolveForOutput(bar, output));
+    TEST_CHECK(narrow.marginLeft == 940 && narrow.marginRight == 940);
+    output.logicalWidth = 2560;
+    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 1000);
+
+    output.connectorName = "DP-2";
+    auto& monitor = bar.monitorOverrides.emplace_back();
+    monitor.match = output.connectorName;
+    monitor.position = "left";
+    const auto vertical = computeBarSurfaceSpec(resolveForOutput(bar, output));
+    TEST_CHECK(vertical.marginTop == 529 && vertical.marginBottom == 529);
+    monitor.marginEnds = LengthSpec::fromPercent(10);
+    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 108);
+    monitor.marginEnds = LengthSpec::fromPixels(-1);
+    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 0);
+  }
 
   writeFile(
       configHome / "pollen" / "02-material.toml",

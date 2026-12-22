@@ -180,7 +180,11 @@ namespace pollen::desktop::config {
 
     const bool vertical = resolved.position == "left" || resolved.position == "right";
     const std::int32_t mainAxis = vertical ? output.effectiveLogicalHeight() : output.effectiveLogicalWidth();
-    resolved.marginEnds = LengthSpec::fromPixels(resolved.marginEnds.resolve(mainAxis));
+    // Both ends share this output. A fixed pixel margin can fit one monitor but consume another.
+    constexpr auto maxInset =
+        LengthSpec::fromPercent(static_cast<std::int32_t>(*schema::kBarMarginEndsPercentRange.max));
+    resolved.marginEnds =
+        LengthSpec::fromPixels(std::clamp(resolved.marginEnds.resolve(mainAxis), 0, maxInset.resolve(mainAxis)));
     return resolved;
   }
 
