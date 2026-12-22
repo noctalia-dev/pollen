@@ -3,6 +3,7 @@
 #include <chrono>
 #include <expected>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -37,6 +38,7 @@ namespace pollen::desktop::ipc {
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
 
+  Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled = {});
   Reply configDump(std::string_view socket, Deadline deadline);
   Reply configOverrides(
       std::string_view socket, const nlohmann::json& set, const nlohmann::json& unset, bool unsetAll, Deadline deadline

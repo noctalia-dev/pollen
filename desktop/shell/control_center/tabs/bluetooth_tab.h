@@ -17,7 +17,6 @@ class Flex;
 class Input;
 class Label;
 class ScrollView;
-class Toggle;
 
 class BluetoothTab : public Tab {
 public:
@@ -75,7 +74,6 @@ private:
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
   control_center::RadioControls m_radio;
-  Toggle* m_discoverableToggle = nullptr;
 
   Timer m_discoveryTimer;
   DiscoveryLease m_discoveryLease = DiscoveryLease::None;

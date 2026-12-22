@@ -7,6 +7,7 @@
 #include "i18n/i18n.h"
 #include "ipc/ipc_service.h"
 #include "notification/notifications.h"
+#include "pollen-desktop-ipc/commands.h"
 #include "system/rfkill_helper.h"
 
 #include <algorithm>
@@ -300,6 +301,21 @@ void BluetoothService::registerIpc(IpcService& ipc, const StateFeedbackCallback&
   ipc.bind(pollen::desktop::cli::msg::bluetoothToggle, [setBluetooth](const IpcService::Args&) {
     return setBluetooth(std::nullopt);
   });
+
+  ipc.bindRequest(
+      pollen::desktop::ipc::cmd::bluetoothDiscoverable, [this](const nlohmann::json& request) -> IpcService::Result {
+        if (!hasStateSnapshot() || !state().adapterPresent || !state().powered) {
+          return std::unexpected("bluetooth unavailable or powered off");
+        }
+        if (auto it = request.find("enabled"); it != request.end()) {
+          if (!it->is_boolean()) {
+            return std::unexpected("enabled must be a boolean");
+          }
+          setDiscoverable(it->get<bool>());
+        }
+        return state().discoverable;
+      }
+  );
 
   ipc.bind(pollen::desktop::cli::msg::bluetoothGet, [this](const IpcService::Args&) -> IpcService::Result {
     if (!hasStateSnapshot()) {

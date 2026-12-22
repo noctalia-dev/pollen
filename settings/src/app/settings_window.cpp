@@ -232,6 +232,9 @@ namespace pollen {
       if (!m_events.connected()) {
         m_events.start(desktop::ipc::socketPath());
       }
+      if (m_discoverable) {
+        syncDiscoverability();
+      }
       refreshConfig();
     });
     m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
@@ -735,6 +738,7 @@ namespace pollen {
     }
     m_widgetDrag.cancel();
     m_dropdown.closeSelectDropdown();
+    m_discoverable = nullptr;
     m_profileName = nullptr;
     m_profileAvatar = nullptr;
     m_initialsAvatar = nullptr;

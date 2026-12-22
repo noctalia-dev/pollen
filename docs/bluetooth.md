@@ -20,6 +20,10 @@ Pair a headset, keyboard or mouse once so the computer can recognize it the next
 
 If you see a request to use a service, **Accept** allows it once. **Trust and allow** remembers the choice for that device.
 
+## Pair from another device
+
+Turn on Bluetooth, then enable **Discoverable by nearby devices** in **Settings → Devices → Bluetooth**. Start pairing on the other device. Control Center shows **Visible to nearby devices** while this computer is discoverable.
+
 ## Connect again
 
 Select a paired device in the Bluetooth panel to connect it. If it keeps connecting to a phone instead, disconnect it from the phone and try again.

@@ -87,6 +87,8 @@ private:
   ModemManagerService* m_modem = nullptr;
 
   Flex* m_rootLayout = nullptr;
+  Flex* m_currentGroup = nullptr;
+  Flex* m_connectedHeader = nullptr;
   Collapsible* m_currentRow = nullptr;
   Glyph* m_currentIcon = nullptr;
   std::string m_currentSsid;

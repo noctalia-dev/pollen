@@ -542,7 +542,6 @@ void BluetoothTab::onClose() {
   m_listScroll = nullptr;
   m_list = nullptr;
   m_radio = {};
-  m_discoverableToggle = nullptr;
   m_deviceRows.clear();
   m_firstSeen.clear();
   m_nextSeen = 0;
@@ -597,9 +596,6 @@ void BluetoothTab::syncHeader() {
   }
   const BluetoothState& s = m_service->state();
   m_radio.sync(s.powered, s.adapterPresent, s.discovering);
-  if (m_discoverableToggle != nullptr) {
-    m_discoverableToggle->setChecked(s.discoverable);
-  }
 }
 
 void BluetoothTab::syncPairingPrompt() {
@@ -702,6 +698,7 @@ std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& d
   std::string key;
   key += s.adapterPresent ? '1' : '0';
   key += s.powered ? '1' : '0';
+  key += s.discoverable ? '1' : '0';
   key += s.rfkillSoftBlocked ? '1' : '0';
   key.push_back('|');
   bool inAvailable = false;
@@ -819,7 +816,6 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
 
   m_deviceRows.clear();
 
-  m_discoverableToggle = nullptr;
   while (!m_list->children().empty()) {
     m_list->removeChild(m_list->children().back().get());
   }
@@ -851,25 +847,15 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     return;
   }
 
-  m_list->addChild(
-      ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .minHeight = Style::controlHeightSm * scale},
-          ui::label({
-              .text = i18n::tr("control-center.bluetooth.visible"),
-              .fontSize = Style::fontSizeBody * scale,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .flexGrow = 1.0F,
-          }),
-          ui::toggle({
-              .out = &m_discoverableToggle,
-              .checkedImmediate = s.discoverable,
-              .toggleSize = ToggleSize::Medium,
-              .scale = scale,
-              .onChange = [this](bool checked) { m_service->setDiscoverable(checked); },
-          })
-      )
-  );
-  m_list->addChild(ui::separator({}));
+  if (s.discoverable) {
+    m_list->addChild(
+        ui::label({
+            .text = i18n::tr("control-center.bluetooth.visible"),
+            .fontSize = Style::fontSizeCaption * scale,
+            .color = colorSpecFromRole(ColorRole::Primary),
+        })
+    );
+  }
 
   if (devices.empty()) {
     m_list->addChild(
@@ -900,7 +886,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
         sectionText = i18n::tr("control-center.bluetooth.sections.available");
         break;
       }
-      auto group = makeConnectionGroup(std::move(sectionText), scale);
+      auto group = makeConnectionGroup(makeCardHeaderRow(sectionText, scale), scale);
       bucketGroup = group.get();
       m_list->addChild(std::move(group));
       currentBucket = bucket;
