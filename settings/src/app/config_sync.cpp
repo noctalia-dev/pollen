@@ -15,6 +15,7 @@ namespace pollen {
   bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
     return !pickerOpen()
+        && !m_colorEdit
         && !m_model.displayDirty()
         && !m_dispatcher.pointerCaptured()
         && !m_dropdown.isSelectDropdownOpen()

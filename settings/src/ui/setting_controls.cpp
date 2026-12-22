@@ -549,9 +549,19 @@ namespace pollen {
     }
     case Control::Color: {
       const auto& current = std::get<std::string>(value);
-      auto controls = column(Style::spaceSm);
       std::vector<std::string> labels{i18n::tr("settings.controls.default-color")}, tokens{""};
       std::vector<ColorSpec> indicators{clearColorSpec()};
+      Color start = palette.primary; // Where the custom color dialog opens.
+      if (current.starts_with('#') && tryParseHexColor(current, start)) {
+        labels.push_back(current);
+        tokens.push_back(current);
+        indicators.push_back(fixedColorSpec(start));
+      }
+      // Ahead of the palette colors, so it shows without scrolling.
+      const auto custom = tokens.size();
+      labels.push_back(i18n::tr("settings.controls.custom-color"));
+      tokens.emplace_back("custom");
+      indicators.push_back(clearColorSpec());
       for (const auto& role : kColorRoleTokens) {
         labels.push_back(i18n::tr("settings.controls.colors." + i18n::keySegment(role.token)));
         tokens.emplace_back(
@@ -560,85 +570,33 @@ namespace pollen {
         );
         indicators.push_back(colorSpecFromRole(role.role));
       }
-      const bool custom = current.starts_with('#');
-      labels.push_back(custom ? current : i18n::tr("settings.controls.custom-color"));
-      tokens.emplace_back("custom");
-      Color parsed;
-      indicators.push_back(
-          custom && tryParseHexColor(current, parsed) ? fixedColorSpec(parsed) : colorSpecFromRole(ColorRole::Primary)
-      );
-      auto it = std::ranges::find(tokens, current);
+      const auto it = std::ranges::find(tokens, current);
+      const auto selected = it == tokens.end() ? 0 : static_cast<std::size_t>(it - tokens.begin());
+      if (selected > custom) {
+        start = resolveColorSpec(indicators[selected]);
+      }
       const auto fitted = m_model.editingRule(s)
           ? width
           : selectWidth(m_surface.renderTarget().renderer(), labels, width, Style::fontSizeCaption + Style::spaceSm);
-      controls->setSize(fitted, 0);
-      controls->addChild(
-          ui::select({
-              .options = std::move(labels),
-              .selectedIndex = custom  ? tokens.size() - 1
-                  : it == tokens.end() ? 0
-                                       : static_cast<std::size_t>(std::distance(tokens.begin(), it)),
-              .fontSize = Style::fontSizeCaption,
-              .optionIndicators = std::move(indicators),
-              .enabled = active,
-              .width = fitted,
-              .height = Style::controlHeight,
-              .onSelectionChanged = [this, &s, tokens](std::size_t i, std::string_view) {
-                const auto& token = tokens.at(i);
-                m_model.set(s, token == "custom" ? formatRgbHex(palette.primary) : token);
-                if (m_model.editingRule(s)) {
-                  m_rules.refresh(s.id);
-                  return;
-                }
-                commitSetting(s);
-                requestBody(true);
-              },
-          })
-      );
-      if (custom) {
-        auto input = ui::input({
-            .value = current,
-            .placeholder = "#RRGGBB",
-            .fontSize = Style::fontSizeCaption,
-            .enabled = active,
-            .width = fitted,
-            .height = Style::controlHeight,
-            .submitOnFocusLoss = true,
-        });
-        auto* ptr = input.get();
-        input->setSubmitOnEnter(true);
-        input->setOnSubmit([this, &s, ptr](const std::string& v) {
-          if (s.usesDesktop() && (ptr->invalid() || !canEditDesktop())) {
-            return;
-          }
-          if (s.persistent() && v != std::get<std::string>(m_model.get(s))) {
-            if (m_model.set(s, v)) {
-              commitSetting(s);
-              if (s.storage == Storage::Widget) {
-                requestBody(true);
-              }
-            } else {
-              ptr->setInvalid(true);
+      return ui::select({
+          .options = std::move(labels),
+          .selectedIndex = selected,
+          .fontSize = Style::fontSizeCaption,
+          .optionIndicators = std::move(indicators),
+          .enabled = active,
+          .width = fitted,
+          .height = Style::controlHeight,
+          .onSelectionChanged = [this, &s, tokens, custom, start](std::size_t i, std::string_view) {
+            if (i != custom) {
+              setColor(s, tokens[i]);
+              return;
             }
-          }
-        });
-        input->setOnChange([this, &s, ptr](const std::string& v) {
-          Color color;
-          const bool valid = v.starts_with('#') && tryParseHexColor(v, color);
-          ptr->setInvalid(!valid);
-          if (m_model.editingRule(s)) {
-            m_model.set(s, v);
-            return;
-          }
-          if (valid && !s.persistent()) {
-            m_model.set(s, v);
-            m_previewDirty = true;
-            m_surface.requestLayout();
-          }
-        });
-        controls->addChild(std::move(input));
-      }
-      return controls;
+            // Put the saved choice back in the dropdown; only Apply changes it.
+            refreshControl(s);
+            m_colorEdit = ColorEdit{.field = &s, .color = start};
+            m_colorDirty = true;
+          },
+      });
     }
     case Control::Scratchpad:
       return scratchpadSelect(std::get<std::string>(value), width, true, [this, &s](const auto& name) {

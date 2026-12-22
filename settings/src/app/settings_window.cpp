@@ -437,6 +437,9 @@ namespace pollen {
     } else if (m_pickerResultsDirty) {
       m_widgets.refreshPickerResults();
     }
+    if (m_colorDirty) {
+      buildColorPicker();
+    }
     if (m_root->layoutDirty()) {
       m_root->layout(renderer);
     }
@@ -480,7 +483,8 @@ namespace pollen {
 
   void SettingsWindow::present(const std::string& page, const std::string& activationToken) {
     // An open editor keeps its place; the window is only raised.
-    if (const auto* target = findPage(page); target && std::holds_alternative<std::monostate>(m_modal)) {
+    if (const auto* target = findPage(page);
+        target && std::holds_alternative<std::monostate>(m_modal) && !m_colorEdit) {
       navigate({target->domain, target->id});
     }
     m_wayland.activateSurface(m_surface.wlSurface(), activationToken);
@@ -586,6 +590,8 @@ namespace pollen {
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
     m_pickerDirty = pickerOpen();
+    m_colorOverlay = nullptr;
+    m_colorDirty = m_colorEdit.has_value();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     const bool compact = w < 900;
     auto sidebar = column(Style::spaceXs);

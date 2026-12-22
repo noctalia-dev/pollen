@@ -1,6 +1,7 @@
 {
   "common": {
     "add": "Add",
+    "apply": "Apply",
     "cancel": "Cancel",
     "close": "Close",
     "open": "Open"
@@ -4370,6 +4371,9 @@
   },
   "ui": {
     "controls": {
+      "color-picker": {
+        "copy": "Copy color code in the current format"
+      },
       "key-names": {
         "backspace": "Backspace",
         "delete": "Delete",

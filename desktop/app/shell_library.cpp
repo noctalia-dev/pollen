@@ -70,6 +70,7 @@ void configureSharedLibrary() {
   setUiStrings({
       .keyName = keyNameLabel,
       .selectPlaceholder = [] { return i18n::tr("ui.controls.select.placeholder"); },
+      .copyColor = [] { return i18n::tr("ui.dialogs.color-picker.copy"); },
   });
   codecs::installImageDecoder();
 }

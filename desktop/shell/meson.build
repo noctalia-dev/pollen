@@ -105,7 +105,7 @@ _desktop_shell_sources = files(
   'control_center/tabs/weather_details.cpp',
   'control_center/tabs/weather_sky.cpp',
   'control_center/tabs/weather_tab.cpp',
-  'controls/color_picker.cpp',
+  'controls/color_picker_sheet.cpp',
   'controls/glyph_picker.cpp',
   'controls/markdown_view.cpp',
   'controls/search_picker.cpp',

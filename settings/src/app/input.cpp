@@ -99,7 +99,7 @@ namespace pollen {
       }
       // Mice report their thumb buttons as either pair. An open dialog or a drag in progress stays put.
       if (const bool goBack = e.button == BTN_SIDE || e.button == BTN_BACK;
-          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD) && !pickerOpen()) {
+          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD) && !pickerOpen() && !m_colorEdit) {
         if (e.pressed && !m_dispatcher.pointerCaptured()) {
           goBack ? back() : forward();
         }
@@ -140,6 +140,22 @@ namespace pollen {
       if (!e.pressed) {
         m_keybindCapture.keyReleased(e.key);
         m_keybindCapture.finish();
+      }
+      return;
+    }
+    if (m_colorEdit) {
+      if (e.pressed && KeySymbol::isEscape(e.sym)) {
+        closeColorPicker();
+      } else if (e.pressed && KeySymbol::isTab(e.sym)) {
+        if (m_colorOverlay) {
+          m_dispatcher.cycleTabFocusInSubtree(
+              m_colorOverlay, (e.modifiers & KeyMod::Shift) != 0 || e.sym == XKB_KEY_ISO_Left_Tab
+          );
+        }
+      } else if (e.pressed && e.modifiers == KeyMod::Ctrl && KeySymbol::isEnter(e.sym)) {
+        applyColor();
+      } else {
+        m_dispatcher.keyEvent(e.sym, e.utf32, e.modifiers, e.pressed, e.preedit);
       }
       return;
     }

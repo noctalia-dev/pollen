@@ -14,6 +14,8 @@ struct UiStrings {
   // Text a Select shows while nothing is selected and the caller set no placeholder.
   // No provider: the Select shows nothing.
   std::function<std::string()> selectPlaceholder;
+  // Tooltip of the ColorPicker copy button. No provider: the button has no tooltip.
+  std::function<std::string()> copyColor;
 };
 
 void setUiStrings(UiStrings strings);

@@ -125,6 +125,12 @@ namespace pollen {
     bool pickerOpen() const;
     void closePicker();
     void buildPicker(Renderer& renderer);
+    // Rebuilds the row or rule field that shows `field`.
+    void refreshControl(const Setting& field);
+    void setColor(const Setting& field, const std::string& value);
+    void buildColorPicker();
+    void closeColorPicker();
+    void applyColor();
     void openFilePicker(const Setting& field);
     void applyPath(const Setting& field, const std::string& path);
     std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
@@ -184,6 +190,15 @@ namespace pollen {
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
+    // The custom color dialog opens above the page and above the rule and widget editors.
+    struct ColorEdit {
+      const Setting* field;
+      Color color;
+    };
+    std::optional<ColorEdit> m_colorEdit;
+    Box* m_colorOverlay = nullptr;
+    InputDispatcher::TabFocusSnapshot m_colorFocus;
+    bool m_colorDirty = false;
     FileChooser m_fileChooser;
     struct WidgetPicker {
       std::string target;

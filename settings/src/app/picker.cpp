@@ -3,6 +3,7 @@
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
+#include "ui/controls/color_picker.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
 #include "ui/ui_parts.h"
@@ -191,6 +192,103 @@ namespace pollen {
     } else {
       m_dispatcher.restoreTabFocus({.index = {}, .key = m_pickerFocus});
     }
+  }
+
+  void SettingsWindow::refreshControl(const Setting& field) {
+    if (m_model.editingRule(field)) {
+      m_rules.refresh(field.id);
+    } else {
+      requestBody(true);
+    }
+  }
+
+  void SettingsWindow::setColor(const Setting& field, const std::string& value) {
+    if (m_model.set(field, value) && !m_model.editingRule(field)) {
+      commitSetting(field);
+    }
+    refreshControl(field);
+  }
+
+  void SettingsWindow::closeColorPicker() {
+    m_colorEdit.reset();
+    m_colorDirty = true;
+    m_surface.requestLayout();
+  }
+
+  void SettingsWindow::applyColor() {
+    const auto [field, color] = *m_colorEdit;
+    closeColorPicker();
+    // The backend can go away while the dialog is open.
+    if (controlEnabled(*field)) {
+      setColor(*field, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
+    }
+  }
+
+  void SettingsWindow::buildColorPicker() {
+    m_colorDirty = false;
+    m_dropdown.closeSelectDropdown();
+    if (m_colorOverlay) {
+      m_dispatcher.setFocus(nullptr);
+      m_root->removeChild(m_colorOverlay);
+      m_colorOverlay = nullptr;
+    }
+    if (!m_colorEdit) {
+      m_dispatcher.restoreTabFocus(std::exchange(m_colorFocus, {}));
+      return;
+    }
+    if (!m_colorFocus.index && !m_colorFocus.key) {
+      m_colorFocus = m_dispatcher.captureTabFocus();
+    }
+    const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
+    auto overlay = box(ColorRole::Scrim, w, h);
+    overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
+    overlay->setZIndex(101);
+    auto scrim = std::make_unique<InputArea>();
+    scrim->setSize(w, h);
+    scrim->setOnClick([this](const auto&) { closeColorPicker(); });
+    overlay->addChild(std::move(scrim));
+
+    constexpr float width = 340, inset = Style::spaceLg;
+    auto content = column(Style::spaceMd);
+    content->setAlign(FlexAlign::Stretch);
+    content->addChild(
+        text(m_colorEdit->field->title(), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
+    );
+    auto picker = std::make_unique<ColorPicker>();
+    picker->setPickerWidth(width - 2 * inset);
+    picker->setAlphaEnabled(true);
+    picker->setColor(m_colorEdit->color);
+    picker->setOnColorChanged([this](const Color& color) {
+      if (m_colorEdit) {
+        m_colorEdit->color = color;
+      }
+    });
+    auto* hex = picker->primaryInputArea();
+    content->addChild(std::move(picker));
+    auto footer = row(Style::spaceSm);
+    footer->addChild(ui::spacer());
+    footer->addChild(button(
+        i18n::tr("common.cancel"), "", [this] { closeColorPicker(); }, ButtonVariant::Outline, Style::controlHeight
+    ));
+    footer->addChild(button(
+        i18n::tr("common.apply"), "check", [this] { applyColor(); }, ButtonVariant::Primary, Style::controlHeight
+    ));
+    content->addChild(std::move(footer));
+
+    LayoutConstraints constraints;
+    constraints.setExactWidth(width - 2 * inset);
+    const float height = content->measure(m_surface.renderTarget().renderer(), constraints).height + 2 * inset;
+    content->setSize(width - 2 * inset, height - 2 * inset);
+    auto dialog = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
+    dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
+    auto shield = std::make_unique<InputArea>();
+    shield->setSize(width, height);
+    shield->setOnClick([](const auto&) {});
+    dialog->addChild(std::move(shield));
+    place(*dialog, std::move(content), inset, inset);
+    place(*overlay, std::move(dialog), (w - width) * .5F, (h - height) * .5F);
+    m_colorOverlay = place(*m_root, std::move(overlay), 0, 0);
+    m_dispatcher.setFocus(hex);
   }
 
   void SettingsWindow::addEditor(Box& dialog, Renderer& renderer) {

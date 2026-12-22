@@ -225,6 +225,7 @@ int main(int argc, char** argv) {
     setUiStrings({
         .keyName = keyNameLabel,
         .selectPlaceholder = [] { return i18n::tr("ui.controls.select.placeholder"); },
+        .copyColor = [] { return i18n::tr("ui.controls.color-picker.copy"); },
     });
     pollen::Location initial{"personal", {}};
     if (!initialPage.empty()) {

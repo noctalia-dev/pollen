@@ -3,7 +3,7 @@
 #include "core/deferred_call.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
-#include "shell/controls/color_picker.h"
+#include "shell/controls/color_picker_sheet.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/palette.h"
 #include "ui/style.h"

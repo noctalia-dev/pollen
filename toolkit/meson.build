@@ -205,6 +205,7 @@ _toolkit_sources = files(
   'ui/controls/button.cpp',
   'ui/controls/checkbox.cpp',
   'ui/controls/collapsible.cpp',
+  'ui/controls/color_picker.cpp',
   'ui/controls/color_swatch_preview.cpp',
   'ui/controls/context_menu.cpp',
   'ui/controls/context_menu_popup.cpp',
