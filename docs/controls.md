@@ -26,6 +26,8 @@ Click **Night Light** to toggle its schedule. Right-click it to switch in or out
 
 Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The system readings and current track also open their own views.
 
+Click the battery percentage below the picture to open [Power](power.md). If your computer has no battery, Home shows the connected device with the least charge. The row disappears when no device reports a battery.
+
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
 You can hide the shortcut labels, the session controls or the border around your picture under [`[control_center]`](reference/panels.md#controlcenter) in your configuration file.

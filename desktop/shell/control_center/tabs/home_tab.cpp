@@ -4,6 +4,7 @@
 #include "config/config_service.h"
 #include "dbus/mpris/mpris_art.h"
 #include "dbus/mpris/mpris_service.h"
+#include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "pipewire/pipewire_service.h"
 #include "render/animation/animation_manager.h"
@@ -168,36 +169,36 @@ std::unique_ptr<Flex> HomeTab::glance() {
   );
   column->addChild(std::move(frame));
 
-  if (visible("weather") && m_services.weather) {
+  auto summaries = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
+  const auto addSummary = [&](std::string_view tab, Glyph*& glyph, Label*& value, Label*& detail) {
     Glyph* arrow = nullptr;
-    auto weather = ui::row(
+    auto row = ui::row(
         {.align = FlexAlign::Center,
          .gap = scaled(Style::spaceMd),
          .paddingH = scaled(Style::spaceXs),
          .minHeight = scaled(Style::controlHeightLg)},
         ui::glyph(
-            {.out = &m_view.weatherGlyph,
-             .glyph = "weather-cloud-sun",
+            {.out = &glyph,
              .glyphSize = scaled(control_center::kRowGlyphSize),
              .color = colorSpecFromRole(ColorRole::Primary)}
         ),
         ui::label(
-            {.out = &m_view.temperature,
-             .fontSize = scaled(Style::fontSizeTitle),
-             .fontWeight = FontWeight::SemiBold,
-             .maxLines = 1}
+            {.out = &value, .fontSize = scaled(Style::fontSizeTitle), .fontWeight = FontWeight::SemiBold, .maxLines = 1}
         ),
-        line(&m_view.conditions, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant),
+        line(&detail, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant),
         ui::glyph({.out = &arrow, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
     );
-    link(
-        *weather, "weather",
-        {{m_view.weatherGlyph, ColorRole::Primary},
-         {m_view.temperature},
-         {m_view.conditions, ColorRole::OnSurfaceVariant},
-         {arrow}}
-    );
-    column->addChild(std::move(weather));
+    detail->setEllipsize(TextEllipsize::End);
+    link(*row, tab, {{glyph, ColorRole::Primary}, {value}, {detail, ColorRole::OnSurfaceVariant}, {arrow}});
+    auto* summary = row.get();
+    summaries->addChild(std::move(row));
+    return summary;
+  };
+  if (visible("power") && m_services.upower) {
+    m_view.batteryRow = addSummary("power", m_view.batteryGlyph, m_view.batteryPercent, m_view.batteryDetail);
+  }
+  if (visible("weather") && m_services.weather) {
+    addSummary("weather", m_view.weatherGlyph, m_view.temperature, m_view.conditions);
   }
 
   const bool showCalendar = visible("calendar");
@@ -252,7 +253,8 @@ std::unique_ptr<Flex> HomeTab::glance() {
        {m_view.eventTime, ColorRole::OnSurfaceVariant},
        {chevron}}
   );
-  column->addChild(std::move(agenda));
+  summaries->addChild(std::move(agenda));
+  column->addChild(std::move(summaries));
   column->addChild(media());
   return column;
 }
@@ -315,6 +317,25 @@ void HomeTab::syncUptime() {
 }
 
 void HomeTab::syncGlance() {
+  if (m_view.batteryRow) {
+    const auto& upower = *m_services.upower;
+    const auto& state = upower.state();
+    const auto& path = upower.statePeripheralPath();
+    const auto* device = path.empty() ? nullptr : upower.deviceForSelector(path);
+    const bool present = state.isPresent && (path.empty() || device);
+    m_view.batteryRow->setVisible(present);
+    if (present) {
+      m_view.batteryGlyph->setGlyph(
+          device ? batteryDeviceGlyphName(device->type)
+                 : batteryGlyphName(state.percentage, state.state, state.powerSupply)
+      );
+      m_view.batteryPercent->setText(percent(state.percentage));
+      m_view.batteryDetail->setText(
+          device ? control_center::deviceDisplayName(*device) : batteryStateLabel(state.state)
+      );
+    }
+  }
+
   if (m_view.weatherGlyph) {
     const auto& weather = *m_services.weather;
     const auto& now = weather.snapshot().current;

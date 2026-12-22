@@ -31,16 +31,6 @@ namespace {
     return ColorRole::Error;
   }
 
-  std::string deviceDisplayName(const UPowerDeviceInfo& info) {
-    if (!info.model.empty()) {
-      return info.model;
-    }
-    if (!info.vendor.empty()) {
-      return info.vendor;
-    }
-    return i18n::tr("control-center.power.unknown-device");
-  }
-
   std::string thresholdBehavior(const std::optional<std::uint32_t>& start, const std::optional<std::uint32_t>& end) {
     if (start.has_value() && end.has_value()) {
       return i18n::tr(

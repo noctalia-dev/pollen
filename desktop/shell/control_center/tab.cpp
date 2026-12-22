@@ -1,5 +1,6 @@
 #include "shell/control_center/tab.h"
 
+#include "dbus/upower/upower_service.h"
 #include "i18n/i18n.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
@@ -9,6 +10,16 @@
 #include <utility>
 
 namespace control_center {
+
+  std::string deviceDisplayName(const UPowerDeviceInfo& info) {
+    if (!info.model.empty()) {
+      return info.model;
+    }
+    if (!info.vendor.empty()) {
+      return info.vendor;
+    }
+    return i18n::tr("control-center.power.unknown-device");
+  }
 
   std::unique_ptr<Button> iconButton(float scale, std::string glyph, std::function<void()> action, Button** out) {
     return ui::button(

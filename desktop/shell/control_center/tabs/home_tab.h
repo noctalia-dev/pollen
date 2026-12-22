@@ -62,6 +62,10 @@ private:
     Image* wallpaper = nullptr;
     Flex* wallpaperBadge = nullptr;
     Glyph* emptyWallpaper = nullptr;
+    Flex* batteryRow = nullptr;
+    Glyph* batteryGlyph = nullptr;
+    Label* batteryPercent = nullptr;
+    Label* batteryDetail = nullptr;
     Glyph* weatherGlyph = nullptr;
     Label* temperature = nullptr;
     Label* conditions = nullptr;

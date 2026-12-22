@@ -19,6 +19,7 @@ class ScrollView;
 class Slider;
 class Spinner;
 class Toggle;
+struct UPowerDeviceInfo;
 
 namespace ui {
   struct LabelProps;
@@ -37,6 +38,7 @@ namespace control_center {
   inline constexpr float kSliderTrackHeight = Style::sliderTrackHeight * 2.0F / 3.0F;
   inline constexpr float kMinPanelHeight = Style::controlHeightLg * 6;
 
+  std::string deviceDisplayName(const UPowerDeviceInfo& info);
   std::unique_ptr<Button>
   iconButton(float scale, std::string glyph, std::function<void()> action, Button** out = nullptr);
   std::unique_ptr<Flex> levelLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle);
