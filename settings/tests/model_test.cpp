@@ -627,7 +627,8 @@ int main() {
   TEST_CHECK(m.moveWidget("bar.center", 1, "bar.start", 0));
   TEST_CHECK(std::get<StringList>(m.get("bar.start")).front() == "launcher");
   TEST_CHECK(m.addBar("secondary"));
-  TEST_CHECK(m.addMonitorOverride("DP-1"));
+  m.selectMonitorScope("DP-1");
+  TEST_CHECK(m.monitorScope() == "DP-1" && m.surfaceProfile().overrides.empty());
   TEST_CHECK(m.inherited(setting("bar.thickness")));
   TEST_CHECK(m.set(setting("bar.thickness"), 45));
   TEST_CHECK(!m.inherited(setting("bar.thickness")));
@@ -639,6 +640,23 @@ int main() {
   TEST_CHECK(std::get<int>(m.get("bar.thickness")) == 34);
   m.removeMonitorOverride();
   m.deleteBar();
+  {
+    Model preview;
+    preview.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+    preview.selectMonitorScope("DP-1");
+    const auto& size = setting("bar.thickness");
+    TEST_CHECK(preview.inherited(size) && !preview.set(size, -1));
+    TEST_CHECK(preview.set(size, preview.get(size)) && preview.resetPage("bars"));
+    TEST_CHECK(!preview.barsPending() && preview.surfaceProfile().overrides.empty());
+    preview.setMonitors({{.name = "DP-2"}});
+    TEST_CHECK(preview.monitorScope().empty());
+    preview.selectMonitorScope("DP-2");
+    TEST_CHECK(preview.set(size, 52));
+    preview.setMonitors({{.name = "DP-1"}});
+    TEST_CHECK(preview.monitorScope() == "DP-2" && preview.get(size) == Value{52});
+    preview.selectMonitorScope("");
+    TEST_CHECK(preview.get(size) == size.initial);
+  }
   TEST_CHECK(m.set(setting("accessibility.reduce_motion"), true));
   TEST_CHECK(!std::get<bool>(m.get("shell.animation.enabled")));
   TEST_CHECK(!std::get<bool>(m.get("animation.enabled")));

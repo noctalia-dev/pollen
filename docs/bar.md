@@ -17,7 +17,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 ## Add or move a widget
 
-1. Open **Settings → Desktop → Bars & Widgets** and choose a bar.
+1. Open **Settings → Desktop → Bars & Widgets** and select a bar. The check mark shows which bar you’re editing. Look for **Dock** to find the bar that holds it.
 2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
@@ -29,7 +29,13 @@ Add a second **Clock**. Settings gives it a separate name so you can change it i
 
 ## Change one display
 
-With more than one display connected, choose **Add override** beside **Monitor scope** and select a display. Only the options you change there differ from **All displays**. Choose **Inherit** to undo one override or **Reset page** to undo the changes for the selected bar and scope.
+With more than one display connected, choose a display under **Edit for**. Selecting it doesn’t change anything. Only the bar options and widget sections you change there differ from **All displays**. The settings of a widget are shared wherever you use that widget.
+
+Displays with their own settings are marked **Custom**, and each option you changed says which display it applies to. Choose **Use shared value** to undo one change or **Reset display** to use the shared bar again. For a display defined in a file, **Reset page** restores its file settings.
+
+## Manage bars
+
+Choose **Add bar** to create a bar. Choose **Manage** to rename, remove or reorder a bar. **Move earlier** and **Move later** change the order on all displays. When two bars reserve space on the same edge and layer, the earlier one sits closer to the edge. Swapping the top bar and bottom dock won’t move them to different edges.
 
 You can reorder bars and edit their settings even if you defined them in a configuration file. To rename or remove a bar or monitor entry defined in a file, edit that file.
 

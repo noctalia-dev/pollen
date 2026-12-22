@@ -108,11 +108,12 @@ namespace pollen {
 
   void Model::loadBars(std::vector<SurfaceProfile> bars, BarWidgets widgets) {
     const auto selected = std::ranges::find(bars, surfaceProfile().name, &SurfaceProfile::name);
-    m_bar = selected == bars.end() ? 0 : static_cast<std::size_t>(selected - bars.begin());
+    const bool missing = selected == bars.end();
+    m_bar = missing ? 0 : static_cast<std::size_t>(selected - bars.begin());
     m_bars = std::move(bars);
     m_barWidgets = std::move(widgets);
     m_barsPending = false;
-    if (!surfaceProfile().overrides.contains(m_barScope)) {
+    if (missing || !canSelectMonitorScope(m_barScope)) {
       m_barScope.clear();
     }
     if (!m_selectedWidget.empty() && std::ranges::none_of(barSlots, [this](const BarSlot& slot) {
@@ -146,39 +147,42 @@ namespace pollen {
     return p;
   }
 
-  void Model::selectMonitorScope(std::string scope) {
-    if (scope.empty() || surfaceProfile().overrides.contains(scope)) {
-      m_barScope = std::move(scope);
+  bool Model::canSelectMonitorScope(const std::string& scope) const {
+    const auto& bar = surfaceProfile();
+    if (scope.empty() || bar.overrides.contains(scope)) {
+      return true;
     }
+    // A new match uses the connector as its table key. A file may already use that key for another display.
+    return !scope.contains('.')
+        && !bar.name.contains('.')
+        && std::ranges::contains(m_monitors, scope, &Monitor::name)
+        && !std::ranges::contains(bar.monitorKeys | std::views::values, scope);
   }
 
-  bool Model::addMonitorOverride(std::string monitor) {
-    if (monitor.empty() || monitor.contains('.') || surfaceProfile().name.contains('.')) {
-      return false;
+  void Model::selectMonitorScope(std::string scope) {
+    if (canSelectMonitorScope(scope)) {
+      m_barScope = std::move(scope);
     }
-    auto& overrides = m_bars.at(m_bar).overrides;
-    if (!overrides.try_emplace(monitor).second) {
-      return false;
-    }
-    m_barsPending = true;
-    selectMonitorScope(std::move(monitor));
-    return true;
   }
 
   void Model::removeMonitorOverride() {
     auto& profile = m_bars.at(m_bar);
     const auto& scope = m_barScope;
-    if (scope.empty() || profile.fileMonitors.contains(scope) || profile.name.contains('.')) {
+    if (scope.empty()
+        || profile.fileMonitors.contains(scope)
+        || profile.name.contains('.')
+        || !profile.overrides.erase(scope)) {
       return;
     }
-    profile.overrides.erase(scope);
     profile.fields.erase(scope);
     m_barsPending = true;
     m_barScope.clear();
   }
 
   bool Model::inherited(const Setting& s) const {
-    return s.surface() && !m_barScope.empty() && !surfaceProfile().overrides.at(m_barScope).contains(s.id);
+    const auto& overrides = surfaceProfile().overrides;
+    const auto it = overrides.find(m_barScope);
+    return s.surface() && !m_barScope.empty() && (it == overrides.end() || !it->second.contains(s.id));
   }
 
   bool Model::canResetInherited(const Setting& s) const { return supported(s) && changed(s); }

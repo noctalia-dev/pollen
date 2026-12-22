@@ -49,9 +49,16 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.surfaceProfile().name == "bottom" && model.get("bar.position") == Value{"Bottom"});
   TEST_CHECK(model.get("bar.thickness") == Value{64} && model.get("bar.fit_content") == Value{true});
   TEST_CHECK((model.get("bar.center") == Value{StringList{"launcher", "dock"}}));
-  TEST_CHECK(model.addMonitorOverride("DP-2") && model.set(setting("bar.fit_content"), false));
+  model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+  model.selectMonitorScope("DP-2");
+  TEST_CHECK(!model.barsPending() && store.load(model) && model.monitorScope() == "DP-2");
+  TEST_CHECK(model.inherited(setting("bar.fit_content")) && model.set(setting("bar.fit_content"), false));
   save();
   TEST_CHECK(model.monitorScope() == "DP-2" && model.get("bar.fit_content") == Value{false});
+  TEST_CHECK(
+      store.read()->overrides.at("bar").at("bottom").at("monitor").at("DP-2")
+      == nlohmann::json::parse(R"({"match":"DP-2","fit_content":false})")
+  );
   model.resetInherited(setting("bar.fit_content"));
   save();
   TEST_CHECK(model.inherited(setting("bar.fit_content")) && model.get("bar.fit_content") == Value{true});
@@ -81,7 +88,9 @@ int main(int argc, char** argv) {
   checkEffects(true);
   TEST_CHECK(model.set(setting("widget.dock.group_by_workspace"), false) && model.set(thickness, 64));
   checkEffects(true);
-  TEST_CHECK(model.addMonitorOverride("DP-1") && model.set(thickness, 34));
+  model.selectMonitorScope("DP-1");
+  TEST_CHECK(model.isVisible(setting("widget.dock.magnification_scale")));
+  TEST_CHECK(model.set(thickness, 34));
   checkEffects(false);
   model.selectMonitorScope("");
   checkEffects(true);
@@ -143,7 +152,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{8});
   TEST_CHECK(model.get("bar.radius") == Value{18});
   TEST_CHECK(model.get("bar.capsule_fill") == Value{"primary"});
-  TEST_CHECK(model.addMonitorOverride("DP-1"));
+  model.selectMonitorScope("DP-1");
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("On")));
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("24px")));
   TEST_CHECK(model.set(setting("bar.font_weight"), 700));

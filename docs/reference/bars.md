@@ -48,7 +48,7 @@ Use `pollen-msg bar-hide bottom`, `pollen-msg bar-show bottom` or `pollen-msg ba
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `order` | string array | `["default", "bottom"]` | Names of bars in display order. |
+| `order` | string array | `["default", "bottom"]` | Within a layer, earlier bars reserve space first. On a shared edge they sit closer to the edge. At a shared corner the later bar fits in the remaining space. |
 
 ## `[bar.<name>]`
 

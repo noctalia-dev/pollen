@@ -137,6 +137,18 @@ namespace {
     json effective() const {
       json out = base;
       mergeJson(out, overrides);
+      // Desktop exports monitor values by match, not by the table key used in the file.
+      if (out.contains("bar")) {
+        for (auto& bar : out.at("bar")) {
+          if (bar.contains("monitor")) {
+            auto monitors = std::move(bar.at("monitor"));
+            for (auto& [key, table] : monitors.items()) {
+              const auto match = table.value("match", key);
+              bar["monitor"][match] = std::move(table);
+            }
+          }
+        }
+      }
       return out;
     }
 
@@ -418,6 +430,16 @@ int main() {
   model.selectBar(1);
   TEST_CHECK(!model.deleteBar() && !model.renameBar("renamed"));
   TEST_CHECK(model.get("bar.thickness") == pollen::Value{42} && !model.changed(setting("bar.thickness")));
+  model.setMonitors({{.name = "desk"}, {.name = "DP-2"}});
+  model.selectMonitorScope("desk");
+  TEST_CHECK(model.monitorScope().empty());
+  model.selectMonitorScope("DP-2");
+  TEST_CHECK(model.resetPage("bars") && !model.barsPending());
+  model.selectWidget("local");
+  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("{:%M}")) && store.save(model));
+  TEST_CHECK(model.monitorScope() == "DP-2" && !server.overrides.contains("bar"));
+  model.resetWidget();
+  TEST_CHECK(store.save(model));
   model.selectMonitorScope("DP-1");
   TEST_CHECK(model.inherited(setting("bar.thickness")) && model.set(setting("bar.thickness"), 51));
   server.rejectWrites = true;
@@ -426,6 +448,10 @@ int main() {
   server.rejectWrites = false;
   TEST_CHECK(store.save(model));
   TEST_CHECK(server.overrides.at("bar").at("work").at("monitor") == json::parse(R"({"desk":{"thickness":51}})"));
+  model.removeMonitorOverride();
+  TEST_CHECK(model.monitorScope() == "DP-1" && !model.barsPending());
+  TEST_CHECK(model.resetPage("bars") && store.save(model));
+  TEST_CHECK(model.get("bar.thickness") == pollen::Value{42} && model.get("bar.enabled") == pollen::Value{false});
   model.selectMonitorScope("");
   TEST_CHECK(model.set(setting("bar.thickness"), 34) && store.save(model));
   TEST_CHECK(model.resetPage("bars") && store.save(model));

@@ -10,6 +10,9 @@
 namespace pollen {
   void Model::setMonitors(std::vector<Monitor> monitors) {
     m_monitors = std::move(monitors);
+    if (!canSelectMonitorScope(m_barScope)) {
+      m_barScope.clear();
+    }
     m_display = m_workspaceOutput = 0;
     loadOutputs({.outputs = std::vector<Values>(m_monitors.size())}, std::vector<Values>(m_monitors.size()));
   }

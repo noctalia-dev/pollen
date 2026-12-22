@@ -175,8 +175,8 @@ namespace pollen {
     bool moveBar(int offset);
     const SurfaceProfile& surfaceProfile() const { return m_bars.at(m_bar); }
     const std::string& monitorScope() const { return m_barScope; }
+    bool canSelectMonitorScope(const std::string& scope) const;
     void selectMonitorScope(std::string scope);
-    bool addMonitorOverride(std::string monitor);
     void removeMonitorOverride();
     bool inherited(const Setting& setting) const;
     bool canResetInherited(const Setting& setting) const;

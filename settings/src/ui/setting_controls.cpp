@@ -219,30 +219,25 @@ namespace pollen {
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
-    if (s.surface() && !m_model.monitorScope().empty()) {
+    if (s.surface() && !m_model.monitorScope().empty() && !m_model.inherited(s)) {
       auto status = row(Style::spaceXs);
-      status->addChild(
-          icon(m_model.inherited(s) ? "link" : "edit", Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
-      );
       status->addChild(text(
-          m_model.inherited(s) ? i18n::tr("settings.controls.inherited") : i18n::tr("settings.controls.overridden"),
-          Style::fontSizeCaption, ColorRole::OnSurfaceVariant
+          i18n::tr("settings.controls.only-on-display", "name", m_model.monitorScope()), Style::fontSizeCaption,
+          ColorRole::Primary
       ));
-      if (!m_model.inherited(s)) {
-        auto inherit = button(
-            i18n::tr("settings.controls.inherit"), "refresh",
-            [this, &s] {
-              if (!canEditDesktop()) {
-                return;
-              }
-              m_model.resetInherited(s);
-              commitSetting(s);
-            },
-            ButtonVariant::Ghost, 24
-        );
-        inherit->setEnabled(canEditDesktop() && m_model.canResetInherited(s));
-        status->addChild(std::move(inherit));
-      }
+      auto useShared = button(
+          i18n::tr("settings.controls.use-shared"), "refresh",
+          [this, &s] {
+            if (!canEditDesktop()) {
+              return;
+            }
+            m_model.resetInherited(s);
+            commitSetting(s);
+          },
+          ButtonVariant::Ghost, 24
+      );
+      useShared->setEnabled(canEditDesktop() && m_model.canResetInherited(s));
+      status->addChild(std::move(useShared));
       copy->addChild(std::move(status));
     }
     if (s.effects & Effect::KeybindModifier) {

@@ -105,8 +105,9 @@ namespace pollen {
     }
     if ((s.id == "widget.dock.magnification_scale" || s.id == "widget.dock.icon_shadow")
         && std::get<std::string>(get("widget.dock.appearance")) == "auto") {
-      const auto& docks = surfaceProfile().magnifiedDocks;
-      const auto it = docks.find(m_barScope);
+      const auto& bar = surfaceProfile();
+      const auto& docks = bar.magnifiedDocks;
+      const auto it = docks.find(bar.overrides.contains(m_barScope) ? m_barScope : "");
       return it != docks.end() && std::ranges::contains(it->second, m_selectedWidget);
     }
     return matchesConditions(s.visibleWhen) && (s.hiddenWhen.empty() || !matchesConditions(s.hiddenWhen));
@@ -310,12 +311,15 @@ namespace pollen {
       if (!supported(s)) {
         return false;
       }
+      if (!scope.empty() && !profile.overrides.contains(scope) && value == profile.base.at(s.id)) {
+        return true;
+      }
       profile.fields[scope][s.id] = BarEdit::Set;
       m_barsPending = true;
       if (scope.empty()) {
         profile.base[s.id] = std::move(value);
       } else {
-        profile.overrides.at(scope)[s.id] = std::move(value);
+        profile.overrides[scope][s.id] = std::move(value);
       }
       return true;
     }
@@ -374,7 +378,11 @@ namespace pollen {
     if (target.extra == PageExtra::BarManager) {
       auto& profile = m_bars.at(m_bar);
       const auto& scope = m_barScope;
-      for (auto& [key, edit] : profile.fields[scope]) {
+      const auto fields = profile.fields.find(scope);
+      if (fields == profile.fields.end()) {
+        return true;
+      }
+      for (auto& [key, edit] : fields->second) {
         if (edit == BarEdit::Unsupported) {
           continue;
         }

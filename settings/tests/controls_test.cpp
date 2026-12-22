@@ -115,12 +115,13 @@ namespace {
 
   void sliderValues() {
     Model model;
-    TEST_CHECK(model.addMonitorOverride("DP-1"));
+    model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
+    model.selectMonitorScope("DP-1");
     const auto& radius = setting("bar.radius");
     auto corners = parts::sliderControl(model, radius, true, [] {});
     auto& radiusInput = child<Input>(*corners, 1);
     submit(radiusInput, radiusInput.value());
-    TEST_CHECK(model.inherited(radius));
+    TEST_CHECK(model.inherited(radius) && !model.barsPending());
     submit(radiusInput, "20");
     TEST_CHECK(!model.inherited(radius) && model.get(radius) == Value{20});
 

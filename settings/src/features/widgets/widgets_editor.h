@@ -66,9 +66,9 @@ namespace pollen {
 
     WidgetsHost m_host;
     std::string m_surfaceNameDraft;
-    bool m_addBar = false;
-    bool m_renameBar = false;
-    bool m_confirmRemoveBar = false;
-    bool m_addMonitor = false;
+    enum class BarAction { None, Add, Rename, Remove };
+    BarAction m_barAction = BarAction::None;
+    std::string m_actionBar;
+    bool m_manageBars = false;
   };
 } // namespace pollen
