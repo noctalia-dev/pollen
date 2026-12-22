@@ -35,8 +35,12 @@ jobs:
               return data.role_name ?? data.permission;
             }
 
-            function canApproveWork(role) {
+            function canSubmitDirectly(role) {
               return ['write', 'maintain', 'admin'].includes(role);
+            }
+
+            function canOpenTask(role) {
+              return role === 'triage' || canSubmitDirectly(role);
             }
 
             async function hasAssignedTask(pr) {
@@ -55,17 +59,16 @@ jobs:
               // The issues endpoint also returns PRs and follows redirects for transferred issues.
               return !task.pull_request && task.repository_url === pr.repository_url &&
                 task.state === 'open' && task.assignees.some(user => user.id === pr.user.id) &&
-                canApproveWork(await roleOf(task.user));
+                canOpenTask(await roleOf(task.user));
             }
 
             // Read the current state and description in case the event waited in the queue.
             const { data: item } = await github.rest.issues.get(issue);
             if (item.state !== 'open') return;
             const role = await roleOf(item.user);
-            if (canApproveWork(role)) return;
 
             if (!item.pull_request) {
-              if (role === 'triage') return;
+              if (canOpenTask(role)) return;
               await github.rest.issues.update({ ...issue, state: 'closed', state_reason: 'not_planned' });
               await github.rest.issues.createComment({
                 ...issue,
@@ -74,11 +77,11 @@ jobs:
               return;
             }
 
-            if (await hasAssignedTask(item)) return;
+            if (canSubmitDirectly(role) || await hasAssignedTask(item)) return;
             await github.rest.pulls.update({ ...repo, pull_number: item.number, state: 'closed' });
             await github.rest.issues.createComment({
               ...issue,
-              body: 'This PR needs an open Pollen task assigned to you. Someone with Write, Maintain or Admin access must create the task. ' +
+              body: 'This PR needs an open task created by the Pollen team and assigned to you. ' +
                 `Please agree on the change in ${discussions} first. ` +
                 'Once assigned, put `Fixes #123` on its own line in the description using your task number, then reopen the PR.'
             });

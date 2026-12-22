@@ -27,12 +27,12 @@ Blog and release feeds use `https://pollendesktop.com` as their default public o
 ## Issues and pull requests
 
 1. Before writing code, start or join a [Discussion](https://github.com/noctalia-dev/pollen/discussions). Describe the problem and agree on the scope with the Pollen team. This applies to bug fixes and features alike.
-2. A team member with Write, Maintain or Admin access creates a task in [Issues](https://github.com/noctalia-dev/pollen/issues). Comment on the task so the team can assign it to you. Wait for the assignment before starting work.
+2. The team creates a task in [Issues](https://github.com/noctalia-dev/pollen/issues). Comment on the task so the team can assign it to you. Wait for the assignment before starting work.
 3. Open a pull request from your fork. Put `Fixes #123` on its own line in the description, replacing `123` with your task number. Check the affected components and explain what changed and how you tested it.
 
-GitHub Actions closes PRs that lack an open, assigned task matching the requirements above. Once the assignment and reference are in place, you can reopen the PR.
+Team members with Triage, Write, Maintain or Admin access can open tasks and assign them to others or themselves. With Triage access, you still need to link an open task assigned to you. With Write, Maintain or Admin access, you can submit PRs directly.
 
-Team members with Triage access can open issues and follow the same steps for PRs. Those with Write, Maintain or Admin access can open issues and submit PRs directly.
+If your PR requires a task and the check fails, GitHub Actions closes it with instructions. Once the assignment and reference are in place, you can reopen the PR.
 
 ## Branches and commits
 

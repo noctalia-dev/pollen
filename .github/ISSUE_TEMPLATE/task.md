@@ -14,5 +14,4 @@ about: Track planned work for the Pollen team with a checklist.
 ## Verification
 
 <!-- How will we know the work is done? -->
-<!-- For a community PR, someone with Write, Maintain or Admin access must open the task.
-     Ask the contributor to comment here, then assign them the task. -->
+<!-- Assign the task to whoever will open the PR. With Triage access you can assign it to yourself. -->
