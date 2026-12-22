@@ -19,6 +19,10 @@ Pollen runs the idle timers. The greeter displays the lock screen. These setting
 
 ## `[idle.behavior.<name>]`
 
+`lock`, `screen-off` and `lock-and-suspend` are built in and start turned off. They run after 600, 660 and 900 seconds. Set only the keys you want to change. The defaults below are for `lock`.
+
+For any other name, set `action` and `timeout`. It is on unless you set `enabled = false`.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `action` | string | `"lock"` | Choose `lock`, `screen_off`, `suspend`, `lock_and_suspend` or `command`. |

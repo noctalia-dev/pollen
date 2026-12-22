@@ -374,8 +374,10 @@ namespace pollen::desktop::config {
     if (!hasExplicitArray("plugins", "source") && config.plugins.sources.empty()) {
       config.plugins.sources = defaultPluginSources();
     }
-    if (config.idle.behaviors.empty()) {
-      config.idle.behaviors = defaultIdleBehaviors();
+    for (auto& builtin : defaultIdleBehaviors()) {
+      if (!std::ranges::contains(config.idle.behaviors, builtin.name, &IdleBehaviorConfig::name)) {
+        config.idle.behaviors.push_back(std::move(builtin));
+      }
     }
 
     // Launcher providers are resolved after the registry pass, once config.shell is

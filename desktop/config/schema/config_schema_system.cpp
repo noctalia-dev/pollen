@@ -6,6 +6,7 @@
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <format>
 #include <stdexcept>
@@ -350,7 +351,14 @@ namespace pollen::desktop::config::schema {
         ),
         namedMap<IdleConfig, IdleBehaviorConfig>(
             &IdleConfig::behaviors, "behavior", idleBehaviorSchema(),
-            [](IdleBehaviorConfig& b, std::string_view name) { b.name = std::string(name); },
+            [](IdleBehaviorConfig& b, std::string_view name) {
+              // A built-in behavior keeps its defaults for the keys the table leaves out.
+              const auto builtins = defaultIdleBehaviors();
+              if (const auto it = std::ranges::find(builtins, name, &IdleBehaviorConfig::name); it != builtins.end()) {
+                b = *it;
+              }
+              b.name = std::string(name);
+            },
             [](const IdleBehaviorConfig& b) { return b.name; }
         ),
         // Keyless finalizer: reorder behaviors to match behavior_order, leaving

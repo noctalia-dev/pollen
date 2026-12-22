@@ -188,7 +188,7 @@ namespace pollen::desktop {
       const auto& saved = atPath(snapshot.overrides, field.id);
       const auto& effective = atPath(snapshot.effective, field.id);
       const auto& base = atPath(snapshot.base, field.id);
-      // An implicit default can change when sibling keys are set (idle timers, desktop_schema_test).
+      // An implicit default can change when sibling keys are set (desktop_schema_test).
       auto inherited = readValue(field.id, saved.is_null() ? effective : base);
       auto local = readValue(field.id, saved.is_null() ? saved : effective);
       if (!inherited

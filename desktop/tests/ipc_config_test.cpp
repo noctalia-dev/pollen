@@ -131,6 +131,14 @@ namespace {
     const auto widgets = config.configDumpJson().at("effective").at("widget");
     TEST_CHECK(widgets.at("dock").at("pinned") == json::array({"c.desktop"}));
     TEST_CHECK(widgets.at("dock_2").at("pinned") == json::array({"b.desktop"}));
+    // Turning a built-in idle timer on keeps its delay and action, and leaves the other timers in place.
+    const auto idle = config.applyOverridesJson(json{{"idle.behavior.lock.enabled", true}}, nullptr, false);
+    TEST_CHECK(idle);
+    const auto& timers = idle->at("effective").at("idle").at("behavior");
+    TEST_CHECK(timers.at("lock").at("enabled") == true && timers.at("lock").at("timeout") == 600);
+    TEST_CHECK(timers.at("lock").at("action") == "lock");
+    TEST_CHECK(timers.at("screen-off").at("enabled") == false && timers.at("screen-off").at("timeout") == 660);
+    TEST_CHECK(timers.at("lock-and-suspend").at("timeout") == 900);
     TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock.appearance", "invalid"}}, nullptr, false));
     TEST_CHECK(!config.applyOverridesJson(json{{"widget.dock_2.workspace_label", "invalid"}}, nullptr, false));
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
