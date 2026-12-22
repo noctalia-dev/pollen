@@ -3,7 +3,6 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
-#include "scripting/plugin_api.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
@@ -229,12 +228,6 @@ namespace scripting {
       if (!service->entryId.starts_with(entryPrefix) || service->runtime == nullptr) {
         continue;
       }
-      const auto entry = PluginRegistry::instance().resolve(service->entryId);
-      if (!entry.has_value()
-          || entry->manifest == nullptr
-          || entry->manifest->pluginApiVersion < kServiceLifecyclePluginApiVersion) {
-        continue;
-      }
       kLog.info("enabling service '{}'", service->entryId);
       (void)service->runtime->enqueueCall("onEnable", {});
     }
@@ -251,16 +244,9 @@ namespace scripting {
   void PluginServiceHost::onSleepChanged(bool sleeping) {
     const char* callback = sleeping ? "onSuspend" : "onResume";
     for (auto& service : m_services) {
-      if (service->runtime == nullptr) {
-        continue;
+      if (service->runtime != nullptr) {
+        (void)service->runtime->enqueueCall(callback, {});
       }
-      const auto entry = PluginRegistry::instance().resolve(service->entryId);
-      if (!entry.has_value()
-          || entry->manifest == nullptr
-          || entry->manifest->pluginApiVersion < kSleepCallbacksPluginApiVersion) {
-        continue;
-      }
-      (void)service->runtime->enqueueCall(callback, {});
     }
   }
 

@@ -329,8 +329,8 @@ namespace scripting {
     //
     // Root order is lowest-to-highest precedence: built-in defaults, then user-added
     // sources (later config entries override earlier), then the local data dir last.
-    // The registry keeps the last copy of a duplicate id, so a cloned official /
-    // community repo added as a later source overrides the built-in one without
+    // The registry keeps the last copy of a duplicate id, so a cloned official
+    // repo added as a later source overrides the built-in one without
     // touching plugin ids, and a drop-in under the data dir overrides everything.
     std::vector<std::filesystem::path> roots = pluginSourceRoots(plugins);
     std::unordered_set<std::string> enabled;
@@ -654,10 +654,8 @@ namespace scripting {
 
   void PluginManager::disable(std::string_view pluginId) {
     kLog.info("disabling plugin '{}'", pluginId);
-    const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, pluginId);
-    const auto* manifest = wasEnabled ? PluginRegistry::instance().findManifest(pluginId) : nullptr;
     std::optional<PluginExitReasonScope> exitScope;
-    if (manifest != nullptr && manifest->pluginApiVersion >= kServiceLifecyclePluginApiVersion) {
+    if (std::ranges::contains(m_config.config().plugins.enabled, pluginId)) {
       exitScope.emplace(pluginId, ScriptExitReason::Disable);
     }
     m_config.setPluginEnabled(pluginId, false);
@@ -670,13 +668,9 @@ namespace scripting {
       return;
     }
     kLog.info("removing plugin '{}'", pluginId);
-    const bool wasEnabled = std::ranges::contains(m_config.config().plugins.enabled, pluginId);
-    const auto* manifest = wasEnabled ? PluginRegistry::instance().findManifest(pluginId) : nullptr;
     std::optional<PluginExitReasonScope> exitScope;
-    if (manifest != nullptr && manifest->pluginApiVersion >= kServiceLifecyclePluginApiVersion) {
+    if (std::ranges::contains(m_config.config().plugins.enabled, pluginId)) {
       exitScope.emplace(pluginId, ScriptExitReason::Uninstall);
-    }
-    if (wasEnabled) {
       m_config.setPluginEnabled(pluginId, false);
     }
 

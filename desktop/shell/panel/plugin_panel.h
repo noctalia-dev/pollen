@@ -46,8 +46,6 @@ struct PluginPanelOptions {
   bool persistent = false;
   // Key chord specs the panel takes over while focused, verbatim from the manifest.
   std::vector<std::string> captureKeys;
-  // Manifest API level, used to keep the onKey contract stable for older plugins.
-  std::uint32_t pluginApiVersion = 0;
   scripting::PluginPanelShellConfig shellConfig;
 };
 
@@ -90,7 +88,6 @@ public:
   // Delivers a manifest-declared capture_keys chord to the script's onKey(chord, pressed, repeated)
   // and reports it consumed. Declared chords only: everything else keeps its host behavior, and a
   // focused text input still wins printable keys (PanelManager reserves those before calling).
-  // Repeats are delivered only to plugins declaring the matching API level.
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
 
   // PluginIpcEndpoint
@@ -163,6 +160,5 @@ private:
   LayerShellLayer m_layer = LayerShellLayer::Top;
   bool m_persistent = false;
   scripting::PluginPanelShellConfig m_shellConfig;
-  std::uint32_t m_pluginApiVersion = 0;
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };

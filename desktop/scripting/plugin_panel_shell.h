@@ -40,7 +40,6 @@ namespace scripting {
   );
 
   PanelPlacement panelPlacementFromString(std::string_view value, PanelPlacement fallback) noexcept;
-  bool isValidPanelPosition(std::string_view value) noexcept;
   bool isValidPanelKeyboardFocus(std::string_view value) noexcept;
   bool isValidPanelLayer(std::string_view value) noexcept;
   // True when the panel uses the overlay layer the built-in panels use instead of pinning its own.

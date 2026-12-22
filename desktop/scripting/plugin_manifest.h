@@ -103,7 +103,7 @@ namespace scripting {
     std::vector<std::pair<std::string, std::string>> widgetActions;
 
     // Whether the bar draws its whole-widget hover highlight over this [[widget]] entry
-    // (`hover_highlight`, plugin_api >= 34). False when the widget draws its own per-item hover.
+    // (`hover_highlight`). False when the widget draws its own per-item hover.
     bool widgetHoverHighlight = true;
 
     // Launcher-provider routing metadata (parsed only for LauncherProvider entries);
@@ -155,7 +155,7 @@ namespace scripting {
     // the script is called back with the same text declared here.
     std::vector<std::string> panelCaptureKeys;
 
-    // Surface defaults of a [[layer]] entry (plugin_api >= 36); noctalia.layer.configure() changes
+    // Surface defaults of a [[layer]] entry; platform.layer.configure() changes
     // them at runtime. `layerVisible` shows the layer as soon as its plugin loads.
     PluginLayerConfig layerConfig;
     bool layerVisible = false;
@@ -209,10 +209,6 @@ namespace scripting {
 
   // Parse a plugin.toml. Returns nullopt and sets `error` on a hard failure:
   // unreadable file, TOML parse error, invalid mandatory metadata, or invalid entries/settings.
-  // With `problems` (`pollen-desktop plugins lint`), also collects the mistakes the runtime tolerates
-  // silently: unknown keys, wrongly typed values it ignores, skipped entries and settings.
-  std::optional<PluginManifest> parsePluginManifest(
-      const std::filesystem::path& manifestPath, std::string* error, std::vector<std::string>* problems = nullptr
-  );
+  std::optional<PluginManifest> parsePluginManifest(const std::filesystem::path& manifestPath, std::string* error);
 
 } // namespace scripting

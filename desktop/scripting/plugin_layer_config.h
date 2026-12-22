@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scripting/plugin_manifest_table.h"
+#include "config/toml.h"
 
 #include <cstdint>
 #include <optional>
@@ -31,7 +31,7 @@ namespace scripting {
   } // namespace PluginLayerAnchor
 
   // Surface properties of a [[layer]] entry. Declared in plugin.toml and changed at runtime with
-  // noctalia.layer.configure(). Sizes and margins are logical pixels.
+  // platform.layer.configure(). Sizes and margins are logical pixels.
   struct PluginLayerConfig {
     PluginLayerLevel layer = PluginLayerLevel::Top;
     std::uint32_t anchors = 0;
@@ -87,6 +87,6 @@ namespace scripting {
 
   // Parses the surface keys of a [[layer]] table into `config` (keys absent keep their value).
   // Returns false and sets `error` on an invalid value.
-  bool parsePluginLayerTable(const ManifestTable& table, PluginLayerConfig& config, std::string& error);
+  bool parsePluginLayerTable(const toml::table& table, PluginLayerConfig& config, std::string& error);
 
 } // namespace scripting

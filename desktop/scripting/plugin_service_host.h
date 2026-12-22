@@ -26,7 +26,7 @@ namespace scripting {
   // Hosts headless [[service]] entries: one singleton runtime per service entry,
   // started at launch and ticked on its own interval. Services hold a plugin's
   // shared/background logic and publish to the per-plugin state store; the
-  // plugin's UI entries (widgets, panels) consume it via noctalia.state.
+  // plugin's UI entries (widgets, panels) consume it via platform.state.
   class PluginServiceHost {
   public:
     PluginServiceHost(
@@ -51,10 +51,10 @@ namespace scripting {
 
     // Notify every service that the set/geometry of connected outputs changed, so a
     // service can reconcile (e.g. relaunch a per-output child). The current output
-    // list is read via noctalia.outputs() inside the callback.
+    // list is read via platform.outputs() inside the callback.
     void onOutputChange();
 
-    // Calls onSuspend() (sleeping) or onResume() on services declaring kSleepCallbacksPluginApiVersion.
+    // Calls onSuspend() (sleeping) or onResume() on every service.
     void onSleepChanged(bool sleeping);
 
   private:

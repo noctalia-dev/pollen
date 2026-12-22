@@ -528,7 +528,7 @@ void Application::initStyleThemeAndWayland() {
     m_scriptApi.setDateFormat(m_configService.config().shell.dateFormat);
   };
 
-  // Publish the connected outputs to plugin scripts (noctalia.outputs()), refreshed on every
+  // Publish the connected outputs to plugin scripts (platform.outputs()), refreshed on every
   // output change so the worker-thread binding reads a race-free copy.
   m_syncScriptApiOutputs = [this] {
     std::vector<scripting::ScriptOutputInfo> infos;

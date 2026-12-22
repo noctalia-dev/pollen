@@ -119,8 +119,6 @@ namespace scripting {
     return fallback;
   }
 
-  bool isValidPanelPosition(std::string_view value) noexcept { return std::ranges::contains(kPanelPositions, value); }
-
   bool isValidPanelKeyboardFocus(std::string_view value) noexcept {
     return std::ranges::contains(kPanelKeyboardFocusModes, value);
   }
@@ -148,7 +146,7 @@ namespace scripting {
         settingString(settings, placementKey, entry.panelPlacementDefault), PanelPlacement::Floating
     );
     config.position = settingString(settings, positionKey, entry.panelPositionDefault);
-    if (!isValidPanelPosition(config.position)) {
+    if (!std::ranges::contains(kPanelPositions, config.position)) {
       config.position = entry.panelPositionDefault;
     }
     config.openNearClick = settingBool(settings, openNearClickKey, entry.panelOpenNearClickDefault);

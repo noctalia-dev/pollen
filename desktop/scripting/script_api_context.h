@@ -24,7 +24,7 @@ class SystemMonitorService;
 
 namespace scripting {
 
-  // A connected output as exposed to plugin scripts via noctalia.outputs().
+  // A connected output as exposed to plugin scripts via platform.outputs().
   struct ScriptOutputInfo {
     std::string name; // DRM connector name, e.g. "DP-1"
     std::string description;
@@ -188,7 +188,7 @@ namespace scripting {
       return m_readers.media ? m_readers.media() : std::nullopt;
     }
 
-    // Shell [shell].time_format / date_format: mirrored for noctalia.timeFormat() / dateFormat().
+    // Shell [shell].time_format / date_format: mirrored for platform.timeFormat() / dateFormat().
     void setTimeFormat(std::string format) {
       std::scoped_lock lock(m_mutex);
       m_timeFormat = std::move(format);
@@ -300,7 +300,7 @@ namespace scripting {
 
     UnloadPluginSoundsHook unloadPluginSoundsHook() const { return m_unloadPluginSoundsHook; }
 
-    // noctalia.idle.watch()/unwatch(). Wired to PluginIdleWatches in Application; invoked only on
+    // platform.idle.watch()/unwatch(). Wired to PluginIdleWatches in Application; invoked only on
     // the main thread (from dispatchSideEffects). The release hook runs when a Luau host dies.
     void setIdleWatchHook(IdleWatchHook hook) { m_idleWatchHook = std::move(hook); }
 
@@ -324,7 +324,7 @@ namespace scripting {
 
     ReleaseIdleWatchesHook releaseIdleWatchesHook() const { return m_releaseIdleWatchesHook; }
 
-    // noctalia.compositor.subscribe()/unsubscribe(). Wired to CompositorEventSubscriptions in Application; invoked
+    // platform.compositor.subscribe()/unsubscribe(). Wired to CompositorEventSubscriptions in Application; invoked
     // only on the main thread (from dispatchSideEffects). The release hook runs when a Luau host dies.
     void setCompositorSubscribeHook(CompositorSubscribeHook hook) { m_compositorSubscribeHook = std::move(hook); }
 
@@ -352,7 +352,7 @@ namespace scripting {
       return m_releaseCompositorSubscriptionsHook;
     }
 
-    // noctalia.nightlight.state()/setEnabled()/toggle()/setForce()/toggleForce()/setTemperature()/watch().
+    // platform.nightlight.state()/setEnabled()/toggle()/setForce()/toggleForce()/setTemperature()/watch().
     // The snapshot is published from GammaService on the main thread; actions are queued as side
     // effects so they run through the same runtime overrides as the bar widget and IPC.
     void setNightLightState(ScriptNightLightState state) {
@@ -381,7 +381,7 @@ namespace scripting {
       }
     }
 
-    // Applies a noctalia.media.* action to the active player. Main thread only (from dispatchSideEffects).
+    // Applies a platform.media.* action to the active player. Main thread only (from dispatchSideEffects).
     void setMediaCommandHook(MediaCommandHook hook) { m_mediaCommandHook = std::move(hook); }
 
     void invokeMediaCommand(ScriptMediaCommand command, double milliseconds) const {
@@ -390,7 +390,7 @@ namespace scripting {
       }
     }
 
-    // noctalia.nightlight.setTemperature(). Wired to GammaService in Application, which records the
+    // platform.nightlight.setTemperature(). Wired to GammaService in Application, which records the
     // setting host so the release hook, run when that host dies, clears only a temperature it still
     // owns. Main thread only (from dispatchSideEffects and deferred host teardown).
     void setNightLightTemperatureHook(NightLightTemperatureHook hook) { m_nightLightTemperatureHook = std::move(hook); }
@@ -456,7 +456,7 @@ namespace scripting {
       }
     }
 
-    // noctalia.layer.show()/hide()/configure(). Wired to PluginLayerHost in Application; main thread
+    // platform.layer.show()/hide()/configure(). Wired to PluginLayerHost in Application; main thread
     // only (from dispatchSideEffects).
     void setLayerCommandHook(LayerCommandHook hook) { m_layerCommandHook = std::move(hook); }
 

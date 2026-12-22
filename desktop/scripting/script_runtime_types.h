@@ -56,7 +56,7 @@ namespace scripting {
     ScriptPointerContext pointer;
   };
 
-  // Buttons requested through noctalia.notify/notifyError's options table. Empty `actions` means a
+  // Buttons requested through platform.notify/notifyError's options table. Empty `actions` means a
   // plain notification.
   struct ScriptNotifyActions {
     std::vector<std::string> actions; // pairs: id, label
@@ -88,7 +88,7 @@ namespace scripting {
     ToggleForce,
   };
 
-  // noctalia.media.*: transport actions on the active player.
+  // platform.media.*: transport actions on the active player.
   enum class ScriptMediaCommand : std::uint8_t {
     PlayPause,
     Play,
@@ -297,7 +297,7 @@ namespace scripting {
     std::string focusedOutputName;
     std::optional<ScriptPointerContext> pointerContext;
     // Set for notification action callbacks: the click's XDG activation token, forwarded by
-    // noctalia.openPath/revealPath.
+    // platform.openPath/revealPath.
     std::string activationToken;
   };
 
