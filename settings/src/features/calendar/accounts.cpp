@@ -545,9 +545,9 @@ namespace pollen {
         line->addChild(std::move(input));
       }
       if (key == std::string_view(wire::path)) {
-        line->addChild(
-            button(i18n::tr("settings.picker.browse"), "folder", [this] { chooseFolder(); }, ButtonVariant::Outline)
-        );
+        auto browse = button("", "folder", [this] { chooseFolder(); }, ButtonVariant::Outline);
+        browse->setTooltip(i18n::tr("settings.picker.browse"));
+        line->addChild(std::move(browse));
       }
       fields->addChild(std::move(line));
     };

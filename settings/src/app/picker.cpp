@@ -606,7 +606,7 @@ namespace pollen {
                                                              : i18n::tr("settings.picker.file-path"),
             .fontSize = Style::fontSizeCaption,
             .enabled = active,
-            .width = width - 105,
+            .width = width - Style::controlHeight - Style::spaceSm,
             .height = Style::controlHeight,
             .onSubmit =
                 [this, &field](const std::string& path) {
@@ -622,9 +622,8 @@ namespace pollen {
                 },
         })
     );
-    auto browse = button(
-        i18n::tr("settings.picker.browse"), "folder", [this, &field] { openFilePicker(field); }, ButtonVariant::Outline
-    );
+    auto browse = button("", "folder", [this, &field] { openFilePicker(field); }, ButtonVariant::Outline);
+    browse->setTooltip(i18n::tr("settings.picker.browse"));
     browse->setEnabled(active);
     controls->addChild(std::move(browse));
     return controls;
