@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    name: pollen-${{ inputs.component }} (Fedora 44)
+    name: ${{ inputs.suite == 'integration' && 'Integration Test' || 'Build and Test' }} (Fedora 44)
     runs-on: ubuntu-latest
     container: fedora:44
     env:
@@ -58,17 +58,16 @@ jobs:
           key: fedora44-${{ inputs.component }}-${{ github.sha }}
           restore-keys: fedora44-${{ inputs.component }}-
       - name: Build
-        if: inputs.suite != 'integration' || github.event_name == 'push'
+        if: inputs.suite != 'integration'
         run: just build
       - name: Test ${{ inputs.suite }}
-        if: inputs.suite != ''
         env:
           SUITE: ${{ inputs.suite }}
         run: just test debug --suite "$SUITE"
       - if: always()
         run: ccache -s
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.pull_request.merged)
         with:
           path: .ccache
           key: fedora44-${{ inputs.component }}-${{ github.sha }}

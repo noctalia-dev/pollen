@@ -77,7 +77,7 @@ def lint_native(files, changed):
 
 
 def lint_scope(files, jobs):
-    components = {item["component"] for item in jobs["native"] if item["suite"]}
+    components = {item["component"] for item in jobs["native"]}
     if not components and jobs["lint"]:
         components = COMPONENTS
     roots = components | {"protocols", "toolkit"}

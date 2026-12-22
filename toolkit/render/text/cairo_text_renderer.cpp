@@ -6,6 +6,7 @@
 #include "render/core/texture_manager.h"
 #include "render/text/font_registry.h"
 #include "render/text/font_weight_catalog.h"
+#include "render/text/pango_cursor_stops.h"
 
 #include <algorithm>
 #include <bit>
@@ -39,11 +40,16 @@ namespace {
       if ((run->item->analysis.flags & PANGO_ANALYSIS_FLAG_IS_ELLIPSIS) == 0 || run->item->analysis.font == nullptr) {
         continue;
       }
+      // Use the same advances as shaping. Hinted glyph extents can differ by
+      // a pixel from the ellipsis advance in variable fonts.
+      auto* font = pango_font_get_hb_font(run->item->analysis.font);
+      if (font == nullptr) {
+        continue;
+      }
       std::int64_t naturalWidth = 0;
       for (int i = 0; i < run->glyphs->num_glyphs; ++i) {
-        PangoRectangle logical{};
-        pango_font_get_glyph_extents(run->item->analysis.font, run->glyphs->glyphs[i].glyph, nullptr, &logical);
-        naturalWidth += roundPositions ? PANGO_UNITS_ROUND(logical.width) : logical.width;
+        const auto advance = hb_font_get_glyph_h_advance(font, run->glyphs->glyphs[i].glyph);
+        naturalWidth += roundPositions ? PANGO_UNITS_ROUND(advance) : advance;
       }
       const int paddedWidth = pango_glyph_string_get_width(run->glyphs);
       if (naturalWidth >= 0 && naturalWidth < paddedWidth) {
@@ -803,32 +809,10 @@ void CairoTextRenderer::measureCursorStops(
   outStops.reserve(byteOffsets.size());
   g_autoptr(PangoLayout) layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
   const float unit = 1.0F / (PANGO_SCALE * contentScale);
-  // Walk plain LTR text once to avoid rescanning long pastes at every caret (cursorStopsCase).
-  int count = 0;
-  const auto* attrs = pango_layout_get_log_attrs_readonly(layout, &count);
-  if (std::cmp_equal(count, byteOffsets.size())
-      && byteOffsets.back() == text.size()
-      && pango_layout_get_line_count(layout) == 1) {
-    g_autoptr(PangoLayoutIter) iter = pango_layout_get_iter(layout);
-    PangoRectangle rect{};
-    do {
-      const auto i = outStops.size();
-      const auto* run = pango_layout_iter_get_run_readonly(iter);
-      if (!run
-          || run->item->analysis.level != 0
-          || !attrs[i].is_cursor_position
-          || !std::cmp_equal(pango_layout_iter_get_index(iter), byteOffsets[i])) {
-        break;
-      }
-      pango_layout_iter_get_char_extents(iter, &rect);
-      outStops.push_back(static_cast<float>(rect.x) * unit);
-    } while (pango_layout_iter_next_char(iter));
-    if (outStops.size() + 1 == byteOffsets.size()) {
-      outStops.push_back(static_cast<float>(cursorRect(layout, byteOffsets.back(), text.size()).x) * unit);
-      return;
-    }
-    outStops.clear();
+  if (text::trySingleLineCursorStops(layout, byteOffsets, unit, outStops)) {
+    return;
   }
+  outStops.clear();
   for (const std::size_t offset : byteOffsets) {
     outStops.push_back(static_cast<float>(cursorRect(layout, offset, text.size()).x) * unit);
   }

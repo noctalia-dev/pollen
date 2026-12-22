@@ -24,7 +24,7 @@ class ChangesTest(unittest.TestCase):
             with self.subTest(path=path):
                 jobs = plan([path])
                 self.assertEqual(suites(jobs), {component: component})
-                self.assertFalse(jobs["website"] or jobs["packages"])
+                self.assertFalse(jobs["website"] or jobs["packaging"])
                 self.assertFalse(jobs["native"][0]["combined"])
 
     def test_shared_code(self):
@@ -52,15 +52,37 @@ class ChangesTest(unittest.TestCase):
         self.assertTrue(brand["website"])
         self.assertEqual(suites(brand), {"settings": "settings"})
 
-    def test_main_builds_every_component_and_tests_changes(self):
-        jobs = plan(["desktop/app/application.cpp"], main=True)
-        self.assertEqual(suites(jobs), {"desktop": "desktop", "toolkit": "", "settings": ""})
-        self.assertFalse(any(suites(plan(["README.md"], main=True)).values()))
+    @patch("affected.subprocess.run")
+    @patch("affected.changed_files")
+    def test_pushes_and_pull_requests_select_the_same_jobs(self, changed, git):
+        git.return_value.returncode = 0
+        events = {"push": "a" * 40, "pull_request": "HEAD^1"}
+        for event, base in events.items():
+            with self.subTest(event=event), patch.dict(os.environ, {
+                "GITHUB_EVENT_NAME": event, "GITHUB_REF_TYPE": "branch", "BEFORE": events["push"],
+            }):
+                for path in ("desktop/app/application.cpp", "README.md", "settings/src/model/model.cpp"):
+                    changed.return_value = [path]
+                    self.assertEqual(selection(), (plan([path]), [path]))
+                    changed.assert_called_with(base)
 
     def test_packages(self):
-        self.assertEqual(plan(["packaging/nix/pollen-desktop.nix"])["packages"], ["desktop"])
+        package = plan(["packaging/nix/pollen-desktop.nix"])
+        self.assertTrue(package["packaging"])
+        self.assertEqual(package["packages"], ["desktop"])
+        self.assertFalse(package["native"])
         for path in ("packaging/nix/pollen-toolkit.nix", "flake.lock"):
             self.assertEqual(set(plan([path])["packages"]), COMPONENTS)
+
+    def test_devshell_only_evaluates_the_flake(self):
+        jobs = plan(["packaging/nix/devshell.nix"])
+        self.assertTrue(jobs["packaging"])
+        self.assertEqual(jobs["packages"], [])
+        self.assertEqual(jobs["native"], [])
+        mixed = plan(["packaging/nix/devshell.nix", "desktop/app/application.cpp"])
+        self.assertTrue(mixed["packaging"])
+        self.assertEqual(mixed["packages"], [])
+        self.assertEqual(suites(mixed), {"desktop": "desktop"})
 
     def test_release_scope(self):
         for component in COMPONENTS:

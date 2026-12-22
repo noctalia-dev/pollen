@@ -71,18 +71,22 @@ namespace {
   void cursorStopsCase(CairoTextRenderer& renderer) {
     // At zero wrap width both paths use the same layout. The wrapped path always
     // queries Pango's strong caret, including inside ligatures and RTL runs.
-    const auto check = [&](std::string_view text, const std::vector<std::size_t>& offsets) {
+    const auto check = [&](std::string_view text, const std::vector<std::size_t>& offsets, const TextFont& font = {}) {
       std::vector<float> stops;
       std::vector<TextCursorStop> reference;
-      renderer.measureCursorStops(1.25F, text, 14.0F, offsets, stops);
-      renderer.measureCursorStopsWrapped(1.25F, text, 14.0F, offsets, 0.0F, reference);
+      renderer.measureCursorStops(1.25F, text, 14.0F, offsets, stops, font);
+      renderer.measureCursorStopsWrapped(1.25F, text, 14.0F, offsets, 0.0F, reference, font);
       TEST_CHECK(stops.size() == offsets.size());
       for (std::size_t i = 0; i < stops.size(); ++i) {
-        TEST_CHECK(std::abs(stops[i] - reference[i].x) < 0.01F);
+        TEST_NEAR(stops[i], reference[i].x, 0.01F);
       }
     };
     check("office", {0, 1, 2, 3, 4, 5, 6});
+    // Noto Sans places carets inside its ffi ligature at unequal intervals.
+    check("office", {0, 1, 2, 3, 4, 5, 6}, {.family = "Noto Sans"});
+    check("officer fi", {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, {.family = "Noto Sans"});
     check("a€b", {0, 1, 4, 5});
+    check("a\tb", {0, 1, 2, 3});
     check("e\u0301x", {0, 1, 3, 4});
     check("aאב", {0, 1, 3, 5});
     check("a\nb", {0, 1, 2, 3});
@@ -97,8 +101,7 @@ namespace {
     TEST_CHECK(std::abs(stops.back() - renderer.measure(1.0F, pasted, 14.0F).width) < 0.1F);
   }
 
-  void middleEllipsisSpacingCase(CairoTextRenderer& renderer) {
-    const TextFont font{.family = "monospace"};
+  void middleEllipsisSpacingCase(CairoTextRenderer& renderer, const TextFont& font) {
     for (const float scale : {1.0F, 1.25F, 1.5F, 2.0F}) {
       const auto retained = renderer.measure(scale, "MMM…MMM", 14.0F, font);
       const auto glyph = renderer.measure(scale, "M", 14.0F, font);
@@ -106,7 +109,7 @@ namespace {
       const auto text = std::string(40, 'M');
       const auto compact =
           renderer.measure(scale, text, 14.0F, font, budget, 1, TextAlign::Start, TextEllipsize::Middle);
-      TEST_CHECK(std::abs(compact.width - retained.width) < 0.01F);
+      TEST_NEAR(compact.width, retained.width, 0.01F);
       TEST_CHECK(compact.lineCount == 1);
       TEST_CHECK(sameMetrics(
           compact, renderer.measure(scale, text, 14.0F, font, budget, 1, TextAlign::Start, TextEllipsize::Middle)
@@ -177,7 +180,8 @@ int main() {
   scaleKeyedCacheCase(renderer);
   wrappingBoundaryCase(renderer);
   cursorStopsCase(renderer);
-  middleEllipsisSpacingCase(renderer);
+  middleEllipsisSpacingCase(renderer, {.family = "monospace"});
+  middleEllipsisSpacingCase(renderer, {.family = "Noto Sans"});
   inlineCodePaddingCase(renderer);
   fractionalScaleResizeStabilityCase();
   return 0;

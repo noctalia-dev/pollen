@@ -42,9 +42,11 @@ Commits follow Conventional Commits: `type(scope): summary`.
 
 ## CI
 
-Pull requests build and test the affected components in parallel on Fedora 44. Changes to the toolkit also test its consumers. Changes to the Desktop configuration schema or its Settings client run their integration test. The website and Nix packages have separate checks.
+CI runs when a pull request opens, reopens or receives new commits. While the repository is private, CI also checks merged pull requests and skips direct pushes to `main`. In a public repository, the push to `main` covers the merge.
 
-Pushes to `main` build every native component and test the affected ones. Nightly and manual runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
+CI builds and tests affected components in parallel on Fedora 44. Changes to the toolkit also test its consumers. Changes to the Desktop configuration schema or its Settings client run their integration test. The website and Nix packages have separate checks. Ordinary source changes skip Nix. A change to the development shell alone only evaluates the flake.
+
+Nightly and manual branch runs cover the full repository and add an Arch Linux build. A component tag such as `desktop/v0.1.0` checks that component and the toolkit. A tag such as `v0.1.0` checks the whole project. Tag checks do not publish releases.
 
 Run `just test debug --suite desktop` to test one suite. The other suites are `settings`, `toolkit` and `integration`. The integration suite needs both apps enabled. Use `just format-check`, `just lint` and `just lint-prose` for local checks.
 

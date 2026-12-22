@@ -8,6 +8,7 @@ from pathlib import Path
 COMPONENTS = {"toolkit", "desktop", "settings"}
 APPS = COMPONENTS - {"toolkit"}
 BUILD_FILES = {"meson.build", "meson.options", "justfile", "VERSION", "third_party/meson.build"}
+NIX_FILES = {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"}
 LINT_FILES = {
     ".clang-format", ".clang-tidy", ".github/workflows/lint.yml",
     ".github/scripts/lint.py", ".github/scripts/install-arch-deps.sh",
@@ -33,8 +34,8 @@ def release_scope(tag):
     return {match[1], "toolkit"} if match[1] else COMPONENTS
 
 
-def plan(paths, *, main=False, full=False, tag=""):
-    """Build every component on main, but select suites from the whole push."""
+def plan(paths, *, full=False, tag=""):
+    """Build and test the same components for a pull request or a push."""
     tests, packages = set(), set()
     website = integration = lint = False
     if tag or full:
@@ -49,7 +50,7 @@ def plan(paths, *, main=False, full=False, tag=""):
                 website = True
             if path.endswith(".md"):
                 continue
-            if path in {"flake.nix", "flake.lock", ".github/workflows/packaging.yml"} or root == "packaging":
+            if path in NIX_FILES or path.startswith("packaging/nix/pollen-"):
                 package = Path(path).stem.removeprefix("pollen-")
                 packages.update({package} if package in APPS else COMPONENTS)
             if path in BUILD_FILES or path == ".github/workflows/native.yml":
@@ -71,17 +72,21 @@ def plan(paths, *, main=False, full=False, tag=""):
         integration |= APPS <= tests
         lint |= bool(tests)
 
-    builds = set(COMPONENTS if main else tests)
-    if integration:
-        builds.add("desktop")
+    builds = tests | {"desktop"} if integration else tests
     native = []
     for component in sorted(builds):
+        suite = component if component in tests else "integration"
         combined = integration and component == "desktop"
-        suite = component if component in tests else ("integration" if combined else "")
         native.append({"component": component, "suite": suite, "combined": combined})
     workflows = full or (bool(tag) and tests == COMPONENTS) or any(path.startswith(".github/") for path in paths)
-    return {"native": native, "packages": sorted(packages), "website": website, "lint": lint,
-            "workflows": workflows}
+    return {
+        "native": native,
+        "packaging": bool(packages) or "packaging/nix/devshell.nix" in paths,
+        "packages": sorted(packages),
+        "website": website,
+        "lint": lint,
+        "workflows": workflows,
+    }
 
 
 def selection():
@@ -90,12 +95,13 @@ def selection():
         return plan([], tag=os.environ["GITHUB_REF_NAME"]), None
     if event in {"schedule", "workflow_dispatch"}:
         return plan([], full=True), None
+    # For PRs, compare GitHub's test merge or the merged squash to its first parent.
     base = "HEAD^1" if event == "pull_request" else os.environ["BEFORE"]
     if not base.strip("0") or subprocess.run(["git", "cat-file", "-e", base], stderr=subprocess.DEVNULL).returncode:
         # A new or force-pushed branch may have no reachable previous tip.
         return plan([], full=True), None
     paths = changed_files(base)
-    return plan(paths, main=event == "push"), paths
+    return plan(paths), paths
 
 
 if __name__ == "__main__":
