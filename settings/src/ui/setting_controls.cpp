@@ -147,11 +147,12 @@ namespace pollen {
         continue;
       }
       std::string title;
-      if (rows.front()->group == "selected-display") {
-        title =
-            i18n::tr("settings.displays.settings-for", "name", m_model.monitors().at(m_model.selectedDisplay()).name);
-      } else if (groups.size() > 1) {
-        title = i18n::tr("settings.navigation.groups." + rows.front()->group);
+      const auto& group = rows.front()->group;
+      if (group == "selected-display" || group == "per-monitor-setup") {
+        const auto index = group == "selected-display" ? m_model.selectedDisplay() : m_model.workspaceOutput();
+        title = i18n::tr("settings.displays.settings-for", "name", m_model.monitors().at(index).name);
+      } else if (groups.size() > 1 || group == "workspace-behavior") {
+        title = i18n::tr("settings.navigation.groups." + group);
       }
       addSettingRows(optionGroup(content, title), rows);
     }

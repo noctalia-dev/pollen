@@ -623,27 +623,10 @@ namespace pollen {
       break;
     }
     case PageExtra::WorkspaceOutput:
-      if (!m_model.monitors().empty()) {
-        auto panel = card(Style::cardPadding, Style::spaceSm);
-        auto scope = row(Style::spaceMd);
-        scope->addChild(copyBlock(
-            i18n::tr("settings.displays.monitor"), i18n::tr("settings.displays.workspace-scope"), Style::fontSizeBody
-        ));
-        scope->addChild(
-            ui::select({
-                .options = m_model.outputNames(),
-                .selectedIndex = m_model.workspaceOutput(),
-                .width = 280,
-                .height = Style::controlHeight,
-                .onSelectionChanged = [this](std::size_t i, std::string_view) {
-                  m_model.selectWorkspaceOutput(i);
-                  requestBody(true);
-                },
-            })
-        );
-        panel->addChild(std::move(scope));
-        content.addChild(std::move(panel));
-      }
+      content.addChild(workspaceOutputs(m_model, m_contentWidth, [this] {
+        m_highlight.clear();
+        requestBody(true);
+      }));
       break;
     case PageExtra::CalendarAccounts:
       if (!m_restoreFocus && !editingCalendar()) {
@@ -697,11 +680,14 @@ namespace pollen {
       if (field.page != p.id || !field.listed || field.id == "output.enabled") {
         continue;
       }
+      const bool workspaceOutput = p.extra == PageExtra::WorkspaceOutput && field.storage == Storage::Output;
+      if (workspaceOutput && m_model.monitors().empty()) {
+        continue;
+      }
       if (field.id == m_highlight) {
         fieldsToShow.push_back(&field);
         continue;
       }
-      const bool workspaceOutput = p.extra == PageExtra::WorkspaceOutput && field.storage == Storage::Output;
       if ((surface || workspaceOutput || field.ruleCondition) && !controlEnabled(field)) {
         continue;
       }
