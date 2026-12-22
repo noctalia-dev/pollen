@@ -9,6 +9,7 @@
 #include "core/ui_phase.h"
 #include "ipc/ipc_service.h"
 #include "render/animation/motion_service.h"
+#include "render/core/render_math.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
 #include "scripting/plugin_id.h"
@@ -1512,7 +1513,9 @@ void PanelManager::applyAttachedReveal() {
   m_attachedRevealClipNode->setFrameSize(w, h);
 
   if (m_attachedRevealContentNode != nullptr) {
-    m_attachedRevealContentNode->setPosition(contentX, contentY);
+    // Snap travel, not the resting layout: a half-pixel origin can otherwise jump on the last frame.
+    const float scale = m_surface->effectiveBufferScale();
+    m_attachedRevealContentNode->setPosition(snapToBufferPixel(contentX, scale), snapToBufferPixel(contentY, scale));
     m_attachedRevealContentNode->setFrameSize(w, h);
   }
   if (m_externalDialogActive || !m_activePanel->hasDecoration()) {

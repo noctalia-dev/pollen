@@ -326,19 +326,12 @@ void ImageProgram::draw(
   const float py = std::max(1e-4F, std::hypot(sx * transform.m[3], sy * transform.m[4]));
 
   Mat3 drawTransform = transform;
-  float drawWidth = width;
-  float drawHeight = height;
   const float drawBorderWidth = std::max(0.0F, borderWidth);
   const bool snapUnitAligned = isUnitAxisAligned(transform);
   if (snapUnitAligned) {
-    const float origTx = transform.m[6];
-    const float origTy = transform.m[7];
-    const float signX = transform.m[0] < 0.0F ? -1.0F : 1.0F;
-    const float signY = transform.m[4] < 0.0F ? -1.0F : 1.0F;
-    drawTransform.m[6] = std::round(origTx * sx) / sx;
-    drawTransform.m[7] = std::round(origTy * sy) / sy;
-    drawWidth = snapSpanToBufferPixels(origTx, width, signX, sx);
-    drawHeight = snapSpanToBufferPixels(origTy, height, signY, sy);
+    // Image::updateLayout already snaps the size. Rounding both edges can resize a moving image by a pixel.
+    drawTransform.m[6] = snapToBufferPixel(transform.m[6], sx);
+    drawTransform.m[7] = snapToBufferPixel(transform.m[7], sy);
   }
 
   const std::array<GLfloat, 12> positions = {
@@ -351,7 +344,7 @@ void ImageProgram::draw(
 
   glUseProgram(m_program.id());
   glUniform2f(m_surfaceSizeLocation, surfaceWidth, surfaceHeight);
-  glUniform2f(m_rectLocation, drawWidth, drawHeight);
+  glUniform2f(m_rectLocation, width, height);
   glUniform2f(m_pixelScaleLocation, px, py);
   glUniform4f(m_tintLocation, tint.r, tint.g, tint.b, tint.a);
   glUniform1i(m_monochromeLocation, monochromeTint ? 1 : 0);
