@@ -379,6 +379,69 @@ void PanelManager::initialize(CompositorPlatform& platform, ConfigService* confi
   m_persistentHost.initialize(platform, config, renderContext);
 }
 
+void PanelManager::onOutputChange() {
+  std::erase_if(m_backdrops, [this](const auto& entry) {
+    return !entry.second->isRunning() || !m_platform->findOutputByWl(entry.first);
+  });
+  // Establish stacking below bars before they map. Allocate a buffer only when shading is first used.
+  for (const auto& output : m_platform->outputs()) {
+    if (!output.done || !output.output || !output.hasUsableGeometry() || m_backdrops.contains(output.output)) {
+      continue;
+    }
+    auto surface = std::make_unique<LayerSurface>(
+        m_platform->wayland(),
+        LayerSurfaceConfig{
+            .nameSpace = "pollen-panel-backdrop",
+            .anchor = LayerShellAnchor::Top | LayerShellAnchor::Left,
+            .width = 1,
+            .height = 1,
+            .exclusiveZone = -1,
+            .defaultWidth = 1,
+            .defaultHeight = 1
+        }
+    );
+    surface->setClickThrough(true);
+    if (surface->initialize(output.output)) {
+      m_backdrops.emplace(output.output, std::move(surface));
+    }
+  }
+  if (isOpen()) {
+    updateBackdrop(m_revealProgress);
+  }
+}
+
+void PanelManager::updateBackdrop(float progress) {
+  const auto it = m_backdrops.find(m_output);
+  if (it == m_backdrops.end()) {
+    return;
+  }
+  auto& surface = *it->second;
+  const auto& config = m_config->config().backdrop;
+  const auto* output = m_platform->findOutputByWl(m_output);
+  // Mix the blurred desktop with the original first, then darken both by the same amount.
+  const float tint = config.tintIntensity;
+  const float opacity = tint + (1.0F - tint) * config.blurIntensity;
+  if (!config.enabled
+      || progress <= 0
+      || opacity <= 0
+      || m_externalDialogActive
+      || m_afterCaptureClose
+      || !output
+      || !output->hasUsableGeometry()) {
+    surface.clearMaterial();
+    return;
+  }
+  surface.setRenderContext(m_renderContext);
+  LayerMaterial material{};
+  material.width = static_cast<float>(output->effectiveLogicalWidth());
+  material.height = static_cast<float>(output->effectiveLogicalHeight());
+  material.tint = shell::materialColor(rgba(0, 0, 0, tint / opacity));
+  material.blur = config.blurIntensity > 0;
+  material.detached = true;
+  material.opacity = progress * opacity;
+  surface.setMaterial(material);
+}
+
 void PanelManager::setOpenSettingsWindowCallback(std::function<void(std::string)> callback) {
   m_openSettingsWindow = std::move(callback);
 }
@@ -1212,6 +1275,7 @@ void PanelManager::setExternalDialogActive(bool active) {
   m_externalDialogActive = active;
   m_sceneRoot->setOpacity(active ? 0.0F : 1.0F);
   if (active) {
+    updateBackdrop(0);
     m_keyboardRelaxTimer.stop();
     m_clickShield.deactivate();
     applyKeyboardRelaxation(LayerShellKeyboard::None);
@@ -1304,6 +1368,7 @@ void PanelManager::closePanelForCapture(std::function<void()> afterClose) {
   m_surface->setSceneRoot(nullptr);
   m_paletteConn = {};
   m_layerSurface->clearMaterial();
+  updateBackdrop(0);
   m_surface->setOpaque(false);
   m_surface->setInputRegion({});
   m_surface->discardPendingFrameCallback();
@@ -1375,6 +1440,7 @@ void PanelManager::destroyPanel() {
   m_contentNode = nullptr;
   m_attachedRevealClipNode = nullptr;
   m_attachedRevealContentNode = nullptr;
+  updateBackdrop(0);
   m_selectPopup.reset();
   m_sceneRoot.reset();
   m_surface.reset();
@@ -1937,6 +2003,7 @@ void PanelManager::applyReveal() {
   if (!m_sceneRoot) {
     return;
   }
+  updateBackdrop(m_revealProgress);
   if (m_attachedToBar) {
     applyAttachedReveal();
   } else {

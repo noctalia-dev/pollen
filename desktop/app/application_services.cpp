@@ -772,6 +772,7 @@ void Application::initStyleThemeAndWayland() {
 void Application::reconcileOutputSurfaces() {
   // Keep the same bottom-to-top order on startup and hotplug, including corners above bars.
   m_wallpaper.onOutputChange();
+  m_panelManager.onOutputChange();
   m_screenFrame.onOutputChange();
   m_bar.onOutputChange();
   m_desktopWidgetsController.onOutputChange();

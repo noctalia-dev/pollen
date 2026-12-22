@@ -48,7 +48,7 @@ Start with the [wallpaper picker](../wallpaper.md) or [choose a palette](../colo
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `blur_intensity` | float | `0.5` | `0.0` no blur to `1.0` maximum blur. |
-| `enabled` | bool | `false` | Render the backdrop surface. |
+| `enabled` | bool | `false` | Shade the desktop on the display where a panel opens. Bars and the panel stay clear. |
 | `tint_intensity` | float | `0.3` | `0.0` no tint to `1.0` fully opaque tint. |
 
 ## `[theme]`

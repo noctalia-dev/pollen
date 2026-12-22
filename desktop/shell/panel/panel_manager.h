@@ -64,6 +64,7 @@ public:
   static PanelManager* current() noexcept;
 
   void initialize(CompositorPlatform& platform, ConfigService* config, RenderContext* renderContext);
+  void onOutputChange();
 
   // Optional: invoked from shell UI (e.g. control center) to spawn the standalone settings toplevel.
   void setOpenSettingsWindowCallback(std::function<void(std::string)> callback);
@@ -184,6 +185,7 @@ private:
   void deactivateOutsideClickHandlers();
   void animateReveal();
   void applyReveal();
+  void updateBackdrop(float progress);
   void applyAttachedReveal();
   void applyDetachedReveal();
   void startAttachedOpenAnimation();
@@ -211,6 +213,7 @@ private:
   std::function<std::optional<BarConfig>(wl_output*, std::string_view)> m_barConfigProvider;
   std::function<void(wl_output*, std::string_view, bool)> m_attachedPanelStateCallback;
   std::function<bool(wl_output*, std::string_view)> m_attachedPanelBarSettledCallback;
+  std::unordered_map<wl_output*, std::unique_ptr<LayerSurface>> m_backdrops;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
   std::unordered_set<wl_surface*> m_grabbingPopups;
