@@ -17,7 +17,7 @@ The first day of the week follows your computer’s regional settings. Changing 
 
 ## Connect a calendar
 
-1. Open **Settings → Calendar → Accounts → Add Account**.
+1. Open **Settings → Online Accounts → Add Account**. You can also manage accounts under **Desktop → Calendar**.
 2. Choose a service. Keep the suggested account ID or enter one using lowercase letters, numbers and underscores. You can change the display name later.
 3. Enter the details below and save. Adding an account turns on sync for all accounts.
 
@@ -31,14 +31,14 @@ The first day of the week follows your computer’s regional settings. Changing 
 
 After the first sync, choose **Edit** beside the account. Select the calendars you want, or use the provider defaults to follow Google’s sidebar selections or show all CalDAV or local calendars.
 
-Check **Accounts** for the last sync or a sign-in problem. Unlock your keyring before retrying, or reconnect a Google account to grant access again.
+Check **Online Accounts** for the last sync or a sign-in problem. Unlock your keyring before retrying, or reconnect a Google account to grant access again.
 
 Removing an account from Settings leaves its events on the server or disk. If you added it in a [configuration file](reference/activity.md#calendar-account-name), remove it there instead.
 
 ## Get a reminder
 
-Open **Settings → Calendar → Reminders** to choose how early alerts appear. For all-day events, enter a local time such as `09:00` or clear the time to turn off the daily summary. If alerts don’t appear, check that sync is on and [Do Not Disturb](notifications.md) is off.
+Open **Settings → Desktop → Calendar → Reminders** to choose how early alerts appear. For all-day events, enter a local time such as `09:00` or clear the time to turn off the daily summary. If alerts don’t appear, check that sync is on and [Do Not Disturb](notifications.md) is off.
 
 ## Remove duplicate events
 
-When an invitation appears in two calendars, turn on **Merge duplicate events** in **Settings → Calendar → Sync**. Both calendars keep their copies.
+When an invitation appears in two calendars, turn on **Merge duplicate events** in **Settings → Desktop → Calendar → Sync**. Both calendars keep their copies.

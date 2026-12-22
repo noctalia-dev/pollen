@@ -13,7 +13,7 @@
       "error": "Could not change Bluetooth visibility."
     },
     "calendar": {
-      "accounts": "Accounts",
+      "accounts": "Calendar accounts",
       "add": "Add Account",
       "edit": "Edit",
       "edit-account": "Edit account",
@@ -615,8 +615,12 @@
           "summary": "Idle behavior, lock screen and privacy.",
           "title": "Power & Security"
         },
+        "online-accounts": {
+          "summary": "Connect calendars and manage sign-ins.",
+          "title": "Online Accounts"
+        },
         "surfaces": {
-          "summary": "Bars, launcher, notifications, widgets and screenshots.",
+          "summary": "Bars, launcher, notifications, calendar, widgets and screenshots.",
           "title": "Desktop"
         },
         "system": {
@@ -839,6 +843,10 @@
         "notifications": {
           "summary": "Decide how alerts and on-screen indicators appear.",
           "title": "Notifications"
+        },
+        "online-accounts": {
+          "summary": "Add or edit calendar accounts and choose which calendars to sync.",
+          "title": "Online Accounts"
         },
         "calendar": {
           "summary": "Manage calendar accounts, sync and reminders.",

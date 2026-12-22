@@ -92,7 +92,7 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 
 ## `[calendar.account.<name>]`
 
-Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Calendar**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
+Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Online Accounts**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

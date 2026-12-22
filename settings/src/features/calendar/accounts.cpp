@@ -244,9 +244,7 @@ namespace pollen {
         now->setEnabled(editable);
         header->addChild(std::move(now));
       }
-      auto add = button(
-          i18n::tr("settings.calendar.add"), "plus", [this] { open(); }, ButtonVariant::Primary, Style::controlHeightSm
-      );
+      auto add = addButton(i18n::tr("settings.calendar.add"), [this] { open(); });
       add->inputArea()->setTabFocusKey("calendar.add");
       add->setEnabled(editable);
       header->addChild(std::move(add));

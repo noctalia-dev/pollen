@@ -607,7 +607,8 @@ namespace pollen {
     for (const auto& d : domains()) {
       auto b =
           navButton(d.title(), d.icon, d.id == m_location.domain && !isProfilePage(m_location.page), [this, id = d.id] {
-            navigate({id, {}});
+            // A category with its own page opens it directly instead of showing a single tile.
+            navigate({id, findPage(id) ? id : std::string{}});
           });
       if (compact) {
         b->setFontSize(Style::fontSizeCaption);
@@ -792,7 +793,8 @@ namespace pollen {
     // The first card lines up with the navigation rail.
     float scrollTop = kBodyPad - Style::spaceXs;
     float contentTop = Style::spaceXs;
-    if (!m_query.empty() || !m_location.page.empty()) {
+    const bool atCategory = m_location.page.empty() || m_location.page == m_location.domain;
+    if (!m_query.empty() || !atCategory) {
       auto crumb = row(Style::spaceXs);
       crumb->setSize(m_contentWidth, 0);
       if (!m_query.empty()) {
@@ -828,7 +830,7 @@ namespace pollen {
     }
     if (const float height = addProblems(left, scrollTop, problems()); height > 0) {
       scrollTop += height + 10;
-    } else if (m_query.empty() && m_location.page.empty()) {
+    } else if (m_query.empty() && atCategory) {
       // Keep scrolling cards below the rounded outline without moving the first card.
       scrollTop = Style::spaceXs;
       contentTop = kBodyPad - scrollTop;

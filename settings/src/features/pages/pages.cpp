@@ -537,10 +537,11 @@ namespace pollen {
       const auto& p = page(hit.pageId);
       const Setting* s = hit.settingId.empty() ? nullptr : &setting(hit.settingId);
       const auto title = s ? s->title() : hit.keybindQuery.empty() ? p.title() : actionLabel(hit.keybindQuery);
-      const auto caption = domain(p.domain).title()
-          + " / "
-          + p.title()
-          + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
+      const auto caption = p.id == p.domain ? p.summary()
+                                            : domain(p.domain).title()
+              + " / "
+              + p.title()
+              + (s ? " / " + i18n::tr("settings.navigation.groups." + s->group) : "");
       auto line = box(ColorRole::SurfaceContainerLow, w, 58, Style::radiusMd);
       auto* glyph = place(*line, icon(p.icon, Style::fontSizeHeader), 12, 19);
       auto label = text(title, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
@@ -584,7 +585,11 @@ namespace pollen {
     const auto fields = p.umbrielFields();
     const bool unavailable = !m_umbriel.writable() && fields != UmbrielFields::None;
     const bool explanationOnly = unavailable && fields == UmbrielFields::All;
-    addTitle(content, "", p.title(), explanationOnly ? "" : p.summary());
+    if (p.id == p.domain) {
+      content.addChild(categoryBanner(m_surface.renderTarget().renderer(), domain(p.domain), m_contentWidth - 2));
+    } else {
+      addTitle(content, "", p.title(), explanationOnly ? "" : p.summary());
+    }
     if (explanationOnly) {
       return;
     }

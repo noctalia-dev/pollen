@@ -58,14 +58,9 @@ namespace pollen {
 
   const std::vector<Domain>& domains() {
     static const std::vector<Domain> all{
-        {"personal", "palette"},
-        {"surfaces", "layout-dashboard"},
-        {"workflow", "app-window"},
-        {"input", "keyboard"},
-        {"devices", "device-desktop"},
-        {"security", "shield-lock"},
-        {"system", "adjustments-horizontal"},
-        {"extensions", "puzzle"},
+        {"personal", "palette"},     {"surfaces", "layout-dashboard"},     {"workflow", "app-window"},
+        {"input", "keyboard"},       {"devices", "device-desktop"},        {"online-accounts", "cloud"},
+        {"security", "shield-lock"}, {"system", "adjustments-horizontal"}, {"extensions", "puzzle"},
     };
     return all;
   }
@@ -114,6 +109,7 @@ namespace pollen {
         {"nightlight", "devices", "sun-moon"},
         {"sound", "devices", "volume"},
         {.id = "bluetooth", .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
+        {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
         {"power", "security", "battery-charging"},
         {"login", "security", "lock"},
         {"privacy", "security", "shield-lock"},
@@ -207,7 +203,11 @@ namespace pollen {
       return total;
     };
     for (const auto& p : pages()) {
-      const auto n = score(p.title(), p.summary() + " " + domain(p.domain).title());
+      auto context = p.summary() + " " + domain(p.domain).title();
+      if (p.id == "online-accounts") {
+        context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
+      }
+      const auto n = score(p.title(), context);
       if (n > 0) {
         hits.push_back({n + 1, {p.id, {}, {}}});
       }

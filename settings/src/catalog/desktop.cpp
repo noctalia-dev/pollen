@@ -188,7 +188,7 @@ namespace pollen {
     void calendarSettings(std::vector<Setting>& out) {
       constexpr auto pageId = pollen::desktop::ipc::calendar::page;
       Section sync{out, desktop, pageId, "calendar", "calendar."};
-      sync.flag("enabled").keywords = "add account accounts google icloud caldav ics ical subscription vdir local sync";
+      sync.flag("enabled").keywords = "sync";
       sync.slider("refresh_minutes", 15, 5, 240, 5, " min");
       sync.flag("dedupe_events");
       Section reminders{out, desktop, pageId, "calendar-reminders", "calendar.reminders."};

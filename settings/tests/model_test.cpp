@@ -359,7 +359,11 @@ int main() {
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
 
-  TEST_CHECK(std::ranges::contains(search("add calendar account", {}, false), "calendar", &SearchHit::pageId));
+  for (const auto* query : {"add calendar account", "online accounts", "CalDAV"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "online-accounts");
+  }
+  TEST_CHECK(setting("calendar.reminders.enabled").page == "calendar");
   TEST_CHECK(StringUtils::clockMinutes("00:00") == 0);
   TEST_CHECK(StringUtils::clockMinutes("23:59") == 1439);
   for (const auto* invalid : {"24:00", "12:60", "9:00", "09:0a", "12.15"}) {

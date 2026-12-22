@@ -1,7 +1,6 @@
 #include "app/settings_window.h"
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
-#include "pollen-desktop-ipc/calendar.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/color_picker.h"
@@ -21,7 +20,10 @@ namespace pollen {
   namespace fs = std::filesystem;
 
   bool SettingsWindow::calendarVisible() const {
-    return m_location.page == desktop::ipc::calendar::page && m_query.empty() && m_appPicker.empty();
+    return !m_location.page.empty()
+        && page(m_location.page).extra == PageExtra::CalendarAccounts
+        && m_query.empty()
+        && m_appPicker.empty();
   }
 
   CalendarHost SettingsWindow::calendarHost() {
