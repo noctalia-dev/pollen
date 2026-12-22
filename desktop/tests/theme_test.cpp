@@ -44,13 +44,9 @@ static void checkPaletteRoles(const GeneratedPalette& colors) {
 }
 
 static void testPaletteFormat() {
-  TEST_CHECK(paletteJsonVersion({{"version", 3}}) == kPaletteFormatVersion);
-  TEST_CHECK(!paletteJsonVersion({{"version", kPaletteFormatVersion + 1}}));
-  nlohmann::json first = {{"mHover", "#ffffff"}, {"mOnHover", "#000000"}, {"mOnSurface", "#abcdef"}};
-  nlohmann::json second = {{"hover", "#111111"}, {"on_hover", "#eeeeee"}, {"on_surface", "#abcdef"}};
-  upgradeFixedPaletteModeJson(first, 1);
-  upgradeFixedPaletteModeJson(second, 2);
-  TEST_CHECK(first == second && second.size() == 1 && second.at("on_surface") == "#abcdef");
+  TEST_CHECK(checkPaletteVersion({{"version", 2}}) && checkPaletteVersion({{"version", 3}}));
+  TEST_CHECK(!checkPaletteVersion(nlohmann::json::object()) && !checkPaletteVersion({{"version", "3"}}));
+  TEST_CHECK(!checkPaletteVersion({{"version", 1}}) && !checkPaletteVersion({{"version", 4}}));
   for (const auto& builtin : builtinPalettes()) {
     checkPaletteRoles(expandBuiltinPalette(builtin));
   }

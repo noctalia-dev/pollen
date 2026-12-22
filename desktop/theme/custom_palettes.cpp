@@ -73,8 +73,7 @@ namespace pollen::desktop::theme {
         if (!root.is_object()) {
           return {};
         }
-        const auto version = paletteJsonVersion(root);
-        if (!version) {
+        if (!checkPaletteVersion(root)) {
           return {};
         }
 
@@ -82,15 +81,12 @@ namespace pollen::desktop::theme {
         meta.base = StringUtils::trim(stringField(root, "base"));
         AvailablePalette::Preview& preview = meta.preview;
         if (auto it = root.find("dark"); it != root.end() && it->is_object()) {
-          upgradeFixedPaletteModeJson(*it, *version);
           preview.dark = palettePreviewFromModeJson(*it);
         }
         if (auto it = root.find("light"); it != root.end() && it->is_object()) {
-          upgradeFixedPaletteModeJson(*it, *version);
           preview.light = palettePreviewFromModeJson(*it);
         }
         if (preview.dark.accents.empty() && preview.light.accents.empty()) {
-          upgradeFixedPaletteModeJson(root, *version);
           preview.dark = palettePreviewFromModeJson(root);
           preview.light = preview.dark;
         } else if (preview.light.accents.empty()) {

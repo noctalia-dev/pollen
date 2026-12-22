@@ -51,13 +51,3 @@ std::unordered_set<Urgency> normalizeAllowedUrgencies(const std::vector<std::str
 std::vector<std::string> normalizeFilterAllowedUrgencyStrings(const std::vector<std::string>& values);
 
 bool urgencyIsAllowed(const std::unordered_set<Urgency>& allowed, Urgency urgency) noexcept;
-
-// Deprecated aliases kept for existing call sites/tests.
-inline std::vector<std::string> normalizeNotificationBlacklist(const std::vector<std::string>& blacklist) {
-  return normalizeNotificationMatchTokens(blacklist);
-}
-
-inline bool
-notificationMatchesBlacklist(const std::vector<std::string>& blacklist, const NotificationFilterFields& fields) {
-  return notificationMatchesTokens(blacklist, fields);
-}

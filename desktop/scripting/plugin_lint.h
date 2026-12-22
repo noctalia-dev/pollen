@@ -9,17 +9,16 @@ namespace scripting {
   // A single lint problem found in a plugin.
   struct PluginLintFinding {
     enum class Kind {
-      ReadUndeclared,         // getConfig("key") where "key" is not declared in plugin.toml (a runtime loud miss)
-      ObsoleteConfigAccessor, // entry-specific getConfig alias removed in favor of noctalia.getConfig
-      DeclaredUnread,         // a declared setting that no entry ever reads
-      MissingEntryFile,       // an [[entry]] points at a .luau file that does not exist
-      ManifestProblem,        // a plugin.toml mistake the runtime tolerates silently; `key` holds the message
+      ReadUndeclared,   // getConfig("key") where "key" is not declared in plugin.toml (a runtime loud miss)
+      DeclaredUnread,   // a declared setting that no entry ever reads
+      MissingEntryFile, // an [[entry]] points at a .luau file that does not exist
+      ManifestProblem,  // a plugin.toml mistake the runtime tolerates silently; `key` holds the message
     };
 
     Kind kind;
     std::string scope;      // entry id, or empty for a plugin-level setting
     std::string file;       // entry .luau filename, or empty
-    std::string key;        // setting key, obsolete accessor, missing filename, or manifest problem
+    std::string key;        // setting key, missing filename, or manifest problem
     int line = 0;           // 1-based source line for source findings, else 0
     std::string suggestion; // nearest declared key for ReadUndeclared, else empty
 

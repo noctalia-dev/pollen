@@ -24,7 +24,7 @@ namespace pollen::desktop::cli {
       "actions, and label_key/description_key missing from translations/en.json.\n"
       "Cross-checks each plugin's declared settings against getConfig() calls in entries and static modules:\n"
       "settings read but not declared in plugin.toml (a runtime loud miss),\n"
-      "obsolete entry-specific getConfig aliases, settings declared but never read,\n"
+      "settings declared but never read,\n"
       "and entries pointing at a missing file or outside the plugin directory.\n"
       "A path may be a plugin directory or a directory of plugins. Defaults to '.'.\n"
       "Exits 1 if any error-level problem is found.",

@@ -34,25 +34,15 @@ namespace scripting {
       int line = 0;
     };
 
-    struct ObsoleteConfigAccessor {
-      std::string name;
-      int line = 0;
-    };
-
     struct ScanResult {
       std::vector<GetConfigRead> reads;
-      std::vector<ObsoleteConfigAccessor> obsoleteAccessors;
       std::vector<std::string> requirePaths;
       int dynamicCount = 0; // getConfig calls whose key is not a static string literal
     };
 
-    bool isObsoleteConfigReceiver(std::string_view receiver) noexcept {
-      return receiver == "barWidget" || receiver == "desktopWidget" || receiver == "panel" || receiver == "launcher";
-    }
-
     // Walk Luau source, skipping comments and string bodies, and collect static
-    // `getConfig` reads, obsolete entry-specific accessors, and static `require`
-    // imports. A getConfig call with a computed argument bumps dynamicCount.
+    // `getConfig` reads and static `require` imports. A getConfig call with a
+    // computed argument bumps dynamicCount.
     ScanResult scanLuauSource(std::string_view src) {
       ScanResult out;
       int line = 1;
@@ -205,29 +195,7 @@ namespace scripting {
             continue;
           }
 
-          if (ident == "getConfig") {
-            // getConfig is universal and lives only under noctalia.*. Record the old
-            // entry-specific aliases so the author gets a useful error instead of a
-            // nil-global runtime failure.
-            std::size_t receiverEnd = i;
-            while (receiverEnd > 0 && (src[receiverEnd - 1] == ' ' || src[receiverEnd - 1] == '\t')) {
-              --receiverEnd;
-            }
-            if (receiverEnd > 0 && src[receiverEnd - 1] == '.') {
-              std::size_t receiverStart = receiverEnd - 1;
-              while (receiverStart > 0 && (src[receiverStart - 1] == ' ' || src[receiverStart - 1] == '\t')) {
-                --receiverStart;
-              }
-              const std::size_t receiverNameEnd = receiverStart;
-              while (receiverStart > 0 && isIdentChar(src[receiverStart - 1])) {
-                --receiverStart;
-              }
-              const std::string_view receiver = src.substr(receiverStart, receiverNameEnd - receiverStart);
-              if (isObsoleteConfigReceiver(receiver)) {
-                out.obsoleteAccessors.push_back({.name = std::string(receiver) + ".getConfig", .line = line});
-              }
-            }
-          } else {
+          if (ident == "require") {
             std::size_t receiverEnd = i;
             while (receiverEnd > 0 && (src[receiverEnd - 1] == ' ' || src[receiverEnd - 1] == '\t')) {
               --receiverEnd;
@@ -467,16 +435,6 @@ namespace scripting {
         const ScanResult scan = scanLuauSource(source);
         entryDynamicCount += scan.dynamicCount;
 
-        for (const auto& obsolete : scan.obsoleteAccessors) {
-          report.findings.push_back(
-              {.kind = PluginLintFinding::Kind::ObsoleteConfigAccessor,
-               .scope = entry.id,
-               .file = sourceToScan.file,
-               .key = obsolete.name,
-               .line = obsolete.line}
-          );
-        }
-
         for (const auto& read : scan.reads) {
           readInEntry.insert(read.key);
           if (pluginKeys.contains(read.key)) {
@@ -611,10 +569,6 @@ namespace pollen::desktop::plugins {
           ++errors;
           break;
         }
-        case Kind::ObsoleteConfigAccessor:
-          std::println("  error  {}  '{}' was removed; use noctalia.getConfig", where, f.key);
-          ++errors;
-          break;
         case Kind::MissingEntryFile:
           std::println("  error  {}  entry '{}' points at a missing file '{}'", report.pluginId, f.scope, f.key);
           ++errors;

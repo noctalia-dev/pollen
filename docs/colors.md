@@ -30,7 +30,7 @@ For more choices, choose a community palette. You’ll need an internet connecti
 
 Pollen uses the text color to highlight the item under the pointer. Selected items keep a tint of the primary color. A ring in the secondary color marks the keyboard target.
 
-Custom palettes use `"version": 3`. Pollen derives these highlights from `surface`, `on_surface` and `primary`. Older files still load, and Pollen ignores their `hover` and `on_hover` values.
+Custom palettes use `"version": 3`. Pollen derives these highlights from `surface`, `on_surface` and `primary`. Files with `"version": 2` still load, and Pollen ignores their `hover` and `on_hover` values.
 
 ## Help apps match the desktop
 

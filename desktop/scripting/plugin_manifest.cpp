@@ -69,31 +69,18 @@ namespace scripting {
         {PluginEntryKind::Layer, "layer"},
     }};
 
-    // Setting type names. An alias row names its canonical spelling: it still loads, but lint
-    // reports it so manifests converge on one name.
-    struct FieldTypeName {
-      std::string_view name;
-      ManifestFieldType type;
-      std::string_view canonical;
-    };
-
-    constexpr std::array<FieldTypeName, 16> kFieldTypeNames{{
-        {"string", ManifestFieldType::String, {}},
-        {"string_list", ManifestFieldType::StringList, {}},
-        {"string_map", ManifestFieldType::StringMap, {}},
-        {"bool", ManifestFieldType::Bool, {}},
-        {"int", ManifestFieldType::Int, {}},
-        {"double", ManifestFieldType::Double, {}},
-        {"select", ManifestFieldType::Select, {}},
-        {"file", ManifestFieldType::File, {}},
-        {"folder", ManifestFieldType::Folder, {}},
-        {"glyph", ManifestFieldType::Glyph, {}},
-        {"color", ManifestFieldType::Color, {}},
-        {"boolean", ManifestFieldType::Bool, "bool"},
-        {"integer", ManifestFieldType::Int, "int"},
-        {"number", ManifestFieldType::Double, "double"},
-        {"float", ManifestFieldType::Double, "double"},
-        {"enum", ManifestFieldType::Select, "select"},
+    constexpr std::array<std::pair<std::string_view, ManifestFieldType>, 11> kFieldTypeNames{{
+        {"string", ManifestFieldType::String},
+        {"string_list", ManifestFieldType::StringList},
+        {"string_map", ManifestFieldType::StringMap},
+        {"bool", ManifestFieldType::Bool},
+        {"int", ManifestFieldType::Int},
+        {"double", ManifestFieldType::Double},
+        {"select", ManifestFieldType::Select},
+        {"file", ManifestFieldType::File},
+        {"folder", ManifestFieldType::Folder},
+        {"glyph", ManifestFieldType::Glyph},
+        {"color", ManifestFieldType::Color},
     }};
 
     std::string tableString(const ManifestTable& tbl, std::string_view key, std::string fallback = {}) {
@@ -150,15 +137,13 @@ namespace scripting {
     // An unknown type loads as a string setting.
     ManifestFieldType parseFieldType(const ManifestTable& field) {
       const std::string name = tableString(field, "type", "string");
-      const auto* const it = std::ranges::find(kFieldTypeNames, name, &FieldTypeName::name);
+      const auto* const it =
+          std::ranges::find(kFieldTypeNames, name, &std::pair<std::string_view, ManifestFieldType>::first);
       if (it == kFieldTypeNames.end()) {
         field.problem("unknown type '{}'", name);
         return ManifestFieldType::String;
       }
-      if (!it->canonical.empty()) {
-        field.problem("type '{}' is an alias; use '{}'", name, it->canonical);
-      }
-      return it->type;
+      return it->second;
     }
 
     bool parseFieldDefault(const ManifestTable& field, ManifestField& out, std::string& error) {
