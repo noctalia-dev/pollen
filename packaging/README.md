@@ -20,6 +20,10 @@ exact version of `pollen-toolkit`. Desktop also requires sdbus-c++ 2.0 or newer.
 On glibc, Desktop links jemalloc when it is found; builds with
 `-Dauto_features=disabled` need `-Djemalloc=enabled` to keep it.
 
+List `ddcutil` as an optional or recommended dependency of `pollen-desktop`.
+It controls the brightness of external displays and needs access to
+`/dev/i2c-*`, which its own udev rule normally grants.
+
 To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`

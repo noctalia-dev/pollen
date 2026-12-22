@@ -479,7 +479,7 @@ struct BrightnessService::Impl {
     }
     if (discoveryRetryCount == retryDelays.delays.size()) {
       discoveryExhausted = true;
-      kLog.warn(
+      kLog.info(
           "ddcutil discovery retries exhausted; a brightness command for a missing display or a Monitor tab rescan "
           "starts another attempt"
       );
