@@ -47,7 +47,7 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
   m_dependencies = services.dependencies;
   m_tabs[tabIndex(TabId::Home)] = std::make_unique<HomeTab>(services, [this](std::string_view key) -> std::string_view {
     const auto* const tab = std::ranges::find(kTabs, key, &TabMeta::key);
-    return tab != kTabs.end() && isTabVisible(tab->id) ? tab->titleKey : "";
+    return tab != kTabs.end() && isTabFeatureAvailable(tab->id) ? tab->titleKey : "";
   });
   m_tabs[tabIndex(TabId::Wallpaper)] = std::make_unique<WallpaperPicker>(
       wayland, services.config, services.thumbnails, services.wallpaperScanner, services.theme
@@ -252,9 +252,8 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
 void ControlCenterPanel::doUpdate(Renderer& renderer) {
   // Navigation can originate in a button inside the outgoing view. Swap its
   // subtree here, after dispatch and with the panel render context current.
-  if (!isTabFeatureAvailable(m_requestedTab)
-      || (m_requestedTab == m_activeTab && m_body && !m_activeTabForced && !isTabVisible(m_activeTab))) {
-    m_requestedTab = firstVisibleTab();
+  if (!isTabFeatureAvailable(m_requestedTab)) {
+    m_requestedTab = TabId::Home;
   }
   if (m_transition && m_transition->phase == ViewTransition::Phase::Finished) {
     finishTransition();
@@ -295,11 +294,11 @@ bool ControlCenterPanel::handleGlobalKey(
 ) {
   if (pressed && !preedit) {
     if (KeybindMatcher::matches(KeybindAction::CategoryPrevious, sym, modifiers)) {
-      cycleVisibleTabs(-1);
+      cycleTabs(-1);
       return true;
     }
     if (KeybindMatcher::matches(KeybindAction::CategoryNext, sym, modifiers)) {
-      cycleVisibleTabs(1);
+      cycleTabs(1);
       return true;
     }
   }
@@ -363,43 +362,12 @@ bool ControlCenterPanel::isTabFeatureAvailable(TabId tab) const {
   }
 }
 
-bool ControlCenterPanel::isTabVisible(TabId tab) const {
-  if (!isTabFeatureAvailable(tab)) {
-    return false;
-  }
-  // Home is always shown so the panel never opens to an empty surface.
-  if (tab == TabId::Home || m_config == nullptr) {
-    return true;
-  }
-  const auto& hidden = m_config->config().controlCenter.hiddenTabs;
-  return !std::ranges::contains(hidden, tabKey(tab));
-}
-
-bool ControlCenterPanel::isTabShown(TabId tab) const {
-  if (tab == m_activeTab && m_activeTabForced) {
-    return isTabFeatureAvailable(tab);
-  }
-  return isTabVisible(tab);
-}
-
-std::vector<ControlCenterPanel::TabCatalogEntry> ControlCenterPanel::hideableTabCatalog() {
-  std::vector<TabCatalogEntry> out;
-  out.reserve(kTabCount - 1);
-  for (const auto& meta : kTabs) {
-    if (meta.id == TabId::Home) {
-      continue;
-    }
-    out.push_back({.key = meta.key, .titleKey = meta.titleKey});
-  }
-  return out;
-}
-
-std::vector<ControlCenterPanel::LauncherTabEntry> ControlCenterPanel::visibleTabsForLauncher() const {
+std::vector<ControlCenterPanel::LauncherTabEntry> ControlCenterPanel::tabsForLauncher() const {
   std::vector<LauncherTabEntry> out;
   out.reserve(kTabCount - 1);
   for (const auto& meta : kTabs) {
     // The launcher already lists the standalone wallpaper picker.
-    if (meta.id == TabId::Home || meta.id == TabId::Wallpaper || !isTabVisible(meta.id)) {
+    if (meta.id == TabId::Home || meta.id == TabId::Wallpaper || !isTabFeatureAvailable(meta.id)) {
       continue;
     }
     out.push_back({.key = meta.key, .titleKey = meta.titleKey, .glyph = meta.glyph});
@@ -407,79 +375,15 @@ std::vector<ControlCenterPanel::LauncherTabEntry> ControlCenterPanel::visibleTab
   return out;
 }
 
-std::string_view ControlCenterPanel::tabKey(TabId tab) {
-  for (const auto& meta : kTabs) {
-    if (meta.id == tab) {
-      return meta.key;
-    }
-  }
-  return {};
-}
-
-ControlCenterPanel::TabId ControlCenterPanel::firstVisibleTab() const {
-  for (const auto& meta : kTabs) {
-    if (isTabVisible(meta.id)) {
-      return meta.id;
-    }
-  }
-  return TabId::Home;
-}
-
-int ControlCenterPanel::visibleTabOrdinal(TabId tab) const {
-  int ordinal = 0;
-  for (const auto& meta : kTabs) {
-    if (!isTabShown(meta.id)) {
-      continue;
-    }
-    if (meta.id == tab) {
-      return ordinal;
-    }
-    ++ordinal;
-  }
-  return 0;
-}
-
-void ControlCenterPanel::selectAdjacentVisibleTab(int direction) {
-  if (direction == 0) {
-    return;
-  }
-
-  const int activeOrdinal = visibleTabOrdinal(m_activeTab);
-  const int targetOrdinal = activeOrdinal + direction;
-
-  int ordinal = 0;
-  for (const auto& meta : kTabs) {
-    if (!isTabShown(meta.id)) {
-      continue;
-    }
-    if (ordinal == targetOrdinal) {
-      if (meta.id != m_activeTab) {
-        m_requestedTab = meta.id;
-        PanelManager::instance().refresh();
-      }
-      return;
-    }
-    ++ordinal;
-  }
-}
-
-void ControlCenterPanel::cycleVisibleTabs(int direction) {
-  int visibleCount = 0;
-  for (const auto& meta : kTabs) {
-    if (isTabShown(meta.id)) {
-      ++visibleCount;
-    }
-  }
-  if (direction == 0 || visibleCount <= 1) {
-    return;
-  }
-
-  const int activeOrdinal = visibleTabOrdinal(m_activeTab);
-  int targetOrdinal = (activeOrdinal + direction) % visibleCount;
-  if (targetOrdinal < 0) {
-    targetOrdinal += visibleCount;
-  }
-  selectAdjacentVisibleTab(targetOrdinal - activeOrdinal);
+void ControlCenterPanel::cycleTabs(int direction) {
+  constexpr auto count = std::ssize(kTabs);
+  auto index = std::ranges::find(kTabs, m_activeTab, &TabMeta::id) - kTabs.begin();
+  // Home is always available, so this ends.
+  do {
+    index = (index + direction + count) % count;
+  } while (!isTabFeatureAvailable(kTabs[static_cast<std::size_t>(index)].id));
+  m_requestedTab = kTabs[static_cast<std::size_t>(index)].id;
+  PanelManager::instance().refresh();
 }
 
 void ControlCenterPanel::finishTransition() {
@@ -535,7 +439,6 @@ void ControlCenterPanel::loadTab(TabId tab) {
   }
 
   m_activeTab = tab;
-  m_activeTabForced = !isTabVisible(tab);
   if (tab == TabId::Notifications && m_notificationManager) {
     m_notificationManager->markNotificationHistorySeen();
   }

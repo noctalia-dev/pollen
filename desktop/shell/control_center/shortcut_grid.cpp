@@ -100,7 +100,7 @@ namespace control_center {
   }
 
   std::unique_ptr<Flex>
-  ShortcutGrid::create(const ControlCenterServices& services, const VisibleTabTitle& tabTitle, float scale) {
+  ShortcutGrid::create(const ControlCenterServices& services, const TabTitle& tabTitle, float scale) {
     loadShortcuts(services);
     const auto* config = services.config ? &services.config->config().controlCenter : nullptr;
     const bool labels = !config || config->showShortcutLabels;

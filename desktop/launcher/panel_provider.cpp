@@ -51,7 +51,7 @@ std::vector<LauncherResult> PanelProvider::query(std::string_view text) const {
 
   if (m_controlCenterPanel != nullptr && !std::ranges::contains(ignored, "control-center")) {
     const std::string controlCenterTitle = i18n::tr("launcher.providers.panel.builtin.control-center");
-    for (const auto& tab : m_controlCenterPanel->visibleTabsForLauncher()) {
+    for (const auto& tab : m_controlCenterPanel->tabsForLauncher()) {
       entries.emplace_back(
           std::string(kControlCenterTabPrefix) + std::string(tab.key),
           panel_catalog::Description{

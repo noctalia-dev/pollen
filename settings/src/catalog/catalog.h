@@ -160,7 +160,6 @@ namespace pollen {
     bool acceptsCustom = false;   // Unknown config strings round-trip as raw text.
     bool workspaceTarget = false; // Text that names a workspace by index or name.
     bool alwaysInRule = false;    // Shown on every rule; cannot be removed from it.
-    bool inverted = false;        // The stored list holds the unchecked options.
     bool listed = true;           // False when a page draws it with a custom view.
     bool essential = false;       // Shown on its category's screen, or before "More options" on the bars page.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
@@ -279,11 +278,6 @@ namespace pollen {
 
     template <class Self> Self&& asEssential(this Self&& self) {
       self.essential = true;
-      return std::forward<Self>(self);
-    }
-
-    template <class Self> Self&& invert(this Self&& self) {
-      self.inverted = true;
       return std::forward<Self>(self);
     }
 

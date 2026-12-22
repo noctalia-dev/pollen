@@ -13,12 +13,12 @@ struct ControlCenterServices;
 
 namespace control_center {
 
-  // An empty title means the view is hidden or its service is unavailable.
-  using VisibleTabTitle = std::function<std::string_view(std::string_view)>;
+  // An empty title means the view's service is unavailable.
+  using TabTitle = std::function<std::string_view(std::string_view)>;
 
   class ShortcutGrid {
   public:
-    std::unique_ptr<Flex> create(const ControlCenterServices& services, const VisibleTabTitle& tabTitle, float scale);
+    std::unique_ptr<Flex> create(const ControlCenterServices& services, const TabTitle& tabTitle, float scale);
     void sync(float opacity);
     void setActive(bool active);
     void onClose();

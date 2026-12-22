@@ -65,22 +65,13 @@ class ControlCenterPanel : public Panel {
 public:
   explicit ControlCenterPanel(const ControlCenterServices& services);
 
-  // Tabs the user may hide from the Settings GUI (every tab except Home).
-  // Keys match the [control_center] hidden_tabs entries.
-  struct TabCatalogEntry {
-    std::string_view key;
-    std::string_view titleKey;
-  };
-  static std::vector<TabCatalogEntry> hideableTabCatalog();
-
-  // Tabs a launcher row can jump straight to right now (feature-available and not
-  // hidden via [control_center] hidden_tabs), excluding Home.
+  // Available tabs a launcher row can jump straight to, excluding Home.
   struct LauncherTabEntry {
     std::string_view key;
     std::string_view titleKey;
     std::string_view glyph;
   };
-  std::vector<LauncherTabEntry> visibleTabsForLauncher() const;
+  std::vector<LauncherTabEntry> tabsForLauncher() const;
 
   void create() override;
   void onFrameTick(float deltaMs, Renderer& renderer) override;
@@ -149,16 +140,10 @@ private:
   void loadTab(TabId tab);
   void createContent();
   void finishTransition();
-  void selectAdjacentVisibleTab(int direction);
-  void cycleVisibleTabs(int direction);
+  void cycleTabs(int direction);
   void scrollFocusedInputIntoView(InputArea* area) override;
   void scheduleMprisRefreshFor(TabId tab);
-  int visibleTabOrdinal(TabId tab) const;
   bool isTabFeatureAvailable(TabId tab) const;
-  bool isTabVisible(TabId tab) const;
-  bool isTabShown(TabId tab) const;
-  static std::string_view tabKey(TabId tab);
-  TabId firstVisibleTab() const;
   TabId tabFromContext(std::string_view context) const;
   static std::size_t tabIndex(TabId id);
 
@@ -177,7 +162,6 @@ private:
   std::size_t m_historyIndex = 0;
   TabId m_requestedTab = TabId::Home;
   TabId m_activeTab = TabId::Home;
-  bool m_activeTabForced = false;
   ConfigService* m_config = nullptr;
   MprisService* m_mpris = nullptr;
   NotificationManager* m_notificationManager = nullptr;

@@ -159,13 +159,6 @@ namespace pollen {
           .desktopToken("Night light", "nightlight")
           .desktopToken("Keep awake", "caffeine")
           .desktopToken("Mute microphone", "mic_mute");
-      center
-          .checks(
-              "hidden_tabs", {},
-              {"Audio", "Network", "Bluetooth", "Media", "Calendar", "Monitor", "Notifications", "Power", "System",
-               "Wallpaper", "Weather"}
-          )
-          .invert();
       Section shot{out, desktop, "screenshots", "capture", "shell.screenshot."};
       shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"})
           .desktopToken("PNG", "png")

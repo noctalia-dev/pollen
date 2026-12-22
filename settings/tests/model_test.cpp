@@ -609,7 +609,6 @@ int main() {
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
   TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
-  TEST_CHECK(setting("control_center.hidden_tabs").control == Control::MultiSelect);
   TEST_CHECK(setting("control_center.shortcuts").control == Control::List);
   for (const auto* id : {"input.tablet.map_to_output", "input.touch.map_to_output"}) {
     TEST_CHECK(setting(id).control == Control::Choice);

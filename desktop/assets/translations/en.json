@@ -2277,10 +2277,6 @@
           "description": "Draw an outline on floating panels",
           "label": "Borders"
         },
-        "control-center-tabs": {
-          "description": "Choose which tabs appear in Control Center; unchecked tabs are hidden",
-          "label": "Control Center Tabs"
-        },
         "floating-layer": {
           "description": "Use Top if input method candidate windows are hidden behind floating panels; Overlay keeps panels above fullscreen content",
           "label": "Floating Panel Layer"

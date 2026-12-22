@@ -21,7 +21,7 @@ class Slider;
 
 class HomeTab : public Tab {
 public:
-  HomeTab(const ControlCenterServices& services, control_center::VisibleTabTitle title)
+  HomeTab(const ControlCenterServices& services, control_center::TabTitle title)
       : m_services(services), m_tabTitle(std::move(title)), m_adjustment(services.brightness) {}
 
   std::unique_ptr<Flex> create() override;
@@ -100,7 +100,7 @@ private:
   void syncLevels();
 
   ControlCenterServices m_services;
-  control_center::VisibleTabTitle m_tabTitle;
+  control_center::TabTitle m_tabTitle;
   control_center::BrightnessAdjustment m_adjustment;
   View m_view;
   bool m_active = false;

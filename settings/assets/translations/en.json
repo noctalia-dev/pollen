@@ -1564,10 +1564,6 @@
             "label": "Show week numbers"
           }
         },
-        "hidden-tabs": {
-          "description": "Choose which tabs appear in the Control Center.",
-          "label": "Visible tabs"
-        },
         "shortcuts": {
           "description": "Drag to rearrange the controls on the home screen.",
           "label": "Quick controls"

@@ -112,8 +112,7 @@ namespace pollen::parts {
     for (const auto& option : field.id == "plugins.source" ? model.pluginSources : field.choices) {
       auto item = button(optionLabel(option), {}, {}, ButtonVariant::Outline, Style::controlHeightSm);
       item->setFontSize(Style::fontSizeCaption);
-      // The Control Center stores hidden tabs, but a selected button marks a visible tab.
-      item->setSelected(std::ranges::contains(stored, option) != field.inverted);
+      item->setSelected(std::ranges::contains(stored, option));
       item->setOnClick([&model, &field, option, onChange, ptr = item.get()] {
         ptr->setSelected(!ptr->selected());
         const auto& current = std::get<StringList>(model.get(field));

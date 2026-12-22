@@ -115,7 +115,6 @@ on_pick = "kitty ssh {item}"
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `hidden_tabs` | string array | `[]` | Tab IDs to hide from Control Center. |
 | `show_avatar_border` | bool | `true` | Show a border around the Home avatar. |
 | `show_session_button` | bool | `true` | Show the session shortcut. |
 | `show_shortcut_labels` | bool | `true` | Show the name and current status beside each Home shortcut icon. |

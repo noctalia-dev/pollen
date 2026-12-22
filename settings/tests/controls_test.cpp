@@ -198,13 +198,6 @@ namespace {
       item.inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
       return item.selected();
     };
-    const auto& tabs = setting("control_center.hidden_tabs");
-    auto visible = choices(tabs);
-    TEST_CHECK(!toggle(*visible, 1));
-    TEST_CHECK(!toggle(*visible, 0));
-    TEST_CHECK(std::get<StringList>(model.get(tabs)) == StringList({"Audio", "Network"}));
-    TEST_CHECK(toggle(*visible, 1));
-    TEST_CHECK(std::get<StringList>(model.get(tabs)) == StringList{"Audio"});
     const auto& effects = setting("wallpaper.transition");
     auto transitions = choices(effects);
     TEST_CHECK(!toggle(*transitions, 0));

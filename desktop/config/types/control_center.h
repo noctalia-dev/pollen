@@ -26,7 +26,6 @@ struct ControlCenterConfig {
   };
 
   std::vector<ShortcutConfig> shortcuts;
-  std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
   bool showShortcutLabels = true;
   bool showSessionButton = true;
   bool showAvatarBorder = true;
