@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <linux/input-event-codes.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 namespace pollen {
@@ -94,6 +95,14 @@ namespace pollen {
       scheduleTooltip(nullptr);
       if (e.pressed && m_keybindCapture.finishing()) {
         m_keybindCapture.stop();
+      }
+      // Mice report their thumb buttons as either pair. An open dialog or a drag in progress stays put.
+      if (const bool goBack = e.button == BTN_SIDE || e.button == BTN_BACK;
+          (goBack || e.button == BTN_EXTRA || e.button == BTN_FORWARD) && !pickerOpen()) {
+        if (e.pressed && !m_dispatcher.pointerCaptured()) {
+          goBack ? back() : forward();
+        }
+        return;
       }
       m_dispatcher.pointerButton(x, y, e.button, e.pressed, e.serial, e.time, e.touch);
       break;

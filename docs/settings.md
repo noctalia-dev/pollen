@@ -22,13 +22,15 @@ If a translation is missing, you may still see some words in English.
 
 Each category opens on the settings most people need. Choose **More options** beside a heading to see the rest of that page.
 
+Use the arrows at the top, your mouse’s **Back** and **Forward** buttons, or **Alt + Left** and **Alt + Right** to revisit pages.
+
 Settings picks up desktop, Umbriel and display changes while it is open. Finish editing a field, rule or shortcut and keep or discard pending display changes to see the latest values. If another app changed the same setting, choose **Discard** to load its value before editing again.
 
 If the desktop can’t save a change or reset, choose **Retry** to try again or **Discard** to reload the saved values. Other desktop settings stay read-only until you resolve the error.
 
 If Settings can’t display a configured value, it leaves that option read-only. Editing other options or resetting the page won’t overwrite it.
 
-**Rounded corners**, the palette, border toggles and text size change Settings as well as desktop panels, menus and controls. The bar has its own corner sizes.
+**Interface rounding scale**, the palette, border toggles and text size change Settings as well as desktop panels, menus and controls. The bar has its own corner sizes.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
