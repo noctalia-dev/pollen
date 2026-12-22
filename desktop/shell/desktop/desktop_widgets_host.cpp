@@ -203,7 +203,7 @@ void DesktopWidgetsHost::onSecondTick() {
     return;
   }
 
-  const bool minuteBoundary = formatLocalTime("{:%S}") == "00";
+  const bool minuteBoundary = formatLocalTime("%S") == "00";
   for (auto& instance : m_instances) {
     if (instance->surface == nullptr || instance->widget == nullptr) {
       continue;

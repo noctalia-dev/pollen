@@ -263,7 +263,7 @@ namespace desktop_settings {
           {{"digital", "desktop-widgets.editor.settings.clock-style-digital"},
            {"analog", "desktop-widgets.editor.settings.clock-style-analog"}}
       ));
-      auto format = stringSpec("format", "{:%H:%M}");
+      auto format = stringSpec("format", "%H:%M");
       format.visibleWhen = digitalOnly;
       add(std::move(format));
       auto centerText = boolSpec("center_text", true);

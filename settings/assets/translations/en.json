@@ -3186,7 +3186,7 @@
           "label": "Settings translucent background"
         },
         "time-format": {
-          "description": "Use {:%H:%M} for a 24-hour clock or {:%I:%M %p} for a 12-hour clock.",
+          "description": "Use %H:%M for a 24-hour clock or %I:%M %p for a 12-hour clock.",
           "label": "Clock format"
         },
         "umbriel-overview-type-to-launch-enabled": {

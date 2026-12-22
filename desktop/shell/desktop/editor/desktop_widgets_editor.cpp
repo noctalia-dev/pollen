@@ -2613,7 +2613,7 @@ void DesktopWidgetsEditor::onSecondTick() {
     return;
   }
 
-  const bool minuteBoundary = formatLocalTime("{:%S}") == "00";
+  const bool minuteBoundary = formatLocalTime("%S") == "00";
 
   for (auto& surface : m_surfaces) {
     if (surface->surface == nullptr) {

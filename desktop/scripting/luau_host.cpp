@@ -1084,7 +1084,7 @@ namespace {
     auto* host = hostForState(L);
     std::string format = host != nullptr ? host->api().timeFormat() : std::string{};
     if (format.empty()) {
-      format = "{:%H:%M}";
+      format = "%H:%M";
     }
     lua_pushlstring(L, format.data(), format.size());
     return 1;

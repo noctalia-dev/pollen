@@ -416,7 +416,7 @@ namespace pollen {
                   .labels(ChoiceSource::Languages)
                   .effect(Effect::Language)
                   .asEssential(),
-              entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}").asEssential(),
+              entry("shell.time_format", "general", "date-time", O::Shell, "%H:%M").asEssential(),
               segmented("weather.unit", "general", "weather", O::Shell, {"Celsius", "Fahrenheit"})
                   .desktopToken("Celsius", "metric")
                   .desktopToken("Fahrenheit", "imperial")
@@ -611,7 +611,7 @@ namespace pollen {
       forWidget(
           result, "clock",
           {
-              entry("widget.clock.format", "widget", "content", O::Shell, "{:%H:%M}"),
+              entry("widget.clock.format", "widget", "content", O::Shell, "%H:%M"),
               entry("widget.clock.vertical_format", "widget", "content", O::Shell, ""),
               entry("widget.clock.tooltip_format", "widget", "content", O::Shell, ""),
               entry("widget.clock.timezone", "widget", "content", O::Shell, ""),
@@ -868,7 +868,7 @@ namespace pollen {
             segmented(
                 "desktop_widget.clock.clock_style", "desktop-widget", "content", O::Shell, {"Digital", "Analog"}, 0
             ),
-            entry("desktop_widget.clock.format", "desktop-widget", "content", O::Shell, "{:%H:%M}"),
+            entry("desktop_widget.clock.format", "desktop-widget", "content", O::Shell, "%H:%M"),
             toggle("desktop_widget.clock.center_text", "desktop-widget", "content", O::Shell, true),
             entry("desktop_widget.clock.timezone", "desktop-widget", "content", O::Shell, ""),
             colorPicker("desktop_widget.clock.color", "desktop-widget", "appearance", O::Shell, "on_surface"),

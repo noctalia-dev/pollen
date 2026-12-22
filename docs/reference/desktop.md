@@ -62,7 +62,7 @@ Background options are shared. Text options depend on the widget. Add the keys f
 | `center_text` | bool | `true` | Center the digital time in the clock face. |
 | `circle` | bool | `true` | Show the outer ring and minute marks on an analog clock. |
 | `clock_style` | enum | `"digital"` | Choose an `analog` dial or a `digital` clock. |
-| `format` | string | `"{:%H:%M}"` | Digital clock format string. |
+| `format` | string | `"%H:%M"` | Digital clock format string. |
 | `show_seconds` | bool | `true` | Show the second hand on an analog clock. |
 | `timezone` | string | `""` | Time zone such as `Europe/Berlin`. Leave empty to follow the system. |
 

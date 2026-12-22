@@ -12,7 +12,6 @@
 #include <format>
 #include <iomanip>
 #include <langinfo.h>
-#include <locale>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -67,8 +66,6 @@ namespace {
 
 namespace {
 
-  bool isBlankClockFormat(std::string_view fmt) noexcept { return fmt.empty(); }
-
   std::string normalizeFormatEscapes(std::string_view fmt) {
     std::string out;
     out.reserve(fmt.size());
@@ -81,10 +78,6 @@ namespace {
       }
     }
     return out;
-  }
-
-  bool shouldUseStrftimeCompat(std::string_view fmt) {
-    return fmt.contains("%-") || (fmt.contains('%') && (!fmt.contains('{') || fmt.contains("{:")));
   }
 
   // musl's strftime resolves %Z from its own timezone state and ignores tm_zone, so the
@@ -185,9 +178,8 @@ namespace {
     return strftimeToString(substituteCapitalizedNames(substituteTzAbbrev(fmt, tm.tm_zone), tm), tm);
   }
 
-  std::string
-  formatStrftimeWithUnixSeconds(std::string_view fmt, const std::tm& tm, std::optional<std::int64_t> unixSeconds) {
-    if (!unixSeconds.has_value() || !fmt.contains("%s")) {
+  std::string formatStrftimeWithUnixSeconds(std::string_view fmt, const std::tm& tm, std::int64_t unixSeconds) {
+    if (!fmt.contains("%s")) {
       return formatStrftimeRaw(fmt, tm);
     }
 
@@ -211,7 +203,7 @@ namespace {
       if (fmt[i + 1] == 's') {
         out += formatStrftimeRaw(chunk, tm);
         chunk.clear();
-        out += std::to_string(*unixSeconds);
+        out += std::to_string(unixSeconds);
         i += 2;
         continue;
       }
@@ -223,59 +215,9 @@ namespace {
     return out;
   }
 
-  std::optional<std::string> formatStrftimeCompat(
-      std::string_view fmt, const std::tm& local, std::optional<std::int64_t> unixSeconds = std::nullopt
-  ) {
-    if (!shouldUseStrftimeCompat(fmt)) {
-      return std::nullopt;
-    }
-    if (!fmt.contains('{')) {
-      return formatStrftimeWithUnixSeconds(fmt, local, unixSeconds);
-    }
-
-    std::string out;
-    out.reserve(fmt.size());
-    bool formattedField = false;
-    for (std::size_t i = 0; i < fmt.size();) {
-      if (fmt[i] == '{' && i + 1 < fmt.size() && fmt[i + 1] == '{') {
-        out.push_back('{');
-        i += 2;
-        continue;
-      }
-      if (fmt[i] == '}' && i + 1 < fmt.size() && fmt[i + 1] == '}') {
-        out.push_back('}');
-        i += 2;
-        continue;
-      }
-      if (fmt[i] != '{') {
-        out.push_back(fmt[i++]);
-        continue;
-      }
-
-      const std::size_t end = fmt.find('}', i + 1);
-      if (end == std::string_view::npos) {
-        return std::nullopt;
-      }
-      const std::string_view field = fmt.substr(i + 1, end - i - 1);
-      const std::size_t colon = field.find(':');
-      if (colon == std::string_view::npos) {
-        return std::nullopt;
-      }
-      std::string_view spec = field.substr(colon + 1);
-      const std::size_t firstPercent = spec.find('%');
-      if (firstPercent == std::string_view::npos) {
-        return std::nullopt;
-      }
-      spec.remove_prefix(firstPercent);
-      out += formatStrftimeWithUnixSeconds(spec, local, unixSeconds);
-      formattedField = true;
-      i = end + 1;
-    }
-
-    if (!formattedField) {
-      return std::nullopt;
-    }
-    return out;
+  // A format from the configuration or a plugin, where "\\n" starts a new line.
+  std::string formatUserTime(std::string_view fmt, const std::tm& tm, std::int64_t unixSeconds) {
+    return formatStrftimeWithUnixSeconds(normalizeFormatEscapes(fmt), tm, unixSeconds);
   }
 
 } // namespace
@@ -305,28 +247,8 @@ bool formatShowsSeconds(std::string_view fmt) noexcept {
   return false;
 }
 
-std::string formatLocalTime(const char* fmt) {
-  using namespace std::chrono;
-  if (fmt == nullptr || isBlankClockFormat(fmt)) {
-    return {};
-  }
-  std::string normalizedFmt = normalizeFormatEscapes(fmt);
-  const auto now = floor<seconds>(system_clock::now());
-  const auto unixSeconds = duration_cast<seconds>(now.time_since_epoch()).count();
-  const std::time_t raw = system_clock::to_time_t(now);
-  std::tm localTm{};
-  ::tzset();
-  localtime_r(&raw, &localTm);
-  if (auto compat = formatStrftimeCompat(normalizedFmt, localTm, unixSeconds)) {
-    return *compat;
-  }
-
-  const auto local = local_seconds{seconds{raw + localTm.tm_gmtoff}};
-  try {
-    return std::vformat(std::locale(""), normalizedFmt, std::make_format_args(local));
-  } catch (...) {
-    return normalizedFmt;
-  }
+std::string formatLocalTime(std::string_view fmt) {
+  return formatLocalUnixTime(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now()), fmt);
 }
 
 bool isValidTimezone(std::string_view tzName) {
@@ -341,127 +263,47 @@ bool isValidTimezone(std::string_view tzName) {
 }
 
 std::string formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fmt, std::string_view tzName) {
-  if (tzName.empty()) {
-    return formatLocalUnixTime(unixSeconds, fmt);
-  }
-
   using namespace std::chrono;
   const time_zone* tz = nullptr;
   try {
-    tz = locate_zone(tzName);
+    tz = tzName.empty() ? nullptr : locate_zone(tzName);
   } catch (...) {
-    return formatLocalUnixTime(unixSeconds, fmt);
   }
-
   if (tz == nullptr) {
     return formatLocalUnixTime(unixSeconds, fmt);
   }
 
-  std::string normalizedFmt = normalizeFormatEscapes(fmt);
-  if (isBlankClockFormat(normalizedFmt)) {
-    return {};
-  }
-  const auto tp = sys_seconds{seconds{unixSeconds}};
-  const auto local = tz->to_local(tp);
-  const auto zoneInfo = tz->get_info(tp);
-
+  const auto zoneInfo = tz->get_info(sys_seconds{seconds{unixSeconds}});
+  const std::time_t local = unixSeconds + zoneInfo.offset.count();
   std::tm tm{};
-  const auto localDays = floor<days>(local);
-  year_month_day ymd{localDays};
-  hh_mm_ss time{floor<seconds>(local - localDays)};
-  tm.tm_year = static_cast<int>(ymd.year()) - 1900;
-  tm.tm_mon = static_cast<int>(static_cast<unsigned>(ymd.month())) - 1;
-  tm.tm_mday = static_cast<int>(static_cast<unsigned>(ymd.day()));
-  tm.tm_hour = static_cast<int>(time.hours().count());
-  tm.tm_min = static_cast<int>(time.minutes().count());
-  tm.tm_sec = static_cast<int>(time.seconds().count());
-  tm.tm_wday = static_cast<int>(weekday(localDays).c_encoding());
-  tm.tm_yday = static_cast<int>((localDays - local_days{ymd.year() / January / 1}).count());
+  gmtime_r(&local, &tm);
   tm.tm_isdst = zoneInfo.save != minutes::zero();
   tm.tm_gmtoff = static_cast<long>(zoneInfo.offset.count());
   tm.tm_zone = zoneInfo.abbrev.c_str();
-
-  if (auto compat = formatStrftimeCompat(normalizedFmt, tm, unixSeconds)) {
-    return *compat;
-  }
-
-  try {
-    return std::vformat(std::locale(""), normalizedFmt, std::make_format_args(local));
-  } catch (...) {
-    return normalizedFmt;
-  }
+  return formatUserTime(fmt, tm, unixSeconds);
 }
 
-std::string formatTimezoneTime(const char* fmt, std::string_view tzName) {
-  using namespace std::chrono;
-  if (fmt == nullptr || isBlankClockFormat(fmt)) {
-    return {};
-  }
-  const auto now = floor<seconds>(system_clock::now());
-  const auto unixSeconds = duration_cast<seconds>(now.time_since_epoch()).count();
-  return formatTimezoneUnixTime(unixSeconds, fmt, tzName);
+std::string formatTimezoneTime(std::string_view fmt, std::string_view tzName) {
+  return formatTimezoneUnixTime(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now()), fmt, tzName);
 }
 
 std::string formatLocalUnixTime(std::int64_t unixSeconds, std::string_view fmt) {
-  using namespace std::chrono;
-  if (isBlankClockFormat(fmt)) {
-    return {};
-  }
-  std::string normalizedFmt = normalizeFormatEscapes(fmt);
-  const auto tp = sys_seconds{seconds{unixSeconds}};
-  const std::time_t raw = system_clock::to_time_t(tp);
-  std::tm localTm{};
+  const std::time_t raw = unixSeconds;
+  std::tm tm{};
   ::tzset();
-  localtime_r(&raw, &localTm);
-  if (auto compat = formatStrftimeCompat(normalizedFmt, localTm, unixSeconds)) {
-    return *compat;
-  }
-
-  const auto local = local_seconds{seconds{raw + localTm.tm_gmtoff}};
-  try {
-    return std::vformat(std::locale(""), normalizedFmt, std::make_format_args(local));
-  } catch (...) {
-    return normalizedFmt;
-  }
+  localtime_r(&raw, &tm);
+  return formatUserTime(fmt, tm, unixSeconds);
 }
 
-std::string formatIsoTime(std::string_view isoTime, const char* fmt) {
+std::string formatIsoTime(std::string_view isoTime, std::string_view fmt) {
   std::tm tm{};
   std::istringstream input{std::string(isoTime)};
   if (!(input >> std::get_time(&tm, "%Y-%m-%dT%H:%M"))) {
     return std::string(isoTime);
   }
-  const int year = tm.tm_year + 1900;
-  const int month = tm.tm_mon + 1;
-  const int day = tm.tm_mday;
-  const int hour = tm.tm_hour;
-  const int minute = tm.tm_min;
   tm.tm_isdst = -1;
   const std::time_t unixSeconds = mktime(&tm);
-
-  std::string normalizedFmt = normalizeFormatEscapes(fmt);
-  if (auto compat = formatStrftimeCompat(
-          normalizedFmt, tm,
-          unixSeconds == static_cast<std::time_t>(-1) ? std::nullopt : std::make_optional<std::int64_t>(unixSeconds)
-      )) {
-    return *compat;
-  }
-
-  using namespace std::chrono;
-  const auto tp =
-      sys_days{
-          std::chrono::year{year}
-          / std::chrono::month{static_cast<unsigned>(month)}
-          / std::chrono::day{static_cast<unsigned>(day)}
-      }
-      + hours{hour}
-      + minutes{minute};
-  const auto local = local_seconds{tp.time_since_epoch()};
-  try {
-    return std::vformat(std::locale(""), normalizedFmt, std::make_format_args(local));
-  } catch (...) {
-    return normalizedFmt;
-  }
+  return formatUserTime(fmt, tm, unixSeconds);
 }
 
 std::string formatStrftime(std::string_view fmt, const std::tm& tm) { return formatStrftimeRaw(fmt, tm); }

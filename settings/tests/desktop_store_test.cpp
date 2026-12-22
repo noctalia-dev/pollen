@@ -426,7 +426,7 @@ int main() {
   server.base["bar"] = json::parse(R"({
     "order":["top","work"],"top":{},"work":{"thickness":42,"monitor":{"desk":{"match":"DP-1","enabled":false}}}
   })");
-  server.base["widget"]["local"] = {{"type", "clock"}, {"format", "{:%H}"}};
+  server.base["widget"]["local"] = {{"type", "clock"}, {"format", "%H"}};
   TEST_CHECK(store.load(model));
   model.selectBar(1);
   TEST_CHECK(!model.deleteBar() && !model.renameBar("renamed"));
@@ -437,7 +437,7 @@ int main() {
   model.selectMonitorScope("DP-2");
   TEST_CHECK(model.resetPage("bars") && !model.barsPending());
   model.selectWidget("local");
-  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("{:%M}")) && store.save(model));
+  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("%M")) && store.save(model));
   TEST_CHECK(model.monitorScope() == "DP-2" && !server.overrides.contains("bar"));
   model.resetWidget();
   TEST_CHECK(store.save(model));
@@ -466,9 +466,9 @@ int main() {
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("49%")) && store.save(model));
   TEST_CHECK(model.set(setting("bar.start"), pollen::StringList{"local"}) && store.save(model));
   model.selectWidget("local");
-  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("{:%M}")) && store.save(model));
+  TEST_CHECK(model.set(setting("widget.clock.format"), std::string("%M")) && store.save(model));
   model.resetWidget();
-  TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"{:%H}"});
+  TEST_CHECK(store.save(model) && model.get("widget.clock.format") == pollen::Value{"%H"});
 
   // Reordering a shortcut or switching sources must keep fields Settings does not edit.
   server.base["control_center"]["shortcuts"] =

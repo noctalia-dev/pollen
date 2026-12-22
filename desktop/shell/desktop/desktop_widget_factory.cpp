@@ -220,7 +220,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
         styleSetting == "analog" ? DesktopClockWidget::Style::Analog : DesktopClockWidget::Style::Digital;
     auto widget = std::make_unique<DesktopClockWidget>(DesktopClockWidget::Options{
         .style = style,
-        .format = getStringSetting(settings, "format", "{:%H:%M}"),
+        .format = getStringSetting(settings, "format", "%H:%M"),
         .color = getColorSpecSetting(settings, "color", colorSpecFromRole(ColorRole::OnSurface)),
         .shadow = getTextShadowSetting(settings),
         .showCircle = getBoolSetting(settings, "circle", true),

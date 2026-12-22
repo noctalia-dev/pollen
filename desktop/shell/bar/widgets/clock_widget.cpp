@@ -44,24 +44,18 @@ bool ClockWidget::wantsSecondTicks() const {
 
 std::string ClockWidget::formatTimeText() const {
   if (!m_isVertical) {
-    if (!m_timezone.empty()) {
-      return formatTimezoneTime(m_format.c_str(), m_timezone);
-    }
-    return formatLocalTime(m_format.c_str());
+    return formatTimezoneTime(m_format, m_timezone);
   }
 
   if (!m_verticalFormat.empty()) {
-    if (!m_timezone.empty()) {
-      return formatTimezoneTime(m_verticalFormat.c_str(), m_timezone);
-    }
-    return formatLocalTime(m_verticalFormat.c_str());
+    return formatTimezoneTime(m_verticalFormat, m_timezone);
   }
 
   // Fallback for vertical bars when no explicit vertical_format is configured:
   // stack each whitespace- or colon-separated token on its own line so "21:15"
   // splits into "21" / "15". Matches Pango's lineBudget (1 + '\n' count) so
   // nothing gets ellipsized unless a single token is wider than the bar.
-  auto text = m_timezone.empty() ? formatLocalTime(m_format.c_str()) : formatTimezoneTime(m_format.c_str(), m_timezone);
+  auto text = formatTimezoneTime(m_format, m_timezone);
   std::string out;
   out.reserve(text.size());
   bool lastWasBreak = true;
@@ -88,10 +82,7 @@ std::string ClockWidget::formatTooltipText() const {
     return {};
   }
 
-  if (!m_timezone.empty()) {
-    return formatTimezoneTime(m_tooltipFormat.c_str(), m_timezone);
-  }
-  return formatLocalTime(m_tooltipFormat.c_str());
+  return formatTimezoneTime(m_tooltipFormat, m_timezone);
 }
 
 void ClockWidget::create() {

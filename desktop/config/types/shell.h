@@ -258,7 +258,7 @@ struct ShellConfig {
   std::int32_t fontSize = 14; // logical px of body text; Style::fontSizeBody is the 1.0 text scale
   std::string iconTheme;      // empty = hicolor, then Adwaita
   std::string lang;           // empty = auto-detect from $LC_ALL/$LC_MESSAGES/$LANG
-  std::string timeFormat = "{:%H:%M}";
+  std::string timeFormat = "%H:%M";
   std::string dateFormat = "%A, %x";
   bool offlineMode = false;
   /// Bar name panels attach to when opened without a source bar (IPC, shortcuts).

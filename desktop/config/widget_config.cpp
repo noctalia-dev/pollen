@@ -93,7 +93,7 @@ namespace pollen::desktop::config {
 
     WidgetConfig date;
     date.type = "clock";
-    date.settings["format"] = std::string("{:%a %d %b}");
+    date.settings["format"] = std::string("%a %d %b");
     seed("date", std::move(date));
 
     WidgetConfig activeWindow;

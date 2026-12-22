@@ -286,12 +286,7 @@ void DesktopClockWidget::create() {
 
 bool DesktopClockWidget::wantsSecondTicks() const { return m_showsSeconds; }
 
-std::string DesktopClockWidget::formatText() const {
-  if (!m_timezone.empty()) {
-    return formatTimezoneTime(m_format.c_str(), m_timezone);
-  }
-  return formatLocalTime(m_format.c_str());
-}
+std::string DesktopClockWidget::formatText() const { return formatTimezoneTime(m_format, m_timezone); }
 
 void DesktopClockWidget::syncStyleVisibility() {
   if (m_digitalRoot != nullptr) {

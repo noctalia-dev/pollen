@@ -21,10 +21,9 @@ std::string formatClockTime(std::int64_t seconds);
 // First day of the week from the active LC_TIME locale (struct tm::tm_wday encoding: Sun=0 .. Sat=6).
 int localeFirstDayOfWeek();
 
-// Formats current local time with a C++20 chrono format string (e.g. "{:%H:%M}").
-// Bare chrono specs such as "%H:%M" are accepted, as are strftime-style no-pad
-// numeric specifiers such as "%-I".
-std::string formatLocalTime(const char* fmt);
+// Formats current local time with a strftime format such as "%H:%M" or "%-I:%M %p". "%~a", "%~A", "%~b", "%~B" and
+// "%~h" capitalize the name, and "\\n" starts a new line.
+std::string formatLocalTime(std::string_view fmt);
 
 // True when a clock format accepted by formatLocalTime() renders a value that
 // changes every second: %S, %T, %X, %r, %c, %s, including E/O-modified and
@@ -34,9 +33,9 @@ bool formatShowsSeconds(std::string_view fmt) noexcept;
 // Empty selects system-local time. Non-empty values must name a zone in the active timezone database.
 bool isValidTimezone(std::string_view tzName);
 
-// Formats current time for a specific timezone with a C++20 chrono format string.
+// Formats current time for a specific timezone. Accepts the same formats as formatLocalTime().
 // Falls back to local time if the timezone is invalid or empty.
-std::string formatTimezoneTime(const char* fmt, std::string_view tzName);
+std::string formatTimezoneTime(std::string_view fmt, std::string_view tzName);
 
 // Formats a Unix timestamp in a specific timezone. Empty/invalid timezone falls back to local.
 std::string formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fmt, std::string_view tzName);
@@ -46,7 +45,7 @@ std::string formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fm
 std::string formatLocalUnixTime(std::int64_t unixSeconds, std::string_view fmt);
 
 // Formats an ISO 8601 time string (e.g. "2026-05-09T06:23") using the given format.
-std::string formatIsoTime(std::string_view isoTime, const char* fmt);
+std::string formatIsoTime(std::string_view isoTime, std::string_view fmt);
 
 // Formats a std::tm with strftime semantics using a dynamically sized buffer.
 std::string formatStrftime(std::string_view fmt, const std::tm& tm);

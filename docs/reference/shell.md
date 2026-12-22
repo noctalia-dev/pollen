@@ -63,7 +63,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `readline_shortcuts` | bool | `false` | Use Readline editing shortcuts in text fields. |
 | `shared_gl_context` | bool | `true` | Share graphics resources between surfaces. |
 | `show_location` | bool | `true` | When `false`, hide the weather location and coordinates on the desktop. |
-| `time_format` | string | `"{:%H:%M}"` | Time format for the calendar, Home tab and lock screen. |
+| `time_format` | string | `"%H:%M"` | Time format for the calendar, Home tab and lock screen. |
 | `umbriel_audio_provider_enabled` | bool | `false` | Share the audio spectrum with Umbriel effects, even without a visualizer widget. |
 | `umbriel_overview_close_on_launch_enabled` | bool | `false` | Close the overview when you start an app from the launcher. |
 | `umbriel_overview_type_to_launch_enabled` | bool | `false` | On Umbriel, type a letter or number in the overview to start a launcher search. |

@@ -85,7 +85,7 @@ A bar can refer to a built-in widget by its type. For two clocks, give each a na
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `format` | string | `"{:%H:%M}"` | Time pattern, for example `%H:%M` or `%I:%M %p`. |
+| `format` | string | `"%H:%M"` | Time pattern, for example `%H:%M` or `%I:%M %p`. |
 | `timezone` | string | `""` | Time zone such as `Europe/Berlin`. Leave empty to follow the system. |
 | `tooltip_format` | string | `""` | Optional format shown when mouse is hovered over the clock widget. |
 | `vertical_format` | string | `""` | Format used when the bar is vertical. |
