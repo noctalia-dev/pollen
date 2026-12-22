@@ -38,22 +38,26 @@ function personal() {
 
 function surfaces() {
   return [
-    panel(79, 16, 173, 85, 11),
-    line(91, 28, 239, 28, 9, 'shade'),
-    dot(94, 28, 2),
-    dot(102, 28, 2, 'glow'),
-    dot(110, 28, 2, 'glow'),
-    line(223, 28, 234, 28, 2, 'glow'),
-    panel(99, 43, 78, 43, 6, 'shade', 'shade'),
-    dot(116, 58, 8),
-    line(133, 56, 159, 56, 4, 'glow'),
-    line(133, 63, 149, 63, 2, 'glow', 0.4),
-    line(109, 77, 164, 77, 3),
-    panel(192, 41, 85, 31, 8, 'ink', 'glow'),
-    dot(208, 56, 7, 'base'),
-    line(223, 53, 262, 53, 4, 'base'),
-    line(223, 61, 243, 61, 3, 'base', 0.55),
-    spark(61, 62, 7),
+    // The bar: workspaces, clock and a status icon.
+    panel(65, 14, 200, 23, 11.5),
+    line(81, 25.5, 91, 25.5, 6),
+    dot(103, 25.5, 3, 'muted'),
+    line(152, 25.5, 178, 25.5, 4, 'glow'),
+    dot(250, 25.5, 3.5, 'glow'),
+    // A notification.
+    panel(65, 48, 92, 32, 10, 'ink', 'glow'),
+    dot(82, 64, 7, 'base'),
+    line(97, 59, 142, 59, 4, 'base'),
+    line(97, 69, 124, 69, 3, 'base', 0.55),
+    // The control center.
+    panel(169, 48, 96, 54, 12),
+    panel(181, 59, 33, 16, 8, 'ink'),
+    panel(220, 59, 33, 16, 8, 'shade', 'shade'),
+    line(184, 88, 250, 88, 5, 'shade'),
+    line(184, 88, 224, 88, 5),
+    dot(224, 88, 5, 'glow'),
+    spark(96, 97, 6),
+    spark(286, 50, 7),
   ];
 }
 
@@ -135,17 +139,17 @@ function devices() {
 
 function onlineAccounts() {
   return [
-    line(44, 59, 136, 59, 4, 'muted'),
-    panel(16, 31, 54, 56, 15, 'shade'),
-    dot(43, 50, 8, 'glow'),
-    '<path d="M28 73a15 13 0 0 1 30 0Z" class="ink"/>',
-    panel(105, 24, 64, 68, 12),
-    line(106, 44, 168, 44, 2),
-    line(121, 18, 121, 32, 5, 'glow'),
-    line(153, 18, 153, 32, 5, 'glow'),
-    '<path d="M123 66l10 10 19-20" class="stroke-ink" stroke-width="5"/>',
-    spark(84, 26, 8),
-    spark(87, 89, 5),
+    line(117, 58, 209, 58, 4, 'muted'),
+    panel(89, 30, 54, 56, 15, 'shade'),
+    dot(116, 49, 8, 'glow'),
+    '<path d="M101 72a15 13 0 0 1 30 0Z" class="ink"/>',
+    panel(178, 23, 64, 68, 12),
+    line(179, 43, 241, 43, 2),
+    line(194, 17, 194, 31, 5, 'glow'),
+    line(226, 17, 226, 31, 5, 'glow'),
+    '<path d="M196 65l10 10 19-20" class="stroke-ink" stroke-width="5"/>',
+    spark(157, 25, 8),
+    spark(160, 88, 5),
   ];
 }
 
@@ -165,27 +169,29 @@ function security() {
 }
 
 function system() {
-  const pins = [];
-  for (const i of [-1, 0, 1]) {
-    for (const side of [-1, 1]) {
-      const x = 161 + side * 49;
-      const y = 58 + i * 19;
-      pins.push(
-        line(x, y, x + side * 35, y, 2, 'ink', 0.56),
-        line(x + side * 35, y, x + side * 52, 58 + i * 33, 2, 'ink', 0.56),
-        dot(x + side * 52, 58 + i * 33, 4, 'glow'),
-      );
-    }
-  }
-  for (let x = 125; x <= 197; x += 12) pins.push(line(x, 4, x, 112, 3, 'ink', 0.55));
+  const rows = [true, false, true].flatMap((on, i) => {
+    const y = 35 + 23 * i;
+    return [
+      line(137, y, 137 + [34, 26, 30][i], y, 4, 'glow'),
+      panel(177, y - 6, 24, 12, 6, on ? 'ink' : 'shade', on ? 'ink' : 'muted'),
+      dot(on ? 195 : 183, y, 3.5, on ? 'base' : 'glow'),
+    ];
+  });
   return [
-    ...pins,
-    panel(111, 13, 100, 90, 14),
-    panel(126, 26, 70, 64, 9, 'shade', 'shade'),
-    panel(140, 37, 17, 17, 4, 'glow', 'glow'),
-    panel(165, 37, 17, 17, 4, 'ink'),
-    panel(140, 62, 17, 17, 4, 'glow', 'glow'),
-    panel(165, 62, 17, 17, 4, 'glow', 'glow'),
+    panel(111, 14, 108, 88, 12),
+    ...rows,
+    // Language and region.
+    '<circle cx="104" cy="42" r="23" class="shade stroke-ink" stroke-width="2"/>',
+    '<path class="stroke-glow" d="M104 19 V65 M81 42 H127 M85 30 H123 M85 54 H123"/>',
+    '<ellipse cx="104" cy="42" rx="11" ry="23" class="stroke-glow"/>',
+    // Clipboard.
+    panel(213, 53, 41, 50, 7, 'ink', 'glow'),
+    panel(224, 48, 19, 10, 4, 'base', 'glow'),
+    line(222, 70, 245, 70, 3, 'base'),
+    line(222, 79, 245, 79, 3, 'base'),
+    line(222, 88, 236, 88, 3, 'base'),
+    spark(82, 88, 6),
+    spark(251, 27, 7),
   ];
 }
 
@@ -204,17 +210,15 @@ function piece(x, y, [top, right, bottom, left], fill, stroke, extra = '') {
 }
 
 function extensions() {
-  // A 2×2 puzzle with its last piece lifted out and about to drop in.
+  // A 2×2 puzzle with its last piece about to drop in.
   return [
-    piece(105, 18, [0, 1, -1, 0], 'base', 'ink'),
-    piece(145, 18, [0, 0, 1, -1], 'shade', 'ink'),
-    piece(105, 58, [1, -1, 0, 0], 'shade', 'ink'),
-    piece(145, 58, [-1, 0, 0, 1], 'none', 'muted', 'stroke-dasharray="4 4"'),
-    piece(205, 34, [-1, 0, 0, 1], 'ink', 'glow', 'transform="rotate(-10 225 54)"'),
-    '<path class="stroke-glow" stroke-width="2" opacity="0.6" d="M199 92 Q190 100 180 101 M207 96 Q200 104 192 106"/>',
-    spark(80, 34, 6),
-    spark(262, 30, 7),
-    spark(250, 100, 5),
+    piece(110, 10, [0, 1, -1, 0], 'base', 'ink'),
+    piece(150, 10, [0, 0, 1, -1], 'shade', 'ink'),
+    piece(110, 50, [1, -1, 0, 0], 'shade', 'ink'),
+    piece(181, 63, [-1, 0, 0, 1], 'ink', 'glow', 'transform="rotate(10 201 83)"'),
+    spark(84, 40, 6),
+    spark(240, 32, 7),
+    spark(246, 96, 5),
   ];
 }
 

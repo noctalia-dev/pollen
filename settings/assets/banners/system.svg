@@ -10,35 +10,24 @@
   <circle cx="165" cy="58" r="184" class="ink" opacity="0.05"/>
   <circle cx="165" cy="58" r="122" class="ink" opacity="0.06"/>
   <circle cx="165" cy="58" r="86" class="ink" opacity="0.07"/>
-  <path d="M112 39 L77 39" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M77 39 L60 25" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="60" cy="25" r="4" class="glow" opacity="1"/>
-  <path d="M210 39 L245 39" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M245 39 L262 25" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="262" cy="25" r="4" class="glow" opacity="1"/>
-  <path d="M112 58 L77 58" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M77 58 L60 58" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="60" cy="58" r="4" class="glow" opacity="1"/>
-  <path d="M210 58 L245 58" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M245 58 L262 58" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="262" cy="58" r="4" class="glow" opacity="1"/>
-  <path d="M112 77 L77 77" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M77 77 L60 91" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="60" cy="91" r="4" class="glow" opacity="1"/>
-  <path d="M210 77 L245 77" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <path d="M245 77 L262 91" class="stroke-ink" stroke-width="2" opacity="0.56"/>
-  <circle cx="262" cy="91" r="4" class="glow" opacity="1"/>
-  <path d="M125 4 L125 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M137 4 L137 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M149 4 L149 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M161 4 L161 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M173 4 L173 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M185 4 L185 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <path d="M197 4 L197 112" class="stroke-ink" stroke-width="3" opacity="0.55"/>
-  <rect x="111" y="13" width="100" height="90" rx="14" class="base stroke-ink"/>
-  <rect x="126" y="26" width="70" height="64" rx="9" class="shade stroke-shade"/>
-  <rect x="140" y="37" width="17" height="17" rx="4" class="glow stroke-glow"/>
-  <rect x="165" y="37" width="17" height="17" rx="4" class="ink stroke-ink"/>
-  <rect x="140" y="62" width="17" height="17" rx="4" class="glow stroke-glow"/>
-  <rect x="165" y="62" width="17" height="17" rx="4" class="glow stroke-glow"/>
+  <rect x="111" y="14" width="108" height="88" rx="12" class="base stroke-ink"/>
+  <path d="M137 35 L171 35" class="stroke-glow" stroke-width="4" opacity="1"/>
+  <rect x="177" y="29" width="24" height="12" rx="6" class="ink stroke-ink"/>
+  <circle cx="195" cy="35" r="3.5" class="base" opacity="1"/>
+  <path d="M137 58 L163 58" class="stroke-glow" stroke-width="4" opacity="1"/>
+  <rect x="177" y="52" width="24" height="12" rx="6" class="shade stroke-muted"/>
+  <circle cx="183" cy="58" r="3.5" class="glow" opacity="1"/>
+  <path d="M137 81 L167 81" class="stroke-glow" stroke-width="4" opacity="1"/>
+  <rect x="177" y="75" width="24" height="12" rx="6" class="ink stroke-ink"/>
+  <circle cx="195" cy="81" r="3.5" class="base" opacity="1"/>
+  <circle cx="104" cy="42" r="23" class="shade stroke-ink" stroke-width="2"/>
+  <path class="stroke-glow" d="M104 19 V65 M81 42 H127 M85 30 H123 M85 54 H123"/>
+  <ellipse cx="104" cy="42" rx="11" ry="23" class="stroke-glow"/>
+  <rect x="213" y="53" width="41" height="50" rx="7" class="ink stroke-glow"/>
+  <rect x="224" y="48" width="19" height="10" rx="4" class="base stroke-glow"/>
+  <path d="M222 70 L245 70" class="stroke-base" stroke-width="3" opacity="1"/>
+  <path d="M222 79 L245 79" class="stroke-base" stroke-width="3" opacity="1"/>
+  <path d="M222 88 L236 88" class="stroke-base" stroke-width="3" opacity="1"/>
+  <path transform="translate(82 88)" class="glow" d="M0 -6 Q1 -1 6 0 Q1 1 0 6 Q-1 1 -6 0 Q-1 -1 0 -6Z"/>
+  <path transform="translate(251 27)" class="glow" d="M0 -7 Q1 -1 7 0 Q1 1 0 7 Q-1 1 -7 0 Q-1 -1 0 -7Z"/>
 </svg>
