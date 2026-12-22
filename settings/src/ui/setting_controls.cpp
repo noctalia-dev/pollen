@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <ranges>
 
@@ -112,6 +113,18 @@ namespace pollen {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
       return copy;
+    }
+
+    // Fits the widest option so the trigger keeps its size when the selection changes.
+    float selectWidth(Renderer& renderer, const StringList& labels, float maximum, float leading = 0) {
+      constexpr float chrome = 2 * Style::spaceMd + Style::controlHeight / 2; // Padding, chevron and its gap.
+      float widest = 0;
+      for (const auto& label : labels) {
+        const auto probe = text(label, Style::fontSizeCaption);
+        probe->measure(renderer);
+        widest = std::max(widest, probe->width());
+      }
+      return std::clamp(std::ceil(widest) + chrome + leading, 160.F, maximum);
     }
   } // namespace
 
@@ -304,8 +317,15 @@ namespace pollen {
       return toggle;
     }
     case Control::FontFamily:
-    case Control::FontWeight:
-      return fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
+    case Control::FontWeight: {
+      auto select = fontControl(m_model, s, width, active, [this, &s](const Value& next) { change(s, next); });
+      // Fits only the current choice: there can be hundreds of fonts, and the menu grows to fit them.
+      select->setSize(
+          selectWidth(m_surface.renderTarget().renderer(), {std::string(select->selectedText())}, width),
+          Style::controlHeight
+      );
+      return select;
+    }
     case Control::Segmented:
     case Control::Choice: {
       auto choices = s.source == ChoiceSource::DisplayModes ? m_model.displayChoices(s)
@@ -395,12 +415,14 @@ namespace pollen {
           return segments;
         }
       }
+      const auto fitted =
+          m_model.editingRule(s) ? width : selectWidth(m_surface.renderTarget().renderer(), labels, width);
       return ui::select({
           .options = std::move(labels),
           .selectedIndex = index,
           .fontSize = Style::fontSizeCaption,
           .enabled = active,
-          .width = width,
+          .width = fitted,
           .height = Style::controlHeight,
           .onSelectionChanged = [this, &s, choices = std::move(choices)](std::size_t i, std::string_view) {
             change(s, choices.at(i));
@@ -528,7 +550,6 @@ namespace pollen {
     case Control::Color: {
       const auto& current = std::get<std::string>(value);
       auto controls = column(Style::spaceSm);
-      controls->setSize(width, 0);
       std::vector<std::string> labels{i18n::tr("settings.controls.default-color")}, tokens{""};
       std::vector<ColorSpec> indicators{clearColorSpec()};
       for (const auto& role : kColorRoleTokens) {
@@ -547,15 +568,20 @@ namespace pollen {
           custom && tryParseHexColor(current, parsed) ? fixedColorSpec(parsed) : colorSpecFromRole(ColorRole::Primary)
       );
       auto it = std::ranges::find(tokens, current);
+      const auto fitted = m_model.editingRule(s)
+          ? width
+          : selectWidth(m_surface.renderTarget().renderer(), labels, width, Style::fontSizeCaption + Style::spaceSm);
+      controls->setSize(fitted, 0);
       controls->addChild(
           ui::select({
               .options = std::move(labels),
               .selectedIndex = custom  ? tokens.size() - 1
                   : it == tokens.end() ? 0
                                        : static_cast<std::size_t>(std::distance(tokens.begin(), it)),
+              .fontSize = Style::fontSizeCaption,
               .optionIndicators = std::move(indicators),
               .enabled = active,
-              .width = width,
+              .width = fitted,
               .height = Style::controlHeight,
               .onSelectionChanged = [this, &s, tokens](std::size_t i, std::string_view) {
                 const auto& token = tokens.at(i);
@@ -573,8 +599,9 @@ namespace pollen {
         auto input = ui::input({
             .value = current,
             .placeholder = "#RRGGBB",
+            .fontSize = Style::fontSizeCaption,
             .enabled = active,
-            .width = width,
+            .width = fitted,
             .height = Style::controlHeight,
             .submitOnFocusLoss = true,
         });
