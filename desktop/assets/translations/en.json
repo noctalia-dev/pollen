@@ -1083,6 +1083,7 @@
       "shutdown": "Shut Down",
       "suspend": "Suspend"
     },
+    "empty": "No session actions enabled",
     "errors": {
       "lock-body": "The session lock protocol is not available.",
       "lock-title": "Lock unavailable"

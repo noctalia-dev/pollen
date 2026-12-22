@@ -39,7 +39,7 @@ For any other name, set `action` and `timeout`. It is on unless you set `enabled
 | --- | --- | --- | --- |
 | `grid` | bool | `false` | Show the session actions in a grid. |
 | `grid_columns` | int | `3` | Actions per row when `grid` is `true` (`1` to `5`). |
-| `show_shortcuts` | bool | `true` | Show each action's keyboard shortcut at its top right corner. |
+| `show_shortcuts` | bool | `true` | Show each action's keyboard shortcut. Hidden shortcuts still work. |
 
 ## `[[shell.session.actions]]`
 
@@ -47,7 +47,7 @@ For any other name, set `action` and `timeout`. It is on unless you set `enabled
 | --- | --- | --- | --- |
 | `action` | string | `"lock"` | `lock`, `logout`, `suspend`, `lock_and_suspend`, `reboot`, `reboot_uefi`, `shutdown` or `command` (custom entry). |
 | `command` | string | `""` | Run with `/bin/sh -c` instead of the built-in handler. |
-| `countdown_seconds` | float | `0.0` | First activation starts a countdown on the button. Activate again to run now. Escape or moving to another entry cancels. |
+| `countdown_seconds` | float | `0.0` | Delay the action by this many seconds. Choose the action again to run it immediately. Press **Esc** or move to another action with the arrow keys to stop the countdown. |
 | `enabled` | bool | `true` | `false` hides the button. |
 | `glyph` | string | `""` | Bar-style icon id. |
 | `label` | string | `""` | Button label (otherwise translated defaults). |
