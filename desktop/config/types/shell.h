@@ -262,7 +262,7 @@ struct ShellConfig {
   std::string dateFormat = "%A, %x";
   bool offlineMode = false;
   /// Bar name panels attach to when opened without a source bar (IPC, shortcuts).
-  /// Empty keeps per-source resolution (widget click bar, else first enabled bar).
+  /// Empty keeps per-source resolution (widget click bar, else the bar with the panel's widget, else the first bar).
   std::string panelAnchorBar;
   /// Resolve and show the connection's external (WAN) IP in the Control Center network tab.
   bool externalIpEnabled = false;

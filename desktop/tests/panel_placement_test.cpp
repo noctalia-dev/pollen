@@ -175,6 +175,34 @@ namespace {
     TEST_CHECK(joined.attached() && joined.hostBar.empty() && joined.rect.y == 21);
   }
 
+  void testSourceBar() {
+    auto bottomBar = bar("bottom", "bottom");
+    bottomBar.startWidgets = bottomBar.endWidgets = {};
+    bottomBar.centerWidgets = {"launcher", "dock"};
+    auto top = bar("top", "top");
+    top.startWidgets = {"my-wallpaper"};
+    top.endWidgets = {makeCapsuleGroupToken("g")};
+    top.widgetCapsuleGroups = {{.id = "g", .members = {"session"}}};
+    std::unordered_map<std::string, WidgetConfig> widgets;
+    widgets["my-wallpaper"].type = "wallpaper";
+    std::array bars{slot(bottomBar), slot(top)};
+    const auto source = [&](std::string_view panel, std::string_view anchor = {}, std::string_view opener = {}) {
+      return sourceBar(bars, widgets, panel, anchor, opener);
+    };
+    // Opened without a bar: the one with the panel's widget, renamed or grouped, else the first.
+    TEST_CHECK(source("wallpaper") == "top" && source("session") == "top");
+    TEST_CHECK(source("launcher") == "bottom" && source("clipboard") == "bottom");
+    // An opening bar beats the widget, and the anchor bar beats both.
+    TEST_CHECK(source("wallpaper", "", "bottom") == "bottom");
+    TEST_CHECK(source("wallpaper", "bottom", "top") == "bottom");
+    // A disabled group shows nothing, and a hidden bar can't host a panel.
+    top.widgetCapsuleGroups[0].enabled = false;
+    TEST_CHECK(source("session") == "bottom");
+    bars[1].joinable = false;
+    TEST_CHECK(source("wallpaper") == "bottom");
+    TEST_CHECK(sourceBar({}, widgets, "wallpaper", "", "").empty());
+  }
+
   void testFill() {
     const auto top = bar("top", "top");
     const std::array bars{slot(top)};
@@ -193,6 +221,7 @@ int main() {
   testWideDockIsNotCovered();
   testStackedAndCrossingBars();
   testFloatingClearsFrameAndBars();
+  testSourceBar();
   testFill();
   return 0;
 }

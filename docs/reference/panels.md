@@ -14,7 +14,7 @@ Toggle a panel again while it closes to reopen it in place. In the launcher, you
 
 Two settings decide where a panel opens:
 
-- **Position** names a place on the screen. `auto` follows the bar you clicked, or the first bar if you used a shortcut.
+- **Position** names a place on the screen. `auto` follows the bar you clicked. If you used a shortcut or Settings, it follows the bar with that panel’s widget, or the first bar if none has it.
 - **Placement** decides how it sits there. `attached` joins whatever is at that edge: a bar, the [screen frame](shell.md#shell.screen_frame.thickness) or the display edge. `floating` keeps a gap and never covers the frame.
 
 For example, an attached launcher at `bottom_left` fills the bottom left corner even if you open it from the top bar. If the dock is in the way, the panel opens on top of the dock. An attached panel at `center` follows the bar.

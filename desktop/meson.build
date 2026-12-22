@@ -627,6 +627,7 @@ if build_tests
       'tests/panel_placement_test.cpp',
       'shell/panel/panel_placement.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      link_with: [_desktop_config_lib, _desktop_config_schema_lib],
       dependencies: [toolkit_dep, _desktop_toml_dep],
       cpp_args: pollen_cpp_args,
       build_by_default: false,

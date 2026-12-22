@@ -112,6 +112,31 @@ namespace panel_placement {
 
     int fit(int size, int room) { return std::max(1, std::min(size, room)); }
 
+    // Built-in panels share their id with the type of the widget that opens them.
+    bool showsWidget(
+        const BarConfig& bar, const std::unordered_map<std::string, WidgetConfig>& widgets, std::string_view type
+    ) {
+      const auto matches = [&](const std::string& name) {
+        const auto it = widgets.find(name);
+        return (it != widgets.end() && !it->second.type.empty() ? it->second.type : name) == type;
+      };
+      for (const auto* lane : {&bar.startWidgets, &bar.centerWidgets, &bar.endWidgets}) {
+        for (const auto& entry : *lane) {
+          if (!isCapsuleGroupToken(entry)) {
+            if (matches(entry)) {
+              return true;
+            }
+          } else if (
+              const auto* group = findBarCapsuleGroupStyle(bar, capsuleGroupTokenId(entry));
+              group && group->enabled && std::ranges::any_of(group->members, matches)
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     class Resolver {
     public:
       Resolver(const Request& request, std::span<const BarSlot> bars)
@@ -332,6 +357,24 @@ namespace panel_placement {
       Align m_alignY = Align::Center;
     };
   } // namespace
+
+  std::string sourceBar(
+      std::span<const BarSlot> bars, const std::unordered_map<std::string, WidgetConfig>& widgets,
+      std::string_view panelId, std::string_view anchorBar, std::string_view openingBar
+  ) {
+    const std::string_view wanted = !anchorBar.empty() ? anchorBar : openingBar;
+    const auto find = [&](auto matches) {
+      return std::ranges::find_if(bars, [&](const BarSlot& bar) { return bar.joinable && matches(*bar.config); });
+    };
+    auto it = find([&](const BarConfig& bar) { return bar.name == wanted; });
+    if (it == bars.end()) {
+      it = find([&](const BarConfig& bar) { return showsWidget(bar, widgets, panelId); });
+    }
+    if (it == bars.end()) {
+      it = find([](const BarConfig&) { return true; });
+    }
+    return it != bars.end() ? it->config->name : std::string();
+  }
 
   Placement resolve(const Request& request, std::span<const BarSlot> bars) { return Resolver(request, bars).run(); }
 

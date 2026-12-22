@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 enum class LayerShellLayer : std::uint32_t;
 
@@ -64,6 +65,13 @@ namespace panel_placement {
 
     bool attached() const noexcept { return !edge.empty(); }
   };
+
+  // `shell.panel_anchor_bar` wins, then the bar that opened the panel, then the first one on screen that shows the
+  // panel's own widget, then the first one on screen.
+  std::string sourceBar(
+      std::span<const BarSlot> bars, const std::unordered_map<std::string, WidgetConfig>& widgets,
+      std::string_view panelId, std::string_view anchorBar, std::string_view openingBar
+  );
 
   // The views in the result borrow from `bars`.
   Placement resolve(const Request& request, std::span<const BarSlot> bars);

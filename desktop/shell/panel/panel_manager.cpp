@@ -62,24 +62,6 @@ namespace {
     return {.initial = mode};
   }
 
-  // `shell.panel_anchor_bar` wins, then the bar that opened the panel, then the first one on screen.
-  std::string resolveSourceBar(
-      std::span<const panel_placement::BarSlot> bars, std::string_view anchorBar, std::string_view openingBar
-  ) {
-    const std::string_view wanted = !anchorBar.empty() ? anchorBar : openingBar;
-    const panel_placement::BarSlot* first = nullptr;
-    for (const auto& bar : bars) {
-      if (!bar.joinable) {
-        continue;
-      }
-      if (bar.config->name == wanted) {
-        return bar.config->name;
-      }
-      first = first ? first : &bar;
-    }
-    return first ? first->config->name : std::string();
-  }
-
   // Screen position of a built-in panel (one of kPanelPositions).
   // "auto" follows the bar, and is the default for any non-built-in panel.
   std::string resolvePanelPosition(const ConfigService* configService, std::string_view panelId) {
@@ -481,7 +463,9 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 
   const auto bars = m_barSlotsProvider(request.output);
-  std::string sourceBar = resolveSourceBar(bars, m_config->config().shell.panelAnchorBar, request.sourceBarName);
+  const auto& config = m_config->config();
+  std::string sourceBar =
+      panel_placement::sourceBar(bars, config.widgets, panelId, config.shell.panelAnchorBar, request.sourceBarName);
   const auto sameAnchor = [&] {
     if (!openNearClickEnabled(m_activePanel, panelId, m_config)) {
       return true;
