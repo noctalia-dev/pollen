@@ -72,7 +72,7 @@ namespace pollen {
   CollectionKind collectionKind(std::string_view page);
 
   struct Collection {
-    std::string itemKey, path, labelKey;
+    std::string itemKey, addKey, path, labelKey;
     std::vector<Record> entries;
     std::size_t selected = 0;
 

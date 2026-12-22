@@ -495,7 +495,7 @@ namespace pollen {
       ));
     }
     line->addChild(ui::spacer());
-    line->addChild(addButton(i18n::tr("settings.scratchpads.add"), [this, &collection] {
+    line->addChild(addButton(i18n::tr(collection.addKey), [this, &collection] {
       collection.add();
       m_listPicker.clear();
       m_highlight.clear();

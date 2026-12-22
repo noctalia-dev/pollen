@@ -478,6 +478,8 @@
       "invalid-regex": "Check the regular expression for {field}."
     },
     "collections": {
+      "add-device": "Add device",
+      "add-workspace": "Add workspace rule",
       "all-windows": "All windows",
       "device": "Device",
       "empty": "No entries yet",
