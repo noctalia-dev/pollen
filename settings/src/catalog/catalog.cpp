@@ -162,13 +162,6 @@ namespace pollen {
                   "edit widgets widget editor"
               )
                   .asEssential(),
-              segmented(
-                  "shell.panel.transparency_mode", "panels", "appearance", O::Shell, {"Solid", "Soft", "Glass"}, 0
-              )
-                  .desktopToken("Solid", "solid")
-                  .desktopToken("Soft", "soft")
-                  .desktopToken("Glass", "glass")
-                  .asEssential(),
 
               toggle("notification.enable_daemon", "notifications", "alerts", O::Shell, true),
               choice(

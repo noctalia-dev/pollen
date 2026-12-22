@@ -583,6 +583,7 @@
         "enabled-plugins": "Enabled plugins",
         "file-type-associations": "File type associations",
         "files-folders": "Files & Folders",
+        "floating-panels": "Floating panels",
         "focus": "Focus",
         "four-finger-swipes": "Four-finger swipes",
         "general": "General",
@@ -759,8 +760,8 @@
           "title": "Overview & Switcher"
         },
         "panels": {
-          "summary": "Control center, floating panels and their backdrop.",
-          "title": "Panels"
+          "summary": "Adjust bar opacity, the screen frame, panel style and placement.",
+          "title": "Bar Style & Panels"
         },
         "plugin-sources": {
           "summary": "Choose where plugins come from and when they update.",

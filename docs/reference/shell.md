@@ -83,7 +83,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 
 ## `[shell.material]`
 
-Set the appearance of every bar, the screen frame and attached panels together in **Settings → Appearance**. Floating panels use [their own settings](panels.md#shell-panel). Widget and capsule colors stay separate.
+Open **Settings → Desktop → Bar Style & Panels** to adjust **Background opacity** and other appearance settings for all bars, the screen frame and attached panels. Floating panels have [separate controls](panels.md#shell-panel) on the same page. Widget and capsule colors stay separate.
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |

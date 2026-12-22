@@ -288,15 +288,6 @@ namespace pollen {
             toggle("wallpaper.automation.recursive", "wallpaper", "wallpaper-details", O::Shell, false),
             toggle("wallpaper.automation.pause_on_fullscreen", "wallpaper", "slideshow", O::Shell, false),
             toggle("shell.umbriel_overview_type_to_launch_enabled", "overview", "workspace-overview", O::Shell, false),
-            range("shell.material.background_opacity", "appearance", "shell-material", O::Shell, 100, 0, 100, 1, "%")
-                .desktopPercent(),
-            toggle("shell.material.compositor_blur", "appearance", "shell-material", O::Shell, true),
-            toggle("shell.material.shadow", "appearance", "shell-material", O::Shell, true),
-            colorPicker("shell.material.border", "appearance", "shell-material", O::Shell, "outline_variant"),
-            range("shell.material.border_width", "appearance", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
-                .desktopTenths(),
-            range("shell.screen_frame.thickness", "appearance", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
-            range("shell.screen_frame.radius", "appearance", "screen-frame", O::Shell, 12, 0, 500, 1, " px"),
             toggle("shell.screen_corners.enabled", "appearance", "screen-corners", O::Shell, false),
             range("shell.screen_corners.size", "appearance", "screen-corners", O::Shell, 32, 1, 100, 1, ""),
             toggle("shell.launcher.app_grid", "launcher", "launcher", O::Shell, false),
@@ -334,8 +325,25 @@ namespace pollen {
             stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
             toggle("notification.follow_focused_output", "notifications", "alerts", O::Shell, false),
             stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
-            toggle("shell.panel.borders", "panels", "appearance", O::Shell, true),
-            toggle("shell.panel.shadow", "panels", "appearance", O::Shell, true),
+            range("shell.material.background_opacity", "panels", "shell-material", O::Shell, 100, 0, 100, 1, "%")
+                .desktopPercent()
+                .asEssential(),
+            toggle("shell.material.compositor_blur", "panels", "shell-material", O::Shell, true),
+            toggle("shell.material.shadow", "panels", "shell-material", O::Shell, true),
+            colorPicker("shell.material.border", "panels", "shell-material", O::Shell, "outline_variant"),
+            range("shell.material.border_width", "panels", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
+                .desktopTenths(),
+            segmented(
+                "shell.panel.transparency_mode", "panels", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0
+            )
+                .desktopToken("Solid", "solid")
+                .desktopToken("Soft", "soft")
+                .desktopToken("Glass", "glass")
+                .asEssential(),
+            toggle("shell.panel.borders", "panels", "floating-panels", O::Shell, true),
+            toggle("shell.panel.shadow", "panels", "floating-panels", O::Shell, true),
+            range("shell.screen_frame.thickness", "panels", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
+            range("shell.screen_frame.radius", "panels", "screen-frame", O::Shell, 12, 0, 500, 1, " px"),
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
             stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),
