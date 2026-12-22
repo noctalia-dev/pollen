@@ -207,6 +207,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
   auto agenda = ui::row(
       {.align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
+       .paddingV = scaled(Style::spaceSm),
        .paddingH = scaled(Style::spaceXs),
        .minHeight = scaled(Style::controlHeightLg)},
       ui::glyph(
@@ -216,7 +217,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .color = colorSpecFromRole(ColorRole::Primary)}
       ),
       ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs), .flexGrow = 1.0F},
+          {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
           ui::row(
               {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
               ui::label(
