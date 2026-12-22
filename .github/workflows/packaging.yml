@@ -1,0 +1,27 @@
+name: Package Validation
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    name: Nix Packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
+      - name: Build selected packages together
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          mapfile -t targets < <(jq -r '.[] | ".#pollen-\(.)"' <<< "$PACKAGES")
+          nix build --no-link --print-build-logs "${targets[@]}"

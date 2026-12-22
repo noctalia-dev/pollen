@@ -20,6 +20,7 @@ foreach _toolkit_test : [
       dependencies: _toolkit_test_dep,
       build_by_default: false,
     ),
+    suite: 'toolkit',
     env: toolkit_env,
   )
 endforeach
@@ -36,5 +37,6 @@ test('text_input_service',
     dependencies: [_toolkit_test_dep, dependency('wayland-server')],
     build_by_default: false,
   ),
+  suite: 'toolkit',
   env: toolkit_env,
 )

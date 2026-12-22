@@ -1,0 +1,52 @@
+name: Code Quality
+
+on:
+  workflow_call:
+    inputs:
+      native:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prose:
+    name: Prose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/scripts/lint.py prose-ci
+        env:
+          BEFORE: ${{ github.event.before }}
+
+  native:
+    name: Clang-Format and Clang-Tidy
+    if: inputs.native
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Clang 23 and build dependencies
+        shell: bash
+        run: |
+          component=all
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME == */* ]]; then
+            component=${GITHUB_REF_NAME%%/*}
+          fi
+          bash .github/scripts/install-arch-deps.sh "$component"
+          clang-format --version | grep 'version 23\.'
+          clang-tidy --version | grep 'version 23\.'
+      - name: Check formatting and run static analysis
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 .github/scripts/lint.py native

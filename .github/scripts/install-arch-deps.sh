@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+packages=(
+    base-devel meson ninja pkgconf python just clang mold
+    wayland wayland-protocols libglvnd libxkbcommon
+    freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
+    librsvg libwebp libjxl nlohmann-json stb
+)
+if [[ $1 == desktop || $1 == all ]]; then
+    packages+=(
+        tomlplusplus sdbus-cpp curl libical libsecret libsodium libpipewire wireplumber
+        libsndfile libqalculate libxml2 md4c jemalloc
+    )
+fi
+pacman -S --noconfirm --needed "${packages[@]}"

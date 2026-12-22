@@ -1,0 +1,24 @@
+name: Distribution Compatibility
+
+on: workflow_call
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    name: Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      CFLAGS: -g0
+      CXXFLAGS: -g0
+      CC_LD: mold
+      CXX_LD: mold
+    steps:
+      - run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-arch-deps.sh all
+      - run: just build

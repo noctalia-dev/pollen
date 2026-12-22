@@ -111,6 +111,7 @@ if build_tests
         cpp_args: pollen_cpp_args,
         build_by_default: false,
       ),
+      suite: 'settings',
       env: toolkit_env + _settings_env,
     )
   endforeach
@@ -122,6 +123,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'settings',
     env: toolkit_env + _settings_env,
   )
   test('settings-model',
@@ -132,6 +134,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'settings',
     # Exercise build-tree discovery for the catalog, palette and toolkit glyphs.
     env: {'POLLEN_SETTINGS_APP_ASSETS_DIR': '', 'POLLEN_TOOLKIT_ASSETS_DIR': ''},
   )

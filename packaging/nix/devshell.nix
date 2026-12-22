@@ -15,6 +15,7 @@ let
         with pkgs;
         [
           just
+          python3
           llvmPackages_23.clang-tools
           nixfmt
           gdb

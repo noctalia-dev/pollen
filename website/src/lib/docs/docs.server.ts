@@ -18,7 +18,7 @@ function git(...args: string[]) {
 }
 
 // Docs changed since the newest release tag in this commit's history are marked as coming in the next release.
-const [release] = git('tag', '--merged', 'HEAD', '--sort=-v:refname').split('\n').filter(Boolean);
+const [release] = git('tag', '--merged', 'HEAD', '--sort=-v:refname', 'v[0-9]*').split('\n').filter(Boolean);
 const unreleased = release
   ? unreleasedLines(git('diff', '-w', '-U0', '--no-color', '--no-ext-diff', release, '--', ':/docs'))
   : new Map();

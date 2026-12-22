@@ -1,4 +1,4 @@
-name: Check community contributions
+name: Contribution Policy
 
 on:
   issues:
@@ -16,10 +16,10 @@ concurrency:
 
 jobs:
   check:
+    name: Verify Task Assignment
     if: github.repository == 'noctalia-dev/pollen' && (github.event.action != 'edited' || github.event.changes.body != null)
     runs-on: ubuntu-latest
     steps:
-      # Use only GitHub metadata. Never check out or run PR code with this token.
       - uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
         with:
           script: |

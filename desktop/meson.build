@@ -594,6 +594,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: toolkit_env + _desktop_env,
   )
   test('desktop-notification-history',
@@ -604,6 +605,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
   test('desktop-dock',
@@ -615,6 +617,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -628,6 +631,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -671,6 +675,7 @@ if build_tests
       build_by_default: false,
     ),
     args: [pollen_msg_exe] + (build_settings ? [_settings_schema_client] : []),
+    suite: build_settings ? ['desktop', 'integration'] : ['desktop'],
     env: _desktop_env,
   )
 
@@ -683,6 +688,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -700,6 +706,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -719,6 +726,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -732,6 +740,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -752,6 +761,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -764,6 +774,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -777,6 +788,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -790,6 +802,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -804,6 +817,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 
@@ -820,6 +834,7 @@ if build_tests
       cpp_args: pollen_cpp_args,
       build_by_default: false,
     ),
+    suite: 'desktop',
     env: _desktop_env,
   )
 endif

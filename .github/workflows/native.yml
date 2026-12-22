@@ -1,0 +1,74 @@
+name: Build and Test
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        type: string
+        required: true
+      suite:
+        type: string
+        required: true
+      combined:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: pollen-${{ inputs.component }} (Fedora 44)
+    runs-on: ubuntu-latest
+    container: fedora:44
+    env:
+      POLLEN_COMPONENT: ${{ !inputs.combined && inputs.component || '' }}
+      CCACHE_MAXSIZE: 400M
+      CFLAGS: -g0
+      CXXFLAGS: -g0
+    steps:
+      - name: Install build dependencies
+        shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+        run: |
+          packages=(
+            git meson ninja-build gcc-c++ just pkgconf-pkg-config ccache tar zstd
+            wayland-devel wayland-protocols-devel libEGL-devel mesa-libGLES-devel
+            libxkbcommon-devel freetype-devel fontconfig-devel cairo-devel
+            pango-devel harfbuzz-devel glib2-devel librsvg2-devel libwebp-devel
+            libjxl-devel json-devel stb_image_resize2-devel stb_image_write-devel
+            google-noto-sans-fonts
+          )
+          if [[ $COMPONENT == desktop ]]; then
+            packages+=(
+              tomlplusplus-devel sdbus-cpp-devel libcurl-devel libical-devel
+              libsecret-devel libsodium-devel pipewire-devel wireplumber-devel
+              libsndfile-devel libqalculate-devel libxml2-devel md4c-devel jemalloc-devel
+            )
+          fi
+          dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .ccache
+          key: fedora44-${{ inputs.component }}-${{ github.sha }}
+          restore-keys: fedora44-${{ inputs.component }}-
+      - name: Build
+        if: inputs.suite != 'integration' || github.event_name == 'push'
+        run: just build
+      - name: Test ${{ inputs.suite }}
+        if: inputs.suite != ''
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: just test debug --suite "$SUITE"
+      - if: always()
+        run: ccache -s
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: .ccache
+          key: fedora44-${{ inputs.component }}-${{ github.sha }}

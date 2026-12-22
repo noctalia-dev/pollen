@@ -1,0 +1,114 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*', '*/v*']
+  schedule:
+    - cron: '27 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      native: ${{ steps.plan.outputs.native }}
+      lint: ${{ steps.plan.outputs.lint }}
+      website: ${{ steps.plan.outputs.website }}
+      packages: ${{ steps.plan.outputs.packages }}
+      compatibility: ${{ github.ref_type != 'tag' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 .github/scripts/affected.py | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+      - name: Test CI scripts
+        run: python3 -m unittest discover -s .github/scripts
+      - name: Validate GitHub Actions workflows
+        if: steps.plan.outputs.workflows == 'true'
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+  native:
+    name: Build and Test
+    needs: changes
+    if: needs.changes.outputs.native != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.native) }}
+    uses: ./.github/workflows/native.yml
+    with:
+      component: ${{ matrix.component }}
+      suite: ${{ matrix.suite }}
+      combined: ${{ matrix.combined }}
+
+  lint:
+    name: Code Quality
+    needs: changes
+    uses: ./.github/workflows/lint.yml
+    with:
+      native: ${{ needs.changes.outputs.lint == 'true' }}
+
+  website:
+    name: Website and Documentation
+    needs: changes
+    if: needs.changes.outputs.website == 'true'
+    uses: ./.github/workflows/website.yml
+
+  packaging:
+    name: Packaging
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
+    uses: ./.github/workflows/packaging.yml
+    with:
+      packages: ${{ needs.changes.outputs.packages }}
+
+  compatibility:
+    name: Distribution Compatibility
+    needs: changes
+    if: needs.changes.outputs.compatibility == 'true'
+    uses: ./.github/workflows/compatibility.yml
+
+  result:
+    name: CI Status
+    needs: [changes, native, lint, website, packaging, compatibility]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all selected jobs to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key)  \(.value.result)"'
+          echo "$RESULTS" | jq -e '
+            .changes.result == "success" and .lint.result == "success" and
+            (if .changes.outputs.native != "[]" then .native.result == "success" else true end) and
+            (if .changes.outputs.website == "true" then .website.result == "success" else true end) and
+            (if .changes.outputs.packages != "[]" then .packaging.result == "success" else true end) and
+            (if .changes.outputs.compatibility == "true" then .compatibility.result == "success" else true end) and
+            all(.[]; .result == "success" or .result == "skipped")'
+
+  # A future publisher must depend on this job and use the exact commit checked above.
+  release:
+    name: Release Readiness
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.result.result == 'success'
+    needs: result
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Checks passed for $GITHUB_REF_NAME at $GITHUB_SHA. Publishing is disabled."

@@ -5,7 +5,7 @@ component := env("POLLEN_COMPONENT", "")
 build_prefix := if component == "" { "build-" } else { "build-" + component + "-" }
 
 # Component directories with C++ sources, for lint and format. Add each new component here.
-sources := "toolkit protocols settings/src settings/tests desktop/config desktop/ipc desktop/theme desktop/system desktop/tests"
+sources := "toolkit protocols settings/src settings/tests desktop"
 
 default:
     @just --list
@@ -91,6 +91,9 @@ format: _check_formatter
 
 format-check: _check_formatter
     find {{sources}} \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format --dry-run -Werror
+
+lint-prose:
+    python3 .github/scripts/lint.py prose
 
 _configured m:
     #!/usr/bin/env bash

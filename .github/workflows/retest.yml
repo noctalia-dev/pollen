@@ -1,0 +1,50 @@
+name: Retest Reminders
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  remind:
+    name: Remind Reporters
+    if: github.repository == 'noctalia-dev/pollen' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11
+        with:
+          only-labels: needs-retest
+          days-before-stale: 7
+          days-before-close: -1
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: retest-reminded
+          remove-stale-when-updated: false
+          stale-issue-message: >
+            This task is waiting for a retest. Please try the latest build
+            and let us know whether you can still reproduce the problem.
+
+  reply:
+    name: Clear Retest Request
+    if: >-
+      github.repository == 'noctalia-dev/pollen' && github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request && github.event.comment.user.id == github.event.issue.user.id &&
+      contains(github.event.issue.labels.*.name, 'needs-retest')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9
+        with:
+          script: |
+            const { issue } = context.payload;
+            for (const name of ['needs-retest', 'retest-reminded']) {
+              if (!issue.labels.some(label => label.name === name)) continue;
+              try {
+                await github.rest.issues.removeLabel({ ...context.repo, issue_number: issue.number, name });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
