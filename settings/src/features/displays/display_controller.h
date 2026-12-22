@@ -35,7 +35,7 @@ namespace pollen {
 
     void addActions(Flex& content, float width);
     void addConfirmation(Box& dialog);
-    void addMap(Flex& content, float width);
+    Flex& addDisplays(Flex& content, float width);
     void preview();
     void keep();
     void revert(bool timeout = false);
@@ -43,6 +43,7 @@ namespace pollen {
     void clearCountdown() { m_countdown = nullptr; }
 
   private:
+    void addMap(Flex& content, float width, const std::vector<DisplayRect>& layout, bool editable);
     void finishPreview(std::string_view messageKey, Notice kind);
 
     DisplayHost m_host;

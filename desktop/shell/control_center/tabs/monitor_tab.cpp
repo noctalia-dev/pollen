@@ -3,33 +3,21 @@
 #include "config/config_service.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
-#include "shell/panel/panel_button_style.h"
+#include "shell/panel/panel_manager.h"
 #include "system/brightness/brightness_service.h"
 #include "ui/builders.h"
 #include "ui/controls/scroll_view.h"
-#include "ui/palette.h"
 #include "wayland/output_scale.h"
 
 #include <algorithm>
-#include <cmath>
+#include <format>
 #include <memory>
+#include <span>
 #include <string>
 
 using namespace control_center;
 
 namespace {
-
-  constexpr float kBrightnessSyncEpsilon = 0.005F;
-
-  std::string buildDisplayListKey(const std::vector<BrightnessDisplay>& displays) {
-    std::string key;
-    for (const auto& d : displays) {
-      key += d.id;
-      key += d.controllable ? ":1" : ":0";
-      key += ';';
-    }
-    return key;
-  }
 
   std::string formatDisplayInfo(const BrightnessDisplay& display) {
     // Show the native hardware resolution; the fractionally-scaled logical size confuses
@@ -38,19 +26,12 @@ namespace {
     const int physicalHeight = display.physicalHeight;
     const int width = physicalWidth > 0 ? physicalWidth : display.logicalWidth;
     const int height = physicalHeight > 0 ? physicalHeight : display.logicalHeight;
-    if (width <= 0 || height <= 0) {
-      return i18n::tr("control-center.display.unknown-resolution");
-    }
-    const int scalePercent =
-        static_cast<int>(std::lround(display.scaleNumerator * 100.0 / wayland::kScaleNumeratorBase));
-    return std::to_string(width) + "x" + std::to_string(height) + " @ " + std::to_string(scalePercent) + "%";
-  }
-
-  std::string formatBrightnessValue(const BrightnessDisplay& display, float brightness) {
-    if (!display.controllable) {
-      return i18n::tr("control-center.display.disabled");
-    }
-    return std::to_string(static_cast<int>(std::round(brightness * 100.0F))) + "%";
+    auto info = width > 0 && height > 0
+        ? std::format(
+              "{} × {}  ·  {:.0f}%", width, height, display.scaleNumerator * 100.0 / wayland::kScaleNumeratorBase
+          )
+        : i18n::tr("control-center.display.unknown-resolution");
+    return display.label == display.id ? info : std::format("{}  ·  {}", display.id, info);
   }
 
 } // namespace
@@ -61,45 +42,23 @@ MonitorTab::MonitorTab(BrightnessService* brightness, ConfigService* config)
 std::unique_ptr<Flex> MonitorTab::create() {
   const float scale = contentScale();
 
-  auto tab = ui::column({
-      .out = &m_rootLayout,
-      .align = FlexAlign::Stretch,
-      .gap = Style::spaceMd * scale,
-  });
-
-  auto cardsScroll = ui::scrollView({
-      .out = &m_cardsScroll,
+  auto tab = ui::column({.out = &m_rootLayout, .align = FlexAlign::Stretch});
+  auto scroll = ui::scrollView({
+      .out = &m_scroll,
       .contentScale = scale,
       .scrollbarVisible = true,
       .viewportPaddingH = 0.0F,
       .viewportPaddingV = 0.0F,
       .flexGrow = 1.0F,
-      .configure = [](ScrollView& scrollView) {
-        scrollView.clearFill();
-        scrollView.clearBorder();
+      .configure = [scale](ScrollView& view) {
+        view.clearFill();
+        view.clearBorder();
+        view.content()->setAlign(FlexAlign::Stretch);
+        view.content()->setGap(Style::spaceMd * scale);
       },
   });
-  m_cardsLayout = cardsScroll->content();
-  m_cardsLayout->setDirection(FlexDirection::Vertical);
-  m_cardsLayout->setAlign(FlexAlign::Stretch);
-  m_cardsLayout->setGap(Style::spaceMd * scale);
-  tab->addChild(std::move(cardsScroll));
-
-  // Empty state (shown when no displays are known)
-  auto emptyState = ui::column(
-      {.out = &m_emptyState,
-       .align = FlexAlign::Center,
-       .justify = FlexJustify::Center,
-       .flexGrow = 1.0F,
-       .visible = false},
-      ui::label({
-          .text = i18n::tr("control-center.display.no-displays"),
-          .fontSize = Style::fontSizeBody * scale,
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-      })
-  );
-  tab->addChild(std::move(emptyState));
-
+  tab->addChild(std::move(scroll));
+  syncRows();
   return tab;
 }
 
@@ -117,7 +76,13 @@ std::unique_ptr<Flex> MonitorTab::createHeaderActions() {
                   m_brightness->requestDdcRescan();
                 }
               },
-          .configure = [scale](Button& button) { panel_button_style::configureHeaderIconButton(button, scale); },
+          .configure = [scale](Button& button) { configureHeaderButton(button, scale); },
+      }),
+      ui::button({
+          .glyph = "settings",
+          .tooltip = i18n::tr("control-center.display.settings"),
+          .onClick = [] { PanelManager::instance().openSettingsWindow("displays"); },
+          .configure = [scale](Button& button) { configureHeaderButton(button, scale); },
       })
   );
   syncHeaderActions();
@@ -142,268 +107,123 @@ void MonitorTab::setActive(bool active) {
 void MonitorTab::onClose() {
   m_adjustment.flush();
   m_rootLayout = nullptr;
-  m_emptyState = nullptr;
-  m_cardsScroll = nullptr;
-  m_cardsLayout = nullptr;
+  m_scroll = nullptr;
   m_rescanButton = nullptr;
-  m_cards.clear();
-  m_lastDisplayListKey.clear();
+  m_rows.clear();
 }
 
 bool MonitorTab::dragging() const noexcept {
-  return std::ranges::any_of(m_cards, [&](const auto& card) {
-    return card.slider != nullptr && card.slider->dragging();
-  });
+  return std::ranges::any_of(m_rows, [](const auto& row) { return row.slider && row.slider->dragging(); });
 }
 
 void MonitorTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight) {
-  if (m_rootLayout == nullptr) {
-    return;
+  if (m_rootLayout) {
+    syncRows();
+    m_rootLayout->setSize(contentWidth, bodyHeight);
+    m_rootLayout->layout(renderer);
   }
-
-  rebuildCards(renderer);
-
-  m_rootLayout->setSize(contentWidth, bodyHeight);
-  m_rootLayout->layout(renderer);
-
-  const float scale = contentScale();
-  const float cardWidth =
-      std::max(1.0F, m_cardsScroll != nullptr ? m_cardsScroll->contentViewportWidth() : contentWidth);
-  const float cardInnerWidth = std::max(1.0F, cardWidth - Style::spaceMd * scale * 2.0F);
-  const float headerTextMaxWidth =
-      std::max(1.0F, cardInnerWidth - Style::fontSizeTitle * scale - Style::spaceSm * scale);
-  for (auto& card : m_cards) {
-    if (card.card != nullptr) {
-      card.card->setMinWidth(cardWidth);
-    }
-    if (card.nameLabel != nullptr) {
-      card.nameLabel->setMaxLines(1);
-      card.nameLabel->setMaxWidth(headerTextMaxWidth);
-    }
-    if (card.detailsLabel != nullptr) {
-      card.detailsLabel->setMaxLines(1);
-      card.detailsLabel->setMaxWidth(cardInnerWidth);
-    }
-  }
-
-  m_rootLayout->layout(renderer);
 }
 
-void MonitorTab::doUpdate(Renderer& renderer) {
-  rebuildCards(renderer);
-
+void MonitorTab::doUpdate(Renderer&) {
+  syncRows();
   syncHeaderActions();
+}
 
-  if (m_brightness == nullptr) {
+void MonitorTab::syncRows() {
+  if (!m_scroll) {
     return;
   }
-
-  for (auto& card : m_cards) {
-    const auto* display = m_brightness->findDisplay(card.displayId);
-    if (display == nullptr || card.slider == nullptr) {
-      continue;
+  std::span<const BrightnessDisplay> displays;
+  if (m_brightness) {
+    displays = m_brightness->displays();
+  }
+  auto& list = *m_scroll->content();
+  const auto matches = [](const DisplayRow& row, const BrightnessDisplay& display) {
+    return row.id == display.id && (row.slider != nullptr) == display.controllable;
+  };
+  if (list.children().empty() || !std::ranges::equal(m_rows, displays, matches)) {
+    m_rows.clear();
+    while (!list.children().empty()) {
+      list.removeChild(list.children().back().get());
     }
-
-    card.slider->setEnabled(display->controllable);
-
-    const std::string infoText = formatDisplayInfo(*display);
-    if (card.detailsLabel != nullptr && card.lastDisplayInfo != infoText) {
-      card.detailsLabel->setText(infoText);
-      card.lastDisplayInfo = infoText;
+    if (displays.empty()) {
+      list.addChild(
+          ui::label({
+              .text = i18n::tr("control-center.display.no-displays"),
+              .fontSize = Style::fontSizeBody * contentScale(),
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .textAlign = TextAlign::Center,
+          })
+      );
     }
-
-    if (!display->controllable) {
-      if (card.valueLabel != nullptr) {
-        card.valueLabel->setText(formatBrightnessValue(*display, display->brightness));
+    for (const auto& display : displays) {
+      if (!m_rows.empty()) {
+        list.addChild(ui::separator({}));
       }
-      if (!card.slider->dragging() && std::abs(display->brightness - card.lastBrightness) >= kBrightnessSyncEpsilon) {
-        m_syncingSlider = true;
-        card.slider->setValue(display->brightness);
-        m_syncingSlider = false;
-        card.lastBrightness = display->brightness;
-      }
-      card.lastControllable = false;
-      continue;
+      addRow(display);
     }
+  }
 
-    const bool isDragging = card.slider->dragging();
-    const float minBrightness = m_configService->config().brightness.minimumBrightness;
-    const float displayedBrightness = std::clamp(m_adjustment.value(*display), minBrightness, 1.0F);
-
-    if (!isDragging
-        && (!card.lastControllable || std::abs(displayedBrightness - card.lastBrightness) >= kBrightnessSyncEpsilon)) {
+  const float minimum = m_configService ? m_configService->config().brightness.minimumBrightness : 0.0F;
+  for (std::size_t i = 0; i < displays.size(); ++i) {
+    const auto& display = displays[i];
+    const auto& row = m_rows[i];
+    auto name = display.label;
+    if (const auto suffix = " (" + display.id + ")"; name.ends_with(suffix)) {
+      name.resize(name.size() - suffix.size());
+    }
+    row.name->setText(name);
+    row.details->setText(formatDisplayInfo(display));
+    if (row.slider && !row.slider->dragging()) {
+      const auto value = std::max(m_adjustment.value(display), minimum);
       m_syncingSlider = true;
-      card.slider->setValue(displayedBrightness);
+      row.slider->setRange(minimum, 1.0);
+      row.slider->setValue(value);
       m_syncingSlider = false;
-      if (card.valueLabel != nullptr) {
-        card.valueLabel->setText(formatBrightnessValue(*display, displayedBrightness));
-      }
-      card.lastBrightness = displayedBrightness;
+      row.percent->setText(std::format("{:.0f}%", value * 100));
     }
-    card.lastControllable = true;
   }
 }
 
-void MonitorTab::rebuildCards(Renderer& /*renderer*/) {
-  if (m_brightness == nullptr || m_cardsLayout == nullptr) {
-    return;
-  }
-
-  const auto& displays = m_brightness->displays();
-  const std::string key = buildDisplayListKey(displays);
-  if (key == m_lastDisplayListKey) {
-    return;
-  }
-  m_lastDisplayListKey = key;
-
-  // Remove old cards
-  for (auto& card : m_cards) {
-    if (card.card != nullptr) {
-      m_cardsLayout->removeChild(card.card);
-    }
-  }
-  m_cards.clear();
-
-  // Show/hide empty state
-  const bool empty = displays.empty();
-  if (m_emptyState != nullptr) {
-    m_emptyState->setVisible(empty);
-  }
-  if (m_cardsScroll != nullptr) {
-    m_cardsScroll->setVisible(!empty);
-  }
-
-  if (empty) {
-    return;
-  }
-
+void MonitorTab::addRow(const BrightnessDisplay& display) {
   const float scale = contentScale();
-
-  for (const auto& display : displays) {
-    // Card container
-    auto card = ui::column({
-        .configure = [scale, opacity = panelCardOpacity()](Flex& section) {
-          applySectionCardStyle(section, scale, opacity);
-          section.setGap(Style::spaceMd * scale);
+  auto& row = m_rows.emplace_back(DisplayRow{.id = display.id});
+  auto line = ui::row(
+      {.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .minHeight = Style::controlHeightLg * scale},
+      ui::glyph({
+          .glyph = "device-desktop",
+          .glyphSize = kRowGlyphSize * scale,
+          .color = colorSpecFromRole(ColorRole::Primary),
+      }),
+      levelLabels(
+          scale, {.out = &row.name, .ellipsize = TextEllipsize::End},
+          {.out = &row.details, .ellipsize = TextEllipsize::End}
+      )
+  );
+  if (display.controllable) {
+    auto percent = levelPercent(scale, &row.percent);
+    line->addChild(levelSlider(
+        scale, &row.slider, 1.0,
+        [this, id = display.id, label = row.percent](double value) {
+          if (m_syncingSlider) {
+            return;
+          }
+          if (const auto* current = m_brightness->findDisplay(id); current && current->controllable) {
+            m_adjustment.queue(*current, static_cast<float>(value));
+            label->setText(std::format("{:.0f}%", value * 100));
+          }
         },
-    });
-
-    Glyph* iconPtr = nullptr;
-    Label* nameLabelPtr = nullptr;
-    auto headerRow = ui::row(
-        {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-        ui::glyph({
-            .out = &iconPtr,
-            .glyph = "device-desktop",
-            .glyphSize = Style::fontSizeTitle * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-        }),
+        [this] { m_adjustment.flush(); }
+    ));
+    line->addChild(std::move(percent));
+  } else {
+    line->addChild(
         ui::label({
-            .out = &nameLabelPtr,
-            .text = display.label,
-            .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = FontWeight::Bold,
-            .color = colorSpecFromRole(ColorRole::OnSurface),
-            .flexGrow = 1.0F,
-        })
-    );
-    card->addChild(std::move(headerRow));
-
-    const std::string infoText = formatDisplayInfo(display);
-    Label* detailsLabelPtr = nullptr;
-    card->addChild(
-        ui::label({
-            .out = &detailsLabelPtr,
-            .text = infoText,
-            .fontSize = Style::fontSizeCaption * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
-
-    // Slider row: sun icon + slider + percentage
-    auto sliderRow = ui::row(
-        {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-        ui::glyph({
-            .glyph = "brightness-low",
-            .glyphSize = Style::fontSizeTitle * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
-
-    const std::string displayId = display.id;
-    const float minBrightness = m_configService->config().brightness.minimumBrightness;
-    Slider* sliderPtr = nullptr;
-    auto slider = ui::slider({
-        .out = &sliderPtr,
-        .minValue = minBrightness,
-        .maxValue = 1.0F,
-        .step = 0.01F,
-        .value = std::max(display.brightness, minBrightness),
-        .enabled = display.controllable,
-        .trackHeight = Style::sliderTrackHeight * scale,
-        .thumbSize = Style::sliderThumbSize * scale,
-        .controlHeight = Style::controlHeight * scale,
-        .flexGrow = 1.0F,
-        .onValueChanged =
-            [this, displayId](double value) {
-              if (m_syncingSlider) {
-                return;
-              }
-              const auto* currentDisplay = m_brightness != nullptr ? m_brightness->findDisplay(displayId) : nullptr;
-              if (currentDisplay == nullptr || !currentDisplay->controllable) {
-                return;
-              }
-              const auto brightness = static_cast<float>(value);
-              m_adjustment.queue(*currentDisplay, brightness);
-              // Update the value label immediately
-              for (auto& c : m_cards) {
-                if (c.displayId == displayId && c.valueLabel != nullptr) {
-                  c.valueLabel->setText(formatBrightnessValue(*currentDisplay, brightness));
-                  c.lastBrightness = brightness;
-                  break;
-                }
-              }
-            },
-        .onDragEnd = [this] { m_adjustment.flush(); },
-    });
-    sliderRow->addChild(std::move(slider));
-
-    Label* valueLabelPtr = nullptr;
-    sliderRow->addChild(
-        ui::glyph({
-            .glyph = "brightness-high",
-            .glyphSize = Style::fontSizeTitle * scale,
-            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-        })
-    );
-    sliderRow->addChild(
-        ui::label({
-            .out = &valueLabelPtr,
-            .text = formatBrightnessValue(display, display.brightness),
+            .text = i18n::tr("control-center.display.unavailable"),
             .fontSize = Style::fontSizeBody * scale,
             .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-            .minWidth = Style::controlHeightLg * scale,
         })
-    );
-
-    card->addChild(std::move(sliderRow));
-
-    auto* cardPtr = card.get();
-    m_cardsLayout->addChild(std::move(card));
-
-    m_cards.push_back(
-        DisplayCard{
-            .displayId = display.id,
-            .card = cardPtr,
-            .nameLabel = nameLabelPtr,
-            .detailsLabel = detailsLabelPtr,
-            .icon = iconPtr,
-            .slider = sliderPtr,
-            .valueLabel = valueLabelPtr,
-            .lastBrightness = display.brightness,
-            .lastControllable = display.controllable,
-            .lastDisplayInfo = infoText,
-        }
     );
   }
+  m_scroll->content()->addChild(std::move(line));
 }

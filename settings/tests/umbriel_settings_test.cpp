@@ -225,6 +225,10 @@ namespace {
     TEST_CHECK(!refresh() && model.displayDirty());
     model.discardDisplayDraft();
     TEST_CHECK(refresh() && model.monitors().size() == 2);
+    peer.outputs[0]["enabled"] = false;
+    TEST_CHECK(refresh() && model.selectedDisplay() == 1 && model.workspaceOutput() == 0);
+    std::swap(peer.outputs[0], peer.outputs[1]);
+    TEST_CHECK(refresh() && model.selectedDisplay() == 0 && model.workspaceOutput() == 1);
     peer.outputs.clear();
     TEST_CHECK(refresh() && model.monitors().empty());
     peer.layers["overrides_path"] = nullptr;
@@ -661,6 +665,26 @@ namespace {
       TEST_CHECK(session.cancel());
     }
     TEST_CHECK(model.displayLayout()[1].position.y == 1);
+
+    // A disabled connector stays in the inventory, even when it has no logical size.
+    model.selectDisplay(1);
+    TEST_CHECK(model.set(setting("output.enabled"), false));
+    TEST_CHECK(model.selectedDisplay() == 0 && !model.displayEnabled(1));
+    preview(45, {{"output.HDMI-A-1.enabled", false}});
+    TEST_CHECK(!model.setDisplayEnabled(1, true));
+    saved["output"]["HDMI-A-1"]["enabled"] = false;
+    peer.outputs[1]["enabled"] = false;
+    peer.outputs[1]["logical_size"] = {{"width", 0}, {"height", 0}};
+    confirm(45);
+    TEST_CHECK(model.monitors().size() == 2 && model.displayLayout().size() == 1);
+    TEST_CHECK(model.selectedDisplay() == 0 && !model.canDisableDisplay(0));
+    TEST_CHECK(model.setDisplayEnabled(1, true) && model.selectedDisplay() == 1);
+    preview(46, {{"output.HDMI-A-1.enabled", true}});
+    saved["output"]["HDMI-A-1"]["enabled"] = true;
+    peer.outputs[1]["enabled"] = true;
+    peer.outputs[1]["logical_size"] = {{"width", 1920}, {"height", 1080}};
+    confirm(46);
+    TEST_CHECK(model.selectedDisplay() == 1 && model.displayLayout().size() == 2);
   }
 } // namespace
 

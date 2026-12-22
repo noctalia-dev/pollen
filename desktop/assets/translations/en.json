@@ -335,9 +335,10 @@
       "scan": "Scan again"
     },
     "display": {
-      "disabled": "Disabled",
-      "no-displays": "No monitors available",
+      "no-displays": "No active displays",
       "rescan": "Rescan DDC/CI monitors",
+      "settings": "Display settings",
+      "unavailable": "Brightness unavailable",
       "unknown-resolution": "Unknown resolution"
     },
     "home": {
@@ -521,7 +522,7 @@
       "calendar": "Calendar",
       "home": "Home",
       "media": "Media",
-      "monitor": "Monitor",
+      "monitor": "Displays",
       "network": "Network",
       "notifications": "Notifications",
       "power": "Power",

@@ -474,10 +474,12 @@
     "displays": {
       "arrangement": "Display arrangement",
       "built-in": "Built-in display",
+      "connected": "Connected displays",
       "countdown": "Your previous layout will return in {count} second.",
       "countdown-plural": "Your previous layout will return in {count} seconds.",
       "discard": "Discard",
       "discarded": "Display draft discarded.",
+      "empty": "No displays detected.",
       "external": "External monitor",
       "gap": "Drag the screens together so the pointer can cross between them.",
       "instructions": "Drag displays along their edges. Hold Shift for one-pixel adjustments without snapping.",
@@ -497,6 +499,7 @@
       "revert": "Revert",
       "rollback-failed": "Couldn’t verify that Umbriel restored the previous layout.",
       "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
+      "settings-for": "Settings for {name}",
       "timeout": "Display preview timed out. Previous layout restored.",
       "workspace-scope": "Workspace arrangements are configured per output."
     },

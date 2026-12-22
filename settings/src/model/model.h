@@ -197,6 +197,10 @@ namespace pollen {
     void loadOutputs(Displays displays, std::vector<Values> workspaces, Displays inherited = {});
     bool setOutput(const Setting& field, Value value);
     const Value& outputValue(const Setting& field) const;
+    const Value& outputValueAt(const Setting& field, std::size_t index) const;
+    bool displayEnabled(std::size_t index) const;
+    bool canDisableDisplay(std::size_t index) const;
+    bool setDisplayEnabled(std::size_t index, bool enabled);
     void selectDisplay(std::size_t index);
     void selectWorkspaceOutput(std::size_t i) {
       if (i < m_monitors.size()) {
@@ -253,7 +257,6 @@ namespace pollen {
     std::size_t m_bar = 0;
     std::string m_barScope;
     std::optional<BarEdit> barEdit(const Setting& field) const;
-    const Value& outputValueAt(const Setting& field, std::size_t index) const;
     Displays m_defaultOutputs;
     Displays m_confirmed;
     Displays m_draft;

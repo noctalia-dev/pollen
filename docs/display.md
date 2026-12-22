@@ -14,9 +14,11 @@ Lower the brightness if the screen feels too bright. Turn on Night Light if whit
 
 ## Change the brightness
 
-On **Control Center → Home**, drag the slider beside the sun to adjust the screen showing Control Center. Click the sun to open **Monitor** and adjust another screen.
+On **Control Center → Home**, drag the slider beside the sun to adjust the screen showing Control Center. Click the sun to open **Displays** and adjust another screen.
 
-If the slider is disabled, try the display’s physical buttons. To control an external display from here, install `ddcutil` and enable **DDC/CI** in the display’s own menu. If a display misbehaves, turn off **External monitor brightness** in **Settings → Devices → Night Light & Color**.
+If you see **Brightness unavailable**, try the display’s physical buttons. To control an external display from here, install `ddcutil` and enable **DDC/CI** in the display’s own menu. If a display misbehaves, turn off **External monitor brightness** in **Settings → Devices → Night Light & Color**.
+
+To turn a screen back on, click the gear in **Displays** to open **Settings → Devices → Displays**. Turn on its switch under **Connected displays**, then choose **Preview** and **Keep changes**.
 
 ## Make the screen warmer at night
 

@@ -26,6 +26,31 @@ namespace control_center {
     );
   }
 
+  std::unique_ptr<Flex> levelLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle) {
+    title.fontSize = Style::fontSizeTitle * scale;
+    title.fontWeight = FontWeight::SemiBold;
+    title.maxLines = 1;
+    subtitle.fontSize = Style::fontSizeCaption * scale;
+    subtitle.color = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+    subtitle.maxLines = 1;
+    return ui::column(
+        {.align = FlexAlign::Stretch, .gap = kCompactTextGap * scale, .flexGrow = 1.0F}, ui::label(std::move(title)),
+        ui::label(std::move(subtitle))
+    );
+  }
+
+  std::unique_ptr<Label> levelPercent(float scale, Label** out) {
+    return ui::label(
+        {.out = out,
+         .text = "—",
+         .fontSize = Style::fontSizeBody * scale,
+         .fontWeight = FontWeight::Medium,
+         .minWidth = kLevelLabelWidth * scale,
+         .maxLines = 1,
+         .textAlign = TextAlign::End}
+    );
+  }
+
   std::unique_ptr<Slider> levelSlider(
       float scale, Slider** out, double maximum, std::function<void(double)> onChange, std::function<void()> onDragEnd
   ) {

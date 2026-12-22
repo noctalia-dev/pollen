@@ -604,12 +604,15 @@ namespace pollen {
     case PageExtra::LayoutPicker:
       addLayoutPicker(content);
       break;
-    case PageExtra::DisplayMap:
+    case PageExtra::DisplayMap: {
       if (m_model.monitors().empty()) {
+        content.addChild(infoBox(i18n::tr("settings.displays.empty")));
         return;
       }
-      m_display.addMap(content, m_contentWidth);
+      auto& rows = m_display.addDisplays(content, m_contentWidth);
+      markHighlight(rows, setting("output.enabled"));
       break;
+    }
     case PageExtra::WorkspaceOutput:
       if (!m_model.monitors().empty()) {
         auto panel = card(Style::cardPadding, Style::spaceSm);
@@ -676,7 +679,7 @@ namespace pollen {
     const bool surface = p.extra == PageExtra::BarManager;
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
-      if (field.page != p.id || !field.listed) {
+      if (field.page != p.id || !field.listed || field.id == "output.enabled") {
         continue;
       }
       if (field.id == m_highlight) {

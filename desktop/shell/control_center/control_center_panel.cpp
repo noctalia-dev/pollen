@@ -115,9 +115,13 @@ bool ControlCenterPanel::fitsContentHeight() const noexcept {
 float ControlCenterPanel::measureContentHeight(Renderer&, float) {
   const auto& view = *m_tabs[tabIndex(m_activeTab)];
   const auto* scroll = view.sizingScroll();
-  const float minimum = scaled(
-      kMinPanelHeight - 2 * Style::panelPadding - (m_activeTab == TabId::Notifications ? Style::controlHeightLg : 0.0F)
-  );
+  float minHeight = kMinPanelHeight;
+  if (m_activeTab == TabId::Notifications) {
+    minHeight -= Style::controlHeightLg;
+  } else if (m_activeTab == TabId::Monitor) {
+    minHeight = 3 * Style::controlHeightLg;
+  }
+  const float minimum = scaled(minHeight - 2 * Style::panelPadding);
   // A virtual list may be hidden behind its empty state. Ignore the previous list's cached rows.
   for (const Node* node = scroll; node && node != m_body; node = node->parent()) {
     if (!node->visible()) {

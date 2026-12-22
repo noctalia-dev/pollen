@@ -670,31 +670,6 @@ namespace {
 
   constexpr float kIdentityGrow = 0.85F;
 
-  std::unique_ptr<Flex> mixerLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle) {
-    title.fontSize = Style::fontSizeTitle * scale;
-    title.fontWeight = FontWeight::SemiBold;
-    title.maxLines = 1;
-    subtitle.fontSize = Style::fontSizeCaption * scale;
-    subtitle.color = colorSpecFromRole(ColorRole::OnSurfaceVariant);
-    subtitle.maxLines = 1;
-    return ui::column(
-        {.align = FlexAlign::Stretch, .gap = kCompactTextGap * scale, .flexGrow = 1.0F}, ui::label(std::move(title)),
-        ui::label(std::move(subtitle))
-    );
-  }
-
-  std::unique_ptr<Label> mixerPercent(float scale, Label** out) {
-    return ui::label(
-        {.out = out,
-         .text = "—",
-         .fontSize = Style::fontSizeBody * scale,
-         .fontWeight = FontWeight::Medium,
-         .minWidth = kLevelLabelWidth * scale,
-         .maxLines = 1,
-         .textAlign = TextAlign::End}
-    );
-  }
-
   class ProgramVolumeRow : public Flex {
   public:
     void setIconColorization(std::optional<ColorSpec> tint) { m_icon->setAppIconColorization(tint); }
@@ -743,7 +718,7 @@ namespace {
               },
           })
       );
-      identity->addChild(mixerLabels(scale, {.out = &m_appNameLabel}, {.out = &m_subtitleLabel, .visible = false}));
+      identity->addChild(levelLabels(scale, {.out = &m_appNameLabel}, {.out = &m_subtitleLabel, .visible = false}));
       auto route = iconButton(
           scale, "headphones",
           [this] {
@@ -768,7 +743,7 @@ namespace {
           },
           [this] { m_onCommitVolume(); }
       ));
-      addChild(mixerPercent(scale, &m_valueLabel));
+      addChild(levelPercent(scale, &m_valueLabel));
     }
 
     void doLayout(Renderer& renderer) override {
@@ -1033,7 +1008,7 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
       },
   });
   device->setHoverSuppressed(true);
-  device->addChild(mixerLabels(
+  device->addChild(levelLabels(
       scale, {.text = i18n::tr(row.devicePrefixKey)},
       {.out = &row.state.deviceLabel, .ellipsize = TextEllipsize::Middle}
   ));
@@ -1075,7 +1050,7 @@ std::unique_ptr<Flex> AudioTab::createDeviceVolumeRow(DeviceVolumeRowSpec row) {
               },
               &row.state.muteButton
           ),
-          std::move(slider), mixerPercent(scale, &row.state.valueLabel)
+          std::move(slider), levelPercent(scale, &row.state.valueLabel)
       ),
       ui::row(
           {

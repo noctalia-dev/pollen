@@ -134,8 +134,13 @@ namespace pollen {
         m_widgets.addWidgetSections(content, m_contentWidth);
         continue;
       }
-      const auto title =
-          groups.size() > 1 ? i18n::tr("settings.navigation.groups." + rows.front()->group) : std::string{};
+      std::string title;
+      if (rows.front()->group == "selected-display") {
+        title =
+            i18n::tr("settings.displays.settings-for", "name", m_model.monitors().at(m_model.selectedDisplay()).name);
+      } else if (groups.size() > 1) {
+        title = i18n::tr("settings.navigation.groups." + rows.front()->group);
+      }
       addSettingRows(optionGroup(content, title), rows);
     }
   }
@@ -294,7 +299,6 @@ namespace pollen {
       toggle->setOnChange([this, &s, ptr = toggle.get()](bool v) {
         if (!m_model.set(s, v)) {
           ptr->setCheckedImmediate(std::get<bool>(m_model.get(s)));
-          feedback(i18n::tr("settings.displays.keep-one"), Notice::Warning);
           return;
         }
         commitSetting(s);

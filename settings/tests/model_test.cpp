@@ -675,10 +675,23 @@ int main() {
   TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "150%");
   TEST_CHECK(!m.displayDirty());
   TEST_CHECK(m.set(setting("output.enabled"), false));
-  m.selectDisplay(0);
+  TEST_CHECK(m.selectedDisplay() == 0);
+  m.selectDisplay(1);
+  TEST_CHECK(m.selectedDisplay() == 0);
   TEST_CHECK(!m.set(setting("output.enabled"), false));
+  TEST_CHECK(m.setDisplayEnabled(1, true) && !m.displayDirty());
+  TEST_CHECK(m.selectedDisplay() == 1);
+  TEST_CHECK(m.setDisplayEnabled(0, false) && m.selectedDisplay() == 1);
   m.discardDisplayDraft();
   TEST_CHECK(std::get<bool>(m.get("output.enabled")));
+
+  m.setMonitors({{.name = "HDMI-A-1", .defaults = {{"output.enabled", false}}}, {.name = "DP-1"}});
+  TEST_CHECK(m.selectedDisplay() == 1);
+  TEST_CHECK(m.setDisplayEnabled(0, true) && m.selectedDisplay() == 0);
+  m.discardDisplayDraft();
+  TEST_CHECK(m.selectedDisplay() == 1);
+  TEST_CHECK(m.setDisplayEnabled(0, true) && m.resetPage("displays"));
+  TEST_CHECK(m.selectedDisplay() == 1 && !m.displayDirty());
   TEST_CHECK(!search("blur radius").empty());
   TEST_CHECK(search("zzzz nonexistent").empty());
   TEST_CHECK(!search("hover delay").empty());

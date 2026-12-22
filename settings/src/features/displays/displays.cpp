@@ -1,6 +1,7 @@
 #include "core/log.h"
 #include "features/displays/display_controller.h"
 #include "i18n/i18n.h"
+#include "ui/action_overlay.h"
 #include "ui/controls/box.h"
 #include "ui/ui_parts.h"
 
@@ -64,35 +65,85 @@ namespace pollen {
     place(dialog, std::move(actions), 20, dialog.height() - 58);
   }
 
-  void DisplayController::addMap(Flex& content, float width) {
-    auto section = column(Style::spaceSm);
-    auto map = card(Style::spaceLg, Style::spaceMd);
-    auto header = row(Style::spaceSm);
-    header->addChild(sectionTitle(i18n::tr("settings.displays.arrangement")));
-    header->addChild(ui::spacer());
-    const auto selected = m_host.model.selectedDisplay();
-    const auto layout = m_host.model.displayLayout();
-    const bool editable = m_host.umbriel.writable() && !m_host.model.displayPreviewing();
-    auto names = m_host.model.outputNames();
-    for (std::size_t i = 0; i < names.size(); ++i) {
-      names[i] = std::format("{}  ·  {}", i + 1, names[i]);
-    }
-    header->addChild(
-        ui::select({
-            .options = std::move(names),
-            .selectedIndex = selected,
-            .controlHeight = Style::controlHeightSm,
-            .width = 180,
-            .height = Style::controlHeightSm,
-            .onSelectionChanged = [this](std::size_t index, std::string_view) {
-              m_host.model.selectDisplay(index);
+  Flex& DisplayController::addDisplays(Flex& content, float width) {
+    auto& model = m_host.model;
+    const bool editable = m_host.umbriel.writable() && !model.displayPreviewing();
+    auto& rows = optionGroup(content, i18n::tr("settings.displays.connected"));
+    for (std::size_t i = 0; i < model.monitors().size(); ++i) {
+      if (i > 0) {
+        rows.addChild(ui::separator({}));
+      }
+      const auto& name = model.monitors()[i].name;
+      const bool enabled = model.displayEnabled(i);
+      const bool selectable = enabled && model.canDisableDisplay(i);
+      auto line = row(Style::spaceMd);
+      line->setPadding(Style::spaceMd);
+      line->setStyleRadius(Style::radiusMd);
+      auto glyph = icon("device-desktop", Style::fontSizeHeader, ColorRole::OnSurfaceVariant);
+      auto title =
+          text(std::format("{}  ·  {}", i + 1, name), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+      title->setEllipsize(TextEllipsize::End);
+      title->setFlexGrow(1);
+      auto summary = i18n::tr("settings.options.off");
+      if (enabled) {
+        const auto& mode = std::get<std::string>(model.outputValueAt(setting("output.mode"), i));
+        const auto& scale = std::get<std::string>(model.outputValueAt(setting("output.scale"), i));
+        summary = mode.contains(" × ") ? std::format("{}  ·  {}", mode, scale) : scale;
+      }
+      auto detail = text(summary, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+      ActionOverlayOptions options{
+          .chosen = i == model.selectedDisplay(),
+          .style = {},
+          .parts = {
+              {glyph.get(), ColorRole::OnSurfaceVariant}, {title.get()}, {detail.get(), ColorRole::OnSurfaceVariant}
+          }
+      };
+      line->addChild(std::move(glyph));
+      line->addChild(std::move(title));
+      line->addChild(std::move(detail));
+      line->addChild(
+          ui::toggle({
+              .checkedImmediate = enabled,
+              .enabled = editable && (!enabled || selectable),
+              .onChange =
+                  [this, i](bool on) {
+                    if (!m_host.model.setDisplayEnabled(i, on)) {
+                      m_host.feedback(i18n::tr("settings.displays.keep-one"), Notice::Warning);
+                    }
+                    m_host.rebuildBody();
+                  },
+              .configure = [&name](Toggle& toggle) { toggle.setTabFocusKey("display-enabled-" + name); },
+          })
+      );
+      if (selectable) {
+        auto item = ui::actionItem(
+            std::move(line),
+            [this, i] {
+              m_host.model.selectDisplay(i);
               m_host.rebuildBody();
             },
-        })
-    );
-    section->addChild(std::move(header));
+            std::move(options)
+        );
+        item->setTabFocusKey("display-select-" + name);
+        rows.addChild(std::move(item));
+      } else {
+        rows.addChild(std::move(line));
+      }
+    }
+
+    const auto layout = model.displayLayout();
+    if (layout.size() > 1) {
+      addMap(content, width, layout, editable);
+    }
+    return rows;
+  }
+
+  void DisplayController::addMap(Flex& content, float width, const std::vector<DisplayRect>& layout, bool editable) {
+    auto section = column(Style::spaceSm);
+    section->addChild(sectionTitle(i18n::tr("settings.displays.arrangement")));
+    auto map = card(Style::spaceLg, Style::spaceMd);
     auto details = row(Style::spaceSm);
-    if (editable && layout.size() > 1) {
+    if (editable) {
       const bool connected = displaysConnected(layout);
       auto hint = text(
           i18n::tr(connected ? "settings.displays.instructions" : "settings.displays.gap"), Style::fontSizeCaption,
@@ -103,21 +154,19 @@ namespace pollen {
     } else {
       details->addChild(ui::spacer());
     }
-    if (!layout.empty()) {
-      const auto current = std::ranges::find(layout, selected, &DisplayRect::index);
-      const auto initial = current != layout.end() ? std::optional(current->position) : std::nullopt;
-      auto position = text("", Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
-      auto showPosition = [label = position.get(), initial](std::optional<DisplayPosition> target) {
-        const auto point = target ? target : initial;
-        label->setText(point ? i18n::tr("settings.displays.position", "x", point->x, "y", point->y) : "");
-      };
-      showPosition(initial);
-      details->addChild(std::move(position));
-      map->addChild(displayMap(
-          m_host.model, width - 32, editable, [this] { m_host.rebuildBody(); },
-          {.precise = [this] { return m_host.shiftHeld(); }, .onPosition = std::move(showPosition)}
-      ));
-    }
+    const auto current = std::ranges::find(layout, m_host.model.selectedDisplay(), &DisplayRect::index);
+    const auto initial = current != layout.end() ? std::optional(current->position) : std::nullopt;
+    auto position = text("", Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+    auto showPosition = [label = position.get(), initial](std::optional<DisplayPosition> target) {
+      const auto point = target ? target : initial;
+      label->setText(point ? i18n::tr("settings.displays.position", "x", point->x, "y", point->y) : "");
+    };
+    showPosition(initial);
+    details->addChild(std::move(position));
+    map->addChild(displayMap(
+        m_host.model, width - 2 * Style::spaceLg, editable, [this] { m_host.rebuildBody(); },
+        {.precise = [this] { return m_host.shiftHeld(); }, .onPosition = std::move(showPosition)}
+    ));
     map->addChild(std::move(details));
     section->addChild(std::move(map));
     content.addChild(std::move(section));

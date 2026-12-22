@@ -140,16 +140,8 @@ namespace pollen {
         workspace["output.workspaces"] = field.id == "output.workspaces.count" ? "Fixed count" : "Named";
       }
     }
-    if (field.id == "output.enabled" && !std::get<bool>(value)) {
-      bool anotherEnabled = false;
-      for (std::size_t i = 0; i < m_draft.outputs.size(); ++i) {
-        if (i != m_display && std::get<bool>(outputValueAt(field, i))) {
-          anotherEnabled = true;
-        }
-      }
-      if (!anotherEnabled) {
-        return false;
-      }
+    if (field.id == "output.enabled") {
+      return setDisplayEnabled(m_display, std::get<bool>(value));
     }
     auto& values = display ? m_draft.outputs[m_display] : m_workspaceOutputs[m_workspaceOutput];
     if (inherits(field, value)) {
@@ -160,9 +152,43 @@ namespace pollen {
     return true;
   }
 
+  bool Model::displayEnabled(std::size_t index) const {
+    return std::get<bool>(outputValueAt(setting("output.enabled"), index));
+  }
+
+  bool Model::canDisableDisplay(std::size_t index) const {
+    for (std::size_t i = 0; i < m_monitors.size(); ++i) {
+      if (i != index && displayEnabled(i)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool Model::setDisplayEnabled(std::size_t index, bool enabled) {
+    if (displayPreviewing() || index >= m_monitors.size() || (!enabled && !canDisableDisplay(index))) {
+      return false;
+    }
+    auto& fields = m_draft.outputs[index];
+    // Toggling back to an inherited value should leave no new override.
+    fields.erase("output.enabled");
+    if (displayEnabled(index) != enabled || m_confirmed.outputs[index].contains("output.enabled")) {
+      fields["output.enabled"] = enabled;
+    }
+    selectDisplay(enabled ? index : m_display);
+    return true;
+  }
+
   void Model::selectDisplay(std::size_t index) {
-    if (index < m_monitors.size()) {
+    if (index < m_monitors.size() && displayEnabled(index)) {
       m_display = index;
+    } else if (!m_monitors.empty() && !displayEnabled(m_display)) {
+      for (std::size_t i = 0; i < m_monitors.size(); ++i) {
+        if (displayEnabled(i)) {
+          m_display = i;
+          break;
+        }
+      }
     }
   }
 
@@ -186,6 +212,7 @@ namespace pollen {
   void Model::revertDisplays() {
     m_previewing = false;
     m_draft = m_confirmed;
+    selectDisplay(m_display);
   }
 
   void Model::discardDisplayDraft() { revertDisplays(); }
@@ -196,7 +223,7 @@ namespace pollen {
     std::vector<std::size_t> automatic;
     bool reflow = m_draft.positions.size() < m_confirmed.positions.size();
     for (std::size_t i = 0; i < m_monitors.size(); ++i) {
-      if (!std::get<bool>(outputValueAt(setting("output.enabled"), i))) {
+      if (!displayEnabled(i)) {
         reflow |= m_monitors[i].position.has_value();
         continue;
       }

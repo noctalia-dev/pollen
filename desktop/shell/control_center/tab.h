@@ -20,6 +20,10 @@ class Slider;
 class Spinner;
 class Toggle;
 
+namespace ui {
+  struct LabelProps;
+}
+
 namespace control_center {
 
   // Shared logical sizes. Each host applies its content scale once.
@@ -35,6 +39,8 @@ namespace control_center {
 
   std::unique_ptr<Button>
   iconButton(float scale, std::string glyph, std::function<void()> action, Button** out = nullptr);
+  std::unique_ptr<Flex> levelLabels(float scale, ui::LabelProps title, ui::LabelProps subtitle);
+  std::unique_ptr<Label> levelPercent(float scale, Label** out);
   std::unique_ptr<Slider> levelSlider(
       float scale, Slider** out, double maximum, std::function<void(double)> onChange,
       std::function<void()> onDragEnd = {}

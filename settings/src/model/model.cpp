@@ -367,6 +367,7 @@ namespace pollen {
     if (target.extra == PageExtra::DisplayMap) {
       if (umbrielEditable && !displayPreviewing()) {
         m_draft = {.outputs = std::vector<Values>(m_monitors.size())};
+        selectDisplay(m_display);
       }
       return true;
     }
