@@ -1,6 +1,5 @@
 #pragma once
 
-#include "config/types/control_center.h"
 #include "core/files/file_chooser.h"
 #include "render/codecs/thumbnail_service.h"
 #include "shell/control_center/tab.h"
@@ -97,9 +96,7 @@ public:
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool) override {
     return m_picker.handleKey(sym, modifiers, pressed, preedit);
   }
-  float preferredWidth() const override {
-    return scaled(ControlCenterConfig::kDefaultWidth + WallpaperPicker::kExtraWidth);
-  }
+  float preferredWidth() const override { return scaled(control_center::kBaseWidth + WallpaperPicker::kExtraWidth); }
   float preferredHeight() const override { return scaled(WallpaperPicker::kMaxHeight); }
   bool fitsContentHeight() const noexcept override { return true; }
   float measureContentHeight(Renderer&, float) override;

@@ -145,11 +145,6 @@ namespace pollen {
             .desktopToken("Automatic", "auto");
       }
       Section center{out, desktop, "panels", "control-center", "control_center."};
-      center.slider("width", 700, 600, 1200, 10, " px");
-      center.segments("sidebar", {"Icons only", "Icons and labels", "Hidden"}, 2)
-          .desktopToken("Icons only", "compact")
-          .desktopToken("Icons and labels", "full")
-          .desktopToken("Hidden", "none");
       const StringList shortcuts{"Wi-Fi", "Bluetooth", "Notifications", "Night light", "Keep awake"};
       auto choices = shortcuts;
       choices.append_range(

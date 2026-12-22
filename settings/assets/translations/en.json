@@ -972,8 +972,6 @@
       "icon-and-text": "Icon and Text",
       "icon-only": "Icon Only",
       "icons": "Icons",
-      "icons-and-labels": "Icons and labels",
-      "icons-only": "Icons only",
       "inherit": "Inherit",
       "inherit-default": "Inherit default",
       "initials": "Initials",
@@ -1573,13 +1571,6 @@
         "shortcuts": {
           "description": "Drag to rearrange the controls on the home screen.",
           "label": "Quick controls"
-        },
-        "sidebar": {
-          "description": "Choose how tabs appear on the home screen.",
-          "label": "Sidebar"
-        },
-        "width": {
-          "label": "Panel width"
         }
       },
       "defaults": {

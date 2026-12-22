@@ -115,13 +115,10 @@ on_pick = "kitty ssh {item}"
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `hidden_tabs` | string array | `[]` | Tab IDs to hide from the sidebar. |
+| `hidden_tabs` | string array | `[]` | Tab IDs to hide from Control Center. |
 | `show_avatar_border` | bool | `true` | Show a border around the Home avatar. |
 | `show_session_button` | bool | `true` | Show the session shortcut. |
 | `show_shortcut_labels` | bool | `true` | Show the name and current status beside each Home shortcut icon. |
-| `sidebar` | enum | `"none"` | Sidebar style for the Home tab. |
-| `sidebar_section` | enum | `"none"` | Sidebar style when opening a specific tab directly. |
-| `width` | int | `700` | Base width in pixels for Control Center views (`600` to `1200`). |
 
 ## `[control_center.calendar]`
 

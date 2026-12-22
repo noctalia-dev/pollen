@@ -38,33 +38,6 @@ namespace pollen::parts {
   }
   inline auto column(float gap = Style::spaceSm) { return ui::column({.align = FlexAlign::Stretch, .gap = gap}); }
   inline auto row(float gap = Style::spaceSm) { return ui::row({.align = FlexAlign::Center, .gap = gap}); }
-  inline auto checkChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
-    auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceMd, .fillWidth = true});
-    // The Control Center stores hidden tabs, but a check marks a visible tab.
-    const bool inverted = field.inverted;
-    const auto& stored = std::get<StringList>(model.get(field));
-    for (const auto& option : field.id == "plugins.source" ? model.pluginSources : field.choices) {
-      auto item = row(Style::spaceXs);
-      item->addChild(
-          ui::checkbox({
-              .checked = std::ranges::contains(stored, option) != inverted,
-              .onChange = [&model, &field, option, inverted, onChange](bool checked) {
-                const auto& current = std::get<StringList>(model.get(field));
-                StringList next;
-                for (const auto& value : field.id == "plugins.source" ? model.pluginSources : field.choices) {
-                  if (value == option ? checked != inverted : std::ranges::contains(current, value)) {
-                    next.push_back(value);
-                  }
-                }
-                onChange(std::move(next));
-              },
-          })
-      );
-      item->addChild(text(optionLabel(option)));
-      group->addChild(std::move(item));
-    }
-    return group;
-  }
   inline auto card(float padding = Style::spaceLg, float gap = Style::spaceSm) {
     return ui::column({
         .align = FlexAlign::Stretch,
@@ -131,6 +104,30 @@ namespace pollen::parts {
     auto control = ui::button(std::move(props));
     control->setTabStop(true);
     return control;
+  }
+  // Any number of options can be on at once; ui::segmented covers exclusive choices.
+  inline auto toggleChoices(const Model& model, const Setting& field, const std::function<void(StringList)>& onChange) {
+    auto group = ui::row({.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceXs, .fillWidth = true});
+    const auto& stored = std::get<StringList>(model.get(field));
+    for (const auto& option : field.id == "plugins.source" ? model.pluginSources : field.choices) {
+      auto item = button(optionLabel(option), {}, {}, ButtonVariant::Outline, Style::controlHeightSm);
+      item->setFontSize(Style::fontSizeCaption);
+      // The Control Center stores hidden tabs, but a selected button marks a visible tab.
+      item->setSelected(std::ranges::contains(stored, option) != field.inverted);
+      item->setOnClick([&model, &field, option, onChange, ptr = item.get()] {
+        ptr->setSelected(!ptr->selected());
+        const auto& current = std::get<StringList>(model.get(field));
+        StringList next;
+        for (const auto& value : field.id == "plugins.source" ? model.pluginSources : field.choices) {
+          if (std::ranges::contains(current, value) != (value == option)) {
+            next.push_back(value);
+          }
+        }
+        onChange(std::move(next));
+      });
+      group->addChild(std::move(item));
+    }
+    return group;
   }
   inline auto box(ColorRole role, float w, float h, float radius = 0) {
     return ui::box({.fill = colorSpecFromRole(role), .styleRadius = radius, .width = w, .height = h});

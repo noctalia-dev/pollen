@@ -283,7 +283,7 @@ namespace pollen {
     case Control::List:
       return column(0);
     case Control::MultiSelect:
-      return checkChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
+      return toggleChoices(m_model, s, [this, &s](StringList next) { change(s, std::move(next)); });
     case Control::Toggle: {
       auto toggle = ui::toggle({
           .checkedImmediate = std::get<bool>(value),

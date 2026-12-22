@@ -1,7 +1,5 @@
 #pragma once
 
-#include "config/types/enum_option.h"
-
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -11,21 +9,7 @@ struct ShortcutConfig {
   bool operator==(const ShortcutConfig&) const = default;
 };
 
-enum class ControlCenterSidebarMode : std::uint8_t {
-  Full = 0,
-  Compact = 1,
-  None = 2,
-};
-
-constexpr EnumOption<ControlCenterSidebarMode> kControlCenterSidebarModes[] = {
-    {ControlCenterSidebarMode::Full, "full", "settings.options.control-center.sidebar.full"},
-    {ControlCenterSidebarMode::Compact, "compact", "settings.options.control-center.sidebar.compact"},
-    {ControlCenterSidebarMode::None, "none", "settings.options.control-center.sidebar.none"},
-};
-
 struct ControlCenterConfig {
-  static constexpr std::int32_t kDefaultWidth = 700;
-
   struct CalendarTabConfig {
     bool showEventsCard = true;
     bool showWeekNumbers = false;
@@ -43,9 +27,6 @@ struct ControlCenterConfig {
 
   std::vector<ShortcutConfig> shortcuts;
   std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
-  ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::None;
-  ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::None;
-  std::int32_t width = kDefaultWidth; // reference width for the control center views
   bool showShortcutLabels = true;
   bool showSessionButton = true;
   bool showAvatarBorder = true;

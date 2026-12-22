@@ -76,10 +76,6 @@ namespace {
   }
 } // namespace
 
-bool HomeTab::narrow() const {
-  return m_services.config && m_services.config->config().controlCenter.width < ControlCenterConfig::kDefaultWidth;
-}
-
 // Put one focusable hit target over the whole summary, including its chevron.
 InputArea* HomeTab::link(Flex& row, std::string_view tab, std::vector<ItemPart> parts, ColorSpec restFill) {
   if (!visible(tab)) {
@@ -288,13 +284,11 @@ std::unique_ptr<Flex> HomeTab::glance() {
   Glyph* activity = nullptr;
   std::vector<ItemPart> systemParts;
   systemParts.reserve(10);
-  const bool compact = narrow();
-  const float metricSize = scaled(compact ? Style::fontSizeMini : Style::fontSizeCaption);
-  const float metricGap = scaled(compact ? control_center::kCompactTextGap : Style::spaceXs);
+  const float metricSize = scaled(Style::fontSizeCaption);
   auto metric = [&](std::string name, Label*& value) {
     Label* caption = nullptr;
     auto row = ui::row(
-        {.align = FlexAlign::Center, .gap = metricGap},
+        {.align = FlexAlign::Center, .gap = scaled(Style::spaceXs)},
         ui::label(
             {.out = &caption,
              .text = std::move(name),

@@ -66,7 +66,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
   });
 
   auto calendarArea = ui::inputArea({});
-  calendarArea->setFlexGrow(3.0F);
+  calendarArea->setFlexGrow(1.0F);
   calendarArea->setOnAxis([this](const InputArea::PointerData& data) {
     if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL) {
       return;
@@ -163,7 +163,7 @@ std::unique_ptr<Flex> CalendarTab::create() {
        .align = FlexAlign::Stretch,
        .gap = Style::spaceMd * scale,
        .padding = Style::spaceMd * scale,
-       .flexGrow = 2.0F},
+       .flexGrow = 1.0F},
       ui::label({
           .out = &m_eventsTitle,
           .text = i18n::tr("control-center.calendar.events"),

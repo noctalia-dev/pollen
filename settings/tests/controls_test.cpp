@@ -183,18 +183,20 @@ namespace {
     TEST_CHECK(model.state.find(sensitivity.id)->overrideValue == ConfigValue{0.1});
   }
 
-  void checkboxes() {
+  void toggles() {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return key == XKB_KEY_space && mods == 0;
     });
     Model model;
     const auto choices = [&](const Setting& field) {
-      return parts::checkChoices(model, field, [&](StringList next) { TEST_CHECK(model.set(field, std::move(next))); });
+      return parts::toggleChoices(model, field, [&](StringList next) {
+        TEST_CHECK(model.set(field, std::move(next)));
+      });
     };
     const auto toggle = [](Flex& row, std::size_t index) {
-      auto& box = child<Checkbox>(child<Flex>(row, index), 0);
-      dynamic_cast<InputArea&>(*box.children().back()).dispatchKey(XKB_KEY_space, 0, 0, true);
-      return box.checked();
+      auto& item = child<Button>(row, index);
+      item.inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+      return item.selected();
     };
     const auto& tabs = setting("control_center.hidden_tabs");
     auto visible = choices(tabs);
@@ -246,6 +248,6 @@ int main() {
   dragDisplay();
   sliderValues();
   registeredSliders();
-  checkboxes();
+  toggles();
   fonts();
 }

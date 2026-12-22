@@ -15,7 +15,6 @@
 #include "shell/control_center/tabs/system_tab.h"
 #include "shell/control_center/tabs/weather_tab.h"
 #include "shell/panel/panel.h"
-#include "ui/controls/scroll_view.h"
 
 #include <array>
 #include <chrono>
@@ -27,7 +26,6 @@
 class BluetoothAgent;
 class BluetoothService;
 class BrightnessService;
-class Button;
 class CompositorPlatform;
 class ConfigService;
 class DependencyService;
@@ -39,7 +37,6 @@ class IpcService;
 class InputArea;
 class MprisService;
 class Node;
-class RovingListNavHost;
 class NetworkSecretAgent;
 class INetworkService;
 class GammaService;
@@ -154,21 +151,15 @@ private:
   void finishTransition();
   void selectAdjacentVisibleTab(int direction);
   void cycleVisibleTabs(int direction);
-  void wireSidebarScroll(InputArea* area);
   void scrollFocusedInputIntoView(InputArea* area) override;
-  void scrollSidebarNodeIntoView(const Node* node);
   void scheduleMprisRefreshFor(TabId tab);
-  void layoutFullSidebarWidth(Renderer& renderer);
   int visibleTabOrdinal(TabId tab) const;
-  void syncTabVisibility();
   bool isTabFeatureAvailable(TabId tab) const;
   bool isTabVisible(TabId tab) const;
   bool isTabShown(TabId tab) const;
   static std::string_view tabKey(TabId tab);
   TabId firstVisibleTab() const;
   TabId tabFromContext(std::string_view context) const;
-  bool isDirectSectionOpenContext(std::string_view context) const;
-  ControlCenterSidebarMode sidebarModeForOpen(std::string_view context) const;
   static std::size_t tabIndex(TabId id);
 
   // Controllers can receive service callbacks even when their widgets are unloaded.
@@ -176,15 +167,9 @@ private:
 
   // Panel UI structure (rebuilt each create(), nulled in onClose())
   Flex* m_rootLayout = nullptr;
-  Flex* m_sidebar = nullptr;
-  ScrollView* m_sidebarScrollView = nullptr;
-  ScrollViewState m_sidebarScrollState{};
-  RovingListNavHost* m_sidebarNav = nullptr;
-  InputArea* m_sidebarScrollArea = nullptr;
   Flex* m_content = nullptr;
   InputArea* m_contentDismissArea = nullptr;
   Flex* m_tabBodies = nullptr;
-  std::array<Button*, kTabCount> m_tabButtons{};
   Flex* m_body = nullptr;
   std::optional<ViewTransition> m_transition;
   TabId m_previousTab = TabId::Home;
@@ -197,8 +182,6 @@ private:
   MprisService* m_mpris = nullptr;
   NotificationManager* m_notificationManager = nullptr;
   DependencyService* m_dependencies = nullptr;
-  bool m_compact = false;
-  bool m_showSidebar = true;
   bool m_hasPowerServices = false;
   bool m_mprisRefreshScheduled = false;
   std::chrono::steady_clock::time_point m_lastMprisRefreshAt;

@@ -27,7 +27,7 @@ The Super key usually has a Windows logo. On a Mac keyboard, try Command. The sh
 
 ## Navigate a panel
 
-Press **Tab** to move between the sidebar and the controls. Use the arrow keys to move through a list, **Enter** to choose an item and **Esc** to close the panel. In Control Center, **Ctrl + Tab** changes tabs.
+Press **Tab** to move between controls. Use the arrow keys to move through a list, **Enter** to choose an item and **Esc** to close the panel. In Control Center, **Ctrl + Tab** changes tabs.
 
 ## Change a shortcut in a panel
 
