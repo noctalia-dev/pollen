@@ -3,6 +3,7 @@
 #include "app/deferred_call_poll_source.h"
 #include "app/settings_launcher.h"
 #include "app/timer_poll_source.h"
+#include "calendar/account_manager.h"
 #include "calendar/calendar_poll_source.h"
 #include "calendar/calendar_reminder_monitor.h"
 #include "calendar/calendar_reminder_poll_source.h"
@@ -263,6 +264,7 @@ private:
   LockKeysService m_lockKeysService;
   NotificationManager m_notificationManager;
   CalendarService m_calendarService;
+  calendar::AccountManager m_calendarAccounts{m_configService, m_calendarService};
   CalendarReminderMonitor m_calendarReminderMonitor{m_configService, m_notificationManager};
   std::unique_ptr<SessionBus> m_bus;
   // Set when the early session bus connection fails. Reported once i18n has been

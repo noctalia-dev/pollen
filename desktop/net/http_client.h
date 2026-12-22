@@ -32,6 +32,7 @@ struct HttpRequest {
   std::string basicUsername;
   std::string basicPassword;
   std::shared_ptr<const HttpTlsClientCert> tlsClientCert; // non-null enables client-certificate TLS
+  bool sensitiveUrl = false; // The URL itself grants access. Omit it and curl diagnostics from logs.
 };
 
 struct HttpResponse {
@@ -130,6 +131,7 @@ private:
     curl_slist* headers = nullptr;
     ResponseCallback callback;
     std::string url;
+    bool sensitiveUrl = false;
     std::string basicUsername;
     std::string basicPassword;
     std::string response;
@@ -143,6 +145,7 @@ private:
     StreamDataCallback onData;
     StreamCloseCallback onClose;
     std::string url;
+    bool sensitiveUrl = false;
     std::string body;
     std::string basicUsername;
     std::string basicPassword;

@@ -18,16 +18,27 @@ The first day of the week follows your computer’s regional settings. Changing 
 ## Connect a calendar
 
 1. Open **Settings → Calendar → Accounts → Add Account**.
-2. Pick the service you use. Give the account a short name such as **work** or **home**. Use lowercase letters, numbers and underscores.
-3. For **Google**, choose **Save and Connect** and finish signing in through your browser. For **iCloud** or **CalDAV**, enter the account details and an app password from your provider. For **ICS URL**, paste the subscription link.
-4. Save the account if prompted. Return to **Accounts** to check when it last synced.
+2. Choose a service. Keep the suggested account ID or enter one using lowercase letters, numbers and underscores. You can change the display name later.
+3. Enter the details below and save. Adding an account turns on sync for all accounts.
 
-For calendars already on your computer, choose **Local (vdir)** and select the folder containing the events.
+- **Google**: choose **Save and Connect** and finish signing in through your browser. Sign-in and token refresh use Noctalia’s service at `api.noctalia.dev`.
+- **iCloud**: enter your Apple Account email and an Apple app-specific password.
+- **CalDAV**: enter your provider’s HTTPS address, username and app password. Pollen stores app passwords in your keyring.
+- **ICS URL**: paste the subscription link. Anyone with a private link may be able to read its events, so keep it out of shared configuration files and screenshots.
+- **Local (vdir)**: choose a folder with `.ics` files or subfolders for individual calendars. Local calendars also work in offline mode.
+
+## Choose which calendars to show
+
+After the first sync, choose **Edit** beside the account. Select the calendars you want, or use the provider defaults to follow Google’s sidebar selections or show all CalDAV or local calendars.
+
+Check **Accounts** for the last sync or a sign-in problem. Unlock your keyring before retrying, or reconnect a Google account to grant access again.
+
+Removing an account from Settings leaves its events on the server or disk. If you added it in a [configuration file](reference/activity.md#calendar-account-name), remove it there instead.
 
 ## Get a reminder
 
-Open **Settings → Calendar → Reminders** and turn on reminders. If you’re expecting an alert, check that the event has a reminder in the original calendar and that [Do Not Disturb](notifications.md) is off.
+Open **Settings → Calendar → Reminders** to choose how early alerts appear. For all-day events, enter a local time such as `09:00` or clear the time to turn off the daily summary. If alerts don’t appear, check that sync is on and [Do Not Disturb](notifications.md) is off.
 
 ## Remove duplicate events
 
-When an invitation appears in two calendars, set `dedupe_events` to `true` under [`[calendar]`](reference/activity.md#calendar) in your configuration file. Both calendars keep their copies.
+When an invitation appears in two calendars, turn on **Merge duplicate events** in **Settings → Calendar → Sync**. Both calendars keep their copies.

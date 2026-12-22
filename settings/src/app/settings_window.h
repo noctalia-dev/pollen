@@ -5,6 +5,7 @@
 #include "backends/umbriel/store.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
+#include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
 #include "features/rules/rules_editor.h"
@@ -94,6 +95,9 @@ namespace pollen {
     bool canRefreshConfig() const;
     bool canEditDesktop() const { return !m_desktopFailure && m_desktop.writable(); }
     void refreshConfig(bool desktopOnly = false);
+    void desktopChanged();
+    bool calendarVisible() const;
+    CalendarHost calendarHost();
     void syncDiscoverability(std::optional<bool> enabled = {});
     void applyConfigRefresh();
     bool syncConfig(Backend backend, Operation operation);
@@ -190,9 +194,9 @@ namespace pollen {
     Box* m_pickerOverlay = nullptr;
     Input* m_pickerSearch = nullptr;
     ScrollView* m_pickerResults = nullptr;
-    // The custom color dialog opens above the page and above the rule and widget editors.
+    // The color dialog edits either a setting or the open calendar draft.
     struct ColorEdit {
-      const Setting* field;
+      const Setting* field = nullptr;
       Color color;
     };
     std::optional<ColorEdit> m_colorEdit;
@@ -204,6 +208,7 @@ namespace pollen {
       std::string target;
     };
     struct DisplayPreviewModal {};
+    struct CalendarAccountModal {};
     struct RuleModal {
       std::optional<RuleSection> picker;
     };
@@ -213,9 +218,11 @@ namespace pollen {
       bool browsingActions() const { return view == View::PressActions || view == View::ReleaseActions; }
       bool editing() const { return view == View::Keybind || view == View::Text; }
     };
-    using Modal =
-        std::variant<std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal>;
+    using Modal = std::variant<
+        std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
+        CalendarAccountModal>;
     Modal m_modal;
+    bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
     const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
     WidgetPicker* activeWidgetPicker() { return std::get_if<WidgetPicker>(&m_modal); }
@@ -233,6 +240,7 @@ namespace pollen {
     DisplayController m_display;
     KeybindsEditor m_keybinds;
     WidgetsEditor m_widgets;
+    CalendarAccounts m_calendar;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;

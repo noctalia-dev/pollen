@@ -410,7 +410,6 @@ namespace pollen {
                   .effect(Effect::Language)
                   .asEssential(),
               entry("shell.time_format", "general", "date-time", O::Shell, "{:%H:%M}").asEssential(),
-              toggle("control_center.calendar.show_week_numbers", "general", "calendar", O::Shell, false),
               segmented("weather.unit", "general", "weather", O::Shell, {"Celsius", "Fahrenheit"})
                   .desktopToken("Celsius", "metric")
                   .desktopToken("Fahrenheit", "imperial")

@@ -1,4 +1,5 @@
 #include "catalog/setting_fields.h"
+#include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/scheme.h"
 #include "pollen-desktop-ipc/screenshot.h"
@@ -184,6 +185,22 @@ namespace pollen {
       plugins.items("enabled", {});
     }
 
+    void calendarSettings(std::vector<Setting>& out) {
+      constexpr auto pageId = pollen::desktop::ipc::calendar::page;
+      Section sync{out, desktop, pageId, "calendar", "calendar."};
+      sync.flag("enabled").keywords = "add account accounts google icloud caldav ics ical subscription vdir local sync";
+      sync.slider("refresh_minutes", 15, 5, 240, 5, " min");
+      sync.flag("dedupe_events");
+      Section reminders{out, desktop, pageId, "calendar-reminders", "calendar.reminders."};
+      reminders.flag("enabled", true);
+      reminders.visibleWhen = {Condition::whenTrue("calendar.reminders.enabled")};
+      reminders.flag("use_event_reminders", true);
+      reminders.slider("default_lead_minutes", 10, 0, 1440, 5, " min");
+      reminders.text("all_day_digest_time", "09:00");
+      Section display{out, desktop, pageId, "calendar-display", "control_center.calendar."};
+      display.flag("show_week_numbers");
+    }
+
     void session(std::vector<Setting>& out) {
       Section start{out, Owner::Compositor, "startup", "when-you-sign-in", "general."};
       start.items("autostart", {});
@@ -355,9 +372,6 @@ namespace pollen {
             range("lockscreen.tint_intensity", "login", "lock-screen", O::Shell, 30, 0, 100, 1, "%").desktopPercent(),
             toggle("lockscreen_widgets.enabled", "login", "lock-screen", O::Shell, false, "edit widgets widget editor")
                 .showWhen("lockscreen.enabled"),
-            toggle("calendar.enabled", "general", "calendar", O::Shell, false),
-            toggle("calendar.reminders.enabled", "general", "calendar", O::Shell, true),
-            range("calendar.reminders.default_lead_minutes", "general", "calendar", O::Shell, 10, 0, 1440, 5, " min"),
             toggle("audio.enable_volume_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_notification_sounds", "sound", "desktop-sounds", O::Shell, true),
             toggle("audio.enable_power_sounds", "sound", "desktop-sounds", O::Shell, true),
@@ -390,6 +404,7 @@ namespace pollen {
     );
     appearance(out);
     panels(out);
+    calendarSettings(out);
     session(out);
   }
 } // namespace pollen

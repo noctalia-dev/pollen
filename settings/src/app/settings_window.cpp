@@ -202,7 +202,8 @@ namespace pollen {
             .setHighlightNode = [this](Node* node) { m_highlightNode = node; },
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
-        }) {
+        }),
+        m_calendar(calendarHost()) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
       if (output.connectorName.empty()) {
@@ -233,6 +234,9 @@ namespace pollen {
       }
       if (m_discoverable) {
         syncDiscoverability();
+      }
+      if (m_calendar.pending() || calendarVisible()) {
+        m_calendar.refresh();
       }
       refreshConfig();
     });
@@ -344,6 +348,9 @@ namespace pollen {
 
   SettingsWindow::~SettingsWindow() {
     m_refresh.reset();
+    if (editingCalendar()) {
+      m_calendar.discard();
+    }
     m_wayland.setOutputChangeCallback({});
     m_keybindCapture.stop();
     m_wayland.setKeyboardModifiersCallback({});
@@ -590,6 +597,7 @@ namespace pollen {
     m_pickerSearch = nullptr;
     m_pickerResults = nullptr;
     m_pickerDirty = pickerOpen();
+    m_calendar.preservePasswordField();
     m_colorOverlay = nullptr;
     m_colorDirty = m_colorEdit.has_value();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
@@ -928,7 +936,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingKeybind() || m_model.ruleDraft;
+      const bool editing = editingKeybind() || m_model.ruleDraft || editingCalendar();
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto anchor = column();
       anchor->setSize(w, 100);

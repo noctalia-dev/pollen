@@ -88,22 +88,24 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `enabled` | bool | `false` | Turn on calendar sync. |
 | `event_date_format` | string | `"%A %e %B"` | Date format for events. |
 | `event_time_format` | string | `"%H:%M"` | Time format for events. |
-| `refresh_minutes` | int | `15` | Minutes between syncs. |
+| `refresh_minutes` | int | `15` | Minutes between syncs, from 5 to 240. |
 
 ## `[calendar.account.<name>]`
 
+Use a unique ID with lowercase letters, digits and underscores for `<name>`. To [add an account](../calendar.md#connect-a-calendar) without editing a file, use **Settings → Calendar**. Keep passwords out of this table. For CalDAV with a password file or client certificate, change the server and username in the file, not in Settings.
+
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `calendars` | string array | `[]` | IDs of calendars to sync. Leave empty for all selected calendars. |
+| `calendars` | string array | `[]` | IDs to sync. Empty follows Google’s sidebar selections or includes every CalDAV or local calendar. |
 | `client_cert_file` | string |  | Client certificate for a server that requires one. |
 | `client_key_file` | string |  | Private key for the client certificate. |
 | `color` | color |  | Optional color role or hex color. |
-| `credential_source` | enum | `"secret-service"` | Where to read the account password. |
+| `credential_source` | enum | `"secret-service"` | CalDAV password source: `secret-service` for the keyring, or `file` for `password_file`. |
 | `name` | string |  | Display name. |
 | `password_file` | string |  | File to read when using a file-based password. |
-| `path` | string |  | Calendar directory. |
+| `path` | string |  | Local calendar directory. Empty uses `$XDG_DATA_HOME/calendars`, usually `~/.local/share/calendars`. |
 | `provider` | string |  | `icloud` or `custom`. |
-| `server_url` | string |  | CalDAV discovery root, or the ICS URL. |
+| `server_url` | string |  | HTTPS discovery root for custom CalDAV, or an ICS subscription link (`https`, `http`, `webcal` or `webcals`). Omit for iCloud. |
 | `type` | string |  | `caldav`, `google`, `vdir`, or `ics`. |
 | `username` | string |  | Account username or email. |
 
@@ -111,7 +113,7 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
-| `all_day_digest_time` | string | `"09:00"` | Local time (24-hour `HH:MM`) of one notification listing today's all-day events. |
+| `all_day_digest_time` | string | `"09:00"` | Local time (24-hour `HH:MM`) of one notification listing today's all-day events. Empty turns it off. |
 | `default_lead_minutes` | int | `10` | Lead time for events without their own reminder. |
 | `enabled` | bool | `true` | Show event reminders. |
 | `use_event_reminders` | bool | `true` | Honor per-event reminders. |

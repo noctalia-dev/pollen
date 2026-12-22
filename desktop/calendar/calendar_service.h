@@ -23,6 +23,8 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <vector>
 
 class ConfigService;
@@ -118,6 +120,7 @@ public:
     Action action = Action::Edit;
   };
   AccountStatus accountStatus(const CalendarConfig::Account& account) const;
+  std::vector<CalendarSource> accountSources(std::string_view id) const;
   // The status as one line, as the account's Settings row shows it.
   std::string accountStatusText(const CalendarConfig::Account& account) const;
   // Changes whenever an account's status does, so a view can refresh only then.
@@ -128,6 +131,8 @@ public:
 private:
   void onConfigReload();
   void notifyChanged();
+  bool canStartRefresh() const;
+  void storeSources(const std::string& accountId, const std::vector<CalendarSource>& sources);
   void startRefresh();
   // `retainedSources` lists the calendars of the account that failed to load; their previous events are kept.
   void accountDone(
@@ -139,6 +144,7 @@ private:
   void loadLastSynced();
   void setSyncPhase(const std::string& accountId, AccountStatus::Phase phase);
   void rebuildSnapshot();
+  void savePrunedCache();
   void scheduleNextRefresh();
 
   void fetchCalDav(const CalendarConfig::Account& account);
@@ -149,6 +155,12 @@ private:
   void fetchVdir(const CalendarConfig::Account& account);
   void updateVdirWatches();
   void initializeCredentials();
+  CredentialOperationCallback beginCredentialMutation(CredentialOperationCallback callback);
+  // A null replacement removes the credential. The old value is kept until the config commits.
+  void changeCredential(
+      calendar::CredentialKind kind, const std::string& id, std::shared_ptr<security::SecureBuffer> replacement,
+      ConfigMutation commit, CredentialOperationCallback done
+  );
   static CredentialOperationResult operationResult(security::SecretStoreStatus status);
 
   ConfigService& m_configService;
@@ -166,12 +178,15 @@ private:
   mutable std::mutex m_snapshotMutex;
   std::shared_ptr<const CalendarSnapshot> m_snapshot = std::make_shared<CalendarSnapshot>();
   std::map<std::string, std::vector<CalendarEvent>> m_eventsByAccount;
+  // When the keyring is locked, discard replaced accounts on the next successful cache load.
+  std::unordered_set<std::string> m_invalidatedCacheAccounts;
   std::chrono::steady_clock::time_point m_nextRefreshAt;
   bool m_refreshing = false;
   // Bumped on every config change; results of a refresh started under an older generation are dropped.
   std::uint64_t m_refreshGeneration = 0;
   std::uint64_t m_runningRefreshGeneration = 0;
   bool m_credentialsInitialized = false;
+  bool m_credentialMutationPending = false;
   bool m_initialized = false;
   std::size_t m_pendingAccounts = 0;
   std::map<std::string, calendar::SyncFailure> m_lastFailures;

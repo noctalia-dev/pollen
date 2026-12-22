@@ -1,7 +1,9 @@
 #include "ipc/server.h"
 
+#include "ipc/exchange.h"
 #include "ipc/ipc_service.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/request.h"
 
 #include <algorithm>
 #include <array>
@@ -18,11 +20,17 @@ namespace pollen::desktop {
 
     using nlohmann::json;
     using Clock = std::chrono::steady_clock;
-    constexpr std::size_t kMaxRequestBytes = 64 * 1024;
     constexpr std::size_t kMaxClients = 32;
     constexpr auto kClientTimeout = std::chrono::milliseconds(1000);
 
   } // namespace
+
+  // Read directly into one bounded allocation. Disconnects and timeouts also destroy partial frames.
+  struct DesktopIpcServer::ReadBuffer {
+    std::array<char, ipc::kMaxRequestBytes + 1> bytes;
+    std::size_t used = 0;
+    ~ReadBuffer() { ::explicit_bzero(bytes.data(), used); }
+  };
 
   DesktopIpcServer::DesktopIpcServer(std::string socketPath, IpcService& commands)
       : m_socketPath(std::move(socketPath)), m_commands(commands) {}
@@ -161,7 +169,7 @@ namespace pollen::desktop {
         }
         return;
       }
-      if (m_clients.size() >= kMaxClients) {
+      if (m_clients.size() >= kMaxClients || !pollen::ipc::sameUser(clientFd)) {
         ::close(clientFd);
         continue;
       }
@@ -170,9 +178,13 @@ namespace pollen::desktop {
   }
 
   void DesktopIpcServer::handleClientRead(Client& client, bool& closeClient) {
-    std::array<char, 4096> buf;
+    if (!client.readBuf) {
+      client.readBuf = std::make_unique_for_overwrite<ReadBuffer>();
+    }
+    auto& buf = *client.readBuf;
     for (;;) {
-      const auto n = ::recv(client.fd, buf.data(), buf.size(), 0);
+      auto* start = buf.bytes.data() + buf.used;
+      const auto n = ::recv(client.fd, start, buf.bytes.size() - buf.used, 0);
       if (n < 0) {
         if (errno == EINTR) {
           continue;
@@ -187,19 +199,18 @@ namespace pollen::desktop {
         closeClient = true;
         return;
       }
-      const std::string_view part(buf.data(), static_cast<std::size_t>(n));
+      const std::string_view part(start, static_cast<std::size_t>(n));
+      buf.used += part.size();
       const auto nl = part.find('\n');
-      const std::size_t take = (nl == part.npos) ? part.size() : nl;
-      if (client.readBuf.size() + take > kMaxRequestBytes) {
-        client.writeBuf = json{{"err", "request too large"}}.dump() + "\n";
-        client.writing = true;
-        client.deadline = Clock::now() + kClientTimeout;
-        return;
+      if (nl == part.npos && buf.used < buf.bytes.size()) {
+        continue;
       }
-      client.readBuf.append(part.substr(0, take));
-      if (nl != part.npos) {
-        const auto req = json::parse(client.readBuf, nullptr, false);
-        json reply;
+      json reply;
+      if (nl == part.npos) {
+        reply["err"] = "request too large";
+      } else {
+        auto req = json::parse(buf.bytes.data(), start + nl, nullptr, false);
+        ipc::PasswordGuard wipe{req};
         if (req.size() == 1 && req.contains("cmd") && req["cmd"] == "subscribe") {
           // Reserve capacity for commands even if subscribers stay connected forever.
           if (std::ranges::count_if(m_clients, &Client::subscribed) >= 16) {
@@ -215,13 +226,13 @@ namespace pollen::desktop {
         } else {
           reply["err"] = std::move(result.error());
         }
-        client.writeBuf = reply.dump(-1, ' ', false, json::error_handler_t::replace);
-        client.writeBuf.push_back('\n');
-        client.readBuf.clear();
-        client.writing = true;
-        client.deadline = Clock::now() + kClientTimeout;
-        return;
       }
+      client.readBuf.reset();
+      client.writeBuf = reply.dump(-1, ' ', false, json::error_handler_t::replace);
+      client.writeBuf.push_back('\n');
+      client.writing = true;
+      client.deadline = Clock::now() + kClientTimeout;
+      return;
     }
   }
 

@@ -4,6 +4,7 @@
 #include "model/model.h"
 #include "render/text/glyph_registry.h"
 #include "test_check.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -356,6 +357,13 @@ int main() {
     TEST_CHECK(GlyphRegistry::contains(category.icon));
     TEST_CHECK(std::filesystem::is_regular_file(paths::assetPath("banners/" + category.id + ".svg")));
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
+  }
+
+  TEST_CHECK(std::ranges::contains(search("add calendar account", {}, false), "calendar", &SearchHit::pageId));
+  TEST_CHECK(StringUtils::clockMinutes("00:00") == 0);
+  TEST_CHECK(StringUtils::clockMinutes("23:59") == 1439);
+  for (const auto* invalid : {"24:00", "12:60", "9:00", "09:0a", "12.15"}) {
+    TEST_CHECK(!StringUtils::clockMinutes(invalid));
   }
 
   // Profile edits and reset use a snapshot. Tests never need a system bus or a real account.

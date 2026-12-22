@@ -1,12 +1,16 @@
 #include "client.h"
 
+#include "calendar.h"
 #include "commands.h"
 #include "ipc/exchange.h"
+#include "request.h"
 
+#include <array>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <spanstream>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -14,18 +18,30 @@
 namespace pollen::desktop::ipc {
   namespace {
     using nlohmann::json;
+    namespace wire = pollen::desktop::ipc::calendar;
+
+    // Serialize in place: growing a string can leave earlier copies of a password in freed allocations.
+    struct RequestFrame {
+      std::array<char, kMaxRequestBytes + 1> bytes;
+      std::ospanstream output{bytes};
+      ~RequestFrame() { ::explicit_bzero(bytes.data(), output.span().size()); }
+    };
+
     Reply query(
         std::string_view socket, const json& request, Deadline deadline,
-        std::optional<json::value_t> type = json::value_t::object
+        std::optional<json::value_t> type = json::value_t::object, bool requireSameUser = false
     ) {
-      std::string frame;
+      RequestFrame frame;
       try {
-        frame = request.dump();
+        frame.output << request << '\n';
       } catch (const json::type_error&) {
         return std::unexpected("Request contains invalid UTF-8");
       }
-      frame.push_back('\n');
-      auto reply = pollen::ipc::exchange("pollen-desktop", socket, frame, deadline);
+      if (!frame.output) {
+        return std::unexpected("request too large");
+      }
+      const std::string_view payload(frame.bytes.data(), frame.output.span().size());
+      auto reply = pollen::ipc::exchange("pollen-desktop", socket, payload, deadline, requireSameUser);
       if (!reply) {
         return std::unexpected(reply.error());
       }
@@ -75,6 +91,30 @@ namespace pollen::desktop::ipc {
       request["enabled"] = *enabled;
     }
     return query(socket, request, deadline, json::value_t::boolean);
+  }
+
+  Reply calendarAccounts(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", cmd::calendarAccounts}}, deadline, json::value_t::object, true);
+  }
+
+  Reply calendarSave(std::string_view socket, json request, Deadline deadline) {
+    PasswordGuard wipe{request};
+    if (!request.is_object()) {
+      return std::unexpected(wire::invalidField);
+    }
+    request["cmd"] = cmd::calendarSave;
+    return query(socket, request, deadline, json::value_t::object, true);
+  }
+
+  Reply calendarRemove(std::string_view socket, std::string_view id, std::string_view revision, Deadline deadline) {
+    return query(
+        socket, {{"cmd", cmd::calendarRemove}, {wire::id, id}, {wire::revision, revision}}, deadline,
+        json::value_t::object, true
+    );
+  }
+
+  Reply calendarRefresh(std::string_view socket, Deadline deadline) {
+    return query(socket, {{"cmd", cmd::calendarRefresh}}, deadline, json::value_t::object, true);
   }
 
   Reply configDump(std::string_view socket, Deadline deadline) {

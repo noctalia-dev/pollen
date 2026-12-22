@@ -17,8 +17,8 @@
 #include "shell/bar/widget_action.h"
 #include "shell/bar/widget_gesture.h"
 #include "shell/desktop/desktop_widget_settings_registry.h"
-#include "system/day_night_schedule.h"
 #include "time/time_format.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -86,7 +86,7 @@ namespace pollen::desktop::config {
         const std::string path = "location." + std::string(key);
         const auto value = (*location)[key].value<std::string>();
         const bool set = value.has_value() && !value->empty();
-        if (set && !day_night_schedule::normalizedClock(*value).has_value()) {
+        if (set && !StringUtils::clockMinutes(*value)) {
           const std::string message = "\"" + *value + "\" is not a time of day in HH:MM form";
           if (customSchedule) {
             diag.error(path, message, "location.clock.invalid");
@@ -401,9 +401,7 @@ namespace pollen::desktop::config {
       // An unparseable digest time silently disables the all-day digest, so say so.
       if (const auto* reminders = (*calendar)["reminders"].as_table(); reminders != nullptr) {
         const auto digestTime = (*reminders)["all_day_digest_time"].value<std::string>();
-        if (digestTime.has_value()
-            && !digestTime->empty()
-            && !day_night_schedule::normalizedClock(*digestTime).has_value()) {
+        if (digestTime.has_value() && !digestTime->empty() && !StringUtils::clockMinutes(*digestTime)) {
           diag.warn(
               "calendar.reminders.all_day_digest_time",
               "\"" + *digestTime + "\" is not a time of day in HH:MM form; the all-day digest is disabled"

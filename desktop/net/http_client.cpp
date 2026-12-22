@@ -354,21 +354,26 @@ void HttpClient::post(std::string_view url, std::string body, std::string_view c
 
 void HttpClient::request(HttpRequest req, ResponseCallback cb) {
   if (m_offlineMode) {
-    kLog.warn("request skipped in offline mode url={}", urlForLog(req.url));
+    if (!req.sensitiveUrl) {
+      kLog.warn("request skipped in offline mode url={}", urlForLog(req.url));
+    }
     deferResponse(std::move(cb));
     return;
   }
 
   CURL* easy = curl_easy_init();
   if (easy == nullptr) {
-    kLog.warn("request failed to create curl handle url={}", urlForLog(req.url));
+    if (!req.sensitiveUrl) {
+      kLog.warn("request failed to create curl handle url={}", urlForLog(req.url));
+    }
     deferResponse(std::move(cb));
     return;
   }
 
   RequestTransfer transfer{};
   transfer.callback = std::move(cb);
-  transfer.url = req.url;
+  transfer.url = std::move(req.url);
+  transfer.sensitiveUrl = req.sensitiveUrl;
   transfer.body = std::move(req.body);
   transfer.basicUsername = std::move(req.basicUsername);
   transfer.basicPassword = std::move(req.basicPassword);
@@ -423,9 +428,11 @@ void HttpClient::request(HttpRequest req, ResponseCallback cb) {
     if (failed.headers != nullptr) {
       curl_slist_free_all(failed.headers);
     }
-    kLog.warn(
-        "request failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
-    );
+    if (!failed.sensitiveUrl) {
+      kLog.warn(
+          "request failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
+      );
+    }
     deferResponse(std::move(failed.callback));
     return;
   }
@@ -434,14 +441,18 @@ void HttpClient::request(HttpRequest req, ResponseCallback cb) {
 
 HttpClient::StreamId HttpClient::startStream(HttpRequest req, StreamDataCallback onData, StreamCloseCallback onClose) {
   if (m_offlineMode) {
-    kLog.warn("stream skipped in offline mode url={}", urlForLog(req.url));
+    if (!req.sensitiveUrl) {
+      kLog.warn("stream skipped in offline mode url={}", urlForLog(req.url));
+    }
     deferStreamClose(std::move(onClose));
     return 0;
   }
 
   CURL* easy = curl_easy_init();
   if (easy == nullptr) {
-    kLog.warn("stream failed to create curl handle url={}", urlForLog(req.url));
+    if (!req.sensitiveUrl) {
+      kLog.warn("stream failed to create curl handle url={}", urlForLog(req.url));
+    }
     deferStreamClose(std::move(onClose));
     return 0;
   }
@@ -450,7 +461,8 @@ HttpClient::StreamId HttpClient::startStream(HttpRequest req, StreamDataCallback
   transfer.id = m_nextStreamId++;
   transfer.onData = std::move(onData);
   transfer.onClose = std::move(onClose);
-  transfer.url = req.url;
+  transfer.url = std::move(req.url);
+  transfer.sensitiveUrl = req.sensitiveUrl;
   transfer.body = std::move(req.body);
   transfer.basicUsername = std::move(req.basicUsername);
   transfer.basicPassword = std::move(req.basicPassword);
@@ -504,9 +516,11 @@ HttpClient::StreamId HttpClient::startStream(HttpRequest req, StreamDataCallback
     if (failed.headers != nullptr) {
       curl_slist_free_all(failed.headers);
     }
-    kLog.warn(
-        "stream failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
-    );
+    if (!failed.sensitiveUrl) {
+      kLog.warn(
+          "stream failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
+      );
+    }
     deferStreamClose(std::move(failed.onClose));
     return 0;
   }
@@ -749,7 +763,7 @@ void HttpClient::finishRequestTransfer(CURL* easy, CURLcode result) {
   response.body = std::move(transfer.response);
   response.headers = std::move(transfer.responseHeaders);
   response.effectiveUrl = std::move(effectiveUrl);
-  if (!response.transportOk) {
+  if (!response.transportOk && !transfer.sensitiveUrl) {
     const char* detail = transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
         "request failed url={} curl={} http={} error={}", urlForLog(transfer.url), static_cast<int>(result),
@@ -787,7 +801,7 @@ void HttpClient::finishStreamTransfer(CURL* easy, CURLcode result) {
   HttpStreamResult streamResult;
   streamResult.transportOk = result == CURLE_OK;
   streamResult.status = responseCode;
-  if (!streamResult.transportOk) {
+  if (!streamResult.transportOk && !transfer.sensitiveUrl) {
     const char* detail = transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
         "stream ended url={} curl={} http={} error={}", urlForLog(transfer.url), static_cast<int>(result), responseCode,

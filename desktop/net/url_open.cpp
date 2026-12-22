@@ -1,10 +1,12 @@
 #include "net/url_open.h"
 
+#include "core/deferred_call.h"
 #include "core/log.h"
 
 #include <gio/gio.h>
 #include <optional>
 #include <thread>
+#include <utility>
 
 namespace {
   constexpr Logger kLog("url-open");
@@ -35,7 +37,9 @@ namespace {
   }
 
   // Blocking; callers run it on a detached thread.
-  void launchDefaultForUri(const std::string& uri, const std::string& activationToken) {
+  void launchDefaultForUri(
+      const std::string& uri, const std::string& activationToken, std::function<void()> onFailure = {}
+  ) {
     auto* context = static_cast<BrowserLaunchContext*>(g_object_new(browser_launch_context_get_type(), nullptr));
     auto* launchContext = G_APP_LAUNCH_CONTEXT(context);
     g_app_launch_context_unsetenv(launchContext, "XDG_ACTIVATION_TOKEN");
@@ -49,7 +53,11 @@ namespace {
     // GIO passes the context token to portal and D-Bus launches as well as child processes.
     GError* error = nullptr;
     if (!g_app_info_launch_default_for_uri(uri.c_str(), launchContext, &error)) {
-      kLog.warn("default handler launch failed: {}", error != nullptr ? error->message : "unknown error");
+      if (onFailure) {
+        DeferredCall::callLater(std::move(onFailure));
+      } else {
+        kLog.warn("default handler launch failed: {}", error != nullptr ? error->message : "unknown error");
+      }
     }
     g_clear_error(&error);
     g_object_unref(context);
@@ -103,12 +111,14 @@ namespace {
 
 namespace net {
 
-  bool openInBrowser(const std::string& url, const std::string& activationToken) {
+  bool openInBrowser(const std::string& url, const std::string& activationToken, std::function<void()> onFailure) {
     if (url.empty()) {
       return false;
     }
 
-    std::thread([url, activationToken] { launchDefaultForUri(url, activationToken); }).detach();
+    std::thread([url, activationToken, onFailure = std::move(onFailure)]() mutable {
+      launchDefaultForUri(url, activationToken, std::move(onFailure));
+    }).detach();
     return true;
   }
 

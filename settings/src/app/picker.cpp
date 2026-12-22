@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/calendar.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/color_picker.h"
@@ -9,6 +10,7 @@
 #include "ui/ui_parts.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <glib.h>
@@ -18,14 +20,56 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
+  bool SettingsWindow::calendarVisible() const {
+    return m_location.page == desktop::ipc::calendar::page && m_query.empty() && m_appPicker.empty();
+  }
+
+  CalendarHost SettingsWindow::calendarHost() {
+    return {
+        .fileChooser = m_fileChooser,
+        .canEditDesktop = [this] { return canEditDesktop(); },
+        .activationToken = [this] { return m_wayland.requestActivationToken(m_surface.wlSurface()); },
+        .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+        .showEditor =
+            [this](std::string focus) {
+              if (!editingCalendar()) {
+                m_dispatcher.stashTabFocus();
+                m_modal = CalendarAccountModal{};
+              }
+              m_dispatcher.setFocus(nullptr);
+              m_pickerFocus = std::move(focus);
+              m_pickerDirty = true;
+              m_surface.requestLayout();
+            },
+        .closeEditor = [this] { closePicker(); },
+        .pickColor =
+            [this](Color color) {
+              m_colorEdit = ColorEdit{.color = color};
+              m_colorDirty = true;
+              m_surface.requestLayout();
+            },
+        .requestBody =
+            [this] {
+              if (calendarVisible() && !m_bodyDirty && canRefreshConfig()) {
+                requestBody(true);
+              }
+            },
+        .refreshDesktop = [this] { desktopChanged(); },
+    };
+  }
+
   bool SettingsWindow::pickerOpen() const {
     return m_widgets.editing() || !std::holds_alternative<std::monostate>(m_modal);
   }
 
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft) {
+    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingCalendar()) {
       clearFeedback();
+    }
+    if (editingCalendar()) {
+      m_calendar.discard();
+      requestBody(true);
     }
     if (m_widgets.editing()) {
       m_model.selectWidget({});
@@ -47,9 +91,11 @@ namespace pollen {
       m_rules.setScroll(m_pickerResults->scrollOffset());
     }
     const bool widget = m_widgets.editing();
-    const float widgetScroll = widget && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
+    const bool calendar = editingCalendar();
+    const float editorScroll = (widget || calendar) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
+      m_calendar.preservePasswordField();
       m_root->removeChild(m_pickerOverlay);
     }
     m_pickerOverlay = nullptr;
@@ -64,7 +110,7 @@ namespace pollen {
     }
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     auto overlay = box(ColorRole::Scrim, w, h);
-    if (widget) {
+    if (widget || calendar) {
       overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
     }
     overlay->setZIndex(100);
@@ -81,19 +127,9 @@ namespace pollen {
     const bool rule = activeRuleModal() != nullptr;
     const bool optionPicker = browsingActions() || activeRulePicker().has_value();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
-    const bool editor = keybind || rule || widget;
-    const float dw = std::min(
-        w - 48,
-        keybind                       ? 710.F
-            : (rule || widget)        ? 704.F
-            : (scratchpad || preview) ? 480.F
-                                      : 620.F
-    );
-    const float pickerHeight = keybind ? 850.F
-        : (rule || widget)             ? 660.F
-        : preview                      ? 174.F
-        : scratchpad                   ? 250.F
-                                       : 540.F;
+    const bool editor = keybind || rule || widget || calendar;
+    const float dw = std::min(w - 48, keybind ? 710.F : editor ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
+    const float pickerHeight = keybind ? 850.F : editor ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
     const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
     auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, Style::radiusXl);
     dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
@@ -133,6 +169,9 @@ namespace pollen {
       title = collectionKind(m_model.ruleDraft->page) == CollectionKind::LayerRules
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
+    } else if (calendar) {
+      header->addChild(icon("calendar-event", Style::fontSizeHeader));
+      title = m_calendar.editorTitle();
     } else if (widget) {
       header->addChild(icon("settings", Style::fontSizeHeader));
       title = m_widgets.editorTitle();
@@ -159,21 +198,37 @@ namespace pollen {
     place(*dialog, std::move(header), inset, 12);
     if (optionPicker) {
       addOptionPicker(*dialog, renderer);
-    } else if (widget) {
+    } else if (widget || calendar) {
       const auto y = Style::spaceMd + Style::controlHeightLg + Style::spaceSm;
       auto body = ui::scrollView(
           {.scrollbarVisible = true,
            .viewportPaddingH = 0,
            .viewportPaddingV = 0,
            .width = dw - 2 * inset,
-           .height = dh - y - Style::spaceLg}
+           .height = dh - y - (calendar ? 72.F : Style::spaceLg)}
       );
       body->setReserveScrollbarGutter(true);
       body->content()->setAlign(FlexAlign::Stretch);
       body->content()->setGap(Style::spaceMd);
-      body->requestScrollToOffset(widgetScroll);
+      body->requestScrollToOffset(editorScroll);
       m_pickerResults = place(*dialog, std::move(body), inset, y);
-      m_widgets.buildEditor(*m_pickerResults->content());
+      if (calendar) {
+        m_calendar.buildEditor(*m_pickerResults->content());
+        const float width = dw - 2 * inset;
+        LayoutConstraints constraints;
+        constraints.setExactWidth(m_pickerResults->contentViewportWidth(true));
+        const float height =
+            std::min(m_pickerResults->height(), m_pickerResults->content()->measure(renderer, constraints).height);
+        m_pickerResults->setSize(width, height);
+        dialog->setSize(dw, y + height + 72);
+        auto footer = row(Style::spaceSm);
+        footer->setSize(width, Style::controlHeightLg);
+        m_calendar.buildFooter(*footer);
+        place(*dialog, dividerLine(width), inset, dialog->height() - 64);
+        place(*dialog, std::move(footer), inset, dialog->height() - 54);
+      } else {
+        m_widgets.buildEditor(*m_pickerResults->content());
+      }
     } else if (editor) {
       addEditor(*dialog, renderer);
     } else if (preview) {
@@ -219,7 +274,9 @@ namespace pollen {
     const auto [field, color] = *m_colorEdit;
     closeColorPicker();
     // The backend can go away while the dialog is open.
-    if (controlEnabled(*field)) {
+    if (!field) {
+      m_calendar.setColor(formatRgbHex(color));
+    } else if (controlEnabled(*field)) {
       setColor(*field, color.a < 1 ? formatRgbaHex(color) : formatRgbHex(color));
     }
   }
@@ -251,12 +308,13 @@ namespace pollen {
     constexpr float width = 340, inset = Style::spaceLg;
     auto content = column(Style::spaceMd);
     content->setAlign(FlexAlign::Stretch);
-    content->addChild(
-        text(m_colorEdit->field->title(), Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold)
-    );
+    content->addChild(text(
+        m_colorEdit->field ? m_colorEdit->field->title() : i18n::tr("settings.calendar.color"), Style::fontSizeTitle,
+        ColorRole::OnSurface, FontWeight::SemiBold
+    ));
     auto picker = std::make_unique<ColorPicker>();
     picker->setPickerWidth(width - 2 * inset);
-    picker->setAlphaEnabled(true);
+    picker->setAlphaEnabled(m_colorEdit->field != nullptr);
     picker->setColor(m_colorEdit->color);
     picker->setOnColorChanged([this](const Color& color) {
       if (m_colorEdit) {

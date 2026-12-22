@@ -4,6 +4,7 @@
 #include "config/config_service.h"
 #include "core/ui_phase.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/calendar.h"
 #include "render/animation/animation.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
@@ -212,6 +213,12 @@ std::unique_ptr<Flex> CalendarTab::createHeaderActions() {
           .selected = m_showEventsCard,
           .tooltip = i18n::tr("control-center.calendar.toggle-events-card"),
           .onClick = [this] { toggleEventsCard(); },
+          .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
+      }),
+      ui::button({
+          .glyph = "settings",
+          .tooltip = i18n::tr("control-center.calendar.settings"),
+          .onClick = [] { PanelManager::instance().openSettingsWindow(pollen::desktop::ipc::calendar::page); },
           .configure = [scale](Button& button) { control_center::configureHeaderButton(button, scale); },
       })
   );

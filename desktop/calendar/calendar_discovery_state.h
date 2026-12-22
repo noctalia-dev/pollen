@@ -12,9 +12,7 @@ namespace calendar {
   std::vector<CalendarSource> parseCalendarSources(std::string_view value);
   std::vector<std::string>
   selectedCalendarSourceIds(const std::vector<CalendarSource>& sources, const std::vector<std::string>& selectedIds);
-  std::vector<std::string> setCalendarSourceChecked(
-      const std::vector<CalendarSource>& sources, const std::vector<std::string>& selectedIds,
-      const std::string& sourceId, bool checked
-  );
+  std::vector<std::string>
+  normalizeCalendarSelection(const std::vector<CalendarSource>& sources, std::vector<std::string> selectedIds);
 
 } // namespace calendar

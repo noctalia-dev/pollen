@@ -12,6 +12,7 @@
 #include "theme/builtin_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/scheme.h"
+#include "util/file_utils.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -581,6 +582,11 @@ bool ConfigService::overridePathEffectiveInTable(
   return !pollen::desktop::config::configEqual(*parsedWith, *withoutOverride);
 }
 
+bool ConfigService::isOverrideOnlyCalendarAccount(std::string_view id) const {
+  const std::string name(id);
+  return !m_configFileCalendarAccountNames.contains(name) && hasOverride({"calendar", "account", name});
+}
+
 bool ConfigService::isOverrideOnlyBar(std::string_view name) const {
   if (name.empty() || !hasOverride({"bar", std::string(name)})) {
     return false;
@@ -823,7 +829,9 @@ bool ConfigService::writeOverridesToFile(const OverrideDiagnostics& known) {
     return false;
   }
   std::string text = out.str();
-  if (!writeTextFileAtomic(m_overridesPath, text)) {
+  // Subscription URLs can grant access to the calendar.
+  const auto mode = output["calendar"]["account"] ? std::optional{FileUtils::privateFileMode()} : std::nullopt;
+  if (!writeTextFileAtomic(m_overridesPath, text, mode)) {
     m_overridesTable = m_persistedOverridesTable;
     return false;
   }

@@ -1,12 +1,14 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 
 namespace net {
 
-  // Queue a URL launch through the system default handler. Launch failures are logged asynchronously.
-  bool openInBrowser(const std::string& url, const std::string& activationToken = {});
+  // False if not queued. A later launch failure calls onFailure on the main thread instead of logging GIO details.
+  bool
+  openInBrowser(const std::string& url, const std::string& activationToken = {}, std::function<void()> onFailure = {});
 
   // Opens a local file with its default application. Returns false for an empty or relative path.
   bool openFile(const std::filesystem::path& path, const std::string& activationToken = {});

@@ -620,6 +620,11 @@ namespace pollen {
           if ((s.usesDesktop() && !canEditDesktop()) || text == std::get<std::string>(m_model.get(s))) {
             return;
           }
+          if (s.id == "calendar.reminders.all_day_digest_time" && !text.empty() && !StringUtils::clockMinutes(text)) {
+            box->setInvalid(true);
+            feedback(i18n::tr("settings.calendar.invalid-time"), Notice::Warning);
+            return;
+          }
           if (s.scratchpadName) {
             if (const auto error = m_model.scratchpadNameError(text)) {
               box->setInvalid(true);

@@ -12,6 +12,85 @@
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
       "error": "Could not change Bluetooth visibility."
     },
+    "calendar": {
+      "accounts": "Accounts",
+      "add": "Add Account",
+      "edit": "Edit",
+      "edit-account": "Edit account",
+      "empty": "Adding an account enables sync. Pollen shows events and reminders without changing your calendars.",
+      "paused": "Sync is paused. Editing keeps it paused, but adding an account turns sync on for all accounts.",
+      "offline": "Offline mode is on. Only local calendars can sync.",
+      "unavailable": "Calendar service unavailable",
+      "unconfirmed": "Couldn’t confirm whether the change was saved. Check the account list before trying again.",
+      "sync": "Sync now",
+      "requested": "Calendar sync requested.",
+      "browser": "Sign in with Google in your browser.",
+      "reconnect": "Reconnect",
+      "connecting": "Finish signing in in your browser",
+      "failed": "Google sign-in failed. Reconnect to try again.",
+      "saving": "Updating your account. You can close this dialog while you wait.",
+      "unsupported": "Managed in the configuration file",
+      "google": "Google",
+      "icloud": "iCloud",
+      "caldav": "CalDAV",
+      "ics": "ICS URL",
+      "local": "Local (vdir)",
+      "identity": "Account ID: {id}",
+      "id": "Account ID",
+      "id-hint": "Use lowercase letters, numbers and underscores. This ID can’t be changed later.",
+      "name": "Display name",
+      "optional": "Optional. Otherwise the account ID is shown.",
+      "server": "Server URL",
+      "server-hint": "Enter the HTTPS address for CalDAV discovery.",
+      "apple-id": "Apple Account email",
+      "username": "Username",
+      "password": "App password",
+      "apple-password": "Generate an app-specific password in your Apple Account.",
+      "password-hint": "Use the app password from your calendar provider.",
+      "keep-password": "Leave blank to keep the saved password. Changing the login or server requires a new password and resets calendar selection.",
+      "file": "The configuration file controls the login, server and password file.",
+      "managed": "A client certificate is configured. Change the server and login in the configuration file.",
+      "file-account": "This account comes from your configuration file. Remove it there instead.",
+      "folder": "Calendar folder",
+      "folder-hint": "Leave blank for the default vdir folder. Changing folders resets calendar selection.",
+      "subscription": "Subscription URL",
+      "subscription-hint": "Use an HTTP, HTTPS, webcal or webcals link. The full URL is stored in your configuration, even if it contains a private key.",
+      "color": "Calendar color",
+      "default-color": "Provider default",
+      "disclosure": "Google sign-in and token refresh use Noctalia’s service at api.noctalia.dev. Pollen reads events without editing them.",
+      "sources": "Calendars",
+      "unnamed": "Unnamed calendar",
+      "defaults": "Use provider defaults",
+      "discovery": "Available calendars will appear here after discovery.",
+      "keep-one": "Keep at least one calendar selected or use provider defaults.",
+      "save": "Save",
+      "connect": "Save and Connect",
+      "remove": "Remove account",
+      "confirm": "Remove “{name}” from Pollen? The original calendars and events won’t be deleted.",
+      "keep": "Keep account",
+      "invalid-time": "Use a 24-hour time from 00:00 to 23:59, or leave it blank.",
+      "error": {
+        "invalid-id": "Enter an account ID using only lowercase letters, numbers and underscores.",
+        "duplicate-id": "That account ID is already in use. Choose another one.",
+        "invalid-field": "Check that all required account details are filled in correctly.",
+        "invalid-url": "Check the URL and remove any embedded username or password. CalDAV requires HTTPS.",
+        "invalid-path": "Choose an existing folder you can read, or leave the path blank for the default.",
+        "invalid-selection": "The available calendars changed. Reopen the account to select them again.",
+        "missing-credential": "Enter an app password for this account.",
+        "not-removable": "Remove this account in the configuration file that defines it.",
+        "stale": "Calendar settings changed. Close this dialog and reopen the account before editing.",
+        "busy": "Another calendar operation is in progress. Wait for it to finish and try again.",
+        "offline": "Turn off offline mode before connecting to Google.",
+        "paused": "Turn on event sync before refreshing.",
+        "unavailable": "The password manager is unavailable. Start it and try again.",
+        "cancelled": "Access to the password manager was cancelled.",
+        "locked": "Unlock your password manager and try again.",
+        "backend-error": "Couldn’t update the password manager. Check that it’s running and unlocked.",
+        "file-error": "Couldn’t read the password file. Check its path and permissions.",
+        "config-error": "Couldn’t save the account. Check that Pollen can write its settings.",
+        "cleanup-error": "Saving failed and the previous credentials couldn’t be restored. Check your password manager before trying again."
+      }
+    },
     "apps": {
       "choose-one": "Choose an application",
       "compatible": "Compatible installed applications",
@@ -668,7 +747,9 @@
         "workspaces": "Workspaces",
         "workspace-behavior": "Workspace behavior",
         "workspace-overview": "Workspace overview",
-        "calendar": "Calendar"
+        "calendar": "Sync",
+        "calendar-reminders": "Reminders",
+        "calendar-display": "Display"
       },
       "sections": {
         "accessibility": {
@@ -716,7 +797,7 @@
           "title": "Motion & Effects"
         },
         "general": {
-          "summary": "Language, clock, location, weather and calendar.",
+          "summary": "Language, clock, location and weather.",
           "title": "Region & Time"
         },
         "gestures": {
@@ -758,6 +839,10 @@
         "notifications": {
           "summary": "Decide how alerts and on-screen indicators appear.",
           "title": "Notifications"
+        },
+        "calendar": {
+          "summary": "Manage calendar accounts, sync and reminders.",
+          "title": "Calendar"
         },
         "overview": {
           "summary": "Choose which windows appear and how to move between them.",
@@ -1474,17 +1559,33 @@
       },
       "calendar": {
         "enabled": {
-          "description": "Show events from your online calendar accounts.",
-          "label": "Calendar"
+          "description": "Read events from your calendar accounts and show them in Control Center.",
+          "label": "Sync events"
+        },
+        "refresh-minutes": {
+          "description": "How often to check calendars for changes.",
+          "label": "Refresh interval"
+        },
+        "dedupe-events": {
+          "description": "Show matching events from multiple calendars only once.",
+          "label": "Merge duplicate events"
         },
         "reminders": {
+          "enabled": {
+            "description": "Notify you before events start.",
+            "label": "Event reminders"
+          },
+          "use-event-reminders": {
+            "description": "Use times set on individual events instead of the default when available.",
+            "label": "Use event reminder times"
+          },
           "default-lead-minutes": {
-            "description": "How far ahead to notify for events that set no reminder of their own.",
+            "description": "How far ahead to notify you when no event reminder time is used.",
             "label": "Default reminder lead"
           },
-          "enabled": {
-            "description": "Notify before an event starts.",
-            "label": "Calendar reminders"
+          "all-day-digest-time": {
+            "description": "Get one daily summary of all-day events. Enter a 24-hour time (HH:MM) or leave blank to turn it off.",
+            "label": "All-day event summary"
           }
         }
       },

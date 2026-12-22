@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -30,6 +31,7 @@ namespace calendar {
     struct Hooks {
       std::function<void(const std::string& accountId, SyncFailure failure, std::vector<CalendarEvent> events)>
           accountDone;
+      std::function<bool()> refreshCurrent;
       std::function<void(const std::string& accountId)> downloading;
       std::function<void(const std::string& accountId, const std::vector<CalendarSource>& sources)> sourcesDiscovered;
       // A connect flow stored new credentials; sync now.
@@ -53,8 +55,7 @@ namespace calendar {
         const CalendarConfig::Account& account, std::chrono::system_clock::time_point windowStart,
         std::chrono::system_clock::time_point windowEnd
     );
-    void clearSession(const std::string& accountId);
-    // Forgets access tokens of accounts no longer configured.
+    // Forgets access tokens and cancels consent for accounts no longer configured.
     void retainSessions(const std::unordered_set<std::string>& accountIds);
 
   private:
@@ -72,6 +73,7 @@ namespace calendar {
       std::chrono::system_clock::time_point expiry;
     };
 
+    void clearSession(const std::string& accountId);
     void pollConnect();
     void
     refreshToken(const std::string& accountId, std::function<void(SyncFailure failure, std::string accessToken)> cb);
@@ -80,7 +82,8 @@ namespace calendar {
         bool allowRefreshRetry
     );
     void storeTokens(
-        const std::string& accountId, OAuthTokens tokens, std::function<void(security::SecretStoreStatus)> callback
+        const std::string& accountId, OAuthTokens tokens, std::function<void(security::SecretStoreStatus)> callback,
+        std::optional<std::uint64_t> connectGeneration = {}
     );
     void notifyConnectFailure(const std::string& body) const;
     void notifyCredentialLocked() const;
@@ -91,6 +94,7 @@ namespace calendar {
     NotificationManager* m_notifications = nullptr;
     Hooks m_hooks;
     ConnectFlow m_connect;
+    std::shared_ptr<void> m_lifetime = std::make_shared<int>(0);
     std::map<std::string, Session> m_sessions;
     bool m_lockedNotificationShown = false;
     std::chrono::system_clock::time_point m_windowStart;

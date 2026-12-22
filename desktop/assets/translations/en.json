@@ -322,6 +322,7 @@
       "hide-past-events": "Hide {count} past event",
       "hide-past-events-plural": "Hide {count} past events",
       "no-events": "No events.",
+      "settings": "Calendar settings",
       "show-past-events": "Show {count} past event",
       "show-past-events-plural": "Show {count} past events",
       "today": "Today",

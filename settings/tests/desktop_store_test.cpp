@@ -343,7 +343,8 @@ int main() {
   TEST_CHECK(!reminders.contains("enabled"));
   TEST_CHECK(server.overrides.at("shell").at("date_format") == "%d %B");
   server.rejectWrites = true;
-  TEST_CHECK(reopened.resetPage("general") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.resetPage("general") && reopened.get(lead) == pollen::Value{80});
+  TEST_CHECK(reopened.resetPage("calendar") && !reopenedStore.save(reopened));
   TEST_CHECK(reopened.get(lead) == pollen::Value{95} && reopened.state.find(lead.id)->pending());
   TEST_CHECK(server.overrides.at("calendar").at("reminders").at("default_lead_minutes") == 80);
   server.rejectWrites = false;
@@ -361,7 +362,7 @@ int main() {
   TEST_CHECK(reopenedStore.refresh(reopened, reopenedStore.read().value()) == false);
   TEST_CHECK(!reopenedStore.save(reopened));
   TEST_CHECK(reopened.get(lead) == pollen::Value{75});
-  TEST_CHECK(reopened.resetPage("general") && !reopenedStore.save(reopened));
+  TEST_CHECK(reopened.resetPage("calendar") && !reopenedStore.save(reopened));
   TEST_CHECK(reopened.state.find(lead.id)->pending());
   TEST_CHECK(reopenedStore.load(reopened) && reopened.get(lead) == pollen::Value{70});
   TEST_CHECK(model.set(black, false) && store.save(model));

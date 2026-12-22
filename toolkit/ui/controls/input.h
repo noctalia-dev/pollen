@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -138,6 +139,11 @@ private:
   void requestCaretUpdate();
   void updateInteractiveGeometry();
   void clearFromButton();
+  void wipePassword() {
+    if (m_passwordMode) {
+      explicit_bzero(m_value.data(), m_value.size());
+    }
+  }
   void updateCursorVisibility();
   void revealCursor();
   void startCursorBlink();

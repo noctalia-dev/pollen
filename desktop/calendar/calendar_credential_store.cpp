@@ -198,14 +198,6 @@ namespace calendar {
     };
   }
 
-  void CalendarCredentialStore::lookupPassword(const std::string& accountId, LookupCallback callback) {
-    lookup(CredentialKind::Password, accountId, std::move(callback));
-  }
-
-  void CalendarCredentialStore::lookupRefreshToken(const std::string& accountId, LookupCallback callback) {
-    lookup(CredentialKind::RefreshToken, accountId, std::move(callback));
-  }
-
   void CalendarCredentialStore::lookup(CredentialKind kind, const std::string& accountId, LookupCallback callback) {
     auto& cache = kind == CredentialKind::Password ? m_passwords : m_refreshTokens;
     if (const auto it = cache.find(accountId); it != cache.end()) {
@@ -232,18 +224,6 @@ namespace calendar {
     );
   }
 
-  void CalendarCredentialStore::storePassword(
-      const std::string& accountId, security::SecureBuffer value, StatusCallback callback
-  ) {
-    store(CredentialKind::Password, accountId, std::move(value), std::move(callback));
-  }
-
-  void CalendarCredentialStore::storeRefreshToken(
-      const std::string& accountId, security::SecureBuffer value, StatusCallback callback
-  ) {
-    store(CredentialKind::RefreshToken, accountId, std::move(value), std::move(callback));
-  }
-
   void CalendarCredentialStore::store(
       CredentialKind kind, const std::string& accountId, security::SecureBuffer value, StatusCallback callback
   ) {
@@ -267,32 +247,20 @@ namespace calendar {
     );
   }
 
-  void CalendarCredentialStore::eraseRefreshToken(const std::string& accountId, StatusCallback callback) {
-    m_refreshTokens.erase(accountId);
-    const bool statusChanged =
-        updateRefreshTokenStatus(CredentialKind::RefreshToken, accountId, security::SecretStoreStatus::NotFound);
-    setState(CredentialState::Ready, statusChanged);
-    erase(CredentialKind::RefreshToken, accountId, std::move(callback));
-  }
-
-  void CalendarCredentialStore::erasePassword(const std::string& accountId, StatusCallback callback) {
-    erase(CredentialKind::Password, accountId, std::move(callback));
-  }
-
   void CalendarCredentialStore::erase(CredentialKind kind, const std::string& accountId, StatusCallback callback) {
     m_secretStore.erase(
         secretId(kind, accountId),
         [this, kind, accountId, callback = std::move(callback)](security::SecretStoreStatus status) mutable {
           const bool erased =
               status == security::SecretStoreStatus::Success || status == security::SecretStoreStatus::NotFound;
-          const auto effectiveStatus = erased ? security::SecretStoreStatus::NotFound : status;
-          const bool statusChanged = updateRefreshTokenStatus(kind, accountId, effectiveStatus);
           if (erased) {
             auto& cache = kind == CredentialKind::Password ? m_passwords : m_refreshTokens;
             cache.erase(accountId);
-            setState(CredentialState::Ready, statusChanged);
+            setState(
+                CredentialState::Ready, updateRefreshTokenStatus(kind, accountId, security::SecretStoreStatus::NotFound)
+            );
           } else {
-            setState(stateForStatus(status), statusChanged);
+            setState(stateForStatus(status));
           }
           if (callback) {
             callback(status);
@@ -301,29 +269,13 @@ namespace calendar {
     );
   }
 
-  void CalendarCredentialStore::eraseAccount(const std::string& accountId, StatusCallback callback) {
-    erase(
-        CredentialKind::Password, accountId,
-        [this, accountId, callback = std::move(callback)](security::SecretStoreStatus passwordStatus) mutable {
-          if (passwordStatus != security::SecretStoreStatus::Success
-              && passwordStatus != security::SecretStoreStatus::NotFound) {
-            if (callback) {
-              callback(passwordStatus);
-            }
-            return;
-          }
-          erase(CredentialKind::RefreshToken, accountId, std::move(callback));
-        }
-    );
-  }
-
-  void CalendarCredentialStore::retainAccounts(const std::unordered_set<std::string>& accountIds) {
-    const auto removeUnknown = [&accountIds](auto& values) {
-      std::erase_if(values, [&accountIds](const auto& item) { return !accountIds.contains(item.first); });
-    };
-    removeUnknown(m_passwords);
-    removeUnknown(m_refreshTokens);
-    removeUnknown(m_refreshTokenStatuses);
+  void CalendarCredentialStore::retainAccounts(
+      const std::unordered_set<std::string>& passwordIds, const std::unordered_set<std::string>& googleIds
+  ) {
+    std::erase_if(m_passwords, [&](const auto& item) { return !passwordIds.contains(item.first); });
+    const auto removedGoogle = [&](const auto& item) { return !googleIds.contains(item.first); };
+    std::erase_if(m_refreshTokens, removedGoogle);
+    std::erase_if(m_refreshTokenStatuses, removedGoogle);
   }
 
   security::SecureBuffer secureBuffer(std::string_view value) {

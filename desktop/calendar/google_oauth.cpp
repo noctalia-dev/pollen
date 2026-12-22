@@ -41,8 +41,8 @@ namespace calendar {
         result.expiresIn = j.value("expires_in", 0);
         result.httpStatus = resp.status;
         cb(true, std::move(result));
-      } catch (const std::exception& e) {
-        kLog.warn("oauth start parse error: {}", e.what());
+      } catch (const nlohmann::json::exception&) {
+        kLog.warn("oauth start parse error");
         StartResult result;
         result.httpStatus = resp.status;
         cb(false, std::move(result));
@@ -80,8 +80,8 @@ namespace calendar {
         tokens.accessToken = j.at("access_token").get<std::string>();
         tokens.expiry = expiryFromUnix(j.value("expires_at", std::int64_t{0}));
         cb(PollStatus::Complete, std::move(tokens));
-      } catch (const std::exception& e) {
-        kLog.warn("oauth result parse error: {}", e.what());
+      } catch (const nlohmann::json::exception&) {
+        kLog.warn("oauth result parse error");
         cb(PollStatus::Error, {});
       }
     });
@@ -111,8 +111,8 @@ namespace calendar {
         tokens.expiry = expiryFromUnix(j.value("expires_at", std::int64_t{0}));
         tokens.refreshToken = j.value("refresh_token", std::string{});
         cb(true, false, std::move(tokens));
-      } catch (const std::exception& e) {
-        kLog.warn("oauth refresh parse error: {}", e.what());
+      } catch (const nlohmann::json::exception&) {
+        kLog.warn("oauth refresh parse error");
         cb(false, false, {});
       }
     });
