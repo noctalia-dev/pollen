@@ -143,6 +143,7 @@ namespace pollen::desktop {
     }
     return Snapshot{
         .path = result->at("overrides_path").get<std::string>(),
+        .wallpaper = result->value("wallpaper_path", ""),
         .base = std::move(result->at("base")),
         .overrides = std::move(result->at("overrides")),
         .effective = std::move(result->at("effective")),

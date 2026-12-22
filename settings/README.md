@@ -112,9 +112,8 @@ a compositor.
   Edits never update the system account.
 - Press **Ctrl+F** to search and **Enter** to open the first result.
   Settings opens the matching section and highlights the control.
-- Pages with one group show their controls directly. On longer pages,
-  open as many groups as you need. **Expand All Settings Groups** opens
-  every group by default.
+- Select a heading with a down arrow to show the rest of that section
+  below its common settings. You can keep several sections open at once.
 - Type an exact value beside a slider and press **Enter**. Settings snaps
   the value to the nearest step. On **Resource monitor**, the two handles
   set the activity and critical thresholds.

@@ -2,6 +2,7 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
+#include "render/animation/motion_service.h"
 #include "render/render_context.h"
 #include "render/text/font_family.h"
 #include "ui/style.h"
@@ -192,6 +193,7 @@ namespace pollen {
   }
 
   void SettingsWindow::applyEffects(std::uint16_t effects) {
+    MotionService::instance().setEnabled(enabled(m_model, "shell.animation.enabled"));
     if (effects & Effect::Theme) {
       Style::setCornerRadiusScale(static_cast<float>(std::get<int>(m_model.get("shell.corner_radius_scale"))) / 100.F);
       const auto flag = [this](const char* id) { return std::get<bool>(m_model.get(id)); };
@@ -239,22 +241,20 @@ namespace pollen {
     applyEffects(effects);
   }
 
-  bool SettingsWindow::canResetPage() const {
+  bool SettingsWindow::canResetPage(const Page& p) const {
     return (canEditDesktop()
             || std::ranges::none_of(
-                settings(),
-                [this](const Setting& field) { return field.page == m_location.page && field.usesDesktop(); }
+                settings(), [&p](const Setting& field) { return field.page == p.id && field.usesDesktop(); }
             ))
-        && m_model.changedCount(m_location.page) > 0;
+        && m_model.changedCount(p.id) > 0;
   }
 
-  void SettingsWindow::resetCurrentPage(std::string_view target) {
-    const auto& current = page(m_location.page);
+  void SettingsWindow::resetPage(const Page& current, std::string_view target) {
     if (!m_model.resetPage(current.id, target, m_umbriel.writable())) {
       chooseScratchpad(
           {i18n::tr("settings.scratchpads.reset"), i18n::tr("settings.window.reset-page"),
            m_model.scratchpadTargets(collectionKind(current.id) == CollectionKind::Scratchpads),
-           [this](std::string_view name) { resetCurrentPage(name); }}
+           [this, &current](std::string_view name) { resetPage(current, name); }}
       );
       return;
     }
@@ -283,7 +283,11 @@ namespace pollen {
     }
     applyEffects(effects);
     if (ok) {
-      feedback(i18n::tr("settings.window.reset-done"), Notice::Success);
+      feedback(
+          current.inlineSection() ? i18n::tr("settings.window.section-reset", "name", current.title())
+                                  : i18n::tr("settings.window.reset-done"),
+          Notice::Success
+      );
     }
   }
 } // namespace pollen

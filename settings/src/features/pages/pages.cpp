@@ -4,6 +4,7 @@
 #include "pollen-desktop-ipc/commands.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
+#include "ui/controls/collapsible.h"
 #include "ui/controls/image.h"
 #include "ui/controls/input.h"
 #include "ui/controls/select.h"
@@ -32,9 +33,44 @@ namespace pollen {
     }
   }
 
-  std::unique_ptr<Button> SettingsWindow::wallpaperButton() {
-    auto choose = button(
-        i18n::tr("settings.picker.wallpaper"), "photo",
+  std::unique_ptr<Node> SettingsWindow::wallpaperRow() {
+    constexpr float kWidth = 96, kHeight = 54;
+    auto thumbnail = box(ColorRole::SurfaceContainerHigh, kWidth, kHeight, Style::radiusMd);
+    const auto& path = m_desktop.wallpaper();
+    if (Color color; path.starts_with("color:") && tryParseHexColor(path.substr(6), color)) {
+      thumbnail->setFill(color);
+    } else {
+      // Stays visible while the image loads or when it can't be read.
+      constexpr float kGlyph = 24;
+      place(
+          *thumbnail, icon("photo", kGlyph, ColorRole::OnSurfaceVariant), (kWidth - kGlyph) / 2, (kHeight - kGlyph) / 2
+      );
+      if (!path.empty()) {
+        auto image = ui::image({.fit = ImageFit::Cover, .width = kWidth, .height = kHeight});
+        image->setStyleRadius(Style::radiusMd);
+        image->setAsyncReadyCallback([this] { m_surface.requestLayout(); });
+        // Twice the width keeps ultrawide images sharp once cropped to the thumbnail.
+        image->setSourceFile(
+            m_surface.renderTarget().renderer(), path,
+            {.targetSize = static_cast<int>(kWidth * 2), .mipmap = true, .symbolicColor = std::nullopt}
+        );
+        place(*thumbnail, std::move(image), 0, 0);
+      }
+    }
+    auto title =
+        text(i18n::tr("settings.picker.wallpaper"), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    title->setFlexGrow(1);
+    auto chevron = icon("chevron-right", Style::fontSizeTitle);
+    ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
+    auto line = row(Style::spaceMd);
+    line->setPadding(Style::spaceMd);
+    // Follows the card's corners, 3 px inside them.
+    line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
+    line->addChild(std::move(thumbnail));
+    line->addChild(std::move(title));
+    line->addChild(std::move(chevron));
+    auto choose = ui::actionItem(
+        std::move(line),
         [this] {
           constexpr std::array args{desktop::ipc::cmd::wallpaperPanel};
           if (!desktop::ipc::command(
@@ -44,10 +80,22 @@ namespace pollen {
             feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
           }
         },
-        ButtonVariant::Outline, Style::controlHeightSm
+        std::move(options)
     );
-    choose->setEnabled(canEditDesktop());
+    choose->setTabFocusKey("choose-wallpaper");
+    if (!canEditDesktop()) {
+      choose->setEnabled(false);
+      choose->setOpacity(Style::disabledAlpha);
+    }
     return choose;
+  }
+
+  std::unique_ptr<Button> SettingsWindow::resetButton(const Page& p, std::string_view label) {
+    auto reset = button(label, "refresh", [this, &p] { resetPage(p); }, ButtonVariant::Ghost, Style::controlHeightSm);
+    reset->inputArea()->setTabFocusKey("reset-" + p.id);
+    reset->setEnabled(canResetPage(p));
+    m_resetButtons.emplace_back(&p, reset.get());
+    return reset;
   }
 
   void
@@ -65,16 +113,7 @@ namespace pollen {
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && m_appPicker.empty()) {
-      if (m_location.page == "wallpaper") {
-        titleRow->addChild(wallpaperButton());
-      }
-      auto reset = button(
-          i18n::tr("settings.window.reset-page"), "refresh", [this] { resetCurrentPage(); }, ButtonVariant::Ghost,
-          Style::controlHeightSm
-      );
-      reset->setEnabled(canResetPage());
-      m_resetButton = reset.get();
-      titleRow->addChild(std::move(reset));
+      titleRow->addChild(resetButton(page(m_location.page), i18n::tr("settings.window.reset-page")));
     }
     heading->addChild(std::move(titleRow));
     if (!subtitle.empty()) {
@@ -319,9 +358,32 @@ namespace pollen {
     parent.addChild(std::move(tile));
   }
 
+  void SettingsWindow::resolveSection(Location& loc, std::string_view highlight) {
+    m_sectionTarget = nullptr;
+    const auto* p = findPage(loc.page);
+    if (!p) {
+      return;
+    }
+    const auto* field = highlight.empty() ? nullptr : &setting(highlight);
+    if (p->inlineSection()) {
+      m_sectionTarget = p;
+      loc.page.clear();
+      if (!field || !field->essential) {
+        m_expandedSections.insert(p->id);
+      }
+    } else if (p->extra == PageExtra::BarManager && field && !field->essential && field->control != Control::List) {
+      m_expandedSections.insert(p->id);
+    }
+  }
+
   void SettingsWindow::domainHub(Flex& content) {
     const auto& d = domain(m_location.domain);
     content.addChild(categoryBanner(m_surface.renderTarget().renderer(), d, m_contentWidth - 2));
+    if (m_umbriel.writable() && m_umbriel.hasRuntimeOverrides() && std::ranges::any_of(pages(), [&](const Page& p) {
+          return p.domain == d.id && p.inlineSection() && p.umbrielFields() != UmbrielFields::None;
+        })) {
+      content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
+    }
     std::vector<const Page*> tiles;
     const auto addTiles = [&] {
       if (tiles.empty()) {
@@ -345,83 +407,136 @@ namespace pollen {
       if (p.domain != d.id || p.view == PageView::Profile) {
         continue;
       }
-      std::vector<const Setting*> essentials;
+      if (!p.inlineSection()) {
+        tiles.push_back(&p);
+        continue;
+      }
+      addTiles();
+      std::vector<const Setting*> fields;
       for (const auto& s : settings()) {
-        // Bar options need the bar selector on their own page.
-        if (s.page == p.id && s.essential && !s.surface() && s.listed && m_model.isVisible(s)) {
-          essentials.push_back(&s);
+        if (s.page == p.id && s.listed) {
+          fields.push_back(&s);
         }
       }
-      if (essentials.empty()) {
-        tiles.push_back(&p);
-      } else {
-        addTiles();
-        addEssentials(content, p, essentials);
-      }
+      addOptions(content, p, fields);
     }
     addTiles();
   }
 
-  void SettingsWindow::addEssentials(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
-    auto section = column(Style::spaceSm);
-    auto heading = row(Style::spaceSm);
-    auto title = sectionTitle(p.title());
-    title->setFlexGrow(1);
-    heading->addChild(std::move(title));
-    if (p.id == "wallpaper") {
-      heading->addChild(wallpaperButton());
-    }
-    if (std::ranges::any_of(settings(), [&](const Setting& s) { return s.page == p.id && s.listed && !s.essential; })) {
-      auto more = button(
-          i18n::tr("settings.window.more-options"), "", [this, loc = Location{p.domain, p.id}] { navigate(loc); },
-          ButtonVariant::Ghost, Style::controlHeightSm
-      );
-      more->inputArea()->setTabFocusKey("more-" + p.id);
-      heading->addChild(std::move(more));
-    }
-    section->addChild(std::move(heading));
-    if (p.extra == PageExtra::LayoutPicker) {
-      addLayoutPicker(*section);
-    }
-    auto rows = card(3, 0);
-    addSettingRows(*rows, fields);
-    section->addChild(std::move(rows));
-    content.addChild(std::move(section));
-  }
-
-  void SettingsWindow::addBarOptions(Flex& content, const std::vector<const Setting*>& fields) {
+  void SettingsWindow::addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
+    const bool bars = p.extra == PageExtra::BarManager;
+    const bool unavailable = !m_umbriel.writable() && p.umbrielFields() == UmbrielFields::All;
     std::vector<const Setting*> slots, essentials, rest;
     for (const auto* field : fields) {
-      (field->control == Control::List ? slots : field->essential ? essentials : rest).push_back(field);
+      if (field->id != m_highlight && !m_model.isVisible(*field)) {
+        continue;
+      }
+      if (bars && field->control == Control::List) {
+        slots.push_back(field);
+      } else if (field->essential) {
+        essentials.push_back(field);
+      } else if (!unavailable) {
+        rest.push_back(field);
+      }
     }
-    addSections(content, slots);
-    if (essentials.empty()) {
+    if (!slots.empty()) {
+      addSections(content, slots);
+    }
+    const bool expandable = !rest.empty() || p.extra == PageExtra::Bluetooth;
+    if (essentials.empty() && !expandable && p.extra != PageExtra::LayoutPicker) {
       return;
     }
-    auto section = column(Style::spaceSm);
     auto heading = row(Style::spaceSm);
-    auto title = sectionTitle(i18n::tr("settings.widgets.bar-options"));
+    heading->setMinHeight(Style::controlHeightSm);
+    if (m_sectionTarget == &p) {
+      m_highlightNode = heading.get();
+    }
+    auto title = sectionTitle(bars ? i18n::tr("settings.widgets.bar-options") : p.title());
     title->setFlexGrow(1);
     heading->addChild(std::move(title));
-    auto more = button(
-        i18n::tr(m_moreBarOptions ? "settings.window.fewer-options" : "settings.window.more-options"), "",
-        [this] {
-          m_moreBarOptions = !m_moreBarOptions;
-          m_highlight.clear();
-          requestBody(true);
-        },
-        ButtonVariant::Ghost, Style::controlHeightSm
-    );
-    more->inputArea()->setTabFocusKey("more-bars");
-    heading->addChild(std::move(more));
-    section->addChild(std::move(heading));
-    auto rows = card(3, 0);
-    addSettingRows(*rows, essentials);
-    section->addChild(std::move(rows));
-    content.addChild(std::move(section));
-    if (m_moreBarOptions) {
-      addSections(content, rest);
+    auto summary = column(Style::spaceSm);
+    summary->setPadding(Style::spaceSm, 0, 0, 0);
+    if (p.extra == PageExtra::LayoutPicker) {
+      addLayoutPicker(*summary);
+      std::ranges::stable_partition(rest, [](const Setting* field) {
+        return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
+      });
     }
+    if (!essentials.empty()) {
+      auto rows = card(3, 0);
+      if (p.id == "wallpaper") {
+        rows->addChild(wallpaperRow());
+      }
+      addSettingRows(*rows, essentials);
+      summary->addChild(std::move(rows));
+    }
+    if (!expandable) {
+      if (!bars && !unavailable) {
+        auto reset = resetButton(p, "");
+        reset->setTooltip(i18n::tr("settings.window.reset-section", "name", p.title()));
+        heading->addChild(std::move(reset));
+      }
+      auto section = column(0);
+      section->addChild(std::move(heading));
+      section->addChild(std::move(summary));
+      content.addChild(std::move(section));
+      return;
+    }
+
+    auto section = std::make_unique<Collapsible>();
+    section->setFlushHeader();
+    section->setHeader(std::move(heading));
+    section->headerInput()->setTabFocusKey("more-" + p.id);
+    if (!summary->children().empty()) {
+      section->setSummary(std::move(summary));
+    }
+    auto body = column(Style::spaceLg);
+    body->setPadding(Style::spaceSm, 0, 0, 0);
+    auto populate = [this, &p, bars, body = body.get(), rest = std::move(rest)]() mutable {
+      if (body->children().empty()) {
+        if (p.extra == PageExtra::Bluetooth) {
+          auto panel = card(Style::cardPadding);
+          auto line = row(Style::spaceMd);
+          line->addChild(copyBlock(
+              i18n::tr("settings.bluetooth.visible"), i18n::tr("settings.bluetooth.hint"), Style::fontSizeBody
+          ));
+          line->addChild(
+              ui::toggle({
+                  .out = &m_discoverable,
+                  .onChange = [this](bool enabled) { syncDiscoverability(enabled); },
+                  .configure = [](Toggle& toggle) { toggle.setTabFocusKey("bluetooth.discoverable"); },
+              })
+          );
+          panel->addChild(std::move(line));
+          body->addChild(std::move(panel));
+        }
+        std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
+        addSections(*body, rest);
+        if (!bars) {
+          auto actions = row();
+          actions->addChild(ui::spacer());
+          actions->addChild(resetButton(p, i18n::tr("settings.window.reset-section", "name", p.title())));
+          body->addChild(std::move(actions));
+        }
+      }
+      if (p.extra == PageExtra::Bluetooth) {
+        syncDiscoverability();
+      }
+    };
+    section->setBody(std::move(body));
+    if (m_expandedSections.contains(p.id)) {
+      populate();
+      section->setExpandedImmediate(true);
+    }
+    section->setOnToggle([this, &p, populate = std::move(populate)](bool open) mutable {
+      if (open) {
+        m_expandedSections.insert(p.id);
+        populate();
+      } else {
+        m_expandedSections.erase(p.id);
+      }
+    });
+    content.addChild(std::move(section));
   }
 
   void SettingsWindow::addEntryActions(Flex& line, Collection& collection, std::size_t index) {
@@ -610,9 +725,6 @@ namespace pollen {
       break;
     }
     switch (p.extra) {
-    case PageExtra::LayoutPicker:
-      addLayoutPicker(content);
-      break;
     case PageExtra::DisplayMap: {
       if (m_model.monitors().empty()) {
         content.addChild(infoBox(i18n::tr("settings.displays.empty")));
@@ -634,24 +746,6 @@ namespace pollen {
       }
       m_calendar.addList(content);
       break;
-    case PageExtra::Bluetooth: {
-      auto panel = card(Style::cardPadding);
-      auto line = row(Style::spaceMd);
-      line->addChild(
-          copyBlock(i18n::tr("settings.bluetooth.visible"), i18n::tr("settings.bluetooth.hint"), Style::fontSizeBody)
-      );
-      line->addChild(
-          ui::toggle({
-              .out = &m_discoverable,
-              .onChange = [this](bool enabled) { syncDiscoverability(enabled); },
-              .configure = [](Toggle& toggle) { toggle.setTabFocusKey("bluetooth.discoverable"); },
-          })
-      );
-      syncDiscoverability();
-      panel->addChild(std::move(line));
-      content.addChild(std::move(panel));
-      break;
-    }
     case PageExtra::AppsHint:
       content.addChild(infoBox(i18n::tr("settings.apps.hint")));
       break;
@@ -693,14 +787,8 @@ namespace pollen {
       }
       fieldsToShow.push_back(&field);
     }
-    if (p.extra == PageExtra::LayoutPicker) {
-      // Settings of the selected layout come first.
-      std::ranges::stable_partition(fieldsToShow, [](const Setting* field) {
-        return std::ranges::contains(field->visibleWhen, "layout.mode", &Condition::key);
-      });
-    }
     if (surface) {
-      addBarOptions(content, fieldsToShow);
+      addOptions(content, p, fieldsToShow);
       return;
     }
     std::ranges::stable_partition(fieldsToShow, [](const Setting* field) { return !field->placeholder(); });

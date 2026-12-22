@@ -4471,15 +4471,15 @@
       "minimize": "Minimize",
       "reset-done": "Page reset.",
       "reset-page": "Reset page",
+      "reset-section": "Reset {name}",
+      "section-reset": "{name} reset.",
       "retry": "Retry",
       "enable-overrides": "Umbriel settings are read-only because Umbriel started without an overrides file. Start your next session with `{command}`",
       "runtime-overrides": "These are your saved settings. Temporary changes in Umbriel take priority until they’re cleared.",
       "save-failed": "Umbriel couldn’t save your changes. Retry or discard your edits to reload the current settings.",
       "search": "Search",
       "search-placeholder": "Search settings",
-      "title": "Settings",
-      "fewer-options": "Fewer options",
-      "more-options": "More options"
+      "title": "Settings"
     }
   },
   "ui": {

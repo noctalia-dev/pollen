@@ -12,6 +12,7 @@ namespace pollen::desktop {
   public:
     struct Snapshot {
       std::string path;
+      std::string wallpaper; // A file, or "color:#rrggbb". The one chosen last when displays differ.
       Json base, overrides, effective, palette, magnifiedDocks;
       bool operator==(const Snapshot&) const = default;
     };
@@ -24,6 +25,7 @@ namespace pollen::desktop {
     [[nodiscard]] Result save(Model& model);
     bool writable() const { return !m_snapshot.path.empty(); }
     const Json& palette() const { return m_snapshot.palette; }
+    const std::string& wallpaper() const { return m_snapshot.wallpaper; }
     void setPalette(Json colors) { m_snapshot.palette = std::move(colors); }
 
   private:

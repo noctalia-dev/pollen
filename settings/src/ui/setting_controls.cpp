@@ -180,6 +180,7 @@ namespace pollen {
       auto line = row(Style::spaceSm);
       line->setPadding(Style::spaceMd);
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
+      markHighlight(*line, s);
       return line;
     }
     if (s.control == Control::List || s.control == Control::MultiSelect) {

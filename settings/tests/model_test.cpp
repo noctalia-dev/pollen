@@ -259,7 +259,7 @@ namespace {
     }
     for (const auto& d : domains()) {
       TEST_CHECK(!d.summary().empty() && endsSentence(d.summary()));
-      // Category screens show only what most people look for. The rest belongs on the pages behind them.
+      // Limit the controls visible before expanding a section.
       const auto essentials = std::ranges::count_if(settings(), [&](const Setting& s) {
         return s.essential && !s.surface() && page(s.page).domain == d.id;
       });
@@ -273,6 +273,9 @@ namespace {
 
   void declaredVisibility() {
     Model m;
+    TEST_CHECK(m.set(setting("input.touchpad.enabled"), false));
+    TEST_CHECK(!m.isVisible(setting("input.touchpad.tap")) && page("touchpad").inlineSection());
+    TEST_CHECK(!page("bars").inlineSection() && !page("displays").inlineSection());
     TEST_CHECK(m.isVisible(setting("theme.builtin")) && !m.isVisible(setting("theme.custom_palette")));
     TEST_CHECK(m.set(setting("theme.source"), std::string("Custom")));
     TEST_CHECK(!m.isVisible(setting("theme.builtin")) && m.isVisible(setting("theme.custom_palette")));

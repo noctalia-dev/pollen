@@ -115,6 +115,7 @@ namespace pollen {
 
   struct Page {
     UmbrielFields umbrielFields() const;
+    bool inlineSection() const;
     std::string id, domain, icon;
     bool rebuildOnChange = false; // Any change redraws the page body.
     PageView view = PageView::Settings;
@@ -162,7 +163,7 @@ namespace pollen {
     bool workspaceTarget = false; // Text that names a workspace by index or name.
     bool alwaysInRule = false;    // Shown on every rule; cannot be removed from it.
     bool listed = true;           // False when a page draws it with a custom view.
-    bool essential = false;       // Shown on its category's screen, or before "More options" on the bars page.
+    bool essential = false;       // Stays visible when the section is collapsed.
     bool scratchpadName = false;  // Renaming retargets scratchpad references.
     bool bareSummary = false;     // Rule summaries show the value without the title.
     std::string emptyLabelKey;    // Label for the empty choice; default "inherit".

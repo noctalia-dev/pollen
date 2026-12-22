@@ -48,8 +48,13 @@ Collapsible::Collapsible() {
   chevron->setGlyph("chevron-down");
   chevron->setGlyphSize(Style::fontSizeBody);
   chevron->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
-  chevron->setVisible(false);
-  m_chevron = static_cast<Glyph*>(m_headerRow->addChild(std::move(chevron)));
+  auto chevronButton = std::make_unique<Flex>();
+  chevronButton->setAlign(FlexAlign::Center);
+  chevronButton->setJustify(FlexJustify::Center);
+  chevronButton->setStyleRadius(Style::radiusMd);
+  chevronButton->setVisible(false);
+  m_chevron = static_cast<Glyph*>(chevronButton->addChild(std::move(chevron)));
+  m_chevronButton = static_cast<Flex*>(m_headerRow->addChild(std::move(chevronButton)));
 
   auto clip = std::make_unique<Node>();
   clip->setClipChildren(true);
@@ -69,13 +74,18 @@ void Collapsible::toggleFromInput() {
 }
 
 void Collapsible::refreshHeader() {
-  applyItemState(
-      *m_headerRow,
-      {.target = m_headerInput->focused() && InputDispatcher::keyboardModality(),
-       .hovered = m_headerInput->hovered(),
-       .pressed = m_headerInput->pressed(),
-       .enabled = m_headerInput->enabled()}
-  );
+  const ItemState state{
+      .target = m_headerInput->focused() && InputDispatcher::keyboardModality(),
+      .hovered = m_headerInput->hovered(),
+      .pressed = m_headerInput->pressed(),
+      .enabled = m_headerInput->enabled()
+  };
+  if (m_flushHeader) {
+    const ItemPart chevron{m_chevron, ColorRole::OnSurfaceVariant};
+    applyItemState(*m_chevronButton, state, {&chevron, 1}, {.scale = m_scale});
+  } else {
+    applyItemState(*m_headerRow, state);
+  }
 }
 
 void Collapsible::setHeader(std::unique_ptr<Node> header) {
@@ -90,6 +100,17 @@ void Collapsible::setHeader(std::unique_ptr<Node> header) {
   markLayoutDirty();
 }
 
+void Collapsible::setSummary(std::unique_ptr<Node> summary) {
+  if (m_summary) {
+    removeChild(m_summary);
+    m_summary = nullptr;
+  }
+  if (summary) {
+    summary->setParticipatesInLayout(false);
+    m_summary = insertChildAt(1, std::move(summary));
+  }
+}
+
 void Collapsible::setBody(std::unique_ptr<Node> body) {
   if (m_bodyNode != nullptr) {
     m_clipContainer->removeChild(m_bodyNode);
@@ -100,9 +121,7 @@ void Collapsible::setBody(std::unique_ptr<Node> body) {
     m_bodyNode->setPosition(0.0F, 0.0F);
   }
   const bool hasBody = m_bodyNode != nullptr;
-  if (m_chevron != nullptr) {
-    m_chevron->setVisible(hasBody);
-  }
+  m_chevronButton->setVisible(hasBody);
   if (m_headerInput != nullptr) {
     m_headerInput->setEnabled(hasBody);
   }
@@ -154,6 +173,11 @@ void Collapsible::setScale(float scale) {
   if (m_chevron != nullptr) {
     m_chevron->setGlyphSize(Style::fontSizeBody * m_scale);
   }
+  m_chevronButton->setStyleRadius(Style::radiusMd, m_scale);
+  if (m_flushHeader) {
+    m_chevronButton->setMinWidth(Style::controlHeightSm * m_scale);
+    m_chevronButton->setMinHeight(Style::controlHeightSm * m_scale);
+  }
   if (m_headerRow != nullptr) {
     m_headerRow->setGap(Style::spaceXs * m_scale);
     m_headerRow->setStyleRadius(Style::radiusMd, m_scale);
@@ -169,6 +193,12 @@ void Collapsible::setHeaderPadding(float vertical, float horizontal) {
     m_headerRow->setPadding(m_headerPaddingV * m_scale, m_headerPaddingH * m_scale);
   }
   markLayoutDirty();
+}
+
+void Collapsible::setFlushHeader() {
+  m_flushHeader = true;
+  setHeaderPadding(0.0F, 0.0F);
+  setScale(m_scale);
 }
 
 void Collapsible::applyExpandedProgress(float t) {
@@ -189,11 +219,11 @@ void Collapsible::applyExpandedProgress(float t) {
 void Collapsible::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
 
+  LayoutConstraints bodyConstraints;
+  if (width() > 0.0F) {
+    bodyConstraints.setExactWidth(width());
+  }
   if (m_bodyNode != nullptr) {
-    LayoutConstraints bodyConstraints;
-    if (width() > 0.0F) {
-      bodyConstraints.setExactWidth(width());
-    }
     LayoutSize bodySz = m_bodyNode->measure(renderer, bodyConstraints);
     if (std::abs(bodySz.height - m_bodyNaturalHeight) > 0.5F) {
       m_bodyNaturalHeight = bodySz.height;
@@ -208,17 +238,22 @@ void Collapsible::doLayout(Renderer& renderer) {
     m_headerRow->arrange(renderer, LayoutRect{0.0F, 0.0F, width(), m_headerRow->height()});
   }
 
-  const float headerH = (m_headerInput != nullptr) ? m_headerInput->height() : 0.0F;
+  float bodyTop = m_headerInput->height();
+  if (m_summary) {
+    const float summaryH = m_summary->measure(renderer, bodyConstraints).height;
+    m_summary->arrange(renderer, {0.0F, bodyTop, width(), summaryH});
+    bodyTop += summaryH;
+  }
 
   if (m_clipContainer != nullptr) {
     m_clipContainer->setFrameSize(width(), m_clipHeight);
-    m_clipContainer->setPosition(0.0F, headerH);
+    m_clipContainer->setPosition(0.0F, bodyTop);
     if (m_bodyNode != nullptr && m_bodyNaturalHeight > 0.0F) {
       m_bodyNode->arrange(renderer, LayoutRect{0.0F, 0.0F, width(), m_bodyNaturalHeight});
     }
   }
 
-  setFrameSize(width(), headerH + m_clipHeight);
+  setFrameSize(width(), bodyTop + m_clipHeight);
 }
 
 LayoutSize Collapsible::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
@@ -230,11 +265,16 @@ LayoutSize Collapsible::doMeasure(Renderer& renderer, const LayoutConstraints& c
     }
   }
 
+  LayoutConstraints bodyConstraints;
+  if (constraints.hasMaxWidth) {
+    bodyConstraints.setExactWidth(constraints.maxWidth);
+  }
+  if (m_summary) {
+    const auto summary = m_summary->measure(renderer, bodyConstraints);
+    headerSize.width = std::max(headerSize.width, summary.width);
+    headerSize.height += summary.height;
+  }
   if (m_bodyNode != nullptr) {
-    LayoutConstraints bodyConstraints;
-    if (constraints.hasMaxWidth) {
-      bodyConstraints.setExactWidth(constraints.maxWidth);
-    }
     LayoutSize bodySz = m_bodyNode->measure(renderer, bodyConstraints);
     m_bodyNaturalHeight = bodySz.height;
     m_clipHeight = m_expandProgress * m_bodyNaturalHeight;

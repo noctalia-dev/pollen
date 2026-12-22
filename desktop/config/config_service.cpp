@@ -683,6 +683,7 @@ nlohmann::json ConfigService::configDumpJson() const {
       {"effective", pollen::desktop::config::tomlTableToJson(*m_configTable)},
       {pollen::desktop::ipc::dock::kMagnifiedDocks, magnifiedDocks(m_config)},
       {"overrides_path", m_overridesPath},
+      {"wallpaper_path", m_wallpaperState.palettePath()},
   };
 }
 

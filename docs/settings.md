@@ -20,7 +20,7 @@ You can search for a setting without knowing which page it’s on. For example, 
 
 If a translation is missing, you may still see some words in English.
 
-Each category opens on the settings most people need. Choose **More options** beside a heading to see the rest of that page.
+Each category opens on the settings most people need. Select a heading with a down arrow to reveal the rest of that section. Select it again to hide them.
 
 Use the arrows at the top, your mouse’s **Back** and **Forward** buttons, or **Alt + Left** and **Alt + Right** to revisit pages.
 
@@ -44,6 +44,6 @@ For an item on the bar, such as a clock, click it with the middle mouse button t
 
 ## Undo your changes
 
-Open the page you changed and choose **Reset page**. Other pages keep their values.
+Expand the section you changed and choose its reset button at the bottom, such as **Reset Wallpaper**. If the section doesn’t expand, use the reset arrow beside its name. On a separate page, choose **Reset page**. Other sections keep their values.
 
 Resetting a page brings back its default values. If you also change settings by hand, the values from your configuration files take priority over the defaults.

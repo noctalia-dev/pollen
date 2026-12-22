@@ -15,13 +15,16 @@ public:
   Collapsible();
 
   void setHeader(std::unique_ptr<Node> header);
+  // Always visible below the header, outside its click target.
+  void setSummary(std::unique_ptr<Node> summary);
   void setBody(std::unique_ptr<Node> body);
   void setExpanded(bool expanded);
   void setExpandedImmediate(bool expanded);
   void setScale(float scale);
-  // Header row padding, scaled with setScale(). Defaults to the card-style inset; set it to 0 when
-  // the header has to line up with flush-left content around it.
+  // Header row padding, scaled with setScale(). Defaults to the card-style inset.
   void setHeaderPadding(float vertical, float horizontal);
+  // For section titles: no inset, and hover and focus show on the chevron instead of the whole row.
+  void setFlushHeader();
   // Fires when the header toggles the section, not when the state is set programmatically.
   void setOnToggle(std::function<void(bool expanded)> callback);
 
@@ -38,6 +41,8 @@ private:
 
   Flex* m_headerRow = nullptr;
   Node* m_userHeader = nullptr;
+  Node* m_summary = nullptr;
+  Flex* m_chevronButton = nullptr;
   Glyph* m_chevron = nullptr;
   InputArea* m_headerInput = nullptr;
   Node* m_clipContainer = nullptr;
@@ -51,5 +56,6 @@ private:
   float m_scale = 1.0F;
   float m_headerPaddingV = 0.0F;
   float m_headerPaddingH = Style::spaceMd;
+  bool m_flushHeader = false;
   bool m_expanded = false;
 };

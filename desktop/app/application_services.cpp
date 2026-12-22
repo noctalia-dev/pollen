@@ -941,6 +941,10 @@ void Application::initAuxServicesAndHooks() {
       m_syncScriptApiOutputs();
     }
     m_themeService.onWallpaperChange();
+    // The config watcher skips our own writes, so Settings would keep showing the old wallpaper.
+    if (m_desktopIpcServer) {
+      m_desktopIpcServer->configChanged();
+    }
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
     }

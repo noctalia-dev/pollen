@@ -25,6 +25,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -72,6 +73,7 @@ namespace pollen {
     void keyboard(const KeyboardEvent& event);
     bool recordingChord() const;
     void navigate(Location location, std::string highlight = {});
+    void resolveSection(Location& loc, std::string_view highlight);
     void back();
     void forward();
     void clearSearch();
@@ -81,7 +83,8 @@ namespace pollen {
     void updateActions();
     void scheduleTooltip(InputArea* area);
     void updateTooltip(Renderer& renderer);
-    bool canResetPage() const;
+    bool canResetPage(const Page& p) const;
+    std::unique_ptr<Button> resetButton(const Page& p, std::string_view label);
     void addLayoutPicker(Flex& content);
     void appPicker(Flex& content);
     void beginAppPicker(const Setting& setting);
@@ -116,10 +119,9 @@ namespace pollen {
     void detail(Flex& content);
     void results(Flex& content);
     void addTitle(Flex& content, std::string_view eyebrow, std::string_view title, std::string_view subtitle);
-    std::unique_ptr<Button> wallpaperButton();
+    std::unique_ptr<Node> wallpaperRow();
     void addPageCard(Flex& parent, const Page& page, float width);
-    void addEssentials(Flex& content, const Page& page, const std::vector<const Setting*>& fields);
-    void addBarOptions(Flex& content, const std::vector<const Setting*>& fields);
+    void addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields);
     void addSections(Flex& content, const std::vector<const Setting*>& all);
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     void markHighlight(Flex& line, const Setting& s);
@@ -140,7 +142,7 @@ namespace pollen {
     std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
     void addCollection(Flex& content, Collection& collection);
     void addEntryActions(Flex& line, Collection& collection, std::size_t index);
-    void resetCurrentPage(std::string_view target = {});
+    void resetPage(const Page& current, std::string_view target = {});
     void removeKeybind(std::size_t index, std::string_view target = {});
     void removeEntry(Collection& collection, std::string_view target = {});
     std::unique_ptr<Node> scratchpadSelect(
@@ -245,12 +247,13 @@ namespace pollen {
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;
     bool m_logoDirty = true;
-    bool m_moreBarOptions = false;
+    std::unordered_set<std::string_view> m_expandedSections;
+    const Page* m_sectionTarget = nullptr;
     Input* m_search = nullptr;
     Button* m_backButton = nullptr;
     std::size_t m_searchBatches = 1;
     ScrollView* m_scroll = nullptr;
-    Button* m_resetButton = nullptr;
+    std::vector<std::pair<const Page*, Button*>> m_resetButtons;
     Node* m_highlightNode = nullptr;
     Location m_location;
     std::vector<Location> m_history;

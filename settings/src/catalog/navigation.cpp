@@ -161,6 +161,13 @@ namespace pollen {
     throw std::out_of_range("Unknown setting");
   }
 
+  bool Page::inlineSection() const {
+    // Conditional rows may all disappear without changing the page's destination (model_test).
+    return std::ranges::any_of(settings(), [this](const Setting& s) {
+      return s.page == id && s.listed && s.essential && !s.surface();
+    });
+  }
+
   UmbrielFields Page::umbrielFields() const {
     bool compositor = view == PageView::Keybinds, other = false;
     for (const auto& field : settings()) {

@@ -232,7 +232,7 @@ namespace pollen {
       if (!m_events.connected()) {
         m_events.start(desktop::ipc::socketPath());
       }
-      if (m_discoverable) {
+      if (m_discoverable && m_expandedSections.contains("bluetooth")) {
         syncDiscoverability();
       }
       if (m_calendar.pending() || calendarVisible()) {
@@ -369,6 +369,7 @@ namespace pollen {
   }
 
   bool SettingsWindow::open(std::uint32_t width, std::uint32_t height, Location initial) {
+    resolveSection(initial, {});
     m_location = std::move(initial);
     m_history = {m_location};
     if (!m_surface.initialize(
@@ -509,8 +510,7 @@ namespace pollen {
       }
     }
     m_highlight = std::move(highlight);
-    // A search result may be one of the options behind "More options".
-    m_moreBarOptions = !m_highlight.empty() && setting(m_highlight).surface() && !setting(m_highlight).essential;
+    resolveSection(loc, m_highlight);
     if (loc != m_location) {
       m_history.resize(m_historyIndex + 1);
       m_history.push_back(loc);
@@ -590,7 +590,7 @@ namespace pollen {
     m_scroll = nullptr;
     m_toast = nullptr;
     m_tooltip = nullptr;
-    m_resetButton = nullptr;
+    m_resetButtons.clear();
     m_display.clearCountdown();
     m_search = nullptr;
     m_pickerOverlay = nullptr;
@@ -785,7 +785,7 @@ namespace pollen {
     m_initialsAvatar = nullptr;
     m_highlightNode = nullptr;
     m_layoutPreviews.clear();
-    m_resetButton = nullptr;
+    m_resetButtons.clear();
     m_scroll = nullptr;
     empty(*m_body);
     m_contentWidth = std::min(m_bodyWidth - 2 * kBodyPad, kMaxContentWidth);
@@ -873,6 +873,7 @@ namespace pollen {
     } else {
       m_scroll->requestScrollToOffset(m_restoreScroll);
     }
+    m_sectionTarget = nullptr;
     m_restoreScroll = 0;
     m_bodyDirty = false;
     m_previewDirty = false;
@@ -930,8 +931,8 @@ namespace pollen {
 
   void SettingsWindow::updateActions() {
     m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty());
-    if (m_resetButton) {
-      m_resetButton->setEnabled(canResetPage());
+    for (const auto& [p, reset] : m_resetButtons) {
+      reset->setEnabled(canResetPage(*p));
     }
     if (m_toast) {
       m_root->removeChild(m_toast);
