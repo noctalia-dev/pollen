@@ -21,8 +21,9 @@ namespace {
     const auto& entries = desktopEntries();
     const auto entry = app_identity::findDesktopEntry("EditorClass", entries);
     TEST_CHECK(entry && entry->id == "org.example.Editor");
-    const auto shortId = app_identity::findDesktopEntry("zed", entries);
-    TEST_CHECK(shortId && shortId->id == "dev.example.Zed");
+    // The scan always includes /usr/share, so this name must not match an installed app.
+    const auto shortId = app_identity::findDesktopEntry("qzx", entries);
+    TEST_CHECK(shortId && shortId->id == "dev.example.Qzx");
     TEST_CHECK(!app_identity::findDesktopEntry("org.other.Player", entries));
     TEST_CHECK(!app_identity::findDesktopEntry("secret", entries));
     const auto game = app_identity::findDesktopEntry("steam_app_123", entries);
@@ -66,7 +67,7 @@ namespace {
       TEST_CHECK(resolver.resolveAppOrIconName("EditorClass", 32) == apps / "editor.svg");
       TEST_CHECK(resolver.resolveAppOrIconName("org.example.Editor.desktop", 32) == apps / "editor.svg");
       TEST_CHECK(resolver.resolveAppOrIconName("editor-nightly", 32) == apps / "editor-nightly.svg");
-      TEST_CHECK(resolver.resolveAppOrIconName("zed", 32) == apps / "editor.svg");
+      TEST_CHECK(resolver.resolveAppOrIconName("qzx", 32) == apps / "editor.svg");
       TEST_CHECK(resolver.resolveAppOrIconName((apps / "bare.svg").string(), 32) == apps / "bare.svg");
       TEST_CHECK(resolver.resolveAppOrIconName("uninstalled", 32).empty());
     });
@@ -232,7 +233,7 @@ int main() {
     std::ofstream(entries / (id + ".desktop")) << "[Desktop Entry]\nType=Application\nName=" << id << "\n" << extra;
   };
   writeEntry("org.example.Editor", "Icon=editor\nStartupWMClass=EditorClass\n");
-  writeEntry("dev.example.Zed", "Icon=editor\n");
+  writeEntry("dev.example.Qzx", "Icon=editor\n");
   writeEntry("org.first.Player", "Icon=editor\n");
   writeEntry("org.second.Player", "Icon=editor\n");
   writeEntry("secret", "NoDisplay=true\nIcon=editor\n");
