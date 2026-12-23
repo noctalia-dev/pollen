@@ -12,11 +12,6 @@ PanelCard::PanelCard(
 )
     : m_animations(animations), m_onMoved(std::move(onMoved)), m_onContentChanged(std::move(onContentChanged)) {}
 
-void PanelCard::open(const Options& options) {
-  reset();
-  m_options = options;
-}
-
 void PanelCard::setPlacement(const panel_placement::Placement& placement) {
   const auto adopt = [](Axis& axis, int origin, int extent, Axis::Align align, std::optional<float> anchor) {
     axis.origin = origin;
@@ -32,20 +27,6 @@ void PanelCard::mount(Panel& panel, Node& root, Node& content) {
   m_panel = &panel;
   m_root = &root;
   m_content = &content;
-}
-
-void PanelCard::reset() {
-  m_options = {};
-  m_x = {};
-  m_y = {};
-  m_rect = {};
-  m_contentWidth = 0.0F;
-  m_contentHeight = 0.0F;
-  m_panel = nullptr;
-  m_root = nullptr;
-  m_content = nullptr;
-  m_animation = 0;
-  m_collapse = nullptr;
 }
 
 InputRect PanelCard::outputRect() const {

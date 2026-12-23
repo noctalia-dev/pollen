@@ -28,13 +28,11 @@ class PanelClickShield : public PopupGrabHost {
 public:
   using ExcludeProvider = std::function<std::vector<InputRect>(wl_output*)>;
 
-  PanelClickShield() = default;
+  explicit PanelClickShield(WaylandConnection& wayland);
   ~PanelClickShield() override;
 
   PanelClickShield(const PanelClickShield&) = delete;
   PanelClickShield& operator=(const PanelClickShield&) = delete;
-
-  void initialize(WaylandConnection& wayland);
 
   // Map a fullscreen shield on each of the given outputs and track grabbing popups.
   void activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider);
@@ -80,7 +78,7 @@ private:
   void applyConfigured(Shield& shield, std::uint32_t width, std::uint32_t height);
   void applyInputRegion(Shield& shield);
 
-  WaylandConnection* m_wayland = nullptr;
+  WaylandConnection& m_wayland;
   wl_buffer* m_buffer = nullptr;
   std::unordered_set<wl_surface*> m_grabbingPopups;
   bool m_attachedPopupOpen = false;

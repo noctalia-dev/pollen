@@ -203,6 +203,7 @@ _desktop_shell_sources = files(
   'osd/osd_overlay.cpp',
   'osd/privacy_osd.cpp',
   'palette_swatch_preview.cpp',
+  'panel/open_panel.cpp',
   'panel/panel_backdrop.cpp',
   'panel/panel_card.cpp',
   'panel/panel_click_shield.cpp',

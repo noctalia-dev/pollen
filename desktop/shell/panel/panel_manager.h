@@ -1,56 +1,36 @@
 #pragma once
 
-#include "config/config_types.h"
-#include "core/timer_manager.h"
-#include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/dialogs/layer_popup_host.h"
 #include "shell/panel/panel_backdrop.h"
 #include "shell/panel/panel_bar_hooks.h"
-#include "shell/panel/panel_card.h"
-#include "shell/panel/panel_click_shield.h"
-#include "shell/panel/panel_placement.h"
-#include "shell/panel/panel_reveal.h"
+#include "shell/panel/panel_open_request.h"
 #include "shell/panel/persistent_panel_host.h"
-#include "shell/panel/surface_clear_wait.h"
-#include "ui/signal.h"
 
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 class ConfigService;
 class CompositorPlatform;
 class ContextMenuPopup;
-class SelectDropdownPopup;
+class InputArea;
 class IpcService;
-class LayerSurface;
-class Node;
+class OpenPanel;
 class Panel;
 class RenderContext;
-class Surface;
 class WaylandConnection;
-enum class LayerShellLayer : std::uint32_t;
-enum class LayerShellKeyboard : std::uint32_t;
 struct KeyboardEvent;
 struct PointerEvent;
 struct wl_output;
 struct wl_surface;
 
-struct PanelOpenRequest {
-  wl_output* output = nullptr;
-  float anchorX = 0.0F;
-  float anchorY = 0.0F;
-  bool hasExplicitAnchor = false;
-  bool hasAnchorPosition = false;
-  std::string_view context;
-  std::string_view sourceBarName;
-};
-
+// Which panels exist, and which one is open. At most one ordinary panel is on screen at a time; persistent panels have
+// their own host.
 class PanelManager {
 public:
   PanelManager();
@@ -102,14 +82,13 @@ public:
   bool isOpen() const noexcept;
   bool isOpenPanel(std::string_view panelId) const noexcept;
   bool isPanelTransitionActive() const noexcept;
-  bool isAttachedOpen() const noexcept;
   // Output the active panel is on; null when none is open.
   wl_output* attachedPanelOutput() const noexcept;
   // Bar that opened the active panel; empty when none was recorded.
   std::string_view attachedSourceBarName() const noexcept;
   // Bar the active panel is joined to. Empty when it floats or grows from the frame or display edge.
   std::string_view hostBarName() const noexcept;
-  const std::string& activePanelId() const noexcept;
+  std::string_view activePanelId() const noexcept;
   // True when a panel is open and it reports the given context as active (e.g. control-center tab).
   bool isActivePanelContext(std::string_view context) const noexcept;
   std::optional<LayerPopupParentContext> popupParentContextForSurface(wl_surface* surface) const noexcept;
@@ -136,8 +115,8 @@ public:
   void onConfigReloaded();
   void onIconThemeChanged();
   void focusArea(InputArea* area);
-  InputDispatcher& inputDispatcher() noexcept { return m_inputDispatcher; }
-  const InputDispatcher& inputDispatcher() const noexcept { return m_inputDispatcher; }
+  // The open panel's dispatcher, or one without a scene while no panel is open.
+  InputDispatcher& inputDispatcher() noexcept;
   void requestUpdateOnly();
   void requestLayout();
   // Requests a redraw on the active panel surface without re-running panel
@@ -153,26 +132,12 @@ public:
 private:
   static PanelManager* s_instance;
 
-  void buildScene(std::uint32_t width, std::uint32_t height);
-  void prepareFrame(bool needsUpdate, bool needsLayout);
-  void applyPendingPanelFocus();
+  // Whether this panel is the open one and not already closing.
+  bool isShowing(std::string_view panelId) const noexcept;
+  bool ownsSurface(wl_surface* surface) const noexcept;
+  void closeActivePopup();
   void destroyPanel();
-  void activateClickShield();
-  void restorePanelInput();
-  void applyKeyboardRelaxation(LayerShellKeyboard mode);
-  void animateReveal();
-  void applyReveal();
-  void updateBackdrop();
-  LayerSurface* hostSurface() const;
-  void measureOutput();
-  void setRevealEdge(const panel_placement::Placement& placement);
-  void resetPanelState();
-  void startAttachedOpenAnimation();
-  [[nodiscard]] float activeDetachedBackgroundOpacity() const noexcept;
-  void updateCardOpacity();
-  // Move the card's input and material with it.
-  void onCardMoved();
-  void requestDirtyFrame(bool deferLayout = false);
+  void retireOpenPanel();
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
@@ -183,46 +148,19 @@ private:
   std::function<void()> m_panelClosedCallback;
   std::function<void()> m_panelOpenedCallback;
   PanelBackdrop m_backdrop;
-  PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
+  std::function<void()> m_afterCaptureClose;
+  // May belong to the open panel or to a persistent one.
+  ContextMenuPopup* m_activePopup = nullptr;
+  InputDispatcher m_idleInput;
+  // Set while OpenPanel::show() runs.
+  bool m_inTransition = false;
 
-  std::unique_ptr<Surface> m_surface;
-  LayerSurface* m_layerSurface = nullptr;
-  LayerShellLayer m_panelLayer = LayerShellLayer::Top;
-  // m_sceneRoot must be destroyed before m_animations — ~Node() calls cancelForOwner().
-  // Also m_panels (which own their own Nodes parented under m_sceneRoot) must be destroyed
-  // before m_animations for the same reason.
-  AnimationManager m_animations;
-  std::unique_ptr<Node> m_sceneRoot;
-  Signal<>::ScopedConnection m_paletteConn;
-  InputDispatcher m_inputDispatcher;
-
+  // m_panels must be destroyed before m_open: they may own nodes that refer to its animations.
+  std::unique_ptr<OpenPanel> m_open;
+  // Closed panels whose handlers may still be on the stack; destroyed from the main loop.
+  std::vector<std::unique_ptr<OpenPanel>> m_retired;
   std::unordered_map<std::string, std::unique_ptr<Panel>> m_panels;
   // Active panel unregistered while its surface was initializing; destroyed once the open finishes.
   std::unique_ptr<Panel> m_retiredActivePanel;
-  Panel* m_activePanel = nullptr;
-  std::string m_activePanelId;
-  std::string m_pendingOpenContext;
-
-  wl_output* m_output = nullptr;
-  wl_surface* m_wlSurface = nullptr;
-  std::optional<InputRect> m_panelOutputInputRect;
-  PanelCard m_card;
-  PanelReveal m_reveal;
-  bool m_externalDialogActive = false;
-  float m_detachedBackgroundOpacity = 1.0F;
-  Timer m_keyboardRelaxTimer;
-  SurfaceClearWait m_captureClear;
-  std::function<void()> m_afterCaptureClose;
-  std::string m_sourceBarName; // name of the bar that opened the current panel
-  std::string m_hostBarName;   // name of the bar it is joined to
-  panel_placement::Request m_placementRequest;
-  bool m_pointerInside = false;
-  bool m_inTransition = false;
-  bool m_closing = false;
-  bool m_attachedOpenAnimationPending = false;
-  std::size_t m_attachedPopupCount = 0;
-  ContextMenuPopup* m_activePopup = nullptr;
-  std::unique_ptr<SelectDropdownPopup> m_selectPopup;
-  std::uint64_t m_destroyGeneration = 0; // invalidates stale deferred destroyPanel calls
 };
