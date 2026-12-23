@@ -79,13 +79,13 @@ private:
   void rebuildProgramVolumes(Renderer& renderer);
   void syncProgramVolumeRows();
   void queueProgramSinkVolume(std::uint32_t id, float value);
-  void flushPendingProgramVolumes(bool force = false);
+  void flushPendingProgramVolumes();
   float sliderMaximum() const;
   void flushPendingVolumes(bool force = false);
 
   void openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& menu);
   void openProgramRoutingMenu(Node* anchor, std::uint32_t programStreamId);
-  void syncEffectsProfileControls(Renderer& renderer);
+  void syncEffectsProfileControls();
 
   PipeWireService* m_audio = nullptr;
   EasyEffectsService* m_easyEffects = nullptr;

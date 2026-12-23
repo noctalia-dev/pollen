@@ -263,13 +263,12 @@ namespace {
     }
   }
 
-  std::vector<std::string> streamMatchTokens(const AudioNode& node, std::string_view resolvedAppName) {
+  std::vector<std::string> streamMatchTokens(const AudioNode& node) {
     std::vector<std::string> tokens;
     appendMatchToken(tokens, node.applicationId);
     appendMatchToken(tokens, node.applicationBinary);
     appendMatchToken(tokens, node.applicationName);
     appendMatchToken(tokens, node.iconName);
-    appendMatchToken(tokens, std::string(resolvedAppName));
     return tokens;
   }
 
@@ -451,7 +450,7 @@ namespace {
       return;
     }
     lastKey = nextKey;
-    const std::vector<std::string> streamTokens = streamMatchTokens(node, node.applicationName);
+    const std::vector<std::string> streamTokens = streamMatchTokens(node);
     const std::string tokenPreview = formatTokenPreview(streamTokens, 12);
     if (player != nullptr) {
       kLogProgramUi.debug(
@@ -472,10 +471,8 @@ namespace {
     }
   }
 
-  const MprisPlayerInfo* findMatchingPlayer(
-      const std::vector<MprisPlayerInfo>& players, const AudioNode& node, std::string_view resolvedAppName
-  ) {
-    const std::vector<std::string> streamTokens = streamMatchTokens(node, resolvedAppName);
+  const MprisPlayerInfo* findMatchingPlayer(const std::vector<MprisPlayerInfo>& players, const AudioNode& node) {
+    const std::vector<std::string> streamTokens = streamMatchTokens(node);
     const MprisPlayerInfo* fallback = nullptr;
     for (const auto& player : players) {
       if (!tokenListsMatch(streamTokens, playerMatchTokens(player))) {
@@ -912,7 +909,7 @@ AudioTab::AudioTab(
 AudioTab::~AudioTab() = default;
 
 void AudioTab::openDeviceMenu(DeviceVolumeRowState& row, const DeviceMenuModel& menu) {
-  if (m_deviceMenuPopup == nullptr || m_audio == nullptr || !menu.devices || !menu.defaultDeviceId || !menu.activate) {
+  if (m_deviceMenuPopup == nullptr || m_audio == nullptr) {
     return;
   }
 
@@ -977,10 +974,7 @@ bool AudioTab::dragging() const noexcept {
       || (m_inputDeviceVolume.slider != nullptr && m_inputDeviceVolume.slider->dragging())) {
     return true;
   }
-  return std::ranges::any_of(m_programRows, [&](Flex* row) {
-    auto* programRow = static_cast<ProgramVolumeRow*>(row);
-    return programRow != nullptr && programRow->dragging();
-  });
+  return std::ranges::any_of(m_programRows, [](Flex* row) { return static_cast<ProgramVolumeRow*>(row)->dragging(); });
 }
 
 bool AudioTab::dismissTransientUi() {
@@ -1200,7 +1194,7 @@ void AudioTab::doUpdate(Renderer& renderer) {
     return;
   }
   rebuildProgramVolumes(renderer);
-  syncEffectsProfileControls(renderer);
+  syncEffectsProfileControls();
   syncProgramVolumeRows();
 
   const float maximum = sliderMaximum();
@@ -1255,7 +1249,7 @@ void AudioTab::doUpdate(Renderer& renderer) {
 
 void AudioTab::onClose() {
   flushPendingVolumes(true);
-  flushPendingProgramVolumes(true);
+  flushPendingProgramVolumes();
   m_outputDeviceVolume.volumeDebounceTimer.stop();
   m_inputDeviceVolume.volumeDebounceTimer.stop();
   m_programSinkDebounceTimer.stop();
@@ -1281,7 +1275,7 @@ void AudioTab::onClose() {
   m_lastSourceCommitAt = {};
 }
 
-void AudioTab::syncEffectsProfileControls(Renderer& /*renderer*/) {
+void AudioTab::syncEffectsProfileControls() {
   const auto outputProfiles = m_easyEffects != nullptr ? m_easyEffects->effectsProfiles(AudioEffectsProfileKind::Output)
                                                        : std::vector<std::string>{};
   const auto inputProfiles = m_easyEffects != nullptr ? m_easyEffects->effectsProfiles(AudioEffectsProfileKind::Input)
@@ -1326,7 +1320,6 @@ void AudioTab::syncEffectsProfileControls(Renderer& /*renderer*/) {
     select->setOptions(profiles);
     if (!hasProfiles) {
       select->clearSelection();
-      select->setOnSelectionChanged(nullptr);
       return;
     }
 
@@ -1411,11 +1404,11 @@ void AudioTab::rebuildProgramVolumes(Renderer& renderer) {
     const auto& state = m_audio->state();
     const auto players = allMprisPlayers(m_mpris);
     for (const auto& sink : sortedDevices(state.programOutputs)) {
-      const MprisPlayerInfo* player = findMatchingPlayer(players, sink, sink.applicationName);
+      const MprisPlayerInfo* player = findMatchingPlayer(players, sink);
       auto row = std::make_unique<ProgramVolumeRow>(
           m_audio, sink.id, sliderMax, scale,
           [this, sinkId = sink.id](float value) { queueProgramSinkVolume(sinkId, value); },
-          [this] { flushPendingProgramVolumes(true); }
+          [this] { flushPendingProgramVolumes(); }
       );
       row->syncFromNode(sink, player, sliderMax, players.size());
       row->setRoutingMenuRequestedCallback([this, streamId = sink.id](Node* anchor) {
@@ -1453,15 +1446,12 @@ void AudioTab::syncProgramVolumeRows() {
       : std::nullopt;
   for (Flex* node : m_programRows) {
     auto* row = static_cast<ProgramVolumeRow*>(node);
-    if (row == nullptr) {
-      continue;
-    }
     row->setIconColorization(tint);
     const auto it = outputsById.find(row->id());
     if (it == outputsById.end()) {
       continue;
     }
-    const MprisPlayerInfo* player = findMatchingPlayer(players, *it->second, it->second->applicationName);
+    const MprisPlayerInfo* player = findMatchingPlayer(players, *it->second);
     row->syncFromNode(*it->second, player, sliderMax, players.size());
   }
 }
@@ -1476,10 +1466,10 @@ void AudioTab::queueProgramSinkVolume(std::uint32_t id, float value) {
   m_pendingProgramSinkVolume = std::clamp(value, 0.0F, sliderMax);
 
   m_programSinkDebounceTimer.stop();
-  m_programSinkDebounceTimer.start(kVolumeCommitInterval, [this] { flushPendingProgramVolumes(false); });
+  m_programSinkDebounceTimer.start(kVolumeCommitInterval, [this] { flushPendingProgramVolumes(); });
 }
 
-void AudioTab::flushPendingProgramVolumes(bool) {
+void AudioTab::flushPendingProgramVolumes() {
   if (m_audio == nullptr) {
     m_programSinkDebounceTimer.stop();
     m_pendingProgramSinkId = 0;
