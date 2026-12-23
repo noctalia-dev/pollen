@@ -166,29 +166,6 @@ namespace {
     return !appId.empty() && appName != appId && idLooksSpecific && nameLooksSimple;
   }
 
-  std::string prettifyIdentifier(std::string value) {
-    if (value.empty()) {
-      return value;
-    }
-    for (char& ch : value) {
-      if (ch == '-' || ch == '_' || ch == '.') {
-        ch = ' ';
-      }
-    }
-    bool capitalize = true;
-    for (char& ch : value) {
-      if (std::isspace(static_cast<unsigned char>(ch)) != 0) {
-        capitalize = true;
-        continue;
-      }
-      if (capitalize) {
-        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-        capitalize = false;
-      }
-    }
-    return value;
-  }
-
   std::string lowerIdentifier(std::string_view value) { return StringUtils::toLower(app_identity::desktopId(value)); }
 
   void pushUnique(std::vector<std::string>& values, std::string value) {
@@ -343,12 +320,12 @@ namespace program_identity {
     }
     if (resolved.empty()) {
       if (!node.applicationId.empty() && !isGenericAudioLabel(node.applicationId)) {
-        resolved = prettifyIdentifier(node.applicationId);
+        resolved = app_identity::prettifyIdentifier(node.applicationId);
       }
     }
     if (resolved.empty() || isGenericAudioLabel(resolved)) {
       if (!node.applicationBinary.empty() && !isGenericAudioLabel(node.applicationBinary)) {
-        resolved = prettifyIdentifier(node.applicationBinary);
+        resolved = app_identity::prettifyIdentifier(node.applicationBinary);
       }
     }
     if ((resolved.empty() || isGenericAudioLabel(resolved) || looksLikeRuntimeLauncher(resolved))
@@ -378,7 +355,7 @@ namespace program_identity {
       resolved = !node.name.empty() ? node.name : node.description;
     }
     if (isGenericAudioLabel(resolved) && !node.iconName.empty()) {
-      resolved = prettifyIdentifier(node.iconName);
+      resolved = app_identity::prettifyIdentifier(node.iconName);
     }
     if ((resolved.empty() || isGenericAudioLabel(resolved)) && player != nullptr && !player->identity.empty()) {
       resolved = player->identity;

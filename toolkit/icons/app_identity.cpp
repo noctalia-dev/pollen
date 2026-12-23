@@ -254,6 +254,22 @@ namespace app_identity {
     return key;
   }
 
+  std::string prettifyIdentifier(std::string value) {
+    bool capitalize = true;
+    for (char& ch : value) {
+      if (ch == '-' || ch == '_' || ch == '.') {
+        ch = ' ';
+      }
+      if (std::isspace(static_cast<unsigned char>(ch)) != 0) {
+        capitalize = true;
+      } else if (capitalize) {
+        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        capitalize = false;
+      }
+    }
+    return value;
+  }
+
   bool matchesLower(
       std::string_view valueLower, std::string_view idLower, std::string_view startupWmClassLower,
       std::string_view nameLower
