@@ -487,21 +487,6 @@ std::vector<panel_placement::BarSlot> Bar::panelBarSlots(wl_output* output) cons
   return slots;
 }
 
-LayerShellLayer Bar::highestLayerForOutput(wl_output* output) const noexcept {
-  LayerShellLayer highest = LayerShellLayer::Top;
-  for (const auto& instance : m_instances) {
-    if (instance->output != output || !instance->barConfig.enabled) {
-      continue;
-    }
-    // Hot corners are only rebuilt on reload, so they follow the resting layer, not a transient promotion.
-    const LayerShellLayer layer = instance->restingLayer();
-    if (static_cast<std::uint32_t>(layer) > static_cast<std::uint32_t>(highest)) {
-      highest = layer;
-    }
-  }
-  return highest;
-}
-
 void Bar::setAttachedPanelOpen(wl_output* output, std::string_view barName, bool open) {
   if (auto* instance = instanceForBar(output, barName); instance != nullptr) {
     instance->setAttachedPanelOpen(open);

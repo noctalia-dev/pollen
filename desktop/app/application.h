@@ -151,12 +151,6 @@ public:
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;
 
-  bool runShellCommand(const std::string& command, const std::vector<process::EnvOverride>& env = {});
-  void triggerShellAction(const std::string& action, wl_output* output = nullptr);
-  // Highest layer-shell layer occupied by any bar on the given output. Hot
-  // corners place their trigger surfaces on this layer.
-  LayerShellLayer hotCornerLayerForOutput(wl_output* output) const noexcept;
-
 private:
   void initServices();
   // Sub-phases of initServices(), called in order.
@@ -192,7 +186,6 @@ private:
   // When [plugins].auto_update is on, pull git sources per the configured mode. Run once at
   // startup and on a 6h repeating timer so long-lived sessions pick up new plugin versions.
   void runPluginAutoUpdate();
-  void startTrayService();
   void syncNotificationDaemon();
   void installNotificationBusNameWatch();
   // gnome-keyring / kwalletd usually claim org.freedesktop.secrets a moment after Pollen Desktop starts,
@@ -209,10 +202,9 @@ private:
   void scheduleNotificationShellRefresh();
   // Holds template application while a wallpaper change is decoding or transitioning.
   void holdTemplatesForWallpaperChange();
-  // Enables the lockscreen DND option when locking and restores the pre-lock state on unlock.
-  void syncLockScreenDoNotDisturb();
   void syncClipboardService();
   void syncStorageKeyProvider();
+  bool runShellCommand(const std::string& command, const std::vector<process::EnvOverride>& env = {});
   bool runShellCommandBlocking(const std::string& command);
   bool runIdleAction(const IdleActionRequest& action);
   void onIconThemeChanged();
@@ -229,7 +221,6 @@ private:
   void onGraphicsReset(RenderGraphicsResetStatus status);
   void recoverGraphicsAfterReset();
   void requestAllSurfacesRedraw();
-  void releaseSleepDelayInhibitIfPending();
   void onUpowerStateChangedForHooks();
   void onNetworkStateChangedForEvents(const NetworkState& state, NetworkChangeOrigin origin);
   void onBluetoothStateChangedForEvents(const BluetoothState& state, BluetoothStateChangeOrigin origin);
@@ -267,8 +258,6 @@ private:
   std::optional<std::string> m_earlySessionBusError;
   std::unique_ptr<SystemBus> m_systemBus;
   std::unique_ptr<LogindService> m_logindService;
-  // Set on PrepareForSleep(true); cleared when the session lock engages (or the lock aborts).
-  bool m_releaseSleepDelayWhenLocked = false;
   // Set before Pollen Desktop-initiated suspend so PrepareForSleep skips lock-before-sleep.
   bool m_skipLockOnNextSleep = false;
   std::unique_ptr<AccountsService> m_accountsService;
@@ -301,7 +290,6 @@ private:
   std::optional<bool> m_notificationDaemonEnabled;
   bool m_notificationDaemonInitFailed = false;
   bool m_notificationShellRefreshScheduled = false;
-  bool m_lockScreenAutoDnd = false;
   BatteryHookState m_batteryHookState;
   BatteryWarningMonitor m_batteryWarningMonitor;
   std::optional<bool> m_prevBatteryPluggedForEvents;

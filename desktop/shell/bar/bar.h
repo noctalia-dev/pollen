@@ -76,9 +76,6 @@ public:
   LayerSurface* panelHostSurface(wl_output* output, std::string_view barName) const noexcept;
   // Every bar on the output as the panel placement sees it. Borrows each instance's config.
   std::vector<panel_placement::BarSlot> panelBarSlots(wl_output* output) const;
-  // Highest resting layer-shell layer of any enabled bar on the given output (defaults to Top when no bar is present).
-  // Hot corners use this to sit on the highest bar's layer so they are always activable; an Auto bar rests on Top.
-  LayerShellLayer highestLayerForOutput(wl_output* output) const noexcept;
   // True when an attached panel may start its reveal animation: non-autohide bars, or autohide
   // bars that have finished sliding into their resting position.
   bool isAttachedPanelBarSettled(wl_output* output, std::string_view barName) const noexcept;

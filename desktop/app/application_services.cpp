@@ -1,4 +1,3 @@
-#include "app/main_loop.h"
 #include "application.h"
 #include "application_internal.h"
 #include "config/config_types.h"
@@ -30,15 +29,6 @@
 #include "i18n/i18n_service.h"
 #include "icons/icon_resolver.h"
 #include "ipc/server.h"
-#include "launcher/app_provider.h"
-#include "launcher/emoji_provider.h"
-#include "launcher/list_provider.h"
-#include "launcher/math_provider.h"
-#include "launcher/plugin_launcher_provider.h"
-#include "launcher/session_provider.h"
-#include "launcher/wallpaper_provider.h"
-#include "launcher/window_provider.h"
-#include "notification/notifications.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "pipewire/sound_player.h"
@@ -46,19 +36,8 @@
 #include "render/animation/motion_service.h"
 #include "render/backend/render_backend.h"
 #include "render/core/texture_manager.h"
-#include "scripting/plugin_ipc.h"
-#include "scripting/plugin_runtime_context.h"
 #include "scripting/script_runtime.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/clipboard/clipboard_panel.h"
-#include "shell/control_center/control_center_panel.h"
-#include "shell/launcher/launcher_panel.h"
-#include "shell/panel/plugin_panel.h"
-#include "shell/session/session_ipc.h"
-#include "shell/session/session_panel.h"
-#include "shell/tooltip/tooltip_manager.h"
-#include "shell/tray/tray_drawer_panel.h"
-#include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/clipboard_globals.h"
 #include "shell/wayland/compositor_globals.h"
@@ -80,11 +59,9 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -134,9 +111,7 @@ void Application::scheduleNotificationShellRefresh() {
   DeferredCall::callLater([this] {
     m_notificationShellRefreshScheduled = false;
     m_bar.refresh();
-    if (m_panelManager.isOpenPanel("control-center")) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
   });
 }
 
@@ -156,21 +131,6 @@ void Application::holdTemplatesForWallpaperChange() {
     m_templateHoldTimer.stop();
     m_templateApplyService.setHeld(false);
   });
-}
-
-void Application::syncLockScreenDoNotDisturb() {
-  const bool shouldEnable = false;
-  if (shouldEnable) {
-    if (!m_notificationManager.doNotDisturb()) {
-      m_lockScreenAutoDnd = true;
-      m_notificationManager.setDoNotDisturb(true);
-    }
-    return;
-  }
-  if (m_lockScreenAutoDnd) {
-    m_lockScreenAutoDnd = false;
-    m_notificationManager.setDoNotDisturb(false);
-  }
 }
 
 void Application::syncNotificationDaemon() {
@@ -376,8 +336,6 @@ void Application::retrySecretServiceConsumers(bool defaultCollectionUnlocked) {
 
 void Application::syncClipboardService() {
   const bool enabled = m_configService.config().shell.clipboardEnabled;
-  const auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   // The live clipboard transport (read current selection + set selection)
   // stays active regardless of config so basic copy/paste keeps working in
   // every text field. The toggle only controls history retention/persistence
@@ -400,9 +358,7 @@ void Application::syncClipboardService() {
   }
 
   m_bar.refresh();
-  if (shouldRefreshControlCenter()) {
-    m_panelManager.refresh();
-  }
+  m_panelManager.refreshPanel("control-center");
 }
 
 void Application::syncStorageKeyProvider() {
@@ -778,8 +734,6 @@ void Application::reconcileOutputSurfaces() {
 }
 
 void Application::initWaylandCallbacks() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   m_wayland.setOutputChangeCallback([this] {
     if (m_syncScriptApiOutputs) {
       m_syncScriptApiOutputs();
@@ -791,11 +745,7 @@ void Application::initWaylandCallbacks() {
     m_pluginServiceHost.onOutputChange();
     reconcileOutputSurfaces();
   });
-  m_clipboardService.history().setChangeCallback([this] {
-    if (m_panelManager.isOpenPanel("clipboard")) {
-      m_panelManager.refresh();
-    }
-  });
+  m_clipboardService.history().setChangeCallback([this] { m_panelManager.refreshPanel("clipboard"); });
   m_compositorPlatform.setWorkspaceChangeCallback([this] {
     // Workspace switches follow focus moves across outputs.
     wl_output* const output = m_compositorPlatform.preferredInteractiveOutput();
@@ -831,20 +781,16 @@ void Application::initWaylandCallbacks() {
     );
   }
   m_idleInhibitor.initialize(m_wayland);
-  m_idleInhibitor.setChangeCallback([this, shouldRefreshControlCenter] {
+  m_idleInhibitor.setChangeCallback([this] {
     if (m_configService.config().osd.kinds.caffeine) {
       m_osdOverlay.show(caffeineOsdContent(m_idleInhibitor.enabled()));
     }
     m_bar.refresh();
-    if (shouldRefreshControlCenter()) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
   });
 }
 
 void Application::initAuxServicesAndHooks() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   m_hookManager.setCommandRunner([this](const std::string& command, const std::vector<process::EnvOverride>& env) {
     return runShellCommand(command, env);
   });
@@ -863,11 +809,9 @@ void Application::initAuxServicesAndHooks() {
   );
   m_gammaService.setLocationResolving(m_locationService.resolving());
   m_gammaService.reload(m_configService.config().nightlight, m_configService.config().location);
-  m_gammaService.setChangeCallback([this, shouldRefreshControlCenter] {
+  m_gammaService.setChangeCallback([this] {
     m_bar.refresh();
-    if (shouldRefreshControlCenter()) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
   });
   m_gammaService.setStateFeedbackCallback([this] {
     if (m_configService.config().osd.kinds.nightlight) {
@@ -928,9 +872,7 @@ void Application::initAuxServicesAndHooks() {
     if (m_desktopIpcServer) {
       m_desktopIpcServer->configChanged();
     }
-    if (m_panelManager.isOpenPanel("control-center")) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
     const auto fireWallpaperChangedHook = [this](const std::string& path, const std::string& connector) {
       m_hookManager.fire(
           HookKind::WallpaperChanged,
@@ -974,7 +916,7 @@ void Application::initAuxServicesAndHooks() {
     } else {
       kLog.info("system monitor service disabled by config");
     }
-    m_configService.addReloadCallback([this, shouldRefreshControlCenter] {
+    m_configService.addReloadCallback([this] {
       if (m_systemMonitor == nullptr) {
         return;
       }
@@ -992,9 +934,7 @@ void Application::initAuxServicesAndHooks() {
       }
       m_bar.refresh();
       m_desktopWidgetsController.requestLayout();
-      if (shouldRefreshControlCenter()) {
-        m_panelManager.refresh();
-      }
+      m_panelManager.refreshPanel("control-center");
     });
   } catch (const std::exception& e) {
     kLog.warn("system monitor service disabled: {}", e.what());
@@ -1003,19 +943,7 @@ void Application::initAuxServicesAndHooks() {
   }
 }
 
-void Application::releaseSleepDelayInhibitIfPending() {
-  if (!m_releaseSleepDelayWhenLocked) {
-    return;
-  }
-  m_releaseSleepDelayWhenLocked = false;
-  if (m_logindService != nullptr) {
-    m_logindService->releaseSleepDelayInhibit();
-  }
-}
-
 void Application::initSystemBusServices() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   try {
     m_systemBus = std::make_unique<SystemBus>();
     kLog.info("connected to system bus");
@@ -1037,33 +965,16 @@ void Application::initSystemBusServices() {
             // before handling the transition so locks already pending or engaged
             // lose the window, and idempotently again after the lock armed below.
             m_pluginServiceHost.onSleepChanged(true);
-            // The readiness hook releases the delay inhibit after the revealed lock frames are acknowledged.
-            if (m_skipLockOnNextSleep) {
-              // Pollen Desktop-initiated suspend: skip lock-before-sleep (plain Suspend or already locked).
-              m_skipLockOnNextSleep = false;
-              m_releaseSleepDelayWhenLocked = false;
-              if (m_logindService != nullptr) {
-                m_logindService->releaseSleepDelayInhibit();
-              }
-              return;
+            // Pollen Desktop-initiated suspend skips lock-before-sleep (plain Suspend or already locked).
+            const bool skipLock = std::exchange(m_skipLockOnNextSleep, false);
+            if (!skipLock && m_configService.shouldLockBeforeSuspend()) {
+              (void)m_sessionActionRunner.lock();
             }
-            if (!m_configService.shouldLockBeforeSuspend()) {
-              m_releaseSleepDelayWhenLocked = false;
-              if (m_logindService != nullptr) {
-                m_logindService->releaseSleepDelayInhibit();
-              }
-              return;
-            }
-            (void)m_sessionActionRunner.lock();
-            m_releaseSleepDelayWhenLocked = false;
-            if (m_logindService != nullptr) {
-              m_logindService->releaseSleepDelayInhibit();
-            }
+            m_logindService->releaseSleepDelayInhibit();
             return;
           }
           m_skipLockOnNextSleep = false;
-          m_releaseSleepDelayWhenLocked = false;
-          if (m_configService.shouldLockBeforeSuspend() && m_logindService != nullptr) {
+          if (m_configService.shouldLockBeforeSuspend()) {
             m_logindService->acquireSleepDelayInhibit();
           }
           kLog.info("system resumed; rechecking night light and auto theme schedules");
@@ -1117,11 +1028,9 @@ void Application::initSystemBusServices() {
     try {
       m_powerProfilesService = std::make_unique<PowerProfilesService>(*m_systemBus);
       m_powerProfilesService->setChangeCallback(
-          [this, shouldRefreshControlCenter](const PowerProfilesState& state, PowerProfilesChangeOrigin origin) {
+          [this](const PowerProfilesState& state, PowerProfilesChangeOrigin origin) {
             m_bar.refresh();
-            if (shouldRefreshControlCenter()) {
-              m_panelManager.refresh();
-            }
+            m_panelManager.refreshPanel("control-center");
 
             const std::string& active = state.activeProfile;
             if (active.empty()) {
@@ -1150,11 +1059,9 @@ void Application::initSystemBusServices() {
       m_prevBatteryPluggedForEvents = m_upowerService->externalPowerConnected();
       m_prevBatteryPeripheralPathForEvents = m_upowerService->statePeripheralPath();
       m_batteryWarningMonitor.evaluate(m_configService.config().battery, *m_upowerService, m_notificationManager);
-      m_upowerService->setChangeCallback([this, shouldRefreshControlCenter](const UPowerChange& change) {
+      m_upowerService->setChangeCallback([this](const UPowerChange& change) {
         if (change.origin != UPowerService::ChangeOrigin::DeviceState) {
-          if (shouldRefreshControlCenter()) {
-            m_panelManager.refresh();
-          }
+          m_panelManager.refreshPanel("control-center");
           return;
         }
         onUpowerStateChangedForHooks();
@@ -1163,11 +1070,7 @@ void Application::initSystemBusServices() {
           m_bluetoothService->refreshBatteryFromUPower();
         }
         m_bar.refresh();
-        if (change.deviceCatalogChanged) {
-        }
-        if (shouldRefreshControlCenter()) {
-          m_panelManager.refresh();
-        }
+        m_panelManager.refreshPanel("control-center");
       });
       m_configService.addReloadCallback(
           [this] {
@@ -1227,29 +1130,23 @@ void Application::initSystemBusServices() {
     }
 
     if (m_networkService != nullptr) {
-      m_networkService->setChangeCallback(
-          [this, shouldRefreshControlCenter](const NetworkState& state, NetworkChangeOrigin origin) {
-            // NetworkManager leaving or returning is not a radio toggle.
-            if (m_networkService->available()) {
-              onNetworkStateChangedForEvents(state, origin);
-            }
-            m_externalIpService.onNetworkChanged();
-            m_locationService.onNetworkChanged(state);
-            m_bar.refresh();
-            if (shouldRefreshControlCenter()) {
-              m_panelManager.refresh();
-            }
-          }
-      );
+      m_networkService->setChangeCallback([this](const NetworkState& state, NetworkChangeOrigin origin) {
+        // NetworkManager leaving or returning is not a radio toggle.
+        if (m_networkService->available()) {
+          onNetworkStateChangedForEvents(state, origin);
+        }
+        m_externalIpService.onNetworkChanged();
+        m_locationService.onNetworkChanged(state);
+        m_bar.refresh();
+        m_panelManager.refreshPanel("control-center");
+      });
       if (m_networkService->hasStateSnapshot()) {
         m_prevWirelessEnabledForEvents = m_networkService->state().wirelessEnabled;
       }
       m_externalIpService.setNetworkService(m_networkService.get());
-      m_externalIpService.setChangeCallback([this, shouldRefreshControlCenter] {
+      m_externalIpService.setChangeCallback([this] {
         m_bar.refresh();
-        if (shouldRefreshControlCenter()) {
-          m_panelManager.refresh();
-        }
+        m_panelManager.refreshPanel("control-center");
       });
       m_externalIpService.onNetworkChanged();
     }
@@ -1277,11 +1174,9 @@ void Application::initSystemBusServices() {
       m_bluetoothService = std::make_unique<BluetoothService>(*m_systemBus, m_upowerService.get());
       m_bluetoothService->setConnectWhenEnabled(m_configService.config().bluetooth.connectWhenEnabled);
       m_bluetoothService->setConnectionNotifications(m_configService.config().bluetooth.connectionNotifications);
-      auto refreshBluetoothUi = [this, shouldRefreshControlCenter] {
+      auto refreshBluetoothUi = [this] {
         m_bar.refresh();
-        if (shouldRefreshControlCenter()) {
-          m_panelManager.refresh();
-        }
+        m_panelManager.refreshPanel("control-center");
       };
       m_bluetoothService->setStateCallback(
           [this, refreshBluetoothUi](const BluetoothState& state, BluetoothStateChangeOrigin origin) {
@@ -1328,11 +1223,9 @@ void Application::initSystemBusServices() {
 
     try {
       m_modemManagerService = std::make_unique<ModemManagerService>(*m_systemBus);
-      m_modemManagerService->setChangeCallback([this, shouldRefreshControlCenter] {
+      m_modemManagerService->setChangeCallback([this] {
         m_bar.refresh();
-        if (shouldRefreshControlCenter()) {
-          m_panelManager.refresh();
-        }
+        m_panelManager.refreshPanel("control-center");
       });
       kLog.info("modem manager service active");
     } catch (const std::exception& e) {
@@ -1343,23 +1236,19 @@ void Application::initSystemBusServices() {
 }
 
 void Application::initBrightnessAndPipewire() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   try {
     m_brightnessService = std::make_unique<BrightnessService>(
         m_systemBus.get(), m_compositorPlatform, m_configService.config().brightness, m_configService.config().location
     );
-    m_brightnessService->setChangeCallback([this, shouldRefreshControlCenter] {
+    m_brightnessService->setChangeCallback([this] {
       if (!m_brightnessService->lastChangeWasScheduled()) {
         m_brightnessOsd.onBrightnessChanged(*m_brightnessService);
       }
       m_bar.refresh();
-      if (shouldRefreshControlCenter()) {
-        m_panelManager.refresh();
-      }
+      m_panelManager.refreshPanel("control-center");
     });
     m_configService.addReloadCallback(
-        [this, shouldRefreshControlCenter] {
+        [this] {
           if (m_brightnessService == nullptr) {
             return;
           }
@@ -1369,9 +1258,7 @@ void Application::initBrightnessAndPipewire() {
           }
           m_brightnessService->reload(m_configService.config().brightness, m_configService.config().location);
           m_bar.refresh();
-          if (shouldRefreshControlCenter()) {
-            m_panelManager.refresh();
-          }
+          m_panelManager.refreshPanel("control-center");
         },
         "brightness"
     );
@@ -1564,12 +1451,14 @@ void Application::initEarlySessionBusAndTray() {
     }
     return m_compositorPlatform.requestActivationToken(sourceSurface, serial);
   });
-  startTrayService();
+  try {
+    m_trayService->start();
+  } catch (const std::exception& e) {
+    kLog.warn("tray watcher disabled: {}", e.what());
+  }
 }
 
 void Application::initSessionBusServices() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
-
   if (m_bus != nullptr) {
     try {
       m_mprisService = std::make_unique<MprisService>(*m_bus);
@@ -1615,13 +1504,11 @@ void Application::initSessionBusServices() {
           break;
         }
       });
-      m_mprisService->setChangeCallback([this, shouldRefreshControlCenter] {
+      m_mprisService->setChangeCallback([this] {
         m_bar.refresh();
         m_desktopWidgetsController.requestUpdate();
         m_mediaOsd.onMprisChanged(*m_mprisService);
-        if (shouldRefreshControlCenter()) {
-          m_panelManager.refresh();
-        }
+        m_panelManager.refreshPanel("control-center");
       });
       kLog.info("mpris discovery active");
     } catch (const std::exception& e) {
@@ -1696,47 +1583,15 @@ void Application::initSessionBusServices() {
     }
   };
   pushLocation();
-  m_locationService.addChangeCallback([this, pushLocation, shouldRefreshControlCenter] {
+  m_locationService.addChangeCallback([this, pushLocation] {
     pushLocation();
     m_bar.refresh();
     m_desktopWidgetsController.requestLayout();
-    if (shouldRefreshControlCenter()) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
   });
-  m_weatherService.addChangeCallback([this, shouldRefreshControlCenter] {
+  m_weatherService.addChangeCallback([this] {
     m_bar.refresh();
     m_desktopWidgetsController.requestLayout();
-    if (shouldRefreshControlCenter()) {
-      m_panelManager.refresh();
-    }
+    m_panelManager.refreshPanel("control-center");
   });
-}
-
-void Application::startTrayService() {
-  if (m_bus == nullptr || m_trayService == nullptr) {
-    return;
-  }
-
-  try {
-    m_trayService->start();
-  } catch (const std::exception& e) {
-    kLog.warn("tray watcher disabled: {}", e.what());
-  }
-}
-
-LayerShellLayer Application::hotCornerLayerForOutput(wl_output* output) const noexcept {
-  return m_bar.highestLayerForOutput(output);
-}
-
-void Application::triggerShellAction(const std::string& action, wl_output* output) {
-  if (action == "launcher") {
-    m_panelManager.togglePanel("launcher", PanelOpenRequest{.output = output});
-  } else if (action == "control_center") {
-    m_panelManager.togglePanel("control-center", PanelOpenRequest{.output = output});
-  } else if (action == "overview") {
-    m_compositorPlatform.umbrielRuntime().requestAction("overview-toggle");
-  } else if (action == "window_switcher") {
-    m_compositorPlatform.umbrielRuntime().requestAction("window-switcher-open");
-  }
 }
