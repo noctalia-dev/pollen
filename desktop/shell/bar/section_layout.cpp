@@ -615,7 +615,8 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     float cursor = origin + (mainSize(body) - packed) * 0.5F;
     for (auto* lane : lanes) {
       const float startPixel = snapToBufferPixel(cursor, pixelScale);
-      const float endPixel = snapToBufferPixel(cursor + lane->natural, pixelScale);
+      // Flex can snap the last child up to half a buffer pixel past the natural end. Keep the clip outside it.
+      const float endPixel = ceilToBufferPixel(startPixel + lane->natural + 0.5F / pixelScale, pixelScale);
       place(*lane, startPixel - origin, endPixel - startPixel);
       if (lane->natural > 0.0F) {
         cursor += lane->natural + static_cast<float>(cfg.widgetSpacing);
