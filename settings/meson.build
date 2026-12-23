@@ -20,7 +20,7 @@ endforeach
 
 _settings_dependencies = [
   toolkit_dep,
-  dependency('gio-2.0', include_type: 'system'),
+  dependency('gio-unix-2.0', include_type: 'system'),
   dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
   umbriel_ipc_dep,
   pollen_desktop_ipc_dep,
@@ -31,6 +31,7 @@ _settings_model = static_library('settings-model',
   'src/model/model.cpp', 'src/model/settings_state.cpp', 'src/model/collections.cpp',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp', 'src/model/scratchpads.cpp',
   'src/features/keybinds/keybinds.cpp',
+  'src/features/apps/associations.cpp',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
   'src/backends/desktop/store.cpp', 'src/backends/desktop/bars.cpp', 'src/backends/desktop/bar_value.cpp',
   'src/backends/umbriel/store.cpp', 'src/backends/umbriel/document.cpp',
@@ -105,7 +106,7 @@ if build_tests
     )
   endif
   # umbriel-schema needs `umbriel` on PATH (or UMBRIEL=<binary>) and is skipped without it.
-  foreach name, file : {'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
+  foreach name, file : {'associations': 'associations', 'desktop': 'desktop_store', 'umbriel': 'umbriel_settings', 'umbriel-defaults': 'umbriel_defaults', 'umbriel-schema': 'umbriel_schema'}
     test('settings-' + name,
       executable('settings-' + name + '-test', 'tests/' + file + '_test.cpp',
         include_directories: include_directories('src', '../toolkit/tests'),

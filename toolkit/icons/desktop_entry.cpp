@@ -763,6 +763,14 @@ namespace {
 
 } // namespace
 
+bool DesktopEntry::isTerminalEmulator() const {
+  if (terminal || !std::ranges::contains(StringUtils::split(categories, ';'), "TerminalEmulator")) {
+    return false;
+  }
+  const auto executable = program();
+  return !executable.empty() && tryExecAvailable(executable);
+}
+
 std::string_view DesktopEntry::program() const {
   std::size_t cursor = 0;
   std::string_view token = nextExecToken(exec, cursor);

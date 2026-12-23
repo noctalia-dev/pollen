@@ -154,7 +154,19 @@ namespace pollen {
       } else if (groups.size() > 1 || group == "workspace-behavior") {
         title = i18n::tr("settings.navigation.groups." + group);
       }
-      addSettingRows(nested ? subgroup(content, title) : optionGroup(content, title), rows);
+      auto& section = nested ? subgroup(content, title) : optionGroup(content, title);
+      addSettingRows(section, rows);
+      if (group == "file-type-associations") {
+        auto browse = linkRow(icon("search"), i18n::tr("settings.apps.browse"), [this] {
+          m_dispatcher.stashTabFocus();
+          m_modal.emplace<apps::TypePicker>();
+          m_pickerQuery.clear();
+          m_pickerDirty = true;
+          m_surface.requestLayout();
+        });
+        browse->setTabFocusKey("browse-types");
+        section.addChild(std::move(browse));
+      }
     }
   }
 
@@ -182,6 +194,9 @@ namespace pollen {
       line->addChild(copyBlock(s.title(), i18n::tr("settings.controls.unsupported"), Style::fontSizeBody));
       markHighlight(*line, s);
       return line;
+    }
+    if (s.control == Control::Application) {
+      return control(s);
     }
     if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(Style::spaceSm);
@@ -658,20 +673,39 @@ namespace pollen {
       return input;
     }
     case Control::Application: {
-      const auto& app = application(std::get<std::string>(value));
-      auto b = row(Style::spaceSm);
-      b->setSize(width, 0);
-      b->addChild(icon(app.icon, Style::fontSizeHeader * 1.1F, ColorRole::OnSurfaceVariant));
-      auto name = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
-      name->setFlexGrow(1);
-      b->addChild(std::move(name));
-      auto change = button(
-          i18n::tr("settings.controls.change"), "chevron-right", [this, &s] { beginAppPicker(s); },
-          ButtonVariant::Outline, Style::controlHeight
+      const auto current = apps::current(s.association);
+      auto line = row(Style::spaceMd);
+      line->setPadding(Style::spaceMd);
+      line->setRadius(std::max(0.F, Style::scaledRadiusLg() - 3));
+      auto label = text(s.title(), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+      label->setFlexGrow(1);
+      label->setEllipsize(TextEllipsize::End);
+      auto name = text(apps::displayName(current), Style::fontSizeBody, ColorRole::OnSurfaceVariant);
+      name->setMaxWidth(width - 48);
+      name->setEllipsize(TextEllipsize::End);
+      auto chevron = icon("chevron-right", Style::fontSizeTitle);
+      ActionOverlayOptions options{
+          .style = {},
+          .parts = {
+              {label.get()}, {name.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}
+          }
+      };
+      line->addChild(std::move(label));
+      if (const auto* app = std::get_if<apps::Application>(&current)) {
+        line->addChild(appIcon(*app, 24));
+      }
+      line->addChild(std::move(name));
+      line->addChild(std::move(chevron));
+      if (m_highlight == s.id) {
+        options.style.restFill = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
+        m_highlightNode = line.get();
+      }
+      auto item = ui::actionItem(
+          std::move(line), [this, &s] { beginAppPicker(s.id, s.title(), s.association); }, std::move(options)
       );
-      change->setEnabled(active);
-      b->addChild(std::move(change));
-      return b;
+      item->setEnabled(active && !std::holds_alternative<apps::DesktopUnavailable>(current));
+      item->setTabFocusKey(s.id);
+      return item;
     }
     }
     return {};

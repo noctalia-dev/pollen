@@ -63,6 +63,7 @@ struct DesktopEntry {
 
   // The executable in Exec, skipping a leading env VAR=value ... prefix.
   std::string_view program() const;
+  bool isTerminalEmulator() const;
 };
 
 std::vector<DesktopEntry> scanDesktopEntries(std::string_view language = {});

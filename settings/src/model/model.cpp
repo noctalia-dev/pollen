@@ -24,6 +24,10 @@ namespace pollen {
   }
 
   const Value& Model::get(const Setting& s) const {
+    // The application picker reads associations from the system. They have no local override.
+    if (s.storage == Storage::AppDefault) {
+      return s.initial;
+    }
     if (s.storage == Storage::Motion) {
       static const Value reduced = true, normal = false;
       return !std::get<bool>(get("shell.animation.enabled")) && !std::get<bool>(get("animation.enabled")) ? reduced
@@ -223,6 +227,9 @@ namespace pollen {
   }
 
   bool Model::set(const Setting& s, Value value) {
+    if (s.storage == Storage::AppDefault) {
+      return false;
+    }
     if (s.storage == Storage::Motion) {
       const auto* reduced = std::get_if<bool>(&value);
       return reduced
@@ -248,7 +255,7 @@ namespace pollen {
     if (value.index() != s.initial.index() && !(s.rulePattern() && std::holds_alternative<StringList>(value))) {
       return false;
     }
-    if ((s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application)
+    if ((s.control == Control::Choice || s.control == Control::Segmented)
         && s.source != ChoiceSource::Outputs
         && !std::ranges::contains(
             s.source == ChoiceSource::DisplayModes ? displayChoices(s) : s.choices, std::get<std::string>(value)

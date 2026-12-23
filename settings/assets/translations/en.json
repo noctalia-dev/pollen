@@ -93,26 +93,20 @@
       }
     },
     "apps": {
-      "choose-one": "Choose an application",
-      "compatible": "Compatible installed applications",
+      "browse": "Choose by file type or link",
+      "changed": "{name} is now the default.",
+      "choose-one": "CHOOSE AN APP",
       "current": "Current default",
-      "hint": "Defaults are based on the kind of link or file you open. The chooser only shows sample installed applications that support that type.",
-      "preview-default": "{name} is the selected default in this preview.",
+      "current-value": "Current default · {name}",
+      "different": "No single default",
+      "empty": "No installed applications support this choice.",
+      "failed": "Couldn’t save the default. Check the current selection and try again.",
+      "none": "No default",
+      "not-applied": "The system still reports a different default.",
+      "offline": "Desktop unavailable",
+      "search": "Search by extension, MIME type or link scheme",
       "set-default": "Set as default",
-      "title": "DEFAULT APPS",
-      "types": {
-        "code-editor": "Code editor",
-        "document-viewer": "Document viewer",
-        "email-and-calendar": "Email and calendar",
-        "file-manager": "File manager",
-        "image-editor": "Image editor",
-        "image-viewer": "Image viewer",
-        "media-player": "Media player",
-        "pdf-reader": "PDF reader",
-        "terminal-emulator": "Terminal emulator",
-        "text-editor": "Text editor",
-        "web-browser": "Web browser"
-      }
+      "unavailable": "This app is no longer available for this type. Choose another app."
     },
     "keybinds": {
       "actions": {
@@ -513,7 +507,6 @@
       "add-app": "Add application",
       "add-item": "Add item",
       "automatic": "Automatic",
-      "change": "Change",
       "colors": {
         "error": "Error",
         "error-container": "Error container",
@@ -691,7 +684,7 @@
         "display-features": "Display features",
         "dwindle-layout": "Dwindle layout",
         "enabled-plugins": "Enabled plugins",
-        "file-type-associations": "File type associations",
+        "file-type-associations": "Common file types",
         "files-folders": "Files & Folders",
         "floating-panels": "Floating panels",
         "focus": "Focus",
@@ -722,8 +715,7 @@
         "picture": "Picture",
         "playback": "Playback",
         "pointer": "Pointer",
-        "preferred-applications": "Preferred applications",
-        "preferred-terminal": "Preferred terminal",
+        "preferred-applications": "Preferred apps",
         "privacy-blur": "Privacy & Blur",
         "readability": "Readability",
         "scratchpad": "Scratchpad",
@@ -792,7 +784,7 @@
           "title": "App theming"
         },
         "apps": {
-          "summary": "Choose how to open files and browse folders.",
+          "summary": "Choose apps for files, links and terminal commands.",
           "title": "Default Apps & Files"
         },
         "bars": {
@@ -1656,31 +1648,31 @@
           "label": "Web browser"
         },
         "email": {
-          "description": "Open mailto links.",
+          "description": "Write a message when you click an email address.",
           "label": "Email"
         },
         "file-manager": {
-          "description": "Open folders (inode/directory).",
+          "description": "Open folders on your computer.",
           "label": "File manager"
         },
         "image": {
-          "description": "image/png.",
+          "description": "Open PNG image files (.png).",
           "label": "PNG images"
         },
         "pdf": {
-          "description": "application/pdf.",
+          "description": "Open PDF documents (.pdf).",
           "label": "PDF documents"
         },
         "terminal": {
-          "description": "Preferred terminal for desktop launch actions.",
+          "description": "Run terminal commands from Pollen and apps that use xdg-terminal-exec. Pollen checks $TERMINAL first.",
           "label": "Terminal emulator"
         },
         "text": {
-          "description": "text/plain.",
+          "description": "Open plain text files (.txt).",
           "label": "Plain text"
         },
         "video": {
-          "description": "video/mp4.",
+          "description": "Play MP4 videos (.mp4).",
           "label": "MP4 video"
         }
       },

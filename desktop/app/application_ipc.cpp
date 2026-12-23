@@ -40,6 +40,7 @@
 #include "system/easyeffects_service.h"
 #include "system/keyboard_backlight_service.h"
 #include "system/process/process.h"
+#include "system/terminal_launch.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/custom_palettes.h"
@@ -490,6 +491,17 @@ void Application::initIpc() {
   m_calendarAccounts.registerIpc(m_ipcService);
 
   namespace ipc = pollen::desktop::ipc;
+  m_ipcService.bindRequest(ipc::cmd::defaultTerminal, [](const nlohmann::json& request) -> IpcService::Result {
+    if (auto id = request.find("id"); id != request.end()) {
+      if (!id->is_string()) {
+        return std::unexpected("expected a terminal desktop entry ID");
+      }
+      if (auto saved = terminal_launch::setPreferred(id->get_ref<const std::string&>()); !saved) {
+        return std::unexpected(saved.error());
+      }
+    }
+    return terminal_launch::preferred();
+  });
   m_ipcService.bindRequest(ipc::cmd::palettes, [](const nlohmann::json&) -> IpcService::Result {
     nlohmann::json out = nlohmann::json::array();
     for (const auto& entry : pollen::desktop::theme::builtinPalettes()) {

@@ -357,38 +357,23 @@ namespace pollen {
                   .asEssential(),
               toggle("lockscreen.lock_before_suspend", "power", "when-idle", O::Shell, true),
 
-              // TODO: fake data. Default app candidates come from the sample applications() list.
               appDefault(
                   "defaults.browser", "preferred-applications",
-                  {"firefox.desktop", "chromium.desktop", "org.gnome.Epiphany.desktop"}, "http https web link"
+                  StringList{"x-scheme-handler/http", "x-scheme-handler/https"}, "http https web link"
               ),
               appDefault(
-                  "defaults.email", "preferred-applications", {"thunderbird.desktop", "org.gnome.Evolution.desktop"},
-                  "mailto mail"
+                  "defaults.email", "preferred-applications", StringList{"x-scheme-handler/mailto"}, "mailto mail"
               ),
               appDefault(
-                  "defaults.file_manager", "preferred-applications",
-                  {"dev.noctalia.Luciole.desktop", "org.gnome.Nautilus.desktop", "thunar.desktop"}, "directory folders"
+                  "defaults.file_manager", "preferred-applications", StringList{"inode/directory"}, "directory folders"
               ),
+              appDefault("defaults.terminal", "preferred-applications", Terminal{}, "xdg-terminal-exec"),
+              appDefault("defaults.text", "file-type-associations", StringList{"text/plain"}, "text editor"),
               appDefault(
-                  "defaults.terminal", "preferred-terminal",
-                  {"kitty.desktop", "foot.desktop", "Alacritty.desktop", "org.gnome.Console.desktop"},
-                  "xdg-terminal-exec"
+                  "defaults.image", "file-type-associations", StringList{"image/png"}, "image picture photo png"
               ),
-              appDefault(
-                  "defaults.text", "file-type-associations",
-                  {"org.gnome.TextEditor.desktop", "org.kde.kate.desktop", "code.desktop"}, "text editor"
-              ),
-              appDefault(
-                  "defaults.image", "file-type-associations",
-                  {"org.gnome.Loupe.desktop", "org.kde.gwenview.desktop", "org.gimp.GIMP.desktop"},
-                  "image picture photo png"
-              ),
-              appDefault(
-                  "defaults.pdf", "file-type-associations",
-                  {"org.gnome.Evince.desktop", "org.kde.okular.desktop", "firefox.desktop"}, "document pdf"
-              ),
-              appDefault("defaults.video", "file-type-associations", {"vlc.desktop", "mpv.desktop"}, "movie video"),
+              appDefault("defaults.pdf", "file-type-associations", StringList{"application/pdf"}, "document pdf"),
+              appDefault("defaults.video", "file-type-associations", StringList{"video/mp4"}, "movie video"),
               choice("files.activation_mode", "apps", "files-folders", O::Files, {"Double click", "Single click"}),
               toggle("files.show_hidden", "apps", "files-folders", O::Files, false),
               toggle("files.confirm_permanent_deletion", "apps", "files-folders", O::Files, true),

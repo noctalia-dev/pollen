@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "features/pages/preview.h"
 #include "i18n/i18n.h"
+#include "icons/icon_resolver.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "render/render_context.h"
@@ -20,26 +21,6 @@
 
 namespace pollen {
   using namespace parts;
-
-  namespace {
-    // A card row that opens another surface or page.
-    auto linkRow(std::unique_ptr<Node> leading, std::string_view label, std::function<void()> open) {
-      auto title = text(label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
-      title->setFlexGrow(1);
-      auto chevron = icon("chevron-right", Style::fontSizeTitle);
-      ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
-      auto line = row(Style::spaceMd);
-      line->setPadding(Style::spaceMd);
-      // Follows the card's corners, 3 px inside them.
-      line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
-      if (leading) {
-        line->addChild(std::move(leading));
-      }
-      line->addChild(std::move(title));
-      line->addChild(std::move(chevron));
-      return ui::actionItem(std::move(line), std::move(open), std::move(options));
-    }
-  } // namespace
 
   void SettingsWindow::syncDiscoverability(std::optional<bool> enabled) {
     auto reply = desktop::ipc::bluetoothDiscoverable(
@@ -123,7 +104,8 @@ namespace pollen {
         && (page(m_location.page).extra != PageExtra::DisplayMap || !m_model.displayPreviewing())
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
-        && m_appPicker.empty()) {
+        && page(m_location.page).extra != PageExtra::DefaultApps
+        && !m_appPicker) {
       titleRow->addChild(resetButton(page(m_location.page)));
     }
     heading->addChild(std::move(titleRow));
@@ -506,7 +488,7 @@ namespace pollen {
     section->headerInput()->setTabFocusKey("more-" + p.id);
     auto body = column(0);
     body->setPadding(0, kInset, kInset, kInset);
-    auto populate = [this, &p, body = body.get(), rest = std::move(rest)]() mutable {
+    auto populate = [this, &p, body = body.get(), rest = std::move(rest)] mutable {
       if (body->children().empty()) {
         if (p.extra == PageExtra::Bluetooth) {
           auto line = row(Style::spaceMd);
@@ -753,9 +735,6 @@ namespace pollen {
       }
       m_calendar.addList(content);
       break;
-    case PageExtra::AppsHint:
-      content.addChild(infoBox(i18n::tr("settings.apps.hint")));
-      break;
     case PageExtra::BarManager:
       m_widgets.addSurfaceManagement(content, m_contentWidth);
       break;
@@ -871,9 +850,25 @@ namespace pollen {
     content.addChild(std::move(section));
   }
 
-  void SettingsWindow::beginAppPicker(const Setting& s) {
-    m_appPicker = s.id;
-    m_appCandidate = selected(m_model, s.id);
+  std::unique_ptr<Node> SettingsWindow::appIcon(const apps::Application& app, float size) {
+    IconResolver::setThemeName(selected(m_model, "shell.icon_theme"));
+    static IconResolver resolver;
+    const auto pixels = static_cast<int>(std::ceil(size * m_surface.effectiveBufferScale()));
+    const auto resolved = resolver.resolveAppIcon({.appId = app.id, .desktopIcon = app.icon}, pixels);
+    if (resolved.empty()) {
+      return icon("apps", size, ColorRole::OnSurfaceVariant);
+    }
+    auto image = ui::image({.fit = ImageFit::Contain, .width = size, .height = size});
+    image->setAsyncReadyCallback([this] { m_surface.requestLayout(); });
+    image->setSourceAppIcon(m_surface.renderTarget().renderer(), resolved, pixels);
+    return image;
+  }
+
+  void SettingsWindow::beginAppPicker(std::string key, std::string title, Association target) {
+    if (browsingTypes()) {
+      closePicker();
+    }
+    m_appPicker.emplace(std::move(key), std::move(title), std::move(target));
     m_highlight.clear();
     clearFeedback();
     m_chromeDirty = true;
@@ -881,62 +876,67 @@ namespace pollen {
   }
 
   void SettingsWindow::cancelAppPicker() {
-    const auto id = m_appPicker;
-    m_appPicker.clear();
-    m_appCandidate.clear();
-    m_highlight = id;
+    m_highlight = m_appPicker->key;
+    m_appPicker.reset();
     m_chromeDirty = true;
     requestBody();
   }
 
   void SettingsWindow::appPicker(Flex& content) {
-    const auto& s = setting(m_appPicker);
+    auto& picker = *m_appPicker;
+    const auto* old = std::get_if<apps::Application>(&picker.previous);
     addTitle(
-        content, i18n::tr("settings.apps.title"), i18n::tr("settings.apps.choose-one"),
-        s.title() + " · " + s.description()
+        content, i18n::tr("settings.apps.choose-one"), picker.title,
+        picker.key.empty() ? "" : setting(picker.key).description()
     );
-    auto current = card(Style::cardPadding, Style::spaceSm);
-    auto r = row(Style::spaceMd);
-    const auto& old = application(selected(m_model, s.id));
-    r->addChild(icon(old.icon, Style::fontSizeHeader * 1.25F));
-    r->addChild(copyBlock(i18n::tr("settings.apps.current"), old.name, Style::fontSizeTitle));
-    current->addChild(std::move(r));
-    content.addChild(std::move(current));
-    auto heading = row(Style::spaceSm);
-    heading->addChild(sectionTitle(i18n::tr("settings.apps.compatible")));
-    heading->addChild(ui::spacer());
-    heading->addChild(text(std::to_string(s.choices.size()), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
-    content.addChild(std::move(heading));
-    for (const auto& id : s.choices) {
-      const auto& app = application(id);
-      const float w = m_contentWidth - 2;
-      auto tile = box(ColorRole::SurfaceContainerLow, w, 76, Style::radiusXl);
-      auto mark = box(ColorRole::PrimaryContainer, 42, 42, Style::radiusLg);
-      place(*mark, icon(app.icon, Style::fontSizeHeader * 1.2F), 9, 9);
-      place(*tile, std::move(mark), 14, 17);
-      auto name = text(app.name, Style::fontSizeTitle, ColorRole::OnSurface, FontWeight::SemiBold, 0);
-      name->setMaxWidth(w - 124);
-      auto* label = place(*tile, std::move(name), 70, 12);
-      auto desc = text(
-          i18n::tr(app.descriptionKey) + (id == old.id ? " · " + i18n::tr("settings.apps.current") : ""),
-          Style::fontSizeCaption, ColorRole::OnSurfaceVariant, FontWeight::Normal, 0
-      );
-      desc->setMaxWidth(w - 124);
-      auto* detail = place(*tile, std::move(desc), 70, 39);
-      const bool selected = id == m_appCandidate;
-      auto* radio =
-          place(*tile, icon(selected ? "circle-check-filled" : "circle", Style::fontSizeHeader * 1.1F), w - 40, 27);
-      addActionOverlay(
-          *tile,
-          [this, id] {
-            m_appCandidate = id;
+    if (!old || !std::ranges::contains(picker.choices, old->id, &apps::Application::id)) {
+      content.addChild(text(
+          i18n::tr("settings.apps.current-value", "name", apps::displayName(picker.previous)), Style::fontSizeBody,
+          ColorRole::OnSurfaceVariant
+      ));
+    }
+    if (picker.choices.empty()) {
+      content.addChild(infoBox(i18n::tr("settings.apps.empty")));
+    }
+    for (const auto& app : picker.choices) {
+      auto tile = row(Style::spaceMd);
+      tile->setPadding(Style::spaceMd);
+      tile->setStyleRadius(Style::radiusXl);
+      tile->addChild(appIcon(app, 32));
+      auto name = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+      name->setEllipsize(TextEllipsize::End);
+      const bool chosen = app.id == picker.candidate;
+      auto radio = icon(chosen ? "circle-check-filled" : "circle", Style::fontSizeHeader * 1.1F);
+      ActionOverlayOptions options{
+          .chosen = chosen, .style = kCardStyle, .parts = {{name.get()}, {radio.get(), ColorRole::OnSurfaceVariant}}
+      };
+      auto copy = column(Style::spaceXs);
+      copy->setFlexGrow(1);
+      copy->addChild(std::move(name));
+      if (std::ranges::count(picker.choices, app.name, &apps::Application::name) > 1) {
+        auto id = text(app.id, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+        id->setEllipsize(TextEllipsize::End);
+        options.parts.push_back({id.get(), ColorRole::OnSurfaceVariant});
+        copy->addChild(std::move(id));
+      }
+      tile->addChild(std::move(copy));
+      if (old && old->id == app.id) {
+        auto current = text(i18n::tr("settings.apps.current"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
+        options.parts.push_back({current.get(), ColorRole::OnSurfaceVariant});
+        tile->addChild(std::move(current));
+      }
+      tile->addChild(std::move(radio));
+      auto item = ui::actionItem(
+          std::move(tile),
+          [this, id = app.id] {
+            m_appPicker->candidate = id;
             requestBody(true);
           },
-          {.chosen = selected,
-           .style = kCardStyle,
-           .parts = {{label}, {detail, ColorRole::OnSurfaceVariant}, {radio, ColorRole::OnSurfaceVariant}}}
+          std::move(options)
       );
-      content.addChild(std::move(tile));
+      item->setTooltip(app.id);
+      item->setTabFocusKey(app.id);
+      content.addChild(std::move(item));
     }
     auto actions = row(Style::spaceSm);
     actions->addChild(ui::spacer());
@@ -946,15 +946,24 @@ namespace pollen {
     auto confirm = button(
         i18n::tr("settings.apps.set-default"), "check",
         [this] {
-          const auto id = m_appPicker;
-          m_model.set(setting(id), m_appCandidate);
-          const auto name = application(m_appCandidate).name;
+          auto& selection = *m_appPicker;
+          if (auto result = apps::setDefault(selection.target, selection.candidate); !result) {
+            const auto* key = result.error() == apps::Error::Unavailable ? "settings.apps.unavailable"
+                : result.error() == apps::Error::NotApplied              ? "settings.apps.not-applied"
+                                                                         : "settings.apps.failed";
+            selection.refresh();
+            requestBody(true);
+            feedback(i18n::tr(key), Notice::Error);
+            return;
+          }
+          const auto chosen = std::ranges::find(selection.choices, selection.candidate, &apps::Application::id);
+          const auto name = chosen != selection.choices.end() ? chosen->name : selection.candidate;
           cancelAppPicker();
-          feedback(i18n::tr("settings.apps.preview-default", "name", name));
+          feedback(i18n::tr("settings.apps.changed", "name", name), Notice::Success);
         },
         ButtonVariant::Primary, Style::controlHeight
     );
-    confirm->setEnabled(m_appCandidate != old.id);
+    confirm->setEnabled(!picker.candidate.empty() && (!old || picker.candidate != old->id));
     actions->addChild(std::move(confirm));
     content.addChild(std::move(actions));
   }

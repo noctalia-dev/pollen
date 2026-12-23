@@ -178,7 +178,7 @@ namespace pollen {
         closePicker();
         return;
       }
-      if ((browsingActions() || activeRulePicker())
+      if (browsingOptions()
           && m_pickerSearch
           && m_pickerResults
           && e.modifiers == 0
@@ -241,7 +241,7 @@ namespace pollen {
         clearSearch();
         return;
       }
-      if (KeySymbol::isEscape(e.sym) && !m_appPicker.empty()) {
+      if (KeySymbol::isEscape(e.sym) && m_appPicker) {
         cancelAppPicker();
         return;
       }

@@ -615,6 +615,17 @@ if build_tests
     suite: 'desktop',
     env: toolkit_env + _desktop_env,
   )
+  test('desktop-terminal',
+    executable('desktop-terminal-test', 'tests/terminal_test.cpp',
+      include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+      link_with: [_desktop_media_system_lib, _desktop_process_lib],
+      dependencies: [toolkit_dep, _desktop_sdbus_dep],
+      cpp_args: pollen_cpp_args,
+      build_by_default: false,
+    ),
+    suite: 'desktop',
+    env: _desktop_env,
+  )
   test('desktop-notification-history',
     executable('desktop-notification-history-test', 'tests/notification_history_test.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],

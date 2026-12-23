@@ -11,43 +11,6 @@
 #include <stdexcept>
 
 namespace pollen {
-  // TODO: fake data. Hardcoded sample apps; read installed .desktop entries instead.
-  const std::vector<MockApplication>& applications() {
-    static const std::vector<MockApplication> all{
-        {"firefox.desktop", "Firefox", "brand-firefox", "settings.apps.types.web-browser"},
-        {"chromium.desktop", "Chromium", "brand-chrome", "settings.apps.types.web-browser"},
-        {"org.gnome.Epiphany.desktop", "GNOME Web", "world", "settings.apps.types.web-browser"},
-        {"thunderbird.desktop", "Thunderbird", "mail", "settings.apps.types.email-and-calendar"},
-        {"org.gnome.Evolution.desktop", "Evolution", "mail", "settings.apps.types.email-and-calendar"},
-        {"dev.noctalia.Luciole.desktop", "Luciole", "folder", "settings.apps.types.file-manager"},
-        {"org.gnome.Nautilus.desktop", "Files", "folder", "settings.apps.types.file-manager"},
-        {"thunar.desktop", "Thunar", "folder", "settings.apps.types.file-manager"},
-        {"kitty.desktop", "Kitty", "terminal-2", "settings.apps.types.terminal-emulator"},
-        {"foot.desktop", "Foot", "terminal-2", "settings.apps.types.terminal-emulator"},
-        {"Alacritty.desktop", "Alacritty", "terminal-2", "settings.apps.types.terminal-emulator"},
-        {"org.gnome.Console.desktop", "Console", "terminal-2", "settings.apps.types.terminal-emulator"},
-        {"org.gnome.TextEditor.desktop", "Text Editor", "file-text", "settings.apps.types.text-editor"},
-        {"org.kde.kate.desktop", "Kate", "file-code", "settings.apps.types.text-editor"},
-        {"code.desktop", "Visual Studio Code", "brand-vscode", "settings.apps.types.code-editor"},
-        {"org.gnome.Loupe.desktop", "Loupe", "photo", "settings.apps.types.image-viewer"},
-        {"org.kde.gwenview.desktop", "Gwenview", "photo", "settings.apps.types.image-viewer"},
-        {"org.gimp.GIMP.desktop", "GIMP", "photo-edit", "settings.apps.types.image-editor"},
-        {"org.gnome.Evince.desktop", "Document Viewer", "file-type-pdf", "settings.apps.types.pdf-reader"},
-        {"org.kde.okular.desktop", "Okular", "file-type-pdf", "settings.apps.types.document-viewer"},
-        {"vlc.desktop", "VLC", "player-play", "settings.apps.types.media-player"},
-        {"mpv.desktop", "mpv", "player-play", "settings.apps.types.media-player"},
-    };
-    return all;
-  }
-
-  const MockApplication& application(std::string_view id) {
-    auto it = std::ranges::find(applications(), id, &MockApplication::id);
-    if (it == applications().end()) {
-      throw std::out_of_range("Unknown application");
-    }
-    return *it;
-  }
-
   std::string Domain::title() const { return i18n::tr("settings.navigation.categories." + id + ".title"); }
 
   std::string Domain::summary() const { return i18n::tr("settings.navigation.categories." + id + ".summary"); }
@@ -122,7 +85,7 @@ namespace pollen {
         {"privacy", "security", "shield-lock"},
         {"accessibility", "system", "accessible"},
         {"general", "system", "settings"},
-        {.id = "apps", .domain = "system", .icon = "folder", .extra = PageExtra::AppsHint},
+        {.id = "apps", .domain = "system", .icon = "folder", .extra = PageExtra::DefaultApps},
         {"startup", "system", "power"},
         {"clipboard", "system", "clipboard"},
         {"plugins", "extensions", "puzzle"},
@@ -220,6 +183,9 @@ namespace pollen {
       auto context = p.summary() + " " + domain(p.domain).title();
       if (p.id == "online-accounts") {
         context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
+      }
+      if (p.extra == PageExtra::DefaultApps) {
+        context += " " + i18n::tr("settings.apps.browse") + " " + i18n::tr("settings.apps.search");
       }
       const auto n = score(p.title(), context);
       if (n > 0) {

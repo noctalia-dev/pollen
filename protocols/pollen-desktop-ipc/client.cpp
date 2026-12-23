@@ -93,6 +93,14 @@ namespace pollen::desktop::ipc {
     return query(socket, request, deadline, json::value_t::boolean);
   }
 
+  Reply defaultTerminal(std::string_view socket, Deadline deadline, std::optional<std::string_view> id) {
+    json request{{"cmd", cmd::defaultTerminal}};
+    if (id) {
+      request["id"] = *id;
+    }
+    return query(socket, request, deadline, json::value_t::string);
+  }
+
   Reply calendarAccounts(std::string_view socket, Deadline deadline) {
     return query(socket, {{"cmd", cmd::calendarAccounts}}, deadline, json::value_t::object, true);
   }

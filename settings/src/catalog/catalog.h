@@ -13,6 +13,8 @@
 namespace pollen {
   enum class Owner { Shell, Compositor, Files, Greeter, Portal, Service };
   using StringList = std::vector<std::string>;
+  struct Terminal {};
+  using Association = std::variant<StringList, Terminal>;
   using Value = std::variant<bool, int, std::string, StringList, std::optional<int>>;
   using Values = std::map<std::string, Value, std::less<>>;
 
@@ -89,7 +91,7 @@ namespace pollen {
   };
 
   // Where the model keeps a setting's value.
-  enum class Storage { Local, Desktop, Compositor, Motion, Entry, Output, Bar, Widget, DesktopWidget };
+  enum class Storage { Local, AppDefault, Desktop, Compositor, Motion, Entry, Output, Bar, Widget, DesktopWidget };
 
   struct Domain {
     std::string id, icon;
@@ -106,7 +108,7 @@ namespace pollen {
     LayoutPicker,
     DisplayMap,
     WorkspaceOutput,
-    AppsHint,
+    DefaultApps,
     BarManager,
     DesktopWidgets,
     CalendarAccounts,
@@ -148,6 +150,7 @@ namespace pollen {
     Control control;
     Value initial;
     std::vector<std::string> choices;
+    Association association;
     std::vector<std::string_view> choiceLabelKeys;
     int minimum = 0, maximum = 100, step = 1;
     std::string unit;
@@ -364,12 +367,6 @@ namespace pollen {
 
   std::string optionLabel(std::string_view value);
   StringList optionLabels(const StringList& values);
-
-  struct MockApplication {
-    std::string id, name, icon, descriptionKey;
-  };
-  const std::vector<MockApplication>& applications();
-  const MockApplication& application(std::string_view id);
 
   const std::vector<Domain>& domains();
   const std::vector<Page>& pages();

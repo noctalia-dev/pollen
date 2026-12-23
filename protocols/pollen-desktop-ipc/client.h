@@ -39,6 +39,7 @@ namespace pollen::desktop::ipc {
   using Deadline = std::chrono::steady_clock::time_point;
 
   Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled = {});
+  Reply defaultTerminal(std::string_view socket, Deadline deadline, std::optional<std::string_view> id = {});
   Reply calendarAccounts(std::string_view socket, Deadline deadline);
   Reply calendarSave(std::string_view socket, nlohmann::json request, Deadline deadline);
   Reply calendarRemove(std::string_view socket, std::string_view id, std::string_view revision, Deadline deadline);

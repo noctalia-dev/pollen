@@ -5,6 +5,7 @@
 #include "backends/umbriel/store.h"
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
+#include "features/apps/associations.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
@@ -88,7 +89,10 @@ namespace pollen {
     std::unique_ptr<Button> resetButton(const Page& p);
     void addLayoutPicker(Flex& content, float width);
     void appPicker(Flex& content);
-    void beginAppPicker(const Setting& setting);
+    void beginAppPicker(std::string key, std::string title, Association target);
+    std::unique_ptr<Node> appIcon(const apps::Application& app, float size);
+    bool browsingTypes() const { return std::holds_alternative<apps::TypePicker>(m_modal); }
+    bool browsingOptions() const { return browsingTypes() || browsingActions() || activeRulePicker(); }
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
     // A message with `undo` offers it as a button and stays longer.
@@ -228,7 +232,7 @@ namespace pollen {
     };
     using Modal = std::variant<
         std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal>;
+        CalendarAccountModal, apps::TypePicker>;
     Modal m_modal;
     bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
@@ -269,7 +273,7 @@ namespace pollen {
     std::vector<Visit> m_history;
     std::size_t m_historyIndex = 0;
     std::string m_query, m_highlight, m_message;
-    std::string m_appPicker, m_appCandidate;
+    std::optional<apps::Selection> m_appPicker;
     std::string m_listPicker, m_newListItem;
     std::string m_pickerFocus;
     bool editingKeybind() const {

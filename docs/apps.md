@@ -23,6 +23,14 @@ Already opened the app? Type **/win** followed by part of the window title to [g
 
 Right-click an app in the launcher and pin it. The next time you open the launcher, look for it under **Pinned**. In the **Simple** layout, clear the search box to see pins first.
 
+## Choose a default app
+
+Open **Settings → System → Default Apps & Files**. Select a row, choose an installed app and click **Set as default**. The browser setting applies to both HTTP and HTTPS links.
+
+For other file types and link schemes, open **Choose by file type or link**. Search for an extension such as `.jpg`, a MIME type such as `image/jpeg` or a scheme such as `mailto`. The list includes types that installed apps advertise. Changing the default for JPEG leaves PNG images alone.
+
+**Terminal emulator** sets the preference used by Pollen and apps that launch terminals through `xdg-terminal-exec`. Pollen honors an explicit `$TERMINAL` first. Some apps have their own terminal setting.
+
 ## Choose a layout
 
 Open **Settings → Bars & Panels → Launcher** and choose a **Launcher layout**.

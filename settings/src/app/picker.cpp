@@ -23,7 +23,7 @@ namespace pollen {
     return !m_location.page.empty()
         && page(m_location.page).extra == PageExtra::CalendarAccounts
         && m_query.empty()
-        && m_appPicker.empty();
+        && !m_appPicker;
   }
 
   CalendarHost SettingsWindow::calendarHost() {
@@ -134,7 +134,7 @@ namespace pollen {
     overlay->addChild(std::move(scrim));
     const bool keybind = activeKeybind() != nullptr;
     const bool rule = activeRuleModal() != nullptr;
-    const bool optionPicker = browsingActions() || activeRulePicker().has_value();
+    const bool optionPicker = browsingOptions();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
     const bool editor = keybind || rule || widget || calendar;
     const float dw = std::min(w - 48, keybind ? 710.F : editor ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
@@ -150,7 +150,10 @@ namespace pollen {
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, Style::controlHeightLg);
     std::string title;
-    if (optionPicker) {
+    if (browsingTypes()) {
+      header->addChild(icon("file", Style::fontSizeHeader));
+      title = i18n::tr("settings.apps.browse");
+    } else if (optionPicker) {
       auto back = button(
           "", "arrow-left",
           [this] {
@@ -417,17 +420,32 @@ namespace pollen {
     auto search = ui::input({
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
-        .placeholder = i18n::tr(activeRulePicker() ? "settings.window.search" : "settings.keybinds.search-actions"),
+        .placeholder = i18n::tr(
+            browsingTypes()          ? "settings.apps.search"
+                : activeRulePicker() ? "settings.window.search"
+                                     : "settings.keybinds.search-actions"
+        ),
         .controlHeight = Style::controlHeight,
         .clearButtonEnabled = true,
         .flexGrow = 1,
         .onChange =
             [this, refresh](const auto& query) {
               m_pickerQuery = query;
+              if (auto* types = std::get_if<apps::TypePicker>(&m_modal)) {
+                types->limit = apps::TypePicker::batchSize;
+              }
               refresh();
             },
         .onSubmit =
             [this](const auto&) {
+              if (const auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
+                const auto matches = picker->matches(m_pickerQuery);
+                if (!matches.empty()) {
+                  const auto& type = *matches.front();
+                  beginAppPicker({}, type.id, StringList{type.id});
+                }
+                return;
+              }
               if (const auto rulePicker = activeRulePicker()) {
                 const auto options = m_rules.options(*rulePicker, m_pickerQuery, m_rules.category());
                 if (!options.empty()) {
@@ -471,7 +489,7 @@ namespace pollen {
             })
         );
       }
-    } else if (!activeRulePicker()) {
+    } else if (browsingActions()) {
       StringList groups{"All"};
       for (const auto& action : actions()) {
         if (!std::ranges::contains(groups, action.group)) {
@@ -504,7 +522,7 @@ namespace pollen {
           view.setReserveScrollbarGutter(true);
           view.content()->setAlign(FlexAlign::Stretch);
           view.content()->setPadding(2);
-          view.content()->setGap(activeRulePicker() ? 0 : 16);
+          view.content()->setGap(browsingActions() ? 16 : 0);
         },
     });
     m_pickerResults = place(dialog, std::move(results), 16, 110);
@@ -553,7 +571,31 @@ namespace pollen {
       }
       return item;
     };
-    if (const auto rulePicker = activeRulePicker()) {
+    float scroll = 0;
+    if (auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
+      const auto matches = picker->matches(m_pickerQuery);
+      if (picker->limit > apps::TypePicker::batchSize) {
+        scroll = m_pickerResults->scrollOffset();
+      }
+      // Only look up handlers for the rows the picker is showing.
+      for (std::size_t i = 0; i < std::min(picker->limit, matches.size()); ++i) {
+        const auto* type = matches[i];
+        const auto handler = apps::displayName(apps::current(StringList{type->id}));
+        const auto detail = type->description.empty() ? handler : type->description + " · " + handler;
+        list.addChild(option(type->id, detail, [this, type] { beginAppPicker({}, type->id, StringList{type->id}); }));
+      }
+      if (picker->limit < matches.size()) {
+        list.addChild(button(
+            i18n::tr("settings.search.more"), "chevron-down",
+            [this, picker] {
+              picker->limit += apps::TypePicker::batchSize;
+              m_pickerResultsDirty = true;
+              m_surface.requestLayout();
+            },
+            ButtonVariant::Outline
+        ));
+      }
+    } else if (const auto rulePicker = activeRulePicker()) {
       const auto options = m_rules.options(*rulePicker, m_pickerQuery, m_rules.category());
       const bool grouped = !options.empty() && options.front()->group != options.back()->group;
       std::string_view category;
@@ -582,11 +624,11 @@ namespace pollen {
     }
     if (list.children().empty()) {
       list.addChild(text(
-          i18n::tr(activeRulePicker() ? "settings.search.empty" : "settings.keybinds.no-actions"), Style::fontSizeBody,
+          i18n::tr(browsingActions() ? "settings.keybinds.no-actions" : "settings.search.empty"), Style::fontSizeBody,
           ColorRole::OnSurfaceVariant
       ));
     }
-    m_pickerResults->requestScrollToOffset(0);
+    m_pickerResults->requestScrollToOffset(scroll);
   }
 
   void SettingsWindow::applyPath(const Setting& field, const std::string& path) {

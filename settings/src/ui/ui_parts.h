@@ -95,6 +95,24 @@ namespace pollen::parts {
     box->addChild(std::move(label));
     return box;
   }
+  // A card row that opens another surface or page.
+  inline auto linkRow(std::unique_ptr<Node> leading, std::string_view label, std::function<void()> open) {
+    auto title = text(label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    title->setFlexGrow(1);
+    auto chevron = icon("chevron-right", Style::fontSizeTitle);
+    ActionOverlayOptions options{.style = {}, .parts = {{title.get()}, {chevron.get(), ColorRole::OnSurfaceVariant}}};
+    auto line = row(Style::spaceMd);
+    line->setPadding(Style::spaceMd);
+    // Follows the card's corners, 3 px inside them.
+    line->setRadius(std::max(0.0F, Style::scaledRadiusLg() - 3));
+    if (leading) {
+      line->addChild(std::move(leading));
+    }
+    line->addChild(std::move(title));
+    line->addChild(std::move(chevron));
+    return ui::actionItem(std::move(line), std::move(open), std::move(options));
+  }
+
   inline std::unique_ptr<ui::ActionItem> choiceCard(
       std::string_view glyphName, std::string_view name, std::string_view summary, bool chosen,
       std::function<void()> select

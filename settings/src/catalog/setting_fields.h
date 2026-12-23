@@ -47,9 +47,11 @@ namespace pollen::fields {
     s.control = Control::Segmented;
     return s;
   }
-  inline Setting appDefault(std::string id, std::string group, StringList candidates, std::string keywords = {}) {
-    auto s = choice(std::move(id), "apps", std::move(group), O::Service, std::move(candidates), 0, std::move(keywords));
-    s.control = Control::Application;
+  inline Setting appDefault(std::string id, std::string group, Association target, std::string keywords) {
+    Setting s{std::move(id), "apps", std::move(group), O::Service, Control::Application, std::string{}};
+    s.storage = Storage::AppDefault;
+    s.association = std::move(target);
+    s.keywords = std::move(keywords);
     return s;
   }
   inline Setting range(

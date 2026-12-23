@@ -447,7 +447,7 @@ namespace pollen {
     }
     if (m_pickerDirty) {
       buildPicker(renderer);
-    } else if (m_pickerResultsDirty && (browsingActions() || activeRulePicker())) {
+    } else if (m_pickerResultsDirty && browsingOptions()) {
       refreshOptionResults();
     } else if (m_pickerResultsDirty) {
       m_widgets.refreshPickerResults();
@@ -507,8 +507,7 @@ namespace pollen {
   }
 
   void SettingsWindow::navigate(Location loc, std::string highlight) {
-    m_appPicker.clear();
-    m_appCandidate.clear();
+    m_appPicker.reset();
     m_widgets.resetSurfaceState();
     m_listPicker.clear();
     if (!m_query.empty()) {
@@ -547,7 +546,7 @@ namespace pollen {
   }
 
   void SettingsWindow::back() {
-    if (!m_appPicker.empty()) {
+    if (m_appPicker) {
       cancelAppPicker();
       return;
     }
@@ -565,11 +564,10 @@ namespace pollen {
   }
 
   void SettingsWindow::forward() {
-    m_appPicker.clear();
-    m_appCandidate.clear();
     if (m_historyIndex + 1 >= m_history.size()) {
       return;
     }
+    m_appPicker.reset();
     m_query.clear();
     showVisit(m_historyIndex + 1);
   }
@@ -587,8 +585,7 @@ namespace pollen {
   void SettingsWindow::changeQuery(std::string q) {
     m_searchBatches = 1;
     m_query = std::move(q);
-    m_appPicker.clear();
-    m_appCandidate.clear();
+    m_appPicker.reset();
     m_highlight.clear();
     clearFeedback();
     requestBody();
@@ -827,7 +824,7 @@ namespace pollen {
             Style::controlHeightSm
         ));
         crumb->addChild(icon("chevron-right", Style::fontSizeBody, ColorRole::OnSurfaceVariant));
-        if (!m_appPicker.empty()) {
+        if (m_appPicker) {
           crumb->addChild(button(
               page("apps").title(), page("apps").icon, [this] { cancelAppPicker(); }, ButtonVariant::Ghost,
               Style::controlHeightSm
@@ -875,7 +872,7 @@ namespace pollen {
     content.setPadding(contentTop, inset - m_scroll->scrollbarGutter(), kBodyPad, inset);
     if (!m_query.empty()) {
       results(content);
-    } else if (!m_appPicker.empty()) {
+    } else if (m_appPicker) {
       appPicker(content);
     } else if (m_location.page.empty()) {
       domainHub(content);
@@ -944,7 +941,7 @@ namespace pollen {
   }
 
   void SettingsWindow::updateActions() {
-    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || !m_appPicker.empty());
+    m_backButton->setEnabled(m_historyIndex > 0 || !m_query.empty() || m_appPicker);
     for (const auto& [p, reset] : m_resetButtons) {
       const bool can = canResetPage(*p);
       reset->setEnabled(can);

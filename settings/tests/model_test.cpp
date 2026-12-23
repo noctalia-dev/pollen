@@ -218,6 +218,8 @@ namespace {
       if (s.id == "accessibility.reduce_motion") {
         TEST_CHECK(s.usesDesktop() && s.usesUmbriel());
         expected = Storage::Motion;
+      } else if (s.control == Control::Application) {
+        expected = Storage::AppDefault;
       } else if (s.usesDesktop()) {
         TEST_CHECK(s.owner == Owner::Shell && !s.usesUmbriel());
         expected = Storage::Desktop;
@@ -356,12 +358,13 @@ int main() {
   for (const auto& s : settings()) {
     TEST_CHECK(ids.insert(s.id).second);
     TEST_CHECK(!page(s.page).title().empty());
-    if (s.control == Control::Choice || s.control == Control::Segmented || s.control == Control::Application) {
+    if (s.control == Control::Choice || s.control == Control::Segmented) {
       TEST_CHECK(!s.choices.empty());
     }
     if (s.control == Control::Application) {
-      for (const auto& app : s.choices) {
-        TEST_CHECK(!application(app).name.empty());
+      TEST_CHECK(!s.placeholder() && s.choices.empty());
+      if (const auto* types = std::get_if<StringList>(&s.association)) {
+        TEST_CHECK(!types->empty());
       }
     }
   }
@@ -662,8 +665,7 @@ int main() {
   TEST_CHECK(m.keybinds.validate(draft));
   m.keybinds.remove(0);
   TEST_CHECK(m.keybinds.items().empty());
-  TEST_CHECK(!m.set(setting("defaults.browser"), std::string("kitty.desktop")));
-  TEST_CHECK(m.set(setting("defaults.browser"), std::string("chromium.desktop")));
+  TEST_CHECK(!m.set(setting("defaults.browser"), std::string("example.desktop")));
   m.resetPage("apps");
   TEST_CHECK(m.changedCount() == 0);
   TEST_CHECK(setting("audio.sound_theme").choices.front() == "freedesktop");
