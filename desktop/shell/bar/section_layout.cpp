@@ -367,14 +367,17 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   const int width = static_cast<int>(instance.surface->width());
   const int height = static_cast<int>(instance.surface->height());
   const auto available = barBodyRect(cfg, width, height);
-  const auto barAreaW = static_cast<float>(available.width);
-  const auto barAreaH = static_cast<float>(available.height);
+  const auto barAreaW = static_cast<float>(isVertical ? cfg.thickness : available.width);
+  const auto barAreaH = static_cast<float>(isVertical ? available.height : cfg.thickness);
   const float slotCross = isVertical ? barAreaW : barAreaH;
   const float availableMain = isVertical ? barAreaH : barAreaW;
-  const float granted =
-      std::max(0.0F, static_cast<float>((isVertical ? width : height) - barAutoHideEdgeGutter(cfg)) - slotCross);
+  const auto granted =
+      static_cast<float>(std::max(0, (isVertical ? width : height) - barAutoHideEdgeGutter(cfg) - cfg.bodyThickness()));
+  const auto outlineBefore = static_cast<float>(inwardBefore ? cfg.outlineInner : cfg.outlineOuter);
   const float capsuleCross = std::max(1.0F, std::round(slotCross * cfg.capsuleThickness));
-  const auto padding = static_cast<float>(cfg.padding);
+  // Ends flush with the screen edge have no outline.
+  const bool outlinedEnds = cfg.fitContent || cfg.marginEnds.px() > 0;
+  const auto padding = static_cast<float>(cfg.padding + (outlinedEnds ? cfg.outlineInner : 0));
   const float pixelScale = renderer.renderScale();
   const bool screenEdgeClick = !cfg.fitContent && cfg.marginEnds.px() == 0 && padding > 0.0F;
   const float paddingInsideSection = screenEdgeClick ? padding : 0.0F;
@@ -597,11 +600,11 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
     const float cross = isVertical ? lane.section->width() : lane.section->height();
     const float at = before + snapToBufferPixel((slotCross - cross) * 0.5F, pixelScale);
     if (isVertical) {
-      lane.slot->setPosition(-before, pos);
+      lane.slot->setPosition(outlineBefore - before, pos);
       lane.slot->setSize(slotCross + lane.outset, length);
       lane.section->setPosition(at, offset);
     } else {
-      lane.slot->setPosition(pos, -before);
+      lane.slot->setPosition(pos, outlineBefore - before);
       lane.slot->setSize(length, slotCross + lane.outset);
       lane.section->setPosition(offset, at);
     }

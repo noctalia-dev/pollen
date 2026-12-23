@@ -315,6 +315,8 @@ namespace {
         && a.reserveSpace == b.reserveSpace
         && a.layer == b.layer
         && a.thickness == b.thickness
+        && a.outlineInner == b.outlineInner
+        && a.outlineOuter == b.outlineOuter
         && a.fitContent == b.fitContent
         && a.marginEnds == b.marginEnds
         && a.marginEdge == b.marginEdge;
@@ -557,6 +559,8 @@ bool Bar::initialize(const BarServices& services) {
   m_lastWidgets = m_config->config().widgets;
   m_lastAppIconSource = m_config->config().shell.appIconSource;
   m_lastPlugins = m_config->config().plugins;
+  m_lastOutlineWidth = m_config->config().shell.material.outlineWidth;
+  m_lastScreenFrame = m_config->config().shell.screenFrame;
   m_config->addReloadCallback(
       [this] {
         const auto& cfg = m_config->config();
@@ -564,7 +568,11 @@ bool Bar::initialize(const BarServices& services) {
           m_lastAppIconSource = cfg.shell.appIconSource;
           refresh();
         }
-        if (cfg.bars != m_lastBars || cfg.widgets != m_lastWidgets || cfg.plugins != m_lastPlugins) {
+        if (cfg.bars != m_lastBars
+            || cfg.widgets != m_lastWidgets
+            || cfg.plugins != m_lastPlugins
+            || cfg.shell.material.outlineWidth != m_lastOutlineWidth
+            || cfg.shell.screenFrame != m_lastScreenFrame) {
           reload();
         } else if (m_config->lastChange().shell) {
           for (const auto& instance : m_instances) {
@@ -636,6 +644,8 @@ void Bar::reload() {
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
   m_lastPlugins = m_config->config().plugins;
+  m_lastOutlineWidth = m_config->config().shell.material.outlineWidth;
+  m_lastScreenFrame = m_config->config().shell.screenFrame;
   m_widgetFactory = std::make_unique<WidgetFactory>(services());
 
   if (recreateForOrder) {
@@ -676,7 +686,7 @@ void Bar::reload() {
     if (outIt == outputs.end()) {
       return true;
     }
-    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, m_config->config().shell, *outIt);
     if (!resolved.enabled) {
       return true;
     }
@@ -720,7 +730,7 @@ void Bar::reload() {
       return destroy();
     }
 
-    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, *outIt);
+    auto resolved = pollen::desktop::config::resolveForOutput(*it->second.first, m_config->config().shell, *outIt);
     if (!resolved.enabled) {
       return destroy();
     }
@@ -1471,7 +1481,7 @@ void Bar::syncInstances() {
         return inst->outputName == output.name && inst->barIndex == barIdx;
       });
       if (!exists) {
-        auto resolved = pollen::desktop::config::resolveForOutput(bars[barIdx], output);
+        auto resolved = pollen::desktop::config::resolveForOutput(bars[barIdx], m_config->config().shell, output);
         if (!resolved.enabled) {
           continue;
         }

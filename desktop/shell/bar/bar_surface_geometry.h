@@ -20,7 +20,7 @@ struct BarSurfaceSpec {
 inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOutset = 0) {
   const auto edge = barEdgeLayerMargin(bar);
   const auto extent =
-      static_cast<std::uint32_t>(bar.thickness + barAutoHideEdgeGutter(bar) + std::max(0, inwardOutset));
+      static_cast<std::uint32_t>(bar.bodyThickness() + barAutoHideEdgeGutter(bar) + std::max(0, inwardOutset));
   BarSurfaceSpec spec;
   if (bar.position == "left" || bar.position == "right") {
     spec.surfaceWidth = extent;
@@ -35,15 +35,16 @@ inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOuts
   return spec;
 }
 
-// The body drives widget layout, input and material geometry.
+// The body drives input and material geometry. It includes the outline around the widgets.
 inline InputRect barBodyRect(const BarConfig& bar, int width, int height) {
   const int gutter = barAutoHideEdgeGutter(bar);
+  const int thickness = bar.bodyThickness();
   if (bar.position == "left" || bar.position == "right") {
-    const int x = bar.position == "right" ? width - gutter - bar.thickness : gutter;
-    return {x, 0, bar.thickness, height};
+    const int x = bar.position == "right" ? width - gutter - thickness : gutter;
+    return {x, 0, thickness, height};
   }
-  const int y = bar.position == "bottom" ? height - gutter - bar.thickness : gutter;
-  return {0, y, width, bar.thickness};
+  const int y = bar.position == "bottom" ? height - gutter - thickness : gutter;
+  return {0, y, width, thickness};
 }
 
 // Measure from the configured surface each time, never the previous fitted body.

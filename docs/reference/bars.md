@@ -97,7 +97,7 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `show_tooltip` | bool | `true` | Show hover tooltips for widgets on this bar. |
 | `smart_auto_hide` | bool | `false` | Keep the bar visible on empty workspaces. |
 | `start` | string array | `["launcher", "wallpaper", "workspaces"]` | Ordered list of widgets in the start area. |
-| `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical). |
+| `thickness` | int | `34` | Bar size across its axis (height for horizontal, width for vertical), not counting the [outline](shell.md#shell-material). |
 | `widget_spacing` | int | `6` | Gap between widgets within a section. |
 
 ## `[bar.<name>.dead_zone]`

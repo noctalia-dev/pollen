@@ -331,33 +331,44 @@ int main(int argc, char** argv) {
   }
   {
     using pollen::desktop::config::resolveForOutput;
+    ShellConfig shell;
     BarConfig bar;
     bar.position = "bottom";
     bar.marginEnds = LengthSpec::fromPixels(1000);
     WaylandOutput output;
     output.logicalWidth = 1920;
     output.logicalHeight = 1080;
-    const auto narrow = computeBarSurfaceSpec(resolveForOutput(bar, output));
+    const auto narrow = computeBarSurfaceSpec(resolveForOutput(bar, shell, output));
     TEST_CHECK(narrow.marginLeft == 940 && narrow.marginRight == 940);
     output.logicalWidth = 2560;
-    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 1000);
+    TEST_CHECK(resolveForOutput(bar, shell, output).marginEnds.px() == 1000);
 
     output.connectorName = "DP-2";
     auto& monitor = bar.monitorOverrides.emplace_back();
     monitor.match = output.connectorName;
     monitor.position = "left";
-    const auto vertical = computeBarSurfaceSpec(resolveForOutput(bar, output));
+    const auto vertical = computeBarSurfaceSpec(resolveForOutput(bar, shell, output));
     TEST_CHECK(vertical.marginTop == 529 && vertical.marginBottom == 529);
     monitor.marginEnds = LengthSpec::fromPercent(10);
-    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 108);
+    TEST_CHECK(resolveForOutput(bar, shell, output).marginEnds.px() == 108);
     monitor.marginEnds = LengthSpec::fromPixels(-1);
-    TEST_CHECK(resolveForOutput(bar, output).marginEnds.px() == 0);
+    TEST_CHECK(resolveForOutput(bar, shell, output).marginEnds.px() == 0);
+
+    // The outline adds to the thickness, on the screen side only while the bar floats clear of the frame.
+    shell.material.outlineWidth = 2.5F;
+    shell.screenFrame.thickness = 8;
+    bar.monitorOverrides.clear();
+    bar.marginEdge = 8;
+    TEST_CHECK(computeBarSurfaceSpec(resolveForOutput(bar, shell, output)).exclusiveZone == 34 + 3);
+    bar.marginEdge = 9;
+    const auto floating = resolveForOutput(bar, shell, output);
+    TEST_CHECK(floating.thickness == 34 && computeBarSurfaceSpec(floating).surfaceHeight == 34 + 6);
   }
 
   writeFile(
       configHome / "pollen" / "02-material.toml",
       "[shell.material]\nbackground_opacity = 0.61\ncompositor_blur = false\nshadow = false\n"
-      "border = \"primary\"\nborder_width = 1.5\n"
+      "outline = \"primary\"\noutline_width = 1.5\n"
   );
   config.forceReload();
   {
@@ -365,7 +376,7 @@ int main(int argc, char** argv) {
     const auto& material = config.config().shell.material;
     TEST_NEAR(material.backgroundOpacity, 0.61, 0.0001);
     TEST_CHECK(!material.compositorBlur && !material.shadow);
-    TEST_CHECK(material.border == colorSpecFromRole(ColorRole::Primary) && material.borderWidth == 1.5F);
+    TEST_CHECK(material.outline == colorSpecFromRole(ColorRole::Primary) && material.outlineWidth == 1.5F);
     const auto dump = config.configDumpJson();
     const auto& bar = dump.at("effective").at("bar").at("default");
     for (const auto* key :

@@ -168,7 +168,7 @@ namespace {
     submit(radiusInput, "20");
     TEST_CHECK(!model.inherited(radius) && model.get(radius) == Value{20});
 
-    const auto& field = setting("shell.material.border_width");
+    const auto& field = setting("shell.material.outline_width");
     int commits = 0;
     auto row = parts::sliderControl(model, field, true, [] {}, [&] { ++commits; });
     auto& slider = child<Slider>(*row, 0);

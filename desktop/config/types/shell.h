@@ -180,8 +180,8 @@ struct ShellConfig {
     float backgroundOpacity = 1.0F;
     bool compositorBlur = true;
     bool shadow = true;
-    ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
-    float borderWidth = 0.0F;
+    ColorSpec outline = colorSpecFromRole(ColorRole::OutlineVariant);
+    float outlineWidth = 0.0F;
 
     bool operator==(const MaterialConfig&) const = default;
   };

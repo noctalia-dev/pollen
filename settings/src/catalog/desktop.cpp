@@ -346,8 +346,8 @@ namespace pollen {
                 .asEssential(),
             toggle("shell.material.compositor_blur", "style", "shell-material", O::Shell, true),
             toggle("shell.material.shadow", "style", "shell-material", O::Shell, true),
-            colorPicker("shell.material.border", "style", "shell-material", O::Shell, "outline_variant"),
-            range("shell.material.border_width", "style", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
+            colorPicker("shell.material.outline", "style", "shell-material", O::Shell, "outline_variant"),
+            range("shell.material.outline_width", "style", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
                 .desktopTenths(),
             segmented(
                 "shell.panel.transparency_mode", "style", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0

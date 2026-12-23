@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(store.read()->overrides.at("bar") == nlohmann::json::parse(R"({"default":{"thickness":40}})"));
   model.selectBar(1);
   TEST_CHECK(model.surfaceProfile().name == "bottom" && model.get("bar.position") == Value{"Bottom"});
-  TEST_CHECK(model.get("bar.thickness") == Value{64} && model.get("bar.fit_content") == Value{true});
+  TEST_CHECK(model.get("bar.thickness") == Value{56} && model.get("bar.fit_content") == Value{true});
   TEST_CHECK((model.get("bar.center") == Value{StringList{"launcher", "dock"}}));
   model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
   model.selectMonitorScope("DP-2");
@@ -109,9 +109,9 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(model.resetPage("bars"));
   save();
-  TEST_CHECK(model.get("bar.thickness") == Value{64} && model.get("bar.position") == Value{"Bottom"});
+  TEST_CHECK(model.get("bar.thickness") == Value{56} && model.get("bar.position") == Value{"Bottom"});
   TEST_CHECK(model.resetPage("bars") && !model.barsPending());
-  TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{64});
+  TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{56});
 
   model.selectWidget("dock");
   const auto checkEffects = [&](bool visible) {
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.set(setting("bar.margin_ends"), std::string("12%")));
   TEST_CHECK(model.set(setting("bar.auto_hide_mode"), std::string("Smart")));
   TEST_CHECK(model.set(setting("shell.material.background_opacity"), 61));
-  TEST_CHECK(model.set(setting("shell.material.border_width"), 15));
+  TEST_CHECK(model.set(setting("shell.material.outline_width"), 15));
   TEST_CHECK(model.set(setting("shell.screen_frame.thickness"), 8));
   TEST_CHECK(model.set(setting("bar.capsule"), true));
   TEST_CHECK(model.set(setting("bar.capsule_fill"), std::string("primary")));
@@ -188,9 +188,9 @@ int main(int argc, char** argv) {
   );
   const auto& shell = savedLayout->overrides.at("shell");
   TEST_NEAR(shell.at("material").at("background_opacity").get<double>(), 0.61, 0.0001);
-  TEST_CHECK(shell.at("material").at("border_width") == 1.5 && shell.at("screen_frame").at("thickness") == 8);
+  TEST_CHECK(shell.at("material").at("outline_width") == 1.5 && shell.at("screen_frame").at("thickness") == 8);
   TEST_CHECK(model.get("shell.material.background_opacity") == Value{61});
-  TEST_CHECK(model.get("shell.material.border_width") == Value{15});
+  TEST_CHECK(model.get("shell.material.outline_width") == Value{15});
   TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{8});
   TEST_CHECK(model.get("bar.radius") == Value{18});
   TEST_CHECK(model.get("bar.capsule_fill") == Value{"primary"});
@@ -249,7 +249,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.resetPage("style"));
   save();
   TEST_CHECK(model.get("shell.material.background_opacity") == Value{100});
-  TEST_CHECK(model.get("shell.material.border_width") == Value{0});
+  TEST_CHECK(model.get("shell.material.outline_width") == Value{0});
   TEST_CHECK(model.get("shell.screen_frame.thickness") == Value{0});
   TEST_CHECK(model.get("bar.position") == Value{"Top"});
   TEST_CHECK(model.deleteBar());
@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.renameBar("favorites"));
   save();
   TEST_CHECK(model.surfaceProfile().name == "favorites" && model.get("bar.position") == Value{"Bottom"});
-  TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{64});
+  TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{56});
   TEST_CHECK((model.get("bar.center") == Value{StringList{"launcher", "dock"}}));
   TEST_CHECK(model.deleteBar());
   save();

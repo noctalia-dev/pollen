@@ -180,8 +180,8 @@ namespace pollen::desktop::config::schema {
           field(&Material::backgroundOpacity, "background_opacity", kUnitRange),
           field(&Material::compositorBlur, "compositor_blur"),
           field(&Material::shadow, "shadow"),
-          colorField(&Material::border, "border"),
-          field(&Material::borderWidth, "border_width", kShellBorderWidthRange),
+          colorField(&Material::outline, "outline"),
+          field(&Material::outlineWidth, "outline_width", kShellBorderWidthRange),
       };
       return s;
     }

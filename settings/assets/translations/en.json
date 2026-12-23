@@ -3008,17 +3008,17 @@
             "description": "Adjust the background of every bar, the screen frame and attached panels together.",
             "label": "Background opacity"
           },
-          "border": {
-            "description": "Choose a theme color or a custom hex color for the shared outline.",
-            "label": "Border color"
-          },
-          "border-width": {
-            "description": "Draw the outline inside the edge. Set to 0 to hide it.",
-            "label": "Border width"
-          },
           "compositor-blur": {
             "description": "Blur what shows through translucent backgrounds.",
             "label": "Background blur"
+          },
+          "outline": {
+            "description": "Choose a theme color or a custom hex color for the shared outline.",
+            "label": "Outline color"
+          },
+          "outline-width": {
+            "description": "Bars grow to fit the outline around their widgets. Set to 0 to hide it.",
+            "label": "Outline width"
           },
           "shadow": {
             "description": "Cast a single shadow around surfaces that touch.",
