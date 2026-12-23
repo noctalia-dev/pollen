@@ -348,6 +348,9 @@ void Bar::setInstanceVisible(BarInstance& instance, bool visible) {
   if (!visible && m_hoveredInstance == &instance) {
     m_hoveredInstance = nullptr;
   }
+  if (m_idleInhibitor != nullptr) {
+    m_idleInhibitor->resyncAnchorSurfaces();
+  }
 }
 
 std::optional<LayerPopupParentContext> Bar::popupParentContextForSurface(wl_surface* surface) const noexcept {
@@ -482,21 +485,6 @@ std::vector<panel_placement::BarSlot> Bar::panelBarSlots(wl_output* output) cons
     );
   }
   return slots;
-}
-
-LayerShellLayer Bar::highestLayerForOutput(wl_output* output) const noexcept {
-  LayerShellLayer highest = LayerShellLayer::Top;
-  for (const auto& instance : m_instances) {
-    if (instance->output != output || !instance->barConfig.enabled) {
-      continue;
-    }
-    // Hot corners are only rebuilt on reload, so they follow the resting layer, not a transient promotion.
-    const LayerShellLayer layer = instance->restingLayer();
-    if (static_cast<std::uint32_t>(layer) > static_cast<std::uint32_t>(highest)) {
-      highest = layer;
-    }
-  }
-  return highest;
 }
 
 void Bar::setAttachedPanelOpen(wl_output* output, std::string_view barName, bool open) {

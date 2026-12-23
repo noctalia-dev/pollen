@@ -234,9 +234,10 @@ void InputTextView::updateLabelSlice(Renderer& renderer) {
   if (slice != m_labelSlice) {
     m_labelSlice = std::move(slice);
     m_label->setText(m_labelSlice);
-    m_label->measure(renderer);
-    m_labelY = std::round((height() - m_label->height()) * 0.5F);
   }
+  // The font or the height can change without the text.
+  m_label->measure(renderer);
+  m_labelY = std::round((height() - m_label->height()) * 0.5F);
 }
 
 void InputTextView::placeLabel() {

@@ -157,6 +157,18 @@ void checkHomeControls() {
   const auto& stats = content->children().back();
   TEST_NEAR(stats->y() + stats->height(), stacks.front()->contentViewportHeight(), 1.0F);
   TEST_CHECK(!stacks.front()->scrollable());
+  stacks =
+      mount({}, {"clock", "profile", "spacer", "tile:wifi", "spacer", "volume", "microphone", "spacer", "system"}, 200);
+  for (int pass = 0; pass < 5; ++pass) {
+    root->markLayoutDirty();
+    home.layout(renderer, 322, 200);
+  }
+  TEST_CHECK(stacks.front()->scrollable());
+  for (const auto* spacer : descendants<Spacer>(*stacks.front())) {
+    TEST_NEAR(spacer->height(), 0.0F, 0.01F);
+  }
+  const auto& last = stacks.front()->content()->children().back();
+  TEST_NEAR(last->y() + last->height(), stacks.front()->content()->height(), 1.0F);
   stacks = mount({"spacer", "battery"}, {"spacer", "spacer", "test/missing:card"});
   TEST_CHECK(stacks.size() == 2 && !stacks[0]->visible() && !stacks[1]->visible());
   TEST_CHECK(mount({}, {}).empty());

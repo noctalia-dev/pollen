@@ -12,6 +12,10 @@ int main() {
   TEST_CHECK(findFreeY({{300, 100}}, 90, bottom) == 200.0F);
   TEST_CHECK(findFreeY({{300, 100}, {10, 280}}, 50, bottom) == std::nullopt);
 
+  // A toast that only fits thanks to the rounding slack still starts inside the area.
+  TEST_CHECK(findFreeY({}, 400.3F, bottom) == 0.0F);
+  TEST_CHECK(collapse({{{0, 400.3F}}}, bottom, false) == (std::vector<std::optional<float>>{0}));
+
   TEST_CHECK(!overlaps({0, 100}, {110, 50}, 10) && overlaps({0, 100}, {105, 50}, 10));
   TEST_CHECK(shiftToBottom({{100, 100}, {210, 100}}, bottom) == 90.0F);
 

@@ -302,10 +302,7 @@ namespace ui {
       const double* width = numProp(desired, "width");
       const double* height = numProp(desired, "height");
       if (width != nullptr || height != nullptr) {
-        node.setSize(
-            width != nullptr ? ctx.scaled(*width) : node.width(),
-            height != nullptr ? ctx.scaled(*height) : node.height()
-        );
+        node.setSize(width != nullptr ? ctx.scaled(*width) : 0.0F, height != nullptr ? ctx.scaled(*height) : 0.0F);
       }
     }
 

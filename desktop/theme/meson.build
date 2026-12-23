@@ -12,6 +12,7 @@ _theme_data_lib = static_library('pollen-theme-data',
 )
 
 _desktop_theme_service_lib = static_library('pollen-desktop-theme-service',
+  'app_theme_sync.cpp',
   'theme_service.cpp',
   'template_apply_service.cpp',
   include_directories: _desktop_include,

@@ -4,14 +4,10 @@
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
 #include "scripting/ui/ui_tree.h"
-#include "system/process/process.h"
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <memory>
-#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -296,30 +292,6 @@ namespace scripting {
     std::string activationToken;
   };
 
-  enum class ScriptEventKind : std::uint8_t {
-    Load,
-    Reload,
-    Update,
-    Call,
-    CallArgs,
-    AsyncCommandResult,
-    AsyncFileResult,
-    AsyncProcessMatchResult,
-    AsyncHttpResult,
-    SoundLoadResult,
-    ColorPickerResult,
-    UmbrielActionResult,
-    StateWatchResult,
-    IdleWatchResult,
-    NightLightWatchResult,
-    CompositorEvent,
-    StreamLine,
-    HttpStreamLine,
-    HttpStreamClosed,
-    SettingsChanged,
-    Stop,
-  };
-
   enum class ScriptExitReason : std::uint8_t {
     Reload,
     Disable,
@@ -337,69 +309,6 @@ namespace scripting {
     // Callbacks whose relative order matters (a graph's pointer position and
     // its pointer leave) share one key so the newest event always wins.
     std::string coalesceKey;
-  };
-
-  struct ScriptEvent {
-    ScriptEventKind kind = ScriptEventKind::Update;
-    std::uint64_t generation = 0;
-    std::uint64_t hostId = 0;
-    std::string functionName;
-    std::string chunkName;
-    std::string source;
-    // StreamLine / HttpStreamLine payload.
-    std::string first;
-    // CallArgs payload: the callback's argument list, pushed in order.
-    ScriptArgs args;
-    bool processMatchResult = false;
-    // When true, a newer CallArgs event on the same coalescing stream supersedes
-    // this one while it is still queued (only the latest payload matters, e.g.
-    // onAudioSpectrum frames). IPC and other callbacks leave this false so every
-    // event is delivered.
-    bool coalesce = false;
-    // Coalescing stream identity, defaulted to the callback name.
-    std::string coalesceKey;
-    // When true, this event may be dropped to make room once the queue is full
-    // (state-echo callbacks such as onHover, where a missed edge is harmless).
-    bool droppable = false;
-    // Set by the runtime for global calls it starts itself (notification actions): the
-    // call keeps the owner's snapshot context and takes only activationToken from `snapshot`.
-    bool hostOriginated = false;
-    int callbackRef = 0;
-    process::RunResult commandResult;
-    // AsyncFileResult payload.
-    bool fileOk = false;
-    std::string fileData;
-    std::string fileError;
-    // AsyncHttpResult / HttpStreamClosed payload.
-    bool httpOk = false;
-    bool httpIsDownload = false;
-    int httpStatus = 0;
-    std::string httpBody;
-    // SoundLoadResult payload.
-    bool soundLoadOk = false;
-    std::string soundLoadError;
-    // ColorPickerResult payload (nil on cancellation).
-    std::optional<std::string> colorPickerResult;
-    // UmbrielActionResult payload (nullopt when the action was accepted).
-    std::optional<std::string> umbrielActionError;
-    // StateWatchResult payload (the changed value as JSON).
-    std::string stateJson;
-    // IdleWatchResult payload: true on idled, false on resumed.
-    bool idle = false;
-    // NightLightWatchResult payload: the current night-light snapshot.
-    ScriptNightLightState nightLightState;
-    // CompositorEvent payload: the event name and its data (null for "reset").
-    std::string compositorEvent;
-    std::shared_ptr<const nlohmann::json> compositorEventData;
-    // Stop payload: SIGINT/SIGTERM for signal-driven process shutdown, otherwise 0.
-    int exitSignal = 0;
-    // Stop payload: identifies why the runtime is being destroyed.
-    ScriptExitReason exitReason = ScriptExitReason::Reload;
-    // SettingsChanged payload: the new seeded settings snapshot to swap in, or nullopt
-    // when only a shell config value read via getSetting changed.
-    std::optional<ScriptSettings> newSettings;
-    ScriptSnapshot snapshot;
-    std::chrono::milliseconds budget{12};
   };
 
   struct ScriptResult {

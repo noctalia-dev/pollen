@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -17,23 +16,6 @@ class HttpClient;
 namespace scripting {
 
   class ScriptApiContext;
-
-  // While a plugin-manager disable/uninstall mutation synchronously rebuilds entry hosts,
-  // make their ordinary stop() calls report the explicit plugin lifecycle reason. Scopes
-  // are nest-safe per plugin and affect only runtimes whose name starts with
-  // "<plugin-id>:".
-  class PluginExitReasonScope {
-  public:
-    PluginExitReasonScope(std::string_view pluginId, ScriptExitReason reason);
-    ~PluginExitReasonScope();
-
-    PluginExitReasonScope(const PluginExitReasonScope&) = delete;
-    PluginExitReasonScope& operator=(const PluginExitReasonScope&) = delete;
-
-  private:
-    std::string m_pluginId;
-    std::optional<ScriptExitReason> m_previous;
-  };
 
   class ScriptRuntime {
   public:
@@ -77,7 +59,6 @@ namespace scripting {
     // Swap the live settings snapshot and, if the script defines a global
     // onConfigChanged, invoke it without tearing down the runtime.
     [[nodiscard]] bool enqueueSettingsChanged(ScriptSettings newSettings, ScriptSnapshot snapshot = {});
-    bool hasOnIpc() const;
     // True once the script has loaded and defines a global onConfigChanged handler.
     bool hasOnConfigChanged() const;
     // True once the script has loaded and defines a global onActivate handler. The

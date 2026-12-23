@@ -631,7 +631,20 @@ void ScrollView::doLayout(Renderer& renderer) {
 LayoutSize ScrollView::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
   const float maxScrollOffset = m_maxScrollOffset;
   m_measuring = true;
-  const LayoutSize measured = measureByLayout(renderer, constraints);
+  LayoutConstraints bounded = constraints;
+  if (!bounded.hasExactWidth()) {
+    bounded.minWidth = std::max(bounded.minWidth, minWidth());
+    if (maxWidth() > 0.0F) {
+      bounded.setMaxWidth(bounded.hasMaxWidth ? std::min(bounded.maxWidth, maxWidth()) : maxWidth());
+    }
+  }
+  if (!bounded.hasExactHeight()) {
+    bounded.minHeight = std::max(bounded.minHeight, minHeight());
+    if (maxHeight() > 0.0F) {
+      bounded.setMaxHeight(bounded.hasMaxHeight ? std::min(bounded.maxHeight, maxHeight()) : maxHeight());
+    }
+  }
+  const LayoutSize measured = measureByLayout(renderer, bounded);
   m_measuring = false;
   m_maxScrollOffset = maxScrollOffset;
   return measured;

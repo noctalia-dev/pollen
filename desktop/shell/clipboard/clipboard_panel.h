@@ -1,26 +1,26 @@
 #pragma once
 
-#include "core/timer_manager.h"
+#include "shell/clipboard/clipboard_confirmations.h"
+#include "shell/clipboard/clipboard_filter.h"
+#include "shell/clipboard/clipboard_preview.h"
 #include "shell/panel/panel.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
-#include <vector>
 
 class Button;
 class AsyncTextureCache;
 class ClipboardService;
 class Flex;
 class Glyph;
-class Image;
 class Input;
 class InputArea;
 class Label;
 class Renderer;
-class ScrollView;
 class ConfigService;
 class ClipboardListAdapter;
 class VirtualGridView;
@@ -28,7 +28,7 @@ struct ClipboardEntry;
 
 class ClipboardPanel : public Panel {
 public:
-  ClipboardPanel(ClipboardService* clipboard, ConfigService* config, AsyncTextureCache* asyncTextures);
+  ClipboardPanel(ClipboardService& clipboard, const ConfigService& config, AsyncTextureCache& asyncTextures);
   ~ClipboardPanel() override;
   void setActivateCallback(std::function<void(const ClipboardEntry&)> callback);
 
@@ -49,77 +49,45 @@ private:
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;
   void onPanelCardOpacityChanged(float opacity) override;
-  void schedulePreviewPayloadRefresh(bool debounced);
+  // Shows the filtered entries with one selected, or the last one when the list got shorter.
+  void showEntries(std::size_t selected, bool debouncePreview = false);
   void updateListState();
-  void updatePreviewActions();
-  void rebuildPreview(Renderer& renderer, float width, float height);
+  void updateActions();
   void selectIndex(std::size_t index);
   void selectByStorageId(const std::string& storageId);
   void activateSelected(bool paste = true);
   void togglePinSelected();
-  void runImageAction();
-  void requestClearUnpinnedHistory();
-  void clearUnpinnedHistory();
-  void clearAllHistory();
-  void performClearUnpinnedHistory();
-  void performClearAllHistory();
+  void requestClearHistory();
+  void clearHistory(bool keepPinned);
   bool handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers);
-  void scrollToSelected();
   void requestDeleteSelectedEntry();
   void deleteSelectedEntry();
   void performDeleteSelectedEntry();
-  void resetDeleteConfirmation();
-  void resetClearConfirmation();
-  void applyFilter();
-  void onFilterChanged(const std::string& text);
-  std::size_t selectedHistoryIndex() const;
+  std::optional<std::size_t> selectedHistoryIndex() const;
+  // Null while nothing is selected.
+  const ClipboardEntry* selectedEntry() const;
 
-  ClipboardService* m_clipboard = nullptr;
+  ClipboardService& m_clipboard;
   std::function<void(const ClipboardEntry&)> m_activateCallback;
-  ConfigService* m_config = nullptr;
-  AsyncTextureCache* m_asyncTextures = nullptr;
+  const ConfigService& m_config;
+  AsyncTextureCache& m_asyncTextures;
 
   Flex* m_rootLayout = nullptr;
   Flex* m_content = nullptr;
   Flex* m_search = nullptr;
   Button* m_clearHistoryButton = nullptr;
-  Button* m_clearKeepPinnedButton = nullptr;
-  Flex* m_clearConfirmPanel = nullptr;
-  Label* m_clearConfirmDesc = nullptr;
   Input* m_filterInput = nullptr;
   VirtualGridView* m_listGrid = nullptr;
   Flex* m_emptyState = nullptr;
   Glyph* m_emptyGlyph = nullptr;
   Label* m_emptyTitle = nullptr;
   Label* m_emptyMessage = nullptr;
+  ClipboardFilter m_filter;
   std::unique_ptr<ClipboardListAdapter> m_listAdapter;
-  std::vector<std::size_t> m_filteredIndices;
-  std::string m_filterQuery;
-
-  Label* m_previewTitle = nullptr;
-  Label* m_previewMeta = nullptr;
-  Button* m_imageActionButton = nullptr;
-  Button* m_pinButton = nullptr;
-  Button* m_pasteButton = nullptr;
-  Button* m_deleteEntryButton = nullptr;
-  Flex* m_deleteConfirmPanel = nullptr;
-  ScrollView* m_previewScrollView = nullptr;
-  Flex* m_previewContent = nullptr;
-  Image* m_previewImage = nullptr;
-  Glyph* m_previewPlaceholder = nullptr;
+  ClipboardPreview m_preview;
+  ClipboardConfirmations m_confirmations;
 
   std::size_t m_selectedIndex = 0;
-  std::size_t m_previewPayloadIndex = static_cast<std::size_t>(-1);
-  std::size_t m_pendingPreviewPayloadIndex = static_cast<std::size_t>(-1);
-  Timer m_previewPayloadDebounceTimer;
-  Timer m_filterDebounceTimer;
-  std::string m_pendingFilterQuery;
-  std::string m_deleteConfirmStorageId;
   std::uint64_t m_lastChangeSerial = 0;
-  bool m_clearConfirm = false;
-  float m_lastWidth = 0.0F;
-  float m_lastHeight = 0.0F;
-  float m_lastPreviewWidth = -1.0F;
-  float m_lastPreviewHeight = -1.0F;
   bool m_pendingScrollToSelected = false;
 };

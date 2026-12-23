@@ -2,6 +2,7 @@
 
 #include "app/build_info.h"
 #include "app/main_loop.h"
+#include "app/script_api_wiring.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -13,8 +14,9 @@
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/iwd_secret_agent.h"
-#include "dbus/notification/notification_service.h"
+#include "dbus/notification/notification_daemon.h"
 #include "dbus/power/power_profiles_service.h"
+#include "dbus/secret/secret_service_watch.h"
 #include "dbus/session_bus.h"
 #include "dbus/session_bus_poll_source.h"
 #include "dbus/system_bus.h"
@@ -169,9 +171,7 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
   runStartupPhase("initPluginServices", [this] {
     // Outputs are enumerated by now (wallpaper created its surfaces in initUi); refresh
     // the script-visible output snapshot before any service/panel reads platform.outputs().
-    if (m_syncScriptApiOutputs) {
-      m_syncScriptApiOutputs();
-    }
+    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
     m_pluginServiceHost.start(m_configService.config().plugins.pluginSettings);
     // Reconcile services when plugin settings change (start new, stop removed, re-seed
     // changed). Guarded by the plugins change flag so unrelated reloads don't churn.

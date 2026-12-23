@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/deferred_call_poll_source.h"
+#include "app/service_state_events.h"
 #include "app/settings_launcher.h"
 #include "app/timer_poll_source.h"
 #include "calendar/account_manager.h"
@@ -14,8 +15,6 @@
 #include "core/timer_manager.h"
 #include "dbus/network/external_ip_service.h"
 #include "dbus/notification/notification_poll_source.h"
-#include "dbus/secret/secret_collection_probe.h"
-#include "hooks/battery_hook_state.h"
 #include "hooks/hook_manager.h"
 #include "icons/desktop_entry_poll_source.h"
 #include "icons/icon_theme_poll_source.h"
@@ -79,6 +78,7 @@
 #include "system/lock_keys_service.h"
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
+#include "theme/app_theme_sync.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
 #include "time/time_poll_source.h"
@@ -96,10 +96,6 @@
 #include <optional>
 #include <vector>
 
-namespace sdbus {
-  class IProxy;
-}
-
 class LauncherPanel;
 class AccountsService;
 class BluetoothAgent;
@@ -115,7 +111,7 @@ class MainLoop;
 class ModemManagerService;
 class MprisService;
 class NetworkSecretAgent;
-class NotificationDBusHost;
+class NotificationDaemon;
 class PipeWirePollSource;
 class PipeWireService;
 class WirePlumberMixer;
@@ -127,6 +123,7 @@ class PipeWireSpectrumPollSource;
 class PowerProfilesService;
 class ScreenSaverPollSource;
 class ScreenSaverService;
+class SecretServiceWatch;
 class SessionBus;
 class SessionBusPollSource;
 class SoundPlayer;
@@ -135,12 +132,6 @@ class SystemBusPollSource;
 class SystemMonitorService;
 class TrayService;
 class UPowerService;
-enum class BluetoothStateChangeOrigin : std::uint8_t;
-enum class NetworkChangeOrigin : std::uint8_t;
-enum class PowerProfilesChangeOrigin : std::uint8_t;
-struct BluetoothState;
-struct NetworkState;
-struct PowerProfilesState;
 
 class Application {
 public:
@@ -151,12 +142,6 @@ public:
 
   // Public for signal handler
   static std::atomic<bool> s_shutdownRequested;
-
-  bool runShellCommand(const std::string& command, const std::vector<process::EnvOverride>& env = {});
-  void triggerShellAction(const std::string& action, wl_output* output = nullptr);
-  // Highest layer-shell layer occupied by any bar on the given output. Hot
-  // corners place their trigger surfaces on this layer.
-  LayerShellLayer hotCornerLayerForOutput(wl_output* output) const noexcept;
 
 private:
   void initServices();
@@ -193,27 +178,10 @@ private:
   // When [plugins].auto_update is on, pull git sources per the configured mode. Run once at
   // startup and on a 6h repeating timer so long-lived sessions pick up new plugin versions.
   void runPluginAutoUpdate();
-  void startTrayService();
-  void syncNotificationDaemon();
-  void installNotificationBusNameWatch();
-  // gnome-keyring / kwalletd usually claim org.freedesktop.secrets a moment after Pollen Desktop starts,
-  // so the first credential lookups report "no provider". Watch the bus name and re-drive the
-  // consumers that gave up once an owner appears.
-  void installSecretServiceNameWatch();
-  // The provider may be present but its collection still locked at startup (PAM holds the password
-  // but only opens the store on first request; or a fingerprint/autologin session unlocks it a few
-  // seconds later). Watch the collection set and re-drive consumers once the default collection is
-  // actually unlocked, so a lookup that lost the startup race recovers without restarting Pollen Desktop.
-  void installSecretServiceCollectionWatch();
-  void onSecretServiceCollectionChanged();
-  void retrySecretServiceConsumers(bool defaultCollectionUnlocked = false);
   void scheduleNotificationShellRefresh();
-  // Holds template application while a wallpaper change is decoding or transitioning.
-  void holdTemplatesForWallpaperChange();
-  // Enables the lockscreen DND option when locking and restores the pre-lock state on unlock.
-  void syncLockScreenDoNotDisturb();
   void syncClipboardService();
   void syncStorageKeyProvider();
+  bool runShellCommand(const std::string& command, const std::vector<process::EnvOverride>& env = {});
   bool runShellCommandBlocking(const std::string& command);
   bool runIdleAction(const IdleActionRequest& action);
   void onIconThemeChanged();
@@ -230,11 +198,6 @@ private:
   void onGraphicsReset(RenderGraphicsResetStatus status);
   void recoverGraphicsAfterReset();
   void requestAllSurfacesRedraw();
-  void releaseSleepDelayInhibitIfPending();
-  void onUpowerStateChangedForHooks();
-  void onNetworkStateChangedForEvents(const NetworkState& state, NetworkChangeOrigin origin);
-  void onBluetoothStateChangedForEvents(const BluetoothState& state, BluetoothStateChangeOrigin origin);
-  void onPowerProfileChangedForEvents(const PowerProfilesState& state, PowerProfilesChangeOrigin origin);
   std::vector<PollSource*> currentPollSources();
   std::vector<PollSource*> buildPollSources();
 
@@ -252,7 +215,6 @@ private:
   pollen::desktop::theme::ThemeService m_themeService{m_configService};
   pollen::desktop::theme::TemplateApplyService m_templateApplyService{m_configService};
   scripting::ScriptApiContext m_scriptApi;
-  std::function<void()> m_syncScriptApiOutputs;
   scripting::PluginManager m_pluginManager{m_configService};
   scripting::PluginRecommendations m_pluginRecommendations{m_configService, m_httpClient, m_pluginManager};
   scripting::PluginServiceHost m_pluginServiceHost{m_scriptApi, &m_httpClient, &m_clipboardService, &m_fileWatcher};
@@ -268,8 +230,6 @@ private:
   std::optional<std::string> m_earlySessionBusError;
   std::unique_ptr<SystemBus> m_systemBus;
   std::unique_ptr<LogindService> m_logindService;
-  // Set on PrepareForSleep(true); cleared when the session lock engages (or the lock aborts).
-  bool m_releaseSleepDelayWhenLocked = false;
   // Set before Pollen Desktop-initiated suspend so PrepareForSleep skips lock-before-sleep.
   bool m_skipLockOnNextSleep = false;
   std::unique_ptr<AccountsService> m_accountsService;
@@ -300,37 +260,19 @@ private:
   std::unique_ptr<BluetoothAgent> m_bluetoothAgent;
   std::unique_ptr<ModemManagerService> m_modemManagerService;
   Timer m_bluetoothResumeTimer;
-  std::optional<bool> m_notificationDaemonEnabled;
-  bool m_notificationDaemonInitFailed = false;
   bool m_notificationShellRefreshScheduled = false;
-  bool m_lockScreenAutoDnd = false;
-  BatteryHookState m_batteryHookState;
+  ServiceStateEvents m_serviceStateEvents{m_hookManager, m_osdOverlay};
   BatteryWarningMonitor m_batteryWarningMonitor;
-  std::optional<bool> m_prevBatteryPluggedForEvents;
-  std::string m_prevBatteryPeripheralPathForEvents;
-  std::optional<bool> m_prevWirelessEnabledForEvents;
-  std::optional<bool> m_prevBluetoothPoweredForEvents;
-  std::optional<std::string> m_prevPowerProfileActiveForEvents;
   std::unique_ptr<BrightnessService> m_brightnessService;
   std::unique_ptr<KeyboardBacklightService> m_keyboardBacklightService;
   std::unique_ptr<TrayService> m_trayService;
-  std::unique_ptr<NotificationDBusHost> m_notificationDbus;
-  std::unique_ptr<sdbus::IProxy> m_notificationBusNameWatchProxy;
-  bool m_notificationBusNameWatchInstalled = false;
-  std::unique_ptr<sdbus::IProxy> m_secretServiceNameWatchProxy;
-  bool m_secretServiceNameWatchInstalled = false;
-  std::unique_ptr<sdbus::IProxy> m_secretServiceCollectionWatchProxy;
-  std::unique_ptr<SecretCollectionProbe> m_secretServiceCollectionProbe;
-  bool m_secretServiceCollectionWatchInstalled = false;
-  bool m_secretServiceOwned = false;
-  bool m_storageKeyAutoRetried = false;
-  bool m_calendarCredentialAutoRetried = false;
+  std::unique_ptr<NotificationDaemon> m_notificationDaemon;
+  std::unique_ptr<SecretServiceWatch> m_secretServiceWatch;
   std::unique_ptr<PipeWireService> m_pipewireService;
   std::unique_ptr<WirePlumberMixer> m_wirePlumberMixer;
   std::unique_ptr<EasyEffectsService> m_easyEffectsService;
   std::unique_ptr<PipeWireSpectrum> m_pipewireSpectrum;
   std::unique_ptr<compositors::umbriel::UmbrielAudioProvider> m_umbrielAudioProvider;
-  std::uint64_t m_umbrielAudioListener = 0;
   std::shared_ptr<SoundPlayer> m_soundPlayer;
 
   GlSharedContext m_glShared;
@@ -413,7 +355,10 @@ private:
   Timer m_launcherAutoPasteTimer;
   Timer m_pluginAutoUpdateTimer;
   Timer m_graphicsRecoveryTimer;
-  Timer m_templateHoldTimer;
+  pollen::desktop::theme::AppThemeSync m_appThemeSync{
+      m_configService, m_themeService, m_templateApplyService, m_hookManager,
+      [this] { return m_wallpaper.changeInProgress(); }
+  };
   int m_graphicsRecoveryAttempts = 0;
   bool m_graphicsRecoveryScheduled = false;
 

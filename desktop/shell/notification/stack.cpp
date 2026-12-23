@@ -36,7 +36,8 @@ namespace toast_stack {
         cursorBottom = std::min(cursorBottom, slot.y - area.gap);
       }
       const float candidateTop = cursorBottom - height;
-      return candidateTop >= -kSlack ? std::optional(candidateTop) : std::nullopt;
+      // Never above the area: a negative position means queued to the caller.
+      return candidateTop >= -kSlack ? std::optional(std::max(candidateTop, 0.0F)) : std::nullopt;
     }
 
     std::ranges::sort(occupied, {}, &Slot::y);
@@ -117,7 +118,9 @@ namespace toast_stack {
     for (std::size_t i = 0; i < toasts.size(); ++i) {
       const float height = toasts[i].slot.height;
       const bool fits = !newestOnEdge || toasts[i].pinned || distances[i] + height <= area.bottom + kSlack;
-      positions.push_back(fits ? std::optional(yAtEdgeDistance(distances[i], height, area)) : std::nullopt);
+      positions.push_back(
+          fits ? std::optional(std::max(yAtEdgeDistance(distances[i], height, area), 0.0F)) : std::nullopt
+      );
     }
     return positions;
   }

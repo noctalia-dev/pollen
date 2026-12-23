@@ -1,0 +1,48 @@
+#pragma once
+
+#include "core/timer_manager.h"
+#include "theme/palette.h"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+
+class ConfigService;
+class HookManager;
+
+namespace pollen::desktop::theme {
+
+  class TemplateApplyService;
+  class ThemeService;
+
+  // Carries the resolved theme to other programs: applies the templates, writes the GNOME color scheme and fires
+  // the theme hooks.
+  class AppThemeSync {
+  public:
+    AppThemeSync(
+        const ConfigService& config, const ThemeService& theme, const TemplateApplyService& templates,
+        const HookManager& hooks, std::function<bool()> wallpaperChangeInProgress
+    );
+
+    AppThemeSync(const AppThemeSync&) = delete;
+    AppThemeSync& operator=(const AppThemeSync&) = delete;
+
+    void onThemeResolved(const GeneratedPalette& generated, std::string_view mode);
+    void onConfigReload();
+    // Holds template application while a wallpaper change is decoding or transitioning.
+    void onWallpaperChange();
+
+  private:
+    const ConfigService& m_config;
+    const ThemeService& m_theme;
+    const TemplateApplyService& m_templates;
+    const HookManager& m_hooks;
+    std::function<bool()> m_wallpaperChangeInProgress;
+    std::optional<std::string> m_lastMode;
+    std::optional<GeneratedPalette> m_lastPalette;
+    bool m_lastSyncColorScheme;
+    Timer m_templateHoldTimer;
+  };
+
+} // namespace pollen::desktop::theme

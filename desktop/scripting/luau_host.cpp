@@ -21,7 +21,6 @@ using namespace scripting;
 
 namespace {
   Logger kLog{"luau"};
-  constexpr const char* kHostKey = "__platform_host";
   // Field on a module environment's metatable holding the module's own directory.
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
@@ -100,7 +99,9 @@ LuauHost::LuauHost(
   lua_callbacks(m_mainState)->interrupt = budgetInterrupt;
   luaL_openlibs(m_mainState);
   m_platform.install(m_mainState);
-  lua_pushcfunction(m_mainState, &LuauHost::luauRequire, "require");
+  // Closed over the host: scripts can write globals, so the host must not be reachable through one.
+  lua_pushlightuserdata(m_mainState, this);
+  lua_pushcclosure(m_mainState, &LuauHost::luauRequire, "require", 1);
   lua_setglobal(m_mainState, "require");
   // Freeze main state's stdlib + globals. The thread we create next inherits
   // reads from this frozen table but gets its own writable globals, so the
@@ -109,8 +110,6 @@ LuauHost::LuauHost(
 
   m_context.thread = lua_newthread(m_mainState);
   luaL_sandboxthread(m_context.thread);
-  lua_pushlightuserdata(m_context.thread, this);
-  lua_setglobal(m_context.thread, kHostKey);
   // lua_newthread leaves the thread on the main stack; pin it in the registry
   // so the GC can't collect it, then drop the stack reference.
   (void)lua_ref(m_mainState, -1);
@@ -157,14 +156,7 @@ std::filesystem::path LuauHost::requireBaseDir(lua_State* L) const {
 int LuauHost::luauRequire(lua_State* L) {
   size_t requestLen = 0;
   const char* request = luaL_checklstring(L, 1, &requestLen);
-  lua_getglobal(L, kHostKey);
-  auto* host = static_cast<LuauHost*>(lua_touserdata(L, -1));
-  lua_pop(L, 1);
-  if (host == nullptr) {
-    lua_pushliteral(L, "require: no plugin host");
-    lua_error(L);
-    return 0;
-  }
+  auto* host = static_cast<LuauHost*>(lua_tolightuserdata(L, lua_upvalueindex(1)));
 
   // Scoped so no non-trivial local is alive across the lua_error() longjmp below.
   bool loaded = false;

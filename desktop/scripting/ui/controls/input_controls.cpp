@@ -295,6 +295,8 @@ namespace ui {
     public:
       void operator()(const ControlContext& ctx, Node& node, const UiTreeNode& desired, Renderer&) {
         auto* slider = static_cast<Slider*>(&node);
+        // Only the user's changes are reported, not the ones this render makes.
+        slider->setOnValueChanged(nullptr);
         const double* minV = numProp(desired, "min");
         const double* maxV = numProp(desired, "max");
         if (minV != nullptr || maxV != nullptr) {
@@ -313,9 +315,10 @@ namespace ui {
         if (const bool* enabled = boolProp(desired, "enabled")) {
           slider->setEnabled(*enabled);
         }
-        if (const std::string* onChange = strProp(desired, "onChange");
-            onChange != nullptr && *onChange != m_onChange) {
+        if (const std::string* onChange = strProp(desired, "onChange")) {
           m_onChange = *onChange;
+        }
+        if (!m_onChange.empty()) {
           slider->setOnValueChanged([&events = ctx.events, name = m_onChange](double value) {
             events.emit(ControlCallback{name, std::format("{}", value), "", true});
           });

@@ -76,6 +76,7 @@ struct Flex::ChildLayout {
   LayoutSize measured{};
   float main = 0.0F;
   float cross = 0.0F;
+  float grow = 0.0F; // zero once the item no longer shares spare space
   bool gapExcluded = false;
 };
 
@@ -512,9 +513,8 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     auto& item = items.emplace_back();
     item.node = child.get();
     item.gapExcluded = m_gapExcludedChildren.contains(child.get());
-    if (child->flexGrow() > 0.0F) {
-      totalGrow += child->flexGrow();
-    }
+    item.grow = std::max(0.0F, child->flexGrow());
+    totalGrow += item.grow;
   }
 
   // Wrapping needs a known main extent to break lines against; flexGrow distribution
@@ -541,7 +541,7 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
   };
 
   for (auto& item : items) {
-    if (!wrapping && mainKnown && totalGrow > 0.0F && item.node->flexGrow() > 0.0F) {
+    if (!wrapping && mainKnown && item.grow > 0.0F) {
       continue;
     }
     measureItem(item, false, 0.0F);
@@ -562,17 +562,33 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
   if (!wrapping && mainKnown && totalGrow > 0.0F) {
     float fixedMain = mainPaddingStart(*this, horizontal) + mainPaddingEnd(*this, horizontal) + totalGap;
     for (const auto& item : items) {
-      if (item.node->flexGrow() <= 0.0F) {
+      if (item.grow <= 0.0F) {
         fixedMain += item.main;
       }
     }
-    const float remaining = std::max(0.0F, containerMain - fixedMain);
-    for (auto& item : items) {
-      if (item.node->flexGrow() <= 0.0F) {
-        continue;
+    // An item whose minimum exceeds its share keeps that minimum, and the others split what is left.
+    while (totalGrow > 0.0F) {
+      const float remaining = std::max(0.0F, containerMain - fixedMain);
+      const float shareCount = totalGrow;
+      totalGrow = 0.0F;
+      bool settled = true;
+      for (auto& item : items) {
+        if (item.grow <= 0.0F) {
+          continue;
+        }
+        const float share = remaining * (item.grow / shareCount);
+        measureItem(item, true, share);
+        if (item.main > share + 0.01F) {
+          fixedMain += item.main;
+          item.grow = 0.0F;
+          settled = false;
+        } else {
+          totalGrow += item.grow;
+        }
       }
-      const float share = remaining * (item.node->flexGrow() / totalGrow);
-      measureItem(item, true, share);
+      if (settled) {
+        break;
+      }
     }
   }
 

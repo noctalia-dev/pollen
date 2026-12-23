@@ -12,9 +12,7 @@
 
 namespace {
   constexpr Logger kLog("secret-collection");
-  const sdbus::ServiceName kSecretServiceBusName{"org.freedesktop.secrets"};
-  const sdbus::ObjectPath kSecretServiceObjectPath{"/org/freedesktop/secrets"};
-  constexpr auto kSecretServiceInterface = "org.freedesktop.Secret.Service";
+  const sdbus::ServiceName kSecretServiceBusName{secret_service::kBusName};
   constexpr auto kSecretCollectionInterface = "org.freedesktop.Secret.Collection";
   constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
   constexpr auto kProbeTimeout = std::chrono::seconds(3);
@@ -24,7 +22,11 @@ class SecretCollectionProbe::Impl {
 public:
   Impl(SessionBus& bus, ResultCallback callback)
       : m_bus(bus), m_callback(std::move(callback)),
-        m_serviceProxy(sdbus::createProxy(m_bus.connection(), kSecretServiceBusName, kSecretServiceObjectPath)) {}
+        m_serviceProxy(
+            sdbus::createProxy(
+                m_bus.connection(), kSecretServiceBusName, sdbus::ObjectPath{secret_service::kObjectPath}
+            )
+        ) {}
 
   ~Impl() { m_pendingCall.cancel(); }
 
@@ -38,7 +40,7 @@ public:
     const std::uint64_t generation = m_generation;
     try {
       m_pendingCall = m_serviceProxy->callMethodAsync("ReadAlias")
-                          .onInterface(kSecretServiceInterface)
+                          .onInterface(secret_service::kInterface)
                           .withTimeout(kProbeTimeout)
                           .withArguments(std::string{"default"})
                           .uponReplyInvoke([this, generation](

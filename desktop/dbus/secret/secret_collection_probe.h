@@ -5,6 +5,14 @@
 
 class SessionBus;
 
+namespace secret_service {
+
+  inline constexpr const char* kBusName = "org.freedesktop.secrets";
+  inline constexpr const char* kObjectPath = "/org/freedesktop/secrets";
+  inline constexpr const char* kInterface = "org.freedesktop.Secret.Service";
+
+} // namespace secret_service
+
 class SecretCollectionProbe {
 public:
   using ResultCallback = std::function<void(bool unlocked)>;

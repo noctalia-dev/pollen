@@ -59,8 +59,8 @@
 #include "shell/bar/widgets/settings_widget_definition.h"
 #include "shell/bar/widgets/spacer_widget.h"
 #include "shell/bar/widgets/spacer_widget_definition.h"
-#include "shell/bar/widgets/sysmon_widget.h"
-#include "shell/bar/widgets/sysmon_widget_definition.h"
+#include "shell/bar/widgets/sysmon/definition.h"
+#include "shell/bar/widgets/sysmon/widget.h"
 #include "shell/bar/widgets/text_widget.h"
 #include "shell/bar/widgets/text_widget_definition.h"
 #include "shell/bar/widgets/theme_mode_widget.h"
@@ -72,8 +72,8 @@
 #include "shell/bar/widgets/wallpaper_widget_definition.h"
 #include "shell/bar/widgets/weather_widget.h"
 #include "shell/bar/widgets/weather_widget_definition.h"
-#include "shell/bar/widgets/workspaces_widget.h"
-#include "shell/bar/widgets/workspaces_widget_definition.h"
+#include "shell/bar/widgets/workspaces/definition.h"
+#include "shell/bar/widgets/workspaces/widget.h"
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
