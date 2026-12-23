@@ -691,7 +691,6 @@ int main() {
   TEST_CHECK(setting("bar.position").control == Control::Segmented);
   TEST_CHECK(setting("bar.auto_hide_mode").control == Control::Segmented);
   TEST_CHECK(setting("wallpaper.transition").control == Control::MultiSelect);
-  TEST_CHECK(setting("lockscreen.transition").control == Control::MultiSelect);
   const auto homeHits = search("Home layout");
   TEST_CHECK(std::ranges::contains(homeHits, "control_center.home_left", &SearchHit::settingId));
   TEST_CHECK(!std::ranges::contains(homeHits, "control_center.home_right", &SearchHit::settingId));
@@ -805,8 +804,6 @@ int main() {
   TEST_CHECK(!search("hover delay").empty());
   for (const auto* query : {"edit widgets", "widget editor"}) {
     const auto hits = search(query);
-    for (const auto* id : {"desktop_widgets.enabled", "lockscreen_widgets.enabled"}) {
-      TEST_CHECK(std::ranges::find(hits, id, &SearchHit::settingId) != hits.end());
-    }
+    TEST_CHECK(std::ranges::contains(hits, "desktop_widgets.enabled", &SearchHit::settingId));
   }
 }

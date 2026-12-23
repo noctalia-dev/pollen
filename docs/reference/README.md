@@ -51,7 +51,7 @@ A table is the heading in square brackets above a group of settings. Replace `<n
 | [Desktop widget keys](desktop.md) | Position, size and options for each widget type |
 | [Alerts and calendar](activity.md) | Notifications, filters, screenshots, accounts and reminders |
 | [Devices and services](devices.md) | Sound, battery, Bluetooth, brightness, weather, system monitor |
-| [Idle and lock screen](session.md) | Timers, power actions and the login box |
+| [Idle and session menu](session.md) | Timers, locking and power actions |
 | [Plugins and automation](extensions.md) | Plugin sources, event hooks and scripting |
 
 ## Which file wins?

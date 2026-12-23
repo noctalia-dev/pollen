@@ -16,7 +16,7 @@ namespace pollen::desktop::config {
   // Serializes one override value into `table[key]` using the on-disk TOML shape.
   void insertOverrideValue(toml::table& table, std::string_view key, const ConfigOverrideValue& value);
 
-  // On-disk TOML shape of one desktop/lockscreen widget instance.
+  // On-disk TOML shape of one desktop widget instance.
   [[nodiscard]] toml::table desktopWidgetTable(const DesktopWidgetState& widget);
 
   [[nodiscard]] const toml::node* findOverrideNode(const toml::table& root, const std::vector<std::string>& path);

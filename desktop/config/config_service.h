@@ -58,8 +58,7 @@ public:
 
   const Config& config() const noexcept { return m_config; }
   std::shared_ptr<const toml::table> configTable() const noexcept { return m_configTable; }
-  bool isLockScreenEnabled() const noexcept { return ::isLockScreenEnabled(m_config.lockscreen); }
-  bool shouldLockBeforeSuspend() const noexcept { return ::shouldLockBeforeSuspend(m_config.lockscreen); }
+  bool shouldLockBeforeSuspend() const noexcept { return m_config.lockscreen.lockBeforeSuspend; }
   // Which sections changed in the reload currently being dispatched. Valid while
   // reload callbacks run; subscribers consult it to skip unaffected work.
   const ConfigChangeSet& lastChange() const noexcept { return m_lastChange; }
@@ -113,7 +112,6 @@ public:
   [[nodiscard]] bool setThemeColorScheme(PaletteSource source, std::string_view value);
   // Persist desktop widget layout/editor state to settings.toml and trigger the reload pipeline.
   bool setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWidgets);
-  bool setLockscreenWidgetsState(const LockscreenWidgetsConfig& lockscreenWidgets);
   // Persist app-owned UI/runtime state to state.toml. This does not affect Config reloads.
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);

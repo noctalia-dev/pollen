@@ -6,7 +6,6 @@ label: Lock or sign out
 references:
   Idle timers: reference/session.md#idle
   Session menu: reference/session.md#shell-session
-  Lock screen: reference/session.md#lockscreen
 ---
 
 # Lock, suspend or sign out
@@ -27,7 +26,3 @@ To lock the screen when you’ve been away for a while, open **Settings → Powe
 Choose **Log out** to return to the login screen, **Reboot** to restart the computer or **Shut down** to turn it off.
 
 If an action is missing, check which buttons are enabled in **Settings → Power & Security → Power & Idle → Session panel**. You can also type **/session** in the launcher to see the available actions.
-
-## Change the lock screen
-
-Open **Settings → Power & Security → Lock & Login Screens** to change its appearance. If you want to require a password immediately after locking, leave the grace period at zero.

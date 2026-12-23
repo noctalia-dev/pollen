@@ -718,7 +718,7 @@
           "title": "Look & Feel"
         },
         "security": {
-          "summary": "Idle behavior, lock screen and privacy.",
+          "summary": "Idle behavior, login screen and privacy.",
           "title": "Power & Security"
         },
         "online-accounts": {
@@ -796,7 +796,6 @@
         "layout-spacing": "Layout & Spacing",
         "scope": "Scope",
         "location": "Location",
-        "lock-screen": "Lock screen",
         "master-layout": "Master layout",
         "match-layers": "Match layers",
         "match-windows": "Match windows",
@@ -950,8 +949,8 @@
           "title": "Window layout"
         },
         "login": {
-          "summary": "Choose a background, lock screen widgets and unlock options.",
-          "title": "Lock & Login Screens"
+          "summary": "Choose how the login screen looks.",
+          "title": "Login Screen"
         },
         "nightlight": {
           "summary": "Warm the display in the evening and manage brightness.",
@@ -2737,43 +2736,9 @@
         }
       },
       "lockscreen": {
-        "blur-intensity": {
-          "description": "How much the lock screen background is blurred.",
-          "label": "Blur intensity"
-        },
-        "dnd": {
-          "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock.",
-          "label": "Do not disturb"
-        },
-        "enabled": {
-          "description": "Enable session lock, logind integration, and lock actions.",
-          "label": "Lock screen"
-        },
-        "grace-period-seconds": {
-          "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password.",
-          "label": "Grace period"
-        },
         "lock-before-suspend": {
           "description": "Protect the session on sleep.",
           "label": "Lock before suspend"
-        },
-        "tint-intensity": {
-          "description": "Strength of the tint over the lock screen background.",
-          "label": "Tint intensity"
-        },
-        "transition": {
-          "description": "Choose the effects to cycle through.",
-          "label": "Transition effects"
-        },
-        "wallpaper": {
-          "description": "Custom image for the lock screen background; leave empty to use the desktop wallpaper.",
-          "label": "Wallpaper"
-        }
-      },
-      "lockscreen-widgets": {
-        "enabled": {
-          "description": "Display clocks and other widgets on the lock screen.",
-          "label": "Show lock screen widgets"
         }
       },
       "nightlight": {

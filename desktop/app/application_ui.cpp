@@ -433,10 +433,6 @@ void Application::initNotificationAndOsd() {
         (void)behaviorName;
         (void)willLockSession;
         const std::uint64_t generation = ++m_idleGraceOverlayGeneration;
-        // Snapshot before the overlay fades in. A lock behavior can join an
-        // already-active grace period after this callback has run.
-        if (m_configService.isLockScreenEnabled()) {
-        }
         DeferredCall::callLater([this, generation, fadeIn, done = std::move(onFadeComplete)] mutable {
           if (generation != m_idleGraceOverlayGeneration) {
             return;
@@ -446,10 +442,9 @@ void Application::initNotificationAndOsd() {
       },
       [this](bool userCancelled, bool willLockSession) {
         ++m_idleGraceOverlayGeneration;
-        // Keep the overlay only when handing off to Pollen Desktop's lock screen (avoids a flash).
-        // External lockers never take ownership; deferred hide also races with suspend.
-        const bool handoffToLockScreen = !userCancelled && willLockSession && m_configService.isLockScreenEnabled();
-        if (!handoffToLockScreen) {
+        // Keep the overlay only when handing off to the lock screen (avoids a flash).
+        // Deferred hide also races with suspend.
+        if (userCancelled || !willLockSession) {
           m_idleGraceOverlay.hide();
         }
       }
@@ -639,10 +634,7 @@ void Application::initWidgetControllersAndCallbacks() {
       .runtime = desktopWidgetRuntime,
       .textureCache = &m_sharedTextureCache,
   };
-  m_desktopWidgetsController.initialize({
-      .widgets = desktopWidgetServices,
-      .lockscreenWidgets = nullptr,
-  });
+  m_desktopWidgetsController.initialize(desktopWidgetServices);
   m_iconThemePollSource.setChangeCallback([this] { onIconThemeChanged(); });
 
   m_configService.addReloadCallback(

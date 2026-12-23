@@ -20,17 +20,7 @@ namespace pollen::desktop::config::schema {
 
   const Schema<LockscreenConfig>& lockscreenSchema() {
     static const Schema<LockscreenConfig> s = {
-        field(&LockscreenConfig::enabled, "enabled"),
         field(&LockscreenConfig::lockBeforeSuspend, "lock_before_suspend"),
-        field(&LockscreenConfig::dnd, "dnd"),
-        field(&LockscreenConfig::gracePeriodSeconds, "grace_period_seconds", Range<std::int64_t>{0, 60}),
-        field(&LockscreenConfig::transitionDurationMs, "transition_duration", kLockscreenTransitionDurationRange),
-        field(&LockscreenConfig::edgeSmoothness, "edge_smoothness", kUnitRange),
-        field(&LockscreenConfig::blurIntensity, "blur_intensity", kUnitRange),
-        field(&LockscreenConfig::tintIntensity, "tint_intensity", kUnitRange),
-        colorField(&LockscreenConfig::tintColor, "tint_color"),
-        pathStringField(&LockscreenConfig::wallpaper, "wallpaper"),
-        field(&LockscreenConfig::monitors, "monitors"),
     };
     return s;
   }
@@ -50,14 +40,6 @@ namespace pollen::desktop::config::schema {
     static const Schema<DesktopWidgetsConfig> s = {
         field(&DesktopWidgetsConfig::enabled, "enabled"),
         subTable(&DesktopWidgetsConfig::grid, "grid", desktopWidgetsGridSchema()),
-    };
-    return s;
-  }
-
-  const Schema<LockscreenWidgetsConfig>& lockscreenWidgetsSchema() {
-    static const Schema<LockscreenWidgetsConfig> s = {
-        field(&LockscreenWidgetsConfig::enabled, "enabled"),
-        subTable(&LockscreenWidgetsConfig::grid, "grid", desktopWidgetsGridSchema()),
     };
     return s;
   }

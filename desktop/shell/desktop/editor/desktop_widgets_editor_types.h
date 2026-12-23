@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-// Shared layout snapshot for desktop and lockscreen widget editors.
+// Layout snapshot the editor works on.
 using DesktopWidgetsEditorSnapshot = DesktopWidgetsConfig;
 
 struct DesktopWidgetsEditorProfile {
@@ -12,24 +12,6 @@ struct DesktopWidgetsEditorProfile {
   std::string_view layerNamespace;
   std::string_view widgetIdPrefix;
   std::string_view titleKey;
-  bool showLockscreenLoginPreview = false;
 
   static DesktopWidgetsEditorProfile desktop();
-  static DesktopWidgetsEditorProfile lockscreen();
 };
-
-inline DesktopWidgetsEditorSnapshot toDesktopWidgetsEditorSnapshot(const LockscreenWidgetsConfig& config) {
-  return DesktopWidgetsEditorSnapshot{
-      .enabled = config.enabled,
-      .grid = config.grid,
-      .widgets = config.widgets,
-  };
-}
-
-inline LockscreenWidgetsConfig fromDesktopWidgetsEditorSnapshot(const DesktopWidgetsEditorSnapshot& snapshot) {
-  return LockscreenWidgetsConfig{
-      .enabled = snapshot.enabled,
-      .grid = snapshot.grid,
-      .widgets = snapshot.widgets,
-  };
-}

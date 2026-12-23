@@ -328,23 +328,6 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWi
   return commitOverrideTable(std::move(next), nullptr);
 }
 
-bool ConfigService::setLockscreenWidgetsState(const LockscreenWidgetsConfig& lockscreenWidgets) {
-  if (m_overridesPath.empty()) {
-    return false;
-  }
-
-  toml::table next = m_overridesTable;
-  auto* sectionTbl = pollen::desktop::config::ensureTable(next, "lockscreen_widgets");
-  if (sectionTbl == nullptr) {
-    return false;
-  }
-
-  sectionTbl->insert_or_assign("enabled", lockscreenWidgets.enabled);
-  writeWidgetsPlacementToTable(*sectionTbl, lockscreenWidgets.grid, lockscreenWidgets.widgets);
-
-  return commitOverrideTable(std::move(next), nullptr);
-}
-
 bool ConfigService::hasOverride(const std::vector<std::string>& path) const {
   if (path.empty()) {
     return false;

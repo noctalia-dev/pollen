@@ -84,11 +84,10 @@ namespace pollen::desktop::config::schema {
   }
 
   std::span<const std::string_view> customRootKeys() {
-    static constexpr std::array<std::string_view, 7> kKeys = {
+    static constexpr std::array<std::string_view, 6> kKeys = {
         "bar",
         "widget",
         "desktop_widgets",
-        "lockscreen_widgets",
         "plugin_settings",
         "include",
         // Template palette files (e.g. user-templates.toml) use [config.custom_colors].

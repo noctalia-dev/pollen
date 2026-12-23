@@ -682,9 +682,6 @@ bool Application::runIdleAction(const IdleActionRequest& action) {
   case IdleActionKind::Command:
     return runShellCommand(action.command);
   case IdleActionKind::Lock:
-    if (!m_configService.isLockScreenEnabled()) {
-      return true;
-    }
     return m_sessionActionRunner.lock();
   case IdleActionKind::ScreenOff:
     return m_compositorPlatform.setOutputPower(false);
@@ -693,9 +690,6 @@ bool Application::runIdleAction(const IdleActionRequest& action) {
   case IdleActionKind::Suspend:
     return m_sessionActionRunner.requestSuspendDetached();
   case IdleActionKind::LockAndSuspend:
-    if (!m_configService.isLockScreenEnabled()) {
-      return m_sessionActionRunner.requestSuspendDetached();
-    }
     return m_sessionActionRunner.lockThenSuspendDetached();
   }
   return false;

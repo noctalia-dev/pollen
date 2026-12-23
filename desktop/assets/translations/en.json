@@ -685,7 +685,6 @@
         "bands": "Bands",
         "bar-width": "Bar Width",
         "bloom-intensity": "Bloom",
-        "center-password-text": "Center Password Text",
         "center-text": "Center Text",
         "centered": "Centered",
         "change-image": "Change…",
@@ -722,8 +721,6 @@
         "hover-foreground": "Hover Foreground",
         "image-path": "Image",
         "inner-diameter": "Inner Diameter",
-        "input-opacity": "Input Opacity",
-        "input-radius": "Input Radius",
         "interface": "Interface",
         "label": "Label",
         "label-min-width": "Label Min Width",
@@ -745,24 +742,15 @@
         "secondary-color": "Secondary Color",
         "sensitivity": "Sensitivity",
         "shadow": "Shadow",
-        "show-caps-lock": "Caps Lock Warning",
         "show-device": "Show Device",
         "show-events": "Show Events",
         "show-events-location": "Show Event Location",
         "show-forecast": "Show Forecast",
-        "show-keyboard-layout": "Keyboard Layout",
         "show-label": "Show Label",
-        "show-login-button": "Login Button",
-        "show-media": "Media",
-        "show-media-controls": "Media Controls",
         "show-password-hint": "Password Hint",
-        "show-password-reveal": "Password Reveal",
         "show-seconds": "Second Hand",
-        "show-session-buttons": "Session Buttons",
-        "show-unlock-hint": "Unlock Hint",
         "show-vpn-label": "Show VPN Label",
         "show-wave": "Show Wave",
-        "show-weather": "Weather",
         "show-week-numbers": "Show Week Numbers",
         "show-when-idle": "Show When Idle",
         "stat": "Stat",
@@ -803,7 +791,6 @@
         "grid": "Grid"
       },
       "title": "Desktop Widgets",
-      "title-lockscreen": "Lockscreen Widgets",
       "types": {
         "audio-visualizer": "Audio Visualizer",
         "button": "Button",
@@ -811,7 +798,6 @@
         "clock": "Clock",
         "fancy-audio-visualizer": "Fancy Audio Visualizer",
         "label": "Label",
-        "login-box": "Login Box",
         "media-player": "Media Player",
         "sticker": "Sticker",
         "system-monitor": "System Monitor",
@@ -1023,9 +1009,6 @@
       "keybind-invalid-title": "Keybind not allowed",
       "launcher-usage-reset": "Launcher",
       "launcher-usage-reset-success": "Usage data cleared.",
-      "lockscreen-widgets-editor": "Lockscreen widget editor",
-      "lockscreen-widgets-editor-blocked-locked": "Unlock the session before editing lockscreen widgets.",
-      "lockscreen-widgets-editor-enabled": "Lockscreen widget editor is on. Switch to an empty workspace so open windows do not cover the editor.",
       "mpris-disabled": "MPRIS disabled",
       "network": "Network",
       "network-connect-failed-auth": "The password was rejected or not provided.",
@@ -2135,63 +2118,9 @@
         }
       },
       "lockscreen": {
-        "blur-intensity": {
-          "description": "How much the lock screen background is blurred",
-          "label": "Blur Intensity"
-        },
-        "dnd": {
-          "description": "Enable Do Not Disturb while the session is locked; the previous state is restored on unlock",
-          "label": "Do Not Disturb"
-        },
-        "edge-smoothness": {
-          "description": "Feathering of the lock screen transition edges",
-          "label": "Transition Edge Smoothness"
-        },
-        "enabled": {
-          "description": "Enable session lock, logind integration, and lock actions",
-          "label": "Lock Screen"
-        },
-        "grace-period": {
-          "description": "Allow passwordless unlock for this many seconds after locking; any keypress or mouse movement unlocks. Set to 0 to always require the password",
-          "label": "Grace Period"
-        },
         "lock-before-suspend": {
           "description": "Lock the session before sleep (lid close, systemctl suspend, hibernate); Lock & Suspend actions still lock first",
           "label": "Lock Before Suspend"
-        },
-        "monitors": {
-          "description": "Choose which monitors show the lock screen; leave empty to show on all monitors",
-          "label": "Monitors"
-        },
-        "tint-color": {
-          "description": "Color of the tint over the lock screen background",
-          "label": "Tint Color"
-        },
-        "tint-intensity": {
-          "description": "Strength of the tint over the lock screen background",
-          "label": "Tint Intensity"
-        },
-        "transition-duration": {
-          "description": "Length of the lock and unlock animations in milliseconds",
-          "label": "Transition Duration"
-        },
-        "transitions": {
-          "description": "Effects available when locking and unlocking (one is picked at random)",
-          "label": "Transition Effects"
-        },
-        "wallpaper": {
-          "description": "Custom image for the lock screen background; leave empty to use the desktop wallpaper",
-          "label": "Wallpaper",
-          "placeholder": "Use desktop wallpaper"
-        },
-        "widgets": {
-          "description": "Show configurable widgets on the lock screen",
-          "label": "Lockscreen Widgets"
-        },
-        "widgets-editor": {
-          "button": "Toggle Editor",
-          "description": "Add, move, and resize widgets on the lock screen",
-          "label": "Lockscreen Widget Editor"
         }
       },
       "notifications": {
@@ -3560,18 +3489,6 @@
             "description": "Switch to the next keyboard layout",
             "label": "Cycle keyboard layout"
           },
-          "lockscreen-widgets-edit-close": {
-            "description": "Close the lockscreen widgets editor",
-            "label": "Exit lockscreen widget editor"
-          },
-          "lockscreen-widgets-edit-open": {
-            "description": "Open the lockscreen widgets editor",
-            "label": "Edit lockscreen widgets"
-          },
-          "lockscreen-widgets-edit-toggle": {
-            "description": "Toggle the lockscreen widgets editor",
-            "label": "Toggle lockscreen widget editor"
-          },
           "log-level-get": {
             "description": "Print the current console log level",
             "label": "Print log level"
@@ -4613,10 +4530,6 @@
         "show-tooltip": {
           "description": "Show this widget's tooltip on hover",
           "label": "Show Tooltip"
-        },
-        "show-unlock-hint": {
-          "description": "Show the status card above the login box for unlock hints and auth prompts; errors and Caps Lock warnings still appear when this is off",
-          "label": "Unlock Hint"
         },
         "show-value": {
           "description": "Show the current value next to the visualization",

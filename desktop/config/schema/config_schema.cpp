@@ -24,10 +24,6 @@ namespace pollen::desktop::config::schema {
         collectUnknownKeys(tbl, desktopWidgetsSchema(), section, unknown);
         return true;
       }
-      if (section == "lockscreen_widgets") {
-        collectUnknownKeys(tbl, lockscreenWidgetsSchema(), section, unknown);
-        return true;
-      }
       return false;
     }
 
