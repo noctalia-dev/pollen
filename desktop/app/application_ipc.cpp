@@ -55,6 +55,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -611,17 +612,25 @@ void Application::initIpc() {
   }
   m_recorderService.setFeedback([](RecorderService::Mode mode, const RecorderService::Outcome& outcome) {
     const bool replay = mode == RecorderService::Mode::Replay;
-    if (outcome) {
-      notify::info(
-          "Pollen Desktop",
-          i18n::tr(replay ? "notifications.internal.replay-saved" : "notifications.internal.recording-saved"), *outcome
-      );
-    } else {
+    if (!outcome) {
       notify::error(
           "Pollen Desktop",
           i18n::tr(replay ? "notifications.internal.replay-failed" : "notifications.internal.recording-failed"),
           outcome.error()
       );
+    } else if (auto* manager = notify::instance()) {
+      namespace rec = pollen::desktop::ipc::recording;
+      const std::filesystem::path path = *outcome;
+      NotificationRequest request{
+          .appName = "Pollen Desktop",
+          .summary =
+              i18n::tr(replay ? "notifications.internal.replay-saved" : "notifications.internal.recording-saved"),
+          .body = path.filename().string(),
+          .origin = NotificationOrigin::Internal,
+          .icon = std::format("pollen-glyph:{}", replay ? rec::replayIcon : rec::widgetIcon),
+      };
+      notify::addFileActions(request, path, "player-play");
+      manager->addOrReplace(std::move(request));
     }
   });
   m_recorderService.registerIpc(m_ipcService);

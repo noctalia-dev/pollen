@@ -4,8 +4,7 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
-#include "net/url_open.h"
-#include "notification/notification_manager.h"
+#include "notification/notifications.h"
 #include "render/codecs/image_encoder.h"
 #include "screenshot/file_naming.h"
 #include "shell/wayland/clipboard_service.h"
@@ -354,33 +353,26 @@ namespace screenshot {
     if (width > 0 && height > 0) {
       preview = NotificationPreview{.path = path.string(), .width = width, .height = height};
     }
-    m_notifications.addOrReplace(
-        NotificationRequest{
-            .appName = "Pollen Desktop",
-            .summary = "Screenshot saved",
-            .body = path.filename().string(),
-            .origin = NotificationOrigin::Internal,
-            .actions =
-                {"default", i18n::tr("notifications.actions.open"), "photo", i18n::tr("notifications.actions.open"),
-                 "folder-open", i18n::tr("notifications.actions.show-in-folder"), "pencil",
-                 i18n::tr("notifications.actions.annotate"), "trash", i18n::tr("notifications.actions.delete")},
-            .actionHandler =
-                [this, path, clipboardCopy](const std::string& actionKey, const std::string& activationToken) {
-                  if (actionKey == "default" || actionKey == "photo") {
-                    (void)net::openFile(path, activationToken);
-                  } else if (actionKey == "folder-open") {
-                    (void)net::revealFile(path, activationToken);
-                  } else if (actionKey == "pencil") {
-                    m_annotate(path);
-                  } else if (actionKey == "trash") {
-                    deleteSavedScreenshot(path, clipboardCopy);
-                  }
-                },
-            .icon = std::string("pollen-glyph:screenshot"),
-            .actionIcons = true,
-            .preview = std::move(preview),
-        }
-    );
+    NotificationRequest request{
+        .appName = "Pollen Desktop",
+        .summary = "Screenshot saved",
+        .body = path.filename().string(),
+        .origin = NotificationOrigin::Internal,
+        .actions =
+            {"pencil", i18n::tr("notifications.actions.annotate"), "trash", i18n::tr("notifications.actions.delete")},
+        .actionHandler =
+            [this, path, clipboardCopy](const std::string& actionKey, const std::string&) {
+              if (actionKey == "pencil") {
+                m_annotate(path);
+              } else if (actionKey == "trash") {
+                deleteSavedScreenshot(path, clipboardCopy);
+              }
+            },
+        .icon = std::string("pollen-glyph:screenshot"),
+        .preview = std::move(preview),
+    };
+    notify::addFileActions(request, path, "photo");
+    m_notifications.addOrReplace(std::move(request));
   }
 
   void Delivery::deleteSavedScreenshot(

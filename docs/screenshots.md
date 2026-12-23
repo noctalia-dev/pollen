@@ -60,6 +60,8 @@ Use the **Recorder** tile in Control Center or [add the Screen Recorder widget](
 3. Right-click either control to pause and right-click again to resume. From a terminal, use `pollen-msg recording-pause` and `pollen-msg recording-resume`.
 4. Click either control or run `pollen-msg recording-stop` to save the video.
 
+Click the saved recording notification or its **Open** button to play the video in your default player. Use **Show in folder** to find the file in your file manager. These actions also work for [instant replay clips](#save-an-instant-replay).
+
 By default, Pollen saves MP4 files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
 
 Open **Settings → Desktop → Screen Recording** to choose a folder, file format, frame rate and whether to include the pointer. Changes apply the next time you start a recording, even if the share picker is still open.
