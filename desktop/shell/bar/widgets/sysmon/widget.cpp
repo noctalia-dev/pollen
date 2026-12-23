@@ -1,4 +1,4 @@
-#include "shell/bar/widgets/sysmon_widget.h"
+#include "shell/bar/widgets/sysmon/widget.h"
 
 #include "config/config_service.h"
 #include "i18n/i18n.h"
@@ -182,7 +182,7 @@ namespace {
 
 } // namespace
 
-SysmonWidget::SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, Options options)
+SysmonWidget::SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, SysmonWidgetOptions options)
     : m_monitor(monitor), m_stat(options.stat), m_visualization(options.visualization),
       m_showCpuCores(options.showCpuCores), m_highlightColor(options.highlightColor), m_configService(configService),
       m_showGlyph(options.showGlyph), m_showValue(options.showValue),

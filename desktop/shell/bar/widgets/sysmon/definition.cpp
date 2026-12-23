@@ -1,11 +1,11 @@
-#include "shell/bar/widgets/sysmon_widget_definition.h"
+#include "shell/bar/widgets/sysmon/definition.h"
 
 #include "shell/bar/glyph_value_definition.h"
 
-const pollen::desktop::bar::WidgetDefinition<SysmonWidget::Options, SysmonWidgetDefinitionContext>&
+const pollen::desktop::bar::WidgetDefinition<SysmonWidgetOptions, SysmonWidgetDefinitionContext>&
 sysmonWidgetDefinition() {
   using pollen::desktop::bar::field;
-  using Options = SysmonWidget::Options;
+  using Options = SysmonWidgetOptions;
 
   static const settings::WidgetSettingVisibility diskStat{
       "stat", {"disk_used_pct", "disk_used", "disk_free_pct", "disk_free"}

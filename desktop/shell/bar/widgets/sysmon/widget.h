@@ -5,6 +5,7 @@
 #include "render/scene/tooltip_content.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_custom_image.h"
+#include "shell/bar/widgets/sysmon/options.h"
 #include "system/format_units.h"
 #include "ui/controls/flex.h"
 #include "ui/palette.h"
@@ -27,52 +28,9 @@ class ProgressBar;
 class SystemMonitorService;
 struct SystemStats;
 
-enum class SysmonStat {
-  CpuUsage,
-  CpuTemp,
-  CpuFreq,
-  GpuTemp,
-  GpuUsage,
-  GpuVram,
-  GpuVramUsed,
-  RamUsed,
-  RamPct,
-  SwapPct,
-  DiskUsedPct,
-  DiskUsed,
-  DiskFreePct,
-  DiskFree,
-  NetRx,
-  NetTx
-};
-enum class SysmonVisualization { Graph, Gauge, None };
-
 class SysmonWidget : public Widget {
 public:
-  struct Options {
-    SysmonStat stat = SysmonStat::CpuUsage;
-    std::string diskPath = "/";
-    std::string glyph;
-    std::string customImage;
-    std::string customLabel;
-    bool customImageColorize = false;
-    std::string networkInterface;
-    FormatUnits::DecimalByteRateUnit networkSpeedUnit = FormatUnits::DecimalByteRateUnit::Auto;
-    bool networkSpeedCompact = false;
-    int networkSpeedDecimalPlaces = 1;
-    SysmonVisualization visualization = SysmonVisualization::Gauge;
-    bool showCpuCores = false;
-    ColorSpec highlightColor = colorSpecFromRole(ColorRole::Error);
-    bool showGlyph = true;
-    bool showValue = true;
-    int labelMinWidth = 0;
-    bool showUnits = true;
-    GlyphPosition glyphPosition = GlyphPosition::Before;
-    bool peek = false;
-    int peekDelayMs = kBarRevealDelayMs;
-  };
-
-  SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, Options options);
+  SysmonWidget(SystemMonitorService* monitor, ConfigService& configService, SysmonWidgetOptions options);
   ~SysmonWidget() override;
 
   void create() override;
