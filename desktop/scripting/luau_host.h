@@ -78,8 +78,22 @@ private:
   // Exactly one value is left on the stack either way, so callers pop one.
   bool pushCallback(const char* name);
 
+  // The function-valued handler that closes an open hover or pointer session. A render that drops the node takes the
+  // handler out of the live table, but the plugin is still owed that last call.
+  struct UiSession {
+    std::string closingHandler;
+    int functionRef = 0; // 0 while no session is open
+  };
+  // Opens or closes the sessions `name` belongs to. Call before running it, with its function already on the stack.
+  void trackUiSession(std::string_view name, std::span<const scripting::ScriptArg> args);
+  void openUiSession(UiSession& session, std::string closingHandler);
+  void closeUiSession(UiSession& session);
+
   scripting::ApiModuleContext m_context;
   scripting::PlatformApi m_platform;
+  // At most one node is hovered and one tracks the pointer.
+  UiSession m_hoverSession;
+  UiSession m_pointerSession;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;

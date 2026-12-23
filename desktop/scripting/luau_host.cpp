@@ -370,14 +370,65 @@ bool LuauHost::pushCallback(const char* name) {
     return lua_isfunction(m_context.thread, -1);
   }
   // A handler of a superseded render is simply absent from the live table, so
-  // the click lands on nil and the caller drops it.
+  // the click lands on nil and the caller drops it. Only the callback that closes
+  // an open session is kept past its render.
   lua_getglobal(m_context.thread, kUiHandlerTable);
   if (!lua_istable(m_context.thread, -1)) {
     return false;
   }
   lua_getfield(m_context.thread, -1, name);
   lua_remove(m_context.thread, -2);
-  return lua_isfunction(m_context.thread, -1);
+  if (lua_isfunction(m_context.thread, -1)) {
+    return true;
+  }
+  for (const UiSession* session : {&m_hoverSession, &m_pointerSession}) {
+    if (session->functionRef != 0 && session->closingHandler == name) {
+      lua_pop(m_context.thread, 1);
+      lua_getref(m_context.thread, session->functionRef);
+      return true;
+    }
+  }
+  return false;
+}
+
+void LuauHost::trackUiSession(std::string_view name, std::span<const ScriptArg> args) {
+  const auto separator = name.rfind('#');
+  if (!name.starts_with(kUiHandlerPrefix) || separator == std::string_view::npos) {
+    return;
+  }
+  const std::string node(name.substr(0, separator + 1));
+  const std::string_view prop = name.substr(separator + 1);
+  if (prop == "onHover") {
+    const auto* state = args.empty() ? nullptr : std::get_if<std::string>(&args.front());
+    if (state != nullptr && *state == "true") {
+      openUiSession(m_hoverSession, std::string(name));
+    } else {
+      closeUiSession(m_hoverSession);
+    }
+  } else if (prop == "onPointerMove" || prop == "onPointerDown") {
+    // A graph closes with onPointerLeave, a pixel stream with onPointerCancel. No node has both.
+    openUiSession(m_pointerSession, node + "onPointerLeave");
+    if (m_pointerSession.functionRef == 0) {
+      openUiSession(m_pointerSession, node + "onPointerCancel");
+    }
+  } else if (prop == "onPointerUp" || prop == "onPointerLeave" || prop == "onPointerCancel") {
+    closeUiSession(m_pointerSession);
+  }
+}
+
+void LuauHost::openUiSession(UiSession& session, std::string closingHandler) {
+  closeUiSession(session);
+  if (pushCallback(closingHandler.c_str())) {
+    session = {.closingHandler = std::move(closingHandler), .functionRef = lua_ref(m_context.thread, -1)};
+  }
+  lua_pop(m_context.thread, 1);
+}
+
+void LuauHost::closeUiSession(UiSession& session) {
+  if (session.functionRef != 0) {
+    lua_unref(m_context.thread, session.functionRef);
+  }
+  session = {};
 }
 
 bool LuauHost::hasGlobal(const char* name) {
@@ -401,6 +452,7 @@ bool LuauHost::callGlobalWithArgsAndBudget(
     lua_pop(m_context.thread, 1);
     return false;
   }
+  trackUiSession(name, args);
   for (const auto& arg : args) {
     std::visit(
         [this](const auto& value) {
