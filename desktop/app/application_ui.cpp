@@ -123,7 +123,6 @@ void Application::refreshFontConsumers() {
   m_trayMenu.onFontChanged();
   m_colorPickerDialogPopup.requestLayout();
   m_glyphPickerDialogPopup.requestLayout();
-  m_searchPickerDialogPopup.requestLayout();
 }
 
 void Application::initLockScreenAndSession() {
@@ -154,9 +153,6 @@ void Application::initInputDispatch() {
       return;
     }
     if (m_glyphPickerDialogPopup.onPointerEvent(event)) {
-      return;
-    }
-    if (m_searchPickerDialogPopup.onPointerEvent(event)) {
       return;
     }
     // Region overlay is layer Overlay + exclusive keyboard; prefer it over the
@@ -206,10 +202,6 @@ void Application::initInputDispatch() {
     }
     if (m_glyphPickerDialogPopup.isOpen()) {
       m_glyphPickerDialogPopup.onKeyboardEvent(event);
-      return;
-    }
-    if (m_searchPickerDialogPopup.isOpen()) {
-      m_searchPickerDialogPopup.onKeyboardEvent(event);
       return;
     }
     if (m_screenshotService.onKeyboardEvent(event)) {
@@ -594,9 +586,7 @@ void Application::initBarAndLayout() {
   const auto dialogSettings = dialogPopupSettings(m_configService);
   m_colorPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
   m_glyphPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
-  m_searchPickerDialogPopup.initialize(m_wayland, dialogSettings, m_renderContext, m_layerPopupHosts);
   ColorPickerDialog::setPresenter(&m_colorPickerDialogPopup);
-  SearchPickerDialog::setPopup(&m_searchPickerDialogPopup);
 }
 
 void Application::initWidgetControllersAndCallbacks() {
@@ -668,7 +658,6 @@ void Application::initWidgetControllersAndCallbacks() {
         m_trayMenu.onFontChanged();
         m_colorPickerDialogPopup.requestLayout();
         m_glyphPickerDialogPopup.requestLayout();
-        m_searchPickerDialogPopup.requestLayout();
       },
       "shell-language-direction"
   );

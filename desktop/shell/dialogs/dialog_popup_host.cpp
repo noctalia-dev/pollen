@@ -7,7 +7,6 @@
 #include "render/scene/node.h"
 #include "ui/builders.h"
 #include "ui/popup_chrome.h"
-#include "ui/popup_parent.h"
 #include "ui/style.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"
@@ -65,15 +64,6 @@ void DialogPopupHost::closeChildPopups() {
 }
 
 void DialogPopupHost::initializeBase(
-    WaylandConnection& wayland, DialogPopupSettingsProvider settings, RenderContext& renderContext
-) {
-  m_wayland = &wayland;
-  m_settings = std::move(settings);
-  m_renderContext = &renderContext;
-  m_popupHosts = nullptr;
-}
-
-void DialogPopupHost::initializeBase(
     WaylandConnection& wayland, DialogPopupSettingsProvider settings, RenderContext& renderContext,
     LayerPopupHostRegistry& popupHosts
 ) {
@@ -125,47 +115,6 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   const bool initialized = parentContext->xdgSurface != nullptr
       ? m_surface->initializeAsChild(parentContext->xdgSurface, parentContext->output, popupConfig)
       : m_surface->initialize(parentContext->attach, parentContext->output, popupConfig);
-  m_openInProgress = false;
-  if (!initialized) {
-    destroyPopup();
-    return false;
-  }
-  if (m_closeRequestedDuringOpen) {
-    destroyPopup();
-    return false;
-  }
-  if (m_surface == nullptr) {
-    return false;
-  }
-  return true;
-}
-
-bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopupParent& parent) {
-  if (m_wayland == nullptr
-      || m_renderContext == nullptr
-      || parent.xdgSurface == nullptr
-      || parent.wlSurface == nullptr) {
-    return false;
-  }
-
-  destroyPopup();
-  m_parentSurface = parent.wlSurface;
-
-  auto surface = std::make_unique<PopupSurface>(*m_wayland);
-  surface->setRenderContext(m_renderContext);
-  surface->renderTarget().setTextScale(m_textScale);
-  surface->setAnimationManager(&m_animations);
-  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
-  surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
-    prepareFrame(needsUpdate, needsLayout);
-  });
-  // Defer: the compositor can send popup_done synchronously inside the init roundtrip below (e.g. a
-  // grab serial it rejects). Running cancel() there would destroy this popup mid-initialization.
-  surface->setDismissedCallback([this] { DeferredCall::callLater([this] { cancel(); }); });
-
-  m_surface = std::move(surface);
-  m_openInProgress = true;
-  const bool initialized = m_surface->initializeAsChild(parent.xdgSurface, parent.output, config);
   m_openInProgress = false;
   if (!initialized) {
     destroyPopup();

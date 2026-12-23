@@ -4735,10 +4735,6 @@
         "tab": "Tab",
         "up": "Up"
       },
-      "search-picker": {
-        "empty": "No results",
-        "placeholder": "Search…"
-      },
       "select": {
         "placeholder": "Select an option"
       }

@@ -278,6 +278,7 @@ namespace pollen {
         .effect(Effect::Theme);
     theme.text("community_palette", "Oxocarbon")
         .asEssential()
+        .labels(ChoiceSource::CommunityPalettes)
         .effect(Effect::Theme)
         .showWhen("theme.source", std::string("Community"));
     theme.text("custom_palette")

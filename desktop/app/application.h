@@ -48,7 +48,6 @@
 #include "shell/dialogs/color_picker_dialog_popup.h"
 #include "shell/dialogs/glyph_picker_dialog_popup.h"
 #include "shell/dialogs/layer_popup_host.h"
-#include "shell/dialogs/search_picker_popup.h"
 #include "shell/notification/notification_toast.h"
 #include "shell/osd/audio_osd.h"
 #include "shell/osd/brightness_osd.h"
@@ -212,7 +211,7 @@ private:
   ConfigService m_configService;
   HttpClient m_httpClient;
   FileWatcher m_fileWatcher;
-  pollen::desktop::theme::ThemeService m_themeService{m_configService};
+  pollen::desktop::theme::ThemeService m_themeService{m_configService, m_httpClient};
   pollen::desktop::theme::TemplateApplyService m_templateApplyService{m_configService};
   scripting::ScriptApiContext m_scriptApi;
   scripting::PluginManager m_pluginManager{m_configService};
@@ -321,7 +320,6 @@ private:
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;
-  SearchPickerPopup m_searchPickerDialogPopup;
 
   // Poll sources (must outlive MainLoop)
   std::unique_ptr<SessionBusPollSource> m_busPollSource;

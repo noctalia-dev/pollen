@@ -2,6 +2,7 @@
 #include "test_check.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
+#include "theme/community_palettes.h"
 #include "theme/fixed_palette_json.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/generator/palette_transform.h"
@@ -59,6 +60,20 @@ static void testPaletteFormat() {
   TEST_CHECK(!parseGeneratedPalette(doc));
 }
 
+static void testCommunityCatalog() {
+  const auto palettes = parseCommunityCatalog(R"([
+    {"name": "Zed", "dark": {"surface": "#000000", "primary": "#ffffff", "error": 3}},
+    {"name": "Ayu Blue", "base": "Ayu", "light": {"primary": "#55b4d4"}},
+    {"name": 4}, {"base": "Nameless"}, "Text"
+  ])");
+  TEST_CHECK(palettes.size() == 2 && palettes[0].name == "Ayu Blue" && palettes[0].family == "Ayu");
+  TEST_CHECK(palettes[0].dark.accents.empty() && palettes[0].light.accents == std::vector<std::string>{"#55b4d4"});
+  TEST_CHECK(palettes[1].dark.surface == "#000000" && palettes[1].dark.accents.size() == 1);
+  TEST_CHECK(parseCommunityCatalog("<html>").empty() && parseCommunityCatalog("{}").empty());
+  // A name from the configuration cannot leave the palette directory.
+  TEST_CHECK(communityPalettePath("../../x").parent_path() == communityPalettePath("Ayu Blue").parent_path());
+}
+
 static void testMaterialPaletteGeneration() {
   std::vector<std::uint8_t> rgb(112U * 112U * 3U, 0U);
   for (std::size_t i = 0; i < rgb.size(); i += 3U) {
@@ -101,6 +116,7 @@ int main() {
   setApplicationIdentity({.name = "pollen-desktop", .envPrefix = "POLLEN_DESKTOP"});
   testBuiltinTemplatesMinimalAndHookFree();
   testPaletteFormat();
+  testCommunityCatalog();
   testMaterialPaletteGeneration();
   testTemplateSyntax();
   return 0;

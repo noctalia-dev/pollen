@@ -24,7 +24,7 @@ To keep the bar dark when apps switch to light mode, choose **Dark** under **Des
 
 Set **Palette source** to **From wallpaper**. Use **Color extraction** to try different schemes with the same [background](wallpaper.md), such as **Vibrant** or **Muted**. If you’d rather keep the colors when the picture changes, select a built-in palette instead.
 
-For more choices, choose a community palette. You’ll need an internet connection the first time you use it.
+For more choices, set **Palette source** to **Community** and pick one under **Community palette**. Browsing needs an internet connection. A palette you’ve used stays available offline.
 
 ## Customize interaction colors
 

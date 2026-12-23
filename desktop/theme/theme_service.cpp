@@ -5,11 +5,13 @@
 #include "core/log.h"
 #include "core/scoped_timer.h"
 #include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/community_palettes_json.h"
 #include "render/core/color.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "system/day_night_schedule.h"
 #include "system/process/process.h"
 #include "theme/builtin_palettes.h"
+#include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
 #include "theme/json_output.h"
@@ -50,7 +52,7 @@ namespace pollen::desktop::theme {
 
   } // namespace
 
-  ThemeService::ThemeService(ConfigService& config) : m_config(config) {}
+  ThemeService::ThemeService(ConfigService& config, HttpClient& http) : m_config(config), m_communityPalettes(http) {}
 
   ThemeService::~ThemeService() {
     m_alive.reset();
@@ -65,9 +67,38 @@ namespace pollen::desktop::theme {
     }
   }
 
-  void ThemeService::apply() { resolveAndSet(/*animate=*/false); }
+  void ThemeService::apply() {
+    updateCommunityPalette();
+    resolveAndSet(/*animate=*/false);
+  }
 
-  void ThemeService::onConfigReload() { resolveAndSet(/*animate=*/true); }
+  void ThemeService::onConfigReload() {
+    updateCommunityPalette();
+    resolveAndSet(/*animate=*/true);
+  }
+
+  void ThemeService::updateCommunityPalette() {
+    const auto& config = m_config.config();
+    const auto& name = config.theme.communityPalette;
+    if (config.theme.source != PaletteSource::Community
+        || config.shell.offlineMode
+        || name.empty()
+        || name == m_communityDownload
+        || name == m_communityUpdated) {
+      return;
+    }
+    m_communityDownload = name;
+    m_communityPalettes.download(name, [this, alive = std::weak_ptr(m_alive), name](bool success) {
+      if (alive.expired() || m_communityDownload != name) {
+        return;
+      }
+      m_communityDownload.clear();
+      if (success) {
+        m_communityUpdated = name;
+      }
+      resolveAndSet(/*animate=*/true);
+    });
+  }
 
   void ThemeService::onWallpaperChange() { resolveAndSet(/*animate=*/true); }
 
@@ -164,26 +195,47 @@ namespace pollen::desktop::theme {
     if (findBuiltinPalette(cfg.builtinPalette)) {
       key.name = cfg.builtinPalette;
     }
-    if (cfg.source != PaletteSource::Wallpaper && cfg.source != PaletteSource::Custom) {
+    std::string name;
+    std::filesystem::path path;
+    switch (cfg.source) {
+    case PaletteSource::Builtin:
       return key;
+    case PaletteSource::Wallpaper:
+      name = m_config.wallpaper().palettePath();
+      path = name;
+      break;
+    case PaletteSource::Community:
+      name = cfg.communityPalette;
+      path = communityPalettePath(name);
+      break;
+    case PaletteSource::Custom:
+      name = cfg.customPalette;
+      path = customPalettePath(name);
+      break;
     }
-
-    const bool wallpaper = cfg.source == PaletteSource::Wallpaper;
-    const std::string name = wallpaper ? m_config.wallpaper().palettePath() : cfg.customPalette;
     if (name.empty()) {
       return key;
     }
     std::error_code ec;
-    const auto modified =
-        std::filesystem::last_write_time(wallpaper ? std::filesystem::path(name) : customPalettePath(name), ec);
+    const auto modified = std::filesystem::last_write_time(path, ec);
     if (ec) {
+      if (cfg.source == PaletteSource::Community && m_communityDownload == name) {
+        // Keep the current colors until the download ends instead of flashing the built-in palette.
+        if (m_cachedPalette) {
+          auto current = m_cachedKey;
+          current.pureBlack = key.pureBlack;
+          current.highContrast = key.highContrast;
+          return current;
+        }
+        return key;
+      }
       kLog.warn("cannot read theme source '{}': {}", name, ec.message());
       return key;
     }
     key.source = cfg.source;
     key.name = name;
     key.modified = modified;
-    if (wallpaper) {
+    if (cfg.source == PaletteSource::Wallpaper) {
       key.scheme = schemeFromString(cfg.wallpaperScheme).value_or(Scheme::Content);
       key.standardTerminal = cfg.terminalColors == TerminalColors::Standard;
     }
@@ -198,7 +250,10 @@ namespace pollen::desktop::theme {
         args.insert(args.end(), {"--terminal-colors", "standard"});
       }
     } else {
-      args.insert(args.end(), {key.source == PaletteSource::Custom ? "--custom" : "--builtin", key.name});
+      const auto* flag = key.source == PaletteSource::Custom ? "--custom"
+          : key.source == PaletteSource::Community           ? "--community"
+                                                             : "--builtin";
+      args.insert(args.end(), {flag, key.name});
     }
     if (key.pureBlack) {
       args.emplace_back("--pure-black");
@@ -307,7 +362,7 @@ namespace pollen::desktop::theme {
         return;
       }
       m_cachedPalette = generatePalette(key);
-      if (!m_cachedPalette && key.source == PaletteSource::Custom) {
+      if (!m_cachedPalette && key.source != PaletteSource::Builtin) {
         m_failed = key;
         resolveAndSet(false);
         return;
@@ -497,6 +552,14 @@ namespace pollen::desktop::theme {
         colors[std::string(token)] = formatRgbaHex(colorForRole(target, role));
       }
       return nlohmann::json{{"light", m_isShellLightMode}, {"colors", std::move(colors)}};
+    });
+    ipc.bindRequest(pollen::desktop::ipc::cmd::communityPalettes, [this](const nlohmann::json&) -> IpcService::Result {
+      if (m_config.config().shell.offlineMode) {
+        return pollen::desktop::ipc::community::Catalog{
+            .state = pollen::desktop::ipc::community::State::Offline, .palettes = {}
+        };
+      }
+      return m_communityPalettes.catalog();
     });
     ipc.bind(pollen::desktop::cli::msg::colorSchemeSet, [this](const IpcService::Args& args) -> IpcService::Result {
       const auto source = *enumFromKey(kPaletteSources, args.positionals.front());

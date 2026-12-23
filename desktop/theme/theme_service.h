@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
+#include "theme/community_palette_service.h"
 #include "theme/palette.h"
 #include "theme/scheme.h"
 #include "ui/palette.h"
@@ -19,6 +20,7 @@
 #include <thread>
 
 class ConfigService;
+class HttpClient;
 class IpcService;
 
 namespace pollen::desktop::theme {
@@ -30,7 +32,7 @@ namespace pollen::desktop::theme {
     // scheme run in. Shell-facing consumers read resolvedShellMode()/isLightMode().
     using ResolvedCallback = std::function<void(const GeneratedPalette&, std::string_view)>;
 
-    explicit ThemeService(ConfigService& config);
+    ThemeService(ConfigService& config, HttpClient& http);
     ~ThemeService();
 
     ThemeService(const ThemeService&) = delete;
@@ -79,6 +81,8 @@ namespace pollen::desktop::theme {
     };
 
     PaletteKey paletteKey() const;
+    // Downloads the chosen community palette once per run. The stored copy stays in use until then.
+    void updateCommunityPalette();
     static std::optional<GeneratedPalette> generatePalette(const PaletteKey& key);
     void resolveAndSet(bool animate);
     void requestPalette(const PaletteKey& key);
@@ -92,6 +96,9 @@ namespace pollen::desktop::theme {
     bool hasAutoMode() const noexcept;
 
     ConfigService& m_config;
+    CommunityPaletteService m_communityPalettes;
+    std::string m_communityDownload; // Being downloaded.
+    std::string m_communityUpdated;  // Downloaded last.
     std::optional<GeneratedPalette> m_cachedPalette;
     PaletteKey m_cachedKey;
     std::optional<PaletteKey> m_requested;

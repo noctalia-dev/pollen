@@ -4,6 +4,7 @@
 #include "dialogs/picker_dialog.h"
 #include "features/apps/associations.h"
 #include "features/apps/startup.h"
+#include "features/palettes/palette_picker.h"
 #include "model/model.h"
 #include "render/scene/node.h"
 
@@ -62,6 +63,7 @@ namespace pollen {
 
     PageHost m_page;
     SettingControlsHost m_host;
+    PalettePicker m_palettes;
     std::string m_listPicker, m_newListItem; // The list being added to, and the entry chosen for it.
   };
 } // namespace pollen

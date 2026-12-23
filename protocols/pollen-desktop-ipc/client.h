@@ -2,6 +2,7 @@
 
 #include "audio.h"
 #include "bluetooth.h"
+#include "community_palettes.h"
 #include "network.h"
 
 #include <chrono>
@@ -65,6 +66,8 @@ namespace pollen::desktop::ipc {
   Reply configReload(std::string_view socket, Deadline deadline);
   // The configured icon theme name. Empty selects only hicolor.
   Reply iconTheme(std::string_view socket, Deadline deadline);
+  // The first request starts loading the catalog. Ask again while its state is Loading.
+  std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);

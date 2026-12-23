@@ -6,6 +6,7 @@
 #include "render/codecs/codecs.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
+#include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
@@ -153,6 +154,7 @@ int main(int argc, char* argv[]) {
   const auto imagePathMeta = option("--image-path");
   const auto schemeTypeMeta = option("--scheme-type");
   const auto builtinName = option("--builtin");
+  const auto communityName = option("--community");
   const auto customName = option("--custom");
   const std::optional<std::filesystem::path> paletteJsonPath = option("--palette-json");
   const auto schemeName = args->valueOr("--scheme", kDefaultSchemeName);
@@ -189,12 +191,16 @@ int main(int argc, char* argv[]) {
     renders.push_back(std::move(*pair));
   }
 
-  const int sourceCount =
-      (imagePath ? 1 : 0) + (builtinName ? 1 : 0) + (customName ? 1 : 0) + (paletteJsonPath ? 1 : 0);
+  const int sourceCount = (imagePath ? 1 : 0)
+      + (builtinName ? 1 : 0)
+      + (communityName ? 1 : 0)
+      + (customName ? 1 : 0)
+      + (paletteJsonPath ? 1 : 0);
   if (sourceCount != 1) {
     std::println(
         stderr,
-        "pollen-theme: provide exactly one of <image>, --builtin <name>, --custom <name>, or --palette-json <path>"
+        "pollen-theme: provide exactly one of <image>, --builtin <name>, --community <name>, --custom <name>, or "
+        "--palette-json <path>"
     );
     return 1;
   }
@@ -226,11 +232,11 @@ int main(int argc, char* argv[]) {
       return 1;
     }
     outPalette = expandBuiltinPalette(*builtin);
-  } else if (customName) {
-    const auto path = customPalettePath(*customName);
+  } else if (communityName || customName) {
+    const auto path = communityName ? communityPalettePath(*communityName) : customPalettePath(*customName);
     const auto parsed = parsePaletteFile(path);
     if (!parsed) {
-      std::println(stderr, "pollen-theme: failed to load custom palette '{}'", *customName);
+      std::println(stderr, "pollen-theme: failed to load palette '{}'", path.string());
       return 1;
     }
     outPalette = expandFixedPalettes(parsed->dark.palette, parsed->light.palette);

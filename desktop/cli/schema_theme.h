@@ -12,6 +12,7 @@ namespace pollen::desktop::cli {
   inline constexpr std::array<std::string_view, 2> kTerminalModes{"palette", "standard"};
   inline constexpr std::array kThemeFlags{
       Flag{"--builtin", {}, "<name>", "Use a built-in palette", theme::kBuiltinPaletteNames},
+      Flag{"--community", {}, "<name>", "Use a downloaded community palette"},
       Flag{"--custom", {}, "<name>", "Use a custom palette"},
       Flag{"--list-palettes", {}, {}, "List built-in and custom palettes"},
       Flag{"--list-templates", {}, {}, "List built-in templates"},
@@ -84,7 +85,8 @@ namespace pollen::desktop::cli {
   inline constexpr Command kThemeCmd{
       "pollen-theme",
       "Generate colors and render templates",
-      "Provide exactly one of <image>, --builtin, --custom or --palette-json, or list palettes or templates.",
+      "Provide exactly one of <image>, --builtin, --community, --custom or --palette-json, or list palettes or "
+      "templates.",
       {},
       kThemeFlags,
       kThemePositionals,

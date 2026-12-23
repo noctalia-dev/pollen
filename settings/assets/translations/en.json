@@ -1456,6 +1456,15 @@
       "dysfunctional": "Dysfunctional",
       "muted": "Muted"
     },
+    "palettes": {
+      "browse": "Choose a community palette",
+      "empty": "No palettes match.",
+      "failed": "Couldn’t load the palettes. Check your internet connection and try again.",
+      "loading": "Loading palettes…",
+      "offline": "Turn off Offline mode to browse community palettes.",
+      "search": "Search palettes",
+      "title": "Community palettes"
+    },
     "picker": {
       "browse": "Browse…",
       "file-path": "File path",
@@ -3556,7 +3565,7 @@
           "label": "Built-in palette"
         },
         "community-palette": {
-          "description": "Name of a community palette.",
+          "description": "Choose a palette shared by the community.",
           "label": "Community palette"
         },
         "custom-palette": {

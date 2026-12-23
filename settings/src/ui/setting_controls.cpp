@@ -142,7 +142,7 @@ namespace pollen {
   } // namespace
 
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
-      : m_page(std::move(page)), m_host(std::move(host)) {}
+      : m_page(std::move(page)), m_host(std::move(host)), m_palettes(m_page) {}
 
   void SettingControls::addSections(Flex& content, const std::vector<const Setting*>& all, bool nested) {
     std::vector<std::vector<const Setting*>> groups;
@@ -690,6 +690,11 @@ namespace pollen {
         change(s, name);
       });
     case Control::Text: {
+      if (s.source == ChoiceSource::CommunityPalettes) {
+        return m_palettes.field(s.id, std::get<std::string>(value), active, [this, &s](const std::string& name) {
+          applyPicked(s, name);
+        });
+      }
       if (s.glyph || s.path != PathKind::None) {
         return pickerField(
             s, std::get<std::string>(value), width, active,

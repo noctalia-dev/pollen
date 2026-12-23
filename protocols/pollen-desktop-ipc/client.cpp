@@ -4,6 +4,7 @@
 #include "bluetooth_json.h"
 #include "calendar.h"
 #include "commands.h"
+#include "community_palettes_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
 #include "request.h"
@@ -215,6 +216,10 @@ namespace pollen::desktop::ipc {
 
   Reply themePalette(std::string_view socket, Deadline deadline) {
     return query(socket, {{"cmd", cmd::themePalette}}, deadline);
+  }
+
+  std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline) {
+    return queryObject<community::Catalog>(socket, cmd::communityPalettes, deadline, "Invalid community palettes");
   }
 
   Reply palettes(std::string_view socket, Deadline deadline) {

@@ -16,7 +16,6 @@ class Node;
 class Renderer;
 class RenderContext;
 class WaylandConnection;
-struct XdgPopupParent;
 struct KeyboardEvent;
 struct PointerEvent;
 struct wl_surface;
@@ -77,7 +76,6 @@ protected:
   DialogPopupHost();
 
   // Called once during subclass `initialize` to capture the shared deps.
-  void initializeBase(WaylandConnection& wayland, DialogPopupSettingsProvider settings, RenderContext& renderContext);
   void initializeBase(
       WaylandConnection& wayland, DialogPopupSettingsProvider settings, RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
@@ -85,11 +83,6 @@ protected:
 
   // Build the PopupSurface, attach to the host, run xdg_popup initialize.
   [[nodiscard]] bool openPopup(std::uint32_t width, std::uint32_t height);
-
-  // Build the PopupSurface as a child of an xdg parent. Uses the same scene/
-  // input/prepareFrame plumbing as openPopup() but bypasses LayerPopupHostRegistry
-  // parent resolution.
-  [[nodiscard]] bool openPopupAsChild(PopupSurfaceConfig config, const XdgPopupParent& parent);
 
   // Tear the popup down — endAttachedPopup, invoke `onSheetClose()` hook,
   // reset the scene tree, drop the PopupSurface. Safe to call repeatedly.

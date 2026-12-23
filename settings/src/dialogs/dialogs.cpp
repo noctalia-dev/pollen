@@ -33,6 +33,7 @@ namespace pollen {
       m_host.dispatcher.setFocus(nullptr);
       m_scroll = 0;
     }
+    m_query.clear();
     m_describe = std::move(describe);
     m_dialog = m_describe();
     rebuild(std::move(focus));
@@ -129,8 +130,6 @@ namespace pollen {
     if (const auto* options = std::get_if<OptionContent>(&m_dialog->content)) {
       addOptions(*frame, *options, renderer);
     } else {
-      // The next search starts empty.
-      m_query.clear();
       if (const auto* draft = std::get_if<DraftContent>(&m_dialog->content)) {
         addDraft(*frame, *draft, renderer);
       } else if (const auto* form = std::get_if<FormContent>(&m_dialog->content)) {
