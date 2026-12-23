@@ -12,6 +12,8 @@
 #include "scripting/runtime/script_event.h"
 #include "scripting/runtime/script_health.h"
 #include "scripting/runtime/script_mailbox.h"
+#include "scripting/runtime/script_result_feed.h"
+#include "scripting/runtime/script_result_merge.h"
 #include "scripting/runtime/script_side_effects.h"
 #include "scripting/script_api_context.h"
 #include "scripting/script_worker_pool.h"
@@ -22,9 +24,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <optional>
-#include <ranges>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -65,86 +65,6 @@ namespace scripting {
       bool onKey = false;
       bool update = false;
     };
-
-    void mergePatch(ScriptPatch& dest, const ScriptPatch& src) {
-      if (src.text.has_value()) {
-        dest.text = src.text;
-      }
-      if (src.glyph.has_value()) {
-        dest.glyph = src.glyph;
-      }
-      if (src.image.has_value()) {
-        dest.image = src.image;
-      }
-      if (src.tooltip.has_value()) {
-        dest.tooltip = src.tooltip;
-      }
-      if (src.fontFamily.has_value()) {
-        dest.fontFamily = src.fontFamily;
-      }
-      if (src.fontBaseline.has_value()) {
-        dest.fontBaseline = src.fontBaseline;
-      }
-      if (src.textColor.has_value()) {
-        dest.textColor = src.textColor;
-      }
-      if (src.glyphColor.has_value()) {
-        dest.glyphColor = src.glyphColor;
-      }
-      if (src.visible.has_value()) {
-        dest.visible = src.visible;
-      }
-      if (src.updateIntervalMs.has_value()) {
-        dest.updateIntervalMs = src.updateIntervalMs;
-      }
-      if (src.label.has_value()) {
-        dest.label = src.label;
-      }
-      if (src.iconOn.has_value()) {
-        dest.iconOn = src.iconOn;
-      }
-      if (src.iconOff.has_value()) {
-        dest.iconOff = src.iconOff;
-      }
-      if (src.active.has_value()) {
-        dest.active = src.active;
-      }
-      if (src.enabled.has_value()) {
-        dest.enabled = src.enabled;
-      }
-      if (src.launcherResults.has_value()) {
-        dest.launcherResults = src.launcherResults;
-      }
-      if (src.uiTree.has_value()) {
-        dest.uiTree = src.uiTree;
-      }
-      if (src.wantsSecondTicks.has_value()) {
-        dest.wantsSecondTicks = src.wantsSecondTicks;
-      }
-      if (src.needsFrameTick.has_value()) {
-        dest.needsFrameTick = src.needsFrameTick;
-      }
-    }
-
-    void mergeResult(ScriptResult& dest, const ScriptResult& src) {
-      mergePatch(dest.patch, src.patch);
-      dest.sideEffects.insert(dest.sideEffects.end(), src.sideEffects.begin(), src.sideEffects.end());
-      dest.ok = dest.ok && src.ok;
-      dest.timedOut = dest.timedOut || src.timedOut;
-      if (!src.error.empty()) {
-        dest.error = src.error;
-      }
-      if (src.hasOnIpcKnown) {
-        dest.hasOnIpc = src.hasOnIpc;
-        dest.hasOnIpcKnown = true;
-      }
-      if (src.modulePathsKnown) {
-        dest.modulePathsKnown = true;
-        dest.modulePaths = src.modulePaths;
-      }
-      dest.unhealthy = dest.unhealthy || src.unhealthy;
-    }
-
   } // namespace
 
   struct ScriptRuntime::State : public std::enable_shared_from_this<ScriptRuntime::State> {
@@ -164,17 +84,14 @@ namespace scripting {
     HttpClient* httpClient = nullptr;
     const std::uint64_t stateToken = nextStateToken();
     ScriptMailbox mailbox;
-    std::unordered_map<SubscriberId, ScriptResultCallback> subscribers;
+    ScriptResultFeed feed;
     std::unique_ptr<LuauHost> host;
     PluginBindingContext bindingContext;
     ClipboardService* clipboard = nullptr;
     TogglePanelCallback togglePanelCallback;
-    SubscriberId nextSubscriberId = 1;
     ScriptHealth health;
     // Modules already published to subscribers; a fresh host resets it to 0.
     std::size_t reportedModuleCount = 0;
-    ScriptResult replayState;
-    bool replayStateReady = false;
     // Set once the first load finished.
     std::optional<ScriptHandlers> handlers;
     // Shell config paths the current load read via platform.getSetting. Written on the
@@ -223,38 +140,32 @@ namespace scripting {
         return 0;
       }
       SubscriberId id = 0;
-      ScriptResult replay;
-      bool hasReplay = false;
+      std::optional<ScriptResult> replay;
       {
         std::scoped_lock lock(mutex);
-        id = nextSubscriberId++;
-        subscribers[id] = std::move(callback);
-        if (replayStateReady) {
-          replay = replayState;
-          hasReplay = true;
+        id = feed.add(std::move(callback));
+        if (const ScriptResult* published = feed.replay(); published != nullptr) {
+          replay = *published;
         }
       }
 
-      if (!hasReplay) {
+      if (!replay.has_value()) {
         return id;
       }
 
-      auto self = shared_from_this();
-      DeferredCall::callLater([self, id, replay = std::move(replay)] mutable {
+      DeferredCall::callLater([self = shared_from_this(), id, replay = std::move(*replay)] mutable {
         ScriptResultCallback subscriber;
         {
           std::scoped_lock replayLock(self->mutex);
           if (self->mailbox.closed() || replay.generation != self->mailbox.generation()) {
             return;
           }
-          auto it = self->subscribers.find(id);
-          if (it == self->subscribers.end()) {
-            return;
-          }
-          subscriber = it->second;
+          subscriber = self->feed.find(id);
         }
 
-        subscriber(std::move(replay));
+        if (subscriber) {
+          subscriber(std::move(replay));
+        }
       });
 
       return id;
@@ -262,7 +173,7 @@ namespace scripting {
 
     void unsubscribe(SubscriberId id) {
       std::scoped_lock lock(mutex);
-      subscribers.erase(id);
+      feed.remove(id);
     }
 
     void stop(int exitSignal, ScriptExitReason exitReason) {
@@ -270,7 +181,7 @@ namespace scripting {
       {
         std::scoped_lock lock(mutex);
         posted = mailbox.postStop({.signal = exitSignal, .reason = exitReason});
-        subscribers.clear();
+        feed.removeAll();
       }
       if (posted == ScriptMailbox::Post::AcceptedNeedsDrain) {
         scheduleDrain();
@@ -290,8 +201,7 @@ namespace scripting {
         }
         posted = mailbox.post(std::move(event), std::chrono::steady_clock::now());
         if (reload && posted != ScriptMailbox::Post::Refused) {
-          replayState = {};
-          replayStateReady = false;
+          feed.resetReplay();
           health.reset();
         }
       }
@@ -732,27 +642,7 @@ namespace scripting {
           return;
         }
 
-        replayState.generation = result.generation;
-
-        mergePatch(replayState.patch, result.patch);
-        replayState.hasOnIpcKnown = result.hasOnIpcKnown || replayState.hasOnIpcKnown;
-        if (result.hasOnIpcKnown) {
-          replayState.hasOnIpc = result.hasOnIpc;
-        }
-        if (result.modulePathsKnown) {
-          replayState.modulePathsKnown = true;
-          replayState.modulePaths = result.modulePaths;
-        }
-        replayState.unhealthy = result.unhealthy;
-        replayState.ok = replayState.ok && result.ok;
-        replayState.timedOut = replayState.timedOut || result.timedOut;
-        replayState.error = result.error;
-        replayState.callbackName = result.callbackName;
-        replayState.sideEffects.clear();
-        replayStateReady = !replayState.patch.empty() || replayState.hasOnIpcKnown || replayState.modulePathsKnown;
-
-        callbacks.reserve(subscribers.size());
-        std::ranges::copy(subscribers | std::views::values, std::back_inserter(callbacks));
+        callbacks = feed.publish(result);
       }
 
       if (!result.sideEffects.empty()) {
