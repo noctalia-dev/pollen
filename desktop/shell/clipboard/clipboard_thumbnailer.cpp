@@ -1,4 +1,4 @@
-#include "shell/wayland/clipboard_thumbnailer.h"
+#include "shell/clipboard/clipboard_thumbnailer.h"
 
 #include "core/deferred_call.h"
 #include "render/core/image_decoder.h"

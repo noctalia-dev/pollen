@@ -363,7 +363,8 @@ private:
       },
       m_scriptApi, &m_fileWatcher, &m_httpClient, &m_clipboardService
   };
-  NotificationToast m_notificationToast;
+  NotificationToast m_notificationToast{m_wayland,       m_compositorPlatform, m_configService, m_notificationManager,
+                                        m_renderContext, m_httpClient};
   AudioOsd m_audioOsd;
   BrightnessOsd m_brightnessOsd;
   KeyboardBacklightOsd m_keyboardBacklightOsd;

@@ -8,13 +8,11 @@
 #include <vector>
 
 struct lua_State;
-class LuauHost;
 
 namespace scripting {
 
   struct PluginBindingContext {
     const ScriptSettings* settings = nullptr;
-    LuauHost* host = nullptr;
     ScriptSnapshot snapshot;
     ScriptPatch patch;
     std::vector<ScriptSideEffect> sideEffects;

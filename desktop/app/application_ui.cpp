@@ -184,7 +184,7 @@ void Application::initInputDispatch() {
     if (m_screenFrame.onPointerEvent(event)) {
       return;
     }
-    m_notificationToast.onPointerEvent(event);
+    m_notificationToast.surfaces().onPointerEvent(event);
   });
 
   m_wayland.setKeyboardModifiersCallback([this](std::uint32_t modifiers) {
@@ -220,7 +220,7 @@ void Application::initInputDispatch() {
     if (m_pluginLayerHost.onKeyboardEvent(event)) {
       return;
     }
-    if (m_notificationToast.onKeyboardEvent(event)) {
+    if (m_notificationToast.surfaces().onKeyboardEvent(event)) {
       return;
     }
     m_panelManager.onKeyboardEvent(event);
@@ -249,27 +249,11 @@ void Application::initPanelManagerAndPanels() {
       m_desktopWidgetsController.exitEdit();
     }
   });
-  // The token lets an already open settings window take focus.
-  const auto openSettings = [this](std::string_view page) {
+  m_panelManager.setOpenSettingsWindowCallback([this](const std::string& page) {
+    // The token lets an already open settings window take focus.
     m_settingsLauncher.open(
         page, m_compositorPlatform.requestActivationToken(m_compositorPlatform.lastPointerSurface())
     );
-  };
-  m_panelManager.setOpenSettingsWindowCallback(openSettings);
-  m_panelManager.setCloseSettingsWindowCallback([this] { m_settingsLauncher.close(); });
-  m_panelManager.setToggleSettingsWindowCallback([this, openSettings](const std::string& context) {
-    if (m_settingsLauncher.isRunning()) {
-      m_settingsLauncher.close();
-    } else {
-      openSettings(context);
-    }
-  });
-  m_panelManager.setOpenWidgetSettingsCallback([openSettings](const std::string&, const std::string&) {
-    openSettings("bars");
-  });
-  m_panelManager.setOpenPluginSettingsCallback([openSettings](const std::string&) {
-    openSettings("plugins");
-    return true;
   });
   m_calendarService.setCredentialChangeCallback([this] { retrySecretServiceConsumers(); });
   auto clipboardPanel = std::make_unique<ClipboardPanel>(&m_clipboardService, &m_configService, &m_asyncTextureCache);
@@ -335,17 +319,15 @@ void Application::initPanelManagerAndPanels() {
   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
   m_panelManager.registerPanel(pollen::desktop::ipc::network::panel, std::move(controlCenterPanel));
   {
-    auto launcherPanel =
-        std::make_unique<LauncherPanel>(&m_configService, m_accountsService.get(), &m_asyncTextureCache);
-    launcherPanel->addProvider(std::make_unique<AppProvider>(&m_configService, &m_compositorPlatform));
-    launcherPanel->addProvider(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
-    launcherPanel->addProvider(std::make_unique<WindowProvider>(&m_compositorPlatform));
-    launcherPanel->addProvider(
-        std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService)
-    );
-    launcherPanel->addProvider(std::make_unique<SessionProvider>(&m_configService, &m_sessionActionRunner));
-    launcherPanel->addProvider(std::make_unique<MathProvider>(&m_clipboardService, &m_configService, &m_httpClient));
-    launcherPanel->addProvider(std::make_unique<EmojiProvider>(&m_clipboardService));
+    auto launcherPanel = std::make_unique<LauncherPanel>(m_configService, m_accountsService.get(), m_asyncTextureCache);
+    LauncherProviders& providers = launcherPanel->providers();
+    providers.add(std::make_unique<AppProvider>(&m_configService, &m_compositorPlatform));
+    providers.add(std::make_unique<WallpaperProvider>(&m_configService, &m_wayland, &m_themeService));
+    providers.add(std::make_unique<WindowProvider>(&m_compositorPlatform));
+    providers.add(std::make_unique<PanelProvider>(&m_panelManager, controlCenterPanelPtr, &m_configService));
+    providers.add(std::make_unique<SessionProvider>(&m_configService, &m_sessionActionRunner));
+    providers.add(std::make_unique<MathProvider>(&m_clipboardService, &m_configService, &m_httpClient));
+    providers.add(std::make_unique<EmojiProvider>(&m_clipboardService));
     launcherPanel->setCopiedActivationCallback([this] {
       const ClipboardAutoPasteMode mode = m_configService.config().shell.launcher.autoPaste;
       if (mode == ClipboardAutoPasteMode::Off) {
@@ -371,7 +353,7 @@ void Application::initPanelManagerAndPanels() {
   m_configService.addReloadCallback(
       [this] {
         if (m_launcherPanel != nullptr) {
-          m_launcherPanel->syncUsageOrderingState();
+          m_launcherPanel->reapplyCurrentQuery();
         }
       },
       "launcher-usage"
@@ -403,9 +385,7 @@ void Application::initPanelManagerAndPanels() {
 }
 
 void Application::initNotificationAndOsd() {
-  m_notificationToast.initialize(
-      m_wayland, m_compositorPlatform, &m_configService, &m_notificationManager, &m_renderContext, &m_httpClient
-  );
+  m_notificationToast.initialize();
   m_configService.addReloadCallback([this] { m_notificationToast.onConfigReload(); });
   auto applyNotificationFilterConfig = [this] {
     m_notificationManager.setFilters(m_configService.config().notification.filters);
@@ -536,36 +516,45 @@ void Application::initBarAndLayout() {
     m_bar.refresh();
     m_panelManager.refreshPanel("control-center");
   });
-  m_bar.initialize({
-      .platform = m_compositorPlatform,
-      .config = m_configService,
-      .recorder = m_recorderService,
-      .notifications = &m_notificationManager,
-      .tray = m_trayService.get(),
-      .audio = m_pipewireService.get(),
-      .easyEffects = m_easyEffectsService.get(),
-      .upower = m_upowerService.get(),
-      .sysmon = m_systemMonitor.get(),
-      .powerProfiles = m_powerProfilesService.get(),
-      .network = m_networkService.get(),
-      .modem = m_modemManagerService.get(),
-      .externalIp = &m_externalIpService,
-      .idleInhibitor = &m_idleInhibitor,
-      .mpris = m_mprisService.get(),
-      .audioSpectrum = m_pipewireSpectrum.get(),
-      .httpClient = &m_httpClient,
-      .weather = &m_weatherService,
-      .renderContext = &m_renderContext,
-      .nightLight = &m_gammaService,
-      .theme = &m_themeService,
-      .bluetooth = m_bluetoothService.get(),
-      .brightness = m_brightnessService.get(),
-      .lockKeys = kLockKeysEnabled ? &m_lockKeysService : nullptr,
-      .clipboard = &m_clipboardService,
-      .fileWatcher = &m_fileWatcher,
-      .screenshots = &m_screenshotService,
-      .scriptApi = &m_scriptApi,
-  });
+  m_bar.initialize(
+      {
+          .platform = m_compositorPlatform,
+          .config = m_configService,
+          .recorder = m_recorderService,
+          .notifications = &m_notificationManager,
+          .tray = m_trayService.get(),
+          .audio = m_pipewireService.get(),
+          .easyEffects = m_easyEffectsService.get(),
+          .upower = m_upowerService.get(),
+          .sysmon = m_systemMonitor.get(),
+          .powerProfiles = m_powerProfilesService.get(),
+          .network = m_networkService.get(),
+          .modem = m_modemManagerService.get(),
+          .externalIp = &m_externalIpService,
+          .idleInhibitor = &m_idleInhibitor,
+          .mpris = m_mprisService.get(),
+          .audioSpectrum = m_pipewireSpectrum.get(),
+          .httpClient = &m_httpClient,
+          .weather = &m_weatherService,
+          .renderContext = &m_renderContext,
+          .nightLight = &m_gammaService,
+          .theme = &m_themeService,
+          .bluetooth = m_bluetoothService.get(),
+          .brightness = m_brightnessService.get(),
+          .lockKeys = kLockKeysEnabled ? &m_lockKeysService : nullptr,
+          .clipboard = &m_clipboardService,
+          .fileWatcher = &m_fileWatcher,
+          .screenshots = &m_screenshotService,
+          .scriptApi = &m_scriptApi,
+      },
+      m_ipcService, [this](const BarInstance& instance) {
+        if (m_trayMenu.isOpen()) {
+          return true;
+        }
+        return m_panelManager.attachedPanelOutput() == instance.output
+            && m_panelManager.hostBarName() == instance.barConfig.name;
+      }
+  );
   m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {
     if (!m_bar.rightClickNearest(output, x, y)) {
       m_panelManager.togglePanel(
@@ -586,13 +575,6 @@ void Application::initBarAndLayout() {
   });
   m_panelManager.setAttachedPanelBarSettledCallback([this](wl_output* output, std::string_view barName) {
     return m_bar.isAttachedPanelBarSettled(output, barName);
-  });
-  m_bar.setAutoHideSuppressionCallback([this](const BarInstance& instance) {
-    if (m_trayMenu.isOpen()) {
-      return true;
-    }
-    return m_panelManager.attachedPanelOutput() == instance.output
-        && m_panelManager.hostBarName() == instance.barConfig.name;
   });
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {

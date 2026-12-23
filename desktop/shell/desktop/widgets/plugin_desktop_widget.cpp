@@ -57,7 +57,7 @@ void PluginDesktopWidget::create() {
   m_flex = flex.get();
   setRoot(std::move(flex));
 
-  m_reconciler.setCallbackSink([this](const ui::UiTreeReconciler::ControlCallback& callback) {
+  m_reconciler.setCallbackSink([this](const ui::ControlCallback& callback) {
     if (m_runtime != nullptr) {
       (void)m_runtime->enqueueCallStrings(
           callback.fn, callback.arg1, callback.arg2, makeScriptSnapshot(), callback.coalesce, callback.coalesceKey

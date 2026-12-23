@@ -13,7 +13,6 @@ public:
   UsageTracker();
 
   void record(std::string_view providerId, std::string_view resultId);
-  void clear();
   int getCount(std::string_view providerId, std::string_view resultId);
   int getRecentlyUsedIndex(std::string_view providerId, std::string_view resultId);
   std::size_t getRecentlyUsedCount(std::string_view providerId);

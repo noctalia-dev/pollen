@@ -1,125 +1,162 @@
 #pragma once
 
-#include "config/config_service.h"
+#include "config/config_types.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
-#include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "shell/bar/widget.h"
+#include "shell/bar/bar_dead_zone.h"
+#include "shell/bar/bar_hover.h"
+#include "shell/bar/bar_lane.h"
+#include "shell/dialogs/layer_popup_host.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <unordered_map>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
-class Box;
-class Flex;
-class Node;
+struct BarContext;
+struct PointerEvent;
+struct WaylandOutput;
 
-struct BarCapsuleRun {
-  Node* shell = nullptr;
-  Box* bg = nullptr;
-  Flex* container = nullptr;
-  Node* content = nullptr;
-  WidgetBarCapsuleSpec spec{};
-  float contentScale = 1.0F;
-  // Capsule geometry can exist without a painted fill or border.
-  bool hasPaintedCapsuleBackground = false;
-  std::vector<Widget*> widgets;
-  // Hover highlight overlays, parallel to `widgets` for group runs; one shared box for single runs.
-  std::vector<Box*> hoverBoxes;
-  bool accordion = false;
-  // Unfold animation time in milliseconds. Always overwritten from the group's accordion_duration
-  // setting (default kBarRevealDurationMs) when the run is built.
-  float accordionDurationMs = static_cast<float>(kBarRevealDurationMs);
-  // Hover time in milliseconds before unfolding starts (expand only; collapse is immediate).
-  float accordionDelayMs = static_cast<float>(kBarRevealDelayMs);
-  // Pending delayed expand; cancelled when the pointer leaves, the state resolves, or the run dies.
-  Timer accordionDelayTimer;
-  // Clips accordion members to the reveal window (inside the capsule padding).
-  Node* accordionClip = nullptr;
-  BarAccordionDirection accordionDirection = BarAccordionDirection::End;
-  bool accordionExpanded = false;
-  float accordionProgress = 0.0F; // 0 = collapsed, 1 = fully expanded
-};
-
+// One bar on one output: its surface, scene, reveal state and input.
 struct BarInstance {
+  // The context must outlive the instance.
+  BarInstance(const BarContext& context, const WaylandOutput& onOutput, std::size_t index, const BarConfig& config);
   ~BarInstance();
+
+  [[nodiscard]] bool createSurface(const WaylandOutput& onOutput);
+  // Keeps the surface. Only for changes that leave the surface fields of the config alone.
+  void rebuildContents(const BarConfig& newConfig);
+  bool matchesGeometry(const WaylandOutput& outputInfo) const;
+
+  // Where the surface sits on its output, from its anchors and margins.
+  std::pair<float, float> originOnOutput(const WaylandOutput& outputInfo) const;
+  // Leaves the point as it is when the output has no usable geometry.
+  std::pair<float, float> toOutputLocal(float surfaceX, float surfaceY) const;
+  // For actions with no widget to anchor to: the panel anchors at the given surface-local point instead.
+  void
+  openPanelAt(float surfaceX, float surfaceY, std::string_view panelId, std::string_view panelContext, bool toggle);
+  std::optional<LayerPopupParentContext> popupParentContext() const noexcept;
+
+  bool effectivelyVisible() const noexcept;
+  bool contentVisuallyShown() const noexcept;
+  bool acceptsPointerInput() const noexcept;
+  // Only the strip at the screen edge takes input, to reveal a hidden bar.
+  bool waitsForEdgeTrigger() const noexcept;
+  bool reservesExclusiveZone() const noexcept;
+  bool canHostPanel() const noexcept;
+  // The bar is fully shown and its material covers its body.
+  bool materialReady() const noexcept { return m_materialReady; }
+  bool released() const noexcept { return m_released; }
+
+  // Auto rests on Top and is promoted to Overlay while an attached panel needs it.
+  LayerShellLayer restingLayer() const;
+  LayerShellLayer effectiveLayer() const;
+  void setLayerPolicy(std::string_view layer);
+
+  void setIpcVisible(bool visible);
+  void setAutoHide(bool enabled, bool smart);
+  void setAttachedPanelOpen(bool open);
+  void setAttachedPopupOpen(bool open);
+  void toggleReserveSpace();
+
+  // No-ops on a bar without auto-hide.
+  void reveal();
+  // Hides after auto_hide_delay unless `immediate`.
+  void hide(bool immediate = false);
+  // Whether auto-hide applies now that the pointer is elsewhere.
+  bool pointerHideAllowed() const noexcept;
+  bool autoHideSuppressed() const;
+  void hideIfIdle();
+  void syncSmartAutoHide(bool workspacePeekActive);
+
+  void applyMaterial();
+  // Exclusive zone and material follow the visible content.
+  void syncChrome();
+
+  bool needsFrameTick() const;
+  bool wantsSecondTicks() const;
+
+  bool routeToWidgets(const PointerEvent& event);
+  void pointerEnter(const PointerEvent& event);
+  void pointerLeave();
+  void pointerMotion(const PointerEvent& event);
+  bool pointerButton(const PointerEvent& event);
+  void pointerAxis(const PointerEvent& event);
+  void clearPointerState();
+  // Grabbed popups often swallow Leave; takes the pointer state from the compositor instead.
+  void resyncPointer();
+  void rearmTooltip();
+  // Requests a frame if input changed any widget.
+  void requestDirtyFrame();
 
   std::uint32_t outputName = 0;
   wl_output* output = nullptr;
-  std::int32_t scale = 1;
-  std::int32_t outputLogicalX = 0;
-  std::int32_t outputLogicalY = 0;
-  std::int32_t outputLogicalWidth = 0;
-  std::int32_t outputLogicalHeight = 0;
   std::size_t barIndex = 0;
   BarConfig barConfig;
   std::unique_ptr<LayerSurface> surface;
-  // sceneRoot must be destroyed before `animations` — ~Node() calls cancelForOwner().
+  // sceneRoot must be destroyed before `animations`: ~Node() calls cancelForOwner().
   AnimationManager animations;
   std::unique_ptr<Node> sceneRoot;
-  Node* slideRoot = nullptr;
-  float slideHiddenDx = 0.0F;
-  float slideHiddenDy = 0.0F;
   InputDispatcher inputDispatcher;
-  // Gestures for the parts of the bar no widget covers. The sink is never mounted in the scene; it
-  // is used only for its scroll-detent accumulator, so dead-zone scrolling quantizes like a widget.
-  pollen::desktop::bar::WidgetActionBindings deadZoneBindings;
-  InputArea deadZoneAxisSink;
-  float hideOpacity = 1.0F;
-  // IPC hide also removes the edge trigger and releases the zone until shown again.
-  bool ipcLayoutReleased = false;
-  // bar-auto-hide-set off keeps autoHide true until the reveal completes; block hover helpers from replacing it.
-  bool autoHideDisablePending = false;
-  Timer autoHideDelayTimer;
-  // smart_auto_hide: active workspace empty (or overview open) — keep the bar visible.
-  bool smartAutoHidePinnedVisible = false;
-  bool pointerInside = false;
-  float lastPointerSx = 0.0F;
-  float lastPointerSy = 0.0F;
+  BarDeadZone deadZone;
+  BarPointer pointer;
   std::size_t attachedPopupCount = 0;
-  // An Auto-layer bar is promoted to Overlay for the lifetime of its attached panel.
-  bool attachedPanelOpen = false;
-  // Keep frame callbacks available until the panel-close hide/reveal has been painted.
-  bool autoLayerDemotionPending = false;
-  std::uint64_t autoLayerTransitionGeneration = 0;
-  std::optional<std::uint64_t> autoLayerSettledGeneration;
   InputRect body{};
   int inwardOutset = 0;
-  // Keep both buffers so animated targets need no per-frame allocation.
+  // The region the surface last published.
   std::optional<std::vector<InputRect>> inputRegion;
-  std::vector<InputRect> nextInputRegion;
 
-  bool materialReady = false;
   Node* contentClip = nullptr;
   // Unclipped layer between the bar background and contentClip; hosts the hover pills of
   // capsule-less widgets so they neither affect layout nor get clipped at section boundaries.
   Node* hoverUnderlay = nullptr;
-  Node* startSlot = nullptr;
-  Node* centerSlot = nullptr;
-  Node* endSlot = nullptr;
-  Flex* startSection = nullptr;
-  Flex* centerSection = nullptr;
-  Flex* endSection = nullptr;
+  std::array<BarLane, 3> lanes; // start, center, end
+  BarHover hover{animations, inputDispatcher, pointer, lanes, [this] { surface->requestLayout(); }};
 
-  std::vector<std::unique_ptr<Widget>> startWidgets;
-  std::vector<std::unique_ptr<Widget>> centerWidgets;
-  std::vector<std::unique_ptr<Widget>> endWidgets;
-  std::vector<BarCapsuleRun> startCapsuleRuns;
-  std::vector<BarCapsuleRun> centerCapsuleRuns;
-  std::vector<BarCapsuleRun> endCapsuleRuns;
+private:
+  void buildScene(std::uint32_t width, std::uint32_t height);
+  void createScene(float width, float height);
+  void prepareFrame(bool needsUpdate, bool needsLayout);
+  void tick(float deltaMs);
+  void applySurfaceSpec();
+  void syncExclusiveZone();
+  void syncInputRegion();
+  void syncSlide();
+  void setHideOpacity(float opacity);
+  void finishAutoLayerTransition();
+  void showTooltipFor(InputArea* hoveredArea);
 
-  // Maps each widget's root node to its Widget so hover-change events resolve to the owning widget.
-  std::unordered_map<const Node*, Widget*> widgetByRoot;
-  Widget* hoverHighlightWidget = nullptr;
-  // Peek-enabled widget that is revealed or waiting out its peek_delay_ms; null when none.
-  Widget* peekWidget = nullptr;
-  Timer widgetPeekDelayTimer;
-
-  Signal<>::ScopedConnection paletteConn;
+  const BarContext& m_context;
+  std::int32_t m_outputLogicalX;
+  std::int32_t m_outputLogicalY;
+  std::int32_t m_outputLogicalWidth;
+  std::int32_t m_outputLogicalHeight;
+  Node* m_slideRoot = nullptr;
+  float m_slideHiddenDx = 0.0F;
+  float m_slideHiddenDy = 0.0F;
+  float m_hideOpacity = 1.0F;
+  // IPC hide also removes the edge trigger and releases the zone until shown again.
+  bool m_released = false;
+  Timer m_autoHideDelayTimer;
+  // smart_auto_hide: active workspace empty (or overview open), keep the bar visible.
+  bool m_smartPinnedVisible = false;
+  bool m_materialReady = false;
+  // An Auto-layer bar is promoted to Overlay for the lifetime of its attached panel.
+  bool m_attachedPanelOpen = false;
+  // Keep frame callbacks available until the panel-close hide/reveal has been painted.
+  bool m_autoLayerDemotionPending = false;
+  std::uint64_t m_autoLayerTransitionGeneration = 0;
+  std::optional<std::uint64_t> m_autoLayerSettledGeneration;
+  // Keep both buffers so animated targets need no per-frame allocation.
+  std::vector<InputRect> m_nextInputRegion;
+  std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
+  Signal<>::ScopedConnection m_paletteConn;
 };

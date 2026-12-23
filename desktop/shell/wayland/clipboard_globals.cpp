@@ -5,12 +5,12 @@
 #include "shell/wayland/virtual_keyboard_service.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wayland/wayland_connection.h"
-#include "wlr-data-control-unstable-v1-client-protocol.h"
 
 #include <algorithm>
 
 namespace {
 
+  constexpr std::uint32_t kDataControlManagerVersion = 1;
   constexpr std::uint32_t kVirtualKeyboardManagerVersion = 1;
 
 } // namespace
@@ -26,24 +26,10 @@ void ClipboardGlobals::onGlobal(
   }
 
   if (interface == ext_data_control_manager_v1_interface.name) {
-    if (m_dataControlManager != nullptr && m_dataControlOps != extDataControlOps()) {
-      m_dataControlOps->destroyManager(m_dataControlManager);
-      m_dataControlManager = nullptr;
-    }
-    if (m_dataControlManager == nullptr) {
-      m_dataControlManager = extDataControlOps()->bindManager(registry, name, version);
-      m_dataControlOps = extDataControlOps();
-      bindClipboardService();
-    }
-    return;
-  }
-
-  if (interface == zwlr_data_control_manager_v1_interface.name) {
-    if (m_dataControlManager == nullptr) {
-      m_dataControlManager = wlrDataControlOps()->bindManager(registry, name, version);
-      m_dataControlOps = wlrDataControlOps();
-      bindClipboardService();
-    }
+    m_dataControlManager = static_cast<ext_data_control_manager_v1*>(
+        wl_registry_bind(registry, name, &ext_data_control_manager_v1_interface, kDataControlManagerVersion)
+    );
+    bindClipboardService();
     return;
   }
 
@@ -63,10 +49,9 @@ void ClipboardGlobals::releaseGlobals() {
   if (m_virtualKeyboardService != nullptr) {
     m_virtualKeyboardService->cleanup();
   }
-  if (m_dataControlManager != nullptr && m_dataControlOps != nullptr) {
-    m_dataControlOps->destroyManager(m_dataControlManager);
+  if (m_dataControlManager != nullptr) {
+    ext_data_control_manager_v1_destroy(m_dataControlManager);
     m_dataControlManager = nullptr;
-    m_dataControlOps = nullptr;
   }
   if (m_virtualKeyboardManager != nullptr) {
     zwp_virtual_keyboard_manager_v1_destroy(m_virtualKeyboardManager);
@@ -86,13 +71,10 @@ void ClipboardGlobals::setVirtualKeyboardService(VirtualKeyboardService* virtual
 
 void ClipboardGlobals::bindClipboardService() {
   wl_seat* const seat = m_connection.seat();
-  if (m_clipboardService == nullptr
-      || m_dataControlManager == nullptr
-      || m_dataControlOps == nullptr
-      || seat == nullptr) {
+  if (m_clipboardService == nullptr || m_dataControlManager == nullptr || seat == nullptr) {
     return;
   }
-  m_clipboardService->bind(m_dataControlManager, m_dataControlOps, seat);
+  m_clipboardService->bind(m_dataControlManager, seat);
 }
 
 void ClipboardGlobals::bindVirtualKeyboardService() {

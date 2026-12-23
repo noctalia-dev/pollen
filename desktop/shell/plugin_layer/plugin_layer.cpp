@@ -240,7 +240,7 @@ void PluginLayer::buildScene() {
 
   m_reconciler.reset();
   m_treeDirty = m_tree.has_value();
-  m_reconciler.setCallbackSink([this](const ui::UiTreeReconciler::ControlCallback& callback) {
+  m_reconciler.setCallbackSink([this](const ui::ControlCallback& callback) {
     if (m_runtime != nullptr) {
       (void)m_runtime->enqueueCallStrings(
           callback.fn, callback.arg1, callback.arg2, makeScriptSnapshot(), callback.coalesce, callback.coalesceKey

@@ -4,1475 +4,89 @@
 #include "config/schema/ranges.h"
 #include "core/deferred_call.h"
 #include "core/input/key_modifiers.h"
-#include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "core/ui_phase.h"
-#include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
-#include "launcher/app_provider.h"
-#include "launcher/fuzzy_match.h"
-#include "render/animation/animation_manager.h"
 #include "render/core/async_texture_cache.h"
-#include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "shell/app_icon_colorization_settings.h"
+#include "shell/launcher/launcher_navigation.h"
+#include "shell/launcher/launcher_pins.h"
+#include "shell/launcher/launcher_result_tiles.h"
 #include "shell/panel/panel_manager.h"
-#include "shell/pinned_apps.h"
-#include "shell/profile/avatar_path.h"
 #include "system/distro_info.h"
 #include "ui/builders.h"
-#include "ui/controls/context_menu_popup.h"
-#include "ui/controls/image.h"
-#include "ui/controls/roving_list_nav.h"
 #include "ui/controls/scroll_view.h"
-#include "ui/controls/virtual_list_view.h"
-#include "ui/item_state.h"
 #include "ui/palette.h"
-#include "ui/signal.h"
 #include "ui/style.h"
-#include "util/string_utils.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
-#include <format>
 #include <functional>
 #include <memory>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 namespace {
 
-  constexpr std::size_t kRowOverscan = 3;
-  // Minimum trimmed query length before prefixed opt-in providers join the global search.
-  constexpr std::size_t kGlobalOptInMinChars = 2;
-  constexpr std::size_t kAppGridColumns = 5;
-  constexpr float kMinTileWidth = 2 * Style::controlHeightLg + Style::spaceSm;
+  using View = LauncherCategories::View;
+
   constexpr float kStartMenuSidebarWidth = 4 * Style::controlHeightLg;
-  constexpr float kWallpaperTileWidth = Style::controlHeightLg * 3 + Style::spaceMd;
   constexpr float kLauncherAvatarSize = Style::controlHeight;
-  constexpr std::string_view kApplicationsProviderId = "Applications";
   constexpr std::string_view kWallpaperProviderId = "Wallpaper";
   constexpr std::string_view kEmojiProviderId = "Emoji";
   constexpr std::string_view kSessionProviderId = "Session";
-  constexpr double kUsageScorePerCount = 0.1;
-  constexpr double kTypedUsageScoreCap = 0.5;
-  constexpr std::string_view kProviderOverviewProviderId = "__launcher_provider_overview__";
-  constexpr std::string_view kProviderOverviewResultPrefix = "provider:";
-
-  double usageBoostForScore(double score, int usageCount, bool typedQuery) {
-    if (usageCount <= 0) {
-      return 0.0;
-    }
-
-    const double rawBoost = static_cast<double>(usageCount) * kUsageScorePerCount;
-    if (!typedQuery) {
-      return rawBoost;
-    }
-    if (!FuzzyMatch::isMatch(score)) {
-      return 0.0;
-    }
-
-    // For typed searches, usage should nudge close matches without letting a
-    // weak fuzzy hit outrank a much stronger lexical match.
-    return std::min(rawBoost, kTypedUsageScoreCap);
-  }
-
-  bool isDescendantOf(const Node* node, const Node* ancestor) {
-    if (node == nullptr || ancestor == nullptr) {
-      return false;
-    }
-    for (const Node* current = node; current != nullptr; current = current->parent()) {
-      if (current == ancestor) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  std::string singleLinePreview(std::string_view text) {
-    std::string preview;
-    preview.reserve(text.size());
-    bool lastWasSpace = false;
-    for (const char c : text) {
-      const bool whitespace = c == '\n' || c == '\r' || c == '\t' || c == '\f' || c == '\v';
-      if (whitespace) {
-        if (!lastWasSpace) {
-          preview.push_back(' ');
-          lastWasSpace = true;
-        }
-        continue;
-      }
-      preview.push_back(c);
-      lastWasSpace = c == ' ';
-    }
-    return preview;
-  }
-
-  bool isDetailPresentation(const LauncherResult& result) { return result.presentation == "detail"; }
-
-  std::string providerOverviewId(std::string_view prefix) {
-    std::string id(kProviderOverviewResultPrefix);
-    id += prefix;
-    return id;
-  }
-
-  void sortResultsByScore(std::vector<LauncherResult>& results) {
-    std::ranges::stable_sort(results, std::ranges::greater{}, &LauncherResult::score);
-  }
-
-  struct LauncherListStyle {
-    float scale = 1.0F;
-    bool showIcons = true;
-    bool showAppOriginIndicator = true;
-    bool compact = false;
-    bool showPinMarker = true;
-    bool wallpaper = false;
-    std::optional<ColorSpec> appIconColorizeTint;
-    std::optional<ColorSpec> listItemBackground;
-  };
-
-  float launcherIconSize(const LauncherListStyle& style) {
-    return (style.compact ? Style::controlHeightSm - Style::spaceSm : Style::controlHeightSm) * style.scale;
-  }
-
-  float gridIconSize(const LauncherListStyle& style) {
-    if (style.wallpaper) {
-      return (style.compact ? Style::controlHeightSm : Style::controlHeight) * 2 * style.scale;
-    }
-    return (style.compact ? Style::controlHeightSm : Style::controlHeightLg) * style.scale;
-  }
-
-  float stableLabelHeight(const TextMetrics& metrics) { return std::round(metrics.bottom - metrics.top); }
-
-  float launcherTextStackHeight(Renderer& renderer, const LauncherListStyle& style) {
-    const float bodySize = Style::fontSizeBody * style.scale;
-    float textHeight = stableLabelHeight(renderer.measureFont({.size = bodySize, .weight = FontWeight::SemiBold}));
-    if (!style.compact) {
-      const float captionSize = Style::fontSizeCaption * style.scale;
-      textHeight += stableLabelHeight(renderer.measureFont({.size = captionSize}));
-    }
-    return textHeight;
-  }
-
-  float launcherRowPadding(const LauncherListStyle& style) {
-    return (style.compact ? Style::spaceXs : Style::spaceSm) * style.scale;
-  }
-
-  float launcherRowHeight(Renderer& renderer, const LauncherListStyle& style) {
-    const float paddingY = launcherRowPadding(style);
-    const float textHeight = launcherTextStackHeight(renderer, style);
-    if (!style.showIcons) {
-      return std::ceil(textHeight + paddingY * 2.0F);
-    }
-    return std::ceil(std::max(launcherIconSize(style), textHeight) + paddingY * 2.0F);
-  }
-
-  float launcherRowHeightEstimate(const LauncherListStyle& style) {
-    const float paddingY = launcherRowPadding(style);
-    const float bodySize = Style::fontSizeBody * style.scale;
-    const float captionSize = Style::fontSizeCaption * style.scale;
-    const float textHeight = bodySize + (style.compact ? 0.0F : captionSize);
-    if (!style.showIcons) {
-      return std::ceil(textHeight + paddingY * 2.0F);
-    }
-    return std::ceil(std::max(launcherIconSize(style), textHeight) + paddingY * 2.0F);
-  }
-
-  float launcherAppGridLabelHeight(Renderer& renderer, const LauncherListStyle& style, float wrapWidth) {
-    const TextFont font{.size = Style::fontSizeCaption * style.scale};
-    if (style.wallpaper) {
-      return std::ceil(renderer.fontRowExtent(font));
-    }
-    const TextMetrics metrics = renderer.measureText("Ag\nyg", font, wrapWidth, 2, TextAlign::Center);
-    const float actualHeight = metrics.bottom - metrics.top;
-    const float inkSpan = std::max(0.0F, metrics.inkBottom - metrics.inkTop);
-    const float rowExtent = renderer.fontRowExtent(font);
-    return std::ceil(std::max({actualHeight, inkSpan, rowExtent * 2.0F}));
-  }
-
-  float launcherAppGridCellHeight(Renderer& renderer, const LauncherListStyle& style, float wrapWidth) {
-    const float paddingY = Style::spaceSm * style.scale;
-    const float gap = Style::spaceXs * style.scale;
-    const float iconSize = gridIconSize(style);
-    const float labelHeight = launcherAppGridLabelHeight(renderer, style, wrapWidth);
-    return std::ceil(paddingY * 2.0F + iconSize + gap + labelHeight);
-  }
-
-  float launcherAppGridCellHeightEstimate(const LauncherListStyle& style) {
-    const float paddingY = Style::spaceSm * style.scale;
-    const float gap = Style::spaceXs * style.scale;
-    const float iconSize = gridIconSize(style);
-    const float labelHeight = Style::fontSizeCaption * style.scale * (style.wallpaper ? 1.2F : 2.4F);
-    return std::ceil(paddingY * 2.0F + iconSize + gap + labelHeight);
-  }
-
-  LauncherListStyle launcherListStyleFrom(const ConfigService* config, float scale, float cardOpacity) {
-    LauncherListStyle style{.scale = scale, .appIconColorizeTint = std::nullopt, .listItemBackground = std::nullopt};
-    if (config != nullptr) {
-      const auto& launcher = config->config().shell.launcher;
-      style.showIcons = launcher.showIcons;
-      style.showAppOriginIndicator = launcher.showAppOriginIndicator;
-      style.compact = launcher.compact;
-      style.appIconColorizeTint = effectiveShellAppIconColorizationTint(config->config().shell, launcher.colorizeIcons);
-      if (config->config().shell.panel.listItemBackground) {
-        style.listItemBackground = colorSpecFromRole(ColorRole::SurfaceContainer, cardOpacity);
-      }
-    }
-    return style;
-  }
-
-  // Grid tiles and list rows recycle their image slots as results change.
-  class LauncherResultIcon {
-  public:
-    void attach(Flex& parent, float size) {
-      parent.addChild(ui::image({.out = &m_image, .width = size, .height = size, .visible = false}));
-      parent.addChild(ui::glyph({.out = &m_glyph, .glyphSize = size, .visible = false}));
-      m_image->setAsyncReadyCallback([this] {
-        if (!m_source.icon.path.empty() && m_image->hasImage()) {
-          showImage(true);
-        }
-      });
-    }
-
-    void bind(
-        Renderer& renderer, const LauncherResult& result, const LauncherListStyle& style, float width, float height,
-        float wallpaperRadius
-    ) {
-      const bool visible = style.showIcons && result.badge.empty();
-      m_image->setParticipatesInLayout(visible);
-      m_glyph->setParticipatesInLayout(visible);
-      if (!visible) {
-        m_source = {};
-        m_image->clear(renderer);
-        m_image->setVisible(false);
-        m_glyph->setVisible(false);
-        return;
-      }
-
-      m_image->setSize(width, height);
-      m_image->setFit(style.wallpaper ? ImageFit::Cover : ImageFit::Contain);
-      m_image->setStyleRadius(style.wallpaper ? wallpaperRadius : 0.0F, style.scale);
-      m_image->setAppIconColorization(result.appId ? style.appIconColorizeTint : std::nullopt);
-      m_glyph->setGlyphSize(height);
-      m_glyph->setGlyph(result.glyphName.empty() ? "app-window" : result.glyphName);
-      m_source = {{.path = result.iconPath}, result.iconPixels};
-      m_targetSize = static_cast<int>(std::ceil(width));
-      showImage(m_image->setSourceAppIcon(renderer, m_source, m_targetSize));
-    }
-
-    void refreshFile(Renderer& renderer) {
-      if (!m_source.icon.path.empty()) {
-        showImage(m_image->setSourceAppIcon(renderer, m_source, m_targetSize));
-      }
-    }
-
-    void setColor(const ColorSpec& color) { m_glyph->setColor(color); }
-
-  private:
-    void showImage(bool ready) {
-      m_image->setVisible(ready);
-      m_glyph->setVisible(!ready);
-    }
-
-    Image* m_image = nullptr;
-    Glyph* m_glyph = nullptr;
-    ResolvedAppIcon m_source;
-    int m_targetSize = 0;
-  };
-
-  class LauncherResultRow final : public Node {
-  public:
-    explicit LauncherResultRow(LauncherListStyle style) : m_style(style) {
-      const float iconSize = launcherIconSize(m_style);
-      const float gap = (m_style.compact ? Style::spaceSm : Style::spaceMd) * m_style.scale;
-      const float paddingV = launcherRowPadding(m_style);
-      auto row = ui::row(
-          {.out = &m_row,
-           .align = FlexAlign::Center,
-           .gap = gap,
-           .paddingV = paddingV,
-           .paddingH = Style::spaceSm * m_style.scale,
-           .styleRadius = Style::radiusMd,
-           .styleRadiusScale = m_style.scale}
-      );
-      addChild(std::move(row));
-
-      m_row->addChild(
-          ui::box({
-              .out = &m_badgeHost,
-              .fill = clearColorSpec(),
-              .visible = false,
-              .participatesInLayout = false,
-          })
-      );
-      m_badgeHost->addChild(
-          ui::label({
-              .out = &m_badgeLabel,
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .baselineMode = LabelBaselineMode::InkCentered,
-              .participatesInLayout = false,
-          })
-      );
-
-      m_icon.attach(*m_row, iconSize);
-
-      m_row->addChild(
-          ui::column(
-              {
-                  .out = &m_textCol,
-                  .align = FlexAlign::Start,
-                  .gap = 0.0F,
-                  .flexGrow = 1.0F,
-              },
-              ui::label({
-                  .out = &m_title,
-                  .font = {.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold},
-                  .color = colorSpecFromRole(ColorRole::OnSurface),
-                  .maxLines = 1,
-                  .baselineMode = LabelBaselineMode::TextFixedHeight,
-              }),
-              ui::label({
-                  .out = &m_subtitle,
-                  .font = {.size = Style::fontSizeCaption * m_style.scale},
-                  .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-                  .maxLines = 1,
-                  .baselineMode = LabelBaselineMode::TextFixedHeight,
-              })
-          )
-      );
-
-      m_row->addChild(
-          ui::glyph({
-              .out = &m_originGlyph,
-              .glyph = "package",
-              .glyphSize = Style::fontSizeBody * m_style.scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-          })
-      );
-
-      m_row->addChild(
-          ui::glyph({
-              .out = &m_pinnedGlyph,
-              .glyph = "pin-filled",
-              .glyphSize = Style::fontSizeBody * m_style.scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-          })
-      );
-    }
-
-    void setListStyle(LauncherListStyle style) { m_style = style; }
-
-    void bind(Renderer& renderer, const LauncherResult& result, float width, float height, ItemState state) {
-      const float iconSize = launcherIconSize(m_style);
-      const float imageWidth = m_style.wallpaper ? iconSize * 16.0F / 9.0F : iconSize;
-      const bool badgeVisible = !result.badge.empty();
-
-      setSize(width, height);
-      m_row->setFrameSize(width, height);
-
-      m_badgeHost->setVisible(badgeVisible);
-      m_badgeHost->setParticipatesInLayout(badgeVisible);
-      m_icon.bind(renderer, result, m_style, imageWidth, iconSize, Style::radiusSm);
-
-      const bool showLeadingVisual = badgeVisible || m_style.showIcons;
-      if (badgeVisible) {
-        const float paddingV = launcherRowPadding(m_style);
-        const float badgeSize = std::min(iconSize, std::max(0.0F, height - paddingV * 2.0F));
-        m_badgeHost->setFrameSize(iconSize, badgeSize);
-        m_badgeLabel->setText(singleLinePreview(result.badge));
-        m_badgeLabel->setFontSize(badgeSize * 0.8F);
-        m_badgeLabel->measure(renderer);
-        const float badgeExtent = std::max(m_badgeLabel->width(), m_badgeLabel->height());
-        m_badgeLabel->setScale(badgeExtent > badgeSize ? badgeSize / badgeExtent : 1.0F);
-        m_badgeLabel->setPosition(
-            (iconSize - m_badgeLabel->width()) * 0.5F, (badgeSize - m_badgeLabel->height()) * 0.5F
-        );
-      }
-
-      const float gap = (m_style.compact ? Style::spaceSm : Style::spaceMd) * m_style.scale;
-      const float horizontalPad = Style::spaceSm * m_style.scale * 2.0F;
-      const float leadingWidth = showLeadingVisual ? imageWidth + gap : 0.0F;
-      const bool showPin = result.pinned && m_style.showPinMarker;
-      const float pinnedWidth = showPin ? Style::fontSizeBody * m_style.scale + gap : 0.0F;
-      m_pinnedGlyph->setGlyphSize(Style::fontSizeBody * m_style.scale);
-      m_pinnedGlyph->setVisible(showPin);
-      m_pinnedGlyph->setParticipatesInLayout(showPin);
-      const bool hasOrigin = m_style.showAppOriginIndicator && !result.originGlyph.empty();
-      if (hasOrigin) {
-        m_originGlyph->setGlyph(result.originGlyph);
-      }
-      m_originGlyph->setGlyphSize(Style::fontSizeBody * m_style.scale);
-      m_originGlyph->setVisible(hasOrigin);
-      m_originGlyph->setParticipatesInLayout(hasOrigin);
-      const float originWidth = hasOrigin ? Style::fontSizeBody * m_style.scale + gap : 0.0F;
-      const float textWidth = std::max(0.0F, width - leadingWidth - pinnedWidth - originWidth - horizontalPad);
-      m_title->setText(singleLinePreview(result.title));
-      m_title->setMaxWidth(textWidth);
-
-      const bool showSubtitle = !m_style.compact && !result.subtitle.empty();
-      if (!showSubtitle) {
-        m_subtitle->setVisible(false);
-        m_subtitle->setText("");
-      } else {
-        m_subtitle->setVisible(true);
-        m_subtitle->setText(singleLinePreview(result.subtitle));
-        m_subtitle->setMaxWidth(textWidth);
-      }
-
-      const ItemPart parts[] = {
-          {m_title},
-          {m_badgeLabel},
-          {m_subtitle, ColorRole::OnSurfaceVariant},
-          {m_originGlyph, ColorRole::OnSurfaceVariant},
-          {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
-      };
-      m_icon.setColor(applyItemState(
-          *m_row, state, parts,
-          {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
-      ));
-    }
-
-  protected:
-    void doLayout(Renderer& renderer) override {
-      m_icon.refreshFile(renderer);
-      Node::doLayout(renderer);
-    }
-
-  private:
-    LauncherListStyle m_style{};
-    Flex* m_row = nullptr;
-    Box* m_badgeHost = nullptr;
-    Label* m_badgeLabel = nullptr;
-    LauncherResultIcon m_icon;
-    Flex* m_textCol = nullptr;
-    Label* m_title = nullptr;
-    Label* m_subtitle = nullptr;
-    Glyph* m_pinnedGlyph = nullptr;
-    Glyph* m_originGlyph = nullptr;
-  };
-
-  class LauncherAppGridTile final : public Node {
-  public:
-    explicit LauncherAppGridTile(LauncherListStyle style) : m_style(style) {
-      const float gap = Style::spaceXs * m_style.scale;
-      const float padding = Style::spaceSm * m_style.scale;
-      auto col = ui::column({
-          .out = &m_col,
-          .align = FlexAlign::Center,
-          .gap = gap,
-          .paddingV = padding,
-          .paddingH = padding,
-          .styleRadius = Style::radiusLg,
-          .styleRadiusScale = m_style.scale,
-          .fillWidth = true,
-          .fillHeight = true,
-      });
-      addChild(std::move(col));
-
-      addChild(
-          ui::glyph({
-              .out = &m_pinnedGlyph,
-              .glyph = "pin-filled",
-              .glyphSize = Style::fontSizeBody * m_style.scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-              .participatesInLayout = false,
-          })
-      );
-
-      addChild(
-          ui::glyph({
-              .out = &m_originGlyph,
-              .glyph = "package",
-              .glyphSize = Style::fontSizeBody * m_style.scale,
-              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-              .visible = false,
-              .participatesInLayout = false,
-          })
-      );
-
-      m_col->addChild(
-          ui::box({
-              .out = &m_badgeHost,
-              .fill = clearColorSpec(),
-              .width = gridIconSize(m_style),
-              .height = gridIconSize(m_style),
-              .visible = false,
-              .participatesInLayout = false,
-          })
-      );
-      m_badgeHost->addChild(
-          ui::label({
-              .out = &m_badgeLabel,
-              .baselineMode = LabelBaselineMode::InkCentered,
-              .participatesInLayout = false,
-          })
-      );
-
-      m_icon.attach(*m_col, gridIconSize(m_style));
-
-      m_col->addChild(
-          ui::label({
-              .out = &m_title,
-              .font = {.size = Style::fontSizeCaption * m_style.scale, .weight = FontWeight::Normal},
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .maxLines = 2,
-              .configure = [](Label& label) { label.setTextAlign(TextAlign::Center); },
-          })
-      );
-    }
-
-    void setListStyle(LauncherListStyle style) { m_style = style; }
-
-    void bind(Renderer& renderer, const LauncherResult& result, float width, float height, ItemState state) {
-      const float iconSize = gridIconSize(m_style);
-      const float previewWidth =
-          m_style.wallpaper ? std::max(iconSize, width - 2 * Style::spaceSm * m_style.scale) : iconSize;
-      m_title->setMaxLines(m_style.wallpaper ? 1 : 2);
-      m_title->setEllipsize(m_style.wallpaper ? TextEllipsize::Middle : TextEllipsize::End);
-      const bool badgeVisible = !result.badge.empty();
-
-      setSize(width, height);
-      m_col->setSize(width, height);
-      const float space = std::max(0.0F, height - launcherAppGridCellHeightEstimate(m_style));
-      m_col->setPadding(Style::spaceSm * m_style.scale + space * 0.5F, Style::spaceSm * m_style.scale);
-
-      const float pinSize = Style::fontSizeBody * m_style.scale;
-      const float padding = Style::spaceSm * m_style.scale;
-      m_pinnedGlyph->setGlyphSize(pinSize);
-      m_pinnedGlyph->setVisible(result.pinned && m_style.showPinMarker);
-      m_pinnedGlyph->setPosition(Style::rtl() ? padding : width - padding - pinSize, padding);
-      m_pinnedGlyph->setFrameSize(pinSize, pinSize);
-      const bool hasOrigin = m_style.showAppOriginIndicator && !result.originGlyph.empty();
-      if (hasOrigin) {
-        m_originGlyph->setGlyph(result.originGlyph);
-      }
-      m_originGlyph->setGlyphSize(pinSize);
-      m_originGlyph->setVisible(hasOrigin);
-      m_originGlyph->setPosition(Style::rtl() ? padding : width - padding - pinSize, height - padding - pinSize);
-      m_originGlyph->setFrameSize(pinSize, pinSize);
-
-      m_icon.bind(renderer, result, m_style, previewWidth, iconSize, Style::radiusMd);
-      m_badgeHost->setVisible(badgeVisible);
-      m_badgeHost->setParticipatesInLayout(badgeVisible);
-
-      if (badgeVisible) {
-        m_badgeHost->setFrameSize(iconSize, iconSize);
-        m_badgeLabel->setText(singleLinePreview(result.badge));
-        m_badgeLabel->setFontSize(iconSize * 0.8F);
-        m_badgeLabel->setMaxWidth(iconSize);
-        m_badgeLabel->measure(renderer);
-        m_badgeLabel->setPosition(
-            (iconSize - m_badgeLabel->width()) * 0.5F, (iconSize - m_badgeLabel->height()) * 0.5F
-        );
-      }
-
-      const float horizontalPad = Style::spaceSm * m_style.scale * 2.0F;
-      const float textWidth = std::max(0.0F, width - horizontalPad);
-      m_title->setText(singleLinePreview(result.title));
-      m_title->setMaxWidth(textWidth);
-
-      const ItemPart parts[] = {
-          {m_title},
-          {m_badgeLabel},
-          {m_originGlyph, ColorRole::OnSurfaceVariant},
-          {m_pinnedGlyph, ColorRole::OnSurfaceVariant}
-      };
-      m_icon.setColor(applyItemState(
-          *m_col, state, parts,
-          {.restFill = m_style.listItemBackground.value_or(clearColorSpec()), .scale = m_style.scale}
-      ));
-    }
-
-  protected:
-    void doLayout(Renderer& renderer) override {
-      m_col->setSize(width(), height());
-      m_icon.refreshFile(renderer);
-      Node::doLayout(renderer);
-    }
-
-  private:
-    LauncherListStyle m_style{};
-    Flex* m_col = nullptr;
-    Box* m_badgeHost = nullptr;
-    Label* m_badgeLabel = nullptr;
-    LauncherResultIcon m_icon;
-    Glyph* m_pinnedGlyph = nullptr;
-    Glyph* m_originGlyph = nullptr;
-    Label* m_title = nullptr;
-  };
-
-  struct LauncherSectionRowData {
-    enum class Kind : std::uint8_t { Header, Applications };
-
-    Kind kind = Kind::Header;
-    std::string label;
-    std::string glyphName;
-    std::array<std::size_t, kAppGridColumns> resultIndices{};
-    std::size_t resultCount = 0;
-  };
-
-  class LauncherSectionRow final : public Node {
-  public:
-    using SelectCallback = std::function<void(std::size_t)>;
-    using ActivateCallback = std::function<void(std::size_t)>;
-    using SecondaryActivateCallback = std::function<void(std::size_t, float, float)>;
-
-    LauncherSectionRow(
-        LauncherListStyle style, SelectCallback onSelect, ActivateCallback onActivate,
-        SecondaryActivateCallback onSecondaryActivate
-    )
-        : m_style(style), m_onSelect(std::move(onSelect)), m_onActivate(std::move(onActivate)),
-          m_onSecondaryActivate(std::move(onSecondaryActivate)) {
-      auto header = ui::row({
-          .out = &m_header,
-          .align = FlexAlign::Center,
-          .gap = Style::spaceSm * m_style.scale,
-          .paddingH = Style::spaceXs * m_style.scale,
-      });
-      header->addChild(
-          ui::glyph({
-              .out = &m_headerGlyph,
-              .glyphSize = Style::fontSizeTitle * m_style.scale,
-              .color = colorSpecFromRole(ColorRole::Primary),
-          })
-      );
-      header->addChild(
-          ui::label({
-              .out = &m_headerLabel,
-              .font = {.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold},
-              .color = colorSpecFromRole(ColorRole::OnSurface),
-              .maxLines = 1,
-              .ellipsize = TextEllipsize::End,
-          })
-      );
-      addChild(std::move(header));
-
-      for (std::size_t slot = 0; slot < kAppGridColumns; ++slot) {
-        auto area = std::make_unique<InputArea>();
-        area->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}));
-        area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-        area->setOnEnter([this](const InputArea::PointerData&) { markLayoutDirty(); });
-        area->setOnLeave([this] { markLayoutDirty(); });
-        area->setOnCancel([this] { markLayoutDirty(); });
-        area->setOnPress([this, slot](const InputArea::PointerData& data) {
-          markLayoutDirty();
-          if (!m_boundResultIndices[slot].has_value()) {
-            return;
-          }
-          const std::size_t resultIndex = *m_boundResultIndices[slot];
-          if (data.button == BTN_LEFT) {
-            if (data.pressed) {
-              if (m_onSelect) {
-                m_onSelect(resultIndex);
-              }
-            } else if (m_onActivate) {
-              m_onActivate(resultIndex);
-            }
-          } else if (data.button == BTN_RIGHT && data.pressed) {
-            if (m_onSelect) {
-              m_onSelect(resultIndex);
-            }
-            if (m_onSecondaryActivate) {
-              m_onSecondaryActivate(resultIndex, data.sceneX, data.sceneY);
-            }
-          }
-        });
-        area->setTooltipProvider([this, slot] -> TooltipContent {
-          if (m_results == nullptr || !m_boundResultIndices[slot].has_value()) {
-            return {};
-          }
-          const std::size_t resultIndex = *m_boundResultIndices[slot];
-          if (resultIndex >= m_results->size() || (*m_results)[resultIndex].origin.empty()) {
-            return {};
-          }
-          return (*m_results)[resultIndex].origin;
-        });
-
-        auto tile = std::make_unique<LauncherAppGridTile>(m_style);
-        m_tiles[slot] = tile.get();
-        area->addChild(std::move(tile));
-        auto listRow = std::make_unique<LauncherResultRow>(m_style);
-        listRow->setVisible(false);
-        m_listRows[slot] = listRow.get();
-        area->addChild(std::move(listRow));
-        m_areas[slot] = static_cast<InputArea*>(addChild(std::move(area)));
-      }
-    }
-
-    void setListStyle(LauncherListStyle style) { m_style = style; }
-    void setGridView(bool gridView) { m_gridView = gridView; }
-
-    void bind(
-        const LauncherSectionRowData& row, const std::vector<LauncherResult>& results,
-        std::optional<std::size_t> selectedResultIndex, float width, float height
-    ) {
-      m_results = &results;
-      m_selectedResultIndex = selectedResultIndex;
-      setSize(width, height);
-
-      const bool headerVisible = row.kind == LauncherSectionRowData::Kind::Header;
-      m_header->setVisible(headerVisible);
-      m_header->setPosition(0.0F, 0.0F);
-      m_header->setFrameSize(width, height);
-      if (headerVisible) {
-        m_headerGlyph->setGlyph(row.glyphName);
-        m_headerGlyph->setVisible(!row.glyphName.empty());
-        m_headerGlyph->setParticipatesInLayout(!row.glyphName.empty());
-        m_headerLabel->setText(row.label);
-        m_headerLabel->setMaxWidth(std::max(0.0F, width - Style::controlHeight * m_style.scale));
-      }
-
-      const std::size_t columns = m_gridView ? kAppGridColumns : 1;
-      const float gap = m_gridView ? Style::spaceSm * m_style.scale : 0.0F;
-      const auto columnCount = static_cast<float>(columns);
-      const float cellWidth = std::max(0.0F, (width - static_cast<float>(columns - 1) * gap) / columnCount);
-      for (std::size_t slot = 0; slot < kAppGridColumns; ++slot) {
-        const bool active = !headerVisible && slot < row.resultCount && row.resultIndices[slot] < results.size();
-        m_boundResultIndices[slot] = active ? std::optional<std::size_t>(row.resultIndices[slot]) : std::nullopt;
-        m_areas[slot]->setVisible(active);
-        m_tiles[slot]->setVisible(active && m_gridView);
-        m_listRows[slot]->setVisible(active && !m_gridView);
-        if (!active) {
-          continue;
-        }
-        const std::size_t visualSlot = Style::rtl() ? columns - 1 - slot : slot;
-        m_areas[slot]->setPosition(static_cast<float>(visualSlot) * (cellWidth + gap), 0.0F);
-        m_areas[slot]->setFrameSize(cellWidth, height);
-        m_tiles[slot]->setPosition(0.0F, 0.0F);
-        m_tiles[slot]->setSize(cellWidth, height);
-        m_listRows[slot]->setPosition(0.0F, 0.0F);
-        m_listRows[slot]->setSize(cellWidth, height);
-      }
-    }
-
-  protected:
-    void doLayout(Renderer& renderer) override {
-      if (m_header->visible()) {
-        m_header->layout(renderer);
-        return;
-      }
-      if (m_results == nullptr) {
-        return;
-      }
-      for (std::size_t slot = 0; slot < kAppGridColumns; ++slot) {
-        if (!m_boundResultIndices[slot].has_value()) {
-          continue;
-        }
-        const std::size_t resultIndex = *m_boundResultIndices[slot];
-        if (resultIndex >= m_results->size()) {
-          continue;
-        }
-        const ItemState state{
-            .target = m_selectedResultIndex == resultIndex,
-            .hovered = m_areas[slot]->hovered(),
-            .pressed = m_areas[slot]->pressed()
-        };
-        const auto& result = (*m_results)[resultIndex];
-        auto& area = *m_areas[slot];
-        if (m_gridView) {
-          m_tiles[slot]->setListStyle(m_style);
-          m_tiles[slot]->bind(renderer, result, area.width(), area.height(), state);
-        } else {
-          m_listRows[slot]->setListStyle(m_style);
-          m_listRows[slot]->bind(renderer, result, area.width(), area.height(), state);
-        }
-        area.layout(renderer);
-      }
-    }
-
-  private:
-    LauncherListStyle m_style{};
-    Flex* m_header = nullptr;
-    Glyph* m_headerGlyph = nullptr;
-    Label* m_headerLabel = nullptr;
-    std::array<InputArea*, kAppGridColumns> m_areas{};
-    std::array<LauncherAppGridTile*, kAppGridColumns> m_tiles{};
-    std::array<LauncherResultRow*, kAppGridColumns> m_listRows{};
-    std::array<std::optional<std::size_t>, kAppGridColumns> m_boundResultIndices{};
-    const std::vector<LauncherResult>* m_results = nullptr;
-    std::optional<std::size_t> m_selectedResultIndex;
-    SelectCallback m_onSelect;
-    ActivateCallback m_onActivate;
-    SecondaryActivateCallback m_onSecondaryActivate;
-    bool m_gridView = false;
-  };
 
 } // namespace
 
-class LauncherResultAdapter final : public VirtualGridAdapter {
-public:
-  using ActivateCallback = std::function<void(std::size_t)>;
-  using SecondaryActivateCallback = std::function<void(std::size_t, float, float)>;
-  using ReorderCallback = std::function<void(std::size_t, std::size_t)>;
-
-  explicit LauncherResultAdapter(LauncherListStyle style) : m_style(style) {}
-
-  void setListStyle(LauncherListStyle style) { m_style = style; }
-  void setResults(const std::vector<LauncherResult>* results) { m_results = results; }
-  void setRenderer(Renderer* renderer) { m_renderer = renderer; }
-  bool setReorderEnabled(bool enabled) {
-    if (m_reorderEnabled == enabled) {
-      return false;
-    }
-    m_reorderEnabled = enabled;
-    return true;
-  }
-  void setOnActivate(ActivateCallback callback) { m_onActivate = std::move(callback); }
-  void setOnSecondaryActivate(SecondaryActivateCallback callback) { m_onSecondaryActivate = std::move(callback); }
-  void setOnReorder(ReorderCallback callback) { m_onReorder = std::move(callback); }
-
-  std::size_t itemCount() const override { return m_results == nullptr ? 0U : m_results->size(); }
-
-  [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<LauncherResultRow>(m_style); }
-
-  void bindTile(Node& tile, std::size_t index, ItemState state) override {
-    if (m_renderer == nullptr || m_results == nullptr || index >= m_results->size()) {
-      return;
-    }
-    auto* row = static_cast<LauncherResultRow*>(&tile);
-    row->setListStyle(m_style);
-    state.dropTarget = m_dropIndex == index;
-    row->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), state);
-  }
-
-  std::string itemTooltip(std::size_t index) const override {
-    if (m_results == nullptr || index >= m_results->size() || (*m_results)[index].originGlyph.empty()) {
-      return {};
-    }
-    return (*m_results)[index].origin;
-  }
-
-  std::optional<TooltipAnchorInsets> itemTooltipAnchorInsets(
-      std::size_t index, float cellWidth, float cellHeight, bool /*overlayHovered*/
-  ) const override {
-    if (m_results == nullptr || index >= m_results->size() || (*m_results)[index].originGlyph.empty()) {
-      return std::nullopt;
-    }
-    const float glyphSize = Style::fontSizeBody * m_style.scale;
-    const float gap = (m_style.compact ? Style::spaceSm : Style::spaceMd) * m_style.scale;
-    const float padding = Style::spaceSm * m_style.scale;
-    const float pinnedWidth = (*m_results)[index].pinned && m_style.showPinMarker ? glyphSize + gap : 0.0F;
-    const float left = std::max(padding, cellWidth - padding - pinnedWidth - glyphSize);
-    const float top = std::max(0.0F, (cellHeight - glyphSize) * 0.5F);
-    return TooltipAnchorInsets{
-        .top = top,
-        .right = std::max(0.0F, cellWidth - left - glyphSize),
-        .bottom = std::max(0.0F, cellHeight - top - glyphSize),
-        .left = left,
-    };
-  }
-
-  bool overlayHitTest(
-      std::size_t index, float /*cellLocalX*/, float /*cellLocalY*/, float /*cellWidth*/, float /*cellHeight*/
-  ) const override {
-    return isReorderable(index);
-  }
-
-  bool
-  onPointerPress(std::size_t index, float cellLocalX, float cellLocalY, float cellWidth, float cellHeight) override {
-    if (!overlayHitTest(index, cellLocalX, cellLocalY, cellWidth, cellHeight)) {
-      return false;
-    }
-    m_dragSourceIndex = index;
-    m_dropIndex.reset();
-    m_dragging = false;
-    return true;
-  }
-
-  bool onPointerDrag(
-      std::optional<std::size_t> index, float /*localX*/, float /*localY*/, float /*cellWidth*/, float /*cellHeight*/
-  ) override {
-    if (!m_dragSourceIndex.has_value()) {
-      return false;
-    }
-    m_dragging = true;
-
-    const std::optional<std::size_t> nextTarget =
-        index.has_value() && *index != *m_dragSourceIndex && isReorderable(*index) ? index : std::nullopt;
-    if (nextTarget == m_dropIndex) {
-      return false;
-    }
-    m_dropIndex = nextTarget;
-    return true;
-  }
-
-  PointerReleaseResult onPointerRelease(std::optional<std::size_t> /*index*/) override {
-    const auto sourceIndex = m_dragSourceIndex;
-    const auto targetIndex = m_dropIndex;
-    const bool reordered = m_dragging && sourceIndex.has_value() && targetIndex.has_value() && m_onReorder;
-    const bool activated = !m_dragging && sourceIndex.has_value();
-    m_dragSourceIndex.reset();
-    m_dropIndex.reset();
-    m_dragging = false;
-    if (reordered) {
-      m_onReorder(*sourceIndex, *targetIndex);
-    }
-    return {
-        .rebind = sourceIndex.has_value() || targetIndex.has_value(),
-        .activateIndex = activated ? sourceIndex : std::nullopt,
-    };
-  }
-
-  void onPointerCancel() override {
-    m_dragSourceIndex.reset();
-    m_dropIndex.reset();
-    m_dragging = false;
-  }
-
-  void onActivate(std::size_t index) override {
-    if (m_onActivate) {
-      m_onActivate(index);
-    }
-  }
-
-  void onSecondaryActivate(std::size_t index, float anchorX, float anchorY) override {
-    if (m_onSecondaryActivate) {
-      m_onSecondaryActivate(index, anchorX, anchorY);
-    }
-  }
-
-private:
-  bool isReorderable(std::size_t index) const {
-    return m_reorderEnabled && m_results != nullptr && index < m_results->size() && (*m_results)[index].pinned;
-  }
-
-  LauncherListStyle m_style{};
-  Renderer* m_renderer = nullptr;
-  const std::vector<LauncherResult>* m_results = nullptr;
-  ActivateCallback m_onActivate;
-  SecondaryActivateCallback m_onSecondaryActivate;
-  ReorderCallback m_onReorder;
-  bool m_reorderEnabled = false;
-  std::optional<std::size_t> m_dragSourceIndex;
-  std::optional<std::size_t> m_dropIndex;
-  bool m_dragging = false;
-};
-
-class LauncherAppGridAdapter final : public VirtualGridAdapter {
-public:
-  using ActivateCallback = std::function<void(std::size_t)>;
-  using SecondaryActivateCallback = std::function<void(std::size_t, float, float)>;
-  using ReorderCallback = std::function<void(std::size_t, std::size_t)>;
-
-  explicit LauncherAppGridAdapter(LauncherListStyle style) : m_style(style) {}
-
-  void setListStyle(LauncherListStyle style) { m_style = style; }
-  void setResults(const std::vector<LauncherResult>* results) { m_results = results; }
-  void setRenderer(Renderer* renderer) { m_renderer = renderer; }
-  bool setReorderEnabled(bool enabled) {
-    if (m_reorderEnabled == enabled) {
-      return false;
-    }
-    m_reorderEnabled = enabled;
-    return true;
-  }
-  void setOnActivate(ActivateCallback callback) { m_onActivate = std::move(callback); }
-  void setOnSecondaryActivate(SecondaryActivateCallback callback) { m_onSecondaryActivate = std::move(callback); }
-  void setOnReorder(ReorderCallback callback) { m_onReorder = std::move(callback); }
-
-  std::size_t itemCount() const override { return m_results == nullptr ? 0U : m_results->size(); }
-
-  [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<LauncherAppGridTile>(m_style); }
-
-  void bindTile(Node& tile, std::size_t index, ItemState state) override {
-    if (m_renderer == nullptr || m_results == nullptr || index >= m_results->size()) {
-      return;
-    }
-    auto* gridTile = static_cast<LauncherAppGridTile*>(&tile);
-    gridTile->setListStyle(m_style);
-    state.dropTarget = m_dropIndex == index;
-    gridTile->bind(*m_renderer, (*m_results)[index], tile.width(), tile.height(), state);
-  }
-
-  std::string itemTooltip(std::size_t index) const override {
-    if (m_results == nullptr || index >= m_results->size() || (*m_results)[index].originGlyph.empty()) {
-      return {};
-    }
-    return (*m_results)[index].origin;
-  }
-
-  std::optional<TooltipAnchorInsets> itemTooltipAnchorInsets(
-      std::size_t index, float cellWidth, float cellHeight, bool /*overlayHovered*/
-  ) const override {
-    if (m_results == nullptr || index >= m_results->size() || (*m_results)[index].originGlyph.empty()) {
-      return std::nullopt;
-    }
-    const float glyphSize = Style::fontSizeBody * m_style.scale;
-    const float padding = Style::spaceSm * m_style.scale;
-    const float left = std::max(0.0F, cellWidth - padding - glyphSize);
-    const float top = std::max(0.0F, cellHeight - padding - glyphSize);
-    return TooltipAnchorInsets{
-        .top = top,
-        .right = std::max(0.0F, cellWidth - left - glyphSize),
-        .bottom = std::max(0.0F, cellHeight - top - glyphSize),
-        .left = left,
-    };
-  }
-
-  bool overlayHitTest(
-      std::size_t index, float /*cellLocalX*/, float /*cellLocalY*/, float /*cellWidth*/, float /*cellHeight*/
-  ) const override {
-    return isReorderable(index);
-  }
-
-  bool
-  onPointerPress(std::size_t index, float cellLocalX, float cellLocalY, float cellWidth, float cellHeight) override {
-    if (!overlayHitTest(index, cellLocalX, cellLocalY, cellWidth, cellHeight)) {
-      return false;
-    }
-    m_dragSourceIndex = index;
-    m_dropIndex.reset();
-    m_dragging = false;
-    return true;
-  }
-
-  bool onPointerDrag(
-      std::optional<std::size_t> index, float /*localX*/, float /*localY*/, float /*cellWidth*/, float /*cellHeight*/
-  ) override {
-    if (!m_dragSourceIndex.has_value()) {
-      return false;
-    }
-    m_dragging = true;
-    const std::optional<std::size_t> nextTarget =
-        index.has_value() && *index != *m_dragSourceIndex && isReorderable(*index) ? index : std::nullopt;
-    if (nextTarget == m_dropIndex) {
-      return false;
-    }
-    m_dropIndex = nextTarget;
-    return true;
-  }
-
-  PointerReleaseResult onPointerRelease(std::optional<std::size_t> /*index*/) override {
-    const auto sourceIndex = m_dragSourceIndex;
-    const auto targetIndex = m_dropIndex;
-    const bool reordered = m_dragging && sourceIndex.has_value() && targetIndex.has_value() && m_onReorder;
-    const bool activated = !m_dragging && sourceIndex.has_value();
-    m_dragSourceIndex.reset();
-    m_dropIndex.reset();
-    m_dragging = false;
-    if (reordered) {
-      m_onReorder(*sourceIndex, *targetIndex);
-    }
-    return {
-        .rebind = sourceIndex.has_value() || targetIndex.has_value(),
-        .activateIndex = activated ? sourceIndex : std::nullopt,
-    };
-  }
-
-  void onPointerCancel() override {
-    m_dragSourceIndex.reset();
-    m_dropIndex.reset();
-    m_dragging = false;
-  }
-
-  void onActivate(std::size_t index) override {
-    if (m_onActivate) {
-      m_onActivate(index);
-    }
-  }
-
-  void onSecondaryActivate(std::size_t index, float anchorX, float anchorY) override {
-    if (m_onSecondaryActivate) {
-      m_onSecondaryActivate(index, anchorX, anchorY);
-    }
-  }
-
-private:
-  bool isReorderable(std::size_t index) const {
-    return m_reorderEnabled && m_results != nullptr && index < m_results->size() && (*m_results)[index].pinned;
-  }
-
-  LauncherListStyle m_style{};
-  Renderer* m_renderer = nullptr;
-  const std::vector<LauncherResult>* m_results = nullptr;
-  ActivateCallback m_onActivate;
-  SecondaryActivateCallback m_onSecondaryActivate;
-  ReorderCallback m_onReorder;
-  bool m_reorderEnabled = false;
-  std::optional<std::size_t> m_dragSourceIndex;
-  std::optional<std::size_t> m_dropIndex;
-  bool m_dragging = false;
-};
-
-class LauncherSectionsAdapter final : public VirtualListAdapter {
-public:
-  using SelectCallback = std::function<void(std::size_t)>;
-  using ActivateCallback = std::function<void(std::size_t)>;
-  using SecondaryActivateCallback = std::function<void(std::size_t, float, float)>;
-
-  LauncherSectionsAdapter(
-      LauncherListStyle style, SelectCallback onSelect, ActivateCallback onActivate,
-      SecondaryActivateCallback onSecondaryActivate
-  )
-      : m_style(style), m_onSelect(std::move(onSelect)), m_onActivate(std::move(onActivate)),
-        m_onSecondaryActivate(std::move(onSecondaryActivate)) {}
-
-  void setListStyle(LauncherListStyle style) { m_style = style; }
-  void setResults(const std::vector<LauncherResult>* results) { m_results = results; }
-  void setSelectedResultIndex(std::optional<std::size_t> index) { m_selectedResultIndex = index; }
-  bool setGridView(bool gridView) {
-    if (m_gridView == gridView) {
-      return false;
-    }
-    m_gridView = gridView;
-    return true;
-  }
-  void setApplicationRowHeight(float height) {
-    const float next = std::max(1.0F, height);
-    if (std::abs(m_applicationRowHeight - next) < 0.5F) {
-      return;
-    }
-    m_applicationRowHeight = next;
-    ++m_revision;
-  }
-
-  void rebuild(const std::vector<LauncherCategory>& categories, std::string otherLabel) {
-    m_rows.clear();
-    m_visualResultOrder.clear();
-    m_resultPositions.assign(m_results == nullptr ? 0U : m_results->size(), std::nullopt);
-    ++m_revision;
-    if (m_results == nullptr) {
-      return;
-    }
-
-    std::vector<bool> assigned(m_results->size(), false);
-    const auto appendSection =
-        [this, &assigned](std::string label, std::string glyphName, const std::vector<std::size_t>& resultIndices) {
-          if (resultIndices.empty()) {
-            return;
+LauncherPanel::LauncherPanel(ConfigService& config, const AccountsService* accounts, AsyncTextureCache& asyncTextures)
+    : m_config(config), m_asyncTextures(asyncTextures), m_avatar(config, accounts),
+      m_providers(
+          config,
+          {
+              .resultsChanged = [this] { reapplyCurrentQuery(); },
+              .queryRequested = [this](const std::string& query) { setQuery(query); },
+              .activationDone = [this](
+                                    const LauncherProvider& provider, const std::string& resultId, bool copied
+                                ) { finishActivation(provider, resultId, copied); },
           }
-
-          LauncherSectionRowData header;
-          header.kind = LauncherSectionRowData::Kind::Header;
-          header.label = std::move(label);
-          header.glyphName = std::move(glyphName);
-          m_rows.push_back(std::move(header));
-
-          const std::size_t columns = m_gridView ? kAppGridColumns : 1;
-          for (std::size_t offset = 0; offset < resultIndices.size(); offset += columns) {
-            LauncherSectionRowData row;
-            row.kind = LauncherSectionRowData::Kind::Applications;
-            row.resultCount = std::min(columns, resultIndices.size() - offset);
-            const std::size_t rowIndex = m_rows.size();
-            for (std::size_t column = 0; column < row.resultCount; ++column) {
-              const std::size_t resultIndex = resultIndices[offset + column];
-              row.resultIndices[column] = resultIndex;
-              assigned[resultIndex] = true;
-              m_resultPositions[resultIndex] = ResultPosition{
-                  .row = rowIndex,
-                  .column = column,
-                  .visualOrder = m_visualResultOrder.size(),
-              };
-              m_visualResultOrder.push_back(resultIndex);
-            }
-            m_rows.push_back(std::move(row));
+      ),
+      m_appMenu(
+          config,
+          {
+              .activate = [this](const LauncherResult& result) { activateResult(result); },
+              .pinsChanged = [this] { reapplyCurrentQuery(); },
           }
-        };
-
-    for (const LauncherCategory& category : categories) {
-      std::vector<std::size_t> categoryResults;
-      for (std::size_t i = 0; i < m_results->size(); ++i) {
-        if (!assigned[i] && (*m_results)[i].category == category.label) {
-          categoryResults.push_back(i);
-        }
-      }
-      appendSection(category.label, category.glyphName, categoryResults);
-    }
-
-    std::vector<std::size_t> otherResults;
-    for (std::size_t i = 0; i < assigned.size(); ++i) {
-      if (!assigned[i]) {
-        otherResults.push_back(i);
-      }
-    }
-    appendSection(std::move(otherLabel), "apps", otherResults);
-  }
-
-  std::optional<std::size_t> firstResultIndex() const {
-    return m_visualResultOrder.empty() ? std::nullopt : std::optional<std::size_t>(m_visualResultOrder.front());
-  }
-
-  std::optional<std::size_t> rowForResult(std::size_t resultIndex) const {
-    if (resultIndex >= m_resultPositions.size() || !m_resultPositions[resultIndex].has_value()) {
-      return std::nullopt;
-    }
-    return m_resultPositions[resultIndex]->row;
-  }
-
-  std::optional<std::size_t> moveHorizontal(std::size_t resultIndex, int direction) const {
-    if (!m_gridView) {
-      return resultIndex < m_resultPositions.size() && m_resultPositions[resultIndex].has_value()
-          ? std::optional<std::size_t>(resultIndex)
-          : firstResultIndex();
-    }
-    if (resultIndex >= m_resultPositions.size()
-        || !m_resultPositions[resultIndex].has_value()
-        || m_visualResultOrder.empty()) {
-      return firstResultIndex();
-    }
-    const std::size_t order = m_resultPositions[resultIndex]->visualOrder;
-    if (direction < 0) {
-      return order == 0 ? std::optional<std::size_t>(resultIndex)
-                        : std::optional<std::size_t>(m_visualResultOrder[order - 1]);
-    }
-    return order + 1 >= m_visualResultOrder.size() ? std::optional<std::size_t>(resultIndex)
-                                                   : std::optional<std::size_t>(m_visualResultOrder[order + 1]);
-  }
-
-  std::optional<std::size_t>
-  moveVertical(std::size_t resultIndex, int direction, std::size_t applicationRows = 1) const {
-    if (resultIndex >= m_resultPositions.size() || !m_resultPositions[resultIndex].has_value()) {
-      return firstResultIndex();
-    }
-    const ResultPosition position = *m_resultPositions[resultIndex];
-    std::size_t rowIndex = position.row;
-    std::size_t rowsRemaining = std::max<std::size_t>(1, applicationRows);
-    while (true) {
-      if (direction < 0) {
-        if (rowIndex == 0) {
-          return resultIndex;
-        }
-        --rowIndex;
-      } else {
-        if (rowIndex + 1 >= m_rows.size()) {
-          return resultIndex;
-        }
-        ++rowIndex;
-      }
-      const auto& row = m_rows[rowIndex];
-      if (row.kind != LauncherSectionRowData::Kind::Applications || row.resultCount == 0) {
-        continue;
-      }
-      --rowsRemaining;
-      if (rowsRemaining == 0) {
-        return row.resultIndices[std::min(position.column, row.resultCount - 1)];
-      }
-    }
-  }
-
-  std::size_t estimatedVisibleApplicationRows(float viewportHeight) const {
-    const float rowHeight = std::max(1.0F, m_applicationRowHeight);
-    return std::max<std::size_t>(1, static_cast<std::size_t>(std::floor(viewportHeight / rowHeight)));
-  }
-
-  std::size_t itemCount() const override { return m_rows.size(); }
-  std::uint64_t itemRevision(std::size_t /*index*/) const override { return m_revision; }
-  bool itemInteractive(std::size_t /*index*/) const override { return false; }
-
-  float measureItem(Renderer& renderer, std::size_t index, float width) override {
-    if (index >= m_rows.size()) {
-      return 1.0F;
-    }
-    if (m_rows[index].kind == LauncherSectionRowData::Kind::Header) {
-      const float textHeight = stableLabelHeight(
-          renderer.measureFont({.size = Style::fontSizeBody * m_style.scale, .weight = FontWeight::SemiBold})
-      );
-      return std::ceil(std::max(Style::fontSizeTitle * m_style.scale, textHeight) + Style::spaceSm * m_style.scale);
-    }
-
-    (void)width;
-    return m_applicationRowHeight;
-  }
-
-  [[nodiscard]] std::unique_ptr<Node> createItem() override {
-    return std::make_unique<LauncherSectionRow>(m_style, m_onSelect, m_onActivate, m_onSecondaryActivate);
-  }
-
-  void bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float width, ItemState) override {
-    if (m_results == nullptr || index >= m_rows.size()) {
-      return;
-    }
-    auto* row = static_cast<LauncherSectionRow*>(&item);
-    row->setListStyle(m_style);
-    row->setGridView(m_gridView);
-    row->bind(m_rows[index], *m_results, m_selectedResultIndex, width, item.height());
-  }
-
-private:
-  struct ResultPosition {
-    std::size_t row = 0;
-    std::size_t column = 0;
-    std::size_t visualOrder = 0;
-  };
-
-  LauncherListStyle m_style{};
-  SelectCallback m_onSelect;
-  ActivateCallback m_onActivate;
-  SecondaryActivateCallback m_onSecondaryActivate;
-  const std::vector<LauncherResult>* m_results = nullptr;
-  std::vector<LauncherSectionRowData> m_rows;
-  std::vector<std::optional<ResultPosition>> m_resultPositions;
-  std::vector<std::size_t> m_visualResultOrder;
-  std::optional<std::size_t> m_selectedResultIndex;
-  std::uint64_t m_revision = 0;
-  float m_applicationRowHeight = 1.0F;
-  bool m_gridView = false;
-};
-
-class LauncherNavigation final : public RovingListNavHost {
-public:
-  LauncherNavigation(float scale, std::string key, ScrollView* sidebar = nullptr)
-      : RovingListNavHost({
-            .axis = sidebar ? RovingListNavAxis::Vertical : RovingListNavAxis::Horizontal,
-            .mode = sidebar ? RovingListNavMode::Roving : RovingListNavMode::FollowFocus,
-            .scrollIntoView =
-                [sidebar](const Node* item) {
-                  if (sidebar) {
-                    sidebar->requestScrollIntoView(item);
-                  }
-                },
-            .syncIndexFromSelection = {},
-        }),
-        m_sidebar(sidebar), m_scale(scale) {
-    setTabFocusKey(std::move(key));
-  }
-
-  void reset(bool iconsOnly, bool distribute = false) {
-    clearItems();
-    m_buttons.clear();
-    m_iconsOnly = iconsOnly;
-    m_distribute = distribute;
-    m_showLabels = !iconsOnly;
-    m_fittedWidth = 0.0F;
-    if (m_items != nullptr) {
-      removeChild(m_items);
-    }
-    if (m_sidebar) {
-      addChild(
-          ui::column(
-              {.out = &m_items,
-               .align = iconsOnly ? FlexAlign::Center : FlexAlign::Stretch,
-               .gap = Style::spaceXs * 0.5F * m_scale}
-          )
-      );
-    } else {
-      addChild(
-          ui::row({.out = &m_items, .align = FlexAlign::Center, .gap = Style::spaceXs * m_scale, .fillWidth = true})
-      );
-    }
-  }
-
-  void addOption(const LauncherCategory& item, const std::function<void()>& activate, bool divider = false) {
-    if (divider) {
-      m_items->addChild(
-          ui::separator(
-              {.spacing = Style::spaceXs * m_scale,
-               .width = m_iconsOnly ? std::optional{Style::controlHeightSm * m_scale} : std::nullopt}
-          )
-      );
-    }
-    auto button = ui::button({
-        .text = m_iconsOnly ? "" : item.label,
-        .glyph = item.glyphName,
-        .font = m_iconsOnly ? std::nullopt : std::optional{TextFont{.size = Style::fontSizeBody * m_scale}},
-        .glyphSize = Style::baseGlyphSize * m_scale,
-        .controlHeight = Style::controlHeightSm * m_scale,
-        .contentAlign = m_sidebar && !m_iconsOnly ? ButtonContentAlign::Start : ButtonContentAlign::Center,
-        .variant = ButtonVariant::Tab,
-        .tooltip = item.label,
-        .paddingH = (m_sidebar          ? Style::spaceMd
-                         : m_distribute ? 0.0F
-                                        : Style::spaceSm)
-            * m_scale,
-        .gap = Style::spaceSm * m_scale,
-        .styleRadius = Style::radiusMd,
-        .styleRadiusScale = m_scale,
-        .flexGrow = m_distribute ? 1.0F : 0.0F,
-        .onClick = activate,
-    });
-    registerItem(button.get(), activate);
-    m_buttons.push_back({button.get(), item.label});
-    m_items->addChild(std::move(button));
-  }
-
-  void select(std::optional<std::size_t> index) {
-    for (std::size_t i = 0; i < m_buttons.size(); ++i) {
-      Button* button = m_buttons[i].button;
-      if (m_sidebar && index == i && !button->selected()) {
-        m_sidebar->requestScrollIntoView(button);
-      }
-      button->setSelected(index == i);
-    }
-    notifyExternalSelectionChanged();
-  }
-
-  bool fit(Renderer& renderer) {
-    if (m_buttons.empty() || !visible()) {
-      return false;
-    }
-    const auto count = static_cast<float>(m_buttons.size());
-    if (m_sidebar) {
-      const float current = m_buttons.front().button->minHeight();
-      const float available = m_sidebar->contentViewportHeight() - m_items->height() + count * current;
-      const float height =
-          std::clamp(std::floor(available / count), Style::controlHeightSm * m_scale, Style::controlHeight * m_scale);
-      if (std::abs(height - current) < 0.5F) {
-        return false;
-      }
-      for (const auto& entry : m_buttons) {
-        entry.button->setControlHeight(height);
-      }
-      return true;
-    }
-    if (m_iconsOnly || width() == m_fittedWidth) {
-      return false;
-    }
-    m_fittedWidth = width();
-    // Collapse the entire strip to glyphs before any labels get truncated.
-    float labels = 0.0F;
-    for (const auto& entry : m_buttons) {
-      const float size = std::ceil(renderer.measureText(entry.label, {.size = Style::fontSizeBody * m_scale}).width);
-      labels = m_distribute ? std::max(labels, size * count) : labels + size;
-    }
-    const float chrome = (count * (Style::baseGlyphSize + 3 * Style::spaceSm) + (count - 1) * Style::spaceXs) * m_scale;
-    const bool show = labels + chrome <= width();
-    if (show == m_showLabels) {
-      return false;
-    }
-    m_showLabels = show;
-    for (const auto& entry : m_buttons) {
-      entry.button->setText(show ? entry.label : "");
-    }
-    return true;
-  }
-
-private:
-  struct Entry {
-    Button* button;
-    std::string label;
-  };
-  ScrollView* m_sidebar;
-  float m_scale;
-  bool m_iconsOnly = false;
-  bool m_distribute = false;
-  bool m_showLabels = false;
-  float m_fittedWidth = 0.0F;
-  Flex* m_items = nullptr;
-  std::vector<Entry> m_buttons;
-};
-
-LauncherPanel::LauncherPanel(ConfigService* config, AccountsService* accounts, AsyncTextureCache* asyncTextures)
-    : m_iconResolver(true), m_config(config), m_accounts(accounts), m_asyncTextures(asyncTextures) {}
+      ),
+      m_resultsView(
+          config,
+          {
+              .activateSelected = [this] { activateSelected(); },
+              .openMenu = [this](
+                              const LauncherResult& result, float anchorX, float anchorY
+                          ) { return m_appMenu.open(result, contentScale(), anchorX, anchorY); },
+              .reorderPinned =
+                  [this](std::string_view source, std::string_view target) {
+                    auto pinned = launcher_pins::reordered(m_config.config().shell.launcher.pinned, source, target);
+                    if (pinned.has_value()
+                        && m_config.setOverride({"shell", "launcher", "pinned"}, std::move(*pinned))) {
+                      reapplyCurrentQuery();
+                    }
+                  },
+          }
+      ) {}
 
 LauncherPanel::~LauncherPanel() = default;
 
 bool LauncherPanel::usesBrowserLayout() const {
-  return m_scopedProviderId.empty()
-      && (m_config == nullptr || m_config->config().shell.launcher.layout != ShellConfig::LauncherLayout::Simple);
+  return m_scopedProviderId.empty() && m_config.config().shell.launcher.layout != ShellConfig::LauncherLayout::Simple;
 }
 
 float LauncherPanel::preferredWidth() const {
-  const float browserWidth = m_config != nullptr ? static_cast<float>(m_config->config().shell.launcher.width)
-                                                 : static_cast<float>(ShellConfig::LauncherConfig::kDefaultWidth);
+  const float browserWidth = static_cast<float>(m_config.config().shell.launcher.width);
   return scaled(
       usesBrowserLayout() ? browserWidth : static_cast<float>(*pollen::desktop::config::schema::kLauncherWidthRange.min)
   );
@@ -1484,51 +98,21 @@ float LauncherPanel::preferredHeight() const {
 
 float LauncherPanel::measureContentHeight(Renderer& renderer, float) {
   // Only standalone dmenu fits its initial list. Browsing keeps the navigation under the pointer.
-  const float chrome = m_container->height() - m_resultsViewport->height();
+  const float chrome = m_container->height() - m_resultsView.height();
   if (m_scopedResultCount == 0) {
     return chrome + scaled(3 * Style::controlHeightLg);
   }
-  const auto style = launcherListStyleFrom(m_config, contentScale(), panelCardOpacity());
-  const float gap = scaled(Style::spaceXs);
-  return chrome + static_cast<float>(m_scopedResultCount) * (launcherRowHeight(renderer, style) + gap) - gap;
+  return chrome + m_resultsView.listHeight(renderer, m_scopedResultCount);
 }
 
 PanelPlacement LauncherPanel::panelPlacement() const noexcept {
-  return m_config != nullptr ? m_config->config().shell.panel.launcherPlacement : PanelPlacement::Floating;
-}
-
-void LauncherPanel::applyProviderConfig(LauncherProvider& provider) const {
-  std::string triggerWord = std::string(provider.defaultPrefix());
-  std::string prefix = "/";
-  std::optional<bool> global;
-  if (m_config != nullptr) {
-    const auto& launcherCfg = m_config->config().shell.launcher;
-    prefix = launcherCfg.providerPrefix;
-    if (provider.allowCustomPrefix()) {
-      const std::string key = StringUtils::toLower(provider.id());
-      auto it = std::ranges::find(launcherCfg.providers, key, &LauncherProviderConfig::name);
-      if (it != launcherCfg.providers.end()) {
-        if (!it->prefix.empty()) {
-          triggerWord = it->prefix;
-        }
-        global = it->global;
-      }
-    }
-  }
-
-  if (provider.allowCustomPrefix()) {
-    provider.setCustomPrefix(triggerWord.empty() ? std::string() : prefix + triggerWord);
-    provider.setCustomIncludeInGlobalSearch(global);
-  }
+  return m_config.config().shell.panel.launcherPlacement;
 }
 
 void LauncherPanel::finishActivation(
-    LauncherProvider& provider, const std::string& resultId, bool copied, bool appLaunch
+    const LauncherProvider& provider, const std::string& resultId, bool copied, bool appLaunch
 ) {
-  const bool trackUsage = m_config == nullptr || m_config->config().shell.launcher.trackUsage;
-  if (trackUsage && provider.trackUsage()) {
-    m_usageTracker.record(provider.id(), resultId);
-  }
+  m_providers.recordActivation(provider, resultId);
   PanelManager::instance().closePanel(false);
   if (copied && provider.supportsAutoPaste() && m_onCopiedActivation) {
     m_onCopiedActivation();
@@ -1536,28 +120,6 @@ void LauncherPanel::finishActivation(
   if (appLaunch && m_onAppLaunch) {
     m_onAppLaunch();
   }
-}
-
-void LauncherPanel::addProvider(std::unique_ptr<LauncherProvider> provider) {
-  applyProviderConfig(*provider);
-  provider->initialize();
-  provider->setResultsChangedCallback([this] { onProviderResultsChanged(); });
-  provider->setQueryRequestedCallback([this](const std::string& query) { setQuery(query); });
-  LauncherProvider* providerPtr = provider.get();
-  provider->setActivationDoneCallback([this, providerPtr](const std::string& resultId, bool copied) {
-    finishActivation(*providerPtr, resultId, copied);
-  });
-  m_providers.push_back(std::move(provider));
-}
-
-void LauncherPanel::clearDynamicProviders() {
-  std::erase_if(m_providers, [](const std::unique_ptr<LauncherProvider>& provider) { return provider->isDynamic(); });
-}
-
-void LauncherPanel::clearProvidersWithIdPrefix(std::string_view prefix) {
-  std::erase_if(m_providers, [&](const std::unique_ptr<LauncherProvider>& provider) {
-    return provider->id().starts_with(prefix);
-  });
 }
 
 void LauncherPanel::setScopedProvider(std::string_view providerId, std::string_view placeholder) {
@@ -1571,11 +133,15 @@ void LauncherPanel::setScopedProvider(std::string_view providerId, std::string_v
 }
 
 void LauncherPanel::create() {
-  m_launcherRowHeight = 0.0F;
   m_browserMode = usesBrowserLayout();
-  const bool startMenu = m_browserMode
-      && m_config != nullptr
-      && m_config->config().shell.launcher.layout == ShellConfig::LauncherLayout::StartMenu;
+  const bool startMenu =
+      m_browserMode && m_config.config().shell.launcher.layout == ShellConfig::LauncherLayout::StartMenu;
+  using CategoryLayout = LauncherCategories::Layout;
+  m_categories.setLayout(
+      startMenu           ? CategoryLayout::Sidebar
+          : m_browserMode ? CategoryLayout::Tabs
+                          : CategoryLayout::Strip
+  );
   const float scale = contentScale();
 
   auto input = ui::input({
@@ -1598,7 +164,7 @@ void LauncherPanel::create() {
             if (m_input == nullptr) {
               return;
             }
-            const std::string preview = singleLinePreview(text);
+            const std::string preview = launcherSingleLine(text);
             if (preview != text) {
               m_input->setValue(preview);
             }
@@ -1658,7 +224,6 @@ void LauncherPanel::create() {
   };
 
   auto body = ui::column({
-      .out = &m_body,
       .align = FlexAlign::Stretch,
       .fillWidth = !startMenu,
       .flexGrow = 1.0F,
@@ -1694,9 +259,9 @@ void LauncherPanel::create() {
       navigationRow->addChild(std::move(navigation));
     }
     // Reserve the toolbar width so changing the available actions cannot toggle tab labels.
-    const bool showSettings = m_config == nullptr || m_config->config().shell.launcher.showSettingsButton;
-    const int slots = (m_config == nullptr || m_config->config().shell.launcher.trackUsage)
-        + (m_config == nullptr || m_config->config().shell.launcher.showIcons)
+    const bool showSettings = m_config.config().shell.launcher.showSettingsButton;
+    const int slots = m_config.config().shell.launcher.trackUsage
+        + m_config.config().shell.launcher.showIcons
         + (showSettings && !startMenu);
     const float actionWidth = static_cast<float>(slots) * (Style::controlHeightSm + Style::spaceXs);
     auto navigationActions = ui::row(
@@ -1707,16 +272,14 @@ void LauncherPanel::create() {
         action(
             &m_launcherUsageButton, "sort-ascending-letters", {}, "launcher.sort-by-usage",
             [this] {
-              if (m_config != nullptr) {
-                m_config->setOverride(
-                    {"shell", "launcher", "sort_by_usage"}, !m_config->config().shell.launcher.sortByUsage
-                );
-              }
+              m_config.setOverride(
+                  {"shell", "launcher", "sort_by_usage"}, !m_config.config().shell.launcher.sortByUsage
+              );
             }
         ),
         action(&m_launcherGridButton, "layout-grid", {}, "launcher.grid-view", [this] {
-          if (m_config != nullptr && supportsResultGrid()) {
-            m_config->setOverride({"shell", "launcher", "app_grid"}, !m_config->config().shell.launcher.appGrid);
+          if (m_resultsView.supportsGrid()) {
+            m_config.setOverride({"shell", "launcher", "app_grid"}, !m_config.config().shell.launcher.appGrid);
           }
         })
     );
@@ -1734,137 +297,7 @@ void LauncherPanel::create() {
     body->addChild(std::move(categoryFilter));
   }
 
-  auto resultsViewport = ui::column({
-      .out = &m_resultsViewport,
-      .align = FlexAlign::Stretch,
-      .fillWidth = true,
-      .flexGrow = 1.0F,
-  });
-
-  const LauncherListStyle initialStyle = launcherListStyleFrom(m_config, scale, panelCardOpacity());
-  m_listAdapter = std::make_unique<LauncherResultAdapter>(initialStyle);
-  m_gridAdapter = std::make_unique<LauncherAppGridAdapter>(initialStyle);
-  m_listAdapter->setResults(&m_results);
-  m_gridAdapter->setResults(&m_results);
-  const auto onActivate = [this](std::size_t index) { activateAt(index); };
-  const auto onSecondaryActivate = [this](std::size_t index, float ax, float ay) {
-    (void)openAppActionsMenu(index, ax, ay);
-  };
-  m_launcherSectionsAdapter = std::make_unique<LauncherSectionsAdapter>(
-      initialStyle, [this](std::size_t index) { selectResult(index, false); }, onActivate, onSecondaryActivate
-  );
-  m_launcherSectionsAdapter->setResults(&m_results);
-  const auto onReorder = [this](std::size_t source, std::size_t target) {
-    if (source < m_results.size() && target < m_results.size()) {
-      reorderPinnedApplication(m_results[source].desktopEntryPath, m_results[target].desktopEntryPath);
-    }
-  };
-  m_listAdapter->setOnActivate(onActivate);
-  m_listAdapter->setOnSecondaryActivate(onSecondaryActivate);
-  m_listAdapter->setOnReorder(onReorder);
-  m_gridAdapter->setOnActivate(onActivate);
-  m_gridAdapter->setOnSecondaryActivate(onSecondaryActivate);
-  m_gridAdapter->setOnReorder(onReorder);
-
-  resultsViewport->addChild(
-      ui::virtualListView({
-          .out = &m_launcherSections,
-          .contentScale = scale,
-          .itemGap = Style::spaceXs * scale,
-          .overscanItems = kRowOverscan,
-          .adapter = m_launcherSectionsAdapter.get(),
-          .flexGrow = 1.0F,
-          .visible = false,
-          .participatesInLayout = false,
-          .configure = [](VirtualListView& list) {
-            list.setFillWidth(true);
-            list.scrollView().setReserveScrollbarGutter(true);
-          },
-      })
-  );
-
-  resultsViewport->addChild(
-      ui::virtualGridView({
-          .out = &m_grid,
-          .contentScale = scale,
-          .columns = 1,
-          .minCellWidth = kMinTileWidth * scale,
-          .cellHeight = launcherRowHeightEstimate(initialStyle),
-          .squareCells = false,
-          .columnGap = 0.0F,
-          .rowGap = Style::spaceXs * scale,
-          .overscanRows = kRowOverscan,
-          .itemCursorShape = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER,
-          .adapter = m_listAdapter.get(),
-          .flexGrow = 1.0F,
-          .onSelectionChanged =
-              [this](std::optional<std::size_t> idx) {
-                if (idx.has_value() && *idx < m_results.size()) {
-                  m_selectedIndex = *idx;
-                }
-              },
-          .configure = [](VirtualGridView& grid) { grid.setFillWidth(true); },
-      })
-  );
-
-  auto detailScroll = ui::scrollView({
-      .out = &m_detailScroll,
-      .contentScale = scale,
-      .scrollbarVisible = true,
-      .viewportPaddingH = Style::spaceSm * scale,
-      .viewportPaddingV = Style::spaceSm * scale,
-      .flexGrow = 1.0F,
-      .visible = false,
-      .participatesInLayout = false,
-  });
-  auto* detailContent = detailScroll->content();
-  detailContent->setDirection(FlexDirection::Vertical);
-  detailContent->setAlign(FlexAlign::Stretch);
-  detailContent->setGap(Style::spaceSm * scale);
-  detailContent->addChild(
-      ui::label({
-          .out = &m_detailSubtitle,
-          .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
-          .color = colorSpecFromRole(ColorRole::Primary),
-          .maxLines = 1,
-          .ellipsize = TextEllipsize::End,
-          .visible = false,
-          .participatesInLayout = false,
-      })
-  );
-  detailContent->addChild(
-      ui::label({
-          .out = &m_detailBody,
-          .font = {.size = Style::fontSizeBody * scale},
-          .color = colorSpecFromRole(ColorRole::OnSurface),
-          .maxLines = 0,
-          .flexGrow = 1.0F,
-      })
-  );
-  resultsViewport->addChild(std::move(detailScroll));
-
-  resultsViewport->addChild(
-      ui::column(
-          {.out = &m_emptyState,
-           .align = FlexAlign::Center,
-           .justify = FlexJustify::Center,
-           .gap = Style::spaceMd * scale,
-           .flexGrow = 1.0F,
-           .visible = false,
-           .participatesInLayout = false},
-          ui::glyph(
-              {.glyph = "search",
-               .glyphSize = Style::controlHeightSm * scale,
-               .color = colorSpecFromRole(ColorRole::Primary)}
-          ),
-          ui::label(
-              {.out = &m_emptyLabel,
-               .font = {.size = Style::fontSizeTitle * scale, .weight = FontWeight::SemiBold},
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-          )
-      )
-  );
-  body->addChild(std::move(resultsViewport));
+  body->addChild(m_resultsView.create(presentation({})));
 
   auto container = ui::column({
       .out = &m_container,
@@ -1883,54 +316,9 @@ void LauncherPanel::create() {
         .fillWidth = true,
     });
     const float toolbarSideWidth = std::round((startMenu ? Style::controlHeightSm : kLauncherAvatarSize) * scale);
-    const bool circularAvatar = m_config == nullptr || m_config->config().shell.circularAvatar;
-    auto profile = ui::row({
-        .align = FlexAlign::Center,
-        .justify = FlexJustify::Center,
-        .width = toolbarSideWidth,
-        .height = toolbarSideWidth,
-    });
-    profile->addChild(
-        ui::image({
-            .out = &m_launcherAvatar,
-            .fit = ImageFit::Cover,
-            .radius = circularAvatar ? toolbarSideWidth * 0.5F : Style::scaledRadiusLg(scale),
-            .width = toolbarSideWidth,
-            .height = toolbarSideWidth,
-            .visible = false,
-            .participatesInLayout = false,
-        })
+    toolbar->addChild(
+        m_avatar.create(scale, toolbarSideWidth, (startMenu ? Style::controlHeightSm : Style::controlHeight) * scale)
     );
-    profile->addChild(
-        ui::glyph({
-            .out = &m_launcherAvatarFallback,
-            .glyph = "user-circle",
-            .glyphSize = (startMenu ? Style::controlHeightSm : Style::controlHeight) * scale,
-            .color = colorSpecFromRole(ColorRole::Primary),
-        })
-    );
-    m_launcherAvatar->setAsyncReadyCallback([this] {
-      if (m_launcherAvatar == nullptr || m_launcherAvatarFallback == nullptr || !m_launcherAvatar->hasImage()) {
-        return;
-      }
-      m_launcherAvatar->setVisible(true);
-      m_launcherAvatar->setParticipatesInLayout(true);
-      m_launcherAvatarFallback->setVisible(false);
-      m_launcherAvatarFallback->setParticipatesInLayout(false);
-      PanelManager::instance().requestLayout();
-      PanelManager::instance().requestRedraw();
-    });
-    profile->addChild(
-        ui::inputArea({
-            .acceptedButtons = 0,
-            .tooltip = sessionDisplayName() + "\n" + distroLabel(),
-            .width = toolbarSideWidth,
-            .height = toolbarSideWidth,
-            .zIndex = 1,
-            .participatesInLayout = false,
-        })
-    );
-    toolbar->addChild(std::move(profile));
     if (startMenu) {
       toolbar->addChild(
           ui::label({
@@ -1948,9 +336,9 @@ void LauncherPanel::create() {
     } else {
       toolbar->addChild(std::move(search));
     }
-    const bool showSessionButton = m_config == nullptr || m_config->config().shell.launcher.showSessionButton;
-    const bool searchOnTop = m_config != nullptr
-        && m_config->config().shell.launcher.searchPosition == ShellConfig::LauncherSearchPosition::Top;
+    const bool showSessionButton = m_config.config().shell.launcher.showSessionButton;
+    const bool searchOnTop =
+        m_config.config().shell.launcher.searchPosition == ShellConfig::LauncherSearchPosition::Top;
     if (showSessionButton) {
       toolbar->addChild(action(
           &m_launcherPowerButton, "shutdown", i18n::tr("launcher.browser.actions.power"), "launcher.power",
@@ -1960,7 +348,7 @@ void LauncherPanel::create() {
       toolbar->addChild(ui::row({.width = toolbarSideWidth}));
     }
     if (startMenu) {
-      const bool iconsOnly = m_config->config().shell.launcher.categoryIconsOnly;
+      const bool iconsOnly = m_config.config().shell.launcher.categoryIconsOnly;
       const float sidebarWidth = (iconsOnly ? Style::controlHeightLg : kStartMenuSidebarWidth) * scale;
       auto sidebar = ui::scrollView({
           .contentScale = scale,
@@ -1998,261 +386,42 @@ void LauncherPanel::create() {
   if (m_animations != nullptr) {
     root()->setAnimationManager(m_animations);
   }
-
-  m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] { refreshLauncherAppIconColorization(); });
-
-  syncLauncherListStyle();
 }
 
-void LauncherPanel::refreshLauncherAppIconColorization() {
-  if (m_listAdapter == nullptr || m_gridAdapter == nullptr || m_grid == nullptr) {
-    return;
-  }
-  syncLauncherViewLayout();
-  m_grid->notifyDataChanged();
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->notifyDataChanged();
-  }
+LauncherResultsView::Presentation LauncherPanel::presentation(const std::vector<LauncherResult>& results) const {
+  using EmptyState = LauncherResultsView::EmptyState;
+  const auto providerSupportsGrid = [this](std::string_view id) {
+    const LauncherProvider* provider = m_providers.find(id);
+    return provider != nullptr && provider->supportsGrid();
+  };
+  const bool browsingPins = m_query.empty() && m_categories.selection().view == View::Pinned;
+  return {
+      .scale = contentScale(),
+      .cardOpacity = panelCardOpacity(),
+      .gridSupported = m_showingProviderOverview
+          || (m_resultProviderId.empty()
+                  ? std::ranges::all_of(results, providerSupportsGrid, &LauncherResult::providerId)
+                  : providerSupportsGrid(m_resultProviderId)),
+      .wallpaper = m_resultProviderId == kWallpaperProviderId,
+      .reorderable =
+          browsingPins && m_resultProviderId.empty() && (m_startMenuSidebar == nullptr || !shouldSortByUsage()),
+      .showPinMarker = !browsingPins,
+      .singleRowItems = m_showingProviderOverview || m_resultProviderId == kSessionProviderId ? m_allResults.size() : 0,
+      .emptyState = m_query.empty() ? EmptyState::TypeToSearch
+          : m_anyProviderLoading    ? EmptyState::Loading
+                                    : EmptyState::NoResults,
+  };
 }
 
 bool LauncherPanel::showingStartMenuPins() const {
   return m_startMenuSidebar != nullptr
-      && m_activeCategoryType == Pinned
+      && m_categories.selection().view == View::Pinned
       && m_query.empty()
       && m_resultProviderId.empty();
 }
 
-bool LauncherPanel::shouldUseAppGrid() const {
-  return m_config != nullptr && m_config->config().shell.launcher.appGrid && !m_results.empty() && supportsResultGrid();
-}
-
 bool LauncherPanel::shouldSortByUsage() const {
-  return m_config != nullptr
-      && m_config->config().shell.launcher.trackUsage
-      && m_config->config().shell.launcher.sortByUsage;
-}
-
-bool LauncherPanel::supportsResultGrid() const {
-  if (!m_launcherShowIcons || shouldUseDetailPresentation()) {
-    return false;
-  }
-  if (m_showingProviderOverview) {
-    return true;
-  }
-  const auto providerSupportsGrid = [this](std::string_view id) {
-    const auto provider = std::ranges::find(m_providers, id, [](const auto& candidate) { return candidate->id(); });
-    return provider != m_providers.end() && (*provider)->supportsGrid();
-  };
-  if (!m_resultProviderId.empty()) {
-    return providerSupportsGrid(m_resultProviderId);
-  }
-  return std::ranges::all_of(m_results, [&](const LauncherResult& result) {
-    return providerSupportsGrid(result.providerId);
-  });
-}
-
-void LauncherPanel::queueResultsTransition(ResultsTransition transition) {
-  if (!m_browserMode || transition == ResultsTransition::None) {
-    return;
-  }
-  m_pendingResultsTransition = transition;
-}
-
-void LauncherPanel::animateResultsTransition() {
-  const ResultsTransition transition = std::exchange(m_pendingResultsTransition, ResultsTransition::None);
-  if (transition == ResultsTransition::None || m_resultsViewport == nullptr) {
-    return;
-  }
-
-  AnimationManager* animations = m_resultsViewport->animationManager();
-  if (animations == nullptr) {
-    m_resultsViewport->setOpacity(1.0F);
-    m_resultsViewport->setScale(1.0F);
-    m_resultsTransitionActive = false;
-    return;
-  }
-
-  animations->cancelForOwner(m_resultsViewport);
-  if (m_resultsTransitionActive) {
-    m_resultsViewport->setPosition(m_resultsTransitionBaseX, m_resultsViewport->y());
-  }
-  constexpr float startOpacity = 0.78F;
-  const auto duration = static_cast<float>(Style::animNormal);
-  Flex* const viewport = m_resultsViewport;
-  const float visualDirection = transition == ResultsTransition::NavigationForward ? 1.0F : -1.0F;
-  const float direction = Style::rtl() ? -visualDirection : visualDirection;
-  const float travel = std::min(viewport->width() * 0.12F, 72.0F * contentScale());
-  m_resultsTransitionBaseX = viewport->x();
-  m_resultsTransitionActive = true;
-  viewport->setOpacity(startOpacity);
-  viewport->setScale(1.0F);
-  viewport->setPosition(m_resultsTransitionBaseX + direction * travel, viewport->y());
-  animations->animate(
-      0.0F, 1.0F, duration, Easing::EaseOutCubic,
-      [this, viewport, direction, travel](float progress) {
-        viewport->setOpacity(startOpacity + (1.0F - startOpacity) * progress);
-        viewport->setPosition(m_resultsTransitionBaseX + direction * travel * (1.0F - progress), viewport->y());
-      },
-      [this, viewport] {
-        viewport->setOpacity(1.0F);
-        viewport->setScale(1.0F);
-        viewport->setPosition(m_resultsTransitionBaseX, viewport->y());
-        m_resultsTransitionActive = false;
-      },
-      viewport
-  );
-}
-
-bool LauncherPanel::shouldUseLauncherSections() const { return false; }
-
-void LauncherPanel::rebuildLauncherSections() {
-  if (m_launcherSectionsAdapter == nullptr || m_launcherSections == nullptr) {
-    return;
-  }
-  if (shouldUseLauncherSections()) {
-    m_launcherSectionsAdapter->setGridView(
-        m_config != nullptr && m_config->config().shell.launcher.appGrid && m_launcherShowIcons
-    );
-    m_launcherSectionsAdapter->rebuild(m_currentCategories, i18n::tr("launcher.browser.sections.other-apps"));
-    m_launcherSectionsAdapter->setSelectedResultIndex(m_selectedIndex);
-  } else {
-    m_launcherSectionsAdapter->rebuild({}, "");
-    m_launcherSectionsAdapter->setSelectedResultIndex(std::nullopt);
-  }
-  m_launcherSections->notifyDataChanged();
-}
-
-void LauncherPanel::syncLauncherViewLayout(Renderer* renderer) {
-  if (m_grid == nullptr || m_listAdapter == nullptr || m_gridAdapter == nullptr) {
-    return;
-  }
-
-  const bool useGrid = shouldUseAppGrid();
-  const float scale = contentScale();
-  LauncherListStyle style = launcherListStyleFrom(m_config, scale, panelCardOpacity());
-  style.showPinMarker = m_activeCategoryType != Pinned || !m_query.empty();
-  style.wallpaper = m_resultProviderId == kWallpaperProviderId;
-  m_grid->setScale(scale);
-  m_listAdapter->setListStyle(style);
-  m_gridAdapter->setListStyle(style);
-  if (m_launcherSectionsAdapter != nullptr) {
-    m_launcherSectionsAdapter->setListStyle(style);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->setContentScale(scale);
-  }
-  const bool reorderEnabled = m_query.empty()
-      && m_resultProviderId.empty()
-      && m_activeCategoryType == Pinned
-      && (m_startMenuSidebar == nullptr || !shouldSortByUsage());
-  const bool listReorderEnabledChanged = m_listAdapter->setReorderEnabled(reorderEnabled);
-  const bool gridReorderEnabledChanged = m_gridAdapter->setReorderEnabled(reorderEnabled);
-  const bool reorderEnabledChanged = listReorderEnabledChanged || gridReorderEnabledChanged;
-  if (renderer != nullptr) {
-    m_listAdapter->setRenderer(renderer);
-    m_gridAdapter->setRenderer(renderer);
-  }
-
-  const bool modeChanged = useGrid != m_usingAppGrid;
-  m_usingAppGrid = useGrid;
-  if (modeChanged) {
-    m_launcherRowHeight = 0.0F;
-  }
-
-  if (useGrid) {
-    m_grid->setSquareCells(false);
-    m_grid->setColumnGap(Style::spaceSm * scale);
-    m_grid->setRowGap(Style::spaceSm * scale);
-    m_grid->setCellHeight(m_launcherRowHeight > 0.0F ? m_launcherRowHeight : launcherAppGridCellHeightEstimate(style));
-    if (modeChanged) {
-      m_grid->setAdapter(m_gridAdapter.get());
-    }
-  } else {
-    m_grid->setColumns(1);
-    m_grid->setColumnGap(0.0F);
-    m_grid->setRowGap(Style::spaceXs * scale);
-    const float listCellHeight = m_launcherRowHeight > 0.0F ? m_launcherRowHeight
-        : renderer != nullptr                               ? launcherRowHeight(*renderer, style)
-                                                            : launcherRowHeightEstimate(style);
-    m_grid->setCellHeight(listCellHeight);
-    if (modeChanged) {
-      m_grid->setAdapter(m_listAdapter.get());
-    }
-  }
-
-  if (modeChanged || reorderEnabledChanged) {
-    m_grid->notifyDataChanged();
-  }
-}
-
-void LauncherPanel::syncLauncherListStyle() {
-  const bool showIcons = m_config == nullptr || m_config->config().shell.launcher.showIcons;
-  const bool showAppOriginIndicator = m_config == nullptr || m_config->config().shell.launcher.showAppOriginIndicator;
-  const bool compact = m_config != nullptr && m_config->config().shell.launcher.compact;
-  const bool appGrid = m_config != nullptr && m_config->config().shell.launcher.appGrid;
-  const bool listItemBackground = m_config != nullptr && m_config->config().shell.panel.listItemBackground;
-  if (showIcons == m_launcherShowIcons
-      && showAppOriginIndicator == m_launcherShowAppOriginIndicator
-      && compact == m_launcherCompact
-      && appGrid == m_launcherAppGrid
-      && listItemBackground == m_launcherListItemBackground
-      && m_listAdapter != nullptr) {
-    return;
-  }
-  m_launcherShowIcons = showIcons;
-  m_launcherShowAppOriginIndicator = showAppOriginIndicator;
-  m_launcherCompact = compact;
-  m_launcherAppGrid = appGrid;
-  m_launcherListItemBackground = listItemBackground;
-  m_launcherRowHeight = 0.0F;
-  syncLauncherViewLayout(nullptr);
-  rebuildLauncherSections();
-  if (m_grid != nullptr) {
-    m_grid->notifyDataChanged();
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->notifyDataChanged();
-  }
-}
-
-void LauncherPanel::updateLauncherGridMetrics(Renderer& renderer) {
-  if (m_grid == nullptr) {
-    return;
-  }
-
-  auto style = launcherListStyleFrom(m_config, contentScale(), panelCardOpacity());
-  style.wallpaper = m_resultProviderId == kWallpaperProviderId;
-  float cellHeight = launcherRowHeight(renderer, style);
-  if (m_usingAppGrid) {
-    const auto columns = std::max<std::size_t>(1, m_grid->layoutColumnCount());
-    const float viewportW = shouldUseLauncherSections() && m_launcherSections != nullptr
-        ? m_launcherSections->scrollView().contentViewportWidth()
-        : m_grid->scrollView().contentViewportWidth();
-    const float gap = Style::spaceSm * contentScale();
-    const float cellW = (viewportW - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
-    const float paddingH = Style::spaceSm * contentScale() * 2.0F;
-    const float wrapWidth = std::max(0.0F, cellW - paddingH);
-    cellHeight = launcherAppGridCellHeight(renderer, style, wrapWidth);
-  }
-  const float gap = scaled(m_usingAppGrid ? Style::spaceSm : Style::spaceXs);
-  // Fit complete rows at the top of the viewport, including at fractional scales.
-  const float viewportH = m_grid->scrollView().contentViewportHeight();
-  const float rows = std::floor((viewportH + gap) / (cellHeight + gap));
-  if (rows >= 1.0F) {
-    cellHeight = (viewportH + gap) / rows - gap;
-  }
-  if (std::abs(cellHeight - m_launcherRowHeight) < 0.5F) {
-    return;
-  }
-
-  m_launcherRowHeight = cellHeight;
-  m_grid->setCellHeight(cellHeight);
-  if (m_launcherSectionsAdapter != nullptr) {
-    m_launcherSectionsAdapter->setApplicationRowHeight(cellHeight);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->notifyDataChanged();
-  }
+  return m_config.config().shell.launcher.trackUsage && m_config.config().shell.launcher.sortByUsage;
 }
 
 void LauncherPanel::onPanelCardOpacityChanged(float opacity) {
@@ -2261,9 +430,6 @@ void LauncherPanel::onPanelCardOpacityChanged(float opacity) {
   }
   if (m_launcherToolbar != nullptr) {
     m_launcherToolbar->setFill(colorSpecFromRole(ColorRole::SurfaceContainer, opacity));
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->notifyDataChanged();
   }
   for (Button* button : {
            m_launcherUsageButton,
@@ -2285,21 +451,9 @@ void LauncherPanel::doLayout(Renderer& renderer, float width, float height) {
   if (m_categoryFilterRebuildPending) {
     rebuildCategoryFilter();
   }
+  m_resultsView.setPresentation(presentation(m_resultsView.results()));
   updateLauncherOptionButtons();
-  syncLauncherListStyle();
-  syncLauncherViewLayout(&renderer);
-  if (m_usingAppGrid) {
-    // Let a short row of actions share the full width. Browsing and searching
-    // use a stable cell size even when just one match remains.
-    std::size_t columns = 0;
-    if (m_showingProviderOverview || m_resultProviderId == kSessionProviderId) {
-      const float available = m_startMenuSidebar ? m_resultsViewport->width() : width;
-      if (scaled(kMinTileWidth + Style::spaceSm) * static_cast<float>(m_allResults.size()) <= available) {
-        columns = m_allResults.size();
-      }
-    }
-    m_grid->setColumns(columns);
-  }
+  m_resultsView.prepareLayout(renderer, m_startMenuSidebar != nullptr ? m_resultsView.width() : width);
 
   m_container->setSize(width, height);
   m_container->layout(renderer);
@@ -2309,67 +463,21 @@ void LauncherPanel::doLayout(Renderer& renderer, float width, float height) {
       navigationChanged = true;
     }
   }
-  const float previousRowHeight = m_launcherRowHeight;
-  updateLauncherGridMetrics(renderer);
-  if (navigationChanged || std::abs(previousRowHeight - m_launcherRowHeight) >= 0.5F) {
+  if (m_resultsView.fitRows(renderer) || navigationChanged) {
     m_container->layout(renderer);
   }
 }
 
 void LauncherPanel::doUpdate(Renderer& renderer) {
   if (m_browserMode) {
-    syncLauncherAvatar(renderer);
-  }
-}
-
-void LauncherPanel::syncLauncherAvatar(Renderer& renderer) {
-  if (m_launcherAvatar == nullptr || m_launcherAvatarFallback == nullptr || m_config == nullptr) {
-    return;
-  }
-
-  const bool circularAvatar = m_config->config().shell.circularAvatar;
-  if (circularAvatar) {
-    m_launcherAvatar->setRadius(m_launcherAvatar->width() * 0.5F);
-  } else {
-    m_launcherAvatar->setStyleRadius(Style::radiusLg, contentScale());
-  }
-
-  const std::string displayPath = shell::avatarDisplayPath(m_accounts, m_config->config());
-  if (displayPath.empty()) {
-    m_launcherAvatarPath.clear();
-    m_launcherAvatar->clear(renderer);
-    m_launcherAvatar->setVisible(false);
-    m_launcherAvatar->setParticipatesInLayout(false);
-    m_launcherAvatarFallback->setVisible(true);
-    m_launcherAvatarFallback->setParticipatesInLayout(true);
-    return;
-  }
-
-  if (displayPath != m_launcherAvatarPath) {
-    m_launcherAvatarPath = displayPath;
-    m_launcherAvatar->clear(renderer);
-    m_launcherAvatar->setVisible(false);
-    m_launcherAvatar->setParticipatesInLayout(false);
-    m_launcherAvatarFallback->setVisible(true);
-    m_launcherAvatarFallback->setParticipatesInLayout(true);
-  }
-
-  // Centered square at the avatar's display size, drawn pixel-aligned: any resampling makes it look blurry.
-  const int targetSize = static_cast<int>(std::round(m_launcherAvatar->width()));
-  const bool ready =
-      m_launcherAvatar->setSourceFile(renderer, displayPath, {.targetSize = targetSize, .centerSquareCrop = true});
-  if (ready) {
-    m_launcherAvatar->setVisible(true);
-    m_launcherAvatar->setParticipatesInLayout(true);
-    m_launcherAvatarFallback->setVisible(false);
-    m_launcherAvatarFallback->setParticipatesInLayout(false);
+    m_avatar.sync(renderer);
   }
 }
 
 void LauncherPanel::showProviderOverview() {
-  const std::string prefix = m_config != nullptr ? m_config->config().shell.launcher.providerPrefix : "/";
+  const std::string prefix = m_config.config().shell.launcher.providerPrefix;
   if (!prefix.empty()) {
-    queueResultsTransition(ResultsTransition::NavigationForward);
+    m_resultsView.queueTransition(LauncherResultsView::Transition::Forward);
     setQuery(prefix);
   }
 }
@@ -2378,69 +486,43 @@ void LauncherPanel::showSessionActions() {
   if (m_launcherProviderViewId == kSessionProviderId && m_sessionReturnView.has_value()) {
     BrowserViewState previous = std::move(*m_sessionReturnView);
     m_sessionReturnView.reset();
-    m_activeCategoryType = previous.categoryType;
-    m_activeCategorySlotIndex = previous.categorySlotIndex;
-    m_activeCategory = std::move(previous.category);
+    m_categories.restore(std::move(previous.selection));
     m_launcherProviderViewId = std::move(previous.providerViewId);
-    queueResultsTransition(ResultsTransition::NavigationBackward);
+    m_resultsView.queueTransition(LauncherResultsView::Transition::Backward);
     if (m_input != nullptr) {
-      m_input->setValue(singleLinePreview(previous.query));
+      m_input->setValue(launcherSingleLine(previous.query));
     }
-    if (m_grid != nullptr) {
-      m_grid->scrollView().setScrollOffset(0.0F);
-    }
-    if (m_launcherSections != nullptr) {
-      m_launcherSections->scrollView().setScrollOffset(0.0F);
-    }
+    m_resultsView.scrollToTop();
     onInputChanged(previous.query);
     return;
   }
 
-  const auto provider =
-      std::ranges::find(m_providers, kSessionProviderId, [](const auto& candidate) { return candidate->id(); });
-  if (provider == m_providers.end() || (*provider)->prefix().empty()) {
+  const LauncherProvider* provider = m_providers.find(kSessionProviderId);
+  if (provider == nullptr || provider->prefix().empty()) {
     return;
   }
   m_sessionReturnView = BrowserViewState{
-      .categoryType = m_activeCategoryType,
-      .categorySlotIndex = m_activeCategorySlotIndex,
-      .category = m_activeCategory,
+      .selection = m_categories.selection(),
       .query = m_query,
       .providerViewId = m_launcherProviderViewId,
   };
-  queueResultsTransition(ResultsTransition::NavigationForward);
-  m_launcherProviderViewId = std::string((*provider)->id());
+  m_resultsView.queueTransition(LauncherResultsView::Transition::Forward);
+  m_launcherProviderViewId = kSessionProviderId;
   if (m_input != nullptr) {
     m_input->setValue("");
   }
-  if (m_grid != nullptr) {
-    m_grid->scrollView().setScrollOffset(0.0F);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->scrollView().setScrollOffset(0.0F);
-  }
+  m_resultsView.scrollToTop();
   onInputChanged("");
 }
 
 void LauncherPanel::onOpen(std::string_view context) {
-  for (auto& provider : m_providers) {
-    applyProviderConfig(*provider);
-    provider->onLauncherOpened();
-  }
+  m_providers.onOpen();
 
   // Pick up apps installed since the last scan (notably Nix profile swaps that
   // inotify cannot observe). Cheap stat-only check; only rescans on real change.
   refreshDesktopEntriesIfSourcesChanged();
 
-  m_activeCategoryType = All;
-  m_activeCategorySlotIndex = 0;
-  m_activeCategory.clear();
-  m_currentCategories.clear();
-  m_providerCategories.clear();
-  m_activeProviderCategory.clear();
-  m_categoryFilterSlots.clear();
-  m_hasRecentlyUsed = false;
-  m_hasPinnedApplications = false;
+  m_categories.reset();
   m_categoryFilterRebuildPending = true;
   m_applyDefaultViewPending = m_browserMode;
   m_showingProviderOverview = false;
@@ -2454,129 +536,66 @@ void LauncherPanel::onOpen(std::string_view context) {
     m_input->setPlaceholder(
         m_scopedPlaceholder.empty() ? i18n::tr("launcher.search-placeholder") : m_scopedPlaceholder
     );
-    m_input->setValue(singleLinePreview(initialValue));
+    m_input->setValue(launcherSingleLine(initialValue));
   }
-  if (m_grid != nullptr) {
-    m_grid->scrollView().setScrollOffset(0.0F);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->scrollView().setScrollOffset(0.0F);
-  }
+  m_resultsView.scrollToTop();
   onInputChanged(initialValue);
-  m_scopedResultCount = m_results.size();
+  m_scopedResultCount = m_resultsView.results().size();
 }
 
 void LauncherPanel::onClose() {
-  if (m_actionsMenu != nullptr && m_actionsMenu->isOpen()) {
-    m_actionsMenu->close();
-  }
-  if (m_asyncTextures != nullptr) {
-    DeferredCall::callLater([asyncTextures = m_asyncTextures] { asyncTextures->trimUnused(0); });
-  }
+  m_appMenu.close();
+  DeferredCall::callLater([&asyncTextures = m_asyncTextures] { asyncTextures.trimUnused(0); });
 
-  for (auto& provider : m_providers) {
-    provider->reset();
-  }
+  m_providers.onClose();
 
   m_query.clear();
   m_resultProviderId.clear();
-  m_results.clear();
   m_allResults.clear();
   m_scopedProviderId.clear();
   m_scopedPlaceholder.clear();
-  m_activeCategoryType = All;
-  m_activeCategorySlotIndex = 0;
-  m_activeCategory.clear();
-  m_currentCategories.clear();
-  m_providerCategories.clear();
-  m_activeProviderCategory.clear();
-  m_categoryFilterSlots.clear();
-  m_hasRecentlyUsed = false;
-  m_hasPinnedApplications = false;
+  m_categories.reset();
   m_categoryFilterRebuildPending = false;
   m_applyDefaultViewPending = false;
   m_showingProviderOverview = false;
   m_forceCategoryFilterVisible = false;
   m_launcherProviderViewId.clear();
   m_sessionReturnView.reset();
-  m_pendingResultsTransition = ResultsTransition::None;
-  m_resultsTransitionActive = false;
-  m_resultsTransitionBaseX = 0.0F;
-  m_selectedIndex = 0;
-  m_usingAppGrid = false;
-  m_launcherRowHeight = 0.0F;
-
-  if (m_grid != nullptr) {
-    m_grid->setAdapter(nullptr);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->setAdapter(nullptr);
-  }
-  m_listAdapter.reset();
-  m_gridAdapter.reset();
-  m_launcherSectionsAdapter.reset();
+  m_resultsView.onClose();
 
   // The scene tree (and all nodes) is destroyed by PanelManager after onClose().
   m_container = nullptr;
   m_input = nullptr;
   m_categoryFilter = nullptr;
-  m_body = nullptr;
-  m_resultsViewport = nullptr;
   m_launcherToolbar = nullptr;
   m_launcherNavigation = nullptr;
   m_startMenuSidebar = nullptr;
   m_startMenuHeading = nullptr;
-  m_launcherAvatar = nullptr;
-  m_launcherAvatarFallback = nullptr;
   m_launcherSettingsButton = nullptr;
   m_launcherUsageButton = nullptr;
   m_launcherGridButton = nullptr;
   m_launcherPowerButton = nullptr;
-  m_grid = nullptr;
-  m_launcherSections = nullptr;
-  m_detailScroll = nullptr;
-  m_detailSubtitle = nullptr;
-  m_detailBody = nullptr;
-  m_emptyState = nullptr;
-  m_emptyLabel = nullptr;
-  m_launcherAvatarPath.clear();
+  m_avatar.onClose();
   clearReleasedRoot();
 }
 
 void LauncherPanel::onIconThemeChanged() { reapplyCurrentQuery(); }
 
-void LauncherPanel::clearUsage() {
-  m_usageTracker.clear();
-  if (m_input != nullptr) {
-    reapplyCurrentQuery();
-  }
-}
-
-void LauncherPanel::syncUsageOrderingState() {
-  if (m_input != nullptr) {
-    reapplyCurrentQuery();
-  }
-}
-
 void LauncherPanel::reapplyCurrentQuery() {
+  // Providers and config reloads can ask while the panel is closed, when there is no scene to refresh.
+  if (m_input == nullptr) {
+    return;
+  }
+
   std::string selectedProvider;
   std::string selectedId;
-  if (m_selectedIndex < m_results.size()) {
-    selectedProvider = m_results[m_selectedIndex].providerId;
-    selectedId = m_results[m_selectedIndex].id;
+  if (const LauncherResult* selected = m_resultsView.selected()) {
+    selectedProvider = selected->providerId;
+    selectedId = selected->id;
   }
 
   onInputChanged(m_query);
-
-  if (!selectedId.empty()) {
-    for (std::size_t i = 0; i < m_results.size(); ++i) {
-      if (m_results[i].providerId == selectedProvider && m_results[i].id == selectedId) {
-        m_selectedIndex = i;
-        break;
-      }
-    }
-  }
-  refreshResults();
+  m_resultsView.select(selectedProvider, selectedId);
 }
 
 void LauncherPanel::setQuery(const std::string& query) {
@@ -2587,30 +606,14 @@ void LauncherPanel::setQuery(const std::string& query) {
     m_sessionReturnView.reset();
   }
   m_launcherProviderViewId.clear();
-  m_input->setValue(singleLinePreview(query));
-  if (m_grid != nullptr) {
-    m_grid->scrollView().setScrollOffset(0.0F);
-  }
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->scrollView().setScrollOffset(0.0F);
-  }
+  m_input->setValue(launcherSingleLine(query));
+  m_resultsView.scrollToTop();
   onInputChanged(query);
-}
-
-void LauncherPanel::onProviderResultsChanged() {
-  // Only re-gather while the panel is open and built; after onClose the scene
-  // nodes are gone and a refresh would touch null grid/label pointers.
-  if (m_input == nullptr) {
-    return;
-  }
-  reapplyCurrentQuery();
 }
 
 InputArea* LauncherPanel::initialFocusArea() const { return m_input != nullptr ? m_input->inputArea() : nullptr; }
 
-bool LauncherPanel::ignorePointerEvent() const {
-  return m_config != nullptr && m_config->config().shell.launcher.ignoreMouse;
-}
+bool LauncherPanel::ignorePointerEvent() const { return m_config.config().shell.launcher.ignoreMouse; }
 
 bool LauncherPanel::handleGlobalKey(
     std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool /*repeat*/
@@ -2632,9 +635,7 @@ bool LauncherPanel::handleGlobalKey(
   InputArea* const focused = dispatcher.focusedArea();
   if (focused != nullptr) {
     const bool onInput = (m_input != nullptr && focused == m_input->inputArea());
-    const bool inResults = (m_grid != nullptr && isDescendantOf(focused, m_grid))
-        || (m_launcherSections != nullptr && isDescendantOf(focused, m_launcherSections));
-    if (!onInput && !inResults) {
+    if (!onInput && !m_resultsView.contains(focused)) {
       return false;
     }
   }
@@ -2643,393 +644,43 @@ bool LauncherPanel::handleGlobalKey(
 }
 
 void LauncherPanel::onInputChanged(const std::string& text) {
-  const auto desktopVersion = desktopEntriesVersion();
-  if (desktopVersion != m_desktopEntriesVersion) {
-    m_iconResolver.invalidateMissingCache();
-    m_desktopEntriesVersion = desktopVersion;
-  }
-
   m_query = text;
-  const std::string previousProviderId = std::exchange(m_resultProviderId, {});
-  m_showingProviderOverview = false;
-  if (m_launcherNavigation != nullptr && !text.empty() && m_activeCategoryType != All) {
-    m_activeCategoryType = All;
-    const auto allSlot = std::ranges::find(m_categoryFilterSlots, All, &CategoryFilterSlot::type);
-    m_activeCategorySlotIndex =
-        allSlot == m_categoryFilterSlots.end() ? 0 : static_cast<std::size_t>(allSlot - m_categoryFilterSlots.begin());
+  if (m_launcherNavigation != nullptr && !text.empty()) {
+    m_categories.selectAll();
   }
-  m_allResults.clear();
-
-  std::vector<LauncherCategory> newCategories;
-  bool hasRecentlyUsed = false;
-  bool anyProviderLoading = false;
-  const bool trackUsage = m_config == nullptr || m_config->config().shell.launcher.trackUsage;
-  const bool sortByUsage = shouldSortByUsage();
-
-  if (!m_scopedProviderId.empty()) {
-    m_resultProviderId = m_scopedProviderId;
-    for (auto& provider : m_providers) {
-      if (provider->id() != m_scopedProviderId) {
-        continue;
-      }
-      m_allResults = provider->query(text);
-      anyProviderLoading = provider->isLoading();
-      for (auto& result : m_allResults) {
-        result.providerId = provider->id();
-      }
-      sortResultsByScore(m_allResults);
-      break;
-    }
-  } else {
-    // Route query to providers
-    LauncherProvider* activeProvider = nullptr;
-    std::string_view queryText = text;
-
-    if (!m_launcherProviderViewId.empty()) {
-      const auto provider =
-          std::ranges::find(m_providers, std::string_view(m_launcherProviderViewId), [](const auto& candidate) {
-            return candidate->id();
-          });
-      if (provider != m_providers.end()) {
-        activeProvider = provider->get();
-      } else {
-        m_launcherProviderViewId.clear();
-      }
-    }
-
-    if (activeProvider == nullptr) {
-      // Check for prefix match (longest first)
-      for (auto& provider : m_providers) {
-        auto prefix = provider->prefix();
-        if (prefix.empty()) {
-          continue;
-        }
-        if (text.size() >= prefix.size()
-            && std::string_view(text).starts_with(prefix)
-            && (activeProvider == nullptr || prefix.size() > activeProvider->prefix().size())) {
-          activeProvider = provider.get();
-          queryText = std::string_view(text).substr(prefix.size());
-        }
-      }
-    }
-    // Trim leading space after prefix
-    if (activeProvider != nullptr && !queryText.empty() && queryText.front() == ' ') {
-      queryText = queryText.substr(1);
-    }
-
-    const bool typedQuery = !queryText.empty();
-    auto applyUsageMetadata = [&](std::vector<LauncherResult>& results, const LauncherProvider& provider) {
-      for (auto& result : results) {
-        if (sortByUsage) {
-          const int usageCount = m_usageTracker.getCount(provider.id(), result.id);
-          result.score += usageBoostForScore(result.score, usageCount, typedQuery);
-        }
-        result.recentlyUsedIndex = m_usageTracker.getRecentlyUsedIndex(provider.id(), result.id);
-      }
-    };
-
-    if (activeProvider != nullptr) {
-      m_resultProviderId = activeProvider->id();
-      m_allResults = activeProvider->queryPrefixed(queryText);
-      anyProviderLoading = activeProvider->isLoading();
-      if (trackUsage && activeProvider->trackUsage()) {
-        applyUsageMetadata(m_allResults, *activeProvider);
-        if (m_usageTracker.getRecentlyUsedCount(activeProvider->id()) > 0) {
-          hasRecentlyUsed = true;
-        }
-      }
-      for (auto& result : m_allResults) {
-        result.providerId = activeProvider->id();
-      }
-      sortResultsByScore(m_allResults);
-      newCategories = activeProvider->categories();
-    } else if (startsWithLauncherPrefix(text)) {
-      m_allResults = providerOverviewResults(text);
-      m_showingProviderOverview = true;
-    } else {
-      // Query default providers (empty prefix), plus prefixed providers that opt into global search.
-      // Prefixed opt-in providers (e.g. Session) only contribute once the query is long enough,
-      // so opening the launcher with no/short input does not flood it with their entries.
-      const bool allowGlobalOptIn =
-          StringUtils::trimRightView(StringUtils::trimLeftView(queryText)).size() >= kGlobalOptInMinChars;
-      const bool browserAppBrowse = m_browserMode && text.empty();
-      for (auto& provider : m_providers) {
-        if (browserAppBrowse && provider->id() != kApplicationsProviderId) {
-          continue;
-        }
-        const bool isDefault = provider->prefix().empty();
-        if (!isDefault && (!provider->includeInGlobalSearch() || !allowGlobalOptIn)) {
-          continue;
-        }
-        auto results = provider->query(queryText);
-        if (provider->isLoading()) {
-          anyProviderLoading = true;
-        }
-        if (trackUsage && provider->trackUsage()) {
-          applyUsageMetadata(results, *provider);
-          if (m_usageTracker.getRecentlyUsedCount(provider->id()) > 0) {
-            hasRecentlyUsed = true;
-          }
-        }
-        for (auto& result : results) {
-          result.providerId = provider->id();
-        }
-        m_allResults.insert(
-            m_allResults.end(), std::make_move_iterator(results.begin()), std::make_move_iterator(results.end())
-        );
-        auto providerCats = provider->categories();
-        for (auto& cat : providerCats) {
-          newCategories.push_back(std::move(cat));
-        }
-      }
-      sortResultsByScore(m_allResults);
-    }
-  }
-
-  const bool providerChanged = previousProviderId != m_resultProviderId;
-  if (providerChanged && m_grid != nullptr) {
-    m_grid->setMinCellWidth(scaled(m_resultProviderId == kWallpaperProviderId ? kWallpaperTileWidth : kMinTileWidth));
-  }
-
-  if (m_browserMode) {
-    std::vector<LauncherCategory> providerCategories;
-    if (!m_resultProviderId.empty()) {
-      providerCategories = std::exchange(newCategories, {});
-    }
-    if (providerChanged
-        || std::ranges::find(providerCategories, m_activeProviderCategory, &LauncherCategory::label)
-            == providerCategories.end()) {
-      m_activeProviderCategory.clear();
-    }
-    if (providerChanged
-        || !std::ranges::equal(
-            providerCategories, m_providerCategories, [](const LauncherCategory& a, const LauncherCategory& b) {
-              return a.label == b.label && a.glyphName == b.glyphName;
-            }
-        )) {
-      m_providerCategories = std::move(providerCategories);
-      m_categoryFilterRebuildPending = true;
-      PanelManager::instance().requestLayout();
-    }
-    const auto applications =
-        std::ranges::find(m_providers, kApplicationsProviderId, [](const auto& provider) { return provider->id(); });
-    if (applications != m_providers.end()) {
-      newCategories = (*applications)->categories();
-      hasRecentlyUsed = trackUsage && m_usageTracker.getRecentlyUsedCount((*applications)->id()) > 0;
-    }
+  if (m_providers.find(m_launcherProviderViewId) == nullptr) {
+    m_launcherProviderViewId.clear();
   }
 
   const auto style = launcherListStyleFrom(m_config, contentScale(), panelCardOpacity());
-  const int iconTargetSize = static_cast<int>(std::round(gridIconSize(style)));
-  for (auto& result : m_allResults) {
-    if (result.appId) {
-      AppIconRequest request{
-          .appId = *result.appId,
-          .source = m_config ? m_config->config().shell.appIconSource : AppIconSource::DESKTOP,
-      };
-      if (result.desktopEntryPath.empty()) {
-        request.windowIcon = result.iconName;
-        request.windowPixels = result.iconPixels;
-      } else {
-        request.desktopIcon = result.iconName;
-      }
-      auto resolved = m_iconResolver.resolveAppIcon(request, iconTargetSize);
-      result.iconPath = std::move(resolved.icon.path);
-      result.iconPixels = std::move(resolved.pixels);
-      result.iconName.clear();
-    } else if (result.iconPath.empty() && !result.iconName.empty()) {
-      result.iconPath = m_iconResolver.resolveAppIcon({.desktopIcon = result.iconName}, iconTargetSize).icon.path;
-      result.iconName.clear();
-    }
-  }
-
-  const bool hasPinnedApplications = updatePinnedApplicationState();
-
-  bool categoriesChanged =
-      (m_browserMode && m_categoryFilterSlots.empty()) || newCategories.size() != m_currentCategories.size();
-  if (!categoriesChanged) {
-    for (std::size_t i = 0; i < newCategories.size(); ++i) {
-      if (newCategories[i].label != m_currentCategories[i].label) {
-        categoriesChanged = true;
-        break;
-      }
-    }
-  }
-
-  if (hasRecentlyUsed != m_hasRecentlyUsed) {
-    m_hasRecentlyUsed = hasRecentlyUsed;
-    categoriesChanged = true;
-  }
-  if (m_browserMode && hasPinnedApplications != m_hasPinnedApplications) {
-    m_hasPinnedApplications = hasPinnedApplications;
-    categoriesChanged = true;
-  }
-
-  if (categoriesChanged) {
-    updateCategoryFilterModel(newCategories);
-  }
-
-  if (m_applyDefaultViewPending) {
-    applyDefaultView();
-  }
-
-  m_anyProviderLoading = anyProviderLoading;
-
-  applyActiveCategory();
-}
-
-void LauncherPanel::applyPinnedApplicationOrder() {
-  if (m_config == nullptr || m_config->config().shell.launcher.pinned.empty()) {
-    return;
-  }
-
-  const auto pinnedEntries = shell::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
-  if (pinnedEntries.empty()) {
-    return;
-  }
-
-  std::vector<std::string> pinnedPaths;
-  pinnedPaths.reserve(pinnedEntries.size());
-  for (const DesktopEntry& entry : pinnedEntries) {
-    if (!entry.path.empty()) {
-      pinnedPaths.push_back(entry.path);
-    }
-  }
-
-  const bool sortByUsage = showingStartMenuPins() && shouldSortByUsage();
-  std::ranges::stable_sort(m_results, [&pinnedPaths, sortByUsage](const LauncherResult& a, const LauncherResult& b) {
-    if (sortByUsage && a.score != b.score) {
-      return a.score > b.score;
-    }
-    const auto rank = [&pinnedPaths](const LauncherResult& result) {
-      if (result.providerId != kApplicationsProviderId) {
-        return pinnedPaths.size();
-      }
-      const auto it = std::ranges::find(pinnedPaths, result.desktopEntryPath);
-      return it == pinnedPaths.end() ? pinnedPaths.size() : static_cast<std::size_t>(it - pinnedPaths.begin());
-    };
-    return rank(a) < rank(b);
+  auto matches = m_providers.query({
+      .text = text,
+      .scopedProviderId = m_scopedProviderId,
+      .viewProviderId = m_launcherProviderViewId,
+      .browsing = m_browserMode,
+      .iconSize = static_cast<int>(std::round(launcherGridIconSize(style))),
   });
-}
+  m_allResults = std::move(matches.results);
+  m_showingProviderOverview = matches.overview;
+  m_anyProviderLoading = matches.loading;
+  const bool providerChanged = m_resultProviderId != matches.providerId;
+  m_resultProviderId = std::move(matches.providerId);
 
-bool LauncherPanel::updatePinnedApplicationState() {
-  for (LauncherResult& result : m_allResults) {
-    result.pinned = false;
-  }
-  if (m_config == nullptr || m_config->config().shell.launcher.pinned.empty()) {
-    return false;
-  }
-
-  const auto pinnedEntries = shell::pinned_apps::resolveEntries(m_config->config().shell.launcher.pinned);
-  for (LauncherResult& result : m_allResults) {
-    if (result.providerId != kApplicationsProviderId) {
-      continue;
-    }
-    result.pinned = std::ranges::any_of(pinnedEntries, [&result](const DesktopEntry& entry) {
-      return entry.path == result.desktopEntryPath;
-    });
-  }
-  // The dock keeps placeholders for uninstalled apps. Only launchable pins can populate the Start Menu.
-  return m_startMenuSidebar == nullptr
-      ? !pinnedEntries.empty()
-      : std::ranges::any_of(pinnedEntries, [](const DesktopEntry& entry) { return !entry.path.empty(); });
-}
-
-void LauncherPanel::reorderPinnedApplication(std::string_view sourcePath, std::string_view targetPath) {
-  if (m_config == nullptr || sourcePath.empty() || targetPath.empty() || sourcePath == targetPath) {
-    return;
-  }
-
-  std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
-  const auto entries = shell::pinned_apps::resolveEntries(pinned);
-  const auto indexForPath = [&entries](std::string_view path) -> std::optional<std::size_t> {
-    const auto it = std::ranges::find(entries, path, &DesktopEntry::path);
-    if (it == entries.end()) {
-      return std::nullopt;
-    }
-    return static_cast<std::size_t>(it - entries.begin());
-  };
-
-  const auto sourceIndex = indexForPath(sourcePath);
-  const auto targetIndex = indexForPath(targetPath);
-  if (!sourceIndex.has_value() || !targetIndex.has_value() || *sourceIndex == *targetIndex) {
-    return;
-  }
-
-  std::string moved = std::move(pinned[*sourceIndex]);
-  pinned.erase(pinned.begin() + static_cast<std::ptrdiff_t>(*sourceIndex));
-  pinned.insert(pinned.begin() + static_cast<std::ptrdiff_t>(*targetIndex), std::move(moved));
-
-  if (m_config->setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
-    reapplyCurrentQuery();
-  }
-}
-
-void LauncherPanel::updateCategoryFilterModel(const std::vector<LauncherCategory>& categories) {
-  m_currentCategories = categories;
-  m_categoryFilterSlots.clear();
-  if (!m_browserMode && categories.empty() && !m_hasRecentlyUsed) {
+  bool optionsChanged =
+      m_browserMode && m_categories.updateProvider(std::move(matches.providerCategories), providerChanged);
+  const bool hasPinned =
+      launcher_pins::mark(m_allResults, m_config.config().shell.launcher.pinned, m_startMenuSidebar != nullptr);
+  optionsChanged |= m_categories.update(matches.categories, matches.hasRecentlyUsed, hasPinned, defaultView());
+  if (optionsChanged) {
     m_categoryFilterRebuildPending = true;
     PanelManager::instance().requestLayout();
-    return;
   }
 
-  if (m_launcherNavigation != nullptr) {
-    if (m_hasRecentlyUsed) {
-      m_categoryFilterSlots.push_back({RecentlyUsed, 0});
-    }
-    if (m_hasPinnedApplications) {
-      m_categoryFilterSlots.push_back({Pinned, 0});
-    }
-    m_categoryFilterSlots.push_back({All, 0});
-    if (!categories.empty()) {
-      m_categoryFilterSlots.push_back({Category, 0});
-    }
-    const auto defaultSlot = std::ranges::find(m_categoryFilterSlots, defaultCategoryType(), &CategoryFilterSlot::type);
-    if (defaultSlot != m_categoryFilterSlots.end()) {
-      std::ranges::rotate(m_categoryFilterSlots.begin(), defaultSlot, defaultSlot + 1);
-    }
-  } else {
-    if (m_startMenuSidebar != nullptr && m_hasPinnedApplications) {
-      m_categoryFilterSlots.push_back({Pinned, 0});
-    }
-    m_categoryFilterSlots.push_back({All, 0});
-    if (m_hasRecentlyUsed) {
-      m_categoryFilterSlots.push_back({RecentlyUsed, 0});
-    }
-    for (std::size_t i = 0; i < categories.size(); ++i) {
-      m_categoryFilterSlots.push_back({Category, i});
-    }
+  if (std::exchange(m_applyDefaultViewPending, false) && m_browserMode && m_query.empty()) {
+    m_categories.selectDefault(defaultView());
   }
 
-  auto activeSlot = m_categoryFilterSlots.end();
-  if (m_activeCategoryType == Category) {
-    const auto activeCategory = std::ranges::find(categories, m_activeCategory, &LauncherCategory::label);
-    if (activeCategory != categories.end()) {
-      if (m_launcherNavigation != nullptr) {
-        activeSlot = std::ranges::find(m_categoryFilterSlots, Category, &CategoryFilterSlot::type);
-      } else {
-        const std::size_t categoryIndex = static_cast<std::size_t>(activeCategory - categories.begin());
-        activeSlot = std::ranges::find_if(m_categoryFilterSlots, [categoryIndex](const CategoryFilterSlot& slot) {
-          return slot.type == Category && slot.categoryIndex == categoryIndex;
-        });
-      }
-    }
-  } else {
-    activeSlot = std::ranges::find(m_categoryFilterSlots, m_activeCategoryType, &CategoryFilterSlot::type);
-  }
-
-  if (activeSlot == m_categoryFilterSlots.end()) {
-    m_activeCategoryType = All;
-    m_activeCategory.clear();
-    activeSlot = std::ranges::find(m_categoryFilterSlots, All, &CategoryFilterSlot::type);
-  }
-  m_activeCategorySlotIndex = activeSlot == m_categoryFilterSlots.end()
-      ? 0
-      : static_cast<std::size_t>(activeSlot - m_categoryFilterSlots.begin());
-
-  m_categoryFilterRebuildPending = true;
-  PanelManager::instance().requestLayout();
+  applyActiveCategory();
 }
 
 void LauncherPanel::rebuildCategoryFilter() {
@@ -3041,36 +692,26 @@ void LauncherPanel::rebuildCategoryFilter() {
     return;
   }
 
-  const bool iconsOnly = m_config != nullptr && m_config->config().shell.launcher.categoryIconsOnly;
+  const bool iconsOnly = m_config.config().shell.launcher.categoryIconsOnly;
   m_categoryFilter->reset(iconsOnly || m_resultProviderId == kEmojiProviderId, true);
-  if (m_browserMode && (!m_providerCategories.empty() || m_launcherNavigation != nullptr)) {
-    const bool provider = !m_providerCategories.empty();
-    const auto& categories = provider ? m_providerCategories : m_currentCategories;
-    const auto& active = provider ? m_activeProviderCategory : m_activeCategory;
-    if (provider) {
-      m_categoryFilter->addOption({i18n::tr("launcher.categories.all"), "apps"}, [this] {
-        setActiveProviderCategory(0);
-      });
-    }
-    std::size_t selected = 0;
-    for (std::size_t i = 0; i < categories.size(); ++i) {
-      m_categoryFilter->addOption(categories[i], [this, i, provider] {
-        if (provider) {
-          setActiveProviderCategory(i + 1);
-        } else {
-          setActiveBrowserCategory(i);
-        }
-      });
-      if (categories[i].label == active) {
-        selected = provider ? i + 1 : i;
-      }
-    }
-    m_categoryFilter->select(selected);
-  } else if (!m_browserMode) {
-    for (std::size_t i = 0; i < m_categoryFilterSlots.size(); ++i) {
+  if (!m_browserMode) {
+    for (std::size_t i = 0; i < m_categories.slots().size(); ++i) {
       m_categoryFilter->addOption(navigationItem(i), [this, i] { setActiveCategorySlot(i); });
     }
-    m_categoryFilter->select(m_activeCategorySlotIndex);
+    m_categoryFilter->select(m_categories.selection().slot);
+  } else if (const auto& options = m_categories.providerCategories(); !options.empty()) {
+    m_categoryFilter->addOption({i18n::tr("launcher.categories.all"), "apps"}, [this] {
+      setActiveProviderCategory(0);
+    });
+    for (std::size_t i = 0; i < options.size(); ++i) {
+      m_categoryFilter->addOption(options[i], [this, i] { setActiveProviderCategory(i + 1); });
+    }
+    m_categoryFilter->select(m_categories.activeProviderOption());
+  } else if (m_launcherNavigation != nullptr) {
+    for (std::size_t i = 0; i < m_categories.categories().size(); ++i) {
+      m_categoryFilter->addOption(m_categories.categories()[i], [this, i] { setActiveBrowserCategory(i); });
+    }
+    m_categoryFilter->select(m_categories.activeCategory().value_or(0));
   }
   setCategoryFilterVisible(true);
   rebuildLauncherNavigation();
@@ -3078,25 +719,25 @@ void LauncherPanel::rebuildCategoryFilter() {
 }
 
 LauncherCategory LauncherPanel::navigationItem(std::size_t index) const {
-  if (index == m_categoryFilterSlots.size()) {
+  if (index == m_categories.slots().size()) {
     return {i18n::tr("launcher.browser.navigation.providers"), "sparkles"};
   }
-  const auto& slot = m_categoryFilterSlots[index];
-  switch (slot.type) {
-  case All:
+  const auto& slot = m_categories.slots()[index];
+  switch (slot.view) {
+  case View::All:
     return {
         i18n::tr(
             m_startMenuSidebar != nullptr ? "launcher.browser.navigation.all-apps" : "launcher.browser.navigation.all"
         ),
         "apps"
     };
-  case Pinned:
+  case View::Pinned:
     return {i18n::tr("launcher.browser.navigation.pinned"), "pin-filled"};
-  case RecentlyUsed:
+  case View::RecentlyUsed:
     return {i18n::tr("launcher.browser.navigation.recent"), "history"};
-  case Category:
+  case View::Category:
     if (m_launcherNavigation == nullptr) {
-      return m_currentCategories[slot.categoryIndex];
+      return m_categories.categories()[slot.categoryIndex];
     }
     return {i18n::tr("launcher.browser.navigation.categories"), "tag"};
   }
@@ -3104,9 +745,9 @@ LauncherCategory LauncherPanel::navigationItem(std::size_t index) const {
 }
 
 void LauncherPanel::activateNavigationItem(std::size_t index) {
-  if (index < m_categoryFilterSlots.size()) {
+  if (index < m_categories.slots().size()) {
     setActiveCategorySlot(index);
-  } else if (index == m_categoryFilterSlots.size()) {
+  } else if (index == m_categories.slots().size()) {
     showProviderOverview();
   }
 }
@@ -3119,14 +760,13 @@ void LauncherPanel::rebuildLauncherNavigation() {
   }
   const bool sidebar = m_startMenuSidebar != nullptr;
   navigation->reset(
-      m_config
-      && (sidebar ? m_config->config().shell.launcher.categoryIconsOnly
-                  : !m_config->config().shell.launcher.showNavigationLabels)
+      sidebar ? m_config.config().shell.launcher.categoryIconsOnly
+              : !m_config.config().shell.launcher.showNavigationLabels
   );
-  for (std::size_t i = 0; i <= m_categoryFilterSlots.size(); ++i) {
+  for (std::size_t i = 0; i <= m_categories.slots().size(); ++i) {
     const bool divider = sidebar
-        && (i == m_categoryFilterSlots.size()
-            || (m_categoryFilterSlots[i].type == Category && m_categoryFilterSlots[i].categoryIndex == 0));
+        && (i == m_categories.slots().size()
+            || (m_categories.slots()[i].view == View::Category && m_categories.slots()[i].categoryIndex == 0));
     navigation->addOption(
         navigationItem(i),
         [this, i] {
@@ -3140,46 +780,21 @@ void LauncherPanel::rebuildLauncherNavigation() {
   }
 }
 
-LauncherPanel::ActiveCategoryType LauncherPanel::defaultCategoryType() const {
+LauncherCategories::View LauncherPanel::defaultView() const {
   if (m_startMenuSidebar != nullptr) {
-    return Pinned;
+    return View::Pinned;
   }
-  if (m_config != nullptr) {
-    switch (m_config->config().shell.launcher.defaultView) {
-    case ShellConfig::LauncherDefaultView::Recent:
-      return RecentlyUsed;
-    case ShellConfig::LauncherDefaultView::Pinned:
-      return Pinned;
-    case ShellConfig::LauncherDefaultView::All:
-      return All;
-    case ShellConfig::LauncherDefaultView::Categories:
-      return Category;
-    }
+  switch (m_config.config().shell.launcher.defaultView) {
+  case ShellConfig::LauncherDefaultView::Recent:
+    return View::RecentlyUsed;
+  case ShellConfig::LauncherDefaultView::Pinned:
+    return View::Pinned;
+  case ShellConfig::LauncherDefaultView::All:
+    return View::All;
+  case ShellConfig::LauncherDefaultView::Categories:
+    return View::Category;
   }
-  return All;
-}
-
-void LauncherPanel::applyDefaultView() {
-  m_applyDefaultViewPending = false;
-  if (!m_browserMode || !m_query.empty()) {
-    return;
-  }
-
-  auto slot = std::ranges::find(m_categoryFilterSlots, defaultCategoryType(), &CategoryFilterSlot::type);
-  if (slot == m_categoryFilterSlots.end()) {
-    slot = std::ranges::find(m_categoryFilterSlots, All, &CategoryFilterSlot::type);
-  }
-  if (slot == m_categoryFilterSlots.end()) {
-    return;
-  }
-
-  m_activeCategorySlotIndex = static_cast<std::size_t>(slot - m_categoryFilterSlots.begin());
-  m_activeCategoryType = slot->type;
-  if (m_activeCategoryType == Category && !m_currentCategories.empty()) {
-    m_activeCategory = m_currentCategories.front().label;
-  } else {
-    m_activeCategory.clear();
-  }
+  std::unreachable();
 }
 
 void LauncherPanel::setActiveCategorySlot(std::size_t slotIndex) {
@@ -3187,83 +802,66 @@ void LauncherPanel::setActiveCategorySlot(std::size_t slotIndex) {
     m_sessionReturnView.reset();
   }
   const bool leavingProvider = m_browserMode && (!m_query.empty() || !m_launcherProviderViewId.empty());
-  const std::size_t previousSlotIndex = m_activeCategorySlotIndex;
+  const std::size_t previousSlotIndex = m_categories.selection().slot;
   if (leavingProvider) {
     setQuery("");
   }
-  if (slotIndex >= m_categoryFilterSlots.size()) {
+  if (slotIndex >= m_categories.slots().size()) {
     return;
   }
 
-  const auto& slot = m_categoryFilterSlots[slotIndex];
-  m_activeCategorySlotIndex = slotIndex;
-  m_activeCategoryType = slot.type;
-  if (slot.type == Category && !m_currentCategories.empty()) {
-    if (m_launcherNavigation == nullptr && slot.categoryIndex < m_currentCategories.size()) {
-      m_activeCategory = m_currentCategories[slot.categoryIndex].label;
-    } else if (
-        std::ranges::find(m_currentCategories, m_activeCategory, &LauncherCategory::label) == m_currentCategories.end()
-    ) {
-      m_activeCategory = m_currentCategories.front().label;
-    }
-  } else if (m_launcherNavigation == nullptr) {
-    m_activeCategory.clear();
-  }
+  m_categories.selectSlot(slotIndex);
   if (!m_browserMode && m_categoryFilter != nullptr) {
     m_categoryFilter->select(slotIndex);
   }
   updateCategorySelectionChrome();
-  if (leavingProvider || slotIndex < previousSlotIndex) {
-    queueResultsTransition(ResultsTransition::NavigationBackward);
-  } else if (slotIndex > previousSlotIndex) {
-    queueResultsTransition(ResultsTransition::NavigationForward);
+  if (m_browserMode && (leavingProvider || slotIndex != previousSlotIndex)) {
+    m_resultsView.queueTransition(
+        leavingProvider || slotIndex < previousSlotIndex ? LauncherResultsView::Transition::Backward
+                                                         : LauncherResultsView::Transition::Forward
+    );
   }
   applyActiveCategory();
 }
 
 void LauncherPanel::setActiveBrowserCategory(std::size_t categoryIndex) {
-  if (!m_browserMode || categoryIndex >= m_currentCategories.size()) {
+  if (!m_browserMode || categoryIndex >= m_categories.categories().size()) {
     return;
   }
-  const auto previousCategory = std::ranges::find(m_currentCategories, m_activeCategory, &LauncherCategory::label);
-  const std::size_t previousCategoryIndex = previousCategory == m_currentCategories.end()
-      ? categoryIndex
-      : static_cast<std::size_t>(previousCategory - m_currentCategories.begin());
-  m_activeCategoryType = Category;
-  m_activeCategory = m_currentCategories[categoryIndex].label;
+  const std::size_t previousIndex = m_categories.activeCategory().value_or(categoryIndex);
+  m_categories.selectCategory(categoryIndex);
   m_categoryFilter->select(categoryIndex);
-  const auto slot = std::ranges::find(m_categoryFilterSlots, Category, &CategoryFilterSlot::type);
-  if (slot != m_categoryFilterSlots.end()) {
-    m_activeCategorySlotIndex = static_cast<std::size_t>(slot - m_categoryFilterSlots.begin());
-  }
   updateCategorySelectionChrome();
-  if (categoryIndex < previousCategoryIndex) {
-    queueResultsTransition(ResultsTransition::NavigationBackward);
-  } else if (categoryIndex > previousCategoryIndex) {
-    queueResultsTransition(ResultsTransition::NavigationForward);
-  }
+  queueSlide(previousIndex, categoryIndex);
   applyActiveCategory();
 }
 
+void LauncherPanel::queueSlide(std::size_t from, std::size_t to) {
+  if (from != to) {
+    m_resultsView.queueTransition(
+        to < from ? LauncherResultsView::Transition::Backward : LauncherResultsView::Transition::Forward
+    );
+  }
+}
+
 void LauncherPanel::updateCategorySelectionChrome() {
-  if (m_startMenuSidebar != nullptr && !m_categoryFilterSlots.empty()) {
+  if (m_startMenuSidebar != nullptr && !m_categories.slots().empty()) {
     if (m_showingProviderOverview || (m_resultProviderId.empty() && m_query.empty())) {
-      const std::size_t index = m_showingProviderOverview ? m_categoryFilterSlots.size() : m_activeCategorySlotIndex;
+      const std::size_t index = m_showingProviderOverview ? m_categories.slots().size() : m_categories.selection().slot;
       m_startMenuSidebar->select(index);
       m_startMenuHeading->setText(navigationItem(index).label);
     } else {
       m_startMenuSidebar->select(std::nullopt);
-      const auto provider = std::ranges::find(m_providers, m_resultProviderId, [](const auto& p) { return p->id(); });
+      const LauncherProvider* provider = m_providers.find(m_resultProviderId);
       m_startMenuHeading->setText(
-          provider != m_providers.end() ? (*provider)->displayName()
-                                        : i18n::tr("launcher.browser.sections.search-results")
+          provider != nullptr ? provider->displayName() : i18n::tr("launcher.browser.sections.search-results")
       );
     }
   }
-  if (m_launcherNavigation != nullptr && !m_categoryFilterSlots.empty()) {
+  if (m_launcherNavigation != nullptr && !m_categories.slots().empty()) {
     m_launcherNavigation->select(
-        m_showingProviderOverview || !m_resultProviderId.empty() ? m_categoryFilterSlots.size()
-                                                                 : m_activeCategorySlotIndex
+        m_showingProviderOverview || !m_resultProviderId.empty() ? m_categories.slots().size()
+                                                                 : m_categories.selection().slot
     );
   }
   if (m_launcherPowerButton != nullptr) {
@@ -3273,34 +871,27 @@ void LauncherPanel::updateCategorySelectionChrome() {
 }
 
 void LauncherPanel::setActiveProviderCategory(std::size_t index) {
-  if (index > m_providerCategories.size()) {
+  if (index > m_categories.providerCategories().size()) {
     return;
   }
-  const auto previous = std::ranges::find(m_providerCategories, m_activeProviderCategory, &LauncherCategory::label);
-  const std::size_t previousIndex = previous == m_providerCategories.end()
-      ? 0
-      : static_cast<std::size_t>(previous - m_providerCategories.begin()) + 1;
+  const std::size_t previousIndex = m_categories.activeProviderOption();
   m_categoryFilter->select(index);
-  m_activeProviderCategory = index == 0 ? "" : m_providerCategories[index - 1].label;
-  if (index != previousIndex) {
-    queueResultsTransition(
-        index < previousIndex ? ResultsTransition::NavigationBackward : ResultsTransition::NavigationForward
-    );
-  }
+  m_categories.selectProviderOption(index);
+  queueSlide(previousIndex, index);
   applyActiveCategory();
 }
 
 void LauncherPanel::updateLauncherOptionButtons() {
-  if (m_config == nullptr) {
-    return;
-  }
-  const auto& launcher = m_config->config().shell.launcher;
+  const auto& launcher = m_config.config().shell.launcher;
   if (m_launcherUsageButton != nullptr) {
     const bool startMenuPins = showingStartMenuPins();
     const bool orderingAvailable = launcher.trackUsage
         && !m_showingProviderOverview
         && m_launcherProviderViewId.empty()
-        && (!m_query.empty() || m_activeCategoryType == All || m_activeCategoryType == Category || startMenuPins);
+        && (!m_query.empty()
+            || m_categories.selection().view == View::All
+            || m_categories.selection().view == View::Category
+            || startMenuPins);
     m_launcherUsageButton->setVisible(orderingAvailable);
     m_launcherUsageButton->setParticipatesInLayout(orderingAvailable);
     m_launcherUsageButton->setEnabled(orderingAvailable);
@@ -3317,7 +908,7 @@ void LauncherPanel::updateLauncherOptionButtons() {
     }
   }
   if (m_launcherGridButton != nullptr) {
-    const bool available = supportsResultGrid();
+    const bool available = m_resultsView.supportsGrid();
     m_launcherGridButton->setVisible(available);
     m_launcherGridButton->setParticipatesInLayout(available);
     m_launcherGridButton->setEnabled(available);
@@ -3333,16 +924,16 @@ void LauncherPanel::setCategoryFilterVisible(bool visible) {
   if (m_categoryFilter == nullptr) {
     return;
   }
-  const bool categoriesEnabled = m_config == nullptr || m_config->config().shell.launcher.categories;
+  const bool categoriesEnabled = m_config.config().shell.launcher.categories;
   const bool show = m_browserMode ? visible
-          && (!m_providerCategories.empty()
+          && (!m_categories.providerCategories().empty()
               || (m_launcherNavigation != nullptr
-                  && m_activeCategoryType == Category
+                  && m_categories.selection().view == View::Category
                   && m_query.empty()
                   && m_launcherProviderViewId.empty()
-                  && !m_currentCategories.empty()))
+                  && !m_categories.categories().empty()))
                                   : visible
-          && !m_categoryFilterSlots.empty()
+          && !m_categories.slots().empty()
           && (!m_scopedProviderId.empty() || categoriesEnabled || m_forceCategoryFilterVisible);
   m_categoryFilter->setVisible(show);
   m_categoryFilter->setParticipatesInLayout(show);
@@ -3351,411 +942,50 @@ void LauncherPanel::setCategoryFilterVisible(bool visible) {
   }
 }
 
-bool LauncherPanel::startsWithLauncherPrefix(std::string_view text) const {
-  const std::string& prefix = m_config != nullptr ? m_config->config().shell.launcher.providerPrefix : "/";
-  return text.starts_with(prefix);
-}
-
-std::vector<LauncherResult> LauncherPanel::providerOverviewResults(std::string_view text) const {
-  std::string filter;
-  if (startsWithLauncherPrefix(text)) {
-    const std::string& prefix = m_config != nullptr ? m_config->config().shell.launcher.providerPrefix : "/";
-    filter = StringUtils::toLower(StringUtils::trim(text.substr(prefix.size())));
-  }
-
-  std::vector<LauncherResult> results;
-  results.reserve(m_providers.size());
-  for (const auto& provider : m_providers) {
-    const std::string_view prefix = provider->prefix();
-    if (prefix.empty()) {
-      continue;
-    }
-
-    const std::string title(provider->displayName());
-    const std::string prefixText(prefix);
-    const std::string searchable = StringUtils::toLower(std::format("{} {}", title, prefixText));
-    const double score = filter.empty() ? 0.0 : FuzzyMatch::score(filter, searchable);
-    if (!filter.empty() && !FuzzyMatch::isMatch(score)) {
-      continue;
-    }
-
-    LauncherResult result;
-    result.id = providerOverviewId(prefix);
-    result.providerId = std::string(kProviderOverviewProviderId);
-    result.title = title;
-    result.subtitle = prefixText;
-    result.glyphName = std::string(provider->defaultGlyphName());
-    result.score = score;
-    results.push_back(std::move(result));
-  }
-
-  if (!filter.empty()) {
-    sortResultsByScore(results);
-  }
-  return results;
-}
-
 void LauncherPanel::applyActiveCategory() {
-  m_results.clear();
-  if (m_browserMode && !m_resultProviderId.empty()) {
-    std::ranges::copy_if(m_allResults, std::back_inserter(m_results), [this](const LauncherResult& result) {
-      return m_activeProviderCategory.empty() || result.category == m_activeProviderCategory;
-    });
-    m_selectedIndex = 0;
-    updateCategorySelectionChrome();
-    refreshResults();
-    return;
-  }
-  // Search across all apps while retaining the sidebar selection for when the query clears.
-  switch (m_startMenuSidebar != nullptr && !m_query.empty() ? All : m_activeCategoryType) {
-  case All:
-    m_results = m_allResults;
-    if (m_scopedProviderId.empty() && m_query.empty()) {
-      applyPinnedApplicationOrder();
-    }
-    break;
-  case Pinned:
-    std::ranges::copy_if(m_allResults, std::back_inserter(m_results), [](const LauncherResult& result) {
-      return result.pinned;
-    });
-    applyPinnedApplicationOrder();
-    break;
-  case RecentlyUsed:
-    std::ranges::copy_if(m_allResults, std::back_inserter(m_results), [](const LauncherResult& r) {
-      return r.recentlyUsedIndex > 0;
-    });
-    std::ranges::sort(m_results, [](const LauncherResult& a, const LauncherResult& b) {
-      return a.recentlyUsedIndex > b.recentlyUsedIndex
-          || (a.recentlyUsedIndex == b.recentlyUsedIndex
-              && std::tie(a.providerId, a.id) < std::tie(b.providerId, b.id));
-    });
-    break;
-  case Category:
-    for (const auto& r : m_allResults) {
-      if (r.category == m_activeCategory) {
-        m_results.push_back(r);
+  auto results = m_categories.filter(
+      m_allResults,
+      {
+          .pinned = m_config.config().shell.launcher.pinned,
+          .searching = !m_query.empty(),
+          .scoped = !m_scopedProviderId.empty(),
+          .singleProvider = !m_resultProviderId.empty(),
+          .sortPinsByUsage = showingStartMenuPins() && shouldSortByUsage(),
       }
-    }
-    break;
-  }
-  m_selectedIndex = 0;
+  );
   updateCategorySelectionChrome();
-  refreshResults();
-}
-
-void LauncherPanel::refreshResults() {
-  uiAssertNotRendering("LauncherPanel::refreshResults");
-  if (m_grid == nullptr || m_emptyLabel == nullptr) {
-    return;
-  }
-
-  syncLauncherViewLayout(nullptr);
-  rebuildLauncherSections();
-  m_grid->notifyDataChanged();
-  if (m_results.empty()) {
-    m_grid->setSelectedIndex(std::nullopt);
-    m_grid->scrollView().setScrollOffset(0.0F);
-    if (m_launcherSections != nullptr) {
-      m_launcherSections->scrollView().setScrollOffset(0.0F);
-    }
-  } else {
-    selectResult(std::min(m_selectedIndex, m_results.size() - 1), false);
-  }
-  bindDetailResult();
-  applyEmptyState();
-  animateResultsTransition();
-}
-
-void LauncherPanel::selectResult(std::size_t index, bool scrollToSelection) {
-  if (index >= m_results.size()) {
-    return;
-  }
-  m_selectedIndex = index;
-  if (shouldUseLauncherSections() && m_launcherSectionsAdapter != nullptr && m_launcherSections != nullptr) {
-    m_grid->setSelectedIndex(std::nullopt);
-    m_launcherSectionsAdapter->setSelectedResultIndex(index);
-    m_launcherSections->notifyDataChanged();
-    if (scrollToSelection) {
-      if (const auto row = m_launcherSectionsAdapter->rowForResult(index)) {
-        m_launcherSections->scrollToIndex(*row);
-      }
-    }
-    return;
-  }
-  if (m_grid != nullptr) {
-    m_grid->setSelectedIndex(index);
-  }
-}
-
-void LauncherPanel::applyEmptyState() {
-  if (m_grid == nullptr || m_emptyLabel == nullptr) {
-    return;
-  }
-  const bool empty = m_results.empty();
-  const bool detail = !empty && shouldUseDetailPresentation();
-  const bool sections = !empty && !detail && shouldUseLauncherSections();
-  m_grid->setVisible(!empty && !detail && !sections);
-  m_grid->setParticipatesInLayout(!empty && !detail && !sections);
-  if (m_launcherSections != nullptr) {
-    m_launcherSections->setVisible(sections);
-    m_launcherSections->setParticipatesInLayout(sections);
-  }
-  if (m_detailScroll != nullptr) {
-    m_detailScroll->setVisible(detail);
-    m_detailScroll->setParticipatesInLayout(detail);
-  }
-  m_emptyState->setVisible(empty);
-  m_emptyState->setParticipatesInLayout(empty);
-  if (empty) {
-    if (m_anyProviderLoading && !m_query.empty()) {
-      m_emptyLabel->setText(i18n::tr("launcher.empty.loading"));
-    } else {
-      m_emptyLabel->setText(
-          m_query.empty() ? i18n::tr("launcher.empty.type-to-search") : i18n::tr("launcher.empty.no-results")
-      );
-    }
-  }
-}
-
-bool LauncherPanel::shouldUseDetailPresentation() const {
-  return m_results.size() == 1 && isDetailPresentation(m_results.front());
-}
-
-void LauncherPanel::bindDetailResult() {
-  if (!shouldUseDetailPresentation()
-      || m_detailScroll == nullptr
-      || m_detailSubtitle == nullptr
-      || m_detailBody == nullptr) {
-    return;
-  }
-
-  const LauncherResult& result = m_results.front();
-  const bool hasSubtitle = !result.subtitle.empty();
-  m_detailSubtitle->setVisible(hasSubtitle);
-  m_detailSubtitle->setParticipatesInLayout(hasSubtitle);
-  m_detailSubtitle->setText(singleLinePreview(result.subtitle));
-  m_detailBody->setText(result.title.empty() ? result.id : result.title);
-  m_detailScroll->setScrollOffset(0.0F);
-}
-
-bool LauncherPanel::openAppActionsMenu(std::size_t index, float anchorX, float anchorY) {
-  if (index >= m_results.size()) {
-    return false;
-  }
-  const LauncherResult& base = m_results[index];
-
-  const DesktopEntry* match = nullptr;
-  for (const auto& e : desktopEntries()) {
-    if (e.path == base.desktopEntryPath) {
-      match = &e;
-      break;
-    }
-  }
-  if (match == nullptr) {
-    return false;
-  }
-
-  WaylandConnection* wl = PanelManager::instance().wayland();
-  RenderContext* rc = PanelManager::instance().renderContext();
-  if (wl == nullptr || rc == nullptr) {
-    return false;
-  }
-
-  const auto parentCtx = PanelManager::instance().fallbackPopupParentContext();
-  if (!parentCtx.has_value()) {
-    return false;
-  }
-
-  if (m_actionsMenu == nullptr) {
-    m_actionsMenu = std::make_unique<ContextMenuPopup>(*wl, *rc);
-  }
-
-  std::vector<DesktopAction> actionsCopy = match->actions;
-  const bool launcherPinned =
-      m_config != nullptr && shell::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, *match);
-  const bool canPin = m_config != nullptr && !launcherPinned;
-  const bool canUnpin = m_config != nullptr && launcherPinned;
-
-  constexpr std::int32_t kActionOpen = -1;
-  constexpr std::int32_t kActionPin = -2;
-  constexpr std::int32_t kActionUnpin = -3;
-
-  std::vector<ContextMenuControlEntry> entries;
-  entries.reserve(actionsCopy.size() + 2);
-  entries.push_back(
-      ContextMenuControlEntry{
-          .id = kActionOpen,
-          .label = i18n::tr("launcher.context-menu.open"),
-          .enabled = true,
-          .separator = false,
-          .hasSubmenu = false,
-      }
-  );
-  // Desktop actions sit above pin/unpin so pin stays last in the menu.
-  for (std::int32_t i = 0; i < static_cast<std::int32_t>(actionsCopy.size()); ++i) {
-    entries.push_back(
-        ContextMenuControlEntry{
-            .id = i,
-            .label = actionsCopy[static_cast<std::size_t>(i)].name,
-            .enabled = true,
-            .separator = false,
-            .hasSubmenu = false,
-        }
-    );
-  }
-  if (canPin) {
-    entries.push_back(
-        ContextMenuControlEntry{
-            .id = kActionPin,
-            .label = i18n::tr("launcher.context-menu.pin"),
-            .enabled = true,
-            .separator = false,
-            .hasSubmenu = false,
-        }
-    );
-  } else if (canUnpin) {
-    entries.push_back(
-        ContextMenuControlEntry{
-            .id = kActionUnpin,
-            .label = i18n::tr("launcher.context-menu.unpin"),
-            .enabled = true,
-            .separator = false,
-            .hasSubmenu = false,
-        }
-    );
-  }
-
-  const float scale = contentScale();
-  constexpr float kMenuWidth = 240.0F;
-  const float minMenuWidth = kMenuWidth * scale;
-
-  PanelManager::instance().beginAttachedPopup(parentCtx->surface);
-  PanelManager::instance().setActivePopup(m_actionsMenu.get());
-
-  m_actionsMenu->setOnDismissed([parentSurface = parentCtx->surface] {
-    PanelManager::instance().clearActivePopup();
-    PanelManager::instance().endAttachedPopup(parentSurface);
-  });
-
-  m_actionsMenu->setOnActivate([this, base, actionsCopy = std::move(actionsCopy),
-                                entryForPin = *match](const ContextMenuControlEntry& entry) {
-    LauncherResult result = base;
-    if (entry.id == kActionPin) {
-      if (m_config == nullptr
-          || entryForPin.id.empty()
-          || shell::pinned_apps::containsEntry(m_config->config().shell.launcher.pinned, entryForPin)) {
-        return;
-      }
-      std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
-      pinned.push_back(entryForPin.id);
-      if (m_config->setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
-        reapplyCurrentQuery();
-      }
-      return;
-    }
-    if (entry.id == kActionUnpin) {
-      if (m_config == nullptr) {
-        return;
-      }
-      std::vector<std::string> pinned = m_config->config().shell.launcher.pinned;
-      shell::pinned_apps::removeEntry(pinned, entryForPin);
-      if (m_config->setOverride({"shell", "launcher", "pinned"}, std::move(pinned))) {
-        reapplyCurrentQuery();
-      }
-      return;
-    }
-    if (entry.id >= 0 && entry.id < static_cast<std::int32_t>(actionsCopy.size())) {
-      const DesktopAction& action = actionsCopy[static_cast<std::size_t>(entry.id)];
-      result.id = AppProvider::actionResultId(result.desktopEntryPath, action.id);
-      result.desktopActionId = action.id;
-    } else if (entry.id != kActionOpen) {
-      return;
-    }
-
-    for (auto& provider : m_providers) {
-      if (provider->id() != std::string_view(result.providerId)) {
-        continue;
-      }
-      if (!provider->activate(result)) {
-        return;
-      }
-      finishActivation(*provider, result.id, provider->supportsAutoPaste(), !result.desktopEntryPath.empty());
-      return;
-    }
-    return;
-  });
-
-  const float inset = std::round(std::max(4.0F, Style::spaceXs * scale));
-  const auto ax = static_cast<std::int32_t>(std::round(anchorX - inset));
-  const auto ay = static_cast<std::int32_t>(std::round(anchorY - inset));
-  const auto aw = static_cast<std::int32_t>(std::round(inset * 2.0F));
-  const auto ah = static_cast<std::int32_t>(std::round(inset * 2.0F));
-
-  m_actionsMenu->open(
-      ContextMenuPopupRequest{
-          .entries = std::move(entries),
-          .minMenuWidth = minMenuWidth,
-          .maxMenuWidth = Style::menuAutoMaxWidth * scale,
-          .maxVisible = 12,
-          .anchor =
-              PopupAnchorRect{
-                  .x = ax,
-                  .y = ay,
-                  .width = std::max(1, aw),
-                  .height = std::max(1, ah),
-              },
-          .parent = PopupSurfaceParent{
-              .attach = parentCtx->attach,
-              .output = parentCtx->output,
-          },
-      }
-  );
-  return true;
-}
-
-void LauncherPanel::activateAt(std::size_t index) {
-  if (index >= m_results.size()) {
-    return;
-  }
-  selectResult(index, false);
-  activateSelected();
+  const auto shown = presentation(results);
+  m_resultsView.setResults(std::move(results), shown);
 }
 
 void LauncherPanel::activateSelected() {
-  if (m_selectedIndex >= m_results.size()) {
+  const LauncherResult* selected = m_resultsView.selected();
+  if (selected == nullptr) {
     return;
   }
 
-  const auto& result = m_results[m_selectedIndex];
-  if (result.providerId == kProviderOverviewProviderId && result.id.starts_with(kProviderOverviewResultPrefix)) {
-    std::string prefix = result.id.substr(kProviderOverviewResultPrefix.size());
-    if (!prefix.empty()) {
-      prefix += ' ';
-    }
+  const LauncherResult& result = *selected;
+  if (auto prefix = LauncherProviders::overviewPrefix(result)) {
+    *prefix += ' ';
     if (m_input != nullptr) {
-      m_input->setValue(prefix);
+      m_input->setValue(*prefix);
     }
-    if (m_grid != nullptr) {
-      m_grid->scrollView().setScrollOffset(0.0F);
-    }
-    onInputChanged(prefix);
+    m_resultsView.scrollToTop();
+    onInputChanged(*prefix);
     return;
   }
 
+  activateResult(result);
+}
+
+void LauncherPanel::activateResult(const LauncherResult& result) {
   // Dispatch only to the provider that produced this result. Providers can use
   // overlapping id shapes, so probing every provider risks side effects.
-  for (auto& provider : m_providers) {
-    if (provider->id() != std::string_view(result.providerId)) {
-      continue;
-    }
-
-    if (!provider->activate(result)) {
-      return;
-    }
-
-    finishActivation(*provider, result.id, provider->supportsAutoPaste(), !result.desktopEntryPath.empty());
+  LauncherProvider* provider = m_providers.find(result.providerId);
+  if (provider == nullptr || !provider->activate(result)) {
     return;
   }
+  finishActivation(*provider, result.id, provider->supportsAutoPaste(), !result.desktopEntryPath.empty());
 }
 
 bool LauncherPanel::cycleCategories(int direction) {
@@ -3763,56 +993,40 @@ bool LauncherPanel::cycleCategories(int direction) {
     return false;
   }
 
-  const auto wrapIndex = [](int index, int count) {
-    int next = index % count;
-    if (next < 0) {
-      next += count;
-    }
-    return next;
+  const auto wrap = [direction](std::size_t index, std::size_t count) {
+    const int size = static_cast<int>(count);
+    return static_cast<std::size_t>(((static_cast<int>(index) + direction) % size + size) % size);
   };
 
-  if (m_startMenuSidebar != nullptr && m_providerCategories.empty()) {
-    const int count = static_cast<int>(m_categoryFilterSlots.size()) + 1;
-    const int current = m_showingProviderOverview ? count - 1 : static_cast<int>(m_activeCategorySlotIndex);
-    activateNavigationItem(static_cast<std::size_t>(wrapIndex(current + direction, count)));
+  if (m_startMenuSidebar != nullptr && m_categories.providerCategories().empty()) {
+    const std::size_t overview = m_categories.slots().size();
+    activateNavigationItem(wrap(m_showingProviderOverview ? overview : m_categories.selection().slot, overview + 1));
     return true;
   }
 
   if (m_browserMode) {
     if (m_categoryFilter != nullptr && m_categoryFilter->visible()) {
-      if (!m_providerCategories.empty()) {
-        const int count = static_cast<int>(m_providerCategories.size() + 1);
-        const auto active = std::ranges::find(m_providerCategories, m_activeProviderCategory, &LauncherCategory::label);
-        const int current = m_activeProviderCategory.empty() || active == m_providerCategories.end()
-            ? 0
-            : static_cast<int>(active - m_providerCategories.begin()) + 1;
-        setActiveProviderCategory(static_cast<std::size_t>(wrapIndex(current + direction, count)));
+      if (const auto& options = m_categories.providerCategories(); !options.empty()) {
+        setActiveProviderCategory(wrap(m_categories.activeProviderOption(), options.size() + 1));
         return true;
       }
-      if (m_activeCategoryType == Category && m_currentCategories.size() >= 2) {
-        const auto active = std::ranges::find(m_currentCategories, m_activeCategory, &LauncherCategory::label);
-        const int current =
-            active == m_currentCategories.end() ? 0 : static_cast<int>(active - m_currentCategories.begin());
-        setActiveBrowserCategory(
-            static_cast<std::size_t>(wrapIndex(current + direction, static_cast<int>(m_currentCategories.size())))
-        );
+      const std::size_t count = m_categories.categories().size();
+      if (m_categories.selection().view == View::Category && count >= 2) {
+        setActiveBrowserCategory(wrap(m_categories.activeCategory().value_or(0), count));
         return true;
       }
       return false;
     }
 
-    if (m_currentCategories.empty()) {
+    const auto slot = m_categories.slotOf(View::Category);
+    if (!slot.has_value()) {
       return false;
     }
-    const auto categorySlot = std::ranges::find(m_categoryFilterSlots, Category, &CategoryFilterSlot::type);
-    if (categorySlot == m_categoryFilterSlots.end()) {
-      return false;
-    }
-    setActiveCategorySlot(static_cast<std::size_t>(categorySlot - m_categoryFilterSlots.begin()));
+    setActiveCategorySlot(*slot);
     return true;
   }
 
-  if (m_categoryFilter == nullptr || m_categoryFilterSlots.size() < 2) {
+  if (m_categoryFilter == nullptr || m_categories.slots().size() < 2) {
     return false;
   }
   if (!m_categoryFilter->visible()) {
@@ -3820,102 +1034,12 @@ bool LauncherPanel::cycleCategories(int direction) {
     setCategoryFilterVisible(true);
     return m_categoryFilter->visible();
   }
-  const int next = wrapIndex(
-      static_cast<int>(m_activeCategorySlotIndex) + direction, static_cast<int>(m_categoryFilterSlots.size())
-  );
-  setActiveCategorySlot(static_cast<std::size_t>(next));
+  setActiveCategorySlot(wrap(m_categories.selection().slot, m_categories.slots().size()));
   return true;
 }
 
 bool LauncherPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) {
-  const bool sectionNav =
-      shouldUseLauncherSections() && m_launcherSectionsAdapter != nullptr && m_launcherSections != nullptr;
-  const bool gridNav = !sectionNav && m_usingAppGrid && m_grid != nullptr;
-  const int columns = gridNav ? static_cast<int>(std::max<std::size_t>(1, m_grid->layoutColumnCount())) : 1;
-
-  const auto moveSelection = [this](int delta) {
-    if (m_results.empty()) {
-      return;
-    }
-    const int last = static_cast<int>(m_results.size() - 1);
-    const int next = std::clamp(static_cast<int>(m_selectedIndex) + delta, 0, last);
-    if (next == static_cast<int>(m_selectedIndex)) {
-      return;
-    }
-    selectResult(static_cast<std::size_t>(next), true);
-  };
-
-  const auto moveSectionSelection = [this](bool vertical, int direction, std::size_t rows) {
-    if (m_launcherSectionsAdapter == nullptr || m_results.empty()) {
-      return;
-    }
-    const std::optional<std::size_t> next = vertical
-        ? m_launcherSectionsAdapter->moveVertical(m_selectedIndex, direction, rows)
-        : m_launcherSectionsAdapter->moveHorizontal(m_selectedIndex, direction);
-    if (next.has_value()) {
-      selectResult(*next, true);
-    }
-  };
-
-  if (KeySymbol::isPageUp(sym)) {
-    if (sectionNav) {
-      const std::size_t rows = m_launcherSectionsAdapter->estimatedVisibleApplicationRows(
-          m_launcherSections->scrollView().contentViewportHeight()
-      );
-      moveSectionSelection(true, -1, rows);
-      return true;
-    }
-    const int stride = m_grid != nullptr ? static_cast<int>(m_grid->pageItemStride()) : 1;
-    moveSelection(-stride);
-    return true;
-  }
-
-  if (KeySymbol::isPageDown(sym)) {
-    if (sectionNav) {
-      const std::size_t rows = m_launcherSectionsAdapter->estimatedVisibleApplicationRows(
-          m_launcherSections->scrollView().contentViewportHeight()
-      );
-      moveSectionSelection(true, 1, rows);
-      return true;
-    }
-    const int stride = m_grid != nullptr ? static_cast<int>(m_grid->pageItemStride()) : 1;
-    moveSelection(stride);
-    return true;
-  }
-
-  if (KeybindMatcher::matches(KeybindAction::Up, sym, modifiers)) {
-    if (sectionNav) {
-      moveSectionSelection(true, -1, 1);
-      return true;
-    }
-    moveSelection(gridNav ? -columns : -1);
-    return true;
-  }
-
-  if (KeybindMatcher::matches(KeybindAction::Down, sym, modifiers)) {
-    if (sectionNav) {
-      moveSectionSelection(true, 1, 1);
-      return true;
-    }
-    moveSelection(gridNav ? columns : 1);
-    return true;
-  }
-
-  if ((gridNav || sectionNav) && KeybindMatcher::matches(KeybindAction::Left, sym, modifiers)) {
-    if (sectionNav) {
-      moveSectionSelection(false, -1, 1);
-    } else {
-      moveSelection(-1);
-    }
-    return true;
-  }
-
-  if ((gridNav || sectionNav) && KeybindMatcher::matches(KeybindAction::Right, sym, modifiers)) {
-    if (sectionNav) {
-      moveSectionSelection(false, 1, 1);
-    } else {
-      moveSelection(1);
-    }
+  if (m_resultsView.navigate(sym, modifiers)) {
     return true;
   }
 
@@ -3923,19 +1047,7 @@ bool LauncherPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) {
   // Validate chord). Menu navigation uses the Up/Down/Validate/Cancel keybinds.
   if ((modifiers & KeyMod::Shift) != 0
       && KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers & ~KeyMod::Shift)) {
-    float anchorX = 0.0F;
-    float anchorY = 0.0F;
-    if (sectionNav && m_launcherSections != nullptr) {
-      Node::absolutePosition(m_launcherSections, anchorX, anchorY);
-      anchorX += m_launcherSections->width() * 0.5F;
-      anchorY += m_launcherSections->height() * 0.5F;
-    } else if (m_grid != nullptr && !m_grid->absoluteAnchorForIndex(m_selectedIndex, anchorX, anchorY)) {
-      Node::absolutePosition(m_grid, anchorX, anchorY);
-      anchorX += m_grid->width() * 0.5F;
-      anchorY += m_grid->height() * 0.5F;
-    }
-
-    return openAppActionsMenu(m_selectedIndex, anchorX, anchorY);
+    return m_resultsView.openSelectedMenu();
   }
 
   if (KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)) {

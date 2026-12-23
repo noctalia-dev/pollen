@@ -32,14 +32,12 @@ namespace {
     using namespace std::chrono_literals;
     scripting::ScriptApiContext api;
     const auto bind = [](LuauHost& host, scripting::PluginBindingContext& ctx) {
-      ctx.host = &host;
-      ctx.ownerId = host.runtimeName();
-      host.setScriptContext(&ctx);
-      scripting::registerPluginBindings(host.state(), &ctx);
+      ctx.ownerId = host.context().runtimeName;
+      scripting::registerPluginBindings(host.context().thread, &ctx);
       TEST_CHECK(host.exec("=ui-prelude", scripting::kUiPrelude));
     };
     scripting::PluginBindingContext tile;
-    LuauHost action(api, "test/recorder:record");
+    LuauHost action(api, tile, "test/recorder:record", {}, nullptr);
     bind(action, tile);
     TEST_CHECK(action.exec("=record", R"(
       local active = false
@@ -57,7 +55,7 @@ namespace {
     TEST_CHECK(tile.patch.active == true);
 
     scripting::PluginBindingContext card;
-    LuauHost counter(api, "test/recorder:counter");
+    LuauHost counter(api, card, "test/recorder:counter", {}, nullptr);
     bind(counter, card);
     TEST_CHECK(counter.exec("=counter", R"(
       local count = 0

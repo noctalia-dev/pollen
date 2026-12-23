@@ -48,7 +48,7 @@ namespace scripting {
     }
 
     // Per-call budgets, spent in worker-thread CPU time (see threadCpuTime() in
-    // luau_host.cpp).
+    // script_caller.cpp).
     constexpr auto kLoadBudget = std::chrono::milliseconds(100);
     // Regular plugin calls share one CPU ceiling regardless of their event source.
     constexpr auto kCallBudget = std::chrono::milliseconds(25);
@@ -774,139 +774,140 @@ namespace scripting {
       if (host == nullptr) {
         return std::nullopt;
       }
+      PlatformApi& api = host->platform();
 
       if (event.kind == ScriptEventKind::AsyncCommandResult) {
-        if (event.hostId != host->hostId() || !host->hasAsyncCommandCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.process.hasCommandCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callAsyncCommandCallback(event.callbackRef, event.commandResult, event.budget);
+        const bool ok = api.process.callCommandCallback(event.callbackRef, event.commandResult, event.budget);
         return collectResult(event, "async command callback", ok);
       }
 
       if (event.kind == ScriptEventKind::AsyncFileResult) {
-        if (event.hostId != host->hostId() || !host->hasAsyncFileCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.files.hasReadCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
         const bool ok =
-            host->callAsyncFileCallback(event.callbackRef, event.fileOk, event.fileData, event.fileError, event.budget);
+            api.files.callReadCallback(event.callbackRef, event.fileOk, event.fileData, event.fileError, event.budget);
         return collectResult(event, "async file callback", ok);
       }
 
       if (event.kind == ScriptEventKind::AsyncProcessMatchResult) {
-        if (event.hostId != host->hostId() || !host->hasAsyncProcessMatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.process.hasMatchCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callAsyncProcessMatchCallback(event.callbackRef, event.processMatchResult, event.budget);
+        const bool ok = api.process.callMatchCallback(event.callbackRef, event.processMatchResult, event.budget);
         return collectResult(event, "process match callback", ok);
       }
 
       if (event.kind == ScriptEventKind::AsyncHttpResult) {
-        if (event.hostId != host->hostId() || !host->hasAsyncHttpCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.http.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
         const bool ok = event.httpIsDownload
-            ? host->callAsyncDownloadCallback(event.callbackRef, event.httpOk, event.budget)
-            : host->callAsyncHttpCallback(
+            ? api.http.callDownloadCallback(event.callbackRef, event.httpOk, event.budget)
+            : api.http.callResponseCallback(
                   event.callbackRef, event.httpOk, event.httpStatus, event.httpBody, event.budget
               );
         return collectResult(event, "http callback", ok);
       }
 
       if (event.kind == ScriptEventKind::SoundLoadResult) {
-        if (event.hostId != host->hostId() || !host->hasSoundLoadCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.sound.hasLoadCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
         const bool ok =
-            host->callSoundLoadCallback(event.callbackRef, event.soundLoadOk, event.soundLoadError, event.budget);
+            api.sound.callLoadCallback(event.callbackRef, event.soundLoadOk, event.soundLoadError, event.budget);
         return collectResult(event, "sound load callback", ok);
       }
 
       if (event.kind == ScriptEventKind::ColorPickerResult) {
-        if (event.hostId != host->hostId() || !host->hasColorPickerCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.color.hasPickerCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callColorPickerCallback(event.callbackRef, event.colorPickerResult, event.budget);
+        const bool ok = api.color.callPickerCallback(event.callbackRef, event.colorPickerResult, event.budget);
         return collectResult(event, "color picker callback", ok);
       }
 
       if (event.kind == ScriptEventKind::UmbrielActionResult) {
-        if (event.hostId != host->hostId() || !host->hasUmbrielActionCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.compositor.hasActionCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callUmbrielActionCallback(event.callbackRef, event.umbrielActionError, event.budget);
+        const bool ok = api.compositor.callActionCallback(event.callbackRef, event.umbrielActionError, event.budget);
         return collectResult(event, "umbriel action callback", ok);
       }
 
       if (event.kind == ScriptEventKind::StateWatchResult) {
-        if (!host->hasStateWatchCallback(event.callbackRef)) {
+        if (!api.state.hasWatchCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callStateWatchCallback(event.callbackRef, event.stateJson, event.budget);
+        const bool ok = api.state.callWatchCallback(event.callbackRef, event.stateJson, event.budget);
         return collectResult(event, "state watch callback", ok);
       }
 
       if (event.kind == ScriptEventKind::IdleWatchResult) {
-        if (event.hostId != host->hostId() || !host->hasIdleWatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.idle.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callIdleWatchCallback(event.callbackRef, event.idle, event.budget);
+        const bool ok = api.idle.callCallback(event.callbackRef, event.idle, event.budget);
         return collectResult(event, "idle watch callback", ok);
       }
 
       if (event.kind == ScriptEventKind::NightLightWatchResult) {
-        if (event.hostId != host->hostId() || !host->hasNightLightWatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.nightLight.hasCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callNightLightWatchCallback(event.callbackRef, event.nightLightState, event.budget);
+        const bool ok = api.nightLight.callCallback(event.callbackRef, event.nightLightState, event.budget);
         return collectResult(event, "night light watch callback", ok);
       }
 
       if (event.kind == ScriptEventKind::CompositorEvent) {
-        if (event.hostId != host->hostId() || !host->hasCompositorSubscriptionCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.compositor.hasEventCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callCompositorEventCallback(
+        const bool ok = api.compositor.callEventCallback(
             event.callbackRef, event.compositorEvent, event.compositorEventData.get(), event.budget
         );
         return collectResult(event, "compositor event callback", ok);
       }
 
       if (event.kind == ScriptEventKind::StreamLine) {
-        if (event.hostId != host->hostId() || !host->hasStreamCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.process.hasStreamCallback(event.callbackRef)) {
           return std::nullopt; // stale (reloaded host) or unregistered
         }
         bindingContext.beginCallback();
-        const bool ok = host->callStreamCallback(event.callbackRef, event.first, event.budget);
+        const bool ok = api.process.callStreamCallback(event.callbackRef, event.first, event.budget);
         return collectResult(event, "stream callback", ok);
       }
 
       if (event.kind == ScriptEventKind::HttpStreamLine) {
-        if (event.hostId != host->hostId() || !host->hasHttpStream(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.http.hasStream(event.callbackRef)) {
           return std::nullopt; // stale (reloaded host) or stopped stream
         }
         bindingContext.beginCallback();
-        const bool ok = host->callHttpStreamLineCallback(event.callbackRef, event.first, event.budget);
+        const bool ok = api.http.callStreamLineCallback(event.callbackRef, event.first, event.budget);
         return collectResult(event, "http stream callback", ok);
       }
 
       if (event.kind == ScriptEventKind::HttpStreamClosed) {
-        if (event.hostId != host->hostId() || !host->hasHttpStream(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !api.http.hasStream(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
         const bool ok =
-            host->callHttpStreamCloseCallback(event.callbackRef, event.httpOk, event.httpStatus, event.budget);
+            api.http.callStreamCloseCallback(event.callbackRef, event.httpOk, event.httpStatus, event.budget);
         return collectResult(event, "http stream close callback", ok);
       }
 
@@ -965,79 +966,73 @@ namespace scripting {
         return failed;
       }
 
-      host = std::make_unique<LuauHost>(scriptApi, runtimeName);
       reportedModuleCount = 0;
       {
         std::scoped_lock lock(mutex);
         settingDependencies.clear();
       }
       bindingContext.settings = &settings;
-      bindingContext.host = host.get();
       bindingContext.ownerId = runtimeName;
-      host->setPluginDir(pluginDir);
-      host->setSettingReadRecorder([this](std::string_view path) {
+      host = std::make_unique<LuauHost>(scriptApi, bindingContext, runtimeName, pluginDir, httpClient);
+      PlatformApi& api = host->platform();
+      api.settings.setReadRecorder([this](std::string_view path) {
         std::scoped_lock lock(mutex);
         settingDependencies.emplace(path);
       });
-      host->loadTranslations();
-      host->setHttpClient(httpClient);
-      host->setScriptContext(&bindingContext);
-      registerPluginBindings(host->state(), &bindingContext);
+      registerPluginBindings(host->context().thread, &bindingContext);
 
       std::weak_ptr<State> weak = shared_from_this();
       const std::string pluginId = runtimeName.substr(0, runtimeName.find(':'));
       const std::uint64_t token = stateToken;
-      host->setStateWatchHandler([weak, pluginId, token](const std::string& key, int callbackRef) {
+      api.state.setWatchHandler([weak, pluginId, token](const std::string& key, int callbackRef) {
         PluginStateStore::instance().watch(pluginId, key, token, [weak, callbackRef](const std::string& json) {
           if (auto state = weak.lock()) {
             state->enqueueStateWatchResult(callbackRef, json);
           }
         });
       });
-      host->setAsyncCommandResultHandler([weak](std::uint64_t hostId, int callbackRef, process::RunResult result) {
+      api.process.setCommandResultHandler([weak](std::uint64_t hostId, int callbackRef, process::RunResult result) {
         if (auto state = weak.lock()) {
           state->enqueueAsyncResult(hostId, callbackRef, std::move(result));
         }
       });
-      host->setAsyncFileResultHandler(
+      api.files.setReadResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, bool ok, std::string data, std::string error) {
             if (auto state = weak.lock()) {
               state->enqueueAsyncFileResult(hostId, callbackRef, ok, std::move(data), std::move(error));
             }
           }
       );
-      host->setAsyncProcessMatchResultHandler([weak](std::uint64_t hostId, int callbackRef, bool matched) {
+      api.process.setMatchResultHandler([weak](std::uint64_t hostId, int callbackRef, bool matched) {
         if (auto state = weak.lock()) {
           state->enqueueAsyncProcessMatchResult(hostId, callbackRef, matched);
         }
       });
-      host->setAsyncHttpResultHandler(
+      api.http.setResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, bool ok, int status, std::string body, bool isDownload) {
             if (auto state = weak.lock()) {
               state->enqueueAsyncHttpResult(hostId, callbackRef, ok, status, std::move(body), isDownload);
             }
           }
       );
-      host->setColorPickerResultHandler(
-          [weak](std::uint64_t hostId, int callbackRef, std::optional<std::string> color) {
-            if (auto state = weak.lock()) {
-              state->enqueueColorPickerResult(hostId, callbackRef, std::move(color));
-            }
-          }
-      );
-      host->setUmbrielActionResultHandler(
+      api.color.setPickerResultHandler([weak](std::uint64_t hostId, int callbackRef, std::optional<std::string> color) {
+        if (auto state = weak.lock()) {
+          state->enqueueColorPickerResult(hostId, callbackRef, std::move(color));
+        }
+      });
+      api.compositor.setActionResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, std::optional<std::string> error) {
             if (auto state = weak.lock()) {
               state->enqueueUmbrielActionResult(hostId, callbackRef, std::move(error));
             }
           }
       );
-      host->setStreamLineHandler([weak](std::uint64_t hostId, int callbackRef, std::string line) {
+      api.process.setStreamLineHandler([weak](std::uint64_t hostId, int callbackRef, std::string line) {
         if (auto state = weak.lock()) {
           state->enqueueStreamLine(hostId, callbackRef, std::move(line));
         }
       });
-      host->setHttpStreamEventHandler(
+      api.http.setStreamEventHandler(
           [weak](std::uint64_t hostId, int streamKey, bool closed, std::string line, bool ok, int status) {
             if (auto state = weak.lock()) {
               state->enqueueHttpStreamEvent(hostId, streamKey, closed, std::move(line), ok, status);
@@ -1127,7 +1122,7 @@ namespace scripting {
       result.generation = event.generation;
       result.callbackName = std::string(callbackName);
       result.ok = ok;
-      result.timedOut = host != nullptr && host->lastCallTimedOut();
+      result.timedOut = host != nullptr && host->context().calls.lastCallTimedOut();
       result.patch = bindingContext.patch;
       result.sideEffects = bindingContext.sideEffects;
       result.contextMenuRequest = bindingContext.contextMenuRequest;
@@ -1138,8 +1133,8 @@ namespace scripting {
         result.error = "script callback failed";
         if (result.timedOut) {
           result.error = "script callback exceeded its CPU budget";
-        } else if (host != nullptr && !host->lastError().empty()) {
-          result.error = host->lastError();
+        } else if (host != nullptr && !host->context().calls.lastError().empty()) {
+          result.error = host->context().calls.lastError();
         }
       }
 

@@ -515,7 +515,7 @@ public:
       return;
     }
     const std::size_t historyIndex = (*m_filteredIndices)[index];
-    const auto& history = m_clipboard->history();
+    const auto& history = m_clipboard->history().entries();
     if (historyIndex >= history.size()) {
       return;
     }
@@ -526,10 +526,10 @@ public:
       // Thumbnails are applied as raw pixels, so size them for the output's buffer scale.
       const float renderScale = m_renderer->renderScale() > 0.0F ? m_renderer->renderScale() : 1.0F;
       const int targetPx = static_cast<int>(std::ceil(kListThumbSize * m_scale * renderScale));
-      if (const auto lookup = m_clipboard->imageThumbnail(historyIndex, targetPx); lookup.supported) {
+      if (const auto lookup = m_clipboard->history().imageThumbnail(historyIndex, targetPx); lookup.supported) {
         thumbnail = lookup.thumbnail;
       } else {
-        imageSource = m_clipboard->imageDataUri(historyIndex).value_or("");
+        imageSource = m_clipboard->history().imageDataUri(historyIndex).value_or("");
       }
     }
     row->bind(
@@ -555,7 +555,7 @@ private:
 ClipboardPanel::ClipboardPanel(ClipboardService* clipboard, ConfigService* config, AsyncTextureCache* asyncTextures)
     : m_clipboard(clipboard), m_config(config), m_asyncTextures(asyncTextures) {
   if (m_clipboard != nullptr) {
-    m_clipboard->setThumbnailReadyCallback([this] {
+    m_clipboard->history().setThumbnailReadyCallback([this] {
       if (m_listGrid != nullptr) {
         m_listGrid->notifyDataChanged();
         PanelManager::instance().refresh();
@@ -566,7 +566,7 @@ ClipboardPanel::ClipboardPanel(ClipboardService* clipboard, ConfigService* confi
 
 ClipboardPanel::~ClipboardPanel() {
   if (m_clipboard != nullptr) {
-    m_clipboard->setThumbnailReadyCallback({});
+    m_clipboard->history().setThumbnailReadyCallback({});
   }
 }
 
@@ -584,7 +584,7 @@ float ClipboardPanel::preferredHeight() const { return scaled(Style::controlHeig
 
 float ClipboardPanel::measureContentHeight(Renderer& renderer, float) {
   // Keep the search field stationary while filtering. Only changes to history resize the panel.
-  const std::size_t count = m_clipboard ? m_clipboard->history().size() : 0;
+  const std::size_t count = m_clipboard ? m_clipboard->history().entries().size() : 0;
   if (!count) {
     return scaled(kMinContentHeight);
   }
@@ -886,7 +886,7 @@ void ClipboardPanel::doUpdate(Renderer& renderer) {
     return;
   }
 
-  if (m_lastChangeSerial != m_clipboard->changeSerial()) {
+  if (m_lastChangeSerial != m_clipboard->history().changeSerial()) {
     // The history moved underneath us (an IPC clear, another app's copy, a trim). A pending
     // confirmation was armed against contents that are no longer on screen.
     resetClearConfirmation();
@@ -898,7 +898,7 @@ void ClipboardPanel::doUpdate(Renderer& renderer) {
       m_selectedIndex = m_filteredIndices.size() - 1;
     }
 
-    m_lastChangeSerial = m_clipboard->changeSerial();
+    m_lastChangeSerial = m_clipboard->history().changeSerial();
     updateListState();
     if (m_listGrid != nullptr) {
       m_listGrid->notifyDataChanged();
@@ -938,7 +938,7 @@ void ClipboardPanel::onOpen(std::string_view /*context*/) {
     );
     m_listGrid->scrollView().setScrollOffset(0.0F);
   }
-  m_lastChangeSerial = m_clipboard != nullptr ? m_clipboard->changeSerial() : 0;
+  m_lastChangeSerial = m_clipboard != nullptr ? m_clipboard->history().changeSerial() : 0;
   schedulePreviewPayloadRefresh(false);
 }
 
@@ -984,7 +984,7 @@ void ClipboardPanel::onClose() {
   m_pendingScrollToSelected = false;
 
   if (m_clipboard != nullptr) {
-    m_clipboard->evictAllPayloads();
+    m_clipboard->history().evictAllPayloads();
   }
   if (m_asyncTextures != nullptr) {
     DeferredCall::callLater([asyncTextures = m_asyncTextures] { asyncTextures->trimUnused(0); });
@@ -1057,7 +1057,7 @@ void ClipboardPanel::schedulePreviewPayloadRefresh(bool debounced) {
 
 void ClipboardPanel::updateListState() {
   static const std::deque<ClipboardEntry> emptyHistory;
-  const auto& history = m_clipboard ? m_clipboard->history() : emptyHistory;
+  const auto& history = m_clipboard ? m_clipboard->history().entries() : emptyHistory;
   const bool empty = history.empty() || m_filteredIndices.empty();
   const bool hasHistory = !history.empty();
   const bool hasPinned = std::ranges::any_of(history, [](const ClipboardEntry& entry) { return entry.pinned; });
@@ -1114,7 +1114,7 @@ void ClipboardPanel::updatePreviewActions() {
 
   if (m_clipboard != nullptr) {
     const std::size_t historyIndex = selectedHistoryIndex();
-    const auto& history = m_clipboard->history();
+    const auto& history = m_clipboard->history().entries();
     if (historyIndex != static_cast<std::size_t>(-1) && historyIndex < history.size()) {
       hasSelection = true;
       pinned = history[historyIndex].pinned;
@@ -1157,11 +1157,11 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
   m_lastPreviewWidth = width;
   m_lastPreviewHeight = height;
   const std::size_t historyIndex = selectedHistoryIndex();
-  if (!m_clipboard || historyIndex >= m_clipboard->history().size() || width <= 0 || height <= 0) {
+  if (!m_clipboard || historyIndex >= m_clipboard->history().entries().size() || width <= 0 || height <= 0) {
     return;
   }
 
-  const auto& entry = m_clipboard->history()[historyIndex];
+  const auto& entry = m_clipboard->history().entries()[historyIndex];
   Color previewColor;
   const bool isColor = !entry.isImage() && tryParseCssColor(entry.textPreview, previewColor);
   m_previewTitle->setText(previewTitle(entry, isColor));
@@ -1221,7 +1221,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
           || selectedHistoryIndex() != historyIndex) {
         return;
       }
-      const auto& currentHistory = m_clipboard->history();
+      const auto& currentHistory = m_clipboard->history().entries();
       if (historyIndex >= currentHistory.size() || !showLoadedImage()) {
         return;
       }
@@ -1230,7 +1230,7 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
       );
       PanelManager::instance().refresh();
     });
-    if (const auto imageSource = m_clipboard->imageDataUri(historyIndex)) {
+    if (const auto imageSource = m_clipboard->history().imageDataUri(historyIndex)) {
       image->setSourceFile(renderer, *imageSource, {.targetSize = previewTargetSize});
       if (showLoadedImage()) {
         m_previewMeta->setText(formatPreviewMeta(entry, image->sourceWidth(), image->sourceHeight()));
@@ -1253,8 +1253,8 @@ void ClipboardPanel::rebuildPreview(Renderer& renderer, float width, float heigh
       );
     }
 
-    m_clipboard->ensureEntryLoaded(historyIndex);
-    const auto& loadedEntry = m_clipboard->history()[historyIndex];
+    m_clipboard->history().ensureLoaded(historyIndex);
+    const auto& loadedEntry = m_clipboard->history().entries()[historyIndex];
     constexpr std::size_t kMaxPreviewChars = 8000;
     constexpr int kMaxPreviewLines = 200;
 
@@ -1323,7 +1323,7 @@ void ClipboardPanel::applyFilter() {
   if (m_clipboard == nullptr) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
 
   // Case-insensitive substring match on the entry title.
   std::string needle;
@@ -1402,7 +1402,7 @@ void ClipboardPanel::requestDeleteSelectedEntry() {
   if (historyIndex == static_cast<std::size_t>(-1)) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (historyIndex >= history.size()) {
     return;
   }
@@ -1434,14 +1434,14 @@ void ClipboardPanel::performDeleteSelectedEntry() {
   if (historyIndex == static_cast<std::size_t>(-1)) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (historyIndex >= history.size()) {
     return;
   }
   resetDeleteConfirmation();
   resetClearConfirmation();
   const std::size_t filterPos = m_selectedIndex;
-  if (!m_clipboard->removeHistoryEntry(historyIndex)) {
+  if (!m_clipboard->history().remove(historyIndex)) {
     return;
   }
   applyFilter();
@@ -1470,7 +1470,7 @@ void ClipboardPanel::deleteSelectedEntry() {
   if (historyIndex == static_cast<std::size_t>(-1)) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (historyIndex >= history.size()) {
     return;
   }
@@ -1484,7 +1484,7 @@ void ClipboardPanel::selectByStorageId(const std::string& storageId) {
   applyFilter();
 
   std::size_t newSelected = 0;
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   for (std::size_t pos = 0; pos < m_filteredIndices.size(); ++pos) {
     const std::size_t idx = m_filteredIndices[pos];
     if (idx < history.size() && history[idx].storageId == storageId) {
@@ -1513,14 +1513,14 @@ void ClipboardPanel::togglePinSelected() {
   if (historyIndex == static_cast<std::size_t>(-1)) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (historyIndex >= history.size()) {
     return;
   }
 
   const std::string storageId = history[historyIndex].storageId;
   const bool nextPinned = !history[historyIndex].pinned;
-  if (!m_clipboard->setEntryPinned(historyIndex, nextPinned)) {
+  if (!m_clipboard->history().setPinned(historyIndex, nextPinned)) {
     return;
   }
 
@@ -1537,7 +1537,7 @@ void ClipboardPanel::requestClearUnpinnedHistory() {
     return;
   }
 
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (history.empty()) {
     resetClearConfirmation();
     updateListState();
@@ -1567,14 +1567,14 @@ void ClipboardPanel::performClearUnpinnedHistory() {
   if (m_clipboard == nullptr) {
     return;
   }
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   const bool hasUnpinned = std::ranges::any_of(history, [](const ClipboardEntry& entry) { return !entry.pinned; });
   if (!hasUnpinned) {
     return;
   }
   resetClearConfirmation();
   resetDeleteConfirmation();
-  m_clipboard->clearUnpinnedHistory();
+  m_clipboard->history().clearUnpinned();
   applyFilter();
   if (m_filteredIndices.empty()) {
     m_selectedIndex = 0;
@@ -1590,7 +1590,7 @@ void ClipboardPanel::performClearUnpinnedHistory() {
   }
   schedulePreviewPayloadRefresh(false);
   m_pendingScrollToSelected = true;
-  if (m_clipboard->history().empty()) {
+  if (m_clipboard->history().entries().empty()) {
     PanelManager::instance().close();
   } else {
     PanelManager::instance().refresh();
@@ -1598,12 +1598,12 @@ void ClipboardPanel::performClearUnpinnedHistory() {
 }
 
 void ClipboardPanel::performClearAllHistory() {
-  if (m_clipboard == nullptr || m_clipboard->history().empty()) {
+  if (m_clipboard == nullptr || m_clipboard->history().entries().empty()) {
     return;
   }
   resetClearConfirmation();
   resetDeleteConfirmation();
-  m_clipboard->clearHistory();
+  m_clipboard->history().clear();
   applyFilter();
   m_selectedIndex = 0;
   updateListState();
@@ -1613,7 +1613,7 @@ void ClipboardPanel::performClearAllHistory() {
   }
   schedulePreviewPayloadRefresh(false);
   m_pendingScrollToSelected = false;
-  if (m_clipboard->history().empty()) {
+  if (m_clipboard->history().entries().empty()) {
     PanelManager::instance().close();
   } else {
     PanelManager::instance().refresh();
@@ -1653,12 +1653,12 @@ void ClipboardPanel::runImageAction() {
     return;
   }
 
-  const auto& history = m_clipboard->history();
+  const auto& history = m_clipboard->history().entries();
   if (historyIndex >= history.size() || !history[historyIndex].isImage()) {
     return;
   }
 
-  const std::optional<std::string> exportedPath = m_clipboard->exportEntryForExternalTool(historyIndex);
+  const std::optional<std::string> exportedPath = m_clipboard->history().exportForExternalTool(historyIndex);
   if (!exportedPath.has_value()) {
     kLog.warn("clipboard image action failed: selected image could not be exported");
     return;
@@ -1680,14 +1680,14 @@ void ClipboardPanel::activateSelected(bool paste) {
   if (historyIndex == static_cast<std::size_t>(-1)) {
     return;
   }
-  if (!m_clipboard->ensureEntryLoaded(historyIndex)) {
+  if (!m_clipboard->history().ensureLoaded(historyIndex)) {
     return;
   }
-  const ClipboardEntry entry = m_clipboard->history()[historyIndex];
+  const ClipboardEntry entry = m_clipboard->history().entries()[historyIndex];
   // Pinned entries already sit at the top; don't reorder them or jump the
   // selection back to the front when they are actioned; just copy.
   const bool wasPinned = entry.pinned;
-  const bool promoted = wasPinned ? false : m_clipboard->promoteEntry(historyIndex);
+  const bool promoted = wasPinned ? false : m_clipboard->history().promote(historyIndex);
   const bool copied = m_clipboard->copyEntry(entry);
   if (copied || promoted) {
     if (!wasPinned) {
@@ -1742,7 +1742,7 @@ bool ClipboardPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) 
 
   if (KeybindMatcher::matches(KeybindAction::Delete, sym, modifiers)) {
     const std::size_t historyIndex = selectedHistoryIndex();
-    const auto& history = m_clipboard->history();
+    const auto& history = m_clipboard->history().entries();
     if (historyIndex < history.size() && m_deleteConfirmStorageId == history[historyIndex].storageId) {
       deleteSelectedEntry();
     } else {

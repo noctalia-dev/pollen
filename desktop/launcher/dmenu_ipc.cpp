@@ -286,7 +286,7 @@ void DmenuIpcService::finalizeSession(Session& session) {
       std::move(lines), providerId,
       [this, connFd](std::optional<std::string> selection) { completeSession(connFd, std::move(selection)); }
   );
-  m_launcherPanel->addProvider(std::move(provider));
+  m_launcherPanel->providers().add(std::move(provider));
   m_launcherPanel->setScopedProvider(providerId, prompt);
   m_panelManager->openPanel("launcher", PanelOpenRequest{});
 }
@@ -312,7 +312,7 @@ void DmenuIpcService::completeSession(int connFd, std::optional<std::string> sel
   // the panel after this event completes.
   DeferredCall::callLater([this] {
     if (m_launcherPanel != nullptr) {
-      m_launcherPanel->clearProvidersWithIdPrefix("dmenu.stdin.");
+      m_launcherPanel->providers().removeWithIdPrefix("dmenu.stdin.");
       m_launcherPanel->setScopedProvider({});
     }
   });

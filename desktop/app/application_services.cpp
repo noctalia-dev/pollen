@@ -384,11 +384,11 @@ void Application::syncClipboardService() {
   // and the history UI.
   m_wayland.extension<ClipboardGlobals>().setClipboardService(&m_clipboardService);
   Input::setTextClipboard(&m_clipboardService);
-  m_clipboardService.setHistoryRetentionEnabled(enabled);
+  m_clipboardService.history().setRetentionEnabled(enabled);
   // Taking the selection over when its owner exits belongs to that same live
   // transport, so it follows its own setting rather than history retention.
   m_clipboardService.setKeepFromClosedApps(m_configService.config().shell.clipboardKeepFromClosedApps);
-  m_clipboardService.setMaxHistoryEntries(
+  m_clipboardService.history().setMaxEntries(
       static_cast<std::size_t>(m_configService.config().shell.clipboardHistoryMaxEntries)
   );
 
@@ -407,7 +407,7 @@ void Application::syncClipboardService() {
 
 void Application::syncStorageKeyProvider() {
   const StorageConfig& storage = m_configService.config().storage;
-  const bool encryptedDataExists = m_clipboardService.hasEncryptedPersistence()
+  const bool encryptedDataExists = m_clipboardService.history().hasEncryptedData()
       || m_calendarService.hasEncryptedCache()
       || m_notificationManager.hasEncryptedHistory();
   m_storageKeyProvider.configure(storage.keySource, storage.keyFile, encryptedDataExists);
@@ -418,7 +418,7 @@ void Application::initServices() {
     kLog.error("libsodium initialization failed; encrypted persistence is unavailable");
   }
   m_storageKeyProvider.setChangeCallback([this] {
-    m_clipboardService.syncPersistence();
+    m_clipboardService.history().syncPersistence();
     m_calendarService.syncCachePersistence();
     m_notificationManager.syncHistoryPersistence(m_storageKeyProvider);
     retrySecretServiceConsumers();
@@ -618,11 +618,7 @@ void Application::initStyleThemeAndWayland() {
                                       const scripting::PluginLayerConfigPatch& patch
                                   ) { m_pluginLayerHost.command(command, entryId, patch); });
 
-  m_scriptApi.setOpenPluginSettingsHook([this](const std::string& pluginId) {
-    if (!m_panelManager.openPluginSettings(pluginId)) {
-      kLog.warn("plugin openSettings ignored: \"{}\" has no settings", pluginId);
-    }
-  });
+  m_scriptApi.setOpenPluginSettingsHook([this](const std::string&) { m_panelManager.openSettingsWindow("plugins"); });
 
   // Runs once per applied generation: the gsettings color-scheme write has to land after the
   // gtk-theme templates, and colors_changed only concerns a palette that actually changed.
@@ -795,7 +791,7 @@ void Application::initWaylandCallbacks() {
     m_pluginServiceHost.onOutputChange();
     reconcileOutputSurfaces();
   });
-  m_clipboardService.setChangeCallback([this] {
+  m_clipboardService.history().setChangeCallback([this] {
     if (m_panelManager.isOpenPanel("clipboard")) {
       m_panelManager.refresh();
     }
