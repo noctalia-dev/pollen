@@ -1,0 +1,107 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+
+class DesktopConfig(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(
+            ('POLLEN_DESKTOP_', 'WAYLAND_', 'DBUS_', 'DISPLAY'))}
+        self.env['HOME'] = str(self.root)
+        for name in ('RUNTIME_DIR', 'CONFIG_HOME', 'CACHE_HOME', 'DATA_HOME', 'STATE_HOME', 'DATA_DIRS', 'CONFIG_DIRS'):
+            directory = self.root / name
+            directory.mkdir(mode=0o700)
+            self.env['XDG_' + name] = str(directory)
+        self.user = self.root / 'CONFIG_HOME/pollen'
+        self.overrides = self.root / 'STATE_HOME/pollen/pollen.toml'
+
+    def cli(self, *args, status=0, stdout=subprocess.PIPE):
+        result = subprocess.run([binary, *args], env=self.env, stdout=stdout, stderr=subprocess.PIPE,
+                                text=True, timeout=5)
+        self.assertEqual(result.returncode, status, result.stderr)
+        return result
+
+    def test_layers(self):
+        self.assertIn('valid', self.cli('config', 'validate').stdout)
+        defaults = tomllib.loads(self.cli('config', 'export').stdout)
+        self.assertEqual(defaults['bar']['order'], ['default', 'bottom'])
+        self.assertTrue(defaults['widget'])
+        self.assertFalse(self.user.exists())
+        self.assertFalse(self.overrides.parent.exists())
+
+        for path, mode in [(self.root / 'CONFIG_DIRS/pollen/config.toml', 'off'),
+                           (self.user / 'parts/input.toml', 'ctrl_v'),
+                           (self.user / 'zz.toml', 'ctrl_shift_v'), (self.overrides, 'shift_insert')]:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if mode == 'ctrl_v':
+                (self.user / 'config.toml').write_text('[include]\nfiles = ["parts/input.toml"]\n')
+            source = f'[shell]\nclipboard_auto_paste = "{mode}"\n'
+            path.write_text(source)
+            snapshot = tomllib.loads(self.cli('config', 'export').stdout)
+            self.assertEqual(snapshot['shell']['clipboard_auto_paste'], mode)
+            self.assertNotIn('include', snapshot)
+            self.assertEqual(path.read_text(), source)
+
+    def test_diagnostics(self):
+        self.user.mkdir()
+        base = self.user / 'config.toml'
+        base.write_text('[unknown_section]\n')
+        for command in ('validate', 'export'):
+            result = self.cli('config', command)
+            self.assertIn('warning:', result.stderr)
+            if command == 'export':
+                tomllib.loads(result.stdout)
+
+        self.overrides.parent.mkdir()
+        for path, source, issue in [
+            (base, '[location]\ncustom_schedule = true\nsunset = "bad"\nsunrise = "06:00"', 'location.sunset'),
+            (base, '[include]\nfiles = ["missing.toml"]', 'missing.toml'),
+            (self.overrides, '[theme', 'syntax'),
+        ]:
+            path.write_text(source)
+            for command in ('validate', 'export'):
+                result = self.cli('config', command, status=1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn(str(path), result.stderr)
+                self.assertIn(issue, result.stderr)
+            path.unlink()
+
+    def test_single_file(self):
+        self.user.mkdir()
+        (self.user / 'broken.toml').write_text('[broken')
+        single = self.root / 'single.toml'
+        self.cli('config', 'validate', single, status=1)
+        single.write_text('[include]\nfiles = ["missing.toml"]')
+        self.cli('config', 'validate', single)
+        single.write_text('[theme')
+        self.assertIn('single.toml:1:', self.cli('config', 'validate', single, status=1).stderr)
+
+    def test_version(self):
+        version = (Path(__file__).resolve().parents[2] / 'VERSION').read_text().strip()
+        revision = (Path(binary).parent / 'pollen_git_revision.h').read_text().split('"')[1]
+        suffix = f' ({revision})' if revision and revision != 'unknown' else ''
+        for flag in ('-v', '-V', '--version'):
+            self.assertEqual(self.cli(flag).stdout, f'pollen-desktop {version}{suffix}\n')
+            self.cli(flag, 'extra', status=1)
+
+    def test_arguments(self):
+        for args in [(), ('config',), ('config', 'export'), ('config', 'validate')]:
+            self.assertIn('pollen-desktop', self.cli(*args, '--help').stdout)
+        for args in [(), ('unknown',), ('export', 'extra'), ('validate', 'a', 'b'), ('validate', '--bad')]:
+            self.assertTrue(self.cli('config', *args, status=1).stderr)
+        completions = self.cli('complete', '--', 'config', '').stdout
+        self.assertEqual({line.split('\t')[0] for line in completions.splitlines()}, {'validate', 'export'})
+        with open('/dev/full', 'w') as full:
+            self.assertIn('failed to write', self.cli('config', 'export', stdout=full, status=1).stderr)
+
+
+if __name__ == '__main__':
+    binary = sys.argv.pop(1)
+    unittest.main()

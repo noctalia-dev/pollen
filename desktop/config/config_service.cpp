@@ -204,12 +204,12 @@ ConfigService::WallpaperBatch::~WallpaperBatch() {
 ConfigService::ConfigService() {
   m_configDir = FileUtils::configDir();
 
-  // Resolve settings.toml path; create the state dir eagerly so writes don't
+  // Resolve the overrides path; create the state dir eagerly so writes don't
   // race with directory creation later.
   if (auto dir = FileUtils::stateDir(); !dir.empty()) {
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    m_overridesPath = dir + "/pollen.toml";
+    m_overridesPath = dir + pollen::desktop::config::kOverridesSuffix;
     m_stateStore.setPath(dir + "/state.toml");
   }
 

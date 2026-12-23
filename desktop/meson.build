@@ -524,9 +524,27 @@ _desktop_calc_module = shared_module('pollen-calc',
   install_tag: 'pollen-desktop',
 )
 
+_desktop_git = find_program('git', required: false)
+if _desktop_git.found()
+  _desktop_revision = vcs_tag(
+    input: 'app/git_revision.h.in',
+    output: 'pollen_git_revision.h',
+    command: [_desktop_git, 'describe', '--tags', '--always', '--dirty=-dirty', '--abbrev=12'],
+    fallback: 'unknown',
+  )
+else
+  _desktop_revision = configure_file(
+    input: 'app/git_revision.h.in',
+    output: 'pollen_git_revision.h',
+    configuration: {'VCS_TAG': 'unknown'},
+  )
+endif
+
 pollen_desktop_exe = executable('pollen-desktop',
+  _desktop_revision,
   files(
     'main.cpp',
+    'cli/desktop.cpp',
     'app/application.cpp',
     'app/application_events.cpp',
     'app/application_ipc.cpp',
@@ -545,6 +563,7 @@ pollen_desktop_exe = executable('pollen-desktop',
   _desktop_protocol_sources,
   include_directories: _desktop_include,
   link_with: [
+    _desktop_cli,
     _desktop_shell_lib,
     _desktop_scripting_lib,
     _desktop_capture_idle_launcher_lib,
@@ -575,7 +594,7 @@ pollen_desktop_exe = executable('pollen-desktop',
     _desktop_webp_dep,
     _desktop_jemalloc_dep,
   ],
-  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"']
+  cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"']
     + (_desktop_jemalloc_dep.found() ? ['-DPOLLEN_USE_JEMALLOC=1'] : []),
   # libpollen-calc.so is dlopen()ed, not linked: build it with the program and find it through the run path.
   link_depends: [pollen_theme_exe, _desktop_calc_module],
@@ -586,6 +605,10 @@ pollen_desktop_exe = executable('pollen-desktop',
 )
 
 if build_tests
+  test('desktop-config-cli', find_program('python3'),
+    args: [files('tests/config_cli_test.py'), pollen_desktop_exe],
+    suite: 'desktop',
+  )
   test('desktop-theme',
     executable('desktop-theme-test', 'tests/theme_test.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
@@ -652,6 +675,7 @@ if build_tests
   test('desktop-ipc-config',
     executable('desktop-ipc-config-test',
       files('tests/ipc_config_test.cpp', 'tests/calendar_accounts_test.cpp', 'app/build_info.cpp'),
+      _desktop_revision,
       desktop_protocol_headers,
       _desktop_protocol_sources,
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
@@ -685,7 +709,7 @@ if build_tests
         _desktop_md4c_dep,
         _desktop_webp_dep,
       ],
-      cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"', '-DPOLLEN_GIT_REVISION="pollen"'],
+      cpp_args: pollen_cpp_args + ['-DPOLLEN_VERSION="' + meson.project_version() + '"'],
       build_by_default: false,
     ),
     args: [pollen_msg_exe] + (build_settings ? [_settings_schema_client] : []),

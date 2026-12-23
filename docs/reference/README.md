@@ -23,6 +23,20 @@ Each table lists a key’s type and built-in default. Types use TOML terms; `enu
 
 Press **Ctrl + K** to look up a key. Try `clipboard_auto_paste` or include the table name with `shell.clipboard_auto_paste`. For help using the desktop, see the [task guides](../README.md).
 
+## Check and export your settings
+
+Run `pollen-desktop --version` (or `-v` or `-V`) to see the installed version and Git revision, when available. A `-dirty` suffix means the build included uncommitted changes.
+
+Run `pollen-desktop config validate` to check the desktop configuration, including saved Settings changes. To check one file on its own without loading its includes or other files, run `pollen-desktop config validate path/to/file.toml`.
+
+To see what the desktop would load from disk, including defaults, run:
+
+```sh
+pollen-desktop config export > ~/pollen-effective.toml
+```
+
+Both commands work without a running desktop. Warnings go to stderr. Errors return a nonzero status and prevent TOML output. Save the export outside `~/.config/pollen/` so Pollen won’t load it as another config file. Check for private values before sharing it.
+
 ## Pollen tables
 
 A table is the heading in square brackets above a group of settings. Replace `<name>` with your own name. For instance, a bar called `main` uses `[bar.main]`.

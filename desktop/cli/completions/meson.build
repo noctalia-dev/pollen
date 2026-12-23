@@ -1,4 +1,4 @@
-foreach _desktop_program : ['pollen-msg', 'pollen-theme']
+foreach _desktop_program : ['pollen-desktop', 'pollen-msg', 'pollen-theme']
   foreach _desktop_completion : [
     ['bash', _desktop_program, 'bash-completion/completions'],
     ['zsh', '_' + _desktop_program, 'zsh/site-functions'],

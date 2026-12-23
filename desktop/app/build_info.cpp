@@ -1,8 +1,6 @@
 #include "app/build_info.h"
 
-#ifndef POLLEN_GIT_REVISION
-#define POLLEN_GIT_REVISION "pollen"
-#endif
+#include "pollen_git_revision.h"
 
 namespace pollen::desktop::build_info {
 
@@ -11,8 +9,7 @@ namespace pollen::desktop::build_info {
   std::string_view revision() noexcept { return POLLEN_GIT_REVISION; }
 
   std::string displayVersion() {
-    std::string label = "v";
-    label += version();
+    std::string label(version());
 
     constexpr std::string_view unknownRevision = "unknown";
     const std::string_view rev = revision();

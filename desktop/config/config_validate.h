@@ -14,19 +14,18 @@ namespace pollen::desktop::config {
   // shared, side-effect-free semantic validation pass used by live reload and the CLI.
   schema::Diagnostics validateMergedConfig(const toml::table& merged, const ConfigOriginIndex& origins);
 
-  // Loads and merges the config sources the same way ConfigService::loadAll does
-  // (sorted *.toml in each system config dir, then configDir, then the optional
-  // settings.toml overrides) and
-  // validates the result against the declarative schema + the widget setting
-  // schema. Returns every issue found: syntax errors, unknown sections/keys, and
-  // type/enum/range/color problems. Errors mean the config is invalid; warnings
-  // are advisory (e.g. clamped ranges). Does not construct a ConfigService.
-  schema::Diagnostics validateConfigSources(
-      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath
+  struct ValidatedSources {
+    toml::table merged;
+    schema::Diagnostics diagnostics;
+  };
+
+  // Keep the validated snapshot so export never needs to reload the files.
+  ValidatedSources validateConfigSources(
+      std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view overridesPath
   );
 
   // Validates exactly one TOML file. No config directory is scanned and no
-  // settings.toml override layer is read.
+  // saved Settings overrides are read.
   schema::Diagnostics validateConfigFile(std::string_view path);
 
 } // namespace pollen::desktop::config

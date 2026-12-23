@@ -12,6 +12,8 @@
 
 namespace pollen::desktop::config {
 
+  inline constexpr char kOverridesSuffix[] = "/pollen.toml";
+
   // Result of merging all config-dir files, including any pulled in via [include].
   struct [[nodiscard]] MergeResult {
     // The merged TOML with every file's [include] table stripped out.

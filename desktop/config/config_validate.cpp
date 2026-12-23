@@ -43,12 +43,12 @@ namespace pollen::desktop::config {
       return std::to_string(value);
     }
 
-    // Merge config-dir *.toml (honoring [include]) then the state-dir settings.toml,
+    // Merge config-dir *.toml (honoring [include]) then the state-dir pollen.toml,
     // mirroring loadAll's order. Syntax / missing-include errors are recorded and
     // merging continues with what parsed. `originsOut` collects each key's source
     // position in the same precedence order.
     toml::table mergeSources(
-        std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath,
+        std::string_view configDir, std::span<const std::string> systemConfigDirs, std::string_view overridesPath,
         schema::Diagnostics& diag, std::vector<std::filesystem::path>& loadedFilesOut, ConfigOriginIndex& originsOut
     ) {
       auto mergeResult = mergeConfigWithIncludes(configDir, systemConfigDirs);
@@ -59,10 +59,10 @@ namespace pollen::desktop::config {
         diag.fatalAt(std::move(mergeResult.firstErrorOrigin), "syntax", mergeResult.firstError, "config.syntax");
       }
       toml::table sidecar;
-      if (!settingsTomlPath.empty() && std::filesystem::exists(settingsTomlPath)) {
-        const std::filesystem::path settingsFile{std::string(settingsTomlPath)};
+      if (!overridesPath.empty() && std::filesystem::exists(overridesPath)) {
+        const std::filesystem::path settingsFile{std::string(overridesPath)};
         try {
-          sidecar = toml::parse_file(settingsTomlPath);
+          sidecar = toml::parse_file(overridesPath);
           originsOut.record(settingsFile, sidecar);
         } catch (const toml::parse_error& e) {
           sidecar.clear();
@@ -834,13 +834,13 @@ namespace pollen::desktop::config {
 
   } // namespace
 
-  schema::Diagnostics validateConfigSources(
-      std::string_view configDir, const std::span<const std::string> systemConfigDirs, std::string_view settingsTomlPath
+  ValidatedSources validateConfigSources(
+      std::string_view configDir, const std::span<const std::string> systemConfigDirs, std::string_view overridesPath
   ) {
     schema::Diagnostics diag;
     std::vector<std::filesystem::path> loadedFiles;
     ConfigOriginIndex origins;
-    const toml::table merged = mergeSources(configDir, systemConfigDirs, settingsTomlPath, diag, loadedFiles, origins);
+    auto merged = mergeSources(configDir, systemConfigDirs, overridesPath, diag, loadedFiles, origins);
     // [include] is stripped from the merged table, so validate each loaded file's
     // raw [include] shape directly (covers root and subdirectory includes).
     for (const auto& file : loadedFiles) {
@@ -853,7 +853,7 @@ namespace pollen::desktop::config {
     }
     appendMergedConfigDiagnostics(merged, diag);
     origins.annotate(diag);
-    return diag;
+    return {std::move(merged), std::move(diag)};
   }
 
   schema::Diagnostics validateConfigFile(std::string_view path) {
