@@ -348,6 +348,9 @@ void Bar::setInstanceVisible(BarInstance& instance, bool visible) {
   if (!visible && m_hoveredInstance == &instance) {
     m_hoveredInstance = nullptr;
   }
+  if (m_idleInhibitor != nullptr) {
+    m_idleInhibitor->resyncAnchorSurfaces();
+  }
 }
 
 std::optional<LayerPopupParentContext> Bar::popupParentContextForSurface(wl_surface* surface) const noexcept {
