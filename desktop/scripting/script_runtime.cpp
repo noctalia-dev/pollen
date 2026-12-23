@@ -776,11 +776,12 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::AsyncCommandResult) {
-        if (event.hostId != host->context().hostId || !host->hasAsyncCommandCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().process.hasCommandCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callAsyncCommandCallback(event.callbackRef, event.commandResult, event.budget);
+        const bool ok =
+            host->platform().process.callCommandCallback(event.callbackRef, event.commandResult, event.budget);
         return collectResult(event, "async command callback", ok);
       }
 
@@ -796,11 +797,12 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::AsyncProcessMatchResult) {
-        if (event.hostId != host->context().hostId || !host->hasAsyncProcessMatchCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().process.hasMatchCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callAsyncProcessMatchCallback(event.callbackRef, event.processMatchResult, event.budget);
+        const bool ok =
+            host->platform().process.callMatchCallback(event.callbackRef, event.processMatchResult, event.budget);
         return collectResult(event, "process match callback", ok);
       }
 
@@ -884,11 +886,11 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::StreamLine) {
-        if (event.hostId != host->context().hostId || !host->hasStreamCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId || !host->platform().process.hasStreamCallback(event.callbackRef)) {
           return std::nullopt; // stale (reloaded host) or unregistered
         }
         bindingContext.beginCallback();
-        const bool ok = host->callStreamCallback(event.callbackRef, event.first, event.budget);
+        const bool ok = host->platform().process.callStreamCallback(event.callbackRef, event.first, event.budget);
         return collectResult(event, "stream callback", ok);
       }
 
@@ -990,11 +992,13 @@ namespace scripting {
           }
         });
       });
-      host->setAsyncCommandResultHandler([weak](std::uint64_t hostId, int callbackRef, process::RunResult result) {
-        if (auto state = weak.lock()) {
-          state->enqueueAsyncResult(hostId, callbackRef, std::move(result));
-        }
-      });
+      host->platform().process.setCommandResultHandler(
+          [weak](std::uint64_t hostId, int callbackRef, process::RunResult result) {
+            if (auto state = weak.lock()) {
+              state->enqueueAsyncResult(hostId, callbackRef, std::move(result));
+            }
+          }
+      );
       host->platform().files.setReadResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, bool ok, std::string data, std::string error) {
             if (auto state = weak.lock()) {
@@ -1002,7 +1006,7 @@ namespace scripting {
             }
           }
       );
-      host->setAsyncProcessMatchResultHandler([weak](std::uint64_t hostId, int callbackRef, bool matched) {
+      host->platform().process.setMatchResultHandler([weak](std::uint64_t hostId, int callbackRef, bool matched) {
         if (auto state = weak.lock()) {
           state->enqueueAsyncProcessMatchResult(hostId, callbackRef, matched);
         }
@@ -1028,7 +1032,7 @@ namespace scripting {
             }
           }
       );
-      host->setStreamLineHandler([weak](std::uint64_t hostId, int callbackRef, std::string line) {
+      host->platform().process.setStreamLineHandler([weak](std::uint64_t hostId, int callbackRef, std::string line) {
         if (auto state = weak.lock()) {
           state->enqueueStreamLine(hostId, callbackRef, std::move(line));
         }

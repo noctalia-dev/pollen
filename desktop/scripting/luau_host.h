@@ -26,9 +26,6 @@ class HttpClient;
 struct Color;
 struct HttpRequest;
 
-namespace process {
-  struct RunResult;
-}
 namespace scripting {
   class ScriptApiContext;
   struct PluginBindingContext;
@@ -53,9 +50,6 @@ public:
   LuauHost(const LuauHost&) = delete;
   LuauHost& operator=(const LuauHost&) = delete;
 
-  using AsyncCommandResultHandler =
-      std::function<void(std::uint64_t hostId, int callbackRef, process::RunResult result)>;
-  using AsyncProcessMatchResultHandler = std::function<void(std::uint64_t hostId, int callbackRef, bool matched)>;
   using AsyncHttpResultHandler = std::function<
       void(std::uint64_t hostId, int callbackRef, bool ok, int status, std::string body, bool isDownload)>;
   using ColorPickerResultHandler =
@@ -90,8 +84,6 @@ public:
   bool callGlobalWithArgsAndBudget(
       const char* name, std::span<const scripting::ScriptArg> args, std::chrono::milliseconds budget
   );
-  bool callAsyncCommandCallback(int callbackRef, const process::RunResult& result, std::chrono::milliseconds budget);
-  bool callAsyncProcessMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget);
 
   scripting::ApiModuleContext& context() noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
@@ -112,16 +104,6 @@ public:
   void stateWatch(std::string key, int callbackRef);
   bool callStateWatchCallback(int callbackRef, const std::string& json, std::chrono::milliseconds budget);
   bool hasStateWatchCallback(int callbackRef) const;
-
-  // platform.runStream: run a long-lived process and deliver each stdout line to a
-  // Lua callback. Cancellable: every active stream's process is terminated when the
-  // host is destroyed (reload / runtime stop), so editing the script or removing the
-  // widget kills the subprocess instead of leaking it.
-  using StreamLineHandler = std::function<void(std::uint64_t hostId, int callbackRef, std::string line)>;
-  void setStreamLineHandler(StreamLineHandler handler) { m_streamLineHandler = std::move(handler); }
-  [[nodiscard]] bool startStream(std::string command, int callbackRef);
-  bool callStreamCallback(int callbackRef, const std::string& line, std::chrono::milliseconds budget);
-  bool hasStreamCallback(int callbackRef) const;
 
   // platform.httpStream: long-lived streaming HTTP request through the main-thread
   // HttpClient. Each received line goes to the line callback; the close callback fires
@@ -148,12 +130,6 @@ public:
   // A missing key is logged and returned verbatim (no silent fallback chain).
   std::string translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const;
   bool hasTranslation(std::string_view key) const { return m_translations.has(key); }
-  void setAsyncCommandResultHandler(AsyncCommandResultHandler handler) {
-    m_asyncCommandResultHandler = std::move(handler);
-  }
-  void setAsyncProcessMatchResultHandler(AsyncProcessMatchResultHandler handler) {
-    m_asyncProcessMatchResultHandler = std::move(handler);
-  }
   void setAsyncHttpResultHandler(AsyncHttpResultHandler handler) { m_asyncHttpResultHandler = std::move(handler); }
   void setColorPickerResultHandler(ColorPickerResultHandler handler) {
     m_colorPickerResultHandler = std::move(handler);
@@ -161,9 +137,6 @@ public:
   void setUmbrielActionResultHandler(UmbrielActionResultHandler handler) {
     m_umbrielActionResultHandler = std::move(handler);
   }
-  [[nodiscard]] bool
-  startAsyncProcess(std::vector<std::string> args, int callbackRef, std::chrono::milliseconds timeout);
-  [[nodiscard]] bool startAsyncProcessMatch(std::vector<std::string> needles, int callbackRef);
   // HTTP/download dispatch to the main-thread HttpClient; the response is delivered back as an
   // AsyncHttpResult event. `isDownload` selects the on_done(bool) vs on_response(table) callback shape.
   [[nodiscard]] bool startAsyncHttp(HttpRequest request, int callbackRef);
@@ -180,8 +153,6 @@ public:
   [[nodiscard]] bool startUmbrielAction(std::string socketPath, std::string payload, int callbackRef);
   bool
   callUmbrielActionCallback(int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget);
-  bool hasAsyncCommandCallback(int callbackRef) const;
-  bool hasAsyncProcessMatchCallback(int callbackRef) const;
   bool hasAsyncHttpCallback(int callbackRef) const;
   bool hasColorPickerCallback(int callbackRef) const;
   bool hasUmbrielActionCallback(int callbackRef) const;
@@ -272,7 +243,6 @@ private:
   // chunk. Lexical, so a deferred call from a module keeps that module's directory.
   std::filesystem::path requireBaseDir(lua_State* L) const;
   bool pushRequiredModule(lua_State* L, std::string_view request, std::string& error);
-  void stopAllStreams() noexcept;
   void stopAllHttpStreams() noexcept;
   // Pushes the callback `name` resolves to and reports whether it is callable.
   // Exactly one value is left on the stack either way, so callers pop one.
@@ -284,14 +254,6 @@ private:
   scripting::PluginTranslationCatalog m_translations;
   std::unordered_set<int> m_stateWatchCallbackRefs;
   StateWatchHandler m_stateWatchHandler;
-  std::unordered_set<int> m_streamCallbackRefs;
-  // Active runStream children; `alive` clears on process exit so the slot can be reused.
-  struct StreamRecord {
-    std::shared_ptr<std::atomic<bool>> cancel;
-    std::shared_ptr<std::atomic<bool>> alive;
-  };
-  std::vector<StreamRecord> m_streams;
-  StreamLineHandler m_streamLineHandler;
   std::unordered_map<int, HttpStreamRecord> m_httpStreams; // keyed by stream key (line ref)
   HttpStreamEventHandler m_httpStreamEventHandler;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
@@ -301,8 +263,6 @@ private:
   std::vector<std::string> m_moduleStack;
   // canonical paths of successfully loaded modules
   std::unordered_set<std::string> m_modulePaths;
-  std::unordered_set<int> m_asyncCommandCallbackRefs;
-  std::unordered_set<int> m_asyncProcessMatchCallbackRefs;
   std::unordered_set<int> m_asyncHttpCallbackRefs;
   std::unordered_set<int> m_colorPickerCallbackRefs;
   std::unordered_set<int> m_umbrielActionCallbackRefs;
@@ -311,8 +271,6 @@ private:
   std::unordered_set<int> m_nightLightWatchCallbackRefs;
   std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   HttpClient* m_httpClient = nullptr;
-  AsyncCommandResultHandler m_asyncCommandResultHandler;
-  AsyncProcessMatchResultHandler m_asyncProcessMatchResultHandler;
   AsyncHttpResultHandler m_asyncHttpResultHandler;
   ColorPickerResultHandler m_colorPickerResultHandler;
   UmbrielActionResultHandler m_umbrielActionResultHandler;

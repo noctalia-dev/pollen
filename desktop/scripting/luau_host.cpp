@@ -61,15 +61,6 @@ namespace {
   // Field on a module environment's metatable holding the module's own directory.
   // Not reachable through the environment table itself, and the metatable is frozen.
   constexpr const char* kModuleDirKey = "__platform_moduledir";
-  constexpr auto kDefaultCommandTimeout = std::chrono::milliseconds(5000);
-  constexpr auto kMinCommandTimeout = std::chrono::milliseconds(50);
-  constexpr auto kMaxCommandTimeout = std::chrono::milliseconds(60000);
-  constexpr std::size_t kMaxAsyncCommandOutputBytes = 1024 * 1024;
-  constexpr std::size_t kMaxAsyncCommandsPerHost = 8;
-  constexpr int kMaxGlobalAsyncCommands = 32;
-  constexpr std::size_t kMaxAsyncProcessMatchesPerHost = 16;
-  constexpr int kMaxGlobalAsyncProcessMatches = 64;
-  constexpr int kMaxGlobalDetachedCommands = 32;
   constexpr std::size_t kMaxAsyncHttpPerHost = 8;
   constexpr std::size_t kMaxPendingSoundLoadsPerHost = 8;
   constexpr std::size_t kMaxIdleWatchesPerHost = 8;
@@ -83,7 +74,6 @@ namespace {
   // Matches the reply timeout of `umbriel msg`.
   constexpr auto kUmbrielActionTimeout = std::chrono::seconds(2);
   constexpr double kMaxIdleWatchSeconds = static_cast<double>(std::numeric_limits<std::uint32_t>::max()) / 1000.0;
-  constexpr std::size_t kMaxStreamsPerHost = 4;
   constexpr std::size_t kMaxHttpStreamsPerHost = 4;
   // A single stream line can't exceed this; protects against a process spewing one
   // unbounded line with no newline.
@@ -112,103 +102,6 @@ namespace {
     return id;
   }
 
-  std::atomic<int>& inFlightAsyncCommands() {
-    static std::atomic<int> count{0};
-    return count;
-  }
-
-  std::atomic<int>& inFlightAsyncProcessMatches() {
-    static std::atomic<int> count{0};
-    return count;
-  }
-
-  std::atomic<int>& inFlightDetachedCommands() {
-    static std::atomic<int> count{0};
-    return count;
-  }
-
-  bool acquireDetachedCommandSlot() {
-    auto& globalInFlight = inFlightDetachedCommands();
-    int current = globalInFlight.load(std::memory_order_relaxed);
-    while (current < kMaxGlobalDetachedCommands) {
-      if (globalInFlight.compare_exchange_weak(current, current + 1, std::memory_order_relaxed)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  void releaseDetachedCommandSlot() { inFlightDetachedCommands().fetch_sub(1, std::memory_order_relaxed); }
-
-  bool startDetachedProcessAsync(std::vector<std::string> args) {
-    if (args.empty() || args.front().empty()) {
-      return false;
-    }
-    if (!acquireDetachedCommandSlot()) {
-      return false;
-    }
-
-    try {
-      std::thread([args = std::move(args)] mutable {
-        try {
-          (void)process::runAsync(args);
-        } catch (...) {
-        }
-        releaseDetachedCommandSlot();
-      }).detach();
-    } catch (...) {
-      releaseDetachedCommandSlot();
-      return false;
-    }
-
-    return true;
-  }
-
-  bool startDetachedCommandInTerminalAsync(const std::string& command) {
-    auto prepared = terminal_launch::prepareCommand(command);
-    return prepared.has_value() && startDetachedProcessAsync(std::move(*prepared));
-  }
-  std::vector<std::string> processArgsFromLua(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
-    const int count = lua_objlen(L, index);
-    if (count == 0) {
-      luaL_argerror(L, index, "argv must contain an executable");
-    }
-
-    std::vector<std::string> args;
-    args.reserve(static_cast<std::size_t>(count));
-    for (int i = 1; i <= count; ++i) {
-      lua_rawgeti(L, index, i);
-      if (lua_type(L, -1) != LUA_TSTRING) {
-        luaL_error(L, "argv[%d] must be a string", i);
-      }
-      size_t len = 0;
-      const char* value = lua_tolstring(L, -1, &len);
-      std::string arg(value, len);
-      lua_pop(L, 1);
-      if (arg.contains('\0')) {
-        luaL_error(L, "argv[%d] must not contain NUL bytes", i);
-      }
-      args.push_back(std::move(arg));
-    }
-    if (args.front().empty()) {
-      luaL_argerror(L, index, "argv executable must not be empty");
-    }
-    return args;
-  }
-
-  std::chrono::milliseconds commandTimeoutFromLua(lua_State* L) {
-    const double rawTimeout = luaL_optnumber(
-        L, 3, static_cast<double>(std::chrono::duration_cast<std::chrono::milliseconds>(kDefaultCommandTimeout).count())
-    );
-    const double timeoutMs =
-        std::isfinite(rawTimeout) ? rawTimeout : static_cast<double>(kDefaultCommandTimeout.count());
-    const double bounded = std::clamp(
-        timeoutMs, static_cast<double>(kMinCommandTimeout.count()), static_cast<double>(kMaxCommandTimeout.count())
-    );
-    return std::chrono::milliseconds(static_cast<int>(bounded));
-  }
-
   void budgetInterrupt(lua_State* L, int /*gc*/) {
     auto* host = static_cast<LuauHost*>(lua_callbacks(L)->userdata);
     if (host != nullptr) {
@@ -234,79 +127,6 @@ namespace {
     const char* msg = luaL_checkstring(L, 1);
     boundOwner<LuauHost>(L).scriptLog(msg);
     return 0;
-  }
-
-  int luau_runAsync(lua_State* L) {
-    std::vector<std::string> args;
-    if (lua_type(L, 1) == LUA_TSTRING) {
-      size_t len = 0;
-      const char* cmd = lua_tolstring(L, 1, &len);
-      if (len != 0) {
-        args = {"/bin/sh", "-c", std::string(cmd, len)};
-      }
-    } else if (lua_type(L, 1) == LUA_TTABLE) {
-      args = processArgsFromLua(L, 1);
-    } else {
-      luaL_argerror(L, 1, "expected a shell command string or argv table");
-    }
-
-    if (lua_isnoneornil(L, 2)) {
-      const bool ok = startDetachedProcessAsync(std::move(args));
-      lua_pushboolean(L, ok ? 1 : 0);
-      return 1;
-    }
-
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-
-    auto& host = boundOwner<LuauHost>(L);
-
-    const auto timeout = commandTimeoutFromLua(L);
-    const int callbackRef = lua_ref(L, 2);
-    const bool ok = host.startAsyncProcess(std::move(args), callbackRef, timeout);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
-  int luau_runStream(lua_State* L) {
-    const std::string_view cmd = checkString(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-
-    auto& host = boundOwner<LuauHost>(L);
-
-    const int callbackRef = lua_ref(L, 2);
-    bool ok = host.startStream(std::string(cmd), callbackRef);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
-  int luau_runInTerminal(lua_State* L) {
-    const std::string_view cmd = checkString(L, 1);
-    bool ok = startDetachedCommandInTerminalAsync(std::string(cmd));
-    lua_pushboolean(L, ok ? 1 : 0);
-    return 1;
-  }
-
-  int luau_commandExists(lua_State* L) {
-    const char* name = luaL_checkstring(L, 1);
-    lua_pushboolean(L, process::commandExists(name) ? 1 : 0);
-    return 1;
-  }
-
-  int luau_flatpakAppInstalled(lua_State* L) {
-    const std::string_view appId = checkString(L, 1);
-    lua_pushboolean(L, process::flatpakAppInstalled(appId) ? 1 : 0);
-    return 1;
-  }
-
-  int luau_portalAvailable(lua_State* L) {
-    lua_pushboolean(L, process::desktopPortalAvailable() ? 1 : 0);
-    return 1;
   }
 
   int luau_focusedOutputName(lua_State* L) {
@@ -674,28 +494,6 @@ namespace {
       return 1;
     }
     pushString(L, directory);
-    return 1;
-  }
-
-  int luau_processMatches(lua_State* L) {
-    const int count = lua_gettop(L);
-    luaL_checktype(L, 1, LUA_TFUNCTION);
-
-    auto& host = boundOwner<LuauHost>(L);
-
-    std::vector<std::string> needles;
-    needles.reserve(static_cast<std::size_t>(std::max(0, count - 1)));
-    for (int i = 2; i <= count; ++i) {
-      const std::string_view needle = checkString(L, i);
-      needles.emplace_back(needle);
-    }
-
-    const int callbackRef = lua_ref(L, 1);
-    bool ok = host.startAsyncProcessMatch(std::move(needles), callbackRef);
-    if (!ok) {
-      lua_unref(L, callbackRef);
-    }
-    lua_pushboolean(L, ok ? 1 : 0);
     return 1;
   }
 
@@ -1790,13 +1588,6 @@ namespace {
 
   constexpr luaL_Reg kPlatformBaseLib[] = {
       {"log", luau_log},
-      {"runAsync", luau_runAsync},
-      {"runStream", luau_runStream},
-      {"runInTerminal", luau_runInTerminal},
-      {"commandExists", luau_commandExists},
-      {"processMatches", luau_processMatches},
-      {"flatpakAppInstalled", luau_flatpakAppInstalled},
-      {"portalAvailable", luau_portalAvailable},
       {"focusedOutputName", luau_focusedOutputName},
       {"outputs", luau_outputs},
       {"systemStats", luau_systemStats},
@@ -1998,7 +1789,6 @@ LuauHost::~LuauHost() {
   auto releaseNightLightTemperature = m_context.shell.releaseNightLightTemperatureHook();
   // Terminate any long-lived stream subprocesses and HTTP streams before tearing
   // down the state.
-  stopAllStreams();
   stopAllHttpStreams();
   if (m_systemStatsRetained) {
     if (auto* monitor = m_context.shell.systemMonitor(); monitor != nullptr) {
@@ -2048,101 +1838,6 @@ LuauHost::~LuauHost() {
     DeferredCall::callLater([releaseNightLightTemperature = std::move(releaseNightLightTemperature),
                              hostId = m_context.hostId] mutable { releaseNightLightTemperature(hostId); });
   }
-}
-
-bool LuauHost::startAsyncProcess(std::vector<std::string> args, int callbackRef, std::chrono::milliseconds timeout) {
-  if (args.empty() || args.front().empty() || m_asyncCommandCallbackRefs.size() >= kMaxAsyncCommandsPerHost) {
-    return false;
-  }
-
-  auto& globalInFlight = inFlightAsyncCommands();
-  int current = globalInFlight.load(std::memory_order_relaxed);
-  while (current < kMaxGlobalAsyncCommands) {
-    if (globalInFlight.compare_exchange_weak(current, current + 1, std::memory_order_relaxed)) {
-      break;
-    }
-  }
-  if (current >= kMaxGlobalAsyncCommands) {
-    return false;
-  }
-
-  m_asyncCommandCallbackRefs.insert(callbackRef);
-  auto handler = m_asyncCommandResultHandler;
-  if (!handler) {
-    m_asyncCommandCallbackRefs.erase(callbackRef);
-    globalInFlight.fetch_sub(1, std::memory_order_relaxed);
-    return false;
-  }
-  try {
-    std::thread([hostId = m_context.hostId, callbackRef, args = std::move(args), timeout,
-                 handler = std::move(handler)] mutable {
-      auto result = process::runSyncWithTimeoutAndOutputLimit(args, timeout, kMaxAsyncCommandOutputBytes);
-      inFlightAsyncCommands().fetch_sub(1, std::memory_order_relaxed);
-      handler(hostId, callbackRef, std::move(result));
-    }).detach();
-  } catch (...) {
-    m_asyncCommandCallbackRefs.erase(callbackRef);
-    globalInFlight.fetch_sub(1, std::memory_order_relaxed);
-    return false;
-  }
-
-  return true;
-}
-
-bool LuauHost::startAsyncProcessMatch(std::vector<std::string> needles, int callbackRef) {
-  if (needles.empty() || m_asyncProcessMatchCallbackRefs.size() >= kMaxAsyncProcessMatchesPerHost) {
-    return false;
-  }
-
-  if (std::ranges::any_of(needles, [](const auto& needle) { return needle.empty(); })) {
-    return false;
-  }
-
-  auto& globalInFlight = inFlightAsyncProcessMatches();
-  int current = globalInFlight.load(std::memory_order_relaxed);
-  while (current < kMaxGlobalAsyncProcessMatches) {
-    if (globalInFlight.compare_exchange_weak(current, current + 1, std::memory_order_relaxed)) {
-      break;
-    }
-  }
-  if (current >= kMaxGlobalAsyncProcessMatches) {
-    return false;
-  }
-
-  m_asyncProcessMatchCallbackRefs.insert(callbackRef);
-  auto handler = m_asyncProcessMatchResultHandler;
-  if (!handler) {
-    m_asyncProcessMatchCallbackRefs.erase(callbackRef);
-    globalInFlight.fetch_sub(1, std::memory_order_relaxed);
-    return false;
-  }
-
-  try {
-    std::thread([hostId = m_context.hostId, callbackRef, needles = std::move(needles),
-                 handler = std::move(handler)] mutable {
-      bool matched = false;
-      try {
-        matched = process::commandLineMatchesAll(needles);
-      } catch (...) {
-      }
-      inFlightAsyncProcessMatches().fetch_sub(1, std::memory_order_relaxed);
-      handler(hostId, callbackRef, matched);
-    }).detach();
-  } catch (...) {
-    m_asyncProcessMatchCallbackRefs.erase(callbackRef);
-    globalInFlight.fetch_sub(1, std::memory_order_relaxed);
-    return false;
-  }
-
-  return true;
-}
-
-bool LuauHost::hasAsyncCommandCallback(int callbackRef) const {
-  return m_asyncCommandCallbackRefs.contains(callbackRef);
-}
-
-bool LuauHost::hasAsyncProcessMatchCallback(int callbackRef) const {
-  return m_asyncProcessMatchCallbackRefs.contains(callbackRef);
 }
 
 bool LuauHost::hasAsyncHttpCallback(int callbackRef) const { return m_asyncHttpCallbackRefs.contains(callbackRef); }
@@ -2411,84 +2106,6 @@ void LuauHost::stateWatch(std::string key, int callbackRef) {
 
 bool LuauHost::hasStateWatchCallback(int callbackRef) const { return m_stateWatchCallbackRefs.contains(callbackRef); }
 
-bool LuauHost::startStream(std::string command, int callbackRef) {
-  // Drop finished streams so the per-host cap only counts live children.
-  std::erase_if(m_streams, [](const StreamRecord& stream) {
-    return stream.alive == nullptr || !stream.alive->load(std::memory_order_relaxed);
-  });
-
-  if (command.empty() || m_streams.size() >= kMaxStreamsPerHost) {
-    return false;
-  }
-  auto handler = m_streamLineHandler;
-  if (!handler) {
-    return false;
-  }
-
-  m_streamCallbackRefs.insert(callbackRef);
-  auto cancel = std::make_shared<std::atomic<bool>>(false);
-  auto alive = std::make_shared<std::atomic<bool>>(true);
-  m_streams.push_back(StreamRecord{.cancel = cancel, .alive = alive});
-
-  const std::uint64_t hostId = m_context.hostId;
-  auto buffer = std::make_shared<std::string>();
-
-  process::RunCallbacks callbacks;
-  // Runs on the process worker thread: split chunks into lines and marshal each
-  // back to the runtime thread (the handler enqueues into the runtime mailbox).
-  callbacks.stdOut = [hostId, callbackRef, handler, buffer](std::string_view chunk) {
-    buffer->append(chunk);
-    std::size_t pos = 0;
-    while ((pos = buffer->find('\n')) != std::string::npos) {
-      std::string line = buffer->substr(0, pos);
-      buffer->erase(0, pos + 1);
-      if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
-      }
-      handler(hostId, callbackRef, std::move(line));
-    }
-    if (buffer->size() > kMaxStreamLineBytes) {
-      buffer->clear(); // drop a pathological unbounded line
-    }
-  };
-  callbacks.onExit = [alive](const process::RunResult&) { alive->store(false, std::memory_order_relaxed); };
-
-  process::RunOptions options;
-  options.cancel = std::move(cancel);
-  options.maxOutputBytes = 0; // stream only; do not accumulate for onExit
-  if (!process::runAsync({"/bin/sh", "-c", std::move(command)}, std::move(callbacks), std::move(options))) {
-    m_streams.pop_back();
-    return false;
-  }
-  return true;
-}
-
-bool LuauHost::callStreamCallback(int callbackRef, const std::string& line, std::chrono::milliseconds budget) {
-  if (!m_streamCallbackRefs.contains(callbackRef)) {
-    return false;
-  }
-  // Stream callbacks fire repeatedly; the ref lives with the lua_State and is
-  // cleaned up wholesale on reload (new host).
-  lua_getref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-  pushString(m_context.thread, line);
-  return m_context.calls.call(m_context.thread, "stream callback", 1, budget);
-}
-
-bool LuauHost::hasStreamCallback(int callbackRef) const { return m_streamCallbackRefs.contains(callbackRef); }
-
-void LuauHost::stopAllStreams() noexcept {
-  for (const auto& stream : m_streams) {
-    if (stream.cancel) {
-      stream.cancel->store(true, std::memory_order_relaxed);
-    }
-  }
-  m_streams.clear();
-}
-
 int LuauHost::startHttpStream(HttpRequest request, int lineRef, int closeRef) {
   if (m_httpClient == nullptr || m_httpStreams.size() >= kMaxHttpStreamsPerHost) {
     return 0;
@@ -2640,51 +2257,6 @@ bool LuauHost::callStateWatchCallback(int callbackRef, const std::string& json, 
     return false;
   }
   return m_context.calls.call(m_context.thread, "state watch callback", 1, budget);
-}
-
-bool LuauHost::callAsyncCommandCallback(
-    int callbackRef, const process::RunResult& result, std::chrono::milliseconds budget
-) {
-  const auto it = m_asyncCommandCallbackRefs.find(callbackRef);
-  if (it == m_asyncCommandCallbackRefs.end()) {
-    return false;
-  }
-  m_asyncCommandCallbackRefs.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_createtable(m_context.thread, 0, 6);
-  setTableInteger(m_context.thread, "exitCode", result.exitCode);
-  setTableString(m_context.thread, "stdout", result.out);
-  setTableString(m_context.thread, "stderr", result.err);
-  setTableBool(m_context.thread, "timedOut", result.timedOut);
-  setTableBool(m_context.thread, "stdoutTruncated", result.outTruncated);
-  setTableBool(m_context.thread, "stderrTruncated", result.errTruncated);
-
-  return m_context.calls.call(m_context.thread, "async command callback", 1, budget);
-}
-
-bool LuauHost::callAsyncProcessMatchCallback(int callbackRef, bool matched, std::chrono::milliseconds budget) {
-  const auto it = m_asyncProcessMatchCallbackRefs.find(callbackRef);
-  if (it == m_asyncProcessMatchCallbackRefs.end()) {
-    return false;
-  }
-  m_asyncProcessMatchCallbackRefs.erase(it);
-
-  lua_getref(m_context.thread, callbackRef);
-  lua_unref(m_context.thread, callbackRef);
-  if (!lua_isfunction(m_context.thread, -1)) {
-    lua_pop(m_context.thread, 1);
-    return false;
-  }
-
-  lua_pushboolean(m_context.thread, matched ? 1 : 0);
-  return m_context.calls.call(m_context.thread, "process match callback", 1, budget);
 }
 
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
