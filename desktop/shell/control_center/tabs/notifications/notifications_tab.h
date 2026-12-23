@@ -1,15 +1,14 @@
 #pragma once
 
 #include "icons/icon_resolver.h"
-#include "render/animation/animation_manager.h"
 #include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/notifications/filter_slide.h"
 #include "shell/control_center/tabs/notifications/history_model.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,10 +54,6 @@ private:
 
   // The filter slide keeps its snapshot; this only removes ids history no longer holds.
   void dropVanishedFiltered();
-  void cancelFilterSlide();
-  void beginFilterSlideOut(std::size_t nextIndex);
-  void beginFilterSlideIn();
-  void applyFilterSlide(float progress, bool slidingIn);
 
   NotificationManager& m_notifications;
   ConfigService& m_config;
@@ -76,10 +71,5 @@ private:
   Button* m_clearAllButton = nullptr;
   Button* m_dndButton = nullptr;
   Segmented* m_filter = nullptr;
-  std::size_t m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
-  bool m_startFilterSlideIn = false;
-  int m_filterSlideDirection = 0;
-  float m_filterSlideBaseX = 0.0F;
-  float m_filterSlideBaseY = 0.0F;
-  AnimationManager::Id m_filterSlideAnimId = 0;
+  NotificationFilterSlide m_filterSlide;
 };

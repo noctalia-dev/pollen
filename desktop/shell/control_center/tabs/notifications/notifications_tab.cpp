@@ -748,8 +748,12 @@ std::unique_ptr<Flex> NotificationsTab::create() {
               return;
             }
 
-            cancelFilterSlide();
-            beginFilterSlideOut(idx);
+            const int direction = idx > static_cast<std::size_t>(m_model.filter()) ? 1 : -1;
+            m_filterSlide.start(direction, [this, filter = static_cast<NotificationHistoryFilter>(idx)] {
+              m_model.setFilter(filter);
+              m_list->scrollView().setScrollOffset(0.0F);
+              PanelManager::instance().requestLayout();
+            });
           },
       })
   );
@@ -770,6 +774,7 @@ std::unique_ptr<Flex> NotificationsTab::create() {
           },
       })
   );
+  m_filterSlide.attach(*m_list);
 
   tab->addChild(
       ui::column(
@@ -831,23 +836,14 @@ void NotificationsTab::doLayout(Renderer& renderer, float contentWidth, float bo
     return;
   }
 
-  if (m_filterSlideAnimId != 0) {
+  if (m_filterSlide.active()) {
     dropVanishedFiltered();
   } else {
     refreshDataSnapshot();
   }
   m_root->setSize(contentWidth, bodyHeight);
   m_root->layout(renderer);
-
-  if (m_list != nullptr && m_filterSlideAnimId == 0 && !m_startFilterSlideIn) {
-    m_filterSlideBaseX = m_list->x();
-    m_filterSlideBaseY = m_list->y();
-  }
-
-  if (m_startFilterSlideIn && m_list != nullptr) {
-    m_startFilterSlideIn = false;
-    beginFilterSlideIn();
-  }
+  m_filterSlide.onLayout();
 }
 
 void NotificationsTab::doUpdate(Renderer& renderer) {
@@ -859,7 +855,7 @@ void NotificationsTab::doUpdate(Renderer& renderer) {
       m_list->notifyDataChanged();
     }
   }
-  if (m_filterSlideAnimId != 0) {
+  if (m_filterSlide.active()) {
     dropVanishedFiltered();
     return;
   }
@@ -869,7 +865,7 @@ void NotificationsTab::doUpdate(Renderer& renderer) {
 }
 
 void NotificationsTab::onClose() {
-  cancelFilterSlide();
+  m_filterSlide.detach();
   if (m_list != nullptr) {
     m_list->setAdapter(nullptr);
   }
@@ -883,114 +879,6 @@ void NotificationsTab::onClose() {
   m_dndButton = nullptr;
   m_adapter.reset();
   m_model.reset();
-  m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
-  m_startFilterSlideIn = false;
-  m_filterSlideDirection = 0;
-  m_filterSlideBaseX = 0.0F;
-  m_filterSlideBaseY = 0.0F;
-}
-
-void NotificationsTab::cancelFilterSlide() {
-  if (m_filterSlideAnimId != 0 && m_list != nullptr) {
-    if (AnimationManager* animations = m_list->animationManager(); animations != nullptr) {
-      animations->cancel(m_filterSlideAnimId);
-    }
-    m_filterSlideAnimId = 0;
-  }
-  m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
-  m_startFilterSlideIn = false;
-  m_filterSlideDirection = 0;
-  if (m_list != nullptr) {
-    m_list->setPosition(m_filterSlideBaseX, m_filterSlideBaseY);
-    m_list->setOpacity(1.0F);
-  }
-}
-
-void NotificationsTab::applyFilterSlide(float progress, bool slidingIn) {
-  if (m_list == nullptr || m_root == nullptr) {
-    return;
-  }
-
-  const float travel = m_root->width();
-  if (travel <= 0.0F) {
-    return;
-  }
-
-  const auto direction = static_cast<float>(m_filterSlideDirection);
-  if (slidingIn) {
-    m_list->setPosition(m_filterSlideBaseX + direction * travel * (1.0F - progress), m_filterSlideBaseY);
-    m_list->setOpacity(0.7F + 0.3F * progress);
-  } else {
-    m_list->setPosition(m_filterSlideBaseX - direction * travel * progress, m_filterSlideBaseY);
-    m_list->setOpacity(1.0F - 0.3F * progress);
-  }
-}
-
-void NotificationsTab::beginFilterSlideOut(std::size_t nextIndex) {
-  AnimationManager* animations = m_list != nullptr ? m_list->animationManager() : nullptr;
-  if (animations == nullptr || m_list == nullptr) {
-    m_model.setFilter(static_cast<NotificationHistoryFilter>(nextIndex));
-    if (m_list != nullptr) {
-      m_list->scrollView().setScrollOffset(0.0F);
-    }
-    PanelManager::instance().requestLayout();
-    return;
-  }
-
-  m_pendingFilterIndex = nextIndex;
-  m_filterSlideDirection = nextIndex > static_cast<std::size_t>(m_model.filter()) ? 1 : -1;
-  m_filterSlideBaseX = m_list->x();
-  m_filterSlideBaseY = m_list->y();
-
-  PanelManager::instance().requestFrameTick();
-  m_filterSlideAnimId = animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animFast), Easing::EaseOutCubic,
-      [this](float progress) {
-        applyFilterSlide(progress, false);
-        PanelManager::instance().requestRedraw();
-      },
-      [this] {
-        m_filterSlideAnimId = 0;
-        if (m_pendingFilterIndex != std::numeric_limits<std::size_t>::max()) {
-          m_model.setFilter(static_cast<NotificationHistoryFilter>(m_pendingFilterIndex));
-        }
-        m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
-        if (m_list != nullptr) {
-          m_list->scrollView().setScrollOffset(0.0F);
-        }
-        m_startFilterSlideIn = true;
-        PanelManager::instance().requestLayout();
-      },
-      m_list
-  );
-}
-
-void NotificationsTab::beginFilterSlideIn() {
-  AnimationManager* animations = m_list != nullptr ? m_list->animationManager() : nullptr;
-  if (animations == nullptr || m_list == nullptr) {
-    return;
-  }
-
-  m_filterSlideBaseX = m_list->x();
-  m_filterSlideBaseY = m_list->y();
-
-  applyFilterSlide(0.0F, true);
-  PanelManager::instance().requestFrameTick();
-  m_filterSlideAnimId = animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animFast), Easing::EaseOutCubic,
-      [this](float progress) {
-        applyFilterSlide(progress, true);
-        PanelManager::instance().requestRedraw();
-      },
-      [this] {
-        m_filterSlideAnimId = 0;
-        if (m_list != nullptr) {
-          m_list->setPosition(m_filterSlideBaseX, m_filterSlideBaseY);
-          m_list->setOpacity(1.0F);
-        }
-      },
-      m_list
-  );
 }
 
 void NotificationsTab::clearAllNotifications() {
