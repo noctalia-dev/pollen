@@ -2,6 +2,7 @@
 
 #include "core/timer_manager.h"
 #include "shell/control_center/tab.h"
+#include "shell/control_center/tabs/audio/device_menu.h"
 #include "ui/signal.h"
 
 #include <chrono>
@@ -15,7 +16,6 @@
 
 class ConfigService;
 class Button;
-class ContextMenuPopup;
 class EasyEffectsService;
 class Flex;
 class Label;
@@ -92,8 +92,7 @@ private:
   MprisService* m_mpris = nullptr;
   ConfigService* m_config = nullptr;
   Signal<>::ScopedConnection m_appIconColorizeConn;
-  WaylandConnection* m_wayland = nullptr;
-  RenderContext* m_renderContext = nullptr;
+  AudioDeviceMenu m_deviceMenu;
 
   Flex* m_rootLayout = nullptr;
   ScrollView* m_programScroll = nullptr;
@@ -104,7 +103,6 @@ private:
   std::string m_lastEffectsProfileListKey;
   DeviceVolumeRowState m_outputDeviceVolume;
   DeviceVolumeRowState m_inputDeviceVolume;
-  std::unique_ptr<ContextMenuPopup> m_deviceMenuPopup;
 
   std::uint32_t m_pendingSinkId = 0;
   std::uint32_t m_pendingSourceId = 0;
