@@ -6,9 +6,9 @@ icon: book
 label: Alerts and calendar
 ---
 
-# Notifications, screenshots and calendars
+# Notifications, screenshots, recordings and calendars
 
-Look up settings for [pop-ups](../notifications.md), [captured images](../screenshots.md) and [events](../calendar.md).
+Look up settings for [pop-ups](../notifications.md), [screenshots](../screenshots.md), [screen recordings](../screenshots.md#record-your-screen) and [events](../calendar.md).
 
 ## `[notification]`
 
@@ -78,6 +78,25 @@ Look up settings for [pop-ups](../notifications.md), [captured images](../screen
 | `show_region_dimensions` | bool | `true` | Show the selection size in pixels. |
 | `show_region_hint` | bool | `true` | Show instructions and keyboard shortcuts during selection. |
 | `skip_annotate_on_copy_save` | bool | `false` | Bypass the editor when confirming a region with Ctrl+C or Ctrl+S. |
+
+## `[shell.recording]`
+
+These settings apply when you [start a recording](../screenshots.md#record-your-screen). Umbriel’s share picker lets you choose the source each time.
+
+| Key | Type | Default | What it controls |
+| --- | --- | --- | --- |
+| `audio_bitrate` | int | `0` | Audio bitrate in kbps, up to 512. Zero uses the codec default. |
+| `audio_codec` | enum | `"opus"` | Audio format, either `opus` or `aac`. |
+| `directory` | string | `""` | Output folder. Use an absolute path or a path starting with `~/`. Empty uses the Recordings folder inside your Videos folder. |
+| `encoder` | enum | `"gpu"` | Use `gpu` for hardware encoding or `cpu` for software H.264 encoding. |
+| `frame_rate` | int | `60` | Frames per second, from 1 to 240. This is the upper limit for variable frame rates. |
+| `frame_rate_mode` | enum | `"vfr"` | Variable (`vfr`), constant (`cfr`) or match the source (`content`). |
+| `microphone_device` | string | `""` | PipeWire input node name for recordings. Empty follows the system default. |
+| `quality` | enum | `"very_high"` | Video quality preset. Choose `medium`, `high`, `very_high` or `ultra`. |
+| `record_desktop_audio` | bool | `true` | Capture the default audio output. |
+| `record_microphone` | bool | `false` | Capture the selected input. When desktop audio is on, both sources share a track. |
+| `show_cursor` | bool | `true` | Include the mouse pointer. |
+| `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. GPU Screen Recorder may use H.264 if the GPU capturing the screen lacks support for the selected codec. |
 
 ## `[calendar]`
 

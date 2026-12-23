@@ -284,7 +284,7 @@ private:
   HookManager m_hookManager;
   DependencyService m_dependencyService;
   GammaService m_gammaService;
-  RecorderService m_recorderService;
+  RecorderService m_recorderService{m_configService.config().shell.recording};
   ScreenshotService m_screenshotService{
       m_wayland, m_compositorPlatform, m_configService, m_notificationManager, &m_clipboardService
   };

@@ -2,6 +2,7 @@
 
 #include "config/config_limits.h"
 #include "config/types/enum_option.h"
+#include "config/types/recording.h"
 #include "core/input/key_chord.h"
 #include "icons/app_icon.h"
 #include "pollen-desktop-ipc/launcher.h"
@@ -308,6 +309,7 @@ struct ShellConfig {
   ScreenCornersConfig screenCorners;
   MprisConfig mpris;
   ScreenshotConfig screenshot;
+  pollen::desktop::RecordingConfig recording;
   PrivacyConfig privacy;
   ShellSessionConfig session;
 

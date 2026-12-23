@@ -608,8 +608,8 @@ if build_tests
   recorder_host = executable('desktop-recorder-host',
     'tests/recorder_host.cpp',
     include_directories: [_desktop_include, include_directories('../toolkit/tests')],
-    link_with: [_desktop_services_lib, _desktop_process_lib, _desktop_config_lib],
-    dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+    link_with: [_desktop_services_lib, _desktop_process_lib, _desktop_config_lib, _desktop_config_schema_lib],
+    dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep, _desktop_toml_dep],
     cpp_args: pollen_cpp_args,
     build_by_default: false,
   )

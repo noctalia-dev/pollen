@@ -23,7 +23,11 @@ class Recorder(unittest.TestCase):
         self.env.update(HOME=str(self.root), PATH=str(self.root), POLLEN_DESKTOP_SOCKET=str(self.socket))
         (self.root / 'CONFIG_HOME/user-dirs.dirs').write_text('XDG_VIDEOS_DIR="$HOME/My Videos"\n')
         self.folder = self.root / 'My Videos/Recordings'
-        self.host = subprocess.Popen([host], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=self.env)
+        self.host = None
+
+    def configure(self, settings=''):
+        self.host = subprocess.Popen([host, '[recording]\n' + settings], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, text=True, env=self.env)
         self.addCleanup(self.shutdown)
         self.wait(self.socket.exists)
 
@@ -41,6 +45,8 @@ class Recorder(unittest.TestCase):
         program.chmod(0o700)
 
     def cli(self, command, *args, success=True):
+        if self.host is None:
+            self.configure()
         result = subprocess.run([msg, 'recording-' + command, *args], env=self.env, text=True,
                                 capture_output=True, timeout=3)
         self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
@@ -86,8 +92,8 @@ class Recorder(unittest.TestCase):
         file = Path(args[args.index('-o') + 1])
         self.assertEqual(file.parent, self.folder)
         self.assertEqual(file.suffix, '.mkv')
-        expected = ['-w', 'portal', '-f', '60', '-c', 'mkv', '-k', 'h264', '-a', 'default_output',
-                    '-cursor', 'yes', '-o', str(file)]
+        expected = ['-w', 'portal', '-f', '60', '-c', 'mkv', '-k', 'h264', '-encoder', 'gpu', '-q', 'very_high',
+                    '-fm', 'vfr', '-a', 'default_output', '-ac', 'opus', '-cursor', 'yes', '-o', str(file)]
         if backend == 'ipc':
             control = Path(args[args.index('-ipc') + 1])
             self.assertEqual(control.parent.parent, self.socket.parent)
@@ -118,6 +124,64 @@ class Recorder(unittest.TestCase):
 
     def test_socket(self):
         self.check_controls('ipc')
+
+    def test_custom_encoding(self):
+        self.configure("""
+            directory = "~/Other videos"
+            frame_rate = 30
+            frame_rate_mode = "cfr"
+            encoder = "cpu"
+            video_codec = "av1"
+            quality = "high"
+            show_cursor = false
+            record_microphone = true
+            microphone_device = "alsa_input.usb-Test.analog-stereo"
+            audio_codec = "aac"
+            audio_bitrate = 192
+        """)
+        self.install('signals')
+        self.cli('start')
+        self.state('recording')
+        self.cli('stop')
+        file = Path(self.state('idle')['last_file'])
+        self.assertEqual(file.parent, self.root / 'Other videos')
+        self.assertEqual(json.loads((self.root / 'args').read_text()), [
+            '-w', 'portal', '-f', '30', '-c', 'mkv', '-k', 'h264', '-encoder', 'cpu', '-q', 'high',
+            '-fm', 'cfr', '-a', 'default_output|device:alsa_input.usb-Test.analog-stereo', '-ac', 'aac', '-ab', '192',
+            '-cursor', 'no', '-o', str(file)])
+
+    def test_default_microphone(self):
+        self.configure('record_desktop_audio = false\nrecord_microphone = true')
+        self.install('ipc')
+        self.cli('start')
+        self.state('recording')
+        args = json.loads((self.root / 'args').read_text())
+        self.assertEqual(args[args.index('-a') + 1], 'default_input')
+        self.cli('stop')
+        self.assertEqual(self.state('idle')['error'], '')
+
+    def test_reject_device_with_track_separator(self):
+        self.configure('record_microphone = true\nmicrophone_device = "mic|default_output"')
+        self.install('ipc')
+        self.assertIn('microphone', self.cli('start', success=False))
+        self.assertFalse((self.root / 'args').exists())
+
+    def test_silent_video(self):
+        self.configure("""
+            record_desktop_audio = false
+            microphone_device = "saved-mic"
+            audio_bitrate = 128
+            video_codec = "av1"
+        """)
+        self.install('ipc')
+        self.cli('start')
+        self.state('recording')
+        args = json.loads((self.root / 'args').read_text())
+        self.assertEqual(args[args.index('-k') + 1], 'av1')
+        for flag in ('-a', '-ac', '-ab'):
+            self.assertNotIn(flag, args)
+        self.cli('stop')
+        self.assertEqual(self.state('idle')['error'], '')
 
     def test_buffered_output(self):
         self.install('buffered')
@@ -151,7 +215,7 @@ class Recorder(unittest.TestCase):
             status = self.state('idle')
             self.assertEqual(bool(status['error']), mode != 'cancel')
             if mode == 'no-encoder':
-                self.assertIn('H.264', status['error'])
+                self.assertIn('codec', status['error'])
             self.assertEqual(status['last_file'], '')
             self.assertFalse(list(self.folder.iterdir()))
         self.shutdown()

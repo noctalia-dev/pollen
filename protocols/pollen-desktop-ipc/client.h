@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <expected>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
@@ -40,6 +41,9 @@ namespace pollen::desktop::ipc {
   using Reply = std::expected<nlohmann::json, std::string>;
   using Deadline = std::chrono::steady_clock::time_point;
 
+  // PipeWire node name to display label. Numeric node IDs change on reconnect.
+  using RecordingInputs = std::map<std::string, std::string>;
+  std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline);
   Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled = {});
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline);
   Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline);

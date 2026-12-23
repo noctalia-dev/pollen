@@ -251,6 +251,27 @@ namespace pollen::desktop::config::schema {
       return s;
     }
 
+    const Schema<RecordingConfig>& recordingSchema() {
+      namespace rec = ipc::recording;
+      static const Schema<RecordingConfig> s = {
+          pathStringField(&RecordingConfig::directory, rec::directory),
+          field(
+              &RecordingConfig::frameRate, rec::frameRate, Range<std::int64_t>{rec::minFrameRate, rec::maxFrameRate, 1}
+          ),
+          enumField(&RecordingConfig::frameRateMode, rec::frameRateMode, rec::frameRateModes),
+          enumField(&RecordingConfig::encoder, rec::encoder, rec::encoders),
+          enumField(&RecordingConfig::videoCodec, rec::videoCodec, rec::videoCodecs),
+          enumField(&RecordingConfig::quality, rec::quality, rec::qualities),
+          field(&RecordingConfig::showCursor, rec::showCursor),
+          field(&RecordingConfig::recordDesktopAudio, rec::recordDesktopAudio),
+          field(&RecordingConfig::recordMicrophone, rec::recordMicrophone),
+          field(&RecordingConfig::microphoneDevice, rec::microphoneDevice),
+          enumField(&RecordingConfig::audioCodec, rec::audioCodec, rec::audioCodecs),
+          field(&RecordingConfig::audioBitrate, rec::audioBitrate, Range<std::int64_t>{0, rec::maxAudioBitrate, 1}),
+      };
+      return s;
+    }
+
     const Schema<ShellConfig::PrivacyConfig>& shellPrivacySchema() {
       static const Schema<ShellConfig::PrivacyConfig> s = {
           field(&ShellConfig::PrivacyConfig::micFilterRegex, "mic_filter_regex"),
@@ -395,6 +416,7 @@ namespace pollen::desktop::config::schema {
         subTable(&ShellConfig::screenCorners, "screen_corners", shellScreenCornersSchema()),
         subTable(&ShellConfig::mpris, "mpris", shellMprisSchema()),
         subTable(&ShellConfig::screenshot, "screenshot", shellScreenshotSchema()),
+        subTable(&ShellConfig::recording, ipc::recording::section, recordingSchema()),
         subTable(&ShellConfig::privacy, "privacy", shellPrivacySchema()),
         subTable(&ShellConfig::session, "session", shellSessionSchema()),
     };

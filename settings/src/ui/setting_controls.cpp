@@ -370,6 +370,11 @@ namespace pollen {
       if (m_model.editingRule(s) && !s.alwaysInRule && (choices.front() == "Any" || choices.front() == "Inherit")) {
         choices.erase(choices.begin());
       }
+      if (s.source == ChoiceSource::RecordingInputs) {
+        for (const auto& name : std::views::keys(m_recordingInputs)) {
+          choices.push_back(name);
+        }
+      }
       if (s.source == ChoiceSource::Outputs) {
         for (auto& name : m_model.outputNames()) {
           choices.push_back(std::move(name));
@@ -387,6 +392,17 @@ namespace pollen {
           labels.push_back(
               lang.empty() ? i18n::tr("settings.options.system-language") : i18n::tr("settings.languages." + lang)
           );
+        }
+        break;
+      case ChoiceSource::RecordingInputs:
+        for (const auto& name : choices) {
+          if (name.empty()) {
+            labels.push_back(i18n::tr("settings.options.system-default"));
+          } else if (auto it = m_recordingInputs.find(name); it != m_recordingInputs.end()) {
+            labels.push_back(it->second);
+          } else {
+            labels.push_back(i18n::tr("settings.options.recording-unavailable") + " · " + name);
+          }
         }
         break;
       case ChoiceSource::SoundThemes:

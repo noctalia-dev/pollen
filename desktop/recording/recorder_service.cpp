@@ -1,5 +1,6 @@
 #include "recording/recorder_service.h"
 
+#include "config/types/enum_option.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "ipc/exchange.h"
@@ -23,6 +24,8 @@ namespace {
   using namespace std::chrono_literals;
   namespace fs = std::filesystem;
   using nlohmann::json;
+  using pollen::desktop::RecordingConfig;
+  namespace rec = pollen::desktop::ipc::recording;
 
   constexpr Logger kLog("recording");
   constexpr auto kProgram = "gpu-screen-recorder";
@@ -41,21 +44,68 @@ namespace {
     return usage.contains("-ipc ") ? RecorderService::Backend::Ipc : RecorderService::Backend::Signals;
   }
 
-  std::expected<std::string, std::string> reserveOutput() {
-    const char* videos = g_get_user_special_dir(G_USER_DIRECTORY_VIDEOS);
-    const auto directory = (videos ? fs::path(videos) : fs::path(g_get_home_dir()) / "Videos") / "Recordings";
+  std::expected<std::string, std::string> reserveOutput(fs::path directory) {
+    if (directory.empty()) {
+      const char* videos = g_get_user_special_dir(G_USER_DIRECTORY_VIDEOS);
+      directory = (videos ? fs::path(videos) : fs::path(g_get_home_dir()) / "Videos") / "Recordings";
+    }
+    if (!directory.is_absolute() || directory.native().contains('\0')) {
+      return std::unexpected("Choose an absolute path for the recording folder");
+    }
     std::error_code ec;
     fs::create_directories(directory, ec);
     if (ec) {
-      return std::unexpected("Cannot create the Recordings folder: " + ec.message());
+      return std::unexpected("Cannot create the recording folder: " + ec.message());
     }
     auto path = (directory / formatLocalTime("Recording %Y-%m-%d %H-%M-%S XXXXXX.mkv")).string();
     const int fd = ::mkostemps(path.data(), 4, O_CLOEXEC);
     if (fd < 0) {
-      return std::unexpected("Cannot create a file in the Recordings folder");
+      return std::unexpected("Cannot create a file in the recording folder");
     }
     ::close(fd);
     return path;
+  }
+
+  std::string audioTrack(const RecordingConfig& config) {
+    std::string track = config.recordDesktopAudio ? "default_output" : "";
+    if (config.recordMicrophone) {
+      if (!track.empty()) {
+        track += '|';
+      }
+      track += config.microphoneDevice.empty() ? "default_input" : "device:" + config.microphoneDevice;
+    }
+    return track;
+  }
+
+  std::vector<std::string> recordingArguments(const RecordingConfig& config, const std::string& file) {
+    const auto codec = config.encoder == rec::Encoder::Cpu ? rec::VideoCodec::H264 : config.videoCodec;
+    std::vector<std::string> args{
+        kProgram,
+        "-w",
+        "portal",
+        "-f",
+        std::to_string(config.frameRate),
+        "-c",
+        "mkv",
+        "-k",
+        std::string(enumToKey(rec::videoCodecs, codec)),
+        "-encoder",
+        std::string(enumToKey(rec::encoders, config.encoder)),
+        "-q",
+        std::string(enumToKey(rec::qualities, config.quality)),
+        "-fm",
+        std::string(enumToKey(rec::frameRateModes, config.frameRateMode)),
+    };
+    if (auto track = audioTrack(config); !track.empty()) {
+      args.insert(
+          args.end(), {"-a", std::move(track), "-ac", std::string(enumToKey(rec::audioCodecs, config.audioCodec))}
+      );
+      if (config.audioBitrate > 0) {
+        args.insert(args.end(), {"-ab", std::to_string(config.audioBitrate)});
+      }
+    }
+    args.insert(args.end(), {"-cursor", config.showCursor ? "yes" : "no", "-o", file});
+    return args;
   }
 
   struct ControlSocket {
@@ -136,11 +186,18 @@ RecorderService::Result RecorderService::start() {
   if (!available()) {
     return std::unexpected("Install gpu-screen-recorder to record the screen");
   }
+  if (m_config.recordMicrophone
+      && !m_config.microphoneDevice.empty()
+      && !rec::validMicrophone(m_config.microphoneDevice)) {
+    return std::unexpected("Choose a valid microphone for screen recording");
+  }
   m_status.state = State::Starting;
   m_status.backend = Backend::Unknown;
   m_status.error.clear();
-  m_worker = std::jthread([this](const std::stop_token& shutdown) {
-    auto outcome = record(shutdown);
+  // Snapshot on the main thread. A config reload during source selection
+  // must only affect the next recording.
+  m_worker = std::jthread([this, config = m_config](const std::stop_token& shutdown) {
+    auto outcome = record(shutdown, config);
     if (!shutdown.stop_requested() && (!outcome || !outcome->empty())) {
       report(outcome);
     }
@@ -188,7 +245,7 @@ RecorderService::Result RecorderService::setPaused(bool paused) {
   return {};
 }
 
-RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown) {
+RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown, const RecordingConfig& config) {
   auto backend = probe();
   if (!backend) {
     return std::unexpected(backend.error());
@@ -204,12 +261,11 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       return std::string{};
     }
   }
-  auto file = reserveOutput();
+  auto file = reserveOutput(config.directory);
   if (!file) {
     return std::unexpected(file.error());
   }
-  std::vector<std::string> args{kProgram, "-w", "portal",         "-f",      "60",  "-c", "mkv", "-k",
-                                "h264",   "-a", "default_output", "-cursor", "yes", "-o", *file};
+  auto args = recordingArguments(config, *file);
   if (*backend == Backend::Ipc) {
     args.insert(args.end(), {"-ipc", socket.path});
   }
@@ -299,10 +355,12 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       return std::unexpected("GPU Screen Recorder exited without writing a video");
     }
     if (result.exitCode == 50) {
-      return std::unexpected("GPU Screen Recorder could not find the default audio output");
+      return std::unexpected("GPU Screen Recorder could not find the selected audio source");
     }
     if (result.exitCode == 54) {
-      return std::unexpected("GPU Screen Recorder could not use H.264. Check your video driver and encoder support.");
+      return std::unexpected(
+          "GPU Screen Recorder could not use the selected codec. Check your video driver and encoder support."
+      );
     }
     return std::unexpected(
         std::format("gpu-screen-recorder could not save the recording (exit code {})", result.exitCode)

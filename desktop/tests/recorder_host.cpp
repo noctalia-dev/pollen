@@ -1,3 +1,5 @@
+#include "config/schema/config_schema.h"
+#include "config/schema/engine.h"
 #include "core/deferred_call.h"
 #include "ipc/ipc_service.h"
 #include "ipc/server.h"
@@ -12,8 +14,14 @@
 
 // Run the production command handlers and socket server without a compositor.
 // Closing stdin exercises the same service teardown as quitting Desktop.
-int main() {
-  RecorderService recorder;
+int main(int argc, char** argv) {
+  namespace schema = pollen::desktop::config::schema;
+  TEST_CHECK(argc == 2);
+  ShellConfig shell;
+  schema::Diagnostics diagnostics;
+  schema::readInto(toml::parse(argv[1]), shell, schema::shellSchema(), "shell", diagnostics);
+  TEST_CHECK(diagnostics.entries.empty());
+  RecorderService recorder(shell.recording);
   IpcService commands;
   recorder.registerIpc(commands);
   recorder.setFeedback([](const RecorderService::Outcome& outcome) {

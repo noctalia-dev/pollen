@@ -5,6 +5,7 @@ icon: screenshot
 label: Screenshots and recordings
 references:
   Screenshots: reference/activity.md#shell-screenshot
+  Screen recording: reference/activity.md#shell-recording
 ---
 
 # Take a screenshot or record your screen
@@ -55,8 +56,16 @@ Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recor
 1. Run `pollen-msg recording-start`.
 2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
 3. Use `pollen-msg recording-pause` and `pollen-msg recording-resume` to leave part of the session out.
-4. Run `pollen-msg recording-stop` to save the video in **Recordings** inside your Videos folder.
+4. Run `pollen-msg recording-stop` to save the video.
 
-Pollen records H.264 video at 60 FPS in an MKV file. It includes the pointer and desktop audio. The microphone stays off.
+By default, Pollen saves MKV files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
+
+Open **Settings → Desktop → Screen Recording** to choose a folder, frame rate and whether to include the pointer. Changes apply the next time you start a recording, even if the share picker is still open.
+
+Turn on **Record microphone** to choose an input for screen recordings. **System default** follows your current microphone. **Record desktop audio** captures the default output. Turn both on to mix them into one track or both off for a silent video.
+
+If a selected microphone shows **Unavailable**, reconnect it, choose another input or turn off **Record microphone** before starting.
+
+Expand **Screen Recording** for [video and audio encoding settings](reference/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
 
 For a single [keyboard shortcut](reference/shortcuts.md#keybinds) to start and stop, bind `spawn pollen-msg recording-toggle`. Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.

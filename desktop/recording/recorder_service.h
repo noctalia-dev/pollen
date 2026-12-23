@@ -1,5 +1,7 @@
 #pragma once
 
+#include "config/types/recording.h"
+
 #include <chrono>
 #include <expected>
 #include <functional>
@@ -26,6 +28,8 @@ public:
   using Outcome = std::expected<std::string, std::string>;
   using Feedback = std::function<void(const Outcome&)>;
 
+  explicit RecorderService(const pollen::desktop::RecordingConfig& config) : m_config(config) {}
+  RecorderService(pollen::desktop::RecordingConfig&&) = delete;
   static bool available();
   Status status() const;
   Result start();
@@ -38,9 +42,10 @@ public:
 private:
   using Clock = std::chrono::steady_clock;
 
-  Outcome record(const std::stop_token& shutdown);
+  Outcome record(const std::stop_token& shutdown, const pollen::desktop::RecordingConfig& config);
   void report(Outcome outcome);
 
+  const pollen::desktop::RecordingConfig& m_config;
   mutable std::mutex m_mutex;
   Status m_status;
   Clock::time_point m_since;
