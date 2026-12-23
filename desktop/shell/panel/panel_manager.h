@@ -13,7 +13,6 @@
 #include "shell/panel/persistent_panel_host.h"
 #include "shell/panel/surface_clear_wait.h"
 #include "ui/signal.h"
-#include "wayland/popup_grab_host.h"
 
 #include <cstdint>
 #include <functional>
@@ -22,7 +21,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 
 class ConfigService;
 class CompositorPlatform;
@@ -52,10 +50,10 @@ struct PanelOpenRequest {
   std::string_view sourceBarName;
 };
 
-class PanelManager : public PopupGrabHost {
+class PanelManager {
 public:
   PanelManager();
-  ~PanelManager() override;
+  ~PanelManager();
 
   PanelManager(const PanelManager&) = delete;
   PanelManager& operator=(const PanelManager&) = delete;
@@ -156,10 +154,6 @@ public:
   void beginAttachedPopup(wl_surface* surface);
   void endAttachedPopup(wl_surface* surface);
 
-  // Track grabbing menus, including select dropdowns, until the last submenu closes.
-  void registerPopupSurface(wl_surface* surface) override;
-  void unregisterPopupSurface(wl_surface* surface) override;
-
   void registerIpc(IpcService& ipc);
 
 private:
@@ -172,7 +166,6 @@ private:
   void activateClickShield();
   void restorePanelInput();
   void applyKeyboardRelaxation(LayerShellKeyboard mode);
-  void deactivateOutsideClickHandlers();
   void animateReveal();
   void applyReveal();
   void updateBackdrop();
@@ -202,7 +195,6 @@ private:
   PanelBackdrop m_backdrop;
   PanelClickShield m_clickShield;
   PersistentPanelHost m_persistentHost;
-  std::unordered_set<wl_surface*> m_grabbingPopups;
 
   std::unique_ptr<Surface> m_surface;
   LayerSurface* m_layerSurface = nullptr;

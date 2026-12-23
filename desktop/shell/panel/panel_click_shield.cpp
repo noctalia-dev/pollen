@@ -81,13 +81,15 @@ bool PanelClickShield::ensureSharedBuffer() {
 }
 
 void PanelClickShield::activate(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
-  if (m_wayland == nullptr) {
-    return;
-  }
+  createShields(outputs, excludeProvider);
+  m_wayland->setPopupGrabHost(this);
+  updatePopupLayer();
+}
 
+void PanelClickShield::createShields(const std::vector<wl_output*>& outputs, const ExcludeProvider& excludeProvider) {
   // Tear down any previous shields and recreate. Cheaper to refresh than to
   // diff outputs/exclude rects, and keeps the dispatch order deterministic.
-  deactivate();
+  hide();
 
   if (!ensureSharedBuffer()) {
     kLog.warn("disabled: shared shm buffer unavailable");
@@ -186,7 +188,23 @@ PanelClickShield::createShield(wl_output* output, std::vector<InputRect> exclude
   return shield;
 }
 
-void PanelClickShield::setPopupActive(bool active) {
+void PanelClickShield::setAttachedPopupOpen(bool open) {
+  m_attachedPopupOpen = open;
+  updatePopupLayer();
+}
+
+void PanelClickShield::registerPopupSurface(wl_surface* surface) {
+  m_grabbingPopups.insert(surface);
+  updatePopupLayer();
+}
+
+void PanelClickShield::unregisterPopupSurface(wl_surface* surface) {
+  m_grabbingPopups.erase(surface);
+  updatePopupLayer();
+}
+
+void PanelClickShield::updatePopupLayer() {
+  const bool active = m_attachedPopupOpen || !m_grabbingPopups.empty();
   if (m_popupActive == active) {
     return;
   }
@@ -203,6 +221,14 @@ void PanelClickShield::setPopupActive(bool active) {
 }
 
 void PanelClickShield::deactivate() {
+  hide();
+  if (m_wayland != nullptr && m_wayland->popupGrabHost() == this) {
+    m_wayland->setPopupGrabHost(nullptr);
+  }
+  m_grabbingPopups.clear();
+}
+
+void PanelClickShield::hide() {
   for (auto& [output, shield] : m_shields) {
     if (shield) {
       destroyShield(*shield);
