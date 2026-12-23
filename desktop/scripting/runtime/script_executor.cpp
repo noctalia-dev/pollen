@@ -193,6 +193,12 @@ namespace scripting {
                   &ProcessApi::callStreamCallback, e.line
               );
             },
+            [&](const StreamExitEvent& e) -> std::optional<ScriptResult> {
+              if (m_host != nullptr && e.target.hostId == m_host->context().hostId) {
+                m_host->platform().process.releaseStreamCallback(e.target.callbackRef);
+              }
+              return std::nullopt;
+            },
             [&](const HttpStreamLineEvent& e) {
               return callback(
                   e.target, "http stream callback", &PlatformApi::http, &HttpApi::hasStream,
@@ -318,6 +324,9 @@ namespace scripting {
     );
     api.process.setStreamLineHandler([sink](std::uint64_t hostId, int callbackRef, std::string line) {
       (void)sink(StreamLineEvent{.target = {hostId, callbackRef}, .line = std::move(line)});
+    });
+    api.process.setStreamExitHandler([sink](std::uint64_t hostId, int callbackRef) {
+      (void)sink(StreamExitEvent{.target = {hostId, callbackRef}});
     });
     api.http.setStreamEventHandler(
         [sink](std::uint64_t hostId, int streamKey, bool closed, std::string line, bool ok, int status) {
