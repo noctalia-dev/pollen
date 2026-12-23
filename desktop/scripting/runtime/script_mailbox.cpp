@@ -22,6 +22,15 @@ namespace scripting {
       return Post::Refused;
     }
 
+    if (is<ReloadEvent>(event)) {
+      ++m_generation;
+      m_queue.clear();
+      m_updateQueued = false;
+      m_updateRunning = false;
+      m_lastUpdateAccepted = {};
+      return push(std::move(event));
+    }
+
     // Supersede an already-queued coalescing call on the same stream
     // with the newer payload instead of appending. Bounds the queue to a
     // single pending event per stream (e.g. onAudioSpectrum at 60Hz), so a
@@ -66,13 +75,7 @@ namespace scripting {
       m_queue.erase(victim);
     }
 
-    if (is<ReloadEvent>(event)) {
-      ++m_generation;
-      m_queue.clear();
-      m_updateQueued = false;
-      m_updateRunning = false;
-      m_lastUpdateAccepted = {};
-    } else if (is<UpdateEvent>(event)) {
+    if (is<UpdateEvent>(event)) {
       m_updateQueued = true;
     }
     return push(std::move(event));

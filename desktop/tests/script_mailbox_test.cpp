@@ -77,8 +77,8 @@ namespace {
 
   void reloadAndStop() {
     ScriptMailbox mailbox;
-    fill(mailbox, 3);
-    (void)mailbox.post(ReloadEvent{}, kStart);
+    fill(mailbox, 64); // a reload gets through a full queue
+    TEST_CHECK(mailbox.post(ReloadEvent{}, kStart) == Post::Accepted);
     TEST_CHECK(mailbox.generation() == 1);
     const auto reload = mailbox.take();
     TEST_CHECK(reload.has_value() && std::holds_alternative<ReloadEvent>(reload->payload) && reload->generation == 1);
