@@ -81,31 +81,52 @@ namespace pollen {
     return it != m_barWidgets.end() && !it->second.type.empty() ? it->second.type : std::string(name);
   }
 
-  std::string Model::addWidget(std::string type) {
-    // Plugin ids may contain dots, which separate keys in config paths.
-    std::string base = type;
-    std::ranges::replace(base, '.', '_');
-    std::string name = base;
-    auto used = [&](std::string_view candidate) {
-      if (m_barWidgets.contains(candidate)) {
-        return true;
-      }
-      for (const auto& bar : m_bars) {
-        for (const auto& slot : barSlots) {
-          const std::string key(slot.id);
-          if (std::ranges::contains(std::get<StringList>(bar.base.at(key)), candidate)) {
-            return true;
-          }
-          for (const auto& [_, scope] : bar.overrides) {
-            if (scope.contains(key) && std::ranges::contains(std::get<StringList>(scope.at(key)), candidate)) {
-              return true;
-            }
-          }
+  namespace {
+    std::string barWidgetBase(std::string_view type) {
+      // Plugin ids may contain dots, which separate keys in config paths.
+      std::string base(type);
+      std::ranges::replace(base, '.', '_');
+      return base;
+    }
+  } // namespace
+
+  std::optional<std::string_view> barWidgetSuffix(std::string_view name, std::string_view type) {
+    if (type.empty() || !name.starts_with(barWidgetBase(type))) {
+      return {};
+    }
+    name.remove_prefix(type.size());
+    if (name.empty()) {
+      return name;
+    }
+    if (!name.starts_with('_')) {
+      return {};
+    }
+    name.remove_prefix(1);
+    if (name.empty() || name.front() == '0' || name == "1" || name.find_first_not_of("0123456789") != name.npos) {
+      return {};
+    }
+    return name;
+  }
+
+  bool barReferencesWidget(const std::vector<SurfaceProfile>& bars, std::string_view name) {
+    for (const auto& bar : bars) {
+      for (const auto& slot : barSlots) {
+        const auto contains = [&](const Values& values) {
+          auto it = values.find(slot.id);
+          return it != values.end() && std::ranges::contains(std::get<StringList>(it->second), name);
+        };
+        if (contains(bar.base) || std::ranges::any_of(bar.overrides | std::views::values, contains)) {
+          return true;
         }
       }
-      return false;
-    };
-    for (int i = 2; used(name); ++i) {
+    }
+    return false;
+  }
+
+  std::string Model::addWidget(std::string type) {
+    const auto base = barWidgetBase(type);
+    std::string name = base;
+    for (int i = 2; m_barWidgets.contains(name) || barReferencesWidget(m_bars, name); ++i) {
       name = base + "_" + std::to_string(i);
     }
     m_barWidgets.emplace(name, BarWidget{.type = std::move(type), .added = true});

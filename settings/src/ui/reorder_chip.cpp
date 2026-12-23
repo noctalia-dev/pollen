@@ -88,13 +88,9 @@ namespace pollen::parts {
     drag->setOnClick(std::move(onClick));
     auto grip = icon("grip-vertical", Style::fontSizeBody, ColorRole::OnSurfaceVariant);
     auto mark = icon(glyph, Style::fontSizeTitle);
-    auto caption = text(
-        label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium, lane.kind == ReorderKind::Home ? 1 : 0
-    );
+    auto caption = text(label, Style::fontSizeCaption, ColorRole::OnSurface, FontWeight::Medium);
     caption->setFlexGrow(1);
-    if (lane.kind == ReorderKind::Home) {
-      caption->setEllipsize(TextEllipsize::End);
-    }
+    caption->setEllipsize(lane.kind == ReorderKind::Bar ? TextEllipsize::Middle : TextEllipsize::End);
     const auto paint = [source = drag.get(), grip = grip.get(), mark = mark.get(), caption = caption.get(),
                         enabled = lane.enabled](bool hover) {
       const ItemPart parts[] = {{grip, ColorRole::OnSurfaceVariant}, {mark, ColorRole::Primary}, {caption}};

@@ -165,6 +165,37 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.widgetType(recorder) == ipc::recording::widgetType);
   TEST_CHECK(model.widgetType(replay) == ipc::recording::replayWidgetType);
   TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
+  {
+    const auto type = ipc::recording::widgetType;
+    const auto lower = model.addWidget(type);
+    const auto higher = model.addWidget(type);
+    const auto& end = setting("bar.end");
+    TEST_CHECK(model.set(end, StringList{recorder, replay, lower, higher}));
+    model.selectWidget(lower);
+    TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+    save();
+    for (int i = 0; i < 2; ++i) {
+      TEST_CHECK(model.set(end, StringList{recorder, replay, higher}));
+      save();
+      TEST_CHECK(store.load(model));
+      const auto state = store.read();
+      TEST_CHECK(state && !state->overrides.at("widget").contains(lower));
+      TEST_CHECK(model.widgetType(higher) == type);
+      if (i == 1) {
+        TEST_CHECK(
+            ipc::configOverrides(
+                socket, {{"widget." + lower, {{"type", type}, {"show_tooltip", false}}}}, Json::array(), false,
+                deadline()
+            )
+        );
+        TEST_CHECK(store.load(model));
+      }
+      TEST_CHECK(model.addWidget(type) == lower);
+      TEST_CHECK(model.set(end, StringList{recorder, replay, lower, higher}));
+      save();
+      TEST_CHECK(store.read()->overrides.at("widget").at(lower) == Json({{"type", type}}));
+    }
+  }
   TEST_CHECK(model.resetPage("bars"));
   save();
 

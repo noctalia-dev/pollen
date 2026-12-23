@@ -723,7 +723,13 @@ int main() {
     Model plugins;
     const auto widget = plugins.addWidget("a.b/recorder:tile");
     TEST_CHECK(!widget.contains('.') && plugins.widgetType(widget) == "a.b/recorder:tile");
-    TEST_CHECK(plugins.addWidget("a.b/recorder:tile") != widget);
+    TEST_CHECK(widget == "a_b/recorder:tile");
+    TEST_CHECK(plugins.addWidget("a.b/recorder:tile") == widget + "_2");
+    TEST_CHECK(barWidgetSuffix(widget, "a.b/recorder:tile") == "");
+    TEST_CHECK(barWidgetSuffix("a_b/recorder:tile_10", "a.b/recorder:tile") == "10");
+    for (auto name : {"clock_1", "clock_02", "clock_2extra", "local_2"}) {
+      TEST_CHECK(!barWidgetSuffix(name, "clock"));
+    }
   }
   TEST_CHECK(m.addBar("secondary"));
   m.selectMonitorScope("DP-1");

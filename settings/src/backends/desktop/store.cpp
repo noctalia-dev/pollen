@@ -270,7 +270,18 @@ namespace pollen::desktop {
               return std::unexpected("Desktop setting changed: " + key);
             }
             if (live == next) {
-              continue;
+              // Reclaiming an unused widget clears its table before setting its type (desktop_schema_test).
+              bool cleared = false;
+              for (auto dot = key.find('.'); dot != key.npos; dot = key.find('.', dot + 1)) {
+                const auto parent = pending.find(std::string_view(key).substr(0, dot));
+                if (parent != pending.end() && parent->is_null()) {
+                  cleared = true;
+                  break;
+                }
+              }
+              if (!cleared) {
+                continue;
+              }
             }
             if (!next.is_null()) {
               set[key] = std::move(next);
