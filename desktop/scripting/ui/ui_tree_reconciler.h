@@ -2,21 +2,16 @@
 
 #include "render/text/text_font.h"
 #include "scripting/ui/control_events.h"
+#include "scripting/ui/controls/control_context.h"
 #include "ui/palette.h"
 
-#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
-class Button;
 class Flex;
-class InputArea;
-class ColorPicker;
-class Label;
 class Node;
-class PixelStreamView;
 class Renderer;
 class DragDropController;
 
@@ -32,12 +27,6 @@ namespace ui {
   // Layout phase (e.g. from a doLayout hook).
   class UiTreeReconciler {
   public:
-    // Resolves a tree-supplied path (e.g. image source) to an absolute path.
-    using PathResolver = std::function<std::string(const std::string& path)>;
-    // Receives the input area of a freshly created control whose `focus` prop
-    // is true. The host decides how (and whether) to grant keyboard focus.
-    using FocusRequestSink = std::function<void(InputArea* area)>;
-
     UiTreeReconciler();
     ~UiTreeReconciler();
 
@@ -45,24 +34,26 @@ namespace ui {
     UiTreeReconciler& operator=(const UiTreeReconciler&) = delete;
 
     void setCallbackSink(ControlEvents::Sink sink) { m_events.setSink(std::move(sink)); }
-    void setPathResolver(PathResolver resolver) { m_resolver = std::move(resolver); }
-    void setFocusRequestSink(FocusRequestSink sink) { m_focusSink = std::move(sink); }
+    void setPathResolver(decltype(ControlContext::pathResolver) resolver) {
+      m_context.pathResolver = std::move(resolver);
+    }
+    void setFocusRequestSink(decltype(ControlContext::requestFocus) sink) { m_context.requestFocus = std::move(sink); }
     // Content scale multiplied into size-like props (gaps, sizes, radii).
     void setScale(float scale);
     // Additional multiplier applied only to text sizes.
-    void setFontScale(float scale);
+    void setFontScale(float scale) { m_context.fontScale = scale; }
     // Host text defaults for label/glyph props the tree leaves unset, so
     // declarative text matches the host's imperative text (e.g. the bar's
     // per-widget font). The size is unscaled; setScale() and setFontScale() apply to it.
-    void setTextDefaults(TextFont font) { m_defaultFont = std::move(font); }
+    void setTextDefaults(TextFont font) { m_context.defaultFont = std::move(font); }
     // Host colors for labels and glyphs whose tree nodes leave color unset.
     void setColorDefaults(const ColorSpec& labelColor, const ColorSpec& glyphColor) {
-      m_defaultLabelColor = labelColor;
-      m_defaultGlyphColor = glyphColor;
+      m_context.defaultLabelColor = labelColor;
+      m_context.defaultGlyphColor = glyphColor;
     }
     // Compact control chrome for space-tight hosts (bar widgets): buttons drop
     // the settings-tier min-height/padding and hug their content instead.
-    void setCompactControls(bool compact) { m_compactControls = compact; }
+    void setCompactControls(bool compact) { m_context.compactControls = compact; }
     void setDragDropEnabled(bool enabled);
     void setDragDropOverlayRoot(Node* root);
     // Abort an in-progress drag (preview removed, source restored, no drop
@@ -86,43 +77,19 @@ namespace ui {
 
     bool
     syncChildren(Node& parent, std::vector<Slot>& slots, const std::vector<UiTreeNode>& desired, Renderer& renderer);
-    void applyProps(Slot& slot, const UiTreeNode& desired, Renderer& renderer);
-    // Text props shared by ui.label and ui.fillLabel (everything but maxLines).
-    void applyLabelProps(Label& label, const UiTreeNode& desired);
-    // The object form of a button's (or segmented option's) `glyph`: a ui.glyph
-    // node (name, size, rotation) or a ui.image node (path, width, height,
-    // rotation) takes the glyph slot, replacing the previous occupant.
-    void applyButtonGlyphNode(Button& button, const UiTreeNode& glyphNode, float defaultGlyphSize, Renderer& renderer);
-    // onClick/onHover wiring shared by the InputArea-wrapped controls
-    // (row/column/box/image).
-    void syncWrapperCallbacks(Slot& slot, const UiTreeNode& desired, Node* node);
+    // Whether the retained control can take the node in place, without a rebuild.
+    bool canReuse(const Slot& slot, const UiTreeNode& desired) const;
     // Whether the slot or one of its descendants holds `node`. False for a null node.
     static bool subtreeContains(const Slot& slot, const Node* node);
-    // Graph pointer tracking (onPointerMove/onPointerLeave) wiring, wired as one
-    // unit so both edges of a graph's pointer session share a coalescing stream.
-    void syncGraphPointerCallbacks(Slot& slot, const UiTreeNode& desired, Node* node);
-    // ui.pixelStream pointer and keyboard wiring. A left drag is a pointer session, so the
-    // view's onPointerCancel is the session's closing callback.
-    void syncPixelStreamCallbacks(Slot& slot, const UiTreeNode& desired, PixelStreamView& view);
-    // ui.colorPicker props. `value` is applied only when it differs from the shown color.
-    void applyColorPickerProps(Slot& slot, const UiTreeNode& desired, ColorPicker& picker);
-    [[nodiscard]] std::unique_ptr<Node> createControl(const UiTreeNode& desired);
     // Scroll revealKey. Runs after the scroll's children reconcile, since the key
     // names one of them.
     void syncScrollReveal(Slot& slot, const UiTreeNode& desired);
     static const Slot* findKeyedSlot(const std::vector<Slot>& slots, const std::string& key);
 
     ControlEvents m_events;
-    PathResolver m_resolver;
-    FocusRequestSink m_focusSink;
-    float m_scale = 1.0F;
-    float m_fontScale = 1.0F;
-    TextFont m_defaultFont;
-    ColorSpec m_defaultLabelColor = colorSpecFromRole(ColorRole::OnSurface);
-    ColorSpec m_defaultGlyphColor = colorSpecFromRole(ColorRole::OnSurface);
-    bool m_compactControls = false;
     bool m_dragDropEnabled = false;
     std::unique_ptr<DragDropController> m_dragDropController;
+    ControlContext m_context;
     std::vector<Slot> m_rootSlots;
   };
 
