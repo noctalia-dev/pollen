@@ -19,7 +19,7 @@ namespace pollen::umbriel {
         || model.displayLayout().empty()) {
       return fail("Display preview unavailable");
     }
-    auto snapshot = Store::read();
+    auto snapshot = Store::read(true);
     if (!snapshot) {
       return fail(snapshot.error());
     }
@@ -59,9 +59,21 @@ namespace pollen::umbriel {
       return fail(preview.error());
     }
     m_socket = std::move(snapshot->socket);
+    m_before = std::move(snapshot->feedback).value_or(DisplayFeedback{});
     m_id = preview->id;
     model.beginDisplayPreview();
     return preview->timeout;
+  }
+
+  DisplayFeedback DisplayPreview::feedback(const Model& model) const {
+    if (!active()) {
+      return {};
+    }
+    auto issues = readDisplayFeedback(m_socket);
+    std::erase_if(issues, [&](const DisplayIssue& issue) {
+      return !issue.affectsPreview(model, std::ranges::contains(m_before, issue));
+    });
+    return issues;
   }
 
   Result DisplayPreview::keep(Model& model) {
@@ -76,7 +88,7 @@ namespace pollen::umbriel {
 
     // A second drag can start before the next background refresh. Rebase on the actual
     // positions, modes and overrides, including any automatic choices made by Umbriel.
-    auto snapshot = Store::read();
+    auto snapshot = Store::read(true);
     if (!snapshot) {
       logWarn("Cannot refresh confirmed displays: {}", snapshot.error());
     } else if (auto updated = m_store.refresh(model, std::move(*snapshot)); !updated) {

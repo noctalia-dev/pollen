@@ -18,6 +18,8 @@ Open **Settings → Devices → Displays**. Select a numbered screen to change i
 
 Choose **Preview** to try the layout. Choose **Keep changes** within 15 seconds to save it. To go back, choose **Revert**, press **Esc** or let the countdown finish. Umbriel restores the previous layout even if Settings closes.
 
+If a display falls back to another mode, the preview explains why. For example, a screen can stay in SDR when you choose HDR. **Keep changes** saves your preference. Check the note under the setting to see what the screen is using.
+
 **Reset page** restores the layout from your Umbriel configuration. You can preview this layout before saving it. Clear any temporary display overrides you set through Umbriel before starting a preview.
 
 ## Fullscreen games and video

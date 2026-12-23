@@ -88,7 +88,7 @@ namespace pollen::umbriel {
         && std::ranges::is_permutation(*snapshot.monitors, m_inventory);
   }
 
-  Store::ReadResult Store::read() {
+  Store::ReadResult Store::read(bool withFeedback) {
     Snapshot snapshot{.socket = ipc::socketPath()};
     if (snapshot.socket.empty()) {
       return std::unexpected("No Umbriel socket");
@@ -102,6 +102,9 @@ namespace pollen::umbriel {
       if (auto outputs = ipc::outputs(snapshot.socket, deadline())) {
         try {
           snapshot.monitors = readMonitors(*outputs);
+          if (withFeedback) {
+            snapshot.feedback = readDisplayFeedback(snapshot.socket, &*outputs);
+          }
         } catch (const Json::exception& e) {
           return std::unexpected(e.what());
         }
@@ -136,6 +139,10 @@ namespace pollen::umbriel {
         && layers.at("overrides") == m_saved
         && !layers.at("runtime_overrides").empty() == m_runtime
         && (!snapshot.monitors || *snapshot.monitors == m_inventory)) {
+      if (snapshot.feedback && *snapshot.feedback != m_feedback) {
+        m_feedback = std::move(*snapshot.feedback);
+        return true;
+      }
       return false;
     }
     const auto selected = [&](std::size_t old) -> std::size_t {
@@ -176,6 +183,7 @@ namespace pollen::umbriel {
       }
     }
     m_inventory = monitors;
+    m_feedback = std::move(snapshot.feedback).value_or(DisplayFeedback{});
     model = std::move(candidate);
     m_socket = std::move(snapshot.socket);
     m_runtime = !layers.at("runtime_overrides").empty();

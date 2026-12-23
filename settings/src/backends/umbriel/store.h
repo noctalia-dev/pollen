@@ -1,5 +1,6 @@
 #pragma once
 
+#include "backends/umbriel/display_feedback.h"
 #include "backends/umbriel/display_preview.h"
 #include "model/model.h"
 
@@ -17,13 +18,15 @@ namespace pollen::umbriel {
       std::string socket;
       Json layers;
       std::optional<std::vector<Monitor>> monitors;
+      std::optional<DisplayFeedback> feedback;
     };
     using ReadResult = std::expected<Snapshot, std::string>;
-    static ReadResult read();
+    static ReadResult read(bool withFeedback = false);
     [[nodiscard]] std::expected<bool, std::string> refresh(Model& model, Snapshot snapshot);
     [[nodiscard]] Result load(Model& model);
     [[nodiscard]] Result save(Model& model);
     DisplayPreview displays{*this};
+    const DisplayFeedback& feedback() const { return m_feedback; }
     bool matchesDisplays(const Snapshot& snapshot) const;
     std::string_view writableSocket() const { return writable() ? std::string_view(m_socket) : std::string_view{}; }
     bool writable() const { return !m_path.empty(); }
@@ -34,6 +37,7 @@ namespace pollen::umbriel {
     std::string m_socket, m_path;
     Json m_base, m_saved;
     std::vector<Monitor> m_inventory;
+    DisplayFeedback m_feedback;
     bool m_runtime = false;
   };
 } // namespace pollen::umbriel

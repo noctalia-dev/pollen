@@ -56,13 +56,8 @@ namespace pollen {
       : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)),
         m_config({
             .model = m_model,
+            .navigation = m_navigation,
             .canRefresh = [this] { return canRefreshConfig(); },
-            .showsRecordingInputs =
-                [this] {
-                  return m_navigation.location().domain == page(desktop::ipc::recording::page).domain
-                      && m_navigation.location().page.empty()
-                      && m_navigation.query().empty();
-                },
             .refreshReady = [this] { m_surface.requestUpdateOnly(); },
             .paletteChanged =
                 [this] {
@@ -617,6 +612,9 @@ namespace pollen {
 
   void SettingsWindow::showLocation() {
     clearFeedback();
+    if (visibleExtra() == PageExtra::DisplayMap) {
+      m_config.refresh();
+    }
     m_chromeDirty = true;
     requestBody();
   }
@@ -912,9 +910,6 @@ namespace pollen {
       break;
     case PointerEvent::Type::Axis:
       m_tooltip.schedule(nullptr);
-      if (m_model.displayPreviewing()) {
-        return;
-      }
       m_dispatcher.pointerAxis(
           x, y, e.axis, e.axisSource, e.axisValue, e.axisDiscrete, e.axisValue120, e.axisLines, e.axisGestureSerial
       );

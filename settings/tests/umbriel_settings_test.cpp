@@ -62,6 +62,12 @@ namespace {
       TEST_CHECK(query.at("cmd") == "config-dump");
     }
 
+    void displayReports() const {
+      TEST_CHECK(request({{"ok", outputs}}).at("cmd") == "outputs");
+      TEST_CHECK(request(color).at("cmd") == "color");
+      TEST_CHECK(request(tearing).at("cmd") == "tearing");
+    }
+
     umbriel::Result load(umbriel::Store& store, Model& model) const {
       std::jthread server([this] {
         dump();
@@ -88,6 +94,8 @@ namespace {
     }
 
     Json outputs = Json::array();
+    Json color = {{"err", "unknown command: color"}};
+    Json tearing = {{"err", "unknown command: tearing"}};
     Json layers = {
         {"base", Json::object()},
         {"overrides", Json::object()},
@@ -639,7 +647,7 @@ namespace {
 
     const auto inventory = [&] {
       peer.dump();
-      TEST_CHECK(peer.request({{"ok", peer.outputs}}).at("cmd") == "outputs");
+      peer.displayReports();
     };
     const auto reject = [&](Error error, Json reply = nullptr) {
       std::jthread server([&] {
@@ -765,6 +773,105 @@ namespace {
     saved = Json::object();
     confirm(48);
   }
+
+  void displayFeedback(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    auto& preview = store.displays;
+    peer.layers["base"] = Json::parse(R"({"output":{
+      "DP-1":{"hdr":"auto","vrr":"fullscreen","bit_depth":10,"tearing":true},
+      "DP-2":{"hdr":"on"}
+    }})");
+    peer.layers["overrides"] = Json::object();
+    peer.outputs = Json::parse(R"([
+      {"name":"DP-1","enabled":true,"logical_size":{"width":1280,"height":720},
+       "adaptive_sync":false,"direct_scanout":{"active":false,"reason":"no_candidate"}},
+      {"name":"DP-2","enabled":true,"logical_size":{"width":1280,"height":720},"adaptive_sync":null}
+    ])");
+    peer.color = Json::parse(R"({"ok":{"outputs":[
+      {"name":"DP-2","enabled":true,"hdr_requested":true,"hdr_active":false,"fallback_reason":"display does not advertise PQ"},
+      {"name":"DP-1","enabled":true,"hdr_requested":false,"hdr_active":false,"fallback_reason":"",
+       "bit_depth":10,"bit_depth_active":true,"bit_depth_fallback_reason":""}
+    ]}})");
+    peer.tearing = Json::parse(R"({"ok":{"outputs":[
+      {"name":"DP-1","allowed":true,"requested":false,"last_commit_tearing":false,"fallback_reason":""}
+    ]}})");
+    const auto refresh = [&] {
+      std::jthread server([&] {
+        peer.dump();
+        peer.displayReports();
+      });
+      auto snapshot = umbriel::Store::read(true);
+      TEST_CHECK(snapshot);
+      if (store.writable()) {
+        TEST_CHECK(store.matchesDisplays(*snapshot));
+      }
+      TEST_CHECK(store.refresh(model, std::move(*snapshot)) == true);
+    };
+    const auto hint = [&](std::string_view field) {
+      return umbriel::displayHint(store.feedback(), model, setting(field));
+    };
+    refresh();
+    TEST_CHECK(hint("output.hdr").empty() && hint("output.vrr").empty());
+    TEST_CHECK(hint("output.direct_scanout").empty() && hint("output.tearing").empty());
+    model.selectDisplay(1);
+    TEST_CHECK(hint("output.hdr") == "settings.displays.hdr-display" && hint("output.vrr").empty());
+    TEST_CHECK(model.set(setting("output.hdr"), std::string("Off")) && hint("output.hdr").empty());
+    model.discardDisplayDraft();
+
+    // Only the newly failing output belongs in the confirmation, even with an unrelated fallback already active.
+    model.selectDisplay(0);
+    TEST_CHECK(model.set(setting("output.hdr"), std::string("On")));
+    {
+      std::jthread server([&] {
+        peer.dump();
+        peer.displayReports();
+        const auto request = peer.request({{"ok", {{"id", 49}, {"timeout_ms", 15000}}}});
+        TEST_CHECK(request.at("cmd") == "output-preview" && request.at("set").at("output.DP-1.hdr") == "on");
+      });
+      TEST_CHECK(preview.begin(model));
+    }
+    auto& color = peer.color["ok"]["outputs"][1];
+    color["hdr_requested"] = true;
+    color["fallback_reason"] = "renderer lacks FP16 output transform";
+    {
+      std::jthread server([&] { peer.displayReports(); });
+      const auto feedback = preview.feedback(model);
+      TEST_CHECK(feedback == (umbriel::DisplayFeedback{{"DP-1", "output.hdr", "settings.displays.hdr-renderer"}}));
+    }
+    peer.layers["overrides"]["output"]["DP-1"]["hdr"] = "on";
+    {
+      std::jthread server([&] {
+        TEST_CHECK(peer.request({{"ok", nullptr}}).at("cmd") == "output-confirm");
+        peer.dump();
+        peer.displayReports();
+      });
+      TEST_CHECK(preview.keep(model));
+    }
+    TEST_CHECK(hint("output.hdr") == "settings.displays.hdr-renderer");
+    color["hdr_active"] = true;
+    color["bit_depth_active"] = false;
+    color["bit_depth_fallback_reason"] = "10-bit SDR commit rejected by backend";
+    refresh();
+    TEST_CHECK(hint("output.hdr").empty() && hint("output.bit_depth").empty());
+    color["hdr_active"] = false;
+    color["fallback_reason"] = "new backend error";
+    peer.outputs[0]["direct_scanout"]["reason"] = "rejected";
+    peer.outputs[0]["adaptive_sync"] = nullptr;
+    auto& tearing = peer.tearing["ok"]["outputs"][0];
+    tearing["requested"] = true;
+    tearing["fallback_reason"] = "backend rejected async page flip";
+    refresh();
+    TEST_CHECK(hint("output.hdr") == "settings.displays.hdr-fallback");
+    TEST_CHECK(hint("output.bit_depth") == "settings.displays.depth-fallback");
+    TEST_CHECK(hint("output.vrr") == "settings.displays.vrr-unreported");
+    TEST_CHECK(hint("output.direct_scanout") == "settings.displays.scanout-rejected");
+    TEST_CHECK(hint("output.tearing") == "settings.displays.tearing-rejected");
+    peer.color = {{"ok", {{"outputs", "bad data"}}}};
+    peer.tearing = {{"err", "unknown command: tearing"}};
+    refresh();
+    TEST_CHECK(hint("output.hdr").empty() && hint("output.tearing").empty() && store.writable());
+  }
 } // namespace
 
 int main(int argc, char** argv) {
@@ -807,6 +914,7 @@ int main(int argc, char** argv) {
     outputs(peer);
     liveDisplays(peer);
     displayPreview(peer);
+    displayFeedback(peer);
   }
   fs::remove_all(home);
 }

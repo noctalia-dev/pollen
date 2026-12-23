@@ -16,6 +16,8 @@ namespace pollen::umbriel::ipc {
   Reply windows(std::string_view socket, Deadline deadline);
   Reply layers(std::string_view socket, Deadline deadline);
   Reply outputs(std::string_view socket, Deadline deadline);
+  Reply color(std::string_view socket, Deadline deadline);
+  Reply tearing(std::string_view socket, Deadline deadline);
 
   // An absent config section is a successful query with a null value.
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline);

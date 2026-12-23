@@ -745,11 +745,15 @@
       "connected": "Connected displays",
       "countdown": "Your previous layout will return in {count} second.",
       "countdown-plural": "Your previous layout will return in {count} seconds.",
+      "depth-fallback": "This display is using 8-bit color because 10-bit output failed in this mode.",
       "discard": "Discard",
       "discarded": "Display draft discarded.",
       "empty": "No displays detected.",
       "external": "External monitor",
       "gap": "Drag the screens together so the pointer can cross between them.",
+      "hdr-display": "Using SDR. This display doesn’t report support for the HDR format Umbriel needs.",
+      "hdr-fallback": "Using SDR because HDR couldn’t start in this display mode.",
+      "hdr-renderer": "Using SDR because the renderer can’t process HDR colors.",
       "instructions": "Drag displays along their edges. Hold Shift for one-pixel adjustments without snapping.",
       "keep": "Keep changes",
       "keep-one": "Keep at least one display enabled.",
@@ -766,8 +770,11 @@
       "revert": "Revert",
       "rollback-failed": "Couldn’t verify that Umbriel restored the previous layout.",
       "runtime-conflict": "Clear temporary display overrides in Umbriel before previewing a layout.",
+      "scanout-rejected": "The graphics driver rejected direct scanout. Umbriel is composing the image.",
       "settings-for": "Settings for {name}",
-      "timeout": "Display preview timed out. Previous layout restored."
+      "tearing-rejected": "The graphics driver couldn’t present frames between refreshes. Frames are synchronized.",
+      "timeout": "Display preview timed out. Previous layout restored.",
+      "vrr-unreported": "This connection doesn’t report support for variable refresh rates."
     },
     "languages": {
       "en": "English"

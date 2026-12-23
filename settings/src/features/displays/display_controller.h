@@ -11,9 +11,9 @@
 #include <string>
 #include <string_view>
 
-class Box;
 class Flex;
 class Label;
+class ScrollView;
 
 namespace pollen {
   struct DisplayHost {
@@ -40,7 +40,7 @@ namespace pollen {
     void preview();
     void keep();
     void revert(bool timeout = false);
-    void addConfirmation(Box& dialog);
+    void addConfirmation(ScrollView& body, Flex& actions, const umbriel::DisplayFeedback& issues);
     void addMap(Flex& content, float width, const std::vector<DisplayRect>& layout, bool editable);
     void finishPreview(std::string_view messageKey, Notice kind);
 

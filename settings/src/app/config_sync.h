@@ -15,11 +15,13 @@
 #include <vector>
 
 namespace pollen {
+  class Navigation;
+
   struct ConfigSyncHost {
     Model& model;
+    const Navigation& navigation;
     // False while new values would disturb an edit in progress.
     std::function<bool()> canRefresh;
-    std::function<bool()> showsRecordingInputs;
     // A snapshot is ready for applyRefresh().
     std::function<void()> refreshReady;
     std::function<void()> paletteChanged;

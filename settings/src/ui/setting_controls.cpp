@@ -119,8 +119,9 @@ namespace pollen {
       }
     }
 
-    std::unique_ptr<Flex> settingCopy(const Setting& s) {
-      auto copy = copyBlock(s.title(), s.description(), Style::fontSizeBody);
+    std::unique_ptr<Flex> settingCopy(const Setting& s, const PageHost& page) {
+      auto hint = umbriel::displayHint(page.config.umbriel().feedback(), page.model, s);
+      auto copy = copyBlock(s.title(), hint.empty() ? s.description() : i18n::tr(hint), Style::fontSizeBody);
       if (s.placeholder()) {
         copy->addChild(text(i18n::tr("settings.controls.placeholder"), Style::fontSizeCaption, ColorRole::Primary));
       }
@@ -216,7 +217,7 @@ namespace pollen {
       auto block = column(Style::spaceSm);
       block->setPadding(Style::spaceMd);
       if (s.id != "theme.templates.builtin_ids") {
-        block->addChild(settingCopy(s));
+        block->addChild(settingCopy(s, m_page));
       }
       const bool home = s.id == "control_center.home_left";
       if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
@@ -275,7 +276,7 @@ namespace pollen {
     auto line = rowWidth < 650 ? column(Style::spaceSm) : row(Style::spaceLg);
     line->setPadding(Style::spaceMd, Style::spaceMd);
     line->setMinHeight(64);
-    auto copy = settingCopy(s);
+    auto copy = settingCopy(s, m_page);
     if (rowWidth < 650) {
       copy->setFlexGrow(0);
     }
@@ -332,10 +333,8 @@ namespace pollen {
     if (m_page.model.editingRule(s)) {
       return true;
     }
-    if (s.storage == Storage::Output && m_page.model.monitors().empty()) {
-      return false;
-    }
-    if (s.source == ChoiceSource::DisplayModes && m_page.model.displayChoices(s).empty()) {
+    if ((s.storage == Storage::Output && m_page.model.monitors().empty())
+        || (s.source == ChoiceSource::DisplayModes && m_page.model.displayChoices(s).empty())) {
       return false;
     }
     if (pageOf(s).extra == PageExtra::DisplayMap && m_page.model.displayPreviewing()) {

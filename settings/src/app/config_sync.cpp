@@ -1,5 +1,6 @@
 #include "app/config_sync.h"
 
+#include "app/navigation.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
@@ -52,7 +53,11 @@ namespace pollen {
   void ConfigSync::refresh(bool desktopOnly) {
     const bool readUmbriel = !desktopOnly && m_umbrielFailure != Operation::Save;
     const bool readDesktop = (m_desktopDirty || !m_events.connected()) && m_desktopFailure != Operation::Save;
-    const bool readInputs = m_host.showsRecordingInputs();
+    const auto& location = m_host.navigation.location();
+    const bool readInputs = location.domain == page(desktop::ipc::recording::page).domain
+        && location.page.empty()
+        && m_host.navigation.query().empty();
+    const bool readFeedback = location.page == "displays" && m_host.navigation.query().empty();
     if (m_refresh || (!readUmbriel && !readDesktop && !readInputs) || !m_host.canRefresh()) {
       return;
     }
@@ -60,10 +65,12 @@ namespace pollen {
       m_desktopDirty = true;
     }
     m_refresh = std::make_shared<Refresh>();
-    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs] {
-      auto read = []<class Store>(const Store& store, bool enabled) -> std::optional<typename Store::Snapshot> {
+    m_worker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs,
+                             readFeedback] {
+      auto read =
+          []<class Store>(const Store& store, bool enabled, auto... args) -> std::optional<typename Store::Snapshot> {
         if (enabled) {
-          if (auto result = store.read()) {
+          if (auto result = store.read(args...)) {
             return std::move(*result);
           }
         }
@@ -76,7 +83,8 @@ namespace pollen {
           inputs = std::move(*result);
         }
       }
-      DeferredCall::callLater([this, pending, inputs = std::move(inputs), umbriel = read(m_umbriel, readUmbriel),
+      DeferredCall::callLater([this, pending, inputs = std::move(inputs),
+                               umbriel = read(m_umbriel, readUmbriel, readFeedback),
                                desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {

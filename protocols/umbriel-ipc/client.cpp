@@ -65,6 +65,10 @@ namespace pollen::umbriel::ipc {
     return query(socket, {{"cmd", "outputs"}}, deadline, json::value_t::array);
   }
 
+  Reply color(std::string_view socket, Deadline deadline) { return query(socket, {{"cmd", "color"}}, deadline); }
+
+  Reply tearing(std::string_view socket, Deadline deadline) { return query(socket, {{"cmd", "tearing"}}, deadline); }
+
   Reply configGet(std::string_view socket, std::string_view key, Deadline deadline) {
     auto reply = query(socket, {{"cmd", "config-get"}, {"args", {key}}}, deadline);
     if (!reply) {

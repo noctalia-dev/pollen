@@ -2,7 +2,7 @@
 #include "features/displays/display_controller.h"
 #include "i18n/i18n.h"
 #include "ui/action_overlay.h"
-#include "ui/controls/box.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
 
 #include <algorithm>
@@ -45,24 +45,27 @@ namespace pollen {
     content.addChild(std::move(panel));
   }
 
-  void DisplayController::addConfirmation(Box& dialog) {
+  void DisplayController::addConfirmation(ScrollView& body, Flex& actions, const umbriel::DisplayFeedback& issues) {
     auto message =
         text(displayCountdownText(m_seconds), Style::fontSizeBody, ColorRole::OnSurfaceVariant, FontWeight::Normal, 2);
-    message->setMaxWidth(dialog.width() - 40);
-    m_countdown = place(dialog, std::move(message), 20, 64);
-    auto actions = row(Style::spaceSm);
-    actions->setSize(dialog.width() - 40, 38);
-    actions->addChild(ui::spacer());
+    m_countdown = message.get();
+    body.content()->addChild(std::move(message));
+    for (const auto& issue : issues) {
+      const auto title = std::format("{} · {}", issue.output, setting(issue.field).title());
+      auto detail = copyBlock(title, i18n::tr(issue.messageKey), Style::fontSizeBody);
+      detail->setFlexGrow(0);
+      body.content()->addChild(std::move(detail));
+    }
+    actions.addChild(ui::spacer());
     auto revertButton = button(
         i18n::tr("settings.displays.revert"), "arrow-back-up", [this] { revert(); }, ButtonVariant::Outline,
         Style::controlHeight
     );
     revertButton->inputArea()->setTabFocusKey("display-revert");
-    actions->addChild(std::move(revertButton));
-    actions->addChild(button(
+    actions.addChild(std::move(revertButton));
+    actions.addChild(button(
         i18n::tr("settings.displays.keep"), "check", [this] { keep(); }, ButtonVariant::Primary, Style::controlHeight
     ));
-    place(dialog, std::move(actions), 20, dialog.height() - 58);
   }
 
   Flex& DisplayController::addDisplays(Flex& content, float width) {
@@ -203,15 +206,21 @@ namespace pollen {
       }
       return;
     }
+    m_deadline = std::chrono::steady_clock::now() + *timeout;
+    m_seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
     m_host.dialogs.open(
-        [this] {
+        [this, issues = m_host.umbriel.displays.feedback(m_host.model)] {
           const auto forgetCountdown = [this] { m_countdown = nullptr; };
           return Dialog{
               .glyph = "device-desktop",
               .title = i18n::tr("settings.displays.keep-question"),
               .width = 480,
-              .height = 174,
-              .content = FixedContent{.build = [this](Box& dialog) { addConfirmation(dialog); }},
+              .height = 420,
+              .content =
+                  DraftContent{
+                      .fill = [this,
+                               issues](ScrollView& body, Flex& actions) { addConfirmation(body, actions, issues); }
+                  },
               .cancel = [this] { revert(); },
               .beforeRebuild = forgetCountdown,
               .onClose = forgetCountdown,
@@ -219,8 +228,6 @@ namespace pollen {
         },
         "display-revert"
     );
-    m_seconds = static_cast<int>(std::chrono::ceil<std::chrono::seconds>(*timeout).count());
-    m_deadline = std::chrono::steady_clock::now() + *timeout;
     m_timer.startRepeating(std::chrono::seconds(1), [this] {
       m_seconds = static_cast<int>(
           std::chrono::ceil<std::chrono::seconds>(m_deadline - std::chrono::steady_clock::now()).count()
