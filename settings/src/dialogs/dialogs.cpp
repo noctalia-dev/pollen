@@ -27,12 +27,16 @@ namespace pollen {
 
   Dialogs::Dialogs(DialogsHost host) : m_host(std::move(host)) {}
 
-  void Dialogs::open(Describe describe, std::string focus) {
+  void Dialogs::open(Describe describe, std::string focus, float optionsScroll) {
     if (!m_dialog) {
       m_host.dispatcher.stashTabFocus();
       m_host.dispatcher.setFocus(nullptr);
       m_scroll = 0;
     }
+    // An editor keeps its place for the way back from an option list.
+    rememberScroll();
+    m_body = nullptr;
+    m_optionsScroll = optionsScroll;
     m_query.clear();
     m_describe = std::move(describe);
     m_dialog = m_describe();
@@ -73,6 +77,12 @@ namespace pollen {
     rebuild();
   }
 
+  void Dialogs::rememberScroll() {
+    if (m_body) {
+      (m_search ? m_optionsScroll : m_scroll) = m_body->scrollOffset();
+    }
+  }
+
   void Dialogs::forgetNodes() {
     m_overlay = nullptr;
     m_search = nullptr;
@@ -83,6 +93,7 @@ namespace pollen {
     if (m_dialog && m_dialog->beforeRebuild) {
       m_dialog->beforeRebuild();
     }
+    rememberScroll();
     forgetNodes();
     m_dirty = isOpen();
   }
@@ -105,9 +116,7 @@ namespace pollen {
 
   void Dialogs::build(Node& root, Renderer& renderer) {
     m_host.closeDropdown();
-    if (m_body && !m_search) {
-      m_scroll = m_body->scrollOffset();
-    }
+    rememberScroll();
     if (m_overlay) {
       m_host.dispatcher.setFocus(nullptr);
       if (m_dialog && m_dialog->beforeRebuild) {
@@ -144,10 +153,12 @@ namespace pollen {
         close();
       }
     });
-    if (m_search) {
-      m_host.dispatcher.setFocus(m_search->inputArea());
-    } else {
+    if (!m_search || !m_focus.empty()) {
       m_host.dispatcher.restoreTabFocus({.index = {}, .key = m_focus});
+    }
+    // The key may belong to a control outside the option list.
+    if (m_search && findEnclosingScrollView(m_host.dispatcher.focusedArea()) != m_body) {
+      m_host.dispatcher.setFocus(m_search->inputArea());
     }
   }
 
@@ -249,6 +260,7 @@ namespace pollen {
     );
     m_limit = options.batch.value_or(std::numeric_limits<std::size_t>::max());
     fillOptions(options);
+    m_body->requestScrollToOffset(m_optionsScroll);
     LayoutConstraints constraints;
     constraints.setExactWidth(m_body->contentViewportWidth(true));
     const float content = m_body->content()->measure(renderer, constraints).height + 2 * m_body->viewportPaddingV();

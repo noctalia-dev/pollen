@@ -440,8 +440,10 @@ namespace pollen {
     }
     m_config.applyRefresh();
     const bool resized = m_width != m_surface.width() || m_height != m_surface.height();
+    // An open dialog restores its own focus.
+    m_restoreFocus = m_restoreFocus && !m_dialogs.isOpen();
     if (resized || m_chromeDirty || !m_root) {
-      const bool keepFocus = m_restoreFocus || resized;
+      const bool keepFocus = m_restoreFocus || (resized && !m_dialogs.isOpen());
       auto focus = keepFocus ? m_dispatcher.captureTabFocus() : InputDispatcher::TabFocusSnapshot{};
       if (resized && m_scroll && !m_bodyDirty) {
         m_restoreScroll = m_scroll->scrollOffset();

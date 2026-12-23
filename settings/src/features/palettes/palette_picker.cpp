@@ -7,6 +7,7 @@
 #include "render/core/color.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/color_swatch_preview.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -67,13 +68,17 @@ namespace pollen {
     m_current = std::move(current);
     m_choose = std::move(choose);
     m_open = true;
+    m_catalogScroll = 0;
     load();
     openFamily({});
   }
 
   void PalettePicker::openFamily(std::string family) {
+    if (const auto* list = m_page.dialogs.body(); list && !family.empty()) {
+      m_catalogScroll = list->scrollOffset();
+    }
     m_family = std::move(family);
-    m_page.dialogs.open([this] { return describe(); });
+    m_page.dialogs.open([this] { return describe(); }, {}, m_family.empty() ? m_catalogScroll : 0);
   }
 
   void PalettePicker::load() {
@@ -172,7 +177,11 @@ namespace pollen {
       options.parts.push_back({check.get()});
       tile->addChild(std::move(check));
     }
-    return ui::actionItem(std::move(tile), [this, name = palette.name] { pick(name); }, std::move(options));
+    const auto key = "palette." + palette.name;
+    auto action =
+        ui::actionItem(std::move(tile), [this, name = palette.name, key] { pick(name, key); }, std::move(options));
+    action->setTabFocusKey(key);
+    return action;
   }
 
   std::unique_ptr<Node> PalettePicker::familyItem(const Palette& first, std::size_t count) {
@@ -214,8 +223,9 @@ namespace pollen {
     return strip;
   }
 
-  void PalettePicker::pick(const std::string& name) {
-    m_page.dialogs.close();
+  void PalettePicker::pick(const std::string& name, std::string focus) {
+    m_current = name;
     m_choose(name);
+    m_page.dialogs.rebuild(std::move(focus));
   }
 } // namespace pollen

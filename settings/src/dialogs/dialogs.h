@@ -23,7 +23,8 @@ namespace pollen {
     explicit Dialogs(DialogsHost host);
 
     // Opens a dialog and focuses the control keyed `focus`. While one is open this rebuilds it in place.
-    void open(Describe describe, std::string focus = {});
+    // An option list starts at `optionsScroll`.
+    void open(Describe describe, std::string focus = {}, float optionsScroll = 0);
     // Describes and builds the open dialog again, keeping the scroll position.
     void rebuild();
     void rebuild(std::string focus);
@@ -54,6 +55,7 @@ namespace pollen {
     void addDraft(Box& dialog, const DraftContent& draft, Renderer& renderer);
     void addOptions(Box& dialog, const OptionContent& options, Renderer& renderer);
     void fillOptions(const OptionContent& options);
+    void rememberScroll();
     void forgetNodes();
     float inset() const;
 
@@ -65,7 +67,7 @@ namespace pollen {
     ScrollView* m_body = nullptr;
     std::string m_focus, m_query;
     std::size_t m_limit = 0;
-    float m_scroll = 0;
+    float m_scroll = 0, m_optionsScroll = 0;
     bool m_dirty = false, m_optionsDirty = false;
   };
 } // namespace pollen

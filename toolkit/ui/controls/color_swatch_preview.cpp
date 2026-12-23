@@ -1,7 +1,6 @@
 #include "ui/controls/color_swatch_preview.h"
 
 #include "ui/controls/box.h"
-#include "ui/style.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +14,6 @@ ColorSwatchPreviewStrip::ColorSwatchPreviewStrip() {
   setClipChildren(true);
   setHitTestVisible(false);
   setFill(colorSpecFromRole(ColorRole::Surface));
-  setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
 
   for (auto& swatchPtr : m_swatches) {
     auto swatch = std::make_unique<Box>();

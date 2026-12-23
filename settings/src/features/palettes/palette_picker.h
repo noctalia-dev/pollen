@@ -14,7 +14,8 @@
 class Node;
 
 namespace pollen {
-  // Chooses a community palette. Palettes of one family share a row that opens the family.
+  // Chooses a community palette, and stays open to try several. Palettes of one family share a row that opens the
+  // family.
   class PalettePicker {
   public:
     using Choose = std::function<void(const std::string& name)>;
@@ -37,12 +38,14 @@ namespace pollen {
     std::unique_ptr<Node> item(const Palette& palette);
     std::unique_ptr<Node> familyItem(const Palette& first, std::size_t count);
     std::unique_ptr<Node> preview(const Palette& palette) const;
-    void pick(const std::string& name);
+    // Focuses the control keyed `focus` afterwards, or the search field when it is empty.
+    void pick(const std::string& name, std::string focus = {});
 
     PageHost m_page;
     desktop::ipc::community::Catalog m_catalog;
     std::string m_current;
     std::string m_family; // The open family, empty for the whole catalog.
+    float m_catalogScroll = 0;
     Choose m_choose;
     bool m_open = false;
     ServiceJob m_job;
