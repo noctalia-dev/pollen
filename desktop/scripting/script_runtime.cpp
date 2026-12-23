@@ -683,7 +683,7 @@ namespace scripting {
 
     bool enqueueCompositorEvent(
         std::uint64_t hostId, int callbackRef, std::string_view compositorEvent,
-        std::shared_ptr<const compositors::CompositorEventPayload> data
+        std::shared_ptr<const nlohmann::json> data
     ) {
       ScriptEvent event;
       event.kind = ScriptEventKind::CompositorEvent;
@@ -1277,9 +1277,8 @@ namespace scripting {
             };
           },
           [weak](std::uint64_t hostId, int callbackRef) {
-            return [weak, hostId, callbackRef](
-                       std::string_view compositorEvent, std::shared_ptr<const compositors::CompositorEventPayload> data
-                   ) {
+            return [weak, hostId,
+                    callbackRef](std::string_view compositorEvent, std::shared_ptr<const nlohmann::json> data) {
               // A runtime that is already gone has nothing to resync; its subscriptions are released with the host.
               auto runtimeState = weak.lock();
               return runtimeState == nullptr

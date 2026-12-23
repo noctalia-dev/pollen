@@ -51,7 +51,6 @@ foreach _desktop_p : [
   ['wlr-foreign-toplevel-management-unstable-v1', files('protocols/wlr-foreign-toplevel-management-unstable-v1.xml')],
   ['wlr-gamma-control-unstable-v1', files('protocols/wlr-gamma-control-unstable-v1.xml')],
   ['wlr-output-management-unstable-v1', files('protocols/wlr-output-management-unstable-v1.xml')],
-  ['wlr-output-power-management-unstable-v1', files('protocols/wlr-output-power-management-unstable-v1.xml')],
 ]
   _desktop_h = custom_target('desktop-' + _desktop_p[0] + '-client-header',
     input: _desktop_p[1],
@@ -162,7 +161,6 @@ _desktop_umbriel_lib = static_library('pollen-desktop-umbriel',
   files(
     'umbriel/compositor_event_subscriptions.cpp',
     'umbriel/compositor_platform.cpp',
-    'umbriel/compositor_runtime.cpp',
     'umbriel/ext_workspace_backend.cpp',
     'umbriel/umbriel_audio_provider.cpp',
     'umbriel/umbriel_event_handler.cpp',

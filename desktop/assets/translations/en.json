@@ -2946,14 +2946,6 @@
           "label": "Custom App Launch Command",
           "placeholder": "$CMD"
         },
-        "niri-overview-close-on-launch": {
-          "description": "Close the overview when an app launches from the launcher while the niri overview is open",
-          "label": "Close on Launch"
-        },
-        "niri-overview-type-to-launch": {
-          "description": "Open the launcher when typing in niri overview; uses a tiny keyboard-focus surface while overview is open",
-          "label": "Type to Launch"
-        },
         "offline-mode": {
           "description": "Block all outgoing network requests",
           "label": "Offline Mode"

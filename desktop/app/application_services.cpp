@@ -64,7 +64,6 @@
 #include "shell/wayland/compositor_globals.h"
 #include "shell/wayland/layer_shell.h"
 #include "shell/wayland/output_management_globals.h"
-#include "shell/wayland/output_power_globals.h"
 #include "shell/wayland/shell_globals.h"
 #include "system/brightness/brightness_service.h"
 #include "system/distro_info.h"
@@ -710,7 +709,6 @@ void Application::initStyleThemeAndWayland() {
   m_wayland.extension<LayerShell>();
   m_wayland.extension<ClipboardGlobals>();
   m_wayland.extension<OutputManagementGlobals>();
-  m_wayland.extension<OutputPowerGlobals>();
   if (!m_wayland.connect()) {
     throw std::runtime_error("failed to connect to Wayland display");
   }
@@ -724,16 +722,14 @@ void Application::initStyleThemeAndWayland() {
     const auto& shellGlobals = m_wayland.extension<ShellGlobals>();
     kLog.info(
         "shell globals layer-shell={} ext-workspace={} session-lock={} gamma-control={} "
-        "output-management={} output-power={}",
+        "output-management={}",
         m_wayland.extension<LayerShell>().manager() != nullptr ? "yes" : "no",
         compositorGlobals.hasExtWorkspaceManager() ? "yes" : "no",
         shellGlobals.sessionLockManager() != nullptr ? "yes" : "no",
         shellGlobals.gammaControlManager() != nullptr ? "yes" : "no",
-        m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no",
-        m_wayland.extension<OutputPowerGlobals>().available() ? "yes" : "no"
+        m_wayland.extension<OutputManagementGlobals>().available() ? "yes" : "no"
     );
   }
-  m_compositorPlatform.initialize();
   if (m_configService.config().shell.disableMipmaps) {
     TextureManager::setGlobalMipmapsEnabled(false);
   }
@@ -1560,10 +1556,9 @@ void Application::initEarlySessionBusAndTray() {
       sourceSurface = drawerSurface;
     } else if (sourceSurface == nullptr || !m_bar.popupParentContextForSurface(sourceSurface).has_value()) {
       // Transient surfaces (tray menu popups, tray drawer without focus) are
-      // destroyed right after dispatching the D-Bus event. On wlroots
-      // compositors, destroying a token's source surface clears
-      // `token->surface` before the app can redeem it, so prefer the surviving
-      // bar surface on that output.
+      // destroyed right after dispatching the D-Bus event. Destroying a token's
+      // source surface clears it from the token before the app can redeem it,
+      // so prefer the surviving bar surface on that output.
       wl_output* output = m_trayMenu.output();
       if (output == nullptr) {
         output = m_compositorPlatform.wayland().lastPointerOutput();

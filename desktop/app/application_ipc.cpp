@@ -233,14 +233,14 @@ void Application::initIpc() {
   });
 
   m_ipcService.bind(pollen::desktop::cli::msg::dpmsOn, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!setOutputPower(true)) {
+    if (!m_compositorPlatform.setOutputPower(true)) {
       return std::unexpected("failed to execute dpms-on command");
     }
     return {};
   });
 
   m_ipcService.bind(pollen::desktop::cli::msg::dpmsOff, [this](const IpcService::Args&) -> IpcService::Result {
-    if (!setOutputPower(false)) {
+    if (!m_compositorPlatform.setOutputPower(false)) {
       return std::unexpected("failed to execute dpms-off command");
     }
     return {};
@@ -287,9 +287,6 @@ void Application::initIpc() {
 
   m_ipcService.bindCycle(
       pollen::desktop::cli::msg::keyboardLayoutCycle, [this](const IpcService::Args&) -> IpcService::Result {
-        if (!m_compositorPlatform.hasKeyboardLayoutBackend()) {
-          return std::unexpected("this compositor has no keyboard layout backend");
-        }
         if (!m_compositorPlatform.cycleKeyboardLayout()) {
           return std::unexpected("failed to cycle the keyboard layout");
         }
@@ -594,14 +591,6 @@ bool Application::runShellCommandBlocking(const std::string& command) {
   return true;
 }
 
-bool Application::setOutputPower(bool on) {
-  ++m_outputPowerRequestGeneration;
-  m_compositorPlatform.setOutputPowerOffPending(!on);
-  const bool success = m_compositorPlatform.setOutputPower(on);
-  m_compositorPlatform.setOutputPowerOffPending(false);
-  return success;
-}
-
 bool Application::runIdleAction(const IdleActionRequest& action) {
   switch (action.kind) {
   case IdleActionKind::None:
@@ -614,9 +603,9 @@ bool Application::runIdleAction(const IdleActionRequest& action) {
     }
     return m_sessionActionRunner.lock();
   case IdleActionKind::ScreenOff:
-    return setOutputPower(false);
+    return m_compositorPlatform.setOutputPower(false);
   case IdleActionKind::ScreenOn:
-    return setOutputPower(true);
+    return m_compositorPlatform.setOutputPower(true);
   case IdleActionKind::Suspend:
     return m_sessionActionRunner.requestSuspendDetached();
   case IdleActionKind::LockAndSuspend:

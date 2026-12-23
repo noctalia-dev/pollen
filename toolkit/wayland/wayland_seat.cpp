@@ -123,8 +123,7 @@ void WaylandSeat::setCursorShape(std::uint32_t serial, std::uint32_t shape) {
   if (effectiveSerial == 0) {
     return;
   }
-  // Repeated set_shape on the same enter serial makes Hyprland bounce pointer
-  // enter/leave, which blinks settings hover/focus (#4005).
+  // The shape persists for the whole enter serial, so a repeat would only cost a request.
   if (effectiveSerial == m_lastCursorShapeSerial && shape == m_lastCursorShape) {
     return;
   }

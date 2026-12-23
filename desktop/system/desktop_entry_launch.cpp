@@ -357,7 +357,7 @@ namespace desktop_entry_launch {
   namespace {
 
     // The custom command wraps the terminal, not the app inside it, so wrappers that hand the
-    // process off (e.g. `niri msg action spawn -- $CMD`) still give the app a TTY.
+    // process off to another launcher still give the app a TTY.
     std::optional<PreparedCommand> prepareLaunch(std::string_view exec, bool terminal, std::string_view customCommand) {
       auto inner = prepareCommand(exec, terminal);
       if (!inner.has_value() || customCommand.empty()) {

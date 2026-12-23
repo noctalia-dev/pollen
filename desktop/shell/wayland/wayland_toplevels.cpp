@@ -1,11 +1,9 @@
 #include "shell/wayland/wayland_toplevels.h"
 
-#include "icons/app_identity.h"
 #include "util/string_utils.h"
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
 #include <algorithm>
-#include <cctype>
 #include <utility>
 
 namespace {
@@ -106,44 +104,11 @@ std::optional<ActiveToplevel> WaylandToplevels::current() const {
   };
 }
 
-std::optional<ActiveToplevel> WaylandToplevels::matchByTitleAndAppId(
-    std::string_view title, std::string_view appId, wl_output* preferredOutput
-) const {
-  std::optional<ActiveToplevel> best;
-  std::uint64_t bestScore = 0;
-
-  for (const auto& [handle, state] : m_handles) {
-    if (state.title != title || state.appId != appId) {
-      continue;
-    }
-    std::uint64_t score = state.generation;
-    if (preferredOutput != nullptr && state.output == preferredOutput) {
-      score += (1ULL << 62);
-    }
-    if (state.activated) {
-      score += (1ULL << 61);
-    }
-    if (!best.has_value() || score > bestScore) {
-      best = ActiveToplevel{
-          .title = state.title,
-          .appId = state.appId,
-          .identifier = state.appId + ":" + state.title,
-          .handle = handle,
-      };
-      bestScore = score;
-    }
-  }
-  return best;
-}
-
 void WaylandToplevels::onToplevelCreated(zwlr_foreign_toplevel_handle_v1* handle) {
   if (handle == nullptr) {
     return;
   }
-  auto [it, inserted] = m_handles.try_emplace(handle, ToplevelState{});
-  if (inserted) {
-    it->second.order = m_nextOrder++;
-  }
+  m_handles.try_emplace(handle);
   zwlr_foreign_toplevel_handle_v1_add_listener(handle, &kHandleListener, this);
 }
 
@@ -181,7 +146,6 @@ void WaylandToplevels::onHandleDone(zwlr_foreign_toplevel_handle_v1* handle) {
   const auto before = current();
   const bool hadModelChanges = it->second.dirty;
   it->second.minimized = it->second.pendingMinimized;
-  it->second.ready = true;
   if (it->second.activated) {
     m_currentHandle = handle;
   } else if (m_currentHandle == handle) {
@@ -272,168 +236,9 @@ wl_output* WaylandToplevels::currentOutput() const {
   return it->second.output;
 }
 
-bool WaylandToplevels::matchesOutputFilter(const ToplevelState& state, wl_output* outputFilter) {
-  if (outputFilter == nullptr || state.output == outputFilter) {
-    return true;
-  }
-  // Some compositors omit output_enter for toplevels that predate the bind (observed on Hyprland),
-  // leaving the output unknown.
-  return !state.sawOutputEnter;
-}
-
-std::vector<std::string> WaylandToplevels::allAppIds(wl_output* outputFilter) const {
-  std::vector<const ToplevelState*> ordered;
-  ordered.reserve(m_handles.size());
-  for (const auto& [handle, state] : m_handles) {
-    (void)handle;
-    if (!matchesOutputFilter(state, outputFilter)) {
-      continue;
-    }
-    ordered.push_back(&state);
-  }
-  std::ranges::sort(ordered, [](const ToplevelState* lhs, const ToplevelState* rhs) {
-    return lhs->order < rhs->order;
-  });
-
-  std::vector<std::string> ids;
-  ids.reserve(ordered.size());
-  for (const auto* state : ordered) {
-    if (!state->appId.empty()) {
-      ids.push_back(state->appId);
-    }
-  }
-  return ids;
-}
-
-std::vector<ToplevelInfo> WaylandToplevels::windowsForApp(
-    const std::string& idLower, const std::string& wmClassLower, wl_output* outputFilter
-) const {
-  struct MatchedWindow {
-    std::uint64_t order = 0;
-    ToplevelInfo info;
-  };
-
-  std::vector<MatchedWindow> matched;
-  std::vector<ToplevelInfo> out;
-  for (const auto& [handle, state] : m_handles) {
-    if (!matchesOutputFilter(state, outputFilter)) {
-      continue;
-    }
-    const auto& appId = state.appId;
-    if (appId.empty()) {
-      continue;
-    }
-    const auto appLower = [&] {
-      std::string s = appId;
-      for (auto& c : s) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      }
-      return s;
-    }();
-    if (app_identity::matchesLower(appLower, idLower, wmClassLower, {})) {
-      matched.push_back(
-          MatchedWindow{
-              .order = state.order,
-              .info = ToplevelInfo{
-                  .title = state.title,
-                  .appId = appId,
-                  .identifier = appId + ":" + state.title,
-                  .order = state.order,
-                  .handle = handle,
-                  .outputAnnounced = state.sawOutputEnter,
-                  .minimizeState =
-                      state.ready ? std::optional(WindowMinimizeState{.minimized = state.minimized}) : std::nullopt,
-              },
-          }
-      );
-    }
-  }
-  std::ranges::sort(matched, {}, &MatchedWindow::order);
-  out.reserve(matched.size());
-  for (auto& window : matched) {
-    out.push_back(std::move(window.info));
-  }
-  return out;
-}
-
-std::vector<ToplevelInfo> WaylandToplevels::windowsWithoutAppId(wl_output* outputFilter) const {
-  struct OrphanWindow {
-    std::uint64_t order = 0;
-    ToplevelInfo info;
-  };
-
-  std::vector<OrphanWindow> orphans;
-  for (const auto& [handle, state] : m_handles) {
-    if (!matchesOutputFilter(state, outputFilter)) {
-      continue;
-    }
-    if (!state.appId.empty()) {
-      continue;
-    }
-    orphans.push_back(
-        OrphanWindow{
-            .order = state.order,
-            .info = ToplevelInfo{
-                .title = state.title,
-                .appId = {},
-                .identifier = state.title,
-                .order = state.order,
-                .handle = handle,
-                .outputAnnounced = state.sawOutputEnter,
-                .minimizeState =
-                    state.ready ? std::optional(WindowMinimizeState{.minimized = state.minimized}) : std::nullopt,
-            },
-        }
-    );
-  }
-  std::ranges::sort(orphans, {}, &OrphanWindow::order);
-
-  std::vector<ToplevelInfo> out;
-  out.reserve(orphans.size());
-  for (auto& window : orphans) {
-    out.push_back(std::move(window.info));
-  }
-  return out;
-}
-
-bool WaylandToplevels::containsWlrHandle(zwlr_foreign_toplevel_handle_v1* handle) const {
-  return handle != nullptr && m_handles.contains(handle);
-}
-
-std::optional<bool> WaylandToplevels::minimized(zwlr_foreign_toplevel_handle_v1* handle) const {
-  const auto it = m_handles.find(handle);
-  if (it == m_handles.end() || !it->second.ready) {
-    return std::nullopt;
-  }
-  return it->second.minimized;
-}
-
-bool WaylandToplevels::minimizeHandle(zwlr_foreign_toplevel_handle_v1* handle) {
-  if (!containsWlrHandle(handle)) {
-    return false;
-  }
-  zwlr_foreign_toplevel_handle_v1_set_minimized(handle);
-  return true;
-}
-
-void WaylandToplevels::activateHandle(zwlr_foreign_toplevel_handle_v1* handle, wl_seat* seat) {
-  if (!containsWlrHandle(handle) || seat == nullptr) {
-    return;
-  }
-  zwlr_foreign_toplevel_handle_v1_activate(handle, seat);
-}
-
-void WaylandToplevels::closeHandle(zwlr_foreign_toplevel_handle_v1* handle) {
-  if (!containsWlrHandle(handle)) {
-    return;
-  }
-  zwlr_foreign_toplevel_handle_v1_close(handle);
-}
-
 void WaylandToplevels::onHandleOutputEnter(zwlr_foreign_toplevel_handle_v1* handle, wl_output* output) {
   auto it = m_handles.find(handle);
   if (it != m_handles.end()) {
-    it->second.sawOutputEnter = true;
     if (!std::ranges::contains(it->second.activeOutputs, output)) {
       it->second.activeOutputs.push_back(output);
     }

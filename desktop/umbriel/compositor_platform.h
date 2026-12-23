@@ -1,19 +1,16 @@
 #pragma once
 
 #include "shell/wayland/wayland_toplevels.h"
-#include "umbriel/keyboard_backend.h"
-#include "umbriel/workspace_backend.h"
+#include "umbriel/keyboard_layout_state.h"
+#include "umbriel/workspace.h"
 #include "wayland/wayland_connection.h"
 
-#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <poll.h>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 struct wl_output;
@@ -21,16 +18,16 @@ struct wl_surface;
 struct ext_foreign_toplevel_handle_v1;
 struct zwlr_layer_surface_v1;
 class CompositorGlobals;
+class ExtWorkspaceBackend;
 class ForeignToplevels;
 class LayerShell;
-class OutputProbe;
 class ShellGlobals;
+class UmbrielKeyboardBackend;
+class UmbrielOutputBackend;
+class UmbrielWorkspaceBackend;
 
 namespace compositors {
   class CompositorEventSubscriptions;
-  class CompositorRuntimeRegistry;
-  class FocusedOutputBackend;
-  class OutputPowerBackend;
   namespace umbriel {
     class UmbrielRuntime;
   }
@@ -46,20 +43,17 @@ public:
   CompositorPlatform(const CompositorPlatform&) = delete;
   CompositorPlatform& operator=(const CompositorPlatform&) = delete;
 
-  void initialize();
   void cleanup();
 
   WaylandConnection& wayland() noexcept { return m_wayland; }
   const WaylandConnection& wayland() const noexcept { return m_wayland; }
   wl_display* display() const noexcept;
-  bool hasXdgShell() const noexcept;
   bool hasXdgActivation() const noexcept;
   std::string requestActivationToken(wl_surface* surface) const;
   std::string requestActivationToken(wl_surface* surface, std::uint32_t serial) const;
   bool hasGammaControl() const noexcept;
   const std::vector<WaylandOutput>& outputs() const noexcept;
   const WaylandOutput* findOutputByWl(wl_output* output) const;
-  wl_output* outputForSurface(wl_surface* surface) const noexcept;
   ForeignToplevels& foreignToplevels() const noexcept { return m_toplevels; }
   LayerShell& layerShell() const noexcept { return m_layerShell; }
   bool hasPointerPosition() const noexcept;
@@ -72,48 +66,27 @@ public:
   void stopKeyRepeat();
   void setCursorShape(std::uint32_t serial, std::uint32_t shape);
 
-  // Output resolved from a real focus source (compositor IPC, focused-output
-  // backend, active toplevel, keyboard/fresh-pointer surface). Returns nullptr
-  // when no such source is available; callers that need an output regardless
-  // should use preferredInteractiveOutput() or probeFocusedOutput().
-  wl_output* focusedInteractiveOutput(std::chrono::milliseconds pointerMaxAge = std::chrono::milliseconds(1200)) const;
-
-  wl_output*
-  preferredInteractiveOutput(std::chrono::milliseconds pointerMaxAge = std::chrono::milliseconds(1200)) const;
-
-  // Asks the compositor which output a NULL-output layer surface lands on (the
-  // focused one) by mapping a throwaway 1x1 probe surface, then reports it. For
-  // compositors with no focus source, where focusedInteractiveOutput() is null.
-  // The callback receives the probed output, or nullptr on timeout. Only one
-  // probe runs at a time; a new call cancels any in-flight probe.
-  void probeFocusedOutput(const std::function<void(wl_output*)>& callback, std::chrono::milliseconds timeout);
-  // True when the probe's output (labwc places unpinned layer surfaces on the pointer's output) is a
-  // better interactive target than focusedInteractiveOutput(), whose only source there is window focus.
-  bool prefersOutputProbe() const noexcept;
+  // The output with the focused workspace, else the one showing the keyboard-focused surface, else the first output.
+  // nullptr only when no output is connected.
+  wl_output* preferredInteractiveOutput() const;
 
   std::optional<ActiveToplevel> activeToplevel() const;
   wl_output* activeToplevelOutput() const;
-  void activateToplevelInfo(const ToplevelInfo& window);
-  // Primary click on one window; multi-window cycling continues to use activation.
-  void activateOrMinimizeToplevelInfo(const ToplevelInfo& window);
-  std::optional<WindowMinimizeState> windowMinimizeState(const ToplevelInfo& window) const;
-  [[nodiscard]] bool minimizeToplevelInfo(const ToplevelInfo& window);
-  void closeToplevelInfo(const ToplevelInfo& window);
   bool focusCompositorWindow(const std::string& windowId, bool warpPointer = false) const;
+  // Primary click on one window; multi-window cycling continues to use focus.
+  void focusOrMinimizeCompositorWindow(const std::string& windowId) const;
+  void minimizeCompositorWindow(const std::string& windowId) const;
+  void closeCompositorWindow(const std::string& windowId) const;
 
   void setToplevelChangeCallback(ChangeCallback callback);
-  std::optional<std::string> compositorWindowIdForToplevelInfo(const ToplevelInfo& info) const;
   std::optional<std::string> focusedCompositorWindowId() const;
   // Live ext handle for an Umbriel window identifier, or nullptr if unavailable.
   ext_foreign_toplevel_handle_v1* extHandleForCompositorWindowId(std::string_view windowId) const;
 
-  void setWorkspaceChangeCallback(ChangeCallback callback);
+  void setWorkspaceChangeCallback(const ChangeCallback& callback);
   void setOverviewChangeCallback(ChangeCallback callback);
   void activateWorkspace(wl_output* output, const std::string& id);
   void activateWorkspace(wl_output* output, const Workspace& workspace);
-  std::size_t addWorkspacePollFds(std::vector<pollfd>& fds) const;
-  int workspacePollTimeoutMs() const noexcept;
-  void dispatchWorkspacePoll(const std::vector<pollfd>& fds, std::size_t startIdx);
   std::vector<Workspace> workspaces() const;
   std::vector<Workspace> workspaces(wl_output* output) const;
   std::vector<WorkspaceWindowAssignment> workspaceWindowAssignments(wl_output* outputFilter = nullptr) const;
@@ -121,31 +94,20 @@ public:
   bool hasOnScreenOverlay(wl_output* outputFilter = nullptr) const;
 
   bool cycleKeyboardLayout() const;
-  bool hasKeyboardLayoutBackend() const noexcept;
   std::optional<KeyboardLayoutState> keyboardLayoutState() const;
   std::string currentKeyboardLayoutName() const;
   std::vector<std::string> keyboardLayoutNames() const;
 
   void setKeyboardLayoutChangeCallback(ChangeCallback callback);
-  void addKeyboardLayoutPollFds(std::vector<pollfd>& fds) const;
-  void dispatchKeyboardLayoutPoll(const std::vector<pollfd>& fds, std::size_t startIdx);
 
   bool requestSessionExit() const;
   bool setOutputPower(bool on) const;
-  void setOutputPowerOffPending(bool pending) noexcept { m_outputPowerOffPending = pending; }
-  /// Connector name to powered-on state, for outputs the compositor reports. Empty without compositor feedback.
-  std::unordered_map<std::string, bool> outputPowerStates() const;
-  bool shouldSuppressLockTransition() const;
-  void setOutputPowerChangeCallback(const ChangeCallback& callback);
 
-  bool tracksOverviewState() const noexcept;
-  bool hasOverviewState() const noexcept;
   bool isOverviewOpen() const noexcept;
-
   bool closeOverview() const;
 
-  compositors::umbriel::UmbrielRuntime& umbrielRuntime() noexcept;
-  const compositors::umbriel::UmbrielRuntime& umbrielRuntime() const noexcept;
+  // Umbriel's IPC; also the poll source for its event stream.
+  compositors::umbriel::UmbrielRuntime& umbrielRuntime() noexcept { return *m_runtime; }
 
   // Plugin event-stream subscriptions (platform.compositor.subscribe()); also the poll source for their sockets.
   compositors::CompositorEventSubscriptions& eventSubscriptions() noexcept { return *m_eventSubscriptions; }
@@ -154,7 +116,6 @@ private:
   // Coalesce IPC, WLR and ext notifications into one refresh per main-loop iteration.
   void notifyToplevelsChanged();
   void dispatchToplevelsChanged();
-  wl_output* resolveOutputName(const std::string& outputName) const;
   std::string connectorNameForOutput(wl_output* output) const;
 
   WaylandConnection& m_wayland;
@@ -162,22 +123,14 @@ private:
   ForeignToplevels& m_toplevels;
   CompositorGlobals& m_compositorGlobals;
   LayerShell& m_layerShell;
-  std::unique_ptr<compositors::CompositorRuntimeRegistry> m_runtimeRegistry;
-  // Declared after the registry it reads socket paths from, so it is destroyed first.
+  // Declared before the backends below: each unregisters its event handler from it on destruction.
+  std::unique_ptr<compositors::umbriel::UmbrielRuntime> m_runtime;
   std::unique_ptr<compositors::CompositorEventSubscriptions> m_eventSubscriptions;
-  std::unique_ptr<WorkspaceBackend> m_extWorkspaceBackend;
-  std::unique_ptr<compositors::WorkspaceMetadataBackend> m_workspaceMetadataBackend;
-  std::vector<std::unique_ptr<compositors::FocusedOutputBackend>> m_focusedOutputBackends;
-  std::unique_ptr<compositors::OutputPowerBackend> m_outputPowerBackend;
-  mutable std::optional<bool> m_lastRequestedOutputPowerState;
-  bool m_outputPowerOffPending = false;
-  std::unique_ptr<KeyboardLayoutBackend> m_keyboardLayoutBackend;
-  ChangeCallback m_workspaceChangeCallback;
-  ChangeCallback m_overviewChangeCallback;
-  ChangeCallback m_keyboardLayoutChangeCallback;
+  std::unique_ptr<ExtWorkspaceBackend> m_extWorkspaces;
+  std::unique_ptr<UmbrielWorkspaceBackend> m_workspaceState;
+  std::unique_ptr<UmbrielKeyboardBackend> m_keyboard;
+  std::unique_ptr<UmbrielOutputBackend> m_focusedOutput;
   ChangeCallback m_toplevelChangeCallback;
   bool m_toplevelNotifyPending = false;
   std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
-  std::unique_ptr<OutputProbe> m_outputProbe;
-  bool m_initialized = false;
 };

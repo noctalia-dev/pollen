@@ -407,35 +407,9 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   }
 
   if (request.output == nullptr && m_platform != nullptr) {
-    // Some compositors place an unpinned surface more accurately than tracked focus; go straight
-    // to the probe below for them.
-    if (!m_platform->prefersOutputProbe()) {
-      request.output = m_platform->focusedInteractiveOutput(std::chrono::milliseconds(1200));
-    }
+    request.output = m_platform->preferredInteractiveOutput();
     if (request.output == nullptr) {
-      // No focus source resolved an output (e.g. a compositor with no focus
-      // IPC/backend). Ask the compositor which output an unpinned surface lands
-      // on (the focused one), then reopen with that concrete output so all the
-      // normal placement (attached, bar-relative, per-output config) applies.
-      // Falls back to the arbitrary first output if the probe times out.
-      //
-      // The open is deferred past this call, so the request's string_view fields
-      // are copied into owned storage the continuation keeps alive.
-      m_platform->probeFocusedOutput(
-          [this, panelId, request, context = std::string(request.context),
-           sourceBarName = std::string(request.sourceBarName)](wl_output* probed) mutable {
-            request.output =
-                probed != nullptr ? probed : m_platform->preferredInteractiveOutput(std::chrono::milliseconds(1200));
-            if (request.output == nullptr) {
-              return; // no usable output at all, so nothing to open on.
-            }
-            request.context = context;
-            request.sourceBarName = sourceBarName;
-            openPanel(panelId, request);
-          },
-          std::chrono::milliseconds(250)
-      );
-      return;
+      return; // no usable output at all, so nothing to open on.
     }
   }
 

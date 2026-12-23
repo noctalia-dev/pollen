@@ -5,9 +5,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 struct ext_foreign_toplevel_handle_v1;
@@ -16,7 +19,7 @@ struct umbriel_toplevel_icon_manager_v1;
 struct umbriel_toplevel_icon_v1;
 struct wl_display;
 
-// ext-foreign-toplevel-list enumerates all mapped toplevels on bind (unlike wlr foreign-toplevel on Hyprland).
+// Tracks each toplevel's Umbriel window ID and icon through ext-foreign-toplevel-list and umbriel-toplevel-icon.
 class WaylandExtForeignToplevels {
 public:
   using ChangeCallback = std::function<void()>;
@@ -27,22 +30,11 @@ public:
   void cleanup();
 
   bool isBound() const noexcept { return m_list != nullptr; }
-  std::vector<std::string> allAppIds() const;
-  std::vector<ToplevelInfo> windowsForApp(const std::string& idLower, const std::string& wmClassLower) const;
-  std::vector<ToplevelInfo> windowsWithoutAppId() const;
   ToplevelIcon iconForWindow(std::string_view appId, std::string_view title) const;
-  // Ready handle whose committed identifier matches; exact-identity backends (Niri, Umbriel) use their IPC window id.
+  // Ready handle whose committed identifier, Umbriel's IPC window ID, matches.
   ext_foreign_toplevel_handle_v1* extHandleForIdentifier(std::string_view identifier) const;
   std::pair<std::string, std::shared_ptr<const ToplevelIconPixels>>
   iconForIdentifier(std::string_view identifier) const;
-
-  template <typename Fn> void visitExtHandles(Fn&& fn) const {
-    for (const auto& [handle, state] : m_handles) {
-      if (handle != nullptr && state.ready) {
-        fn(handle);
-      }
-    }
-  }
 
   void onToplevelCreated(ext_foreign_toplevel_handle_v1* handle);
   void onListFinished();
@@ -76,7 +68,6 @@ private:
   struct ToplevelState {
     ToplevelProperties pending;
     ToplevelProperties committed;
-    std::uint64_t order = 0;
     bool ready = false;
     umbriel_toplevel_icon_v1* iconObserver = nullptr;
     std::string pendingIconName;
@@ -97,20 +88,10 @@ private:
   wl_display* m_display = nullptr;
   std::unordered_map<ext_foreign_toplevel_handle_v1*, ToplevelState> m_handles;
   std::unordered_map<umbriel_toplevel_icon_v1*, ext_foreign_toplevel_handle_v1*> m_iconObservers;
-  std::uint64_t m_nextOrder = 0;
   std::uint64_t m_nextIconSerial = 0;
   bool m_initialSyncDone = false;
   ChangeCallback m_changeCallback;
 };
-
-// Unique ext toplevel with an exact title match, skipping wlr-only entries. handle is
-// nullptr when nothing matches, or when several match, matchCount says which.
-struct ExtToplevelTitleMatch {
-  ext_foreign_toplevel_handle_v1* handle = nullptr;
-  std::size_t matchCount = 0;
-};
-
-ExtToplevelTitleMatch uniqueExtHandleForTitle(std::span<const ToplevelInfo> windows, std::string_view title);
 
 // Converts little-endian DRM_FORMAT_ARGB8888 (premultiplied) or DRM_FORMAT_XRGB8888 rows into
 // straight-alpha RGBA suitable for ImageProgram.

@@ -1,24 +1,29 @@
 #pragma once
 
-#include "umbriel/workspace_backend.h"
+#include "umbriel/workspace.h"
 
+#include <functional>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 struct wl_array;
+struct wl_output;
 struct ext_workspace_group_handle_v1;
 struct ext_workspace_handle_v1;
+struct ext_workspace_manager_v1;
 
-class ExtWorkspaceBackend final : public WorkspaceBackend, public ExtWorkspaceProtocolBinder {
+class ExtWorkspaceBackend final {
 public:
-  void bindExtWorkspace(ext_workspace_manager_v1* manager) override;
+  using ChangeCallback = std::function<void()>;
 
-  const char* backendName() const override { return "ext-workspace"; }
-  bool isAvailable() const noexcept override { return m_manager != nullptr; }
-  void setChangeCallback(ChangeCallback callback) override;
-  void activateForOutput(wl_output* output, const std::string& id) override;
-  std::vector<Workspace> all() const override;
-  std::vector<Workspace> forOutput(wl_output* output) const override;
-  void cleanup() override;
+  void bindExtWorkspace(ext_workspace_manager_v1* manager);
+
+  void setChangeCallback(ChangeCallback callback);
+  void activateForOutput(wl_output* output, const std::string& id);
+  std::vector<Workspace> all() const;
+  std::vector<Workspace> forOutput(wl_output* output) const;
+  void cleanup();
 
   void onGroupCreated(ext_workspace_group_handle_v1* group);
   void onGroupRemoved(ext_workspace_group_handle_v1* group);

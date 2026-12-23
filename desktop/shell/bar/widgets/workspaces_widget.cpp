@@ -13,7 +13,7 @@
 #include "ui/builders.h"
 #include "ui/controls/image.h"
 #include "ui/style.h"
-#include "umbriel/workspace_backend.h"
+#include "umbriel/workspace.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -59,9 +59,6 @@ namespace {
         key += "/" + std::to_string(coord);
       }
       return outputKey + key;
-    }
-    if (workspace.index.has_value()) {
-      return outputKey + "index:" + std::to_string(*workspace.index);
     }
     return {};
   }
@@ -287,7 +284,6 @@ void WorkspacesWidget::doUpdate(Renderer& renderer) {
       if (a.output != b.output
           || a.workspace.id != b.workspace.id
           || a.workspace.name != b.workspace.name
-          || a.workspace.index != b.workspace.index
           || a.workspace.coordinates != b.workspace.coordinates) {
         structuralChange = true;
         break;
@@ -1319,9 +1315,7 @@ void WorkspacesWidget::syncActiveWindowIcon(Renderer& renderer, Item& item) {
 std::string WorkspacesWidget::workspaceLabel(const Workspace& workspace, std::size_t displayIndex) const {
   std::string label;
   if (m_labelSource == WorkspacesLabelSource::Id) {
-    if (workspace.index.has_value()) {
-      label = std::to_string(*workspace.index);
-    } else if (const auto numericId = numericWorkspaceId(workspace); numericId.has_value()) {
+    if (const auto numericId = numericWorkspaceId(workspace); numericId.has_value()) {
       label = std::to_string(*numericId);
     } else if (!workspace.name.empty()) {
       // Named workspaces have no numeric id, so the name beats labeling them by bar position.
@@ -1330,7 +1324,7 @@ std::string WorkspacesWidget::workspaceLabel(const Workspace& workspace, std::si
       label = std::to_string(displayIndex + 1);
     }
   } else {
-    label = !workspace.name.empty() ? std::string(workspaceDisplayName(workspace)) : workspace.id;
+    label = !workspace.name.empty() ? workspace.name : workspace.id;
   }
 
   // Only truncate non-numeric labels (words like "VESKTOP" → "VE").
@@ -1340,20 +1334,6 @@ std::string WorkspacesWidget::workspaceLabel(const Workspace& workspace, std::si
   }
 
   return label;
-}
-
-std::string_view workspaceDisplayName(const Workspace& workspace) {
-  const std::string_view name = workspace.name;
-  if (!workspace.index.has_value()) {
-    return name;
-  }
-  const std::string indexStr = std::to_string(*workspace.index);
-  if (name.size() <= indexStr.size() || !name.starts_with(indexStr) || name[indexStr.size()] != ':') {
-    return name;
-  }
-  std::string_view rest = name.substr(indexStr.size() + 1);
-  rest.remove_prefix(std::min(rest.find_first_not_of(' '), rest.size()));
-  return rest.empty() ? name.substr(0, indexStr.size()) : rest;
 }
 
 std::string

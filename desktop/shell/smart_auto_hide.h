@@ -1,7 +1,7 @@
 #pragma once
 
 #include "umbriel/compositor_platform.h"
-#include "umbriel/workspace_backend.h"
+#include "umbriel/workspace.h"
 
 #include <algorithm>
 #include <vector>
@@ -49,8 +49,7 @@ namespace shell::smart_auto_hide {
   }
 
   [[nodiscard]] inline bool smartWantsPinnedVisible(const CompositorPlatform& platform, wl_output* output) {
-    const bool overviewOpen = platform.hasOverviewState() && platform.isOverviewOpen();
-    return overviewOpen || !outputHasContent(outputContent(platform, output));
+    return platform.isOverviewOpen() || !outputHasContent(outputContent(platform, output));
   }
 
 } // namespace shell::smart_auto_hide

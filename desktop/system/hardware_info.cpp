@@ -336,8 +336,6 @@ namespace {
     return i18n::tr("system.hardware.unknown");
   }
 
-  std::vector<std::string> compositorVersionCommand() { return {"umbriel", "-v"}; }
-
   // First non-blank line, verbatim apart from surrounding whitespace and an ASCII-capitalized first letter
   // (e.g. "Umbriel 0.1.0 (350794892e2b)").
   std::string firstNonBlankLine(std::string_view text) {
@@ -433,8 +431,7 @@ std::optional<std::string> compositorVersionLine(std::function<void()> onResolve
     }
   };
 
-  const std::vector<std::string> command = compositorVersionCommand();
-  if (command.empty() || !process::commandExists(command.front().c_str())) {
+  if (!process::commandExists("umbriel")) {
     state = State::Resolved;
     version.clear();
     pendingCallback = nullptr;
@@ -446,19 +443,12 @@ std::optional<std::string> compositorVersionLine(std::function<void()> onResolve
   options.timeout = std::chrono::seconds(3);
   options.maxOutputBytes = 4096;
   const bool launched = process::runAsync(
-      command,
+      {"umbriel", "-v"},
       process::RunCallbacks{
           .onExit =
               [finish](const process::RunResult& result) {
-                // Worker thread: extract here, publish on the main loop. Some compositors print to stderr.
+                // Worker thread: extract here, publish on the main loop.
                 std::string parsed = result.timedOut ? std::string{} : firstNonBlankLine(result.out);
-                if (parsed.empty() && !result.timedOut) {
-                  parsed = firstNonBlankLine(result.err);
-                }
-                // Hyprland appends build provenance: "Hyprland 0.57.0 built from branch ... at commit ...".
-                if (const std::size_t pos = parsed.find(" built from "); pos != std::string::npos) {
-                  parsed.resize(pos);
-                }
                 DeferredCall::callLater([finish, parsed = std::move(parsed)] mutable { finish(std::move(parsed)); });
               },
       },

@@ -11,14 +11,11 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-namespace compositors {
-  struct CompositorEventPayload;
-} // namespace compositors
 
 namespace scripting {
 
@@ -280,8 +277,7 @@ namespace scripting {
     ScriptNightLightCommand nightLightCommand = ScriptNightLightCommand::SetEnabled;
     // MediaCommand: the action.
     ScriptMediaCommand mediaCommand = ScriptMediaCommand::PlayPause;
-    // CompositorSubscribe: the plugin's options.events, sent in the handshake by compositors that filter events
-    // (currently Umbriel only).
+    // CompositorSubscribe: the plugin's options.events, the event families to request from Umbriel.
     std::vector<std::string> compositorEvents;
     // NotifyInfo/NotifyError: action pairs [id, label, ...]; empty for a plain notification.
     std::vector<std::string> notificationActions;
@@ -394,7 +390,7 @@ namespace scripting {
     ScriptNightLightState nightLightState;
     // CompositorEvent payload: the event name and its data (null for "reset").
     std::string compositorEvent;
-    std::shared_ptr<const compositors::CompositorEventPayload> compositorEventData;
+    std::shared_ptr<const nlohmann::json> compositorEventData;
     // Stop payload: SIGINT/SIGTERM for signal-driven process shutdown, otherwise 0.
     int exitSignal = 0;
     // Stop payload: identifies why the runtime is being destroyed.

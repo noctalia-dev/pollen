@@ -1,6 +1,6 @@
 #pragma once
 
-#include "umbriel/keyboard_backend.h"
+#include "umbriel/keyboard_layout_state.h"
 #include "umbriel/umbriel_event_handler.h"
 
 #include <functional>
@@ -13,7 +13,7 @@ namespace compositors::umbriel {
   class UmbrielRuntime;
 } // namespace compositors::umbriel
 
-class UmbrielKeyboardBackend : public compositors::umbriel::UmbrielEventHandler {
+class UmbrielKeyboardBackend final : public compositors::umbriel::UmbrielEventHandler {
 public:
   using ChangeCallback = std::function<void()>;
 

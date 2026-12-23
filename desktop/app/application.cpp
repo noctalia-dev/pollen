@@ -129,8 +129,6 @@ Application::Application()
 
 Application::~Application() {
   m_scriptApi.setReaders({});
-  m_compositorPlatform.setOutputPowerChangeCallback({});
-  ++m_outputPowerRequestGeneration;
   ColorPickerDialog::setPresenter(nullptr);
   GlyphPickerDialog::setPresenter(nullptr);
   SearchPickerDialog::setPopup(nullptr);

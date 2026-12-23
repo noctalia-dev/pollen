@@ -149,7 +149,7 @@ void InputDispatcher::pointerLeave() {
     }
   }
   // Restore the default cursor while the enter serial is still valid.
-  // Some compositors such as Hyprland keep the last wp_cursor_shape until the client clears it.
+  // The compositor may keep the last wp_cursor_shape until the client replaces it.
   updateCursor(m_lastSerial);
 }
 

@@ -31,7 +31,7 @@ namespace {
         {left,
          {{.id = "a", .name = "Main", .active = true}, {.id = "b", .name = "Empty"}, {.id = "c", .name = "Private"}},
          {window("2", "org.editor", "a", 40), window("1"), window("3", "term", "c")}},
-        {right, {{.id = "a", .name = "Main", .index = 5, .active = true}}, {window("4")}}
+        {right, {{.id = "a", .name = "Main", .active = true}}, {window("4")}}
     };
   }
 
@@ -91,7 +91,7 @@ namespace {
     options.workspaceLabel = WorkspaceLabel::Id;
     options.workspaceGroupContent = WorkspaceGroupContent::Dots;
     model.project(moved, "4", entries, options);
-    TEST_CHECK(model.generation != beforeMove && model.groups[1].visible && model.groups[3].label == "5\u00B72");
+    TEST_CHECK(model.generation != beforeMove && model.groups[1].visible && model.groups[3].label == "a\u00B72");
     TEST_CHECK(members(model, 2) == std::vector<std::string>{"2"});
     TEST_CHECK(members(model, 3) == std::vector<std::string>{"1"});
     options.onlyActiveWorkspace = true;

@@ -1,12 +1,10 @@
 #include "shell/wayland/ext_foreign_toplevels.h"
 
 #include "ext-foreign-toplevel-list-v1-client-protocol.h"
-#include "icons/app_identity.h"
 #include "umbriel-toplevel-icon-v1-client-protocol.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <cctype>
 #include <limits>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -97,8 +95,6 @@ namespace {
       .closed = iconClosedEvent,
   };
 
-  std::string effectiveAppId(const std::string& appId, const std::string& /*title*/) { return appId; }
-
 } // namespace
 
 void WaylandExtForeignToplevels::bind(ext_foreign_toplevel_list_v1* list, wl_display* display) {
@@ -154,120 +150,6 @@ void WaylandExtForeignToplevels::requestInitialSync() {
   notifyChanged();
 }
 
-std::vector<std::string> WaylandExtForeignToplevels::allAppIds() const {
-  std::vector<const ToplevelState*> ordered;
-  ordered.reserve(m_handles.size());
-  for (const auto& [_, state] : m_handles) {
-    if (!state.ready) {
-      continue;
-    }
-    const auto appId = effectiveAppId(state.committed.appId, state.committed.title);
-    if (!appId.empty()) {
-      ordered.push_back(&state);
-    }
-  }
-  std::ranges::sort(ordered, [](const ToplevelState* lhs, const ToplevelState* rhs) {
-    return lhs->order < rhs->order;
-  });
-
-  std::vector<std::string> ids;
-  ids.reserve(ordered.size());
-  for (const auto* state : ordered) {
-    ids.push_back(effectiveAppId(state->committed.appId, state->committed.title));
-  }
-  return ids;
-}
-
-std::vector<ToplevelInfo>
-WaylandExtForeignToplevels::windowsForApp(const std::string& idLower, const std::string& wmClassLower) const {
-  struct MatchedWindow {
-    std::uint64_t order = 0;
-    ToplevelInfo info;
-  };
-
-  std::vector<MatchedWindow> matched;
-  for (const auto& [handle, state] : m_handles) {
-    if (!state.ready) {
-      continue;
-    }
-    const auto appId = effectiveAppId(state.committed.appId, state.committed.title);
-    if (appId.empty()) {
-      continue;
-    }
-    std::string appLower = appId;
-    for (auto& c : appLower) {
-      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    if (!app_identity::matchesLower(appLower, idLower, wmClassLower, {})) {
-      continue;
-    }
-    matched.push_back(
-        MatchedWindow{
-            .order = state.order,
-            .info = ToplevelInfo{
-                .title = state.committed.title,
-                .appId = appId,
-                .identifier = state.committed.identifier,
-                .order = state.order,
-                .handle = nullptr,
-                .extHandle = handle,
-                .iconName = state.committedIconName,
-                .iconPixels = state.iconPixels,
-            },
-        }
-    );
-  }
-  std::ranges::sort(matched, {}, &MatchedWindow::order);
-
-  std::vector<ToplevelInfo> out;
-  out.reserve(matched.size());
-  for (auto& window : matched) {
-    out.push_back(std::move(window.info));
-  }
-  return out;
-}
-
-std::vector<ToplevelInfo> WaylandExtForeignToplevels::windowsWithoutAppId() const {
-  struct OrphanWindow {
-    std::uint64_t order = 0;
-    ToplevelInfo info;
-  };
-
-  std::vector<OrphanWindow> orphans;
-  for (const auto& [handle, state] : m_handles) {
-    if (!state.ready) {
-      continue;
-    }
-    const auto appId = effectiveAppId(state.committed.appId, state.committed.title);
-    if (!appId.empty()) {
-      continue;
-    }
-    orphans.push_back(
-        OrphanWindow{
-            .order = state.order,
-            .info = ToplevelInfo{
-                .title = state.committed.title,
-                .appId = {},
-                .identifier = state.committed.identifier,
-                .order = state.order,
-                .handle = nullptr,
-                .extHandle = handle,
-                .iconName = state.committedIconName,
-                .iconPixels = state.iconPixels,
-            },
-        }
-    );
-  }
-  std::ranges::sort(orphans, {}, &OrphanWindow::order);
-
-  std::vector<ToplevelInfo> out;
-  out.reserve(orphans.size());
-  for (auto& window : orphans) {
-    out.push_back(std::move(window.info));
-  }
-  return out;
-}
-
 ext_foreign_toplevel_handle_v1* WaylandExtForeignToplevels::extHandleForIdentifier(std::string_view identifier) const {
   if (identifier.empty()) {
     return nullptr;
@@ -312,32 +194,11 @@ WaylandExtForeignToplevels::iconForIdentifier(std::string_view identifier) const
   return {};
 }
 
-ExtToplevelTitleMatch
-uniqueExtHandleForTitle(const std::span<const ToplevelInfo> windows, const std::string_view title) {
-  ExtToplevelTitleMatch match;
-  for (const auto& window : windows) {
-    if (window.extHandle == nullptr || (!title.empty() && window.title != title)) {
-      continue;
-    }
-    if (match.matchCount == 0) {
-      match.handle = window.extHandle;
-    }
-    ++match.matchCount;
-  }
-  if (match.matchCount > 1) {
-    match.handle = nullptr;
-  }
-  return match;
-}
-
 void WaylandExtForeignToplevels::onToplevelCreated(ext_foreign_toplevel_handle_v1* handle) {
   if (handle == nullptr) {
     return;
   }
-  auto [it, inserted] = m_handles.try_emplace(handle, ToplevelState{});
-  if (inserted) {
-    it->second.order = m_nextOrder++;
-  }
+  const auto it = m_handles.try_emplace(handle).first;
   ext_foreign_toplevel_handle_v1_add_listener(handle, &kHandleListener, this);
   attachIconObserver(handle, it->second);
 }
