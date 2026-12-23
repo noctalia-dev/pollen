@@ -596,11 +596,7 @@ void Application::initBarAndLayout() {
       [this](wl_surface* surface) { return m_bar.popupParentContextForSurface(surface); },
       [this](wl_surface* surface) { m_bar.beginAttachedPopup(surface); },
       [this](wl_surface* surface) { m_bar.endAttachedPopup(surface); },
-      [this] {
-        return m_bar.preferredPopupParentContext(
-            m_compositorPlatform.preferredInteractiveOutput(std::chrono::milliseconds(1200))
-        );
-      }
+      [this] { return m_bar.preferredPopupParentContext(m_compositorPlatform.preferredInteractiveOutput()); }
   );
 
   const auto dialogSettings = dialogPopupSettings(m_configService);

@@ -25,7 +25,7 @@ namespace compositors::umbriel {
     constexpr auto kReconnectMax = std::chrono::seconds(30);
     constexpr std::size_t kReadBufferMaxBytes = 1024U * 1024U;
     constexpr std::string_view kEventStreamRequest =
-        R"({"cmd":"subscribe","events":["windows","overview","keyboard_layout","workspaces","outputs"]})";
+        R"({"cmd":"subscribe","events":["windows","overview","keyboard_layout","workspaces"]})";
 
   } // namespace
 
@@ -87,12 +87,6 @@ namespace compositors::umbriel {
     return {IpcReply::Status::Replied, std::move(parsed)};
   }
 
-  void UmbrielRuntime::refresh() {
-    m_socketPath.clear();
-    m_resolved = false;
-    resolveSocketPath();
-  }
-
   UmbrielRuntime::~UmbrielRuntime() { closeSocket(false); }
 
   void UmbrielRuntime::cleanup() {
@@ -130,7 +124,13 @@ namespace compositors::umbriel {
     }
   }
 
-  int UmbrielRuntime::pollTimeoutMs() const noexcept {
+  void UmbrielRuntime::doAddPollFds(std::vector<pollfd>& fds) {
+    if (m_eventSocketFd >= 0) {
+      fds.push_back({.fd = m_eventSocketFd, .events = POLLIN | POLLHUP | POLLERR, .revents = 0});
+    }
+  }
+
+  int UmbrielRuntime::pollTimeoutMs() const {
     if (m_eventSocketFd >= 0 || !available()) {
       return -1;
     }
@@ -142,14 +142,19 @@ namespace compositors::umbriel {
     return static_cast<int>(std::max<std::int64_t>(0, remaining));
   }
 
-  void UmbrielRuntime::dispatchPoll(short revents) {
+  void UmbrielRuntime::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     if (!available()) {
       return;
     }
     if (m_eventSocketFd < 0) {
+      // No fd was added; still drive the reconnect timer without reading another source's pollfd.
       connectIfNeeded();
       return;
     }
+    if (startIdx >= fds.size() || fds[startIdx].fd != m_eventSocketFd) {
+      return;
+    }
+    const short revents = fds[startIdx].revents;
     if ((revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
       closeSocket(true);
       return;

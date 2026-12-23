@@ -209,8 +209,6 @@ _desktop_shell_sources = files(
   'wayland/layer_shell.cpp',
   'wayland/layer_surface.cpp',
   'wayland/output_management_globals.cpp',
-  'wayland/output_power_globals.cpp',
-  'wayland/output_probe.cpp',
   'wayland/shell_globals.cpp',
   'wayland/virtual_keyboard_service.cpp',
   'wayland/wayland_toplevels.cpp',

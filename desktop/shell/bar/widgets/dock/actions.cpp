@@ -126,21 +126,19 @@ namespace shell::dock {
     }
     // Validate the whole set before closing the first member of a group.
     for (const auto index : indices) {
-      const ToplevelInfo window{.identifier = m_model.windows[index].windowId, .exactIdentity = true};
+      const auto& windowId = m_model.windows[index].windowId;
       switch (action) {
       case WindowAction::Focus:
-        m_platform.activateToplevelInfo(window);
+        m_platform.focusCompositorWindow(windowId);
         break;
       case WindowAction::Toggle:
-        m_platform.activateOrMinimizeToplevelInfo(window);
+        m_platform.focusOrMinimizeCompositorWindow(windowId);
         break;
       case WindowAction::Minimize:
-        if (!m_platform.minimizeToplevelInfo(window)) {
-          kLog.warn("Could not minimize window {}", window.identifier);
-        }
+        m_platform.minimizeCompositorWindow(windowId);
         break;
       case WindowAction::Close:
-        m_platform.closeToplevelInfo(window);
+        m_platform.closeCompositorWindow(windowId);
         break;
       }
     }

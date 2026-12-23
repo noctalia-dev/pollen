@@ -223,16 +223,6 @@ void KeyboardLayoutWidget::sync(Renderer& renderer) {
     }
   }
 
-  if (auto* node = root(); node != nullptr) {
-    // Dim only when the click cannot do anything: the compositor backend is missing and the left
-    // binding is still the one that needs it.
-    const auto* left = gestureBindings().find(pollen::desktop::bar::Gesture::Left);
-    const bool needsBackend = left != nullptr
-        && left->kind == pollen::desktop::bar::WidgetAction::Kind::Ipc
-        && left->verb == "keyboard-layout-cycle";
-    node->setOpacity(needsBackend && !m_platform.hasKeyboardLayoutBackend() ? 0.85F : 1.0F);
-  }
-
   requestRedraw();
 }
 

@@ -21,9 +21,6 @@ namespace shell::dock {
       if (source == WorkspaceLabel::Name && !workspace.name.empty()) {
         return workspace.name;
       }
-      if (source == WorkspaceLabel::Id && workspace.index) {
-        return std::to_string(*workspace.index);
-      }
       if (!workspace.id.empty()) {
         return workspace.id;
       }

@@ -1,7 +1,6 @@
 #include "umbriel/compositor_event_subscriptions.h"
 
 #include "core/log.h"
-#include "umbriel/compositor_runtime.h"
 #include "umbriel/umbriel_runtime.h"
 #include "umbriel/unix_socket.h"
 
@@ -25,21 +24,13 @@ namespace compositors {
     constexpr std::string_view kErrorEvent = "error";
 
     // Umbriel streams only the requested families: {"cmd":"subscribe","events":[...]}.
-    [[nodiscard]] std::string umbrielSubscribeRequest(const std::vector<std::string>& events) {
+    [[nodiscard]] std::string subscribeRequest(const std::vector<std::string>& events) {
       nlohmann::json request = nlohmann::json::object();
       request["cmd"] = "subscribe";
       request["events"] = events;
       std::string payload = request.dump();
       payload.push_back('\n');
       return payload;
-    }
-
-    [[nodiscard]] CompositorEventSubscriptions::Payload makePayload(nlohmann::json value) {
-      return std::make_shared<const CompositorEventPayload>(CompositorEventPayload{.value = std::move(value)});
-    }
-
-    [[nodiscard]] CompositorEventSubscriptions::Payload makePayload(std::string value) {
-      return std::make_shared<const CompositorEventPayload>(CompositorEventPayload{.value = std::move(value)});
     }
 
   } // namespace
@@ -144,8 +135,6 @@ namespace compositors {
     return it != m_subscriptions.end() ? it->get() : nullptr;
   }
 
-  std::string CompositorEventSubscriptions::socketPath() const { return umbriel::findSocketPath(); }
-
   void CompositorEventSubscriptions::connect(Subscription& subscription) {
     if (subscription.resetPending) {
       if (!subscription.delivery(kResetEvent, nullptr)) {
@@ -155,7 +144,7 @@ namespace compositors {
       subscription.resetPending = false;
     }
 
-    const std::string path = socketPath();
+    const std::string path = umbriel::findSocketPath();
     const int fd = connectUnixSocket(path, SOCK_NONBLOCK);
     if (fd < 0) {
       kLog.debug("event stream subscription could not connect to {} (errno {})", path, errno);
@@ -163,16 +152,15 @@ namespace compositors {
       return;
     }
 
-    // The handshake requests are a few dozen bytes on a fresh socket, so a short write means the compositor is not
-    // reading and the attempt fails like a refused connect.
-    if (!sendAll(fd, umbrielSubscribeRequest(subscription.events))) {
+    // The request is a few dozen bytes on a fresh socket, so a short write means the compositor is not reading and
+    // the attempt fails like a refused connect.
+    if (!sendAll(fd, subscribeRequest(subscription.events))) {
       ::close(fd);
       scheduleReconnect(subscription);
       return;
     }
 
     subscription.fd = fd;
-    subscription.awaitingReply = false;
     subscription.delivered = false;
     subscription.readBuffer.clear();
     subscription.nextConnectAt = {};
@@ -188,8 +176,8 @@ namespace compositors {
     }
   }
 
-  void CompositorEventSubscriptions::desync(Subscription& subscription) const {
-    kLog.warn("event queue full for plugin host {} on umbriel; resubscribing", subscription.hostId);
+  void CompositorEventSubscriptions::desync(Subscription& subscription) {
+    kLog.warn("event queue full for plugin host {}; resubscribing", subscription.hostId);
     closeSocket(subscription);
     subscription.resetPending = true;
     // A slow subscriber is not a compositor failure, so the backoff does not grow.
@@ -202,7 +190,6 @@ namespace compositors {
       subscription.fd = -1;
     }
     subscription.readBuffer.clear();
-    subscription.awaitingReply = false;
     subscription.delivered = false;
   }
 
@@ -270,12 +257,12 @@ namespace compositors {
       return true;
     }
 
-    // Umbriel: {"event": E, "data": D} per line, or one {"err": message} reply when the subscription is rejected.
+    // {"event": E, "data": D} per line, or one {"err": message} reply when the subscription is rejected.
     if (const auto err = json.find("err"); err != json.end()) {
       std::string message = err->is_string() ? err->get<std::string>() : err->dump();
       kLog.warn("umbriel rejected an event stream subscription: {}", message);
       // The connection closes either way; a refused message still leaves the "reset" below to deliver.
-      (void)subscription.delivery(kErrorEvent, makePayload(std::move(message)));
+      (void)subscription.delivery(kErrorEvent, std::make_shared<const nlohmann::json>(std::move(message)));
       disconnect(subscription);
       return false;
     }
@@ -285,7 +272,8 @@ namespace compositors {
     }
     const auto& name = event->get_ref<const std::string&>();
     const auto data = json.find("data");
-    if (!deliverMessage(subscription, name, makePayload(data != json.end() ? std::move(*data) : nlohmann::json()))) {
+    auto payload = std::make_shared<const nlohmann::json>(data != json.end() ? std::move(*data) : nlohmann::json());
+    if (!deliverMessage(subscription, name, std::move(payload))) {
       desync(subscription);
       return false;
     }

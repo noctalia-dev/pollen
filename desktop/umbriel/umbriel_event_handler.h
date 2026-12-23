@@ -9,9 +9,7 @@ namespace compositors::umbriel {
 
   // Base for objects that consume Umbriel event-stream messages. Handlers
   // register themselves with the runtime on construction and unregister on
-  // destruction. The socket owner (UmbrielWorkspaceBackend) reads the stream
-  // and fans each parsed event out through the runtime to every registered
-  // handler.
+  // destruction.
   class UmbrielEventHandler {
   public:
     explicit UmbrielEventHandler(UmbrielRuntime& runtime);

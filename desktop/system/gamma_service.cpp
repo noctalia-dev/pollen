@@ -30,9 +30,8 @@ namespace {
   constexpr float kRampDurationMs = std::chrono::duration<float, std::milli>(kRampDuration).count();
   constexpr auto kScheduleRecheckInterval = std::chrono::minutes(1);
 
-  // Each LUT upload costs the compositor a stall (~26 ms per output on niri/smithay+AMD, measured),
-  // so the upload count is the budget. Steps of this size are not visible, so spend exactly enough
-  // uploads to keep every step at or under it and no more.
+  // Each LUT upload can stall the compositor, so the upload count is the budget. Steps of this size
+  // are not visible, so spend exactly enough uploads to keep every step at or under it and no more.
   constexpr int kTargetStepKelvin = 50;
   constexpr auto kMinTickInterval = std::chrono::seconds(2);
 

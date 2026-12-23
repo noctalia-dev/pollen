@@ -10,6 +10,7 @@
 #include "system/brightness/brightness_poll_source.h"
 #include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
+#include "umbriel/umbriel_runtime.h"
 
 std::vector<PollSource*> Application::currentPollSources() {
   std::vector<PollSource*> sources;
@@ -34,8 +35,7 @@ std::vector<PollSource*> Application::currentPollSources() {
   sources.push_back(&m_clipboardPollSource);
   sources.push_back(&m_timerPollSource);
   sources.push_back(&m_keyRepeatPollSource);
-  sources.push_back(&m_workspacePollSource);
-  sources.push_back(&m_keyboardLayoutPollSource);
+  sources.push_back(&m_compositorPlatform.umbrielRuntime());
   sources.push_back(&m_compositorPlatform.eventSubscriptions());
   if constexpr (kLockKeysEnabled) {
     if (lockKeysConsumersEnabled(m_configService.config())) {

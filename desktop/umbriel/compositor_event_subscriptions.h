@@ -9,23 +9,16 @@
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 namespace compositors {
 
-  // One event-stream message payload: decoded JSON (Umbriel, niri), raw text (Hyprland's `name>>data` data and the
-  // "error" message), or nothing (the "reset" event and a JSON `null`).
-  struct CompositorEventPayload {
-    std::variant<std::monostate, nlohmann::json, std::string> value;
-  };
-
   // Event-stream connections requested by plugin scripts through platform.compositor.subscribe(). Each subscription
-  // owns its own nonblocking socket to the session compositor, separate from the runtimes' shared stream, performs
-  // the compositor's handshake, and forwards every message untouched. Nothing is cached or replayed: the compositor's
-  // own initial snapshot after each handshake is what a subscriber sees first.
+  // owns its own nonblocking socket to Umbriel, separate from UmbrielRuntime's stream, sends the subscribe request,
+  // and forwards every message untouched. Nothing is cached or replayed: Umbriel's own initial snapshot after each
+  // handshake is what a subscriber sees first.
   //
-  // When a connection drops (EOF, read error, oversized line, or an Umbriel `err` reply) the subscriber receives
+  // When a connection drops (EOF, read error, oversized line, or an `err` reply) the subscriber receives
   // ("reset", nullptr) and the subscription reconnects with exponential backoff. When the subscriber refuses a
   // message (its script event queue is full), the stream is desynced: the socket closes at once, buffered lines are
   // dropped, and the next connect attempt delivers ("reset", nullptr) before handshaking again, so the subscriber
@@ -33,7 +26,8 @@ namespace compositors {
   // and are released when their Luau host dies.
   class CompositorEventSubscriptions final : public PollSource {
   public:
-    using Payload = std::shared_ptr<const CompositorEventPayload>;
+    // The message's `data`, or the "error" message text; null for the "reset" event.
+    using Payload = std::shared_ptr<const nlohmann::json>;
     // Returns false when the subscriber could not accept the message.
     using Delivery = std::function<bool(std::string_view event, Payload data)>;
 
@@ -43,8 +37,7 @@ namespace compositors {
     CompositorEventSubscriptions(const CompositorEventSubscriptions&) = delete;
     CompositorEventSubscriptions& operator=(const CompositorEventSubscriptions&) = delete;
 
-    // `events` is the Umbriel subscription list; niri and Hyprland stream everything and ignore it. A no-op on
-    // compositors without event-stream support.
+    // `events` names the Umbriel event families to stream.
     void subscribe(std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, Delivery delivery);
     void unsubscribe(std::uint64_t hostId, int subscriptionId);
     void release(std::uint64_t hostId);
@@ -65,8 +58,6 @@ namespace compositors {
       std::vector<std::string> events;
       Delivery delivery;
       int fd = -1;
-      // niri answers the EventStream request once before streaming; that reply is not an event.
-      bool awaitingReply = false;
       // Set once the current connection delivered a message; a proven stream resets the backoff.
       bool delivered = false;
       // A "reset" the subscriber has not accepted yet; delivered before the next handshake.
@@ -77,19 +68,18 @@ namespace compositors {
     };
 
     [[nodiscard]] Subscription* find(std::uint64_t serial) const;
-    [[nodiscard]] std::string socketPath() const;
     // Delivers a pending "reset" first; while the subscriber refuses it, retries later without connecting.
-    void connect(Subscription& subscription);
+    static void connect(Subscription& subscription);
     // Closes the connection, delivers ("reset", nullptr) when it was open, and schedules the reconnect.
     static void disconnect(Subscription& subscription);
     // The subscriber refused a stream message: closes the connection and resubscribes after the initial backoff.
-    void desync(Subscription& subscription) const;
+    static void desync(Subscription& subscription);
     static void closeSocket(Subscription& subscription);
     static void scheduleReconnect(Subscription& subscription);
-    void readSocket(Subscription& subscription);
+    static void readSocket(Subscription& subscription);
     // Handles every complete buffered line. Returns false when a line ended the connection.
-    [[nodiscard]] bool handleLines(Subscription& subscription);
-    [[nodiscard]] bool handleLine(Subscription& subscription, std::string_view line);
+    [[nodiscard]] static bool handleLines(Subscription& subscription);
+    [[nodiscard]] static bool handleLine(Subscription& subscription, std::string_view line);
     // Returns false when the subscriber refused the message; the caller must desync.
     [[nodiscard]] static bool deliverMessage(Subscription& subscription, std::string_view event, Payload data);
 

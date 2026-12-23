@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,9 +27,6 @@ struct HttpRequest;
 namespace process {
   struct RunResult;
 }
-namespace compositors {
-  struct CompositorEventPayload;
-} // namespace compositors
 namespace scripting {
   class ScriptApiContext;
   struct PluginBindingContext;
@@ -251,8 +249,7 @@ public:
   [[nodiscard]] bool scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef);
   [[nodiscard]] bool scriptCompositorUnsubscribe(int subscriptionId);
   bool callCompositorEventCallback(
-      int callbackRef, const std::string& event, const compositors::CompositorEventPayload* data,
-      std::chrono::milliseconds budget
+      int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
   );
   bool hasCompositorSubscriptionCallback(int callbackRef) const;
   // platform.nightlight.*: actions and watches are queued as side effects, like idle.

@@ -56,7 +56,7 @@ namespace scripting {
     using ReleaseIdleWatchesHook = std::function<void(std::uint64_t hostId)>;
     // `data` is null for the "reset" event. Returns false when the runtime's event queue refused the message.
     using CompositorEventDelivery =
-        std::function<bool(std::string_view event, std::shared_ptr<const compositors::CompositorEventPayload> data)>;
+        std::function<bool(std::string_view event, std::shared_ptr<const nlohmann::json> data)>;
     using CompositorSubscribeHook = std::function<void(
         std::uint64_t hostId, int subscriptionId, std::vector<std::string> events, CompositorEventDelivery delivery
     )>;

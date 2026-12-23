@@ -1,9 +1,10 @@
 #pragma once
 
 #include "umbriel/umbriel_event_handler.h"
-#include "umbriel/workspace_backend.h"
+#include "umbriel/workspace.h"
 
 #include <cstdint>
+#include <functional>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -16,39 +17,31 @@ namespace compositors::umbriel {
   class UmbrielRuntime;
 } // namespace compositors::umbriel
 
-// Joins Umbriel IPC occupancy and window snapshots to ext-workspace identities.
-// Workspace order and names come from the protocol list; apply refreshes the
-// per-output cache. Both surfaces use stable workspace IDs independent of output.
-class UmbrielWorkspaceBackend final : public compositors::WorkspaceMetadataBackend,
-                                      public compositors::umbriel::UmbrielEventHandler {
+// Umbriel's IPC occupancy, window and overview snapshots. Workspace order and names come from the ext-workspace
+// list; both use the same stable workspace IDs, independent of output.
+class UmbrielWorkspaceBackend final : public compositors::umbriel::UmbrielEventHandler {
 public:
+  using ChangeCallback = std::function<void()>;
+
   explicit UmbrielWorkspaceBackend(compositors::umbriel::UmbrielRuntime& runtime);
-  ~UmbrielWorkspaceBackend() override;
 
-  UmbrielWorkspaceBackend(const UmbrielWorkspaceBackend&) = delete;
-  UmbrielWorkspaceBackend& operator=(const UmbrielWorkspaceBackend&) = delete;
-
-  void setChangeCallback(ChangeCallback callback) override;
-  void setWindowChangeCallback(ChangeCallback callback) override;
-  void setOverviewChangeCallback(ChangeCallback callback) override;
-  bool canTrackOverviewState() const noexcept override;
-  bool hasOverviewState() const noexcept override { return m_overviewKnown; }
-  bool isOverviewOpen() const noexcept override { return m_overviewOpen; }
-  int pollFd() const noexcept override;
-  short pollEvents() const noexcept override;
-  int pollTimeoutMs() const noexcept override;
-  void dispatchPoll(short revents) override;
+  void setChangeCallback(ChangeCallback callback);
+  void setWindowChangeCallback(ChangeCallback callback);
+  void setOverviewChangeCallback(ChangeCallback callback);
+  // False until the first snapshot arrives.
+  bool isOverviewOpen() const noexcept { return m_overviewOpen; }
   void handleEvent(std::string_view event, const nlohmann::json& data) override;
   void handleStreamReset() override;
-  void apply(std::vector<Workspace>& workspaces, const std::string& outputName = {}) const override;
-  bool hasOnScreenOverlay(const std::string& outputName = {}) const override;
-  std::vector<WorkspaceWindow> workspaceWindows(const std::string& outputName = {}) const override;
-  std::optional<std::string> focusedWindowId() const override;
-  bool focusWindowById(const std::string& windowId, bool warpPointer = false) override;
-  bool closeWindowById(const std::string& windowId) override;
-  std::optional<WindowMinimizeState> windowMinimizeState(std::string_view windowId) const override;
-  bool minimizeWindowById(const std::string& windowId) override;
-  void cleanup() override;
+  void applyOccupancy(std::vector<Workspace>& workspaces) const;
+  // A visible scratchpad holds windows outside the workspace list. An empty output name matches every output.
+  bool hasOnScreenOverlay(const std::string& outputName) const;
+  // Icons are left empty. An empty output name matches every output.
+  std::vector<WorkspaceWindowAssignment> workspaceWindows(const std::string& outputName) const;
+  const std::optional<std::string>& focusedWindowId() const noexcept { return m_focusedWindowId; }
+  bool focusWindowById(const std::string& windowId, bool warpPointer);
+  bool closeWindowById(const std::string& windowId);
+  std::optional<WindowMinimizeState> windowMinimizeState(std::string_view windowId) const;
+  bool minimizeWindowById(const std::string& windowId);
 
 private:
   struct Window {
@@ -68,12 +61,6 @@ private:
     bool operator==(const Window&) const = default;
   };
 
-  // Workspaces as observed through the ext-workspace list, cached per output in
-  // list order as (id, name). The ""-key entry holds the unqualified list from
-  // the all-outputs apply path. Mutable: apply() is const on the interface but
-  // refreshes this cache.
-  using WorkspaceList = std::vector<std::pair<std::string, std::string>>;
-  mutable std::vector<std::pair<std::string, WorkspaceList>> m_workspacesByOutput;
   std::unordered_set<std::string> m_occupiedWorkspaceIds;
   // IPC window snapshot in wire order: (window id, window).
   std::vector<std::pair<std::string, Window>> m_windows;
@@ -84,8 +71,6 @@ private:
   ChangeCallback m_windowChangeCallback;
   ChangeCallback m_overviewChangeCallback;
 
-  std::string workspaceKeyForId(const std::string& workspaceId) const;
-  static std::string workspaceKey(const std::string& id, const std::string& name);
   void notifyChanged() const;
   void notifyWindowsChanged() const;
   void notifyOverviewChanged() const;

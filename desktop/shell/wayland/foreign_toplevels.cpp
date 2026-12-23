@@ -21,7 +21,6 @@ void ForeignToplevels::onGlobal(
     wl_registry* registry, std::uint32_t name, std::string_view interface, std::uint32_t version
 ) {
   if (interface == zwlr_foreign_toplevel_manager_v1_interface.name) {
-    m_hasWlrManagerGlobal = true;
     const auto bindVersion = std::min(version, kWlrForeignToplevelManagerVersion);
     auto* manager = static_cast<zwlr_foreign_toplevel_manager_v1*>(
         wl_registry_bind(registry, name, &zwlr_foreign_toplevel_manager_v1_interface, bindVersion)
@@ -31,7 +30,6 @@ void ForeignToplevels::onGlobal(
   }
 
   if (interface == ext_foreign_toplevel_list_v1_interface.name) {
-    m_hasExtListGlobal = true;
     const auto bindVersion = std::min(version, kExtForeignToplevelListVersion);
     auto* list = static_cast<ext_foreign_toplevel_list_v1*>(
         wl_registry_bind(registry, name, &ext_foreign_toplevel_list_v1_interface, bindVersion)
@@ -52,7 +50,6 @@ void ForeignToplevels::onGlobal(
 void ForeignToplevels::releaseGlobals() {
   m_wlr.cleanup();
   m_ext.cleanup();
-  m_hasWlrManagerGlobal = false;
 }
 
 void ForeignToplevels::setChangeCallback(ChangeCallback callback) {
@@ -68,50 +65,9 @@ std::optional<ActiveToplevel> ForeignToplevels::activeToplevel() const {
   return active;
 }
 
-std::optional<ActiveToplevel> ForeignToplevels::matchToplevelByTitleAndAppId(
-    std::string_view title, std::string_view appId, wl_output* preferredOutput
-) const {
-  return m_wlr.matchByTitleAndAppId(title, appId, preferredOutput);
-}
-
 wl_output* ForeignToplevels::activeToplevelOutput() const { return m_wlr.currentOutput(); }
 
 bool ForeignToplevels::hasFullscreenToplevel() const { return m_wlr.anyFullscreen(); }
-
-std::vector<std::string> ForeignToplevels::runningAppIds(wl_output* outputFilter) const {
-  return m_wlr.allAppIds(outputFilter);
-}
-
-std::vector<ToplevelInfo> ForeignToplevels::windowsForApp(
-    const std::string& idLower, const std::string& wmClassLower, wl_output* outputFilter
-) const {
-  return withWindowIcons(m_wlr.windowsForApp(idLower, wmClassLower, outputFilter));
-}
-
-std::vector<ToplevelInfo> ForeignToplevels::windowsWithoutAppId(wl_output* outputFilter) const {
-  return withWindowIcons(m_wlr.windowsWithoutAppId(outputFilter));
-}
-
-std::vector<ToplevelInfo> ForeignToplevels::withWindowIcons(std::vector<ToplevelInfo> windows) const {
-  for (auto& window : windows) {
-    auto icon = m_ext.iconForWindow(window.appId, window.title);
-    window.iconName = std::move(icon.name);
-    window.iconPixels = std::move(icon.pixels);
-  }
-  return windows;
-}
-
-std::vector<ToplevelInfo>
-ForeignToplevels::extWindowsForApp(const std::string& idLower, const std::string& wmClassLower) const {
-  if (!m_ext.isBound()) {
-    return {};
-  }
-  return m_ext.windowsForApp(idLower, wmClassLower);
-}
-
-std::vector<ToplevelInfo> ForeignToplevels::extWindowsWithoutAppId() const {
-  return m_ext.isBound() ? m_ext.windowsWithoutAppId() : std::vector<ToplevelInfo>{};
-}
 
 ext_foreign_toplevel_handle_v1* ForeignToplevels::extHandleForIdentifier(std::string_view identifier) const {
   return m_ext.isBound() ? m_ext.extHandleForIdentifier(identifier) : nullptr;
@@ -122,21 +78,3 @@ ForeignToplevels::iconForIdentifier(std::string_view identifier) const {
   return m_ext.isBound() ? m_ext.iconForIdentifier(identifier)
                          : std::pair<std::string, std::shared_ptr<const ToplevelIconPixels>>{};
 }
-
-bool ForeignToplevels::containsWlrToplevelHandle(zwlr_foreign_toplevel_handle_v1* handle) const {
-  return m_wlr.containsWlrHandle(handle);
-}
-
-void ForeignToplevels::activateToplevel(zwlr_foreign_toplevel_handle_v1* handle) {
-  m_wlr.activateHandle(handle, m_connection.seat());
-}
-
-bool ForeignToplevels::minimizeToplevel(zwlr_foreign_toplevel_handle_v1* handle) {
-  return m_wlr.minimizeHandle(handle);
-}
-
-std::optional<bool> ForeignToplevels::toplevelMinimized(zwlr_foreign_toplevel_handle_v1* handle) const {
-  return m_wlr.minimized(handle);
-}
-
-void ForeignToplevels::closeToplevel(zwlr_foreign_toplevel_handle_v1* handle) { m_wlr.closeHandle(handle); }

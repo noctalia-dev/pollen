@@ -26,7 +26,6 @@
 #include "system/terminal_launch.h"
 #include "time/time_format.h"
 #include "ui/palette.h"
-#include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_runtime.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -2168,10 +2167,9 @@ namespace {
       {nullptr, nullptr},
   };
 
-  // platform.compositor.name() -> string: the session compositor ("umbriel").
+  // platform.compositor.name() -> string: always "umbriel".
   int luau_compositor_name(lua_State* L) {
-    constexpr std::string_view name = "umbriel";
-    lua_pushlstring(L, name.data(), name.size());
+    lua_pushliteral(L, "umbriel");
     return 1;
   }
 
@@ -2202,10 +2200,9 @@ namespace {
     return events;
   }
 
-  // platform.compositor.subscribe(options?, callback) -> id or nil. `callback(event, data)` receives every message on
-  // a compositor event-stream connection the shell opens for this subscription, ("error", message) when Umbriel
-  // rejects it, and ("reset", nil) whenever the connection drops before it reconnects. nil on compositors without an
-  // event stream.
+  // platform.compositor.subscribe(options, callback) -> id. `callback(event, data)` receives every message on an
+  // Umbriel event-stream connection the shell opens for this subscription, ("error", message) when Umbriel rejects
+  // it, and ("reset", nil) whenever the connection drops before it reconnects.
   int luau_compositor_subscribe(lua_State* L) {
     if (!lua_isnoneornil(L, 1)) {
       luaL_checktype(L, 1, LUA_TTABLE);
@@ -3870,8 +3867,7 @@ bool LuauHost::hasCompositorSubscriptionCallback(int callbackRef) const {
 }
 
 bool LuauHost::callCompositorEventCallback(
-    int callbackRef, const std::string& event, const compositors::CompositorEventPayload* data,
-    std::chrono::milliseconds budget
+    int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
 ) {
   if (m_thread == nullptr || !m_compositorSubscriptionCallbackRefs.contains(callbackRef)) {
     return false;
@@ -3885,12 +3881,8 @@ bool LuauHost::callCompositorEventCallback(
   lua_pushlstring(m_thread, event.data(), event.size());
   if (data == nullptr) {
     lua_pushnil(m_thread);
-  } else if (const auto* json = std::get_if<nlohmann::json>(&data->value); json != nullptr) {
-    jsonToLua(m_thread, *json);
-  } else if (const auto* text = std::get_if<std::string>(&data->value); text != nullptr) {
-    lua_pushlstring(m_thread, text->data(), text->size());
   } else {
-    lua_pushnil(m_thread);
+    jsonToLua(m_thread, *data);
   }
   return callWithBudget("compositor event callback", 2, 0, budget);
 }

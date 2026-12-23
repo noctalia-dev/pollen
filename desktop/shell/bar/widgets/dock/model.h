@@ -2,12 +2,13 @@
 
 #include "icons/desktop_entry.h"
 #include "shell/bar/widgets/dock/options.h"
-#include "umbriel/workspace_backend.h"
+#include "umbriel/workspace.h"
 
 #include <span>
 #include <unordered_map>
 
 class CompositorPlatform;
+struct wl_output;
 
 namespace shell::dock {
   std::vector<std::string> normalizedPins(std::span<const std::string> pinned);

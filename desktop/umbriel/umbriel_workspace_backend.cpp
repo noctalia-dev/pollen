@@ -40,8 +40,6 @@ namespace {
 UmbrielWorkspaceBackend::UmbrielWorkspaceBackend(compositors::umbriel::UmbrielRuntime& runtime)
     : compositors::umbriel::UmbrielEventHandler(runtime) {}
 
-UmbrielWorkspaceBackend::~UmbrielWorkspaceBackend() { cleanup(); }
-
 void UmbrielWorkspaceBackend::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
 
 void UmbrielWorkspaceBackend::setWindowChangeCallback(ChangeCallback callback) {
@@ -52,51 +50,10 @@ void UmbrielWorkspaceBackend::setOverviewChangeCallback(ChangeCallback callback)
   m_overviewChangeCallback = std::move(callback);
 }
 
-bool UmbrielWorkspaceBackend::canTrackOverviewState() const noexcept { return m_runtime.available(); }
-
-int UmbrielWorkspaceBackend::pollFd() const noexcept { return m_runtime.pollFd(); }
-
-short UmbrielWorkspaceBackend::pollEvents() const noexcept { return m_runtime.pollEvents(); }
-
-int UmbrielWorkspaceBackend::pollTimeoutMs() const noexcept { return m_runtime.pollTimeoutMs(); }
-
-void UmbrielWorkspaceBackend::dispatchPoll(short revents) { m_runtime.dispatchPoll(revents); }
-
-std::string UmbrielWorkspaceBackend::workspaceKey(const std::string& id, const std::string& name) {
-  return name.empty() ? id : name;
-}
-
-std::string UmbrielWorkspaceBackend::workspaceKeyForId(const std::string& workspaceId) const {
-  for (const auto& [cachedOutput, workspaces] : m_workspacesByOutput) {
-    (void)cachedOutput;
-    for (const auto& [id, name] : workspaces) {
-      if (id == workspaceId) {
-        return workspaceKey(id, name);
-      }
-    }
-  }
-  return workspaceId;
-}
-
-void UmbrielWorkspaceBackend::apply(std::vector<Workspace>& workspaces, const std::string& outputName) const {
+void UmbrielWorkspaceBackend::applyOccupancy(std::vector<Workspace>& workspaces) const {
   for (auto& workspace : workspaces) {
     workspace.occupied = m_occupiedWorkspaceIds.contains(workspace.id);
   }
-
-  WorkspaceList refreshed;
-  refreshed.reserve(workspaces.size());
-  for (const auto& workspace : workspaces) {
-    refreshed.emplace_back(workspace.id, workspace.name);
-  }
-
-  for (auto& [cachedOutput, cached] : m_workspacesByOutput) {
-    if (cachedOutput != outputName) {
-      continue;
-    }
-    cached = std::move(refreshed);
-    return;
-  }
-  m_workspacesByOutput.emplace_back(outputName, std::move(refreshed));
 }
 
 bool UmbrielWorkspaceBackend::hasOnScreenOverlay(const std::string& outputName) const {
@@ -108,8 +65,8 @@ bool UmbrielWorkspaceBackend::hasOnScreenOverlay(const std::string& outputName) 
   });
 }
 
-std::vector<WorkspaceWindow> UmbrielWorkspaceBackend::workspaceWindows(const std::string& outputName) const {
-  std::vector<WorkspaceWindow> result;
+std::vector<WorkspaceWindowAssignment> UmbrielWorkspaceBackend::workspaceWindows(const std::string& outputName) const {
+  std::vector<WorkspaceWindowAssignment> result;
   result.reserve(m_windows.size());
   for (const auto& [windowId, window] : m_windows) {
     if (window.workspaceId.empty()) {
@@ -121,15 +78,15 @@ std::vector<WorkspaceWindow> UmbrielWorkspaceBackend::workspaceWindows(const std
       continue;
     }
     result.push_back(
-        WorkspaceWindow{
+        WorkspaceWindowAssignment{
             .windowId = windowId,
-            .workspaceId = window.workspaceId,
-            .workspaceKey = workspaceKeyForId(window.workspaceId),
+            .workspaceKey = window.workspaceId,
             .appId = window.appId,
             .title = window.title,
             .x = window.x,
             .y = window.y,
-            .outputName = window.output,
+            .iconName = {},
+            .iconPixels = {},
             .minimizeState = window.minimizeState,
         }
     );
@@ -140,8 +97,6 @@ std::vector<WorkspaceWindow> UmbrielWorkspaceBackend::workspaceWindows(const std
 bool UmbrielWorkspaceBackend::focusWindowById(const std::string& windowId, bool warpPointer) {
   return m_runtime.requestAction(warpPointer ? "window-focus-warp" : "window-focus", {{"window", windowId}});
 }
-
-std::optional<std::string> UmbrielWorkspaceBackend::focusedWindowId() const { return m_focusedWindowId; }
 
 bool UmbrielWorkspaceBackend::closeWindowById(const std::string& windowId) {
   return m_runtime.requestAction("window-close", {{"window", windowId}});
@@ -163,12 +118,9 @@ bool UmbrielWorkspaceBackend::minimizeWindowById(const std::string& windowId) {
   return m_runtime.requestAction("window-minimize", {{"window", windowId}});
 }
 
-void UmbrielWorkspaceBackend::cleanup() { m_runtime.cleanup(); }
-
 void UmbrielWorkspaceBackend::handleStreamReset() {
   const bool overviewWasOpen = m_overviewKnown && m_overviewOpen;
   m_windows.clear();
-  m_workspacesByOutput.clear();
   m_occupiedWorkspaceIds.clear();
   m_focusedWindowId.reset();
   m_overviewKnown = false;

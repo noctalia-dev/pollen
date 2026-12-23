@@ -1,10 +1,11 @@
 #pragma once
 
+#include "core/poll_source.h"
+
 #include <chrono>
 #include <cstdint>
 #include <nlohmann/json.hpp>
 #include <optional>
-#include <poll.h>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,12 +38,11 @@ namespace compositors::umbriel {
 
   // Owns the Umbriel IPC: stateless one-shot requests (fresh socket per call)
   // plus a single persistent event-stream socket whose messages are fanned out
-  // to every registered UmbrielEventHandler. Backends are handlers and forward
-  // their poll hooks here.
-  class UmbrielRuntime {
+  // to every registered UmbrielEventHandler.
+  class UmbrielRuntime final : public PollSource {
   public:
     UmbrielRuntime() = default;
-    ~UmbrielRuntime();
+    ~UmbrielRuntime() override;
 
     UmbrielRuntime(const UmbrielRuntime&) = delete;
     UmbrielRuntime& operator=(const UmbrielRuntime&) = delete;
@@ -52,17 +52,17 @@ namespace compositors::umbriel {
     std::optional<nlohmann::json> requestCommand(std::string_view cmd) const;
     // Runs an umbriel action. `fields` holds its typed arguments, such as {"window": id}.
     bool requestAction(std::string_view action, nlohmann::json fields = nlohmann::json::object()) const;
-    void refresh();
     void cleanup();
 
     // Event-stream dispatch. Handlers register on construction; the runtime owns
     // the socket and delivers each parsed event to every registered handler.
     void registerEventHandler(UmbrielEventHandler* handler);
     void unregisterEventHandler(UmbrielEventHandler* handler);
-    int pollFd() const noexcept { return m_eventSocketFd; }
-    short pollEvents() const noexcept { return POLLIN | POLLHUP | POLLERR; }
-    int pollTimeoutMs() const noexcept;
-    void dispatchPoll(short revents);
+    int pollTimeoutMs() const override;
+    void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override;
+
+  protected:
+    void doAddPollFds(std::vector<pollfd>& fds) override;
 
   private:
     // Sends one JSON request; the reply when it is `ok`, otherwise nullopt.
