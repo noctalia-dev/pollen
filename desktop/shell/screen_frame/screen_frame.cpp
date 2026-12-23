@@ -68,7 +68,7 @@ void ScreenFrame::onOutputChange() {
   const auto& config = m_config->config().shell;
   const auto& frame = config.screenFrame;
   std::erase_if(m_frames, [this](const auto& entry) {
-    return !m_wayland->findOutputByWl(entry.first)
+    return !m_wayland->outputs().find(entry.first)
         || std::ranges::any_of(entry.second.edges, [](const Edge& edge) { return !edge.surface.isRunning(); });
   });
   auto material = shell::sharedMaterial(config.material);
@@ -118,7 +118,7 @@ bool ScreenFrame::onPointerEvent(const PointerEvent& event) {
     if (event.type == PointerEvent::Type::Enter) {
       m_wayland->setCursorShape(event.serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
     } else if (event.type == PointerEvent::Type::Button && event.pressed && event.button == BTN_RIGHT) {
-      if (const auto* info = m_wayland->findOutputByWl(output)) {
+      if (const auto* info = m_wayland->outputs().find(output)) {
         auto x = static_cast<float>(event.sx);
         auto y = static_cast<float>(event.sy);
         if (edge == frame.edges.begin() + 1) {

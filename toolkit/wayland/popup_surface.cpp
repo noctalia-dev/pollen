@@ -107,7 +107,7 @@ bool PopupSurface::initializePopup(
     const PopupSurfaceConfig& config
 ) {
   std::int32_t bufferScale = 1;
-  if (const auto* wlOutput = m_connection.findOutputByWl(output); wlOutput != nullptr) {
+  if (const auto* wlOutput = m_connection.outputs().find(output); wlOutput != nullptr) {
     bufferScale = wlOutput->scale;
     setConfiguredScaleNumerator(
         wlOutput->configuredScaleNumerator > 0 ? static_cast<std::uint32_t>(wlOutput->configuredScaleNumerator) : 1U

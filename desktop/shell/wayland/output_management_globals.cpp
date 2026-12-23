@@ -68,7 +68,7 @@ void OutputManagementGlobals::onGlobal(
       wl_registry_bind(registry, name, &zwlr_output_manager_v1_interface, bindVersion)
   );
   zwlr_output_manager_v1_add_listener(m_manager, &kManagerListener, this);
-  m_connection.setOutputMetadataSource([this] { return std::span<const WaylandOutputMetadata>(m_metadata); });
+  m_connection.outputs().setMetadataSource([this] { return std::span<const WaylandOutputMetadata>(m_metadata); });
 }
 
 void OutputManagementGlobals::releaseGlobals() {
@@ -77,7 +77,7 @@ void OutputManagementGlobals::releaseGlobals() {
     zwlr_output_manager_v1_destroy(m_manager);
     m_manager = nullptr;
   }
-  m_connection.setOutputMetadataSource({});
+  m_connection.outputs().setMetadataSource({});
 }
 
 void OutputManagementGlobals::onHead(zwlr_output_head_v1* head) {
@@ -88,7 +88,7 @@ void OutputManagementGlobals::onHead(zwlr_output_head_v1* head) {
   m_metadata.emplace_back();
 }
 
-void OutputManagementGlobals::onDone() { m_connection.applyOutputMetadata(); }
+void OutputManagementGlobals::onDone() { m_connection.outputs().applyMetadata(); }
 
 void OutputManagementGlobals::onFinished() {
   releaseHeadsAndModes();

@@ -9,7 +9,6 @@
 #include "viewporter-client-protocol.h"
 #include "wayland/text_input_service.h"
 #include "xdg-activation-v1-client-protocol.h"
-#include "xdg-output-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 #include <algorithm>
@@ -26,13 +25,11 @@ namespace {
   constexpr std::uint32_t kSeatVersion = 8;
   constexpr std::uint32_t kShmVersion = 1;
   constexpr std::uint32_t kSubcompositorVersion = 1;
-  constexpr std::uint32_t kXdgOutputManagerVersion = 3;
   constexpr std::uint32_t kXdgWmBaseVersion = 6;
   constexpr std::uint32_t kCursorShapeManagerVersion = 1;
   constexpr std::uint32_t kXdgActivationVersion = 1;
   constexpr std::uint32_t kFractionalScaleManagerVersion = 1;
   constexpr std::uint32_t kViewporterVersion = 1;
-  constexpr std::uint32_t kOutputVersion = 4;
   constexpr std::uint32_t kTextInputManagerVersion = 2;
 
   const wl_registry_listener kRegistryListener = {
@@ -47,145 +44,6 @@ namespace {
     const char* text = std::strerror(value);
     return text != nullptr ? std::string(text) : std::string("unknown");
   }
-
-  struct DetectedOutputScale {
-    double scale = 0.0;
-    bool rotated = false;
-    bool available = false;
-  };
-
-  DetectedOutputScale detectOutputScale(const WaylandOutput& output) {
-    const wayland::DetectedScale detected =
-        wayland::detectScaleFromDimensions(output.width, output.height, output.logicalWidth, output.logicalHeight);
-    return {.scale = detected.scale, .rotated = detected.rotated, .available = detected.available};
-  }
-
-  std::string outputLabel(const WaylandOutput& output) {
-    if (!output.connectorName.empty()) {
-      return output.connectorName;
-    }
-    return std::format("#{}", output.name);
-  }
-
-  void outputGeometry(
-      void* data, wl_output* wlOut, int32_t /*x*/, int32_t /*y*/, int32_t /*physW*/, int32_t /*physH*/,
-      int32_t /*subpixel*/, const char* /*make*/, const char* /*model*/, int32_t transform
-  ) {
-    auto* out = static_cast<WaylandConnection*>(data)->findOutputByWl(wlOut);
-    if (out != nullptr) {
-      out->transform = transform;
-    }
-  }
-
-  void outputMode(void* data, wl_output* wlOut, uint32_t flags, int32_t w, int32_t h, int32_t /*refresh*/) {
-    if ((flags & WL_OUTPUT_MODE_CURRENT) == 0) {
-      return;
-    }
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByWl(wlOut);
-    if (out != nullptr) {
-      out->width = w;
-      out->height = h;
-      self->recomputeConfiguredScale(*out);
-    }
-  }
-
-  void outputDone(void* data, wl_output* wlOut) {
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByWl(wlOut);
-    if (out == nullptr) {
-      return;
-    }
-    // A hot-plugged output's first done precedes its xdg-output logical size.
-    if (out->xdgOutput != nullptr && out->logicalWidth <= 0) {
-      return;
-    }
-    out->done = true;
-    self->notifyOutputReady(wlOut);
-  }
-
-  void outputScale(void* data, wl_output* wlOut, int32_t factor) {
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByWl(wlOut);
-    if (out != nullptr) {
-      out->scale = factor;
-      self->recomputeConfiguredScale(*out);
-    }
-  }
-
-  void outputName(void* data, wl_output* wlOut, const char* name) {
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByWl(wlOut);
-    if (out != nullptr && name != nullptr) {
-      const std::string nextName = name;
-      if (out->connectorName == nextName) {
-        return;
-      }
-      out->connectorName = nextName;
-      self->applyOutputMetadata();
-
-      // The change callback can re-enter dispatch and reallocate m_outputs.
-      out = self->findOutputByWl(wlOut);
-      if (out != nullptr && out->done) {
-        self->notifyOutputReady(wlOut);
-      }
-    }
-  }
-
-  void outputDescription(void* data, wl_output* wlOut, const char* desc) {
-    auto* out = static_cast<WaylandConnection*>(data)->findOutputByWl(wlOut);
-    if (out != nullptr) {
-      out->description = desc;
-    }
-  }
-
-  const wl_output_listener kOutputListener = {
-      .geometry = outputGeometry,
-      .mode = outputMode,
-      .done = outputDone,
-      .scale = outputScale,
-      .name = outputName,
-      .description = outputDescription,
-  };
-
-  void xdgOutputLogicalPosition(void* data, zxdg_output_v1* xdgOutput, int32_t x, int32_t y) {
-    auto* out = static_cast<WaylandConnection*>(data)->findOutputByXdg(xdgOutput);
-    if (out != nullptr) {
-      out->logicalX = x;
-      out->logicalY = y;
-    }
-  }
-
-  void xdgOutputLogicalSize(void* data, zxdg_output_v1* xdgOutput, int32_t w, int32_t h) {
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByXdg(xdgOutput);
-    if (out != nullptr) {
-      out->logicalWidth = w;
-      out->logicalHeight = h;
-      self->recomputeConfiguredScale(*out);
-    }
-  }
-
-  void xdgOutputDone(void* data, zxdg_output_v1* xdgOutput) {
-    auto* self = static_cast<WaylandConnection*>(data);
-    auto* out = self->findOutputByXdg(xdgOutput);
-    if (out != nullptr && out->output != nullptr) {
-      out->done = true;
-      self->notifyOutputReady(out->output);
-    }
-  }
-
-  void xdgOutputName(void* /*data*/, zxdg_output_v1* /*xdgOutput*/, const char* /*name*/) {}
-
-  void xdgOutputDescription(void* /*data*/, zxdg_output_v1* /*xdgOutput*/, const char* /*desc*/) {}
-
-  const zxdg_output_v1_listener kXdgOutputListener = {
-      .logical_position = xdgOutputLogicalPosition,
-      .logical_size = xdgOutputLogicalSize,
-      .done = xdgOutputDone,
-      .name = xdgOutputName,
-      .description = xdgOutputDescription,
-  };
 
   constexpr Logger kLog("wayland");
 
@@ -256,10 +114,6 @@ bool WaylandConnection::connect() {
   return true;
 }
 
-void WaylandConnection::setOutputChangeCallback(ChangeCallback callback) {
-  m_outputChangeCallback = std::move(callback);
-}
-
 void WaylandConnection::setPointerEventCallback(WaylandSeat::PointerEventCallback callback) {
   m_pointerEventCallback = std::move(callback);
   m_seatHandler.setPointerEventCallback([this](const PointerEvent& event) {
@@ -324,13 +178,6 @@ void WaylandConnection::unregisterSurface(wl_surface* surface) {
   }
 }
 
-void WaylandConnection::notifyOutputReady(wl_output* output) {
-  if (output == nullptr || m_outputChangeCallback == nullptr) {
-    return;
-  }
-  m_outputChangeCallback();
-}
-
 wl_output* WaylandConnection::lastPointerOutput() const noexcept { return m_lastPointerOutput; }
 wl_surface* WaylandConnection::lastPointerSurface() const noexcept { return m_seatHandler.lastPointerSurface(); }
 wl_surface* WaylandConnection::lastKeyboardSurface() const noexcept { return m_seatHandler.lastKeyboardSurface(); }
@@ -385,7 +232,6 @@ void WaylandConnection::setCursorShape(std::uint32_t serial, std::uint32_t shape
 
 bool WaylandConnection::hasSubcompositor() const noexcept { return m_subcompositor != nullptr; }
 
-bool WaylandConnection::hasXdgOutputManager() const noexcept { return m_xdgOutputManager != nullptr; }
 bool WaylandConnection::hasXdgShell() const noexcept { return m_xdgWmBase != nullptr; }
 
 bool WaylandConnection::hasXdgActivation() const noexcept { return m_xdgActivation != nullptr; }
@@ -486,86 +332,6 @@ void WaylandConnection::setPopupGrabHost(PopupGrabHost* host) noexcept { m_popup
 PopupGrabHost* WaylandConnection::popupGrabHost() const noexcept { return m_popupGrabHost; }
 wp_viewporter* WaylandConnection::viewporter() const noexcept { return m_viewporter; }
 
-void WaylandConnection::setOutputMetadataSource(OutputMetadataSource source) {
-  m_outputMetadataSource = std::move(source);
-}
-
-void WaylandConnection::applyOutputMetadata() {
-  if (!m_outputMetadataSource) {
-    return;
-  }
-  bool changed = false;
-  for (const WaylandOutputMetadata& info : m_outputMetadataSource()) {
-    if (info.connectorName.empty()) {
-      continue;
-    }
-    auto it = std::ranges::find_if(m_outputs, [&info](const WaylandOutput& output) {
-      return output.connectorName == info.connectorName;
-    });
-    if (it == m_outputs.end()) {
-      continue;
-    }
-    if (it->make != info.make || it->model != info.model || it->serialNumber != info.serialNumber) {
-      it->make = info.make;
-      it->model = info.model;
-      it->serialNumber = info.serialNumber;
-      changed = true;
-    }
-    it->headScaleFactor = info.scaleFactor;
-    if (it->headTransform != info.transform) {
-      it->headTransform = info.transform;
-      changed = true;
-    }
-    if (recomputeConfiguredScale(*it)) {
-      changed = true;
-    }
-  }
-  if (changed && m_outputChangeCallback) {
-    m_outputChangeCallback();
-  }
-}
-
-bool WaylandConnection::recomputeConfiguredScale(WaylandOutput& out) {
-  const DetectedOutputScale detected = detectOutputScale(out);
-  const double detectedFactor = detected.available ? detected.scale : 0.0;
-  const std::int32_t numerator =
-      wayland::resolveConfiguredScaleNumerator(out.headScaleFactor, detectedFactor, out.scale);
-  if (numerator == out.configuredScaleNumerator) {
-    return false;
-  }
-  out.configuredScaleNumerator = numerator;
-  return true;
-}
-
-const std::vector<WaylandOutput>& WaylandConnection::outputs() const noexcept { return m_outputs; }
-
-WaylandOutput* WaylandConnection::findOutputByWl(wl_output* wlOutput) {
-  for (auto& out : m_outputs) {
-    if (out.output == wlOutput) {
-      return &out;
-    }
-  }
-  return nullptr;
-}
-
-const WaylandOutput* WaylandConnection::findOutputByWl(wl_output* wlOutput) const {
-  for (const auto& out : m_outputs) {
-    if (out.output == wlOutput) {
-      return &out;
-    }
-  }
-  return nullptr;
-}
-
-WaylandOutput* WaylandConnection::findOutputByXdg(zxdg_output_v1* xdgOutput) {
-  for (auto& out : m_outputs) {
-    if (out.xdgOutput == xdgOutput) {
-      return &out;
-    }
-  }
-  return nullptr;
-}
-
 void WaylandConnection::handleGlobal(
     void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version
 ) {
@@ -598,27 +364,7 @@ void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/
     self->m_extensions[i].second->onGlobalRemove(name);
   }
 
-  auto it = std::ranges::find_if(self->m_outputs, [name](const WaylandOutput& output) { return output.name == name; });
-  if (it == self->m_outputs.end()) {
-    return;
-  }
-
-  const WaylandOutput output = std::move(*it);
-  self->m_outputs.erase(it);
-
-  if (output.xdgOutput != nullptr) {
-    zxdg_output_v1_destroy(output.xdgOutput);
-  }
-  if (output.output != nullptr) {
-    if (wl_output_get_version(output.output) >= WL_OUTPUT_RELEASE_SINCE_VERSION) {
-      wl_output_release(output.output);
-    } else {
-      wl_output_destroy(output.output);
-    }
-  }
-  if (self->m_outputChangeCallback) {
-    self->m_outputChangeCallback();
-  }
+  self->m_outputs.removeGlobal(name);
 }
 
 void WaylandConnection::bindGlobal(
@@ -650,14 +396,6 @@ void WaylandConnection::bindGlobal(
     const auto bindVersion = std::min(version, kSubcompositorVersion);
     m_subcompositor =
         static_cast<wl_subcompositor*>(wl_registry_bind(registry, name, &wl_subcompositor_interface, bindVersion));
-    return;
-  }
-
-  if (interfaceName == zxdg_output_manager_v1_interface.name) {
-    const auto bindVersion = std::min(version, kXdgOutputManagerVersion);
-    m_xdgOutputManager = static_cast<zxdg_output_manager_v1*>(
-        wl_registry_bind(registry, name, &zxdg_output_manager_v1_interface, bindVersion)
-    );
     return;
   }
 
@@ -714,24 +452,7 @@ void WaylandConnection::bindGlobal(
     return;
   }
 
-  if (interfaceName == wl_output_interface.name) {
-    const auto bindVersion = std::min(version, kOutputVersion);
-    auto* output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, bindVersion));
-    m_outputs.push_back(
-        WaylandOutput{
-            .name = name,
-            .connectorName = {},
-            .description = {},
-            .output = output,
-        }
-    );
-    wl_output_add_listener(output, &kOutputListener, this);
-    if (m_xdgOutputManager != nullptr) {
-      auto* xdgOut = zxdg_output_manager_v1_get_xdg_output(m_xdgOutputManager, output);
-      m_outputs.back().xdgOutput = xdgOut;
-      zxdg_output_v1_add_listener(xdgOut, &kXdgOutputListener, this);
-    }
-  }
+  m_outputs.bindGlobal(registry, name, interfaceName, version);
 }
 
 void WaylandConnection::bindTextInputService() {
@@ -752,18 +473,6 @@ void WaylandConnection::cleanup() {
 
   if (m_textInputService != nullptr) {
     m_textInputService->cleanup();
-  }
-
-  for (auto& out : m_outputs) {
-    if (out.xdgOutput != nullptr) {
-      zxdg_output_v1_destroy(out.xdgOutput);
-      out.xdgOutput = nullptr;
-    }
-  }
-
-  if (m_xdgOutputManager != nullptr) {
-    zxdg_output_manager_v1_destroy(m_xdgOutputManager);
-    m_xdgOutputManager = nullptr;
   }
 
   if (m_xdgWmBase != nullptr) {
@@ -822,12 +531,7 @@ void WaylandConnection::cleanup() {
     m_compositor = nullptr;
   }
 
-  for (auto& output : m_outputs) {
-    if (output.output != nullptr) {
-      wl_output_destroy(output.output);
-      output.output = nullptr;
-    }
-  }
+  m_outputs.release();
 
   if (m_registry != nullptr) {
     wl_registry_destroy(m_registry);
@@ -839,7 +543,6 @@ void WaylandConnection::cleanup() {
     m_display = nullptr;
   }
 
-  m_outputs.clear();
   m_surfaceOutputMap.clear();
   m_surfaceOutputs.clear();
 }
@@ -848,25 +551,7 @@ void WaylandConnection::logStartupSummary() const {
   kLog.info(
       "connected compositor={} shm={} xdg-shell={} xdg-output={} fractional-scale={} outputs={}",
       m_compositor != nullptr ? "yes" : "no", m_shm != nullptr ? "yes" : "no", hasXdgShell() ? "yes" : "no",
-      hasXdgOutputManager() ? "yes" : "no", hasFractionalScale() ? "yes" : "no", m_outputs.size()
+      m_outputs.hasXdgOutputManager() ? "yes" : "no", hasFractionalScale() ? "yes" : "no", m_outputs.size()
   );
-
-  for (const auto& output : m_outputs) {
-    const DetectedOutputScale detectedScale = detectOutputScale(output);
-    if (detectedScale.available) {
-      kLog.info(
-          "output {} global={} wl_scale={} detected_fractional_scale={:.3F} logical={}x{} mode={}x{} orientation={} "
-          "desc=\"{}\"",
-          outputLabel(output), output.name, output.scale, detectedScale.scale, output.logicalWidth,
-          output.logicalHeight, output.width, output.height, detectedScale.rotated ? "rotated" : "normal",
-          output.description
-      );
-    } else {
-      kLog.info(
-          "output {} global={} wl_scale={} detected_fractional_scale=unavailable logical={}x{} mode={}x{} desc=\"{}\"",
-          outputLabel(output), output.name, output.scale, output.logicalWidth, output.logicalHeight, output.width,
-          output.height, output.description
-      );
-    }
-  }
+  m_outputs.logSummary();
 }

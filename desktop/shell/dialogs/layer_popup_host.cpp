@@ -54,7 +54,7 @@ std::pair<std::int32_t, std::int32_t> LayerPopupParentContext::centeringOffset(W
     return {0, 0};
   }
 
-  const auto* out = wayland.findOutputByWl(output);
+  const auto* out = wayland.outputs().find(output);
   if (out == nullptr) {
     return {0, 0};
   }

@@ -635,7 +635,7 @@ void TooltipManager::scheduleProviderRefresh() {
 
 float TooltipManager::pendingOutputScale() const {
   if (m_wayland != nullptr && m_pendingOutput != nullptr) {
-    if (const WaylandOutput* output = m_wayland->findOutputByWl(m_pendingOutput); output != nullptr) {
+    if (const WaylandOutput* output = m_wayland->outputs().find(m_pendingOutput); output != nullptr) {
       return output->configuredScale();
     }
   }

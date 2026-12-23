@@ -165,14 +165,14 @@ namespace screenshot::annotate {
       return;
     }
     m_toolbarDock.syncSaved(m_wayland, m_tools.toolbarPositions());
-    if (m_text.surface() != nullptr && m_wayland->findOutputByWl(m_text.surface()->output()) == nullptr) {
+    if (m_text.surface() != nullptr && m_wayland->outputs().find(m_text.surface()->output()) == nullptr) {
       m_text.cancel();
     }
-    const auto outputGone = [this](const auto& entry) { return m_wayland->findOutputByWl(entry.first) == nullptr; };
+    const auto outputGone = [this](const auto& entry) { return m_wayland->outputs().find(entry.first) == nullptr; };
     m_toolbarDock.forgetMissingOutputs(*m_wayland);
     std::erase_if(m_documents, outputGone);
     if (m_background.mode() == AnnotationMode::Image) {
-      if (m_wayland->findOutputByWl(m_background.imageOutput()) == nullptr) {
+      if (m_wayland->outputs().find(m_background.imageOutput()) == nullptr) {
         DeferredCall::callLater([this] { cancel(); });
       }
       return;

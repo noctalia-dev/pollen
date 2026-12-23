@@ -234,7 +234,7 @@ namespace {
 
   std::string outputLabelForSurface(const WaylandConnection& connection, wl_surface* surface) {
     wl_output* wlOutput = connection.outputForSurface(surface);
-    const WaylandOutput* output = connection.findOutputByWl(wlOutput);
+    const WaylandOutput* output = connection.outputs().find(wlOutput);
     if (output == nullptr) {
       return "unknown";
     }
@@ -369,7 +369,7 @@ void Surface::onSurfaceOutputEnter(wl_surface* surface, wl_output* output) {
     m_outputChangedCallback(output);
   }
 
-  const WaylandOutput* outputInfo = m_connection.findOutputByWl(output);
+  const WaylandOutput* outputInfo = m_connection.outputs().find(output);
   if (outputInfo == nullptr) {
     return;
   }

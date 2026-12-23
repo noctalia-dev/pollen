@@ -491,7 +491,7 @@ void OsdOverlay::ensureSurfaces() {
   if (!m_followFocusedOutput) {
     m_targetOutput = nullptr;
   } else {
-    const WaylandOutput* targetOutput = m_targetOutput != nullptr ? m_wayland->findOutputByWl(m_targetOutput) : nullptr;
+    const WaylandOutput* targetOutput = m_targetOutput != nullptr ? m_wayland->outputs().find(m_targetOutput) : nullptr;
     if (targetOutput == nullptr || !targetOutput->done || !targetOutput->hasUsableGeometry()) {
       m_targetOutput = m_platform != nullptr ? m_platform->preferredInteractiveOutput() : nullptr;
     }
@@ -532,7 +532,7 @@ void OsdOverlay::ensureSurfaces() {
     if (inst->output == nullptr) {
       return true;
     }
-    const WaylandOutput* wlOutput = m_wayland->findOutputByWl(inst->output);
+    const WaylandOutput* wlOutput = m_wayland->outputs().find(inst->output);
     if (wlOutput == nullptr) {
       return true;
     }
@@ -546,7 +546,7 @@ void OsdOverlay::ensureSurfaces() {
     if (inst->surface == nullptr) {
       continue;
     }
-    const WaylandOutput* wlOutput = m_wayland->findOutputByWl(inst->output);
+    const WaylandOutput* wlOutput = m_wayland->outputs().find(inst->output);
     const SurfaceMargins outputMargins = surfaceMarginsForPosition(position, *wlOutput, surfaceWidth, surfaceHeight);
     if (inst->surface->marginTop() != outputMargins.top
         || inst->surface->marginRight() != outputMargins.right

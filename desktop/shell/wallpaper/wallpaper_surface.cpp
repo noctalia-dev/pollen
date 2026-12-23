@@ -308,7 +308,7 @@ void WallpaperSurface::finishTransition() {
 
 void WallpaperSurface::syncNodes() {
   const auto& config = m_config.config().wallpaper;
-  const Color fillColor = resolveFillColor(config, m_wayland.findOutputByWl(m_output));
+  const Color fillColor = resolveFillColor(config, m_wayland.outputs().find(m_output));
 
   m_fillNode->setStyle(
       RoundedRectStyle{

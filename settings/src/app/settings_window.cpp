@@ -235,7 +235,7 @@ namespace pollen {
       refreshServices();
       refreshConfig();
     });
-    m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
+    m_wayland.outputs().setChangeCallback([this] { refreshConfig(); });
     // Match the compositor's negotiated decoration mode, not a guessed desktop
     // environment name. Umbriel only advertises the manager in prefer_no_csd mode.
     m_surface.setRoleLifecycleCallbacks(
@@ -353,7 +353,7 @@ namespace pollen {
     if (editingCalendar()) {
       m_calendar.discard();
     }
-    m_wayland.setOutputChangeCallback({});
+    m_wayland.outputs().setChangeCallback({});
     m_keybindCapture.stop();
     m_wayland.setKeyboardModifiersCallback({});
     m_wayland.setKeyboardFocusCallback({});

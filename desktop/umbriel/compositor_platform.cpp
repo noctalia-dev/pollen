@@ -61,9 +61,9 @@ std::string CompositorPlatform::requestActivationToken(wl_surface* surface, std:
   return m_wayland.requestActivationToken(surface);
 }
 bool CompositorPlatform::hasGammaControl() const noexcept { return m_shellGlobals.gammaControlManager() != nullptr; }
-const std::vector<WaylandOutput>& CompositorPlatform::outputs() const noexcept { return m_wayland.outputs(); }
+const WaylandOutputs& CompositorPlatform::outputs() const noexcept { return m_wayland.outputs(); }
 const WaylandOutput* CompositorPlatform::findOutputByWl(wl_output* output) const {
-  return m_wayland.findOutputByWl(output);
+  return m_wayland.outputs().find(output);
 }
 bool CompositorPlatform::hasPointerPosition() const noexcept { return m_wayland.hasPointerPosition(); }
 wl_surface* CompositorPlatform::lastPointerSurface() const noexcept { return m_wayland.lastPointerSurface(); }
@@ -152,7 +152,7 @@ void CompositorPlatform::setOverviewChangeCallback(ChangeCallback callback) {
   m_workspaceState->setOverviewChangeCallback(std::move(callback));
 }
 void CompositorPlatform::activateWorkspace(wl_output* output, const std::string& id) {
-  if (m_wayland.findOutputByWl(output) != nullptr) {
+  if (m_wayland.outputs().find(output) != nullptr) {
     m_extWorkspaces->activateForOutput(output, id);
   }
 }
@@ -235,7 +235,7 @@ std::string CompositorPlatform::connectorNameForOutput(wl_output* output) const 
   if (output == nullptr) {
     return {};
   }
-  if (const auto* info = m_wayland.findOutputByWl(output)) {
+  if (const auto* info = m_wayland.outputs().find(output)) {
     return info->connectorName;
   }
   return {};
