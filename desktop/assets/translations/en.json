@@ -467,8 +467,10 @@
       "dismiss-group": "Dismiss group",
       "dnd-off": "Turn Do Not Disturb Off",
       "dnd-on": "Turn Do Not Disturb On",
-      "empty-body": "Recent notifications will show here.",
-      "empty-title": "No Notifications",
+      "empty-older": "No older notifications",
+      "empty-title": "You’re all caught up",
+      "empty-today": "No notifications today",
+      "empty-yesterday": "No notifications yesterday",
       "expand": "Expand",
       "expand-group": "Expand group",
       "filter": {
@@ -477,8 +479,6 @@
         "today": "Today",
         "yesterday": "Yesterday"
       },
-      "filter-empty-body": "No notifications match this filter.",
-      "filter-empty-title": "Nothing here",
       "untitled": "Untitled notification"
     },
     "power": {

@@ -137,7 +137,6 @@ _desktop_shell_sources = files(
   'control_center/tabs/network/network_tab.cpp',
   'control_center/tabs/network/vpn_section.cpp',
   'control_center/tabs/network/wifi_radio.cpp',
-  'control_center/tabs/notifications/filter_slide.cpp',
   'control_center/tabs/notifications/history_adapter.cpp',
   'control_center/tabs/notifications/history_model.cpp',
   'control_center/tabs/notifications/history_row.cpp',

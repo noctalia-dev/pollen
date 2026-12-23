@@ -10,8 +10,10 @@
 #include "shell/control_center/tabs/notifications/history_adapter.h"
 #include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
+#include "ui/controls/button.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/label.h"
+#include "ui/controls/segmented.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "umbriel/compositor_platform.h"
@@ -67,17 +69,25 @@ std::unique_ptr<Flex> NotificationsTab::create() {
           .equalSegmentWidths = true,
           .onChange = [this](std::size_t idx) {
             if (idx == static_cast<std::size_t>(m_model.filter())) {
-              // Clicked back before the slide applied the other filter.
-              m_filterSlide.cancel();
               return;
             }
 
-            const int direction = idx > static_cast<std::size_t>(m_model.filter()) ? 1 : -1;
-            m_filterSlide.start(direction, [this, filter = static_cast<NotificationHistoryFilter>(idx)] {
-              m_model.setFilter(filter);
-              m_list->scrollView().setScrollOffset(0.0F);
-              PanelManager::instance().requestLayout();
-            });
+            m_model.setFilter(static_cast<NotificationHistoryFilter>(idx));
+            m_list->scrollView().setScrollOffset(0.0F);
+            PanelManager::instance().requestLayout();
+            if (auto* animations = m_list->animationManager()) {
+              if (m_fade != 0) {
+                animations->cancel(m_fade);
+              }
+              auto fade = [list = m_list, empty = m_emptyCard](float opacity) {
+                list->setOpacity(opacity);
+                empty->setOpacity(opacity);
+                PanelManager::instance().requestRedraw();
+              };
+              fade(0.4F);
+              m_fade = animations->animate(0.4F, 1.0F, 140.0F, Easing::EaseOutCubic, fade, {}, m_list);
+              PanelManager::instance().requestFrameTick();
+            }
           },
       })
   );
@@ -108,31 +118,27 @@ std::unique_ptr<Flex> NotificationsTab::create() {
           },
       })
   );
-  m_filterSlide.attach(*m_list);
 
   tab->addChild(
       ui::column(
           {
               .out = &m_emptyCard,
               .align = FlexAlign::Center,
-              .gap = Style::spaceSm * scale,
+              .justify = FlexJustify::Center,
+              .gap = Style::spaceXs * scale,
+              .flexGrow = 1.0F,
               .visible = false,
-              .configure =
-                  [scale](Flex& empty) {
-                    applySectionCardStyle(empty, scale);
-                    empty.clearFill();
-                    empty.setPadding(Style::spaceLg * scale, Style::spaceMd * scale);
-                  },
           },
-          ui::label({
-              .out = &m_emptyTitle,
-              .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::Bold},
-              .color = colorSpecFromRole(ColorRole::OnSurface),
+          ui::glyph({
+              .glyph = "bell",
+              .glyphSize = 1.5F * Style::baseGlyphSize * scale,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
           }),
           ui::label({
-              .out = &m_emptyBody,
+              .out = &m_emptyTitle,
               .font = {.size = Style::fontSizeBody * scale},
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .textAlign = TextAlign::Center,
           })
       )
   );
@@ -171,14 +177,9 @@ void NotificationsTab::doLayout(Renderer& renderer, float contentWidth, float bo
     return;
   }
 
-  if (m_filterSlide.active()) {
-    dropVanishedFiltered();
-  } else {
-    refreshDataSnapshot();
-  }
+  refreshDataSnapshot();
   m_root->setSize(contentWidth, bodyHeight);
   m_root->layout(renderer);
-  m_filterSlide.onLayout();
 }
 
 std::optional<ColorSpec> NotificationsTab::iconTint() const {
@@ -190,17 +191,16 @@ void NotificationsTab::doUpdate(Renderer& renderer) {
   if (m_adapter != nullptr && m_adapter->setIconTint(iconTint())) {
     m_list->notifyDataChanged();
   }
-  if (m_filterSlide.active()) {
-    dropVanishedFiltered();
-    return;
-  }
   if (refreshDataSnapshot() && m_root != nullptr) {
     m_root->layout(renderer);
   }
 }
 
 void NotificationsTab::onClose() {
-  m_filterSlide.detach();
+  if (m_fade != 0 && m_list->animationManager() != nullptr) {
+    m_list->animationManager()->cancel(m_fade);
+  }
+  m_fade = 0;
   if (m_list != nullptr) {
     m_list->setAdapter(nullptr);
   }
@@ -208,7 +208,6 @@ void NotificationsTab::onClose() {
   m_list = nullptr;
   m_emptyCard = nullptr;
   m_emptyTitle = nullptr;
-  m_emptyBody = nullptr;
   m_filter = nullptr;
   m_clearAllButton = nullptr;
   m_dndButton = nullptr;
@@ -335,8 +334,14 @@ bool NotificationsTab::refreshDataSnapshot() {
   syncDndButton();
 
   const bool changed = m_model.refresh(m_config.config().notification.groupByApp, WallClock::now());
-  updateEmptyState(hasHistory, !m_model.items().empty());
   if (changed && m_list != nullptr) {
+    updateEmptyState(!m_model.items().empty());
+    const auto& counts = m_model.counts();
+    for (std::size_t i = 0; i < counts.size(); ++i) {
+      auto* button = m_filter->segmentButton(i);
+      button->setBadge(std::to_string(counts[i]));
+      button->setOpacity(counts[i] || i == m_filter->selectedIndex() ? 1.0F : 0.7F);
+    }
     m_list->notifyDataChanged();
   }
   return changed;
@@ -355,24 +360,17 @@ void NotificationsTab::syncDndButton() {
   );
 }
 
-void NotificationsTab::updateEmptyState(bool hasHistory, bool hasFiltered) {
-  if (m_list != nullptr) {
-    m_list->setVisible(hasFiltered);
-  }
-  if (m_emptyCard != nullptr) {
-    m_emptyCard->setVisible(!hasFiltered);
-  }
-
-  if (m_emptyTitle == nullptr || m_emptyBody == nullptr) {
-    return;
-  }
-
-  if (hasHistory) {
-    m_emptyTitle->setText(i18n::tr("control-center.notifications.filter-empty-title"));
-    m_emptyBody->setText(i18n::tr("control-center.notifications.filter-empty-body"));
-  } else {
-    m_emptyTitle->setText(i18n::tr("control-center.notifications.empty-title"));
-    m_emptyBody->setText(i18n::tr("control-center.notifications.empty-body"));
+void NotificationsTab::updateEmptyState(bool hasFiltered) {
+  m_list->setVisible(hasFiltered);
+  m_emptyCard->setVisible(!hasFiltered);
+  if (!hasFiltered) {
+    static constexpr const char* titles[] = {
+        "control-center.notifications.empty-title",
+        "control-center.notifications.empty-today",
+        "control-center.notifications.empty-yesterday",
+        "control-center.notifications.empty-older",
+    };
+    m_emptyTitle->setText(i18n::tr(titles[static_cast<std::size_t>(m_model.filter())]));
   }
 }
 

@@ -55,7 +55,7 @@ int main() {
   TEST_CHECK(model.items()[0].kind == Kind::GroupHeader);
   TEST_CHECK((model.groupIds(chat, now) == std::vector<std::uint32_t>{chat1, chat2, chat3}));
 
-  // Removed entries leave without a rebuild, for the filter slide.
+  // Delete can run before the next rebuild.
   manager.removeHistoryEntry(mail);
   TEST_CHECK(model.dropVanished());
   TEST_CHECK(!model.dropVanished());
@@ -94,7 +94,9 @@ int main() {
   TEST_CHECK(countAt(Filter::Yesterday, dayAfter(0)) == 0);
   TEST_CHECK(countAt(Filter::Today, dayAfter(1)) == 0);
   TEST_CHECK(countAt(Filter::Yesterday, dayAfter(1)) == 1);
+  TEST_CHECK((model.counts() == std::array<std::size_t, 4>{2, 0, 2, 0}));
   TEST_CHECK(countAt(Filter::Older, dayAfter(1)) == 0);
   TEST_CHECK(countAt(Filter::Older, dayAfter(2)) == 1);
+  TEST_CHECK((model.counts() == std::array<std::size_t, 4>{2, 0, 0, 2}));
   TEST_CHECK(model.groupIds(chat, dayAfter(1)).empty());
 }
