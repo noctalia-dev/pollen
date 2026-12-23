@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
 #include "core/input/key_chord.h"
+#include "pollen-desktop-ipc/bluetooth.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -202,6 +203,7 @@ namespace pollen::desktop::config::schema {
 
   const Schema<BluetoothConfig>& bluetoothSchema() {
     static const Schema<BluetoothConfig> s = {
+        field(&BluetoothConfig::preferredAdapter, ipc::bluetooth::preferredAdapter),
         field(&BluetoothConfig::connectWhenEnabled, "connect_when_enabled"),
         field(&BluetoothConfig::connectionNotifications, "connection_notifications"),
     };

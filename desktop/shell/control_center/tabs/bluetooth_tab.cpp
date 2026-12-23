@@ -23,41 +23,6 @@ using namespace control_center;
 
 namespace {
 
-  // Bounds an explicit Rescan: BlueZ discovery is stopped again when this window elapses.
-  constexpr auto kDiscoveryTimeout = std::chrono::seconds(10);
-
-  const char* glyphFor(BluetoothDeviceKind kind) {
-    switch (kind) {
-    case BluetoothDeviceKind::Headset:
-      return "bluetooth-device-headset";
-    case BluetoothDeviceKind::Headphones:
-      return "bluetooth-device-headphones";
-    case BluetoothDeviceKind::Earbuds:
-      return "bluetooth-device-earbuds";
-    case BluetoothDeviceKind::Speaker:
-      return "bluetooth-device-speaker";
-    case BluetoothDeviceKind::Microphone:
-      return "bluetooth-device-microphone";
-    case BluetoothDeviceKind::Mouse:
-      return "bluetooth-device-mouse";
-    case BluetoothDeviceKind::Keyboard:
-      return "bluetooth-device-keyboard";
-    case BluetoothDeviceKind::Phone:
-      return "bluetooth-device-phone";
-    case BluetoothDeviceKind::Computer:
-      return "device-laptop";
-    case BluetoothDeviceKind::Gamepad:
-      return "bluetooth-device-gamepad";
-    case BluetoothDeviceKind::Watch:
-      return "bluetooth-device-watch";
-    case BluetoothDeviceKind::Tv:
-      return "bluetooth-device-tv";
-    case BluetoothDeviceKind::Unknown:
-    default:
-      return "bluetooth-device-generic";
-    }
-  }
-
   enum class DeviceBucket : std::uint8_t {
     Connected,
     Paired,
@@ -153,7 +118,7 @@ public:
     auto header = makeExpandableRowHeader(scale);
     header->addChild(
         ui::glyph({
-            .glyph = glyphFor(m_device.kind),
+            .glyph = bluetooth::deviceGlyph(m_device.kind),
             .glyphSize = kActionGlyphSize * scale,
             .color = colorSpecFromRole(m_device.connected ? ColorRole::Primary : ColorRole::OnSurface),
         })
@@ -485,14 +450,7 @@ std::unique_ptr<Flex> BluetoothTab::createHeaderActions() {
   }
   return m_radio.create(
       contentScale(), m_service->state().powered, [this](bool powered) { m_service->setPowered(powered); },
-      [this] {
-        // Repeated clicks renew the scan window instead of restarting discovery.
-        if (m_discoveryLease == DiscoveryLease::None) {
-          m_discoveryLease = DiscoveryLease::Pending;
-          m_service->startDiscovery();
-        }
-        m_discoveryTimer.start(kDiscoveryTimeout, [this] { stopRequestedDiscovery(); });
-      }
+      [this] { m_service->startDiscovery(); }
   );
 }
 
@@ -510,7 +468,6 @@ void BluetoothTab::doLayout(Renderer& renderer, float contentWidth, float bodyHe
 }
 
 void BluetoothTab::doUpdate(Renderer& renderer) {
-  syncDiscoveryLease();
   syncPairingPrompt();
   rebuildDeviceList(renderer);
   // A metric pill's text changes its width, so the list has to be laid out again.
@@ -521,13 +478,13 @@ void BluetoothTab::doUpdate(Renderer& renderer) {
 }
 
 void BluetoothTab::setActive(bool active) {
-  if (!active) {
-    stopRequestedDiscovery();
+  if (!active && m_service) {
+    m_service->stopDiscovery();
   }
 }
 
 void BluetoothTab::onClose() {
-  stopRequestedDiscovery();
+  setActive(false);
   m_rootLayout = nullptr;
   m_pairingPrompt = nullptr;
   m_pairingTitle = nullptr;
@@ -547,46 +504,6 @@ void BluetoothTab::onClose() {
   m_rebuildTimer.stop();
   m_lastStructureKey.clear();
   m_lastListWidth = -1.0F;
-}
-
-void BluetoothTab::syncDiscoveryLease() {
-  if (m_discoveryLease == DiscoveryLease::None || m_service == nullptr) {
-    return;
-  }
-
-  const BluetoothState& s = m_service->state();
-  if (!s.adapterPresent || !s.powered) {
-    // A powered-down adapter cannot be discovering, so BlueZ already dropped the session.
-    releaseDiscoveryLease();
-    return;
-  }
-  if (m_discoveryLease == DiscoveryLease::Pending) {
-    // StartDiscovery is async; the lease is only confirmed once BlueZ reports Discovering.
-    if (s.discovering) {
-      m_discoveryLease = DiscoveryLease::Active;
-    }
-    return;
-  }
-  if (!s.discovering) {
-    // Discovery ended outside the tab: drop the lease so the next Rescan starts a new one.
-    releaseDiscoveryLease();
-  }
-}
-
-void BluetoothTab::releaseDiscoveryLease() {
-  m_discoveryLease = DiscoveryLease::None;
-  m_discoveryTimer.stop();
-}
-
-void BluetoothTab::stopRequestedDiscovery() {
-  if (m_discoveryLease == DiscoveryLease::None) {
-    return;
-  }
-
-  releaseDiscoveryLease();
-  if (m_service != nullptr) {
-    m_service->stopDiscovery();
-  }
 }
 
 void BluetoothTab::syncHeader() {

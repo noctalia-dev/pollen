@@ -99,8 +99,45 @@ namespace {
 
 namespace bluetooth {
 
+  const char* deviceGlyph(BluetoothDeviceKind kind) {
+    switch (kind) {
+    case BluetoothDeviceKind::Headset:
+      return "bluetooth-device-headset";
+    case BluetoothDeviceKind::Headphones:
+      return "bluetooth-device-headphones";
+    case BluetoothDeviceKind::Earbuds:
+      return "bluetooth-device-earbuds";
+    case BluetoothDeviceKind::Speaker:
+      return "bluetooth-device-speaker";
+    case BluetoothDeviceKind::Microphone:
+      return "bluetooth-device-microphone";
+    case BluetoothDeviceKind::Mouse:
+      return "bluetooth-device-mouse";
+    case BluetoothDeviceKind::Keyboard:
+      return "bluetooth-device-keyboard";
+    case BluetoothDeviceKind::Phone:
+      return "bluetooth-device-phone";
+    case BluetoothDeviceKind::Computer:
+      return "device-laptop";
+    case BluetoothDeviceKind::Gamepad:
+      return "bluetooth-device-gamepad";
+    case BluetoothDeviceKind::Watch:
+      return "bluetooth-device-watch";
+    case BluetoothDeviceKind::Tv:
+      return "bluetooth-device-tv";
+    case BluetoothDeviceKind::Unknown:
+    default:
+      return "bluetooth-device-generic";
+    }
+  }
+
   void readAdapterProps(const InterfaceProps& props, bool rfkillSoftBlocked, BluetoothState& out) {
     out.adapterPresent = true;
+    if (auto it = props.find("Address"); it != props.end()) {
+      if (auto address = variantGet<std::string>(it->second)) {
+        out.address = std::move(*address);
+      }
+    }
     if (auto it = props.find("Powered"); it != props.end()) {
       if (auto v = variantGet<bool>(it->second)) {
         out.powered = *v;
@@ -131,7 +168,7 @@ namespace bluetooth {
       if (auto v = variantGet<std::string>(it->second)) {
         out.adapterName = std::move(*v);
       }
-    } else if (auto nameIt = props.find("Name"); nameIt != props.end()) {
+    } else if (auto nameIt = props.find("Name"); nameIt != props.end() && out.adapterName.empty()) {
       if (auto v = variantGet<std::string>(nameIt->second)) {
         out.adapterName = std::move(*v);
       }
@@ -140,6 +177,11 @@ namespace bluetooth {
   }
 
   void mergeDeviceProps(const InterfaceProps& props, BluetoothDeviceInfo& out) {
+    if (auto it = props.find("Adapter"); it != props.end()) {
+      if (auto path = variantGet<sdbus::ObjectPath>(it->second)) {
+        out.adapterPath = *path;
+      }
+    }
     if (auto it = props.find("Address"); it != props.end()) {
       if (auto v = variantGet<std::string>(it->second)) {
         out.address = std::move(*v);

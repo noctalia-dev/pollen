@@ -82,6 +82,14 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
 
+  TEST_CHECK(model.get("bluetooth.preferred_adapter") == Value{""});
+  TEST_CHECK(model.set(setting("bluetooth.preferred_adapter"), std::string("20:21:22:23:24:25")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("bluetooth.preferred_adapter") == Value{"20:21:22:23:24:25"});
+  TEST_CHECK(model.resetPage("bluetooth"));
+  save();
+  TEST_CHECK(store.load(model) && model.get("bluetooth.preferred_adapter") == Value{""});
+
   TEST_CHECK(model.get("shell.recording.container") == Value{"mp4"});
   TEST_CHECK(model.get("shell.recording.replay_duration") == Value{30});
   TEST_CHECK(model.get("shell.recording.copy_to_clipboard") == Value{false});
@@ -183,7 +191,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("widget.screen_recorder.hide_inactive") == Value{true});
   TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
   {
-    const auto type = ipc::recording::widgetType;
+    const auto* const type = ipc::recording::widgetType;
     const auto lower = model.addWidget(type);
     const auto higher = model.addWidget(type);
     const auto& end = setting("bar.end");

@@ -265,6 +265,7 @@ namespace pollen {
                 .previewChanged = [this] { m_previewDirty = true; },
             }
         ),
+        m_bluetooth(pageHost(), m_controls),
         m_homeLayout(
             pageHost(),
             {
@@ -293,6 +294,7 @@ namespace pollen {
                 .keybinds = m_keybinds,
                 .calendar = m_calendar,
                 .network = m_network,
+                .bluetooth = m_bluetooth,
                 .time = m_time,
                 .users = m_users,
             }
@@ -514,7 +516,11 @@ namespace pollen {
   }
 
   void SettingsWindow::refreshServices() {
-    m_pages.refreshDiscoverability();
+    if (m_navigation.location().page == desktop::ipc::bluetooth::page
+        && m_navigation.query().empty()
+        && canRefreshConfig()) {
+      m_bluetooth.refresh();
+    }
     if (m_calendar.pending() || calendarVisible()) {
       m_calendar.refresh();
     }

@@ -710,8 +710,7 @@ void Application::initSystemBusServices() {
 
     try {
       m_bluetoothService = std::make_unique<BluetoothService>(*m_systemBus, m_upowerService.get());
-      m_bluetoothService->setConnectWhenEnabled(m_configService.config().bluetooth.connectWhenEnabled);
-      m_bluetoothService->setConnectionNotifications(m_configService.config().bluetooth.connectionNotifications);
+      m_bluetoothService->applyConfig(m_configService.config().bluetooth);
       auto refreshBluetoothUi = [this] {
         m_bar.refresh();
         m_panelManager.refreshPanel("control-center");
@@ -754,8 +753,7 @@ void Application::initSystemBusServices() {
     }
     m_configService.addReloadCallback([this] {
       if (m_bluetoothService != nullptr) {
-        m_bluetoothService->setConnectWhenEnabled(m_configService.config().bluetooth.connectWhenEnabled);
-        m_bluetoothService->setConnectionNotifications(m_configService.config().bluetooth.connectionNotifications);
+        m_bluetoothService->applyConfig(m_configService.config().bluetooth);
       }
     });
 

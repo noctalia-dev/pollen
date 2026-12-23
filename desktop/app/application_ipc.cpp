@@ -4,6 +4,7 @@
 #include "cli/schema_msg.h"
 #include "config/config_types.h"
 #include "core/log.h"
+#include "dbus/bluetooth/bluetooth_ipc.h"
 #include "dbus/bluetooth/bluetooth_service.h"
 #include "dbus/mpris/mpris_ipc.h"
 #include "dbus/mpris/mpris_service.h"
@@ -313,7 +314,7 @@ void Application::initIpc() {
     m_networkService->registerIpc(m_ipcService, [this](bool enabled) { m_osdOverlay.show(wifiOsdContent(enabled)); });
   }
   if (m_bluetoothService != nullptr) {
-    m_bluetoothService->registerIpc(m_ipcService, [this](bool enabled) {
+    bluetooth::registerIpc(*m_bluetoothService, m_ipcService, [this](bool enabled) {
       m_osdOverlay.show(bluetoothOsdContent(enabled));
     });
   }

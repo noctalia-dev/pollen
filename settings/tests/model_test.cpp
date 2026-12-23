@@ -401,6 +401,11 @@ int main() {
   TEST_CHECK(setting("shell.date_format").page == kRegionTimePage);
   TEST_CHECK(setting("shell.lang").page == kRegionTimePage);
   TEST_CHECK(setting("location.address").page == "general");
+  TEST_CHECK(!page("bluetooth").inlineSection());
+  for (const auto* query : {"BlueZ", "Bluetooth battery", "pair headphones", "rename adapter"}) {
+    const auto hits = search(query);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "bluetooth");
+  }
   TEST_CHECK(page("network").view == PageView::Network);
   for (const auto* query : {"NetworkManager", "Wi-Fi DNS", "IPv6 gateway", "captive portal", "autoconnect"}) {
     const auto hits = search(query, {}, false);
@@ -734,7 +739,7 @@ int main() {
     TEST_CHECK(plugins.addWidget("a.b/recorder:tile") == widget + "_2");
     TEST_CHECK(barWidgetSuffix(widget, "a.b/recorder:tile") == "");
     TEST_CHECK(barWidgetSuffix("a_b/recorder:tile_10", "a.b/recorder:tile") == "10");
-    for (auto name : {"clock_1", "clock_02", "clock_2extra", "local_2"}) {
+    for (const auto* name : {"clock_1", "clock_02", "clock_2extra", "local_2"}) {
       TEST_CHECK(!barWidgetSuffix(name, "clock"));
     }
   }

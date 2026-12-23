@@ -14,7 +14,8 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view replayStop = "replay-stop";
   inline constexpr std::string_view replayToggle = "replay-toggle";
   inline constexpr std::string_view recordingInputs = "recording-inputs";
-  inline constexpr std::string_view bluetoothDiscoverable = "bluetooth-discoverable";
+  inline constexpr std::string_view bluetoothStatus = "bluetooth-status";
+  inline constexpr std::string_view bluetoothAction = "bluetooth-action";
   inline constexpr std::string_view calendarAccounts = "calendar-accounts";
   inline constexpr std::string_view calendarSave = "calendar-save";
   inline constexpr std::string_view calendarRemove = "calendar-remove";

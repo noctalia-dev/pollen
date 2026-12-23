@@ -36,6 +36,7 @@ private:
   std::optional<bool> m_batteryPlugged;
   std::string m_batteryPeripheralPath;
   std::optional<bool> m_wirelessEnabled;
+  std::string m_bluetoothAddress;
   std::optional<bool> m_bluetoothPowered;
   std::optional<std::string> m_powerProfile;
 };

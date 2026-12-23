@@ -199,6 +199,7 @@ _desktop_services_lib = static_library('pollen-desktop-services',
     'calendar/vdir_worker.cpp',
     'dbus/accounts/accounts_service.cpp',
     'dbus/bluetooth/bluetooth_agent.cpp',
+    'dbus/bluetooth/bluetooth_ipc.cpp',
     'dbus/bluetooth/bluetooth_props.cpp',
     'dbus/bluetooth/bluetooth_service.cpp',
     'dbus/bluetooth/bluetooth_uuid_names.cpp',
@@ -685,6 +686,17 @@ if build_tests
   )
   test('desktop-network-profile', _network_test, suite: 'desktop', env: _desktop_env)
   if find_program('dbus-daemon', required: false).found()
+    test('desktop-bluetooth',
+      executable('desktop-bluetooth-test', 'tests/bluetooth_test.cpp',
+        include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+        link_with: [_desktop_media_system_lib, _desktop_services_lib, _desktop_config_lib, _desktop_process_lib],
+        dependencies: [toolkit_dep, _desktop_sdbus_dep, _desktop_toml_dep, _desktop_curl_dep, _desktop_webp_dep, pollen_desktop_ipc_dep],
+        cpp_args: pollen_cpp_args,
+        build_by_default: false,
+      ),
+      suite: 'desktop',
+      env: _desktop_env,
+    )
     test('desktop-network-saved', _network_test, args: ['--private-bus'], suite: 'desktop', env: _desktop_env)
   endif
   test('desktop-terminal',

@@ -1,6 +1,7 @@
 #include "catalog/catalog.h"
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/network.h"
 #include "pollen-desktop-ipc/recording.h"
@@ -81,7 +82,7 @@ namespace pollen {
         {"nightlight", "devices", "sun-moon"},
         {"sound", "devices", "volume"},
         {.id = desktop::ipc::network::page, .domain = "devices", .icon = "wifi", .view = PageView::Network},
-        {.id = "bluetooth", .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
+        {.id = desktop::ipc::bluetooth::page, .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
         {"power", "security", "battery-charging"},
         {"login", "security", "lock"},
@@ -200,6 +201,12 @@ namespace pollen {
             + i18n::tr("settings.users.password")
             + " "
             + i18n::tr("settings.users.role");
+      }
+      if (p.extra == PageExtra::Bluetooth) {
+        context += " BlueZ Bluetooth paired devices add pair rename adapter discoverable battery headset headphones "
+            + i18n::tr("settings.bluetooth.add")
+            + " "
+            + i18n::tr("settings.bluetooth.visible");
       }
       if (p.view == PageView::Network) {
         context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority captive "

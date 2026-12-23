@@ -12,6 +12,7 @@
 #include "dialogs/dialogs.h"
 #include "dialogs/picker_dialog.h"
 #include "features/apps/app_picker.h"
+#include "features/bluetooth/bluetooth_page.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
@@ -126,6 +127,7 @@ namespace pollen {
     UsersPage m_users;
     PageLayout m_layout;
     SettingControls m_controls;
+    BluetoothPage m_bluetooth;
     HomeLayout m_homeLayout;
     CollectionEditor m_collections;
     AppPicker m_appPicker;

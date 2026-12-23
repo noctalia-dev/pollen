@@ -6,17 +6,16 @@
 #include "render/scene/node.h"
 
 #include <memory>
-#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 class Button;
 class Flex;
-class Toggle;
 
 namespace pollen {
   class AppPicker;
+  class BluetoothPage;
   class CalendarAccounts;
   class CollectionEditor;
   class DisplayController;
@@ -39,6 +38,7 @@ namespace pollen {
     KeybindsEditor& keybinds;
     CalendarAccounts& calendar;
     NetworkPage& network;
+    BluetoothPage& bluetooth;
     TimeSection& time;
     UsersPage& users;
   };
@@ -55,8 +55,6 @@ namespace pollen {
     // Enables the actions that apply to the current values.
     void updateActions();
     void redrawPreviews() { m_layouts.redraw(); }
-    // Reads the Bluetooth visibility again while a page shows it.
-    void refreshDiscoverability();
 
   private:
     void domainHub(Flex& content);
@@ -67,12 +65,10 @@ namespace pollen {
     std::unique_ptr<Node> wallpaperRow();
     std::unique_ptr<Button> resetButton(const Page& p);
     void resetPage(const Page& current, std::string_view target = {});
-    void syncDiscoverability(std::optional<bool> enabled = {});
 
     PageHost m_page;
     PagesHost m_host;
     LayoutPicker m_layouts;
     std::vector<std::pair<const Page*, Button*>> m_resetButtons;
-    Toggle* m_discoverable = nullptr;
   };
 } // namespace pollen

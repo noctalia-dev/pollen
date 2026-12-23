@@ -4,6 +4,7 @@
 #include <vector>
 
 namespace pollen::desktop::ipc::control_center {
+  inline constexpr auto panel = "control-center";
   inline constexpr char kHomeLeft[] = "home_left";
   inline constexpr char kHomeRight[] = "home_right";
   inline constexpr char kShowTileLabels[] = "show_tile_labels";

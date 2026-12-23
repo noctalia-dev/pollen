@@ -1,5 +1,6 @@
 #include "client.h"
 
+#include "bluetooth_json.h"
 #include "calendar.h"
 #include "commands.h"
 #include "ipc/exchange.h"
@@ -98,12 +99,22 @@ namespace pollen::desktop::ipc {
     }
   }
 
-  Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled) {
-    json request{{"cmd", cmd::bluetoothDiscoverable}};
-    if (enabled) {
-      request["enabled"] = *enabled;
+  std::expected<bluetooth::Status, std::string> bluetoothStatus(std::string_view socket, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", cmd::bluetoothStatus}}, deadline, json::value_t::object, true);
+    if (!reply) {
+      return std::unexpected(reply.error());
     }
-    return query(socket, request, deadline, json::value_t::boolean);
+    try {
+      return reply->get<bluetooth::Status>();
+    } catch (const json::exception&) {
+      return std::unexpected("Invalid Bluetooth status");
+    }
+  }
+
+  Reply bluetoothAction(std::string_view socket, const bluetooth::Request& action, Deadline deadline) {
+    json request = action;
+    request["cmd"] = cmd::bluetoothAction;
+    return query(socket, request, deadline, json::value_t::boolean, true);
   }
 
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline) {

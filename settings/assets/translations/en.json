@@ -20,7 +20,35 @@
     "bluetooth": {
       "visible": "Discoverable by nearby devices",
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
-      "error": "Could not change Bluetooth visibility."
+      "error": "Could not complete the Bluetooth action. Check the adapter and try again.",
+      "add": "Add device",
+      "address": "Device address",
+      "battery": "{level}% battery",
+      "blocked": "Bluetooth is blocked. Turn it on to try unblocking it.",
+      "computer": "This computer",
+      "computer-hint": "Nearby devices see this name.",
+      "confirm": "Forget “{name}”? You’ll need to pair it again to reconnect.",
+      "connect": "Connect",
+      "connected": "Connected",
+      "connecting": "Connecting…",
+      "details": "Device settings for {name}",
+      "disconnect": "Disconnect",
+      "disconnected": "Disconnected",
+      "empty": "No paired devices. Choose Add device to scan nearby.",
+      "fallback": "Your preferred adapter is unavailable. Pollen will switch back when it returns.",
+      "forget": "Forget device",
+      "invalid-name": "Enter a shorter, nonempty name without line breaks.",
+      "name": "Name",
+      "name-hint": "Only this computer uses this name.",
+      "no-adapter": "No Bluetooth adapter found.",
+      "off": "Turn on Bluetooth to connect or add devices.",
+      "on": "On",
+      "paired": "Paired devices",
+      "power": "Bluetooth",
+      "rename": "Rename",
+      "trust-hint": "Trust this device to reconnect and use services without asking.",
+      "trusted": "Auto-reconnect",
+      "unavailable": "Bluetooth controls are unavailable. Check that Pollen Desktop and BlueZ are running."
     },
     "time": {
       "system": "System clock",
@@ -904,7 +932,7 @@
           "title": "Network"
         },
         "bluetooth": {
-          "summary": "Manage visibility, device reconnection and notifications.",
+          "summary": "Pair devices, check batteries and manage connections.",
           "title": "Bluetooth"
         },
         "clipboard": {
@@ -1785,6 +1813,10 @@
         }
       },
       "bluetooth": {
+        "preferred-adapter": {
+          "description": "Use this adapter whenever it is available.",
+          "label": "Preferred adapter"
+        },
         "connect-when-enabled": {
           "description": "Reconnect paired devices after startup or resume.",
           "label": "Reconnect trusted devices"

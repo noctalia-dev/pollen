@@ -1,6 +1,7 @@
 #include "catalog/setting_fields.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/bar.h"
+#include "pollen-desktop-ipc/bluetooth.h"
 #include "pollen-desktop-ipc/dock.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "util/string_utils.h"
@@ -343,7 +344,10 @@ namespace pollen {
                   .showWhen("audio.enable_sounds")
                   .asEssential(),
 
-              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false).asEssential(),
+              entry(desktop::ipc::bluetooth::adapterSetting, "bluetooth", "general", O::Shell, "")
+                  .unlisted()
+                  .effect(Effect::Rebuild),
+              toggle("bluetooth.connect_when_enabled", "bluetooth", "general", O::Shell, false),
               toggle("bluetooth.connection_notifications", "bluetooth", "general", O::Shell, false),
 
               toggle("idle.behavior.lock.enabled", "power", "when-idle", O::Shell, false).asEssential(),

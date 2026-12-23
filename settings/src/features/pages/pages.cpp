@@ -4,6 +4,7 @@
 #include "app/toast.h"
 #include "dialogs/dialogs.h"
 #include "features/apps/app_picker.h"
+#include "features/bluetooth/bluetooth_page.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
@@ -21,7 +22,6 @@
 #include "ui/action_overlay.h"
 #include "ui/controls/collapsible.h"
 #include "ui/controls/image.h"
-#include "ui/controls/toggle.h"
 #include "ui/setting_controls.h"
 #include "ui/ui_parts.h"
 
@@ -48,7 +48,6 @@ namespace pollen {
   }
 
   void Pages::forget() {
-    m_discoverable = nullptr;
     m_layouts.forget();
     m_resetButtons.clear();
   }
@@ -59,25 +58,6 @@ namespace pollen {
       reset->setEnabled(can);
       // In a heading the button also tells that something in the section has changed.
       reset->setVisible(can || !page->inlineSection());
-    }
-  }
-
-  void Pages::refreshDiscoverability() {
-    if (m_discoverable && m_page.navigation.isExpanded("bluetooth")) {
-      syncDiscoverability();
-    }
-  }
-
-  void Pages::syncDiscoverability(std::optional<bool> enabled) {
-    auto reply = desktop::ipc::bluetoothDiscoverable(
-        desktop::ipc::socketPath(), std::chrono::steady_clock::now() + std::chrono::milliseconds(150), enabled
-    );
-    m_discoverable->setEnabled(reply.has_value());
-    if (!enabled || !reply) {
-      m_discoverable->setCheckedImmediate(reply && reply->get<bool>());
-    }
-    if (enabled && !reply) {
-      m_page.toast.show(i18n::tr("settings.bluetooth.error"), Notice::Error);
     }
   }
 
@@ -277,7 +257,7 @@ namespace pollen {
     if (!slots.empty()) {
       m_host.controls.addSections(content, slots);
     }
-    const bool expandable = !rest.empty() || p.extra == PageExtra::Bluetooth;
+    const bool expandable = !rest.empty();
     if (essentials.empty() && !expandable && p.extra != PageExtra::LayoutPicker) {
       return;
     }
@@ -332,28 +312,10 @@ namespace pollen {
     section->headerInput()->setTabFocusKey("more-" + p.id);
     auto body = column(0);
     body->setPadding(0, kInset, kInset, kInset);
-    auto populate = [this, &p, body = body.get(), rest = std::move(rest)] mutable {
+    auto populate = [this, body = body.get(), rest = std::move(rest)] mutable {
       if (body->children().empty()) {
-        if (p.extra == PageExtra::Bluetooth) {
-          auto line = row(Style::spaceMd);
-          line->setPadding(Style::spaceMd);
-          line->addChild(copyBlock(
-              i18n::tr("settings.bluetooth.visible"), i18n::tr("settings.bluetooth.hint"), Style::fontSizeBody
-          ));
-          line->addChild(
-              ui::toggle({
-                  .out = &m_discoverable,
-                  .onChange = [this](bool enabled) { syncDiscoverability(enabled); },
-                  .configure = [](Toggle& toggle) { toggle.setTabFocusKey("bluetooth.discoverable"); },
-              })
-          );
-          subgroup(*body, {}).addChild(std::move(line));
-        }
         std::ranges::stable_partition(rest, [](const Setting* field) { return !field->placeholder(); });
         m_host.controls.addSections(*body, rest, true);
-      }
-      if (p.extra == PageExtra::Bluetooth) {
-        syncDiscoverability();
       }
     };
     section->setBody(std::move(body));
@@ -498,6 +460,9 @@ namespace pollen {
         m_page.navigation.clearHighlight();
         m_page.requestBody(true);
       }));
+      break;
+    case PageExtra::Bluetooth:
+      m_host.bluetooth.addList(content);
       break;
     case PageExtra::SystemClock:
       m_host.time.addControls(content);

@@ -2,6 +2,7 @@
 
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "ui/ui_parts.h"
 #include "util/string_utils.h"
 
@@ -120,7 +121,7 @@ namespace pollen {
   }
 
   bool NetworkPage::command(std::string_view name) {
-    constexpr std::array<std::string_view, 2> networkTab{wire::panel, wire::page};
+    constexpr std::array<std::string_view, 2> networkTab{desktop::ipc::control_center::panel, wire::page};
     auto args =
         name == cmd::panelOpen ? std::span<const std::string_view>(networkTab) : std::span<const std::string_view>{};
     if (!desktop::ipc::command(desktop::ipc::socketPath(), name, args, {}, Clock::now() + 2s)) {

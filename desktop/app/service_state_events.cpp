@@ -75,7 +75,9 @@ void ServiceStateEvents::onNetworkChanged(const NetworkState& state, NetworkChan
 }
 
 void ServiceStateEvents::onBluetoothChanged(const BluetoothState& state, BluetoothStateChangeOrigin origin) {
-  if (!m_bluetoothPowered.has_value()) {
+  // Switching between two radios with different power states is not a power event.
+  if (!m_bluetoothPowered.has_value() || m_bluetoothAddress != state.address) {
+    m_bluetoothAddress = state.address;
     m_bluetoothPowered = state.powered;
     return;
   }

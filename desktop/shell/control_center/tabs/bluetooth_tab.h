@@ -34,21 +34,6 @@ private:
   void doUpdate(Renderer& renderer) override;
   void onPanelCardOpacityChanged(float opacity) override;
 
-  // Discovery started by this tab's Rescan. Pending until BlueZ confirms Discovering,
-  // so a stop still fires while StartDiscovery is in flight.
-  enum class DiscoveryLease : std::uint8_t {
-    None,
-    Pending,
-    Active,
-  };
-
-  // Reconciles the lease with the adapter state; drops it when discovery ended elsewhere.
-  void syncDiscoveryLease();
-  // Forgets the lease without asking BlueZ to stop.
-  void releaseDiscoveryLease();
-  // Releases the lease and stops the discovery this tab started.
-  void stopRequestedDiscovery();
-
   void syncHeader();
   void syncPairingPrompt();
   void rebuildDeviceList(Renderer& renderer);
@@ -74,9 +59,6 @@ private:
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
   control_center::RadioControls m_radio;
-
-  Timer m_discoveryTimer;
-  DiscoveryLease m_discoveryLease = DiscoveryLease::None;
 
   std::unordered_map<std::string, BluetoothDeviceRow*> m_deviceRows;
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,7 +13,7 @@
 #include <vector>
 
 class SystemBus;
-class IpcService;
+struct BluetoothConfig;
 class UPowerService;
 
 namespace sdbus {
@@ -35,7 +36,12 @@ enum class BluetoothDeviceKind : std::uint8_t {
   Tv,
 };
 
+namespace bluetooth {
+  const char* deviceGlyph(BluetoothDeviceKind kind);
+}
+
 struct BluetoothDeviceInfo {
+  std::string adapterPath;
   std::string path;
   std::string address;
   std::string alias;
@@ -63,6 +69,7 @@ struct BluetoothState {
   bool pairable = false;
   bool discovering = false;
   std::string adapterName;
+  std::string address;
 
   bool operator==(const BluetoothState&) const = default;
 };
@@ -76,7 +83,6 @@ class BluetoothService {
 public:
   using StateCallback = std::function<void(const BluetoothState&, BluetoothStateChangeOrigin)>;
   using DevicesCallback = std::function<void(const std::vector<BluetoothDeviceInfo>&)>;
-  using StateFeedbackCallback = std::function<void(bool enabled)>;
 
   // upowerService may be null when UPower is unavailable; it must outlive this service.
   explicit BluetoothService(SystemBus& bus, UPowerService* upowerService);
@@ -88,17 +94,18 @@ public:
   void setStateCallback(StateCallback callback);
   void setDevicesCallback(DevicesCallback callback);
   void refresh();
-  void registerIpc(IpcService& ipc, const StateFeedbackCallback& stateFeedback = {});
+  void applyConfig(const BluetoothConfig& config);
 
-  const BluetoothState& state() const noexcept { return m_state; }
+  const BluetoothState& state() const noexcept;
+  const std::map<std::string, BluetoothState>& adapters() const noexcept;
   bool hasStateSnapshot() const noexcept { return m_hasStateSnapshot; }
-  const std::vector<BluetoothDeviceInfo>& devices() const noexcept { return m_devices; }
+  const std::vector<BluetoothDeviceInfo>& devices() const noexcept;
 
   std::string firstConnectedAlias() const;
 
   void setPowered(bool enabled);
   void setDiscoverable(bool enabled);
-  void setPairable(bool enabled);
+  bool rename(const std::string& devicePath, const std::string& name);
   void startDiscovery();
   void stopDiscovery();
 
@@ -109,12 +116,6 @@ public:
   void forget(const std::string& devicePath);
 
   void refreshBatteryFromUPower();
-
-  // [bluetooth].connect_when_enabled; disabling cancels a queued or running connect pass.
-  void setConnectWhenEnabled(bool enabled);
-  // [bluetooth].connection_notifications; when false, device connect/disconnect transitions and failed
-  // connects stay silent.
-  void setConnectionNotifications(bool enabled);
 
 private:
   struct Impl;
@@ -143,8 +144,7 @@ private:
 
   std::unique_ptr<Impl> m_impl;
 
-  BluetoothState m_state;
-  std::vector<BluetoothDeviceInfo> m_devices;
+  Timer m_discoveryTimer;
   std::optional<bool> m_pendingLocalPowered;
   std::uint64_t m_pendingPoweredRevision = 0;
   // Device path -> Connected value a user-started Connect/Disconnect/Pair/Forget is heading for. The

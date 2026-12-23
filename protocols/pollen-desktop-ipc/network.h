@@ -8,7 +8,6 @@
 
 namespace pollen::desktop::ipc::network {
   inline constexpr auto page = "network";
-  inline constexpr auto panel = "control-center";
   inline constexpr auto wifi = "wifi";
   inline constexpr auto wired = "wired";
   inline constexpr auto cellular = "cellular";
