@@ -1,5 +1,6 @@
 #include "app/settings_window.h"
 #include "catalog/value_codec.h"
+#include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
@@ -223,6 +224,19 @@ namespace pollen {
         }
       } else if (home) {
         addHomeLayout(*block, s);
+      } else if (s.id == kAutostart) {
+        startup::addControls(
+            *block, std::get<StringList>(m_model.get(s)),
+            {.icon = [this](const auto& app) { return appIcon(app, 24); },
+             .pick = [this, &s] { openForm(startup::Picker(std::get<StringList>(m_model.get(s))), {}); },
+             .edit = [this](startup::Command command) { openForm(std::move(command), kAutostart); },
+             .change =
+                 [this, &s](const StringList& next) {
+                   if (controlEnabled(s)) {
+                     change(s, next);
+                   }
+                 }}
+        );
       } else if (s.control == Control::List) {
         m_widgets.addListEditor(*block, s);
       } else {

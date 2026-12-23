@@ -34,6 +34,12 @@ If Settings can’t display a configured value, it leaves that option read-only.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
+## Start applications at sign-in
+
+Open **Settings → System → Startup & Session**. Choose **Add application** to search installed apps or **Add command** to enter a shell command. Drag entries or use the arrows to change the order. Umbriel starts the entries in that order at your next sign-in, without waiting for each app to finish.
+
+Settings saves the whole list as an [Umbriel override](reference/configuration.md#general) for `general.autostart`. Remove every entry to start with an empty list. **Reset page** restores the list from `config.toml` along with the other settings on this page.
+
 ## Manage local users
 
 Open **Settings → System → Users** or select your name in the sidebar. Under **Your account**, choose **Edit name**, **Change picture** or **Change password**. Your username stays the same when you edit your full name.

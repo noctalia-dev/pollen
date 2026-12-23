@@ -39,7 +39,7 @@ For older X11 applications, look for the keys starting with `xwayland`. Changes 
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `attach_modal_dialogs` | bool | `true` | Attach a modal dialog to its parent, so it follows the parent and holds its input. |
-| `autostart` | string array | `[]` | Commands started once with the session. Changes require a restart. |
+| `autostart` | string array | `[]` | Shell commands started in list order at sign-in. [Startup & Session](../settings.md#start-applications-at-sign-in) saves installed apps as `gio launch` commands. |
 | `focus_on_activate` | bool | `false` | Let application activation requests focus and reveal their target. |
 | `honor_restored_maximize` | bool | `false` | Honor maximize requests an application makes while its window opens, until it acknowledges its opening layout. |
 | `mod_key` | enum |  | Modifier represented by `Mod` in keybinds. |

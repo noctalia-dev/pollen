@@ -112,6 +112,8 @@ namespace {
     );
     TEST_CHECK(model.keybinds.items().empty() && model.get("layout.gap") == Value{15});
     TEST_CHECK(page("keybinds").umbrielFields() == UmbrielFields::All);
+    TEST_CHECK(page("startup").umbrielFields() == UmbrielFields::All);
+    TEST_CHECK(search("autostart", {}, store.writable()).empty());
     for (const auto& [id, group] : model.collections) {
       TEST_CHECK(page(id).umbrielFields() == UmbrielFields::All);
     }
@@ -180,6 +182,43 @@ namespace {
     std::jthread server([&] { peer.dump(); });
     TEST_CHECK(!store.save(model) && model.state.find("layout.gap")->pending());
     server.join();
+    for (const auto* key : {"base", "overrides", "runtime_overrides", "effective"}) {
+      peer.layers[key].clear();
+    }
+  }
+
+  void startupOverrides(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    const auto& field = setting(kAutostart);
+    TEST_CHECK(std::ranges::contains(search("startup applications"), field.id, &SearchHit::settingId));
+    const StringList base = {"first", "second"};
+    const StringList saved = {"first", "echo 'value with spaces'", "first"};
+    peer.layers["base"]["general"]["autostart"] = base;
+    peer.layers["base"]["events"]["lid_close"] = "lock";
+    peer.layers["overrides"]["general"]["autostart"] = saved;
+    peer.layers["runtime_overrides"]["general"]["autostart"] = {"temporary"};
+    peer.layers["effective"]["general"]["autostart"] = {"temporary"};
+    TEST_CHECK(peer.load(store, model) && store.writable());
+    TEST_CHECK(model.get(field) == Value{saved});
+    const StringList edited = {
+        saved[1], saved[0], saved[2], "gio launch '/apps/My App.desktop'", "  echo \"$HOME\"\ntrue  "
+    };
+    TEST_CHECK(model.set(field, edited));
+    const auto edit = peer.save(store, model);
+    TEST_CHECK((edit.at("set") == Json{{field.id, edited}}) && edit.at("unset").empty());
+    peer.layers["overrides"]["general"]["autostart"] = edited;
+
+    // Clearing the list masks the base commands. Only reset should reveal them again.
+    TEST_CHECK(model.set(field, StringList{}));
+    const auto clear = peer.save(store, model);
+    TEST_CHECK((clear.at("set") == Json{{field.id, Json::array()}}) && clear.at("unset").empty());
+    peer.layers["overrides"]["general"]["autostart"] = Json::array();
+    TEST_CHECK(peer.load(store, model) && model.get(field) == Value{StringList{}});
+    TEST_CHECK(model.resetPage("startup") && model.get(field) == Value{base});
+    const auto reset = peer.save(store, model);
+    TEST_CHECK(reset.at("unset") == Json::array({field.id}) && reset.at("set").empty());
+    TEST_CHECK(model.get("events.lid_close") == Value{"lock"});
     for (const auto* key : {"base", "overrides", "runtime_overrides", "effective"}) {
       peer.layers[key].clear();
     }
@@ -420,7 +459,7 @@ namespace {
       if (field.control == Control::Toggle) {
         value = !std::get<bool>(value);
       }
-      if (field.id == "general.autostart") {
+      if (field.id == kAutostart) {
         value = StringList{"example"};
       }
       if (field.source == ChoiceSource::Outputs) {
@@ -749,6 +788,7 @@ int main(int argc, char** argv) {
     disabled(peer);
     ruleTargets(peer);
     roundTrip(peer);
+    startupOverrides(peer);
     refresh(peer);
     scrollFactors(peer);
     animationCurves(peer);

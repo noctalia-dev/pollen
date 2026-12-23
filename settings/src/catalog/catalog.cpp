@@ -424,6 +424,7 @@ namespace pollen {
               toggle("appearance.tab_bar.visible", "decorations", "tab-bar", O::Compositor, true),
               toggle("general.attach_modal_dialogs", "layout", "window-behavior", O::Compositor, true),
               toggle("general.focus_on_activate", "layout", "window-behavior", O::Compositor, false),
+              list(kAutostart, "startup", "when-you-sign-in", O::Compositor, {}).effect(Effect::Rebuild),
               toggle("general.show_cheatsheet", "startup", "when-you-sign-in", O::Compositor, true),
               toggle("general.xwayland", "startup", "compatibility", O::Compositor, true),
               toggle("input.cursor.hide_when_typing", "pointer", "cursor", O::Compositor, false),

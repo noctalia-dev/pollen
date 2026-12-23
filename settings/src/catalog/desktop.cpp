@@ -186,8 +186,6 @@ namespace pollen {
     }
 
     void session(std::vector<Setting>& out) {
-      Section start{out, Owner::Compositor, "startup", "when-you-sign-in", "general."};
-      start.items("autostart", {});
       Section lid{out, Owner::Compositor, "startup", "laptop-lid", "events."};
       lid.text("lid_close");
       lid.text("lid_open");

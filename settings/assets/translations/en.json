@@ -7,6 +7,16 @@
     "open": "Open"
   },
   "settings": {
+    "startup": {
+      "add-command": "Add command",
+      "edit-command": "Edit command",
+      "command-hint": "Umbriel runs this command with /bin/sh when you sign in.",
+      "command": "Shell command",
+      "empty": "No startup applications or commands.",
+      "no-gio": "Install the GLib gio tool to add applications. You can still add commands.",
+      "remove": "Remove from startup",
+      "search": "Search applications"
+    },
     "bluetooth": {
       "visible": "Discoverable by nearby devices",
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
@@ -1025,7 +1035,7 @@
           "title": "Sound"
         },
         "startup": {
-          "summary": "Choose startup apps, lid actions and session shortcuts.",
+          "summary": "Manage startup apps, custom commands, lid actions and session options.",
           "title": "Startup & Session"
         },
         "tablet": {
@@ -2150,8 +2160,8 @@
           "label": "Attach dialogs"
         },
         "autostart": {
-          "description": "Run these commands in order when Umbriel starts.",
-          "label": "Startup commands"
+          "description": "Umbriel starts apps and custom commands in this order the next time you sign in.",
+          "label": "Startup applications"
         },
         "focus-on-activate": {
           "description": "Switch to an app when it requests activation.",

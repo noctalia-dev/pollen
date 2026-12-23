@@ -1,5 +1,6 @@
 #include "app/settings_window.h"
 #include "core/input/key_symbols.h"
+#include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
@@ -190,6 +191,25 @@ namespace pollen {
     m_surface.requestLayout();
   }
 
+  void SettingsWindow::saveStartupCommand(startup::Command command) {
+    if (!command.valid()) {
+      return;
+    }
+    const auto& field = setting(kAutostart);
+    auto commands = std::get<StringList>(m_model.get(field));
+    closePicker();
+    if (!controlEnabled(field) || (command.index && *command.index >= commands.size())) {
+      feedback(i18n::tr("settings.controls.unavailable"), Notice::Warning);
+      return;
+    }
+    if (command.index) {
+      commands[*command.index] = std::move(command.text);
+    } else {
+      commands.push_back(std::move(command.text));
+    }
+    change(field, commands);
+  }
+
   void SettingsWindow::buildPicker(Renderer& renderer) {
     m_dropdown.closeSelectDropdown();
     if (m_model.ruleDraft && m_pickerResults && !m_pickerSearch) {
@@ -200,6 +220,7 @@ namespace pollen {
     const bool network = editingNetwork();
     auto* user = std::get_if<UserEditor>(&m_modal);
     auto* time = std::get_if<timedate::SetTime>(&m_modal);
+    auto* command = std::get_if<startup::Command>(&m_modal);
     const bool form = editingForm();
     const float editorScroll = (widget || form) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
@@ -257,6 +278,12 @@ namespace pollen {
     } else if (time || browsingZones()) {
       header->addChild(icon(time ? "clock" : "world", Style::fontSizeHeader));
       title = i18n::tr(time ? "settings.time.edit" : "settings.time.choose-zone");
+    } else if (command) {
+      header->addChild(icon("terminal-2", Style::fontSizeHeader));
+      title = i18n::tr(command->index ? "settings.startup.edit-command" : "settings.startup.add-command");
+    } else if (browsingStartupApps()) {
+      header->addChild(icon("apps", Style::fontSizeHeader));
+      title = i18n::tr("settings.controls.add-app");
     } else if (browsingTypes()) {
       header->addChild(icon("file", Style::fontSizeHeader));
       title = i18n::tr("settings.apps.browse");
@@ -338,33 +365,32 @@ namespace pollen {
       body->requestScrollToOffset(editorScroll);
       m_pickerResults = place(*dialog, std::move(body), inset, y);
       if (form) {
+        auto footer = row(Style::spaceSm);
+        auto& content = *m_pickerResults->content();
         if (user) {
-          m_users.buildEditor(*m_pickerResults->content(), *user);
+          m_users.buildEditor(content, *user);
+          m_users.buildFooter(*footer, *user);
+        } else if (command) {
+          startup::buildEditor(
+              content, *footer, *command, [this, command] { saveStartupCommand(*command); }, [this] { closePicker(); }
+          );
         } else if (time) {
-          m_time.buildEditor(*m_pickerResults->content(), *time);
+          m_time.buildEditor(content, *time);
+          m_time.buildFooter(*footer, *time);
         } else if (network) {
-          m_network.buildEditor(*m_pickerResults->content());
+          m_network.buildEditor(content);
+          m_network.buildFooter(*footer);
         } else {
-          m_calendar.buildEditor(*m_pickerResults->content());
+          m_calendar.buildEditor(content);
+          m_calendar.buildFooter(*footer);
         }
         const float width = dw - 2 * inset;
         LayoutConstraints constraints;
         constraints.setExactWidth(m_pickerResults->contentViewportWidth(true));
-        const float height =
-            std::min(m_pickerResults->height(), m_pickerResults->content()->measure(renderer, constraints).height);
+        const float height = std::min(m_pickerResults->height(), content.measure(renderer, constraints).height);
         m_pickerResults->setSize(width, height);
         dialog->setSize(dw, y + height + 72);
-        auto footer = row(Style::spaceSm);
         footer->setSize(width, Style::controlHeightLg);
-        if (user) {
-          m_users.buildFooter(*footer, *user);
-        } else if (time) {
-          m_time.buildFooter(*footer, *time);
-        } else if (network) {
-          m_network.buildFooter(*footer);
-        } else {
-          m_calendar.buildFooter(*footer);
-        }
         place(*dialog, dividerLine(width), inset, dialog->height() - 64);
         place(*dialog, std::move(footer), inset, dialog->height() - 54);
       } else {
@@ -547,10 +573,11 @@ namespace pollen {
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
         .placeholder = i18n::tr(
-            browsingZones()          ? "settings.time.search"
-                : browsingTypes()    ? "settings.apps.search"
-                : activeRulePicker() ? "settings.window.search"
-                                     : "settings.keybinds.search-actions"
+            browsingZones()             ? "settings.time.search"
+                : browsingStartupApps() ? "settings.startup.search"
+                : browsingTypes()       ? "settings.apps.search"
+                : activeRulePicker()    ? "settings.window.search"
+                                        : "settings.keybinds.search-actions"
         ),
         .controlHeight = Style::controlHeight,
         .clearButtonEnabled = true,
@@ -564,6 +591,9 @@ namespace pollen {
               if (auto* types = std::get_if<apps::TypePicker>(&m_modal)) {
                 types->limit = apps::TypePicker::batchSize;
               }
+              if (auto* apps = std::get_if<startup::Picker>(&m_modal)) {
+                apps->limit = startup::Picker::batchSize;
+              }
               refresh();
             },
         .onSubmit =
@@ -572,6 +602,13 @@ namespace pollen {
                 const auto matches = timedate::matches(m_time.zones(), m_pickerQuery);
                 if (matches.size() == 1) {
                   m_time.chooseZone(matches.front());
+                }
+                return;
+              }
+              if (const auto* picker = std::get_if<startup::Picker>(&m_modal)) {
+                const auto matches = picker->matches(m_pickerQuery);
+                if (matches.size() == 1) {
+                  saveStartupCommand({.text = matches.front()->command});
                 }
                 return;
               }
@@ -681,7 +718,7 @@ namespace pollen {
       list.removeChild(list.children().back().get());
     }
     auto option = [&](std::string_view title, std::string_view subtitle, std::function<void()> choose,
-                      std::string_view tooltip = {}) {
+                      std::string_view tooltip = {}, const apps::Application* app = nullptr) {
       auto content = ui::column(
           {.align = FlexAlign::Stretch,
            .gap = Style::spaceXs,
@@ -699,6 +736,15 @@ namespace pollen {
         auto sub = text(subtitle, Style::fontSizeCaption);
         detail = sub.get();
         content->addChild(std::move(sub));
+      }
+      if (app) {
+        auto line = row(Style::spaceSm);
+        line->setPadding(0, Style::spaceSm);
+        line->setStyleRadius(Style::radiusMd);
+        line->addChild(appIcon(*app, 28));
+        content->setFlexGrow(1);
+        line->addChild(std::move(content));
+        content = std::move(line);
       }
       auto item = ui::actionItem(
           std::move(content), std::move(choose), {.style = {}, .parts = {{name}, {detail, ColorRole::OnSurfaceVariant}}}
@@ -733,6 +779,14 @@ namespace pollen {
         auto local = timedate::now(zone);
         const auto detail = local ? local->time + "  ·  " + local->offset : std::string{};
         list.addChild(option(timedate::zoneName(zone), detail, [this, zone] { m_time.chooseZone(zone); }));
+      });
+    } else if (auto* apps = std::get_if<startup::Picker>(&m_modal)) {
+      batch(apps, apps->matches(m_pickerQuery), [&](const startup::Choice* choice) {
+        const auto& app = choice->app;
+        list.addChild(option(
+            app.name, app.id, [this, command = choice->command] { saveStartupCommand({.text = command}); },
+            choice->command, &app
+        ));
       });
     } else if (auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
       batch(picker, picker->matches(m_pickerQuery), [&](const auto* type) {

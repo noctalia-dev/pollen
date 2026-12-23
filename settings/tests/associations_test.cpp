@@ -1,7 +1,9 @@
 #include "core/application_identity.h"
 #include "features/apps/associations.h"
+#include "features/apps/startup.h"
 #include "i18n/i18n.h"
 #include "test_check.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -30,6 +32,28 @@ namespace {
   void checkHandler(const char* type, std::string_view expected) {
     g_autoptr(GAppInfo) app = g_app_info_get_default_for_type(type, false);
     TEST_CHECK(app && g_app_info_get_id(app) == expected);
+  }
+
+  constexpr auto startupFile = "pollen test's $(example).desktop";
+
+  void startupApps(const fs::path& directory) {
+    const startup::Picker apps;
+    const auto matches = apps.matches("  POLLEN startup  ");
+    TEST_CHECK(matches.size() == 1);
+    const auto& choice = *matches.front();
+    TEST_CHECK(choice.app.id == startupFile && choice.app.icon == "test-app");
+    TEST_CHECK(apps.matches("$(example)") == matches);
+    TEST_CHECK(apps.matches("hidden.desktop").empty());
+    const auto args = StringUtils::splitShellWords(choice.command);
+    TEST_CHECK(args && *args == (StringList{"gio", "launch", (directory / startupFile).string()}));
+    TEST_CHECK(apps.application(choice.command) == &choice.app);
+    TEST_CHECK(!apps.application(choice.command + " && echo more"));
+    TEST_CHECK(!apps.application("gio launch '/missing/application.desktop'"));
+    TEST_CHECK(startup::Picker({choice.command}).matches("pollen startup").empty());
+    TEST_CHECK(!startup::Command{}.valid());
+    TEST_CHECK(!startup::Command{.text = " \t\n"}.valid());
+    TEST_CHECK(!startup::Command{.text = std::string("a\0b", 3)}.valid());
+    TEST_CHECK(startup::Command{.text = "  echo \"$HOME\"\necho ready  "}.valid());
   }
 } // namespace
 
@@ -61,11 +85,13 @@ int main() {
   );
   install(dir, "files.desktop", "Files", "inode/directory;");
   install(dir, "mail.desktop", "Mail", "x-scheme-handler/mailto;");
+  install(dir, startupFile, "Pollen Startup", "");
   std::ofstream(root / "XDG_CONFIG_HOME" / "mimeapps.list")
       << "[Default Applications]\nx-scheme-handler/http=http.desktop;\nx-scheme-handler/https=web.desktop;\n";
 
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  startupApps(dir);
   const auto& browser = setting("defaults.browser").association;
   const auto choices = apps::candidates(browser);
   const auto alt = std::ranges::find(choices, "alt.desktop", &apps::Application::id);

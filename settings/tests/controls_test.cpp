@@ -1,5 +1,6 @@
 #include "core/application_identity.h"
 #include "core/input/keybind_matcher.h"
+#include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
 #include "render/scene/input_area.h"
 #include "test_check.h"
@@ -82,6 +83,65 @@ namespace {
     home->dispatchPress(8, 8, BTN_LEFT, true);
     home->dispatchPress(8, 8, BTN_LEFT, false);
     TEST_CHECK(clicks == 1);
+  }
+
+  void startupControls() {
+    UiTestRenderer renderer;
+    StringList commands{"one", "two", "one"};
+    startup::Command draft;
+    const auto build = [&] {
+      auto block = parts::column();
+      startup::addControls(
+          *block, commands,
+          {
+              .edit = [&](startup::Command command) { draft = std::move(command); },
+              .change = [&](const StringList& next) { commands = next; },
+          }
+      );
+      block->setSize(420, 400);
+      block->layout(renderer);
+      return block;
+    };
+    auto block = build();
+    auto& first = child<Flex>(child<Flex>(*block, 0), 1);
+    auto* handle = child<Button>(first, 0).inputArea();
+    handle->dispatchPress(5, 5, BTN_LEFT, true);
+    handle->dispatchMotion(5, 350);
+    handle->dispatchPress(5, 350, BTN_LEFT, false);
+    TEST_CHECK(commands == (StringList{"two", "one", "one"}));
+    const auto activate = [&](std::size_t row, std::string_view key) {
+      auto view = build();
+      auto& line = child<Flex>(child<Flex>(*view, 0), row + 1);
+      for (const auto& node : line.children()) {
+        auto* button = dynamic_cast<Button*>(node.get());
+        if (button && button->inputArea()->tabFocusKey() == key) {
+          button->inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+          return;
+        }
+      }
+      TEST_CHECK(false);
+    };
+    activate(0, "startup.0.arrow-down");
+    TEST_CHECK(commands == (StringList{"one", "two", "one"}));
+    activate(2, "startup.2.pencil");
+    TEST_CHECK(draft.index == 2 && draft.text == "one");
+    activate(2, "startup.2.trash");
+    TEST_CHECK(commands == (StringList{"one", "two"}));
+
+    auto body = parts::column(), footer = parts::row();
+    bool submitted = false;
+    startup::buildEditor(*body, *footer, draft, [&] { submitted = true; }, [] {});
+    auto& input = child<Input>(*body, 1);
+    auto& apply = child<Button>(*footer, 2);
+    TEST_CHECK(input.value() == "one" && apply.enabled());
+    input.selectAll();
+    input.inputArea()->dispatchKey(XKB_KEY_space, ' ', 0, true);
+    TEST_CHECK(!apply.enabled());
+    input.inputArea()->dispatchKey('x', 'x', 0, true);
+    input.inputArea()->dispatchKey(XKB_KEY_Return, '\r', 0, true);
+    TEST_CHECK(apply.enabled() && draft.text == " x\n" && !submitted);
+    apply.inputArea()->dispatchKey(XKB_KEY_space, 0, 0, true);
+    TEST_CHECK(submitted);
   }
 
   void dragDisplay() {
@@ -292,9 +352,6 @@ namespace {
   }
 
   void toggles() {
-    KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
-      return key == XKB_KEY_space && mods == 0;
-    });
     Model model;
     const auto choices = [&](const Setting& field) {
       return parts::toggleChoices(model, field, [&](StringList next) {
@@ -346,7 +403,11 @@ namespace {
 int main() {
   setApplicationIdentity({.name = "pollen-settings", .envPrefix = "POLLEN_SETTINGS"});
   i18n::Service::instance().init("en");
+  KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
+    return key == XKB_KEY_space && mods == 0;
+  });
   reorderChips();
+  startupControls();
   dragDisplay();
   workspaceTiles();
   sliderValues();

@@ -6,6 +6,7 @@
 #include "core/files/file_chooser.h"
 #include "core/timer_manager.h"
 #include "features/apps/associations.h"
+#include "features/apps/startup.h"
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
@@ -95,9 +96,10 @@ namespace pollen {
     void beginAppPicker(std::string key, std::string title, Association target);
     std::unique_ptr<Node> appIcon(const apps::Application& app, float size);
     bool browsingTypes() const { return std::holds_alternative<apps::TypePicker>(m_modal); }
+    bool browsingStartupApps() const { return std::holds_alternative<startup::Picker>(m_modal); }
     bool browsingZones() const { return std::holds_alternative<ZonePicker>(m_modal); }
     bool browsingOptions() const {
-      return browsingTypes() || browsingZones() || browsingActions() || activeRulePicker();
+      return browsingTypes() || browsingStartupApps() || browsingZones() || browsingActions() || activeRulePicker();
     }
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
@@ -146,6 +148,7 @@ namespace pollen {
     void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);
     void addHomeLayout(Flex& block, const Setting& field);
+    void saveStartupCommand(startup::Command command);
     std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
     bool pickerOpen() const;
@@ -246,11 +249,13 @@ namespace pollen {
     };
     using Modal = std::variant<
         std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, ZonePicker, timedate::SetTime, UserEditor>;
+        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, startup::Picker, startup::Command, ZonePicker,
+        timedate::SetTime, UserEditor>;
     Modal m_modal;
     void openForm(Modal modal, std::string focus);
     bool editingForm() const {
       return std::holds_alternative<UserEditor>(m_modal)
+          || std::holds_alternative<startup::Command>(m_modal)
           || editingCalendar()
           || editingNetwork()
           || std::holds_alternative<timedate::SetTime>(m_modal);

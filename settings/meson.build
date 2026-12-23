@@ -33,6 +33,7 @@ _settings_model = static_library('settings-model',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp', 'src/model/scratchpads.cpp',
   'src/features/keybinds/keybinds.cpp',
   'src/features/apps/associations.cpp',
+  'src/features/apps/startup.cpp',
   'src/features/time/timedate.cpp',
   'src/features/users/accounts.cpp',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
@@ -47,7 +48,7 @@ _settings_model = static_library('settings-model',
 )
 
 _settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp', 'src/ui/display_map.cpp',
-  'src/ui/reorder_chip.cpp')
+  'src/ui/reorder_chip.cpp', 'src/features/apps/startup_view.cpp')
 
 executable('pollen-settings',
   'src/main.cpp',
