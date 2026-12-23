@@ -1,4 +1,4 @@
-#include "shell/control_center/tabs/notifications_tab.h"
+#include "shell/control_center/tabs/notifications/notifications_tab.h"
 
 #include "app/xdg_paths.h"
 #include "config/config_service.h"
