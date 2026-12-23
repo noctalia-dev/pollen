@@ -27,7 +27,7 @@ Right-click an empty part of the top bar to open [Control Center](controls.md). 
 
 ## Change a setting
 
-Open **Settings** from Control Center. Use the search box to [find a setting or undo a change](settings.md). To change a [bar widget](bar.md), open **Bars & Widgets**. For a shortcut straight to the clock’s settings, click the clock with the middle mouse button, usually the scroll wheel.
+Open **Settings** from Control Center. Use the search box to [find a setting or undo a change](settings.md). To change a [bar widget](bar.md), open **Bars & Panels → Bars**. For a shortcut straight to the clock’s settings, click the clock with the middle mouse button, usually the scroll wheel.
 
 ## Step away
 

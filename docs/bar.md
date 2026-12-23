@@ -17,7 +17,7 @@ Each small item on the bar is a widget. You can move the clock, put battery and 
 
 ## Add or move a widget
 
-1. Open **Settings → Bars & Panels → Bars & Widgets** and select a bar. The check mark shows which bar you’re editing. Look for **Dock** to find the bar that holds it.
+1. Open **Settings → Bars & Panels → Bars** and select a bar. The check mark shows which bar you’re editing. Look for **Dock** to find the bar that holds it.
 2. Open **Widget sections**. On a horizontal bar, **Start**, **Center** and **End** run from left to right.
 3. Choose **Add widget** or drag a widget into place. The line shows where it will go. Click a widget to open its settings, then press **Esc** to return to the bar layout.
 
@@ -47,7 +47,7 @@ To save space, turn on **Accordion**. Only the first item stays visible until yo
 
 ## Move or hide the bar
 
-In **Settings → Bars & Panels → Bars & Widgets**, choose the **Screen edge** you want under **Bar options**. Turn on auto-hide to hide the bar when you move away. Move the pointer to that edge to bring the bar back.
+In **Settings → Bars & Panels → Bars**, choose the **Screen edge** you want under **Bar options**. Turn on auto-hide to hide the bar when you move away. Move the pointer to that edge to bring the bar back.
 
 Choose **Smart** to keep the bar visible on an empty workspace. To hide the [dock](dock.md) and launcher together, change auto-hide on the bottom bar.
 
@@ -55,6 +55,6 @@ Select the **Bar options** heading to change spacing, shape, fonts and widget co
 
 ## Join the dock to a screen frame
 
-In **Settings → Bars & Panels → Style**, set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
+In **Settings → Bars & Panels**, find **Screen frame** below **Shared appearance**. Set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
 
-Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Bars, frame and attached panels**. Resetting a bar leaves these settings alone.
+Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Shared appearance**. Resetting a bar leaves these settings alone.

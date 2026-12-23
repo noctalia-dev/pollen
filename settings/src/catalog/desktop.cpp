@@ -95,7 +95,7 @@ namespace pollen {
 
     void launcherSettings(std::vector<Setting>& out) {
       Section launcher{out, desktop, "launcher", "launcher", "shell.launcher."};
-      launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts)).asEssential();
+      launcher.segments("layout", enumChoices(pollen::desktop::ipc::kLauncherLayouts));
       launcher.select("default_view", enumChoices(pollen::desktop::ipc::kLauncherDefaultViews))
           .showWhen("shell.launcher.layout", std::string("full"));
       launcher.flag("categories", true).showWhen("shell.launcher.layout", std::string("simple"));
@@ -122,8 +122,8 @@ namespace pollen {
     }
 
     void panels(std::vector<Setting>& out) {
-      Section backdrop{out, desktop, "style", "backdrop", "backdrop."};
-      backdrop.flag("enabled").asEssential();
+      Section backdrop{out, desktop, "panels", "backdrop", "backdrop."};
+      backdrop.flag("enabled");
       backdrop.percent("tint_intensity", 50).showWhen("backdrop.enabled").desktopPercent();
       for (const auto& [key, label] : std::initializer_list<std::pair<std::string, std::string>>{
                {"control_center", "control-center"},
@@ -132,7 +132,7 @@ namespace pollen {
                {"clipboard", "clipboard"},
                {"wallpaper", "wallpaper-picker"}
            }) {
-        Section panel{out, desktop, "style", label, "shell.panel."};
+        Section panel{out, desktop, "panels", label, "shell.panel."};
         const bool attached = key == "control_center" || key == "session" || key == "wallpaper";
         panel.segments(key + "_placement", {"Floating", "Attached"}, attached ? 1 : 0).desktopChoices();
         panel
@@ -145,7 +145,7 @@ namespace pollen {
             .desktopChoices()
             .desktopToken("Automatic", "auto");
       }
-      Section center{out, desktop, "style", "control-center", "control_center."};
+      Section center{out, desktop, "control-center", "control-center", "control_center."};
       namespace home = pollen::desktop::ipc::control_center;
       center.items(home::kHomeLeft, home::defaultLeft()).effect(Effect::Rebuild).keywords = "left right home_right";
       center.items(home::kHomeRight, home::defaultRight()).unlisted();
@@ -331,25 +331,35 @@ namespace pollen {
             stepper("notification.max_visible", "notifications", "alerts", O::Shell, 0, 0, 20, 1, ""),
             toggle("notification.follow_focused_output", "notifications", "alerts", O::Shell, false),
             stepper("notification.history_retention_hours", "notifications", "history", O::Shell, 0, 0, 8760, 1, "h"),
-            range("shell.material.background_opacity", "style", "shell-material", O::Shell, 100, 0, 100, 1, "%")
+            range(
+                "shell.material.background_opacity", "shared-appearance", "shell-material", O::Shell, 100, 0, 100, 1,
+                "%"
+            )
                 .desktopPercent()
                 .asEssential(),
-            toggle("shell.material.compositor_blur", "style", "shell-material", O::Shell, true),
-            toggle("shell.material.shadow", "style", "shell-material", O::Shell, true),
-            colorPicker("shell.material.outline", "style", "shell-material", O::Shell, "outline_variant"),
-            range("shell.material.outline_width", "style", "shell-material", O::Shell, 0, 0, 200, 5, " × 0.1 px")
-                .desktopTenths(),
+            toggle("shell.material.compositor_blur", "shared-appearance", "shell-material", O::Shell, true)
+                .asEssential(),
+            toggle("shell.material.shadow", "shared-appearance", "shell-material", O::Shell, true).asEssential(),
+            colorPicker("shell.material.outline", "shared-appearance", "shell-material", O::Shell, "outline_variant")
+                .asEssential(),
+            range(
+                "shell.material.outline_width", "shared-appearance", "shell-material", O::Shell, 0, 0, 200, 5,
+                " × 0.1 px"
+            )
+                .desktopTenths()
+                .asEssential(),
             segmented(
-                "shell.panel.transparency_mode", "style", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0
+                "shell.panel.transparency_mode", "panels", "floating-panels", O::Shell, {"Solid", "Soft", "Glass"}, 0
             )
                 .desktopToken("Solid", "solid")
                 .desktopToken("Soft", "soft")
-                .desktopToken("Glass", "glass")
+                .desktopToken("Glass", "glass"),
+            toggle("shell.panel.borders", "panels", "floating-panels", O::Shell, true),
+            toggle("shell.panel.shadow", "panels", "floating-panels", O::Shell, true),
+            range("shell.screen_frame.thickness", "screen-frame", "screen-frame", O::Shell, 0, 0, 32, 1, " px")
                 .asEssential(),
-            toggle("shell.panel.borders", "style", "floating-panels", O::Shell, true),
-            toggle("shell.panel.shadow", "style", "floating-panels", O::Shell, true),
-            range("shell.screen_frame.thickness", "style", "screen-frame", O::Shell, 0, 0, 32, 1, " px"),
-            range("shell.screen_frame.radius", "style", "screen-frame", O::Shell, 12, 0, 100, 1, " px"),
+            range("shell.screen_frame.radius", "screen-frame", "screen-frame", O::Shell, 12, 0, 100, 1, " px")
+                .asEssential(),
             toggle("shell.session.grid", "power", "session-panel", O::Shell, false),
             toggle("shell.session.show_shortcuts", "power", "session-panel", O::Shell, true),
             stepper("idle.pre_action_fade_seconds", "power", "when-idle", O::Shell, 2, 0, 30, 1, "s"),

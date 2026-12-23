@@ -459,7 +459,7 @@ int main() {
     TEST_CHECK(m.setHomeLayout({"media"}, {"tile:media", "missing/plugin:control"}));
     TEST_CHECK(m.setHomeLayout({}, {}));
     TEST_CHECK(std::get<StringList>(m.get(left)).empty() && std::get<StringList>(m.get(right)).empty());
-    TEST_CHECK(m.resetPage("style") && m.get(left) == left.initial && m.get(right) == right.initial);
+    TEST_CHECK(m.resetPage("control-center") && m.get(left) == left.initial && m.get(right) == right.initial);
   }
   TEST_CHECK(!m.set(setting("plugins.enabled"), StringList{"Unknown"}));
   TEST_CHECK(!m.set(setting("wallpaper.transition"), StringList{"Fade", "Fade"}));

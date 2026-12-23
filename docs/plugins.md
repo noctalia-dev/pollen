@@ -22,7 +22,7 @@ If the switch is unavailable, the plugin may need a different version of Pollen.
 
 ## Show it on the bar
 
-Enabling a plugin makes its features available. If it provides a bar widget, open **Settings → Bar → Bar Widgets** and [add the new item](bar.md). Middle-click the item on the bar to change its individual settings.
+Enabling a plugin makes its features available. If it provides a bar widget, open **Settings → Bars & Panels → Bars** and [add the new item](bar.md). Middle-click the item on the bar to change its individual settings.
 
 ## Turn it off again
 

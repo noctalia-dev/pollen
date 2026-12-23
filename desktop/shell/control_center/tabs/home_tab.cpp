@@ -752,7 +752,7 @@ std::unique_ptr<Flex> HomeTab::create() {
            .flexGrow = 1.0F,
            .visible = false},
           ui::button({.text = i18n::tr("control-center.home.customize"), .glyph = "settings", .onClick = [] {
-                        PanelManager::instance().openSettingsWindow("style");
+                        PanelManager::instance().openSettingsWindow("control-center");
                       }})
       )
   );

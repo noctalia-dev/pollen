@@ -26,7 +26,7 @@ Look for a small dash under the app. It means all its windows are minimized. Cli
 
 ## See windows by workspace
 
-In **Settings → Bars & Widgets**, choose the bottom bar and select **Dock** under **Widget sections**. Turn on **Group by workspace**. Click a workspace label to switch to it. To see a separate icon for every window, turn off **Combine by app**.
+In **Settings → Bars & Panels → Bars**, choose the bottom bar and select **Dock** under **Widget sections**. Turn on **Group by workspace**. Click a workspace label to switch to it. To see a separate icon for every window, turn off **Combine by app**.
 
 Favorites stay at the front. For example, if your browser has two windows on one workspace and one on another, its pin reaches all three. **Close All** on the browser icon inside the first group closes only those two.
 

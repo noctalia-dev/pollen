@@ -15,7 +15,7 @@ Hover over an audio percentage or focus it with **Tab** to reveal the **Audio** 
 
 ## Customize Home
 
-Open **Settings → Bars & Widgets → Style → Control center**. Choose **Add control** under **Left** or **Right** to add a control at the bottom of that column. Use the arrows to move it up, down or across. Removing a control from Home doesn’t turn off the feature.
+Open **Settings → Bars & Panels → Control Center**. Choose **Add control** under **Left** or **Right** to add a control at the bottom of that column. Use the arrows to move it up, down or across. Removing a control from Home doesn’t turn off the feature.
 
 A card takes a whole row. Two tiles next to each other share a row. Put a card between them to give each tile a row of its own. Each column scrolls separately. Empty one column for a narrower Home. If you remove everything, click **Customize Home** to start again.
 

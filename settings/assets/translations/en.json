@@ -635,7 +635,7 @@
           "title": "Online Accounts"
         },
         "bars-panels": {
-          "summary": "Bars, their widgets, the launcher and the look of panels.",
+          "summary": "Customize bars, Control Center, panels and the launcher.",
           "title": "Bars & Panels"
         },
         "desktop": {
@@ -774,6 +774,7 @@
         "calendar-reminders": "Reminders",
         "calendar-display": "Display"
       },
+      "edit-shared-appearance": "Edit shared appearance for bars, the frame and attached panels",
       "sections": {
         "accessibility": {
           "summary": "Adjust readability, motion and interaction.",
@@ -793,7 +794,7 @@
         },
         "bars": {
           "summary": "Arrange widgets, configure the Dock and customize bars on each display.",
-          "title": "Bars & Widgets"
+          "title": "Bars"
         },
         "bluetooth": {
           "summary": "Manage visibility, device reconnection and notifications.",
@@ -875,9 +876,21 @@
           "summary": "Choose which windows appear and how to move between them.",
           "title": "Overview & Switcher"
         },
-        "style": {
-          "summary": "Adjust bar opacity, the screen frame, panel style and placement.",
-          "title": "Style"
+        "control-center": {
+          "summary": "Arrange cards, tiles and spacers on Home.",
+          "title": "Control Center"
+        },
+        "panels": {
+          "summary": "Place panels, style floating panels and adjust the backdrop.",
+          "title": "Panels"
+        },
+        "shared-appearance": {
+          "summary": "Style bars, the screen frame and attached panels together.",
+          "title": "Shared appearance"
+        },
+        "screen-frame": {
+          "summary": "Adjust the thickness and corners of the screen frame.",
+          "title": "Screen frame"
         },
         "plugin-sources": {
           "summary": "Choose where plugins come from and when they update.",

@@ -46,7 +46,7 @@ When bars stack on the same edge, the panel opens on the desktop side of the sta
 | `session_placement` | enum | `"attached"` | Attach the session panel to a bar or let it float. |
 | `session_position` | string | `"auto"` | Screen position of the session panel. |
 | `shadow` | bool | `true` | Use the window shadow on floating panels. |
-| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Bars & Panels → Style. |
+| `transparency_mode` | enum | `"solid"` | Choose `solid`, `soft` or `glass` for floating panel backgrounds and cards in Settings → Bars & Panels → Panels. |
 | `wallpaper_placement` | enum | `"attached"` | Attach the wallpaper panel to a bar or let it float. |
 | `wallpaper_position` | string | `"auto"` | Screen position of the wallpaper panel. |
 | `wallpaper_show_names` | bool | `true` | Caption wallpaper picker thumbnails with file names. |

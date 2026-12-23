@@ -776,6 +776,13 @@ namespace pollen {
       }
     }
     const bool surface = p.extra == PageExtra::BarManager;
+    if (surface || p.id == "panels") {
+      auto shared = linkRow({}, i18n::tr("settings.navigation.edit-shared-appearance"), [this] {
+        navigate({"bars-panels", "shared-appearance"});
+      });
+      shared->setTabFocusKey("edit-shared-appearance");
+      content.addChild(std::move(shared));
+    }
     std::vector<const Setting*> fieldsToShow;
     for (const auto& field : settings()) {
       if (field.page != p.id || !field.listed || field.id == "output.enabled") {
