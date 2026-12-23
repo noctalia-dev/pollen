@@ -4,6 +4,7 @@
 #include "dbus/network/network_types.h"
 #include "shell/control_center/tab.h"
 #include "shell/control_center/tabs/network/credential_prompt.h"
+#include "shell/control_center/tabs/network/current_connection.h"
 
 #include <chrono>
 #include <cstdint>
@@ -13,12 +14,9 @@
 #include <vector>
 
 class AccessPointRow;
-class Button;
 class CellularRow;
 class ExternalIpService;
 class Flex;
-class Glyph;
-class Label;
 class ModemManagerService;
 class NetworkSecretAgent;
 class ScrollView;
@@ -43,8 +41,7 @@ private:
 
   // A backend exists and its daemon is on the bus.
   bool networkAvailable() const noexcept;
-  void syncCurrentConnection();
-  void beginPendingAction(bool wasConnected);
+  void syncWifiControls();
   void requestWirelessEnabled(bool enabled);
   void handleWirelessEnabledCompletion(std::uint64_t generation, bool success);
   void rebuildApList(Renderer& renderer);
@@ -60,26 +57,15 @@ private:
   std::string structureKey(const std::vector<AccessPointInfo>& aps, const std::vector<VpnConnectionInfo>& vpns) const;
 
   INetworkService* m_network = nullptr;
-  ExternalIpService* m_externalIpService = nullptr;
   ModemManagerService* m_modem = nullptr;
+  CurrentConnectionCard m_current;
   NetworkCredentialPrompt m_prompt;
 
   Flex* m_rootLayout = nullptr;
-  Flex* m_portalRow = nullptr;
-  Button* m_signIn = nullptr;
-  Button* m_checkAgain = nullptr;
-  Flex* m_currentGroup = nullptr;
-  Flex* m_connectedHeader = nullptr;
-  Collapsible* m_currentRow = nullptr;
-  Glyph* m_currentIcon = nullptr;
-  std::string m_currentSsid;
-  Label* m_currentTitle = nullptr;
-  Label* m_currentDetail = nullptr;
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
 
   control_center::RadioControls m_radio;
-  Button* m_disconnectButton = nullptr;
   bool m_vpnVisible = true;
 
   std::unordered_map<std::string, AccessPointRow*> m_apRows;
@@ -91,12 +77,6 @@ private:
   float m_lastListWidth = -1.0F;
 
   bool m_active = false;
-
-  // Connect/disconnect stays disabled from click until the state flips (or a
-  // timeout), so a click on stale state cannot fire the inverse action.
-  bool m_actionPending = false;
-  bool m_actionPendingConnected = false;
-  std::chrono::steady_clock::time_point m_actionPendingSince;
 
   bool m_wifiTogglePending = false;
   bool m_wifiToggleTarget = false;
@@ -111,9 +91,7 @@ private:
   bool m_cellularToggleTarget = false;
   std::chrono::steady_clock::time_point m_cellularTogglePendingSince;
 
-  Timer m_actionPendingTimer;
   Timer m_cellularTogglePendingTimer;
 
-  static constexpr std::chrono::seconds kActionPendingTimeout = std::chrono::seconds(6);
   static constexpr std::chrono::seconds kCellularPendingTimeout = std::chrono::seconds(25);
 };

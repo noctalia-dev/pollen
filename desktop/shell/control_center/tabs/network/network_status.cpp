@@ -6,6 +6,10 @@
 #include "i18n/i18n.h"
 
 namespace control_center {
+  std::string currentWifiSsid(const NetworkState& state) {
+    return state.connected && state.kind == NetworkConnectivity::Wireless ? state.ssid : std::string{};
+  }
+
   std::string currentTitle(const NetworkState& s, const CellularModemInfo* modem) {
     if (s.kind == NetworkConnectivity::Wireless && s.connected && !s.ssid.empty()) {
       return s.ssid;

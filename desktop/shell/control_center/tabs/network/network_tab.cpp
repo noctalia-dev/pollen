@@ -2,7 +2,6 @@
 
 #include "core/ui_phase.h"
 #include "dbus/modem/modem_manager_service.h"
-#include "dbus/network/external_ip_service.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/network_display.h"
 #include "i18n/i18n.h"
@@ -55,10 +54,6 @@ namespace {
       out += "  •  " + std::to_string(static_cast<int>(modem.signalQuality)) + "%";
     }
     return out;
-  }
-
-  std::string currentWifiSsid(const NetworkState& state) {
-    return state.connected && state.kind == NetworkConnectivity::Wireless ? state.ssid : std::string{};
   }
 
   // Active first, then by signal band, then by name. Ordering on the raw strength —
@@ -147,7 +142,7 @@ private:
 NetworkTab::NetworkTab(
     INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
 )
-    : m_network(network), m_externalIpService(externalIp), m_modem(modem), m_prompt(network, secrets) {}
+    : m_network(network), m_modem(modem), m_current(network, *externalIp, modem), m_prompt(network, secrets) {}
 
 std::unique_ptr<Flex> NetworkTab::create() {
   const float scale = contentScale();
@@ -157,75 +152,7 @@ std::unique_ptr<Flex> NetworkTab::create() {
       .align = FlexAlign::Stretch,
       .gap = Style::spaceMd * scale,
   });
-
-  auto current = std::make_unique<Collapsible>();
-  m_currentRow = current.get();
-  applyExpandableRowStyle(*current, scale);
-  auto header = makeExpandableRowHeader(scale);
-  header->addChild(ui::glyph({.out = &m_currentIcon, .glyphSize = kActionGlyphSize * scale}));
-  header->addChild(
-      ui::row(
-          {.align = FlexAlign::Center, .wrap = true, .gap = Style::spaceSm * scale, .flexGrow = 1.0F},
-          ui::label(
-              {.out = &m_currentTitle,
-               .font = {.size = Style::fontSizeBody * scale, .weight = FontWeight::SemiBold},
-               .color = colorSpecFromRole(ColorRole::OnSurface),
-               .maxLines = 1}
-          ),
-          ui::label(
-              {.out = &m_currentDetail,
-               .font = {.size = Style::fontSizeCaption * scale},
-               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-               .maxLines = 1}
-          )
-      )
-  );
-  auto action = makeRowActionButton(i18n::tr("control-center.connections.disconnect"), scale, [this] {
-    if (m_network == nullptr || m_actionPending) {
-      return;
-    }
-    const bool wasConnected = m_network->state().connected;
-    if (wasConnected) {
-      m_network->disconnect();
-    } else if (!m_network->activateWiredConnection()) {
-      return;
-    }
-    beginPendingAction(wasConnected);
-    PanelManager::instance().refresh();
-  });
-  m_disconnectButton = action.get();
-  header->addChild(std::move(action));
-  current->setHeader(std::move(header));
-  auto connected = makeCardHeaderRow(i18n::tr("control-center.connections.connected"), scale);
-  m_connectedHeader = connected.get();
-  auto group = makeConnectionGroup(std::move(connected), scale);
-  m_currentGroup = group.get();
-  group->addChild(std::move(current));
-  group->addChild(
-      ui::row(
-          {.out = &m_portalRow, .align = FlexAlign::Center, .wrap = true, .gap = Style::spaceSm * scale},
-          ui::label({.text = i18n::tr("control-center.network.portal"), .font = {.size = Style::fontSizeBody * scale}}),
-          makeRowActionButton(
-              i18n::tr("control-center.network.sign-in"), scale,
-              [this] {
-                if (networkAvailable()) {
-                  m_network->signIn();
-                }
-              },
-              &m_signIn
-          ),
-          makeRowActionButton(
-              i18n::tr("control-center.network.check-again"), scale,
-              [this] {
-                if (networkAvailable() && m_network->checkConnectivity()) {
-                  PanelManager::instance().refresh();
-                }
-              },
-              &m_checkAgain
-          )
-      )
-  );
-  tab->addChild(std::move(group));
+  tab->addChild(m_current.create(scale));
 
   auto listScroll = ui::scrollView({
       .out = &m_listScroll,
@@ -280,7 +207,8 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   rebuildApList(renderer);
   syncApRows();
   syncCellularRows();
-  syncCurrentConnection();
+  m_current.sync();
+  syncWifiControls();
   m_rootLayout->layout(renderer);
 }
 
@@ -294,26 +222,17 @@ void NetworkTab::doUpdate(Renderer& renderer) {
   if (listChanged && m_list != nullptr) {
     m_list->layout(renderer);
   }
-  syncCurrentConnection();
+  m_current.sync();
+  syncWifiControls();
 }
 
 void NetworkTab::onClose() {
   m_rootLayout = nullptr;
-  m_currentIcon = nullptr;
-  m_currentSsid.clear();
-  m_currentTitle = nullptr;
-  m_currentDetail = nullptr;
+  m_current.reset();
   m_prompt.reset();
   m_listScroll = nullptr;
   m_list = nullptr;
   m_radio = {};
-  m_portalRow = nullptr;
-  m_signIn = nullptr;
-  m_checkAgain = nullptr;
-  m_currentGroup = nullptr;
-  m_connectedHeader = nullptr;
-  m_currentRow = nullptr;
-  m_disconnectButton = nullptr;
   m_cellularToggle = nullptr;
   m_cellularRows.clear();
   m_cellularTogglePending = false;
@@ -322,8 +241,6 @@ void NetworkTab::onClose() {
   m_lastStructureKey.clear();
   m_lastListWidth = -1.0F;
   m_active = false;
-  m_actionPending = false;
-  m_actionPendingTimer.stop();
   m_wifiTogglePending = false;
   m_wifiToggleWriteComplete = false;
   m_wifiToggleTargetObserved = false;
@@ -332,32 +249,11 @@ void NetworkTab::onClose() {
 
 bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
 
-void NetworkTab::syncCurrentConnection() {
-  if (!m_currentRow) {
-    return;
-  }
-  const bool available = networkAvailable();
-  m_currentGroup->setVisible(available);
-  if (!available) {
+void NetworkTab::syncWifiControls() {
+  if (m_radio.power == nullptr) {
     return;
   }
   const NetworkState& s = m_network->state();
-  m_connectedHeader->setVisible(s.connected);
-  m_portalRow->setVisible(s.portal.has_value());
-  m_signIn->setVisible(s.portal && !s.portal->uri.empty());
-  const bool checking = m_network->checkingConnectivity();
-  m_checkAgain->setEnabled(!checking);
-  m_checkAgain->setText(i18n::tr(checking ? "control-center.network.checking" : "control-center.network.check-again"));
-  m_currentIcon->setGlyph(network_display::glyphForState(s));
-  m_currentIcon->setColor(colorSpecFromRole(s.connected ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
-  if (m_actionPending) {
-    const bool flipped = s.connected != m_actionPendingConnected;
-    const bool timedOut = std::chrono::steady_clock::now() - m_actionPendingSince > kActionPendingTimeout;
-    if (flipped || timedOut) {
-      m_actionPending = false;
-      m_actionPendingTimer.stop();
-    }
-  }
   if (m_wifiTogglePending) {
     if (s.wirelessEnabled == m_wifiToggleTarget) {
       m_wifiToggleTargetObserved = true;
@@ -368,33 +264,7 @@ void NetworkTab::syncCurrentConnection() {
       m_wifiToggleTargetObserved = false;
     }
   }
-  static const std::string kNoExternalIp;
-  const std::string& externalIp = m_externalIpService != nullptr ? m_externalIpService->externalIp() : kNoExternalIp;
-  const CellularModemInfo* modem = m_modem != nullptr ? m_modem->primaryModem() : nullptr;
-  m_currentTitle->setText(currentTitle(s, modem));
-  m_currentDetail->setText(currentDetail(s, externalIp, modem));
-  if (m_disconnectButton != nullptr) {
-    const bool canReconnectWired = !s.connected && m_network->canActivateWiredConnection();
-    m_disconnectButton->setVisible(s.connected || canReconnectWired || m_actionPending);
-    m_disconnectButton->setText(
-        s.connected ? i18n::tr("control-center.connections.disconnect") : i18n::tr("control-center.connections.connect")
-    );
-    m_disconnectButton->setEnabled(!m_actionPending);
-  }
   m_radio.sync(m_wifiTogglePending ? m_wifiToggleTarget : s.wirelessEnabled, !m_wifiTogglePending, s.scanning);
-}
-
-void NetworkTab::beginPendingAction(bool wasConnected) {
-  m_actionPending = true;
-  m_actionPendingConnected = wasConnected;
-  m_actionPendingSince = std::chrono::steady_clock::now();
-  m_actionPendingTimer.start(kActionPendingTimeout + std::chrono::milliseconds(50), [] {
-    PanelManager::instance().requestUpdateOnly();
-    PanelManager::instance().requestRedraw();
-  });
-  if (m_disconnectButton != nullptr) {
-    m_disconnectButton->setEnabled(false);
-  }
 }
 
 void NetworkTab::requestWirelessEnabled(bool enabled) {
@@ -519,8 +389,8 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     }
   }
 
-  if (m_currentRow->expanded() && !m_currentSsid.empty()) {
-    expandedSsids.insert(m_currentSsid);
+  if (m_current.expanded()) {
+    expandedSsids.insert(m_current.ssid());
   }
 
   m_radio = {};
@@ -535,10 +405,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     m_list->removeChild(m_list->children().back().get());
   }
 
-  m_currentSsid = networkAvailable() ? currentWifiSsid(m_network->state()) : std::string{};
-  auto details = m_currentSsid.empty() ? nullptr : makeWifiDetails(*m_network, m_currentSsid, scale);
-  m_currentRow->setExpandedImmediate(details && expandedSsids.contains(m_currentSsid));
-  m_currentRow->setBody(std::move(details));
+  m_current.rebuildDetails(scale, expandedSsids);
 
   if (!networkAvailable()) {
     m_list->addChild(
@@ -582,7 +449,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   if (aps.empty()) {
     // When offline the connection summary already reports whether Wi-Fi is off.
     std::string emptyText;
-    if (state.wirelessEnabled && m_currentSsid.empty()) {
+    if (state.wirelessEnabled && m_current.ssid().empty()) {
       emptyText = i18n::tr("control-center.network.no-networks");
     }
     if (state.hotspotActive) {
@@ -611,7 +478,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     std::vector<AccessPointInfo> available;
     for (const auto& ap : aps) {
       // The primary Wi-Fi network already has a summary and controls above the list.
-      if (!m_currentSsid.empty() && ap.ssid == m_currentSsid) {
+      if (!m_current.ssid().empty() && ap.ssid == m_current.ssid()) {
         continue;
       }
       if (ap.active) {
@@ -633,7 +500,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
         auto row = std::make_unique<AccessPointRow>(
             scale, ap, *m_network, prompting,
             [this](const AccessPointInfo& clicked) {
-              if (clicked.active || m_network == nullptr) {
+              if (clicked.active) {
                 return;
               }
               if (clicked.requiresCredentials() && !m_network->hasSavedConnection(clicked.ssid)) {
@@ -643,14 +510,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
               }
               m_network->activateAccessPoint(clicked);
             },
-            [this] {
-              if (m_network == nullptr || m_actionPending) {
-                return;
-              }
-              m_network->disconnect();
-              beginPendingAction(true);
-              PanelManager::instance().refresh();
-            }
+            [this] { m_current.disconnect(); }
         );
         row->setExpandedImmediate(expandedSsids.contains(ap.ssid));
         m_apRows.emplace(row->ssid(), row.get());

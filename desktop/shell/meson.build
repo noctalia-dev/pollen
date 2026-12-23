@@ -115,6 +115,7 @@ _desktop_shell_sources = files(
   'control_center/tabs/monitor_tab.cpp',
   'control_center/tabs/network/access_point_row.cpp',
   'control_center/tabs/network/credential_prompt.cpp',
+  'control_center/tabs/network/current_connection.cpp',
   'control_center/tabs/network/network_status.cpp',
   'control_center/tabs/network/network_tab.cpp',
   'control_center/tabs/notifications_tab.cpp',
