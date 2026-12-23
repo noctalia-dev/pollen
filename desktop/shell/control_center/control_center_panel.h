@@ -4,7 +4,7 @@
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/tab.h"
-#include "shell/control_center/tabs/audio_tab.h"
+#include "shell/control_center/tabs/audio/audio_tab.h"
 #include "shell/control_center/tabs/bluetooth_tab.h"
 #include "shell/control_center/tabs/calendar_tab.h"
 #include "shell/control_center/tabs/home_tab.h"
