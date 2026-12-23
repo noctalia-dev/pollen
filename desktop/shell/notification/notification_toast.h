@@ -1,26 +1,25 @@
 #pragma once
 
 #include "core/timer_manager.h"
-#include "icons/icon_resolver.h"
 #include "notification/notification.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_dispatcher.h"
+#include "shell/notification/card.h"
+#include "shell/notification/icons.h"
+#include "shell/notification/style.h"
 #include "ui/signal.h"
 
 #include <memory>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
 
 class ConfigService;
 class CompositorPlatform;
 class HttpClient;
-class Input;
 class InputArea;
 class LayerSurface;
 class NotificationManager;
 class Node;
-class ProgressBar;
 class RenderContext;
 class WaylandConnection;
 enum class NotificationEvent;
@@ -32,8 +31,6 @@ struct wl_surface;
 
 class NotificationToast {
 public:
-  enum class RevealDirection { FromLeft, FromRight, FromTop, FromBottom };
-
   NotificationToast(
       WaylandConnection& wayland, CompositorPlatform& platform, ConfigService& config,
       NotificationManager& notifications, RenderContext& renderContext, HttpClient& httpClient
@@ -53,32 +50,16 @@ public:
   bool onPointerEvent(const PointerEvent& event);
   bool onKeyboardEvent(const KeyboardEvent& event);
 
-  float horizontalInnerPad(float scale) const;
-
 private:
   // Per-notification visual state (shared across all instances)
   struct PopupEntry {
-    uint32_t notificationId = 0;
-    std::string appName;
-    std::string summary;
-    std::string body;
-    std::vector<std::string> actions;
-    std::optional<std::string> icon;
-    bool iconIsAppIcon = false;
-    std::optional<NotificationImageData> imageData;
-    bool actionIcons = false;
-    std::optional<NotificationPreview> preview;
-    Urgency urgency = Urgency::Normal;
+    ToastContent content;
     NotificationDndPolicy dndPolicy = NotificationDndPolicy::Respect;
-    int displayDurationMs = 0; // -1 = persistent (no auto-dismiss)
-    int32_t rawTimeoutMs = 0;  // raw DBus timeout; >0 means manager has an auto-expire timer we must coordinate with
     wl_output* targetOutput = nullptr;
     float remainingProgress = 1.0F;
     bool entryRevealed = false; // true once an entry reveal animation finished; rebuilds then skip it
     float y = -1.0F;            // stable top position while visible; negative = queued/off-screen
     float height = 0.0F;
-    // Planned toast chrome (refreshEntryGeometry); buildCard must match these for placement vs paint.
-    int toastBodyLines = 0;
     bool exiting = false;
     bool hovered = false; // pointer is currently over the card on some instance
     int hoverOwners = 0;
@@ -104,17 +85,7 @@ private:
 
     // Per-entry visual nodes for this instance
     struct CardState {
-      Node* cardNode = nullptr;
-      Node* cardContent = nullptr;
-      Node* cardForeground = nullptr;
-      ProgressBar* progressBar = nullptr;
-      Node* actionsRowNode = nullptr;
-      Node* inlineReplyRowNode = nullptr;
-      Input* inlineReplyInput = nullptr;
-      // Real laid-out card height for this instance, measured at this surface's render
-      // scale in buildCard(). The reveal clip uses this, not the shared entry.height,
-      // which is measured once at whatever scale was current on arrival.
-      float clipHeight = 0.0F;
+      ToastCard card;
       AnimationManager::Id countdownAnimId = 0;
       AnimationManager::Id entryAnimId = 0;
       AnimationManager::Id slideAnimId = 0;
@@ -127,6 +98,7 @@ private:
   };
 
   void onNotificationEvent(const Notification& n, NotificationEvent event);
+  void updatePopup(const Notification& n);
   void schedulePendingAdds();
   void flushPendingAdds();
   void addPopup(const Notification& n);
@@ -136,6 +108,8 @@ private:
   void finishRemoval(uint32_t notificationId);
   void finishExitingEntryIfOrphaned(uint32_t notificationId);
   void updateInputRegion(Instance& inst) const;
+  void invokeAction(uint32_t notificationId, const std::string& actionKey, wl_surface* sourceSurface);
+  void setReplyFocused(uint32_t notificationId, int totalDuration, bool focused);
   void enterInlineReplyMode(uint32_t notificationId);
   void submitInlineReply(uint32_t notificationId, const std::string& replyText, wl_surface* sourceSurface);
   void syncKeyboardInteractivity(Instance& inst) const;
@@ -148,12 +122,11 @@ private:
   void destroySurfaces();
   void prepareFrame(Instance& inst, bool needsUpdate, bool needsLayout);
   void buildScene(Instance& inst, uint32_t width, uint32_t height);
-  InputArea* buildCard(
-      Instance& outputInstance, const PopupEntry& entry, Node** outCardContent, Node** outCardForeground,
-      ProgressBar** outProgress, Node** outActionsRow, Node** outInlineReplyRow, Input** outInlineReplyInput
-  );
-  void applyCardReveal(Instance::CardState& cs, float reveal, float y, float cardHeight) const;
-  float cardReveal(const Instance::CardState& cs, float cardHeight) const;
+  void buildCard(Instance& inst, Instance::CardState& cs, const PopupEntry& entry);
+  // Shows the card at `y`, animating from the given reveal up to fully open.
+  void revealCard(Instance& inst, Instance::CardState& cs, uint32_t notificationId, float from, float y);
+  void startCountdown(Instance& inst, Instance::CardState& cs, uint32_t notificationId, float from, int durationMs);
+  static void cancelCardAnimations(Instance& inst, Instance::CardState& cs);
   void addCardToInstance(Instance& inst, std::size_t entryIndex, bool fromSceneRebuild = false);
   void removeCardFromInstance(Instance& inst, std::size_t entryIndex);
   void syncEntryVisibility(std::size_t entryIndex);
@@ -169,24 +142,21 @@ private:
   void resumeTimeout(uint32_t notificationId, int totalDuration);
   void pauseCountdowns(uint32_t notificationId);
   void resumeCountdowns(uint32_t notificationId);
+  // Takes the entry off screen until a slot opens, freezing its expiry so it cannot run out unseen.
+  void queueEntry(PopupEntry& entry);
   bool revealQueuedEntries();
   void enforceMaxVisible();
   void collapseStack();
   void reflowNewestOnEdge();
-  void evictOverlappingEntries(std::size_t anchorIndex);
   bool hasPlacement(const PopupEntry& entry) const;
   bool canKeepPlacement(const PopupEntry& entry) const;
   bool fitsOnSurface(const PopupEntry& entry, float surfaceHeight) const;
-  std::string notificationPosition() const;
-  std::vector<std::string> notificationMonitors() const;
   bool shouldRenderOnOutput(const WaylandOutput& output) const;
   bool entryTargetsOutput(const PopupEntry& entry, wl_output* output) const;
   bool entriesShareStack(const PopupEntry& lhs, const PopupEntry& rhs) const;
-  bool isBottomStacking() const;
-  RevealDirection revealDirection() const;
   bool isNewestOnEdge() const;
+  ToastStyle style() const;
   void refreshEntryGeometry(PopupEntry& entry) const;
-  float layoutBottomForSurfaceHeight(float surfaceHeight) const;
   float maxPlacementBottom(wl_output* output) const;
   float entryOffsetFromPlacementBottom(const PopupEntry& entry) const;
   // Resting surface Y for one instance's card, packed from the stacking edge using this
@@ -199,7 +169,6 @@ private:
   uint32_t surfaceHeightForOutput(wl_output* output) const;
   // Configured render scale of a notification output, for pre-surface sizing.
   float notificationScale() const;
-  std::string resolveNotificationIconPath(const PopupEntry& entry);
 
   WaylandConnection& m_wayland;
   CompositorPlatform& m_platform;
@@ -207,16 +176,14 @@ private:
   Signal<>::ScopedConnection m_appIconColorizeConn;
   NotificationManager& m_notifications;
   RenderContext& m_renderContext;
-  HttpClient& m_httpClient;
+  ToastIcons m_icons;
+  ToastCardBuilder m_cards;
 
   std::vector<PopupEntry> m_entries;
   std::vector<Notification> m_pendingAdds;
   bool m_pendingAddsScheduled = false;
   std::vector<std::unique_ptr<Instance>> m_instances;
   int m_callbackToken = -1;
-  IconResolver m_iconResolver;
-  std::unordered_set<std::string> m_pendingRemoteIconDownloads;
-  std::unordered_set<std::string> m_failedRemoteIconDownloads;
   std::string m_lastPosition;
   std::vector<std::string> m_lastMonitorSelectors;
   bool m_followFocusedOutput = false;

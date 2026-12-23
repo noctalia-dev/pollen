@@ -947,8 +947,7 @@
       "show-in-folder": "Show in folder"
     },
     "inline-reply": {
-      "button": "Reply",
-      "placeholder": "Type a reply…"
+      "button": "Reply"
     },
     "internal": {
       "battery": "Battery",
