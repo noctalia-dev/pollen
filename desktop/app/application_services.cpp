@@ -384,11 +384,11 @@ void Application::syncClipboardService() {
   // and the history UI.
   m_wayland.extension<ClipboardGlobals>().setClipboardService(&m_clipboardService);
   Input::setTextClipboard(&m_clipboardService);
-  m_clipboardService.setHistoryRetentionEnabled(enabled);
+  m_clipboardService.history().setRetentionEnabled(enabled);
   // Taking the selection over when its owner exits belongs to that same live
   // transport, so it follows its own setting rather than history retention.
   m_clipboardService.setKeepFromClosedApps(m_configService.config().shell.clipboardKeepFromClosedApps);
-  m_clipboardService.setMaxHistoryEntries(
+  m_clipboardService.history().setMaxEntries(
       static_cast<std::size_t>(m_configService.config().shell.clipboardHistoryMaxEntries)
   );
 
@@ -407,7 +407,7 @@ void Application::syncClipboardService() {
 
 void Application::syncStorageKeyProvider() {
   const StorageConfig& storage = m_configService.config().storage;
-  const bool encryptedDataExists = m_clipboardService.hasEncryptedPersistence()
+  const bool encryptedDataExists = m_clipboardService.history().hasEncryptedData()
       || m_calendarService.hasEncryptedCache()
       || m_notificationManager.hasEncryptedHistory();
   m_storageKeyProvider.configure(storage.keySource, storage.keyFile, encryptedDataExists);
@@ -418,7 +418,7 @@ void Application::initServices() {
     kLog.error("libsodium initialization failed; encrypted persistence is unavailable");
   }
   m_storageKeyProvider.setChangeCallback([this] {
-    m_clipboardService.syncPersistence();
+    m_clipboardService.history().syncPersistence();
     m_calendarService.syncCachePersistence();
     m_notificationManager.syncHistoryPersistence(m_storageKeyProvider);
     retrySecretServiceConsumers();
@@ -795,7 +795,7 @@ void Application::initWaylandCallbacks() {
     m_pluginServiceHost.onOutputChange();
     reconcileOutputSurfaces();
   });
-  m_clipboardService.setChangeCallback([this] {
+  m_clipboardService.history().setChangeCallback([this] {
     if (m_panelManager.isOpenPanel("clipboard")) {
       m_panelManager.refresh();
     }

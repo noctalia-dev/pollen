@@ -216,7 +216,7 @@ void Application::initIpc() {
 
   m_ipcService.bind(pollen::desktop::cli::msg::clipboardClear, [this](const IpcService::Args&) -> IpcService::Result {
     // Pinned entries survive; with nothing pinned this clears the whole history.
-    m_clipboardService.clearUnpinnedHistory();
+    m_clipboardService.history().clearUnpinned();
     return {};
   });
 
