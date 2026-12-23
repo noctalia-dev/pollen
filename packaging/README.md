@@ -32,3 +32,17 @@ To build the toolkit separately, use `-Dauto_features=disabled -Dtoolkit=true`.
 With the matching toolkit installed, configure each app from the same
 source release using `-Dauto_features=disabled -Dtoolkit_libdir=/usr/lib/pollen`
 and either `-Ddesktop=enabled` or `-Dsettings=enabled`.
+
+## GPU Screen Recorder compatibility
+
+List `gpu-screen-recorder` as an optional dependency of `pollen-desktop`.
+Keep support for both 5.x (process signals) and 6.x (socket IPC). Raise
+the minimum to 6.0 only when every distribution on this list offers a
+compatible package.
+
+Recheck Arch Linux, CachyOS, Manjaro Stable, Artix Linux, NixOS (stable
+and unstable), Alpine Edge, openSUSE Tumbleweed, Solus, Gentoo GURU,
+Fedora, Void Linux, GNU Guix, Debian (stable, testing and unstable),
+Ubuntu (LTS and interim releases) and Kali Linux. Check Flathub separately
+and distinguish third-party builds such as Fedora COPR from distribution
+packages.

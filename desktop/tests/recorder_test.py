@@ -1,0 +1,196 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+
+class Recorder(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(
+            ('POLLEN_DESKTOP_', 'WAYLAND_', 'DBUS_', 'DISPLAY', 'UMBRIEL_', 'XDG_'))}
+        for name in ('RUNTIME_DIR', 'CONFIG_HOME', 'CACHE_HOME', 'DATA_HOME', 'STATE_HOME'):
+            directory = self.root / name
+            directory.mkdir(mode=0o700)
+            self.env['XDG_' + name] = str(directory)
+        self.socket = self.root / 'RUNTIME_DIR/desktop.sock'
+        self.env.update(HOME=str(self.root), PATH=str(self.root), POLLEN_DESKTOP_SOCKET=str(self.socket))
+        (self.root / 'CONFIG_HOME/user-dirs.dirs').write_text('XDG_VIDEOS_DIR="$HOME/My Videos"\n')
+        self.folder = self.root / 'My Videos/Recordings'
+        self.host = subprocess.Popen([host], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=self.env)
+        self.addCleanup(self.shutdown)
+        self.wait(self.socket.exists)
+
+    def shutdown(self):
+        if not self.host.stdin.closed:
+            self.host.stdin.close()
+            self.assertEqual(self.host.wait(timeout=12), 0)
+            self.feedback = self.host.stdout.read().splitlines()
+            self.host.stdout.close()
+
+    def install(self, mode):
+        (self.root / 'mode').write_text(mode)
+        program = self.root / 'gpu-screen-recorder'
+        program.write_text(f'#!{sys.executable}\n' + Path(__file__).with_name('fake_recorder.py').read_text())
+        program.chmod(0o700)
+
+    def cli(self, command, *args, success=True):
+        result = subprocess.run([msg, 'recording-' + command, *args], env=self.env, text=True,
+                                capture_output=True, timeout=3)
+        self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
+        return result.stdout if success else result.stderr
+
+    def status(self):
+        return json.loads(self.cli('status'))
+
+    def wait(self, condition):
+        until = time.monotonic() + 4
+        while time.monotonic() < until:
+            if condition():
+                return
+            time.sleep(0.02)
+        self.fail(f'Timed out waiting for {condition}, host status {self.host.poll()}')
+
+    def state(self, name):
+        self.wait(lambda: self.status()['state'] == name)
+        return self.status()
+
+    def events(self):
+        return (self.root / 'events').read_text().splitlines()
+
+    def test_dependency_and_invalid_commands(self):
+        self.assertFalse(self.status()['available'])
+        self.assertIn('gpu-screen-recorder', self.cli('start', success=False))
+        for command in ('stop', 'pause', 'resume'):
+            self.cli(command, success=False)
+        self.install('unsupported')
+        self.cli('start', 'extra', success=False)
+        self.cli('start')
+        self.assertIn('portal', self.state('idle')['error'])
+        self.assertFalse((self.root / 'args').exists())
+
+    def check_controls(self, backend):
+        self.install(backend)
+        self.cli('toggle')
+        status = self.state('recording')
+        self.assertTrue(status['available'])
+        self.assertEqual(status['backend'], backend)
+        self.cli('start', success=False)
+        args = json.loads((self.root / 'args').read_text())
+        file = Path(args[args.index('-o') + 1])
+        self.assertEqual(file.parent, self.folder)
+        self.assertEqual(file.suffix, '.mkv')
+        expected = ['-w', 'portal', '-f', '60', '-c', 'mkv', '-k', 'h264', '-a', 'default_output',
+                    '-cursor', 'yes', '-o', str(file)]
+        if backend == 'ipc':
+            control = Path(args[args.index('-ipc') + 1])
+            self.assertEqual(control.parent.parent, self.socket.parent)
+            self.assertEqual(control.parent.stat().st_mode & 0o777, 0o700)
+            expected.extend(['-ipc', str(control)])
+        self.assertEqual(args, expected)
+        self.cli('pause')
+        self.cli('pause')
+        paused = self.state('paused')
+        if backend == 'ipc':
+            time.sleep(1.05)
+            self.assertEqual(paused['elapsed_seconds'], self.status()['elapsed_seconds'])
+        self.cli('resume')
+        self.state('recording')
+        self.cli('toggle')
+        saved = self.state('idle')
+        self.assertEqual(saved['error'], '')
+        self.assertEqual(saved['last_file'], str(file))
+        self.assertEqual(file.read_text(), 'headertrailer')
+        self.assertEqual(self.events(), ['pause', 'resume', 'stop'] if backend == 'ipc'
+                         else ['SIGUSR2', 'SIGUSR2', 'SIGINT'])
+        self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
+        self.shutdown()
+        self.assertIn('saved', self.feedback)
+
+    def test_signals(self):
+        self.check_controls('signals')
+
+    def test_socket(self):
+        self.check_controls('ipc')
+
+    def test_buffered_output(self):
+        self.install('buffered')
+        self.cli('start')
+        self.state('recording')
+        self.assertEqual(next(self.folder.iterdir()).stat().st_size, 0)
+        self.cli('pause')
+        self.state('paused')
+        self.cli('stop')
+        saved = self.state('idle')
+        self.assertEqual(Path(saved['last_file']).read_text(), 'headertrailer')
+
+    def test_pending_picker(self):
+        self.install('picker')
+        self.cli('start')
+        self.wait(lambda: (self.root / 'events').exists())
+        self.cli('pause', success=False)
+        self.assertEqual(self.status()['state'], 'starting')
+        self.cli('stop')
+        status = self.state('idle')
+        self.assertEqual((status['last_file'], status['error']), ('', ''))
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
+        self.shutdown()
+        self.assertEqual(self.feedback, [])
+
+    def test_failed_or_cancelled_start(self):
+        for mode in ('cancel', 'error', 'empty', 'no-encoder'):
+            self.install(mode)
+            self.cli('start')
+            status = self.state('idle')
+            self.assertEqual(bool(status['error']), mode != 'cancel')
+            if mode == 'no-encoder':
+                self.assertIn('H.264', status['error'])
+            self.assertEqual(status['last_file'], '')
+            self.assertFalse(list(self.folder.iterdir()))
+        self.shutdown()
+        self.assertEqual(self.feedback.count('failed'), 3)
+
+    def test_stop_with_lost_socket(self):
+        self.install('lost-socket')
+        self.cli('start')
+        self.assertEqual(self.state('recording')['backend'], 'ipc')
+        self.cli('stop')
+        saved = self.state('idle')
+        self.assertEqual(self.events(), ['SIGINT'])
+        self.assertEqual(Path(saved['last_file']).read_text(), 'headertrailer')
+
+    def test_pause_errors(self):
+        for mode in ('bad-reply', 'timeout'):
+            self.install(mode)
+            self.cli('start')
+            self.state('recording')
+            self.cli('pause')
+            self.wait(lambda: self.status()['error'])
+            self.assertEqual(self.status()['state'], 'recording')
+            self.cli('stop')
+            self.assertEqual(self.state('idle')['error'], '')
+        self.assertEqual(self.events(), ['pause', 'stop', 'pause', 'stop'])
+        self.assertEqual(len(list(self.folder.glob('*.mkv'))), 2)
+
+    def test_shutdown_finalizes_recording(self):
+        self.install('picker')
+        self.cli('start')
+        self.wait(lambda: (self.root / 'events').exists())
+        (self.root / 'accepted').touch()
+        self.state('recording')
+        self.shutdown()
+        self.assertEqual(self.events(), ['selecting', 'stop'])
+        self.assertEqual(next(self.folder.iterdir()).read_text(), 'headertrailer')
+        self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
+
+
+if __name__ == '__main__':
+    host, msg = sys.argv[1:3]
+    unittest.main(argv=[sys.argv[0], *sys.argv[3:]])

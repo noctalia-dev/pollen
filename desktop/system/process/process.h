@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <sys/types.h>
 #include <vector>
 
 namespace process {
@@ -52,6 +53,9 @@ namespace process {
     // before the child starts, so it must fit in a pipe buffer (64 KiB on Linux);
     // larger input fails the run. Otherwise the child inherits our stdin.
     std::optional<std::string> stdinData;
+    // Runs on the waiting thread while the direct child is still unreaped. The PID
+    // is safe to signal only inside the callback. Never store it or reap the child.
+    std::function<void(pid_t)> onRunning;
   };
 
   bool commandExists(const char* name);

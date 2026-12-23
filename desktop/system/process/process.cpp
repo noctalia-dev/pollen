@@ -38,8 +38,7 @@ namespace {
   constexpr Logger kLog("process");
 
   constexpr std::chrono::milliseconds kProcessPollInterval{100};
-  // With a pidfd, nothing but cancellation needs a timed wake-up: a cancellable run that is
-  // otherwise idle (a plugin stream waiting for its next line) checks the flag this often.
+  // Idle cancellable runs with a pidfd check their cancellation flag this often.
   constexpr std::chrono::milliseconds kCancelCheckInterval{1000};
 
   void writePipeOrIgnore(int fd, const void* data, size_t len) {
@@ -432,6 +431,10 @@ namespace {
         break;
       }
 
+      if (options.onRunning) {
+        options.onRunning(pid);
+      }
+
       std::array<pollfd, 3> fds{};
       nfds_t count = 0;
       if (outPipe[0] >= 0) {
@@ -445,8 +448,8 @@ namespace {
         fds[count++] = pollfd{.fd = pidFd, .events = POLLIN, .revents = 0};
       }
 
-      if (pipesOpen || exitIsEvent) {
-        const int waitMs = exited ? 0 : waitTimeoutMs(deadline, exitIsEvent, options.cancel != nullptr);
+      if (pipesOpen || exitIsEvent || options.onRunning) {
+        const int waitMs = waitTimeoutMs(deadline, exitIsEvent && !options.onRunning, options.cancel != nullptr);
         if (::poll(fds.data(), count, waitMs) < 0 && errno != EINTR) {
           break;
         }

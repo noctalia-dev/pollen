@@ -1,0 +1,52 @@
+#pragma once
+
+#include <chrono>
+#include <expected>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+
+class IpcService;
+
+class RecorderService {
+public:
+  enum class State { Idle, Starting, Recording, Paused, Stopping };
+  enum class Backend { Unknown, Signals, Ipc };
+  struct Status {
+    State state = State::Idle;
+    Backend backend = Backend::Unknown;
+    std::chrono::seconds elapsed{};
+    std::string lastFile;
+    std::string error;
+  };
+
+  using Result = std::expected<void, std::string>;
+  using Outcome = std::expected<std::string, std::string>;
+  using Feedback = std::function<void(const Outcome&)>;
+
+  static bool available();
+  Status status() const;
+  Result start();
+  Result stop();
+  Result toggle();
+  Result setPaused(bool paused);
+  void registerIpc(IpcService& ipc);
+  void setFeedback(Feedback feedback);
+
+private:
+  using Clock = std::chrono::steady_clock;
+
+  Outcome record(const std::stop_token& shutdown);
+  void report(Outcome outcome);
+
+  mutable std::mutex m_mutex;
+  Status m_status;
+  Clock::time_point m_since;
+  Clock::duration m_elapsed{};
+  std::optional<bool> m_pauseRequest;
+  Feedback m_feedback;
+  // Destroyed first so shutdown can finalize the file before releasing the state.
+  std::jthread m_worker;
+};

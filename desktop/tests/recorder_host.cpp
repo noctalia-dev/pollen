@@ -1,0 +1,44 @@
+#include "core/deferred_call.h"
+#include "ipc/ipc_service.h"
+#include "ipc/server.h"
+#include "pollen-desktop-ipc/client.h"
+#include "recording/recorder_service.h"
+#include "test_check.h"
+
+#include <poll.h>
+#include <print>
+#include <unistd.h>
+#include <vector>
+
+// Run the production command handlers and socket server without a compositor.
+// Closing stdin exercises the same service teardown as quitting Desktop.
+int main() {
+  RecorderService recorder;
+  IpcService commands;
+  recorder.registerIpc(commands);
+  recorder.setFeedback([](const RecorderService::Outcome& outcome) {
+    std::println("{}", outcome ? "saved" : "failed");
+  });
+  pollen::desktop::DesktopIpcServer server(pollen::desktop::ipc::socketPath(), commands);
+  TEST_CHECK(server.start());
+  std::vector<pollfd> fds;
+  for (;;) {
+    fds.clear();
+    fds.push_back({STDIN_FILENO, POLLIN, 0});
+    fds.push_back({DeferredCall::wakeFd(), POLLIN, 0});
+    server.addPollFds(fds);
+    if (::poll(fds.data(), fds.size(), server.pollTimeoutMs()) < 0) {
+      continue;
+    }
+    if (fds.front().revents) {
+      break;
+    }
+    if (fds[1].revents) {
+      DeferredCall::drainWakeFd();
+      for (auto& callback : DeferredCall::takePending()) {
+        callback();
+      }
+    }
+    server.dispatchPoll(fds, 2);
+  }
+}

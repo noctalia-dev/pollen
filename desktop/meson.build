@@ -219,6 +219,8 @@ _desktop_services_lib = static_library('pollen-desktop-services',
     'ipc/pixel_stream_service.cpp',
     'net/http_client.cpp',
     'net/url_open.cpp',
+    'recording/recorder_ipc.cpp',
+    'recording/recorder_service.cpp',
     'security/encrypted_file_store.cpp',
     'security/secret_store.cpp',
     'security/secure_buffer.cpp',
@@ -603,6 +605,18 @@ pollen_desktop_exe = executable('pollen-desktop',
 )
 
 if build_tests
+  recorder_host = executable('desktop-recorder-host',
+    'tests/recorder_host.cpp',
+    include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+    link_with: [_desktop_services_lib, _desktop_process_lib, _desktop_config_lib],
+    dependencies: [toolkit_dep, pollen_desktop_ipc_dep, _desktop_json_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  )
+  test('desktop-recorder', find_program('python3'),
+    args: [files('tests/recorder_test.py'), recorder_host, pollen_msg_exe],
+    suite: 'desktop',
+  )
   test('desktop-config-cli', find_program('python3'),
     args: [files('tests/config_cli_test.py'), pollen_desktop_exe],
     suite: 'desktop',

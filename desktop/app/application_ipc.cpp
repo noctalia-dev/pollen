@@ -10,6 +10,7 @@
 #include "dbus/network/inetwork_service.h"
 #include "dbus/notification/notification_service.h"
 #include "dbus/power/power_profiles_service.h"
+#include "i18n/i18n.h"
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/server.h"
 #include "launcher/app_provider.h"
@@ -20,6 +21,7 @@
 #include "launcher/session_provider.h"
 #include "launcher/wallpaper_provider.h"
 #include "launcher/window_provider.h"
+#include "notification/notifications.h"
 #include "pipewire/pipewire_ipc.h"
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
@@ -553,6 +555,14 @@ void Application::initIpc() {
         }
     );
   }
+  m_recorderService.setFeedback([](const RecorderService::Outcome& outcome) {
+    if (outcome) {
+      notify::info("Pollen Desktop", i18n::tr("notifications.internal.recording-saved"), *outcome);
+    } else {
+      notify::error("Pollen Desktop", i18n::tr("notifications.internal.recording-failed"), outcome.error());
+    }
+  });
+  m_recorderService.registerIpc(m_ipcService);
   m_screenshotService.bindNativeScreenshots();
   screenshot::ipc::registerIpc(m_ipcService, m_configService, m_screenshotService);
   namespace msg = pollen::desktop::cli::msg;

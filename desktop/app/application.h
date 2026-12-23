@@ -31,6 +31,7 @@
 #include "net/http_client.h"
 #include "net/http_client_poll_source.h"
 #include "notification/notification_manager.h"
+#include "recording/recorder_service.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/async_texture_cache.h"
 #include "render/core/shared_texture_cache.h"
@@ -283,6 +284,7 @@ private:
   HookManager m_hookManager;
   DependencyService m_dependencyService;
   GammaService m_gammaService;
+  RecorderService m_recorderService;
   ScreenshotService m_screenshotService{
       m_wayland, m_compositorPlatform, m_configService, m_notificationManager, &m_clipboardService
   };

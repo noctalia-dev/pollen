@@ -2,14 +2,14 @@
 section: Everyday tasks
 order: 1
 icon: screenshot
-label: Take a screenshot
+label: Screenshots and recordings
 references:
   Screenshots: reference/activity.md#shell-screenshot
 ---
 
-# Take a screenshot
+# Take a screenshot or record your screen
 
-Capture just the part you want to share, a single display or the entire desktop. By default, a copy goes to your Pictures folder and to the clipboard.
+Capture just the part you want to share, a single display or the entire desktop. Screenshots go to your Pictures folder and the clipboard by default. To save a video, [record your screen](#record-your-screen).
 
 ## Capture part of the screen
 
@@ -47,3 +47,16 @@ Turn on **Annotate before delivering** in **Settings → Desktop → Screenshots
 Run `pollen-msg screenshot-annotate` to freeze every display at its own resolution. To draw over the live desktop, run `pollen-msg annotate` and press **Z** when you want to freeze it. **Ctrl + W** captures the window that had focus when the editor opened.
 
 You can change the **Output directory** in **Settings → Desktop → Screenshots**. If pasting a capture doesn’t work, check that copying is enabled there and that [clipboard history](clipboard.md) is on.
+
+## Record your screen
+
+Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recording uses PipeWire and Umbriel’s screen sharing portal.
+
+1. Run `pollen-msg recording-start`.
+2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
+3. Use `pollen-msg recording-pause` and `pollen-msg recording-resume` to leave part of the session out.
+4. Run `pollen-msg recording-stop` to save the video in **Recordings** inside your Videos folder.
+
+Pollen records H.264 video at 60 FPS in an MKV file. It includes the pointer and desktop audio. The microphone stays off.
+
+For a single [keyboard shortcut](reference/shortcuts.md#keybinds) to start and stop, bind `spawn pollen-msg recording-toggle`. Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.
