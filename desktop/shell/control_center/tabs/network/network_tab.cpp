@@ -142,7 +142,8 @@ private:
 NetworkTab::NetworkTab(
     INetworkService* network, NetworkSecretAgent* secrets, ExternalIpService* externalIp, ModemManagerService* modem
 )
-    : m_network(network), m_modem(modem), m_current(network, *externalIp, modem), m_prompt(network, secrets) {}
+    : m_network(network), m_modem(modem), m_current(network, *externalIp, modem), m_prompt(network, secrets),
+      m_wifiRadio(network) {}
 
 std::unique_ptr<Flex> NetworkTab::create() {
   const float scale = contentScale();
@@ -185,16 +186,13 @@ std::unique_ptr<Flex> NetworkTab::create() {
 }
 
 void NetworkTab::setActive(bool active) {
-  if (m_active == active) {
+  if (!active) {
     return;
   }
-  m_active = active;
-  if (m_active && m_network != nullptr) {
+  if (m_network != nullptr) {
     m_network->requestScan();
   }
-  if (m_active) {
-    m_prompt.requestFocus();
-  }
+  m_prompt.requestFocus();
 }
 
 void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight) {
@@ -208,7 +206,7 @@ void NetworkTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeig
   syncApRows();
   syncCellularRows();
   m_current.sync();
-  syncWifiControls();
+  m_wifiRadio.sync();
   m_rootLayout->layout(renderer);
 }
 
@@ -223,7 +221,7 @@ void NetworkTab::doUpdate(Renderer& renderer) {
     m_list->layout(renderer);
   }
   m_current.sync();
-  syncWifiControls();
+  m_wifiRadio.sync();
 }
 
 void NetworkTab::onClose() {
@@ -232,7 +230,7 @@ void NetworkTab::onClose() {
   m_prompt.reset();
   m_listScroll = nullptr;
   m_list = nullptr;
-  m_radio = {};
+  m_wifiRadio.reset();
   m_cellularToggle = nullptr;
   m_cellularRows.clear();
   m_cellularTogglePending = false;
@@ -240,61 +238,9 @@ void NetworkTab::onClose() {
   m_apRows.clear();
   m_lastStructureKey.clear();
   m_lastListWidth = -1.0F;
-  m_active = false;
-  m_wifiTogglePending = false;
-  m_wifiToggleWriteComplete = false;
-  m_wifiToggleTargetObserved = false;
-  ++m_wifiToggleRequestGeneration;
 }
 
 bool NetworkTab::networkAvailable() const noexcept { return m_network != nullptr && m_network->available(); }
-
-void NetworkTab::syncWifiControls() {
-  if (m_radio.power == nullptr) {
-    return;
-  }
-  const NetworkState& s = m_network->state();
-  if (m_wifiTogglePending) {
-    if (s.wirelessEnabled == m_wifiToggleTarget) {
-      m_wifiToggleTargetObserved = true;
-    }
-    if (m_wifiToggleWriteComplete && m_wifiToggleTargetObserved) {
-      m_wifiTogglePending = false;
-      m_wifiToggleWriteComplete = false;
-      m_wifiToggleTargetObserved = false;
-    }
-  }
-  m_radio.sync(m_wifiTogglePending ? m_wifiToggleTarget : s.wirelessEnabled, !m_wifiTogglePending, s.scanning);
-}
-
-void NetworkTab::requestWirelessEnabled(bool enabled) {
-  m_wifiTogglePending = true;
-  m_wifiToggleTarget = enabled;
-  m_wifiToggleWriteComplete = false;
-  m_wifiToggleTargetObserved = false;
-  const std::uint64_t generation = ++m_wifiToggleRequestGeneration;
-  m_radio.sync(enabled, false, false);
-  if (m_network == nullptr) {
-    handleWirelessEnabledCompletion(generation, false);
-    return;
-  }
-  m_network->setWirelessEnabled(enabled, [this, generation](bool success) {
-    handleWirelessEnabledCompletion(generation, success);
-  });
-}
-
-void NetworkTab::handleWirelessEnabledCompletion(std::uint64_t generation, bool success) {
-  if (!m_wifiTogglePending || generation != m_wifiToggleRequestGeneration) {
-    return;
-  }
-  m_wifiToggleWriteComplete = success;
-  if (!success) {
-    m_wifiTogglePending = false;
-    m_wifiToggleTargetObserved = false;
-  }
-  PanelManager::instance().requestUpdateOnly();
-  PanelManager::instance().requestRedraw();
-}
 
 // Identity of the built list: which rows exist, in which order, which controls
 // each carries, and how each activates. The signal strength is absent by design —
@@ -393,7 +339,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
     expandedSsids.insert(m_current.ssid());
   }
 
-  m_radio = {};
+  m_wifiRadio.dropControls();
   m_cellularToggle = nullptr;
   m_cellularRows.clear();
   m_apRows.clear();
@@ -438,13 +384,7 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   };
 
   const auto& state = m_network->state();
-  auto& wifi = section(
-      i18n::tr("control-center.network.wifi"),
-      m_radio.create(
-          scale, state.wirelessEnabled, [this](bool enabled) { requestWirelessEnabled(enabled); },
-          [this] { m_network->requestScan(); }
-      )
-  );
+  auto& wifi = section(i18n::tr("control-center.network.wifi"), m_wifiRadio.createControls(scale));
 
   if (aps.empty()) {
     // When offline the connection summary already reports whether Wi-Fi is off.

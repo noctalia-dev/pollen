@@ -5,9 +5,9 @@
 #include "shell/control_center/tab.h"
 #include "shell/control_center/tabs/network/credential_prompt.h"
 #include "shell/control_center/tabs/network/current_connection.h"
+#include "shell/control_center/tabs/network/wifi_radio.h"
 
 #include <chrono>
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -41,9 +41,6 @@ private:
 
   // A backend exists and its daemon is on the bus.
   bool networkAvailable() const noexcept;
-  void syncWifiControls();
-  void requestWirelessEnabled(bool enabled);
-  void handleWirelessEnabledCompletion(std::uint64_t generation, bool success);
   void rebuildApList(Renderer& renderer);
   // Pushes live signal values into the existing rows. Returns true if any changed.
   bool syncApRows();
@@ -60,12 +57,12 @@ private:
   ModemManagerService* m_modem = nullptr;
   CurrentConnectionCard m_current;
   NetworkCredentialPrompt m_prompt;
+  WifiRadio m_wifiRadio;
 
   Flex* m_rootLayout = nullptr;
   ScrollView* m_listScroll = nullptr;
   Flex* m_list = nullptr;
 
-  control_center::RadioControls m_radio;
   bool m_vpnVisible = true;
 
   std::unordered_map<std::string, AccessPointRow*> m_apRows;
@@ -75,14 +72,6 @@ private:
 
   std::string m_lastStructureKey;
   float m_lastListWidth = -1.0F;
-
-  bool m_active = false;
-
-  bool m_wifiTogglePending = false;
-  bool m_wifiToggleTarget = false;
-  bool m_wifiToggleWriteComplete = false;
-  bool m_wifiToggleTargetObserved = false;
-  std::uint64_t m_wifiToggleRequestGeneration = 0;
 
   // A cellular request is only observable once ModemManager and NM have walked
   // the modem through enable/registration, so the switch shows the requested
