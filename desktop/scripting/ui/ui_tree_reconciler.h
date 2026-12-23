@@ -121,8 +121,6 @@ namespace ui {
     bool
     syncChildren(Node& parent, std::vector<Slot>& slots, const std::vector<UiTreeNode>& desired, Renderer& renderer);
     void applyProps(Slot& slot, const UiTreeNode& desired, Renderer& renderer);
-    // The node's `font` over the host's text defaults, scaled for this surface.
-    TextFont fontProp(const UiTreeNode& desired) const;
     // Text props shared by ui.label and ui.fillLabel (everything but maxLines).
     void applyLabelProps(Label& label, const UiTreeNode& desired);
     // The object form of a button's (or segmented option's) `glyph`: a ui.glyph
