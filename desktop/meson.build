@@ -429,6 +429,7 @@ _desktop_capture_idle_launcher_lib = static_library('pollen-desktop-capture-idle
 _desktop_scripting_lib = static_library('pollen-desktop-scripting',
   files(
     'scripting/api/api_module_context.cpp',
+    'scripting/api/compositor_api.cpp',
     'scripting/api/files_api.cpp',
     'scripting/api/http_api.cpp',
     'scripting/api/idle_api.cpp',

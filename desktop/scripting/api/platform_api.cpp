@@ -11,6 +11,7 @@ namespace scripting {
     idle.bindTo(L);
     nightLight.bindTo(L);
     sound.bindTo(L);
+    compositor.bindTo(L);
   }
 
 } // namespace scripting

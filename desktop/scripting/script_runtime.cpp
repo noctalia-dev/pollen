@@ -840,11 +840,13 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::UmbrielActionResult) {
-        if (event.hostId != host->context().hostId || !host->hasUmbrielActionCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId
+            || !host->platform().compositor.hasActionCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callUmbrielActionCallback(event.callbackRef, event.umbrielActionError, event.budget);
+        const bool ok =
+            host->platform().compositor.callActionCallback(event.callbackRef, event.umbrielActionError, event.budget);
         return collectResult(event, "umbriel action callback", ok);
       }
 
@@ -877,11 +879,12 @@ namespace scripting {
       }
 
       if (event.kind == ScriptEventKind::CompositorEvent) {
-        if (event.hostId != host->context().hostId || !host->hasCompositorSubscriptionCallback(event.callbackRef)) {
+        if (event.hostId != host->context().hostId
+            || !host->platform().compositor.hasEventCallback(event.callbackRef)) {
           return std::nullopt;
         }
         bindingContext.beginCallback();
-        const bool ok = host->callCompositorEventCallback(
+        const bool ok = host->platform().compositor.callEventCallback(
             event.callbackRef, event.compositorEvent, event.compositorEventData.get(), event.budget
         );
         return collectResult(event, "compositor event callback", ok);
@@ -1028,7 +1031,7 @@ namespace scripting {
             }
           }
       );
-      host->setUmbrielActionResultHandler(
+      host->platform().compositor.setActionResultHandler(
           [weak](std::uint64_t hostId, int callbackRef, std::optional<std::string> error) {
             if (auto state = weak.lock()) {
               state->enqueueUmbrielActionResult(hostId, callbackRef, std::move(error));

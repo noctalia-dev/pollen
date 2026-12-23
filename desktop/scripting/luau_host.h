@@ -49,9 +49,6 @@ public:
 
   using ColorPickerResultHandler =
       std::function<void(std::uint64_t hostId, int callbackRef, std::optional<std::string> color)>;
-  // `error` is nullopt when Umbriel accepted the action.
-  using UmbrielActionResultHandler =
-      std::function<void(std::uint64_t hostId, int callbackRef, std::optional<std::string> error)>;
 
   // Compile and load `source` as a chunk named `chunkName`. The chunk is left
   // on the Lua stack as a callable; call run() to execute it.
@@ -96,19 +93,10 @@ public:
   void setColorPickerResultHandler(ColorPickerResultHandler handler) {
     m_colorPickerResultHandler = std::move(handler);
   }
-  void setUmbrielActionResultHandler(UmbrielActionResultHandler handler) {
-    m_umbrielActionResultHandler = std::move(handler);
-  }
   [[nodiscard]] bool startColorPicker(const Color& initialColor, int callbackRef);
   bool
   callColorPickerCallback(int callbackRef, const std::optional<std::string>& color, std::chrono::milliseconds budget);
-  // Sends one typed action request to the Umbriel socket on the script IO pool. `callbackRef` may be
-  // LUA_NOREF for fire-and-forget; otherwise the reply arrives as cb(ok, err).
-  [[nodiscard]] bool startUmbrielAction(std::string socketPath, std::string payload, int callbackRef);
-  bool
-  callUmbrielActionCallback(int callbackRef, const std::optional<std::string>& error, std::chrono::milliseconds budget);
   bool hasColorPickerCallback(int callbackRef) const;
-  bool hasUmbrielActionCallback(int callbackRef) const;
   void scriptLog(std::string message);
   // Request the runtime tick rate (how often update() fires). A runtime concern, so
   // it lives on platform.* and works for every entry type, including headless services.
@@ -130,14 +118,6 @@ public:
   void scriptTogglePanel(std::string panelId);
   // Open the settings window at this plugin's own settings. Queued, applied on the main thread.
   void scriptOpenSettings();
-  // platform.compositor.subscribe()/unsubscribe(): the session compositor's event stream over a connection the shell
-  // opens per subscription. Queued as side effects like idle; `data` is null for the "reset" event.
-  [[nodiscard]] bool scriptCompositorSubscribe(std::vector<std::string> events, int callbackRef);
-  [[nodiscard]] bool scriptCompositorUnsubscribe(int subscriptionId);
-  bool callCompositorEventCallback(
-      int callbackRef, const std::string& event, const nlohmann::json* data, std::chrono::milliseconds budget
-  );
-  bool hasCompositorSubscriptionCallback(int callbackRef) const;
   // platform.media.*: queued as a side effect and applied to the active player on the main thread.
   void scriptMediaCommand(scripting::ScriptMediaCommand command, double milliseconds);
   // platform.layer.show()/hide()/configure() for this plugin's [[layer]] entry `localEntryId`.
@@ -180,9 +160,6 @@ private:
   // canonical paths of successfully loaded modules
   std::unordered_set<std::string> m_modulePaths;
   std::unordered_set<int> m_colorPickerCallbackRefs;
-  std::unordered_set<int> m_umbrielActionCallbackRefs;
-  std::unordered_set<int> m_compositorSubscriptionCallbackRefs;
   ColorPickerResultHandler m_colorPickerResultHandler;
-  UmbrielActionResultHandler m_umbrielActionResultHandler;
   std::size_t m_memUsed = 0; // bytes tracked by allocate(); guarded by the worker-thread serialization
 };
