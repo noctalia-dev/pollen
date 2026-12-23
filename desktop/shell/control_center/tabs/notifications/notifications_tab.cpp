@@ -131,42 +131,6 @@ namespace {
     return formatElapsedSince(n.receivedTime);
   }
 
-  std::int64_t currentRelativeTimeSlot() {
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()
-        / 15;
-  }
-
-  bool matchesHistoryFilter(const NotificationHistoryEntry& e, std::size_t filterIndex) {
-    if (filterIndex == 0) {
-      return true;
-    }
-    if (!e.notification.receivedWallClock.has_value()) {
-      return false;
-    }
-    const std::time_t entryT = WallClock::to_time_t(*e.notification.receivedWallClock);
-    const std::time_t nowT = WallClock::to_time_t(WallClock::now());
-    std::tm entryL{};
-    std::tm nowL{};
-    localtime_r(&entryT, &entryL);
-    localtime_r(&nowT, &nowL);
-    const bool isToday = entryL.tm_year == nowL.tm_year && entryL.tm_yday == nowL.tm_yday;
-    std::tm yRef = nowL;
-    yRef.tm_hour = 12;
-    yRef.tm_min = 0;
-    yRef.tm_sec = 0;
-    yRef.tm_mday -= 1;
-    mktime(&yRef);
-    const bool isYesterday = entryL.tm_year == yRef.tm_year && entryL.tm_yday == yRef.tm_yday;
-
-    if (filterIndex == 1) {
-      return isToday;
-    }
-    if (filterIndex == 2) {
-      return isYesterday;
-    }
-    return !isToday && !isYesterday;
-  }
-
   float
   measuredTextHeight(Renderer& renderer, std::string_view text, const TextFont& font, float maxWidth, int maxLines) {
     if (text.empty()) {
@@ -316,12 +280,6 @@ namespace {
     }
     return revision;
   }
-
-  struct NotificationGroup {
-    std::string groupKey;
-    std::string appName;
-    std::vector<uint32_t> entryIds;
-  };
 
   class NotificationHistoryRow final : public Flex {
   public:
@@ -659,13 +617,13 @@ public:
 
   void setFillOpacity(float fillOpacity) { m_fillOpacity = fillOpacity; }
 
-  std::size_t itemCount() const override { return m_owner.m_filtered.size(); }
+  std::size_t itemCount() const override { return m_owner.m_model.items().size(); }
 
   std::uint64_t itemKey(std::size_t index) const override {
-    if (index >= m_owner.m_filtered.size()) {
+    if (index >= m_owner.m_model.items().size()) {
       return static_cast<std::uint64_t>(index);
     }
-    const auto& item = m_owner.m_filtered[index];
+    const auto& item = m_owner.m_model.items()[index];
     if (item.kind == NotificationDisplayItemKind::CollapsedGroup) {
       return static_cast<std::uint64_t>(item.notificationId) | (1ULL << 32);
     }
@@ -676,16 +634,16 @@ public:
   }
 
   std::uint64_t itemRevision(std::size_t index) const override {
-    if (index >= m_owner.m_filtered.size()) {
+    if (index >= m_owner.m_model.items().size()) {
       return 0;
     }
-    const auto& item = m_owner.m_filtered[index];
+    const auto& item = m_owner.m_model.items()[index];
     const auto* entry = m_owner.m_notifications.findHistoryEntry(item.notificationId);
     if (entry == nullptr) {
       return 0;
     }
-    const bool expanded = m_owner.m_expandedIds.contains(entry->notification.id);
-    std::uint64_t revision = revisionForEntry(*entry, expanded, m_owner.m_lastRelativeTimeSlot);
+    const bool expanded = m_owner.m_model.isExpanded(entry->notification.id);
+    std::uint64_t revision = revisionForEntry(*entry, expanded, m_owner.m_model.relativeTimeSlot());
     revision ^= static_cast<std::uint64_t>(Style::cornerRadiusScale() * 10000.0F) * 0xC2B2AE3D27D4EB4FULL;
     revision ^= (static_cast<std::uint64_t>(item.totalCount) << 16U);
     revision ^= (static_cast<std::uint64_t>(item.kind) << 48U);
@@ -693,15 +651,15 @@ public:
   }
 
   float measureItem(Renderer& renderer, std::size_t index, float width) override {
-    if (index >= m_owner.m_filtered.size()) {
+    if (index >= m_owner.m_model.items().size()) {
       return 1.0F;
     }
-    const auto& item = m_owner.m_filtered[index];
+    const auto& item = m_owner.m_model.items()[index];
     const auto* entry = m_owner.m_notifications.findHistoryEntry(item.notificationId);
     if (entry == nullptr) {
       return 1.0F;
     }
-    const bool expanded = m_owner.m_expandedIds.contains(entry->notification.id);
+    const bool expanded = m_owner.m_model.isExpanded(entry->notification.id);
     const bool showHistoryActions = m_owner.m_notifications.hasPendingDBusClose(entry->notification.id);
     return measureNotificationCard(renderer, item, *entry, m_scale, width, expanded, showHistoryActions).height;
   }
@@ -711,7 +669,7 @@ public:
   }
 
   void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, ItemState) override {
-    if (index >= m_owner.m_filtered.size()) {
+    if (index >= m_owner.m_model.items().size()) {
       return;
     }
     auto* row = dynamic_cast<NotificationHistoryRow*>(&item);
@@ -720,7 +678,7 @@ public:
     }
     row->setFillOpacity(m_fillOpacity);
 
-    const auto& displayItem = m_owner.m_filtered[index];
+    const auto& displayItem = m_owner.m_model.items()[index];
     const auto* entry = m_owner.m_notifications.findHistoryEntry(displayItem.notificationId);
     if (entry == nullptr) {
       return;
@@ -734,14 +692,12 @@ public:
       onRemove = [this, key = displayItem.groupKey] { m_owner.removeGroupEntries(key); };
     } else {
       onToggle = [this, id = entry->notification.id] { m_owner.toggleNotificationExpanded(id); };
-      onRemove = [this, id = entry->notification.id, active = entry->active] {
-        m_owner.removeNotificationEntry(id, active);
-      };
+      onRemove = [this, id = entry->notification.id] { m_owner.removeNotificationEntry(id); };
     }
     const bool showHistoryActions = m_owner.m_notifications.hasPendingDBusClose(entry->notification.id);
     row->bind(
-        renderer, displayItem, *entry, width, m_owner.m_expandedIds.contains(entry->notification.id),
-        showHistoryActions, m_owner.m_iconResolver, m_owner.m_lastIconTint, std::move(onToggle), std::move(onRemove),
+        renderer, displayItem, *entry, width, m_owner.m_model.isExpanded(entry->notification.id), showHistoryActions,
+        m_owner.m_iconResolver, m_owner.m_lastIconTint, std::move(onToggle), std::move(onRemove),
         [this](uint32_t id, const std::string& key) { m_owner.invokeNotificationAction(id, key); }
     );
   }
@@ -755,7 +711,7 @@ private:
 NotificationsTab::NotificationsTab(
     NotificationManager& notifications, CompositorPlatform& platform, ConfigService& config
 )
-    : m_notifications(notifications), m_config(config), m_platform(platform) {
+    : m_notifications(notifications), m_config(config), m_platform(platform), m_model(notifications) {
   m_appIconColorizeConn =
       shellAppIconColorizationChanged().connect([] { PanelManager::instance().requestUpdateOnly(); });
 }
@@ -782,13 +738,13 @@ std::unique_ptr<Flex> NotificationsTab::create() {
                   {.label = i18n::tr("control-center.notifications.filter.yesterday")},
                   {.label = i18n::tr("control-center.notifications.filter.older")},
               },
-          .selectedIndex = m_filterIndex,
+          .selectedIndex = static_cast<std::size_t>(m_model.filter()),
           .fontSize = Style::fontSizeCaption,
           .scale = scale,
           .surfaceOpacity = panelCardOpacity(),
           .equalSegmentWidths = true,
           .onChange = [this](std::size_t idx) {
-            if (idx == m_filterIndex) {
+            if (idx == static_cast<std::size_t>(m_model.filter())) {
               return;
             }
 
@@ -926,12 +882,7 @@ void NotificationsTab::onClose() {
   m_clearAllButton = nullptr;
   m_dndButton = nullptr;
   m_adapter.reset();
-  m_filtered.clear();
-  m_expandedIds.clear();
-  m_expandedGroupKeys.clear();
-  m_lastSerial = 0;
-  m_lastRelativeTimeSlot = -1;
-  m_lastRebuildFilterIndex = static_cast<std::size_t>(-1);
+  m_model.reset();
   m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
   m_startFilterSlideIn = false;
   m_filterSlideDirection = 0;
@@ -978,8 +929,7 @@ void NotificationsTab::applyFilterSlide(float progress, bool slidingIn) {
 void NotificationsTab::beginFilterSlideOut(std::size_t nextIndex) {
   AnimationManager* animations = m_list != nullptr ? m_list->animationManager() : nullptr;
   if (animations == nullptr || m_list == nullptr) {
-    m_filterIndex = nextIndex;
-    m_lastRebuildFilterIndex = static_cast<std::size_t>(-1);
+    m_model.setFilter(static_cast<NotificationHistoryFilter>(nextIndex));
     if (m_list != nullptr) {
       m_list->scrollView().setScrollOffset(0.0F);
     }
@@ -988,7 +938,7 @@ void NotificationsTab::beginFilterSlideOut(std::size_t nextIndex) {
   }
 
   m_pendingFilterIndex = nextIndex;
-  m_filterSlideDirection = nextIndex > m_filterIndex ? 1 : -1;
+  m_filterSlideDirection = nextIndex > static_cast<std::size_t>(m_model.filter()) ? 1 : -1;
   m_filterSlideBaseX = m_list->x();
   m_filterSlideBaseY = m_list->y();
 
@@ -1002,10 +952,9 @@ void NotificationsTab::beginFilterSlideOut(std::size_t nextIndex) {
       [this] {
         m_filterSlideAnimId = 0;
         if (m_pendingFilterIndex != std::numeric_limits<std::size_t>::max()) {
-          m_filterIndex = m_pendingFilterIndex;
+          m_model.setFilter(static_cast<NotificationHistoryFilter>(m_pendingFilterIndex));
         }
         m_pendingFilterIndex = std::numeric_limits<std::size_t>::max();
-        m_lastRebuildFilterIndex = static_cast<std::size_t>(-1);
         if (m_list != nullptr) {
           m_list->scrollView().setScrollOffset(0.0F);
         }
@@ -1054,9 +1003,7 @@ void NotificationsTab::clearAllNotifications() {
     m_notifications.close(id, CloseReason::Dismissed);
   }
   m_notifications.clearHistory();
-  m_expandedIds.clear();
-  m_expandedGroupKeys.clear();
-  m_lastSerial = 0;
+  m_model.reset();
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
   }
@@ -1074,28 +1021,29 @@ bool NotificationsTab::handleKey(std::uint32_t sym, std::uint32_t modifiers, boo
     return false;
   }
   dropVanishedFiltered();
-  if (m_filtered.empty()) {
+  if (m_model.items().empty()) {
     return false;
   }
-  const auto& top = m_filtered.front();
+  const auto& top = m_model.items().front();
   if (top.kind == NotificationDisplayItemKind::CollapsedGroup || top.kind == NotificationDisplayItemKind::GroupHeader) {
     removeGroupEntries(top.groupKey);
   } else {
-    const auto* entry = m_notifications.findHistoryEntry(top.notificationId);
-    if (entry != nullptr) {
-      removeNotificationEntry(entry->notification.id, entry->active);
-    }
+    removeNotificationEntry(top.notificationId);
   }
   return true;
 }
 
-void NotificationsTab::removeNotificationEntry(uint32_t id, bool wasActive) {
-  if (wasActive) {
+void NotificationsTab::discard(uint32_t id) {
+  if (const auto* entry = m_notifications.findHistoryEntry(id); entry != nullptr && entry->active) {
     m_notifications.close(id, CloseReason::Dismissed);
   }
   m_notifications.removeHistoryEntry(id);
-  m_expandedIds.erase(id);
-  m_lastSerial = 0;
+  m_model.collapse(id);
+}
+
+void NotificationsTab::removeNotificationEntry(uint32_t id) {
+  discard(id);
+  m_model.invalidate();
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
   }
@@ -1103,28 +1051,10 @@ void NotificationsTab::removeNotificationEntry(uint32_t id, bool wasActive) {
 }
 
 void NotificationsTab::removeGroupEntries(const std::string& key) {
-  std::vector<std::pair<uint32_t, bool>> toRemove;
-  for (const auto& entry : m_notifications.history()) {
-    if (matchesHistoryFilter(entry, m_filterIndex) && notificationGroupKey(entry.notification) == key) {
-      toRemove.emplace_back(entry.notification.id, entry.active);
-    }
+  for (const uint32_t id : m_model.groupIds(key, WallClock::now())) {
+    discard(id);
   }
-
-  for (const auto& [id, wasActive] : toRemove) {
-    if (wasActive) {
-      m_notifications.close(id, CloseReason::Dismissed);
-    }
-    m_notifications.removeHistoryEntry(id);
-    m_expandedIds.erase(id);
-  }
-
-  const bool hasRemaining = std::ranges::any_of(m_notifications.history(), [&](const auto& e) {
-    return notificationGroupKey(e.notification) == key;
-  });
-  if (!hasRemaining) {
-    m_expandedGroupKeys.erase(key);
-  }
-  m_lastSerial = 0;
+  m_model.collapseGroup(key);
 
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
@@ -1133,14 +1063,10 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
 }
 
 void NotificationsTab::toggleNotificationExpanded(uint32_t id) {
-  if (m_expandedIds.contains(id)) {
-    m_expandedIds.erase(id);
-  } else {
-    m_expandedIds.insert(id);
-  }
+  m_model.toggleExpanded(id);
 
   if (m_list != nullptr) {
-    if (const auto index = filteredIndexForId(id); index.has_value()) {
+    if (const auto index = m_model.indexOf(id); index.has_value()) {
       m_list->notifyItemChanged(*index);
     } else {
       m_list->notifyDataChanged();
@@ -1150,12 +1076,7 @@ void NotificationsTab::toggleNotificationExpanded(uint32_t id) {
 }
 
 void NotificationsTab::toggleGroupExpanded(const std::string& key) {
-  if (m_expandedGroupKeys.contains(key)) {
-    m_expandedGroupKeys.erase(key);
-  } else {
-    m_expandedGroupKeys.insert(key);
-  }
-  m_lastSerial = 0;
+  m_model.toggleGroup(key);
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
   }
@@ -1172,9 +1093,9 @@ void NotificationsTab::invokeNotificationAction(uint32_t id, const std::string& 
     return;
   }
 
-  m_lastSerial = 0;
+  m_model.invalidate();
   if (m_list != nullptr) {
-    if (const auto index = filteredIndexForId(id); index.has_value()) {
+    if (const auto index = m_model.indexOf(id); index.has_value()) {
       m_list->notifyItemChanged(*index);
     } else {
       m_list->notifyDataChanged();
@@ -1190,92 +1111,12 @@ bool NotificationsTab::refreshDataSnapshot() {
   }
   syncDndButton();
 
-  const bool groupByApp = m_config.config().notification.groupByApp;
-  const std::uint64_t serial = m_notifications.changeSerial();
-  const std::int64_t relativeSlot = currentRelativeTimeSlot();
-  const bool changed = serial != m_lastSerial
-      || relativeSlot != m_lastRelativeTimeSlot
-      || m_filterIndex != m_lastRebuildFilterIndex
-      || groupByApp != m_lastGroupByApp;
-  if (!changed) {
-    updateEmptyState(hasHistory, !m_filtered.empty());
-    return false;
-  }
-
-  m_filtered.reserve(m_notifications.history().size());
-
-  if (!groupByApp) {
-    m_expandedGroupKeys.clear();
-    m_filtered.clear();
-    for (const auto& historyEntry : std::views::reverse(m_notifications.history())) {
-      if (matchesHistoryFilter(historyEntry, m_filterIndex)) {
-        m_filtered.push_back({.notificationId = historyEntry.notification.id});
-      }
-    }
-  } else {
-    std::vector<NotificationGroup> groups;
-    std::unordered_map<std::string, std::size_t> groupIndexMap;
-
-    for (const auto& historyEntry : std::views::reverse(m_notifications.history())) {
-      if (!matchesHistoryFilter(historyEntry, m_filterIndex)) {
-        continue;
-      }
-      std::string key = notificationGroupKey(historyEntry.notification);
-      auto it = groupIndexMap.find(key);
-      if (it == groupIndexMap.end()) {
-        groupIndexMap[key] = groups.size();
-        groups.push_back(
-            NotificationGroup{
-                .groupKey = key,
-                .appName = notificationDisplayAppName(historyEntry.notification),
-                .entryIds = {historyEntry.notification.id},
-            }
-        );
-      } else {
-        groups[it->second].entryIds.push_back(historyEntry.notification.id);
-      }
-    }
-
-    std::erase_if(m_expandedGroupKeys, [&](const std::string& key) {
-      auto it = groupIndexMap.find(key);
-      return it == groupIndexMap.end() || groups[it->second].entryIds.size() <= 1;
-    });
-
-    m_filtered.clear();
-    for (const auto& group : groups) {
-      if (group.entryIds.size() == 1) {
-        m_filtered.push_back({.notificationId = group.entryIds.front()});
-        continue;
-      }
-      const bool isExpanded = m_expandedGroupKeys.contains(group.groupKey);
-      m_filtered.push_back(
-          NotificationDisplayItem{
-              .kind =
-                  isExpanded ? NotificationDisplayItemKind::GroupHeader : NotificationDisplayItemKind::CollapsedGroup,
-              .notificationId = group.entryIds.front(),
-              .groupKey = group.groupKey,
-              .appName = group.appName,
-              .totalCount = group.entryIds.size(),
-          }
-      );
-      if (isExpanded) {
-        for (const uint32_t id : group.entryIds) {
-          m_filtered.push_back({.kind = NotificationDisplayItemKind::GroupChild, .notificationId = id});
-        }
-      }
-    }
-  }
-
-  m_lastSerial = serial;
-  m_lastRelativeTimeSlot = relativeSlot;
-  m_lastRebuildFilterIndex = m_filterIndex;
-  m_lastGroupByApp = groupByApp;
-
-  updateEmptyState(hasHistory, !m_filtered.empty());
-  if (m_list != nullptr) {
+  const bool changed = m_model.refresh(m_config.config().notification.groupByApp, WallClock::now());
+  updateEmptyState(hasHistory, !m_model.items().empty());
+  if (changed && m_list != nullptr) {
     m_list->notifyDataChanged();
   }
-  return true;
+  return changed;
 }
 
 void NotificationsTab::syncDndButton() {
@@ -1312,20 +1153,8 @@ void NotificationsTab::updateEmptyState(bool hasHistory, bool hasFiltered) {
   }
 }
 
-std::optional<std::size_t> NotificationsTab::filteredIndexForId(uint32_t id) const {
-  for (std::size_t i = 0; i < m_filtered.size(); ++i) {
-    if (m_filtered[i].notificationId == id) {
-      return i;
-    }
-  }
-  return std::nullopt;
-}
-
 void NotificationsTab::dropVanishedFiltered() {
-  const auto vanished = [this](const NotificationDisplayItem& item) {
-    return m_notifications.findHistoryEntry(item.notificationId) == nullptr;
-  };
-  if (std::erase_if(m_filtered, vanished) > 0 && m_list != nullptr) {
+  if (m_model.dropVanished() && m_list != nullptr) {
     m_list->notifyDataChanged();
   }
 }
