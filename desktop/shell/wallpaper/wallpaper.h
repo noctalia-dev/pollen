@@ -11,11 +11,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
 class ConfigService;
-class IpcService;
 class RenderContext;
 class WaylandConnection;
 enum class WallpaperTransitionDirection;
@@ -47,11 +47,13 @@ public:
   void setOutputExternallyManaged(const std::string& connector, bool managed);
   [[nodiscard]] std::vector<WallpaperChange> onStateChange();
   void onGpuResourcesInvalidated();
-  void registerIpc(IpcService& ipc);
   // Apply and persist a wallpaper image. nullopt connector targets all connected
   // outputs plus the default. Returns false if the path does not exist or the
   // connector is unknown. Shared by the wallpaper-set IPC handler and plugin scripts.
-  bool applyWallpaperImage(const std::optional<std::string>& connector, const std::string& path);
+  bool applyWallpaperImage(
+      const std::optional<std::string>& connector, std::string_view path,
+      std::optional<std::string_view> callerCwd = std::nullopt
+  );
   bool onPointerEvent(const PointerEvent& event);
 
   struct Preview {
@@ -68,10 +70,6 @@ public:
   Signal<>& changed() noexcept { return m_changed; }
 
 private:
-  bool isConnectorKnown(std::string_view connector) const;
-  // Persist a resolved image path to a single connector, or to every connected
-  // output plus the default when no connector is given.
-  void applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath);
   void reload();
   void syncInstances();
   WallpaperRotation::Outputs shownOutputs() const;

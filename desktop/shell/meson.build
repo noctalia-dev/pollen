@@ -258,6 +258,7 @@ _desktop_shell_sources = files(
   'wallpaper/panel/wallpaper_tile.cpp',
   'wallpaper/wallpaper.cpp',
   'wallpaper/wallpaper_geometry.cpp',
+  'wallpaper/wallpaper_ipc.cpp',
   'wallpaper/wallpaper_paths.cpp',
   'wallpaper/wallpaper_rotation.cpp',
   'wallpaper/wallpaper_shuffle_state.cpp',

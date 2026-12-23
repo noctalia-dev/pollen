@@ -4,7 +4,6 @@
 #include "core/log.h"
 #include "core/random.h"
 #include "cursor-shape-v1-client-protocol.h"
-#include "ipc/ipc_service.h"
 #include "render/animation/animation.h"
 #include "render/backend/render_backend.h"
 #include "render/core/render_styles.h"
@@ -18,7 +17,6 @@
 #include "ui/controls/box.h"
 #include "ui/palette.h"
 #include "util/file_utils.h"
-#include "util/string_utils.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
 
@@ -119,8 +117,7 @@ namespace {
     return params;
   }
 
-  std::optional<std::string>
-  resolveWallpaperPath(std::string_view path, std::optional<std::string_view> callerCwd = std::nullopt) {
+  std::optional<std::string> resolveWallpaperPath(std::string_view path, std::optional<std::string_view> callerCwd) {
     if (path.empty()) {
       return std::nullopt;
     }
@@ -386,112 +383,25 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
   return changes;
 }
 
-bool Wallpaper::isConnectorKnown(std::string_view connector) const {
-  return std::ranges::any_of(m_wayland.outputs(), [&](const WaylandOutput& out) {
-    return !out.connectorName.empty() && out.connectorName == connector;
-  });
-}
-
-void Wallpaper::applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath) {
-  // Per-output paths take precedence over the default, so an all-output switch must update both.
+bool Wallpaper::applyWallpaperImage(
+    const std::optional<std::string>& connector, std::string_view path, std::optional<std::string_view> callerCwd
+) {
   std::vector<std::string> connectors;
-  if (!connector.has_value()) {
-    for (const auto& out : m_wayland.outputs()) {
-      if (!out.connectorName.empty()) {
-        connectors.push_back(out.connectorName);
-      }
+  for (const auto& output : m_wayland.outputs()) {
+    if (!output.connectorName.empty()) {
+      connectors.push_back(output.connectorName);
     }
   }
-  m_config.setWallpaperPath(connector, resolvedPath, connectors);
-}
-
-bool Wallpaper::applyWallpaperImage(const std::optional<std::string>& connector, const std::string& path) {
-  if (connector.has_value() && !isConnectorKnown(*connector)) {
+  if (connector && !std::ranges::contains(connectors, *connector)) {
     return false;
   }
-  const auto resolved = resolveWallpaperPath(path);
-  if (!resolved.has_value()) {
+  const auto resolved = resolveWallpaperPath(path, callerCwd);
+  if (!resolved) {
     return false;
   }
-  applyResolvedWallpaper(connector, *resolved);
+  // Per-output paths take precedence over the default, so an all-output switch must update both.
+  m_config.setWallpaperPath(connector, *resolved, connector ? std::vector<std::string>{} : connectors);
   return true;
-}
-
-void Wallpaper::registerIpc(IpcService& ipc) {
-  auto validateOutputConnector = [this](std::string_view outputConnector) -> std::optional<std::string> {
-    if (isConnectorKnown(outputConnector)) {
-      return {};
-    }
-
-    std::vector<std::string> known;
-    const auto& outputs = m_wayland.outputs();
-    for (const auto& out : outputs) {
-      if (!out.connectorName.empty()) {
-        known.push_back(out.connectorName);
-      }
-    }
-    const std::string suffix =
-        known.empty() ? std::string() : std::string("; known: ") + StringUtils::join(known, ", ");
-    return "unknown output \"" + std::string(outputConnector) + "\"" + suffix;
-  };
-
-  const auto switchHandler = [this, validateOutputConnector](WallpaperRotation::Pick action) {
-    return [this, action, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
-      std::optional<std::string_view> connector;
-      if (!args.positionals.empty()) {
-        connector = args.positionals.front();
-        if (auto error = validateOutputConnector(*connector)) {
-          return std::unexpected(std::move(*error));
-        }
-      }
-      switch (m_rotation.switchTo(action, connector)) {
-      case WallpaperRotation::Outcome::Changed:
-        return {};
-      case WallpaperRotation::Outcome::NoChange:
-        return "no other wallpaper available to switch to";
-      case WallpaperRotation::Outcome::Unavailable:
-        return std::unexpected("no wallpapers available or wallpaper disabled");
-      }
-      return std::unexpected("failed to switch wallpaper");
-    };
-  };
-
-  ipc.bind(pollen::desktop::cli::msg::wallpaperRandom, switchHandler(WallpaperRotation::Pick::Random));
-  ipc.bind(pollen::desktop::cli::msg::wallpaperNext, switchHandler(WallpaperRotation::Pick::Next));
-  ipc.bind(pollen::desktop::cli::msg::wallpaperPrevious, switchHandler(WallpaperRotation::Pick::Previous));
-
-  ipc.bind(
-      pollen::desktop::cli::msg::wallpaperGet,
-      [this, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
-        if (args.positionals.empty()) {
-          return m_config.wallpaper().defaultPath();
-        }
-        const auto connector = args.positionals.front();
-        if (auto error = validateOutputConnector(connector)) {
-          return std::unexpected(std::move(*error));
-        }
-        return m_config.wallpaper().pathFor(std::string(connector));
-      }
-  );
-
-  ipc.bind(
-      pollen::desktop::cli::msg::wallpaperSet,
-      [this, &ipc, validateOutputConnector](const IpcService::Args& args) -> IpcService::Result {
-        std::optional<std::string> connector;
-        if (args.positionals.size() == 2) {
-          connector = args.positionals.front();
-          if (auto error = validateOutputConnector(*connector)) {
-            return std::unexpected(std::move(*error));
-          }
-        }
-        const auto resolved = resolveWallpaperPath(args.positionals.back(), ipc.callerCwd());
-        if (!resolved) {
-          return std::unexpected("path does not exist or is not a regular file");
-        }
-        applyResolvedWallpaper(connector, *resolved);
-        return {};
-      }
-  );
 }
 
 void Wallpaper::syncInstances() {
