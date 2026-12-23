@@ -1,10 +1,9 @@
 #pragma once
 
-#include "core/timer_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/node.h"
-#include "ui/controls/input/caret_stops.h"
 #include "ui/controls/input/edit_buffer.h"
+#include "ui/controls/input/password_mask.h"
 #include "ui/controls/input/pointer_selection.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -18,20 +17,16 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 class TextClipboard;
 class GlyphNode;
 class InputArea;
-class Label;
+class InputTextView;
 class RectNode;
 
 class Input : public Node, public TextInputClient {
 public:
-  enum class PasswordMaskStyle : std::uint8_t {
-    CircleFilled = 0,
-    RandomIcons = 1,
-  };
+  using PasswordMaskStyle = PasswordMask::Variant;
 
   Input();
   ~Input() override;
@@ -106,77 +101,37 @@ private:
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   void handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false);
-  void notifyTextInputStateChanged(TextInputChangeCause cause);
-  bool notifyCompositionChanged();
+  void dragSelection(float x, float y);
+  void clearFromButton();
   // Drops an active composition. False when the composition callback destroyed this Input.
   bool cancelPreedit();
-  void applyVisualState();
-  void updateDisplayText();
-  // The text changed, or a preedit left it: shows it and tells the input method.
+  // The buffer's text changed: resizes the visible area for the clear button and shows the new text.
+  void textChanged();
+  // The user changed the text, or a preedit left it: shows it with the caret and tells the input method.
   void refreshEditedText();
-  void requestCaretUpdate();
-  void updateInteractiveGeometry();
-  void clearFromButton();
-  void updateCursorVisibility();
-  void revealCursor();
-  void startCursorBlink();
-  void stopCursorBlink();
-  void ensureCursorVisible();
-  void clampScrollOffset();
-  float textViewportWidth() const noexcept;
+  // The same after moving the caret or the selection.
+  void refreshCaret();
+  void notifyTextInputStateChanged();
+  bool notifyCompositionChanged();
+  void applyVisualState();
+  void resizeTextView();
+  // Distance from the control's edge to the text.
+  float textInset() const noexcept;
   bool clearButtonVisible() const noexcept;
   float clearButtonHitWidth() const noexcept;
   float clearButtonTextReserveWidth() const noexcept;
-  bool isReadOnlyVisual() const noexcept;
-  bool passwordMasked() const noexcept { return m_buffer.secret() && !m_passwordRevealed; }
-  bool labelSlicingEnabled() const noexcept;
-  float restingScrollOffset() const;
-  void syncPasswordGlyphNodes(std::size_t count);
-  void animatePasswordGlyphIn(GlyphNode& glyph);
 
-  float textViewportHeight() const noexcept;
-  float currentLineHeight() const noexcept;
-  void ensureCursorVisibleY();
-  void clampScrollOffsetY();
-  void syncSelectionLineRects(std::size_t count);
-
-  void markTextContentChanged();
-  void ensureCursorStopsFresh();
-  void rebuildCursorStops(Renderer& renderer);
-  void recomputeContentLeadSlack(Renderer& renderer, float width, bool showClearButton);
-  void updateLabelVisibleSlice(Renderer& renderer);
-  void syncLabelScrollPosition();
+  EditBuffer m_buffer;
+  PointerSelection m_pointerSelection{m_buffer};
+  std::uint64_t m_editRevision = 0;
+  // Sticky caret column for Up/Down runs.
+  std::optional<float> m_goalCaretX;
 
   RectNode* m_background = nullptr;
-  Node* m_textViewport = nullptr;
-  RectNode* m_selectionRect = nullptr;
-  Label* m_label = nullptr;
-  RectNode* m_cursor = nullptr;
+  InputTextView* m_text = nullptr;
   InputArea* m_inputArea = nullptr;
   InputArea* m_clearButtonArea = nullptr;
   GlyphNode* m_clearButtonGlyph = nullptr;
-
-  EditBuffer m_buffer;
-  std::string m_placeholder;
-  std::uint64_t m_editRevision = 0;
-
-  CaretStops m_stops{m_buffer};
-  bool m_textMetricsDirty = true;
-  float m_cachedLabelY = 0.0F;
-  std::string m_labelVisibleSlice;
-  std::size_t m_labelVisibleStartByte = 0;
-  float m_labelSliceOriginX = 0.0F;
-  std::vector<GlyphNode*> m_passwordGlyphs;
-  std::vector<RectNode*> m_selectionLineRects;
-  float m_scrollOffset = 0.0F;
-  float m_scrollOffsetY = 0.0F;
-  // Multiline: the caret moved or the text changed since the last layout, so
-  // the next layout scrolls it into view. Otherwise layout keeps the offset.
-  bool m_revealCursorYPending = false;
-  // Sticky caret column for Up/Down runs.
-  std::optional<float> m_goalCaretX;
-  bool m_cursorBlinkVisible = true;
-  Timer m_cursorBlinkTimer;
 
   std::function<void(const std::string&)> m_onChange;
   std::function<void(bool)> m_onCompositionChange;
@@ -189,24 +144,17 @@ private:
   bool m_submitOnEnter = false;
   float m_controlHeight = Style::controlHeight;
   float m_horizontalPadding = Style::spaceMd;
+  float m_minLayoutWidth = 0.0F;
   float m_clearButtonWidth = 0.0F;
   bool m_clearButtonEnabled = false;
   bool m_passwordRevealed = false;
-  bool m_multiline = false;
   bool m_invalid = false;
   bool m_frameVisible = true;
   bool m_embeddedOnSolidPrimary = false;
   ColorRole m_surfaceRole = ColorRole::SurfaceContainer;
   float m_surfaceOpacity = 1.0F;
   bool m_enabled = true;
-  // Retained from doLayout() (same surface-stable lifetime contract as Image::m_renderer) so pointer
-  // hit-testing and navigation can refresh cursor stops immediately after preedit removal.
-  Renderer* m_renderer = nullptr;
   TextInputService* m_textInputService = nullptr;
-  float m_minLayoutWidth = 0.0F;
-  float m_contentLeadSlack = 0.0F;
-  TextAlign m_textAlign = TextAlign::Start;
-  PointerSelection m_pointerSelection{m_buffer};
   Signal<>::ScopedConnection m_paletteConn;
   Signal<>::ScopedConnection m_inputBordersConn;
   Signal<>::ScopedConnection m_radiusConn;

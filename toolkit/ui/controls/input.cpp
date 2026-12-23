@@ -6,8 +6,6 @@
 #include "core/input/key_symbols.h"
 #include "core/text_clipboard.h"
 #include "cursor-shape-v1-client-protocol.h"
-#include "render/animation/animation.h"
-#include "render/animation/animation_manager.h"
 #include "render/core/color.h"
 #include "render/core/render_styles.h"
 #include "render/core/renderer.h"
@@ -15,86 +13,40 @@
 #include "render/scene/input_area.h"
 #include "render/scene/rect_node.h"
 #include "render/text/glyph_registry.h"
-#include "ui/controls/label.h"
+#include "ui/controls/input/text_view.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
 #include "wayland/text_input_service.h"
 
 #include <algorithm>
-#include <array>
-#include <cctype>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <linux/input-event-codes.h>
 #include <memory>
-#include <numbers>
 #include <optional>
 #include <string>
+#include <utility>
 #include <wayland-client-protocol.h>
 
 namespace {
 
   TextClipboard* g_clipboard = nullptr;
-  Input::PasswordMaskStyle g_passwordMaskStyle = Input::PasswordMaskStyle::CircleFilled;
   bool g_readlineShortcuts = false;
   std::function<bool(std::uint32_t, std::uint32_t)> g_validateKeyMatcher;
 
   constexpr float kMinWidth = 48.0F;
-  constexpr float kCursorWidth = 1.25F;
-  constexpr float kCursorPadV = 4.0F;
-  constexpr float kCursorMinHeight = 14.0F;
-  constexpr float kCursorHeightRatio = 0.50F;
-  constexpr float kCursorRevealPadding = 2.0F;
   constexpr float kClearGlyphScale = 0.85F;
-  constexpr auto kCursorBlinkInterval = std::chrono::milliseconds(530);
-  constexpr auto kCursorBlinkResumeDelay = std::chrono::milliseconds(650);
   constexpr float kTextInnerInset = 3.0F;
   constexpr float kPlaceholderAlpha = 0.68F;
   constexpr float kPrimaryPlaceholderAlpha = 0.50F;
-  constexpr float kPasswordGlyphScale = 0.82F;
-  // Keep in sync with cairo_text_renderer single-texture width clip (GL_MAX_TEXTURE_SIZE).
-  constexpr float kMaxLabelRasterWidth = 8192.0F - 64.0F;
-  // Multiline mode: vertical text inset, wheel step in lines, and the stub
-  // highlight width (in em) marking a selected line break.
-  constexpr float kMultilinePadV = Style::spaceSm;
+  constexpr float kPrimaryReadOnlyAlpha = 0.65F;
   constexpr float kWheelScrollLines = 3.0F;
-  constexpr float kSelectionLineBreakStubEm = 0.4F;
+  constexpr float kDragScrollEdge = 12.0F;
 
   float chromeScaleForControlHeight(float controlHeight) noexcept {
     return std::max(0.1F, controlHeight / Style::controlHeight);
-  }
-
-  char32_t passwordMaskCodepointForIndex(std::size_t index) {
-    if (g_passwordMaskStyle == Input::PasswordMaskStyle::CircleFilled) {
-      return GlyphRegistry::lookup("circle-filled");
-    }
-    static const std::array<char32_t, 7> randomCodepoints = {
-        GlyphRegistry::lookup("circle-filled"),        GlyphRegistry::lookup("pentagon-filled"),
-        GlyphRegistry::lookup("michelin-star-filled"), GlyphRegistry::lookup("square-rounded-filled"),
-        GlyphRegistry::lookup("guitar-pick-filled"),   GlyphRegistry::lookup("blob-filled"),
-        GlyphRegistry::lookup("triangle-filled"),
-    };
-    return randomCodepoints[index % randomCodepoints.size()];
-  }
-
-  void layoutPasswordMaskGlyph(
-      Renderer& renderer, GlyphNode& glyph, char32_t codepoint, float glyphSize, float cellX, float cellSize,
-      float inputHeight
-  ) {
-    glyph.setCodepoint(codepoint);
-    glyph.setFontSize(glyphSize);
-    glyph.setHitTestVisible(false);
-    const auto metrics = renderer.measureGlyph(codepoint, glyphSize);
-    // Shared horizontal em grid; per-glyph ink center on a common row line.
-    const float cellCenterX = cellX + cellSize * 0.5F;
-    const float emCenterX = glyphSize * 0.5F;
-    const float inkCenterY = (metrics.top + metrics.bottom) * 0.5F;
-    const float rowCenterY = inputHeight * 0.5F;
-    glyph.setPosition(cellCenterX - emCenterX, rowCenterY - inkCenterY);
-    // The node origin is the glyph baseline, so the ink center is the pivot animated scale/rotation must use.
-    glyph.setTransformOrigin((metrics.left + metrics.right) * 0.5F, inkCenterY);
   }
 
   Color resolved(ColorRole role, float alpha = 1.0F) { return colorForRole(role, alpha); }
@@ -108,69 +60,29 @@ namespace {
 } // namespace
 
 Input::Input() {
-  // 0: background
-  auto bg = std::make_unique<RectNode>();
-  m_background = static_cast<RectNode*>(addChild(std::move(bg)));
-
-  // 1: text viewport clip layer
-  auto textViewport = std::make_unique<Node>();
-  textViewport->setClipChildren(true);
-  textViewport->setHitTestVisible(false);
-  m_textViewport = addChild(std::move(textViewport));
-
-  // Text-layer children:
-  // 0: selection highlight (rendered behind text)
-  auto sel = std::make_unique<RectNode>();
-  sel->setStyle(
-      RoundedRectStyle{
-          .fill = resolved(ColorRole::Primary),
-          .fillMode = FillMode::Solid,
-          .radius = 2.0F,
-      }
-  );
-  sel->setOpacity(0.3F);
-  sel->setVisible(false);
-  m_selectionRect = static_cast<RectNode*>(m_textViewport->addChild(std::move(sel)));
-
-  // 1: text
-  auto label = std::make_unique<Label>();
-  label->setMaxLines(1);
-  label->setColor(colorSpecFromRole(ColorRole::OnSurface));
-  m_label = static_cast<Label*>(m_textViewport->addChild(std::move(label)));
-
-  // 2: cursor
-  auto cursor = std::make_unique<RectNode>();
-  cursor->setStyle(
-      RoundedRectStyle{
-          .fill = resolved(ColorRole::Primary),
-          .fillMode = FillMode::Solid,
-          .radius = 1.0F,
-      }
-  );
-  cursor->setVisible(false);
-  m_cursor = static_cast<RectNode*>(m_textViewport->addChild(std::move(cursor)));
-
-  // Full-field input area.
+  // The text view reads the focus from the full-field input area, which sits above it.
   auto area = std::make_unique<InputArea>();
+  m_inputArea = area.get();
+
+  m_background = static_cast<RectNode*>(addChild(std::make_unique<RectNode>()));
+  m_text = static_cast<InputTextView*>(addChild(std::make_unique<InputTextView>(m_buffer, *m_inputArea)));
+
   area->setFocusable(true);
   area->setTextInputClient(this);
   area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_TEXT);
   area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyVisualState(); });
   area->setOnLeave([this] { applyVisualState(); });
   area->setOnFocusGain([this] {
-    revealCursor();
-    startCursorBlink();
+    m_text->focusGained();
     applyVisualState();
-    m_revealCursorYPending = true;
-    markLayoutDirty();
     // Focus gain is delivered before pointer press in the same dispatch pass.
     // Defer scroll-to-caret so click placement sees the blurred scroll offset (0).
     const std::weak_ptr<int> alive = m_aliveToken;
     DeferredCall::callLater([this, alive] {
-      if (alive.expired() || m_inputArea == nullptr || !m_inputArea->focused()) {
+      if (alive.expired() || !m_inputArea->focused()) {
         return;
       }
-      requestCaretUpdate();
+      m_text->caretMoved();
     });
     if (m_onFocusGain) {
       m_onFocusGain();
@@ -180,16 +92,10 @@ Input::Input() {
     const std::weak_ptr<int> alive = m_aliveToken;
     ++m_editRevision;
     const bool removedPreedit = m_buffer.removePreedit();
-    stopCursorBlink();
-    updateCursorVisibility();
-    if (!m_multiline) {
-      m_scrollOffset = 0.0F;
-    }
+    m_text->focusLost();
     applyVisualState();
-    markLayoutDirty();
     if (removedPreedit) {
-      updateDisplayText();
-      markTextContentChanged();
+      textChanged();
     }
     const auto onSubmit = m_submitOnFocusLoss ? m_onSubmit : nullptr;
     const auto onFocusLoss = m_onFocusLoss;
@@ -213,83 +119,27 @@ Input::Input() {
         return;
       }
       m_goalCaretX.reset();
-      ensureCursorStopsFresh();
-      const float textStartX = m_horizontalPadding + kTextInnerInset;
-      std::size_t offset = m_multiline
-          ? m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
-          : m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
-      m_pointerSelection.press(m_stops, offset, data.localX, data.localY, data.button);
-      requestCaretUpdate();
-      revealCursor();
-      notifyTextInputStateChanged(TextInputChangeCause::Other);
+      const std::size_t byte = m_text->byteAt(data.localX - textInset(), data.localY);
+      m_pointerSelection.press(m_text->stops(), byte, data.localX, data.localY, data.button);
+      refreshCaret();
     }
   });
   area->setOnMotion([this](const InputArea::PointerData& data) {
-    if (m_inputArea != nullptr && m_inputArea->pressed()) {
-      m_goalCaretX.reset();
-      ensureCursorStopsFresh();
-      const float textStartX = m_horizontalPadding + kTextInnerInset;
-      if (m_multiline) {
-        // Drag near the top/bottom edge pans the viewport a line per motion event.
-        const float heightPx = height() > 0.0F ? height() : m_controlHeight;
-        const float edgePx = 12.0F;
-        if (data.localY <= edgePx) {
-          m_scrollOffsetY -= currentLineHeight();
-        } else if (data.localY >= heightPx - edgePx) {
-          m_scrollOffsetY += currentLineHeight();
-        }
-        clampScrollOffsetY();
-        const std::size_t offset =
-            m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY);
-        m_pointerSelection.drag(m_stops, offset);
-        updateInteractiveGeometry();
-        updateCursorVisibility();
-        markPaintDirty();
-        revealCursor();
-        notifyTextInputStateChanged(TextInputChangeCause::Other);
-        return;
-      }
-      const float widthPx = width() > 0.0F ? width() : kMinWidth;
-      const float edgePx = std::max(12.0F, m_horizontalPadding);
-      const float scrollNudge = std::max(4.0F, textViewportWidth() * 0.02F);
-      bool handledByEdgeScroll = false;
-      std::size_t offset = m_buffer.caret();
-      if (data.localX <= edgePx) {
-        m_scrollOffset -= scrollNudge;
-        offset = m_buffer.previousChar(m_buffer.caret());
-        handledByEdgeScroll = true;
-      } else if (data.localX >= widthPx - edgePx) {
-        m_scrollOffset += scrollNudge;
-        offset = m_buffer.nextChar(m_buffer.caret());
-        handledByEdgeScroll = true;
-      }
-      clampScrollOffset();
-      if (!handledByEdgeScroll) {
-        offset = m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
-      }
-      m_pointerSelection.drag(m_stops, offset);
-      requestCaretUpdate();
-      revealCursor();
-      notifyTextInputStateChanged(TextInputChangeCause::Other);
+    if (m_inputArea->pressed()) {
+      dragSelection(data.localX, data.localY);
     }
   });
   area->setOnAxisHandler([this](const InputArea::PointerData& data) {
-    if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL || m_inputArea == nullptr || !m_inputArea->focused()) {
+    if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL || !m_inputArea->focused()) {
       return false;
     }
-    if (m_multiline) {
+    if (m_text->multiline()) {
       // Pan the viewport without moving the caret.
-      const float delta = data.scrollDelta(currentLineHeight() * kWheelScrollLines);
-      if (delta == 0.0F) {
+      const float delta = data.scrollDelta(m_text->lineHeight() * kWheelScrollLines);
+      if (delta == 0.0F || !m_text->scrollBy(delta)) {
         return false;
       }
-      const float previous = m_scrollOffsetY;
-      m_scrollOffsetY += delta;
-      clampScrollOffsetY();
-      if (std::abs(m_scrollOffsetY - previous) < 0.001F) {
-        return false;
-      }
-      updateInteractiveGeometry();
+      m_text->updateGeometry();
       markPaintDirty();
       return true;
     }
@@ -300,13 +150,11 @@ Input::Input() {
     // Wheel should move caret through text, not pan viewport directly.
     const std::size_t caret = m_buffer.caret();
     m_buffer.moveCaret(delta > 0.0F ? m_buffer.previousChar(caret) : m_buffer.nextChar(caret), false);
-    requestCaretUpdate();
-    revealCursor();
-    notifyTextInputStateChanged(TextInputChangeCause::Other);
+    refreshCaret();
     return true;
   });
   area->setOnKeyDown([this](const InputArea::KeyData& k) { handleKey(k.sym, k.utf32, k.modifiers, k.preedit); });
-  m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
+  addChild(std::move(area));
 
   // Optional clear button, kept above the full-field input area for hit-testing.
   auto clearButtonArea = std::make_unique<InputArea>();
@@ -325,11 +173,9 @@ Input::Input() {
   clearGlyph->setHitTestVisible(false);
   m_clearButtonGlyph = static_cast<GlyphNode*>(m_clearButtonArea->addChild(std::move(clearGlyph)));
 
+  resizeTextView();
   applyVisualState();
-  m_paletteConn = paletteChanged().connect([this] {
-    updateDisplayText();
-    applyVisualState();
-  });
+  m_paletteConn = paletteChanged().connect([this] { applyVisualState(); });
   m_inputBordersConn = Style::inputBordersChanged().connect([this] { applyVisualState(); });
   m_radiusConn = Style::cornerRadiusChanged().connect([this] { applyVisualState(); });
 }
@@ -341,36 +187,87 @@ Input::~Input() {
   }
 }
 
+void Input::dragSelection(float x, float y) {
+  m_goalCaretX.reset();
+  const CaretStops& stops = m_text->stops();
+  if (m_text->multiline()) {
+    // Drag near the top/bottom edge pans the viewport a line per motion event.
+    if (y <= kDragScrollEdge) {
+      m_text->scrollBy(-m_text->lineHeight());
+    } else if (y >= m_text->height() - kDragScrollEdge) {
+      m_text->scrollBy(m_text->lineHeight());
+    }
+    m_pointerSelection.drag(stops, m_text->byteAt(x - textInset(), y));
+    m_text->updateGeometry();
+    m_text->showCaret();
+    notifyTextInputStateChanged();
+    return;
+  }
+
+  const float edge = std::max(kDragScrollEdge, m_horizontalPadding);
+  const float nudge = std::max(4.0F, m_text->width() * 0.02F);
+  std::size_t byte = 0;
+  if (x <= edge) {
+    m_text->scrollBy(-nudge);
+    byte = m_buffer.previousChar(m_buffer.caret());
+  } else if (x >= width() - edge) {
+    m_text->scrollBy(nudge);
+    byte = m_buffer.nextChar(m_buffer.caret());
+  } else {
+    byte = m_text->byteAt(x - textInset(), y);
+  }
+  m_pointerSelection.drag(stops, byte);
+  refreshCaret();
+}
+
 void Input::setValue(std::string_view value) {
   m_buffer.setText(value);
   m_goalCaretX.reset();
-  updateDisplayText();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markTextContentChanged();
+  textChanged();
+  notifyTextInputStateChanged();
   notifyCompositionChanged();
 }
 
-void Input::setPlaceholder(std::string_view placeholder) {
-  if (m_placeholder == placeholder) {
+void Input::setPlaceholder(std::string_view placeholder) { m_text->setPlaceholder(placeholder); }
+
+void Input::setFont(TextFont font) { m_text->setFont(std::move(font)); }
+
+void Input::setFontSize(float size) { setFont(m_text->font().sized(size)); }
+
+void Input::setTextAlign(TextAlign align) { m_text->setTextAlign(align); }
+
+void Input::setPasswordMode(bool enabled) {
+  // Mutually exclusive with multiline; multiline wins.
+  if (enabled && m_text->multiline()) {
     return;
   }
-  m_placeholder = std::string(placeholder);
-  if (m_buffer.text().empty()) {
-    updateDisplayText();
-    markLayoutDirty();
-  }
-}
-
-void Input::setFont(TextFont font) {
-  font.size = std::max(1.0F, font.size);
-  if (m_label->font() == font) {
+  if (m_buffer.secret() == enabled) {
     return;
   }
-  m_label->setFont(std::move(font));
-  markTextContentChanged();
+  m_buffer.setSecret(enabled);
+  m_passwordRevealed = false;
+  m_text->setMasked(enabled);
+  notifyTextInputStateChanged();
 }
 
-void Input::setFontSize(float size) { setFont(m_label->font().sized(size)); }
+void Input::setPasswordRevealed(bool revealed) {
+  if (!m_buffer.secret() || m_passwordRevealed == revealed) {
+    return;
+  }
+  m_passwordRevealed = revealed;
+  m_text->setMasked(!revealed);
+  notifyTextInputStateChanged();
+}
+
+void Input::setMultiline(bool enabled) {
+  if (m_text->multiline() == enabled) {
+    return;
+  }
+  setPasswordMode(false);
+  m_text->setMultiline(enabled);
+  m_goalCaretX.reset();
+  notifyTextInputStateChanged();
+}
 
 void Input::setControlHeight(float height) {
   const float next = std::max(1.0F, height);
@@ -397,67 +294,6 @@ void Input::setClearButtonEnabled(bool enabled) {
   }
   m_clearButtonEnabled = enabled;
   markLayoutDirty();
-}
-
-void Input::setPasswordMode(bool enabled) {
-  // Mutually exclusive with multiline; multiline wins.
-  if (enabled && m_multiline) {
-    return;
-  }
-  if (m_buffer.secret() == enabled) {
-    return;
-  }
-  m_buffer.setSecret(enabled);
-  m_passwordRevealed = false;
-  if (!enabled) {
-    syncPasswordGlyphNodes(0);
-  }
-  updateDisplayText();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markTextContentChanged();
-}
-
-void Input::setPasswordRevealed(bool revealed) {
-  if (!m_buffer.secret() || m_passwordRevealed == revealed) {
-    return;
-  }
-  m_passwordRevealed = revealed;
-  if (m_passwordRevealed) {
-    syncPasswordGlyphNodes(0);
-  }
-  updateDisplayText();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markTextContentChanged();
-}
-
-void Input::setMultiline(bool enabled) {
-  if (m_multiline == enabled) {
-    return;
-  }
-  m_multiline = enabled;
-  if (enabled && m_buffer.secret()) {
-    m_buffer.setSecret(false);
-    m_passwordRevealed = false;
-    syncPasswordGlyphNodes(0);
-  }
-  if (m_label != nullptr) {
-    m_label->setMaxLines(enabled ? 0 : 1);
-    if (!enabled) {
-      m_label->setMaxWidth(0.0F);
-    }
-  }
-  if (!enabled) {
-    syncSelectionLineRects(0);
-    if (m_selectionRect != nullptr) {
-      m_selectionRect->setVisible(false);
-    }
-  }
-  m_scrollOffset = 0.0F;
-  m_scrollOffsetY = 0.0F;
-  m_goalCaretX.reset();
-  updateDisplayText();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markTextContentChanged();
 }
 
 void Input::setInvalid(bool invalid) {
@@ -493,14 +329,6 @@ void Input::setMinLayoutWidth(float width) {
     return;
   }
   m_minLayoutWidth = next;
-  markLayoutDirty();
-}
-
-void Input::setTextAlign(TextAlign align) {
-  if (m_textAlign == align) {
-    return;
-  }
-  m_textAlign = align;
   markLayoutDirty();
 }
 
@@ -569,7 +397,7 @@ void Input::setValidateKeyMatcher(std::function<bool(std::uint32_t, std::uint32_
   g_validateKeyMatcher = std::move(matcher);
 }
 
-void Input::setPasswordMaskStyle(PasswordMaskStyle style) noexcept { g_passwordMaskStyle = style; }
+void Input::setPasswordMaskStyle(PasswordMaskStyle style) noexcept { PasswordMask::setVariant(style); }
 
 void Input::setReadlineShortcutsEnabled(bool enabled) noexcept { g_readlineShortcuts = enabled; }
 
@@ -584,49 +412,42 @@ void Input::selectRange(std::size_t start, std::size_t end) {
     return;
   }
   m_buffer.select(start, end);
-  updateInteractiveGeometry();
-  revealCursor();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
-  markPaintDirty();
+  m_text->updateGeometry();
+  m_text->showCaret();
+  notifyTextInputStateChanged();
 }
 
 bool Input::cancelPreedit() {
   if (!m_buffer.removePreedit()) {
     return true;
   }
-  updateDisplayText();
-  markTextContentChanged();
+  textChanged();
   return notifyCompositionChanged();
 }
 
 TextInputState Input::textInputState() const {
   EditBuffer::Surrounding surrounding = m_buffer.surrounding();
 
-  float cursorSceneX = 0.0F;
-  float cursorSceneY = 0.0F;
-  if (m_textViewport != nullptr) {
-    Node::absolutePosition(m_textViewport, cursorSceneX, cursorSceneY);
-  }
-  if (m_cursor != nullptr) {
-    cursorSceneX += m_cursor->x();
-    cursorSceneY += m_cursor->y();
-  }
+  float caretX = 0.0F;
+  float caretY = 0.0F;
+  Node::absolutePosition(m_text, caretX, caretY);
+  const LayoutRect caret = m_text->caretRect();
+  caretX += caret.x;
+  caretY += caret.y;
 
   const bool password = m_buffer.secret();
-  const float cursorWidth = m_cursor != nullptr ? m_cursor->width() : 1.0F;
-  const float cursorHeight = m_cursor != nullptr ? m_cursor->height() : m_controlHeight;
   return TextInputState{
       .surroundingText = password ? std::string{} : std::move(surrounding.text),
       .cursor = byteOffsetToProtocolInt(surrounding.caret),
       .anchor = byteOffsetToProtocolInt(surrounding.anchor),
-      .cursorRectX = static_cast<std::int32_t>(std::round(cursorSceneX)),
-      .cursorRectY = static_cast<std::int32_t>(std::round(cursorSceneY)),
-      .cursorRectWidth = static_cast<std::int32_t>(std::max(1.0F, std::round(cursorWidth))),
-      .cursorRectHeight = static_cast<std::int32_t>(std::max(1.0F, std::round(cursorHeight))),
+      .cursorRectX = static_cast<std::int32_t>(std::round(caretX)),
+      .cursorRectY = static_cast<std::int32_t>(std::round(caretY)),
+      .cursorRectWidth = static_cast<std::int32_t>(std::max(1.0F, std::round(caret.width))),
+      .cursorRectHeight = static_cast<std::int32_t>(std::max(1.0F, std::round(caret.height))),
       .purpose = password ? TextInputPurpose::Password : TextInputPurpose::Normal,
       .sendSurroundingText = !password,
       .sensitiveData = password,
-      .hiddenText = passwordMasked(),
+      .hiddenText = m_text->masked(),
       .preeditVisible = !password,
   };
 }
@@ -639,11 +460,9 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
   ++m_editRevision;
   const EditBuffer::InputMethodResult result = m_buffer.applyInputMethodEdit(edit);
   if (result.textChanged || edit.submit) {
-    updateDisplayText();
-    markTextContentChanged();
-    updateInteractiveGeometry();
-    revealCursor();
-    markPaintDirty();
+    textChanged();
+    m_text->updateGeometry();
+    m_text->showCaret();
   }
 
   const std::optional<std::string> submitValue =
@@ -669,11 +488,9 @@ void Input::textInputResetPreedit() {
     return;
   }
   ++m_editRevision;
-  updateDisplayText();
-  markTextContentChanged();
-  updateInteractiveGeometry();
-  revealCursor();
-  markPaintDirty();
+  textChanged();
+  m_text->updateGeometry();
+  m_text->showCaret();
   notifyCompositionChanged();
 }
 
@@ -684,225 +501,6 @@ void Input::textInputDeactivated(TextInputService& service) {
     ++m_editRevision;
     m_textInputService = nullptr;
   }
-}
-
-void Input::markTextContentChanged() {
-  m_textMetricsDirty = true;
-  m_revealCursorYPending = true;
-  markLayoutDirty();
-}
-
-void Input::ensureCursorStopsFresh() {
-  if (!m_textMetricsDirty || m_renderer == nullptr) {
-    return;
-  }
-  rebuildCursorStops(*m_renderer);
-  const float minFromHint = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : 0.0F;
-  const float wBase = width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth);
-  const float w = std::max(wBase, minFromHint);
-  recomputeContentLeadSlack(*m_renderer, w, clearButtonVisible());
-  if (m_multiline) {
-    clampScrollOffsetY();
-  } else {
-    clampScrollOffset();
-  }
-}
-
-void Input::rebuildCursorStops(Renderer& renderer) {
-  if (!m_textMetricsDirty) {
-    return;
-  }
-  if (m_multiline) {
-    m_stops.layOutWrapped(renderer, m_label->font(), textViewportWidth());
-  } else if (passwordMasked()) {
-    m_stops.layOutMasked(std::round(m_label->font().size * kPasswordGlyphScale));
-  } else {
-    m_stops.layOutLine(renderer, m_label->font());
-  }
-  m_textMetricsDirty = false;
-}
-
-void Input::recomputeContentLeadSlack(Renderer& renderer, float width, bool showClearButton) {
-  m_contentLeadSlack = 0.0F;
-  if (m_multiline || (m_textAlign != TextAlign::Center && !Style::rtl() && !m_stops.rightToLeftLine())) {
-    return;
-  }
-
-  const float textInset = m_horizontalPadding + kTextInnerInset;
-  const float rightInset = showClearButton ? clearButtonTextReserveWidth() : textInset;
-  const float viewportWidth = std::max(0.0F, width - textInset - rightInset);
-  float textExtent = 0.0F;
-  const bool showPasswordGlyphs = passwordMasked() && !m_buffer.text().empty();
-  if (showPasswordGlyphs) {
-    const std::size_t charCount = m_stops.characterCount();
-    const float passwordCellSize = std::round(m_label->font().size * kPasswordGlyphScale);
-    textExtent = static_cast<float>(charCount) * passwordCellSize;
-  } else if (!m_buffer.text().empty() && !m_stops.empty()) {
-    textExtent = m_stops.extent();
-  } else if (m_buffer.text().empty() && !m_placeholder.empty()) {
-    textExtent = renderer.measureText(m_placeholder, m_label->font()).width;
-  }
-  // An empty field without placeholder has zero extent but still places its caret by alignment.
-  if (viewportWidth > 0.0F && (textExtent > 0.0F || m_buffer.text().empty()) && textExtent + 0.5F < viewportWidth) {
-    m_contentLeadSlack = m_textAlign == TextAlign::Center ? std::round((viewportWidth - textExtent) * 0.5F)
-                                                          : std::max(0.0F, viewportWidth - textExtent - kCursorWidth);
-  }
-}
-
-void Input::updateLabelVisibleSlice(Renderer& renderer) {
-  if (m_label == nullptr || m_buffer.text().empty() || passwordMasked()) {
-    return;
-  }
-
-  const bool sliced = labelSlicingEnabled();
-  std::size_t sliceStart = 0;
-  std::size_t sliceEnd = m_buffer.text().size();
-  if (sliced) {
-    const float viewportW = textViewportWidth();
-    const float pad = std::max(viewportW, m_label->font().size * 4.0F);
-    const float sliceContentW = std::min(kMaxLabelRasterWidth, viewportW + pad * 2.0F);
-    sliceStart = m_stops.visibleStart(m_scrollOffset);
-    sliceEnd = m_stops.visibleEnd(sliceStart, sliceContentW);
-  }
-  if (sliceEnd <= sliceStart) {
-    return;
-  }
-
-  const std::string slice = m_buffer.text().substr(sliceStart, sliceEnd - sliceStart);
-  m_labelSliceOriginX = sliced ? m_stops.xAt(sliceStart) : 0.0F;
-  m_labelVisibleStartByte = sliceStart;
-  if (slice != m_labelVisibleSlice) {
-    m_labelVisibleSlice = slice;
-    m_label->setText(m_labelVisibleSlice);
-    m_label->measure(renderer);
-    const float h = m_controlHeight;
-    m_cachedLabelY = std::round((h - m_label->height()) * 0.5F);
-  }
-}
-
-void Input::syncLabelScrollPosition() {
-  if (m_label == nullptr || (passwordMasked() && !m_buffer.text().empty())) {
-    return;
-  }
-  if (m_multiline) {
-    m_label->setPosition(m_stops.wrappedTextX(), m_cachedLabelY - m_scrollOffsetY);
-    return;
-  }
-  if (m_buffer.text().empty()) {
-    m_label->setPosition(-m_scrollOffset + m_contentLeadSlack, m_cachedLabelY);
-    return;
-  }
-  m_label->setPosition(m_labelSliceOriginX - m_scrollOffset + m_contentLeadSlack, m_cachedLabelY);
-}
-
-void Input::doLayout(Renderer& renderer) {
-  m_renderer = &renderer;
-  const float minFromHint = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : 0.0F;
-  const float wBase = width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth);
-  const float w = std::max(wBase, minFromHint);
-  // Multiline keeps whatever height layout assigned (explicit or flex-grown)
-  // instead of forcing the single-line control height.
-  const float h = m_multiline && height() > 0.0F ? height() : m_controlHeight;
-  setSize(w, h);
-  const bool showClearButton = clearButtonVisible();
-
-  const bool showPasswordGlyphs = passwordMasked() && !m_buffer.text().empty();
-  m_label->setVisible(!showPasswordGlyphs);
-
-  // Wrapped stops depend on the viewport width, not just the text.
-  if (m_multiline && m_stops.wrapWidth() != textViewportWidth()) {
-    m_textMetricsDirty = true;
-    m_revealCursorYPending = true;
-  }
-  rebuildCursorStops(renderer);
-  recomputeContentLeadSlack(renderer, w, showClearButton);
-
-  const bool focused = m_inputArea != nullptr && m_inputArea->focused();
-  if (m_multiline) {
-    // Only follow the caret when it moved or the text reflowed; any other
-    // relayout keeps the user's wheel position.
-    if (focused && m_revealCursorYPending) {
-      ensureCursorVisibleY();
-    } else {
-      clampScrollOffsetY();
-    }
-    m_revealCursorYPending = false;
-  } else if (focused) {
-    ensureCursorVisible();
-  } else {
-    m_scrollOffset = restingScrollOffset();
-  }
-
-  if (m_multiline) {
-    m_label->setMaxWidth(textViewportWidth());
-    m_label->measure(renderer);
-    m_cachedLabelY = kMultilinePadV;
-  } else if (!showPasswordGlyphs) {
-    if (m_buffer.text().empty() && !m_placeholder.empty()) {
-      m_label->measure(renderer);
-      m_cachedLabelY = std::round((h - m_label->height()) * 0.5F);
-    } else if (!m_buffer.text().empty()) {
-      updateLabelVisibleSlice(renderer);
-    }
-  }
-
-  std::size_t charCount = 0;
-  if (showPasswordGlyphs) {
-    charCount = m_stops.characterCount();
-  }
-  float passwordGlyphSize = 0.0F;
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_label->font().size * kPasswordGlyphScale) : 0.0F;
-  if (showPasswordGlyphs) {
-    passwordGlyphSize = m_label->font().size * kPasswordGlyphScale;
-  }
-
-  if (showPasswordGlyphs) {
-    syncPasswordGlyphNodes(charCount);
-    float gx = m_contentLeadSlack - m_scrollOffset;
-    for (std::size_t i = 0; i < m_passwordGlyphs.size(); ++i) {
-      auto* glyph = m_passwordGlyphs[i];
-      layoutPasswordMaskGlyph(
-          renderer, *glyph, passwordMaskCodepointForIndex(i), passwordGlyphSize, gx, passwordCellSize, h
-      );
-      glyph->setVisible(true);
-      gx += passwordCellSize;
-    }
-  } else {
-    syncPasswordGlyphNodes(0);
-    syncLabelScrollPosition();
-  }
-
-  m_background->setPosition(0.0F, 0.0F);
-  m_background->setFrameSize(w, h);
-
-  if (m_textViewport != nullptr) {
-    const float textInset = m_horizontalPadding + kTextInnerInset;
-    const float rightInset = showClearButton ? clearButtonTextReserveWidth() : textInset;
-    const float viewportW = std::max(0.0F, w - textInset - rightInset);
-    m_textViewport->setPosition(textInset, 0.0F);
-    m_textViewport->setSize(viewportW, h);
-  }
-
-  m_inputArea->setPosition(0.0F, 0.0F);
-  m_inputArea->setFrameSize(w, h);
-
-  if (m_clearButtonArea != nullptr && m_clearButtonGlyph != nullptr) {
-    const float buttonSize = clearButtonHitWidth();
-    m_clearButtonArea->setVisible(showClearButton);
-    m_clearButtonArea->setPosition(std::max(0.0F, w - buttonSize), 0.0F);
-    m_clearButtonArea->setFrameSize(buttonSize, h);
-
-    const float clearGlyphSize = std::round(m_label->font().size * kClearGlyphScale);
-    const auto metrics = renderer.measureGlyph(m_clearButtonGlyph->codepoint(), clearGlyphSize);
-    const float glyphCenterX = (metrics.left + metrics.right) * 0.5F;
-    const float glyphInkCenter = (metrics.top + metrics.bottom) * 0.5F;
-    m_clearButtonGlyph->setFontSize(clearGlyphSize);
-    m_clearButtonGlyph->setPosition(buttonSize * 0.5F - glyphCenterX, h * 0.5F - glyphInkCenter);
-  }
-
-  updateInteractiveGeometry();
-  applyVisualState();
-  updateCursorVisibility();
 }
 
 void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit) {
@@ -954,7 +552,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       || lineEditDeleteToEnd
       || lineEditDeleteWordForward;
 
-  const bool verticalNav = m_multiline
+  const bool verticalNav = m_text->multiline()
       && (KeySymbol::isUp(sym) || KeySymbol::isDown(sym) || KeySymbol::isPageUp(sym) || KeySymbol::isPageDown(sym));
 
   // Any non-vertical key breaks an Up/Down run's sticky column.
@@ -981,7 +579,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
   // Remove previous preedit text (restoring any selection it replaced) before processing.
   const bool removedPreedit = m_buffer.removePreedit();
   if (removedPreedit) {
-    markTextContentChanged();
+    textChanged();
   }
 
   const std::size_t caret = m_buffer.caret();
@@ -1017,8 +615,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     const std::string previousValue = m_buffer.text();
     const bool restored = undoShortcut ? m_buffer.undo() : m_buffer.redo();
     if (restored) {
-      updateDisplayText();
-      updateInteractiveGeometry();
+      m_text->updateGeometry();
       applyVisualState();
     }
     if (restored || removedPreedit) {
@@ -1098,41 +695,40 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     changed = selected ? eraseSelection()
                        : m_buffer.erase(caret, ctrl ? m_buffer.nextWordEnd(caret) : m_buffer.nextChar(caret));
   } else if (KeySymbol::isLeft(sym) || KeySymbol::isRight(sym)) {
-    ensureCursorStopsFresh();
+    const CaretStops& stops = m_text->stops();
     const bool left = KeySymbol::isLeft(sym);
     // Right-to-left runs put byte order and screen order apart; arrows follow the screen.
-    const bool visual = !m_stops.inLogicalOrder();
+    const bool visual = !stops.inLogicalOrder();
     if (!shift && selected) {
       // Collapse to the selection edge on the arrow's side
       const std::size_t start = m_buffer.selectionStart();
       const std::size_t end = m_buffer.selectionEnd();
-      const bool startOnLeft = !visual || m_stops.xAt(start) <= m_stops.xAt(end);
+      const bool startOnLeft = !visual || stops.xAt(start) <= stops.xAt(end);
       m_buffer.moveCaret(left == startOnLeft ? start : end, false);
     } else if (visual) {
-      m_buffer.moveCaret(m_stops.adjacentOnScreen(caret, left, ctrl), shift);
+      m_buffer.moveCaret(stops.adjacentOnScreen(caret, left, ctrl), shift);
     } else if (ctrl) {
       m_buffer.moveCaret(left ? m_buffer.previousWordStart(caret) : m_buffer.nextWordStart(caret), shift);
     } else {
       m_buffer.moveCaret(left ? m_buffer.previousChar(caret) : m_buffer.nextChar(caret), shift);
     }
   } else if (verticalNav) {
-    ensureCursorStopsFresh();
+    const CaretStops& stops = m_text->stops();
     const bool up = KeySymbol::isUp(sym) || KeySymbol::isPageUp(sym);
     int lineDelta = up ? -1 : 1;
     if (KeySymbol::isPageUp(sym) || KeySymbol::isPageDown(sym)) {
-      const int pageLines = std::max(1, static_cast<int>(std::floor(textViewportHeight() / currentLineHeight())));
-      lineDelta *= pageLines;
+      lineDelta *= m_text->linesPerPage();
     }
     if (!shift && selected) {
       m_buffer.moveCaret(up ? m_buffer.selectionStart() : m_buffer.selectionEnd(), false);
       m_goalCaretX.reset();
     } else {
       if (!m_goalCaretX.has_value()) {
-        m_goalCaretX = m_stops.xAt(caret);
+        m_goalCaretX = stops.xAt(caret);
       }
-      m_buffer.moveCaret(m_stops.verticalMove(caret, lineDelta, *m_goalCaretX), shift);
+      m_buffer.moveCaret(stops.verticalMove(caret, lineDelta, *m_goalCaretX), shift);
     }
-  } else if (m_multiline && KeySymbol::isEnter(sym) && !preedit) {
+  } else if (m_text->multiline() && KeySymbol::isEnter(sym) && !preedit) {
     if (ctrl || (m_submitOnEnter && !shift)) {
       if (!submit()) {
         return;
@@ -1142,17 +738,11 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       changed = true;
     }
   } else if (KeySymbol::isHome(sym)) {
-    const bool lineOnly = m_multiline && !ctrl;
-    if (lineOnly) {
-      ensureCursorStopsFresh();
-    }
-    m_buffer.moveCaret(lineOnly ? m_stops.lineStart(caret) : 0, shift);
+    const bool lineOnly = m_text->multiline() && !ctrl;
+    m_buffer.moveCaret(lineOnly ? m_text->stops().lineStart(caret) : 0, shift);
   } else if (KeySymbol::isEnd(sym)) {
-    const bool lineOnly = m_multiline && !ctrl;
-    if (lineOnly) {
-      ensureCursorStopsFresh();
-    }
-    m_buffer.moveCaret(lineOnly ? m_stops.lineEnd(caret) : textEnd, shift);
+    const bool lineOnly = m_text->multiline() && !ctrl;
+    m_buffer.moveCaret(lineOnly ? m_text->stops().lineEnd(caret) : textEnd, shift);
   } else if (validateMatch && !plainPrintableText) {
     if (!submit()) {
       return;
@@ -1178,19 +768,9 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       m_onChange(m_buffer.text());
     }
   } else {
-    updateDisplayText();
-    requestCaretUpdate();
-    revealCursor();
-    notifyTextInputStateChanged(TextInputChangeCause::Other);
+    refreshCaret();
     notifyCompositionChanged();
   }
-}
-
-void Input::refreshEditedText() {
-  updateDisplayText();
-  markTextContentChanged();
-  revealCursor();
-  notifyTextInputStateChanged(TextInputChangeCause::Other);
 }
 
 bool Input::notifyCompositionChanged() {
@@ -1207,24 +787,65 @@ bool Input::notifyCompositionChanged() {
   return !alive.expired();
 }
 
-void Input::notifyTextInputStateChanged(TextInputChangeCause cause) {
+void Input::notifyTextInputStateChanged() {
   ++m_editRevision;
   if (m_textInputService == nullptr) {
     return;
   }
-  m_textInputService->notifyClientStateChanged(this, cause);
+  m_textInputService->notifyClientStateChanged(this, TextInputChangeCause::Other);
+}
+
+void Input::clearFromButton() {
+  if (!m_inputArea->enabled()) {
+    return;
+  }
+  const bool removedPreedit = m_buffer.removePreedit();
+  const bool cleared = m_buffer.erase(0, m_buffer.text().size());
+  if (!cleared && !removedPreedit) {
+    return;
+  }
+  if (cleared) {
+    m_text->resetScroll();
+    m_goalCaretX.reset();
+    m_clearButtonArea->setVisible(false);
+  }
+  m_text->updateGeometry();
+  applyVisualState();
+  refreshEditedText();
+  if (!notifyCompositionChanged()) {
+    return;
+  }
+  if (cleared && m_onChange) {
+    m_onChange(m_buffer.text());
+  }
+}
+
+void Input::textChanged() {
+  // The clear button takes room from the text only while there is text.
+  resizeTextView();
+  m_text->textChanged();
+}
+
+void Input::refreshEditedText() {
+  textChanged();
+  m_text->showCaret();
+  notifyTextInputStateChanged();
+}
+
+void Input::refreshCaret() {
+  m_text->caretMoved();
+  m_text->showCaret();
+  notifyTextInputStateChanged();
 }
 
 void Input::applyVisualState() {
-  const bool focused = m_inputArea != nullptr && m_inputArea->focused();
-  const bool clearButtonHovered = m_clearButtonArea != nullptr && m_clearButtonArea->hovered();
-  const bool inputHovered = m_enabled && ((m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered);
-  const bool readOnly = isReadOnlyVisual();
-  const float chromeScale = chromeScaleForControlHeight(m_controlHeight);
+  const bool focused = m_inputArea->focused();
+  const bool clearButtonHovered = m_clearButtonArea->hovered();
 
+  m_background->setVisible(m_frameVisible);
   if (m_frameVisible) {
-    m_background->setVisible(true);
-    const auto phase = interaction(inputHovered, m_enabled && m_inputArea && m_inputArea->pressed());
+    const bool hovered = m_enabled && (m_inputArea->hovered() || clearButtonHovered);
+    const auto phase = interaction(hovered, m_enabled && m_inputArea->pressed());
     const auto rest = colorSpecFromRole(m_surfaceRole, m_surfaceOpacity);
     const Color fill =
         focused ? resolved(ColorRole::Surface, m_surfaceOpacity) : resolveColorSpec(interactionFill(rest, phase));
@@ -1240,414 +861,96 @@ void Input::applyVisualState() {
             .fill = fill,
             .border = border,
             .fillMode = FillMode::Solid,
-            .radius = Style::scaledRadius(Style::radiusMd, chromeScale),
+            .radius = Style::scaledRadius(Style::radiusMd, chromeScaleForControlHeight(m_controlHeight)),
             .softness = 1.0F,
             .borderWidth = resolvedBorderWidth,
         }
     );
-  } else if (m_background != nullptr) {
-    m_background->setVisible(false);
   }
 
-  if (m_embeddedOnSolidPrimary && !m_frameVisible) {
-    auto selectionStyleEmb = m_selectionRect->style();
-    selectionStyleEmb.fill = resolved(ColorRole::Surface, 0.4F);
-    selectionStyleEmb.fillMode = FillMode::Solid;
-    selectionStyleEmb.radius = 2.0F;
-    m_selectionRect->setStyle(selectionStyleEmb);
-    for (auto* rect : m_selectionLineRects) {
-      rect->setStyle(selectionStyleEmb);
-    }
-
-    auto cursorStyleEmb = m_cursor->style();
-    cursorStyleEmb.fill = resolved(ColorRole::Surface);
-    cursorStyleEmb.fillMode = FillMode::Solid;
-    cursorStyleEmb.radius = 1.0F;
-    m_cursor->setStyle(cursorStyleEmb);
-
-    const bool showingPlaceholder = m_buffer.text().empty() && !m_placeholder.empty();
-    if (m_invalid) {
-      m_label->setColor(colorSpecFromRole(ColorRole::Error));
-    } else if (showingPlaceholder) {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnPrimary, kPrimaryPlaceholderAlpha));
-    } else if (readOnly) {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnPrimary, 0.65F));
-    } else {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnPrimary));
-    }
-    const Color passwordGlyphEmb = m_invalid
-        ? resolved(ColorRole::Error)
-        : (showingPlaceholder ? resolved(ColorRole::OnPrimary, kPrimaryPlaceholderAlpha)
-                              : (readOnly ? resolved(ColorRole::OnPrimary, 0.65F) : resolved(ColorRole::OnPrimary)));
-    for (auto* glyph : m_passwordGlyphs) {
-      glyph->setColor(passwordGlyphEmb);
-    }
-    if (m_clearButtonGlyph != nullptr) {
-      m_clearButtonGlyph->setColor(resolved(ColorRole::OnPrimary, clearButtonHovered ? 1.0F : 0.72F));
-    }
-    return;
+  const bool readOnly = !m_inputArea->focusable() || !m_inputArea->enabled();
+  const bool onPrimary = m_embeddedOnSolidPrimary && !m_frameVisible;
+  ColorSpec text = colorSpecFromRole(onPrimary ? ColorRole::OnPrimary : ColorRole::OnSurface);
+  if (m_invalid) {
+    text = colorSpecFromRole(ColorRole::Error);
+  } else if (m_text->showsPlaceholder()) {
+    text = onPrimary ? colorSpecFromRole(ColorRole::OnPrimary, kPrimaryPlaceholderAlpha)
+                     : colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha);
+  } else if (readOnly) {
+    text = onPrimary ? colorSpecFromRole(ColorRole::OnPrimary, kPrimaryReadOnlyAlpha)
+                     : colorSpecFromRole(ColorRole::OnSurfaceVariant);
   }
-
-  auto selectionStyle = m_selectionRect->style();
-  selectionStyle.fill = resolved(ColorRole::Primary);
-  selectionStyle.fillMode = FillMode::Solid;
-  selectionStyle.radius = 2.0F;
-  m_selectionRect->setStyle(selectionStyle);
-  for (auto* rect : m_selectionLineRects) {
-    rect->setStyle(selectionStyle);
-  }
-
-  auto cursorStyle = m_cursor->style();
-  cursorStyle.fill = resolved(ColorRole::Primary);
-  cursorStyle.fillMode = FillMode::Solid;
-  cursorStyle.radius = 1.0F;
-  m_cursor->setStyle(cursorStyle);
-
-  const bool showingPlaceholder = m_buffer.text().empty() && !m_placeholder.empty();
-  const ColorSpec textColor = m_invalid
-      ? colorSpecFromRole(ColorRole::Error)
-      : (showingPlaceholder
-             ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
-             : (readOnly ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface)));
-  m_label->setColor(textColor);
-  const Color passwordGlyphColor = resolveColorSpec(textColor);
-  for (auto* glyph : m_passwordGlyphs) {
-    glyph->setColor(passwordGlyphColor);
-  }
-  if (m_clearButtonGlyph != nullptr) {
-    m_clearButtonGlyph->setColor(resolved(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant));
-  }
-}
-
-void Input::updateDisplayText() {
-  if (m_buffer.text().empty() && !m_placeholder.empty()) {
-    m_labelVisibleSlice.clear();
-    m_label->setText(m_placeholder);
-  } else if (passwordMasked()) {
-    m_labelVisibleSlice.clear();
-    m_label->setText(std::string{});
-  } else {
-    m_labelVisibleSlice.clear();
-    m_label->setText(m_buffer.text());
-  }
-}
-
-void Input::requestCaretUpdate() {
-  if (m_multiline) {
-    ensureCursorVisibleY();
-  }
-  updateInteractiveGeometry();
-  updateCursorVisibility();
-  markPaintDirty();
-}
-
-bool Input::isReadOnlyVisual() const noexcept {
-  return m_inputArea != nullptr && (!m_inputArea->focusable() || !m_inputArea->enabled());
-}
-
-void Input::clearFromButton() {
-  if (!m_inputArea->enabled()) {
-    return;
-  }
-  const bool removedPreedit = m_buffer.removePreedit();
-  const bool cleared = m_buffer.erase(0, m_buffer.text().size());
-  if (!cleared && !removedPreedit) {
-    return;
-  }
-  if (cleared) {
-    m_scrollOffset = m_scrollOffsetY = 0.0F;
-    m_goalCaretX.reset();
-    m_clearButtonArea->setVisible(false);
-  }
-  updateDisplayText();
-  updateInteractiveGeometry();
-  applyVisualState();
-  refreshEditedText();
-  if (!notifyCompositionChanged()) {
-    return;
-  }
-  if (cleared && m_onChange) {
-    m_onChange(m_buffer.text());
-  }
-}
-
-void Input::updateInteractiveGeometry() {
-  if (m_cursor == nullptr || m_selectionRect == nullptr) {
-    return;
-  }
-
-  if (m_multiline) {
-    // Vertical scroll is maintained by the callers (ensureCursorVisibleY /
-    // wheel / drag); this only places the nodes for the current offset.
-    syncLabelScrollPosition();
-
-    TextCursorStop stop{0.0F, 0.0F, currentLineHeight()};
-    if (m_stops.wrapped()) {
-      stop = m_stops.rectAt(m_buffer.caret());
-    }
-    m_cursor->setPosition(stop.x, stop.y + kMultilinePadV - m_scrollOffsetY);
-    m_cursor->setFrameSize(kCursorWidth, std::max(1.0F, stop.height));
-
-    m_selectionRect->setVisible(false);
-    const std::vector<LayoutRect> lines = m_stops.selectionLines(m_label->font().size * kSelectionLineBreakStubEm);
-    syncSelectionLineRects(lines.size());
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-      RectNode* rect = m_selectionLineRects[i];
-      rect->setPosition(lines[i].x, lines[i].y + kMultilinePadV - m_scrollOffsetY);
-      rect->setFrameSize(std::max(1.0F, lines[i].width), std::max(1.0F, lines[i].height));
-      rect->setVisible(true);
-    }
-    return;
-  }
-
-  const float previousScrollOffset = m_scrollOffset;
-  const bool shouldRevealCursor =
-      m_inputArea != nullptr && (m_inputArea->focused() || m_inputArea->pressed() || m_buffer.hasSelection());
-  if (shouldRevealCursor) {
-    ensureCursorVisible();
-  } else {
-    m_scrollOffset = restingScrollOffset();
-  }
-  if (std::abs(m_scrollOffset - previousScrollOffset) > 0.001F) {
-    if (!labelSlicingEnabled()) {
-      syncLabelScrollPosition();
-      markPaintDirty();
-    } else {
-      if (!m_buffer.text().empty() && m_stops.visibleStart(m_scrollOffset) != m_labelVisibleStartByte) {
-        markLayoutDirty();
-      } else {
-        syncLabelScrollPosition();
-        markPaintDirty();
-      }
-    }
-  }
-
-  const float controlHeight = height() > 0.0F ? height() : m_controlHeight;
-  const float maxCursorHeight = std::max(0.0F, controlHeight - kCursorPadV * 2.0F);
-  const float cursorHeight =
-      std::clamp(controlHeight * kCursorHeightRatio, std::min(kCursorMinHeight, maxCursorHeight), maxCursorHeight);
-  const float cursorY = std::round((controlHeight - cursorHeight) * 0.5F);
-  const float cursorX = m_stops.xAt(m_buffer.caret()) - m_scrollOffset + m_contentLeadSlack;
-  m_cursor->setPosition(cursorX, cursorY);
-  m_cursor->setFrameSize(kCursorWidth, cursorHeight);
-
-  if (m_buffer.hasSelection() && m_stops.hasCharSpans()) {
-    const std::vector<TextCharSpan> pieces = m_stops.selectionPieces();
-    m_selectionRect->setVisible(false);
-    syncSelectionLineRects(pieces.size());
-    for (std::size_t i = 0; i < pieces.size(); ++i) {
-      RectNode* rect = m_selectionLineRects[i];
-      rect->setPosition(pieces[i].left - m_scrollOffset + m_contentLeadSlack, cursorY);
-      rect->setFrameSize(std::max(1.0F, pieces[i].right - pieces[i].left), cursorHeight);
-      rect->setVisible(true);
-    }
-  } else if (m_buffer.hasSelection()) {
-    syncSelectionLineRects(0);
-    const float selX0 = m_stops.xAt(m_buffer.selectionStart()) - m_scrollOffset + m_contentLeadSlack;
-    const float selX1 = m_stops.xAt(m_buffer.selectionEnd()) - m_scrollOffset + m_contentLeadSlack;
-    m_selectionRect->setPosition(std::min(selX0, selX1), cursorY);
-    m_selectionRect->setFrameSize(std::abs(selX1 - selX0), cursorHeight);
-    m_selectionRect->setVisible(true);
-  } else {
-    syncSelectionLineRects(0);
-    m_selectionRect->setVisible(false);
-  }
-}
-
-void Input::ensureCursorVisible() {
-  if (m_buffer.text().empty() || m_stops.empty()) {
-    m_scrollOffset = 0.0F;
-    return;
-  }
-
-  const float viewportWidth = textViewportWidth();
-  if (viewportWidth <= 0.0F) {
-    m_scrollOffset = 0.0F;
-    return;
-  }
-
-  const float cursorContentX = m_stops.xAt(m_buffer.caret());
-  const float revealPad = std::max(kCursorRevealPadding, kTextInnerInset);
-  const float slack = m_contentLeadSlack;
-  const float cursorVx = cursorContentX - m_scrollOffset + slack;
-  const float leftEdge = revealPad;
-  const float rightEdge = viewportWidth - revealPad - kCursorWidth;
-
-  if (cursorVx < leftEdge) {
-    m_scrollOffset = cursorContentX + slack - leftEdge;
-  } else if (cursorVx > rightEdge) {
-    m_scrollOffset = cursorContentX + slack - rightEdge;
-  }
-
-  clampScrollOffset();
-}
-
-void Input::clampScrollOffset() {
-  if (m_buffer.text().empty() || m_stops.empty()) {
-    m_scrollOffset = 0.0F;
-    return;
-  }
-  const float textExtent = m_stops.extent();
-  const float maxOffset = std::max(0.0F, textExtent - textViewportWidth() + kCursorWidth + kCursorRevealPadding);
-  m_scrollOffset = std::clamp(m_scrollOffset, 0.0F, maxOffset);
-}
-
-float Input::textViewportHeight() const noexcept {
-  const float h = height() > 0.0F ? height() : m_controlHeight;
-  return std::max(0.0F, h - kMultilinePadV * 2.0F);
-}
-
-float Input::currentLineHeight() const noexcept {
-  if (m_stops.wrapped()) {
-    return std::max(1.0F, m_stops.rectAt(m_buffer.caret()).height);
-  }
-  return std::max(1.0F, m_label->font().size * 1.4F);
-}
-
-void Input::ensureCursorVisibleY() {
-  if (!m_stops.wrapped()) {
-    m_scrollOffsetY = 0.0F;
-    return;
-  }
-  const float viewH = textViewportHeight();
-  if (viewH <= 0.0F) {
-    m_scrollOffsetY = 0.0F;
-    return;
-  }
-  const TextCursorStop& stop = m_stops.rectAt(m_buffer.caret());
-  if (stop.y < m_scrollOffsetY) {
-    m_scrollOffsetY = stop.y;
-  } else if (stop.y + stop.height > m_scrollOffsetY + viewH) {
-    m_scrollOffsetY = stop.y + stop.height - viewH;
-  }
-  clampScrollOffsetY();
-}
-
-void Input::clampScrollOffsetY() {
-  const float maxOffset = std::max(0.0F, m_stops.wrappedHeight() - textViewportHeight());
-  m_scrollOffsetY = std::clamp(m_scrollOffsetY, 0.0F, maxOffset);
-}
-
-LayoutSize Input::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
-  const float minFromHint = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : 0.0F;
-  float assignW = width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth);
-  if (constraints.hasExactWidth()) {
-    assignW = std::max(constraints.maxWidth, minFromHint);
-  }
-  float assignH = m_multiline && height() > 0.0F ? height() : m_controlHeight;
-  if (m_multiline && constraints.hasExactHeight()) {
-    assignH = constraints.maxHeight;
-  }
-  setSize(assignW, assignH);
-  if (m_textMetricsDirty) {
-    rebuildCursorStops(renderer);
-  }
-  const float w = std::max(width(), minFromHint);
-  return constraints.constrain(LayoutSize{.width = w, .height = assignH});
-}
-
-void Input::updateCursorVisibility() {
-  const bool focused = m_inputArea != nullptr && m_inputArea->focused();
-  m_cursor->setVisible(focused && m_cursorBlinkVisible);
-}
-
-void Input::revealCursor() {
-  m_cursorBlinkVisible = true;
-  updateCursorVisibility();
-  markPaintDirty();
-  if (m_inputArea != nullptr && m_inputArea->focused()) {
-    m_cursorBlinkTimer.start(kCursorBlinkResumeDelay, [this] { startCursorBlink(); });
-  } else {
-    m_cursorBlinkTimer.stop();
-  }
-}
-
-void Input::startCursorBlink() {
-  m_cursorBlinkTimer.startRepeating(kCursorBlinkInterval, [this] {
-    if (m_inputArea == nullptr || !m_inputArea->focused()) {
-      stopCursorBlink();
-      return;
-    }
-    m_cursorBlinkVisible = !m_cursorBlinkVisible;
-    updateCursorVisibility();
-    markPaintDirty();
+  m_text->setColors({
+      .text = text,
+      .caret = resolved(onPrimary ? ColorRole::Surface : ColorRole::Primary),
+      .selection = onPrimary ? resolved(ColorRole::Surface, 0.4F) : resolved(ColorRole::Primary),
   });
-}
-
-void Input::stopCursorBlink() {
-  m_cursorBlinkTimer.stop();
-  m_cursorBlinkVisible = false;
-}
-
-void Input::syncPasswordGlyphNodes(std::size_t count) {
-  if (m_textViewport == nullptr) {
-    return;
-  }
-  while (m_passwordGlyphs.size() > count) {
-    auto* node = m_passwordGlyphs.back();
-    m_textViewport->removeChild(node);
-    m_passwordGlyphs.pop_back();
-  }
-  while (m_passwordGlyphs.size() < count) {
-    auto glyph = std::make_unique<GlyphNode>();
-    auto* glyphPtr = static_cast<GlyphNode*>(m_textViewport->insertChildAt(2, std::move(glyph)));
-    m_passwordGlyphs.push_back(glyphPtr);
-    // Animate the glyph entrance
-    animatePasswordGlyphIn(*glyphPtr);
-  }
-}
-
-void Input::animatePasswordGlyphIn(GlyphNode& glyph) {
-  auto* animations = animationManager();
-  if (animations == nullptr) {
-    return;
-  }
-
-  constexpr float kStartScale = 0.15F;
-  // Fraction of the animation over which the glyph fades in.
-  constexpr float kFadeInFraction = 0.35F;
-  // Three alternating swings (right, left, right), starting and ending at zero rotation.
-  constexpr float kWobbleSwings = 3.0F;
-  constexpr float kWobbleAmplitude = 0.45F; // radians, ~26 degrees
-
-  glyph.setOpacity(0.0F);
-  glyph.setScale(kStartScale);
-  glyph.setRotation(0.0F);
-
-  auto* glyphPtr = &glyph;
-  // Driven linearly so each animated property carries its own curve. The owner is the glyph node, so a
-  // backspace that destroys it cancels this animation.
-  animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::Linear,
-      [glyphPtr](float t) {
-        const float scaleEase = applyEasing(Easing::EaseOutCubic, t);
-        glyphPtr->setScale(kStartScale + (1.0F - kStartScale) * scaleEase);
-        glyphPtr->setOpacity(applyEasing(Easing::EaseOutCubic, std::min(1.0F, t / kFadeInFraction)));
-
-        // Rotation stays on even for the rotationally symmetric circle mask: a non-zero rotation is what makes
-        // the glyph renderer skip pixel snapping, which would otherwise jump the glyph a whole pixel per frame.
-        const float wobbleDecay = applyEasing(Easing::EaseOutCubic, 1.0F - t);
-        const float wobble = kWobbleAmplitude * std::sin(t * kWobbleSwings * std::numbers::pi_v<float>) * wobbleDecay;
-        glyphPtr->setRotation(wobble);
-      },
-      [glyphPtr] {
-        glyphPtr->setOpacity(1.0F);
-        glyphPtr->setScale(1.0F);
-        glyphPtr->setRotation(0.0F);
-      },
-      glyphPtr
+  m_clearButtonGlyph->setColor(
+      onPrimary ? resolved(ColorRole::OnPrimary, clearButtonHovered ? 1.0F : 0.72F)
+                : resolved(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant)
   );
 }
 
-float Input::textViewportWidth() const noexcept {
+void Input::doLayout(Renderer& renderer) {
+  const float fallbackWidth = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : kMinWidth;
+  const float w = std::max(width() > 0.0F ? width() : fallbackWidth, m_minLayoutWidth);
+  // Multiline keeps whatever height layout assigned (explicit or flex-grown)
+  // instead of forcing the single-line control height.
+  const float h = m_text->multiline() && height() > 0.0F ? height() : m_controlHeight;
+  setSize(w, h);
+
+  m_background->setPosition(0.0F, 0.0F);
+  m_background->setFrameSize(w, h);
+
+  m_text->setPosition(textInset(), 0.0F);
+  resizeTextView();
+  m_text->layout(renderer);
+
+  m_inputArea->setPosition(0.0F, 0.0F);
+  m_inputArea->setFrameSize(w, h);
+
+  const float buttonSize = clearButtonHitWidth();
+  m_clearButtonArea->setVisible(clearButtonVisible());
+  m_clearButtonArea->setPosition(std::max(0.0F, w - buttonSize), 0.0F);
+  m_clearButtonArea->setFrameSize(buttonSize, h);
+
+  const float clearGlyphSize = std::round(m_text->font().size * kClearGlyphScale);
+  const auto metrics = renderer.measureGlyph(m_clearButtonGlyph->codepoint(), clearGlyphSize);
+  const float glyphCenterX = (metrics.left + metrics.right) * 0.5F;
+  const float glyphInkCenter = (metrics.top + metrics.bottom) * 0.5F;
+  m_clearButtonGlyph->setFontSize(clearGlyphSize);
+  m_clearButtonGlyph->setPosition(buttonSize * 0.5F - glyphCenterX, h * 0.5F - glyphInkCenter);
+
+  applyVisualState();
+}
+
+LayoutSize Input::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
+  const float fallbackWidth = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : kMinWidth;
+  float assignW = width() > 0.0F ? width() : fallbackWidth;
+  if (constraints.hasExactWidth()) {
+    assignW = std::max(constraints.maxWidth, m_minLayoutWidth);
+  }
+  const bool multiline = m_text->multiline();
+  float assignH = multiline && height() > 0.0F ? height() : m_controlHeight;
+  if (multiline && constraints.hasExactHeight()) {
+    assignH = constraints.maxHeight;
+  }
+  setSize(assignW, assignH);
+  resizeTextView();
+  m_text->measureText(renderer);
+  return constraints.constrain(LayoutSize{.width = std::max(width(), m_minLayoutWidth), .height = assignH});
+}
+
+float Input::textInset() const noexcept { return m_horizontalPadding + kTextInnerInset; }
+
+void Input::resizeTextView() {
   const float w = width() > 0.0F ? width() : kMinWidth;
-  const float textInset = m_horizontalPadding + kTextInnerInset;
-  const float rightInset = clearButtonVisible() ? clearButtonTextReserveWidth() : textInset;
-  return std::max(0.0F, w - textInset - rightInset);
+  const float rightInset = clearButtonVisible() ? clearButtonTextReserveWidth() : textInset();
+  m_text->setSize(std::max(0.0F, w - textInset() - rightInset), height() > 0.0F ? height() : m_controlHeight);
 }
 
 bool Input::clearButtonVisible() const noexcept {
-  return m_clearButtonEnabled && !m_buffer.text().empty() && !m_multiline;
+  return m_clearButtonEnabled && !m_buffer.text().empty() && !m_text->multiline();
 }
 
 float Input::clearButtonHitWidth() const noexcept {
@@ -1662,39 +965,6 @@ float Input::clearButtonTextReserveWidth() const noexcept {
   if (!clearButtonVisible()) {
     return 0.0F;
   }
-  const float clearGlyphSize = std::round(m_label->font().size * kClearGlyphScale);
+  const float clearGlyphSize = std::round(m_text->font().size * kClearGlyphScale);
   return clearButtonHitWidth() * 0.5F + clearGlyphSize * 0.5F + kTextInnerInset;
-}
-
-void Input::syncSelectionLineRects(std::size_t count) {
-  if (m_textViewport == nullptr) {
-    return;
-  }
-  while (m_selectionLineRects.size() > count) {
-    auto* node = m_selectionLineRects.back();
-    m_textViewport->removeChild(node);
-    m_selectionLineRects.pop_back();
-  }
-  while (m_selectionLineRects.size() < count) {
-    auto rect = std::make_unique<RectNode>();
-    rect->setStyle(m_selectionRect != nullptr ? m_selectionRect->style() : RoundedRectStyle{});
-    rect->setOpacity(0.3F);
-    rect->setVisible(false);
-    auto* rectPtr = static_cast<RectNode*>(m_textViewport->insertChildAt(0, std::move(rect)));
-    m_selectionLineRects.push_back(rectPtr);
-  }
-}
-
-bool Input::labelSlicingEnabled() const noexcept {
-  // A slice is laid out on its own, which only lines up with the full-text stops when every stop
-  // advances left to right with the byte offset.
-  return !Style::rtl() && m_stops.inLogicalOrder();
-}
-
-float Input::restingScrollOffset() const {
-  // An unfocused field shows the logical start of its value, which is the right end of RTL text.
-  if (!m_stops.rightToLeftLine()) {
-    return 0.0F;
-  }
-  return std::max(0.0F, m_stops.extent() - textViewportWidth());
 }
