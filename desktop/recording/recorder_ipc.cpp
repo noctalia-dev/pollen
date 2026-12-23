@@ -38,7 +38,7 @@ void RecorderService::registerIpc(IpcService& ipc) {
   bind(msg::recordingStop, [this] { return stop(); });
   bind(msg::recordingToggle, [this] { return toggle(); });
   bind(msg::recordingPause, [this] { return setPaused(true); });
-  bind(msg::recordingPauseToggle, [this] { return setPaused(status().state != State::Paused); });
+  bind(msg::recordingPauseToggle, [this] { return togglePause(); });
   bind(msg::recordingResume, [this] { return setPaused(false); });
   ipc.bind(msg::recordingStatus, [this](const IpcService::Args&) -> IpcService::Result {
     const auto snapshot = status();

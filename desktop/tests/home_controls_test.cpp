@@ -131,6 +131,12 @@ void checkHomeControls() {
   TEST_CHECK(descendants<Slider>(*stacks[0]).size() == 1);
   TEST_CHECK(!descendants<Label>(*stacks[1]).front()->text().empty());
 
+  stacks = mount({}, {"tile:recorder", "tile:notification"});
+  const auto pair = descendants<SplitButton>(*stacks.front());
+  TEST_CHECK(pair.size() == 2 && !pair.front()->details());
+  TEST_CHECK(!pair.front()->action().enabled() && !pair.front()->action().selected());
+  TEST_NEAR(pair.front()->width(), pair.back()->width(), 1.0F);
+
   stacks = mount(
       {"tile:wifi", "tile:bluetooth", "tile:caffeine", "tile:audio", "tile:mic_mute", "tile:media", "tile:session"},
       {"volume"}, 100

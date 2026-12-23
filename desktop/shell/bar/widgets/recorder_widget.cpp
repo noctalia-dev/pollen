@@ -3,7 +3,7 @@
 #include "cli/schema_capture.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/recording.h"
-#include "recording/recorder_service.h"
+#include "recording/recorder_indicator.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace {
@@ -19,31 +18,6 @@ namespace {
   using pollen::desktop::bar::Gesture;
   namespace msg = pollen::desktop::cli::msg;
   namespace rec = pollen::desktop::ipc::recording;
-
-  struct Indicator {
-    const char* icon;
-    ColorRole role;
-    const char* title;
-  };
-
-  Indicator indicator(State state, bool available) {
-    switch (state) {
-    case State::Idle:
-      if (!available) {
-        return {"video-off", ColorRole::OnSurfaceVariant, "bar.widgets.recorder.unavailable"};
-      }
-      return {rec::widgetIcon, ColorRole::OnSurface, "bar.widgets.recorder.idle"};
-    case State::Starting:
-      return {"busy", ColorRole::Primary, "bar.widgets.recorder.starting"};
-    case State::Recording:
-      return {"player-record-filled", ColorRole::Error, "bar.widgets.recorder.recording"};
-    case State::Paused:
-      return {"media-pause", ColorRole::Tertiary, "bar.widgets.recorder.paused"};
-    case State::Stopping:
-      return {"device-floppy", ColorRole::Primary, "bar.widgets.recorder.stopping"};
-    }
-    std::unreachable();
-  }
 } // namespace
 
 void RecorderWidget::create() {
@@ -52,6 +26,7 @@ void RecorderWidget::create() {
           {.tooltipProvider = [this] { return tooltip(); }}, ui::glyph({.out = &m_glyph, .glyph = rec::widgetIcon}),
           ui::label({
               .out = &m_elapsed,
+              .text = formatClockTime(0),
               .font = labelFont().sized(labelFontSize(m_vertical)),
               .textAlign = TextAlign::Center,
               .visible = false,
@@ -68,8 +43,7 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
     m_available = RecorderService::available();
     m_nextAvailabilityCheck = now + std::chrono::seconds(5);
   }
-  const auto view = indicator(status.state, m_available);
-  m_recording = status.state == State::Recording;
+  const auto view = recording::indicator(status.state, m_available);
   const bool iconChanged = m_glyph->setGlyph(view.icon);
   m_glyph->setGlyphSize(Style::baseGlyphSize * m_contentScale);
   const auto color = colorSpecFromRole(view.role);
@@ -77,7 +51,7 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
   m_glyph->measure(renderer);
 
   bool timeChanged = false;
-  m_elapsed->setVisible(m_recording || status.state == State::Paused);
+  m_elapsed->setVisible(status.state == State::Recording || status.state == State::Paused);
   if (m_elapsed->visible()) {
     auto time = formatClockTime(status.elapsed.count());
     if (m_vertical) {
@@ -85,15 +59,17 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
     }
     timeChanged = m_elapsed->setText(time);
     m_elapsed->setColor(widgetForegroundOr(colorSpecFromRole(ColorRole::OnSurface)));
-    m_elapsed->setFontSize(labelFontSize(m_vertical));
-    m_elapsed->measure(renderer);
   }
+  // Keep the camera aligned with the timer's line even when only the icon is visible.
+  m_elapsed->setFontSize(labelFontSize(m_vertical));
+  m_elapsed->measure(renderer);
   layoutGlyphValue({
       .glyph = m_showGlyph ? m_glyph : nullptr,
       .value = m_elapsed,
       .vertical = m_vertical,
       .horizontalGap = Style::spaceXs * m_contentScale,
       .verticalGap = Style::spaceXs * m_contentScale,
+      .minCross = m_vertical ? 0.0F : m_elapsed->height(),
   });
   if (iconChanged || timeChanged) {
     static_cast<InputArea*>(root())->requestTooltipRefresh();
@@ -102,7 +78,7 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
 
 TooltipContent RecorderWidget::tooltip() const {
   const auto status = m_recorder.status();
-  auto title = i18n::tr(indicator(status.state, m_available).title);
+  auto title = i18n::tr(recording::indicator(status.state, m_available).title);
   if (status.state == State::Stopping || (status.state == State::Idle && !m_available)) {
     return title;
   }

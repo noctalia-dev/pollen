@@ -28,6 +28,7 @@ Click a tile’s icon or name to turn the feature on or off. Click the arrow bes
 - **Wi-Fi** shows the connected network. Use its arrow to [choose another network](network.md).
 - **Bluetooth** shows a connected device. Use its arrow to [connect a device](bluetooth.md).
 - **DND** toggles Do Not Disturb. Use its arrow to [read notifications](notifications.md).
+- **Recorder** starts or stops a [screen recording](screenshots.md#record-your-screen). Right-click to pause or resume. The timer excludes paused time.
 
 Click **Night Light** to toggle its schedule. Right-click it to switch in or out of **Always On** mode. **Caffeine** keeps the computer awake until you switch it off.
 

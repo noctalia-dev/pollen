@@ -53,12 +53,12 @@ You can change the **Output directory** in **Settings → Desktop → Screenshot
 
 Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recording uses PipeWire and Umbriel’s screen sharing portal.
 
-To record from a bar, [add the Screen Recorder widget](bar.md#add-or-move-a-widget) in **Settings → Bars & Panels → Bars**. It shows the elapsed recording time and a pause icon when paused.
+To record from Control Center, [add the Recorder tile](controls.md#customize-home). You can also [add the Screen Recorder widget](bar.md#add-or-move-a-widget) to a bar. Both show the elapsed recording time and a pause icon when paused.
 
-1. Click **Screen Recorder** or run `pollen-msg recording-start`.
+1. Click the tile or widget, or run `pollen-msg recording-start`.
 2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
-3. Right-click the widget to pause and right-click again to resume. From a terminal, use `pollen-msg recording-pause` and `pollen-msg recording-resume`.
-4. Click the widget again or run `pollen-msg recording-stop` to save the video.
+3. Right-click either control to pause and right-click again to resume. From a terminal, use `pollen-msg recording-pause` and `pollen-msg recording-resume`.
+4. Click either control or run `pollen-msg recording-stop` to save the video.
 
 By default, Pollen saves MP4 files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
 

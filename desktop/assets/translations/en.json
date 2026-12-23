@@ -523,8 +523,12 @@
         "scheduled-night": "Running"
       },
       "notification": "DND",
+      "paused": "Paused",
       "power-profile": "Power",
+      "recorder": "Recorder",
+      "saving": "Saving…",
       "session": "Session",
+      "starting": "Starting…",
       "system": "System",
       "unavailable": "Unavailable",
       "wallpaper": "Wallpaper",

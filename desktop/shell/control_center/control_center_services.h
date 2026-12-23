@@ -23,6 +23,7 @@ class NotificationManager;
 class PipeWireService;
 class PipeWireSpectrum;
 class PowerProfilesService;
+class RecorderService;
 class SessionActionRunner;
 class SystemMonitorService;
 class ThumbnailService;
@@ -50,6 +51,7 @@ struct ControlCenterServices {
   PipeWireSpectrum* spectrum = nullptr;
   UPowerService* upower = nullptr;
   PowerProfilesService* powerProfiles = nullptr;
+  RecorderService* recorder = nullptr;
   INetworkService* network = nullptr;
   ModemManagerService* modem = nullptr;
   NetworkSecretAgent* networkSecrets = nullptr;

@@ -163,13 +163,7 @@ bool RecorderService::available() { return process::commandExists(kProgram); }
 
 RecorderService::Status RecorderService::status() const {
   std::scoped_lock lock(m_mutex);
-  auto snapshot = m_status;
-  auto elapsed = m_elapsed;
-  if (snapshot.state == State::Recording) {
-    elapsed += Clock::now() - m_since;
-  }
-  snapshot.elapsed = std::chrono::duration_cast<std::chrono::seconds>(elapsed);
-  return snapshot;
+  return m_status;
 }
 
 void RecorderService::setFeedback(Feedback feedback) {
@@ -182,9 +176,23 @@ void RecorderService::setChangeCallback(std::function<void()> callback) {
   m_onChange = std::move(callback);
 }
 
-void RecorderService::setStateLocked(State state) {
+void RecorderService::updateStatusLocked(State state) {
+  // Publish one elapsed value to the bar, Control Center and IPC. The recorder's
+  // existing process poll drives the timer, including when no clock is visible.
+  const auto now = Clock::now();
+  if (m_status.state == State::Recording) {
+    m_elapsed += now - m_since;
+  }
+  m_since = now;
+  if (state == State::Idle) {
+    m_elapsed = {};
+  }
+  const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(m_elapsed);
+  if (m_status.state == state && m_status.elapsed == seconds) {
+    return;
+  }
   m_status.state = state;
-  // Transitions also run on the worker. Let views read the snapshot on the main thread after unlock.
+  m_status.elapsed = seconds;
   if (m_onChange) {
     DeferredCall::callLater(m_onChange);
   }
@@ -210,7 +218,7 @@ RecorderService::Result RecorderService::start() {
       && !rec::validMicrophone(m_config.microphoneDevice)) {
     return std::unexpected("Choose a valid microphone for screen recording");
   }
-  setStateLocked(State::Starting);
+  updateStatusLocked(State::Starting);
   m_status.backend = Backend::Unknown;
   m_status.error.clear();
   // Snapshot on the main thread. A config reload during source selection
@@ -227,8 +235,7 @@ RecorderService::Result RecorderService::start() {
     } else if (!outcome->empty()) {
       m_status.lastFile = *outcome;
     }
-    setStateLocked(State::Idle);
-    m_elapsed = {};
+    updateStatusLocked(State::Idle);
     m_pauseRequest.reset();
   });
   return {};
@@ -239,14 +246,13 @@ RecorderService::Result RecorderService::stop() {
   if (m_status.state == State::Idle || m_status.state == State::Stopping) {
     return std::unexpected("No screen recording to stop");
   }
-  if (m_status.state == State::Recording) {
-    m_elapsed += Clock::now() - m_since;
-  }
-  setStateLocked(State::Stopping);
+  updateStatusLocked(State::Stopping);
   return {};
 }
 
 RecorderService::Result RecorderService::toggle() { return status().state == State::Idle ? start() : stop(); }
+
+RecorderService::Result RecorderService::togglePause() { return setPaused(status().state != State::Paused); }
 
 RecorderService::Result RecorderService::setPaused(bool paused) {
   std::scoped_lock lock(m_mutex);
@@ -318,9 +324,8 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
     {
       std::scoped_lock lock(m_mutex);
       stopping = shutdown.stop_requested() || m_status.state == State::Stopping;
-      if (!stopping && ready && m_status.state == State::Starting) {
-        setStateLocked(State::Recording);
-        m_since = Clock::now();
+      if (!stopping && ready && m_status.state != State::Paused) {
+        updateStatusLocked(State::Recording);
       }
       pause = m_pauseRequest;
     }
@@ -347,13 +352,7 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
         return;
       }
       m_status.error.clear();
-      if (*pause) {
-        m_elapsed += Clock::now() - m_since;
-        setStateLocked(State::Paused);
-      } else {
-        m_since = Clock::now();
-        setStateLocked(State::Recording);
-      }
+      updateStatusLocked(*pause ? State::Paused : State::Recording);
     }
   };
 

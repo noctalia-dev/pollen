@@ -36,6 +36,7 @@ public:
   Result stop();
   Result toggle();
   Result setPaused(bool paused);
+  Result togglePause();
   void registerIpc(IpcService& ipc);
   void setFeedback(Feedback feedback);
   void setChangeCallback(std::function<void()> callback);
@@ -45,7 +46,7 @@ private:
 
   Outcome record(const std::stop_token& shutdown, const pollen::desktop::RecordingConfig& config);
   void report(Outcome outcome);
-  void setStateLocked(State state);
+  void updateStatusLocked(State state);
 
   const pollen::desktop::RecordingConfig& m_config;
   mutable std::mutex m_mutex;

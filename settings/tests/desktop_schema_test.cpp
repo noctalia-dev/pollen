@@ -302,6 +302,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(std::erase(rightControls, "volume") == 1);
   leftControls.emplace_back("volume");
   rightControls.emplace_back("tile:media");
+  rightControls.emplace_back("tile:recorder");
   TEST_CHECK(model.setHomeLayout(leftControls, rightControls));
   save();
   TEST_CHECK(store.load(model));
