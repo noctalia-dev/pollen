@@ -60,8 +60,9 @@ private:
     Flex* root = nullptr;
     Flex* preview = nullptr;
     Image* wallpaper = nullptr;
+    InputArea* wallpaperLink = nullptr;
     Flex* wallpaperBadge = nullptr;
-    Glyph* emptyWallpaper = nullptr;
+    Glyph* wallpaperIcon = nullptr;
     Flex* batteryRow = nullptr;
     Glyph* batteryGlyph = nullptr;
     Label* batteryPercent = nullptr;
@@ -73,7 +74,6 @@ private:
     Label* date = nullptr;
     Label* event = nullptr;
     Label* eventTime = nullptr;
-    Flex* eventRow = nullptr;
     Label* uptime = nullptr;
     std::array<Label*, 3> usage{};
     Picture avatar;

@@ -126,7 +126,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
        .justify = FlexJustify::End,
        .padding = scaled(Style::spaceMd),
        .fill = colorSpecFromRole(ColorRole::Surface),
-       .styleRadius = Style::radiusMd,
+       .styleRadius = Style::radiusLg,
        .styleRadiusScale = contentScale(),
        .flexGrow = 1.0F}
   );
@@ -134,11 +134,17 @@ std::unique_ptr<Flex> HomeTab::glance() {
       ui::image(
           {.out = &m_view.wallpaper,
            .fit = ImageFit::Cover,
-           .styleRadius = Style::radiusMd,
+           .styleRadius = Style::radiusLg,
            .styleRadiusScale = contentScale(),
            .participatesInLayout = false}
       )
   );
+  m_view.wallpaper->setScrim({
+      .direction = GradientDirection::Vertical,
+      .stops =
+          {{{0.0F, {0, 0, 0, 0.12F}}, {0.3F, {0, 0, 0, 0.46F}}, {0.65F, {0, 0, 0, 0.4F}}, {1.0F, {0, 0, 0, 0.12F}}}},
+      .enabled = true,
+  });
   preview->addChild(
       ui::row(
           {.out = &m_view.wallpaperBadge,
@@ -149,34 +155,33 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .width = scaled(Style::controlHeightSm),
            .height = scaled(Style::controlHeightSm)},
           ui::glyph(
-              {.glyph = "photo",
+              {.out = &m_view.wallpaperIcon,
                .glyphSize = scaled(control_center::kActionGlyphSize),
                .color = fixedColorSpec({1, 1, 1, 1})}
           )
       )
   );
+  m_view.wallpaperBadge->setOpacity(0);
   preview->addChild(
-      ui::glyph({
-          .out = &m_view.emptyWallpaper,
-          .glyph = "photo-off",
-          .glyphSize = scaled(Style::controlHeightSm),
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      ui::label({
+          .out = &m_view.date,
+          .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::Medium},
+          .maxLines = 1,
+          .baselineMode = LabelBaselineMode::InkCentered,
+          .participatesInLayout = false,
       })
   );
   preview->addChild(
-      ui::label(
-          {.out = &m_view.time,
-           .font = {.weight = FontWeight::Bold},
-           .maxLines = 1,
-           .baselineMode = LabelBaselineMode::InkCentered,
-           .participatesInLayout = false}
-      )
+      ui::label({
+          .out = &m_view.time,
+          .font = {.weight = FontWeight::Light, .features = "pnum,kern"},
+          .maxLines = 1,
+          .baselineMode = LabelBaselineMode::InkCentered,
+          .participatesInLayout = false,
+      })
   );
-  m_view.time->setShadow(fixedColorSpec({0, 0, 0, 0.75F}), Style::textShadowOffsetX, Style::textShadowOffsetY);
   frame->addChild(std::move(preview));
-  link(
-      *frame, "wallpaper", {{m_view.emptyWallpaper, ColorRole::OnSurfaceVariant}}, colorSpecFromRole(ColorRole::Surface)
-  );
+  m_view.wallpaperLink = link(*frame, "wallpaper", {}, colorSpecFromRole(ColorRole::Surface));
   column->addChild(std::move(frame));
 
   auto summaries = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
@@ -228,38 +233,19 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .glyphSize = scaled(control_center::kRowGlyphSize),
            .color = colorSpecFromRole(ColorRole::Primary)}
       ),
-      ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
-          ui::label(
-              {.out = &m_view.date,
-               .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
-               .maxLines = 1}
-          ),
-          ui::row(
-              {.out = &m_view.eventRow, .align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-              line(&m_view.event, scaled(Style::fontSizeBody)),
-              ui::label(
-                  {.out = &m_view.eventTime,
-                   .font = {.size = scaled(Style::fontSizeCaption)},
-                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-              )
-          )
+      line(&m_view.event, scaled(Style::fontSizeTitle), FontWeight::SemiBold),
+      ui::label(
+          {.out = &m_view.eventTime,
+           .font = {.size = scaled(Style::fontSizeCaption)},
+           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
       ),
-      ui::glyph(
-          {.out = &chevron,
-           .glyph = "chevron-right",
-           .glyphSize = scaled(Style::baseGlyphSize),
-           .visible = showCalendar}
-      )
+      ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
   link(
       *agenda, "calendar",
-      {{calendar, ColorRole::Primary},
-       {m_view.date},
-       {m_view.event},
-       {m_view.eventTime, ColorRole::OnSurfaceVariant},
-       {chevron}}
+      {{calendar, ColorRole::Primary}, {m_view.event}, {m_view.eventTime, ColorRole::OnSurfaceVariant}, {chevron}}
   );
+  agenda->setVisible(showCalendar);
   summaries->addChild(std::move(agenda));
   column->addChild(std::move(summaries));
   column->addChild(media());
@@ -374,8 +360,12 @@ void HomeTab::syncGlance() {
       }
     }
   }
-  m_view.eventRow->setVisible(next != nullptr);
-  m_view.event->setText(next ? next->title : "");
+  if (next && !next->title.empty()) {
+    m_view.event->setText(next->title);
+  } else if (const auto title = m_tabTitle("calendar"); !title.empty()) {
+    m_view.event->setText(i18n::tr(title));
+  }
+  m_view.eventTime->setVisible(next != nullptr);
   std::string when;
   if (next) {
     const auto start = std::chrono::system_clock::to_time_t(next->start);
@@ -734,15 +724,19 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   view.wallpaper->setSize(w, h);
   view.wallpaper->layout(renderer);
 
-  // Keep long time formats clear of the wallpaper badge without resizing the tile.
-  const float inset = scaled(Style::spaceMd + Style::controlHeightSm + Style::spaceXs);
-  const float size = std::min(scaled(Style::fontSizeHeader * 3), h * 0.7F);
-  const float natural = renderer.measureText(view.time->text(), {.size = size, .weight = FontWeight::Bold}).width;
-  if (natural > 0 && w > 2 * inset) {
-    view.time->setFontSize(size * std::min(1.0F, (w - 2 * inset) / natural));
-  }
+  view.date->setMaxWidth(std::max(1.0F, w - scaled(2 * Style::spaceMd)));
+  view.date->measure(renderer);
+  const float gap = view.date->text().empty() ? 0 : view.date->height() + scaled(Style::spaceXs);
+  const float size = scaled(Style::fontSizeHeader * 4);
+  const auto metrics = renderer.measureText(view.time->text(), view.time->font().sized(size));
+  const float ink = metrics.inkBottom - metrics.inkTop;
+  const float scale =
+      std::min({1.0F, w * 0.6F / std::max(1.0F, metrics.width), std::max(1.0F, h * 0.8F - gap) / std::max(1.0F, ink)});
+  view.time->setFontSize(size * scale);
   view.time->measure(renderer);
-  view.time->setPosition((w - view.time->width()) * 0.5F, (h - view.time->height()) * 0.5F);
+  const float top = (h - gap - ink * scale) * 0.5F;
+  view.date->setPosition((w - view.date->width()) * 0.5F, top);
+  view.time->setPosition((w - view.time->width()) * 0.5F, (h + gap - view.time->height()) * 0.5F);
 }
 
 void HomeTab::Overlay::reveal(bool show) {
@@ -774,6 +768,9 @@ void HomeTab::onFrameTick(float, Renderer&) {
     return isNodeInSubtree(input.hoveredArea(), target)
         || (InputDispatcher::keyboardModality() && isNodeInSubtree(input.focusedArea(), target));
   };
+  if (m_view.wallpaperLink) {
+    m_view.wallpaperBadge->setOpacity(active(m_view.wallpaperLink) ? 1.0F : 0.0F);
+  }
   for (auto& level : m_view.levels) {
     if (level.slider) {
       level.overlay.reveal(!level.slider->dragging() && active(level.overlay.controls));
@@ -812,9 +809,12 @@ void HomeTab::doUpdate(Renderer& renderer) {
         preview.background.a > 0.0F ? fixedColorSpec(preview.background) : colorSpecFromRole(ColorRole::Surface)
     );
   }
-  m_view.time->setColor(empty ? colorSpecFromRole(ColorRole::OnSurface) : fixedColorSpec({1, 1, 1, 1}));
-  m_view.wallpaperBadge->setVisible(!empty);
-  m_view.emptyWallpaper->setVisible(empty);
+  const auto foreground = empty ? colorSpecFromRole(ColorRole::OnSurface)
+      : preview.texture.valid() ? fixedColorSpec({1, 1, 1, 1})
+                                : fixedColorSpec(readableTextColorForBackground(preview.background));
+  m_view.time->setColor(foreground);
+  m_view.date->setColor(foreground);
+  m_view.wallpaperIcon->setGlyph(empty ? "photo-off" : "photo");
 }
 
 void HomeTab::setActive(bool active) {
