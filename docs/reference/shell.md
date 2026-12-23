@@ -93,9 +93,9 @@ Open **Settings → Bars & Panels → Style** to adjust **Background opacity** a
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `background_opacity` | float | `1.0` | Opacity of the theme’s surface color, from `0.0` (transparent) to `1.0` (opaque). |
-| `border` | color | `"outline_variant"` | Outline color role or hex color. |
-| `border_width` | float | `0.0` | Inside outline width in logical pixels (`0` to `20`). `0` hides it. |
 | `compositor_blur` | bool | `true` | Blur what shows through the background. |
+| `outline` | color | `"outline_variant"` | Outline color role or hex color. |
+| `outline_width` | float | `0.0` | Outline width in logical pixels (`0` to `20`). `0` hides it. Bars grow by this width, rounded up, on each outlined side. |
 | `shadow` | bool | `true` | Cast a shadow along exposed edges. |
 
 If your files or [saved Settings overrides](README.md#which-file-wins) set these keys on individual bars or monitors, move one set to `[shell.material]` and remove the others. Move `frame_thickness` to `thickness` under `[shell.screen_frame]`. Pollen does not transfer these values automatically.

@@ -191,6 +191,11 @@ struct BarConfig {
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
   std::string layer = "top"; // top | overlay | auto; auto promotes while an attached panel is open
   std::int32_t thickness = Style::barThicknessDefault;
+  // Room for the shared outline outside `thickness`, on the desktop and screen edge sides. Not config keys:
+  // resolveForOutput derives them from the shell material and frame.
+  std::int32_t outlineInner = 0;
+  std::int32_t outlineOuter = 0;
+  constexpr std::int32_t bodyThickness() const noexcept { return thickness + outlineInner + outlineOuter; }
   bool fitContent = false;
   std::int32_t radius = static_cast<std::int32_t>(Style::radiusXl);
   std::int32_t radiusTopLeft = static_cast<std::int32_t>(Style::radiusXl);

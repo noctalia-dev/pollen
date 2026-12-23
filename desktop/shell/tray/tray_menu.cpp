@@ -100,7 +100,7 @@ namespace {
     for (const auto& base : config->config().bars) {
       BarConfig resolved = base;
       if (wlOutput != nullptr) {
-        resolved = pollen::desktop::config::resolveForOutput(base, *wlOutput);
+        resolved = pollen::desktop::config::resolveForOutput(base, config->config().shell, *wlOutput);
       }
       if (!resolved.enabled) {
         continue;

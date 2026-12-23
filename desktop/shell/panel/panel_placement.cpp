@@ -66,8 +66,8 @@ namespace panel_placement {
               along.end = along.start + length;
             }
             const int edge = std::max(0, config.marginEdge);
-            const int near = far ? across.end - edge - config.thickness : across.start + edge;
-            const Span thick{near, near + config.thickness};
+            const int near = far ? across.end - edge - config.bodyThickness() : across.start + edge;
+            const Span thick{near, near + config.bodyThickness()};
             layout.bodies[i] = vertical ? Area{thick, along} : Area{along, thick};
             if (reserving) {
               (far ? across.end : across.start) += (far ? -1 : 1) * reservedBarEdgeDistance(config);

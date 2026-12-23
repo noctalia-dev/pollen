@@ -56,8 +56,8 @@ std::uint32_t shell::materialColor(Color color) {
 LayerMaterial shell::sharedMaterial(const ShellConfig::MaterialConfig& config) {
   LayerMaterial material{};
   material.tint = materialColor(colorForRole(ColorRole::Surface, config.backgroundOpacity));
-  material.border = materialColor(resolveColorSpec(config.border));
-  material.borderWidth = config.borderWidth;
+  material.border = materialColor(resolveColorSpec(config.outline));
+  material.borderWidth = config.outlineWidth;
   material.shadow = config.shadow ? 1.0F : 0.0F;
   material.blur = config.compositorBlur;
   return material;

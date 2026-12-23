@@ -215,6 +215,8 @@ private:
   // Plugin enable/disable changes which widget types resolve, so a plugins-only
   // config change must also rebuild widgets.
   PluginsConfig m_lastPlugins;
+  float m_lastOutlineWidth = 0.0F;
+  ShellConfig::ScreenFrameConfig m_lastScreenFrame;
 
   // Surface → BarInstance mapping for pointer event routing
   std::unordered_map<wl_surface*, BarInstance*> m_surfaceMap;

@@ -16,7 +16,7 @@ inline std::int32_t barEdgeLayerMargin(const BarConfig& bar) noexcept {
 }
 
 inline std::int32_t reservedBarExclusiveZone(const BarConfig& bar) noexcept {
-  return bar.thickness + barAutoHideEdgeGutter(bar) + std::max(0, bar.marginOppositeEdge);
+  return bar.bodyThickness() + barAutoHideEdgeGutter(bar) + std::max(0, bar.marginOppositeEdge);
 }
 
 /// Distance from the output edge to the reserved edge that attached panels anchor against.

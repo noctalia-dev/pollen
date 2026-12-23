@@ -57,4 +57,4 @@ Select the **Bar options** heading to change spacing, shape, fonts and widget co
 
 In **Settings → Bars & Panels → Style**, set **Frame thickness** to match the bottom bar’s **Edge margin** (8 px in the built-in layout). The dock joins the frame without a border or shadow between them. Increase the margin by 1 px to leave a gap. Hiding the dock leaves the frame in place.
 
-Change the opacity, blur, shadow or border for all bars, the frame and attached panels under **Bars, frame and attached panels**. Resetting a bar leaves these settings alone.
+Change the opacity, blur, shadow or outline for all bars, the frame and attached panels under **Bars, frame and attached panels**. Resetting a bar leaves these settings alone.

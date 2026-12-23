@@ -10,12 +10,14 @@
 namespace shell::dock {
   Metrics metrics(const DockWidgetOptions& options, float thickness, float scale, float capsuleFraction, float border) {
     using pollen::desktop::ipc::dock::Appearance;
-    const float nest = options.grouped() ? Style::borderWidth * scale + std::max(1.F, std::round(scale)) : 0.F;
+    const float nest = options.grouped() ? std::max(1.F, std::round(2 * scale)) : 0.F;
     const float cross = std::max(1.F, std::round(thickness * capsuleFraction) - 2 * (border * scale + nest));
     const bool magnified =
         options.appearance == Appearance::Magnified || (options.appearance == Appearance::Auto && cross >= 48.F);
     if (!magnified) {
-      const float icon = std::max(1.F, std::min(std::round(Style::baseGlyphSize * scale), cross - 4));
+      // Leave groups room for the activity marks inside their border.
+      const float limit = options.grouped() ? std::round(cross * .65F) : cross - 4;
+      const float icon = std::max(1.F, std::min(std::round(Style::baseGlyphSize * scale), limit));
       return {cross, icon, icon + 2 * std::round(Style::spaceXs * scale), 0, 0, false};
     }
     const float icon = std::max(1.F, std::min({std::round(.75F * cross), std::round(48 * scale), 128.F}));
@@ -23,9 +25,20 @@ namespace shell::dock {
     const float shadow =
         options.iconShadow ? static_cast<float>(kIconShadowPadding + std::abs(kIconShadowOffsetY)) * peak : 0;
     const float growth = (peak - 1) * icon;
+    const float pitch = icon + 12;
+    // Just enough for an end icon to reach its peak over its own slot.
+    const float pad = std::max(0.F, std::ceil((icon + growth - pitch) * .5F));
     // Badges are inset into the icon. Only the lens and its shadow can cross the bar boundary.
-    return {cross, icon, icon + 12, std::ceil(growth * .5F + shadow), static_cast<int>(std::ceil(growth + shadow)),
-            true};
+    return {cross, icon, pitch, pad, static_cast<int>(std::ceil(growth + shadow)), true};
+  }
+
+  Mark mark(const Metrics& size, bool grouped) {
+    const float space = std::floor((size.cross - size.icon) * .5F);
+    const float edge = grouped ? kActiveGroupBorder + 1 : 0;
+    const float room = space - edge;
+    const float thickness = std::clamp(room, 1.F, 3.F);
+    const float inset = edge + std::max(0.F, std::floor((room - thickness) * .5F));
+    return {thickness, std::max(0.F, std::min(inset, space - thickness))};
   }
 
   bool animateRun(std::span<LensItem> run, const Metrics& size, std::optional<float> pointer, float peak, float blend) {
@@ -48,13 +61,19 @@ namespace shell::dock {
       }
       extra += size.icon * (item.zoom - 1);
     }
-    // Share the extra width around the run's resting center. Consume inter-icon gaps before crossing a neighbor.
+    if (run.empty()) {
+      return moving;
+    }
+    // Share the extra width around the run's resting center, keeping every icon within pad of the run's ends.
+    const float reach = size.pitch * .5F + size.pad;
+    const float low = run.front().center - reach;
+    const float high = run.back().center + reach;
     float shift = -extra * .5F;
     for (auto& item : run) {
       const float half = size.icon * (item.zoom - 1) * .5F;
+      const float extent = size.icon * item.zoom * .5F;
       shift += half;
-      const float travel = std::max(0.F, size.pad + (size.pitch - size.icon) * .5F - half);
-      item.shift = std::clamp(shift, -travel, travel);
+      item.shift = std::max(low + extent, std::min(high - extent, item.center + shift)) - item.center;
       shift += half;
     }
     return moving;

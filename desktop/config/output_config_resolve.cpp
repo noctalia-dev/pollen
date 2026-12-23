@@ -5,6 +5,7 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace pollen::desktop::config {
 
@@ -161,7 +162,7 @@ namespace pollen::desktop::config {
     }
   }
 
-  BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output) {
+  BarConfig resolveForOutput(const BarConfig& base, const ShellConfig& shell, const WaylandOutput& output) {
     BarConfig resolved = base;
 
     for (const auto& ovr : base.monitorOverrides) {
@@ -180,6 +181,11 @@ namespace pollen::desktop::config {
         LengthSpec::fromPercent(static_cast<std::int32_t>(*schema::kBarMarginEndsPercentRange.max));
     resolved.marginEnds =
         LengthSpec::fromPixels(std::clamp(resolved.marginEnds.resolve(mainAxis), 0, maxInset.resolve(mainAxis)));
+
+    // Surfaces are whole pixels. A bar touching the frame or the screen edge has no outline on that side.
+    resolved.outlineInner = static_cast<std::int32_t>(std::ceil(shell.material.outlineWidth));
+    const bool joined = std::max(0, resolved.marginEdge) <= resolveScreenFrameThickness(shell.screenFrame, output);
+    resolved.outlineOuter = joined ? 0 : resolved.outlineInner;
     return resolved;
   }
 
