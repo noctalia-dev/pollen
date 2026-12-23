@@ -1,6 +1,7 @@
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
+#include "pollen-desktop-ipc/plugin_id.h"
 #include "pollen-desktop-ipc/recording.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/drop_zone.h"
@@ -526,6 +527,9 @@ namespace pollen {
       auto caption = text(opt.label, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::Medium, 0);
       caption->setFlexGrow(1);
       tile->addChild(std::move(caption));
+      if (desktop::ipc::isValidPluginEntryId(opt.value)) {
+        tile->addChild(icon("puzzle", Style::fontSizeTitle, ColorRole::OnSurfaceVariant));
+      }
       tile->addChild(addButton(i18n::tr("common.add"), [this, id = opt.value] { selectType(id); }));
       content.addChild(std::move(tile));
     }
