@@ -769,6 +769,7 @@ if build_tests
   test('desktop-workspaces',
     executable('desktop-workspaces-test',
       'tests/workspaces_test.cpp',
+      'shell/bar/widgets/workspaces/geometry.cpp',
       'shell/bar/widgets/workspaces/model.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       dependencies: [toolkit_dep],

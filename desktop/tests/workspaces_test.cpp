@@ -1,3 +1,4 @@
+#include "shell/bar/widgets/workspaces/geometry.h"
 #include "shell/bar/widgets/workspaces/model.h"
 #include "test_check.h"
 
@@ -76,6 +77,26 @@ namespace {
     TEST_CHECK(entries[2].snapshot == &snapshots[2] && entries[4].output == right);
     TEST_CHECK(mergeEntries(current, {}, false, options).size() == current.size());
   }
+
+  // Gaps open and close with the pills they separate.
+  void flow() {
+    Flow flow;
+    flow.setGap(4.0F);
+    flow.add(10.0F, 1.0F);
+    flow.add(20.0F, 1.0F);
+    flow.add(0.0F, 0.0F);
+    const std::optional<float> targets[]{std::nullopt, 20.0F, 30.0F};
+    flow.retarget([&](std::size_t index) { return targets[index]; });
+    flow.advance(0.0F);
+    TEST_CHECK(flow.moving() && flow[1].x == 14.0F && flow.extent() == 34.0F && flow.targetExtent() == 54.0F);
+    flow.advance(0.5F);
+    TEST_CHECK(flow[1].gapProgress == 0.5F && flow[1].x == 7.0F && flow[2].gapProgress == 0.5F);
+    flow.finish();
+    TEST_CHECK(!flow.moving() && flow[1].x == 0.0F && flow[2].x == 24.0F && flow.extent() == 54.0F);
+    flow.erase(0);
+    flow.place();
+    TEST_CHECK(flow[0].x == 0.0F && flow[1].x == 24.0F);
+  }
 } // namespace
 
 int main() {
@@ -83,5 +104,6 @@ int main() {
   labelVisibility();
   changes();
   exitingEntries();
+  flow();
   return 0;
 }

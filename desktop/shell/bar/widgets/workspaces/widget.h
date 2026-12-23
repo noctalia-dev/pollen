@@ -3,21 +3,18 @@
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widgets/workspaces/focused_app.h"
+#include "shell/bar/widgets/workspaces/geometry.h"
 #include "shell/bar/widgets/workspaces/model.h"
-#include "ui/palette.h"
+#include "shell/bar/widgets/workspaces/pill.h"
 #include "ui/signal.h"
 #include "umbriel/compositor_platform.h"
 
 #include <cstdint>
-#include <optional>
-#include <string>
 #include <vector>
 
 class Box;
 class ConfigService;
-class Image;
 class InputArea;
-class Label;
 
 class WorkspacesWidget : public Widget {
 public:
@@ -30,68 +27,30 @@ public:
   bool wantsBarHoverHighlight() const noexcept override { return false; }
 
 private:
-  struct Item;
-
   void doLayout(Renderer& renderer, float containerWidth, float containerHeight) override;
   void doUpdate(Renderer& renderer) override;
+  std::vector<shell::workspaces::State> shownWorkspaces() const;
+  bool isMinimal() const noexcept { return m_options.style == WorkspacesStyle::Minimal; }
+  shell::workspaces::Metrics metrics() const { return {m_options, m_contentScale}; }
+  shell::workspaces::PillContext pillContext(Renderer& renderer);
+
+  void clearPills();
   void rebuild(Renderer& renderer);
-  void computeTargets();
-  void updateItemFlowPositions();
   void retarget(Renderer& renderer);
+  void snapshotPills();
+  void scheduleRebuildFromSnapshot();
+  void setClickHandler(const shell::workspaces::Pill& pill);
+  void setHoverHandlers(InputArea& area);
+  void setHovered(InputArea* area);
+  void colorPills();
+
+  void retargetFlow();
+  void layoutPills();
+  void layoutHoverOverlay();
   void updateContainerSize();
   void startAnimation();
   void cancelAnimation();
   void finishAnimation();
-  void applyItemLayout(Item& item);
-  void applyItemLayouts();
-  void snapshotItemsForRebuild();
-  void scheduleRebuildFromSnapshot();
-  float workspacePillRadius(float width, float height) const noexcept;
-  float workspaceMainAxisMinWidth(float baseSize, bool active) const noexcept;
-
-  bool hasFocusedApp() const;
-  float focusedPillIconSize() const noexcept;
-  float focusedPillDotSize() const noexcept;
-  float focusedPillActiveMainAxisSize(
-      float textWidth, float textHeight, bool showLabel, bool hasIcon, float baseSize, float padding
-  ) const noexcept;
-  void syncActiveWindowIcon(Renderer& renderer, Item& item);
-  bool isMinimal() const noexcept { return m_options.style == WorkspacesStyle::Minimal; }
-  void syncWidgetVisibility(bool showWidget);
-  void recalculateItemMetrics(Renderer& renderer, Item& item, const Workspace& workspace, std::size_t displayIndex);
-  void ensureItemLabel(Renderer& renderer, Item& item, const Workspace& workspace);
-  void syncItemTooltip(Item& item, const Workspace& workspace);
-  void setWorkspaceClickHandler(InputArea& area, wl_output* output, const Workspace& workspace);
-  void applyItemVisualStyle(Item& item);
-  void updateHoverOverlay();
-
-  struct Item {
-    InputArea* area = nullptr;
-    Box* indicator = nullptr;
-    Label* text = nullptr;
-    Image* icon = nullptr;
-    Label* separator = nullptr;
-    Workspace workspace;
-    wl_output* output = nullptr;
-    std::string key;
-    std::string label;
-    std::string tooltip;
-    ResolvedAppIcon iconSource;
-    bool showLabel = false;
-    bool exiting = false;
-    float inactiveWidth = 0.0F;
-    float activeWidth = 0.0F;
-    float fromWidth = 0.0F;
-    float targetX = 0.0F;
-    float targetWidth = 0.0F;
-    float currentX = 0.0F;
-    float currentWidth = 0.0F;
-    float fromOpacity = 1.0F;
-    float targetOpacity = 1.0F;
-    float currentOpacity = 1.0F;
-  };
-
-  bool usesFocusedColor(const Workspace& workspace, wl_output* output) const;
 
   CompositorPlatform& m_platform;
   wl_output* m_output = nullptr;
@@ -100,19 +59,17 @@ private:
   shell::workspaces::FocusedApp m_focusedApp;
   Node* m_container = nullptr;
   std::vector<shell::workspaces::State> m_cachedState;
-  std::vector<Item> m_items;
+  std::vector<shell::workspaces::Pill> m_pills;
+  // One slot per pill, in the same order.
+  shell::workspaces::Flow m_flow;
+  shell::workspaces::PillFrame m_frame;
   std::vector<shell::workspaces::Snapshot> m_rebuildSnapshot;
   bool m_rebuildPending = true;
   bool m_iconColorizeRefreshPending = false;
   std::uint64_t m_textMetricsGeneration = 0;
   Signal<>::ScopedConnection m_appIconColorizeConn;
 
-  float m_gap = 0.0F;
-  float m_indicatorHeight = 0.0F;
-  float m_crossSize = 0.0F;
   Box* m_hoverOverlay = nullptr;
   InputArea* m_hoveredArea = nullptr;
-  bool m_isVertical = false;
-
   AnimationManager::Id m_animId = 0;
 };
