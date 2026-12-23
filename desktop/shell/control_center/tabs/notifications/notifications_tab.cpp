@@ -67,6 +67,8 @@ std::unique_ptr<Flex> NotificationsTab::create() {
           .equalSegmentWidths = true,
           .onChange = [this](std::size_t idx) {
             if (idx == static_cast<std::size_t>(m_model.filter())) {
+              // Clicked back before the slide applied the other filter.
+              m_filterSlide.cancel();
               return;
             }
 
