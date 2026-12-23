@@ -13,6 +13,7 @@ namespace scripting {
     sound.bindTo(L);
     compositor.bindTo(L);
     color.bindTo(L);
+    wallpaper.bindTo(L);
   }
 
 } // namespace scripting

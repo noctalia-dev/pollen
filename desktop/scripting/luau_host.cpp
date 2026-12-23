@@ -168,63 +168,6 @@ namespace {
     return 1;
   }
 
-  int luau_setWallpaperEnabled(lua_State* L) {
-    const std::string_view connector = checkString(L, 1);
-    luaL_checktype(L, 2, LUA_TBOOLEAN);
-    const bool enabled = lua_toboolean(L, 2) != 0;
-    boundOwner<LuauHost>(L).scriptSetWallpaperEnabled(std::string(connector), enabled);
-    return 0;
-  }
-
-  // setWallpaper(path) or setWallpaper(connector, path): apply and persist a
-  // wallpaper image. With one argument it targets all outputs.
-  int luau_setWallpaper(lua_State* L) {
-    std::string connector;
-    std::string path;
-    if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
-      const std::string_view connectorStr = checkString(L, 1);
-      const std::string_view pathStr = checkString(L, 2);
-      connector = connectorStr;
-      path = pathStr;
-    } else {
-      const std::string_view pathStr = checkString(L, 1);
-      path = pathStr;
-    }
-    boundOwner<LuauHost>(L).scriptSetWallpaper(std::move(connector), std::move(path));
-    return 0;
-  }
-
-  int luau_wallpaperPath(lua_State* L) {
-    const std::string_view outputName = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    const auto path = host.context().shell.wallpaperPath(std::string(outputName));
-    if (!path.has_value() || path->empty()) {
-      lua_pushnil(L);
-      return 1;
-    }
-    pushString(L, *path);
-    return 1;
-  }
-
-  int luau_setWallpaperMask(lua_State* L) {
-    const std::string_view outputName = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    if (lua_isnoneornil(L, 2)) {
-      host.scriptSetWallpaperMask(std::string(outputName), {}, {});
-      return 0;
-    }
-
-    luaL_checktype(L, 2, LUA_TTABLE);
-    lua_getfield(L, 2, "path");
-    const std::string_view path = checkString(L, -1);
-    lua_pop(L, 1);
-    lua_getfield(L, 2, "wallpaperPath");
-    const std::string_view wallpaperPath = checkString(L, -1);
-    lua_pop(L, 1);
-    host.scriptSetWallpaperMask(std::string(outputName), std::string(path), std::string(wallpaperPath));
-    return 0;
-  }
-
   // Any effective shell config value by dotted path. Array indices in the path are zero-based.
   int luau_getSetting(lua_State* L) {
     const std::string_view path = checkString(L, 1);
@@ -254,17 +197,6 @@ namespace {
   int luau_openSettings(lua_State* L) {
     boundOwner<LuauHost>(L).scriptOpenSettings();
     return 0;
-  }
-
-  int luau_wallpaperDirectory(lua_State* L) {
-    auto& host = boundOwner<LuauHost>(L);
-    const std::string directory = host.context().shell.wallpaperDirectory();
-    if (directory.empty()) {
-      lua_pushnil(L);
-      return 1;
-    }
-    pushString(L, directory);
-    return 1;
   }
 
   // Reads a string field of the table at `tableIndex` that must hold 1..maxBytes bytes.
@@ -909,13 +841,8 @@ namespace {
       {"outputs", luau_outputs},
       {"nowMs", luau_nowMs},
       {"appIconPath", luau_appIconPath},
-      {"setWallpaperEnabled", luau_setWallpaperEnabled},
-      {"setWallpaper", luau_setWallpaper},
-      {"wallpaperPath", luau_wallpaperPath},
-      {"setWallpaperMask", luau_setWallpaperMask},
       {"togglePanel", luau_togglePanel},
       {"openSettings", luau_openSettings},
-      {"wallpaperDirectory", luau_wallpaperDirectory},
       {"notify", luau_notify},
       {"notifyError", luau_notifyError},
       {"openPath", luau_openPath},
@@ -1019,14 +946,8 @@ LuauHost::LuauHost(
 }
 
 LuauHost::~LuauHost() {
-  auto clearWallpaperMasks = m_context.shell.clearWallpaperMasksHook();
   // Frees every registry ref with it.
   lua_close(m_mainState);
-  if (clearWallpaperMasks) {
-    DeferredCall::callLater([clearWallpaperMasks = std::move(clearWallpaperMasks), hostId = m_context.hostId] mutable {
-      clearWallpaperMasks(hostId);
-    });
-  }
 }
 
 std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
@@ -1085,31 +1006,6 @@ void LuauHost::scriptShowOsd(std::string icon, std::string value, std::optional<
        .flag = inactive,
        .number = progress}
   );
-}
-
-void LuauHost::scriptSetWallpaperEnabled(std::string connector, bool enabled) {
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::SetWallpaperEnabled, .title = std::move(connector), .body = {}, .flag = enabled}
-  );
-}
-
-void LuauHost::scriptSetWallpaper(std::string connector, std::string path) {
-  m_context.binding.sideEffects.push_back(
-      {.kind = ScriptSideEffectKind::SetWallpaper, .title = std::move(connector), .body = std::move(path)}
-  );
-}
-
-void LuauHost::scriptSetWallpaperMask(std::string outputName, std::string path, std::string wallpaperPath) {
-  if (!path.empty()) {
-    path = m_context.resolvePath(path).string();
-  }
-  m_context.binding.sideEffects.push_back({
-      .kind = ScriptSideEffectKind::SetWallpaperMask,
-      .title = std::move(outputName),
-      .body = std::move(path),
-      .extra = std::move(wallpaperPath),
-      .hostId = m_context.hostId,
-  });
 }
 
 void LuauHost::scriptTogglePanel(std::string panelId) {
