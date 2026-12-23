@@ -2,7 +2,6 @@
 
 #include "config/config_service.h"
 #include "core/log.h"
-#include "core/random.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "render/animation/animation.h"
 #include "render/backend/render_backend.h"
@@ -28,8 +27,6 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-
-using Random::randomFloat;
 
 namespace {
 
@@ -60,61 +57,6 @@ namespace {
     }
 
     return std::nullopt;
-  }
-
-  TransitionParams randomizeParams(WallpaperTransition type, float smoothness, float aspectRatio) {
-    TransitionParams params;
-    params.smoothness = smoothness;
-    params.aspectRatio = aspectRatio;
-
-    switch (type) {
-    case WallpaperTransition::Wipe:
-      params.direction = std::floor(randomFloat(0.0F, 4.0F));
-      break;
-    case WallpaperTransition::Disc:
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      break;
-    case WallpaperTransition::Stripes:
-      params.stripeCount = std::round(randomFloat(4.0F, 24.0F));
-      params.angle = randomFloat(0.0F, 360.0F);
-      break;
-    case WallpaperTransition::Zoom:
-      break;
-    case WallpaperTransition::Honeycomb:
-      params.cellSize = randomFloat(0.02F, 0.06F);
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      break;
-    case WallpaperTransition::Vortex:
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      break;
-    case WallpaperTransition::Pixel:
-      params.cellSize = randomFloat(0.02F, 0.05F);
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      break;
-    case WallpaperTransition::Diamond:
-      params.cellSize = randomFloat(0.0345F, 0.069F);
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      break;
-    case WallpaperTransition::Golden:
-      params.centerX = randomFloat(0.2F, 0.8F);
-      params.centerY = randomFloat(0.2F, 0.8F);
-      params.angle = randomFloat(0.0F, 360.0F);
-      break;
-    case WallpaperTransition::Melt:
-      params.angle = randomFloat(0.0F, 360.0F);
-      break;
-    case WallpaperTransition::Crt:
-    case WallpaperTransition::Fade:
-    default:
-      break;
-    }
-
-    return params;
   }
 
   std::optional<std::string> resolveWallpaperPath(std::string_view path, std::optional<std::string_view> callerCwd) {
@@ -339,7 +281,7 @@ void Wallpaper::onOutputChange() {
 std::vector<WallpaperChange> Wallpaper::onStateChange() {
   kLog.info("state file changed, checking for updates");
 
-  m_syncedPickValid = false;
+  m_effectPicker.beginChange();
 
   std::vector<WallpaperChange> changes = std::exchange(m_pendingStartupChanges, {});
   for (auto& inst : m_instances) {
@@ -651,25 +593,7 @@ void Wallpaper::startTransition(WallpaperInstance& instance) {
     aspectRatio = static_cast<float>(instance.surface->width()) / static_cast<float>(instance.surface->height());
   }
 
-  WallpaperTransition picked;
-  TransitionParams params;
-  if (wpConfig.syncTransitions && m_syncedPickValid) {
-    picked = m_syncedTransition;
-    params = m_syncedParams;
-    params.aspectRatio = aspectRatio;
-  } else {
-    const auto& transitions = wpConfig.transitions;
-    picked =
-        transitions[static_cast<std::size_t>(std::floor(randomFloat(0.0F, static_cast<float>(transitions.size()))))];
-    params = randomizeParams(picked, wpConfig.edgeSmoothness, aspectRatio);
-    if (wpConfig.syncTransitions) {
-      m_syncedTransition = picked;
-      m_syncedParams = params;
-      m_syncedPickValid = true;
-    }
-  }
-  instance.activeTransition = picked;
-  instance.transitionParams = params;
+  instance.effect = m_effectPicker.pick(wpConfig, aspectRatio);
   startTransitionAnimation(instance, 0.0F, WallpaperTransitionDirection::Forward);
 }
 
@@ -781,7 +705,7 @@ void Wallpaper::updateRendererState(WallpaperInstance& instance) {
       static_cast<float>(nextTexture.width), static_cast<float>(nextTexture.height)
   );
   wallpaperNode->setTransition(
-      instance.activeTransition, transitionProgressForTime(instance.transitionTime), instance.transitionParams
+      instance.effect.type, transitionProgressForTime(instance.transitionTime), instance.effect.params
   );
   wallpaperNode->setFillMode(wpConfig.fillMode);
   wallpaperNode->setFillColor(fillColor);

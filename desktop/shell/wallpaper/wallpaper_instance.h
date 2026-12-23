@@ -7,6 +7,7 @@
 #include "render/scene/node.h"
 #include "shell/render/wallpaper_node.h"
 #include "shell/render/wallpaper_types.h"
+#include "shell/wallpaper/wallpaper_transition.h"
 #include "shell/wayland/layer_surface.h"
 
 #include <cstdint>
@@ -55,6 +56,5 @@ struct WallpaperInstance {
   bool transitioning = false;
   WallpaperTransitionDirection transitionDirection = WallpaperTransitionDirection::Forward;
   AnimationManager::Id transitionAnimId = 0;
-  WallpaperTransition activeTransition = WallpaperTransition::Fade;
-  TransitionParams transitionParams;
+  WallpaperEffect effect;
 };

@@ -2,8 +2,8 @@
 
 #include "config/config_types.h"
 #include "render/core/shared_texture_cache.h"
-#include "shell/render/wallpaper_types.h"
 #include "shell/wallpaper/wallpaper_rotation.h"
+#include "shell/wallpaper/wallpaper_transition.h"
 #include "ui/signal.h"
 
 #include <cstdint>
@@ -93,9 +93,7 @@ private:
   SharedTextureCache& m_textureCache;
   bool m_wallpaperEnabled = false;
   WallpaperConfig m_lastWallpaperConfig{};
-  bool m_syncedPickValid = false;
-  WallpaperTransition m_syncedTransition = WallpaperTransition::Fade;
-  TransitionParams m_syncedParams{};
+  WallpaperEffectPicker m_effectPicker;
   // Startup automation runs before instances exist, so onStateChange() cannot derive
   // per-connector changes from them; it reports these instead.
   std::vector<WallpaperChange> m_pendingStartupChanges;
