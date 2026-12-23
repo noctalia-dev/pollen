@@ -134,7 +134,9 @@ namespace pollen::desktop::bar {
       GestureMask gestures;
     };
 
-    const std::array<TypeReserved, 4> kTypeReserved{{
+    const std::array<TypeReserved, 5> kTypeReserved{{
+        // The replay widget has separate save and stop buttons.
+        {ipc::recording::replayWidgetType, GestureMask{Gesture::Left}},
         // Left activates an individual workspace.
         {"workspaces", GestureMask{Gesture::Left}},
         // Left activates a task, middle closes it.

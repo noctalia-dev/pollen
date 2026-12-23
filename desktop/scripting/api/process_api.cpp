@@ -1,8 +1,8 @@
 #include "scripting/api/process_api.h"
 
 #include "scripting/api/api_module_context.h"
-#include "scripting/api/line_buffer.h"
 #include "scripting/api/lua_marshal.h"
+#include "system/process/line_buffer.h"
 #include "system/process/process.h"
 #include "system/terminal_launch.h"
 
@@ -160,7 +160,7 @@ namespace scripting {
     }
 
     int luau_runInTerminal(lua_State* L) {
-      auto prepared = terminal_launch::prepareCommand(std::string(checkString(L, 1)));
+      auto prepared = terminal_launch::prepareCommand(checkString(L, 1));
       const bool ok = prepared.has_value() && startDetachedProcessAsync(std::move(*prepared));
       lua_pushboolean(L, ok ? 1 : 0);
       return 1;
@@ -293,7 +293,7 @@ namespace scripting {
     // Runs on the process worker thread: split chunks into lines and marshal each
     // back to the runtime thread (the handler enqueues into the runtime mailbox).
     callbacks.stdOut = [hostId = m_context.hostId, callbackRef, handler = m_streamLineHandler,
-                        buffer = std::make_shared<LineBuffer>()](std::string_view chunk) {
+                        buffer = std::make_shared<process::LineBuffer>()](std::string_view chunk) {
       buffer->append(chunk, [&](std::string line) { handler(hostId, callbackRef, std::move(line)); });
     };
     callbacks.onExit = [alive](const process::RunResult&) { alive->store(false, std::memory_order_relaxed); };

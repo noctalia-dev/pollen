@@ -87,7 +87,9 @@ namespace process {
   [[nodiscard]] bool runAsync(std::initializer_list<const char*> args);
   [[nodiscard]] bool runAsync(std::initializer_list<const char*> args, RunCallbacks callbacks, RunOptions options = {});
   RunResult runSync(const std::vector<std::string>& args);
-  RunResult runSync(const std::vector<std::string>& args, const RunOptions& options);
+  // Streams chunks on the calling thread. Only async runs use onExit.
+  RunResult
+  runSync(const std::vector<std::string>& args, const RunOptions& options, const RunCallbacks& callbacks = {});
   RunResult runSync(std::initializer_list<const char*> args);
   RunResult runSyncWithTimeout(const std::vector<std::string>& args, std::chrono::milliseconds timeout);
   RunResult runSyncWithTimeout(std::initializer_list<const char*> args, std::chrono::milliseconds timeout);

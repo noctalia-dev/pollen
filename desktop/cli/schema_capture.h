@@ -112,6 +112,13 @@ namespace pollen::desktop::cli {
     inline constexpr Command recordingToggle{
         "recording-toggle", "Start or stop a screen recording", {}, {}, {}, {}, {}, false
     };
+    inline constexpr Command replaySave{"replay-save", "Save a clip and keep buffering", {}, {}, {}, {}, {}, false};
+    inline constexpr Command replayStart{"replay-start", "Choose a source and start Instant Replay", {}, {}, {}, {}, {},
+                                         false};
+    inline constexpr Command replayStop{
+        "replay-stop", "Stop Instant Replay without saving another clip", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command replayToggle{"replay-toggle", "Start or stop Instant Replay", {}, {}, {}, {}, {}, false};
     inline constexpr Command screenshotAnnotate{
         "screenshot-annotate",
         "Freeze the screen and annotate it, then copy or save",

@@ -14,27 +14,32 @@ class IpcService;
 
 class RecorderService {
 public:
-  enum class State { Idle, Starting, Recording, Paused, Stopping };
+  enum class Mode { Recording, Replay };
+  enum class State { Idle, Starting, Recording, Paused, Replaying, Stopping };
   enum class Backend { Unknown, Signals, Ipc };
   struct Status {
     State state = State::Idle;
+    Mode mode = Mode::Recording;
     Backend backend = Backend::Unknown;
     std::chrono::seconds elapsed{};
+    std::chrono::seconds replayDuration{};
+    bool savingReplay = false;
     std::string lastFile;
     std::string error;
   };
 
   using Result = std::expected<void, std::string>;
   using Outcome = std::expected<std::string, std::string>;
-  using Feedback = std::function<void(const Outcome&)>;
+  using Feedback = std::function<void(Mode, const Outcome&)>;
 
   explicit RecorderService(const pollen::desktop::RecordingConfig& config) : m_config(config) {}
   RecorderService(pollen::desktop::RecordingConfig&&) = delete;
   static bool available();
   Status status() const;
-  Result start();
-  Result stop();
-  Result toggle();
+  Result start(Mode mode = Mode::Recording);
+  Result stop(Mode mode = Mode::Recording);
+  Result toggle(Mode mode = Mode::Recording);
+  Result saveReplay();
   Result setPaused(bool paused);
   Result togglePause();
   void registerIpc(IpcService& ipc);
@@ -44,7 +49,8 @@ public:
 private:
   using Clock = std::chrono::steady_clock;
 
-  Outcome record(const std::stop_token& shutdown, const pollen::desktop::RecordingConfig& config);
+  Outcome record(const std::stop_token& shutdown, const pollen::desktop::RecordingConfig& config, Mode mode);
+  void finishReplaySave(const Outcome& outcome);
   void report(Outcome outcome);
   void updateStatusLocked(State state);
 

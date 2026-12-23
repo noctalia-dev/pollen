@@ -17,6 +17,8 @@ namespace {
       return "recording";
     case State::Paused:
       return "paused";
+    case State::Replaying:
+      return "replaying";
     case State::Stopping:
       return "stopping";
     }
@@ -40,6 +42,10 @@ void RecorderService::registerIpc(IpcService& ipc) {
   bind(msg::recordingPause, [this] { return setPaused(true); });
   bind(msg::recordingPauseToggle, [this] { return togglePause(); });
   bind(msg::recordingResume, [this] { return setPaused(false); });
+  bind(msg::replayStart, [this] { return start(Mode::Replay); });
+  bind(msg::replayStop, [this] { return stop(Mode::Replay); });
+  bind(msg::replayToggle, [this] { return toggle(Mode::Replay); });
+  bind(msg::replaySave, [this] { return saveReplay(); });
   ipc.bind(msg::recordingStatus, [this](const IpcService::Args&) -> IpcService::Result {
     const auto snapshot = status();
     nlohmann::json result{
@@ -49,6 +55,13 @@ void RecorderService::registerIpc(IpcService& ipc) {
         {"last_file", snapshot.lastFile},
         {"error", snapshot.error}
     };
+    if (snapshot.mode == Mode::Replay) {
+      result["mode"] = "replay";
+      result["replay_duration"] = snapshot.replayDuration.count();
+      result["saving_replay"] = snapshot.savingReplay;
+    } else if (snapshot.state != State::Idle) {
+      result["mode"] = "recording";
+    }
     if (snapshot.backend != Backend::Unknown) {
       result["backend"] = snapshot.backend == Backend::Ipc ? "ipc" : "signals";
     }

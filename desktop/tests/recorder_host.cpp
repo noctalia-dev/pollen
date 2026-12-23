@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
   RecorderService recorder(shell.recording);
   IpcService commands;
   recorder.registerIpc(commands);
-  recorder.setFeedback([](const RecorderService::Outcome& outcome) {
+  recorder.setFeedback([](RecorderService::Mode, const RecorderService::Outcome& outcome) {
     std::println("{}", outcome ? "saved" : "failed");
   });
   pollen::desktop::DesktopIpcServer server(pollen::desktop::ipc::socketPath(), commands);

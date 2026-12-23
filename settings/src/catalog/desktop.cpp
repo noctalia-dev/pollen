@@ -195,6 +195,11 @@ namespace pollen {
       section.number(rec::frameRate, rec::defaultFrameRate, rec::minFrameRate, rec::maxFrameRate, " FPS").asEssential();
       section.flag(rec::showCursor, true).asEssential();
 
+      section.group = "instant-replay";
+      section
+          .number(rec::replayDuration, rec::defaultReplayDuration, rec::minReplayDuration, rec::maxReplayDuration, " s")
+          .asEssential();
+
       section.group = "recording-video";
       const auto gpu = select(rec::encoder, rec::encoders, rec::Encoder::Gpu).initial;
       select(rec::videoCodec, rec::videoCodecs, rec::VideoCodec::H264)

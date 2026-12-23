@@ -608,11 +608,19 @@ void Application::initIpc() {
         }
     );
   }
-  m_recorderService.setFeedback([](const RecorderService::Outcome& outcome) {
+  m_recorderService.setFeedback([](RecorderService::Mode mode, const RecorderService::Outcome& outcome) {
+    const bool replay = mode == RecorderService::Mode::Replay;
     if (outcome) {
-      notify::info("Pollen Desktop", i18n::tr("notifications.internal.recording-saved"), *outcome);
+      notify::info(
+          "Pollen Desktop",
+          i18n::tr(replay ? "notifications.internal.replay-saved" : "notifications.internal.recording-saved"), *outcome
+      );
     } else {
-      notify::error("Pollen Desktop", i18n::tr("notifications.internal.recording-failed"), outcome.error());
+      notify::error(
+          "Pollen Desktop",
+          i18n::tr(replay ? "notifications.internal.replay-failed" : "notifications.internal.recording-failed"),
+          outcome.error()
+      );
     }
   });
   m_recorderService.registerIpc(m_ipcService);

@@ -136,7 +136,7 @@ home_left = ["clock", "battery", "weather", "calendar", "media"]
 home_right = [
   "profile", "spacer",
   "tile:wifi", "tile:bluetooth", "tile:notification", "tile:nightlight",
-  "tile:caffeine", "tile:wallpaper", "spacer",
+  "tile:caffeine", "tile:recorder", "spacer",
   "volume", "microphone", "brightness", "spacer", "system"
 ]
 ```
@@ -145,7 +145,7 @@ Add as many spacers as you like in either column. Use each other ID only once ac
 
 - **Cards** take a full row: `clock`, `battery`, `weather`, `calendar`, `media`, `profile`, `volume`, `microphone`, `brightness`, `system`.
 - **Flexible spacer** (`spacer`) takes up spare height in its column. Place it before `system` to keep the system readings at the bottom.
-- **Tiles** share a row in pairs until a card starts a new row. An unpaired tile fills the row. Use `tile:wifi`, `tile:bluetooth`, `tile:nightlight`, `tile:notification`, `tile:dark_mode`, `tile:caffeine`, `tile:audio`, `tile:mic_mute`, `tile:power_profile`, `tile:media`, `tile:weather`, `tile:system`, `tile:keyboard_layout`, `tile:recorder`, `tile:wallpaper`, `tile:session`, `tile:clipboard`.
+- **Tiles** share a row in pairs until a card starts a new row. An unpaired tile fills the row. Use `tile:wifi`, `tile:bluetooth`, `tile:nightlight`, `tile:notification`, `tile:dark_mode`, `tile:caffeine`, `tile:audio`, `tile:mic_mute`, `tile:power_profile`, `tile:media`, `tile:weather`, `tile:system`, `tile:keyboard_layout`, `tile:recorder`, `tile:replay`, `tile:wallpaper`, `tile:session`, `tile:clipboard`.
 - **Plugin controls** use their full ID, for example `test/recorder:counter`. The [plugin](extensions.md#control-center-controls) chooses whether it provides a tile or a card.
 
 If you used `[[control_center.shortcuts]]`, add those tiles to the columns yourself. For example, replace `type = "wifi"` with `"tile:wifi"` in the list. Rename `show_shortcut_labels` to `show_tile_labels`.

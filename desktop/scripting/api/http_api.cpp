@@ -3,8 +3,8 @@
 #include "core/deferred_call.h"
 #include "net/http_client.h"
 #include "scripting/api/api_module_context.h"
-#include "scripting/api/line_buffer.h"
 #include "scripting/api/lua_marshal.h"
+#include "system/process/line_buffer.h"
 
 #include <filesystem>
 
@@ -214,7 +214,7 @@ namespace scripting {
         return;
       }
       auto onData = [handler, hostId, streamKey, control,
-                     buffer = std::make_shared<LineBuffer>()](std::string_view chunk) {
+                     buffer = std::make_shared<process::LineBuffer>()](std::string_view chunk) {
         if (control->cancelled.load(std::memory_order_relaxed)) {
           return;
         }

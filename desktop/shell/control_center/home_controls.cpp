@@ -23,20 +23,27 @@ namespace control_center {
       open = [tab = control.detailTab()] { PanelManager::instance().showPanel("control-center", {.context = tab}); };
     }
     auto alternate = control.rightClickAction();
+    auto activeAction = control.activeAction();
+    activeOnly = activeAction.has_value();
     auto tile = ui::splitButton({
         .out = &button,
         .glyph = control.displayIcon(),
         .scale = scale,
         .showLabels = labels,
-        .detailTooltip = open ? i18n::tr(titleKey) : std::string{},
+        .detailTooltip = activeAction ? i18n::tr(activeAction->tooltipKey)
+            : open                    ? i18n::tr(titleKey)
+                                      : std::string{},
         .onClick =
             [item = &control] {
               item->onClick();
               PanelManager::instance().refresh();
             },
         .onRightClick = alternate ? std::move(alternate) : open,
-        .onDetails = std::move(open),
+        .onDetails = activeAction ? std::move(activeAction->run) : std::move(open),
     });
+    if (activeAction) {
+      button->details()->setGlyph(activeAction->glyph);
+    }
     button->action().inputArea()->setOnAxisHandler([item = &control](const auto& data) {
       const auto steps = data.scrollSteps();
       return steps != 0 && item->onScroll(steps > 0 ? -1 : 1);
@@ -47,10 +54,13 @@ namespace control_center {
   void HomeControls::Tile::sync(float opacity) {
     control.sync();
     const bool enabled = control.enabled();
+    if (activeOnly) {
+      button->setDetailsVisible(control.active());
+    }
     button->setState(enabled, control.isToggle() && control.active(), opacity);
     button->action().setGlyph(control.displayIcon());
     const auto name = control.defaultLabel();
-    const auto state = enabled ? control.status() : i18n::tr("control-center.tiles.unavailable");
+    const auto state = enabled ? control.status() : i18n::tr(control.disabledStatusKey());
     button->action().setTooltip(state.empty() ? name : std::format("{} · {}", name, state));
     button->setLabels(name, state);
   }

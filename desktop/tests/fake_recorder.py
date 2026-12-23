@@ -27,7 +27,35 @@ def event(value):
         print(value, file=log)
 
 
+replay = '-r' in args
+
+
+def begin():
+    if replay:
+        assert file.is_dir()
+        sys.stderr.write('gsr info: update f')
+        sys.stderr.flush()
+        time.sleep(0.02)
+        print('ps: 60, damage fps: 60', file=sys.stderr, flush=True)
+    else:
+        file.write_text('' if mode == 'buffered' else 'header')
+
+
+def save_replay():
+    # Keep the name fixed to simulate consecutive saves in the same second.
+    clip = file / ('Replay_same_time.' + args[args.index('-c') + 1])
+    if mode == 'wrong-path':
+        return str(root / 'other.mp4')
+    if mode == 'slow-replay':
+        time.sleep(0.3)
+    with clip.open('x') as out:
+        out.write('clip')
+    return str(clip)
+
+
 def finish():
+    if replay:
+        return
     with file.open('a') as video:
         video.write('headertrailer' if mode == 'buffered' else 'trailer')
 
@@ -42,12 +70,17 @@ if mode == 'empty':
     sys.exit(0)
 
 if legacy:
-    signals = {signal.SIGUSR2, signal.SIGINT}
+    signals = {signal.SIGUSR1, signal.SIGUSR2, signal.SIGINT}
     signal.pthread_sigmask(signal.SIG_BLOCK, signals)
-    file.write_text('header')
+    begin()
     while True:
         received = signal.sigwait(signals)
         event(received.name)
+        if replay and received == signal.SIGUSR1:
+            path = save_replay()
+            print(path[:-3], end='', flush=True)
+            time.sleep(0.04)
+            print(path[-3:], flush=True)
         if received == signal.SIGINT:
             finish()
             sys.exit(0)
@@ -67,7 +100,7 @@ if mode == 'picker':
     while not (root / 'accepted').exists():
         time.sleep(0.01)
 
-file.write_text('' if mode == 'buffered' else 'header')
+begin()
 while True:
     client, _ = control.accept()
     with client:
@@ -76,7 +109,12 @@ while True:
         if request['name'] == 'stop':
             event('stop')
             finish()
-            reply['data'] = str(file)
+            if not replay:
+                reply['data'] = str(file)
+        elif replay and request['name'] == 'save-replay':
+            assert request['data'] == {'seconds': int(args[args.index('-r') + 1])}
+            event('save')
+            reply['data'] = save_replay()
         elif request['name'] == 'set-paused' and isinstance(request['data'], bool):
             event('pause' if request['data'] else 'resume')
             if mode == 'bad-reply':

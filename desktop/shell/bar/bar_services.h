@@ -37,7 +37,7 @@ namespace scripting {
 struct BarServices {
   CompositorPlatform& platform;
   ConfigService& config;
-  const RecorderService& recorder;
+  RecorderService& recorder;
   NotificationManager* notifications = nullptr;
   TrayService* tray = nullptr;
   PipeWireService* audio = nullptr;

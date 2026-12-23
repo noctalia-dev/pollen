@@ -96,6 +96,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | `quality` | enum | `"very_high"` | Video quality preset. Choose `medium`, `high`, `very_high` or `ultra`. |
 | `record_desktop_audio` | bool | `true` | Capture the default audio output. |
 | `record_microphone` | bool | `false` | Capture the selected input. When desktop audio is on, both sources share a track. |
+| `replay_duration` | int | `30` | [Instant Replay](../screenshots.md#save-an-instant-replay) length in seconds, from 5 to 3600. Longer clips use more RAM. |
 | `show_cursor` | bool | `true` | Include the mouse pointer. |
 | `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. VP8 requires MKV. With MP4, Pollen uses H.264 for a saved VP8 preference. GPU Screen Recorder may also use H.264 if the GPU lacks support for the selected codec. |
 

@@ -478,13 +478,14 @@ namespace {
     }
   };
 
-  class RecorderTile final : public ControlTile {
+  template <RecorderService::Mode Mode> class CaptureTile final : public ControlTile {
     using State = RecorderService::State;
 
   public:
-    static constexpr auto kLabel = "control-center.tiles.recorder";
+    static constexpr bool kReplay = Mode == RecorderService::Mode::Replay;
+    static constexpr auto kLabel = kReplay ? "control-center.tiles.replay" : "control-center.tiles.recorder";
 
-    explicit RecorderTile(RecorderService* recorder)
+    explicit CaptureTile(RecorderService* recorder)
         : m_recorder(recorder), m_available(recorder && RecorderService::available()) {}
     void sync() override {
       if (m_recorder) {
@@ -493,12 +494,32 @@ namespace {
     }
 
     bool isToggle() const override { return true; }
-    bool active() const override { return m_status.state != State::Idle; }
-    bool enabled() const override { return m_available || active(); }
-    std::string_view iconOn() const override { return recording::indicator(m_status.state, true).icon; }
-    std::string_view iconOff() const override { return recording::indicator(State::Idle, m_available).icon; }
+    bool active() const override { return m_status.mode == Mode && m_status.state != State::Idle; }
+    bool enabled() const override { return active() || (m_status.state == State::Idle && m_available); }
+    std::string_view disabledStatusKey() const override {
+      if (m_status.state == State::Idle) {
+        return ControlTile::disabledStatusKey();
+      }
+      return kReplay ? "control-center.tiles.recording-active" : "control-center.tiles.replay-active";
+    }
+    std::string_view iconOn() const override {
+      if constexpr (kReplay) {
+        return recording::replayGlyph(m_status);
+      }
+      return recording::indicator(m_status.state, true).icon;
+    }
+    std::string_view iconOff() const override {
+      return kReplay ? pollen::desktop::ipc::recording::replayIcon
+                     : recording::indicator(State::Idle, m_available).icon;
+    }
 
     std::string defaultLabel() const override {
+      if (!active()) {
+        return i18n::tr(kLabel);
+      }
+      if constexpr (kReplay) {
+        return i18n::tr(m_status.state == State::Replaying ? "bar.widgets.recorder.replay-save" : kLabel);
+      }
       if (m_status.state == State::Paused) {
         return i18n::tr("control-center.tiles.paused");
       }
@@ -511,10 +532,12 @@ namespace {
       case State::Starting:
         return i18n::tr("control-center.tiles.starting");
       case State::Stopping:
-        return i18n::tr("control-center.tiles.saving");
+        return i18n::tr(kReplay ? "control-center.tiles.stopping" : "control-center.tiles.saving");
       case State::Recording:
       case State::Paused:
-        return formatClockTime(m_status.elapsed.count());
+      case State::Replaying:
+        return m_status.savingReplay ? i18n::tr("control-center.tiles.saving")
+                                     : formatClockTime(m_status.elapsed.count());
       }
       std::unreachable();
     }
@@ -524,15 +547,36 @@ namespace {
         return;
       }
       if (active()) {
-        check(m_recorder->stop());
+        if constexpr (kReplay) {
+          if (m_status.state == State::Replaying && !m_status.savingReplay) {
+            check(m_recorder->saveReplay());
+          }
+        } else {
+          check(m_recorder->stop());
+        }
         return;
       }
       // The panel owns this tile. Only the service survives the handoff to the picker.
       DeferredCall::callLater([recorder = m_recorder] {
-        PanelManager::instance().closePanelForCapture([recorder] { check(recorder->start()); });
+        PanelManager::instance().closePanelForCapture([recorder] { check(recorder->start(Mode)); });
       });
     }
+    std::optional<ActiveAction> activeAction() override {
+      if constexpr (kReplay) {
+        return ActiveAction{
+            pollen::desktop::ipc::recording::replayStopIcon, "bar.widgets.recorder.replay-stop", [this] {
+              if (active() && m_status.state != State::Stopping) {
+                check(m_recorder->stop(Mode));
+              }
+            }
+        };
+      }
+      return std::nullopt;
+    }
     std::function<void()> rightClickAction() override {
+      if constexpr (kReplay) {
+        return {};
+      }
       return [this] {
         if (m_status.state == State::Recording || m_status.state == State::Paused) {
           check(m_recorder->togglePause());
@@ -543,13 +587,20 @@ namespace {
   private:
     static void check(const RecorderService::Result& result) {
       if (!result) {
-        notify::error("Pollen Desktop", i18n::tr("notifications.internal.recording-failed"), result.error());
+        notify::error(
+            "Pollen Desktop",
+            i18n::tr(kReplay ? "notifications.internal.replay-failed" : "notifications.internal.recording-failed"),
+            result.error()
+        );
       }
     }
     RecorderService* m_recorder;
     bool m_available;
     RecorderService::Status m_status;
   };
+
+  using RecorderTile = CaptureTile<RecorderService::Mode::Recording>;
+  using ReplayTile = CaptureTile<RecorderService::Mode::Replay>;
 
   class WallpaperTile final : public ControlTile {
   public:
@@ -694,6 +745,11 @@ namespace {
           .id = "tile:recorder",
           .labelKey = RecorderTile::kLabel,
           .icon = pollen::desktop::ipc::recording::widgetIcon,
+      }),
+      tile<ReplayTile, &ControlCenterServices::recorder>({
+          .id = "tile:replay",
+          .labelKey = ReplayTile::kLabel,
+          .icon = pollen::desktop::ipc::recording::replayIcon,
       }),
       tile<WallpaperTile>({
           .id = "tile:wallpaper",

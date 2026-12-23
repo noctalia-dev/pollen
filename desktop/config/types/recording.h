@@ -20,6 +20,7 @@ namespace pollen::desktop {
     std::string microphoneDevice;
     ipc::recording::AudioCodec audioCodec = ipc::recording::AudioCodec::Opus;
     std::int32_t audioBitrate = 0;
+    std::int32_t replayDuration = ipc::recording::defaultReplayDuration;
 
     bool operator==(const RecordingConfig&) const = default;
   };

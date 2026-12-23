@@ -66,24 +66,12 @@ namespace pollen::desktop::cli {
       Positional{"bar-name", {}, {}, false, false, false},
       Positional{"monitor-selector", {}, {}, false, false, false},
   };
-  inline constexpr std::array kMsgBarHidePositionals{
+  inline constexpr std::array kMsgBarTargetPositionals{
       Positional{"bar-name", {}, {}, false, false, false},
       Positional{"monitor-selector", {}, {}, false, false, false},
   };
   inline constexpr std::array kMsgBarLayerSetPositionals{
       Positional{"layer", {}, kMsgBarLayerSetLayerChoices, true, false, false},
-      Positional{"bar-name", {}, {}, false, false, false},
-      Positional{"monitor-selector", {}, {}, false, false, false},
-  };
-  inline constexpr std::array kMsgBarReserveTogglePositionals{
-      Positional{"bar-name", {}, {}, false, false, false},
-      Positional{"monitor-selector", {}, {}, false, false, false},
-  };
-  inline constexpr std::array kMsgBarShowPositionals{
-      Positional{"bar-name", {}, {}, false, false, false},
-      Positional{"monitor-selector", {}, {}, false, false, false},
-  };
-  inline constexpr std::array kMsgBarTogglePositionals{
       Positional{"bar-name", {}, {}, false, false, false},
       Positional{"monitor-selector", {}, {}, false, false, false},
   };
@@ -255,7 +243,7 @@ namespace pollen::desktop::cli {
     };
     inline constexpr Command barHide{"bar-hide", "Hide one or all bars and release their layout gaps",
                                      {},         {},
-                                     {},         kMsgBarHidePositionals,
+                                     {},         kMsgBarTargetPositionals,
                                      {},         false};
     inline constexpr Command barLayerSet{
         "bar-layer-set", "Set one or all bar layers", {}, {}, {}, kMsgBarLayerSetPositionals, {}, false
@@ -266,13 +254,14 @@ namespace pollen::desktop::cli {
         {},
         {},
         {},
-        kMsgBarReserveTogglePositionals,
+        kMsgBarTargetPositionals,
         {},
         false
     };
-    inline constexpr Command barShow{"bar-show", "Show one or all bars", {}, {}, {}, kMsgBarShowPositionals, {}, false};
+    inline constexpr Command barShow{"bar-show", "Show one or all bars",   {}, {},
+                                     {},         kMsgBarTargetPositionals, {}, false};
     inline constexpr Command barToggle{
-        "bar-toggle", "Toggle visibility for one or all bars", {}, {}, {}, kMsgBarTogglePositionals, {}, false
+        "bar-toggle", "Toggle visibility for one or all bars", {}, {}, {}, kMsgBarTargetPositionals, {}, false
     };
     inline constexpr Command bluetoothDisable{"bluetooth-disable", "Disable Bluetooth", {}, {}, {}, {}, {}, false};
     inline constexpr Command bluetoothEnable{"bluetooth-enable", "Enable Bluetooth", {}, {}, {}, {}, {}, false};
@@ -943,6 +932,10 @@ namespace pollen::desktop::cli {
       msg::recordingStatus,
       msg::recordingStop,
       msg::recordingToggle,
+      msg::replaySave,
+      msg::replayStart,
+      msg::replayStop,
+      msg::replayToggle,
       msg::screenshotAnnotate,
       msg::screenshotFullscreen,
       msg::screenshotRegion,

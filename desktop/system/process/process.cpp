@@ -754,8 +754,8 @@ namespace process {
 
   RunResult runSync(const std::vector<std::string>& args) { return runSyncProcess(args, {}); }
 
-  RunResult runSync(const std::vector<std::string>& args, const RunOptions& options) {
-    return runSyncProcess(args, options);
+  RunResult runSync(const std::vector<std::string>& args, const RunOptions& options, const RunCallbacks& callbacks) {
+    return runSyncProcess(args, options, &callbacks);
   }
 
   RunResult runSync(std::initializer_list<const char*> args) {

@@ -53,7 +53,7 @@ You can change the **Output directory** in **Settings → Desktop → Screenshot
 
 Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recording uses PipeWire and Umbriel’s screen sharing portal.
 
-To record from Control Center, [add the Recorder tile](controls.md#customize-home). You can also [add the Screen Recorder widget](bar.md#add-or-move-a-widget) to a bar. Both show the elapsed recording time and a pause icon when paused.
+Use the **Recorder** tile in Control Center or [add the Screen Recorder widget](bar.md#add-or-move-a-widget) to a bar. If you customized Home, you can [add Recorder](controls.md#customize-home) to your layout. Both show the elapsed recording time and a pause icon when paused.
 
 1. Click the tile or widget, or run `pollen-msg recording-start`.
 2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
@@ -75,3 +75,16 @@ Expand **Screen Recording** for [video and audio encoding settings](reference/ac
 For [keyboard shortcuts](reference/shortcuts.md#keybinds), bind `spawn pollen-msg recording-toggle` to start and stop and `spawn pollen-msg recording-pause-toggle` to pause and resume.
 
 Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.
+
+## Save an instant replay
+
+Instant Replay keeps the most recent part of your screen capture so you can save a clip after something happens. It starts only when you turn it on. Stop a regular recording before starting replay.
+
+1. Add **Replay** to [Control Center](controls.md#customize-home) or **Instant Replay** to [a bar](bar.md#add-or-move-a-widget).
+2. Click the replay control and choose what to share. The square stop button appears beside it.
+3. Click **Save clip** or the save icon on the bar. You can save more clips while replay keeps running.
+4. Click the square to stop. This discards the unsaved buffer and keeps the clips you saved.
+
+In **Settings → Desktop → Screen Recording**, set **Replay length** to between 5 seconds and 1 hour. The default is 30 seconds in RAM. Longer clips use more memory. Clips use your recording folder, file format, sound and video settings. A clip can be shorter while the buffer fills or slightly longer to start on a video keyframe.
+
+For keyboard shortcuts, bind `spawn pollen-msg replay-toggle` and `spawn pollen-msg replay-save`. You can also use `pollen-msg replay-start` and `pollen-msg replay-stop` separately. These commands work without a tile or widget. While buffering, `pollen-msg recording-status` reports `replaying` and the timer stops counting at the selected length.

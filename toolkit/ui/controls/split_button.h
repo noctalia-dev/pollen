@@ -32,6 +32,7 @@ public:
   Button& action() const noexcept { return *m_action; }
   Button* details() const noexcept { return m_details; }
   void setLabels(std::string_view title, std::string_view status);
+  void setDetailsVisible(bool visible);
   void setState(bool enabled, bool selected, float surfaceOpacity = 1.0F);
 
 private:
@@ -39,6 +40,7 @@ private:
   void doArrange(Renderer& renderer, const LayoutRect& rect) override;
 
   Separator* m_divider = nullptr;
+  float m_scale = 1.0F;
   Button* m_action = nullptr;
   Button* m_details = nullptr;
   Label* m_title = nullptr;

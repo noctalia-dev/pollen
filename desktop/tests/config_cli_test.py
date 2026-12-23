@@ -60,7 +60,7 @@ class DesktopConfig(unittest.TestCase):
         self.assertEqual(defaults['home_left'], ['clock', 'battery', 'weather', 'calendar', 'media'])
         self.assertEqual(defaults['home_right'], [
             'profile', 'spacer', 'tile:wifi', 'tile:bluetooth', 'tile:notification', 'tile:nightlight',
-            'tile:caffeine', 'tile:wallpaper', 'spacer', 'volume', 'microphone', 'brightness', 'spacer', 'system'])
+            'tile:caffeine', 'tile:recorder', 'spacer', 'volume', 'microphone', 'brightness', 'spacer', 'system'])
         self.assertTrue(defaults['show_tile_labels'])
         self.assertNotIn('shortcuts', defaults)
         self.assertNotIn('show_shortcut_labels', defaults)

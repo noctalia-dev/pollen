@@ -258,6 +258,10 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | `icon_spacing` | int | `4` | Spacing between the indicator icons in pixels (0 to 48). |
 | `inactive_color` | color | `"outline_variant"` | Color role (or fixed hex) for an idle icon (when `hide_inactive` is off). |
 
+## `[widget.instant_replay]`
+
+Add `"instant_replay"` to a bar section to [save recent clips](../screenshots.md#save-an-instant-replay). Click to start buffering, then click the save icon for each clip. The square button stops buffering. The widget reserves left-click for these two actions.
+
 ## `[widget.screen_recorder]`
 
 Add `"screen_recorder"` to a bar section to [record your screen](../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.

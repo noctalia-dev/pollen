@@ -5,7 +5,7 @@
 
 #include <utility>
 
-SplitButton::SplitButton(ui::SplitButtonProps props) {
+SplitButton::SplitButton(ui::SplitButtonProps props) : m_scale(props.scale) {
   const float scale = props.scale;
   const float height = Style::controlHeightLg * scale;
   const float gap = Style::spaceSm * scale;
@@ -95,7 +95,7 @@ SplitButton::SplitButton(ui::SplitButtonProps props) {
 
 void SplitButton::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
-  if (m_details) {
+  if (m_details && m_details->visible()) {
     // Flex snaps positions but not widths to buffer pixels. Close the gap that leaves between the halves.
     const bool detailsFirst = m_details->x() < m_action->x();
     const float start = detailsFirst ? m_details->x() + m_details->width() : m_action->x();
@@ -107,6 +107,22 @@ void SplitButton::doLayout(Renderer& renderer) {
 }
 
 void SplitButton::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+
+void SplitButton::setDetailsVisible(bool visible) {
+  if (!m_details || m_details->visible() == visible) {
+    return;
+  }
+  m_details->setVisible(visible);
+  m_details->setParticipatesInLayout(visible);
+  if (visible) {
+    m_action->setStyleRadii(
+        Style::rtl() ? Radii{0, Style::radiusLg, Style::radiusLg, 0} : Radii{Style::radiusLg, 0, 0, Style::radiusLg},
+        m_scale
+    );
+  } else {
+    m_action->setStyleRadius(Style::radiusLg, m_scale);
+  }
+}
 
 void SplitButton::setLabels(std::string_view title, std::string_view status) {
   if (m_title) {

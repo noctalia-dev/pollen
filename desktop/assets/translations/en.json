@@ -144,6 +144,15 @@
         "pause": "Pause",
         "paused": "Recording paused",
         "recording": "Recording",
+        "replaying": "Instant Replay",
+        "replay-blocked": "Stop recording to start Instant Replay.",
+        "recording-blocked": "Stop Instant Replay to record the screen.",
+        "replay-save": "Save clip",
+        "replay-saving": "Saving clip…",
+        "replay-start": "Start Instant Replay",
+        "replay-stop": "Stop Instant Replay",
+        "replay-stopping": "Stopping Instant Replay…",
+        "stop-short": "Stop",
         "resume": "Resume",
         "right": "Right-click",
         "start": "Start recording",
@@ -526,6 +535,10 @@
       "paused": "Paused",
       "power-profile": "Power",
       "recorder": "Recorder",
+      "recording-active": "Recording active",
+      "replay": "Replay",
+      "replay-active": "Replay active",
+      "stopping": "Stopping…",
       "saving": "Saving…",
       "session": "Session",
       "starting": "Starting…",
@@ -1027,6 +1040,8 @@
       "polkit-no-session": "Polkit agent needs logind, elogind, or XDG_SESSION_ID. On seatd-only setups it cannot register for graphical prompts. Use terminal pkexec for greeter sync, or install elogind for in-session authentication.",
       "recording-failed": "Screen recording failed",
       "recording-saved": "Screen recording saved",
+      "replay-failed": "Instant Replay failed",
+      "replay-saved": "Replay saved",
       "session-bus-unavailable": "Session bus unavailable",
       "wallpaper-palette-export": "Custom Palette",
       "wallpaper-palette-export-success": "Saved \"{name}\" and switched palette source to custom."
@@ -3780,6 +3795,22 @@
           "recording-toggle": {
             "description": "Start or stop a screen recording",
             "label": "Toggle screen recording"
+          },
+          "replay-save": {
+            "description": "Save a clip and keep buffering",
+            "label": "Save replay"
+          },
+          "replay-start": {
+            "description": "Choose a source and start Instant Replay",
+            "label": "Start Instant Replay"
+          },
+          "replay-stop": {
+            "description": "Stop Instant Replay without saving another clip",
+            "label": "Stop Instant Replay"
+          },
+          "replay-toggle": {
+            "description": "Start or stop Instant Replay",
+            "label": "Toggle Instant Replay"
           },
           "screenshot-annotate": {
             "description": "Freeze the screen and annotate it, then copy or save",

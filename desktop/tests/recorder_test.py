@@ -47,7 +47,8 @@ class Recorder(unittest.TestCase):
     def cli(self, command, *args, success=True):
         if self.host is None:
             self.configure()
-        result = subprocess.run([msg, 'recording-' + command, *args], env=self.env, text=True,
+        verb = command if command.startswith('replay-') else 'recording-' + command
+        result = subprocess.run([msg, verb, *args], env=self.env, text=True,
                                 capture_output=True, timeout=3)
         self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
         return result.stdout if success else result.stderr
@@ -131,6 +132,115 @@ class Recorder(unittest.TestCase):
 
     def test_socket(self):
         self.check_controls('ipc')
+
+    def test_replay(self):
+        for backend in ('signals', 'ipc'):
+            with self.subTest(backend=backend):
+                self.install(backend)
+                self.cli('replay-save', success=False)
+                self.cli('replay-stop', success=False)
+                self.cli('replay-start')
+                status = self.state('replaying')
+                self.assertEqual(status['backend'], backend)
+                self.assertEqual(status['mode'], 'replay')
+                self.assertEqual(status['replay_duration'], 30)
+                for command in ('start', 'stop', 'pause', 'pause-toggle', 'resume', 'toggle', 'replay-start'):
+                    self.cli(command, success=False)
+                args = json.loads((self.root / 'args').read_text())
+                self.assertEqual(args[args.index('-r') + 1], '30')
+                self.assertEqual(args[args.index('-keyint') + 1], '1')
+                self.assertNotIn('-replay-storage', args)
+                directory = Path(args[args.index('-o') + 1])
+                self.assertEqual(directory.parent, self.folder)
+                self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+                for _ in range(2):
+                    before = self.status()['last_file']
+                    self.cli('replay-save')
+                    self.wait(lambda: self.status()['last_file'] != before)
+                    status = self.status()
+                    self.assertFalse(status['saving_replay'])
+                    self.assertEqual(status['state'], 'replaying')
+                    file = Path(status['last_file'])
+                    self.assertEqual(file.read_text(), 'clip')
+                    self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(file.parent, self.folder)
+                self.cli('replay-toggle')
+                self.assertEqual(self.state('idle')['last_file'], str(file))
+                self.assertFalse(directory.exists())
+        self.shutdown()
+        self.assertEqual(len(list(self.folder.glob('Replay *.mp4'))), 4)
+        self.assertEqual(self.events(), ['SIGUSR1', 'SIGUSR1', 'SIGINT', 'save', 'save', 'stop'])
+        self.assertEqual(self.feedback, ['saved'] * 4)
+
+    def test_replay_picker(self):
+        self.install('picker')
+        self.cli('replay-toggle')
+        self.wait(lambda: (self.root / 'events').exists())
+        self.assertEqual(self.status()['state'], 'starting')
+        self.cli('replay-save', success=False)
+        self.cli('replay-stop')
+        self.assertFalse(self.state('idle')['error'])
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
+        self.install('cancel')
+        self.cli('replay-start')
+        self.assertFalse(self.state('idle')['error'])
+        self.shutdown()
+        self.assertEqual(self.feedback, [])
+
+    def test_replay_stop_after_save(self):
+        self.install('slow-replay')
+        self.configure('replay_duration = 65\ncontainer = "mkv"\nrecord_microphone = true')
+        self.cli('replay-start')
+        self.assertEqual(self.state('replaying')['replay_duration'], 65)
+        args = json.loads((self.root / 'args').read_text())
+        self.assertEqual(args[args.index('-r') + 1], '65')
+        self.assertNotIn('-replay-storage', args)
+        self.assertEqual(args[args.index('-a') + 1], 'default_output|default_input')
+        self.cli('replay-save')
+        self.cli('replay-save', success=False)
+        self.cli('replay-stop')
+        status = self.state('idle')
+        self.assertFalse(status['error'])
+        self.assertEqual(Path(status['last_file']).suffix, '.mkv')
+        self.assertEqual(self.events(), ['save', 'stop'])
+        self.shutdown()
+        self.assertEqual(self.feedback, ['saved'])
+
+    def test_invalid_replay_output(self):
+        self.install('wrong-path')
+        other = self.root / 'other.mp4'
+        other.write_text('untouched')
+        self.cli('replay-start')
+        self.state('replaying')
+        self.cli('replay-save')
+        self.wait(lambda: self.status()['error'])
+        self.assertEqual(other.read_text(), 'untouched')
+        self.assertEqual(self.status()['last_file'], '')
+        self.assertEqual(self.status()['state'], 'replaying')
+        self.cli('replay-stop')
+        self.state('idle')
+        self.shutdown()
+        self.assertEqual(self.feedback, ['failed'])
+
+    def test_recording_excludes_replay(self):
+        self.install('signals')
+        self.cli('start')
+        self.state('recording')
+        for cmd in ('replay-save', 'replay-start', 'replay-stop', 'replay-toggle'):
+            self.cli(cmd, success=False)
+        self.cli('stop')
+        self.assertTrue(self.state('idle')['last_file'])
+
+    def test_shutdown_discards_replay(self):
+        self.install('ipc')
+        self.cli('replay-start')
+        self.state('replaying')
+        self.shutdown()
+        self.assertEqual(self.events(), ['stop'])
+        self.assertEqual(self.feedback, [])
+        self.assertFalse(list(self.folder.iterdir()))
+        self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
 
     def check_vp8(self, container, expected_codec):
         self.configure(f'container = "{container}"\nvideo_codec = "vp8"')

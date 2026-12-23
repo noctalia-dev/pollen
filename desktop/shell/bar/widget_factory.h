@@ -54,7 +54,7 @@ private:
   CompositorPlatform& m_platform;
   ConfigService& m_configService;
   const Config& m_config;
-  const RecorderService& m_recorder;
+  RecorderService& m_recorder;
   NotificationManager* m_notifications;
   TrayService* m_tray;
   PipeWireService* m_audio;

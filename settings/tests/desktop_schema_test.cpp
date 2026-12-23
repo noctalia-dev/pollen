@@ -83,10 +83,13 @@ int main(int argc, char** argv) {
   TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
 
   TEST_CHECK(model.get("shell.recording.container") == Value{"mp4"});
+  TEST_CHECK(model.get("shell.recording.replay_duration") == Value{30});
+  TEST_CHECK(model.set(setting("shell.recording.replay_duration"), 45));
   TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mkv")));
   TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("vp8")));
   save();
   TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mkv"});
+  TEST_CHECK(model.get("shell.recording.replay_duration") == Value{45});
   TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mp4")));
   save();
   TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mp4"});
@@ -153,12 +156,14 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{56});
 
   const auto recorder = model.addWidget(ipc::recording::widgetType);
-  TEST_CHECK(model.set(setting("bar.end"), StringList{recorder}));
+  const auto replay = model.addWidget(ipc::recording::replayWidgetType);
+  TEST_CHECK(model.set(setting("bar.end"), StringList{recorder, replay}));
   model.selectWidget(recorder);
   TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
   save();
-  TEST_CHECK(store.load(model) && model.get("bar.end") == Value{StringList{recorder}});
+  TEST_CHECK(store.load(model) && model.get("bar.end") == (Value{StringList{recorder, replay}}));
   TEST_CHECK(model.widgetType(recorder) == ipc::recording::widgetType);
+  TEST_CHECK(model.widgetType(replay) == ipc::recording::replayWidgetType);
   TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
   TEST_CHECK(model.resetPage("bars"));
   save();
@@ -302,7 +307,9 @@ int main(int argc, char** argv) {
   TEST_CHECK(std::erase(rightControls, "volume") == 1);
   leftControls.emplace_back("volume");
   rightControls.emplace_back("tile:media");
-  rightControls.emplace_back("tile:recorder");
+  TEST_CHECK(std::erase(rightControls, "tile:recorder") == 1);
+  rightControls.emplace_back("tile:wallpaper");
+  rightControls.emplace_back("tile:replay");
   TEST_CHECK(model.setHomeLayout(leftControls, rightControls));
   save();
   TEST_CHECK(store.load(model));

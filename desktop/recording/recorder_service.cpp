@@ -4,13 +4,14 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "ipc/exchange.h"
+#include "recording/recording_output.h"
+#include "system/process/line_buffer.h"
 #include "system/process/process.h"
-#include "time/time_format.h"
 
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
-#include <fcntl.h>
 #include <filesystem>
 #include <format>
 #include <glib.h>
@@ -45,29 +46,6 @@ namespace {
     return usage.contains("-ipc ") ? RecorderService::Backend::Ipc : RecorderService::Backend::Signals;
   }
 
-  std::expected<std::string, std::string> reserveOutput(fs::path directory, std::string_view container) {
-    if (directory.empty()) {
-      const char* videos = g_get_user_special_dir(G_USER_DIRECTORY_VIDEOS);
-      directory = (videos ? fs::path(videos) : fs::path(g_get_home_dir()) / "Videos") / "Recordings";
-    }
-    if (!directory.is_absolute() || directory.native().contains('\0')) {
-      return std::unexpected("Choose an absolute path for the recording folder");
-    }
-    std::error_code ec;
-    fs::create_directories(directory, ec);
-    if (ec) {
-      return std::unexpected("Cannot create the recording folder: " + ec.message());
-    }
-    const auto filename = std::format("{}.{}", formatLocalTime("Recording %Y-%m-%d %H-%M-%S XXXXXX"), container);
-    auto name = (directory / filename).string();
-    const int fd = ::mkostemps(name.data(), static_cast<int>(container.size() + 1), O_CLOEXEC);
-    if (fd < 0) {
-      return std::unexpected("Cannot create a file in the recording folder");
-    }
-    ::close(fd);
-    return name;
-  }
-
   std::string audioTrack(const RecordingConfig& config) {
     std::string track = config.recordDesktopAudio ? "default_output" : "";
     if (config.recordMicrophone) {
@@ -80,7 +58,7 @@ namespace {
   }
 
   std::vector<std::string>
-  recordingArguments(const RecordingConfig& config, std::string_view container, const std::string& file) {
+  recordingArguments(const RecordingConfig& config, std::string_view container, const std::string& file, bool replay) {
     auto codec = enumToKey(rec::videoCodecs, config.videoCodec);
     if (config.encoder == rec::Encoder::Cpu || !rec::supportsVideoCodec(container, codec)) {
       codec = enumToKey(rec::videoCodecs, rec::VideoCodec::H264);
@@ -111,6 +89,11 @@ namespace {
       }
     }
     args.insert(args.end(), {"-cursor", config.showCursor ? "yes" : "no", "-o", file});
+    if (replay) {
+      // RAM is the GSR default, including versions before -replay-storage.
+      // A clip has to start on a keyframe, so keep them one second apart.
+      args.insert(args.end(), {"-r", std::to_string(config.replayDuration), "-keyint", "1", "-v", "yes"});
+    }
     return args;
   }
 
@@ -135,28 +118,26 @@ namespace {
       }
     }
 
-    bool send(const json& request, std::chrono::milliseconds timeout, const std::string& expectedFile = {}) const {
+    std::optional<json> send(const json& request, std::chrono::milliseconds timeout) const {
       auto reply = pollen::ipc::exchange(
           "gpu-screen-recorder", path, request.dump() + '\n', std::chrono::steady_clock::now() + timeout, true
       );
       if (!reply) {
         kLog.warn("{}", reply.error());
-        return false;
+        return std::nullopt;
       }
-      const auto response = json::parse(*reply, nullptr, false);
-      return response.is_object()
-          && response.contains("id")
-          && response["id"] == request["id"]
-          && response.contains("result")
-          && response["result"] == "ok"
-          && (expectedFile.empty() || (response.contains("data") && response["data"] == expectedFile));
+      auto response = json::parse(*reply, nullptr, false);
+      if (!response.is_object()
+          || !response.contains("id")
+          || response["id"] != request["id"]
+          || !response.contains("result")
+          || response["result"] != "ok") {
+        return std::nullopt;
+      }
+      return response;
     }
   };
 
-  bool hasData(const std::string& file) {
-    std::error_code ec;
-    return fs::file_size(file, ec) > 0 && !ec;
-  }
 } // namespace
 
 bool RecorderService::available() { return process::commandExists(kProgram); }
@@ -180,14 +161,20 @@ void RecorderService::updateStatusLocked(State state) {
   // Publish one elapsed value to the bar, Control Center and IPC. The recorder's
   // existing process poll drives the timer, including when no clock is visible.
   const auto now = Clock::now();
-  if (m_status.state == State::Recording) {
+  if (m_status.state == State::Recording || m_status.state == State::Replaying) {
     m_elapsed += now - m_since;
   }
   m_since = now;
   if (state == State::Idle) {
     m_elapsed = {};
+    m_status.mode = Mode::Recording;
+    m_status.replayDuration = {};
+    m_status.savingReplay = false;
   }
-  const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(m_elapsed);
+  auto seconds = std::chrono::duration_cast<std::chrono::seconds>(m_elapsed);
+  if (m_status.mode == Mode::Replay) {
+    seconds = std::min(seconds, m_status.replayDuration);
+  }
   if (m_status.state == state && m_status.elapsed == seconds) {
     return;
   }
@@ -201,14 +188,18 @@ void RecorderService::updateStatusLocked(State state) {
 void RecorderService::report(Outcome outcome) {
   std::scoped_lock lock(m_mutex);
   if (m_feedback) {
-    DeferredCall::callLater([callback = m_feedback, outcome = std::move(outcome)] { callback(outcome); });
+    DeferredCall::callLater([callback = m_feedback, mode = m_status.mode, outcome = std::move(outcome)] {
+      callback(mode, outcome);
+    });
   }
 }
 
-RecorderService::Result RecorderService::start() {
+RecorderService::Result RecorderService::start(Mode mode) {
   std::scoped_lock lock(m_mutex);
   if (m_status.state != State::Idle) {
-    return std::unexpected("A screen recording is already active");
+    return std::unexpected(
+        m_status.mode == Mode::Replay ? "Instant Replay is already active" : "A screen recording is already active"
+    );
   }
   if (!available()) {
     return std::unexpected("Install gpu-screen-recorder to record the screen");
@@ -218,13 +209,17 @@ RecorderService::Result RecorderService::start() {
       && !rec::validMicrophone(m_config.microphoneDevice)) {
     return std::unexpected("Choose a valid microphone for screen recording");
   }
+  m_status.mode = mode;
+  if (mode == Mode::Replay) {
+    m_status.replayDuration = std::chrono::seconds(m_config.replayDuration);
+  }
   updateStatusLocked(State::Starting);
   m_status.backend = Backend::Unknown;
   m_status.error.clear();
   // Snapshot on the main thread. A config reload during source selection
   // must only affect the next recording.
-  m_worker = std::jthread([this, config = m_config](const std::stop_token& shutdown) {
-    auto outcome = record(shutdown, config);
+  m_worker = std::jthread([this, config = m_config, mode](const std::stop_token& shutdown) {
+    auto outcome = record(shutdown, config, mode);
     if (!shutdown.stop_requested() && (!outcome || !outcome->empty())) {
       report(outcome);
     }
@@ -241,16 +236,51 @@ RecorderService::Result RecorderService::start() {
   return {};
 }
 
-RecorderService::Result RecorderService::stop() {
+RecorderService::Result RecorderService::stop(Mode mode) {
   std::scoped_lock lock(m_mutex);
-  if (m_status.state == State::Idle || m_status.state == State::Stopping) {
-    return std::unexpected("No screen recording to stop");
+  if (m_status.state == State::Idle || m_status.state == State::Stopping || m_status.mode != mode) {
+    return std::unexpected(mode == Mode::Replay ? "Instant Replay is not running" : "No screen recording to stop");
   }
   updateStatusLocked(State::Stopping);
   return {};
 }
 
-RecorderService::Result RecorderService::toggle() { return status().state == State::Idle ? start() : stop(); }
+RecorderService::Result RecorderService::toggle(Mode mode) {
+  const auto current = status();
+  return current.state == State::Idle || current.mode != mode ? start(mode) : stop(mode);
+}
+
+RecorderService::Result RecorderService::saveReplay() {
+  std::scoped_lock lock(m_mutex);
+  if (m_status.state != State::Replaying) {
+    return std::unexpected("Instant Replay is not ready");
+  }
+  if (m_status.savingReplay) {
+    return std::unexpected("A replay is already being saved");
+  }
+  m_status.savingReplay = true;
+  if (m_onChange) {
+    DeferredCall::callLater(m_onChange);
+  }
+  return {};
+}
+
+void RecorderService::finishReplaySave(const Outcome& outcome) {
+  {
+    std::scoped_lock lock(m_mutex);
+    m_status.savingReplay = false;
+    if (outcome) {
+      m_status.lastFile = *outcome;
+      m_status.error.clear();
+    } else {
+      m_status.error = outcome.error();
+    }
+    if (m_onChange) {
+      DeferredCall::callLater(m_onChange);
+    }
+  }
+  report(outcome);
+}
 
 RecorderService::Result RecorderService::togglePause() { return setPaused(status().state != State::Paused); }
 
@@ -270,7 +300,8 @@ RecorderService::Result RecorderService::setPaused(bool paused) {
   return {};
 }
 
-RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown, const RecordingConfig& config) {
+RecorderService::Outcome
+RecorderService::record(const std::stop_token& shutdown, const RecordingConfig& config, Mode mode) {
   auto backend = probe();
   if (!backend) {
     return std::unexpected(backend.error());
@@ -287,20 +318,47 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
     }
   }
   const auto container = enumToKey(rec::containers, config.container);
-  auto file = reserveOutput(config.directory, container);
-  if (!file) {
-    return std::unexpected(file.error());
+  const bool replay = mode == Mode::Replay;
+  recording::Output output;
+  if (auto result = output.prepare(config.directory, container, mode); !result) {
+    return std::unexpected(result.error());
   }
-  auto args = recordingArguments(config, container, *file);
+  auto args = recordingArguments(config, container, output.path(), replay);
   if (*backend == Backend::Ipc) {
     args.insert(args.end(), {"-ipc", socket.path});
   }
 
-  std::error_code stampError;
-  const auto reservedAt = fs::last_write_time(*file, stampError);
   bool ready = false;
   bool forced = false;
   std::optional<Clock::time_point> deadline;
+  std::optional<Clock::time_point> saveDeadline;
+  process::RunCallbacks callbacks;
+  process::LineBuffer progress, paths;
+  if (replay) {
+    // Replay creates no output until the first save. Both GSR versions emit
+    // FPS updates only after the portal picker closes (test_replay_picker).
+    callbacks.stdErr = [&](std::string_view chunk) {
+      if (!ready) {
+        progress.append(chunk, [&](const std::string& line) {
+          if (line.contains("update fps:")) {
+            ready = true;
+          }
+        });
+      }
+    };
+    if (*backend == Backend::Signals) {
+      // SIGUSR1 requests a clip. Only the path on stdout confirms completion.
+      callbacks.stdOut = [&](std::string_view chunk) {
+        paths.append(chunk, [&](const std::string& line) {
+          if (saveDeadline && line.starts_with('/')) {
+            saveDeadline.reset();
+            finishReplaySave(output.publishReplay(line));
+          }
+        });
+      };
+    }
+  }
+
   process::RunOptions options;
   options.maxOutputBytes = 8192;
   options.onRunning = [&](pid_t pid) {
@@ -311,34 +369,56 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       }
       return;
     }
-    // GSR listens before the picker closes and truncates the reserved file
-    // after source selection. A quiet recording can buffer every byte until stop
-    // (desktop-recorder, test_buffered_output).
-    if (!ready) {
-      std::error_code ec;
-      const auto modified = fs::last_write_time(*file, ec);
-      ready = (!stampError && !ec && modified != reservedAt) || hasData(*file);
+    if (!ready && !replay) {
+      ready = output.started();
     }
+    if (saveDeadline) {
+      if (Clock::now() < *saveDeadline) {
+        return;
+      }
+      saveDeadline.reset();
+      finishReplaySave(std::unexpected("GPU Screen Recorder did not confirm the replay in time"));
+    }
+    bool save = false;
     bool stopping = false;
     std::optional<bool> pause;
     {
       std::scoped_lock lock(m_mutex);
       stopping = shutdown.stop_requested() || m_status.state == State::Stopping;
       if (!stopping && ready && m_status.state != State::Paused) {
-        updateStatusLocked(State::Recording);
+        updateStatusLocked(replay ? State::Replaying : State::Recording);
       }
       pause = m_pauseRequest;
+      save = m_status.savingReplay;
     }
-    if (stopping) {
+    // A stop immediately following a save must let that clip finish first.
+    if (save) {
+      if (*backend == Backend::Ipc) {
+        const auto reply =
+            socket.send({{"id", 1}, {"name", "save-replay"}, {"data", {{"seconds", config.replayDuration}}}}, 8s);
+        if (reply && reply->contains("data") && reply->at("data").is_string()) {
+          finishReplaySave(output.publishReplay(reply->at("data").get_ref<const std::string&>()));
+        } else {
+          finishReplaySave(std::unexpected("GPU Screen Recorder could not save the replay"));
+        }
+      } else if (::kill(pid, SIGUSR1) == 0) {
+        saveDeadline = Clock::now() + 8s;
+      } else {
+        finishReplaySave(std::unexpected("Could not request a replay from GPU Screen Recorder"));
+      }
+    } else if (stopping) {
       deadline = Clock::now() + (ready ? 8s : 2s);
       // A broken control socket must not leave the desktop recording after
       // stop or shutdown. SIGINT also asks GSR 6 to finalize the output.
-      if (!ready || *backend == Backend::Signals || !socket.send({{"id", 1}, {"name", "stop"}}, 5s, *file)) {
+      const auto reply =
+          ready && *backend == Backend::Ipc ? socket.send({{"id", 1}, {"name", "stop"}}, 5s) : std::nullopt;
+      if (!reply || (!replay && (!reply->contains("data") || reply->at("data") != output.path()))) {
         ::kill(pid, SIGINT);
       }
     } else if (pause) {
-      const bool ok = *backend == Backend::Ipc ? socket.send({{"id", 1}, {"name", "set-paused"}, {"data", *pause}}, 1s)
-                                               : ::kill(pid, SIGUSR2) == 0;
+      const bool ok = *backend == Backend::Ipc
+          ? socket.send({{"id", 1}, {"name", "set-paused"}, {"data", *pause}}, 1s).has_value()
+          : ::kill(pid, SIGUSR2) == 0;
       std::unique_lock lock(m_mutex);
       m_pauseRequest.reset();
       if (m_status.state == State::Stopping) {
@@ -356,19 +436,25 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
     }
   };
 
-  const auto result = process::runSync(args, options);
-  const bool saved = hasData(*file);
-  if (!saved) {
-    ::unlink(file->c_str());
-    // Both releases use exit 60 for cancellation in the portal picker.
-    if (!ready && (result.exitCode == 60 || deadline)) {
-      return std::string{};
+  const auto result = process::runSync(args, options, callbacks);
+  const bool saved = output.saved();
+  // Both releases use exit 60 for cancellation in the portal picker.
+  if (!ready && !saved && (result.exitCode == 60 || deadline)) {
+    return std::string{};
+  }
+  if (replay && result && !forced && !saveDeadline) {
+    if (!deadline) {
+      return std::unexpected("Instant Replay stopped unexpectedly");
     }
+    return std::string{};
   }
   if (forced || !result || !saved) {
     kLog.warn("Recorder exited with code {}: {}", result.exitCode, result.err);
     if (forced) {
       return std::unexpected("GPU Screen Recorder did not finish saving in time");
+    }
+    if (replay && saveDeadline) {
+      return std::unexpected("GPU Screen Recorder stopped before confirming the replay");
     }
     if (result.exitCode == 0) {
       return std::unexpected("GPU Screen Recorder exited without writing a video");
@@ -385,5 +471,5 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
         std::format("gpu-screen-recorder could not save the recording (exit code {})", result.exitCode)
     );
   }
-  return *file;
+  return output.path();
 }

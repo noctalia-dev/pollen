@@ -38,6 +38,7 @@ namespace control_center {
     struct Tile {
       ControlTile& control;
       SplitButton* button = nullptr;
+      bool activeOnly = false;
 
       std::unique_ptr<Flex> create(float scale, bool labels, std::string_view titleKey);
       void sync(float opacity);

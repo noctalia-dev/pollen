@@ -43,7 +43,8 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
     m_available = RecorderService::available();
     m_nextAvailabilityCheck = now + std::chrono::seconds(5);
   }
-  const auto view = recording::indicator(status.state, m_available);
+  const auto view = status.mode == RecorderService::Mode::Replay ? recording::indicator(State::Idle, false)
+                                                                 : recording::indicator(status.state, m_available);
   const bool iconChanged = m_glyph->setGlyph(view.icon);
   m_glyph->setGlyphSize(Style::baseGlyphSize * m_contentScale);
   const auto color = colorSpecFromRole(view.role);
@@ -78,6 +79,9 @@ void RecorderWidget::doLayout(Renderer& renderer, float, float) {
 
 TooltipContent RecorderWidget::tooltip() const {
   const auto status = m_recorder.status();
+  if (status.mode == RecorderService::Mode::Replay) {
+    return i18n::tr("bar.widgets.recorder.recording-blocked");
+  }
   auto title = i18n::tr(recording::indicator(status.state, m_available).title);
   if (status.state == State::Stopping || (status.state == State::Idle && !m_available)) {
     return title;

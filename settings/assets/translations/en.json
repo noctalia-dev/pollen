@@ -814,6 +814,7 @@
         "privacy-blur": "Privacy & Blur",
         "readability": "Readability",
         "scratchpad": "Scratchpad",
+        "instant-replay": "Instant Replay",
         "recording-audio": "Audio encoding",
         "recording-video": "Video encoding",
         "screen-corners": "Screen corners",
@@ -3354,6 +3355,10 @@
             "description": "Mix the microphone and desktop audio into one track when both are on.",
             "label": "Record microphone"
           },
+          "replay-duration": {
+            "description": "Keep recent video in RAM while replay is on. Longer clips use more memory.",
+            "label": "Replay length"
+          },
           "quality": {
             "description": "Higher quality generally produces larger files.",
             "label": "Video quality"
@@ -3986,6 +3991,7 @@
         "notifications": "Notifications",
         "power-profile": "Power profile",
         "privacy": "Privacy",
+        "instant-replay": "Instant Replay",
         "screen-recorder": "Screen Recorder",
         "screenshot": "Screenshot",
         "session": "Session",

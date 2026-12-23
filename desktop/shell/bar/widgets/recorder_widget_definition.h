@@ -11,3 +11,10 @@ inline const pollen::desktop::bar::WidgetDefinition<std::monostate>& recorderWid
   };
   return definition;
 }
+
+inline const pollen::desktop::bar::WidgetDefinition<std::monostate>& replayWidgetDefinition() {
+  static const pollen::desktop::bar::WidgetDefinition<std::monostate> definition{
+      .type = pollen::desktop::ipc::recording::replayWidgetType,
+  };
+  return definition;
+}

@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace scripting {
+namespace process {
 
   // Cuts streamed output into lines, dropping the line ending.
   class LineBuffer {
@@ -32,4 +32,4 @@ namespace scripting {
     std::string m_pending;
   };
 
-} // namespace scripting
+} // namespace process

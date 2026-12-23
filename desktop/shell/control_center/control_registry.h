@@ -32,6 +32,7 @@ public:
   virtual void sync() {}
   virtual std::string defaultLabel() const = 0;
   virtual std::string status() const;
+  virtual std::string_view disabledStatusKey() const { return "control-center.tiles.unavailable"; }
   virtual std::string_view detailTab() const { return {}; }
   virtual std::string displayIcon() const { return std::string(currentIcon()); }
   virtual std::string_view iconOn() const = 0;
@@ -43,6 +44,12 @@ public:
 
   virtual void onClick() {}
   virtual std::function<void()> rightClickAction() { return {}; }
+  struct ActiveAction {
+    std::string_view glyph;
+    std::string_view tooltipKey;
+    std::function<void()> run;
+  };
+  virtual std::optional<ActiveAction> activeAction() { return std::nullopt; }
   // Return false to pass the wheel event to the column.
   virtual bool onScroll(int /*direction*/) { return false; }
 

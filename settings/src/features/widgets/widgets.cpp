@@ -279,6 +279,8 @@ namespace pollen {
           {"privacy", i18n::tr("settings.widgets.names.privacy"), "shield-lock"},
           {desktop::ipc::recording::widgetType, i18n::tr("settings.widgets.names.screen-recorder"),
            desktop::ipc::recording::widgetIcon},
+          {desktop::ipc::recording::replayWidgetType, i18n::tr("settings.widgets.names.instant-replay"),
+           desktop::ipc::recording::replayIcon},
           {"screenshot", i18n::tr("settings.widgets.names.screenshot"), "camera"},
           {"settings", i18n::tr("settings.window.title"), "settings"},
           {"spacer", i18n::tr("settings.widgets.names.spacer"), "space"},

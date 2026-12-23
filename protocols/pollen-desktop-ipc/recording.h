@@ -9,6 +9,9 @@ namespace pollen::desktop::ipc::recording {
   inline constexpr auto page = "screen-recording";
   inline constexpr auto widgetType = "screen_recorder";
   inline constexpr auto widgetIcon = "video";
+  inline constexpr auto replayWidgetType = "instant_replay";
+  inline constexpr auto replayIcon = "history";
+  inline constexpr auto replayStopIcon = "player-stop-filled";
   inline constexpr auto section = "recording";
   inline constexpr auto directory = "directory";
   inline constexpr auto container = "container";
@@ -23,11 +26,15 @@ namespace pollen::desktop::ipc::recording {
   inline constexpr auto microphoneDevice = "microphone_device";
   inline constexpr auto audioCodec = "audio_codec";
   inline constexpr auto audioBitrate = "audio_bitrate";
+  inline constexpr auto replayDuration = "replay_duration";
 
   inline constexpr int minFrameRate = 1;
   inline constexpr int maxFrameRate = 240;
   inline constexpr int defaultFrameRate = 60;
   inline constexpr int maxAudioBitrate = 512;
+  inline constexpr int minReplayDuration = 5;
+  inline constexpr int maxReplayDuration = 3600;
+  inline constexpr int defaultReplayDuration = 30;
 
   enum class Container : std::uint8_t { Mp4, Mkv };
   inline constexpr EnumOption<Container> mp4{Container::Mp4, "mp4", "settings.options.mp4"};

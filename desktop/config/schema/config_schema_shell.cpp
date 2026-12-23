@@ -269,6 +269,10 @@ namespace pollen::desktop::config::schema {
           field(&RecordingConfig::microphoneDevice, rec::microphoneDevice),
           enumField(&RecordingConfig::audioCodec, rec::audioCodec, rec::audioCodecs),
           field(&RecordingConfig::audioBitrate, rec::audioBitrate, Range<std::int64_t>{0, rec::maxAudioBitrate, 1}),
+          field(
+              &RecordingConfig::replayDuration, rec::replayDuration,
+              Range<std::int64_t>{rec::minReplayDuration, rec::maxReplayDuration, 1}
+          ),
       };
       return s;
     }
