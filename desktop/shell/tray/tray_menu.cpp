@@ -1049,8 +1049,9 @@ void TrayMenu::openSubmenuAtLevel(std::size_t levelIndex, std::int32_t parentEnt
   const auto parentWidth = static_cast<std::int32_t>(parentMenu->surface->width());
   const auto parentX = parentMenu->surface->configuredX();
   const float scale = contentScale();
-  const auto rowTop = static_cast<std::int32_t>(std::lround(rowCenterY - Style::controlHeightSm * scale * 0.5F));
-  const auto rowH = std::max(1, static_cast<std::int32_t>(std::lround(Style::controlHeightSm * scale)));
+  const float rowHeight = ContextMenuControl::kCompactItemHeight * scale;
+  const auto rowTop = static_cast<std::int32_t>(std::lround(rowCenterY - rowHeight * 0.5F));
+  const auto rowH = std::max(1, static_cast<std::int32_t>(std::lround(rowHeight)));
   const auto subGap = std::max(1, static_cast<std::int32_t>(std::lround(4.0F * scale)));
 
   const auto submenuWidth = popup_chrome::extent(menuWidth());

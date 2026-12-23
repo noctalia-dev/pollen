@@ -21,7 +21,6 @@ namespace {
   constexpr float kSeparatorHeight = 10.0F;
   constexpr float kItemGap = 0.0F;
   constexpr float kCompactMenuPadding = 4.0F;
-  constexpr float kCompactItemHeight = 28.0F;
   constexpr float kCompactSeparatorHeight = 6.0F;
   float menuFontSize(bool bodyText) noexcept { return bodyText ? Style::fontSizeBody : Style::fontSizeCaption; }
   float menuGlyphSize(bool bodyText) noexcept { return menuFontSize(bodyText) - 1.0F; }
@@ -38,7 +37,9 @@ namespace {
 
   MenuMetrics menuMetrics(bool compact, float scale) noexcept {
     if (compact) {
-      return {kCompactMenuPadding * scale, kCompactItemHeight * scale, kCompactSeparatorHeight * scale};
+      return {
+          kCompactMenuPadding * scale, ContextMenuControl::kCompactItemHeight * scale, kCompactSeparatorHeight * scale
+      };
     }
     return {kMenuPadding * scale, kItemHeight * scale, kSeparatorHeight * scale};
   }
