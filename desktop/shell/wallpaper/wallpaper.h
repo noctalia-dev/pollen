@@ -38,13 +38,15 @@ struct WallpaperChange {
 
 class Wallpaper {
 public:
-  Wallpaper();
+  Wallpaper(
+      WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, SharedTextureCache& textureCache,
+      const pollen::desktop::theme::ThemeService& themeService
+  );
   ~Wallpaper();
 
-  bool initialize(
-      WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext, SharedTextureCache* textureCache,
-      pollen::desktop::theme::ThemeService* themeService = nullptr
-  );
+  // Follows the config from here on and applies startup automation. Outputs must be enumerated; their surfaces are
+  // created by the next onOutputChange(), which does nothing before this.
+  void initialize();
   void onOutputChange();
   // Mark an output as driven by an external wallpaper source (e.g. an mpvpaper plugin):
   // its Background surface is torn down so the external surface shows through. Runtime-only
@@ -62,7 +64,6 @@ public:
   // connector is unknown. Shared by the wallpaper-set IPC handler and plugin scripts.
   bool applyWallpaperImage(const std::optional<std::string>& connector, const std::string& path);
   void setAutomationGate(std::function<bool()> gate);
-  bool ownsSurface(wl_surface* surface) const noexcept;
   bool onPointerEvent(const PointerEvent& event);
 
   struct Preview {
@@ -122,13 +123,12 @@ private:
   void discardPendingWallpaper(WallpaperInstance& instance);
   bool runQueuedWallpaper(WallpaperInstance& instance);
   void updateRendererState(WallpaperInstance& instance);
-  void releaseInstanceTextures(WallpaperInstance& inst);
 
-  WaylandConnection* m_wayland = nullptr;
-  ConfigService* m_config = nullptr;
-  RenderContext* m_renderContext = nullptr;
-  SharedTextureCache* m_textureCache = nullptr;
-  pollen::desktop::theme::ThemeService* m_themeService = nullptr;
+  WaylandConnection& m_wayland;
+  ConfigService& m_config;
+  RenderContext& m_renderContext;
+  SharedTextureCache& m_textureCache;
+  const pollen::desktop::theme::ThemeService& m_themeService;
   bool m_wallpaperEnabled = false;
   WallpaperConfig m_lastWallpaperConfig{};
   bool m_syncedPickValid = false;

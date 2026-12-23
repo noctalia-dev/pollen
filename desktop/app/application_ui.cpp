@@ -94,7 +94,7 @@ void Application::initUiRenderSurfacesAndSettings() {
   syncShellFont();
   Style::setRtl(i18n::Service::instance().rtl());
   m_renderContext.setTextBaseDirection(i18n::Service::instance().rtl());
-  m_wallpaper.initialize(m_wayland, &m_configService, &m_renderContext, &m_sharedTextureCache, &m_themeService);
+  m_wallpaper.initialize();
   m_screenFrame.initialize(m_wayland, &m_configService, &m_renderContext);
   m_configService.addReloadCallback([this] { m_screenFrame.onConfigReload(); }, "screen-frame");
 }

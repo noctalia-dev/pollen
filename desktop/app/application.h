@@ -315,7 +315,7 @@ private:
   OsdOverlay m_osdOverlay;
   ScreenCorners m_screenCorners;
   TrayMenu m_trayMenu;
-  Wallpaper m_wallpaper;
+  Wallpaper m_wallpaper{m_wayland, m_configService, m_renderContext, m_sharedTextureCache, m_themeService};
   LayerPopupHostRegistry m_layerPopupHosts;
   ColorPickerDialogPopup m_colorPickerDialogPopup;
   GlyphPickerDialogPopup m_glyphPickerDialogPopup;

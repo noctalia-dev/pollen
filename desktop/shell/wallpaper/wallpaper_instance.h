@@ -25,7 +25,6 @@ enum class WallpaperTransitionDirection {
 struct WallpaperInstance {
   std::uint32_t outputName = 0;
   struct wl_output* output = nullptr;
-  std::int32_t scale = 1;
   std::string connectorName;
   std::string description;
 
