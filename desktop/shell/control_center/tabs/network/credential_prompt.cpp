@@ -398,6 +398,10 @@ void NetworkCredentialPrompt::show(const NetworkSecretAgent::SecretRequest& requ
 }
 
 void NetworkCredentialPrompt::show(const AccessPointInfo& ap) {
+  // The prompt asks for one thing at a time, so give up on what NM was asking for.
+  if (m_pending && !m_pendingAccessPoint.has_value() && m_secrets != nullptr) {
+    m_secrets->cancelSecret();
+  }
   clear();
   m_pending = true;
   m_pendingSsid = ap.ssid;
@@ -501,7 +505,9 @@ void NetworkCredentialPrompt::reset() {
   m_message = nullptr;
   m_vpnFields = nullptr;
   m_vpnInputs.clear();
-  m_pendingAccessPoint.reset();
+  if (m_pendingAccessPoint.has_value()) {
+    clear();
+  }
 }
 
 void NetworkCredentialPrompt::requestFocus() {
