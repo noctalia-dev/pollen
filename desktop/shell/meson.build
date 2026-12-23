@@ -106,6 +106,8 @@ _desktop_shell_sources = files(
   'control_center/tabs/audio/device_card.cpp',
   'control_center/tabs/audio/device_menu.cpp',
   'control_center/tabs/audio/program_identity.cpp',
+  'control_center/tabs/audio/program_list.cpp',
+  'control_center/tabs/audio/program_row.cpp',
   'control_center/tabs/bluetooth_tab.cpp',
   'control_center/tabs/calendar_tab.cpp',
   'control_center/tabs/home_tab.cpp',
