@@ -29,7 +29,14 @@ namespace {
         {.name = "DP-3", .width = 1920, .height = 1080, .position = DisplayPosition{3840, 0}},
     });
     TEST_CHECK(!model.moveDisplay(1, {5760, 0}) && !model.displayDirty());
-    TEST_CHECK(model.set(setting("output.scale"), std::string("125%")));
+    const auto& scale = setting("output.scale");
+    TEST_CHECK(scale.control == Control::Stepper && scale.step == 5 && scale.unit == "%");
+    TEST_CHECK(!model.set(scale, 24) && !model.set(scale, 401) && !model.displayDirty());
+    TEST_CHECK(model.set(scale, 25) && model.displayLayout()[0].width == 15360);
+    TEST_CHECK(model.set(scale, 400) && model.displayLayout()[0].width == 960);
+    TEST_CHECK(model.set(scale, 113) && model.displayLayout()[0].width == 3398);
+    TEST_CHECK(model.set(scale, 100) && !model.displayDirty());
+    TEST_CHECK(model.set(scale, 125));
     auto layout = model.displayLayout();
     TEST_CHECK(layout[0].width == 3072 && layout[0].height == 1728);
     TEST_CHECK(layout[2].position.x == 3072 && layout[1].position.x == 4992);
@@ -45,7 +52,7 @@ namespace {
     layout = model.displayLayout();
     TEST_CHECK(layout[0].width == 1728 && layout[0].height == 3072 && layout[2].position.x == 1728);
     TEST_CHECK(model.set(setting("output.mode"), std::string("1920 × 1080")));
-    TEST_CHECK(model.set(setting("output.scale"), std::string("175%")));
+    TEST_CHECK(model.set(setting("output.scale"), 175));
     layout = model.displayLayout();
     TEST_CHECK(layout[0].width == 617 && layout[0].height == 1097);
     TEST_CHECK(model.set(setting("output.enabled"), false));
@@ -449,7 +456,7 @@ int main() {
        {.name = "eDP-1",
         .width = 1920,
         .height = 1080,
-        .defaults = {{"output.mode", std::string("2400 × 1350")}, {"output.scale", std::string("125%")}}}}
+        .defaults = {{"output.mode", std::string("2400 × 1350")}, {"output.scale", 125}}}}
   );
   TEST_CHECK(std::get<std::string>(m.get("shell.lang")).empty());
   TEST_CHECK(m.set(setting("shell.lang"), std::string("en")));
@@ -797,25 +804,25 @@ int main() {
   TEST_CHECK(std::get<int>(m.get("output.workspaces.count")) == 5);
   m.resetPage("workspaces");
   m.selectDisplay(1);
-  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "125%");
-  TEST_CHECK(m.set(setting("output.scale"), std::string("150%")));
+  TEST_CHECK(m.get("output.scale") == Value{125});
+  TEST_CHECK(m.set(setting("output.scale"), 150));
   m.selectDisplay(0);
-  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "100%");
+  TEST_CHECK(m.get("output.scale") == Value{100});
   TEST_CHECK(m.displayLayout()[1].width == 1600);
   TEST_CHECK(m.moveDisplay(1, {-1600, 100}));
   TEST_CHECK(m.beginDisplayPreview());
   TEST_CHECK(m.displayPreviewing());
   TEST_CHECK(!m.moveDisplay(0, {0, 100}));
-  TEST_CHECK(!m.set(setting("output.scale"), std::string("200%")));
+  TEST_CHECK(!m.set(setting("output.scale"), 200));
   m.revertDisplays();
   TEST_CHECK((m.displayLayout()[1].position == DisplayPosition{2560, 0}));
   TEST_CHECK(!m.displayDirty());
   m.selectDisplay(1);
-  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "125%");
-  TEST_CHECK(m.set(setting("output.scale"), std::string("150%")));
+  TEST_CHECK(m.get("output.scale") == Value{125});
+  TEST_CHECK(m.set(setting("output.scale"), 150));
   TEST_CHECK(m.beginDisplayPreview());
   m.keepDisplays();
-  TEST_CHECK(std::get<std::string>(m.get("output.scale")) == "150%");
+  TEST_CHECK(m.get("output.scale") == Value{150});
   TEST_CHECK(!m.displayDirty());
   TEST_CHECK(m.set(setting("output.enabled"), false));
   TEST_CHECK(m.selectedDisplay() == 0);

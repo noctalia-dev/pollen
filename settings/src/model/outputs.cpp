@@ -8,6 +8,14 @@
 #include <sstream>
 
 namespace pollen {
+  void Monitor::setScale(double factor) {
+    const auto& field = setting("output.scale");
+    if (auto percent = displayValue(field, factor)) {
+      scale = static_cast<float>(factor);
+      defaults[field.id] = *percent;
+    }
+  }
+
   void Model::setMonitors(std::vector<Monitor> monitors) {
     m_monitors = std::move(monitors);
     if (!canSelectMonitorScope(m_barScope)) {
@@ -69,6 +77,10 @@ namespace pollen {
     if (auto it = inherited.find(field.id);
         it != inherited.end() && !(field.id == "output.refresh" && values.contains("output.mode"))) {
       return it->second;
+    }
+    // Resetting a scale override must not pick up that same scale from the running output.
+    if (field.id == "output.scale" && m_confirmed.outputs[index].contains(field.id)) {
+      return field.initial;
     }
     const auto& defaults = m_monitors.at(index).defaults;
     auto it = defaults.find(field.id);
@@ -146,8 +158,8 @@ namespace pollen {
     if (field.id == "output.enabled") {
       return setDisplayEnabled(m_display, std::get<bool>(value));
     }
-    if (display && field.control == Control::Toggle) {
-      setDisplayToggle(m_display, field, std::get<bool>(value));
+    if (display && (field.control == Control::Toggle || field.id == "output.scale")) {
+      setDisplayOverride(m_display, field, std::move(value));
       return true;
     }
     auto& values = display ? m_draft.outputs[m_display] : m_workspaceOutputs[m_workspaceOutput];
@@ -172,12 +184,12 @@ namespace pollen {
     return false;
   }
 
-  void Model::setDisplayToggle(std::size_t index, const Setting& field, bool enabled) {
+  void Model::setDisplayOverride(std::size_t index, const Setting& field, Value value) {
     auto& fields = m_draft.outputs[index];
-    // Toggling back to an inherited value should leave no new override (displayPreview).
+    // Returning to an inherited value should leave no new override (displayPreview).
     fields.erase(field.id);
-    if (std::get<bool>(outputValueAt(field, index)) != enabled || m_confirmed.outputs[index].contains(field.id)) {
-      fields[field.id] = enabled;
+    if (outputValueAt(field, index) != value || m_confirmed.outputs[index].contains(field.id)) {
+      fields[field.id] = std::move(value);
     }
   }
 
@@ -185,7 +197,7 @@ namespace pollen {
     if (displayPreviewing() || index >= m_monitors.size() || (!enabled && !canDisableDisplay(index))) {
       return false;
     }
-    setDisplayToggle(index, setting("output.enabled"), enabled);
+    setDisplayOverride(index, setting("output.enabled"), enabled);
     selectDisplay(enabled ? index : m_display);
     return true;
   }
@@ -239,23 +251,16 @@ namespace pollen {
         continue;
       }
       const auto& monitor = m_monitors[i];
-      const auto value = [&](const Setting& field) -> const std::string& {
-        return std::get<std::string>(outputValueAt(field, i));
-      };
-      const auto& mode = value(setting("output.mode"));
-      const auto& scale = value(setting("output.scale"));
+      const auto& mode = setting("output.mode");
+      const auto& scale = setting("output.scale");
       const auto& transform = setting("output.transform");
-      const auto& orientation = value(transform);
       int width = monitor.width, height = monitor.height;
-      const auto changed = [&](const std::string& key, const std::string& label) {
-        auto it = monitor.defaults.find(key);
-        return label != std::get<std::string>(it == monitor.defaults.end() ? setting(key).initial : it->second);
+      const auto changed = [&](const Setting& field) {
+        auto it = monitor.defaults.find(field.id);
+        return outputValueAt(field, i) != (it == monitor.defaults.end() ? field.initial : it->second);
       };
-      if (width <= 0
-          || height <= 0
-          || changed("output.mode", mode)
-          || changed("output.scale", scale)
-          || changed(transform.id, orientation)) {
+      const bool rescaled = changed(scale);
+      if (width <= 0 || height <= 0 || changed(mode) || rescaled || changed(transform)) {
         // Mode keywords use the current pixel size until the compositor chooses a new mode.
         auto parseMode = [&](const std::string& label) {
           std::istringstream input(label);
@@ -264,17 +269,20 @@ namespace pollen {
           if (!(input >> w >> by >> h) || by != "×" || w <= 0 || h <= 0) {
             return false;
           }
+          const auto& orientation = std::get<std::string>(outputValueAt(transform, i));
           const auto rotation = std::ranges::find(transform.choices, orientation) - transform.choices.begin();
           if (rotation % 2 != 0) {
             std::swap(w, h);
           }
           // The output layout truncates fractional logical units. Rounding up leaves a pointer gap (displayLayout).
-          const auto factor = static_cast<float>(outputScale(scale).value_or(1));
+          // Retain the live scale's full precision when only the mode or orientation changed.
+          const auto factor =
+              rescaled ? static_cast<float>(std::get<int>(outputValueAt(scale, i))) / 100.F : monitor.scale;
           width = std::max(1, static_cast<int>(static_cast<float>(std::min(w, 16384)) / factor));
           height = std::max(1, static_cast<int>(static_cast<float>(std::min(h, 16384)) / factor));
           return true;
         };
-        if (!parseMode(mode) && monitor.defaults.contains("output.mode")) {
+        if (!parseMode(std::get<std::string>(outputValueAt(mode, i))) && monitor.defaults.contains("output.mode")) {
           parseMode(std::get<std::string>(monitor.defaults.at("output.mode")));
         }
         reflow = true;

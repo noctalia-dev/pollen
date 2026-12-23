@@ -23,7 +23,7 @@ namespace pollen {
       if (output.width > 0 && output.height > 0) {
         monitor.defaults["output.mode"] = std::format("{} × {}", output.width, output.height);
       }
-      monitor.defaults["output.scale"] = std::format("{:g}%", output.configuredScale() * 100);
+      monitor.setScale(output.configuredScale());
       monitors.push_back(std::move(monitor));
     }
     return monitors;

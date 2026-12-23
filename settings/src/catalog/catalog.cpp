@@ -300,11 +300,7 @@ namespace pollen {
                   .showWhen("output.enabled")
                   .labels(ChoiceSource::DisplayModes)
                   .storeIn(Storage::Output),
-              choice(
-                  "output.scale", "displays", "selected-display", O::Compositor,
-                  {"100%", "125%", "150%", "175%", "200%"}
-              )
-                  .scale(100)
+              stepper("output.scale", "displays", "selected-display", O::Compositor, 100, 25, 400, 5, "%")
                   .showWhen("output.enabled")
                   .storeIn(Storage::Output),
               choice(

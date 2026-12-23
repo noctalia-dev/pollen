@@ -34,8 +34,8 @@ namespace pollen::umbriel {
       if (const auto& enabled = lookup(output, "enabled"); enabled.is_boolean()) {
         defaults["output.enabled"] = enabled.get<bool>();
       }
-      if (const auto& scale = lookup(output, "scale"); scale.is_number() && scale >= 0.25 && scale <= 4) {
-        defaults["output.scale"] = std::format("{:g}%", scale.get<double>() * 100);
+      if (const auto& scale = lookup(output, "scale"); scale.is_number()) {
+        monitor.setScale(scale.get<double>());
       }
       if (const auto& transform = lookup(output, "transform"); transform.is_string()) {
         if (auto value = displayValue(setting("output.transform"), transform.get<std::string>())) {
@@ -142,8 +142,7 @@ namespace pollen::umbriel {
       return field.storage != Storage::Output
           || field.id.starts_with("output.workspaces")
           || field.id == "output.mode"
-          || field.id == "output.refresh"
-          || field.id == "output.scale";
+          || field.id == "output.refresh";
     }
 
     void writeMode(Json& table, const Values& fields) {
@@ -190,13 +189,6 @@ namespace pollen::umbriel {
           if (at != std::string::npos) {
             display["output.refresh"] = mode->substr(at + 1) + " Hz";
           }
-        }
-        if (node.contains("scale")) {
-          const auto& scale = node["scale"];
-          if (!scale.is_number() || scale < 0.25 || scale > 4) {
-            return std::unexpected("Invalid scale for " + monitor.name);
-          }
-          display["output.scale"] = std::format("{:g}%", scale.get<double>() * 100);
         }
         if (const auto& pos = lookup(node, "position"); !pos.is_null()) {
           if (!pos.is_array() || pos.size() != 2 || !pos[0].is_number_integer() || !pos[1].is_number_integer()) {
@@ -256,19 +248,6 @@ namespace pollen::umbriel {
       }
       writeWorkspaces(table, workspace);
       writeMode(table, display);
-      if (auto scale = display.find("output.scale"); scale != display.end()) {
-        const auto& label = std::get<std::string>(scale->second);
-        const auto number = outputScale(label);
-        if (!number) {
-          return std::unexpected("Invalid scale for " + monitor.name);
-        }
-        const auto& previous = lookup(table, "scale");
-        if (!previous.is_number() || label != std::format("{:g}%", previous.get<double>() * 100)) {
-          table["scale"] = *number;
-        }
-      } else {
-        table.erase("scale");
-      }
       if (const auto pos = displays.positions.find(i); pos != displays.positions.end()) {
         table["position"] = {pos->second.x, pos->second.y};
       } else {

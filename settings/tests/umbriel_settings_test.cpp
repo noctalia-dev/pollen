@@ -268,7 +268,7 @@ namespace {
     peer.outputs.erase(0);
     TEST_CHECK(refresh() && model.selectedDisplay() == 0 && model.outputNames() == StringList{"DP-2"});
     peer.outputs.push_back({{"name", "DP-3"}});
-    TEST_CHECK(model.set(setting("output.scale"), std::string("125%")));
+    TEST_CHECK(model.set(setting("output.scale"), 125));
     TEST_CHECK(!refresh() && model.displayDirty());
     model.discardDisplayDraft();
     TEST_CHECK(refresh() && model.monitors().size() == 2);
@@ -534,7 +534,7 @@ namespace {
     );
     umbriel::Store store;
     TEST_CHECK(peer.load(store, model));
-    TEST_CHECK(model.set(setting("output.scale"), std::string("150%")));
+    TEST_CHECK(model.set(setting("output.scale"), 150));
     TEST_CHECK(model.set(setting("output.mode"), std::string("1920 × 1080")));
     TEST_CHECK(model.set(setting("output.refresh"), std::string("60 Hz")));
     TEST_CHECK(model.moveDisplay(0, {32, -720}) && model.beginDisplayPreview());
@@ -595,7 +595,7 @@ namespace {
     TEST_CHECK(model.monitors().size() == 3 && model.displayLayout().size() == 2);
     TEST_CHECK(model.get("output.mode") == Value{"2560 × 1440"});
     TEST_CHECK(model.get("output.refresh") == Value{"359.979 Hz"});
-    TEST_CHECK(model.get("output.scale") == Value{"125%"} && model.displayLayout()[0].width == 2048);
+    TEST_CHECK(model.get("output.scale") == Value{125} && model.displayLayout()[0].width == 2048);
     TEST_CHECK(model.get("output.workspaces.count") == Value{9});
     TEST_CHECK((model.displayChoices(setting("output.refresh")) == StringList{"359.979 Hz", "119.88 Hz"}));
     TEST_CHECK(!model.set(setting("output.refresh"), std::string("144 Hz")));
@@ -678,7 +678,7 @@ namespace {
       TEST_CHECK(session.cancel());
     };
 
-    TEST_CHECK(model.set(setting("output.scale"), std::string("125%")));
+    TEST_CHECK(model.set(setting("output.scale"), 113));
     runtime["output"]["DP-1"]["scale"] = 1.2;
     reject(Error::RuntimeConflict);
     runtime.erase("output");
@@ -693,7 +693,7 @@ namespace {
     const auto& tearing = setting("output.tearing");
     TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
     TEST_CHECK(model.set(scanout, false) && model.set(tearing, true));
-    preview(41, {{"output.DP-1.scale", 1.25}, {"output.DP-1.direct_scanout", false}, {"output.DP-1.tearing", true}});
+    preview(41, {{"output.DP-1.scale", 1.13}, {"output.DP-1.direct_scanout", false}, {"output.DP-1.tearing", true}});
     {
       std::jthread server([&] {
         TEST_CHECK((peer.request({{"ok", nullptr}}) == Json{{"cmd", "output-revert"}, {"id", 41}}));
@@ -702,7 +702,7 @@ namespace {
       TEST_CHECK(session.cancel());
     }
     TEST_CHECK(saved.empty() && runtime.at("layout").at("gap") == 9);
-    TEST_CHECK(model.get("output.scale") == Value{"100%"});
+    TEST_CHECK(model.get("output.scale") == Value{100});
     TEST_CHECK(model.get(scanout) == Value{true} && model.get(tearing) == Value{false});
 
     // Drag the second screen left, keep it, then immediately put it back on the right.
@@ -772,6 +772,41 @@ namespace {
     preview(48, Json::object(), {"output.HDMI-A-1.direct_scanout", "output.HDMI-A-1.tearing"});
     saved = Json::object();
     confirm(48);
+
+    // Scale changes use the same timed preview as modes and positions, even between button steps.
+    const auto& scale = setting("output.scale");
+    TEST_CHECK(model.set(scale, 135));
+    preview(49, {{"output.HDMI-A-1.scale", 1.35}});
+    saved["output"]["HDMI-A-1"]["scale"] = 1.35;
+    peer.outputs[1]["scale"] = 1.35;
+    confirm(49);
+    TEST_CHECK(model.get(scale) == Value{135});
+    TEST_CHECK(model.resetPage("displays") && model.get(scale) == Value{100});
+    preview(50, Json::object(), {"output.HDMI-A-1.scale"});
+    saved = Json::object();
+    peer.outputs[1]["scale"] = 1.0;
+    confirm(50);
+  }
+
+  void preciseScale(Peer& peer) {
+    Model model;
+    umbriel::Store store;
+    const auto& scale = setting("output.scale");
+    peer.outputs = Json::parse(R"([{"name":"DP-1","enabled":true,"scale":1.33333,
+      "modes":[{"width":1920,"height":1080,"refresh_mhz":60000,"current":true}]}])");
+    peer.layers["base"] = Json::parse(R"({"output":{"DP-1":{"scale":1.1}}})");
+    peer.layers["overrides"] = Json::parse(R"({"output":{"DP-1":{"scale":1.33333}}})");
+    TEST_CHECK(peer.load(store, model) && model.get(scale) == Value{133});
+    TEST_CHECK(model.set(setting("output.transform"), std::string("Rotate 90°")));
+    const auto layout = model.displayLayout();
+    TEST_CHECK(layout[0].width == 810 && layout[0].height == 1440);
+    auto doc = peer.layers.at("overrides");
+    TEST_CHECK(umbriel::writeOutputs(model, model.displayDraft(), doc));
+    TEST_CHECK(doc.at("output").at("DP-1").at("scale") == 1.33333);
+    TEST_CHECK(model.resetPage("displays") && model.get(scale) == Value{110});
+    TEST_CHECK(model.set(scale, 137));
+    TEST_CHECK(umbriel::writeOutputs(model, model.displayDraft(), doc));
+    TEST_CHECK(doc.at("output").at("DP-1").at("scale") == 1.37);
   }
 
   void displayFeedback(Peer& peer) {
@@ -914,6 +949,7 @@ int main(int argc, char** argv) {
     outputs(peer);
     liveDisplays(peer);
     displayPreview(peer);
+    preciseScale(peer);
     displayFeedback(peer);
   }
   fs::remove_all(home);

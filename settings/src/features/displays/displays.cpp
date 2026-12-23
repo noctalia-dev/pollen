@@ -87,7 +87,7 @@ namespace pollen {
       auto summary = i18n::tr("settings.options.off");
       if (enabled) {
         const auto& mode = std::get<std::string>(model.outputValueAt(setting("output.mode"), i));
-        const auto& scale = std::get<std::string>(model.outputValueAt(setting("output.scale"), i));
+        const auto scale = std::format("{}%", std::get<int>(model.outputValueAt(setting("output.scale"), i)));
         summary = mode.contains(" × ") ? std::format("{}  ·  {}", mode, scale) : scale;
       }
       auto detail = text(summary, Style::fontSizeCaption, ColorRole::OnSurfaceVariant);
