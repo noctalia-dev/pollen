@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "dbus/network/nm_dbus.h"
+#include "dbus/network/nm_profile.h"
 #include "dbus/system_bus.h"
 
 #include <algorithm>
@@ -206,92 +207,101 @@ void NmSavedConnections::refresh(const std::function<void()>& onComplete) {
               connection->callMethodAsync("GetAll")
                   .onInterface(kPropertiesInterface)
                   .withArguments(kNmSettingsConnectionInterface)
-                  .uponReplyInvoke(
-                      [this, lifetimeToken, connection, savedState, connectionPath, onComplete,
-                       finishOne](
-                          std::optional<sdbus::Error> metaErr, // NOLINT(performance-unnecessary-value-param)
-                          VariantMap metaProps
-                      ) {
-                        if (lifetimeToken.expired()) {
-                          return;
-                        }
-                        std::uint32_t flags = 0;
-                        std::string filename;
-                        if (!metaErr.has_value()) {
-                          if (auto it = metaProps.find("Flags"); it != metaProps.end()) {
-                            try {
-                              flags = it->second.get<std::uint32_t>();
-                            } catch (const sdbus::Error&) {
-                            }
-                          }
-                          if (auto it = metaProps.find("Filename"); it != metaProps.end()) {
-                            try {
-                              filename = it->second.get<std::string>();
-                            } catch (const sdbus::Error&) {
-                            }
-                          }
-                        }
-                        if (metaErr.has_value()
-                            || ((flags & kNmSettingsConnectionFlagUnsaved) != 0U && filename.empty())) {
-                          finishOne();
-                          return;
-                        }
+                  .uponReplyInvoke([this, lifetimeToken, connection, savedState, connectionPath, onComplete,
+                                    finishOne](
+                                       std::optional<sdbus::Error>
+                                           metaErr, // NOLINT(performance-unnecessary-value-param)
+                                       VariantMap metaProps
+                                   ) {
+                    if (lifetimeToken.expired()) {
+                      return;
+                    }
+                    std::uint32_t flags = 0;
+                    std::uint64_t version = 0;
+                    std::string filename;
+                    if (!metaErr.has_value()) {
+                      if (auto it = metaProps.find("VersionId"); it != metaProps.end()) {
                         try {
-                          connection->callMethodAsync("GetSettings")
-                              .onInterface(kNmSettingsConnectionInterface)
-                              .uponReplyInvoke([this, lifetimeToken, connection, savedState, connectionPath,
-                                                onComplete](
-                                                   std::optional<sdbus::Error>
-                                                       settingsErr, // NOLINT(performance-unnecessary-value-param)
-
-                                                   std::map<std::string, std::map<std::string, sdbus::Variant>> cfg
-                                               ) {
-                                if (lifetimeToken.expired()) {
-                                  return;
-                                }
-                                if (!settingsErr.has_value()) {
-                                  auto connIt = cfg.find("connection");
-                                  if (connIt != cfg.end()) {
-                                    auto typeIt = connIt->second.find("type");
-                                    if (typeIt != connIt->second.end()) {
-                                      try {
-                                        const auto type = typeIt->second.get<std::string>();
-                                        if (type == kNmWiredConnectionType) {
-                                          savedState->snapshot.wired.emplace_back(connectionPath);
-                                        } else if (type == kNmCellularConnectionType) {
-                                          savedState->snapshot.cellular.emplace_back(connectionPath);
-                                        }
-                                      } catch (const sdbus::Error&) {
-                                      }
-                                    }
-                                  }
-
-                                  if (std::string ssid; clientSsidFromSettings(cfg, ssid) && !ssid.empty()) {
-                                    std::int32_t priority = 0; // NM omits the default from GetSettings
-                                    if (connIt != cfg.end()) {
-                                      if (auto prioIt = connIt->second.find("autoconnect-priority");
-                                          prioIt != connIt->second.end()) {
-                                        try {
-                                          priority = prioIt->second.get<std::int32_t>();
-                                        } catch (const sdbus::Error&) {
-                                        }
-                                      }
-                                    }
-                                    const bool first = !savedState->snapshot.wifi.contains(ssid);
-                                    auto& entry = savedState->snapshot.wifi[ssid];
-                                    entry.priority = first ? priority : std::max(entry.priority, priority);
-                                    entry.paths.emplace_back(connectionPath);
-                                  }
-                                }
-                                if (--savedState->pending == 0) {
-                                  finish(std::move(savedState->snapshot), onComplete);
-                                }
-                              });
-                        } catch (const sdbus::Error&) {
-                          finishOne();
+                          version = it->second.get<std::uint64_t>();
+                        } catch (const sdbus::Error& e) {
+                          kLog.debug("Invalid saved profile version: {}", e.what());
                         }
                       }
-                  );
+                      if (auto it = metaProps.find("Flags"); it != metaProps.end()) {
+                        try {
+                          flags = it->second.get<std::uint32_t>();
+                        } catch (const sdbus::Error&) {
+                        }
+                      }
+                      if (auto it = metaProps.find("Filename"); it != metaProps.end()) {
+                        try {
+                          filename = it->second.get<std::string>();
+                        } catch (const sdbus::Error&) {
+                        }
+                      }
+                    }
+                    if (metaErr.has_value() || ((flags & kNmSettingsConnectionFlagUnsaved) != 0U && filename.empty())) {
+                      finishOne();
+                      return;
+                    }
+                    try {
+                      connection->callMethodAsync("GetSettings")
+                          .onInterface(kNmSettingsConnectionInterface)
+                          .uponReplyInvoke([this, lifetimeToken, connection, savedState, connectionPath, version,
+                                            onComplete](
+                                               std::optional<sdbus::Error>
+                                                   settingsErr, // NOLINT(performance-unnecessary-value-param)
+
+                                               std::map<std::string, std::map<std::string, sdbus::Variant>> cfg
+                                           ) {
+                            if (lifetimeToken.expired()) {
+                              return;
+                            }
+                            if (!settingsErr.has_value()) {
+                              if (auto profile = nm_profile::read(cfg, version)) {
+                                savedState->snapshot.profiles.emplace(profile->uuid, Saved{connectionPath, *profile});
+                              }
+                              auto connIt = cfg.find("connection");
+                              if (connIt != cfg.end()) {
+                                auto typeIt = connIt->second.find("type");
+                                if (typeIt != connIt->second.end()) {
+                                  try {
+                                    const auto type = typeIt->second.get<std::string>();
+                                    if (type == kNmWiredConnectionType) {
+                                      savedState->snapshot.wired.emplace_back(connectionPath);
+                                    } else if (type == kNmCellularConnectionType) {
+                                      savedState->snapshot.cellular.emplace_back(connectionPath);
+                                    }
+                                  } catch (const sdbus::Error&) {
+                                  }
+                                }
+                              }
+
+                              if (std::string ssid; clientSsidFromSettings(cfg, ssid) && !ssid.empty()) {
+                                std::int32_t priority = 0; // NM omits the default from GetSettings
+                                if (connIt != cfg.end()) {
+                                  if (auto prioIt = connIt->second.find("autoconnect-priority");
+                                      prioIt != connIt->second.end()) {
+                                    try {
+                                      priority = prioIt->second.get<std::int32_t>();
+                                    } catch (const sdbus::Error&) {
+                                    }
+                                  }
+                                }
+                                const bool first = !savedState->snapshot.wifi.contains(ssid);
+                                auto& entry = savedState->snapshot.wifi[ssid];
+                                entry.priority = first ? priority : std::max(entry.priority, priority);
+                                entry.paths.emplace_back(connectionPath);
+                              }
+                            }
+                            if (--savedState->pending == 0) {
+                              finish(std::move(savedState->snapshot), onComplete);
+                            }
+                          });
+                    } catch (const sdbus::Error&) {
+                      finishOne();
+                    }
+                  });
             } catch (const sdbus::Error&) {
               finishOne();
             }
@@ -429,5 +439,71 @@ void NmSavedConnections::deleteUnsaved(
         });
   } catch (const sdbus::Error& e) {
     kLog.warn("delete unsaved connection dispatch failed ssid={} conn={}: {}", ssid, connectionPath, e.what());
+  }
+}
+
+void NmSavedConnections::update(
+    const Saved& saved, const pollen::desktop::ipc::network::Profile& changes,
+    const std::function<void(std::string)>& complete
+) {
+  namespace wire = pollen::desktop::ipc::network;
+  const std::weak_ptr<int> lifetime = m_lifetimeToken;
+  try {
+    auto proxy = std::shared_ptr<sdbus::IProxy>(
+        sdbus::createProxy(m_bus.connection(), kNmBusName, sdbus::ObjectPath{saved.path})
+    );
+    proxy->callMethodAsync("GetSettings")
+        .onInterface(kNmSettingsConnectionInterface)
+        .uponReplyInvoke([proxy, lifetime, original = saved.profile, changes,
+                          complete](
+                             std::optional<sdbus::Error> error, // NOLINT(performance-unnecessary-value-param)
+                             ConnectionSettings settings
+                         ) {
+          if (lifetime.expired()) {
+            return;
+          }
+          if (error) {
+            complete(wire::failed);
+            return;
+          }
+          // Always patch a fresh GetSettings response, never accept a replacement dictionary over IPC.
+          if (nm_profile::read(settings, original.version) != original) {
+            complete(wire::stale);
+            return;
+          }
+          try {
+            if (!nm_profile::apply(settings, original, changes)) {
+              complete(wire::failed);
+              return;
+            }
+            VariantMap args;
+            if (original.version != 0) {
+              args["version-id"] = sdbus::Variant{original.version};
+            }
+            proxy->callMethodAsync("Update2")
+                .onInterface(kNmSettingsConnectionInterface)
+                .withArguments(settings, k_nmSettingsUpdate2FlagToDisk, args)
+                .uponReplyInvoke([proxy, lifetime, complete](std::optional<sdbus::Error> err, const VariantMap&) {
+                  if (!lifetime.expired()) {
+                    if (err) {
+                      kLog.warn("Saved connection update failed: {}", err->getName());
+                    }
+                    if (err
+                        && err->getName()
+                            == sdbus::Error::Name{"org.freedesktop.NetworkManager.Settings.VersionIdMismatch"}) {
+                      complete(wire::stale);
+                    } else {
+                      complete(err ? wire::failed : wire::saved);
+                    }
+                  }
+                });
+          } catch (const sdbus::Error& e) {
+            kLog.warn("Could not dispatch saved connection update: {}", e.what());
+            complete(wire::failed);
+          }
+        });
+  } catch (const sdbus::Error& e) {
+    kLog.warn("Could not read saved connection: {}", e.what());
+    complete(wire::failed);
   }
 }

@@ -23,6 +23,7 @@
 #include "pipewire/pipewire_service.h"
 #include "pipewire/pipewire_spectrum.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/network.h"
 #include "render/backend/render_backend.h"
 #include "render/text/font_family.h"
 #include "render/text/font_weight_catalog.h"
@@ -321,7 +322,7 @@ void Application::initPanelManagerAndPanels() {
       .session = &m_sessionActionRunner,
   });
   ControlCenterPanel* controlCenterPanelPtr = controlCenterPanel.get();
-  m_panelManager.registerPanel("control-center", std::move(controlCenterPanel));
+  m_panelManager.registerPanel(pollen::desktop::ipc::network::panel, std::move(controlCenterPanel));
   {
     auto launcherPanel =
         std::make_unique<LauncherPanel>(&m_configService, m_accountsService.get(), &m_asyncTextureCache);
@@ -551,7 +552,9 @@ void Application::initBarAndLayout() {
   });
   m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {
     if (!m_bar.rightClickNearest(output, x, y)) {
-      m_panelManager.togglePanel("control-center", PanelOpenRequest{.output = output, .context = "home"});
+      m_panelManager.togglePanel(
+          pollen::desktop::ipc::network::panel, PanelOpenRequest{.output = output, .context = "home"}
+      );
     }
   });
   m_idleInhibitor.setAnchorSurfacesProvider([this] { return m_bar.caffeineAnchorSurfaces(); });
@@ -608,7 +611,7 @@ void Application::initBarAndLayout() {
 }
 
 void Application::initWidgetControllersAndCallbacks() {
-  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel("control-center"); };
+  auto shouldRefreshControlCenter = [this] { return m_panelManager.isOpenPanel(pollen::desktop::ipc::network::panel); };
 
   const DesktopWidgetScriptDeps desktopWidgetScriptDeps{
       .scriptApi = &m_scriptApi,

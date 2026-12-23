@@ -2,8 +2,10 @@
 
 #include "dbus/network/enterprise_credentials.h"
 #include "dbus/network/network_types.h"
+#include "pollen-desktop-ipc/network.h"
 
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <string>
@@ -33,6 +35,9 @@ public:
   virtual const std::vector<VpnConnectionInfo>& vpnConnections() const noexcept = 0;
 
   virtual void requestScan() = 0;
+  bool signIn(const std::string& activationToken = {}) const;
+  virtual bool checkConnectivity() { return false; }
+  virtual bool checkingConnectivity() const { return false; }
   virtual bool activateAccessPoint(const AccessPointInfo& ap) = 0;
   virtual bool activateAccessPoint(const AccessPointInfo& ap, const std::string& psk) = 0;
 
@@ -63,5 +68,9 @@ public:
   // profile or the backend has no per-network priority (only NetworkManager has one).
   virtual std::optional<std::int32_t> connectionPriority(const std::string& /*ssid*/) const { return std::nullopt; }
   virtual void setConnectionPriority(const std::string& /*ssid*/, std::int32_t /*priority*/) {}
+  virtual void addProfileStatus(pollen::desktop::ipc::network::Status&) const {}
+  virtual std::expected<void, std::string> saveProfile(const pollen::desktop::ipc::network::Edit&) {
+    return std::unexpected("saved profiles unavailable");
+  }
   void registerIpc(IpcService& ipc, const WirelessFeedbackCallback& wirelessFeedback = {});
 };

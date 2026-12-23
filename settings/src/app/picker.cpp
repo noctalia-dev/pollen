@@ -19,6 +19,34 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
+  bool SettingsWindow::networkVisible() const {
+    return m_location.page == desktop::ipc::network::page && m_query.empty() && !m_appPicker;
+  }
+
+  NetworkHost SettingsWindow::networkHost() {
+    return {
+        .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+        .showEditor =
+            [this] {
+              if (!editingNetwork()) {
+                m_dispatcher.stashTabFocus();
+                m_modal = NetworkProfileModal{};
+              }
+              m_dispatcher.setFocus(nullptr);
+              m_pickerFocus.clear();
+              m_pickerDirty = true;
+              m_surface.requestLayout();
+            },
+        .closeEditor = [this] { closePicker(); },
+        .requestBody =
+            [this] {
+              if (networkVisible() && !m_bodyDirty && canRefreshConfig()) {
+                requestBody(true);
+              }
+            },
+    };
+  }
+
   bool SettingsWindow::calendarVisible() const {
     return !m_location.page.empty()
         && page(m_location.page).extra == PageExtra::CalendarAccounts
@@ -73,8 +101,12 @@ namespace pollen {
 
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingCalendar()) {
+    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingCalendar() || editingNetwork()) {
       clearFeedback();
+    }
+    if (editingNetwork()) {
+      m_network.discard();
+      requestBody(true);
     }
     if (editingCalendar()) {
       m_calendar.discard();
@@ -101,7 +133,9 @@ namespace pollen {
     }
     const bool widget = m_widgets.editing();
     const bool calendar = editingCalendar();
-    const float editorScroll = (widget || calendar) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
+    const bool network = editingNetwork();
+    const bool form = calendar || network;
+    const float editorScroll = (widget || form) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
       m_calendar.preservePasswordField();
@@ -119,7 +153,7 @@ namespace pollen {
     }
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
     auto overlay = box(ColorRole::Scrim, w, h);
-    if (widget || calendar) {
+    if (widget || form) {
       overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
     }
     overlay->setZIndex(100);
@@ -136,7 +170,7 @@ namespace pollen {
     const bool rule = activeRuleModal() != nullptr;
     const bool optionPicker = browsingOptions();
     const bool scratchpad = activeScratchpadPrompt() != nullptr;
-    const bool editor = keybind || rule || widget || calendar;
+    const bool editor = keybind || rule || widget || form;
     const float dw = std::min(w - 48, keybind ? 710.F : editor ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
     const float pickerHeight = keybind ? 850.F : editor ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
     const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
@@ -181,6 +215,9 @@ namespace pollen {
       title = collectionKind(m_model.ruleDraft->page) == CollectionKind::LayerRules
           ? i18n::tr(edit ? "settings.rules.edit-layer" : "settings.rules.add-layer")
           : i18n::tr(edit ? "settings.rules.edit-window" : "settings.rules.add-window");
+    } else if (network) {
+      header->addChild(icon(m_network.editorIcon(), Style::fontSizeHeader));
+      title = m_network.editorTitle();
     } else if (calendar) {
       header->addChild(icon("calendar-event", Style::fontSizeHeader));
       title = m_calendar.editorTitle();
@@ -213,22 +250,26 @@ namespace pollen {
     place(*dialog, std::move(header), inset, 12);
     if (optionPicker) {
       addOptionPicker(*dialog, renderer);
-    } else if (widget || calendar) {
+    } else if (widget || form) {
       const auto y = Style::spaceMd + Style::controlHeightLg + Style::spaceSm;
       auto body = ui::scrollView(
           {.scrollbarVisible = true,
            .viewportPaddingH = 0,
            .viewportPaddingV = 0,
            .width = dw - 2 * inset,
-           .height = dh - y - (calendar ? 72.F : Style::spaceLg)}
+           .height = dh - y - (form ? 72.F : Style::spaceLg)}
       );
       body->setReserveScrollbarGutter(true);
       body->content()->setAlign(FlexAlign::Stretch);
       body->content()->setGap(Style::spaceMd);
       body->requestScrollToOffset(editorScroll);
       m_pickerResults = place(*dialog, std::move(body), inset, y);
-      if (calendar) {
-        m_calendar.buildEditor(*m_pickerResults->content());
+      if (form) {
+        if (network) {
+          m_network.buildEditor(*m_pickerResults->content());
+        } else {
+          m_calendar.buildEditor(*m_pickerResults->content());
+        }
         const float width = dw - 2 * inset;
         LayoutConstraints constraints;
         constraints.setExactWidth(m_pickerResults->contentViewportWidth(true));
@@ -238,7 +279,11 @@ namespace pollen {
         dialog->setSize(dw, y + height + 72);
         auto footer = row(Style::spaceSm);
         footer->setSize(width, Style::controlHeightLg);
-        m_calendar.buildFooter(*footer);
+        if (network) {
+          m_network.buildFooter(*footer);
+        } else {
+          m_calendar.buildFooter(*footer);
+        }
         place(*dialog, dividerLine(width), inset, dialog->height() - 64);
         place(*dialog, std::move(footer), inset, dialog->height() - 54);
       } else {

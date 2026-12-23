@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <sdbus-c++/TypeTraits.h>
 #include <set>
 #include <string>
 #include <string_view>
@@ -51,6 +52,8 @@ public:
 
   // Trigger a Wi-Fi scan on every wifi device. Results arrive via PropertiesChanged.
   void requestScan() override;
+  bool checkConnectivity() override;
+  bool checkingConnectivity() const override { return m_checking; }
 
   // Activate a saved connection for the given access point, or create an
   // in-memory profile for a new network and persist it after activation succeeds.
@@ -88,7 +91,14 @@ public:
   std::optional<std::int32_t> connectionPriority(const std::string& ssid) const override;
   void setConnectionPriority(const std::string& ssid, std::int32_t priority) override;
 
+  void addProfileStatus(pollen::desktop::ipc::network::Status& status) const override;
+  std::expected<void, std::string> saveProfile(const pollen::desktop::ipc::network::Edit& edit) override;
+
 private:
+  std::string m_profileOperation, m_profileResult;
+  bool m_checking = false;
+  std::uint32_t m_portalNotice = 0;
+  void updatePortalNotice(const NetworkState& next);
   void tryActivateWiredConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   void tryActivateCellularConnection(const std::shared_ptr<std::vector<std::string>>& candidates, std::size_t index);
   // Shared deactivate-by-profile-paths machinery used by the VPN and cellular
@@ -105,6 +115,7 @@ private:
   SystemBus& m_bus;
   std::unique_ptr<sdbus::IProxy> m_busDaemon; // NameOwnerChanged watch for NetworkManager.
   std::unique_ptr<sdbus::IProxy> m_nm;
+  sdbus::Slot m_profileSignals;
   NetworkState m_state;
   NmPrimaryLink m_primary;
   NmSavedConnections m_saved;

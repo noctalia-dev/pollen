@@ -3,6 +3,7 @@
 #include "calendar.h"
 #include "commands.h"
 #include "ipc/exchange.h"
+#include "network_json.h"
 #include "request.h"
 
 #include <array>
@@ -91,6 +92,24 @@ namespace pollen::desktop::ipc {
       request["enabled"] = *enabled;
     }
     return query(socket, request, deadline, json::value_t::boolean);
+  }
+
+  std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", cmd::networkStatus}}, deadline, json::value_t::object, true);
+    if (!reply) {
+      return std::unexpected(reply.error());
+    }
+    try {
+      return reply->get<network::Status>();
+    } catch (const json::exception&) {
+      return std::unexpected(network::invalidStatus);
+    }
+  }
+
+  Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline) {
+    json request = edit;
+    request["cmd"] = cmd::networkSave;
+    return query(socket, request, deadline, json::value_t::object, true);
   }
 
   Reply defaultTerminal(std::string_view socket, Deadline deadline, std::optional<std::string_view> id) {

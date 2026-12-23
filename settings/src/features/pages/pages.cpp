@@ -105,6 +105,7 @@ namespace pollen {
         && (m_umbriel.writable() || page(m_location.page).umbrielFields() != UmbrielFields::All)
         && m_query.empty()
         && page(m_location.page).extra != PageExtra::DefaultApps
+        && page(m_location.page).view != PageView::Network
         && !m_appPicker) {
       titleRow->addChild(resetButton(page(m_location.page)));
     }
@@ -701,6 +702,9 @@ namespace pollen {
       content.addChild(infoBox(i18n::tr("settings.window.runtime-overrides")));
     }
     switch (p.view) {
+    case PageView::Network:
+      m_network.addList(content);
+      return;
     case PageView::Profile:
       addProfile(content);
       return;

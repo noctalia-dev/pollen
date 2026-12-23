@@ -385,6 +385,13 @@
       "toggle-visualizer": "Toggle visualizer"
     },
     "network": {
+      "check-again": "Check again",
+      "checking": "Checking…",
+      "portal": "Network sign-in required",
+      "portal-detail": "Open a web page to finish connecting, then check again in Network.",
+      "portal-check-failed": "Could not check the internet connection.",
+      "portal-open-failed": "Could not open the sign-in page. Check your default browser.",
+      "sign-in": "Sign in",
       "anonymous-identity": "Anonymous identity (optional)",
       "available": "Available",
       "ca-certificate": "CA certificate path (optional)",

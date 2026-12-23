@@ -2,6 +2,7 @@
 #include "core/input/key_chord.h"
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/calendar.h"
+#include "pollen-desktop-ipc/network.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -78,6 +79,7 @@ namespace pollen {
          .extra = PageExtra::DisplayMap},
         {"nightlight", "devices", "sun-moon"},
         {"sound", "devices", "volume"},
+        {.id = desktop::ipc::network::page, .domain = "devices", .icon = "wifi", .view = PageView::Network},
         {.id = "bluetooth", .domain = "devices", .icon = "bluetooth", .extra = PageExtra::Bluetooth},
         {.id = "online-accounts", .domain = "online-accounts", .icon = "cloud", .extra = PageExtra::CalendarAccounts},
         {"power", "security", "battery-charging"},
@@ -183,6 +185,10 @@ namespace pollen {
       auto context = p.summary() + " " + domain(p.domain).title();
       if (p.id == "online-accounts") {
         context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
+      }
+      if (p.view == PageView::Network) {
+        context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority captive "
+                   "portal sign in";
       }
       if (p.extra == PageExtra::DefaultApps) {
         context += " " + i18n::tr("settings.apps.browse") + " " + i18n::tr("settings.apps.search");

@@ -263,6 +263,8 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
     'dbus/network/nm_active_connections.cpp',
     'dbus/network/nm_ap_activator.cpp',
     'dbus/network/nm_primary_link.cpp',
+    'dbus/network/nm_profile.cpp',
+    'dbus/network/nm_portal.cpp',
     'dbus/network/nm_saved_connections.cpp',
     'dbus/network/nm_wifi_scanner.cpp',
     'dbus/network/network_secret_agent.cpp',
@@ -335,6 +337,7 @@ _desktop_media_system_lib = static_library('pollen-desktop-media-system',
   desktop_protocol_headers,
   include_directories: _desktop_include,
   dependencies: [
+    pollen_desktop_ipc_dep,
     toolkit_dep,
     umbriel_ipc_dep,
     _desktop_toml_dep,
@@ -615,6 +618,17 @@ if build_tests
     suite: 'desktop',
     env: toolkit_env + _desktop_env,
   )
+  _network_test = executable('desktop-network-profile-test', 'tests/network_profile_test.cpp',
+    include_directories: [_desktop_include, include_directories('../toolkit/tests')],
+    link_with: [_desktop_media_system_lib, _desktop_services_lib],
+    dependencies: [toolkit_dep, _desktop_sdbus_dep, _desktop_curl_dep, pollen_desktop_ipc_dep],
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  )
+  test('desktop-network-profile', _network_test, suite: 'desktop', env: _desktop_env)
+  if find_program('dbus-daemon', required: false).found()
+    test('desktop-network-saved', _network_test, args: ['--private-bus'], suite: 'desktop', env: _desktop_env)
+  endif
   test('desktop-terminal',
     executable('desktop-terminal-test', 'tests/terminal_test.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],

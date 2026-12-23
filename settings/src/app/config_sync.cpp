@@ -13,6 +13,18 @@
 namespace pollen {
   using namespace parts;
 
+  void SettingsWindow::refreshServices() {
+    if (m_discoverable && m_expandedSections.contains("bluetooth")) {
+      syncDiscoverability();
+    }
+    if (m_calendar.pending() || calendarVisible()) {
+      m_calendar.refresh();
+    }
+    if (m_network.pending() || (networkVisible() && canRefreshConfig())) {
+      m_network.refresh();
+    }
+  }
+
   bool SettingsWindow::canRefreshConfig() const {
     const auto* focus = m_dispatcher.focusedArea();
     return !pickerOpen()

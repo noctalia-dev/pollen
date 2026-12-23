@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "dbus/network/nm_dbus.h"
+#include "dbus/network/nm_portal.h"
 #include "dbus/system_bus.h"
 
 #include <array>
@@ -693,6 +694,7 @@ void NmPrimaryLink::readState(
             return;
           }
           if (!nmErr.has_value()) {
+            next->portal = nm_portal::read(nmProperties);
             if (auto wirelessEnabledIt = nmProperties.find("WirelessEnabled");
                 wirelessEnabledIt != nmProperties.end()) {
               try {

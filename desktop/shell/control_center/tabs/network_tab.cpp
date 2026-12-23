@@ -7,6 +7,7 @@
 #include "dbus/network/network_display.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
+#include "shell/control_center/tabs/network_status.h"
 #include "shell/panel/panel_manager.h"
 #include "ui/builders.h"
 #include "ui/controls/collapsible.h"
@@ -103,64 +104,6 @@ namespace {
       break;
     }
     return {};
-  }
-
-  std::string currentTitle(const NetworkState& s, const CellularModemInfo* modem) {
-    if (s.kind == NetworkConnectivity::Wireless && s.connected && !s.ssid.empty()) {
-      return s.ssid;
-    }
-    if (s.kind == NetworkConnectivity::Wired && s.connected) {
-      return s.interfaceName.empty() ? i18n::tr("control-center.network.wired-connection") : s.interfaceName;
-    }
-    if (s.kind == NetworkConnectivity::Cellular && s.connected) {
-      if (modem != nullptr && !modem->operatorName.empty()) {
-        return modem->operatorName;
-      }
-      return i18n::tr("control-center.network.cellular-connection");
-    }
-    return i18n::tr("control-center.network.not-connected");
-  }
-
-  std::string currentDetail(const NetworkState& s, const std::string& externalIp, const CellularModemInfo* modem) {
-    if (!s.connected) {
-      if (s.kind == NetworkConnectivity::Cellular && modem != nullptr) {
-        return cellularStateText(modem->state);
-      }
-      return s.wirelessEnabled ? i18n::tr("control-center.network.wifi-on")
-                               : i18n::tr("control-center.network.wifi-off");
-    }
-    std::string out;
-    const auto append = [&out](std::string_view part) {
-      if (!out.empty()) {
-        out += "  •  ";
-      }
-      out += part;
-    };
-    if (!s.ipv4.empty()) {
-      append(s.ipv4);
-    }
-    if (s.kind == NetworkConnectivity::Wireless) {
-      if (s.signalStrength > 0) {
-        append(std::to_string(static_cast<int>(s.signalStrength)) + "%");
-      }
-      if (const char* band = network_display::wifiFrequencyBandLabel(s.frequencyMhz); band != nullptr) {
-        append(band);
-      }
-    }
-    if (s.kind == NetworkConnectivity::Cellular && modem != nullptr) {
-      if (!out.empty()) {
-        out += "  •  ";
-      }
-      out += std::to_string(static_cast<int>(modem->signalQuality)) + "%";
-      if (const char* tech = cellularAccessTechnologyName(modem->accessTechnologies); tech[0] != '\0') {
-        out += "  •  ";
-        out += tech;
-      }
-    }
-    if (!externalIp.empty()) {
-      append(i18n::tr("control-center.network.external-ip", "ip", externalIp));
-    }
-    return out;
   }
 
   const char* cellularGlyphFor(const CellularModemInfo& modem) {
@@ -475,6 +418,30 @@ std::unique_ptr<Flex> NetworkTab::create() {
   auto group = makeConnectionGroup(std::move(connected), scale);
   m_currentGroup = group.get();
   group->addChild(std::move(current));
+  group->addChild(
+      ui::row(
+          {.out = &m_portalRow, .align = FlexAlign::Center, .wrap = true, .gap = Style::spaceSm * scale},
+          ui::label({.text = i18n::tr("control-center.network.portal"), .font = {.size = Style::fontSizeBody * scale}}),
+          makeRowActionButton(
+              i18n::tr("control-center.network.sign-in"), scale,
+              [this] {
+                if (networkAvailable()) {
+                  m_network->signIn();
+                }
+              },
+              &m_signIn
+          ),
+          makeRowActionButton(
+              i18n::tr("control-center.network.check-again"), scale,
+              [this] {
+                if (networkAvailable() && m_network->checkConnectivity()) {
+                  PanelManager::instance().refresh();
+                }
+              },
+              &m_checkAgain
+          )
+      )
+  );
   tab->addChild(std::move(group));
 
   auto passwordPrompt = ui::column({
@@ -719,6 +686,9 @@ void NetworkTab::onClose() {
   m_listScroll = nullptr;
   m_list = nullptr;
   m_radio = {};
+  m_portalRow = nullptr;
+  m_signIn = nullptr;
+  m_checkAgain = nullptr;
   m_currentGroup = nullptr;
   m_connectedHeader = nullptr;
   m_currentRow = nullptr;
@@ -1007,6 +977,11 @@ void NetworkTab::syncCurrentConnection() {
   }
   const NetworkState& s = m_network->state();
   m_connectedHeader->setVisible(s.connected);
+  m_portalRow->setVisible(s.portal.has_value());
+  m_signIn->setVisible(s.portal && !s.portal->uri.empty());
+  const bool checking = m_network->checkingConnectivity();
+  m_checkAgain->setEnabled(!checking);
+  m_checkAgain->setText(i18n::tr(checking ? "control-center.network.checking" : "control-center.network.check-again"));
   m_currentIcon->setGlyph(network_display::glyphForState(s));
   m_currentIcon->setColor(colorSpecFromRole(s.connected ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
   if (m_actionPending) {

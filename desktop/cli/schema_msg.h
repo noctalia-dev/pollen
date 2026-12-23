@@ -905,8 +905,8 @@ namespace pollen::desktop::cli {
         {},
         false
     };
-    inline constexpr Command wifiDisable{"wifi-disable", "Disable Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command wifiEnable{"wifi-enable", "Enable Wi-Fi", {}, {}, {}, {}, {}, false};
+    inline constexpr Command wifiDisable{ipc::cmd::wifiDisable, "Disable Wi-Fi", {}, {}, {}, {}, {}, false};
+    inline constexpr Command wifiEnable{ipc::cmd::wifiEnable, "Enable Wi-Fi", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiGet{"wifi-get", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiToggle{"wifi-toggle", "Toggle Wi-Fi", {}, {}, {}, {}, {}, false};
     inline constexpr Command windowSwitcherClose{

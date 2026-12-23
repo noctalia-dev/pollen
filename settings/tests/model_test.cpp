@@ -382,6 +382,11 @@ int main() {
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
 
+  TEST_CHECK(page("network").view == PageView::Network);
+  for (const auto* query : {"NetworkManager", "Wi-Fi DNS", "IPv6 gateway", "captive portal", "autoconnect"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "network");
+  }
   for (const auto* query : {"add calendar account", "online accounts", "CalDAV"}) {
     const auto hits = search(query, {}, false);
     TEST_CHECK(!hits.empty() && hits.front().pageId == "online-accounts");

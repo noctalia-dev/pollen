@@ -12,6 +12,58 @@
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
       "error": "Could not change Bluetooth visibility."
     },
+    "network": {
+      "connection": "Current connection",
+      "connected": "Connected",
+      "disconnected": "Not connected",
+      "connecting": "Connecting…",
+      "wifi": "Wi-Fi",
+      "cellular": "Mobile data",
+      "ethernet": "Ethernet",
+      "vpn": "VPN connected",
+      "hotspot": "Hotspot active",
+      "join": "Join a network in Control Center",
+      "portal": "Network sign-in required",
+      "portal-detail": "Sign in with your browser, then check again.",
+      "portal-manual": "Open a web page in your browser, then check again.",
+      "sign-in": "Sign in",
+      "check-again": "Check again",
+      "checking": "Checking…",
+      "profiles": "Saved connections",
+      "unavailable": "Pollen Desktop is waiting for a network service. Check that NetworkManager is running.",
+      "unreachable": "Could not reach Pollen Desktop. Start it to use network controls.",
+      "unsupported-desktop": "The running Pollen Desktop does not provide these network controls. Check that Desktop and Settings are from the same build.",
+      "unmanaged": "Editing saved connections requires NetworkManager.",
+      "empty": "Saved Wi-Fi, Ethernet and mobile connections will appear here.",
+      "automatic-priority": "Automatic · Priority {priority}",
+      "manual-connect": "Connect manually",
+      "autoconnect": "Connect automatically",
+      "priority": "Priority",
+      "priority-hint": "Higher numbers are preferred when connecting automatically.",
+      "ipv4": "IPv4",
+      "ipv6": "IPv6",
+      "automatic": "Automatic",
+      "manual": "Manual",
+      "disabled": "Off",
+      "addresses": "Addresses",
+      "address-hint": "Include a prefix length. Separate multiple addresses with commas.",
+      "gateway": "Gateway",
+      "optional": "Optional",
+      "auto-dns": "Use DNS from the network",
+      "dns": "DNS servers",
+      "dns-hint": "Separate server addresses with commas.",
+      "unsupported": "This profile uses a {family} configuration that Pollen cannot edit.",
+      "invalid-address": "Enter a valid {family} address and prefix length for each entry.",
+      "invalid-gateway": "Enter a valid {family} gateway and an address for this device.",
+      "invalid-dns": "Enter {family} DNS server addresses separated by commas.",
+      "save": "Save",
+      "saving": "Saving connection…",
+      "saved": "Connection saved. Reconnect to use the new settings.",
+      "stale": "This connection changed. Close the editor and reopen it to load the latest settings.",
+      "save-error": "Could not save this connection. Check your permissions and connection settings.",
+      "action-error": "Could not complete the network action. Check the current connection and try again.",
+      "radio-error": "Could not change the Wi-Fi state."
+    },
     "calendar": {
       "accounts": "Calendar accounts",
       "add": "Add Account",
@@ -607,7 +659,7 @@
     "navigation": {
       "categories": {
         "devices": {
-          "summary": "Displays, night light, sound and Bluetooth.",
+          "summary": "Displays, night light, sound, network and Bluetooth.",
           "title": "Devices"
         },
         "extensions": {
@@ -790,6 +842,10 @@
         "bars": {
           "summary": "Arrange widgets, configure the Dock and customize bars on each display.",
           "title": "Bars"
+        },
+        "network": {
+          "summary": "Manage Wi-Fi, saved connections, IP addresses and DNS.",
+          "title": "Network"
         },
         "bluetooth": {
           "summary": "Manage visibility, device reconnection and notifications.",

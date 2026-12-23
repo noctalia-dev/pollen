@@ -203,7 +203,7 @@ namespace pollen {
             .addSections =
                 [this](Flex& content, const std::vector<const Setting*>& fields) { addSections(content, fields); },
         }),
-        m_calendar(calendarHost()) {
+        m_calendar(calendarHost()), m_network(networkHost()) {
     std::vector<Monitor> monitors;
     for (const auto& output : wayland.outputs()) {
       if (output.connectorName.empty()) {
@@ -232,12 +232,7 @@ namespace pollen {
       if (!m_events.connected()) {
         m_events.start(desktop::ipc::socketPath());
       }
-      if (m_discoverable && m_expandedSections.contains("bluetooth")) {
-        syncDiscoverability();
-      }
-      if (m_calendar.pending() || calendarVisible()) {
-        m_calendar.refresh();
-      }
+      refreshServices();
       refreshConfig();
     });
     m_wayland.setOutputChangeCallback([this] { refreshConfig(); });
@@ -953,7 +948,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingKeybind() || m_model.ruleDraft || editingCalendar();
+      const bool editing = editingKeybind() || m_model.ruleDraft || editingCalendar() || editingNetwork();
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto toast = row(Style::spaceSm);
       toast->setHitTestVisible(m_undo != nullptr);

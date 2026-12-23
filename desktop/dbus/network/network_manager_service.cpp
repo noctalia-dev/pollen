@@ -3,6 +3,8 @@
 #include "core/log.h"
 #include "dbus/network/nm_dbus.h"
 #include "dbus/system_bus.h"
+#include "i18n/i18n.h"
+#include "notification/notifications.h"
 #include "system/rfkill_helper.h"
 
 #include <algorithm>
@@ -115,7 +117,9 @@ void NetworkManagerService::attach() {
             || changedProperties.contains("ActiveConnections")
             || changedProperties.contains("WirelessEnabled")
             || changedProperties.contains("State")
-            || changedProperties.contains("Connectivity")) {
+            || changedProperties.contains("Connectivity")
+            || changedProperties.contains("ConnectivityCheckEnabled")
+            || changedProperties.contains("ConnectivityCheckUri")) {
           m_primary.requestRebind();
         }
         if (wirelessEnabled == true) {
@@ -123,6 +127,21 @@ void NetworkManagerService::attach() {
         }
       });
 
+  // Profile edits by another client need not change the active link or trigger a Wi-Fi scan.
+  m_profileSignals = m_bus.connection().addMatch(
+      "type='signal',sender='"
+          + std::string(kNmBusName)
+          + "',path_namespace='"
+          + std::string(kNmSettingsObjectPath)
+          + "'",
+      [this](const sdbus::Message& signal) {
+        const std::string_view member = signal.getMemberName();
+        if (member == "Updated" || member == "NewConnection" || member == "ConnectionRemoved") {
+          refresh();
+        }
+      },
+      sdbus::return_slot
+  );
   m_primary.requestRebind();
   requestScan();
 }
@@ -134,12 +153,17 @@ void NetworkManagerService::detach() {
   // A new NetworkManager instance numbers its objects afresh, and replies still in flight from the old
   // one must not land in the new state: expire them together with every proxy and cached path.
   m_lifetimeToken = std::make_shared<int>(0);
+  m_profileSignals.reset();
   m_nm.reset();
   m_primary.clear();
   m_wifi.clear();
   m_activeConnections.clear();
   m_apActivator.clear();
   m_saved.clear();
+  m_profileOperation.clear();
+  m_profileResult.clear();
+  m_checking = false;
+  updatePortalNotice({});
   m_refreshInFlight = false;
   m_refreshQueued = false;
   m_emitOnNextRefresh = false;
@@ -195,6 +219,10 @@ void NetworkManagerService::refresh() {
       const bool savedChanged = pending->capturedSaved.wifi != m_saved.snapshot().wifi;
       const bool wiredChanged = pending->capturedSaved.wired != m_saved.snapshot().wired;
       const bool cellularChanged = pending->capturedSaved.cellular != m_saved.snapshot().cellular;
+      if (!next.connected) {
+        next.portal.reset();
+      }
+      updatePortalNotice(next);
       const bool stateChanged = next != m_state;
       const bool firstSnapshot = !m_hasStateSnapshot;
       const bool wirelessEnabledChanged = next.wirelessEnabled != m_state.wirelessEnabled;
@@ -780,4 +808,92 @@ NetworkChangeOrigin NetworkManagerService::consumeWirelessEnabledChangeOrigin(bo
   const bool matchesLocalRequest = *m_pendingLocalWirelessEnabled == enabled;
   m_pendingLocalWirelessEnabled.reset();
   return matchesLocalRequest ? NetworkChangeOrigin::Pollen : NetworkChangeOrigin::External;
+}
+
+void NetworkManagerService::addProfileStatus(pollen::desktop::ipc::network::Status& status) const {
+  status.managed = true;
+  status.operation = m_profileOperation;
+  status.result = m_profileResult;
+  for (const auto& [uuid, saved] : m_saved.snapshot().profiles) {
+    status.profiles.push_back(saved.profile);
+  }
+}
+
+std::expected<void, std::string> NetworkManagerService::saveProfile(const pollen::desktop::ipc::network::Edit& edit) {
+  namespace wire = pollen::desktop::ipc::network;
+  if (m_profileResult == wire::pending) {
+    return std::unexpected("network save in progress");
+  }
+  const auto& profiles = m_saved.snapshot().profiles;
+  auto it = profiles.find(edit.original.uuid);
+  if (it == profiles.end() || it->second.profile != edit.original) {
+    return std::unexpected(wire::stale);
+  }
+  m_profileOperation = edit.token;
+  m_profileResult = wire::pending;
+  m_saved.update(it->second, edit.updated, [this](std::string result) {
+    m_profileResult = std::move(result);
+    refresh();
+  });
+  return {};
+}
+
+bool NetworkManagerService::checkConnectivity() {
+  if (!available() || !m_state.portal || m_checking) {
+    return false;
+  }
+  const std::weak_ptr<int> lifetime = m_lifetimeToken;
+  try {
+    m_nm->callMethodAsync("CheckConnectivity")
+        .onInterface(kNmInterface)
+        .uponReplyInvoke([this, lifetime](std::optional<sdbus::Error> error, std::uint32_t) {
+          if (lifetime.expired()) {
+            return;
+          }
+          m_checking = false;
+          if (error) {
+            kLog.warn("Checking connectivity failed: {}", error->what());
+            notify::error(
+                i18n::tr("notifications.internal.network"), i18n::tr("control-center.network.portal"),
+                i18n::tr("control-center.network.portal-check-failed")
+            );
+          }
+          m_emitOnNextRefresh = true;
+          refresh();
+        });
+    m_checking = true;
+    return true;
+  } catch (const sdbus::Error& e) {
+    kLog.warn("Could not check connectivity: {}", e.what());
+    return false;
+  }
+}
+
+void NetworkManagerService::updatePortalNotice(const NetworkState& next) {
+  auto* notifications = notify::instance();
+  if (!notifications || (m_state.portal && next.portal && m_state.portal->connection == next.portal->connection)) {
+    return;
+  }
+  if (m_portalNotice != 0) {
+    notifications->close(std::exchange(m_portalNotice, 0));
+  }
+  if (!next.portal) {
+    return;
+  }
+  NotificationRequest request;
+  request.origin = NotificationOrigin::Internal;
+  request.appName = i18n::tr("notifications.internal.network");
+  request.summary = i18n::tr("control-center.network.portal");
+  request.body = i18n::tr("control-center.network.portal-detail");
+  if (!next.portal->uri.empty()) {
+    const std::weak_ptr<int> lifetime = m_lifetimeToken;
+    request.actions = {"sign-in", i18n::tr("control-center.network.sign-in")};
+    request.actionHandler = [this, lifetime,
+                             connection = next.portal->connection](const std::string&, const std::string& token) {
+      if (!lifetime.expired() && m_state.portal && m_state.portal->connection == connection) {
+        signIn(token);
+      }
+    };
+  }
+  m_portalNotice = notifications->addOrReplace(std::move(request));
 }

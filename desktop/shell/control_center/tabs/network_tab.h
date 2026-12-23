@@ -87,6 +87,9 @@ private:
   ModemManagerService* m_modem = nullptr;
 
   Flex* m_rootLayout = nullptr;
+  Flex* m_portalRow = nullptr;
+  Button* m_signIn = nullptr;
+  Button* m_checkAgain = nullptr;
   Flex* m_currentGroup = nullptr;
   Flex* m_connectedHeader = nullptr;
   Collapsible* m_currentRow = nullptr;

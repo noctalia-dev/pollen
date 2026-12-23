@@ -101,7 +101,7 @@ namespace pollen {
 
   enum class UmbrielFields { None, Some, All };
   // A page that replaces the settings list with its own view.
-  enum class PageView { Settings, Profile, Rules, Keybinds };
+  enum class PageView { Settings, Profile, Rules, Keybinds, Network };
   // A custom block a settings page shows above its settings.
   enum class PageExtra {
     None,

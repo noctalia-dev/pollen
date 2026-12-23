@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pollen-desktop-ipc/network.h"
+
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -20,9 +22,16 @@ public:
     bool operator==(const Wifi&) const = default;
   };
 
+  struct Saved {
+    std::string path;
+    pollen::desktop::ipc::network::Profile profile;
+    bool operator==(const Saved&) const = default;
+  };
+
   struct Snapshot {
-    std::map<std::string, Wifi> wifi; // keyed by SSID
-    std::vector<std::string> wired;   // sorted, unique
+    std::map<std::string, Saved> profiles; // UUID, including Wi-Fi networks out of range.
+    std::map<std::string, Wifi> wifi;      // keyed by SSID
+    std::vector<std::string> wired;        // sorted, unique
     std::vector<std::string> cellular;
     bool operator==(const Snapshot&) const = default;
   };
@@ -31,6 +40,10 @@ public:
 
   [[nodiscard]] const Snapshot& snapshot() const noexcept { return m_snapshot; }
   void clear();
+  void update(
+      const Saved& saved, const pollen::desktop::ipc::network::Profile& changes,
+      const std::function<void(std::string)>& complete
+  );
 
   void refresh(const std::function<void()>& onComplete);
   // Deletes every client Wi-Fi profile whose SSID matches.

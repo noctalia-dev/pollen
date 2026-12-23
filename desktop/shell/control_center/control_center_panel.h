@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pollen-desktop-ipc/network.h"
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/tab.h"
@@ -128,7 +129,7 @@ private:
       {TabId::Monitor, "monitor", "control-center.tabs.monitor", "device-desktop"},
       {TabId::System, "system", "control-center.tabs.system", "activity-heartbeat"},
       {TabId::Power, "power", "control-center.tabs.power", "battery-charging-2"},
-      {TabId::Network, "network", "control-center.tabs.network", "wifi"},
+      {TabId::Network, pollen::desktop::ipc::network::page, "control-center.tabs.network", "wifi"},
       {TabId::Bluetooth, "bluetooth", "control-center.tabs.bluetooth", "bluetooth"},
       {TabId::Weather, "weather", "control-center.tabs.weather", "weather-cloud-sun"},
       {TabId::Calendar, "calendar", "control-center.tabs.calendar", "calendar-event"},

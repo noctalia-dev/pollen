@@ -1,5 +1,7 @@
 #pragma once
 
+#include "network.h"
+
 #include <chrono>
 #include <expected>
 #include <nlohmann/json.hpp>
@@ -39,6 +41,8 @@ namespace pollen::desktop::ipc {
   using Deadline = std::chrono::steady_clock::time_point;
 
   Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled = {});
+  std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline);
+  Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline);
   Reply defaultTerminal(std::string_view socket, Deadline deadline, std::optional<std::string_view> id = {});
   Reply calendarAccounts(std::string_view socket, Deadline deadline);
   Reply calendarSave(std::string_view socket, nlohmann::json request, Deadline deadline);

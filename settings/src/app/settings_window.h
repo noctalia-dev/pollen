@@ -9,6 +9,7 @@
 #include "features/calendar/accounts.h"
 #include "features/displays/display_controller.h"
 #include "features/keybinds/keybinds_editor.h"
+#include "features/network/network_page.h"
 #include "features/rules/rules_editor.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
@@ -105,6 +106,9 @@ namespace pollen {
     bool canEditDesktop() const { return !m_desktopFailure && m_desktop.writable(); }
     void refreshConfig(bool desktopOnly = false);
     void desktopChanged();
+    void refreshServices();
+    NetworkHost networkHost();
+    bool networkVisible() const;
     bool calendarVisible() const;
     CalendarHost calendarHost();
     void syncDiscoverability(std::optional<bool> enabled = {});
@@ -221,6 +225,7 @@ namespace pollen {
     };
     struct DisplayPreviewModal {};
     struct CalendarAccountModal {};
+    struct NetworkProfileModal {};
     struct RuleModal {
       std::optional<RuleSection> picker;
     };
@@ -232,8 +237,9 @@ namespace pollen {
     };
     using Modal = std::variant<
         std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal, apps::TypePicker>;
+        CalendarAccountModal, NetworkProfileModal, apps::TypePicker>;
     Modal m_modal;
+    bool editingNetwork() const { return std::holds_alternative<NetworkProfileModal>(m_modal); }
     bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
     const ScratchpadPrompt* activeScratchpadPrompt() const { return std::get_if<ScratchpadPrompt>(&m_modal); }
@@ -253,6 +259,7 @@ namespace pollen {
     KeybindsEditor m_keybinds;
     WidgetsEditor m_widgets;
     CalendarAccounts m_calendar;
+    NetworkPage m_network;
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;

@@ -3,6 +3,7 @@
 #include "dbus/network/network_manager_security.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 struct AccessPointInfo {
@@ -44,7 +45,14 @@ enum class NetworkConnectivity {
   Cellular = 4,
 };
 
+struct NetworkPortal {
+  std::string connection;
+  std::string uri;
+  bool operator==(const NetworkPortal&) const = default;
+};
+
 struct NetworkState {
+  std::optional<NetworkPortal> portal;
   NetworkConnectivity kind = NetworkConnectivity::Unknown;
   bool connected = false;
   bool resolving = false; // active connection is activating, not yet connected
