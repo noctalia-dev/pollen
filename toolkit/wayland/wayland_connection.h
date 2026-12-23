@@ -133,6 +133,8 @@ private:
 
   void bindGlobal(wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version);
   void replayGlobals(WaylandExtension& extension);
+  // An output about to be destroyed gets no leave events, so drop every reference to it here.
+  void forgetOutput(const wl_output* output);
   void bindTextInputService();
   void cleanup();
   void logStartupSummary() const;

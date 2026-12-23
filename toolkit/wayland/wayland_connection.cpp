@@ -170,6 +170,18 @@ void WaylandConnection::notifySurfaceOutputLeave(wl_surface* surface, wl_output*
   }
 }
 
+void WaylandConnection::forgetOutput(const wl_output* output) {
+  if (m_lastPointerOutput == output) {
+    m_lastPointerOutput = nullptr;
+  }
+  std::erase_if(m_surfaceOutputMap, [output](const auto& entry) { return entry.second == output; });
+  for (auto& [surface, outputs] : m_surfaceOutputs) {
+    if (std::erase(outputs, output) > 0 && !outputs.empty()) {
+      m_surfaceOutputMap.try_emplace(surface, outputs.back());
+    }
+  }
+}
+
 void WaylandConnection::unregisterSurface(wl_surface* surface) {
   if (surface != nullptr) {
     m_seatHandler.forgetSurface(surface);
@@ -364,6 +376,9 @@ void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/
     self->m_extensions[i].second->onGlobalRemove(name);
   }
 
+  if (const auto it = std::ranges::find(self->m_outputs, name, &WaylandOutput::name); it != self->m_outputs.end()) {
+    self->forgetOutput(it->output);
+  }
   self->m_outputs.removeGlobal(name);
 }
 
