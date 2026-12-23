@@ -95,7 +95,6 @@ private:
   const std::uint32_t m_outputName;
   wl_output* const m_output;
   const std::string m_connectorName;
-  const std::string m_description;
 
   LayerSurface m_surface;
   AnimationManager m_animations;

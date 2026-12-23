@@ -35,9 +35,11 @@ namespace {
     };
   }
 
-  Color resolveFillColor(const WallpaperConfig& config, const WaylandOutput& output) {
+  // The output is null once it is gone.
+  Color resolveFillColor(const WallpaperConfig& config, const WaylandOutput* output) {
     const ColorSpec* fillColor = nullptr;
-    if (const auto* ovr = wallpaper::findWallpaperMonitorOverride(config, output); ovr != nullptr && ovr->fillColor) {
+    const auto* ovr = output != nullptr ? wallpaper::findWallpaperMonitorOverride(config, *output) : nullptr;
+    if (ovr != nullptr && ovr->fillColor) {
       fillColor = &*ovr->fillColor;
     } else if (config.fillColor) {
       fillColor = &*config.fillColor;
@@ -65,8 +67,7 @@ WallpaperSurface::WallpaperSurface(
 )
     : m_wayland(wayland), m_config(config), m_renderContext(renderContext), m_textureCache(textureCache),
       m_effectPicker(effectPicker), m_previewChanged(previewChanged), m_outputName(output.name),
-      m_output(output.output), m_connectorName(output.connectorName), m_description(output.description),
-      m_surface(wayland, backgroundSurfaceConfig()) {
+      m_output(output.output), m_connectorName(output.connectorName), m_surface(wayland, backgroundSurfaceConfig()) {
   m_surface.setRenderContext(&m_renderContext);
   m_surface.setClickThrough(true);
 
@@ -307,10 +308,7 @@ void WallpaperSurface::finishTransition() {
 
 void WallpaperSurface::syncNodes() {
   const auto& config = m_config.config().wallpaper;
-  WaylandOutput output;
-  output.connectorName = m_connectorName;
-  output.description = m_description;
-  const Color fillColor = resolveFillColor(config, output);
+  const Color fillColor = resolveFillColor(config, m_wayland.findOutputByWl(m_output));
 
   m_fillNode->setStyle(
       RoundedRectStyle{
