@@ -62,9 +62,6 @@ namespace {
   constexpr float kMultilinePadV = Style::spaceSm;
   constexpr float kWheelScrollLines = 3.0F;
   constexpr float kSelectionLineBreakStubEm = 0.4F;
-  constexpr float kLineYEpsilon = 0.5F;
-
-  bool sameLineY(float a, float b) noexcept { return std::abs(a - b) < kLineYEpsilon; }
 
   float chromeScaleForControlHeight(float controlHeight) noexcept {
     return std::max(0.1F, controlHeight / Style::controlHeight);
@@ -220,8 +217,8 @@ Input::Input() {
       ensureCursorStopsFresh();
       const float textStartX = m_horizontalPadding + kTextInnerInset;
       std::size_t offset = m_multiline
-          ? pointToByteOffset(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
-          : xToByteOffset(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
+          ? m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
+          : m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
       const auto now = std::chrono::steady_clock::now();
       const bool inMultiClickWindow = data.button == BTN_LEFT
           && m_hasLastPrimaryPress
@@ -277,7 +274,7 @@ Input::Input() {
         }
         clampScrollOffsetY();
         const std::size_t offset =
-            pointToByteOffset(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY);
+            m_stops.byteAtPoint(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY);
         extendPointerSelectionToByteOffset(offset);
         updateInteractiveGeometry();
         updateCursorVisibility();
@@ -302,7 +299,7 @@ Input::Input() {
       }
       clampScrollOffset();
       if (!handledByEdgeScroll) {
-        offset = xToByteOffset(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
+        offset = m_stops.byteAtX(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
       }
       extendPointerSelectionToByteOffset(offset);
       requestCaretUpdate();
@@ -492,7 +489,6 @@ void Input::setMultiline(bool enabled) {
   m_scrollOffset = 0.0F;
   m_scrollOffsetY = 0.0F;
   m_goalCaretX.reset();
-  m_stopsBuiltForWidth = -1.0F;
   updateDisplayText();
   notifyTextInputStateChanged(TextInputChangeCause::Other);
   markTextContentChanged();
@@ -746,74 +742,23 @@ void Input::ensureCursorStopsFresh() {
   }
 }
 
-void Input::rebuildCursorStopsFull(Renderer& renderer) {
-  const bool showPasswordGlyphs = passwordMasked() && !m_buffer.text().empty();
-
-  m_stopByte.clear();
-  m_stopX.clear();
-  m_stopRect.clear();
-  m_charSpans.clear();
-  m_stopByte.push_back(0);
-  m_stopX.push_back(0.0F);
-  m_stopsInLogicalOrder = true;
-  m_stopsBuiltForWidth = textViewportWidth();
-  m_multilineLabelX = 0.0F;
-
-  if (m_buffer.text().empty()) {
-    if (m_multiline) {
-      m_stopRect.push_back(TextCursorStop{0.0F, 0.0F, renderer.fontRowExtent(m_label->font())});
-    }
-    return;
-  }
-
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_label->font().size * kPasswordGlyphScale) : 0.0F;
-  std::size_t pos = 0;
-  float maskX = 0.0F;
-  while (pos < m_buffer.text().size()) {
-    pos = m_buffer.nextChar(pos);
-    m_stopByte.push_back(pos);
-    if (showPasswordGlyphs) {
-      maskX += passwordCellSize;
-      m_stopX.push_back(maskX);
-    }
-  }
-  if (m_multiline) {
-    renderer.measureTextCursorStopsWrapped(
-        m_buffer.text(), m_label->font(), m_stopByte, m_stopsBuiltForWidth, m_stopRect
-    );
-    if (m_stopRect.size() != m_stopByte.size()) {
-      m_stopRect.assign(m_stopByte.size(), TextCursorStop{0.0F, 0.0F, m_label->font().size});
-    }
-    m_stopX.resize(m_stopRect.size());
-    for (std::size_t i = 0; i < m_stopRect.size(); ++i) {
-      m_stopX[i] = m_stopRect[i].x;
-    }
-    // The stops are in layout coordinates, but the label draws from its leftmost line: when every line is
-    // right-aligned (RTL paragraphs in an LTR UI) that line starts inside the viewport.
-    m_multilineLabelX = renderer.measureText(m_buffer.text(), m_label->font(), m_stopsBuiltForWidth).alignOffsetX;
-  } else if (!showPasswordGlyphs) {
-    renderer.measureTextCursorStops(m_buffer.text(), m_label->font(), m_stopByte, m_stopX);
-    if (m_stopX.size() != m_stopByte.size()) {
-      m_stopX.assign(m_stopByte.size(), 0.0F);
-    }
-    m_stopsInLogicalOrder = std::ranges::is_sorted(m_stopX);
-    if (!m_stopsInLogicalOrder) {
-      renderer.measureTextCharSpans(m_buffer.text(), m_label->font(), m_stopByte, m_charSpans);
-    }
-  }
-}
-
 void Input::rebuildCursorStops(Renderer& renderer) {
   if (!m_textMetricsDirty) {
     return;
   }
-  rebuildCursorStopsFull(renderer);
+  if (m_multiline) {
+    m_stops.layOutWrapped(renderer, m_label->font(), textViewportWidth());
+  } else if (passwordMasked()) {
+    m_stops.layOutMasked(std::round(m_label->font().size * kPasswordGlyphScale));
+  } else {
+    m_stops.layOutLine(renderer, m_label->font());
+  }
   m_textMetricsDirty = false;
 }
 
 void Input::recomputeContentLeadSlack(Renderer& renderer, float width, bool showClearButton) {
   m_contentLeadSlack = 0.0F;
-  if (m_multiline || (m_textAlign != TextAlign::Center && !Style::rtl() && !valueLaidOutRtl())) {
+  if (m_multiline || (m_textAlign != TextAlign::Center && !Style::rtl() && !m_stops.rightToLeftLine())) {
     return;
   }
 
@@ -823,11 +768,11 @@ void Input::recomputeContentLeadSlack(Renderer& renderer, float width, bool show
   float textExtent = 0.0F;
   const bool showPasswordGlyphs = passwordMasked() && !m_buffer.text().empty();
   if (showPasswordGlyphs) {
-    const std::size_t charCount = !m_stopByte.empty() ? m_stopByte.size() - 1 : 0;
+    const std::size_t charCount = m_stops.characterCount();
     const float passwordCellSize = std::round(m_label->font().size * kPasswordGlyphScale);
     textExtent = static_cast<float>(charCount) * passwordCellSize;
-  } else if (!m_buffer.text().empty() && !m_stopX.empty()) {
-    textExtent = *std::ranges::max_element(m_stopX);
+  } else if (!m_buffer.text().empty() && !m_stops.empty()) {
+    textExtent = m_stops.extent();
   } else if (m_buffer.text().empty() && !m_placeholder.empty()) {
     textExtent = renderer.measureText(m_placeholder, m_label->font()).width;
   }
@@ -836,36 +781,6 @@ void Input::recomputeContentLeadSlack(Renderer& renderer, float width, bool show
     m_contentLeadSlack = m_textAlign == TextAlign::Center ? std::round((viewportWidth - textExtent) * 0.5F)
                                                           : std::max(0.0F, viewportWidth - textExtent - kCursorWidth);
   }
-}
-
-std::size_t Input::visibleLabelStartByte() const {
-  if (m_stopX.empty()) {
-    return 0;
-  }
-  const float viewStart = m_scrollOffset;
-  std::size_t startByte = 0;
-  for (std::size_t i = 0; i < m_stopByte.size(); ++i) {
-    if (m_stopX[i] <= viewStart + 0.5F) {
-      startByte = m_stopByte[i];
-    } else {
-      break;
-    }
-  }
-  return startByte;
-}
-
-std::size_t Input::visibleLabelEndByte(float contentWidth, std::size_t startByte) const {
-  if (m_stopX.empty()) {
-    return m_buffer.text().size();
-  }
-  const float originX = stopXForByte(startByte);
-  const float endX = originX + contentWidth;
-  for (std::size_t i = 1; i < m_stopByte.size(); ++i) {
-    if (m_stopX[i] >= endX - 0.5F) {
-      return m_stopByte[i];
-    }
-  }
-  return m_buffer.text().size();
 }
 
 void Input::updateLabelVisibleSlice(Renderer& renderer) {
@@ -880,18 +795,15 @@ void Input::updateLabelVisibleSlice(Renderer& renderer) {
     const float viewportW = textViewportWidth();
     const float pad = std::max(viewportW, m_label->font().size * 4.0F);
     const float sliceContentW = std::min(kMaxLabelRasterWidth, viewportW + pad * 2.0F);
-    sliceStart = visibleLabelStartByte();
-    if (sliceStart > 0) {
-      sliceStart = m_buffer.previousChar(sliceStart + 1);
-    }
-    sliceEnd = visibleLabelEndByte(sliceContentW, sliceStart);
+    sliceStart = m_stops.visibleStart(m_scrollOffset);
+    sliceEnd = m_stops.visibleEnd(sliceStart, sliceContentW);
   }
   if (sliceEnd <= sliceStart) {
     return;
   }
 
   const std::string slice = m_buffer.text().substr(sliceStart, sliceEnd - sliceStart);
-  m_labelSliceOriginX = sliced ? stopXForByte(sliceStart) : 0.0F;
+  m_labelSliceOriginX = sliced ? m_stops.xAt(sliceStart) : 0.0F;
   m_labelVisibleStartByte = sliceStart;
   if (slice != m_labelVisibleSlice) {
     m_labelVisibleSlice = slice;
@@ -907,7 +819,7 @@ void Input::syncLabelScrollPosition() {
     return;
   }
   if (m_multiline) {
-    m_label->setPosition(m_multilineLabelX, m_cachedLabelY - m_scrollOffsetY);
+    m_label->setPosition(m_stops.wrappedTextX(), m_cachedLabelY - m_scrollOffsetY);
     return;
   }
   if (m_buffer.text().empty()) {
@@ -932,7 +844,7 @@ void Input::doLayout(Renderer& renderer) {
   m_label->setVisible(!showPasswordGlyphs);
 
   // Wrapped stops depend on the viewport width, not just the text.
-  if (m_multiline && m_stopsBuiltForWidth != textViewportWidth()) {
+  if (m_multiline && m_stops.wrapWidth() != textViewportWidth()) {
     m_textMetricsDirty = true;
     m_revealCursorYPending = true;
   }
@@ -970,7 +882,7 @@ void Input::doLayout(Renderer& renderer) {
 
   std::size_t charCount = 0;
   if (showPasswordGlyphs) {
-    charCount = !m_stopByte.empty() ? m_stopByte.size() - 1 : 0;
+    charCount = m_stops.characterCount();
   }
   float passwordGlyphSize = 0.0F;
   const float passwordCellSize = showPasswordGlyphs ? std::round(m_label->font().size * kPasswordGlyphScale) : 0.0F;
@@ -1223,15 +1135,15 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     ensureCursorStopsFresh();
     const bool left = KeySymbol::isLeft(sym);
     // Right-to-left runs put byte order and screen order apart; arrows follow the screen.
-    const bool visual = !m_stopsInLogicalOrder;
+    const bool visual = !m_stops.inLogicalOrder();
     if (!shift && selected) {
       // Collapse to the selection edge on the arrow's side
       const std::size_t start = m_buffer.selectionStart();
       const std::size_t end = m_buffer.selectionEnd();
-      const bool startOnLeft = !visual || stopXForByte(start) <= stopXForByte(end);
+      const bool startOnLeft = !visual || m_stops.xAt(start) <= m_stops.xAt(end);
       m_buffer.moveCaret(left == startOnLeft ? start : end, false);
     } else if (visual) {
-      m_buffer.moveCaret(visuallyAdjacentByte(caret, left, ctrl), shift);
+      m_buffer.moveCaret(m_stops.adjacentOnScreen(caret, left, ctrl), shift);
     } else if (ctrl) {
       m_buffer.moveCaret(left ? m_buffer.previousWordStart(caret) : m_buffer.nextWordStart(caret), shift);
     } else {
@@ -1249,7 +1161,10 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       m_buffer.moveCaret(up ? m_buffer.selectionStart() : m_buffer.selectionEnd(), false);
       m_goalCaretX.reset();
     } else {
-      m_buffer.moveCaret(byteForVerticalMove(caret, lineDelta), shift);
+      if (!m_goalCaretX.has_value()) {
+        m_goalCaretX = m_stops.xAt(caret);
+      }
+      m_buffer.moveCaret(m_stops.verticalMove(caret, lineDelta, *m_goalCaretX), shift);
     }
   } else if (m_multiline && KeySymbol::isEnter(sym) && !preedit) {
     if (ctrl || (m_submitOnEnter && !shift)) {
@@ -1265,13 +1180,13 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     if (lineOnly) {
       ensureCursorStopsFresh();
     }
-    m_buffer.moveCaret(lineOnly ? lineStartForByte(caret) : 0, shift);
+    m_buffer.moveCaret(lineOnly ? m_stops.lineStart(caret) : 0, shift);
   } else if (KeySymbol::isEnd(sym)) {
     const bool lineOnly = m_multiline && !ctrl;
     if (lineOnly) {
       ensureCursorStopsFresh();
     }
-    m_buffer.moveCaret(lineOnly ? lineEndForByte(caret) : textEnd, shift);
+    m_buffer.moveCaret(lineOnly ? m_stops.lineEnd(caret) : textEnd, shift);
   } else if (validateMatch && !plainPrintableText) {
     if (!submit()) {
       return;
@@ -1491,7 +1406,7 @@ void Input::clearFromButton() {
 }
 
 void Input::selectLineAtByteOffset(std::size_t offset) {
-  m_buffer.select(lineStartForByte(offset), lineEndForByte(offset));
+  m_buffer.select(m_stops.lineStart(offset), m_stops.lineEnd(offset));
 }
 
 void Input::extendPointerSelectionToByteOffset(std::size_t offset) {
@@ -1501,8 +1416,8 @@ void Input::extendPointerSelectionToByteOffset(std::size_t offset) {
   }
 
   const bool word = m_pointerSelectGranularity == PointerSelectGranularity::Word;
-  const std::size_t unitStart = word ? m_buffer.wordStart(offset) : lineStartForByte(offset);
-  const std::size_t unitEnd = word ? m_buffer.wordEnd(offset) : lineEndForByte(offset);
+  const std::size_t unitStart = word ? m_buffer.wordStart(offset) : m_stops.lineStart(offset);
+  const std::size_t unitEnd = word ? m_buffer.wordEnd(offset) : m_stops.lineEnd(offset);
   m_buffer.select(std::min(m_pointerSelectPivotStart, unitStart), std::max(m_pointerSelectPivotEnd, unitEnd));
 }
 
@@ -1517,14 +1432,21 @@ void Input::updateInteractiveGeometry() {
     syncLabelScrollPosition();
 
     TextCursorStop stop{0.0F, 0.0F, currentLineHeight()};
-    if (multilineStopsValid()) {
-      stop = m_stopRect[stopIndexForByte(m_buffer.caret())];
+    if (m_stops.wrapped()) {
+      stop = m_stops.rectAt(m_buffer.caret());
     }
     m_cursor->setPosition(stop.x, stop.y + kMultilinePadV - m_scrollOffsetY);
     m_cursor->setFrameSize(kCursorWidth, std::max(1.0F, stop.height));
 
     m_selectionRect->setVisible(false);
-    updateMultilineSelection();
+    const std::vector<LayoutRect> lines = m_stops.selectionLines(m_label->font().size * kSelectionLineBreakStubEm);
+    syncSelectionLineRects(lines.size());
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      RectNode* rect = m_selectionLineRects[i];
+      rect->setPosition(lines[i].x, lines[i].y + kMultilinePadV - m_scrollOffsetY);
+      rect->setFrameSize(std::max(1.0F, lines[i].width), std::max(1.0F, lines[i].height));
+      rect->setVisible(true);
+    }
     return;
   }
 
@@ -1541,11 +1463,7 @@ void Input::updateInteractiveGeometry() {
       syncLabelScrollPosition();
       markPaintDirty();
     } else {
-      std::size_t sliceStart = visibleLabelStartByte();
-      if (sliceStart > 0) {
-        sliceStart = m_buffer.previousChar(sliceStart + 1);
-      }
-      if (!m_buffer.text().empty() && sliceStart != m_labelVisibleStartByte) {
+      if (!m_buffer.text().empty() && m_stops.visibleStart(m_scrollOffset) != m_labelVisibleStartByte) {
         markLayoutDirty();
       } else {
         syncLabelScrollPosition();
@@ -1559,39 +1477,24 @@ void Input::updateInteractiveGeometry() {
   const float cursorHeight =
       std::clamp(controlHeight * kCursorHeightRatio, std::min(kCursorMinHeight, maxCursorHeight), maxCursorHeight);
   const float cursorY = std::round((controlHeight - cursorHeight) * 0.5F);
-  const float cursorX = stopXForByte(m_buffer.caret()) - m_scrollOffset + m_contentLeadSlack;
+  const float cursorX = m_stops.xAt(m_buffer.caret()) - m_scrollOffset + m_contentLeadSlack;
   m_cursor->setPosition(cursorX, cursorY);
   m_cursor->setFrameSize(kCursorWidth, cursorHeight);
 
-  if (m_buffer.hasSelection() && !m_charSpans.empty() && m_charSpans.size() + 1 == m_stopByte.size()) {
-    // In bidi text a logical selection can cover several separate pieces on screen.
-    std::vector<TextCharSpan> pieces;
-    for (std::size_t i = 0; i < m_charSpans.size(); ++i) {
-      if (m_stopByte[i] >= m_buffer.selectionStart() && m_stopByte[i] < m_buffer.selectionEnd()) {
-        pieces.push_back(m_charSpans[i]);
-      }
-    }
-    std::ranges::sort(pieces, {}, &TextCharSpan::left);
-    std::vector<TextCharSpan> merged;
-    for (const TextCharSpan& piece : pieces) {
-      if (!merged.empty() && piece.left <= merged.back().right + 0.5F) {
-        merged.back().right = std::max(merged.back().right, piece.right);
-      } else {
-        merged.push_back(piece);
-      }
-    }
+  if (m_buffer.hasSelection() && m_stops.hasCharSpans()) {
+    const std::vector<TextCharSpan> pieces = m_stops.selectionPieces();
     m_selectionRect->setVisible(false);
-    syncSelectionLineRects(merged.size());
-    for (std::size_t i = 0; i < merged.size(); ++i) {
+    syncSelectionLineRects(pieces.size());
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
       RectNode* rect = m_selectionLineRects[i];
-      rect->setPosition(merged[i].left - m_scrollOffset + m_contentLeadSlack, cursorY);
-      rect->setFrameSize(std::max(1.0F, merged[i].right - merged[i].left), cursorHeight);
+      rect->setPosition(pieces[i].left - m_scrollOffset + m_contentLeadSlack, cursorY);
+      rect->setFrameSize(std::max(1.0F, pieces[i].right - pieces[i].left), cursorHeight);
       rect->setVisible(true);
     }
   } else if (m_buffer.hasSelection()) {
     syncSelectionLineRects(0);
-    const float selX0 = stopXForByte(m_buffer.selectionStart()) - m_scrollOffset + m_contentLeadSlack;
-    const float selX1 = stopXForByte(m_buffer.selectionEnd()) - m_scrollOffset + m_contentLeadSlack;
+    const float selX0 = m_stops.xAt(m_buffer.selectionStart()) - m_scrollOffset + m_contentLeadSlack;
+    const float selX1 = m_stops.xAt(m_buffer.selectionEnd()) - m_scrollOffset + m_contentLeadSlack;
     m_selectionRect->setPosition(std::min(selX0, selX1), cursorY);
     m_selectionRect->setFrameSize(std::abs(selX1 - selX0), cursorHeight);
     m_selectionRect->setVisible(true);
@@ -1602,7 +1505,7 @@ void Input::updateInteractiveGeometry() {
 }
 
 void Input::ensureCursorVisible() {
-  if (m_buffer.text().empty() || m_stopX.empty()) {
+  if (m_buffer.text().empty() || m_stops.empty()) {
     m_scrollOffset = 0.0F;
     return;
   }
@@ -1613,7 +1516,7 @@ void Input::ensureCursorVisible() {
     return;
   }
 
-  const float cursorContentX = stopXForByte(m_buffer.caret());
+  const float cursorContentX = m_stops.xAt(m_buffer.caret());
   const float revealPad = std::max(kCursorRevealPadding, kTextInnerInset);
   const float slack = m_contentLeadSlack;
   const float cursorVx = cursorContentX - m_scrollOffset + slack;
@@ -1630,35 +1533,13 @@ void Input::ensureCursorVisible() {
 }
 
 void Input::clampScrollOffset() {
-  if (m_buffer.text().empty() || m_stopX.empty()) {
+  if (m_buffer.text().empty() || m_stops.empty()) {
     m_scrollOffset = 0.0F;
     return;
   }
-  const float textExtent = *std::ranges::max_element(m_stopX);
+  const float textExtent = m_stops.extent();
   const float maxOffset = std::max(0.0F, textExtent - textViewportWidth() + kCursorWidth + kCursorRevealPadding);
   m_scrollOffset = std::clamp(m_scrollOffset, 0.0F, maxOffset);
-}
-
-bool Input::multilineStopsValid() const noexcept {
-  return !m_stopRect.empty() && m_stopRect.size() == m_stopByte.size();
-}
-
-std::size_t Input::stopIndexForByte(std::size_t bytePos) const {
-  if (m_stopByte.empty()) {
-    return 0;
-  }
-  const auto it = std::ranges::lower_bound(m_stopByte, bytePos);
-  if (it == m_stopByte.end()) {
-    return m_stopByte.size() - 1;
-  }
-  return static_cast<std::size_t>(it - m_stopByte.begin());
-}
-
-float Input::contentTextHeight() const noexcept {
-  if (m_stopRect.empty()) {
-    return 0.0F;
-  }
-  return m_stopRect.back().y + m_stopRect.back().height;
 }
 
 float Input::textViewportHeight() const noexcept {
@@ -1667,14 +1548,14 @@ float Input::textViewportHeight() const noexcept {
 }
 
 float Input::currentLineHeight() const noexcept {
-  if (multilineStopsValid()) {
-    return std::max(1.0F, m_stopRect[stopIndexForByte(m_buffer.caret())].height);
+  if (m_stops.wrapped()) {
+    return std::max(1.0F, m_stops.rectAt(m_buffer.caret()).height);
   }
   return std::max(1.0F, m_label->font().size * 1.4F);
 }
 
 void Input::ensureCursorVisibleY() {
-  if (!multilineStopsValid()) {
+  if (!m_stops.wrapped()) {
     m_scrollOffsetY = 0.0F;
     return;
   }
@@ -1683,7 +1564,7 @@ void Input::ensureCursorVisibleY() {
     m_scrollOffsetY = 0.0F;
     return;
   }
-  const TextCursorStop& stop = m_stopRect[stopIndexForByte(m_buffer.caret())];
+  const TextCursorStop& stop = m_stops.rectAt(m_buffer.caret());
   if (stop.y < m_scrollOffsetY) {
     m_scrollOffsetY = stop.y;
   } else if (stop.y + stop.height > m_scrollOffsetY + viewH) {
@@ -1693,7 +1574,7 @@ void Input::ensureCursorVisibleY() {
 }
 
 void Input::clampScrollOffsetY() {
-  const float maxOffset = std::max(0.0F, contentTextHeight() - textViewportHeight());
+  const float maxOffset = std::max(0.0F, m_stops.wrappedHeight() - textViewportHeight());
   m_scrollOffsetY = std::clamp(m_scrollOffsetY, 0.0F, maxOffset);
 }
 
@@ -1708,7 +1589,7 @@ LayoutSize Input::doMeasure(Renderer& renderer, const LayoutConstraints& constra
     assignH = constraints.maxHeight;
   }
   setSize(assignW, assignH);
-  if (m_textMetricsDirty || m_stopByte.empty()) {
+  if (m_textMetricsDirty) {
     rebuildCursorStops(renderer);
   }
   const float w = std::max(width(), minFromHint);
@@ -1835,184 +1716,6 @@ float Input::clearButtonTextReserveWidth() const noexcept {
   return clearButtonHitWidth() * 0.5F + clearGlyphSize * 0.5F + kTextInnerInset;
 }
 
-std::size_t Input::xToByteOffset(float localX) const {
-  if (m_stopX.empty()) {
-    return 0;
-  }
-  std::size_t best = 0;
-  float bestDistance = std::abs(m_stopX.front() - localX);
-  for (std::size_t i = 1; i < m_stopX.size(); ++i) {
-    const float distance = std::abs(m_stopX[i] - localX);
-    if (distance < bestDistance) {
-      best = i;
-      bestDistance = distance;
-    }
-  }
-  return m_stopByte[best];
-}
-
-std::size_t Input::pointToByteOffset(float localX, float localY) const {
-  if (!multilineStopsValid()) {
-    return 0;
-  }
-
-  // Find the visual line containing localY (clamped to first/last line).
-  std::size_t lineFirst = 0;
-  std::size_t lineLast = 0;
-  for (std::size_t i = 0; i < m_stopRect.size();) {
-    std::size_t j = i;
-    while (j + 1 < m_stopRect.size() && sameLineY(m_stopRect[j + 1].y, m_stopRect[i].y)) {
-      ++j;
-    }
-    lineFirst = i;
-    lineLast = j;
-    const float bottom = m_stopRect[i].y + m_stopRect[i].height;
-    if (localY < bottom || j + 1 >= m_stopRect.size()) {
-      break;
-    }
-    i = j + 1;
-  }
-
-  // Nearest caret boundary by x within the line.
-  std::size_t best = lineFirst;
-  float bestDist = std::numeric_limits<float>::max();
-  for (std::size_t i = lineFirst; i <= lineLast; ++i) {
-    const float dist = std::abs(m_stopRect[i].x - localX);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = i;
-    }
-  }
-
-  // Clicking past the end of a soft-wrapped line targets the wrap boundary
-  // (one past the line's last char start) rather than before the last char.
-  if (best == lineLast && lineLast + 1 < m_stopRect.size() && localX > m_stopRect[lineLast].x) {
-    const std::size_t byte = m_stopByte[lineLast];
-    if (byte < m_buffer.text().size() && m_buffer.text()[byte] != '\n') {
-      return m_stopByte[lineLast + 1];
-    }
-  }
-  return m_stopByte[best];
-}
-
-std::size_t Input::lineStartForByte(std::size_t bytePos) const {
-  if (!multilineStopsValid()) {
-    return 0;
-  }
-  std::size_t idx = stopIndexForByte(bytePos);
-  while (idx > 0 && sameLineY(m_stopRect[idx - 1].y, m_stopRect[idx].y)) {
-    --idx;
-  }
-  return m_stopByte[idx];
-}
-
-std::size_t Input::lineEndForByte(std::size_t bytePos) const {
-  if (!multilineStopsValid()) {
-    return m_buffer.text().size();
-  }
-  std::size_t idx = stopIndexForByte(bytePos);
-  while (idx + 1 < m_stopRect.size() && sameLineY(m_stopRect[idx + 1].y, m_stopRect[idx].y)) {
-    ++idx;
-  }
-  const std::size_t byte = m_stopByte[idx];
-  if (byte >= m_buffer.text().size() || m_buffer.text()[byte] == '\n') {
-    // End-of-text stop, or the caret slot just before the newline: already the
-    // visual end of this line.
-    return byte;
-  }
-  // Soft-wrapped line: the end position is the wrap boundary one char further
-  // (the caret renders at the next line's start, no cursor affinity).
-  return idx + 1 < m_stopByte.size() ? m_stopByte[idx + 1] : byte;
-}
-
-std::size_t Input::byteForVerticalMove(std::size_t from, int lineDelta) {
-  if (!multilineStopsValid() || lineDelta == 0) {
-    return from;
-  }
-  const std::size_t fromIdx = stopIndexForByte(from);
-  if (!m_goalCaretX.has_value()) {
-    m_goalCaretX = m_stopRect[fromIdx].x;
-  }
-
-  // Distinct line tops, in stop order, plus the index of the current line.
-  std::vector<float> lineYs;
-  std::size_t currentLine = 0;
-  for (std::size_t i = 0; i < m_stopRect.size(); ++i) {
-    if (lineYs.empty() || !sameLineY(lineYs.back(), m_stopRect[i].y)) {
-      lineYs.push_back(m_stopRect[i].y);
-    }
-    if (i == fromIdx) {
-      currentLine = lineYs.size() - 1;
-    }
-  }
-
-  const std::ptrdiff_t target = static_cast<std::ptrdiff_t>(currentLine) + lineDelta;
-  if (target < 0) {
-    return 0;
-  }
-  if (target >= static_cast<std::ptrdiff_t>(lineYs.size())) {
-    return m_buffer.text().size();
-  }
-
-  const float targetY = lineYs[static_cast<std::size_t>(target)];
-  std::size_t best = fromIdx;
-  float bestDist = std::numeric_limits<float>::max();
-  for (std::size_t i = 0; i < m_stopRect.size(); ++i) {
-    if (!sameLineY(m_stopRect[i].y, targetY)) {
-      continue;
-    }
-    const float dist = std::abs(m_stopRect[i].x - *m_goalCaretX);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = i;
-    }
-  }
-  return m_stopByte[best];
-}
-
-void Input::updateMultilineSelection() {
-  if (!m_buffer.hasSelection() || !multilineStopsValid()) {
-    syncSelectionLineRects(0);
-    return;
-  }
-
-  struct LineSpan {
-    float x0 = 0.0F;
-    float x1 = 0.0F;
-    float y = 0.0F;
-    float h = 0.0F;
-  };
-  std::vector<LineSpan> lines;
-  const std::size_t i0 = stopIndexForByte(m_buffer.selectionStart());
-  const std::size_t i1 = std::min(stopIndexForByte(m_buffer.selectionEnd()), m_stopRect.size() - 1);
-  const float stub = m_label->font().size * kSelectionLineBreakStubEm;
-  for (std::size_t i = i0; i < i1; ++i) {
-    const TextCursorStop& a = m_stopRect[i];
-    const TextCursorStop& b = m_stopRect[i + 1];
-    // A char whose next boundary sits on another line ends its line; highlight
-    // it with a short stub (its true advance is not in the stop data).
-    const float boundaryX = sameLineY(a.y, b.y) ? b.x : a.x + stub;
-    const float spanStart = std::min(a.x, boundaryX);
-    const float spanEnd = std::max(a.x, boundaryX);
-    if (!lines.empty() && sameLineY(lines.back().y, a.y)) {
-      lines.back().x0 = std::min(lines.back().x0, spanStart);
-      lines.back().x1 = std::max(lines.back().x1, spanEnd);
-      lines.back().h = std::max(lines.back().h, a.height);
-    } else {
-      lines.push_back(LineSpan{spanStart, spanEnd, a.y, a.height});
-    }
-  }
-
-  syncSelectionLineRects(lines.size());
-  for (std::size_t i = 0; i < lines.size(); ++i) {
-    const LineSpan& span = lines[i];
-    RectNode* rect = m_selectionLineRects[i];
-    rect->setPosition(span.x0, span.y + kMultilinePadV - m_scrollOffsetY);
-    rect->setFrameSize(std::max(1.0F, span.x1 - span.x0), std::max(1.0F, span.h));
-    rect->setVisible(true);
-  }
-}
-
 void Input::syncSelectionLineRects(std::size_t count) {
   if (m_textViewport == nullptr) {
     return;
@@ -2032,67 +1735,16 @@ void Input::syncSelectionLineRects(std::size_t count) {
   }
 }
 
-float Input::stopXForByte(std::size_t bytePos) const {
-  for (std::size_t i = 0; i < m_stopByte.size(); ++i) {
-    if (m_stopByte[i] == bytePos) {
-      return m_stopX[i];
-    }
-  }
-  return m_stopX.empty() ? 0.0F : m_stopX.back();
-}
-
-std::size_t Input::visuallyAdjacentByte(std::size_t bytePos, bool left, bool wordStart) const {
-  // A word move lands on the nearest word start on screen; the logical next or previous one can sit
-  // on the other side of the caret when it lies on a bidi run boundary.
-  std::vector<std::size_t> wordStarts;
-  if (wordStart) {
-    std::size_t pos = 0;
-    wordStarts.push_back(pos);
-    while (pos < m_buffer.text().size()) {
-      const std::size_t next = m_buffer.nextWordStart(pos);
-      if (next == pos) {
-        break;
-      }
-      pos = next;
-      wordStarts.push_back(pos);
-    }
-  }
-  const float fromX = stopXForByte(bytePos);
-  std::size_t best = bytePos;
-  float bestX = fromX;
-  bool found = false;
-  for (std::size_t i = 0; i < m_stopX.size() && i < m_stopByte.size(); ++i) {
-    if (wordStart && !std::ranges::binary_search(wordStarts, m_stopByte[i])) {
-      continue;
-    }
-    const float x = m_stopX[i];
-    const bool ahead = left ? x < fromX - 0.5F : x > fromX + 0.5F;
-    const bool closer = left ? x > bestX : x < bestX;
-    if (ahead && (!found || closer)) {
-      best = m_stopByte[i];
-      bestX = x;
-      found = true;
-    }
-  }
-  return best;
-}
-
-bool Input::valueLaidOutRtl() const noexcept {
-  // Pango resolves the paragraph direction from the text itself, independent of the UI direction. An RTL
-  // paragraph places the logical start on its right edge and the logical end on its left.
-  return !m_multiline && !passwordMasked() && m_stopX.size() > 1 && m_stopX.front() > m_stopX.back();
-}
-
 bool Input::labelSlicingEnabled() const noexcept {
   // A slice is laid out on its own, which only lines up with the full-text stops when every stop
   // advances left to right with the byte offset.
-  return !Style::rtl() && m_stopsInLogicalOrder;
+  return !Style::rtl() && m_stops.inLogicalOrder();
 }
 
 float Input::restingScrollOffset() const {
   // An unfocused field shows the logical start of its value, which is the right end of RTL text.
-  if (!valueLaidOutRtl()) {
+  if (!m_stops.rightToLeftLine()) {
     return 0.0F;
   }
-  return std::max(0.0F, *std::ranges::max_element(m_stopX) - textViewportWidth());
+  return std::max(0.0F, m_stops.extent() - textViewportWidth());
 }

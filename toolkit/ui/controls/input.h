@@ -3,6 +3,7 @@
 #include "core/timer_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/node.h"
+#include "ui/controls/input/caret_stops.h"
 #include "ui/controls/input/edit_buffer.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -130,40 +131,23 @@ private:
   float clearButtonTextReserveWidth() const noexcept;
   bool isReadOnlyVisual() const noexcept;
   bool passwordMasked() const noexcept { return m_buffer.secret() && !m_passwordRevealed; }
-  std::size_t xToByteOffset(float localX) const;
-  float stopXForByte(std::size_t bytePos) const;
-  std::size_t visuallyAdjacentByte(std::size_t bytePos, bool left, bool wordStart) const;
-  bool valueLaidOutRtl() const noexcept;
   bool labelSlicingEnabled() const noexcept;
   float restingScrollOffset() const;
   void syncPasswordGlyphNodes(std::size_t count);
   void animatePasswordGlyphIn(GlyphNode& glyph);
 
-  // Multiline mode: geometry comes from the wrapped cursor-stop rects
-  // (m_stopRect, parallel to m_stopByte) instead of the 1-D x array.
-  bool multilineStopsValid() const noexcept;
-  std::size_t stopIndexForByte(std::size_t bytePos) const;
-  std::size_t pointToByteOffset(float localX, float localY) const;
-  std::size_t lineStartForByte(std::size_t bytePos) const;
-  std::size_t lineEndForByte(std::size_t bytePos) const;
-  std::size_t byteForVerticalMove(std::size_t from, int lineDelta);
-  float contentTextHeight() const noexcept;
   float textViewportHeight() const noexcept;
   float currentLineHeight() const noexcept;
   void ensureCursorVisibleY();
   void clampScrollOffsetY();
-  void updateMultilineSelection();
   void syncSelectionLineRects(std::size_t count);
 
   void markTextContentChanged();
   void ensureCursorStopsFresh();
   void rebuildCursorStops(Renderer& renderer);
-  void rebuildCursorStopsFull(Renderer& renderer);
   void recomputeContentLeadSlack(Renderer& renderer, float width, bool showClearButton);
   void updateLabelVisibleSlice(Renderer& renderer);
   void syncLabelScrollPosition();
-  std::size_t visibleLabelStartByte() const;
-  std::size_t visibleLabelEndByte(float contentWidth, std::size_t startByte) const;
 
   RectNode* m_background = nullptr;
   Node* m_textViewport = nullptr;
@@ -178,23 +162,12 @@ private:
   std::string m_placeholder;
   std::uint64_t m_editRevision = 0;
 
-  std::vector<float> m_stopX;
-  std::vector<std::size_t> m_stopByte;
-  std::vector<TextCursorStop> m_stopRect;
-  // Single-line text only: false when bidi reordering puts some cursor stops out of byte order (any
-  // right-to-left run). Multiline and masked text keep it true.
-  bool m_stopsInLogicalOrder = true;
-  // Per-character screen extents (parallel to m_stopByte minus the last stop), measured only for
-  // single-line text whose stops are out of byte order.
-  std::vector<TextCharSpan> m_charSpans;
-  float m_stopsBuiltForWidth = -1.0F;
+  CaretStops m_stops{m_buffer};
   bool m_textMetricsDirty = true;
   float m_cachedLabelY = 0.0F;
   std::string m_labelVisibleSlice;
   std::size_t m_labelVisibleStartByte = 0;
   float m_labelSliceOriginX = 0.0F;
-  // Multiline: x of the wrapped label, so its lines land on the cursor stops.
-  float m_multilineLabelX = 0.0F;
   std::vector<GlyphNode*> m_passwordGlyphs;
   std::vector<RectNode*> m_selectionLineRects;
   float m_scrollOffset = 0.0F;
