@@ -272,7 +272,6 @@ private:
   std::unique_ptr<EasyEffectsService> m_easyEffectsService;
   std::unique_ptr<PipeWireSpectrum> m_pipewireSpectrum;
   std::unique_ptr<compositors::umbriel::UmbrielAudioProvider> m_umbrielAudioProvider;
-  std::uint64_t m_umbrielAudioListener = 0;
   std::shared_ptr<SoundPlayer> m_soundPlayer;
 
   GlSharedContext m_glShared;
