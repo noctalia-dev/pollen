@@ -426,12 +426,8 @@ void Application::initNotificationAndOsd() {
   });
   m_idleManager.initialize(
       m_wayland,
-      [this](
-          const std::string& behaviorName, std::chrono::milliseconds fadeIn, bool willLockSession,
-          std::function<void()> onFadeComplete
-      ) {
+      [this](const std::string& behaviorName, std::chrono::milliseconds fadeIn, std::function<void()> onFadeComplete) {
         (void)behaviorName;
-        (void)willLockSession;
         const std::uint64_t generation = ++m_idleGraceOverlayGeneration;
         DeferredCall::callLater([this, generation, fadeIn, done = std::move(onFadeComplete)] mutable {
           if (generation != m_idleGraceOverlayGeneration) {
@@ -440,13 +436,9 @@ void Application::initNotificationAndOsd() {
           m_idleGraceOverlay.show(fadeIn, std::move(done));
         });
       },
-      [this](bool userCancelled, bool willLockSession) {
+      [this] {
         ++m_idleGraceOverlayGeneration;
-        // Keep the overlay only when handing off to the lock screen (avoids a flash).
-        // Deferred hide also races with suspend.
-        if (userCancelled || !willLockSession) {
-          m_idleGraceOverlay.hide();
-        }
+        m_idleGraceOverlay.hide();
       }
   );
   m_idleManager.setActionRunner(

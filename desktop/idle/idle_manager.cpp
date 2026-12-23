@@ -91,7 +91,7 @@ void IdleManager::setScreenSaverInhibitLocks(std::int64_t locks) {
     if (!wasInhibited) {
       // Playback started mid-fade: abort it rather than blanking the screen over a fresh video. The
       // cancelled behaviors return to Waiting and are re-armed when the inhibit is released.
-      cancelActiveGrace(true);
+      cancelActiveGrace();
       if (m_heartbeatCompositorIdle) {
         notifyLiveIdleChanged();
       }
@@ -223,7 +223,7 @@ void IdleManager::destroyHeartbeat() {
 }
 
 void IdleManager::clearBehaviors() {
-  cancelActiveGrace(false);
+  cancelActiveGrace();
   for (auto& behavior : m_behaviors) {
     if (behavior->notification != nullptr) {
       ext_idle_notification_v1_destroy(behavior->notification);
@@ -277,7 +277,7 @@ void IdleManager::recreateBehaviorNotifications() {
     return;
   }
 
-  cancelActiveGrace(false);
+  cancelActiveGrace();
   for (auto& behavior : m_behaviors) {
     recreateBehaviorNotification(*behavior);
   }
@@ -349,22 +349,20 @@ bool IdleManager::runAction(const IdleBehaviorConfig& behavior, const IdleAction
   return m_actionRunner(behavior, action);
 }
 
-void IdleManager::cancelActiveGrace(bool userCancelled) {
+void IdleManager::cancelActiveGrace() {
   if (!hasActiveGrace()) {
     return;
   }
-  const bool willLockSession = m_activeGraceWillLock;
   for (auto* behavior : m_graceBehaviors) {
     if (behavior != nullptr) {
       behavior->phase = BehaviorPhase::Waiting;
     }
   }
   m_graceBehaviors.clear();
-  m_activeGraceWillLock = false;
   m_graceFallbackTimer.stop();
   ++m_graceGeneration;
   if (m_onGraceEnd) {
-    m_onGraceEnd(userCancelled, willLockSession);
+    m_onGraceEnd();
   }
 }
 
@@ -378,19 +376,8 @@ void IdleManager::graceFadeComplete() {
 
   // End grace (and tear down the overlay) before idle actions. Suspend can freeze the process
   // before a deferred hide runs, leaving the opaque layer surface stuck after resume.
-  bool willDispatchLockAction = false;
-  for (auto* behavior : behaviors) {
-    if (behavior == nullptr || behavior->phase != BehaviorPhase::Fading) {
-      continue;
-    }
-    const IdleActionKind idleKind = resolveIdleBehaviorActions(behavior->config).idleAction.kind;
-    if (idleKind == IdleActionKind::Lock || idleKind == IdleActionKind::LockAndSuspend) {
-      willDispatchLockAction = true;
-    }
-  }
-  m_activeGraceWillLock = false;
   if (m_onGraceEnd) {
-    m_onGraceEnd(false, willDispatchLockAction);
+    m_onGraceEnd();
   }
 
   for (auto* behavior : behaviors) {
@@ -406,10 +393,6 @@ void IdleManager::graceFadeComplete() {
 void IdleManager::joinActiveGrace(BehaviorState& behavior) {
   if (std::ranges::contains(m_graceBehaviors, &behavior)) {
     return;
-  }
-  const IdleActionKind idleKind = resolveIdleBehaviorActions(behavior.config).idleAction.kind;
-  if (idleKind == IdleActionKind::Lock || idleKind == IdleActionKind::LockAndSuspend) {
-    m_activeGraceWillLock = true;
   }
   behavior.phase = BehaviorPhase::Fading;
   m_graceBehaviors.push_back(&behavior);
@@ -447,8 +430,6 @@ void IdleManager::handleIdled(void* data, ext_idle_notification_v1* /*notificati
     const int fadeMs = static_cast<int>(std::lround(static_cast<double>(fadeSec) * 1000.0));
     const auto fade = std::chrono::milliseconds(std::clamp(fadeMs, 1, 600000));
     kLog.info("idle behavior '{}' pre-action fade {}ms", behavior->config.name, fade.count());
-    const IdleActionKind idleKind = resolveIdleBehaviorActions(behavior->config).idleAction.kind;
-    const bool willLockSession = idleKind == IdleActionKind::Lock || idleKind == IdleActionKind::LockAndSuspend;
     self.joinActiveGrace(*behavior);
     const std::uint64_t generation = ++self.m_graceGeneration;
     self.m_graceFallbackTimer.start(fade + std::chrono::milliseconds(250), [&self, generation] {
@@ -458,7 +439,7 @@ void IdleManager::handleIdled(void* data, ext_idle_notification_v1* /*notificati
       kLog.debug("idle pre-action fade fallback completed");
       self.graceFadeComplete();
     });
-    self.m_onGraceBegin(behavior->config.name, fade, willLockSession, [ptr = &self, generation] {
+    self.m_onGraceBegin(behavior->config.name, fade, [ptr = &self, generation] {
       DeferredCall::callLater([ptr, generation] {
         if (ptr->m_graceGeneration != generation || !ptr->hasActiveGrace()) {
           return;
@@ -483,7 +464,7 @@ void IdleManager::handleResumed(void* data, ext_idle_notification_v1* /*notifica
   IdleManager& self = *behavior->owner;
   if (behavior->phase == BehaviorPhase::Fading) {
     kLog.info("idle behavior '{}' pre-action fade cancelled (user active)", behavior->config.name);
-    self.cancelActiveGrace(true);
+    self.cancelActiveGrace();
     for (auto& pending : self.m_behaviors) {
       self.syncBehaviorNotification(*pending);
     }

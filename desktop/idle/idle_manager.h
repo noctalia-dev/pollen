@@ -20,16 +20,12 @@ public:
   /// Runs the resolved idle or resume action for this behavior.
   using ActionRunner = std::function<bool(const IdleBehaviorConfig& behavior, const IdleActionRequest& action)>;
   /// Starts the pre-action fade overlay; call `onFadeComplete` once every output has finished fading.
-  /// `willLockSession` is true when the idle action locks the session, so the caller can capture
-  /// a clean desktop snapshot before the overlay fades in.
   using GraceBeginCallback = std::function<void(
-      const std::string& behaviorName, std::chrono::milliseconds fadeDuration, bool willLockSession,
-      std::function<void()> onFadeComplete
+      const std::string& behaviorName, std::chrono::milliseconds fadeDuration, std::function<void()> onFadeComplete
   )>;
-  /// `userCancelled` is true when input resumed during the fade before the idle action ran.
-  /// `willLockSession` is true when a pending idle action would lock the session (Lock / LockAndSuspend).
-  /// Invoked before idle actions run so the overlay can be torn down before suspend freezes the process.
-  using GraceEndCallback = std::function<void(bool userCancelled, bool willLockSession)>;
+  /// Tears the overlay down, whether the fade finished or was cancelled. Invoked before idle actions run: suspend can
+  /// freeze the process, and an action that fails must not leave the screen covered.
+  using GraceEndCallback = std::function<void()>;
 
   IdleManager();
   ~IdleManager();
@@ -85,7 +81,7 @@ private:
   bool runBehavior(BehaviorState& behavior);
   void runResumeBehavior(BehaviorState& behavior);
   bool runAction(const IdleBehaviorConfig& behavior, const IdleActionRequest& action) const;
-  void cancelActiveGrace(bool userCancelled);
+  void cancelActiveGrace();
   void graceFadeComplete();
   void joinActiveGrace(BehaviorState& behavior);
   bool hasActiveGrace() const noexcept { return !m_graceBehaviors.empty(); }
@@ -100,7 +96,6 @@ private:
   Timer m_graceFallbackTimer;
   Timer m_inhibitReleaseTimer;
   std::vector<BehaviorState*> m_graceBehaviors;
-  bool m_activeGraceWillLock = false;
   std::uint64_t m_graceGeneration = 0;
   std::vector<std::unique_ptr<BehaviorState>> m_behaviors;
   ext_idle_notification_v1* m_heartbeatNotification = nullptr;
