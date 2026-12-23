@@ -8,6 +8,7 @@
 #include "i18n/i18n.h"
 #include "pipewire/pipewire_service.h"
 #include "render/animation/animation_manager.h"
+#include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/panel/panel_manager.h"
@@ -162,6 +163,16 @@ std::unique_ptr<Flex> HomeTab::glance() {
           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
       })
   );
+  preview->addChild(
+      ui::label(
+          {.out = &m_view.time,
+           .font = {.weight = FontWeight::Bold},
+           .maxLines = 1,
+           .baselineMode = LabelBaselineMode::InkCentered,
+           .participatesInLayout = false}
+      )
+  );
+  m_view.time->setShadow(fixedColorSpec({0, 0, 0, 0.75F}), Style::textShadowOffsetX, Style::textShadowOffsetY);
   frame->addChild(std::move(preview));
   link(
       *frame, "wallpaper", {{m_view.emptyWallpaper, ColorRole::OnSurfaceVariant}}, colorSpecFromRole(ColorRole::Surface)
@@ -219,14 +230,10 @@ std::unique_ptr<Flex> HomeTab::glance() {
       ),
       ui::column(
           {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
-          ui::row(
-              {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
-              ui::label(
-                  {.out = &m_view.time,
-                   .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
-                   .maxLines = 1}
-              ),
-              line(&m_view.date, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant)
+          ui::label(
+              {.out = &m_view.date,
+               .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
+               .maxLines = 1}
           ),
           ui::row(
               {.out = &m_view.eventRow, .align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
@@ -248,8 +255,7 @@ std::unique_ptr<Flex> HomeTab::glance() {
   link(
       *agenda, "calendar",
       {{calendar, ColorRole::Primary},
-       {m_view.time},
-       {m_view.date, ColorRole::OnSurfaceVariant},
+       {m_view.date},
        {m_view.event},
        {m_view.eventTime, ColorRole::OnSurfaceVariant},
        {chevron}}
@@ -723,8 +729,20 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
       level.overlay.controls->layout(renderer);
     }
   }
-  view.wallpaper->setSize(view.preview->width(), view.preview->height());
+  const float w = view.preview->width();
+  const float h = view.preview->height();
+  view.wallpaper->setSize(w, h);
   view.wallpaper->layout(renderer);
+
+  // Keep long time formats clear of the wallpaper badge without resizing the tile.
+  const float inset = scaled(Style::spaceMd + Style::controlHeightSm + Style::spaceXs);
+  const float size = std::min(scaled(Style::fontSizeHeader * 3), h * 0.7F);
+  const float natural = renderer.measureText(view.time->text(), {.size = size, .weight = FontWeight::Bold}).width;
+  if (natural > 0 && w > 2 * inset) {
+    view.time->setFontSize(size * std::min(1.0F, (w - 2 * inset) / natural));
+  }
+  view.time->measure(renderer);
+  view.time->setPosition((w - view.time->width()) * 0.5F, (h - view.time->height()) * 0.5F);
 }
 
 void HomeTab::Overlay::reveal(bool show) {
@@ -794,8 +812,7 @@ void HomeTab::doUpdate(Renderer& renderer) {
         preview.background.a > 0.0F ? fixedColorSpec(preview.background) : colorSpecFromRole(ColorRole::Surface)
     );
   }
-  m_view.preview->setAlign(empty ? FlexAlign::Center : FlexAlign::End);
-  m_view.preview->setJustify(empty ? FlexJustify::Center : FlexJustify::End);
+  m_view.time->setColor(empty ? colorSpecFromRole(ColorRole::OnSurface) : fixedColorSpec({1, 1, 1, 1}));
   m_view.wallpaperBadge->setVisible(!empty);
   m_view.emptyWallpaper->setVisible(empty);
 }
