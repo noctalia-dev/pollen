@@ -1,10 +1,10 @@
 #pragma once
 
-#include "core/timer_manager.h"
 #include "ipc/ipc_invocation_context.h"
 #include "shell/bar/bar_context.h"
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/bar_services.h"
+#include "shell/bar/bar_workspace_peek.h"
 #include "shell/bar/widget_action_dispatcher.h"
 #include "shell/bar/widget_factory.h"
 #include "shell/dialogs/layer_popup_host.h"
@@ -20,7 +20,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 class DockWidget;
@@ -98,8 +97,6 @@ private:
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
   DockWidget* findDockWidget(const IpcInvocationContext& context) const;
-  bool isWorkspacePeekActive() const noexcept;
-  void applyPendingWorkspaceReveal();
   void reevaluateSmartAutoHide();
   [[nodiscard]] std::expected<std::vector<BarInstance*>, std::string>
   collectBarIpcInstances(std::span<const std::string_view> selectors);
@@ -132,9 +129,6 @@ private:
   std::unordered_map<wl_surface*, BarInstance*> m_surfaceMap;
   BarInstance* m_hoveredInstance = nullptr;
   pollen::desktop::bar::WidgetActionDispatcher m_actionDispatcher;
-  Timer m_workspaceRevealDebounce;
-  Timer m_workspacePeekHideTimer;
-  std::unordered_set<std::uint32_t> m_pendingWorkspaceRevealOutputs;
-  std::unordered_map<std::uint32_t, std::string> m_lastActiveWorkspaceByOutput;
+  std::optional<BarWorkspacePeek> m_workspacePeek;
   bool m_smartAutoHideReevalQueued = false;
 };

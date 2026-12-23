@@ -46,20 +46,6 @@
 namespace {
 
   constexpr Logger kLog("bar");
-  constexpr std::chrono::milliseconds kWorkspaceRevealDebounce{80};
-  constexpr std::chrono::milliseconds kWorkspacePeekHold{450};
-  std::string activeWorkspaceId(const std::vector<Workspace>& workspaces) {
-    for (const auto& workspace : workspaces) {
-      if (workspace.active) {
-        if (!workspace.id.empty()) {
-          return workspace.id;
-        }
-        return workspace.name;
-      }
-    }
-    return {};
-  }
-
   // Compare resolved fields, not the raw monitor overrides: material changes
   // must not tear down the output's stack of exclusive surfaces.
   bool barConfigSurfaceFieldsEqual(const BarConfig& a, const BarConfig& b) {
@@ -128,6 +114,8 @@ void Bar::initialize(const BarServices& services, std::function<bool(const BarIn
           },
       }
   );
+
+  m_workspacePeek.emplace(services.platform, m_instances);
 
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
@@ -299,28 +287,10 @@ void Bar::closeAllInstances() {
 void Bar::onOutputChange() { syncInstances(); }
 
 void Bar::onWorkspaceChanged() {
-  if (m_platform == nullptr) {
+  if (!m_workspacePeek) {
     return;
   }
-
-  bool anyChanged = false;
-  for (const auto& output : m_platform->outputs()) {
-    const std::string activeId = activeWorkspaceId(m_platform->workspaces(output.output));
-    if (activeId.empty()) {
-      continue;
-    }
-
-    auto& last = m_lastActiveWorkspaceByOutput[output.name];
-    if (!last.empty() && last != activeId) {
-      m_pendingWorkspaceRevealOutputs.insert(output.name);
-      anyChanged = true;
-    }
-    last = activeId;
-  }
-
-  if (anyChanged) {
-    m_workspaceRevealDebounce.start(kWorkspaceRevealDebounce, [this] { applyPendingWorkspaceReveal(); });
-  }
+  m_workspacePeek->onWorkspaceChanged();
   scheduleSmartAutoHideReevaluation();
 }
 
@@ -337,59 +307,8 @@ void Bar::scheduleSmartAutoHideReevaluation() {
 
 void Bar::reevaluateSmartAutoHide() {
   for (const auto& instance : m_instances) {
-    instance->syncSmartAutoHide(isWorkspacePeekActive());
+    instance->syncSmartAutoHide(m_workspacePeek->active());
   }
-}
-
-bool Bar::isWorkspacePeekActive() const noexcept {
-  return m_workspaceRevealDebounce.active() || m_workspacePeekHideTimer.active();
-}
-
-void Bar::applyPendingWorkspaceReveal() {
-  if (m_platform == nullptr) {
-    return;
-  }
-
-  const auto pendingOutputs = std::move(m_pendingWorkspaceRevealOutputs);
-  m_pendingWorkspaceRevealOutputs.clear();
-
-  std::vector<BarInstance*> peeked;
-  peeked.reserve(m_instances.size());
-  for (const std::uint32_t outputName : pendingOutputs) {
-    for (const auto& instanceUp : m_instances) {
-      auto* instance = instanceUp.get();
-      if (instance->outputName != outputName
-          || !instance->barConfig.enabled
-          || !instance->barConfig.isAutoHideEnabled()
-          || !instance->barConfig.showOnWorkspaceSwitch) {
-        continue;
-      }
-
-      instance->reveal();
-      if (instance->pointer.inside) {
-        continue;
-      }
-      if (!instance->autoHideSuppressed()) {
-        peeked.push_back(instance);
-      }
-    }
-  }
-
-  if (peeked.empty()) {
-    return;
-  }
-
-  m_workspacePeekHideTimer.start(kWorkspacePeekHold, [this, peeked = std::move(peeked)] {
-    for (BarInstance* instance : peeked) {
-      // Instances may have been destroyed (output removal, reload) while the timer was pending.
-      const bool alive = std::ranges::any_of(m_instances, [instance](const std::unique_ptr<BarInstance>& up) {
-        return up.get() == instance;
-      });
-      if (alive && instance->pointerHideAllowed() && !instance->pointer.inside && !instance->autoHideSuppressed()) {
-        instance->hide(true);
-      }
-    }
-  });
 }
 
 void Bar::refresh() {
@@ -636,19 +555,7 @@ void Bar::syncInstances() {
   const auto& outputs = m_platform->outputs();
   const auto& bars = m_config->config().bars;
 
-  std::erase_if(m_lastActiveWorkspaceByOutput, [&outputs](const auto& pair) {
-    return std::ranges::find(outputs, pair.first, &WaylandOutput::name) == outputs.end();
-  });
-
-  for (const auto& output : outputs) {
-    if (!output.done || !output.hasUsableGeometry()) {
-      continue;
-    }
-    auto& last = m_lastActiveWorkspaceByOutput[output.name];
-    if (last.empty()) {
-      last = activeWorkspaceId(m_platform->workspaces(output.output));
-    }
-  }
+  m_workspacePeek->onOutputChange();
 
   // Layer-shell surfaces are output-bound, but some compositors do not reposition an existing surface after that
   // output moves. Recreate every bar on an affected output to preserve their config-order stacking.

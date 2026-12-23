@@ -6,6 +6,7 @@ _desktop_shell_sources = files(
   'bar/bar_hover.cpp',
   'bar/bar_instance.cpp',
   'bar/bar_widgets.cpp',
+  'bar/bar_workspace_peek.cpp',
   'bar/widget.cpp',
   'bar/widget_action.cpp',
   'bar/widget_action_dispatcher.cpp',
