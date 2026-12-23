@@ -301,7 +301,7 @@ namespace pollen {
             toggle("shell.launcher.fetch_exchange_rates", "launcher", "launcher", O::Shell, true),
             toggle("shell.launcher.sort_by_usage", "launcher", "launcher", O::Shell, true),
             list("shell.launcher.pinned", "launcher", "launcher", O::Shell, {}).labels(ChoiceSource::Applications),
-            entry("shell.date_format", "general", "date-time", O::Shell, "%A, %x"),
+            entry("shell.date_format", kRegionTimePage, "date-time", O::Shell, "%A, %x"),
             toggle("location.auto_locate", "general", "location", O::Shell, false).asEssential(),
             entry("location.address", "general", "location", O::Shell, "").asEssential(),
             toggle("location.custom_schedule", "general", "location", O::Shell, false),

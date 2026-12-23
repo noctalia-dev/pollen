@@ -34,6 +34,16 @@ If Settings can’t display a configured value, it leaves that option read-only.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
+## Set the clock and time zone
+
+Open **Settings → System → Region & Time**. Next to **Time zone**, choose **Change** and search for a city or region. Each result shows its local time and UTC offset.
+
+Turn on **Automatic time** to keep the clock synchronized over the network. To set it yourself, turn off **Automatic time**, choose **Set date and time** and enter the local time for the selected zone. Your computer may ask you to authorize the change.
+
+System clock controls require a service that provides `org.freedesktop.timedate1`. You can always change the desktop language and clock and date formats separately. **Reset language and formats** leaves the system clock and time zone alone.
+
+For a second time zone on the bar, [add another clock](bar.md#show-two-time-zones).
+
 ## If you can’t find an option
 
 Clear the search box to browse by category again. Settings leaves out rarely used options, such as turning off or restyling a single window animation. You can set those in the [configuration files](reference/README.md).

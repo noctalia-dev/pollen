@@ -14,7 +14,7 @@ Your location gives the forecast a city and tells Night Light and the automatic 
 
 ## See the forecast
 
-1. Open **Settings → System → Region & Time → Location**. Enter your city in **Address**, or turn on **Auto-locate (IP)** to estimate your location from your internet connection.
+1. Open **Settings → System → Location & Weather**. Enter your city in **Address**, or turn on **Auto-locate (IP)** to estimate your location from your internet connection.
 2. Under **Weather**, turn on the forecast. Under **Units**, choose Celsius or Fahrenheit.
 3. Select the weather row on **Control Center → Home**. Switch between **Daily** for each day’s high (↑) and low (↓) and **Hourly** for the chance of precipitation.
 
@@ -28,7 +28,7 @@ If you see the wrong city, switch off automatic location and enter the city and 
 
 ## Choose your own times
 
-In **Settings → System → Region & Time → Location**, turn on **Custom schedule**. Choose **Sunrise** for the start of your day and **Sunset** for the evening. These times take priority over the times for your city.
+In **Settings → System → Location & Weather**, turn on **Custom schedule**. Choose **Sunrise** for the start of your day and **Sunset** for the evening. These times take priority over the times for your city.
 
 You can use this schedule for [Night Light](display.md) and [automatic dark mode](colors.md) even if you leave the forecast off.
 

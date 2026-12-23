@@ -948,7 +948,7 @@ namespace pollen {
       m_toast = nullptr;
     }
     if (!m_message.empty()) {
-      const bool editing = editingKeybind() || m_model.ruleDraft || editingCalendar() || editingNetwork();
+      const bool editing = editingKeybind() || m_model.ruleDraft || editingForm();
       const float w = std::min(450.F, editing ? static_cast<float>(m_width) - 80 : m_bodyWidth - 40);
       auto toast = row(Style::spaceSm);
       toast->setHitTestVisible(m_undo != nullptr);

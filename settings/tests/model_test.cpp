@@ -382,6 +382,15 @@ int main() {
     TEST_CHECK(std::ranges::any_of(pages(), [&](const Page& page) { return page.domain == category.id; }));
   }
 
+  TEST_CHECK(!page(kRegionTimePage).inlineSection() && page(kRegionTimePage).extra == PageExtra::SystemClock);
+  for (const auto* query : {"automatic time", "timezone", "NTP", "system clock"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == kRegionTimePage);
+  }
+  TEST_CHECK(setting("shell.time_format").page == kRegionTimePage);
+  TEST_CHECK(setting("shell.date_format").page == kRegionTimePage);
+  TEST_CHECK(setting("shell.lang").page == kRegionTimePage);
+  TEST_CHECK(setting("location.address").page == "general");
   TEST_CHECK(page("network").view == PageView::Network);
   for (const auto* query : {"NetworkManager", "Wi-Fi DNS", "IPv6 gateway", "captive portal", "autoconnect"}) {
     const auto hits = search(query, {}, false);
@@ -421,7 +430,7 @@ int main() {
   );
   TEST_CHECK(std::get<std::string>(m.get("shell.lang")).empty());
   TEST_CHECK(m.set(setting("shell.lang"), std::string("en")));
-  TEST_CHECK(m.resetPage("general"));
+  TEST_CHECK(m.resetPage(kRegionTimePage));
   TEST_CHECK(std::get<std::string>(m.get("shell.lang")).empty());
   for (const auto& [id, defaults] : defaultCollections()) {
     auto& group = m.collections.at(id);

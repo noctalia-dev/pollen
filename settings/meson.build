@@ -32,6 +32,7 @@ _settings_model = static_library('settings-model',
   'src/model/outputs.cpp', 'src/model/surfaces.cpp', 'src/model/scratchpads.cpp',
   'src/features/keybinds/keybinds.cpp',
   'src/features/apps/associations.cpp',
+  'src/features/time/timedate.cpp',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
   'src/backends/desktop/store.cpp', 'src/backends/desktop/bars.cpp', 'src/backends/desktop/bar_value.cpp',
   'src/backends/umbriel/store.cpp', 'src/backends/umbriel/document.cpp',
@@ -56,6 +57,7 @@ executable('pollen-settings',
   'src/features/pages/home_layout.cpp',
   'src/features/calendar/accounts.cpp',
   'src/features/network/network_page.cpp',
+  'src/features/time/time_section.cpp',
   'src/features/displays/displays.cpp', 'src/features/widgets/widgets.cpp',
   'src/features/keybinds/keybinds_view.cpp', 'src/features/scratchpads/scratchpads.cpp', 'src/features/rules/rules.cpp',
   _settings_controls,
@@ -120,6 +122,18 @@ if build_tests
       env: toolkit_env + _settings_env,
     )
   endforeach
+  _timedate_test = executable('settings-timedate-test', 'tests/timedate_test.cpp',
+    include_directories: include_directories('src', '../toolkit/tests'),
+    link_with: _settings_model,
+    dependencies: _settings_dependencies,
+    cpp_args: pollen_cpp_args,
+    build_by_default: false,
+  )
+  test('settings-timedate', _timedate_test, suite: 'settings', env: toolkit_env + _settings_env)
+  if find_program('dbus-daemon', required: false).found()
+    test('settings-timedate-service', _timedate_test, args: ['--private-bus'],
+      suite: 'settings', env: toolkit_env + _settings_env)
+  endif
   test('settings-controls',
     executable('settings-controls-test', 'tests/controls_test.cpp', _settings_controls,
       include_directories: include_directories('src', '../toolkit/tests'),

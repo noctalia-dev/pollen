@@ -19,6 +19,30 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
+  TimeHost SettingsWindow::timeHost() {
+    auto open = [this](Modal modal, std::string focus) {
+      m_dispatcher.stashTabFocus();
+      m_dispatcher.setFocus(nullptr);
+      m_modal = std::move(modal);
+      m_pickerQuery.clear();
+      m_pickerFocus = std::move(focus);
+      m_pickerDirty = true;
+      m_surface.requestLayout();
+    };
+    return {
+        .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+        .requestBody =
+            [this] {
+              if (timeVisible() && !m_bodyDirty && canRefreshConfig()) {
+                requestBody(true);
+              }
+            },
+        .chooseZone = [open] { open(ZonePicker{}, {}); },
+        .editTime = [open](timedate::SetTime draft) { open(std::move(draft), "settings.time.date"); },
+        .closeEditor = [this] { closePicker(); },
+    };
+  }
+
   bool SettingsWindow::networkVisible() const {
     return m_location.page == desktop::ipc::network::page && m_query.empty() && !m_appPicker;
   }
@@ -101,7 +125,7 @@ namespace pollen {
 
   void SettingsWindow::closePicker() {
     m_dispatcher.setFocus(nullptr);
-    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingCalendar() || editingNetwork()) {
+    if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingForm()) {
       clearFeedback();
     }
     if (editingNetwork()) {
@@ -134,7 +158,8 @@ namespace pollen {
     const bool widget = m_widgets.editing();
     const bool calendar = editingCalendar();
     const bool network = editingNetwork();
-    const bool form = calendar || network;
+    auto* time = std::get_if<timedate::SetTime>(&m_modal);
+    const bool form = editingForm();
     const float editorScroll = (widget || form) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
@@ -184,7 +209,10 @@ namespace pollen {
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, Style::controlHeightLg);
     std::string title;
-    if (browsingTypes()) {
+    if (time || browsingZones()) {
+      header->addChild(icon(time ? "clock" : "world", Style::fontSizeHeader));
+      title = i18n::tr(time ? "settings.time.edit" : "settings.time.choose-zone");
+    } else if (browsingTypes()) {
       header->addChild(icon("file", Style::fontSizeHeader));
       title = i18n::tr("settings.apps.browse");
     } else if (optionPicker) {
@@ -265,7 +293,9 @@ namespace pollen {
       body->requestScrollToOffset(editorScroll);
       m_pickerResults = place(*dialog, std::move(body), inset, y);
       if (form) {
-        if (network) {
+        if (time) {
+          m_time.buildEditor(*m_pickerResults->content(), *time);
+        } else if (network) {
           m_network.buildEditor(*m_pickerResults->content());
         } else {
           m_calendar.buildEditor(*m_pickerResults->content());
@@ -279,7 +309,9 @@ namespace pollen {
         dialog->setSize(dw, y + height + 72);
         auto footer = row(Style::spaceSm);
         footer->setSize(width, Style::controlHeightLg);
-        if (network) {
+        if (time) {
+          m_time.buildFooter(*footer, *time);
+        } else if (network) {
           m_network.buildFooter(*footer);
         } else {
           m_calendar.buildFooter(*footer);
@@ -466,7 +498,8 @@ namespace pollen {
         .out = &m_pickerSearch,
         .value = m_pickerQuery,
         .placeholder = i18n::tr(
-            browsingTypes()          ? "settings.apps.search"
+            browsingZones()          ? "settings.time.search"
+                : browsingTypes()    ? "settings.apps.search"
                 : activeRulePicker() ? "settings.window.search"
                                      : "settings.keybinds.search-actions"
         ),
@@ -476,6 +509,9 @@ namespace pollen {
         .onChange =
             [this, refresh](const auto& query) {
               m_pickerQuery = query;
+              if (auto* zones = std::get_if<ZonePicker>(&m_modal)) {
+                zones->limit = ZonePicker::batchSize;
+              }
               if (auto* types = std::get_if<apps::TypePicker>(&m_modal)) {
                 types->limit = apps::TypePicker::batchSize;
               }
@@ -483,6 +519,13 @@ namespace pollen {
             },
         .onSubmit =
             [this](const auto&) {
+              if (browsingZones()) {
+                const auto matches = timedate::matches(m_time.zones(), m_pickerQuery);
+                if (matches.size() == 1) {
+                  m_time.chooseZone(matches.front());
+                }
+                return;
+              }
               if (const auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
                 const auto matches = picker->matches(m_pickerQuery);
                 if (!matches.empty()) {
@@ -617,29 +660,37 @@ namespace pollen {
       return item;
     };
     float scroll = 0;
-    if (auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
-      const auto matches = picker->matches(m_pickerQuery);
-      if (picker->limit > apps::TypePicker::batchSize) {
+    auto batch = [&]<class Picker>(Picker* picker, const auto& matches, auto add) {
+      if (picker->limit > Picker::batchSize) {
         scroll = m_pickerResults->scrollOffset();
       }
-      // Only look up handlers for the rows the picker is showing.
       for (std::size_t i = 0; i < std::min(picker->limit, matches.size()); ++i) {
-        const auto* type = matches[i];
-        const auto handler = apps::displayName(apps::current(StringList{type->id}));
-        const auto detail = type->description.empty() ? handler : type->description + " · " + handler;
-        list.addChild(option(type->id, detail, [this, type] { beginAppPicker({}, type->id, StringList{type->id}); }));
+        add(matches[i]);
       }
       if (picker->limit < matches.size()) {
         list.addChild(button(
             i18n::tr("settings.search.more"), "chevron-down",
             [this, picker] {
-              picker->limit += apps::TypePicker::batchSize;
+              picker->limit += Picker::batchSize;
               m_pickerResultsDirty = true;
               m_surface.requestLayout();
             },
             ButtonVariant::Outline
         ));
       }
+    };
+    if (auto* zones = std::get_if<ZonePicker>(&m_modal)) {
+      batch(zones, timedate::matches(m_time.zones(), m_pickerQuery), [&](const std::string& zone) {
+        auto local = timedate::now(zone);
+        const auto detail = local ? local->time + "  ·  " + local->offset : std::string{};
+        list.addChild(option(timedate::zoneName(zone), detail, [this, zone] { m_time.chooseZone(zone); }));
+      });
+    } else if (auto* picker = std::get_if<apps::TypePicker>(&m_modal)) {
+      batch(picker, picker->matches(m_pickerQuery), [&](const auto* type) {
+        const auto handler = apps::displayName(apps::current(StringList{type->id}));
+        const auto detail = type->description.empty() ? handler : type->description + " · " + handler;
+        list.addChild(option(type->id, detail, [this, type] { beginAppPicker({}, type->id, StringList{type->id}); }));
+      });
     } else if (const auto rulePicker = activeRulePicker()) {
       const auto options = m_rules.options(*rulePicker, m_pickerQuery, m_rules.category());
       const bool grouped = !options.empty() && options.front()->group != options.back()->group;

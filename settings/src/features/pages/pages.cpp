@@ -79,8 +79,9 @@ namespace pollen {
   std::unique_ptr<Button> SettingsWindow::resetButton(const Page& p) {
     const bool section = p.inlineSection();
     auto reset = button(
-        section ? std::string{} : i18n::tr("settings.window.reset-page"), "refresh", [this, &p] { resetPage(p); },
-        ButtonVariant::Ghost, Style::controlHeightSm
+        section ? std::string{}
+                : i18n::tr(p.extra == PageExtra::SystemClock ? "settings.time.reset" : "settings.window.reset-page"),
+        "refresh", [this, &p] { resetPage(p); }, ButtonVariant::Ghost, Style::controlHeightSm
     );
     if (section) {
       reset->setTooltip(i18n::tr("settings.window.reset-section", "name", p.title()));
@@ -732,6 +733,9 @@ namespace pollen {
         m_highlight.clear();
         requestBody(true);
       }));
+      break;
+    case PageExtra::SystemClock:
+      m_time.addControls(content);
       break;
     case PageExtra::CalendarAccounts:
       if (!m_restoreFocus && !editingCalendar()) {

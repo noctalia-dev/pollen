@@ -20,6 +20,9 @@ namespace pollen {
     if (m_calendar.pending() || calendarVisible()) {
       m_calendar.refresh();
     }
+    if (timeVisible() && canRefreshConfig()) {
+      m_time.refresh();
+    }
     if (m_network.pending() || (networkVisible() && canRefreshConfig())) {
       m_network.refresh();
     }

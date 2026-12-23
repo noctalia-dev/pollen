@@ -143,7 +143,7 @@ namespace {
         for (auto& bar : out.at("bar")) {
           if (bar.contains("monitor")) {
             auto monitors = std::move(bar.at("monitor"));
-            for (auto& [key, table] : monitors.items()) {
+            for (const auto& [key, table] : monitors.items()) {
               const auto match = table.value("match", key);
               bar["monitor"][match] = std::move(table);
             }
@@ -346,7 +346,7 @@ int main() {
   TEST_CHECK(!reminders.contains("enabled"));
   TEST_CHECK(server.overrides.at("shell").at("date_format") == "%d %B");
   server.rejectWrites = true;
-  TEST_CHECK(reopened.resetPage("general") && reopened.get(lead) == pollen::Value{80});
+  TEST_CHECK(reopened.resetPage(pollen::kRegionTimePage) && reopened.get(lead) == pollen::Value{80});
   TEST_CHECK(reopened.resetPage("calendar") && !reopenedStore.save(reopened));
   TEST_CHECK(reopened.get(lead) == pollen::Value{95} && reopened.state.find(lead.id)->pending());
   TEST_CHECK(server.overrides.at("calendar").at("reminders").at("default_lead_minutes") == 80);

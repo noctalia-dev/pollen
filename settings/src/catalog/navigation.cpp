@@ -86,7 +86,8 @@ namespace pollen {
         {"login", "security", "lock"},
         {"privacy", "security", "shield-lock"},
         {"accessibility", "system", "accessible"},
-        {"general", "system", "settings"},
+        {.id = kRegionTimePage, .domain = "system", .icon = "clock", .extra = PageExtra::SystemClock},
+        {"general", "system", "map-pin"},
         {.id = "apps", .domain = "system", .icon = "folder", .extra = PageExtra::DefaultApps},
         {"startup", "system", "power"},
         {"clipboard", "system", "clipboard"},
@@ -185,6 +186,12 @@ namespace pollen {
       auto context = p.summary() + " " + domain(p.domain).title();
       if (p.id == "online-accounts") {
         context += " add calendar account accounts google icloud caldav ics ical subscription vdir local";
+      }
+      if (p.extra == PageExtra::SystemClock) {
+        context += " timezone time zone system clock automatic synchronization NTP manual date daylight saving "
+            + i18n::tr("settings.time.zone")
+            + " "
+            + i18n::tr("settings.time.automatic");
       }
       if (p.view == PageView::Network) {
         context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority captive "

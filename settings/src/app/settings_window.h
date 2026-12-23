@@ -11,6 +11,7 @@
 #include "features/keybinds/keybinds_editor.h"
 #include "features/network/network_page.h"
 #include "features/rules/rules_editor.h"
+#include "features/time/time_section.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
 #include "platform/keybind_capture.h"
@@ -93,7 +94,10 @@ namespace pollen {
     void beginAppPicker(std::string key, std::string title, Association target);
     std::unique_ptr<Node> appIcon(const apps::Application& app, float size);
     bool browsingTypes() const { return std::holds_alternative<apps::TypePicker>(m_modal); }
-    bool browsingOptions() const { return browsingTypes() || browsingActions() || activeRulePicker(); }
+    bool browsingZones() const { return std::holds_alternative<ZonePicker>(m_modal); }
+    bool browsingOptions() const {
+      return browsingTypes() || browsingZones() || browsingActions() || activeRulePicker();
+    }
     void cancelAppPicker();
     void requestBody(bool keepScroll = false);
     // A message with `undo` offers it as a button and stays longer.
@@ -107,6 +111,8 @@ namespace pollen {
     void refreshConfig(bool desktopOnly = false);
     void desktopChanged();
     void refreshServices();
+    TimeHost timeHost();
+    bool timeVisible() const { return m_location.page == kRegionTimePage && m_query.empty() && !m_appPicker; }
     NetworkHost networkHost();
     bool networkVisible() const;
     bool calendarVisible() const;
@@ -226,6 +232,10 @@ namespace pollen {
     struct DisplayPreviewModal {};
     struct CalendarAccountModal {};
     struct NetworkProfileModal {};
+    struct ZonePicker {
+      static constexpr std::size_t batchSize = 32;
+      std::size_t limit = batchSize;
+    };
     struct RuleModal {
       std::optional<RuleSection> picker;
     };
@@ -237,8 +247,11 @@ namespace pollen {
     };
     using Modal = std::variant<
         std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal, NetworkProfileModal, apps::TypePicker>;
+        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, ZonePicker, timedate::SetTime>;
     Modal m_modal;
+    bool editingForm() const {
+      return editingCalendar() || editingNetwork() || std::holds_alternative<timedate::SetTime>(m_modal);
+    }
     bool editingNetwork() const { return std::holds_alternative<NetworkProfileModal>(m_modal); }
     bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
     ScratchpadPrompt* activeScratchpadPrompt() { return std::get_if<ScratchpadPrompt>(&m_modal); }
@@ -260,6 +273,7 @@ namespace pollen {
     WidgetsEditor m_widgets;
     CalendarAccounts m_calendar;
     NetworkPage m_network;
+    TimeSection m_time{timeHost()};
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;

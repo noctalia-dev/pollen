@@ -99,6 +99,7 @@ namespace pollen {
     std::string summary() const;
   };
 
+  inline constexpr auto kRegionTimePage = "region-time";
   enum class UmbrielFields { None, Some, All };
   // A page that replaces the settings list with its own view.
   enum class PageView { Settings, Profile, Rules, Keybinds, Network };
@@ -112,6 +113,7 @@ namespace pollen {
     BarManager,
     DesktopWidgets,
     CalendarAccounts,
+    SystemClock,
     Bluetooth
   };
 

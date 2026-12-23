@@ -12,6 +12,39 @@
       "hint": "With Bluetooth on, let nearby devices find this computer to start pairing.",
       "error": "Could not change Bluetooth visibility."
     },
+    "time": {
+      "system": "System clock",
+      "current": "Date and time",
+      "automatic": "Automatic time",
+      "manual": "Turn on to keep the clock in sync over the network.",
+      "waiting": "Waiting for the clock to synchronize.",
+      "synchronized": "Synchronized with network time.",
+      "no-sync": "There’s no network time service available.",
+      "zone": "Time zone",
+      "choose-zone": "Choose a time zone",
+      "search": "Search by city or region",
+      "change": "Change",
+      "edit": "Set date and time",
+      "local": "Enter the local date and time for {zone}.",
+      "date": "Date",
+      "date-hint": "Year, month and day (YYYY-MM-DD)",
+      "time": "Time",
+      "time-hint": "24-hour clock (HH:MM)",
+      "loading": "Checking system clock settings…",
+      "saving": "Applying clock settings…",
+      "saved": "System clock settings updated.",
+      "reset": "Reset language and formats",
+      "denied": "Authorization was denied. The clock settings haven’t changed.",
+      "failed": "Could not apply the clock settings. Check your permissions and try again.",
+      "unavailable": "System clock controls require a compatible time and date service (timedate1). You can still change desktop formats below.",
+      "no-zones": "The time service could not list the available time zones.",
+      "changed": "The time zone or automatic time setting changed. Check the clock before trying again.",
+      "invalid-date": "Enter a valid date from 1970 onward in YYYY-MM-DD format.",
+      "invalid-time": "Enter a 24-hour time from 00:00 to 23:59.",
+      "invalid-zone": "This time zone is unavailable. Choose a different one.",
+      "skipped": "The clocks move forward past that time. Choose a different time.",
+      "ambiguous": "That time occurs twice when the clocks move back. Choose a different time."
+    },
     "network": {
       "connection": "Current connection",
       "connected": "Connected",
@@ -726,7 +759,7 @@
         "content": "Content",
         "control-center": "Control center",
         "cursor": "Cursor",
-        "date-time": "Date & Time",
+        "date-time": "Desktop date and time formats",
         "default-layout": "Default layout",
         "desktop-motion": "Desktop motion",
         "desktop-privacy": "Desktop privacy",
@@ -746,7 +779,7 @@
         "interface": "Interface",
         "key-repeat": "Key repeat",
         "keyboard": "Keyboard",
-        "language-region": "Language & Region",
+        "language-region": "Language",
         "laptop-lid": "Laptop lid",
         "launcher": "Launcher",
         "layout": "Layout",
@@ -872,8 +905,8 @@
           "title": "Motion & Effects"
         },
         "general": {
-          "summary": "Language, clock, location and weather.",
-          "title": "Region & Time"
+          "summary": "Set your location, day and night schedule, and weather units.",
+          "title": "Location & Weather"
         },
         "gestures": {
           "summary": "Navigate the desktop using swipes and hot corners.",
@@ -970,6 +1003,10 @@
         "profile": {
           "summary": "Choose the name and picture shown on your desktop.",
           "title": "Profile"
+        },
+        "region-time": {
+          "summary": "Set the system clock, time zone, desktop language and formats.",
+          "title": "Region & Time"
         },
         "rules": {
           "summary": "Rules apply from top to bottom. If two rules change the same setting, the later rule wins.",

@@ -398,11 +398,10 @@ namespace pollen {
                   .storeIn(Storage::Motion)
                   .asEssential(),
 
-              choice("shell.lang", "general", "language-region", O::Shell, {"", "en"})
+              choice("shell.lang", kRegionTimePage, "language-region", O::Shell, {"", "en"})
                   .labels(ChoiceSource::Languages)
-                  .effect(Effect::Language)
-                  .asEssential(),
-              entry("shell.time_format", "general", "date-time", O::Shell, "%H:%M").asEssential(),
+                  .effect(Effect::Language),
+              entry("shell.time_format", kRegionTimePage, "date-time", O::Shell, "%H:%M"),
               segmented("weather.unit", "general", "weather", O::Shell, {"Celsius", "Fahrenheit"})
                   .desktopToken("Celsius", "metric")
                   .desktopToken("Fahrenheit", "imperial")
