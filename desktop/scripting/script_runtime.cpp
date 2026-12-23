@@ -4,67 +4,28 @@
 #include "core/log.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
-#include "scripting/luau_host.h"
-#include "scripting/plugin_bindings.h"
 #include "scripting/plugin_exit_reason.h"
-#include "scripting/plugin_id.h"
-#include "scripting/plugin_state_store.h"
 #include "scripting/runtime/script_event.h"
+#include "scripting/runtime/script_executor.h"
 #include "scripting/runtime/script_health.h"
 #include "scripting/runtime/script_mailbox.h"
 #include "scripting/runtime/script_result_feed.h"
-#include "scripting/runtime/script_result_merge.h"
+#include "scripting/runtime/script_setting_reads.h"
 #include "scripting/runtime/script_side_effects.h"
 #include "scripting/script_api_context.h"
 #include "scripting/script_worker_pool.h"
-#include "scripting/ui_prelude.h"
 
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
-#include <string_view>
-#include <unordered_set>
 #include <vector>
 
 namespace scripting {
   namespace {
     constexpr Logger kLog("script-runtime");
     std::atomic<int> g_shutdownSignal{0};
-
-    // True when `path` resolves to the same value (or to nothing) in both snapshots.
-    bool configValueEqual(const toml::table* previous, const toml::table* current, std::string_view path) {
-      const toml::node* before = previous != nullptr ? previous->at_path(path).node() : nullptr;
-      const toml::node* after = current != nullptr ? current->at_path(path).node() : nullptr;
-      if (before == nullptr || after == nullptr) {
-        return before == after;
-      }
-      return toml::node_view<const toml::node>(before) == toml::node_view<const toml::node>(after);
-    }
-
-    // Unique per-State id, used to tag and clean up this runtime's state-store watchers.
-    std::uint64_t nextStateToken() {
-      static std::atomic<std::uint64_t> counter{1};
-      return counter.fetch_add(1, std::memory_order_relaxed);
-    }
-
-    // Every plugin call shares one CPU ceiling regardless of its event source, spent in
-    // worker-thread CPU time (see threadCpuTime() in script_caller.cpp).
-    constexpr auto kCallBudget = std::chrono::milliseconds(25);
-
-    template <typename... Handlers> struct Overloaded : Handlers... {
-      using Handlers::operator()...;
-    };
-
-    // The optional globals a loaded script defines.
-    struct ScriptHandlers {
-      bool onActivate = false;
-      bool onConfigChanged = false;
-      bool onScroll = false;
-      bool onKey = false;
-      bool update = false;
-    };
   } // namespace
 
   struct ScriptRuntime::State : public std::enable_shared_from_this<ScriptRuntime::State> {
@@ -72,35 +33,36 @@ namespace scripting {
         std::string name, ScriptSettings widgetSettings, ScriptApiContext& api, std::filesystem::path dir,
         HttpClient* httpClientPtr, ClipboardService* clipboardService, TogglePanelCallback panelToggleCallback
     )
-        : runtimeName(std::move(name)), settings(std::move(widgetSettings)), scriptApi(api), pluginDir(std::move(dir)),
-          httpClient(httpClientPtr), clipboard(clipboardService), togglePanelCallback(std::move(panelToggleCallback)) {}
+        : runtimeName(std::move(name)), scriptApi(api), clipboard(clipboardService),
+          togglePanelCallback(std::move(panelToggleCallback)),
+          executor(
+              runtimeName, std::move(widgetSettings), api, std::move(dir), httpClientPtr, sink, settingReads,
+              [this](ScriptResult& result) { onCallFinished(result); }
+          ) {}
 
-    mutable std::mutex mutex;
-    std::condition_variable stopCv;
-    std::string runtimeName;
-    ScriptSettings settings;
+    const std::string runtimeName;
     ScriptApiContext& scriptApi;
-    std::filesystem::path pluginDir;
-    HttpClient* httpClient = nullptr;
-    const std::uint64_t stateToken = nextStateToken();
+    ClipboardService* const clipboard;
+    const TogglePanelCallback togglePanelCallback;
+    std::uint64_t configListenerId = 0;
+    // Queues events for this runtime without keeping it alive. Set right after construction.
+    ScriptEventSink sink;
+    ScriptSettingReads settingReads;
+
+    // Used by the drain task only.
+    ScriptExecutor executor;
+
+    // Guards everything below. Never held while Luau code or a subscriber runs.
+    std::mutex mutex;
+    std::condition_variable stopCv;
     ScriptMailbox mailbox;
     ScriptResultFeed feed;
-    std::unique_ptr<LuauHost> host;
-    PluginBindingContext bindingContext;
-    ClipboardService* clipboard = nullptr;
-    TogglePanelCallback togglePanelCallback;
     ScriptHealth health;
-    // Modules already published to subscribers; a fresh host resets it to 0.
-    std::size_t reportedModuleCount = 0;
     // Set once the first load finished.
     std::optional<ScriptHandlers> handlers;
-    // Shell config paths the current load read via platform.getSetting. Written on the
-    // worker thread, read on the main thread when the config snapshot changes.
-    std::unordered_set<std::string> settingDependencies;
     // Last loaded source, so a getSetting dependency change can reload the script in place.
     std::string lastChunkName;
     std::string lastSource;
-    std::uint64_t configListenerId = 0;
 
     // A shell config value this runtime read via getSetting changed: call onConfigChanged
     // when the script defines it, otherwise re-run the script from its last source.
@@ -110,13 +72,7 @@ namespace scripting {
       ScriptEventPayload event;
       {
         std::scoped_lock lock(mutex);
-        if (!mailbox.accepting()) {
-          return;
-        }
-        const bool changed = std::ranges::any_of(settingDependencies, [&](const std::string& path) {
-          return !configValueEqual(previous.get(), current.get(), path);
-        });
-        if (!changed) {
+        if (!mailbox.accepting() || !settingReads.changedBetween(previous.get(), current.get())) {
           return;
         }
         if (handlers.has_value() && handlers->onConfigChanged) {
@@ -215,14 +171,6 @@ namespace scripting {
       ScriptWorkerPool::instance().post([self = shared_from_this()] { self->drain(); });
     }
 
-    // Queues events for this runtime without keeping it alive.
-    ScriptEventSink eventSink() {
-      return [weak = weak_from_this()](ScriptEventPayload event) {
-        const auto state = weak.lock();
-        return state == nullptr || state->enqueue(std::move(event));
-      };
-    }
-
     void drain() {
       for (;;) {
         std::optional<ScriptEvent> event;
@@ -234,7 +182,7 @@ namespace scripting {
           return;
         }
 
-        auto result = processEvent(*event);
+        auto result = executor.run(*event);
 
         if (std::holds_alternative<StopEvent>(event->payload)) {
           {
@@ -243,6 +191,11 @@ namespace scripting {
           }
           stopCv.notify_all();
           return;
+        }
+
+        if (std::holds_alternative<ReloadEvent>(event->payload)) {
+          std::scoped_lock lock(mutex);
+          handlers = executor.handlers();
         }
 
         if (std::holds_alternative<UpdateEvent>(event->payload)) {
@@ -256,360 +209,15 @@ namespace scripting {
       }
     }
 
-    std::optional<ScriptResult> processEvent(const ScriptEvent& event) {
-      const std::uint64_t eventGeneration = event.generation;
-      // Calls a pending platform.* callback. A stale one (reloaded host) or one that is no longer registered is
-      // skipped.
-      const auto callback = [&]<typename Module>(
-                                const ScriptCallbackTarget& target, std::string_view name, Module PlatformApi::* module,
-                                bool (Module::*registered)(int) const, auto call, const auto&... args
-                            ) -> std::optional<ScriptResult> {
-        if (host == nullptr || target.hostId != host->context().hostId) {
-          return std::nullopt;
-        }
-        Module& api = host->platform().*module;
-        if (!(api.*registered)(target.callbackRef)) {
-          return std::nullopt;
-        }
-        bindingContext.beginCallback();
-        const bool ok = (api.*call)(target.callbackRef, args..., kCallBudget);
-        return collectResult(eventGeneration, name, ok);
-      };
-      const auto global = [&](const std::string& name, const ScriptArgs& args) -> std::optional<ScriptResult> {
-        if (host == nullptr || !host->hasGlobal(name.c_str())) {
-          return std::nullopt;
-        }
-        const bool ok = host->callGlobalWithArgsAndBudget(name.c_str(), args, kCallBudget);
-        return collectResult(eventGeneration, name, ok);
-      };
-
-      return std::visit(
-          Overloaded{
-              [&](const ReloadEvent& e) -> std::optional<ScriptResult> { return processLoad(e, eventGeneration); },
-              [&](const StopEvent& e) -> std::optional<ScriptResult> {
-                teardownHost(e.signal, e.reason);
-                return std::nullopt;
-              },
-              [&](const UpdateEvent& e) {
-                bindingContext.beginCall(e.snapshot);
-                return global("update", {});
-              },
-              [&](const CallEvent& e) {
-                bindingContext.beginCall(e.snapshot);
-                return global(e.functionName, e.args);
-              },
-              [&](const NotificationActionEvent& e) {
-                bindingContext.beginCallback();
-                bindingContext.snapshot.activationToken = e.activationToken;
-                return global(e.functionName, e.args);
-              },
-              [&](const SettingsChangedEvent& e) -> std::optional<ScriptResult> {
-                if (host == nullptr) {
-                  return std::nullopt;
-                }
-                // Swap the live snapshot first, so getConfig() returns the new values
-                // both inside onConfigChanged and on the next update().
-                if (e.newSettings.has_value()) {
-                  settings = *e.newSettings;
-                }
-                if (!host->hasGlobal("onConfigChanged")) {
-                  return std::nullopt;
-                }
-                bindingContext.beginCall(e.snapshot);
-                return global("onConfigChanged", {});
-              },
-              [&](const CommandResultEvent& e) {
-                return callback(
-                    e.target, "async command callback", &PlatformApi::process, &ProcessApi::hasCommandCallback,
-                    &ProcessApi::callCommandCallback, e.result
-                );
-              },
-              [&](const FileResultEvent& e) {
-                return callback(
-                    e.target, "async file callback", &PlatformApi::files, &FilesApi::hasReadCallback,
-                    &FilesApi::callReadCallback, e.ok, e.data, e.error
-                );
-              },
-              [&](const ProcessMatchResultEvent& e) {
-                return callback(
-                    e.target, "process match callback", &PlatformApi::process, &ProcessApi::hasMatchCallback,
-                    &ProcessApi::callMatchCallback, e.matched
-                );
-              },
-              [&](const HttpResultEvent& e) {
-                if (e.isDownload) {
-                  return callback(
-                      e.target, "http callback", &PlatformApi::http, &HttpApi::hasCallback,
-                      &HttpApi::callDownloadCallback, e.ok
-                  );
-                }
-                return callback(
-                    e.target, "http callback", &PlatformApi::http, &HttpApi::hasCallback,
-                    &HttpApi::callResponseCallback, e.ok, e.status, e.body
-                );
-              },
-              [&](const SoundLoadResultEvent& e) {
-                return callback(
-                    e.target, "sound load callback", &PlatformApi::sound, &SoundApi::hasLoadCallback,
-                    &SoundApi::callLoadCallback, e.ok, e.error
-                );
-              },
-              [&](const ColorPickerResultEvent& e) {
-                return callback(
-                    e.target, "color picker callback", &PlatformApi::color, &ColorApi::hasPickerCallback,
-                    &ColorApi::callPickerCallback, e.color
-                );
-              },
-              [&](const UmbrielActionResultEvent& e) {
-                return callback(
-                    e.target, "umbriel action callback", &PlatformApi::compositor, &CompositorApi::hasActionCallback,
-                    &CompositorApi::callActionCallback, e.error
-                );
-              },
-              [&](const StateWatchEvent& e) {
-                return callback(
-                    {.hostId = host != nullptr ? host->context().hostId : 0, .callbackRef = e.callbackRef},
-                    "state watch callback", &PlatformApi::state, &StateApi::hasWatchCallback,
-                    &StateApi::callWatchCallback, e.json
-                );
-              },
-              [&](const IdleWatchEvent& e) {
-                return callback(
-                    e.target, "idle watch callback", &PlatformApi::idle, &IdleApi::hasCallback, &IdleApi::callCallback,
-                    e.idle
-                );
-              },
-              [&](const NightLightWatchEvent& e) {
-                return callback(
-                    e.target, "night light watch callback", &PlatformApi::nightLight, &NightLightApi::hasCallback,
-                    &NightLightApi::callCallback, e.state
-                );
-              },
-              [&](const CompositorEvent& e) {
-                return callback(
-                    e.target, "compositor event callback", &PlatformApi::compositor, &CompositorApi::hasEventCallback,
-                    &CompositorApi::callEventCallback, e.name, e.data.get()
-                );
-              },
-              [&](const StreamLineEvent& e) {
-                return callback(
-                    e.target, "stream callback", &PlatformApi::process, &ProcessApi::hasStreamCallback,
-                    &ProcessApi::callStreamCallback, e.line
-                );
-              },
-              [&](const HttpStreamLineEvent& e) {
-                return callback(
-                    e.target, "http stream callback", &PlatformApi::http, &HttpApi::hasStream,
-                    &HttpApi::callStreamLineCallback, e.line
-                );
-              },
-              [&](const HttpStreamClosedEvent& e) {
-                return callback(
-                    e.target, "http stream close callback", &PlatformApi::http, &HttpApi::hasStream,
-                    &HttpApi::callStreamCloseCallback, e.ok, e.status
-                );
-              },
-          },
-          event.payload
-      );
-    }
-
-    ScriptResult processLoad(const ReloadEvent& event, std::uint64_t eventGeneration) {
-      teardownHost(0, ScriptExitReason::Reload);
-      // The host requires a canonical entry id. Refuse the load loudly here rather than
-      // letting the constructor throw on a worker thread.
-      if (!isValidPluginEntryId(runtimeName)) {
-        kLog.error("refusing to load '{}': not a canonical author/plugin:entry id", runtimeName);
-        ScriptResult failed;
-        failed.generation = eventGeneration;
-        failed.ok = false;
-        failed.error = "invalid entry id";
-        failed.unhealthy = true;
-        return failed;
-      }
-
-      reportedModuleCount = 0;
-      {
-        std::scoped_lock lock(mutex);
-        settingDependencies.clear();
-      }
-      bindingContext.settings = &settings;
-      bindingContext.ownerId = runtimeName;
-      host = std::make_unique<LuauHost>(scriptApi, bindingContext, runtimeName, pluginDir, httpClient);
-      host->platform().settings.setReadRecorder([this](std::string_view path) {
-        std::scoped_lock lock(mutex);
-        settingDependencies.emplace(path);
-      });
-      registerPluginBindings(host->context().thread, &bindingContext);
-
-      connectResultHandlers();
-
-      ScriptResult result;
-      result.generation = eventGeneration;
-      result.callbackName = "load";
-
-      bindingContext.beginCall(event.snapshot);
-      if (!host->exec("=ui-prelude", kUiPrelude)) {
-        kLog.warn("plugin {}: failed to install ui prelude", runtimeName);
-      }
-      bool ok = host->loadString(event.chunkName, event.source) && host->run();
-      mergeResult(result, collectResult(eventGeneration, "load", ok));
-      // A load with no modules must still publish an empty set, so a watcher drops
-      // the dependencies of the previous revision.
-      result.modulePathsKnown = true;
-
-      if (ok && host->hasGlobal("update")) {
-        bindingContext.beginCall(event.snapshot);
-        ok = host->callGlobalWithBudget("update", kCallBudget);
-        mergeResult(result, collectResult(eventGeneration, "update", ok));
-      }
-
-      result.hasOnIpc = host->hasGlobal("onIpc");
-      result.hasOnIpcKnown = true;
-      const ScriptHandlers defined{
-          .onActivate = host->hasGlobal("onActivate"),
-          .onConfigChanged = host->hasGlobal("onConfigChanged"),
-          .onScroll = host->hasGlobal("onScroll"),
-          .onKey = host->hasGlobal("onKey"),
-          .update = host->hasGlobal("update"),
-      };
-      {
-        std::scoped_lock lock(mutex);
-        handlers = defined;
-      }
-      return result;
-    }
-
-    // Routes what the platform modules finish in the background back into this runtime's queue.
-    void connectResultHandlers() {
-      PlatformApi& api = host->platform();
-      const ScriptEventSink sink = eventSink();
-      api.state.setWatchHandler([sink, pluginId = host->context().pluginId,
-                                 token = stateToken](const std::string& key, int callbackRef) {
-        PluginStateStore::instance().watch(pluginId, key, token, [sink, callbackRef](const std::string& json) {
-          (void)sink(StateWatchEvent{.callbackRef = callbackRef, .json = json});
-        });
-      });
-      api.process.setCommandResultHandler([sink](std::uint64_t hostId, int callbackRef, process::RunResult result) {
-        (void)sink(CommandResultEvent{.target = {hostId, callbackRef}, .result = std::move(result)});
-      });
-      api.files.setReadResultHandler(
-          [sink](std::uint64_t hostId, int callbackRef, bool ok, std::string data, std::string error) {
-            (void)sink(
-                FileResultEvent{
-                    .target = {hostId, callbackRef}, .ok = ok, .data = std::move(data), .error = std::move(error)
-                }
-            );
-          }
-      );
-      api.process.setMatchResultHandler([sink](std::uint64_t hostId, int callbackRef, bool matched) {
-        (void)sink(ProcessMatchResultEvent{.target = {hostId, callbackRef}, .matched = matched});
-      });
-      api.http.setResultHandler(
-          [sink](std::uint64_t hostId, int callbackRef, bool ok, int status, std::string body, bool isDownload) {
-            (void)sink(
-                HttpResultEvent{
-                    .target = {hostId, callbackRef},
-                    .ok = ok,
-                    .status = status,
-                    .body = std::move(body),
-                    .isDownload = isDownload,
-                }
-            );
-          }
-      );
-      api.color.setPickerResultHandler([sink](std::uint64_t hostId, int callbackRef, std::optional<std::string> color) {
-        (void)sink(ColorPickerResultEvent{.target = {hostId, callbackRef}, .color = std::move(color)});
-      });
-      api.compositor.setActionResultHandler(
-          [sink](std::uint64_t hostId, int callbackRef, std::optional<std::string> error) {
-            (void)sink(UmbrielActionResultEvent{.target = {hostId, callbackRef}, .error = std::move(error)});
-          }
-      );
-      api.process.setStreamLineHandler([sink](std::uint64_t hostId, int callbackRef, std::string line) {
-        (void)sink(StreamLineEvent{.target = {hostId, callbackRef}, .line = std::move(line)});
-      });
-      api.http.setStreamEventHandler(
-          [sink](std::uint64_t hostId, int streamKey, bool closed, std::string line, bool ok, int status) {
-            const ScriptCallbackTarget target{.hostId = hostId, .callbackRef = streamKey};
-            if (closed) {
-              (void)sink(HttpStreamClosedEvent{.target = target, .ok = ok, .status = status});
-            } else {
-              (void)sink(HttpStreamLineEvent{.target = target, .line = std::move(line)});
-            }
-          }
-      );
-    }
-
-    void teardownHost(int signal, ScriptExitReason exitReason) {
-      // Prevent old or newly registered watchers from outliving this VM.
-      PluginStateStore::instance().removeWatchers(stateToken);
-      if (host != nullptr && host->hasGlobal("onExit")) {
-        bindingContext.beginCallback();
-        const char* reason = "reload";
-        switch (exitReason) {
-        case ScriptExitReason::Reload:
-          break;
-        case ScriptExitReason::Disable:
-          reason = "disable";
-          break;
-        case ScriptExitReason::Uninstall:
-          reason = "uninstall";
-          break;
-        case ScriptExitReason::Shutdown:
-          reason = "shutdown";
-          break;
-        }
-        const ScriptArgs args{static_cast<double>(signal), std::string(reason)};
-        host->callGlobalWithArgsAndBudget("onExit", args, kCallBudget);
-      }
-      PluginStateStore::instance().removeWatchers(stateToken);
-      host.reset();
-    }
-
-    ScriptResult collectResult(std::uint64_t eventGeneration, std::string_view callbackName, bool ok) {
-      ScriptResult result;
-      result.generation = eventGeneration;
-      result.callbackName = std::string(callbackName);
-      result.ok = ok;
-      result.timedOut = host->context().calls.lastCallTimedOut();
-      result.patch = bindingContext.patch;
-      result.sideEffects = bindingContext.sideEffects;
-      result.contextMenuRequest = bindingContext.contextMenuRequest;
-      if (!ok) {
-        // The VM's own message names the failing chunk and line, which for a bad
-        // require() is the whole diagnosis.
-        result.error = "script callback failed";
-        if (result.timedOut) {
-          result.error = "script callback exceeded its CPU budget";
-        } else if (!host->context().calls.lastError().empty()) {
-          result.error = host->context().calls.lastError();
-        }
-      }
-
-      // require() can pull in a module from any callback, not just the load chunk,
-      // so the dependency set is republished whenever it grows.
-      if (host->loadedModuleCount() != reportedModuleCount) {
-        reportedModuleCount = host->loadedModuleCount();
-        result.modulePathsKnown = true;
-        result.modulePaths = host->loadedModulePaths();
-      }
-
-      if (result.patch.updateIntervalMs.has_value()) {
-        std::scoped_lock lock(mutex);
-        mailbox.setUpdateInterval(std::chrono::milliseconds(*result.patch.updateIntervalMs));
-      }
-
-      updateHealth(result);
-      return result;
-    }
-
-    // Once the verdict trips, enqueue() drops further events until reload and the user is
-    // notified once.
-    void updateHealth(ScriptResult& result) {
+    // Runs on the drain task. Once the health verdict trips, enqueue() drops further events until
+    // reload and the user is notified once.
+    void onCallFinished(ScriptResult& result) {
       std::optional<ScriptHealth::Failure> failure;
       {
         std::scoped_lock lock(mutex);
+        if (result.patch.updateIntervalMs.has_value()) {
+          mailbox.setUpdateInterval(std::chrono::milliseconds(*result.patch.updateIntervalMs));
+        }
         failure = health.record(result.ok, result.timedOut, std::chrono::steady_clock::now());
         result.unhealthy = health.unhealthy();
       }
@@ -646,7 +254,7 @@ namespace scripting {
       }
 
       if (!result.sideEffects.empty()) {
-        applySideEffects(result.sideEffects, scriptApi, clipboard, togglePanelCallback, eventSink());
+        applySideEffects(result.sideEffects, scriptApi, clipboard, togglePanelCallback, sink);
       }
       result.copiedToClipboard =
           std::ranges::contains(result.sideEffects, ScriptSideEffectKind::CopyToClipboard, &ScriptSideEffect::kind);
@@ -669,6 +277,10 @@ namespace scripting {
             )
         ) {
     std::weak_ptr<State> weak = m_state;
+    m_state->sink = [weak](ScriptEventPayload event) {
+      const auto state = weak.lock();
+      return state == nullptr || state->enqueue(std::move(event));
+    };
     m_state->configListenerId = api.addConfigSnapshotListener(
         [weak](const std::shared_ptr<const toml::table>& previous, const std::shared_ptr<const toml::table>& current) {
           if (auto state = weak.lock()) {
