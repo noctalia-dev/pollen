@@ -442,6 +442,8 @@ void ClipboardHistory::clear() {
     return;
   }
   m_entries.clear();
+  // Clearing everything is also how an unreadable stored history is given up.
+  m_writable = true;
   persist();
   publishChange();
 }
@@ -499,6 +501,7 @@ void ClipboardHistory::trimToBudget() {
 
 void ClipboardHistory::syncPersistence() {
   m_dataKey.reset();
+  m_writable = false;
   if (m_storageKeyProvider.state() != security::StorageKeyState::Ready) {
     return;
   }
@@ -515,13 +518,17 @@ bool ClipboardHistory::hasEncryptedData() const {
 }
 
 void ClipboardHistory::loadPersisted() {
+  // A stored history that cannot be read stays untouched: this session's copies must not replace it.
+  m_writable = false;
   secureClipboardStorage(stateDirectory());
 
   std::error_code ec;
   if (!std::filesystem::exists(manifestPath(), ec)) {
     if (ec) {
       kLog.warn("failed to inspect encrypted clipboard manifest: {}", ec.message());
+      return;
     }
+    m_writable = true;
     return;
   }
 
@@ -530,16 +537,20 @@ void ClipboardHistory::loadPersisted() {
       security::EncryptionContext{.purpose = std::string(kManifestPurpose), .objectId = "index"}, kMaxManifestBytes
   );
   if (!result.succeeded()) {
-    kLog.warn("failed to decrypt clipboard manifest (status={})", static_cast<int>(result.status));
+    kLog.warn(
+        "failed to decrypt clipboard manifest (status={}); not saving history until it is cleared",
+        static_cast<int>(result.status)
+    );
     return;
   }
 
   std::deque<ClipboardEntry> entries;
   if (!parseManifest(result.plaintext, entries)) {
-    kLog.warn("decrypted clipboard manifest is invalid");
+    kLog.warn("decrypted clipboard manifest is invalid; not saving history until it is cleared");
     return;
   }
 
+  m_writable = true;
   if (m_retention) {
     mergePersisted(std::move(entries));
     trimToBudget();
@@ -617,7 +628,7 @@ void ClipboardHistory::mergePersisted(std::deque<ClipboardEntry> entries) {
 }
 
 bool ClipboardHistory::persist() {
-  if (!m_retention || !m_dataKey.has_value()) {
+  if (!m_retention || !m_writable || !m_dataKey.has_value()) {
     return false;
   }
 

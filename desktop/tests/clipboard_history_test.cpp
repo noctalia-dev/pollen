@@ -95,5 +95,26 @@ int main() {
   stored.syncPersistence();
   TEST_CHECK(previews(stored) == (Texts{"a", "last"}));
 
+  // A history stored under another key survives this session's copies until the user clears everything.
+  std::ofstream(keyFile) << std::string(64, 'b');
+  security::StorageKeyProvider otherKeys(secrets);
+  otherKeys.configure(StorageKeySource::File, keyFile.string(), true);
+  {
+    ClipboardHistory locked(otherKeys);
+    locked.syncPersistence();
+    addText(locked, "session");
+    TEST_CHECK(previews(locked) == (Texts{"session"}));
+
+    ClipboardHistory intact(keys);
+    intact.syncPersistence();
+    TEST_CHECK(previews(intact) == (Texts{"a", "last"}));
+
+    locked.clear();
+    addText(locked, "fresh");
+  }
+  ClipboardHistory fresh(otherKeys);
+  fresh.syncPersistence();
+  TEST_CHECK(previews(fresh) == (Texts{"fresh"}));
+
   std::filesystem::remove_all(dir);
 }

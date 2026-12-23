@@ -102,6 +102,8 @@ private:
   std::size_t m_maxEntries = static_cast<std::size_t>(pollen::desktop::config::kClipboardHistoryDefaultEntries);
   security::StorageKeyProvider& m_storageKeyProvider;
   std::optional<security::SecureKey> m_dataKey;
+  // The stored history was read, or there is none, so saving cannot lose it.
+  bool m_writable = false;
   ClipboardThumbnailer m_thumbnailer;
   ChangeCallback m_changeCallback;
 };
