@@ -73,7 +73,7 @@ class Recorder(unittest.TestCase):
     def test_dependency_and_invalid_commands(self):
         self.assertFalse(self.status()['available'])
         self.assertIn('gpu-screen-recorder', self.cli('start', success=False))
-        for command in ('stop', 'pause', 'resume'):
+        for command in ('stop', 'pause', 'resume', 'pause-toggle'):
             self.cli(command, success=False)
         self.install('unsupported')
         self.cli('start', 'extra', success=False)
@@ -91,8 +91,8 @@ class Recorder(unittest.TestCase):
         args = json.loads((self.root / 'args').read_text())
         file = Path(args[args.index('-o') + 1])
         self.assertEqual(file.parent, self.folder)
-        self.assertEqual(file.suffix, '.mkv')
-        expected = ['-w', 'portal', '-f', '60', '-c', 'mkv', '-k', 'h264', '-encoder', 'gpu', '-q', 'very_high',
+        self.assertEqual(file.suffix, '.mp4')
+        expected = ['-w', 'portal', '-f', '60', '-c', 'mp4', '-k', 'h264', '-encoder', 'gpu', '-q', 'very_high',
                     '-fm', 'vfr', '-a', 'default_output', '-ac', 'opus', '-cursor', 'yes', '-o', str(file)]
         if backend == 'ipc':
             control = Path(args[args.index('-ipc') + 1])
@@ -108,13 +108,17 @@ class Recorder(unittest.TestCase):
             self.assertEqual(paused['elapsed_seconds'], self.status()['elapsed_seconds'])
         self.cli('resume')
         self.state('recording')
+        self.cli('pause-toggle')
+        self.state('paused')
+        self.cli('pause-toggle')
+        self.state('recording')
         self.cli('toggle')
         saved = self.state('idle')
         self.assertEqual(saved['error'], '')
         self.assertEqual(saved['last_file'], str(file))
         self.assertEqual(file.read_text(), 'headertrailer')
-        self.assertEqual(self.events(), ['pause', 'resume', 'stop'] if backend == 'ipc'
-                         else ['SIGUSR2', 'SIGUSR2', 'SIGINT'])
+        self.assertEqual(self.events(), ['pause', 'resume'] * 2 + ['stop'] if backend == 'ipc'
+                         else ['SIGUSR2'] * 4 + ['SIGINT'])
         self.assertFalse(list(self.socket.parent.glob('pollen-gsr-*')))
         self.shutdown()
         self.assertIn('saved', self.feedback)
@@ -124,6 +128,25 @@ class Recorder(unittest.TestCase):
 
     def test_socket(self):
         self.check_controls('ipc')
+
+    def check_vp8(self, container, expected_codec):
+        self.configure(f'container = "{container}"\nvideo_codec = "vp8"')
+        self.install('signals')
+        self.cli('start')
+        self.state('recording')
+        args = json.loads((self.root / 'args').read_text())
+        self.assertEqual(args[args.index('-c') + 1], container)
+        self.assertEqual(args[args.index('-k') + 1], expected_codec)
+        self.cli('stop')
+        saved = self.state('idle')
+        self.assertEqual(saved['error'], '')
+        self.assertEqual(Path(saved['last_file']).suffix, '.' + container)
+
+    def test_vp8_mkv(self):
+        self.check_vp8('mkv', 'vp8')
+
+    def test_vp8_mp4_fallback(self):
+        self.check_vp8('mp4', 'h264')
 
     def test_custom_encoding(self):
         self.configure("""
@@ -146,7 +169,7 @@ class Recorder(unittest.TestCase):
         file = Path(self.state('idle')['last_file'])
         self.assertEqual(file.parent, self.root / 'Other videos')
         self.assertEqual(json.loads((self.root / 'args').read_text()), [
-            '-w', 'portal', '-f', '30', '-c', 'mkv', '-k', 'h264', '-encoder', 'cpu', '-q', 'high',
+            '-w', 'portal', '-f', '30', '-c', 'mp4', '-k', 'h264', '-encoder', 'cpu', '-q', 'high',
             '-fm', 'cfr', '-a', 'default_output|device:alsa_input.usb-Test.analog-stereo', '-ac', 'aac', '-ab', '192',
             '-cursor', 'no', '-o', str(file)])
 
@@ -199,6 +222,7 @@ class Recorder(unittest.TestCase):
         self.cli('start')
         self.wait(lambda: (self.root / 'events').exists())
         self.cli('pause', success=False)
+        self.cli('pause-toggle', success=False)
         self.assertEqual(self.status()['state'], 'starting')
         self.cli('stop')
         status = self.state('idle')
@@ -241,7 +265,7 @@ class Recorder(unittest.TestCase):
             self.cli('stop')
             self.assertEqual(self.state('idle')['error'], '')
         self.assertEqual(self.events(), ['pause', 'stop', 'pause', 'stop'])
-        self.assertEqual(len(list(self.folder.glob('*.mkv'))), 2)
+        self.assertEqual(len(list(self.folder.glob('*.mp4'))), 2)
 
     def test_shutdown_finalizes_recording(self):
         self.install('picker')

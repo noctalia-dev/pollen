@@ -521,32 +521,9 @@ Bar::~Bar() { closeAllInstances(); }
 bool Bar::initialize(const BarServices& services) {
   m_platform = &services.platform;
   m_config = &services.config;
-  m_notifications = services.notifications;
-  m_tray = services.tray;
-  m_audio = services.audio;
-  m_easyEffects = services.easyEffects;
-  m_upower = services.upower;
-  m_sysmon = services.sysmon;
-  m_powerProfiles = services.powerProfiles;
-  m_network = services.network;
-  m_modem = services.modem;
-  m_externalIp = services.externalIp;
   m_idleInhibitor = services.idleInhibitor;
-  m_mpris = services.mpris;
-  m_audioSpectrum = services.audioSpectrum;
-  m_httpClient = services.httpClient;
-  m_weatherService = services.weather;
   m_renderContext = services.renderContext;
-  m_nightLight = services.nightLight;
-  m_themeService = services.theme;
-  m_bluetooth = services.bluetooth;
-  m_brightness = services.brightness;
-  m_lockKeys = services.lockKeys;
-  m_clipboard = services.clipboard;
-  m_fileWatcher = services.fileWatcher;
-  m_screenshots = services.screenshots;
-  m_scriptApi = services.scriptApi;
-
+  m_services.emplace(services);
   m_widgetFactory = std::make_unique<WidgetFactory>(services);
 
   m_lastBars = m_config->config().bars;
@@ -580,38 +557,6 @@ bool Bar::initialize(const BarServices& services) {
   return true;
 }
 
-BarServices Bar::services() const {
-  return {
-      .platform = *m_platform,
-      .config = *m_config,
-      .notifications = m_notifications,
-      .tray = m_tray,
-      .audio = m_audio,
-      .easyEffects = m_easyEffects,
-      .upower = m_upower,
-      .sysmon = m_sysmon,
-      .powerProfiles = m_powerProfiles,
-      .network = m_network,
-      .modem = m_modem,
-      .externalIp = m_externalIp,
-      .idleInhibitor = m_idleInhibitor,
-      .mpris = m_mpris,
-      .audioSpectrum = m_audioSpectrum,
-      .httpClient = m_httpClient,
-      .weather = m_weatherService,
-      .renderContext = m_renderContext,
-      .nightLight = m_nightLight,
-      .theme = m_themeService,
-      .bluetooth = m_bluetooth,
-      .brightness = m_brightness,
-      .lockKeys = m_lockKeys,
-      .clipboard = m_clipboard,
-      .fileWatcher = m_fileWatcher,
-      .screenshots = m_screenshots,
-      .scriptApi = m_scriptApi,
-  };
-}
-
 void Bar::onSecondTick() {
   // Without a widget that renders seconds, a full bar update once a minute is
   // enough, so skip the other 59 ticks instead of re-laying out every surface.
@@ -640,7 +585,7 @@ void Bar::reload() {
   m_lastPlugins = m_config->config().plugins;
   m_lastOutlineWidth = m_config->config().shell.material.outlineWidth;
   m_lastScreenFrame = m_config->config().shell.screenFrame;
-  m_widgetFactory = std::make_unique<WidgetFactory>(services());
+  m_widgetFactory = std::make_unique<WidgetFactory>(*m_services);
 
   if (recreateForOrder) {
     kLog.info("bar order changed; recreating layer-shell surfaces");

@@ -1363,6 +1363,8 @@
       "dark-mode": "Dark mode",
       "weather": "Weather",
       "keyboard-layout": "Keyboard layout",
+      "mkv": "MKV",
+      "mp4": "MP4",
       "vp8": "VP8",
       "vp9": "VP9",
       "wallpaper": "Wallpaper",
@@ -3320,6 +3322,10 @@
           "audio-codec": {
             "label": "Audio codec"
           },
+          "container": {
+            "description": "Choose MKV to use VP8.",
+            "label": "File format"
+          },
           "directory": {
             "description": "Leave blank to save in Recordings inside your Videos folder.",
             "label": "Save videos to"
@@ -3980,6 +3986,7 @@
         "notifications": "Notifications",
         "power-profile": "Power profile",
         "privacy": "Privacy",
+        "screen-recorder": "Screen Recorder",
         "screenshot": "Screenshot",
         "session": "Session",
         "spacer": "Spacer",

@@ -53,14 +53,18 @@ You can change the **Output directory** in **Settings → Desktop → Screenshot
 
 Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recording uses PipeWire and Umbriel’s screen sharing portal.
 
-1. Run `pollen-msg recording-start`.
+To record from a bar, [add the Screen Recorder widget](bar.md#add-or-move-a-widget) in **Settings → Bars & Panels → Bars**. It shows the elapsed recording time and a pause icon when paused.
+
+1. Click **Screen Recorder** or run `pollen-msg recording-start`.
 2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
-3. Use `pollen-msg recording-pause` and `pollen-msg recording-resume` to leave part of the session out.
-4. Run `pollen-msg recording-stop` to save the video.
+3. Right-click the widget to pause and right-click again to resume. From a terminal, use `pollen-msg recording-pause` and `pollen-msg recording-resume`.
+4. Click the widget again or run `pollen-msg recording-stop` to save the video.
 
-By default, Pollen saves MKV files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
+By default, Pollen saves MP4 files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
 
-Open **Settings → Desktop → Screen Recording** to choose a folder, frame rate and whether to include the pointer. Changes apply the next time you start a recording, even if the share picker is still open.
+Open **Settings → Desktop → Screen Recording** to choose a folder, file format, frame rate and whether to include the pointer. Changes apply the next time you start a recording, even if the share picker is still open.
+
+Choose **MKV** under **File format** to use VP8. If you switch to **MP4** with VP8 selected, Pollen uses H.264. Switching back to MKV restores VP8.
 
 Turn on **Record microphone** to choose an input for screen recordings. **System default** follows your current microphone. **Record desktop audio** captures the default output. Turn both on to mix them into one track or both off for a silent video.
 
@@ -68,4 +72,6 @@ If a selected microphone shows **Unavailable**, reconnect it, choose another inp
 
 Expand **Screen Recording** for [video and audio encoding settings](reference/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
 
-For a single [keyboard shortcut](reference/shortcuts.md#keybinds) to start and stop, bind `spawn pollen-msg recording-toggle`. Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.
+For [keyboard shortcuts](reference/shortcuts.md#keybinds), bind `spawn pollen-msg recording-toggle` to start and stop and `spawn pollen-msg recording-pause-toggle` to pause and resume.
+
+Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.

@@ -255,6 +255,7 @@ namespace pollen::desktop::config::schema {
       namespace rec = ipc::recording;
       static const Schema<RecordingConfig> s = {
           pathStringField(&RecordingConfig::directory, rec::directory),
+          enumField(&RecordingConfig::container, rec::container, rec::containers),
           field(
               &RecordingConfig::frameRate, rec::frameRate, Range<std::int64_t>{rec::minFrameRate, rec::maxFrameRate, 1}
           ),

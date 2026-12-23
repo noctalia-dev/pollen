@@ -24,39 +24,8 @@
 
 class DockWidget;
 
-class ConfigService;
-class CompositorPlatform;
-class FileWatcher;
-class HttpClient;
-class IdleInhibitor;
 class IpcService;
 class LayerSurface;
-class LockKeysService;
-class ModemManagerService;
-class MprisService;
-class BluetoothService;
-class BrightnessService;
-class ClipboardService;
-class EasyEffectsService;
-class ExternalIpService;
-class ScreenshotService;
-class INetworkService;
-class NotificationManager;
-class PipeWireService;
-class PipeWireSpectrum;
-class PowerProfilesService;
-class RenderContext;
-class SystemMonitorService;
-class UPowerService;
-class TrayService;
-class GammaService;
-class WeatherService;
-namespace pollen::desktop::theme {
-  class ThemeService;
-}
-namespace scripting {
-  class ScriptApiContext;
-}
 struct PointerEvent;
 struct wl_surface;
 
@@ -148,7 +117,6 @@ private:
   void updateWidgetPeek(BarInstance& instance, InputArea* hoveredArea);
   void beginWidgetPeekAnimation(BarInstance& instance, Widget& widget, bool expanded);
   void rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig);
-  BarServices services() const;
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
   void applyBarMaterial(BarInstance& instance) const;
@@ -175,31 +143,9 @@ private:
 
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
-  NotificationManager* m_notifications = nullptr;
-  TrayService* m_tray = nullptr;
-  PipeWireService* m_audio = nullptr;
-  EasyEffectsService* m_easyEffects = nullptr;
-  UPowerService* m_upower = nullptr;
-  SystemMonitorService* m_sysmon = nullptr;
-  PowerProfilesService* m_powerProfiles = nullptr;
-  INetworkService* m_network = nullptr;
-  ModemManagerService* m_modem = nullptr;
-  ExternalIpService* m_externalIp = nullptr;
   IdleInhibitor* m_idleInhibitor = nullptr;
-  MprisService* m_mpris = nullptr;
-  PipeWireSpectrum* m_audioSpectrum = nullptr;
-  HttpClient* m_httpClient = nullptr;
-  WeatherService* m_weatherService = nullptr;
   RenderContext* m_renderContext = nullptr;
-  GammaService* m_nightLight = nullptr;
-  pollen::desktop::theme::ThemeService* m_themeService = nullptr;
-  BluetoothService* m_bluetooth = nullptr;
-  BrightnessService* m_brightness = nullptr;
-  LockKeysService* m_lockKeys = nullptr;
-  ClipboardService* m_clipboard = nullptr;
-  ScreenshotService* m_screenshots = nullptr;
-  FileWatcher* m_fileWatcher = nullptr;
-  scripting::ScriptApiContext* m_scriptApi = nullptr;
+  std::optional<BarServices> m_services;
   std::unique_ptr<WidgetFactory> m_widgetFactory;
   std::vector<std::unique_ptr<BarInstance>> m_instances;
   // Wall-clock minute of the last full second-tick update, so minute-changing

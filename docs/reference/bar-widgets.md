@@ -258,6 +258,12 @@ Scrolling steps through running items or, in grouped mode, workspaces, without w
 | `icon_spacing` | int | `4` | Spacing between the indicator icons in pixels (0 to 48). |
 | `inactive_color` | color | `"outline_variant"` | Color role (or fixed hex) for an idle icon (when `hide_inactive` is off). |
 
+## `[widget.screen_recorder]`
+
+Add `"screen_recorder"` to a bar section to [record your screen](../screenshots.md#record-your-screen). Left-click starts or stops recording (`recording-toggle`). Right-click pauses or resumes (`recording-pause-toggle`). The timer excludes paused time.
+
+Middle-click opens **Bars**. Select the widget there to edit its [shared widget settings](bars.md#widget-name). Choose the recording folder, microphone and codecs in [screen recording settings](activity.md#shell-recording).
+
 ## `[widget.screenshot]`
 
 | Key | Type | Default | What it controls |

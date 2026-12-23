@@ -185,6 +185,7 @@ namespace pollen {
       };
 
       section.text(rec::directory).withPath(PathKind::Directory).asEssential();
+      select(rec::container, rec::containers, rec::Container::Mp4).asEssential().effect(Effect::Rebuild);
       section.flag(rec::recordDesktopAudio, true).asEssential();
       section.flag(rec::recordMicrophone, false).asEssential().keywords = "mic input";
       section.select(rec::microphoneDevice, {""})
@@ -196,7 +197,9 @@ namespace pollen {
 
       section.group = "recording-video";
       const auto gpu = select(rec::encoder, rec::encoders, rec::Encoder::Gpu).initial;
-      select(rec::videoCodec, rec::videoCodecs, rec::VideoCodec::H264).showWhen(section.prefix + rec::encoder, gpu);
+      select(rec::videoCodec, rec::videoCodecs, rec::VideoCodec::H264)
+          .labels(ChoiceSource::RecordingVideoCodecs)
+          .showWhen(section.prefix + rec::encoder, gpu);
       select(rec::quality, rec::qualities, rec::Quality::VeryHigh);
       select(rec::frameRateMode, rec::frameRateModes, rec::FrameRateMode::Variable);
 

@@ -38,12 +38,14 @@ public:
   Result setPaused(bool paused);
   void registerIpc(IpcService& ipc);
   void setFeedback(Feedback feedback);
+  void setChangeCallback(std::function<void()> callback);
 
 private:
   using Clock = std::chrono::steady_clock;
 
   Outcome record(const std::stop_token& shutdown, const pollen::desktop::RecordingConfig& config);
   void report(Outcome outcome);
+  void setStateLocked(State state);
 
   const pollen::desktop::RecordingConfig& m_config;
   mutable std::mutex m_mutex;
@@ -52,6 +54,7 @@ private:
   Clock::duration m_elapsed{};
   std::optional<bool> m_pauseRequest;
   Feedback m_feedback;
+  std::function<void()> m_onChange;
   // Destroyed first so shutdown can finalize the file before releasing the state.
   std::jthread m_worker;
 };

@@ -15,6 +15,7 @@
 #include <format>
 #include <glib.h>
 #include <nlohmann/json.hpp>
+#include <string_view>
 #include <sys/un.h>
 #include <unistd.h>
 #include <utility>
@@ -44,7 +45,7 @@ namespace {
     return usage.contains("-ipc ") ? RecorderService::Backend::Ipc : RecorderService::Backend::Signals;
   }
 
-  std::expected<std::string, std::string> reserveOutput(fs::path directory) {
+  std::expected<std::string, std::string> reserveOutput(fs::path directory, std::string_view container) {
     if (directory.empty()) {
       const char* videos = g_get_user_special_dir(G_USER_DIRECTORY_VIDEOS);
       directory = (videos ? fs::path(videos) : fs::path(g_get_home_dir()) / "Videos") / "Recordings";
@@ -57,13 +58,14 @@ namespace {
     if (ec) {
       return std::unexpected("Cannot create the recording folder: " + ec.message());
     }
-    auto path = (directory / formatLocalTime("Recording %Y-%m-%d %H-%M-%S XXXXXX.mkv")).string();
-    const int fd = ::mkostemps(path.data(), 4, O_CLOEXEC);
+    const auto filename = std::format("{}.{}", formatLocalTime("Recording %Y-%m-%d %H-%M-%S XXXXXX"), container);
+    auto name = (directory / filename).string();
+    const int fd = ::mkostemps(name.data(), static_cast<int>(container.size() + 1), O_CLOEXEC);
     if (fd < 0) {
       return std::unexpected("Cannot create a file in the recording folder");
     }
     ::close(fd);
-    return path;
+    return name;
   }
 
   std::string audioTrack(const RecordingConfig& config) {
@@ -77,8 +79,12 @@ namespace {
     return track;
   }
 
-  std::vector<std::string> recordingArguments(const RecordingConfig& config, const std::string& file) {
-    const auto codec = config.encoder == rec::Encoder::Cpu ? rec::VideoCodec::H264 : config.videoCodec;
+  std::vector<std::string>
+  recordingArguments(const RecordingConfig& config, std::string_view container, const std::string& file) {
+    auto codec = enumToKey(rec::videoCodecs, config.videoCodec);
+    if (config.encoder == rec::Encoder::Cpu || !rec::supportsVideoCodec(container, codec)) {
+      codec = enumToKey(rec::videoCodecs, rec::VideoCodec::H264);
+    }
     std::vector<std::string> args{
         kProgram,
         "-w",
@@ -86,9 +92,9 @@ namespace {
         "-f",
         std::to_string(config.frameRate),
         "-c",
-        "mkv",
+        std::string(container),
         "-k",
-        std::string(enumToKey(rec::videoCodecs, codec)),
+        std::string(codec),
         "-encoder",
         std::string(enumToKey(rec::encoders, config.encoder)),
         "-q",
@@ -171,6 +177,19 @@ void RecorderService::setFeedback(Feedback feedback) {
   m_feedback = std::move(feedback);
 }
 
+void RecorderService::setChangeCallback(std::function<void()> callback) {
+  std::scoped_lock lock(m_mutex);
+  m_onChange = std::move(callback);
+}
+
+void RecorderService::setStateLocked(State state) {
+  m_status.state = state;
+  // Transitions also run on the worker. Let views read the snapshot on the main thread after unlock.
+  if (m_onChange) {
+    DeferredCall::callLater(m_onChange);
+  }
+}
+
 void RecorderService::report(Outcome outcome) {
   std::scoped_lock lock(m_mutex);
   if (m_feedback) {
@@ -191,7 +210,7 @@ RecorderService::Result RecorderService::start() {
       && !rec::validMicrophone(m_config.microphoneDevice)) {
     return std::unexpected("Choose a valid microphone for screen recording");
   }
-  m_status.state = State::Starting;
+  setStateLocked(State::Starting);
   m_status.backend = Backend::Unknown;
   m_status.error.clear();
   // Snapshot on the main thread. A config reload during source selection
@@ -208,7 +227,7 @@ RecorderService::Result RecorderService::start() {
     } else if (!outcome->empty()) {
       m_status.lastFile = *outcome;
     }
-    m_status.state = State::Idle;
+    setStateLocked(State::Idle);
     m_elapsed = {};
     m_pauseRequest.reset();
   });
@@ -223,7 +242,7 @@ RecorderService::Result RecorderService::stop() {
   if (m_status.state == State::Recording) {
     m_elapsed += Clock::now() - m_since;
   }
-  m_status.state = State::Stopping;
+  setStateLocked(State::Stopping);
   return {};
 }
 
@@ -261,11 +280,12 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       return std::string{};
     }
   }
-  auto file = reserveOutput(config.directory);
+  const auto container = enumToKey(rec::containers, config.container);
+  auto file = reserveOutput(config.directory, container);
   if (!file) {
     return std::unexpected(file.error());
   }
-  auto args = recordingArguments(config, *file);
+  auto args = recordingArguments(config, container, *file);
   if (*backend == Backend::Ipc) {
     args.insert(args.end(), {"-ipc", socket.path});
   }
@@ -286,7 +306,7 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       return;
     }
     // GSR listens before the picker closes and truncates the reserved file
-    // after source selection. A quiet MKV can buffer every byte until stop
+    // after source selection. A quiet recording can buffer every byte until stop
     // (desktop-recorder, test_buffered_output).
     if (!ready) {
       std::error_code ec;
@@ -299,7 +319,7 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       std::scoped_lock lock(m_mutex);
       stopping = shutdown.stop_requested() || m_status.state == State::Stopping;
       if (!stopping && ready && m_status.state == State::Starting) {
-        m_status.state = State::Recording;
+        setStateLocked(State::Recording);
         m_since = Clock::now();
       }
       pause = m_pauseRequest;
@@ -329,10 +349,10 @@ RecorderService::Outcome RecorderService::record(const std::stop_token& shutdown
       m_status.error.clear();
       if (*pause) {
         m_elapsed += Clock::now() - m_since;
-        m_status.state = State::Paused;
+        setStateLocked(State::Paused);
       } else {
         m_since = Clock::now();
-        m_status.state = State::Recording;
+        setStateLocked(State::Recording);
       }
     }
   };

@@ -87,6 +87,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | --- | --- | --- | --- |
 | `audio_bitrate` | int | `0` | Audio bitrate in kbps, up to 512. Zero uses the codec default. |
 | `audio_codec` | enum | `"opus"` | Audio format, either `opus` or `aac`. |
+| `container` | enum | `"mp4"` | Output file format and extension, either `mp4` or `mkv`. |
 | `directory` | string | `""` | Output folder. Use an absolute path or a path starting with `~/`. Empty uses the Recordings folder inside your Videos folder. |
 | `encoder` | enum | `"gpu"` | Use `gpu` for hardware encoding or `cpu` for software H.264 encoding. |
 | `frame_rate` | int | `60` | Frames per second, from 1 to 240. This is the upper limit for variable frame rates. |
@@ -96,7 +97,7 @@ These settings apply when you [start a recording](../screenshots.md#record-your-
 | `record_desktop_audio` | bool | `true` | Capture the default audio output. |
 | `record_microphone` | bool | `false` | Capture the selected input. When desktop audio is on, both sources share a track. |
 | `show_cursor` | bool | `true` | Include the mouse pointer. |
-| `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. GPU Screen Recorder may use H.264 if the GPU capturing the screen lacks support for the selected codec. |
+| `video_codec` | enum | `"h264"` | Choose `h264`, `hevc`, `av1`, `vp8` or `vp9`. VP8 requires MKV. With MP4, Pollen uses H.264 for a saved VP8 preference. GPU Screen Recorder may also use H.264 if the GPU lacks support for the selected codec. |
 
 ## `[calendar]`
 

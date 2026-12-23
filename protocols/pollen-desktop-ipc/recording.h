@@ -7,8 +7,11 @@
 
 namespace pollen::desktop::ipc::recording {
   inline constexpr auto page = "screen-recording";
+  inline constexpr auto widgetType = "screen_recorder";
+  inline constexpr auto widgetIcon = "video";
   inline constexpr auto section = "recording";
   inline constexpr auto directory = "directory";
+  inline constexpr auto container = "container";
   inline constexpr auto frameRate = "frame_rate";
   inline constexpr auto frameRateMode = "frame_rate_mode";
   inline constexpr auto videoCodec = "video_codec";
@@ -26,6 +29,13 @@ namespace pollen::desktop::ipc::recording {
   inline constexpr int defaultFrameRate = 60;
   inline constexpr int maxAudioBitrate = 512;
 
+  enum class Container : std::uint8_t { Mp4, Mkv };
+  inline constexpr EnumOption<Container> mp4{Container::Mp4, "mp4", "settings.options.mp4"};
+  inline constexpr EnumOption<Container> containers[] = {
+      mp4,
+      {Container::Mkv, "mkv", "settings.options.mkv"},
+  };
+
   enum class FrameRateMode : std::uint8_t { Variable, Constant, Content };
   inline constexpr EnumOption<FrameRateMode> frameRateModes[] = {
       {FrameRateMode::Variable, "vfr", "settings.options.recording-variable"},
@@ -34,11 +44,17 @@ namespace pollen::desktop::ipc::recording {
   };
 
   enum class VideoCodec : std::uint8_t { H264, Hevc, Av1, Vp8, Vp9 };
+  inline constexpr EnumOption<VideoCodec> vp8{VideoCodec::Vp8, "vp8", "settings.options.vp8"};
   inline constexpr EnumOption<VideoCodec> videoCodecs[] = {
       {VideoCodec::H264, "h264", "settings.options.h264"}, {VideoCodec::Hevc, "hevc", "settings.options.hevc"},
-      {VideoCodec::Av1, "av1", "settings.options.av1"},    {VideoCodec::Vp8, "vp8", "settings.options.vp8"},
+      {VideoCodec::Av1, "av1", "settings.options.av1"},    vp8,
       {VideoCodec::Vp9, "vp9", "settings.options.vp9"},
   };
+
+  // Keep the user's VP8 preference for MKV. FFmpeg cannot mux VP8 into MP4.
+  constexpr bool supportsVideoCodec(std::string_view format, std::string_view codec) {
+    return format != mp4.key || codec != vp8.key;
+  }
 
   enum class Encoder : std::uint8_t { Gpu, Cpu };
   inline constexpr EnumOption<Encoder> encoders[] = {

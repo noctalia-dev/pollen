@@ -2,6 +2,7 @@
 #include "catalog/value_codec.h"
 #include "features/apps/startup_view.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/checkbox.h"
@@ -380,9 +381,18 @@ namespace pollen {
           choices.push_back(std::move(name));
         }
       }
-      const auto& current = std::get<std::string>(value);
+      std::string_view current = std::get<std::string>(value);
+      if (s.source == ChoiceSource::RecordingVideoCodecs) {
+        namespace rec = desktop::ipc::recording;
+        const auto& format =
+            std::get<std::string>(m_model.get(std::string("shell.") + rec::section + "." + rec::container));
+        std::erase_if(choices, [&](const auto& codec) { return !rec::supportsVideoCodec(format, codec); });
+        if (!rec::supportsVideoCodec(format, current)) {
+          current = std::get<std::string>(s.initial);
+        }
+      }
       if (!std::ranges::contains(choices, current)) {
-        choices.push_back(current);
+        choices.emplace_back(current);
       }
       const auto index = static_cast<std::size_t>(std::ranges::find(choices, current) - choices.begin());
       StringList labels;

@@ -82,6 +82,15 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
 
+  TEST_CHECK(model.get("shell.recording.container") == Value{"mp4"});
+  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mkv")));
+  TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("vp8")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mkv"});
+  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mp4")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mp4"});
+  TEST_CHECK(model.get("shell.recording.video_codec") == Value{"vp8"});
   TEST_CHECK(model.get("shell.recording.record_desktop_audio") == Value{true});
   TEST_CHECK(model.get("shell.recording.record_microphone") == Value{false});
   TEST_CHECK(!model.isVisible(setting("shell.recording.microphone_device")));
@@ -142,6 +151,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.thickness") == Value{56} && model.get("bar.position") == Value{"Bottom"});
   TEST_CHECK(model.resetPage("bars") && !model.barsPending());
   TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{56});
+
+  const auto recorder = model.addWidget(ipc::recording::widgetType);
+  TEST_CHECK(model.set(setting("bar.end"), StringList{recorder}));
+  model.selectWidget(recorder);
+  TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+  save();
+  TEST_CHECK(store.load(model) && model.get("bar.end") == Value{StringList{recorder}});
+  TEST_CHECK(model.widgetType(recorder) == ipc::recording::widgetType);
+  TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
+  TEST_CHECK(model.resetPage("bars"));
+  save();
 
   model.selectWidget("dock");
   const auto checkEffects = [&](bool visible) {

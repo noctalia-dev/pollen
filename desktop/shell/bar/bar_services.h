@@ -18,6 +18,7 @@ class NotificationManager;
 class PipeWireService;
 class PipeWireSpectrum;
 class PowerProfilesService;
+class RecorderService;
 class RenderContext;
 class ScreenshotService;
 class SystemMonitorService;
@@ -36,6 +37,7 @@ namespace scripting {
 struct BarServices {
   CompositorPlatform& platform;
   ConfigService& config;
+  const RecorderService& recorder;
   NotificationManager* notifications = nullptr;
   TrayService* tray = nullptr;
   PipeWireService* audio = nullptr;

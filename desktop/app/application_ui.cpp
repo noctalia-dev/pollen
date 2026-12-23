@@ -531,9 +531,11 @@ void Application::initBarAndLayout() {
   m_trayMenu.initialize(m_wayland, &m_configService, m_trayService.get(), &m_renderContext);
   m_trayMenu.setClosedCallback([this] { m_bar.reevaluateAutoHideAfterPopup(); });
 
+  m_recorderService.setChangeCallback([this] { m_bar.refresh(); });
   m_bar.initialize({
       .platform = m_compositorPlatform,
       .config = m_configService,
+      .recorder = m_recorderService,
       .notifications = &m_notificationManager,
       .tray = m_trayService.get(),
       .audio = m_pipewireService.get(),
@@ -742,8 +744,7 @@ void Application::initWidgetControllersAndCallbacks() {
 }
 
 TimeService::Precision Application::timePrecisionNeeded() const {
-  // Only a visible clock that renders seconds needs the finer boundary. The
-  // bar, desktop, and lockscreen hosts each report only their live widgets.
+  // Each host reports its live widgets, including clocks and active recording timers.
   if (m_bar.wantsSecondTicks() || m_desktopWidgetsController.wantsSecondTicks()) {
     return TimeService::Precision::Second;
   }

@@ -8,6 +8,7 @@
 namespace pollen::desktop {
   struct RecordingConfig {
     std::string directory;
+    ipc::recording::Container container = ipc::recording::Container::Mp4;
     std::int32_t frameRate = ipc::recording::defaultFrameRate;
     ipc::recording::FrameRateMode frameRateMode = ipc::recording::FrameRateMode::Variable;
     ipc::recording::VideoCodec videoCodec = ipc::recording::VideoCodec::H264;

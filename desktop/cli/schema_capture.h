@@ -94,6 +94,9 @@ namespace pollen::desktop::cli {
     inline constexpr Command recordingPause{
         "recording-pause", "Pause the current screen recording", {}, {}, {}, {}, {}, false
     };
+    inline constexpr Command recordingPauseToggle{
+        "recording-pause-toggle", "Pause or resume the current screen recording", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command recordingResume{
         "recording-resume", "Resume a paused screen recording", {}, {}, {}, {}, {}, false
     };

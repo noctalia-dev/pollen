@@ -937,6 +937,7 @@ namespace pollen::desktop::cli {
       msg::powerCycle,
       msg::powerSet,
       msg::recordingPause,
+      msg::recordingPauseToggle,
       msg::recordingResume,
       msg::recordingStart,
       msg::recordingStatus,

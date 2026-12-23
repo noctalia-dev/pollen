@@ -137,6 +137,21 @@
         "microphone": "Microphone",
         "screen-sharing": "Screen Sharing"
       },
+      "recorder": {
+        "cancel": "Cancel",
+        "idle": "Screen Recorder",
+        "left": "Left-click",
+        "pause": "Pause",
+        "paused": "Recording paused",
+        "recording": "Recording",
+        "resume": "Resume",
+        "right": "Right-click",
+        "start": "Start recording",
+        "starting": "Choosing a source…",
+        "stop": "Stop and save",
+        "stopping": "Saving recording…",
+        "unavailable": "Install gpu-screen-recorder to record your screen."
+      },
       "scripted": {
         "reload-failed": "Script reload failed",
         "reloaded": "Reloaded script"
@@ -3739,6 +3754,10 @@
           "recording-pause": {
             "description": "Pause the current screen recording",
             "label": "Pause screen recording"
+          },
+          "recording-pause-toggle": {
+            "description": "Pause or resume the current screen recording",
+            "label": "Pause or resume screen recording"
           },
           "recording-resume": {
             "description": "Resume a paused screen recording",
