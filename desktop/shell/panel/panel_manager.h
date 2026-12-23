@@ -118,7 +118,6 @@ public:
   // Bar the active panel is joined to. Empty when it floats or grows from the frame or display edge.
   std::string_view hostBarName() const noexcept;
   const std::string& activePanelId() const noexcept;
-  Panel* activePanel() const noexcept { return m_activePanel; }
   // True when a panel is open and it reports the given context as active (e.g. control-center tab).
   bool isActivePanelContext(std::string_view context) const noexcept;
   std::optional<LayerPopupParentContext> popupParentContextForSurface(wl_surface* surface) const noexcept;

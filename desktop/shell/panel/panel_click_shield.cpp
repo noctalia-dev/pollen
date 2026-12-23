@@ -227,18 +227,6 @@ void PanelClickShield::destroyShield(Shield& shield) {
   }
 }
 
-bool PanelClickShield::ownsSurface(wl_surface* surface) const noexcept {
-  if (surface == nullptr) {
-    return false;
-  }
-  for (const auto& [output, shield] : m_shields) {
-    if (shield && shield->surface == surface) {
-      return true;
-    }
-  }
-  return false;
-}
-
 void PanelClickShield::handleConfigure(
     void* data, zwlr_layer_surface_v1* layerSurface, std::uint32_t serial, std::uint32_t width, std::uint32_t height
 ) {
