@@ -5,10 +5,10 @@
 class ClipboardService;
 class VirtualKeyboardService;
 class WaylandConnection;
-struct DataControlOps;
+struct ext_data_control_manager_v1;
 struct zwp_virtual_keyboard_manager_v1;
 
-// Data-control (ext preferred over wlr) and virtual-keyboard managers, handed to the clipboard and paste services
+// Data-control and virtual-keyboard managers, handed to the clipboard and paste services
 // once the seat is bound.
 class ClipboardGlobals final : public WaylandExtension {
 public:
@@ -25,8 +25,7 @@ private:
   void bindVirtualKeyboardService();
 
   WaylandConnection& m_connection;
-  void* m_dataControlManager = nullptr;
-  const DataControlOps* m_dataControlOps = nullptr;
+  ext_data_control_manager_v1* m_dataControlManager = nullptr;
   zwp_virtual_keyboard_manager_v1* m_virtualKeyboardManager = nullptr;
   ClipboardService* m_clipboardService = nullptr;
   VirtualKeyboardService* m_virtualKeyboardService = nullptr;

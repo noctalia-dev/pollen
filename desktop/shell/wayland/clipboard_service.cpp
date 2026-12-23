@@ -6,7 +6,6 @@
 #include "ext-data-control-v1-client-protocol.h"
 #include "security/encrypted_file_store.h"
 #include "util/file_utils.h"
-#include "wlr-data-control-unstable-v1-client-protocol.h"
 
 #include <algorithm>
 #include <array>
@@ -33,7 +32,7 @@ namespace {
   // Sized against the per-entry image limit rather than against text: at 64 MiB,
   // two full-screen screenshots filled the entire budget and evicted every text
   // entry behind them.
-  constexpr std::size_t kDefaultMaxHistoryBytes = 256U * 1024U * 1024U;
+  constexpr std::size_t kMaxHistoryBytes = 256U * 1024U * 1024U;
   // Per-entry limits are split by kind because the two have nothing in common:
   // a 4 MiB text item is pathological, while a full-screen grab of photographic
   // content on a 4K display lands around 20 MiB as ordinary PNG. mutter draws
@@ -194,281 +193,34 @@ namespace {
     }
   }
 
-  void* bindExtManager(wl_registry* registry, std::uint32_t name, std::uint32_t version) {
-    const auto bindVersion = std::min(version, 1U);
-    return wl_registry_bind(registry, name, &ext_data_control_manager_v1_interface, bindVersion);
-  }
+  ClipboardService& self(void* data) { return *static_cast<ClipboardService*>(data); }
 
-  void destroyExtManager(void* manager) {
-    ext_data_control_manager_v1_destroy(static_cast<ext_data_control_manager_v1*>(manager));
-  }
-
-  void* getExtDataDevice(void* manager, wl_seat* seat) {
-    return ext_data_control_manager_v1_get_data_device(static_cast<ext_data_control_manager_v1*>(manager), seat);
-  }
-
-  void destroyExtDevice(void* device) {
-    ext_data_control_device_v1_destroy(static_cast<ext_data_control_device_v1*>(device));
-  }
-
-  int addExtDeviceListener(void* device, const void* listener, void* data) {
-    return ext_data_control_device_v1_add_listener(
-        static_cast<ext_data_control_device_v1*>(device),
-        static_cast<const ext_data_control_device_v1_listener*>(listener), data
-    );
-  }
-
-  void* createExtDataSource(void* manager) {
-    return ext_data_control_manager_v1_create_data_source(static_cast<ext_data_control_manager_v1*>(manager));
-  }
-
-  void destroyExtSource(void* source) {
-    ext_data_control_source_v1_destroy(static_cast<ext_data_control_source_v1*>(source));
-  }
-
-  int addExtSourceListener(void* source, const void* listener, void* data) {
-    return ext_data_control_source_v1_add_listener(
-        static_cast<ext_data_control_source_v1*>(source),
-        static_cast<const ext_data_control_source_v1_listener*>(listener), data
-    );
-  }
-
-  void extSourceOffer(void* source, const char* mimeType) {
-    ext_data_control_source_v1_offer(static_cast<ext_data_control_source_v1*>(source), mimeType);
-  }
-
-  void extDeviceSetSelection(void* device, void* source) {
-    ext_data_control_device_v1_set_selection(
-        static_cast<ext_data_control_device_v1*>(device), static_cast<ext_data_control_source_v1*>(source)
-    );
-  }
-
-  void destroyExtOffer(void* offer) {
-    ext_data_control_offer_v1_destroy(static_cast<ext_data_control_offer_v1*>(offer));
-  }
-
-  int addExtOfferListener(void* offer, const void* listener, void* data) {
-    return ext_data_control_offer_v1_add_listener(
-        static_cast<ext_data_control_offer_v1*>(offer),
-        static_cast<const ext_data_control_offer_v1_listener*>(listener), data
-    );
-  }
-
-  void extOfferReceive(void* offer, const char* mimeType, int fd) {
-    ext_data_control_offer_v1_receive(static_cast<ext_data_control_offer_v1*>(offer), mimeType, fd);
-  }
-
-  void* bindWlrManager(wl_registry* registry, std::uint32_t name, std::uint32_t version) {
-    const auto bindVersion = std::min(version, 2U);
-    return wl_registry_bind(registry, name, &zwlr_data_control_manager_v1_interface, bindVersion);
-  }
-
-  void destroyWlrManager(void* manager) {
-    zwlr_data_control_manager_v1_destroy(static_cast<zwlr_data_control_manager_v1*>(manager));
-  }
-
-  void* getWlrDataDevice(void* manager, wl_seat* seat) {
-    return zwlr_data_control_manager_v1_get_data_device(static_cast<zwlr_data_control_manager_v1*>(manager), seat);
-  }
-
-  void destroyWlrDevice(void* device) {
-    zwlr_data_control_device_v1_destroy(static_cast<zwlr_data_control_device_v1*>(device));
-  }
-
-  int addWlrDeviceListener(void* device, const void* listener, void* data) {
-    return zwlr_data_control_device_v1_add_listener(
-        static_cast<zwlr_data_control_device_v1*>(device),
-        static_cast<const zwlr_data_control_device_v1_listener*>(listener), data
-    );
-  }
-
-  void* createWlrDataSource(void* manager) {
-    return zwlr_data_control_manager_v1_create_data_source(static_cast<zwlr_data_control_manager_v1*>(manager));
-  }
-
-  void destroyWlrSource(void* source) {
-    zwlr_data_control_source_v1_destroy(static_cast<zwlr_data_control_source_v1*>(source));
-  }
-
-  int addWlrSourceListener(void* source, const void* listener, void* data) {
-    return zwlr_data_control_source_v1_add_listener(
-        static_cast<zwlr_data_control_source_v1*>(source),
-        static_cast<const zwlr_data_control_source_v1_listener*>(listener), data
-    );
-  }
-
-  void wlrSourceOffer(void* source, const char* mimeType) {
-    zwlr_data_control_source_v1_offer(static_cast<zwlr_data_control_source_v1*>(source), mimeType);
-  }
-
-  void wlrDeviceSetSelection(void* device, void* source) {
-    zwlr_data_control_device_v1_set_selection(
-        static_cast<zwlr_data_control_device_v1*>(device), static_cast<zwlr_data_control_source_v1*>(source)
-    );
-  }
-
-  void destroyWlrOffer(void* offer) {
-    zwlr_data_control_offer_v1_destroy(static_cast<zwlr_data_control_offer_v1*>(offer));
-  }
-
-  int addWlrOfferListener(void* offer, const void* listener, void* data) {
-    return zwlr_data_control_offer_v1_add_listener(
-        static_cast<zwlr_data_control_offer_v1*>(offer),
-        static_cast<const zwlr_data_control_offer_v1_listener*>(listener), data
-    );
-  }
-
-  void wlrOfferReceive(void* offer, const char* mimeType, int fd) {
-    zwlr_data_control_offer_v1_receive(static_cast<zwlr_data_control_offer_v1*>(offer), mimeType, fd);
-  }
-
-  const DataControlOps kExtDataControlOps = {
-      .managerInterfaceName = ext_data_control_manager_v1_interface.name,
-      .bindManager = &bindExtManager,
-      .destroyManager = &destroyExtManager,
-      .getDataDevice = &getExtDataDevice,
-      .destroyDevice = &destroyExtDevice,
-      .addDeviceListener = &addExtDeviceListener,
-      .createDataSource = &createExtDataSource,
-      .destroySource = &destroyExtSource,
-      .addSourceListener = &addExtSourceListener,
-      .sourceOffer = &extSourceOffer,
-      .deviceSetSelection = &extDeviceSetSelection,
-      .destroyOffer = &destroyExtOffer,
-      .addOfferListener = &addExtOfferListener,
-      .offerReceive = &extOfferReceive,
+  const ext_data_control_device_v1_listener kDeviceListener = {
+      .data_offer = [](void* data, ext_data_control_device_v1* /*device*/,
+                       ext_data_control_offer_v1* offer) { self(data).handleDataOffer(offer); },
+      .selection = [](void* data, ext_data_control_device_v1* /*device*/,
+                      ext_data_control_offer_v1* offer) { self(data).handleSelection(offer); },
+      .finished = [](void* data, ext_data_control_device_v1* /*device*/) { self(data).cleanup(); },
+      .primary_selection = [](void* data, ext_data_control_device_v1* /*device*/,
+                              ext_data_control_offer_v1* offer) { self(data).destroyOffer(offer); },
   };
 
-  const DataControlOps kWlrDataControlOps = {
-      .managerInterfaceName = zwlr_data_control_manager_v1_interface.name,
-      .bindManager = &bindWlrManager,
-      .destroyManager = &destroyWlrManager,
-      .getDataDevice = &getWlrDataDevice,
-      .destroyDevice = &destroyWlrDevice,
-      .addDeviceListener = &addWlrDeviceListener,
-      .createDataSource = &createWlrDataSource,
-      .destroySource = &destroyWlrSource,
-      .addSourceListener = &addWlrSourceListener,
-      .sourceOffer = &wlrSourceOffer,
-      .deviceSetSelection = &wlrDeviceSetSelection,
-      .destroyOffer = &destroyWlrOffer,
-      .addOfferListener = &addWlrOfferListener,
-      .offerReceive = &wlrOfferReceive,
+  const ext_data_control_offer_v1_listener kOfferListener = {
+      .offer = [](void* data, ext_data_control_offer_v1* offer, const char* mimeType) {
+        self(data).handleOfferMimeType(offer, mimeType);
+      },
   };
 
-  void handleExtDataOffer(void* data, ext_data_control_device_v1* /*device*/, ext_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handleDataOffer(offer);
-  }
-
-  void handleExtSelection(void* data, ext_data_control_device_v1* /*device*/, ext_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handleSelection(offer);
-  }
-
-  void handleExtFinished(void* data, ext_data_control_device_v1* /*device*/) {
-    static_cast<ClipboardService*>(data)->handleDeviceFinished();
-  }
-
-  void handleExtPrimarySelection(void* data, ext_data_control_device_v1* /*device*/, ext_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handlePrimarySelection(offer);
-  }
-
-  const ext_data_control_device_v1_listener kExtDeviceListener = {
-      .data_offer = &handleExtDataOffer,
-      .selection = &handleExtSelection,
-      .finished = &handleExtFinished,
-      .primary_selection = &handleExtPrimarySelection,
+  const ext_data_control_source_v1_listener kSourceListener = {
+      .send = [](void* data, ext_data_control_source_v1* source, const char* mimeType,
+                 std::int32_t fd) { self(data).handleSourceSend(source, mimeType, fd); },
+      .cancelled = [](void* data, ext_data_control_source_v1* source) { self(data).handleSourceCancelled(source); },
   };
-
-  void handleExtOfferMimeType(void* data, ext_data_control_offer_v1* offer, const char* mimeType) {
-    static_cast<ClipboardService*>(data)->handleOfferMimeType(offer, mimeType);
-  }
-
-  const ext_data_control_offer_v1_listener kExtOfferListener = {
-      .offer = &handleExtOfferMimeType,
-  };
-
-  void handleExtSourceSend(void* data, ext_data_control_source_v1* source, const char* mimeType, int fd) {
-    static_cast<ClipboardService*>(data)->handleSourceSend(source, mimeType, fd);
-  }
-
-  void handleExtSourceCancelled(void* data, ext_data_control_source_v1* source) {
-    static_cast<ClipboardService*>(data)->handleSourceCancelled(source);
-  }
-
-  const ext_data_control_source_v1_listener kExtSourceListener = {
-      .send = &handleExtSourceSend,
-      .cancelled = &handleExtSourceCancelled,
-  };
-
-  void handleWlrDataOffer(void* data, zwlr_data_control_device_v1* /*device*/, zwlr_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handleDataOffer(offer);
-  }
-
-  void handleWlrSelection(void* data, zwlr_data_control_device_v1* /*device*/, zwlr_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handleSelection(offer);
-  }
-
-  void handleWlrFinished(void* data, zwlr_data_control_device_v1* /*device*/) {
-    static_cast<ClipboardService*>(data)->handleDeviceFinished();
-  }
-
-  void
-  handleWlrPrimarySelection(void* data, zwlr_data_control_device_v1* /*device*/, zwlr_data_control_offer_v1* offer) {
-    static_cast<ClipboardService*>(data)->handlePrimarySelection(offer);
-  }
-
-  const zwlr_data_control_device_v1_listener kWlrDeviceListener = {
-      .data_offer = &handleWlrDataOffer,
-      .selection = &handleWlrSelection,
-      .finished = &handleWlrFinished,
-      .primary_selection = &handleWlrPrimarySelection,
-  };
-
-  void handleWlrOfferMimeType(void* data, zwlr_data_control_offer_v1* offer, const char* mimeType) {
-    static_cast<ClipboardService*>(data)->handleOfferMimeType(offer, mimeType);
-  }
-
-  const zwlr_data_control_offer_v1_listener kWlrOfferListener = {
-      .offer = &handleWlrOfferMimeType,
-  };
-
-  void handleWlrSourceSend(void* data, zwlr_data_control_source_v1* source, const char* mimeType, int fd) {
-    static_cast<ClipboardService*>(data)->handleSourceSend(source, mimeType, fd);
-  }
-
-  void handleWlrSourceCancelled(void* data, zwlr_data_control_source_v1* source) {
-    static_cast<ClipboardService*>(data)->handleSourceCancelled(source);
-  }
-
-  const zwlr_data_control_source_v1_listener kWlrSourceListener = {
-      .send = &handleWlrSourceSend,
-      .cancelled = &handleWlrSourceCancelled,
-  };
-
-  const void* deviceListenerFor(const DataControlOps& ops) {
-    return &ops == &kExtDataControlOps ? static_cast<const void*>(&kExtDeviceListener)
-                                       : static_cast<const void*>(&kWlrDeviceListener);
-  }
-
-  const void* offerListenerFor(const DataControlOps& ops) {
-    return &ops == &kExtDataControlOps ? static_cast<const void*>(&kExtOfferListener)
-                                       : static_cast<const void*>(&kWlrOfferListener);
-  }
-
-  const void* sourceListenerFor(const DataControlOps& ops) {
-    return &ops == &kExtDataControlOps ? static_cast<const void*>(&kExtSourceListener)
-                                       : static_cast<const void*>(&kWlrSourceListener);
-  }
 
 } // namespace
 
 ClipboardService::ClipboardService(security::StorageKeyProvider& storageKeyProvider)
-    : m_maxHistoryBytes(kDefaultMaxHistoryBytes), m_storageKeyProvider(storageKeyProvider) {}
-
-void ClipboardService::setMaxHistoryBytesForTesting(std::size_t maxBytes) {
-  m_maxHistoryBytes = maxBytes;
-  trimHistoryToBudget();
-}
+    : m_storageKeyProvider(storageKeyProvider) {}
 
 void ClipboardService::setHistoryRetentionEnabled(bool enabled) {
   if (m_historyRetention == enabled) {
@@ -478,7 +230,7 @@ void ClipboardService::setHistoryRetentionEnabled(bool enabled) {
 
   if (enabled) {
     if (m_dataKey.has_value()) {
-      (void)loadPersistedHistory();
+      loadPersistedHistory();
     }
   } else {
     // Keep only the most recent unpinned entry in memory; drop pins and
@@ -525,43 +277,22 @@ void ClipboardService::setMaxHistoryEntries(std::size_t maxEntries) {
 
 ClipboardService::~ClipboardService() { cleanup(); }
 
-const DataControlOps* extDataControlOps() { return &kExtDataControlOps; }
-
-const DataControlOps* wlrDataControlOps() { return &kWlrDataControlOps; }
-
 bool ClipboardEntry::isImage() const {
   return std::ranges::any_of(mimeTypes, [](const std::string& mimeType) { return mimeType.starts_with("image/"); });
 }
 
-bool ClipboardService::bind(void* manager, const DataControlOps* ops, wl_seat* seat) {
-  if (manager == nullptr || ops == nullptr || seat == nullptr) {
-    cleanup();
-    return false;
-  }
-
-  if (m_manager == manager && m_ops == ops && m_seat == seat && m_device != nullptr) {
-    return true;
+void ClipboardService::bind(ext_data_control_manager_v1* manager, wl_seat* seat) {
+  if (m_manager == manager && m_seat == seat && m_device != nullptr) {
+    return;
   }
 
   cleanup();
 
   m_manager = manager;
-  m_ops = ops;
   m_seat = seat;
-  m_device = m_ops->getDataDevice(m_manager, m_seat);
-  if (m_device == nullptr) {
-    kLog.warn("failed to create data control device");
-    return false;
-  }
-
-  if (m_ops->addDeviceListener(m_device, deviceListenerFor(*m_ops), this) != 0) {
-    kLog.warn("failed to attach clipboard device listener");
-    cleanup();
-    return false;
-  }
-
-  kLog.info("clipboard service bound via {}", m_ops->managerInterfaceName);
-  return true;
+  m_device = ext_data_control_manager_v1_get_data_device(manager, seat);
+  ext_data_control_device_v1_add_listener(m_device, &kDeviceListener, this);
+  kLog.info("clipboard service bound via {}", ext_data_control_manager_v1_interface.name);
 }
 
 void ClipboardService::cleanup() {
@@ -570,24 +301,19 @@ void ClipboardService::cleanup() {
   cancelActiveWrites();
   clearOffers();
 
-  if (m_ops != nullptr) {
-    for (auto& outgoing : m_outgoingSources) {
-      if (outgoing.source != nullptr) {
-        m_ops->destroySource(outgoing.source);
-      }
-    }
+  for (auto& outgoing : m_outgoingSources) {
+    ext_data_control_source_v1_destroy(outgoing.source);
   }
   m_outgoingSources.clear();
 
-  if (m_device != nullptr && m_ops != nullptr) {
-    m_ops->destroyDevice(m_device);
+  if (m_device != nullptr) {
+    ext_data_control_device_v1_destroy(m_device);
   }
 
   m_device = nullptr;
   m_selectionOffer = nullptr;
   setSelectionText(std::nullopt);
   m_seat = nullptr;
-  m_ops = nullptr;
   m_manager = nullptr;
 }
 
@@ -597,111 +323,21 @@ const std::deque<ClipboardEntry>& ClipboardService::history() const noexcept { r
 
 std::uint64_t ClipboardService::changeSerial() const noexcept { return m_changeSerial; }
 
-ClipboardPersistenceState ClipboardService::persistenceState() const noexcept { return m_persistenceState; }
-
 void ClipboardService::syncPersistence() {
   m_dataKey.reset();
-  setPersistenceState(ClipboardPersistenceState::Opening);
-
-  if (m_storageKeyProvider.state() == security::StorageKeyState::Ready) {
-    auto key = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::ClipboardHistory);
-    if (!key.has_value()) {
-      setPersistenceState(ClipboardPersistenceState::BackendError);
-      return;
-    }
-    activatePersistenceKey(std::move(*key));
+  if (m_storageKeyProvider.state() != security::StorageKeyState::Ready) {
     return;
   }
-
-  ClipboardPersistenceState state = ClipboardPersistenceState::BackendError;
-  switch (m_storageKeyProvider.state()) {
-  case security::StorageKeyState::Opening:
-    state = ClipboardPersistenceState::Opening;
-    break;
-  case security::StorageKeyState::Unavailable:
-    state = ClipboardPersistenceState::Unavailable;
-    break;
-  case security::StorageKeyState::Cancelled:
-    state = ClipboardPersistenceState::Cancelled;
-    break;
-  case security::StorageKeyState::DeniedOrLocked:
-    state = ClipboardPersistenceState::DeniedOrLocked;
-    break;
-  case security::StorageKeyState::MissingKey:
-    state = ClipboardPersistenceState::MissingKey;
-    break;
-  case security::StorageKeyState::Ready:
-  case security::StorageKeyState::BackendError:
-    break;
+  m_dataKey = m_storageKeyProvider.deriveKey(security::StorageKeyPurpose::ClipboardHistory);
+  if (m_dataKey.has_value()) {
+    loadPersistedHistory();
   }
-  setPersistenceState(state);
-}
-
-void ClipboardService::retryPersistence() { m_storageKeyProvider.retry(); }
-
-bool ClipboardService::clearEncryptedPersistenceForRecovery() {
-  namespace fs = std::filesystem;
-
-  m_dataKey.reset();
-  std::error_code ec;
-  fs::remove(manifestPath(), ec);
-  if (ec) {
-    kLog.warn("failed to remove encrypted clipboard manifest during recovery");
-    setPersistenceState(ClipboardPersistenceState::BackendError);
-    return false;
-  }
-
-  const fs::path entriesDir(entriesDirectory());
-  if (fs::exists(entriesDir, ec)) {
-    for (const auto& entry : fs::directory_iterator(entriesDir, ec)) {
-      if (entry.is_regular_file(ec) && entry.path().extension() == ".enc") {
-        fs::remove(entry.path(), ec);
-      }
-      if (ec) {
-        break;
-      }
-    }
-  }
-  if (ec) {
-    kLog.warn("failed to remove encrypted clipboard payloads during recovery");
-    setPersistenceState(ClipboardPersistenceState::BackendError);
-    return false;
-  }
-
-  m_history.clear();
-  m_historyBytes = 0;
-  ++m_changeSerial;
-  notifyChanged();
-  setPersistenceState(ClipboardPersistenceState::Opening);
-  return true;
 }
 
 bool ClipboardService::hasEncryptedPersistence() const {
   std::error_code ec;
   const bool exists = std::filesystem::exists(manifestPath(), ec);
   return !ec && exists;
-}
-
-void ClipboardService::activatePersistenceKey(security::SecureKey key) {
-  m_dataKey = std::move(key);
-  if (!loadPersistedHistory()) {
-    if (m_persistenceState == ClipboardPersistenceState::Opening) {
-      setPersistenceState(ClipboardPersistenceState::BackendError);
-    }
-    return;
-  }
-
-  setPersistenceState(ClipboardPersistenceState::Ready);
-}
-
-void ClipboardService::setPersistenceState(ClipboardPersistenceState state) {
-  if (m_persistenceState == state) {
-    return;
-  }
-  m_persistenceState = state;
-  if (m_persistenceChangeCallback) {
-    m_persistenceChangeCallback();
-  }
 }
 
 std::size_t ClipboardService::addPollFds(std::vector<pollfd>& fds) const {
@@ -1032,8 +668,8 @@ bool ClipboardService::forgetData(const ClipboardFingerprint& fingerprint) {
   const bool offered = std::ranges::any_of(m_outgoingSources, [&matches](const OutgoingSource& source) {
     return source.data != nullptr && matches(*source.data);
   });
-  if (offered && m_device != nullptr && m_ops != nullptr) {
-    m_ops->deviceSetSelection(m_device, nullptr);
+  if (offered) {
+    ext_data_control_device_v1_set_selection(m_device, nullptr);
     removed = true;
   }
   return removed;
@@ -1081,25 +717,17 @@ bool ClipboardService::copyData(std::vector<std::string> mimeTypes, std::vector<
 bool ClipboardService::copyData(
     std::vector<std::string> mimeTypes, std::shared_ptr<const std::vector<std::uint8_t>> data
 ) {
-  if (m_device == nullptr || m_ops == nullptr) {
+  if (m_device == nullptr) {
     return false;
   }
   if (mimeTypes.empty() || data == nullptr || data->empty()) {
     return false;
   }
 
-  void* source = m_ops->createDataSource(m_manager);
-  if (source == nullptr) {
-    return false;
-  }
-
-  if (m_ops->addSourceListener(source, sourceListenerFor(*m_ops), this) != 0) {
-    m_ops->destroySource(source);
-    return false;
-  }
-
+  ext_data_control_source_v1* const source = ext_data_control_manager_v1_create_data_source(m_manager);
+  ext_data_control_source_v1_add_listener(source, &kSourceListener, this);
   for (const auto& mimeType : mimeTypes) {
-    m_ops->sourceOffer(source, mimeType.c_str());
+    ext_data_control_source_v1_offer(source, mimeType.c_str());
   }
   m_outgoingSources.push_back(
       OutgoingSource{
@@ -1108,15 +736,11 @@ bool ClipboardService::copyData(
           .data = std::move(data),
       }
   );
-  m_ops->deviceSetSelection(m_device, source);
+  ext_data_control_device_v1_set_selection(m_device, source);
   return true;
 }
 
 void ClipboardService::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
-
-void ClipboardService::setPersistenceChangeCallback(ChangeCallback callback) {
-  m_persistenceChangeCallback = std::move(callback);
-}
 
 void ClipboardService::dispatchReadEvents(short revents) {
   if (m_activeRead.fd < 0) {
@@ -1190,23 +814,12 @@ void ClipboardService::dispatchPollEvents(const std::vector<pollfd>& fds, std::s
   flushPendingOrphanAdopt();
 }
 
-void ClipboardService::handleDataOffer(void* offer) {
-  if (offer == nullptr || m_ops == nullptr) {
-    return;
-  }
-
-  m_offers.push_back(
-      OfferState{
-          .offer = offer,
-          .mimeTypes = {},
-      }
-  );
-  if (m_ops->addOfferListener(offer, offerListenerFor(*m_ops), this) != 0) {
-    kLog.warn("failed to attach clipboard offer listener");
-  }
+void ClipboardService::handleDataOffer(ext_data_control_offer_v1* offer) {
+  m_offers.push_back({.offer = offer, .mimeTypes = {}});
+  ext_data_control_offer_v1_add_listener(offer, &kOfferListener, this);
 }
 
-void ClipboardService::handleOfferMimeType(void* offer, const char* mimeType) {
+void ClipboardService::handleOfferMimeType(ext_data_control_offer_v1* offer, const char* mimeType) {
   auto* state = findOffer(offer);
   if (state == nullptr || mimeType == nullptr) {
     return;
@@ -1214,7 +827,7 @@ void ClipboardService::handleOfferMimeType(void* offer, const char* mimeType) {
   state->mimeTypes.emplace_back(mimeType);
 }
 
-void ClipboardService::handleSelection(void* offer) {
+void ClipboardService::handleSelection(ext_data_control_offer_v1* offer) {
   cancelActiveRead();
   destroyOffer(m_selectionOffer);
   m_selectionOffer = offer;
@@ -1308,11 +921,7 @@ void ClipboardService::adoptOrphanedSelection() {
   }
 }
 
-void ClipboardService::handlePrimarySelection(void* offer) { destroyOffer(offer); }
-
-void ClipboardService::handleDeviceFinished() { cleanup(); }
-
-void ClipboardService::handleSourceSend(void* source, const char* mimeType, int fd) {
+void ClipboardService::handleSourceSend(ext_data_control_source_v1* source, const char* mimeType, int fd) {
   const auto it = std::ranges::find(m_outgoingSources, source, &OutgoingSource::source);
   if (it != m_outgoingSources.end() && mimeType != nullptr) {
     const auto mimeIt = std::ranges::find(it->mimeTypes, std::string_view(mimeType));
@@ -1325,15 +934,13 @@ void ClipboardService::handleSourceSend(void* source, const char* mimeType, int 
   }
 }
 
-void ClipboardService::handleSourceCancelled(void* source) {
+void ClipboardService::handleSourceCancelled(ext_data_control_source_v1* source) {
   const auto it = std::ranges::find(m_outgoingSources, source, &OutgoingSource::source);
   if (it == m_outgoingSources.end()) {
     return;
   }
 
-  if (m_ops != nullptr && it->source != nullptr) {
-    m_ops->destroySource(it->source);
-  }
+  ext_data_control_source_v1_destroy(it->source);
   for (auto& write : m_activeWrites) {
     if (write.source == source) {
       write.source = nullptr;
@@ -1342,37 +949,29 @@ void ClipboardService::handleSourceCancelled(void* source) {
   m_outgoingSources.erase(it);
 }
 
-const ClipboardService::OfferState* ClipboardService::findOffer(void* offer) const {
+const ClipboardService::OfferState* ClipboardService::findOffer(ext_data_control_offer_v1* offer) const {
   const auto it = std::ranges::find(m_offers, offer, &OfferState::offer);
   return it != m_offers.end() ? &*it : nullptr;
 }
 
-ClipboardService::OfferState* ClipboardService::findOffer(void* offer) {
+ClipboardService::OfferState* ClipboardService::findOffer(ext_data_control_offer_v1* offer) {
   const auto it = std::ranges::find(m_offers, offer, &OfferState::offer);
   return it != m_offers.end() ? &*it : nullptr;
 }
 
-void ClipboardService::destroyOffer(void* offer) {
-  if (offer == nullptr || m_ops == nullptr) {
-    return;
-  }
-
+void ClipboardService::destroyOffer(ext_data_control_offer_v1* offer) {
   const auto it = std::ranges::find(m_offers, offer, &OfferState::offer);
   if (it == m_offers.end()) {
     return;
   }
 
-  m_ops->destroyOffer(offer);
+  ext_data_control_offer_v1_destroy(offer);
   m_offers.erase(it);
 }
 
 void ClipboardService::clearOffers() {
-  if (m_ops != nullptr) {
-    for (auto& offer : m_offers) {
-      if (offer.offer != nullptr) {
-        m_ops->destroyOffer(offer.offer);
-      }
-    }
+  for (const auto& offer : m_offers) {
+    ext_data_control_offer_v1_destroy(offer.offer);
   }
   m_offers.clear();
 }
@@ -1396,11 +995,7 @@ void ClipboardService::cancelActiveWrites() {
   m_activeWrites.clear();
 }
 
-bool ClipboardService::startReceive(void* offer) {
-  if (m_ops == nullptr) {
-    return false;
-  }
-
+bool ClipboardService::startReceive(ext_data_control_offer_v1* offer) {
   const OfferState* state = findOffer(offer);
   if (state == nullptr) {
     return false;
@@ -1420,7 +1015,7 @@ bool ClipboardService::startReceive(void* offer) {
     return false;
   }
 
-  m_ops->offerReceive(offer, mimeType.c_str(), pipeFds[1]);
+  ext_data_control_offer_v1_receive(offer, mimeType.c_str(), pipeFds[1]);
   close(pipeFds[1]);
 
   m_activeRead.fd = pipeFds[0];
@@ -1623,47 +1218,30 @@ void ClipboardService::addToHistory(ClipboardEntry entry) {
   notifyChanged();
 }
 
-bool ClipboardService::loadPersistedHistory() {
-  namespace fs = std::filesystem;
-
-  if (!m_dataKey.has_value()) {
-    return false;
-  }
-
+void ClipboardService::loadPersistedHistory() {
   secureClipboardStorage(stateDirectory());
 
   std::error_code ec;
-  if (fs::exists(manifestPath(), ec)) {
-    return !ec && loadEncryptedHistory();
+  if (!std::filesystem::exists(manifestPath(), ec)) {
+    if (ec) {
+      kLog.warn("failed to inspect encrypted clipboard manifest: {}", ec.message());
+    }
+    return;
   }
-  if (ec) {
-    kLog.warn("failed to inspect encrypted clipboard manifest: {}", ec.message());
-    return false;
-  }
-  return true;
-}
 
-bool ClipboardService::loadEncryptedHistory() {
   const auto result = security::readEncryptedFile(
       manifestPath(), *m_dataKey,
       security::EncryptionContext{.purpose = std::string(kManifestPurpose), .objectId = "index"}, kMaxManifestBytes
   );
   if (!result.succeeded()) {
     kLog.warn("failed to decrypt clipboard manifest (status={})", static_cast<int>(result.status));
-    if (result.status != security::EncryptedReadStatus::IoError) {
-      setPersistenceState(ClipboardPersistenceState::RecoveryRequired);
-    }
-    return false;
+    return;
   }
 
   std::deque<ClipboardEntry> entries;
   if (!parseManifest(result.plaintext, entries)) {
     kLog.warn("decrypted clipboard manifest is invalid");
-    setPersistenceState(
-        result.status == security::EncryptedReadStatus::IoError ? ClipboardPersistenceState::BackendError
-                                                                : ClipboardPersistenceState::RecoveryRequired
-    );
-    return false;
+    return;
   }
 
   if (m_historyRetention) {
@@ -1674,7 +1252,6 @@ bool ClipboardService::loadEncryptedHistory() {
   }
 
   kLog.info("loaded encrypted clipboard history");
-  return true;
 }
 
 bool ClipboardService::parseManifest(
@@ -1868,7 +1445,7 @@ void ClipboardService::trimHistoryToBudget() {
     // the oldest image instead of the oldest entry keeps a screenshot from
     // evicting a day of copied snippets. Falls back to the oldest entry when no
     // unpinned image is left, so this always terminates.
-    if (unpinnedBytes > m_maxHistoryBytes) {
+    if (unpinnedBytes > kMaxHistoryBytes) {
       eraseAt(oldestUnpinnedImage().value_or(m_history.size() - 1));
       continue;
     }
@@ -1898,7 +1475,6 @@ bool ClipboardService::loadEntryPayload(ClipboardEntry& entry) {
     if (result.status != security::EncryptedReadStatus::NotFound) {
       kLog.warn("failed to decrypt clipboard payload {} (status={})", entry.storageId, static_cast<int>(result.status));
     }
-    setPersistenceState(ClipboardPersistenceState::RecoveryRequired);
     return false;
   }
 
@@ -1984,7 +1560,9 @@ bool ClipboardService::isEmptyTextPayload(const std::vector<std::uint8_t>& data)
   return !sawContent;
 }
 
-bool ClipboardService::queueOutgoingWrite(void* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data) {
+bool ClipboardService::queueOutgoingWrite(
+    ext_data_control_source_v1* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data
+) {
   if (fd < 0 || data == nullptr || data->empty()) {
     return false;
   }

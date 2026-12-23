@@ -47,7 +47,6 @@ foreach _desktop_p : [
   ['umbriel-screen-capture-v1', files('protocols/umbriel-screen-capture-v1.xml')],
   ['umbriel-toplevel-icon-v1', files('protocols/umbriel-toplevel-icon-v1.xml')],
   ['virtual-keyboard-unstable-v1', files('protocols/virtual-keyboard-unstable-v1.xml')],
-  ['wlr-data-control-unstable-v1', files('protocols/wlr-data-control-unstable-v1.xml')],
   ['wlr-foreign-toplevel-management-unstable-v1', files('protocols/wlr-foreign-toplevel-management-unstable-v1.xml')],
   ['wlr-gamma-control-unstable-v1', files('protocols/wlr-gamma-control-unstable-v1.xml')],
   ['wlr-output-management-unstable-v1', files('protocols/wlr-output-management-unstable-v1.xml')],

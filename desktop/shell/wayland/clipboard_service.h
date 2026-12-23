@@ -19,19 +19,11 @@
 #include <string_view>
 #include <vector>
 
-struct wl_registry;
+struct ext_data_control_device_v1;
+struct ext_data_control_manager_v1;
+struct ext_data_control_offer_v1;
+struct ext_data_control_source_v1;
 struct wl_seat;
-
-enum class ClipboardPersistenceState {
-  Opening,
-  Ready,
-  Unavailable,
-  Cancelled,
-  DeniedOrLocked,
-  MissingKey,
-  RecoveryRequired,
-  BackendError,
-};
 
 struct ClipboardEntry {
   std::string storageId;
@@ -58,31 +50,6 @@ struct ClipboardFingerprint {
   bool operator==(const ClipboardFingerprint&) const = default;
 };
 
-struct DataControlOps {
-  const char* managerInterfaceName = nullptr;
-
-  void* (*bindManager)(wl_registry* registry, std::uint32_t name, std::uint32_t version) = nullptr;
-  void (*destroyManager)(void* manager) = nullptr;
-
-  void* (*getDataDevice)(void* manager, wl_seat* seat) = nullptr;
-  void (*destroyDevice)(void* device) = nullptr;
-  int (*addDeviceListener)(void* device, const void* listener, void* data) = nullptr;
-
-  void* (*createDataSource)(void* manager) = nullptr;
-  void (*destroySource)(void* source) = nullptr;
-  int (*addSourceListener)(void* source, const void* listener, void* data) = nullptr;
-  void (*sourceOffer)(void* source, const char* mimeType) = nullptr;
-
-  void (*deviceSetSelection)(void* device, void* source) = nullptr;
-
-  void (*destroyOffer)(void* offer) = nullptr;
-  int (*addOfferListener)(void* offer, const void* listener, void* data) = nullptr;
-  void (*offerReceive)(void* offer, const char* mimeType, int fd) = nullptr;
-};
-
-const DataControlOps* extDataControlOps();
-const DataControlOps* wlrDataControlOps();
-
 class ClipboardService : public TextClipboard {
 public:
   using ChangeCallback = std::function<void()>;
@@ -93,13 +60,12 @@ public:
   ClipboardService(const ClipboardService&) = delete;
   ClipboardService& operator=(const ClipboardService&) = delete;
 
-  bool bind(void* manager, const DataControlOps* ops, wl_seat* seat);
+  void bind(ext_data_control_manager_v1* manager, wl_seat* seat);
   void cleanup();
 
   bool isAvailable() const noexcept;
   const std::deque<ClipboardEntry>& history() const noexcept;
   std::uint64_t changeSerial() const noexcept;
-  ClipboardPersistenceState persistenceState() const noexcept;
   std::size_t addPollFds(std::vector<pollfd>& fds) const;
   // The poll source has to advertise an immediate timeout while this is set:
   // adoption is only flushed from dispatchPollEvents, and a NULL selection
@@ -107,8 +73,6 @@ public:
   bool hasPendingOrphanAdopt() const noexcept;
 
   void syncPersistence();
-  void retryPersistence();
-  [[nodiscard]] bool clearEncryptedPersistenceForRecovery();
   bool hasEncryptedPersistence() const;
   bool ensureEntryLoaded(std::size_t index);
   std::optional<std::string> imageDataUri(std::size_t index);
@@ -142,10 +106,6 @@ public:
   // regardless of history retention.
   void setKeepFromClosedApps(bool enabled);
 
-  // Test seam: the byte budget is a constant in production, and reaching it for
-  // real would mean pushing hundreds of megabytes through the transport.
-  void setMaxHistoryBytesForTesting(std::size_t maxBytes);
-
   bool copyText(std::string text);
   bool copyText(std::string text, const std::string& mimeType);
   bool copyImagePng(std::vector<std::uint8_t> png);
@@ -159,28 +119,25 @@ public:
   void clearUnpinnedHistory();
   void clearHistory();
   void setChangeCallback(ChangeCallback callback);
-  void setPersistenceChangeCallback(ChangeCallback callback);
-  void dispatchReadEvents(short revents);
   void dispatchPollEvents(const std::vector<pollfd>& fds, std::size_t startIdx, std::size_t count);
 
-  // Protocol callback entrypoints used by the generated listeners.
-  void handleDataOffer(void* offer);
-  void handleOfferMimeType(void* offer, const char* mimeType);
-  void handleSelection(void* offer);
-  void handlePrimarySelection(void* offer);
-  void handleDeviceFinished();
-  void handleSourceSend(void* source, const char* mimeType, int fd);
-  void handleSourceCancelled(void* source);
+  // Called by the protocol listeners.
+  void handleDataOffer(ext_data_control_offer_v1* offer);
+  void handleOfferMimeType(ext_data_control_offer_v1* offer, const char* mimeType);
+  void handleSelection(ext_data_control_offer_v1* offer);
+  void destroyOffer(ext_data_control_offer_v1* offer);
+  void handleSourceSend(ext_data_control_source_v1* source, const char* mimeType, int fd);
+  void handleSourceCancelled(ext_data_control_source_v1* source);
 
 private:
   struct OfferState {
-    void* offer = nullptr;
+    ext_data_control_offer_v1* offer = nullptr;
     std::vector<std::string> mimeTypes;
   };
 
   struct ActiveRead {
     int fd = -1;
-    void* offer = nullptr;
+    ext_data_control_offer_v1* offer = nullptr;
     std::string mimeType;
     std::vector<std::uint8_t> buffer;
     std::vector<std::string> offeredMimeTypes;
@@ -190,7 +147,7 @@ private:
   };
 
   struct OutgoingSource {
-    void* source = nullptr;
+    ext_data_control_source_v1* source = nullptr;
     std::vector<std::string> mimeTypes;
     std::shared_ptr<const std::vector<std::uint8_t>> data;
   };
@@ -206,18 +163,17 @@ private:
 
   struct ActiveWrite {
     int fd = -1;
-    void* source = nullptr;
+    ext_data_control_source_v1* source = nullptr;
     std::shared_ptr<const std::vector<std::uint8_t>> data;
     std::size_t offset = 0;
   };
 
-  const OfferState* findOffer(void* offer) const;
-  OfferState* findOffer(void* offer);
-  void destroyOffer(void* offer);
+  const OfferState* findOffer(ext_data_control_offer_v1* offer) const;
+  OfferState* findOffer(ext_data_control_offer_v1* offer);
   void clearOffers();
   void cancelActiveRead();
   void cancelActiveWrites();
-  bool startReceive(void* offer);
+  bool startReceive(ext_data_control_offer_v1* offer);
   void finishRead(bool discard);
   void setSelectionText(std::optional<std::string> text);
   void adoptOrphanedSelection();
@@ -225,10 +181,7 @@ private:
   static bool payloadLooksComplete(std::string_view mimeType, std::span<const std::uint8_t> data);
   void addToHistory(ClipboardEntry entry);
   std::size_t pinnedCount() const noexcept;
-  void activatePersistenceKey(security::SecureKey key);
-  void setPersistenceState(ClipboardPersistenceState state);
-  [[nodiscard]] bool loadPersistedHistory();
-  [[nodiscard]] bool loadEncryptedHistory();
+  void loadPersistedHistory();
   bool parseManifest(std::span<const std::uint8_t> contents, std::deque<ClipboardEntry>& entries) const;
   void mergePersistedHistory(std::deque<ClipboardEntry> entries);
   bool persistHistory(bool force = false);
@@ -249,19 +202,20 @@ private:
   static std::string buildTextPreview(const std::vector<std::uint8_t>& data);
   bool copyData(std::vector<std::string> mimeTypes, std::vector<std::uint8_t> data);
   bool copyData(std::vector<std::string> mimeTypes, std::shared_ptr<const std::vector<std::uint8_t>> data);
-  bool queueOutgoingWrite(void* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data);
+  bool
+  queueOutgoingWrite(ext_data_control_source_v1* source, int fd, std::shared_ptr<const std::vector<std::uint8_t>> data);
+  void dispatchReadEvents(short revents);
   void dispatchWriteEvents(int fd, short revents);
   void drainOutgoingWrite(std::size_t index);
   void closeActiveWrite(std::size_t index);
   void notifyChanged() const;
 
-  void* m_manager = nullptr;
-  const DataControlOps* m_ops = nullptr;
+  ext_data_control_manager_v1* m_manager = nullptr;
   wl_seat* m_seat = nullptr;
-  void* m_device = nullptr;
+  ext_data_control_device_v1* m_device = nullptr;
 
   std::vector<OfferState> m_offers;
-  void* m_selectionOffer = nullptr;
+  ext_data_control_offer_v1* m_selectionOffer = nullptr;
   ActiveRead m_activeRead;
   std::vector<OutgoingSource> m_outgoingSources;
   std::vector<ActiveWrite> m_activeWrites;
@@ -272,7 +226,6 @@ private:
   bool m_historyRetention = true;
   bool m_keepFromClosedApps = true;
   bool m_pendingOrphanAdopt = false;
-  std::size_t m_maxHistoryBytes;
   std::optional<SelectionBackup> m_selectionBackup;
   // Text of the live selection, or nullopt when it is empty or not text.
   std::mutex m_selectionMutex;
@@ -281,7 +234,5 @@ private:
   security::StorageKeyProvider& m_storageKeyProvider;
   std::optional<security::SecureKey> m_dataKey;
   ClipboardThumbnailer m_thumbnailer;
-  ClipboardPersistenceState m_persistenceState = ClipboardPersistenceState::Opening;
   ChangeCallback m_changeCallback;
-  ChangeCallback m_persistenceChangeCallback;
 };
