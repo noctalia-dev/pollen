@@ -77,6 +77,7 @@
 #include "system/lock_keys_service.h"
 #include "system/weather_poll_source.h"
 #include "system/weather_service.h"
+#include "theme/app_theme_sync.h"
 #include "theme/template_apply_service.h"
 #include "theme/theme_service.h"
 #include "time/time_poll_source.h"
@@ -183,8 +184,6 @@ private:
   // startup and on a 6h repeating timer so long-lived sessions pick up new plugin versions.
   void runPluginAutoUpdate();
   void scheduleNotificationShellRefresh();
-  // Holds template application while a wallpaper change is decoding or transitioning.
-  void holdTemplatesForWallpaperChange();
   void syncClipboardService();
   void syncStorageKeyProvider();
   bool runShellCommand(const std::string& command, const std::vector<process::EnvOverride>& env = {});
@@ -371,7 +370,10 @@ private:
   Timer m_launcherAutoPasteTimer;
   Timer m_pluginAutoUpdateTimer;
   Timer m_graphicsRecoveryTimer;
-  Timer m_templateHoldTimer;
+  pollen::desktop::theme::AppThemeSync m_appThemeSync{
+      m_configService, m_themeService, m_templateApplyService, m_hookManager,
+      [this] { return m_wallpaper.changeInProgress(); }
+  };
   int m_graphicsRecoveryAttempts = 0;
   bool m_graphicsRecoveryScheduled = false;
 

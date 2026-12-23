@@ -69,32 +69,11 @@
 
 namespace {
   constexpr Logger kLog("app");
-  constexpr auto kTemplateHoldPoll = std::chrono::milliseconds(100);
-  // Bounds the hold so a stream of redirected transitions cannot starve template application.
-  constexpr auto kTemplateHoldLimit = std::chrono::seconds(10);
 
   void signal_handler(int signum) {
     if (signum == SIGTERM || signum == SIGINT) {
       scripting::ScriptRuntime::setShutdownSignal(signum);
       Application::s_shutdownRequested = true;
-    }
-  }
-
-  void syncGSettingsColorScheme(std::string_view mode) {
-    if (mode.empty()) {
-      return;
-    }
-    const std::string pref = mode == "light" ? "prefer-light" : "prefer-dark";
-    if (process::commandExists("gsettings")) {
-      std::string cmd = "gsettings set org.gnome.desktop.interface color-scheme \"";
-      cmd += pref;
-      cmd += '\"';
-      (void)process::runAsync(cmd);
-    } else if (process::commandExists("dconf")) {
-      std::string cmd = "dconf write /org/gnome/desktop/interface/color-scheme \"'";
-      cmd += pref;
-      cmd += "'\"";
-      (void)process::runAsync(cmd);
     }
   }
 } // namespace
@@ -108,24 +87,6 @@ void Application::scheduleNotificationShellRefresh() {
     m_notificationShellRefreshScheduled = false;
     m_bar.refresh();
     m_panelManager.refreshPanel("control-center");
-  });
-}
-
-void Application::holdTemplatesForWallpaperChange() {
-  if (!m_wallpaper.changeInProgress()) {
-    return;
-  }
-  m_templateApplyService.setHeld(true);
-  if (m_templateHoldTimer.active()) {
-    return; // the cap counts from the first change of the hold
-  }
-  const auto deadline = std::chrono::steady_clock::now() + kTemplateHoldLimit;
-  m_templateHoldTimer.startRepeating(kTemplateHoldPoll, [this, deadline] {
-    if (m_wallpaper.changeInProgress() && std::chrono::steady_clock::now() < deadline) {
-      return;
-    }
-    m_templateHoldTimer.stop();
-    m_templateApplyService.setHeld(false);
   });
 }
 
@@ -373,64 +334,19 @@ void Application::initStyleThemeAndWayland() {
 
   m_scriptApi.setOpenPluginSettingsHook([this](const std::string&) { m_panelManager.openSettingsWindow("plugins"); });
 
-  // Runs once per applied generation: the gsettings color-scheme write has to land after the
-  // gtk-theme templates, and colors_changed only concerns a palette that actually changed.
-  m_templateApplyService.setAfterApplyCallback([this](std::string_view appliedMode, bool paletteChanged) {
-    if (m_configService.config().theme.syncColorScheme) {
-      syncGSettingsColorScheme(appliedMode);
-    }
-    if (paletteChanged) {
-      m_hookManager.fire(HookKind::ColorsChanged);
-    }
-  });
-  m_templateApplyService.setWarningCallback([](std::string_view /*warning*/) {});
-
-  m_themeService.setResolvedCallback([this, lastResolvedThemeMode = std::optional<std::string>{},
-                                      lastGeneratedPalette = std::optional<pollen::desktop::theme::GeneratedPalette>{},
-                                      syncScriptApiWallpaperDirectory](
+  m_themeService.setResolvedCallback([this, syncScriptApiWallpaperDirectory](
                                          const pollen::desktop::theme::GeneratedPalette& generated,
                                          std::string_view mode
-                                     ) mutable {
+                                     ) {
     if (m_desktopIpcServer) {
       m_desktopIpcServer->paletteChanged();
     }
-    const std::string resolvedMode(mode);
-    const std::string configuredMode(enumToKey(kThemeModes, m_themeService.configuredMode()));
     m_scriptApi.setDarkMode(!m_themeService.isLightMode());
     syncScriptApiWallpaperDirectory();
-    const std::optional<std::string> previousMode = lastResolvedThemeMode;
-    lastResolvedThemeMode = resolvedMode;
-    const bool colorsChanged = !lastGeneratedPalette.has_value() || *lastGeneratedPalette != generated;
-    lastGeneratedPalette = generated;
-    m_templateApplyService.apply(generated, mode, /*force=*/false, /*paletteChanged=*/colorsChanged);
-    if (previousMode.has_value() && *previousMode != resolvedMode) {
-      m_hookManager.fire(
-          HookKind::ThemeModeChanged,
-          {{"POLLEN_DESKTOP_THEME_MODE", resolvedMode},
-           {"POLLEN_DESKTOP_THEME_MODE_PREVIOUS", *previousMode},
-           {"POLLEN_DESKTOP_THEME_MODE_CONFIGURED", configuredMode}}
-      );
-    }
+    m_appThemeSync.onThemeResolved(generated, mode);
   });
   m_themeService.apply();
-  {
-    // Enabling the key alone leaves the template inputs unchanged, so no application would
-    // carry the write; sync the current mode directly.
-    static bool lastSyncColorScheme = m_configService.config().theme.syncColorScheme;
-    m_configService.addReloadCallback(
-        [this] {
-          const bool current = m_configService.config().theme.syncColorScheme;
-          if (current == lastSyncColorScheme) {
-            return;
-          }
-          lastSyncColorScheme = current;
-          if (current) {
-            syncGSettingsColorScheme(m_themeService.resolvedMode());
-          }
-        },
-        "theme-color-scheme-sync"
-    );
-  }
+  m_configService.addReloadCallback([this] { m_appThemeSync.onConfigReload(); }, "theme-color-scheme-sync");
   syncScriptApiWallpaperDirectory();
   syncScriptApiShellTimeFormats();
   m_configService.addReloadCallback([this] { m_themeService.onConfigReload(); }, "theme");
@@ -660,7 +576,7 @@ void Application::initAuxServicesAndHooks() {
   // Register all wallpaper consumers in the single-callback slot.
   m_configService.setWallpaperChangeCallback([this] {
     const auto wallpaperChanges = m_wallpaper.onStateChange();
-    holdTemplatesForWallpaperChange();
+    m_appThemeSync.onWallpaperChange();
     if (m_syncScriptApiOutputs) {
       m_syncScriptApiOutputs();
     }
