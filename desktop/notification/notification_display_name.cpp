@@ -53,29 +53,6 @@ namespace {
     return std::nullopt;
   }
 
-  std::string prettifyIdentifier(std::string value) {
-    if (value.empty()) {
-      return value;
-    }
-    for (char& ch : value) {
-      if (ch == '-' || ch == '_' || ch == '.') {
-        ch = ' ';
-      }
-    }
-    bool capitalize = true;
-    for (char& ch : value) {
-      if (std::isspace(static_cast<unsigned char>(ch)) != 0) {
-        capitalize = true;
-        continue;
-      }
-      if (capitalize) {
-        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-        capitalize = false;
-      }
-    }
-    return value;
-  }
-
   bool looksLikeTechnicalId(std::string_view name) {
     if (name.empty() || name.contains(' ')) {
       return false;
@@ -114,7 +91,7 @@ namespace {
       }
     }
     if (looksLikeTechnicalId(primary)) {
-      return prettifyIdentifier(std::string(primary));
+      return app_identity::prettifyIdentifier(std::string(primary));
     }
     return std::string(primary);
   }

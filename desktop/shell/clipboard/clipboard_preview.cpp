@@ -359,14 +359,13 @@ void ClipboardPreview::addText(float width) {
   Flex* content = m_scroll->content();
   m_history.ensureLoaded(*m_historyIndex);
   const auto& loadedEntry = m_history.entries()[*m_historyIndex];
-  constexpr std::size_t kMaxPreviewChars = 8000;
+  constexpr std::size_t kMaxPreviewBytes = 8000;
   constexpr int kMaxPreviewLines = 200;
 
-  std::string text(loadedEntry.data.begin(), loadedEntry.data.end());
-  const bool truncated = text.size() > kMaxPreviewChars;
-  if (truncated) {
-    text.resize(kMaxPreviewChars);
-  }
+  const bool truncated = loadedEntry.data.size() > kMaxPreviewBytes;
+  const std::string text = StringUtils::truncateUtf8(
+      {reinterpret_cast<const char*>(loadedEntry.data.data()), loadedEntry.data.size()}, kMaxPreviewBytes
+  );
 
   // Expand tabs to 4 spaces once up front; Pango's natural wrapping then
   // handles everything else: newlines become paragraph breaks, each

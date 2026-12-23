@@ -371,51 +371,51 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
   }
 
   if (type == "sysmon") {
-    if (m_sysmon == nullptr) {
-      kLog.warn("desktop widget factory: sysmon requires SystemMonitorService");
+    if (m_sysmon == nullptr || m_scriptDeps.configService == nullptr) {
+      kLog.warn("desktop widget factory: sysmon requires SystemMonitorService and ConfigService");
       return nullptr;
     }
-    auto parseStat = [](const std::string& s) -> DesktopSysmonStat {
+    auto parseStat = [](const std::string& s) -> SysmonStat {
       if (s == "cpu_temp") {
-        return DesktopSysmonStat::CpuTemp;
+        return SysmonStat::CpuTemp;
       }
       if (s == "cpu_freq") {
-        return DesktopSysmonStat::CpuFreq;
+        return SysmonStat::CpuFreq;
       }
       if (s == "gpu_temp") {
-        return DesktopSysmonStat::GpuTemp;
+        return SysmonStat::GpuTemp;
       }
       if (s == "gpu_usage") {
-        return DesktopSysmonStat::GpuUsage;
+        return SysmonStat::GpuUsage;
       }
       if (s == "gpu_vram") {
-        return DesktopSysmonStat::GpuVram;
+        return SysmonStat::GpuVram;
       }
       if (s == "gpu_vram_used") {
-        return DesktopSysmonStat::GpuVramUsed;
+        return SysmonStat::GpuVramUsed;
       }
       if (s == "ram_pct") {
-        return DesktopSysmonStat::RamPct;
+        return SysmonStat::RamPct;
       }
       if (s == "swap_pct") {
-        return DesktopSysmonStat::SwapPct;
+        return SysmonStat::SwapPct;
       }
       if (s == "net_rx") {
-        return DesktopSysmonStat::NetRx;
+        return SysmonStat::NetRx;
       }
       if (s == "net_tx") {
-        return DesktopSysmonStat::NetTx;
+        return SysmonStat::NetTx;
       }
-      return DesktopSysmonStat::CpuUsage;
+      return SysmonStat::CpuUsage;
     };
-    const DesktopSysmonStat stat = parseStat(getStringSetting(settings, "stat", "cpu_usage"));
+    const SysmonStat stat = parseStat(getStringSetting(settings, "stat", "cpu_usage"));
     const std::string displayStr = getStringSetting(settings, "display", "graph");
     const DesktopSysmonDisplayMode displayMode =
         displayStr == "gauge" ? DesktopSysmonDisplayMode::Gauge : DesktopSysmonDisplayMode::Graph;
     const std::string gaugeLayoutStr = getStringSetting(settings, "gauge_layout", "horizontal");
     const DesktopSysmonGaugeLayout gaugeLayout =
         gaugeLayoutStr == "vertical" ? DesktopSysmonGaugeLayout::Vertical : DesktopSysmonGaugeLayout::Horizontal;
-    std::optional<DesktopSysmonStat> stat2;
+    std::optional<SysmonStat> stat2;
     if (displayMode == DesktopSysmonDisplayMode::Graph) {
       const std::string stat2Str = getStringSetting(settings, "stat2");
       if (!stat2Str.empty()) {
@@ -423,7 +423,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
       }
     }
     auto widget = std::make_unique<DesktopSysmonWidget>(
-        m_sysmon,
+        *m_sysmon, *m_scriptDeps.configService,
         DesktopSysmonWidget::Options{
             .stat = stat,
             .stat2 = stat2,
@@ -435,9 +435,7 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
             .networkInterface = getStringSetting(settings, "interface"),
             .networkSpeedUnit =
                 FormatUnits::decimalByteRateUnitFromString(getStringSetting(settings, "network_speed_unit", "auto")),
-            .networkSpeedLabelStyle = getBoolSetting(settings, "network_speed_compact", false)
-                ? FormatUnits::ByteRateLabelStyle::Compact
-                : FormatUnits::ByteRateLabelStyle::Full,
+            .networkSpeedCompact = getBoolSetting(settings, "network_speed_compact", false),
             .networkSpeedDecimalPlaces = std::clamp(
                 getIntSetting(settings, "network_speed_decimal_places", 1),
                 FormatUnits::kMinCompactByteRateDecimalPlaces, FormatUnits::kMaxCompactByteRateDecimalPlaces
@@ -445,7 +443,6 @@ std::unique_ptr<DesktopWidget> DesktopWidgetFactory::create(
             .showLabel = getBoolSetting(settings, "show_label", true),
             .labelMinWidth = getFloatSetting(settings, "label_min_width", 0.0F),
             .shadow = getTextShadowSetting(settings),
-            .config = m_scriptDeps.configService,
         }
     );
     applyCommonSettings(*widget, settings);

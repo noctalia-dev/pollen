@@ -41,7 +41,6 @@ namespace pollen::desktop::theme {
       std::string configFile;
       std::unordered_set<std::string> enabledTemplates;
       std::function<bool()> cancelRequested;
-      std::function<void(std::string)> hookWarningCallback;
       std::string schemeType = "content";
       std::string iconTheme;
       bool verbose = true;

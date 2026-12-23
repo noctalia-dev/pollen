@@ -50,12 +50,15 @@ struct ContextMenuControlEntry {
 
 class ContextMenuControl : public Node {
 public:
+  static constexpr float kCompactItemHeight = 28.0F;
+
   explicit ContextMenuControl(ContextMenuVariant variant = ContextMenuVariant::Standard);
 
   void setEntries(std::vector<ContextMenuControlEntry> entries);
   void setMaxVisible(std::size_t maxVisible);
   void setMenuWidth(float width);
   void setContentScale(float scale);
+  // Defaults to true; false gives taller rows and wider padding.
   void setCompact(bool compact);
   // Body-size labels and glyphs instead of the default caption size.
   void setBodyText(bool bodyText);
@@ -80,12 +83,12 @@ public:
   float preferredHeight() const;
   static float preferredHeight(
       const std::vector<ContextMenuControlEntry>& entries, std::size_t maxVisible, float scale = 1.0F,
-      bool compact = false
+      bool compact = true
   );
   // Width that fits the widest entry without elision (label + toggle/submenu slots + padding).
   static float preferredWidth(
       Renderer& renderer, const std::vector<ContextMenuControlEntry>& entries, float scale = 1.0F,
-      bool reserveToggleSpace = false, bool compact = false, bool bodyText = false
+      bool reserveToggleSpace = false, bool compact = true, bool bodyText = false
   );
 
 private:
@@ -112,7 +115,7 @@ private:
   ContextSubmenuDirection m_submenuDirection = ContextSubmenuDirection::Right;
   bool m_needsRebuild = true;
   bool m_reserveToggleSpace = false;
-  bool m_compact = false;
+  bool m_compact = true;
   bool m_bodyText = false;
   bool m_clearHighlightOnLeave = false;
   std::optional<std::size_t> m_hoveredIndex;

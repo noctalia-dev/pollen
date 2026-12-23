@@ -60,7 +60,8 @@ namespace scripting {
       m_lastUpdateAccepted = now;
     }
 
-    if (m_queue.size() >= kMaxQueuedEvents && !is<SoundLoadResultEvent>(event)) {
+    // A lost stream exit would leak its callback. The cap on live streams bounds how many there are.
+    if (m_queue.size() >= kMaxQueuedEvents && !is<SoundLoadResultEvent>(event) && !is<StreamExitEvent>(event)) {
       if (droppable(event)) {
         return Post::Refused;
       }
