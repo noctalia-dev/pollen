@@ -261,7 +261,7 @@ void Application::initPanelManagerAndPanels() {
       m_secretServiceWatch->retryConsumers();
     }
   });
-  auto clipboardPanel = std::make_unique<ClipboardPanel>(&m_clipboardService, &m_configService, &m_asyncTextureCache);
+  auto clipboardPanel = std::make_unique<ClipboardPanel>(m_clipboardService, m_configService, m_asyncTextureCache);
   clipboardPanel->setActivateCallback([this](const ClipboardEntry& entry) {
     const ClipboardAutoPasteMode mode = m_configService.config().shell.clipboardAutoPaste;
     if (mode == ClipboardAutoPasteMode::Off) {

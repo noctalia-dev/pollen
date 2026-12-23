@@ -28,7 +28,7 @@ struct ClipboardEntry;
 
 class ClipboardPanel : public Panel {
 public:
-  ClipboardPanel(ClipboardService* clipboard, ConfigService* config, AsyncTextureCache* asyncTextures);
+  ClipboardPanel(ClipboardService& clipboard, const ConfigService& config, AsyncTextureCache& asyncTextures);
   ~ClipboardPanel() override;
   void setActivateCallback(std::function<void(const ClipboardEntry&)> callback);
 
@@ -50,21 +50,19 @@ private:
   void doUpdate(Renderer& renderer) override;
   void onPanelCardOpacityChanged(float opacity) override;
   void schedulePreviewPayloadRefresh(bool debounced);
+  // Shows the filtered entries with one selected, or the last one when the list got shorter.
+  void showEntries(std::size_t selected, bool debouncePreview = false);
   void updateListState();
   void updatePreviewActions();
-  void rebuildPreview(Renderer& renderer, float width, float height);
+  void rebuildPreview(Renderer& renderer);
   void selectIndex(std::size_t index);
   void selectByStorageId(const std::string& storageId);
   void activateSelected(bool paste = true);
   void togglePinSelected();
   void runImageAction();
-  void requestClearUnpinnedHistory();
-  void clearUnpinnedHistory();
-  void clearAllHistory();
-  void performClearUnpinnedHistory();
-  void performClearAllHistory();
+  void requestClearHistory();
+  void clearHistory(bool keepPinned);
   bool handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers);
-  void scrollToSelected();
   void requestDeleteSelectedEntry();
   void deleteSelectedEntry();
   void performDeleteSelectedEntry();
@@ -73,11 +71,13 @@ private:
   void applyFilter();
   void onFilterChanged(const std::string& text);
   std::size_t selectedHistoryIndex() const;
+  // Null while nothing is selected.
+  const ClipboardEntry* selectedEntry() const;
 
-  ClipboardService* m_clipboard = nullptr;
+  ClipboardService& m_clipboard;
   std::function<void(const ClipboardEntry&)> m_activateCallback;
-  ConfigService* m_config = nullptr;
-  AsyncTextureCache* m_asyncTextures = nullptr;
+  const ConfigService& m_config;
+  AsyncTextureCache& m_asyncTextures;
 
   Flex* m_rootLayout = nullptr;
   Flex* m_content = nullptr;
@@ -117,8 +117,6 @@ private:
   std::string m_deleteConfirmStorageId;
   std::uint64_t m_lastChangeSerial = 0;
   bool m_clearConfirm = false;
-  float m_lastWidth = 0.0F;
-  float m_lastHeight = 0.0F;
   float m_lastPreviewWidth = -1.0F;
   float m_lastPreviewHeight = -1.0F;
   bool m_pendingScrollToSelected = false;
