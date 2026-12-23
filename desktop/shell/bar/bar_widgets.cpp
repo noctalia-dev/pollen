@@ -6,7 +6,6 @@
 #include "shell/bar/bar_context.h"
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/widget_factory.h"
-#include "shell/bar/widget_gesture_defaults.h"
 #include "shell/bar/widgets/plugin_widget.h"
 #include "shell/bar/widgets/tray_widget.h"
 #include "shell/panel/panel_manager.h"
@@ -52,31 +51,7 @@ namespace {
 } // namespace
 
 void createBarWidgets(BarInstance& instance, const BarContext& context) {
-  instance.deadZoneBindings.resolve(
-      pollen::desktop::bar::WidgetActionBindings::Inputs{
-          .widgetDefaults = pollen::desktop::bar::deadZoneGestureDefaults(),
-          .widgetActions = &instance.barConfig.deadZone.actions,
-          .widgetContext = "bar." + instance.barConfig.name + ".dead_zone",
-          .widgetName = instance.barConfig.name,
-          .widgetType = "dead zone",
-      }
-  );
-  {
-    std::string summary;
-    for (const auto gesture : pollen::desktop::bar::allGestures()) {
-      const auto* action = instance.deadZoneBindings.find(gesture);
-      if (action == nullptr) {
-        continue;
-      }
-      if (!summary.empty()) {
-        summary += ", ";
-      }
-      summary += std::format("{}={}", gestureConfigKey(gesture), action->commandLine());
-    }
-    // Runs once per bar per reload, mirroring the per-widget line: the first thing to check when a
-    // dead zone binding does not fire.
-    kLog.debug("bar.{}.dead_zone: {}", instance.barConfig.name, summary.empty() ? "no bindings" : summary);
-  }
+  instance.deadZone.resolve(instance.barConfig);
 
   const auto& widgetConfigs = context.config.config().widgets;
   // Creates one widget for `name`. When `groupSpec` is set the widget is a member of a capsule group and

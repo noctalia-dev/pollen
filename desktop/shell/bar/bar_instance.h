@@ -3,9 +3,9 @@
 #include "config/config_service.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
-#include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
+#include "shell/bar/bar_dead_zone.h"
 #include "shell/bar/bar_hover.h"
 #include "shell/bar/bar_lane.h"
 #include "shell/wayland/layer_surface.h"
@@ -50,10 +50,7 @@ struct BarInstance {
   float slideHiddenDx = 0.0F;
   float slideHiddenDy = 0.0F;
   InputDispatcher inputDispatcher;
-  // Gestures for the parts of the bar no widget covers. The sink is never mounted in the scene; it
-  // is used only for its scroll-detent accumulator, so dead-zone scrolling quantizes like a widget.
-  pollen::desktop::bar::WidgetActionBindings deadZoneBindings;
-  InputArea deadZoneAxisSink;
+  BarDeadZone deadZone;
   float hideOpacity = 1.0F;
   // IPC hide also removes the edge trigger and releases the zone until shown again.
   bool ipcLayoutReleased = false;

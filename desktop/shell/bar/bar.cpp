@@ -71,75 +71,6 @@ namespace {
     return instance.barConfig.autoHide;
   }
 
-  bool dispatchBarDeadZoneGesture(
-      BarInstance& instance, pollen::desktop::bar::Gesture gesture, float sx, float sy,
-      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
-  ) {
-    const auto* action = instance.deadZoneBindings.find(gesture);
-    if (action == nullptr) {
-      return false;
-    }
-
-    if (action->kind == pollen::desktop::bar::WidgetAction::Kind::Ipc
-        && pollen::desktop::bar::isAnchoredPanelVerb(action->verb)) {
-      const auto args = pollen::desktop::bar::parsePanelVerbArgs(action->args);
-      if (args.panelId.empty()) {
-        kLog.error(
-            "bar.{}.dead_zone.actions.{}: \"{}\" needs a panel id", instance.barConfig.name, gestureConfigKey(gesture),
-            action->verb
-        );
-        return false;
-      }
-      instance.openPanelAt(sx, sy, args.panelId, args.panelContext, action->verb == "panel-toggle");
-      return true;
-    }
-
-    // The dispatcher reports the command and the failure itself; repeating it here would double
-    // every line on a held scroll.
-    return dispatcher.run(*action, IpcInvocationContext{.barName = instance.barConfig.name, .output = instance.output});
-  }
-
-  bool handleBarDeadZoneButton(
-      BarInstance& instance, float sx, float sy, std::uint32_t button,
-      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
-  ) {
-    if (!isBarDeadZone(instance, sx, sy)) {
-      return false;
-    }
-    const auto gesture = pollen::desktop::bar::gestureForButton(button);
-    if (!gesture.has_value()) {
-      return false;
-    }
-    return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, dispatcher);
-  }
-
-  bool handleBarDeadZoneAxis(
-      BarInstance& instance, float sx, float sy, const PointerEvent& event,
-      const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
-  ) {
-    if (!isBarDeadZone(instance, sx, sy)) {
-      return false;
-    }
-
-    // Routed through a scene-less InputArea for detent accumulation. Cycle actions fire once per
-    // gesture; other actions fire for every step, matching a widget's `scroll_repeat = "auto"`.
-    instance.deadZoneAxisSink.setOnAxisHandler([&](const InputArea::PointerData& data) {
-      const auto gesture = pollen::desktop::bar::gestureForScroll(data.axis, data.scrollSteps());
-      if (!gesture.has_value()) {
-        return false;
-      }
-      const auto* action = instance.deadZoneBindings.find(*gesture);
-      if (!data.scrollStepStartsGesture() && action != nullptr && dispatcher.cycles(*action)) {
-        return true;
-      }
-      return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, dispatcher);
-    });
-    return instance.deadZoneAxisSink.dispatchAxis(
-        sx, sy, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines,
-        event.axisGestureSerial
-    );
-  }
-
   std::uint32_t positionToAnchor(const std::string& position) {
     if (position == "bottom") {
       return LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right;
@@ -836,7 +767,7 @@ bool Bar::rightClickNearest(wl_output* output, float x, float y) {
   if (nearest == nullptr) {
     return false;
   }
-  dispatchBarDeadZoneGesture(
+  nearest->deadZone.run(
       *nearest, pollen::desktop::bar::Gesture::Right, x - nearestOrigin.first, y - nearestOrigin.second,
       m_actionDispatcher
   );
@@ -1637,7 +1568,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       if (event.type == PointerEvent::Type::Button && event.button == BTN_RIGHT && event.pressed) {
         const auto sx = static_cast<float>(event.sx);
         const auto sy = static_cast<float>(event.sy);
-        if (!handleBarDeadZoneButton(*targetInstance, sx, sy, event.button, m_actionDispatcher)) {
+        if (!targetInstance->deadZone.handleButton(*targetInstance, sx, sy, event.button, m_actionDispatcher)) {
           targetInstance->openPanelAt(sx, sy, "control-center", "home", true);
         }
         return true;
@@ -1712,7 +1643,9 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     consumed = m_hoveredInstance->inputDispatcher.pointerButton(
         sx, sy, event.button, pressed, event.serial, event.time, event.touch
     );
-    if (pressed && !consumed && handleBarDeadZoneButton(*m_hoveredInstance, sx, sy, event.button, m_actionDispatcher)) {
+    if (pressed
+        && !consumed
+        && m_hoveredInstance->deadZone.handleButton(*m_hoveredInstance, sx, sy, event.button, m_actionDispatcher)) {
       consumed = true;
     }
 
@@ -1731,7 +1664,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
         event.axisGestureSerial
     );
     if (!axisConsumed) {
-      handleBarDeadZoneAxis(*m_hoveredInstance, sx, sy, event, m_actionDispatcher);
+      m_hoveredInstance->deadZone.handleAxis(*m_hoveredInstance, event, m_actionDispatcher);
     }
     break;
   }
