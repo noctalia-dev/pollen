@@ -2,6 +2,7 @@
 
 #include "core/timer_manager.h"
 #include "ipc/ipc_invocation_context.h"
+#include "shell/bar/bar_context.h"
 #include "shell/bar/bar_instance.h"
 #include "shell/bar/bar_services.h"
 #include "shell/bar/widget_action_dispatcher.h"
@@ -29,7 +30,6 @@ class CompositorPlatform;
 class IdleInhibitor;
 class IpcService;
 class LayerSurface;
-class RenderContext;
 struct PointerEvent;
 struct wl_surface;
 
@@ -101,8 +101,6 @@ private:
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
   DockWidget* findDockWidget(const IpcInvocationContext& context) const;
-  void populateWidgets(BarInstance& instance);
-  void attachWidgetsToSections(BarInstance& instance);
   void rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig);
   void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
   void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
@@ -131,8 +129,8 @@ private:
   CompositorPlatform* m_platform = nullptr;
   ConfigService* m_config = nullptr;
   IdleInhibitor* m_idleInhibitor = nullptr;
-  RenderContext* m_renderContext = nullptr;
-  std::unique_ptr<WidgetFactory> m_widgetFactory;
+  std::optional<WidgetFactory> m_widgetFactory;
+  std::optional<BarContext> m_context;
   std::vector<std::unique_ptr<BarInstance>> m_instances;
   // Wall-clock minute of the last full second-tick update, so minute-changing
   // widgets refresh on the first tick of a new minute even when it lands off

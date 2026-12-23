@@ -15,10 +15,24 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+struct BarContext;
+struct WaylandOutput;
+
 struct BarInstance {
+  // The context must outlive the instance.
+  BarInstance(const BarContext& context, const WaylandOutput& onOutput, std::size_t index, const BarConfig& config);
   ~BarInstance();
+
+  // Where the surface sits on its output, from its anchors and margins.
+  std::pair<float, float> originOnOutput(const WaylandOutput& outputInfo) const;
+  // Leaves the point as it is when the output has no usable geometry.
+  std::pair<float, float> toOutputLocal(float surfaceX, float surfaceY) const;
+  // For actions with no widget to anchor to: the panel anchors at the given surface-local point instead.
+  void openPanelAt(float surfaceX, float surfaceY, std::string_view panelId, std::string_view context, bool toggle);
 
   std::uint32_t outputName = 0;
   wl_output* output = nullptr;
@@ -70,4 +84,7 @@ struct BarInstance {
   BarHover hover{animations, inputDispatcher, pointer, lanes, [this] { surface->requestLayout(); }};
 
   Signal<>::ScopedConnection paletteConn;
+
+private:
+  const BarContext& m_context;
 };

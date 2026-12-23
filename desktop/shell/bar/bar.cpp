@@ -14,12 +14,11 @@
 #include "shell/bar/bar_hit_test.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/bar_surface_geometry.h"
+#include "shell/bar/bar_widgets.h"
 #include "shell/bar/section_layout.h"
 #include "shell/bar/widget.h"
 #include "shell/bar/widget_gesture_defaults.h"
 #include "shell/bar/widgets/dock/widget.h"
-#include "shell/bar/widgets/plugin_widget.h"
-#include "shell/bar/widgets/tray_widget.h"
 #include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_manager.h"
 #include "shell/smart_auto_hide.h"
@@ -72,76 +71,8 @@ namespace {
     return instance.barConfig.autoHide;
   }
 
-  std::pair<float, float> surfaceOriginForOutputLocal(const BarInstance& instance, const WaylandOutput& outputInfo) {
-    if (instance.surface == nullptr) {
-      return {0.0F, 0.0F};
-    }
-    const auto* surface = instance.surface.get();
-    const std::uint32_t anchor = surface->anchor();
-    const bool aTop = (anchor & LayerShellAnchor::Top) != 0;
-    const bool aBottom = (anchor & LayerShellAnchor::Bottom) != 0;
-    const bool aLeft = (anchor & LayerShellAnchor::Left) != 0;
-    const bool aRight = (anchor & LayerShellAnchor::Right) != 0;
-    const auto mTop = static_cast<float>(surface->marginTop());
-    const auto mRight = static_cast<float>(surface->marginRight());
-    const auto mBottom = static_cast<float>(surface->marginBottom());
-    const auto mLeft = static_cast<float>(surface->marginLeft());
-    const auto surfW = static_cast<float>(surface->width());
-    const auto surfH = static_cast<float>(surface->height());
-    const auto outputW = static_cast<float>(outputInfo.effectiveLogicalWidth());
-    const auto outputH = static_cast<float>(outputInfo.effectiveLogicalHeight());
-
-    float x = mLeft;
-    float y = mTop;
-    if (aRight && !aLeft) {
-      x = std::max(0.0F, outputW - mRight - surfW);
-    }
-
-    if (aBottom && !aTop) {
-      y = std::max(0.0F, outputH - mBottom - surfH);
-    }
-    return {x, y};
-  }
-
-  // Bar tooltips stay suppressed while any panel opened from the bar is alive.
-  void suppressTooltipForOpenPanel(std::string_view panelId) {
-    TooltipManager::instance().suppressBarTooltipsForPanel(panelId);
-  }
-
-  // The dead zone has no widget to anchor to, so a panel action anchors at the pointer instead.
-  void openPanelAtBarPointer(
-      BarInstance& instance, float sx, float sy, CompositorPlatform* platform, std::string_view panelId,
-      std::string_view context, bool toggle
-  ) {
-    auto& panelManager = PanelManager::instance();
-    float anchorX = sx;
-    float anchorY = sy;
-    if (platform != nullptr && instance.output != nullptr) {
-      if (const auto* out = platform->findOutputByWl(instance.output); out != nullptr && out->hasUsableGeometry()) {
-        const auto [surfaceX, surfaceY] = surfaceOriginForOutputLocal(instance, *out);
-        anchorX += surfaceX;
-        anchorY += surfaceY;
-      }
-    }
-    const PanelOpenRequest request{
-        .output = instance.output,
-        .anchorX = anchorX,
-        .anchorY = anchorY,
-        .hasAnchorPosition = true,
-        .context = context,
-        .sourceBarName = instance.barConfig.name,
-    };
-    if (toggle) {
-      panelManager.togglePanel(std::string(panelId), request);
-    } else if (panelId == "control-center") {
-      panelManager.showPanel("control-center", request);
-    } else {
-      panelManager.openPanel(std::string(panelId), request);
-    }
-  }
-
   bool dispatchBarDeadZoneGesture(
-      BarInstance& instance, pollen::desktop::bar::Gesture gesture, float sx, float sy, CompositorPlatform* platform,
+      BarInstance& instance, pollen::desktop::bar::Gesture gesture, float sx, float sy,
       const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     const auto* action = instance.deadZoneBindings.find(gesture);
@@ -159,9 +90,7 @@ namespace {
         );
         return false;
       }
-      openPanelAtBarPointer(
-          instance, sx, sy, platform, args.panelId, args.panelContext, action->verb == "panel-toggle"
-      );
+      instance.openPanelAt(sx, sy, args.panelId, args.panelContext, action->verb == "panel-toggle");
       return true;
     }
 
@@ -171,7 +100,7 @@ namespace {
   }
 
   bool handleBarDeadZoneButton(
-      BarInstance& instance, float sx, float sy, std::uint32_t button, CompositorPlatform* platform,
+      BarInstance& instance, float sx, float sy, std::uint32_t button,
       const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     if (!isBarDeadZone(instance, sx, sy)) {
@@ -181,11 +110,11 @@ namespace {
     if (!gesture.has_value()) {
       return false;
     }
-    return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, platform, dispatcher);
+    return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, dispatcher);
   }
 
   bool handleBarDeadZoneAxis(
-      BarInstance& instance, float sx, float sy, const PointerEvent& event, CompositorPlatform* platform,
+      BarInstance& instance, float sx, float sy, const PointerEvent& event,
       const pollen::desktop::bar::WidgetActionDispatcher& dispatcher
   ) {
     if (!isBarDeadZone(instance, sx, sy)) {
@@ -203,7 +132,7 @@ namespace {
       if (!data.scrollStepStartsGesture() && action != nullptr && dispatcher.cycles(*action)) {
         return true;
       }
-      return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, platform, dispatcher);
+      return dispatchBarDeadZoneGesture(instance, *gesture, sx, sy, dispatcher);
     });
     return instance.deadZoneAxisSink.dispatchAxis(
         sx, sy, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines,
@@ -304,13 +233,6 @@ namespace {
 
 } // namespace
 
-BarInstance::~BarInstance() {
-  // The dispatcher dies before the scene, so it cannot report the hovered area's destruction.
-  if (surface) {
-    TooltipManager::instance().forceDestroyForParent(surface->layerSurface());
-  }
-}
-
 Bar::Bar() = default;
 
 // Remove surface mappings before widget destructors can dismiss their popups.
@@ -320,9 +242,23 @@ void Bar::initialize(const BarServices& services) {
   m_platform = &services.platform;
   m_config = &services.config;
   m_idleInhibitor = services.idleInhibitor;
-  m_renderContext = services.renderContext;
-
-  m_widgetFactory = std::make_unique<WidgetFactory>(services);
+  m_widgetFactory.emplace(services);
+  m_context.emplace(
+      BarContext{
+          .platform = services.platform,
+          .config = services.config,
+          .renderContext = *services.renderContext,
+          .widgetFactory = *m_widgetFactory,
+          .actions = m_actionDispatcher,
+          .attachedPopupChanged = [this](wl_surface* surface, bool open) {
+            if (open) {
+              beginAttachedPopup(surface);
+            } else {
+              endAttachedPopup(surface);
+            }
+          },
+      }
+  );
 
   m_lastBars = m_config->config().bars;
   m_lastWidgets = m_config->config().widgets;
@@ -885,7 +821,7 @@ bool Bar::rightClickNearest(wl_output* output, float x, float y) {
         || !instanceAcceptsPointerInput(*instance)) {
       continue;
     }
-    const auto origin = surfaceOriginForOutputLocal(*instance, *info);
+    const auto origin = instance->originOnOutput(*info);
     const auto& body = instance->body;
     const float left = origin.first + static_cast<float>(body.x);
     const float top = origin.second + static_cast<float>(body.y);
@@ -901,7 +837,7 @@ bool Bar::rightClickNearest(wl_output* output, float x, float y) {
     return false;
   }
   dispatchBarDeadZoneGesture(
-      *nearest, pollen::desktop::bar::Gesture::Right, x - nearestOrigin.first, y - nearestOrigin.second, m_platform,
+      *nearest, pollen::desktop::bar::Gesture::Right, x - nearestOrigin.first, y - nearestOrigin.second,
       m_actionDispatcher
   );
   return true;
@@ -924,7 +860,7 @@ std::vector<InputRect> Bar::surfaceRectsForOutput(wl_output* output) const {
     if (instance->output != output || !instance->inputRegion) {
       continue;
     }
-    const auto [x, y] = surfaceOriginForOutputLocal(*instance, *wlOutput);
+    const auto [x, y] = instance->originOnOutput(*wlOutput);
     for (auto rect : *instance->inputRegion) {
       rect.x += static_cast<int>(x);
       rect.y += static_cast<int>(y);
@@ -1179,17 +1115,9 @@ void Bar::syncInstances() {
 }
 
 void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig) {
-  auto instance = std::make_unique<BarInstance>();
-  instance->outputName = output.name;
-  instance->output = output.output;
-  instance->outputLogicalX = output.logicalX;
-  instance->outputLogicalY = output.logicalY;
-  instance->outputLogicalWidth = output.effectiveLogicalWidth();
-  instance->outputLogicalHeight = output.effectiveLogicalHeight();
-  instance->barConfig = barConfig;
-  instance->barIndex = barIndex;
+  auto instance = std::make_unique<BarInstance>(*m_context, output, barIndex, barConfig);
 
-  populateWidgets(*instance);
+  createBarWidgets(*instance, *m_context);
   const auto anchor = positionToAnchor(barConfig.position);
   const auto surfaceSpec = computeBarSurfaceSpec(barConfig, instance->inwardOutset);
 
@@ -1214,7 +1142,7 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
   };
 
   instance->surface = std::make_unique<LayerSurface>(m_platform->wayland(), std::move(surfaceConfig));
-  instance->surface->setRenderContext(m_renderContext);
+  instance->surface->setRenderContext(&m_context->renderContext);
 
   auto* inst = instance.get();
   instance->surface->setConfigureCallback([this, inst](std::uint32_t width, std::uint32_t height) {
@@ -1259,478 +1187,6 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
 
   m_surfaceMap[instance->surface->wlSurface()] = instance.get();
   m_instances.push_back(std::move(instance));
-}
-
-void Bar::populateWidgets(BarInstance& instance) {
-  instance.deadZoneBindings.resolve(
-      pollen::desktop::bar::WidgetActionBindings::Inputs{
-          .widgetDefaults = pollen::desktop::bar::deadZoneGestureDefaults(),
-          .widgetActions = &instance.barConfig.deadZone.actions,
-          .widgetContext = "bar." + instance.barConfig.name + ".dead_zone",
-          .widgetName = instance.barConfig.name,
-          .widgetType = "dead zone",
-      }
-  );
-  {
-    std::string summary;
-    for (const auto gesture : pollen::desktop::bar::allGestures()) {
-      const auto* action = instance.deadZoneBindings.find(gesture);
-      if (action == nullptr) {
-        continue;
-      }
-      if (!summary.empty()) {
-        summary += ", ";
-      }
-      summary += std::format("{}={}", gestureConfigKey(gesture), action->commandLine());
-    }
-    // Runs once per bar per reload, mirroring the per-widget line: the first thing to check when a
-    // dead zone binding does not fire.
-    kLog.debug("bar.{}.dead_zone: {}", instance.barConfig.name, summary.empty() ? "no bindings" : summary);
-  }
-
-  const auto& widgetConfigs = m_config->config().widgets;
-  // Creates one widget for `name`. When `groupSpec` is set the widget is a member of a capsule group and
-  // takes the group's capsule style + foreground; otherwise it resolves its own per-widget/bar capsule.
-  auto createWidget = [&](const std::string& name, const WidgetBarCapsuleSpec* groupSpec,
-                          const std::optional<ColorSpec>* groupForeground, std::vector<std::unique_ptr<Widget>>& dest) {
-    const WidgetConfig* wcPtr = nullptr;
-    if (auto it = widgetConfigs.find(name); it != widgetConfigs.end()) {
-      wcPtr = &it->second;
-    }
-    const std::string_view widgetType =
-        wcPtr != nullptr && !wcPtr->type.empty() ? std::string_view(wcPtr->type) : std::string_view(name);
-    const CommonWidgetOptions options =
-        resolveCommonWidgetOptions(instance.barConfig, wcPtr, widgetType, instance.barConfig.scale);
-    if (!options.enabled) {
-      return;
-    }
-    auto widget = m_widgetFactory->create(
-        name, instance.output, options.contentScale, instance.barConfig.position, instance.barConfig.name,
-        static_cast<float>(instance.barConfig.widgetSpacing), options.enableScroll
-    );
-    if (widget == nullptr) {
-      return;
-    }
-    widget->setConfigName(name);
-    widget->applyCommonOptions(options, std::format("widget.{}", name));
-    widget->setActionContext(
-        IpcInvocationContext{
-            .widgetName = name,
-            .widgetType = wcPtr != nullptr ? wcPtr->type : name,
-            .barName = instance.barConfig.name,
-            .output = instance.output,
-        }
-    );
-    widget->resolveGestureBindings(
-        wcPtr != nullptr ? wcPtr->type : name, wcPtr, &instance.barConfig.actions,
-        std::format("bar.{}", instance.barConfig.name), &m_actionDispatcher
-    );
-    widget->setBarCapsuleSpec(groupSpec != nullptr ? *groupSpec : options.capsule);
-    widget->setBarCapsuleThickness(instance.barConfig.capsuleThickness);
-    instance.inwardOutset = std::max(instance.inwardOutset, widget->inwardOutset(instance.barConfig));
-    if (options.color.has_value()) {
-      widget->setWidgetForeground(options.color);
-    } else if (groupForeground != nullptr && groupForeground->has_value()) {
-      widget->setWidgetForeground(*groupForeground);
-    } else if (instance.barConfig.widgetColor.has_value()) {
-      widget->setWidgetForeground(instance.barConfig.widgetColor);
-    }
-    if (options.iconColor.has_value()) {
-      widget->setWidgetIconColor(options.iconColor);
-    } else if (groupForeground != nullptr && groupForeground->has_value()) {
-      widget->setWidgetIconColor(*groupForeground);
-    } else if (instance.barConfig.widgetIconColor.has_value()) {
-      widget->setWidgetIconColor(instance.barConfig.widgetIconColor);
-    }
-    dest.push_back(std::move(widget));
-  };
-
-  // Expands a lane's entries: group tokens become contiguous member widgets sharing the group's capsule.
-  auto createWidgets = [&](const std::vector<std::string>& names, std::vector<std::unique_ptr<Widget>>& dest) {
-    for (const auto& name : names) {
-      if (isCapsuleGroupToken(name)) {
-        const BarCapsuleGroupStyle* group = findBarCapsuleGroupStyle(instance.barConfig, capsuleGroupTokenId(name));
-        if (group == nullptr) {
-          kLog.warn("bar.{}: lane entry \"{}\" has no matching capsule_group", instance.barConfig.name, name);
-          continue;
-        }
-        if (!group->enabled) {
-          continue;
-        }
-        const WidgetBarCapsuleSpec groupSpec = capsuleSpecFromGroup(instance.barConfig, *group);
-        for (const auto& member : group->members) {
-          createWidget(member, &groupSpec, &group->foreground, dest);
-        }
-        continue;
-      }
-      createWidget(name, nullptr, nullptr, dest);
-    }
-  };
-
-  instance.inwardOutset = 0;
-  auto& [start, center, end] = instance.lanes;
-  createWidgets(instance.barConfig.startWidgets, start.widgets);
-  createWidgets(instance.barConfig.centerWidgets, center.widgets);
-  createWidgets(instance.barConfig.endWidgets, end.widgets);
-
-#ifndef NDEBUG
-  // A fitted host must be able to disappear when its last configured widget is empty.
-  if (instance.barConfig.fitContent) {
-    return;
-  }
-  // Prepend a red "debug" pill to the end section if running a debug build
-  auto debugWidget = m_widgetFactory->create(
-      "debug_indicator", instance.output, instance.barConfig.scale, instance.barConfig.position,
-      instance.barConfig.name, static_cast<float>(instance.barConfig.widgetSpacing)
-  );
-  if (debugWidget != nullptr) {
-    debugWidget->setConfigName("debug_indicator");
-    debugWidget->applyCommonOptions(
-        resolveCommonWidgetOptions(instance.barConfig, nullptr, "debug_indicator", instance.barConfig.scale),
-        "widget.debug_indicator"
-    );
-    debugWidget->create();
-    end.widgets.insert(end.widgets.begin(), std::move(debugWidget));
-  }
-#endif
-}
-
-void Bar::attachWidgetsToSections(BarInstance& instance) {
-  const bool isVertical = instance.barConfig.position == "left" || instance.barConfig.position == "right";
-  const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
-  const bool hoverHighlight = instance.barConfig.hoverHighlight;
-
-  instance.hover.reset();
-  if (instance.hoverUnderlay != nullptr) {
-    while (!instance.hoverUnderlay->children().empty()) {
-      instance.hoverUnderlay->removeChild(instance.hoverUnderlay->children().back().get());
-    }
-  }
-
-  // Hover overlay: sits above the capsule fill (same zIndex, later sibling) and below the
-  // content; fill/visibility are driven by the hover animation.
-  auto addHoverBox = [hoverHighlight](Widget& widget, Node& shell) -> Box* {
-    if (!hoverHighlight || !widget.wantsBarHoverHighlight()) {
-      return nullptr;
-    }
-    Box* boxPtr = nullptr;
-    shell.addChild(
-        ui::box({
-            .out = &boxPtr,
-            .visible = false,
-            .configure = [](Box& box) { box.setZIndex(-1); },
-        })
-    );
-    widget.setBarHoverBox(boxPtr);
-    return boxPtr;
-  };
-
-  auto attach = [&](std::vector<std::unique_ptr<Widget>>& widgets, std::vector<BarCapsuleRun>& capsuleRuns,
-                    Flex* section) {
-    if (section == nullptr) {
-      return;
-    }
-
-    for (auto& widget : widgets) {
-      widget->setAnimationManager(&instance.animations);
-      widget->setAttachedPopupCallback([this, inst = &instance](bool open) {
-        auto* surface = inst->surface->wlSurface();
-        if (open) {
-          beginAttachedPopup(surface);
-        } else {
-          endAttachedPopup(surface);
-        }
-      });
-      widget->setUpdateCallback([surface = instance.surface.get()] {
-        if (surface != nullptr) {
-          surface->requestUpdate();
-        }
-      });
-      widget->setRedrawCallback([surface = instance.surface.get()] {
-        if (surface != nullptr) {
-          surface->requestRedraw();
-        }
-      });
-      widget->setFrameTickRequestCallback([surface = instance.surface.get()] {
-        if (surface != nullptr) {
-          surface->requestFrameTick();
-        }
-      });
-      if (auto* plugin = dynamic_cast<PluginWidget*>(widget.get()); plugin != nullptr) {
-        plugin->setUpdateDeferralCallback([] {
-          auto* panel = PanelManager::current();
-          return panel != nullptr && panel->isPanelTransitionActive();
-        });
-      }
-      widget->setPanelToggleCallback([this, inst = &instance](
-                                         std::string_view panelId, std::string_view context,
-                                         std::optional<float> anchorSurfaceX, std::optional<float> anchorSurfaceY,
-                                         Widget::PanelActivation activation
-                                     ) {
-        float anchorX = inst->pointer.x;
-        float anchorY = inst->pointer.y;
-        if (anchorSurfaceX.has_value()) {
-          anchorX = *anchorSurfaceX;
-        }
-        if (anchorSurfaceY.has_value()) {
-          anchorY = *anchorSurfaceY;
-        }
-        if (m_platform != nullptr && inst->output != nullptr) {
-          if (const auto* out = m_platform->findOutputByWl(inst->output); out != nullptr && out->hasUsableGeometry()) {
-            const auto [surfaceX, surfaceY] = surfaceOriginForOutputLocal(*inst, *out);
-            anchorX += surfaceX;
-            anchorY += surfaceY;
-          }
-        }
-        PanelOpenRequest request{
-            .output = inst->output,
-            .anchorX = anchorX,
-            .anchorY = anchorY,
-            .hasExplicitAnchor = anchorSurfaceX.has_value() || anchorSurfaceY.has_value(),
-            .hasAnchorPosition = true,
-            .context = context,
-            .sourceBarName = inst->barConfig.name
-        };
-        if (activation == Widget::PanelActivation::Open) {
-          PanelManager::instance().openPanel(std::string(panelId), request);
-        } else {
-          PanelManager::instance().togglePanel(std::string(panelId), request);
-        }
-        if (PanelManager::instance().isOpenPanel(panelId)) {
-          suppressTooltipForOpenPanel(panelId);
-        }
-      });
-      if (auto* tray = dynamic_cast<TrayWidget*>(widget.get())) {
-        tray->setHoverOverlayParent(instance.hoverUnderlay);
-      }
-
-      widget->create();
-      instance.hover.addWidget(*widget);
-    }
-
-    capsuleRuns.clear();
-
-    auto addPlainWidget = [&](Widget& widget) {
-      widget.setBarCapsuleScene(nullptr, nullptr);
-      // No capsule: the hover pill lives on the bar-level underlay (unclipped, no layout
-      // footprint) and is positioned after sections are laid out.
-      if (hoverHighlight
-          && instance.hoverUnderlay != nullptr
-          && !widget.isBarClickThrough()
-          && !widget.noGapAroundMe()) {
-        addHoverBox(widget, *instance.hoverUnderlay);
-      }
-      auto* added = section->addChild(widget.releaseRoot());
-      if (widget.noGapAroundMe()) {
-        section->setChildGapExcluded(added, true);
-      }
-      if (widget.expandsInLane()) {
-        added->setFlexGrow(1.0F);
-      }
-    };
-
-    auto addSingleCapsule = [&](Widget& widget) {
-      const auto& cap = widget.barCapsuleSpec();
-      auto shell = ui::node({});
-      Node* shellPtr = shell.get();
-      shellPtr->setClipChildren(true);
-      const float scale = widget.contentScale();
-      Box* bgPtr = nullptr;
-      auto capsuleBg = ui::box({
-          .out = &bgPtr,
-          .fill = scaleAlpha(cap.fill, cap.opacity),
-          .configure = [&cap, scale](Box& bg) {
-            if (cap.border.has_value()) {
-              bg.setBorder(*cap.border, cap.borderWidth * scale);
-            } else {
-              bg.clearBorder();
-            }
-            bg.setZIndex(-1);
-          },
-      });
-      shellPtr->addChild(std::move(capsuleBg));
-      Box* hoverPtr = addHoverBox(widget, *shellPtr);
-      shellPtr->addChild(widget.releaseRoot());
-      widget.setBarCapsuleScene(shellPtr, bgPtr);
-      if (auto* area = dynamic_cast<InputArea*>(widget.root())) {
-        area->setTooltipAnchorNode(shellPtr);
-      }
-      capsuleRuns.push_back(
-          BarCapsuleRun{
-              .shell = shellPtr,
-              .bg = bgPtr,
-              .container = nullptr,
-              .content = widget.outerNode(),
-              .spec = cap,
-              .contentScale = widget.contentScale(),
-              .widgets = {&widget},
-              .hoverBoxes = hoverPtr != nullptr ? std::vector<Box*>{hoverPtr} : std::vector<Box*>{},
-          }
-      );
-      auto* added = section->addChild(std::move(shell));
-      if (widget.noGapAroundMe()) {
-        section->setChildGapExcluded(added, true);
-      }
-      // The shell, not the widget root, is the lane's flex child.
-      if (widget.expandsInLane()) {
-        added->setFlexGrow(1.0F);
-      }
-    };
-
-    // Members of the same group share one resolved style by construction (see resolveWidgetBarCapsuleSpec),
-    // so adjacency + matching group ID is sufficient to merge. Per-widget scale does not split the group:
-    // the run is sized from its largest member's scale below so a differently scaled member still fits.
-    auto canJoinCapsuleGroup = [](const Widget& first, const Widget& next) {
-      const auto& firstSpec = first.barCapsuleSpec();
-      const auto& nextSpec = next.barCapsuleSpec();
-      return firstSpec.enabled
-          && nextSpec.enabled
-          && !first.isAnchor()
-          && !next.isAnchor()
-          && !firstSpec.group.empty()
-          && firstSpec.group == nextSpec.group;
-    };
-
-    std::size_t index = 0;
-    while (index < widgets.size()) {
-      auto& widget = widgets[index];
-      if (widget->root() == nullptr) {
-        ++index;
-        continue;
-      }
-
-      const auto& cap = widget->barCapsuleSpec();
-      if (!cap.enabled) {
-        addPlainWidget(*widget);
-        ++index;
-        continue;
-      }
-
-      if (widget->isAnchor() || cap.group.empty()) {
-        addSingleCapsule(*widget);
-        ++index;
-        continue;
-      }
-
-      std::size_t runEnd = index + 1;
-      while (runEnd < widgets.size()
-             && widgets[runEnd] != nullptr
-             && widgets[runEnd]->root() != nullptr
-             && canJoinCapsuleGroup(*widget, *widgets[runEnd])) {
-        ++runEnd;
-      }
-
-      if (runEnd - index < 2) {
-        addSingleCapsule(*widget);
-        ++index;
-        continue;
-      }
-
-      auto shell = ui::node({});
-      Node* shellPtr = shell.get();
-      shellPtr->setClipChildren(true);
-      const float scale = widget->contentScale();
-      Box* bgPtr = nullptr;
-      auto capsuleBg = ui::box({
-          .out = &bgPtr,
-          .fill = scaleAlpha(cap.fill, cap.opacity),
-          .configure = [&cap, scale](Box& bg) {
-            if (cap.border.has_value()) {
-              bg.setBorder(*cap.border, cap.borderWidth * scale);
-            } else {
-              bg.clearBorder();
-            }
-            bg.setZIndex(-1);
-          },
-      });
-      shellPtr->addChild(std::move(capsuleBg));
-
-      // Visual order: with accordion + Start direction the always-visible first member sits last,
-      // so the hidden members unfold before it along the lane's main axis. Flex children,
-      // run.widgets and run.hoverBoxes must all follow this same order.
-      const bool accordion = cap.accordion && (runEnd - index >= 2);
-      const bool accordionStart = accordion && cap.accordionDirection == BarAccordionDirection::Start;
-      std::vector<std::size_t> memberOrder;
-      memberOrder.reserve(runEnd - index);
-      if (accordionStart) {
-        for (std::size_t memberIndex = index + 1; memberIndex < runEnd; ++memberIndex) {
-          memberOrder.push_back(memberIndex);
-        }
-        memberOrder.push_back(index);
-      } else {
-        for (std::size_t memberIndex = index; memberIndex < runEnd; ++memberIndex) {
-          memberOrder.push_back(memberIndex);
-        }
-      }
-
-      std::vector<Box*> hoverBoxes;
-      if (hoverHighlight) {
-        hoverBoxes.reserve(memberOrder.size());
-        for (const std::size_t memberIndex : memberOrder) {
-          hoverBoxes.push_back(
-              instance.hoverUnderlay != nullptr ? addHoverBox(*widgets[memberIndex], *instance.hoverUnderlay) : nullptr
-          );
-        }
-      }
-
-      auto inner = ui::flex(
-          isVertical ? FlexDirection::Vertical : FlexDirection::Horizontal,
-          {
-              .align = FlexAlign::Center,
-              .gap = cap.widgetSpacing.value_or(widgetSpacing),
-          }
-      );
-      Flex* innerPtr = inner.get();
-      // Accordion members are clipped to the reveal window, not the padded shell: the capsule
-      // padding is wider than the member gap at larger padding values, which would otherwise leave
-      // the next member's leading edge showing inside the collapsed pill.
-      Node* clipPtr = nullptr;
-      if (accordion) {
-        auto clip = ui::node({});
-        clipPtr = clip.get();
-        clipPtr->setClipChildren(true);
-        clipPtr->addChild(std::move(inner));
-        shellPtr->addChild(std::move(clip));
-      } else {
-        shellPtr->addChild(std::move(inner));
-      }
-
-      BarCapsuleRun run;
-      run.shell = shellPtr;
-      run.bg = bgPtr;
-      run.container = innerPtr;
-      run.content = innerPtr;
-      run.spec = cap;
-      run.contentScale = widget->contentScale();
-      run.hoverBoxes = std::move(hoverBoxes);
-      run.accordion = accordion;
-      run.accordionDurationMs = cap.accordionDurationMs.value_or(static_cast<float>(kBarRevealDurationMs));
-      run.accordionDelayMs = cap.accordionDelayMs.value_or(static_cast<float>(kBarRevealDelayMs));
-      run.accordionClip = clipPtr;
-      run.accordionDirection = cap.accordionDirection;
-
-      for (const std::size_t memberIndex : memberOrder) {
-        auto& member = widgets[memberIndex];
-        member->setBarCapsuleScene(shellPtr, bgPtr);
-        run.widgets.push_back(member.get());
-        auto* added = innerPtr->addChild(member->releaseRoot());
-        if (auto* area = dynamic_cast<InputArea*>(member->root())) {
-          area->setTooltipAnchorNode(shellPtr);
-        }
-        if (member->noGapAroundMe()) {
-          innerPtr->setChildGapExcluded(added, true);
-        }
-      }
-
-      capsuleRuns.push_back(std::move(run));
-      section->addChild(std::move(shell));
-      index = runEnd;
-    }
-  };
-
-  for (auto& lane : instance.lanes) {
-    attach(lane.widgets, lane.runs, lane.section);
-  }
 }
 
 void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig) {
@@ -1782,8 +1238,8 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
   }
 
   const int previousOutset = instance.inwardOutset;
-  populateWidgets(instance);
-  attachWidgetsToSections(instance);
+  createBarWidgets(instance, *m_context);
+  mountBarWidgets(instance, *m_context);
 
   if (instance.surface != nullptr) {
     if (previousOutset != instance.inwardOutset) {
@@ -1982,7 +1438,7 @@ void Bar::startHideFadeOut(BarInstance& instance, bool immediate) {
 
 void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height) {
   uiAssertNotRendering("Bar::buildScene");
-  if (m_renderContext == nullptr || instance.surface == nullptr) {
+  if (instance.surface == nullptr) {
     return;
   }
   const bool firstFrame = !instance.sceneRoot;
@@ -2039,7 +1495,7 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       lane.section = static_cast<Flex*>(lane.slot->addChild(makeSection()));
     }
 
-    attachWidgetsToSections(instance);
+    mountBarWidgets(instance, *m_context);
 
     // Wire up InputDispatcher for this instance
     instance.inputDispatcher.setSceneRoot(instance.sceneRoot.get());
@@ -2097,11 +1553,11 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
 }
 
 void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout) {
-  if (!m_renderContext || !instance.surface || !instance.sceneRoot || (!needsUpdate && !needsLayout)) {
+  if (!instance.surface || !instance.sceneRoot || (!needsUpdate && !needsLayout)) {
     return;
   }
   auto& target = instance.surface->renderTarget();
-  if (!target.isReady() || !m_renderContext->makeCurrent(target)) {
+  if (!target.isReady() || !m_context->renderContext.makeCurrent(target)) {
     instance.surface->requestUpdate();
     return;
   }
@@ -2181,8 +1637,8 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       if (event.type == PointerEvent::Type::Button && event.button == BTN_RIGHT && event.pressed) {
         const auto sx = static_cast<float>(event.sx);
         const auto sy = static_cast<float>(event.sy);
-        if (!handleBarDeadZoneButton(*targetInstance, sx, sy, event.button, m_platform, m_actionDispatcher)) {
-          openPanelAtBarPointer(*targetInstance, sx, sy, m_platform, "control-center", "home", true);
+        if (!handleBarDeadZoneButton(*targetInstance, sx, sy, event.button, m_actionDispatcher)) {
+          targetInstance->openPanelAt(sx, sy, "control-center", "home", true);
         }
         return true;
       }
@@ -2256,9 +1712,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     consumed = m_hoveredInstance->inputDispatcher.pointerButton(
         sx, sy, event.button, pressed, event.serial, event.time, event.touch
     );
-    if (pressed
-        && !consumed
-        && handleBarDeadZoneButton(*m_hoveredInstance, sx, sy, event.button, m_platform, m_actionDispatcher)) {
+    if (pressed && !consumed && handleBarDeadZoneButton(*m_hoveredInstance, sx, sy, event.button, m_actionDispatcher)) {
       consumed = true;
     }
 
@@ -2277,7 +1731,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
         event.axisGestureSerial
     );
     if (!axisConsumed) {
-      handleBarDeadZoneAxis(*m_hoveredInstance, sx, sy, event, m_platform, m_actionDispatcher);
+      handleBarDeadZoneAxis(*m_hoveredInstance, sx, sy, event, m_actionDispatcher);
     }
     break;
   }
