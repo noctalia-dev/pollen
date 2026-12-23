@@ -8,6 +8,7 @@
 #include "i18n/i18n.h"
 #include "pipewire/pipewire_service.h"
 #include "render/animation/animation_manager.h"
+#include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "shell/panel/panel_manager.h"
@@ -21,6 +22,7 @@
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/split_pane_focus.h"
 
 #include <algorithm>
@@ -116,16 +118,20 @@ void HomeTab::Picture::load(Renderer& renderer, const std::string& path) {
   fallback->setVisible(!image->hasImage());
 }
 
-std::unique_ptr<Flex> HomeTab::glance() {
-  auto column = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceLg), .flexGrow = 1.0F});
-  auto frame = ui::column({.align = FlexAlign::Stretch, .padding = scaled(Style::spaceXs), .flexGrow = 1.0F});
+std::unique_ptr<Flex> HomeTab::clockCard() {
+  auto frame = ui::column(
+      {.align = FlexAlign::Stretch,
+       .padding = scaled(Style::spaceXs),
+       .minHeight = scaled(2 * Style::controlHeightLg + Style::spaceSm),
+       .flexGrow = 1.0F}
+  );
   auto preview = ui::column(
       {.out = &m_view.preview,
        .align = FlexAlign::End,
        .justify = FlexJustify::End,
        .padding = scaled(Style::spaceMd),
        .fill = colorSpecFromRole(ColorRole::Surface),
-       .styleRadius = Style::radiusMd,
+       .styleRadius = Style::radiusLg,
        .styleRadiusScale = contentScale(),
        .flexGrow = 1.0F}
   );
@@ -133,11 +139,17 @@ std::unique_ptr<Flex> HomeTab::glance() {
       ui::image(
           {.out = &m_view.wallpaper,
            .fit = ImageFit::Cover,
-           .styleRadius = Style::radiusMd,
+           .styleRadius = Style::radiusLg,
            .styleRadiusScale = contentScale(),
            .participatesInLayout = false}
       )
   );
+  m_view.wallpaper->setScrim({
+      .direction = GradientDirection::Vertical,
+      .stops =
+          {{{0.0F, {0, 0, 0, 0.12F}}, {0.3F, {0, 0, 0, 0.46F}}, {0.65F, {0, 0, 0, 0.4F}}, {1.0F, {0, 0, 0, 0.12F}}}},
+      .enabled = true,
+  });
   preview->addChild(
       ui::row(
           {.out = &m_view.wallpaperBadge,
@@ -148,28 +160,38 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .width = scaled(Style::controlHeightSm),
            .height = scaled(Style::controlHeightSm)},
           ui::glyph(
-              {.glyph = "photo",
+              {.out = &m_view.wallpaperIcon,
                .glyphSize = scaled(control_center::kActionGlyphSize),
                .color = fixedColorSpec({1, 1, 1, 1})}
           )
       )
   );
+  m_view.wallpaperBadge->setOpacity(0);
   preview->addChild(
-      ui::glyph({
-          .out = &m_view.emptyWallpaper,
-          .glyph = "photo-off",
-          .glyphSize = scaled(Style::controlHeightSm),
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      ui::label({
+          .out = &m_view.date,
+          .font = {.size = scaled(Style::fontSizeBody), .weight = FontWeight::Medium},
+          .maxLines = 1,
+          .baselineMode = LabelBaselineMode::InkCentered,
+          .participatesInLayout = false,
+      })
+  );
+  preview->addChild(
+      ui::label({
+          .out = &m_view.time,
+          .font = {.weight = FontWeight::Light, .features = "pnum,kern"},
+          .maxLines = 1,
+          .baselineMode = LabelBaselineMode::InkCentered,
+          .participatesInLayout = false,
       })
   );
   frame->addChild(std::move(preview));
-  link(
-      *frame, "wallpaper", {{m_view.emptyWallpaper, ColorRole::OnSurfaceVariant}}, colorSpecFromRole(ColorRole::Surface)
-  );
-  column->addChild(std::move(frame));
+  m_view.wallpaperLink = link(*frame, "wallpaper", {}, colorSpecFromRole(ColorRole::Surface));
+  return frame;
+}
 
-  auto summaries = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
-  const auto addSummary = [&](std::string_view tab, Glyph*& glyph, Label*& value, Label*& detail) {
+std::unique_ptr<Node> HomeTab::createCard(control_center::HomeCard card) {
+  const auto summary = [&](std::string_view tab, Glyph*& glyph, Label*& value, Label*& detail) {
     Glyph* arrow = nullptr;
     auto row = ui::row(
         {.align = FlexAlign::Center,
@@ -191,18 +213,45 @@ std::unique_ptr<Flex> HomeTab::glance() {
     );
     detail->setEllipsize(TextEllipsize::End);
     link(*row, tab, {{glyph, ColorRole::Primary}, {value}, {detail, ColorRole::OnSurfaceVariant}, {arrow}});
-    auto* summary = row.get();
-    summaries->addChild(std::move(row));
-    return summary;
+    return row;
   };
-  if (visible("power") && m_services.upower) {
-    m_view.batteryRow = addSummary("power", m_view.batteryGlyph, m_view.batteryPercent, m_view.batteryDetail);
+  using enum control_center::HomeCard;
+  switch (card) {
+  case Clock:
+    return clockCard();
+  case Battery: {
+    if (!visible("power") || !m_services.upower) {
+      return nullptr;
+    }
+    auto row = summary("power", m_view.batteryGlyph, m_view.batteryPercent, m_view.batteryDetail);
+    m_view.batteryRow = row.get();
+    return row;
   }
-  if (visible("weather") && m_services.weather) {
-    addSummary("weather", m_view.weatherGlyph, m_view.temperature, m_view.conditions);
+  case Weather:
+    return visible("weather") && m_services.weather
+        ? summary("weather", m_view.weatherGlyph, m_view.temperature, m_view.conditions)
+        : nullptr;
+  case Calendar:
+    return visible("calendar") ? calendarCard() : nullptr;
+  case Media:
+    return visible("media") ? media() : nullptr;
+  case Profile:
+    return profileCard();
+  case Volume:
+    return visible("audio") ? levelRow(Speaker) : nullptr;
+  case Microphone:
+    return visible("audio") ? levelRow(LevelId::Microphone) : nullptr;
+  case Brightness:
+    return visible("monitor") ? levelRow(LevelId::Brightness) : nullptr;
+  case Spacer:
+    return ui::spacer();
+  case System:
+    return visible("system") ? systemSummary() : nullptr;
   }
+  std::unreachable();
+}
 
-  const bool showCalendar = visible("calendar");
+std::unique_ptr<Flex> HomeTab::calendarCard() {
   Glyph* calendar = nullptr;
   Glyph* chevron = nullptr;
   auto agenda = ui::row(
@@ -217,47 +266,19 @@ std::unique_ptr<Flex> HomeTab::glance() {
            .glyphSize = scaled(control_center::kRowGlyphSize),
            .color = colorSpecFromRole(ColorRole::Primary)}
       ),
-      ui::column(
-          {.align = FlexAlign::Stretch, .gap = scaled(Style::spaceSm), .flexGrow = 1.0F},
-          ui::row(
-              {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
-              ui::label(
-                  {.out = &m_view.time,
-                   .font = {.size = scaled(Style::fontSizeTitle), .weight = FontWeight::SemiBold},
-                   .maxLines = 1}
-              ),
-              line(&m_view.date, scaled(Style::fontSizeBody), FontWeight::Normal, ColorRole::OnSurfaceVariant)
-          ),
-          ui::row(
-              {.out = &m_view.eventRow, .align = FlexAlign::Center, .gap = scaled(Style::spaceSm)},
-              line(&m_view.event, scaled(Style::fontSizeBody)),
-              ui::label(
-                  {.out = &m_view.eventTime,
-                   .font = {.size = scaled(Style::fontSizeCaption)},
-                   .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
-              )
-          )
+      line(&m_view.event, scaled(Style::fontSizeTitle), FontWeight::SemiBold),
+      ui::label(
+          {.out = &m_view.eventTime,
+           .font = {.size = scaled(Style::fontSizeCaption)},
+           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
       ),
-      ui::glyph(
-          {.out = &chevron,
-           .glyph = "chevron-right",
-           .glyphSize = scaled(Style::baseGlyphSize),
-           .visible = showCalendar}
-      )
+      ui::glyph({.out = &chevron, .glyph = "chevron-right", .glyphSize = scaled(Style::baseGlyphSize)})
   );
   link(
       *agenda, "calendar",
-      {{calendar, ColorRole::Primary},
-       {m_view.time},
-       {m_view.date, ColorRole::OnSurfaceVariant},
-       {m_view.event},
-       {m_view.eventTime, ColorRole::OnSurfaceVariant},
-       {chevron}}
+      {{calendar, ColorRole::Primary}, {m_view.event}, {m_view.eventTime, ColorRole::OnSurfaceVariant}, {chevron}}
   );
-  summaries->addChild(std::move(agenda));
-  column->addChild(std::move(summaries));
-  column->addChild(media());
-  return column;
+  return agenda;
 }
 
 std::unique_ptr<Flex> HomeTab::systemSummary() {
@@ -287,8 +308,7 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
       {.align = FlexAlign::Center,
        .justify = FlexJustify::SpaceBetween,
        .paddingH = scaled(Style::spaceXs),
-       .minHeight = scaled(Style::controlHeightSm),
-       .visible = visible("system")},
+       .minHeight = scaled(Style::controlHeightSm)},
       ui::glyph(
           {.out = &activity,
            .glyph = "activity-heartbeat",
@@ -306,7 +326,7 @@ std::unique_ptr<Flex> HomeTab::systemSummary() {
 }
 
 void HomeTab::syncUptime() {
-  if (!visible("system")) {
+  if (!m_view.uptime) {
     return;
   }
   if (const auto uptime = systemUptime()) {
@@ -357,10 +377,24 @@ void HomeTab::syncGlance() {
 
   const auto* config = m_services.config ? &m_services.config->config() : nullptr;
   const auto* timeFormat = config ? config->shell.timeFormat.c_str() : "%H:%M";
-  m_view.time->setText(formatLocalTime(timeFormat));
-  m_view.date->setText(formatLocalTime(config ? config->shell.dateFormat.c_str() : "%A, %d %B"));
+  if (m_view.time) {
+    m_view.time->setText(formatLocalTime(timeFormat));
+    m_view.date->setText(formatLocalTime(config ? config->shell.dateFormat.c_str() : "%A, %d %B"));
+  }
+  if (m_view.event) {
+    syncCalendar(timeFormat);
+  }
+  if (m_view.uptime) {
+    const auto stats = m_services.sysmon ? m_services.sysmon->latest() : SystemStats{};
+    m_view.usage[0]->setText(stats.sampledAt.time_since_epoch().count() ? percent(stats.cpuUsagePercent) : "—");
+    m_view.usage[1]->setText(stats.ramTotalMb ? percent(stats.ramUsagePercent) : "—");
+    m_view.usage[2]->setText(stats.gpuUsagePercent ? percent(*stats.gpuUsagePercent) : "—");
+  }
+}
+
+void HomeTab::syncCalendar(const char* timeFormat) {
   const CalendarEvent* next = nullptr;
-  if (m_services.calendar && visible("calendar")) {
+  if (m_services.calendar) {
     const auto now = std::chrono::system_clock::now();
     for (const auto& event : m_services.calendar->snapshot().events) {
       if (!event.declined && event.end > now && (!next || event.start < next->start)) {
@@ -368,8 +402,12 @@ void HomeTab::syncGlance() {
       }
     }
   }
-  m_view.eventRow->setVisible(next != nullptr);
-  m_view.event->setText(next ? next->title : "");
+  if (next && !next->title.empty()) {
+    m_view.event->setText(next->title);
+  } else if (const auto title = m_tabTitle("calendar"); !title.empty()) {
+    m_view.event->setText(i18n::tr(title));
+  }
+  m_view.eventTime->setVisible(next != nullptr);
   std::string when;
   if (next) {
     const auto start = std::chrono::system_clock::to_time_t(next->start);
@@ -379,11 +417,6 @@ void HomeTab::syncGlance() {
     when += next->allDay ? i18n::tr("control-center.calendar.all-day") : formatLocalUnixTime(start, timeFormat);
   }
   m_view.eventTime->setText(when);
-
-  const auto stats = m_services.sysmon && visible("system") ? m_services.sysmon->latest() : SystemStats{};
-  m_view.usage[0]->setText(stats.sampledAt.time_since_epoch().count() ? percent(stats.cpuUsagePercent) : "—");
-  m_view.usage[1]->setText(stats.ramTotalMb ? percent(stats.ramUsagePercent) : "—");
-  m_view.usage[2]->setText(stats.gpuUsagePercent ? percent(*stats.gpuUsagePercent) : "—");
 }
 
 const BrightnessDisplay* HomeTab::currentDisplay() const {
@@ -517,8 +550,7 @@ std::unique_ptr<Flex> HomeTab::media() {
        .align = FlexAlign::Center,
        .gap = scaled(Style::spaceMd),
        .paddingH = scaled(Style::spaceMd),
-       .height = scaled(kArtworkSize + 2 * Style::spaceMd),
-       .visible = visible("media")}
+       .height = scaled(kArtworkSize + 2 * Style::spaceMd)}
   );
   card->addChild(picture(m_view.art, "music", kArtworkSize, Style::radiusLg));
   auto info = ui::column(
@@ -634,9 +666,8 @@ void HomeTab::syncMedia(Renderer& renderer) {
   m_view.art.load(renderer, path);
 }
 
-std::unique_ptr<Flex> HomeTab::controls() {
+std::unique_ptr<Flex> HomeTab::profileCard() {
   const auto scale = contentScale();
-  auto column = ui::column({.align = FlexAlign::Stretch, .justify = FlexJustify::SpaceBetween, .flexGrow = 1.0F});
   auto profile = ui::row(
       {.align = FlexAlign::Center, .gap = scaled(Style::spaceMd)},
       picture(m_view.avatar, "user", kAvatarSize, kAvatarSize / 2),
@@ -668,27 +699,18 @@ std::unique_ptr<Flex> HomeTab::controls() {
     }
     profile->addChild(iconButton(scale, "power", [] { PanelManager::instance().togglePanel("session"); }));
   }
-  column->addChild(std::move(profile));
-  column->addChild(m_shortcuts.create(m_services, m_tabTitle, scale));
-  const bool showAudio = visible("audio");
-  const bool showBrightness = visible("monitor");
-  if (showAudio || showBrightness) {
-    auto levels = ui::column({.align = FlexAlign::Stretch, .gap = scaled(Style::spaceXs)});
-    if (visible("system")) {
-      // Balance the space above the sliders with the inset above the system labels in their hit target.
-      levels->setPadding(scaled((Style::controlHeightSm - Style::fontSizeCaption) * 0.5F), 0, 0, 0);
-    }
-    if (showAudio) {
-      levels->addChild(levelRow(Speaker));
-      levels->addChild(levelRow(Microphone));
-    }
-    if (showBrightness) {
-      levels->addChild(levelRow(Brightness));
-    }
-    column->addChild(std::move(levels));
+  return profile;
+}
+
+bool HomeTab::compact() const {
+  if (m_view.root) {
+    return !m_view.left || !m_view.right;
   }
-  column->addChild(systemSummary());
-  return column;
+  if (!m_services.config) {
+    return false;
+  }
+  const auto& config = m_services.config->config().controlCenter;
+  return config.homeLeft.empty() || config.homeRight.empty();
 }
 
 std::unique_ptr<Flex> HomeTab::create() {
@@ -698,14 +720,63 @@ std::unique_ptr<Flex> HomeTab::create() {
        .gap = scaled(Style::panelPadding),
        .paddingV = scaled(kColumnInset)}
   );
-  row->addChild(glance());
-  row->addChild(ui::separator({}));
-  row->addChild(controls());
+  const auto addStack = [&](ScrollView*& scroll) {
+    row->addChild(
+        ui::scrollView(
+            {.out = &scroll,
+             .contentScale = contentScale(),
+             .viewportPaddingH = 0,
+             .viewportPaddingV = 0,
+             .flexGrow = 1.0F}
+        )
+    );
+    scroll->content()->setAlign(FlexAlign::Stretch);
+    scroll->content()->setGap(scaled(Style::spaceSm));
+    return scroll->content();
+  };
+  static const ControlCenterConfig defaults;
+  const auto& config = m_services.config ? m_services.config->config().controlCenter : defaults;
+  auto* left = config.homeLeft.empty() ? nullptr : addStack(m_view.left);
+  if (left && !config.homeRight.empty()) {
+    m_view.divider = row->addChild(ui::separator({}));
+  }
+  auto* right = config.homeRight.empty() ? nullptr : addStack(m_view.right);
+  m_controls.build(left, right, config, m_services, m_tabTitle, contentScale(), [this](control_center::HomeCard card) {
+    return createCard(card);
+  });
+  row->addChild(
+      ui::column(
+          {.out = &m_view.empty,
+           .align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .flexGrow = 1.0F,
+           .visible = false},
+          ui::button({.text = i18n::tr("control-center.home.customize"), .glyph = "settings", .onClick = [] {
+                        PanelManager::instance().openSettingsWindow("style");
+                      }})
+      )
+  );
   return row;
 }
 
 void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   auto& view = m_view;
+  m_controls.reconcileCards(renderer, contentScale());
+  bool empty = true;
+  for (auto* stack : {view.left, view.right}) {
+    if (stack) {
+      stack->content()->setMinHeight(std::max(0.0F, height - 2 * scaled(kColumnInset)));
+      empty = empty && std::ranges::none_of(stack->content()->children(), [](const auto& child) {
+                return child->visible() && !dynamic_cast<Spacer*>(child.get());
+              });
+    }
+  }
+  view.empty->setVisible(empty);
+  for (Node* node : {static_cast<Node*>(view.left), static_cast<Node*>(view.right), view.divider}) {
+    if (node) {
+      node->setVisible(!empty);
+    }
+  }
   view.root->setSize(width, height);
   view.root->layout(renderer);
   for (auto [row, area] : view.links) {
@@ -723,8 +794,31 @@ void HomeTab::doLayout(Renderer& renderer, float width, float height) {
       level.overlay.controls->layout(renderer);
     }
   }
-  view.wallpaper->setSize(view.preview->width(), view.preview->height());
+  if (view.preview) {
+    layoutClock(renderer);
+  }
+}
+
+void HomeTab::layoutClock(Renderer& renderer) {
+  auto& view = m_view;
+  const float w = view.preview->width();
+  const float h = view.preview->height();
+  view.wallpaper->setSize(w, h);
   view.wallpaper->layout(renderer);
+
+  view.date->setMaxWidth(std::max(1.0F, w - scaled(2 * Style::spaceMd)));
+  view.date->measure(renderer);
+  const float gap = view.date->text().empty() ? 0 : view.date->height() + scaled(Style::spaceXs);
+  const float size = scaled(Style::fontSizeHeader * 4);
+  const auto metrics = renderer.measureText(view.time->text(), view.time->font().sized(size));
+  const float ink = metrics.inkBottom - metrics.inkTop;
+  const float scale =
+      std::min({1.0F, w * 0.6F / std::max(1.0F, metrics.width), std::max(1.0F, h * 0.8F - gap) / std::max(1.0F, ink)});
+  view.time->setFontSize(size * scale);
+  view.time->measure(renderer);
+  const float top = (h - gap - ink * scale) * 0.5F;
+  view.date->setPosition((w - view.date->width()) * 0.5F, top);
+  view.time->setPosition((w - view.time->width()) * 0.5F, (h + gap - view.time->height()) * 0.5F);
 }
 
 void HomeTab::Overlay::reveal(bool show) {
@@ -756,6 +850,9 @@ void HomeTab::onFrameTick(float, Renderer&) {
     return isNodeInSubtree(input.hoveredArea(), target)
         || (InputDispatcher::keyboardModality() && isNodeInSubtree(input.focusedArea(), target));
   };
+  if (m_view.wallpaperLink) {
+    m_view.wallpaperBadge->setOpacity(active(m_view.wallpaperLink) ? 1.0F : 0.0F);
+  }
   for (auto& level : m_view.levels) {
     if (level.slider) {
       level.overlay.reveal(!level.slider->dragging() && active(level.overlay.controls));
@@ -774,14 +871,22 @@ void HomeTab::doUpdate(Renderer& renderer) {
     return;
   }
   syncGlance();
-  m_shortcuts.sync(panelCardOpacity());
+  m_controls.sync(panelCardOpacity());
   syncLevels();
   if (m_view.playback.controls) {
     syncMedia(renderer);
   }
-  const auto avatar =
-      m_services.config ? shell::resolvedAvatarPath(m_services.accounts, m_services.config->config()) : "";
-  m_view.avatar.load(renderer, avatar);
+  if (m_view.avatar.image) {
+    const auto avatar =
+        m_services.config ? shell::resolvedAvatarPath(m_services.accounts, m_services.config->config()) : "";
+    m_view.avatar.load(renderer, avatar);
+  }
+  if (m_view.preview) {
+    syncWallpaper(renderer);
+  }
+}
+
+void HomeTab::syncWallpaper(Renderer& renderer) {
   const auto preview = m_services.wallpaper
       ? m_services.wallpaper->preview(PanelManager::instance().attachedPanelOutput())
       : Wallpaper::Preview{};
@@ -794,10 +899,12 @@ void HomeTab::doUpdate(Renderer& renderer) {
         preview.background.a > 0.0F ? fixedColorSpec(preview.background) : colorSpecFromRole(ColorRole::Surface)
     );
   }
-  m_view.preview->setAlign(empty ? FlexAlign::Center : FlexAlign::End);
-  m_view.preview->setJustify(empty ? FlexJustify::Center : FlexJustify::End);
-  m_view.wallpaperBadge->setVisible(!empty);
-  m_view.emptyWallpaper->setVisible(empty);
+  const auto foreground = empty ? colorSpecFromRole(ColorRole::OnSurface)
+      : preview.texture.valid() ? fixedColorSpec({1, 1, 1, 1})
+                                : fixedColorSpec(readableTextColorForBackground(preview.background));
+  m_view.time->setColor(foreground);
+  m_view.date->setColor(foreground);
+  m_view.wallpaperIcon->setGlyph(empty ? "photo-off" : "photo");
 }
 
 void HomeTab::setActive(bool active) {
@@ -805,28 +912,30 @@ void HomeTab::setActive(bool active) {
     return;
   }
   m_active = active;
-  m_shortcuts.setActive(active);
+  m_controls.setActive(active);
   if (active) {
-    if (m_services.wallpaper) {
+    if (m_view.preview && m_services.wallpaper) {
       m_wallpaperChanged =
           m_services.wallpaper->changed().connect([] { PanelManager::instance().refreshPanel("control-center"); });
     }
-    if (m_services.sysmon) {
+    if (m_view.uptime && m_services.sysmon) {
       m_services.sysmon->retainGpuUsage();
     }
-    if (m_services.brightness && visible("monitor")) {
+    if (m_services.brightness && m_view.levels[Brightness].slider) {
       m_services.brightness->requestDdcRefresh();
     }
-    syncUptime();
-    m_clockTimer.startRepeating(std::chrono::seconds(1), [this] {
+    if (m_view.time || m_view.event || m_view.uptime) {
       syncUptime();
-      PanelManager::instance().refreshPanel("control-center");
-    });
+      m_clockTimer.startRepeating(std::chrono::seconds(1), [this] {
+        syncUptime();
+        PanelManager::instance().refreshPanel("control-center");
+      });
+    }
   } else {
     m_wallpaperChanged.disconnect();
     m_adjustment.flush();
     m_clockTimer.stop();
-    if (m_services.sysmon) {
+    if (m_view.uptime && m_services.sysmon) {
       m_services.sysmon->releaseGpuUsage();
     }
   }
@@ -835,5 +944,5 @@ void HomeTab::setActive(bool active) {
 void HomeTab::onClose() {
   setActive(false);
   m_view = {};
-  m_shortcuts.onClose();
+  m_controls.onClose();
 }

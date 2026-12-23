@@ -2,6 +2,7 @@
 
 #include "config/config_types.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
@@ -16,6 +17,19 @@ class PipeWireSpectrum;
 namespace scripting {
 
   class ScriptApiContext;
+
+  inline std::string resolvePluginPath(const std::filesystem::path& pluginDir, const std::string& path) {
+    if (path.empty() || path.front() == '/') {
+      return path;
+    }
+    if (path.front() == '~') {
+      if (const char* home = std::getenv("HOME")) {
+        return std::string(home) + path.substr(1);
+      }
+      return path;
+    }
+    return (pluginDir / path).string();
+  }
 
   struct PluginRuntimeContext {
     std::string entryId;

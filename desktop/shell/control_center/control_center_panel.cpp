@@ -78,8 +78,10 @@ LayoutSize ControlCenterPanel::viewSize(TabId tab) const {
   constexpr float wide = kBaseWidth + 10 * Style::fontSizeBody;
   const auto size = [this](float width, float height) { return LayoutSize{scaled(width), scaled(height)}; };
   switch (tab) {
-  case TabId::Home:
-    return size(kBaseWidth, 10 * row);
+  case TabId::Home: {
+    const auto& home = static_cast<const HomeTab&>(*m_tabs[tabIndex(tab)]);
+    return size(home.compact() ? (kBaseWidth - Style::borderWidth) * 0.5F : kBaseWidth, 10 * row);
+  }
   case TabId::Wallpaper:
     return size(kBaseWidth + WallpaperPicker::kExtraWidth, WallpaperPicker::kMaxHeight);
   case TabId::Calendar:

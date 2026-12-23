@@ -189,7 +189,8 @@ namespace pollen {
       if (s.id != "theme.templates.builtin_ids") {
         block->addChild(settingCopy(s));
       }
-      if (!controlEnabled(s)) {
+      const bool home = s.id == "control_center.home_left";
+      if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
         if (!s.placeholder()) {
           block->addChild(
               text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
@@ -205,6 +206,8 @@ namespace pollen {
         for (const auto& id : std::get<StringList>(m_model.get(s))) {
           block->addChild(text(id));
         }
+      } else if (home) {
+        addHomeLayout(*block, s);
       } else if (s.control == Control::List) {
         m_widgets.addListEditor(*block, s);
       } else {

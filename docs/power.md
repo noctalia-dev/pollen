@@ -22,7 +22,7 @@ Choose the power-saving profile if one is available. You can also [turn down the
 
 Click the coffee cup on the bar to turn on **Caffeine** before giving a presentation or following a recipe. Click again when you’re finished so the usual idle actions can run.
 
-If the coffee cup is missing, [add Caffeine to the bar](bar.md) or look for it among the shortcuts on **Control Center → Home**.
+If the coffee cup is missing, [add Caffeine to the bar](bar.md) or [add its tile to Control Center](controls.md#customize-home).
 
 ## Change what happens when you walk away
 

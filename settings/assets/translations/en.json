@@ -492,6 +492,20 @@
       "scratchpad": "Scratchpad",
       "workspace": "Workspace"
     },
+    "control-center": {
+      "add": "Add control",
+      "card": "Card",
+      "empty": "No controls in this column",
+      "left": "Left",
+      "move-down": "Move down",
+      "move-left": "Move to the bottom of the left column",
+      "move-right": "Move to the bottom of the right column",
+      "move-up": "Move up",
+      "remove": "Remove control",
+      "right": "Right",
+      "tile": "Tile",
+      "unavailable": "Unavailable"
+    },
     "controls": {
       "add-app": "Add application",
       "add-item": "Add item",
@@ -1611,9 +1625,13 @@
             "label": "Show week numbers"
           }
         },
-        "shortcuts": {
-          "description": "Drag to rearrange the controls on the home screen.",
-          "label": "Quick controls"
+        "home-left": {
+          "description": "Tiles share a row in pairs. Cards take a full row.",
+          "label": "Home layout"
+        },
+        "home-right": {
+          "description": "Controls in the right column of Home.",
+          "label": "Right column"
         }
       },
       "defaults": {

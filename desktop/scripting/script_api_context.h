@@ -108,9 +108,9 @@ namespace scripting {
     }
 
     // Focused output connector, copied whenever the main thread already resolves it (output
-    // changes, workspace changes, bar widget and shortcut calls); empty when none.
+    // changes, workspace changes, bar widget and control calls); empty when none.
     // shortcut: no dedicated focus-change event drives it, so a focus move with no workspace
-    // change, bar widget or shortcut call is missed; publish from a focus event if one exists.
+    // change, bar widget or control call is missed; publish from a focus event if one exists.
     void setFocusedOutputName(std::string_view name) {
       std::scoped_lock lock(m_mutex);
       m_focusedOutputName = name;

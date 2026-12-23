@@ -54,7 +54,6 @@ private:
 
   void handleScriptResult(const scripting::ScriptResult& result);
   scripting::ScriptSnapshot makeScriptSnapshot() const;
-  std::string resolvePluginPath(const std::string& path) const;
   void startUpdateTimer();
   void setupScriptWatch();
   void teardownScriptWatch();

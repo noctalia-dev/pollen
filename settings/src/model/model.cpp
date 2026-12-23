@@ -1,6 +1,7 @@
 #include "model/model.h"
 
 #include "catalog/value_codec.h"
+#include "pollen-desktop-ipc/control_center.h"
 
 #include <algorithm>
 #include <map>
@@ -193,6 +194,21 @@ namespace pollen {
       return false;
     }
     return state.set(s.id, value);
+  }
+
+  bool Model::setHomeLayout(StringList left, StringList right) {
+    const auto& l = setting("control_center.home_left");
+    const auto& r = setting("control_center.home_right");
+    if (!supported(l) || !supported(r) || std::ranges::any_of(left, [&](const auto& id) {
+          return id != desktop::ipc::control_center::kSpacer && std::ranges::contains(right, id);
+        })) {
+      return false;
+    }
+    const Value nextLeft = std::move(left), nextRight = std::move(right);
+    if (!configValue(l, nextLeft) || !configValue(r, nextRight)) {
+      return false;
+    }
+    return (get(l) == nextLeft || state.set(l.id, nextLeft)) && (get(r) == nextRight || state.set(r.id, nextRight));
   }
 
   bool Model::set(const Setting& s, Value value) {

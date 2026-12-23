@@ -129,6 +129,7 @@ namespace pollen {
     void addSettingRows(Flex& rows, const std::vector<const Setting*>& fields);
     void markHighlight(Flex& line, const Setting& s);
     std::unique_ptr<Node> settingRow(const Setting& s);
+    void addHomeLayout(Flex& block, const Setting& field);
     std::unique_ptr<Node> control(const Setting& s);
     void updatePreview();
     bool pickerOpen() const;

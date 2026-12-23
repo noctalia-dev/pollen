@@ -60,7 +60,7 @@ namespace scripting {
     constexpr std::array<std::pair<PluginEntryKind, std::string_view>, 7> kEntryKinds{{
         {PluginEntryKind::Widget, "widget"},
         {PluginEntryKind::Panel, "panel"},
-        {PluginEntryKind::Shortcut, "shortcut"},
+        {PluginEntryKind::Control, "control"},
         {PluginEntryKind::DesktopWidget, "desktop_widget"},
         {PluginEntryKind::LauncherProvider, "launcher_provider"},
         {PluginEntryKind::Service, "service"},
@@ -380,7 +380,7 @@ namespace scripting {
 
     // Entry-level [[<entry>.setting]] is only honored for kinds that have a
     // settings editor: bar widgets and desktop widgets edit per-instance, panels
-    // edit from the plugin page. Launcher providers, shortcuts, and services are
+    // edit from the plugin page. Launcher providers, controls, and services are
     // singletons with no settings surface; use a plugin-level [[setting]] instead.
     constexpr bool entryKindSupportsSettings(PluginEntryKind kind) {
       switch (kind) {
@@ -427,6 +427,16 @@ namespace scripting {
         }
         if (!parseSettings(entryTable, entry.settings, error)) {
           return false;
+        }
+        if (kind == PluginEntryKind::Control && entryTable["presentation"]) {
+          const auto* presentation = entryTable["presentation"].as_string();
+          if (presentation == nullptr || (presentation->get() != "tile" && presentation->get() != "card")) {
+            error = "control entry '" + entry.id + R"(': presentation must be "tile" or "card")";
+            return false;
+          }
+          if (presentation->get() == "card") {
+            entry.controlPresentation = ControlPresentation::Card;
+          }
         }
         if (kind == PluginEntryKind::Panel) {
           // width/height: absent = host default, positive number = logical px,

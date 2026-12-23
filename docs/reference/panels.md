@@ -123,8 +123,32 @@ on_pick = "kitty ssh {item}"
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `show_avatar_border` | bool | `true` | Show a border around the Home avatar. |
-| `show_session_button` | bool | `true` | Show the session shortcut. |
-| `show_shortcut_labels` | bool | `true` | Show the name and current status beside each Home shortcut icon. |
+| `show_session_button` | bool | `true` | Show the session button on the profile card. |
+| `show_tile_labels` | bool | `true` | Show the name and current status beside each Home tile icon. |
+| `home_left` | string array | Below | Left column of Home, from top to bottom. |
+| `home_right` | string array | Below | Right column of Home, from top to bottom. |
+
+The default [Home layout](../controls.md#customize-home) is:
+
+```toml
+[control_center]
+home_left = ["clock", "battery", "weather", "calendar", "media"]
+home_right = [
+  "profile", "spacer",
+  "tile:wifi", "tile:bluetooth", "tile:notification", "tile:nightlight",
+  "tile:caffeine", "tile:wallpaper", "spacer",
+  "volume", "microphone", "brightness", "spacer", "system"
+]
+```
+
+Add as many spacers as you like in either column. Use each other ID only once across both columns. Omit a column to use its default or set it to `[]` to hide it. Home skips unavailable controls without removing their IDs.
+
+- **Cards** take a full row: `clock`, `battery`, `weather`, `calendar`, `media`, `profile`, `volume`, `microphone`, `brightness`, `system`.
+- **Flexible spacer** (`spacer`) takes up spare height in its column. Place it before `system` to keep the system readings at the bottom.
+- **Tiles** share a row in pairs until a card starts a new row. An unpaired tile fills the row. Use `tile:wifi`, `tile:bluetooth`, `tile:nightlight`, `tile:notification`, `tile:dark_mode`, `tile:caffeine`, `tile:audio`, `tile:mic_mute`, `tile:power_profile`, `tile:media`, `tile:weather`, `tile:system`, `tile:keyboard_layout`, `tile:wallpaper`, `tile:session`, `tile:clipboard`.
+- **Plugin controls** use their full ID, for example `test/recorder:counter`. The [plugin](extensions.md#control-center-controls) chooses whether it provides a tile or a card.
+
+If you used `[[control_center.shortcuts]]`, add those tiles to the columns yourself. For example, replace `type = "wifi"` with `"tile:wifi"` in the list. Rename `show_shortcut_labels` to `show_tile_labels`.
 
 ## `[control_center.calendar]`
 
@@ -141,12 +165,6 @@ on_pick = "kitty ssh {item}"
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `show_visualizer` | bool | `true` | Show the PipeWire audio visualizer beside the playback controls. |
-
-## `[[control_center.shortcuts]]`
-
-| Key | Type | Default | What it controls |
-| --- | --- | --- | --- |
-| `type` | string | `"wifi"` | Shortcut on the Home tab, such as `wifi` or `bluetooth`. |
 
 ## `[osd]`
 

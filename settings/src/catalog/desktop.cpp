@@ -1,5 +1,6 @@
 #include "catalog/setting_fields.h"
 #include "pollen-desktop-ipc/calendar.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/launcher.h"
 #include "pollen-desktop-ipc/scheme.h"
 #include "pollen-desktop-ipc/screenshot.h"
@@ -145,20 +146,9 @@ namespace pollen {
             .desktopToken("Automatic", "auto");
       }
       Section center{out, desktop, "style", "control-center", "control_center."};
-      const StringList shortcuts{"Wi-Fi", "Bluetooth", "Notifications", "Night light", "Keep awake"};
-      auto choices = shortcuts;
-      choices.append_range(
-          StringList{
-              "Power profile", "Dark mode", "Audio", "Mute microphone", "Media", "Weather", "System", "Keyboard layout",
-              "Wallpaper", "Session", "Clipboard"
-          }
-      );
-      center.items("shortcuts", shortcuts, std::move(choices))
-          .desktopToken("Wi-Fi", "wifi")
-          .desktopToken("Notifications", "notification")
-          .desktopToken("Night light", "nightlight")
-          .desktopToken("Keep awake", "caffeine")
-          .desktopToken("Mute microphone", "mic_mute");
+      namespace home = pollen::desktop::ipc::control_center;
+      center.items(home::kHomeLeft, home::defaultLeft()).effect(Effect::Rebuild).keywords = "left right home_right";
+      center.items(home::kHomeRight, home::defaultRight()).unlisted();
       Section shot{out, desktop, "screenshots", "capture", "shell.screenshot."};
       shot.select("format", {"PNG", "JPEG", "WebP", "JPEG XL"})
           .desktopToken("PNG", "png")

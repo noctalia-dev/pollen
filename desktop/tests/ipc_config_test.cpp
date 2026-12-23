@@ -6,7 +6,9 @@
 #include "ipc/ipc_service.h"
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "screenshot/screenshot_ipc.h"
+#include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_action_dispatcher.h"
@@ -37,6 +39,8 @@ using pollen::desktop::DesktopIpcServer;
 
 namespace ipc = pollen::desktop::ipc;
 namespace cli = pollen::desktop::cli;
+
+void checkHomeControls();
 
 namespace {
 
@@ -126,7 +130,8 @@ namespace {
     auto& registry = scripting::PluginRegistry::instance();
     std::filesystem::create_directories(root / "recorder");
     writeFile(root / "recorder/tile.luau", "");
-    writeFile(root / "recorder/plugin.toml", R"(
+    const auto path = root / "recorder/plugin.toml";
+    const std::string base = R"(
 id = "test/recorder"
 name = "Recorder"
 version = "1.0.0"
@@ -140,14 +145,70 @@ entry = "tile.luau"
 [[service]]
 id = "service"
 entry = "tile.luau"
-)");
+)";
+    const std::string control = R"(
+[[control]]
+id = "record"
+entry = "tile.luau"
+)";
+    std::string error;
+    const auto parse = [&](const std::string& extra) {
+      writeFile(path, base + extra);
+      return scripting::parsePluginManifest(path, &error);
+    };
+    const auto legacy = parse("[[shortcut]]\nid = 'record'\nentry = 'tile.luau'\n");
+    TEST_CHECK(legacy && std::ranges::none_of(legacy->entries, [](const auto& entry) {
+                 return entry.kind == scripting::PluginEntryKind::Control;
+               }));
+    TEST_CHECK(!parse(control + control) && error.contains("duplicate entry id"));
+    for (const auto* value : {"42", "'wide'"}) {
+      TEST_CHECK(!parse(control + "presentation = " + value));
+      TEST_CHECK(error == R"(control entry 'record': presentation must be "tile" or "card")");
+    }
+    for (const auto* presentation : {"", "presentation = 'tile'"}) {
+      const auto manifest = parse(control + presentation);
+      TEST_CHECK(manifest);
+      const auto record = std::ranges::find(manifest->entries, "record", &scripting::PluginEntry::id);
+      TEST_CHECK(record != manifest->entries.end() && record->kind == scripting::PluginEntryKind::Control);
+      TEST_CHECK(record->controlPresentation == scripting::ControlPresentation::Tile);
+    }
+    TEST_CHECK(parse(control + R"(
+[[control]]
+id = "counter"
+entry = "tile.luau"
+presentation = "card"
+)"));
     registry.setSources({root});
+    const auto dump = config.configDumpJson();
     TEST_CHECK(
-        config.configDumpJson().at("plugin_widgets")
+        dump.at("plugin_widgets")
         == json::array({{{"type", "test/recorder:tile"}, {"label", "Recorder"}, {"icon", "video"}}})
     );
+    const auto pluginControls = [](const json& snapshot) {
+      auto controls = json::array();
+      for (const auto& row : snapshot.at(ipc::control_center::kControls)) {
+        if (row.at("id").get_ref<const std::string&>().starts_with("test/recorder:")) {
+          controls.push_back(row);
+        }
+      }
+      return controls;
+    };
+    const auto controls = pluginControls(dump);
+    TEST_CHECK(controls.size() == 2);
+    for (const auto& [id, presentation] : {std::pair{"record", "tile"}, std::pair{"counter", "card"}}) {
+      const json expected = {
+          {"id", std::string("test/recorder:") + id},
+          {"label", std::string("Recorder · ") + id},
+          {"icon", "video"},
+          {"presentation", presentation},
+          {"available", true}
+      };
+      TEST_CHECK(std::ranges::contains(controls, expected));
+    }
     registry.setEnabledFilter(std::unordered_set<std::string>{});
-    TEST_CHECK(config.configDumpJson().at("plugin_widgets").empty());
+    const auto disabled = config.configDumpJson();
+    TEST_CHECK(disabled.at("plugin_widgets").empty());
+    TEST_CHECK(pluginControls(disabled).empty());
     registry.setSources({});
     registry.setEnabledFilter(std::nullopt);
   }
@@ -258,6 +319,7 @@ int main(int argc, char** argv) {
   ::setenv("XDG_CONFIG_DIRS", sysConfigDir.c_str(), 1);
 
   setApplicationIdentity(shellApplicationIdentity());
+  checkHomeControls();
 
   ConfigService config;
   checkImplicitBars(config);
@@ -516,6 +578,26 @@ static void checkClients(
   TEST_CHECK(dump->at("overrides_path") == overridesPath.string());
   TEST_CHECK(dump->at("effective")["theme"]["mode"] == "dark");
   TEST_CHECK(dump->at("overrides").empty());
+
+  const auto& inherited = dump->at("effective").at("control_center");
+  json layout = {
+      {"control_center.home_left", json::array({"volume", "test/missing:counter"})},
+      {"control_center.home_right", json::array()}
+  };
+  const auto moved = ipc::configOverrides(socketPath, layout, nullptr, false, soon());
+  TEST_CHECK(
+      moved && moved->at("effective").at("control_center").at("home_left") == layout.at("control_center.home_left")
+  );
+  TEST_CHECK(moved->at("effective").at("control_center").at("home_right") == json::array());
+  const auto savedLayout = readFile(overridesPath);
+  layout["control_center.home_left"] = json::array({"clock"});
+  layout["control_center.home_right"] = json::array({"clock"});
+  TEST_CHECK(!ipc::configOverrides(socketPath, layout, nullptr, false, soon()));
+  TEST_CHECK(readFile(overridesPath) == savedLayout);
+  const auto reset = ipc::configOverrides(
+      socketPath, nullptr, json::array({"control_center.home_left", "control_center.home_right"}), false, soon()
+  );
+  TEST_CHECK(reset && reset->at("effective").at("control_center") == inherited);
 
   // 2. Table keys merge; arrays replace as a unit; persisted to $XDG_STATE_HOME/pollen/pollen.toml.
   auto updated = ipc::configOverrides(

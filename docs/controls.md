@@ -5,7 +5,6 @@ icon: adjustments
 label: Control Center
 references:
   Control Center: reference/panels.md#controlcenter
-  Shortcuts: reference/panels.md#controlcenter-shortcuts
 ---
 
 # Change a setting from Control Center
@@ -14,9 +13,17 @@ Click the Control Center button on the bar or right-click an empty part of the b
 
 Hover over an audio percentage or focus it with **Tab** to reveal the **Audio** button. Open it to [switch speakers or headphones](sound.md). Hover over the current track or use **Tab** to reveal the playback controls.
 
-## Use the shortcuts
+## Customize Home
 
-Click a shortcut’s icon or name to turn the feature on or off. Click the arrow beside it to open more controls without changing its state. You can also reach the arrow with **Tab** and press **Enter**.
+Open **Settings → Bars & Widgets → Style → Control center**. Choose **Add control** under **Left** or **Right** to add a control at the bottom of that column. Use the arrows to move it up, down or across. Removing a control from Home doesn’t turn off the feature.
+
+A card takes a whole row. Two tiles next to each other share a row. Put a card between them to give each tile a row of its own. Each column scrolls separately. Empty one column for a narrower Home. If you remove everything, click **Customize Home** to start again.
+
+[Enable a plugin](plugins.md) to add its controls to the same picker. If you disable the plugin, Home hides its controls but remembers where you put them.
+
+## Use the tiles
+
+Click a tile’s icon or name to turn the feature on or off. Click the arrow beside it to open more controls without changing its state. You can also reach the arrow with **Tab** and press **Enter**.
 
 - **Wi-Fi** shows the connected network. Use its arrow to [choose another network](network.md).
 - **Bluetooth** shows a connected device. Use its arrow to [connect a device](bluetooth.md).
@@ -24,13 +31,13 @@ Click a shortcut’s icon or name to turn the feature on or off. Click the arrow
 
 Click **Night Light** to toggle its schedule. Right-click it to switch in or out of **Always On** mode. **Caffeine** keeps the computer awake until you switch it off.
 
-Click the picture or the crossed-out photo icon to [change the wallpaper](wallpaper.md). Click the time or date below it to open the calendar. The system readings and current track also open their own views.
+Click the clock or its background to [change the wallpaper](wallpaper.md). Click the calendar card to open the calendar. The system readings and current track also open their own views.
 
-Click the battery percentage below the picture to open [Power](power.md). If your computer has no battery, Home shows the connected device with the least charge. The row disappears when no device reports a battery.
+Click the battery percentage to open [Power](power.md). If your computer has no battery, Home shows the connected device with the least charge. The row disappears when no device reports a battery.
 
 Use the back arrow or your mouse’s **Back** and **Forward** buttons to revisit views. Right-click an empty part of the bar to return to **Home**. If you’re already on **Home**, right-clicking there closes Control Center. You can also press **Esc** or click outside the panel to close it.
 
-You can hide the shortcut labels, the session controls or the border around your picture under [`[control_center]`](reference/panels.md#controlcenter) in your configuration file.
+You can hide the tile labels, the session controls or the border around your picture under [`[control_center]`](reference/panels.md#controlcenter) in your configuration file.
 
 ## Find a tab quickly
 

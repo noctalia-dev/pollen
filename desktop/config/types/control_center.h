@@ -1,13 +1,10 @@
 #pragma once
 
+#include "pollen-desktop-ipc/control_center.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
-
-struct ShortcutConfig {
-  std::string type;
-  bool operator==(const ShortcutConfig&) const = default;
-};
 
 struct ControlCenterConfig {
   struct CalendarTabConfig {
@@ -25,8 +22,9 @@ struct ControlCenterConfig {
     bool operator==(const MediaTabConfig&) const = default;
   };
 
-  std::vector<ShortcutConfig> shortcuts;
-  bool showShortcutLabels = true;
+  std::vector<std::string> homeLeft = pollen::desktop::ipc::control_center::defaultLeft();
+  std::vector<std::string> homeRight = pollen::desktop::ipc::control_center::defaultRight();
+  bool showTileLabels = true;
   bool showSessionButton = true;
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;

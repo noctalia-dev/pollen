@@ -169,7 +169,7 @@ namespace scripting {
     std::optional<bool> visible;
     std::optional<int> updateIntervalMs;
 
-    // Control-center shortcut fields (the `shortcut.*` namespace).
+    // Control Center tile fields (the `control.*` namespace).
     std::optional<std::string> label;
     std::optional<std::string> iconOn;
     std::optional<std::string> iconOff;
@@ -180,8 +180,7 @@ namespace scripting {
     std::optional<ScriptLauncherResultSet> launcherResults;
     std::optional<std::string> launcherQuery;
 
-    // Desktop-widget fields (the `desktopWidget.*` namespace): the declarative
-    // control tree from desktopWidget.render() plus tick opt-ins.
+    // Shared declarative tree from render(), plus optional host tick requests.
     std::optional<ui::UiTreeNode> uiTree;
     std::optional<bool> wantsSecondTicks;
     std::optional<bool> needsFrameTick;

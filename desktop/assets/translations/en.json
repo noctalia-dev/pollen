@@ -344,6 +344,20 @@
     },
     "home": {
       "avatar-error-title": "Avatar not updated",
+      "cards": {
+        "battery": "Battery",
+        "brightness": "Brightness",
+        "calendar": "Calendar",
+        "clock": "Clock and wallpaper",
+        "media": "Media player",
+        "microphone": "Microphone",
+        "profile": "Profile and actions",
+        "spacer": "Flexible spacer",
+        "system": "System stats",
+        "volume": "Volume",
+        "weather": "Weather"
+      },
+      "customize": "Customize Home",
       "media": {
         "idle": "Idle",
         "no-active-player": "No active player",
@@ -463,7 +477,7 @@
       "time-to-full": "{time} until full",
       "unknown-device": "Unknown device"
     },
-    "shortcuts": {
+    "tiles": {
       "appearance": "Theme",
       "audio": "Audio",
       "bluetooth": "Bluetooth",

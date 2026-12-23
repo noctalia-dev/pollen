@@ -151,6 +151,7 @@ namespace pollen {
     bool isEnabled(const Setting& s) const;
     bool hasDependents(std::string_view id) const;
     bool set(const Setting& s, Value value);
+    bool setHomeLayout(StringList left, StringList right);
     bool supported(const Setting& s) const;
     StringList scratchpadTargets(bool inherited = false) const;
     std::optional<std::string> scratchpadNameError(std::string_view name) const;
@@ -237,6 +238,11 @@ namespace pollen {
       std::string type, label, icon;
     };
     std::vector<PluginWidget> pluginWidgets;
+    struct HomeControl {
+      std::string id, label, icon;
+      bool tile, available;
+    };
+    std::vector<HomeControl> homeControls;
     Collections collections = defaultCollections();
     std::optional<RuleDraft> ruleDraft;
     void editRule(const std::string& page, std::optional<std::size_t> index);
