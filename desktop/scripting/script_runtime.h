@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -17,23 +16,6 @@ class HttpClient;
 namespace scripting {
 
   class ScriptApiContext;
-
-  // While a plugin-manager disable/uninstall mutation synchronously rebuilds entry hosts,
-  // make their ordinary stop() calls report the explicit plugin lifecycle reason. Scopes
-  // are nest-safe per plugin and affect only runtimes whose name starts with
-  // "<plugin-id>:".
-  class PluginExitReasonScope {
-  public:
-    PluginExitReasonScope(std::string_view pluginId, ScriptExitReason reason);
-    ~PluginExitReasonScope();
-
-    PluginExitReasonScope(const PluginExitReasonScope&) = delete;
-    PluginExitReasonScope& operator=(const PluginExitReasonScope&) = delete;
-
-  private:
-    std::string m_pluginId;
-    std::optional<ScriptExitReason> m_previous;
-  };
 
   class ScriptRuntime {
   public:

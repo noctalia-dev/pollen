@@ -7,6 +7,7 @@
 #include "notification/notifications.h"
 #include "scripting/luau_host.h"
 #include "scripting/plugin_bindings.h"
+#include "scripting/plugin_exit_reason.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_state_store.h"
 #include "scripting/script_api_context.h"
@@ -60,19 +61,6 @@ namespace scripting {
     constexpr std::size_t kMaxTimeoutsPerWindow = 5;
     constexpr auto kCrashWindow = std::chrono::seconds(60);
     constexpr std::size_t kMaxHardErrorsPerWindow = 5;
-    std::mutex g_pluginExitReasonsMutex;
-    std::unordered_map<std::string, ScriptExitReason> g_pluginExitReasons;
-
-    std::optional<ScriptExitReason> pluginExitReasonFor(std::string_view runtimeName) {
-      const auto separator = runtimeName.find(':');
-      if (separator == std::string_view::npos) {
-        return std::nullopt;
-      }
-      std::scoped_lock lock(g_pluginExitReasonsMutex);
-      const auto it = g_pluginExitReasons.find(std::string(runtimeName.substr(0, separator)));
-      return it != g_pluginExitReasons.end() ? std::optional(it->second) : std::nullopt;
-    }
-
     // The optional globals a loaded script defines.
     struct ScriptHandlers {
       bool onActivate = false;
@@ -1285,24 +1273,6 @@ namespace scripting {
       }
     }
   };
-
-  PluginExitReasonScope::PluginExitReasonScope(std::string_view pluginId, ScriptExitReason reason)
-      : m_pluginId(pluginId) {
-    std::scoped_lock lock(g_pluginExitReasonsMutex);
-    if (const auto it = g_pluginExitReasons.find(m_pluginId); it != g_pluginExitReasons.end()) {
-      m_previous = it->second;
-    }
-    g_pluginExitReasons[m_pluginId] = reason;
-  }
-
-  PluginExitReasonScope::~PluginExitReasonScope() {
-    std::scoped_lock lock(g_pluginExitReasonsMutex);
-    if (m_previous.has_value()) {
-      g_pluginExitReasons[m_pluginId] = *m_previous;
-    } else {
-      g_pluginExitReasons.erase(m_pluginId);
-    }
-  }
 
   ScriptRuntime::ScriptRuntime(
       std::string runtimeName, ScriptSettings settings, ScriptApiContext& api, std::filesystem::path pluginDir,
