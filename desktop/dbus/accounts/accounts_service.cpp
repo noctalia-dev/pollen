@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "dbus/system_bus.h"
+#include "ipc/accounts.h"
 
 #include <cstdint>
 #include <optional>
@@ -16,10 +17,9 @@ namespace {
 
   constexpr Logger kLog("accounts");
 
-  const sdbus::ServiceName kAccountsBusName{"org.freedesktop.Accounts"};
-  const sdbus::ObjectPath kAccountsObjectPath{"/org/freedesktop/Accounts"};
-  constexpr auto kAccountsInterface = "org.freedesktop.Accounts";
-  constexpr auto kUserInterface = "org.freedesktop.Accounts.User";
+  namespace wire = pollen::accounts;
+  const sdbus::ServiceName kAccountsBusName{wire::service};
+  const sdbus::ObjectPath kAccountsObjectPath{wire::path};
   constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
 
   template <typename T>
@@ -34,7 +34,7 @@ namespace {
 
   std::optional<uid_t> readUserUid(sdbus::IProxy& userProxy) {
     try {
-      const sdbus::Variant value = userProxy.getProperty("Uid").onInterface(kUserInterface);
+      const sdbus::Variant value = userProxy.getProperty(wire::uid).onInterface(wire::userInterface);
       const auto uid = value.get<std::uint64_t>();
       return static_cast<uid_t>(uid);
     } catch (const sdbus::Error& e) {
@@ -56,8 +56,8 @@ AccountsService::AccountsService(SystemBus& bus) : m_bus(bus) {
   m_accountsProxy = sdbus::createProxy(m_bus.connection(), kAccountsBusName, kAccountsObjectPath);
 
   sdbus::ObjectPath userPath;
-  m_accountsProxy->callMethod("FindUserById")
-      .onInterface(kAccountsInterface)
+  m_accountsProxy->callMethod(wire::findUser)
+      .onInterface(wire::service)
       .withArguments(static_cast<std::int64_t>(m_sessionUid))
       .storeResultsTo(userPath);
 
@@ -76,10 +76,10 @@ AccountsService::AccountsService(SystemBus& bus) : m_bus(bus) {
                 const std::string& interfaceName, const std::map<std::string, sdbus::Variant>& changedProperties,
                 const std::vector<std::string>& /*invalidatedProperties*/
             ) {
-        if (interfaceName != kUserInterface) {
+        if (interfaceName != wire::userInterface) {
           return;
         }
-        const auto it = changedProperties.find("IconFile");
+        const auto it = changedProperties.find(wire::iconFile);
         if (it == changedProperties.end()) {
           return;
         }
@@ -90,6 +90,12 @@ AccountsService::AccountsService(SystemBus& bus) : m_bus(bus) {
         }
       });
 
+  // Replacing an account picture can change the file contents without changing IconFile.
+  m_userProxy->uponSignal("Changed").onInterface(wire::userInterface).call([this] {
+    if (m_changeCallback) {
+      m_changeCallback();
+    }
+  });
   readIconFile();
   kLog.info("session user avatar path: {}", m_iconFile.empty() ? "<unset>" : m_iconFile);
 }
@@ -107,7 +113,7 @@ bool AccountsService::setIconFile(std::string_view filename) {
   }
 
   try {
-    m_userProxy->callMethod("SetIconFile").onInterface(kUserInterface).withArguments(std::string(filename));
+    m_userProxy->callMethod(wire::setIcon).onInterface(wire::userInterface).withArguments(std::string(filename));
     const std::string previousIconFile = m_iconFile;
     readIconFile();
     if (m_iconFile == previousIconFile && m_changeCallback) {
@@ -124,7 +130,7 @@ void AccountsService::readIconFile() {
   if (m_userProxy == nullptr) {
     return;
   }
-  const auto iconFile = getPropertyOr<std::string>(*m_userProxy, kUserInterface, "IconFile", std::string{});
+  const auto iconFile = getPropertyOr<std::string>(*m_userProxy, wire::userInterface, wire::iconFile, std::string{});
   emitChangedIfNeeded(iconFile);
 }
 

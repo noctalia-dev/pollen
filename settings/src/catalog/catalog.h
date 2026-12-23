@@ -86,7 +86,6 @@ namespace pollen {
       Chrome = 16,          // Redraw the sidebar and title.
       Preview = 32,         // Redraw live previews.
       KeybindModifier = 64, // Rewrites keybinds that use the Mod key.
-      Avatar = 128,         // Picks the profile picture.
     };
   };
 
@@ -355,8 +354,7 @@ namespace pollen {
       return storage == Storage::Desktop || storage == Storage::Motion || surface() || storage == Storage::Widget;
     }
     bool persistent() const { return usesDesktop() || usesUmbriel(); }
-    // Has no backend yet. The profile page previews its own local values.
-    bool placeholder() const { return storage == Storage::Local && page != "profile"; }
+    bool placeholder() const { return storage == Storage::Local; }
     bool surface() const { return storage == Storage::Bar; }
     bool rulePattern() const { return ruleCondition && control == Control::Text && !workspaceTarget; }
 

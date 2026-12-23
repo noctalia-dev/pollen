@@ -724,7 +724,7 @@
           "title": "Desktop"
         },
         "system": {
-          "summary": "Region, default apps, startup, clipboard and accessibility.",
+          "summary": "Users, region, default apps, startup, clipboard and accessibility.",
           "title": "System"
         },
         "workflow": {
@@ -1001,8 +1001,8 @@
           "title": "Privacy & Permissions"
         },
         "profile": {
-          "summary": "Choose the name and picture shown on your desktop.",
-          "title": "Profile"
+          "summary": "Change your picture and password or manage local accounts.",
+          "title": "Users"
         },
         "region-time": {
           "summary": "Set the system clock, time zone, desktop language and formats.",
@@ -1357,12 +1357,49 @@
       "open-error": "Couldn’t open the selection. Check the file chooser or enter the path manually.",
       "wallpaper": "Choose wallpaper"
     },
-    "profile": {
-      "edit": "Edit profile",
-      "fallback-name": "Your profile",
-      "load-failed": "Couldn’t load that photo. Check the image path.",
-      "picture": "Profile picture",
-      "session": "Changes last until you close Settings."
+    "users": {
+      "manage-accounts": "Manage users",
+      "yours": "Your account",
+      "others": "Other users",
+      "desktop": "Desktop appearance",
+      "reset": "Reset appearance",
+      "loading": "Loading accounts…",
+      "desktop-only": "You can change your desktop picture here.",
+      "unavailable": "AccountsService is unavailable. Account details and the login picture can’t be changed.",
+      "manage": "Manage",
+      "rename": "Edit name",
+      "picture": "Change picture",
+      "password": "Change password",
+      "role": "Account type",
+      "admin": "Administrator",
+      "standard": "Standard",
+      "admin-hint": "Administrators can manage other users and change system settings.",
+      "locked": "Locked",
+      "unlock": "Set password and unlock",
+      "unlock-hint": "Setting a password will also unlock this account and allow sign-in.",
+      "add": "Add user",
+      "name": "Full name",
+      "login": "Username",
+      "login-hint": "Used to sign in. You can’t change it here later.",
+      "new-password": "New password",
+      "confirm-password": "Confirm password",
+      "authorization": "Your computer may ask for administrator approval.",
+      "remove": "Remove user",
+      "confirm-remove": "Remove the account “{login}”? This user will no longer be able to sign in. Their home folder and files will stay on this computer.",
+      "protected": "Keep at least one unlocked administrator account.",
+      "mismatch": "The passwords don’t match.",
+      "invalid-login": "Use up to 32 lowercase letters, digits, underscores or hyphens. Start with a letter or underscore.",
+      "invalid-name": "Enter a full name without commas, colons or line breaks.",
+      "invalid-password": "Couldn’t set that password. Enter a nonempty password and try again.",
+      "invalid-picture": "Couldn’t load that picture. Choose a readable image file.",
+      "exists": "That username is already in use.",
+      "changed": "This account changed while you were editing. Check its details and try again.",
+      "denied": "The account change wasn’t authorized.",
+      "incomplete": "The account was created, but the password wasn’t set. Choose Manage to set it.",
+      "failed": "Couldn’t update the account. Check the account details and try again.",
+      "override-failed": "The login picture was saved. Reset appearance when the desktop is available to use it here too.",
+      "saving": "Saving account changes…",
+      "saved": "Account changes saved."
     },
     "schema": {
       "accessibility": {
@@ -2947,16 +2984,6 @@
           "label": "Plugin sources"
         }
       },
-      "profile": {
-        "display-name": {
-          "description": "The name shown beside your picture.",
-          "label": "Display name"
-        },
-        "portrait": {
-          "description": "Choose an illustration or use your own photo.",
-          "label": "Avatar"
-        }
-      },
       "scratchpad": {
         "capture-launches": {
           "description": "Place new windows in the active scratchpad.",
@@ -3015,8 +3042,8 @@
           }
         },
         "avatar-path": {
-          "description": "Choose an image or enter its path.",
-          "label": "Photo file"
+          "description": "Choose a picture for your desktop and login screen.",
+          "label": "Account picture"
         },
         "button-borders": {
           "description": "Draw outlines around buttons throughout the shell.",

@@ -55,13 +55,6 @@ namespace pollen {
       return profile;
     }
 
-    auto fieldRow(std::string_view title, std::string_view hint = {}) {
-      auto line = row(Style::spaceMd);
-      line->setPadding(Style::spaceMd);
-      line->addChild(copyBlock(title, hint, Style::fontSizeBody));
-      return line;
-    }
-
     std::string validationMessage(wire::IpError error, bool ipv6) {
       const auto family = i18n::tr(ipv6 ? "settings.network.ipv6" : "settings.network.ipv4");
       switch (error) {

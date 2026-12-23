@@ -21,6 +21,7 @@ endforeach
 _settings_dependencies = [
   toolkit_dep,
   dependency('gio-unix-2.0', include_type: 'system'),
+  dependency('libxcrypt', version: '>=4.4.0'),
   dependency('glib-2.0', version: '>=2.76', include_type: 'system'),
   umbriel_ipc_dep,
   pollen_desktop_ipc_dep,
@@ -33,6 +34,7 @@ _settings_model = static_library('settings-model',
   'src/features/keybinds/keybinds.cpp',
   'src/features/apps/associations.cpp',
   'src/features/time/timedate.cpp',
+  'src/features/users/accounts.cpp',
   'src/catalog/value_codec.cpp', 'src/backends/config_document.cpp',
   'src/backends/desktop/store.cpp', 'src/backends/desktop/bars.cpp', 'src/backends/desktop/bar_value.cpp',
   'src/backends/umbriel/store.cpp', 'src/backends/umbriel/document.cpp',
@@ -48,7 +50,7 @@ _settings_controls = files('src/ui/slider_control.cpp', 'src/ui/font_control.cpp
   'src/ui/reorder_chip.cpp')
 
 executable('pollen-settings',
-  'src/main.cpp', 'src/model/profile.cpp',
+  'src/main.cpp',
   'src/platform/clipboard.cpp', 'src/platform/decoration.cpp', 'src/platform/shortcut_inhibit.cpp', 'src/platform/keybind_capture.cpp',
   'src/platform/single_instance.cpp',
   'src/app/settings_window.cpp', 'src/app/input.cpp', 'src/app/config_sync.cpp', 'src/app/picker.cpp',
@@ -58,6 +60,7 @@ executable('pollen-settings',
   'src/features/calendar/accounts.cpp',
   'src/features/network/network_page.cpp',
   'src/features/time/time_section.cpp',
+  'src/features/users/users_page.cpp',
   'src/features/displays/displays.cpp', 'src/features/widgets/widgets.cpp',
   'src/features/keybinds/keybinds_view.cpp', 'src/features/scratchpads/scratchpads.cpp', 'src/features/rules/rules.cpp',
   _settings_controls,
@@ -131,6 +134,16 @@ if build_tests
   )
   test('settings-timedate', _timedate_test, suite: 'settings', env: toolkit_env + _settings_env)
   if find_program('dbus-daemon', required: false).found()
+    test('settings-users-service',
+      executable('settings-users-test', 'tests/users_test.cpp',
+        include_directories: include_directories('src', '../toolkit/tests'),
+        link_with: _settings_model,
+        dependencies: _settings_dependencies,
+        cpp_args: pollen_cpp_args,
+        build_by_default: false,
+      ),
+      suite: 'settings', env: toolkit_env + _settings_env,
+    )
     test('settings-timedate-service', _timedate_test, args: ['--private-bus'],
       suite: 'settings', env: toolkit_env + _settings_env)
   endif

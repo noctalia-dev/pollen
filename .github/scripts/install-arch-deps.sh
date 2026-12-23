@@ -6,6 +6,9 @@ packages=(
     freetype2 fontconfig noto-fonts cairo pango harfbuzz glib2
     librsvg libwebp libjxl nlohmann-json stb
 )
+if [[ $1 == settings || $1 == all ]]; then
+    packages+=(libxcrypt)
+fi
 if [[ $1 == desktop || $1 == all ]]; then
     packages+=(
         tomlplusplus sdbus-cpp curl libical libsecret libsodium libpipewire wireplumber

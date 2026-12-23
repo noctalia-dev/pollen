@@ -22,7 +22,12 @@ configure m=mode:
         toolkit) args+=(-Dauto_features=disabled -Dtests=enabled -Dtoolkit=true) ;;
         *) args+=(-Dauto_features=disabled -Dtests=enabled "-D${component}=enabled") ;;
     esac
-    if [[ -d "{{build_prefix}}{{m}}" ]]; then args+=(--reconfigure); fi
+    if [[ -d "{{build_prefix}}{{m}}" ]]; then
+        args+=(--reconfigure)
+        if [[ -n "${IN_NIX_SHELL:-}" && -n "${PKG_CONFIG_PATH:-}" ]]; then
+            args+=("-Dpkg_config_path=${PKG_CONFIG_PATH//:/,}")
+        fi
+    fi
     meson setup "{{build_prefix}}{{m}}" "${args[@]}"
     ln -sfn "{{build_prefix}}{{m}}/compile_commands.json" compile_commands.json
 
@@ -98,7 +103,22 @@ lint-prose:
 _configured m:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -f "{{build_prefix}}{{m}}/build.ninja" ]]; then just configure "{{m}}"; fi
+    build="{{build_prefix}}{{m}}"
+    if [[ ! -f "$build/build.ninja" || ! -f "$build/meson-info/intro-buildoptions.json" ]]; then
+        just configure "{{m}}"
+    elif [[ -n "${IN_NIX_SHELL:-}" && -n "${PKG_CONFIG_PATH:-}" ]]; then
+        # Meson keeps the original search paths when Ninja regenerates a build.
+        # Only additions require a refresh. An older shell can still use the rebuilt targets.
+        python3 - "$build" <<'PY'
+    import json, os, sys
+    build = sys.argv[1]
+    with open(f"{build}/meson-info/intro-buildoptions.json") as file:
+        cached = next(option["value"] for option in json.load(file) if option["name"] == "pkg_config_path")
+    paths = [path for path in os.environ["PKG_CONFIG_PATH"].split(":") if path]
+    if set(paths).difference(":".join(cached).split(":")):
+        os.execlp("meson", "meson", "setup", "--reconfigure", build, "-Dpkg_config_path=" + ",".join(paths))
+    PY
+    fi
 
 _check_formatter:
     #!/usr/bin/env bash

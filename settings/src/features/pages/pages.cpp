@@ -80,7 +80,11 @@ namespace pollen {
     const bool section = p.inlineSection();
     auto reset = button(
         section ? std::string{}
-                : i18n::tr(p.extra == PageExtra::SystemClock ? "settings.time.reset" : "settings.window.reset-page"),
+                : i18n::tr(
+                      p.view == PageView::Profile             ? "settings.users.reset"
+                          : p.extra == PageExtra::SystemClock ? "settings.time.reset"
+                                                              : "settings.window.reset-page"
+                  ),
         "refresh", [this, &p] { resetPage(p); }, ButtonVariant::Ghost, Style::controlHeightSm
     );
     if (section) {
@@ -117,90 +121,6 @@ namespace pollen {
     content.addChild(std::move(heading));
   }
 
-  namespace {
-    std::string displayName(const Model& model) {
-      auto name = selected(model, "profile.display_name");
-      return StringUtils::isBlank(name) ? i18n::tr("settings.profile.fallback-name") : name;
-    }
-
-    std::string initials(const Model& model) {
-      const auto name = displayName(model);
-      std::string letters;
-      for (const auto& word : StringUtils::splitWhitespace(name)) {
-        const auto first = g_utf8_get_char(word.c_str());
-        if (!g_unichar_isalnum(first)) {
-          continue;
-        }
-        letters += StringUtils::utf32ToUtf8(g_unichar_toupper(first));
-        if (g_utf8_strlen(letters.c_str(), -1) == 2) {
-          break;
-        }
-      }
-      return letters.empty() ? "P" : letters;
-    }
-  } // namespace
-
-  std::unique_ptr<Box> SettingsWindow::avatar(float size, std::string_view portrait) {
-    const auto radius = enabled(m_model, "shell.circular_avatar") ? size / 2 : size * .2F;
-    auto frame = ui::box({
-        .fill = colorSpecFromRole(ColorRole::PrimaryContainer),
-        .border = colorSpecFromRole(ColorRole::Primary),
-        .radius = radius,
-        .width = size,
-        .height = size,
-    });
-    const auto path = selected(m_model, "shell.avatar_path");
-    if (portrait == "Photo" && !path.empty() && path != m_failedPhoto) {
-      auto image = ui::image({.fit = ImageFit::Cover, .radius = radius, .width = size, .height = size});
-      auto* ptr = image.get();
-      image->setAsyncReadyCallback([this, ptr] {
-        if (ptr->loadState() == ImageLoadState::Failed) {
-          m_failedPhoto = selected(m_model, "shell.avatar_path");
-          m_chromeDirty = true;
-          feedback(i18n::tr("settings.profile.load-failed"), Notice::Error);
-        }
-        m_surface.requestLayout();
-      });
-      image->setSourceFile(
-          m_surface.renderTarget().renderer(), path,
-          {.targetSize = static_cast<int>(size), .centerSquareCrop = true, .symbolicColor = std::nullopt}
-      );
-      if (image->loadState() != ImageLoadState::Failed) {
-        frame->addChild(std::move(image));
-        return frame;
-      }
-    }
-    if (portrait == "Initials" || (portrait == "Photo" && !path.empty())) {
-      auto& renderer = m_surface.renderTarget().renderer();
-      const auto letters = initials(m_model);
-      const TextFont font{.size = size * .35F, .weight = FontWeight::SemiBold};
-      const auto metrics = renderer.measureText(letters, font);
-      auto name = text(letters, font.size, ColorRole::Primary, font.weight);
-      name->setBaselineMode(LabelBaselineMode::InkCentered);
-      name->measure(renderer);
-      const float x = (size - metrics.inkLeft - metrics.inkRight) * .5F;
-      const float y = (size - name->height()) * .5F;
-      place(*frame, std::move(name), x, y);
-    } else {
-      auto glyph = icon(
-          portrait == "Mountains"    ? "mountain"
-              : portrait == "Moon"   ? "moon-stars"
-              : portrait == "Cat"    ? "cat"
-              : portrait == "Pollen" ? "flower"
-                                     : "photo",
-          size * .55F
-      );
-      if (portrait == "Mountains" || portrait == "Moon" || portrait == "Cat") {
-        const auto tint = rgbHex(portrait == "Mountains" ? 0x9acdae : portrait == "Moon" ? 0xb5b0ee : 0xf0ac9b);
-        frame->setFill(tint);
-        frame->clearBorder();
-        glyph->setColor(readableTextColorForBackground(tint));
-      }
-      place(*frame, std::move(glyph), size * .225F, size * .225F);
-    }
-    return frame;
-  }
-
   void SettingsWindow::addAccount(Flex& sidebar) {
     auto tile = ui::row({
         .align = FlexAlign::Center,
@@ -208,116 +128,25 @@ namespace pollen {
         .padding = Style::spaceSm,
         .styleRadius = Style::radiusMd,
     });
-    auto slot = ui::node({.out = &m_sidebarAvatar, .width = Style::controlHeight, .height = Style::controlHeight});
-    slot->addChild(avatar(Style::controlHeight, selected(m_model, "profile.portrait")));
-    tile->addChild(std::move(slot));
+    const auto person = m_users.profile();
+    tile->addChild(m_users.avatar(m_surface.renderTarget().renderer(), person, Style::controlHeight));
     auto copy = column(Style::spaceXs);
     copy->setFlexGrow(1);
-    auto name = text(displayName(m_model), Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
+    auto name = text(person.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
     name->setEllipsize(TextEllipsize::End);
-    m_sidebarName = name.get();
-    auto edit = text(i18n::tr("settings.profile.edit"), Style::fontSizeCaption);
+    auto edit = text(i18n::tr("settings.users.manage-accounts"), Style::fontSizeCaption);
     edit->setEllipsize(TextEllipsize::End);
     auto chevron = icon("chevron-right", Style::fontSizeBody);
     ActionOverlayOptions options{
         .chosen = isProfilePage(m_location.page),
         .style = {.restFill = colorSpecFromRole(ColorRole::Surface)},
-        .parts = {
-            {m_sidebarName}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}
-        }
+        .parts = {{name.get()}, {edit.get(), ColorRole::OnSurfaceVariant}, {chevron.get(), ColorRole::OnSurfaceVariant}}
     };
     copy->addChild(std::move(name));
     copy->addChild(std::move(edit));
     tile->addChild(std::move(copy));
     tile->addChild(std::move(chevron));
-    sidebar.addChild(
-        ui::actionItem(std::move(tile), [this] { navigate({"personal", "profile"}); }, std::move(options))
-    );
-  }
-
-  void SettingsWindow::updateIdentity() {
-    for (auto* label : {m_sidebarName, m_profileName}) {
-      if (label) {
-        label->setText(displayName(m_model));
-      }
-    }
-    for (auto* slot : {m_sidebarAvatar, m_profileAvatar, m_initialsAvatar}) {
-      if (!slot) {
-        continue;
-      }
-      while (!slot->children().empty()) {
-        slot->removeChild(slot->children().back().get());
-      }
-      slot->addChild(
-          avatar(slot->width(), slot == m_initialsAvatar ? "Initials" : selected(m_model, "profile.portrait"))
-      );
-    }
-    m_surface.requestLayout();
-  }
-
-  void SettingsWindow::addProfile(Flex& content) {
-    auto panel = card(3, 0);
-    auto identity = row(Style::spaceLg);
-    identity->setPadding(Style::spaceMd);
-    auto slot = ui::node({.width = 74, .height = 74});
-    m_profileAvatar = slot.get();
-    slot->addChild(avatar(74, selected(m_model, "profile.portrait")));
-    identity->addChild(std::move(slot));
-    auto details = column(Style::spaceXs);
-    details->setFlexGrow(1);
-    auto name = text(displayName(m_model), Style::fontSizeHeader * 1.2F, ColorRole::OnSurface, FontWeight::SemiBold);
-    name->setMaxWidth(m_contentWidth - 160);
-    m_profileName = name.get();
-    details->addChild(std::move(name));
-    details->addChild(text(i18n::tr("settings.profile.session"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant));
-    identity->addChild(std::move(details));
-    panel->addChild(std::move(identity));
-    panel->addChild(settingRow(setting("profile.display_name")));
-    content.addChild(std::move(panel));
-
-    const auto& portrait = setting("profile.portrait");
-    auto picture = column(Style::spaceSm);
-    picture->addChild(sectionTitle(i18n::tr("settings.profile.picture")));
-    auto choices = card(3, 0);
-    if (m_highlight == portrait.id) {
-      m_highlightNode = choices.get();
-    }
-    auto options = row(Style::spaceSm);
-    options->setPadding(Style::spaceMd);
-    options->setWrap(true);
-    for (const auto& item : portrait.choices) {
-      const bool active = item == selected(m_model, portrait.id);
-      auto tile = box(ColorRole::Surface, 83, 91, Style::radiusLg);
-      auto portraitSlot = ui::node({.width = 46, .height = 46});
-      if (item == "Initials") {
-        m_initialsAvatar = portraitSlot.get();
-      }
-      portraitSlot->addChild(avatar(46, item));
-      place(*tile, std::move(portraitSlot), 18.5F, 10);
-      auto caption = text(optionLabel(item), Style::fontSizeCaption);
-      caption->setMinWidth(83);
-      caption->setTextAlign(TextAlign::Center);
-      auto* label = place(*tile, std::move(caption), 0, 65);
-      addActionOverlay(
-          *tile,
-          [this, item] {
-            if (item == "Photo" && selected(m_model, "shell.avatar_path").empty()) {
-              openFilePicker(setting("shell.avatar_path"));
-            } else {
-              change(setting("profile.portrait"), item);
-            }
-          },
-          {.chosen = active, .style = kCardStyle, .parts = {{label}}}
-      );
-      options->addChild(std::move(tile));
-    }
-    choices->addChild(std::move(options));
-    if (selected(m_model, portrait.id) == "Photo" || m_highlight == "shell.avatar_path") {
-      choices->addChild(settingRow(setting("shell.avatar_path")));
-    }
-    choices->addChild(settingRow(setting("shell.circular_avatar")));
-    picture->addChild(std::move(choices));
-    content.addChild(std::move(picture));
+    sidebar.addChild(ui::actionItem(std::move(tile), [this] { navigate({"system", "profile"}); }, std::move(options)));
   }
 
   void SettingsWindow::addPageCard(Flex& parent, const Page& p, float w) {
@@ -396,8 +225,7 @@ namespace pollen {
       tiles.clear();
     };
     for (const auto& p : pages()) {
-      // The account tile in the sidebar opens the profile.
-      if (p.domain != d.id || p.view == PageView::Profile) {
+      if (p.domain != d.id) {
         continue;
       }
       if (!p.inlineSection()) {
@@ -707,7 +535,8 @@ namespace pollen {
       m_network.addList(content);
       return;
     case PageView::Profile:
-      addProfile(content);
+      markHighlight(m_users.addList(content, m_surface.renderTarget().renderer()), setting("shell.avatar_path"));
+      optionGroup(content, i18n::tr("settings.users.desktop")).addChild(settingRow(setting("shell.circular_avatar")));
       return;
     case PageView::Rules:
       m_rules.addList(content, m_location.page);

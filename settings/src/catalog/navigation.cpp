@@ -38,7 +38,6 @@ namespace pollen {
 
   const std::vector<Page>& pages() {
     static const std::vector<Page> all{
-        {.id = "profile", .domain = "personal", .icon = "user-circle", .view = PageView::Profile},
         {"appearance", "personal", "palette"},
         {"wallpaper", "personal", "photo"},
         {"decorations", "personal", "app-window"},
@@ -85,6 +84,7 @@ namespace pollen {
         {"power", "security", "battery-charging"},
         {"login", "security", "lock"},
         {"privacy", "security", "shield-lock"},
+        {.id = "profile", .domain = "system", .icon = "user-circle", .view = PageView::Profile},
         {"accessibility", "system", "accessible"},
         {.id = kRegionTimePage, .domain = "system", .icon = "clock", .extra = PageExtra::SystemClock},
         {"general", "system", "map-pin"},
@@ -192,6 +192,12 @@ namespace pollen {
             + i18n::tr("settings.time.zone")
             + " "
             + i18n::tr("settings.time.automatic");
+      }
+      if (p.view == PageView::Profile) {
+        context += " account profile avatar picture photo login username password administrator standard user "
+            + i18n::tr("settings.users.password")
+            + " "
+            + i18n::tr("settings.users.role");
       }
       if (p.view == PageView::Network) {
         context += " NetworkManager Wi-Fi wifi Ethernet cellular IP IPv4 IPv6 gateway DNS autoconnect priority captive "

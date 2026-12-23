@@ -40,6 +40,9 @@ jobs:
             libjxl-devel json-devel stb_image_resize2-devel stb_image_write-devel
             google-noto-sans-fonts
           )
+          if [[ $COMPONENT == settings || -z $POLLEN_COMPONENT ]]; then
+            packages+=(libxcrypt-devel)
+          fi
           if [[ $COMPONENT == desktop ]]; then
             packages+=(
               tomlplusplus-devel sdbus-cpp-devel libcurl-devel libical-devel

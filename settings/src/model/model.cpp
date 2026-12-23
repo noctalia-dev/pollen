@@ -10,17 +10,13 @@
 #include <unordered_set>
 
 namespace pollen {
-  Model::Model(Profile profile) {
+  Model::Model() {
     m_bars.push_back(defaultSurface("default"));
     for (const auto& s : settings()) {
       if (s.storage == Storage::Local) {
         m_values.emplace(s.id, s.initial);
       }
     }
-    m_initialProfile["profile.display_name"] = std::move(profile.displayName);
-    m_initialProfile["profile.portrait"] = std::string(profile.picture.empty() ? "Initials" : "Photo");
-    m_initialProfile["shell.avatar_path"] = std::move(profile.picture);
-    resetPage("profile");
   }
 
   const Value& Model::get(const Setting& s) const {
@@ -34,11 +30,7 @@ namespace pollen {
                                                                                                           : normal;
     }
     if (s.scalar()) {
-      const auto& displayed = state.find(s.id)->displayed;
-      if (s.id == "shell.avatar_path" && std::get<std::string>(displayed).empty()) {
-        return m_initialProfile.at(s.id);
-      }
-      return displayed;
+      return state.find(s.id)->displayed;
     }
     if (auto it = collections.find(s.page); it != collections.end()) {
       const auto& group = it->second;
@@ -149,19 +141,7 @@ namespace pollen {
     return controllers.contains(id);
   }
 
-  void Model::syncAvatar() {
-    auto& initial = m_initialProfile.at("profile.portrait");
-    const std::string portrait = std::get<std::string>(get("shell.avatar_path")).empty() ? "Initials" : "Photo";
-    if (initial != Value{portrait}) {
-      initial = portrait;
-      m_values["profile.portrait"] = portrait;
-    }
-  }
-
   void Model::applyEffects(const Setting& s) {
-    if (s.effects & Effect::Avatar) {
-      syncAvatar();
-    }
     if (s.effects & Effect::KeybindModifier) {
       keybinds.setModifier(std::get<std::string>(get(s)));
     }
@@ -375,9 +355,6 @@ namespace pollen {
     if (auto it = collections.find(s.page); it != collections.end()) {
       return it->second.changed();
     }
-    if (auto initial = m_initialProfile.find(s.id); initial != m_initialProfile.end()) {
-      return get(s) != initial->second;
-    }
     if (s.surface() || s.storage == Storage::Widget) {
       const auto edit = barEdit(s);
       return edit == BarEdit::Saved || (edit == BarEdit::Set && (get(s) != s.initial || !m_barScope.empty()));
@@ -455,8 +432,7 @@ namespace pollen {
           }
           continue;
         }
-        auto initial = m_initialProfile.find(s.id);
-        set(s, initial != m_initialProfile.end() ? initial->second : s.initial);
+        set(s, s.initial);
       }
     }
     return true;

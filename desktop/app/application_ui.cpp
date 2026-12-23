@@ -4,6 +4,7 @@
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
+#include "dbus/accounts/accounts_service.h"
 #include "dbus/idle/screensaver_service.h"
 #include "dbus/logind/logind_service.h"
 #include "dbus/notification/notification_service.h"
@@ -234,6 +235,15 @@ void Application::initInputDispatch() {
 void Application::initPanelManagerAndPanels() {
   // Panel manager must be before bar so widgets can access PanelManager::instance()
   m_panelManager.initialize(m_compositorPlatform, &m_configService, &m_renderContext);
+  if (m_accountsService) {
+    m_accountsService->setChangeCallback([this] {
+      const auto& file = m_accountsService->iconFile();
+      if (!file.empty()) {
+        m_asyncTextureCache.invalidatePath(file);
+      }
+      m_panelManager.refresh();
+    });
+  }
   m_panelManager.setCloseDesktopWidgetsEditorCallback([this] {
     if (m_desktopWidgetsController.isEditing()) {
       m_desktopWidgetsController.exitEdit();

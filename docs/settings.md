@@ -34,6 +34,16 @@ If Settings can’t display a configured value, it leaves that option read-only.
 
 In **Night Light & Color**, the day temperature stays at least 100 K above the night temperature. Moving one slider past that limit moves the other one too.
 
+## Manage local users
+
+Open **Settings → System → Users** or select your name in the sidebar. Under **Your account**, choose **Edit name**, **Change picture** or **Change password**. Your username stays the same when you edit your full name.
+
+**Change picture** uses one image for the desktop and login screen. If you already have a separate desktop picture, Pollen keeps it until you successfully change your account picture. Without AccountsService you can still choose a desktop picture. **Reset appearance** resets desktop picture preferences and leaves user accounts alone.
+
+Choose **Add user** to set a full name, username and password. New users have standard access unless you turn on **Administrator**. Your computer may ask for administrator approval.
+
+Under **Other users**, choose **Manage** to edit an account or change its type. **Remove user** asks for confirmation and keeps the home folder and files. Your own account can’t be removed. At least one unlocked administrator must remain.
+
 ## Set the clock and time zone
 
 Open **Settings → System → Region & Time**. Next to **Time zone**, choose **Change** and search for a city or region. Each result shows its local time and UTC offset.

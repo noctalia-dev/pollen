@@ -20,6 +20,9 @@ namespace pollen {
     if (m_calendar.pending() || calendarVisible()) {
       m_calendar.refresh();
     }
+    if (isProfilePage(m_location.page) && m_query.empty() && canRefreshConfig()) {
+      m_users.refresh();
+    }
     if (timeVisible() && canRefreshConfig()) {
       m_time.refresh();
     }

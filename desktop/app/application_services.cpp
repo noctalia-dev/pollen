@@ -1112,7 +1112,6 @@ void Application::initSystemBusServices() {
 
     try {
       m_accountsService = std::make_unique<AccountsService>(*m_systemBus);
-      m_accountsService->setChangeCallback([this] { m_panelManager.refresh(); });
       kLog.info("accounts service active for uid {}", m_accountsService->sessionUid());
     } catch (const std::exception& e) {
       kLog.info("accounts service disabled: {}", e.what());

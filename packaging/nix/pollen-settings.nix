@@ -1,5 +1,6 @@
 {
   lib,
+  libxcrypt,
   stdenv,
   pollen-toolkit,
 }:
@@ -24,7 +25,11 @@ stdenv.mkDerivation {
       ../../settings/data
     ];
   };
-  buildInputs = [ pollen-toolkit ] ++ pollen-toolkit.uiDependencies;
+  buildInputs = [
+    pollen-toolkit
+    libxcrypt
+  ]
+  ++ pollen-toolkit.uiDependencies;
   mesonFlags = [
     "-Dauto_features=disabled"
     "-Dsettings=enabled"

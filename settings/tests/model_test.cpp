@@ -407,17 +407,17 @@ int main() {
     TEST_CHECK(!StringUtils::clockMinutes(invalid));
   }
 
-  // Profile edits and reset use a snapshot. Tests never need a system bus or a real account.
-  Model account({"Dana Green", "/tmp/example.png"});
-  TEST_CHECK(account.changedCount() == 0);
-  TEST_CHECK(std::get<std::string>(account.get("profile.portrait")) == "Photo");
-  TEST_CHECK(account.set(setting("profile.display_name"), std::string("Kai")));
-  TEST_CHECK(account.set(setting("profile.portrait"), std::string("Moon")));
+  // Reset only touches the desktop overrides. The system account is outside the settings model.
+  Model account;
+  TEST_CHECK(page("profile").domain == "system" && !page("profile").inlineSection());
+  for (const auto* query : {"change password", "user accounts", "profile picture", "administrator"}) {
+    const auto hits = search(query, {}, false);
+    TEST_CHECK(!hits.empty() && hits.front().pageId == "profile");
+  }
   TEST_CHECK(account.set(setting("shell.avatar_path"), std::string("/tmp/second.png")));
-  TEST_CHECK(account.changedCount("profile") == 3);
+  TEST_CHECK(account.changedCount("profile") == 1);
   TEST_CHECK(account.resetPage("profile"));
-  TEST_CHECK(std::get<std::string>(account.get("profile.display_name")) == "Dana Green");
-  TEST_CHECK(std::get<std::string>(account.get("shell.avatar_path")) == "/tmp/example.png");
+  TEST_CHECK(std::get<std::string>(account.get("shell.avatar_path")).empty());
   TEST_CHECK(account.changedCount() == 0);
 
   Model m;

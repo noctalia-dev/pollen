@@ -197,7 +197,7 @@ namespace pollen::desktop {
         const auto& presentation = lookup(item, home::kPresentation);
         const auto& available = lookup(item, home::kAvailable);
         if (!id.is_string()
-            || id == ""
+            || id.get_ref<const std::string&>().empty()
             || !label.is_string()
             || !icon.is_string()
             || !available.is_boolean()
@@ -226,7 +226,6 @@ namespace pollen::desktop {
         model.state.markUnsupported(field.id);
       }
     }
-    model.syncAvatar();
     loadBars(model, snapshot);
     m_snapshot = std::move(snapshot);
   }

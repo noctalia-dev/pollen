@@ -53,7 +53,6 @@ private:
   struct Picture {
     Image* image = nullptr;
     Glyph* fallback = nullptr;
-    std::string source;
     void load(Renderer& renderer, const std::string& path);
   };
 

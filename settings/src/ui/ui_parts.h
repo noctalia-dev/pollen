@@ -306,4 +306,23 @@ namespace pollen::parts {
     return copy;
   }
 
+  inline auto fieldRow(std::string_view title, std::string_view hint = {}) {
+    auto line = row(Style::spaceMd);
+    line->setPadding(Style::spaceMd);
+    line->addChild(copyBlock(title, hint, Style::fontSizeBody));
+    return line;
+  }
+
+  inline void textField(Flex& group, const char* key, std::string& value, float width, std::string_view hint = {}) {
+    auto field = fieldRow(i18n::tr(key), hint);
+    auto input = ui::input({
+        .value = value,
+        .width = width,
+        .height = Style::controlHeight,
+        .onChange = [&value](const std::string& text) { value = text; },
+    });
+    input->inputArea()->setTabFocusKey(key);
+    field->addChild(std::move(input));
+    group.addChild(std::move(field));
+  }
 } // namespace pollen::parts

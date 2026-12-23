@@ -1,7 +1,6 @@
 #pragma once
 
 #include "catalog/catalog.h"
-#include "model/profile.h"
 #include "model/settings_state.h"
 
 #include <array>
@@ -143,8 +142,7 @@ namespace pollen {
 
   class Model {
   public:
-    explicit Model(Profile profile = {});
-    void syncAvatar();
+    Model();
     const Value& get(const Setting& s) const;
     const Value& get(std::string_view id) const;
     bool isVisible(const Setting& s) const;
@@ -261,7 +259,6 @@ namespace pollen {
     void retargetScratchpad(std::string_view from, std::string_view to);
     std::vector<Monitor> m_monitors;
     Values m_values;
-    Values m_initialProfile;
     std::vector<Values> m_workspaceOutputs;
     std::size_t m_workspaceOutput = 0;
     std::vector<SurfaceProfile> m_bars;

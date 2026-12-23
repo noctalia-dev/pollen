@@ -106,15 +106,7 @@ std::unique_ptr<Flex> HomeTab::picture(Picture& slot, const char* fallback, floa
 }
 
 void HomeTab::Picture::load(Renderer& renderer, const std::string& path) {
-  if (source != path) {
-    source = path;
-    image->clear(renderer);
-    if (!source.empty()) {
-      image->setSourceFile(
-          renderer, source, {.targetSize = static_cast<int>(image->width()), .centerSquareCrop = true}
-      );
-    }
-  }
+  image->setSourceFile(renderer, path, {.targetSize = static_cast<int>(image->width()), .centerSquareCrop = true});
   fallback->setVisible(!image->hasImage());
 }
 

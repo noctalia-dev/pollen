@@ -12,6 +12,7 @@
 #include "features/network/network_page.h"
 #include "features/rules/rules_editor.h"
 #include "features/time/time_section.h"
+#include "features/users/users_page.h"
 #include "features/widgets/widgets_editor.h"
 #include "model/model.h"
 #include "platform/keybind_capture.h"
@@ -112,6 +113,7 @@ namespace pollen {
     void desktopChanged();
     void refreshServices();
     TimeHost timeHost();
+    UsersHost usersHost();
     bool timeVisible() const { return m_location.page == kRegionTimePage && m_query.empty() && !m_appPicker; }
     NetworkHost networkHost();
     bool networkVisible() const;
@@ -155,7 +157,7 @@ namespace pollen {
     void buildColorPicker();
     void closeColorPicker();
     void applyColor();
-    void openFilePicker(const Setting& field);
+    void openFilePicker(const Setting& field, std::function<void(const std::string&)> choose = {});
     void applyPath(const Setting& field, const std::string& path);
     std::unique_ptr<Node> pathControl(const Setting& field, float width, bool active);
     void addCollection(Flex& content, Collection& collection);
@@ -176,10 +178,7 @@ namespace pollen {
     };
     void chooseScratchpad(ScratchpadPrompt prompt);
     void addScratchpadPicker(Box& dialog);
-    void addProfile(Flex& content);
     void addAccount(Flex& sidebar);
-    std::unique_ptr<Box> avatar(float size, std::string_view portrait);
-    void updateIdentity();
     void addEditor(Box& dialog, Renderer& renderer);
 
     bool browsingActions() const {
@@ -247,10 +246,14 @@ namespace pollen {
     };
     using Modal = std::variant<
         std::monostate, WidgetPicker, ScratchpadPrompt, DisplayPreviewModal, RuleModal, KeybindModal,
-        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, ZonePicker, timedate::SetTime>;
+        CalendarAccountModal, NetworkProfileModal, apps::TypePicker, ZonePicker, timedate::SetTime, UserEditor>;
     Modal m_modal;
+    void openForm(Modal modal, std::string focus);
     bool editingForm() const {
-      return editingCalendar() || editingNetwork() || std::holds_alternative<timedate::SetTime>(m_modal);
+      return std::holds_alternative<UserEditor>(m_modal)
+          || editingCalendar()
+          || editingNetwork()
+          || std::holds_alternative<timedate::SetTime>(m_modal);
     }
     bool editingNetwork() const { return std::holds_alternative<NetworkProfileModal>(m_modal); }
     bool editingCalendar() const { return std::holds_alternative<CalendarAccountModal>(m_modal); }
@@ -274,6 +277,7 @@ namespace pollen {
     CalendarAccounts m_calendar;
     NetworkPage m_network;
     TimeSection m_time{timeHost()};
+    UsersPage m_users{usersHost()};
     std::string m_pickerQuery;
     bool m_pickerDirty = false, m_pickerResultsDirty = false;
     Image* m_logo = nullptr;
@@ -307,12 +311,6 @@ namespace pollen {
     std::uint32_t m_width = 0, m_height = 0;
     bool m_chromeDirty = true, m_bodyDirty = true, m_actionsDirty = true, m_previewDirty = false;
     bool m_restoreFocus = false;
-    Label* m_sidebarName = nullptr;
-    Label* m_profileName = nullptr;
-    Node* m_sidebarAvatar = nullptr;
-    Node* m_profileAvatar = nullptr;
-    Node* m_initialsAvatar = nullptr;
-    std::string m_failedPhoto;
     desktop::ipc::Subscription m_events;
     bool m_desktopDirty = false;
     Toggle* m_discoverable = nullptr;

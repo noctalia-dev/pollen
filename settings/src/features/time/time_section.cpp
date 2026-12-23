@@ -1,6 +1,5 @@
 #include "features/time/time_section.h"
 
-#include "core/deferred_call.h"
 #include "ui/ui_parts.h"
 
 #include <gio/gio.h>
@@ -9,13 +8,6 @@ namespace pollen {
   using namespace parts;
   namespace {
     using namespace timedate;
-
-    auto line(std::string_view name, std::string_view detail) {
-      auto result = row(Style::spaceMd);
-      result->setPadding(Style::spaceMd);
-      result->addChild(copyBlock(name, detail, Style::fontSizeBody));
-      return result;
-    }
 
     std::string message(Error error) {
       switch (error) {
@@ -62,40 +54,23 @@ namespace pollen {
   } // namespace
 
   TimeSection::TimeSection(TimeHost host) : m_host(std::move(host)) {}
-  TimeSection::~TimeSection() { cancel(); }
-
-  void TimeSection::cancel() {
-    if (m_cancel) {
-      g_cancellable_cancel(m_cancel.get());
-      m_worker.join();
-      m_cancel.reset();
-    }
-  }
 
   void TimeSection::start(timedate::Request request) {
     if (m_saving) {
       return;
     }
     // A user action can supersede an in-flight status read, never a pending polkit prompt.
-    cancel();
     m_saving = !std::holds_alternative<timedate::Inspect>(request);
-    m_cancel.reset(g_cancellable_new(), g_object_unref);
-    m_worker =
-        std::jthread([this, request = std::move(request), cancel = m_cancel.get(), token = std::weak_ptr(m_cancel)] {
-          auto result = timedate::run(request, cancel);
-          DeferredCall::callLater([this, token, result = std::move(result)] mutable {
-            if (!token.expired()) {
-              finish(std::move(result));
-            }
-          });
-        });
+    m_job.start(
+        [request = std::move(request)](GCancellable* cancel) { return timedate::run(request, cancel); },
+        [this](auto result) { finish(std::move(result)); }
+    );
     if (m_saving) {
       m_host.requestBody();
     }
   }
 
   void TimeSection::finish(std::expected<timedate::Snapshot, timedate::Error> reply) {
-    m_cancel.reset();
     const bool writing = std::exchange(m_saving, false);
     const auto previous = m_state;
     if (reply) {
@@ -122,7 +97,7 @@ namespace pollen {
   }
 
   void TimeSection::refresh() {
-    if (!m_cancel) {
+    if (!m_job.pending()) {
       start(timedate::Inspect{m_zones.empty()});
     }
   }
@@ -132,7 +107,7 @@ namespace pollen {
     const auto* state = std::get_if<timedate::State>(&m_state);
     auto& group = optionGroup(content, i18n::tr("settings.time.system"));
     m_clock = clockText(state);
-    auto current = line(i18n::tr("settings.time.current"), m_clock);
+    auto current = fieldRow(i18n::tr("settings.time.current"), m_clock);
     if (state && !state->automatic() && !m_saving) {
       current->addChild(button(
           i18n::tr("settings.time.edit"), "",
@@ -156,7 +131,7 @@ namespace pollen {
       return;
     }
 
-    auto sync = line(i18n::tr("settings.time.automatic"), syncDescription(state->sync));
+    auto sync = fieldRow(i18n::tr("settings.time.automatic"), syncDescription(state->sync));
     sync->addChild(
         ui::toggle({
             .checkedImmediate = state->automatic(),
@@ -167,7 +142,7 @@ namespace pollen {
     );
     group.addChild(std::move(sync));
 
-    auto zone = line(i18n::tr("settings.time.zone"), timedate::zoneName(state->zone));
+    auto zone = fieldRow(i18n::tr("settings.time.zone"), timedate::zoneName(state->zone));
     auto change = button(i18n::tr("settings.time.change"), "world", m_host.chooseZone, ButtonVariant::Outline);
     change->setEnabled(!m_saving && !m_zones.empty());
     change->inputArea()->setTabFocusKey("time.zone");
@@ -188,20 +163,8 @@ namespace pollen {
 
   void TimeSection::buildEditor(Flex& content, timedate::SetTime& draft) {
     auto& group = optionGroup(content, {}, i18n::tr("settings.time.local", "zone", timedate::zoneName(draft.zone)));
-    auto field = [&group](const char* title, const char* hint, std::string& value) {
-      auto fieldRow = line(i18n::tr(title), i18n::tr(hint));
-      auto input = ui::input({
-          .value = value,
-          .width = 180,
-          .height = Style::controlHeight,
-          .onChange = [&value](const std::string& text) { value = text; },
-      });
-      input->inputArea()->setTabFocusKey(title);
-      fieldRow->addChild(std::move(input));
-      group.addChild(std::move(fieldRow));
-    };
-    field("settings.time.date", "settings.time.date-hint", draft.date);
-    field("settings.time.time", "settings.time.time-hint", draft.time);
+    textField(group, "settings.time.date", draft.date, 180, i18n::tr("settings.time.date-hint"));
+    textField(group, "settings.time.time", draft.time, 180, i18n::tr("settings.time.time-hint"));
   }
 
   void TimeSection::buildFooter(Flex& footer, const timedate::SetTime& draft) {

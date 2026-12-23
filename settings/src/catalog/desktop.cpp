@@ -64,11 +64,6 @@ namespace pollen {
     constexpr auto desktop = Owner::Shell;
 
     void appearance(std::vector<Setting>& out) {
-      // The account supplies the initial values. Only the local preview is editable.
-      Section profile{out, Owner::Service, "profile", "personal-details", "profile."};
-      profile.text("display_name").effect(Effect::Chrome | Effect::Preview);
-      // TODO: fake data. Sample portrait names; decide which pictures ship with Pollen.
-      profile.select("portrait", {"Initials", "Pollen", "Mountains", "Moon", "Cat", "Photo"}).effect(Effect::Chrome);
       Section theme{out, desktop, "appearance", "color-style", "theme."};
       theme.segments("shell_mode", {"Follow apps", "Dark", "Light", "Automatic"})
           .effect(Effect::Theme)
@@ -380,7 +375,7 @@ namespace pollen {
                 .desktopPercent(),
             toggle("brightness.sync_all_monitors", "nightlight", "brightness", O::Shell, false),
             entry("shell.avatar_path", "profile", "picture", O::Shell, "")
-                .effect(Effect::Chrome | Effect::Avatar)
+                .effect(Effect::Chrome)
                 .withPath(PathKind::Image, "/var/lib/AccountsService/icons"),
             toggle("shell.circular_avatar", "profile", "picture", O::Shell, true)
                 .effect(Effect::Chrome | Effect::Rebuild),

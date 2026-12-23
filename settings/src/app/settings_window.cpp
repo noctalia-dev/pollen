@@ -52,7 +52,7 @@ namespace pollen {
   SettingsWindow::SettingsWindow(
       WaylandConnection& wayland, RenderContext& render, TextInputService& textInput, ThemeCallback theme
   )
-      : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)), m_model(readProfile()),
+      : m_wayland(wayland), m_render(render), m_textInput(textInput), m_theme(std::move(theme)),
         m_keybindCapture({
             .wayland = m_wayland,
             .surface = m_surface,
@@ -605,6 +605,7 @@ namespace pollen {
     m_pickerResults = nullptr;
     m_pickerDirty = pickerOpen();
     m_calendar.preservePasswordField();
+    m_users.preservePasswords();
     m_colorOverlay = nullptr;
     m_colorDirty = m_colorEdit.has_value();
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
@@ -787,9 +788,6 @@ namespace pollen {
     m_widgetDrag.cancel();
     m_dropdown.closeSelectDropdown();
     m_discoverable = nullptr;
-    m_profileName = nullptr;
-    m_profileAvatar = nullptr;
-    m_initialsAvatar = nullptr;
     m_highlightNode = nullptr;
     m_layoutPreviews.clear();
     m_resetButtons.clear();
@@ -1001,9 +999,6 @@ namespace pollen {
   }
 
   void SettingsWindow::updatePreview() {
-    if (m_profileName) {
-      updateIdentity();
-    }
     for (auto& [slot, mode] : m_layoutPreviews) {
       empty(*slot);
       slot->addChild(layoutPreview(m_model, mode, slot->width(), slot->height()));

@@ -2,10 +2,9 @@
 
 #include "app/notice.h"
 #include "features/time/timedate.h"
+#include "platform/service_job.h"
 
 #include <functional>
-#include <memory>
-#include <thread>
 
 class Flex;
 
@@ -21,7 +20,6 @@ namespace pollen {
   class TimeSection {
   public:
     explicit TimeSection(TimeHost host);
-    ~TimeSection();
     void addControls(Flex& content);
     void refresh();
     const std::vector<std::string>& zones() const { return m_zones; }
@@ -32,7 +30,6 @@ namespace pollen {
   private:
     void start(timedate::Request request);
     void finish(std::expected<timedate::Snapshot, timedate::Error> reply);
-    void cancel();
 
     TimeHost m_host;
     std::variant<std::monostate, timedate::State, timedate::Error> m_state;
@@ -40,7 +37,6 @@ namespace pollen {
     std::string m_clock;
     bool m_dirty = false;
     bool m_saving = false;
-    std::shared_ptr<GCancellable> m_cancel;
-    std::jthread m_worker;
+    ServiceJob m_job;
   };
 } // namespace pollen

@@ -1,6 +1,7 @@
 #include "app/settings_window.h"
 #include "core/input/key_symbols.h"
 #include "i18n/i18n.h"
+#include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/color_picker.h"
@@ -19,16 +20,51 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
-  TimeHost SettingsWindow::timeHost() {
-    auto open = [this](Modal modal, std::string focus) {
-      m_dispatcher.stashTabFocus();
-      m_dispatcher.setFocus(nullptr);
-      m_modal = std::move(modal);
-      m_pickerQuery.clear();
-      m_pickerFocus = std::move(focus);
-      m_pickerDirty = true;
-      m_surface.requestLayout();
+  void SettingsWindow::openForm(Modal modal, std::string focus) {
+    m_dispatcher.stashTabFocus();
+    m_dispatcher.setFocus(nullptr);
+    m_modal = std::move(modal);
+    m_pickerQuery.clear();
+    m_pickerFocus = std::move(focus);
+    m_pickerDirty = true;
+    m_surface.requestLayout();
+  }
+
+  UsersHost SettingsWindow::usersHost() {
+    return {
+        .model = m_model,
+        .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
+        .refresh =
+            [this](bool identity) {
+              if (identity) {
+                m_chromeDirty = true;
+              }
+              if (identity || (isProfilePage(m_location.page) && m_query.empty() && !pickerOpen())) {
+                requestBody(true);
+              }
+            },
+        .open = [this](UserEditor editor, std::string focus) { openForm(std::move(editor), std::move(focus)); },
+        .close = [this] { closePicker(); },
+        .choosePicture = [this](auto choose) { openFilePicker(setting("shell.avatar_path"), std::move(choose)); },
+        .setOverride =
+            [this](const std::string& file) {
+              const auto& field = setting("shell.avatar_path");
+              if (!controlEnabled(field)) {
+                return false;
+              }
+              change(field, file);
+              return !m_desktopFailure && selected(m_model, field.id) == file;
+            },
+        .invalidatePicture =
+            [this](const std::string& file) {
+              if (auto* cache = m_render.asyncTextureCache(); cache && !file.empty()) {
+                cache->invalidatePath(file);
+              }
+            },
     };
+  }
+
+  TimeHost SettingsWindow::timeHost() {
     return {
         .feedback = [this](const std::string& message, Notice kind) { feedback(message, kind); },
         .requestBody =
@@ -37,8 +73,8 @@ namespace pollen {
                 requestBody(true);
               }
             },
-        .chooseZone = [open] { open(ZonePicker{}, {}); },
-        .editTime = [open](timedate::SetTime draft) { open(std::move(draft), "settings.time.date"); },
+        .chooseZone = [this] { openForm(ZonePicker{}, {}); },
+        .editTime = [this](timedate::SetTime draft) { openForm(std::move(draft), "settings.time.date"); },
         .closeEditor = [this] { closePicker(); },
     };
   }
@@ -128,6 +164,10 @@ namespace pollen {
     if (activeKeybind() || activeRuleModal() || m_model.ruleDraft || editingForm()) {
       clearFeedback();
     }
+    if (std::holds_alternative<UserEditor>(m_modal)) {
+      m_users.discard();
+      requestBody(true);
+    }
     if (editingNetwork()) {
       m_network.discard();
       requestBody(true);
@@ -158,12 +198,14 @@ namespace pollen {
     const bool widget = m_widgets.editing();
     const bool calendar = editingCalendar();
     const bool network = editingNetwork();
+    auto* user = std::get_if<UserEditor>(&m_modal);
     auto* time = std::get_if<timedate::SetTime>(&m_modal);
     const bool form = editingForm();
     const float editorScroll = (widget || form) && m_pickerResults ? m_pickerResults->scrollOffset() : 0;
     if (m_pickerOverlay) {
       m_dispatcher.setFocus(nullptr);
       m_calendar.preservePasswordField();
+      m_users.preservePasswords();
       m_root->removeChild(m_pickerOverlay);
     }
     m_pickerOverlay = nullptr;
@@ -209,7 +251,10 @@ namespace pollen {
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, Style::controlHeightLg);
     std::string title;
-    if (time || browsingZones()) {
+    if (user) {
+      header->addChild(icon("user-circle", Style::fontSizeHeader));
+      title = UsersPage::title(*user);
+    } else if (time || browsingZones()) {
       header->addChild(icon(time ? "clock" : "world", Style::fontSizeHeader));
       title = i18n::tr(time ? "settings.time.edit" : "settings.time.choose-zone");
     } else if (browsingTypes()) {
@@ -293,7 +338,9 @@ namespace pollen {
       body->requestScrollToOffset(editorScroll);
       m_pickerResults = place(*dialog, std::move(body), inset, y);
       if (form) {
-        if (time) {
+        if (user) {
+          m_users.buildEditor(*m_pickerResults->content(), *user);
+        } else if (time) {
           m_time.buildEditor(*m_pickerResults->content(), *time);
         } else if (network) {
           m_network.buildEditor(*m_pickerResults->content());
@@ -309,7 +356,9 @@ namespace pollen {
         dialog->setSize(dw, y + height + 72);
         auto footer = row(Style::spaceSm);
         footer->setSize(width, Style::controlHeightLg);
-        if (time) {
+        if (user) {
+          m_users.buildFooter(*footer, *user);
+        } else if (time) {
           m_time.buildFooter(*footer, *time);
         } else if (network) {
           m_network.buildFooter(*footer);
@@ -734,15 +783,7 @@ namespace pollen {
     if (field.usesDesktop()) {
       commitSetting(field);
     }
-    if (field.effects & Effect::Avatar) {
-      m_failedPhoto.clear();
-      change(
-          setting("profile.portrait"),
-          std::string(std::get<std::string>(m_model.get(field)).empty() ? "Initials" : "Photo")
-      );
-    } else {
-      requestBody(true);
-    }
+    requestBody(true);
   }
 
   std::unique_ptr<Node> SettingsWindow::pathControl(const Setting& field, float width, bool active) {
@@ -758,7 +799,7 @@ namespace pollen {
             .height = Style::controlHeight,
             .onSubmit =
                 [this, &field](const std::string& path) {
-                  if (std::get<std::string>(m_model.get(field)) != path || (!path.empty() && path == m_failedPhoto)) {
+                  if (std::get<std::string>(m_model.get(field)) != path) {
                     applyPath(field, path);
                   }
                 },
@@ -777,7 +818,7 @@ namespace pollen {
     return controls;
   }
 
-  void SettingsWindow::openFilePicker(const Setting& field) {
+  void SettingsWindow::openFilePicker(const Setting& field, std::function<void(const std::string&)> choose) {
     m_dropdown.closeSelectDropdown();
     m_dispatcher.setFocus(nullptr);
     fs::path path = std::get<std::string>(m_model.get(field));
@@ -801,12 +842,18 @@ namespace pollen {
       options.extensions = {".json"};
     }
     m_fileChooser.open(
-        std::move(options), [this, &field, widget = m_model.selectedWidget()](const FileChooser::Result& result) {
+        std::move(options),
+        [this, &field, widget = m_model.selectedWidget(),
+         choose = std::move(choose)](const FileChooser::Result& result) {
           if (field.storage == Storage::Widget && widget != m_model.selectedWidget()) {
             return;
           }
           if (result.status == FileChooser::Status::Selected) {
-            applyPath(field, result.path.string());
+            if (choose) {
+              choose(result.path.string());
+            } else {
+              applyPath(field, result.path.string());
+            }
           } else if (result.status == FileChooser::Status::Failed) {
             feedback(i18n::tr("settings.picker.open-error"), Notice::Error);
           }
