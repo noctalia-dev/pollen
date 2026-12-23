@@ -193,6 +193,7 @@ _toolkit_sources = files(
   'render/scene/ring_node.cpp',
   'render/text/cairo_glyph_renderer.cpp',
   'render/text/cairo_text_renderer.cpp',
+  'render/text/inline_code.cpp',
   'render/text/pango_cursor_stops.cpp',
   'render/text/font_registry.cpp',
   'render/text/font_weight_catalog.cpp',
