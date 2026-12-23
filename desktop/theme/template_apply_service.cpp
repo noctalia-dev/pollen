@@ -5,6 +5,8 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "ipc/ipc_service.h"
+#include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/community_templates_json.h"
 #include "system/process/process.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
@@ -16,7 +18,6 @@
 #include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -176,17 +177,20 @@ namespace pollen::desktop::theme {
       return {templates.builtinIds.begin(), templates.builtinIds.end()};
     }
 
-    std::set<std::string> enabledCommunityIds(const ThemeConfig::TemplatesConfig& templates) {
-      if (!templates.enableCommunityTemplates) {
-        return {};
-      }
-      return {templates.communityIds.begin(), templates.communityIds.end()};
-    }
-
   } // namespace
 
-  TemplateApplyService::TemplateApplyService(ConfigService& config, std::chrono::milliseconds hookShutdownGrace)
-      : m_config(config), m_hookShutdownGrace(hookShutdownGrace) {
+  TemplateApplyService::TemplateApplyService(
+      ConfigService& config, HttpClient& http, std::chrono::milliseconds hookShutdownGrace
+  )
+      : m_config(config), m_community(
+                              http, config,
+                              [this] {
+                                if (m_lastAppliedRequest) {
+                                  apply(m_lastAppliedRequest->palette, m_lastAppliedRequest->defaultMode);
+                                }
+                              }
+                          ),
+        m_hookShutdownGrace(hookShutdownGrace) {
     m_worker = std::thread([this] { workerLoop(); });
   }
 
@@ -245,6 +249,7 @@ namespace pollen::desktop::theme {
   void TemplateApplyService::apply(
       const GeneratedPalette& palette, std::string_view defaultMode, bool force, bool paletteChanged
   ) const {
+    m_community.sync();
     ApplyRequest request = makeRequest(palette, defaultMode);
     request.force = force;
     bool queued = false;
@@ -256,11 +261,13 @@ namespace pollen::desktop::theme {
       // Skip rendering and hooks when palette and template inputs are unchanged. Config values
       // are captured only when an application is queued; forced IPC re-application bypasses
       // this deduplication.
-      if (!force && m_lastAppliedRequest.has_value() && sameInputs(request, *m_lastAppliedRequest)) {
+      const bool busy = m_inFlight || m_pendingRequest.has_value();
+      const bool retryUndo = !busy && (!m_communityIds.owed.empty() || !m_builtinIds.owed.empty());
+      if (!force && !retryUndo && m_lastAppliedRequest.has_value() && sameInputs(request, *m_lastAppliedRequest)) {
         // The applied mode already matches, so only an owed palette change is still worth
         // reporting. It rides on the application queued or in flight; with neither, no worker
         // pass is left to carry it.
-        if (m_paletteChangedOwed && !m_inFlight && !m_pendingRequest.has_value()) {
+        if (m_paletteChangedOwed && !busy) {
           m_paletteChangedOwed = false;
           if (m_afterApplyCallback) {
             undeliverable = [callback = m_afterApplyCallback, mode = request.defaultMode] {
@@ -269,16 +276,32 @@ namespace pollen::desktop::theme {
           }
         }
       } else {
-        bool newlyEnabled = false;
         request.generation = ++m_nextGeneration;
+        std::set<std::string> newBuiltins;
         request.undoBuiltinIds =
-            syncAppliedIds(m_builtinIds, enabledBuiltinIds(request.templates), request.generation, newlyEnabled);
-        request.undoCommunityIds =
-            syncAppliedIds(m_communityIds, enabledCommunityIds(request.templates), request.generation, newlyEnabled);
-        // Hooks may not have run for unchanged outputs when an undo hook kept the output of a
-        // re-enabled template, or when this request supersedes or coalesces another one.
-        request.force =
-            request.force || newlyEnabled || m_inFlight || (m_pendingRequest.has_value() && m_pendingRequest->force);
+            syncAppliedIds(m_builtinIds, enabledBuiltinIds(request.templates), request.generation, newBuiltins);
+
+        std::set<std::string> ready;
+        for (const auto& manifest : request.community) {
+          ready.insert(manifest.id);
+          if (m_lastAppliedRequest
+              && (!std::ranges::contains(m_lastAppliedRequest->community, manifest)
+                  || (busy && m_lastAppliedRequest->forceCommunity.contains(manifest.id)))) {
+            request.forceCommunity.insert(manifest.id);
+          }
+        }
+        auto undoCommunityIds = syncAppliedIds(m_communityIds, ready, request.generation, request.forceCommunity);
+        for (auto& id : undoCommunityIds) {
+          auto path = m_community.installed(id);
+          request.undoCommunity.push_back({std::move(id), std::move(path)});
+        }
+
+        // Carry forced hooks across coalescing, but a fresh bundle alone only forces its own hooks.
+        const bool bundlesChanged = m_lastAppliedRequest && request.community != m_lastAppliedRequest->community;
+        request.force = request.force
+            || !newBuiltins.empty()
+            || (m_inFlight && !bundlesChanged)
+            || (m_pendingRequest && m_pendingRequest->force);
         m_lastAppliedRequest = request;
         m_pendingRequest = std::move(request);
         queued = true;
@@ -316,10 +339,22 @@ namespace pollen::desktop::theme {
         && a.defaultMode == b.defaultMode
         && a.imagePath == b.imagePath
         && a.schemeType == b.schemeType
-        && a.communityCacheStates == b.communityCacheStates;
+        && a.community == b.community;
   }
 
   void TemplateApplyService::registerIpc(IpcService& ipc) {
+    ipc.bindRequest(pollen::desktop::ipc::cmd::communityTemplates, [this](const nlohmann::json&) -> IpcService::Result {
+      return m_community.catalog();
+    });
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::communityTemplate, [this](const nlohmann::json& request) -> IpcService::Result {
+          const auto id = request.find(pollen::desktop::ipc::community::kTemplateId);
+          if (id == request.end() || !id->is_string() || !safeTemplateId(id->get_ref<const std::string&>())) {
+            return std::unexpected("invalid community template id");
+          }
+          return m_community.review(id->get_ref<const std::string&>());
+        }
+    );
     ipc.bind(pollen::desktop::cli::msg::templatesApply, [this](const IpcService::Args&) -> IpcService::Result {
       if (!reapplyLast()) {
         return std::unexpected("theme palette has not been resolved yet");
@@ -331,9 +366,18 @@ namespace pollen::desktop::theme {
   TemplateApplyService::ApplyRequest
   TemplateApplyService::makeRequest(const GeneratedPalette& palette, std::string_view defaultMode) const {
     const Config& config = m_config.config();
-    const ThemeConfig& theme = m_config.config().theme;
-    std::vector<std::string> communityCacheStates;
-    communityCacheStates.resize(theme.templates.enableCommunityTemplates ? theme.templates.communityIds.size() : 0U);
+    const ThemeConfig& theme = config.theme;
+    std::vector<CommunityManifest> community;
+    if (theme.templates.enableCommunityTemplates) {
+      for (const auto& id : theme.templates.communityIds) {
+        if (std::ranges::contains(community, id, &CommunityManifest::id)) {
+          continue;
+        }
+        if (auto path = m_community.installed(id); !path.empty()) {
+          community.push_back({id, std::move(path)});
+        }
+      }
+    }
     return ApplyRequest{
         .palette = palette,
         .templates = theme.templates,
@@ -341,21 +385,16 @@ namespace pollen::desktop::theme {
         .defaultMode = std::string(defaultMode),
         .imagePath = m_config.wallpaper().palettePath(),
         .schemeType = schemeTypeFromConfig(theme),
-        .communityCacheStates = std::move(communityCacheStates),
+        .community = std::move(community),
     };
   }
 
   void TemplateApplyService::applyRequest(const ApplyRequest& request) const {
-    // Community templates have no undo hooks. State belongs to the main thread.
-    if (!request.undoCommunityIds.empty()) {
-      DeferredCall::callLater([this, generation = request.generation, ids = request.undoCommunityIds] {
-        forgetAppliedIds(m_communityIds, ids, generation);
-      });
-    }
-
     const bool wantBuiltin = request.templates.enableBuiltinTemplates && !request.templates.builtinIds.empty();
     const bool wantUser = !request.templates.userTemplates.empty() || !request.templates.customColors.empty();
-    if ((!wantBuiltin && !wantUser && request.undoBuiltinIds.empty()) || requestSuperseded(request.generation)) {
+    const bool wantApply = wantBuiltin || wantUser || !request.community.empty();
+    if ((!wantApply && request.undoBuiltinIds.empty() && request.undoCommunity.empty())
+        || requestSuperseded(request.generation)) {
       return;
     }
 
@@ -395,9 +434,6 @@ namespace pollen::desktop::theme {
       args.emplace_back("--image-path");
       args.push_back(request.imagePath);
     }
-    if (!request.force) {
-      args.emplace_back("--skip-hooks-when-unchanged");
-    }
     if (request.configTable != nullptr) {
       const auto configTablePath = tmp.path / "config-table.toml";
       std::ostringstream cfgBuf;
@@ -411,38 +447,53 @@ namespace pollen::desktop::theme {
     runOptions.cancel = m_hookCancel;
     runOptions.maxOutputBytes = 256U * 1024U;
 
-    if (!request.undoBuiltinIds.empty()) {
-      std::vector<std::string> resolved;
-      args.emplace_back("--undo-builtin");
-      for (const auto& id : request.undoBuiltinIds) {
-        if (requestSuperseded(request.generation)) {
-          break;
-        }
-        args.push_back(id);
-        const auto result = process::runSync(args, runOptions);
-        args.pop_back();
-        if (!result) {
-          // Failed or cancelled hooks stay owed for the next application.
-          kLog.warn(
-              "undo hook for built-in template '{}' failed with exit code {}: {}", id, result.exitCode, result.err
-          );
-          continue;
-        }
-        if (!result.err.empty()) {
-          kLog.warn("pollen-theme stderr: {}", result.err);
-        }
-        resolved.push_back(id);
-      }
+    std::vector<std::string> resolvedBuiltins;
+    std::vector<std::string> resolvedCommunity;
+    auto undo = [&](std::string_view option, const std::string& id, const std::string& argument) {
+      args.emplace_back(option);
+      args.push_back(argument);
+      const auto result = process::runSync(args, runOptions);
       args.pop_back();
-      if (!resolved.empty()) {
-        DeferredCall::callLater([this, generation = request.generation, ids = std::move(resolved)] {
-          forgetAppliedIds(m_builtinIds, ids, generation);
-        });
+      args.pop_back();
+      if (!result || !result.err.empty()) {
+        kLog.warn("{} for template '{}' exited with code {}: {}", option, id, result.exitCode, result.err);
       }
-      if ((!wantBuiltin && !wantUser) || requestSuperseded(request.generation)) {
-        return;
+      return static_cast<bool>(result);
+    };
+    for (const auto& id : request.undoBuiltinIds) {
+      if (requestSuperseded(request.generation)) {
+        break;
+      }
+      if (undo("--undo-builtin", id, id)) {
+        resolvedBuiltins.push_back(id);
       }
     }
+    for (const auto& [id, path] : request.undoCommunity) {
+      if (requestSuperseded(request.generation)) {
+        break;
+      }
+      if (path.empty()) {
+        kLog.warn("cannot undo community template '{}': installed manifest unavailable", id);
+        continue;
+      }
+      if (undo("--undo-config", id, path.native())) {
+        resolvedCommunity.push_back(id);
+      }
+    }
+    if (!resolvedBuiltins.empty() || !resolvedCommunity.empty()) {
+      DeferredCall::callLater([this, alive = std::weak_ptr(m_hookCancel), generation = request.generation,
+                               builtins = std::move(resolvedBuiltins), community = std::move(resolvedCommunity)] {
+        if (!alive.expired()) {
+          forgetAppliedIds(m_builtinIds, builtins, generation);
+          forgetAppliedIds(m_communityIds, community, generation);
+        }
+      });
+    }
+    if (!wantApply || requestSuperseded(request.generation)) {
+      return;
+    }
+
+    const auto commonArgs = args.size();
     if (wantBuiltin) {
       args.emplace_back("--apply-templates");
       for (const auto& id : request.templates.builtinIds) {
@@ -465,23 +516,41 @@ namespace pollen::desktop::theme {
     }
 
     runOptions.timeout = std::chrono::seconds(30);
-    const auto res = process::runSync(args, runOptions);
-    if (!res) {
-      kLog.warn(
-          "template apply failed: {}",
-          res.err.empty() ? std::format("pollen-theme exited with code {}", res.exitCode) : res.err
-      );
-    } else if (!res.err.empty()) {
-      kLog.warn("pollen-theme stderr: {}", res.err);
+    auto render = [&](std::string_view source, bool force) {
+      if (!force) {
+        args.emplace_back("--skip-hooks-when-unchanged");
+      }
+      const auto result = process::runSync(args, runOptions);
+      if (!result || !result.err.empty()) {
+        kLog.warn("template apply for '{}' exited with code {}: {}", source, result.exitCode, result.err);
+      }
+      args.resize(commonArgs);
+    };
+    if (wantBuiltin || wantUser) {
+      render("built-in/user", request.force);
+    }
+    for (const auto& [id, path] : request.community) {
+      if (requestSuperseded(request.generation)) {
+        break;
+      }
+      args.emplace_back("--config");
+      args.push_back(path.native());
+      render(id, request.force || request.forceCommunity.contains(id));
     }
   }
 
   std::vector<std::string> TemplateApplyService::syncAppliedIds(
-      AppliedTemplateIds& ids, const std::set<std::string>& enabled, std::uint64_t generation, bool& newlyEnabled
+      AppliedTemplateIds& ids, const std::set<std::string>& enabled, std::uint64_t generation,
+      std::set<std::string>& newlyEnabled
   ) const {
     if (!ids.loaded) {
       if (const auto encoded = m_config.stateString(kStateOwner, ids.stateKey)) {
         for (std::string& id : StringUtils::splitWhitespace(*encoded)) {
+          // Older state files tracked selections even when no bundle had ever been installed.
+          if (&ids == &m_communityIds
+              && (!safeTemplateId(id) || (!enabled.contains(id) && m_community.installed(id).empty()))) {
+            continue;
+          }
           ids.applied.emplace(std::move(id));
         }
       }
@@ -489,9 +558,11 @@ namespace pollen::desktop::theme {
     }
 
     // An id still owed an undo counts as new: its undo hook may already have run.
-    newlyEnabled = newlyEnabled || std::ranges::any_of(enabled, [&ids](const std::string& id) {
-                     return !ids.applied.contains(id) || ids.owed.contains(id);
-                   });
+    for (const auto& id : enabled) {
+      if (!ids.applied.contains(id) || ids.owed.contains(id)) {
+        newlyEnabled.insert(id);
+      }
+    }
 
     // Everything applied or still owing an undo, minus what is enabled again now. Owed ids
     // survive a request that never ran (coalesced away, superseded) and a restart.

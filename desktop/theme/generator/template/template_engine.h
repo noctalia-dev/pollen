@@ -52,6 +52,7 @@ namespace pollen::desktop::theme {
       std::shared_ptr<std::atomic<bool>> hookCancel;
       // Skip post_hook/post_action for entries whose outputs were all already up to date.
       bool skipHooksWhenUnchanged = false;
+      bool inheritHookProcessGroup = false;
     };
 
     explicit TemplateEngine(ThemeData themeData);

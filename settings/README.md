@@ -3,13 +3,13 @@
 A native C++23 settings app for Wayland. Settings talks to Umbriel over
 [its control socket](../protocols/umbriel-ipc/) and talks to `pollen-desktop`
 over [pollen-desktop-ipc](../protocols/pollen-desktop-ipc/). Desktop supplies
-palettes and built-in app templates and saves desktop preferences, including
+palettes and app templates and saves desktop preferences, including
 launcher layouts, bar widgets, monitor overrides, panel placement, hooks and
 plugin selections. Settings uses the bundled Pollen palette while disconnected.
 
-**App theming** shows a grid of Desktop’s built-in templates. Select a tile
-to toggle it or hover to see the full output paths. The community catalog
-is unavailable until Desktop can show the files and scripts for each template.
+In **App theming**, select a built-in tile to toggle it or hover to see the
+full output paths. Choose **Add template** to search community apps and
+review the files and scripts before enabling automatic updates.
 
 ## Enable Umbriel editing
 

@@ -182,47 +182,8 @@ namespace pollen::desktop::theme {
       return out;
     }
 
-    // Expand a leading XDG base-directory token (e.g. "$XDG_CONFIG_HOME") to its
-    // value per the XDG Base Directory spec: the env var if set, else the
-    // spec-defined default under $HOME. Naming the spec variable directly keeps
-    // output paths spec-correct instead of baking in a "~/.config" fallback that
-    // ignores a relocated config/data/cache home. If the base can't be resolved
-    // (no env var and no $HOME), the token is left intact so the bad path
-    // surfaces rather than silently landing somewhere wrong.
-    std::string expandXdgBaseDir(const std::string& path) {
-      struct XdgBase {
-        std::string_view token;
-        std::string_view envVar;
-        std::string_view homeDefault; // relative to $HOME
-      };
-      static constexpr std::array<XdgBase, 4> kBases = {{
-          {"$XDG_CONFIG_HOME", "XDG_CONFIG_HOME", ".config"},
-          {"$XDG_DATA_HOME", "XDG_DATA_HOME", ".local/share"},
-          {"$XDG_STATE_HOME", "XDG_STATE_HOME", ".local/state"},
-          {"$XDG_CACHE_HOME", "XDG_CACHE_HOME", ".cache"},
-      }};
-      for (const XdgBase& b : kBases) {
-        if (!path.starts_with(b.token)) {
-          continue;
-        }
-        if (path.size() != b.token.size() && path[b.token.size()] != '/') {
-          continue;
-        }
-        std::string base;
-        if (const char* env = std::getenv(std::string(b.envVar).c_str()); env != nullptr && env[0] != '\0') {
-          base = env;
-        } else if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
-          base = std::string(home) + "/" + std::string(b.homeDefault);
-        } else {
-          return path;
-        }
-        return base + path.substr(b.token.size());
-      }
-      return path;
-    }
-
     std::filesystem::path resolveConfigPath(const std::filesystem::path& configPath, const std::string& path) {
-      std::filesystem::path expanded = FileUtils::expandUserPath(expandXdgBaseDir(path));
+      std::filesystem::path expanded = FileUtils::expandUserPath(FileUtils::expandXdgBaseDir(path));
       if (expanded.is_absolute()) {
         return expanded;
       }
@@ -309,10 +270,7 @@ namespace pollen::desktop::theme {
     }
 
     bool shouldSkipTemplateOutput(const ParsedTemplateEntry& entry, const std::string& outputPath) {
-      if (!entry.requiresPath.empty()) {
-        return !pathExists(entry.requiresPath);
-      }
-      if (!entry.gateOutputsByClientRoot) {
+      if (!entry.requiresPath.empty() || !entry.gateOutputsByClientRoot) {
         return false;
       }
       const auto root = FileUtils::inferClientConfigRoot(std::filesystem::path(outputPath));
@@ -452,7 +410,7 @@ namespace pollen::desktop::theme {
         continue;
       }
       const toml::table* tpl = templateNode.as_table();
-      if (tpl == nullptr) {
+      if (tpl == nullptr || !(*tpl)["enabled"].value_or(true)) {
         continue;
       }
       if (auto entry = parseTemplateEntry(configPath, templateName.str(), *tpl, m_options.defaultMode)) {
@@ -466,6 +424,10 @@ namespace pollen::desktop::theme {
     for (const ParsedTemplateEntry& entry : entries) {
       if (cancelRequested()) {
         return ok;
+      }
+
+      if (!entry.requiresPath.empty() && !pathExists(entry.requiresPath)) {
+        continue;
       }
 
       std::string closestColor;
@@ -486,14 +448,15 @@ namespace pollen::desktop::theme {
       renderOptions.configFile = configPath.string();
 
       // Dynamic path commands are user commands too, so the shutdown flag bounds them like hooks.
-      process::RunOptions pathCommandOptions;
-      pathCommandOptions.cancel = renderOptions.hookCancel;
+      process::RunOptions commandOptions;
+      commandOptions.cancel = renderOptions.hookCancel;
+      commandOptions.inheritProcessGroup = renderOptions.inheritHookProcessGroup;
 
       std::string effectiveInput = entry.inputPath;
       if (!entry.inputPathDynamic.empty()) {
         const auto cmdRendered = TemplateEngine(m_themeData, renderOptions).render(entry.inputPathDynamic);
         if (cmdRendered.errorCount == 0 && !cmdRendered.text.empty()) {
-          const auto dynResult = process::runSync(cmdRendered.text, pathCommandOptions);
+          const auto dynResult = process::runSync(cmdRendered.text, commandOptions);
           if (dynResult.exitCode == 0) {
             std::vector<std::string> dynamicInputs;
             appendPathsFromDynamicStdout(configPath, dynamicInputs, dynResult.out);
@@ -508,11 +471,15 @@ namespace pollen::desktop::theme {
       std::vector<std::string> effectiveOutputs = entry.outputPaths;
       if (!entry.outputPathDynamic.empty()) {
         const auto cmdRendered = TemplateEngine(m_themeData, renderOptions).render(entry.outputPathDynamic);
-        if (cmdRendered.errorCount == 0 && !cmdRendered.text.empty()) {
-          const auto dynResult = process::runSync(cmdRendered.text, pathCommandOptions);
-          if (dynResult.exitCode == 0) {
-            appendPathsFromDynamicStdout(configPath, effectiveOutputs, dynResult.out);
-          }
+        const auto result = cmdRendered.errorCount == 0 && !cmdRendered.text.empty()
+            ? process::runSync(cmdRendered.text, commandOptions)
+            : process::RunResult{};
+        if (result) {
+          appendPathsFromDynamicStdout(configPath, effectiveOutputs, result.out);
+        } else if (effectiveOutputs.empty()) {
+          kLog.warn("failed to resolve output paths for template {}: {}", entry.name, result.err);
+          ok = false;
+          continue;
         }
       }
 
@@ -532,9 +499,7 @@ namespace pollen::desktop::theme {
           // A started hook is allowed to finish (a supersede waits it out; killing
           // mid-write could corrupt an app's config). Only the shutdown flag, raised
           // after the caller's grace period, terminates its process group.
-          process::RunOptions opts;
-          opts.cancel = renderOptions.hookCancel;
-          const process::RunResult result = process::runSync(hookRendered.text, opts);
+          const process::RunResult result = process::runSync(hookRendered.text, commandOptions);
           if (!result && !(renderOptions.hookCancel && renderOptions.hookCancel->load())) {
             const std::string message = result.err.empty()
                 ? std::format("hook failed with exit code {}", result.exitCode)

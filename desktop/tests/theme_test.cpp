@@ -3,20 +3,27 @@
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/community_palettes.h"
+#include "theme/community_templates.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette_json.h"
 #include "theme/generator/palette_generator.h"
 #include "theme/generator/palette_transform.h"
+#include "theme/generator/template/template_config_runner.h"
 #include "theme/generator/template/template_engine.h"
 #include "theme/json_output.h"
 #include "theme/scheme.h"
 
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
 using namespace pollen::desktop::theme;
+
+void testCommunityCache();
 
 static void testBuiltinTemplatesMinimalAndHookFree() {
   std::string err;
@@ -77,6 +84,168 @@ static void testCommunityCatalog() {
   TEST_CHECK(customPalettePath("/tmp/mine.json") == "/tmp/mine.json");
 }
 
+static void testCommunityTemplateCatalog() {
+  TEST_CHECK(safeTemplateId("App-1_test"));
+  for (const auto* id : {"", ".", "..", "../app", "a/b", "a.b", "a b", "app\n"}) {
+    TEST_CHECK(!safeTemplateId(id));
+  }
+  TEST_CHECK(
+      communityFileUrl("my-app", "dir/a b?#") == "https://api.pollendesktop.com/templates/my-app/dir/a%20b%3F%23"
+  );
+  TEST_CHECK(parseCommunityTemplates("not JSON").empty());
+  auto catalog = nlohmann::json::parse(R"([{"name":"my-app","category":"editor","files":[
+    {"name":"template.toml","md5":"0123456789abcdef0123456789abcdef","mode":"0664"},
+    {"name":"README.md","md5":"0123456789abcdef0123456789abcdef","mode":"0644"},
+    {"name":"bin/tool","md5":"0123456789ABCDEF0123456789ABCDEF","mode":"0755"}
+  ]}])");
+  const auto apps = parseCommunityTemplates(catalog.dump());
+  TEST_CHECK(apps.size() == 1 && apps[0].id == "my-app" && apps[0].category == "editor");
+  TEST_CHECK(apps[0].files.size() == 3 && !apps[0].files[0].executable && apps[0].files[2].executable);
+  TEST_CHECK(apps[0].files[2].md5 == "0123456789abcdef0123456789abcdef");
+  TEST_CHECK(parseCommunityTemplates(communityInventory(apps[0])) == apps);
+  auto invalid = catalog;
+  for (const auto* name :
+       {"", "/file", "./file", "bin/..", "bin//tool", "file/", "bin/\n", "README.md", "README.md/sub"}) {
+    invalid[0]["files"][2]["name"] = name;
+    TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
+  }
+  invalid = catalog;
+  invalid[0]["files"][1]["name"] = "other";
+  TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
+  invalid = catalog;
+  invalid[0]["files"][0]["mode"] = "4755";
+  TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
+  invalid = catalog;
+  invalid[0]["files"][2]["md5"] = "bad";
+  TEST_CHECK(parseCommunityTemplates(invalid.dump()).empty());
+  invalid[0]["name"] = "bad";
+  catalog.push_back(invalid[0]);
+  TEST_CHECK(parseCommunityTemplates(catalog.dump()) == apps);
+  catalog.push_back(nlohmann::json(catalog[0]));
+  TEST_CHECK(parseCommunityTemplates(catalog.dump()).empty());
+}
+
+static void testCommunityTemplateReview() {
+  using namespace pollen::desktop::ipc::community;
+  const CommunityApp app{
+      "my-app",
+      "editor",
+      {{"template.toml", {}}, {"README.md", {}}, {"dark.css", {}}, {"light.css", {}}, {"helper", {}, true}}
+  };
+  const std::string head = R"(
+    [catalog.my-app]
+    name = "Editor"
+    category = "editor"
+    [templates.main]
+  )";
+  const std::string base = head + R"(
+    input_path_modes = { dark = "dark.css", light = "light.css" }
+    output_path = ["~/one", "$XDG_CONFIG_HOME/two"]
+    index = 2
+  )";
+  TEST_CHECK(reviewCommunityTemplate(app, base + "post_hook=''").state == State::Ready);
+  const auto review = reviewCommunityTemplate(app, base + R"(
+    [templates.extra]
+    input_path_dynamic = "printf dark.css"
+    output_path_dynamic = "'{{ config_dir }}/helper' paths"
+    requires_path = "~/installed"
+    pre_hook = "echo before"
+    post_hook = "echo after"
+    undo_hook = "{{config_dir}}/helper undo"
+    [templates.disabled]
+    enabled = false
+    input_path = "light.css"
+    gtk_extension = "gtk4"
+  )");
+  TEST_CHECK(review.state == State::Ready && review.unsupported.empty() && review.name == "Editor");
+  TEST_CHECK(review.files.back() == "helper" && review.entries.size() == 2);
+  const auto& extra = review.entries.front();
+  TEST_CHECK(extra.id == "extra" && extra.outputs.empty() && extra.requiresPath == "~/installed");
+  TEST_CHECK(
+      extra.inputPathDynamic == "printf dark.css" && extra.outputPathDynamic == "'{{ config_dir }}/helper' paths"
+  );
+  TEST_CHECK(
+      extra.preHook == "echo before" && extra.postHook == "echo after" && extra.undoHook == "{{config_dir}}/helper undo"
+  );
+  TEST_CHECK((review.entries.back().outputs == std::vector<std::string>{"~/one", "$XDG_CONFIG_HOME/two"}));
+  const auto gtk =
+      reviewCommunityTemplate(app, base + "\n[templates.other]\ninput_path='dark.css'\ngtk_extension='gtk3'");
+  TEST_CHECK(gtk.state == State::Ready && gtk.unsupported == kGtkExtension);
+  const auto firefox =
+      reviewCommunityTemplate(app, head + "input_path='dark.css'\noutput_path='out'\npost_action='firefox-theme'");
+  TEST_CHECK(firefox.state == State::Ready && firefox.unsupported == kFirefoxTheme);
+  for (const auto* invalid :
+       {"enabled=false", "enabled=0", "pre_hook=1", "undo_hook=' '", "post_hook='{{ config_dir }}/missing'",
+        "post_action='unknown'", "unknown=true", "hook_async='no'", "requires_path=[]",
+        "[templates.other]\ninput_path='dark.css'", "[catalog.other]", "[unexpected]", "[bad"}) {
+    TEST_CHECK(reviewCommunityTemplate(app, base + invalid) == TemplateReview{});
+  }
+  for (const auto* invalid :
+       {"input_path_modes={dark='dark.css'}", "input_path_modes={dark='dark.css',light='missing'}",
+        "input_path='../dark.css'", "input_path='missing'"}) {
+    TEST_CHECK(reviewCommunityTemplate(app, head + "output_path='out'\n" + invalid).state == State::Failed);
+  }
+  for (const auto* invalid : {"output_path=[]", "output_path=['ok',1]", "output_path_dynamic=' '"}) {
+    TEST_CHECK(reviewCommunityTemplate(app, head + "input_path='dark.css'\n" + invalid).state == State::Failed);
+  }
+  auto other = app;
+  other.id = "other";
+  TEST_CHECK(reviewCommunityTemplate(other, base).state == State::Failed);
+}
+
+static void testCommunityTemplateExecution() {
+  std::string dir = "/tmp/pollen-template-XXXXXX";
+  TEST_CHECK(::mkdtemp(dir.data()));
+  const std::filesystem::path bundle(dir);
+  std::ofstream(bundle / "dark") << "dark-{{colors.primary.default.hex}}";
+  std::ofstream(bundle / "light") << "light-{{colors.primary.default.hex}}";
+  const CommunityApp app{"fixture", "editor", {{"template.toml", {}}, {"README.md", {}}, {"dark", {}}, {"light", {}}}};
+  const std::string marker = dir + "/marker";
+  const std::string manifest = R"(
+    [catalog.fixture]
+    name = 'Fixture'
+    category = 'editor'
+    [templates.main]
+    input_path_modes = {dark='dark', light='light'}
+    hook_async = false
+    output_path_dynamic = 'printf D >> )"
+      + marker
+      + "; printf output'\n"
+        "pre_hook = 'printf B >> "
+      + marker
+      + "'\n"
+        "post_hook = 'printf A >> "
+      + marker
+      + "'\n";
+  TEST_CHECK(reviewCommunityTemplate(app, manifest).state == pollen::desktop::ipc::community::State::Ready);
+  TEST_CHECK(!std::filesystem::exists(marker) && !std::filesystem::exists(bundle / "output"));
+  const auto colors = expandBuiltinPalette(*findBuiltinPalette("Pollen"));
+  auto run = [&](const std::string& config, const char* mode) {
+    TemplateEngine::Options options;
+    options.defaultMode = mode;
+    options.configTable = std::make_shared<const toml::table>(toml::parse(config));
+    TemplateConfigRunner runner(TemplateEngine::makeThemeData(colors), options);
+    return runner.processConfigTemplates(*options.configTable, bundle / "template.toml");
+  };
+  TEST_CHECK(run(manifest + "enabled=false", "dark"));
+  TEST_CHECK(run(manifest + "requires_path='missing'", "dark"));
+  TEST_CHECK(!std::filesystem::exists(marker) && !std::filesystem::exists(bundle / "output"));
+  for (const auto* mode : {"dark", "light"}) {
+    TEST_CHECK(run(manifest, mode));
+    std::string output;
+    std::ifstream(bundle / "output") >> output;
+    TEST_CHECK(output.starts_with(std::string(mode) + "-#"));
+  }
+  TEST_CHECK(!run(
+      "[templates.failed]\ninput_path='dark'\noutput_path_dynamic='false'\npost_hook='printf X >> " + marker + "'",
+      "dark"
+  ));
+  std::string hooks;
+  std::ifstream(marker) >> hooks;
+  TEST_CHECK(hooks == "DBADBA");
+  std::filesystem::remove_all(bundle);
+}
+
 static void testMaterialPaletteGeneration() {
   std::vector<std::uint8_t> rgb(112U * 112U * 3U, 0U);
   for (std::size_t i = 0; i < rgb.size(); i += 3U) {
@@ -120,6 +289,10 @@ int main() {
   testBuiltinTemplatesMinimalAndHookFree();
   testPaletteFormat();
   testCommunityCatalog();
+  testCommunityTemplateCatalog();
+  testCommunityTemplateReview();
+  testCommunityTemplateExecution();
+  testCommunityCache();
   testMaterialPaletteGeneration();
   testTemplateSyntax();
   return 0;

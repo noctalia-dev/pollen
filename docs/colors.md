@@ -37,3 +37,7 @@ Custom palettes use `"version": 3`. Pollen derives these highlights from `surfac
 Turn on **Sync app color scheme** so apps that follow the system preference can switch between light and dark.
 
 Open **Settings → Look & Feel → App theming** and select the apps that should follow your palette. Hover over an app to see which files Pollen writes. Some apps need you to select the new theme in their own settings.
+
+For more apps, choose **Add template** under **Community templates**. Search by app or category, then check the files and commands before you add it. Open **Setup instructions** to see what the app needs.
+
+Community templates can replace files and run scripts as you. Pollen downloads updates automatically, including changes to scripts. Added templates work offline. Removing a template stops future updates and runs its cleanup command if it has one. It doesn’t restore overwritten files.

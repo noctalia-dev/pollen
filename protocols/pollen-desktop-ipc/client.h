@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "bluetooth.h"
 #include "community_palettes.h"
+#include "community_templates.h"
 #include "network.h"
 
 #include <chrono>
@@ -68,6 +69,9 @@ namespace pollen::desktop::ipc {
   Reply iconTheme(std::string_view socket, Deadline deadline);
   // The first request starts loading the catalog. Ask again while its state is Loading.
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline);
+  std::expected<community::TemplateCatalog, std::string> communityTemplates(std::string_view socket, Deadline deadline);
+  std::expected<community::TemplateReview, std::string>
+  communityTemplate(std::string_view socket, std::string_view id, Deadline deadline);
   Reply palettes(std::string_view socket, Deadline deadline);
   Reply templates(std::string_view socket, Deadline deadline);
   Reply themePalette(std::string_view socket, Deadline deadline);

@@ -56,6 +56,8 @@ namespace process {
     // Runs on the waiting thread while the direct child is still unreaped. The PID
     // is safe to signal only inside the callback. Never store it or reap the child.
     std::function<void(pid_t)> onRunning;
+    // Keep a helper's subprocesses cancellable as one group. A timeout or cancel flag takes precedence.
+    bool inheritProcessGroup = false;
   };
 
   bool commandExists(const char* name);

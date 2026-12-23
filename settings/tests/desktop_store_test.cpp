@@ -2,10 +2,13 @@
 #include "catalog/catalog.h"
 #include "catalog/value_codec.h"
 #include "model/model.h"
+#include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/community_templates_json.h"
 #include "test_check.h"
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <nlohmann/json.hpp>
@@ -23,6 +26,10 @@ using pollen::setting;
 using pollen::desktop::Store;
 
 namespace {
+  namespace ipc = pollen::desktop::ipc;
+  namespace community = ipc::community;
+
+  enum class TemplateReply { Ready, Offline, Malformed };
 
   struct MockDesktopServer {
     std::filesystem::path dir;
@@ -31,6 +38,7 @@ namespace {
     std::atomic<bool> stop{false};
     std::atomic<bool> rejectWrites{false};
     std::atomic<int> writes{0};
+    std::atomic<TemplateReply> templateReply{TemplateReply::Ready};
     json homeControls;
     std::thread worker;
     // Intentionally differ from catalog defaults (pure_black_dark=false, enable_builtin_templates=true).
@@ -42,7 +50,7 @@ namespace {
           {"wallpaper_scheme", "m3-rainbow"},
           {"builtin", "Pollen"},
           {"pure_black_dark", true},
-          {"templates", {{"enable_builtin_templates", false}}}}},
+          {"templates", {{"enable_builtin_templates", false}, {"community_ids", {"tern", "unknown_app"}}}}}},
         {"wallpaper",
          {{"enabled", true},
           {"fill_mode", "fit"},
@@ -186,6 +194,42 @@ namespace {
         }
         return {{"ok", {{"overrides", overrides}, {"effective", effective()}}}};
       }
+      if (cmd == "community-templates") {
+        if (templateReply == TemplateReply::Offline) {
+          return {{"ok", community::TemplateCatalog{.state = community::State::Offline}}};
+        }
+        json catalog = community::TemplateCatalog{community::State::Ready, {{"test-app", "Terminal"}}};
+        if (templateReply == TemplateReply::Malformed) {
+          catalog["templates"][0]["category"] = 42;
+        }
+        return {{"ok", std::move(catalog)}};
+      }
+      if (cmd == "community-template") {
+        if (req.value("id", "") != "test-app") {
+          return {{"err", "unknown template"}};
+        }
+        if (templateReply == TemplateReply::Offline) {
+          return {{"ok", community::TemplateReview{.state = community::State::Offline}}};
+        }
+        json review = community::TemplateReview{
+            community::State::Ready,
+            "Test App",
+            "",
+            {{"colors",
+              {"dark.css", "light.css"},
+              "~/.config/test",
+              "get-input",
+              "get-output",
+              "prepare",
+              "{{ config_dir }}/reload",
+              "restore"}},
+            {"README.md", "template.toml", "reload"}
+        };
+        if (templateReply == TemplateReply::Malformed) {
+          review["entries"][0].erase("undoHook");
+        }
+        return {{"ok", std::move(review)}};
+      }
       if (cmd == "templates") {
         return {
             {"ok",
@@ -238,6 +282,31 @@ int main() {
   MockDesktopServer server;
   Store store(server.socketPath);
   Model model;
+
+  {
+    using community::State;
+    const auto deadline = [] { return std::chrono::steady_clock::now() + std::chrono::seconds(2); };
+    const auto catalog = [&] { return ipc::communityTemplates(server.socketPath, deadline()); };
+    const auto review = [&] { return ipc::communityTemplate(server.socketPath, "test-app", deadline()); };
+    TEST_CHECK(catalog() == community::TemplateCatalog{State::Ready, {{"test-app", "Terminal"}}});
+    const auto details = review();
+    TEST_CHECK(details && details->state == State::Ready && details->name == "Test App");
+    TEST_CHECK(details->files == pollen::StringList{"README.md", "template.toml", "reload"});
+    TEST_CHECK(details->entries.size() == 1);
+    const auto& entry = details->entries.front();
+    TEST_CHECK(entry.outputs == pollen::StringList{"dark.css", "light.css"});
+    TEST_CHECK(entry.inputPathDynamic == "get-input" && entry.outputPathDynamic == "get-output");
+    TEST_CHECK(
+        entry.preHook == "prepare" && entry.postHook == "{{ config_dir }}/reload" && entry.undoHook == "restore"
+    );
+    const auto unknown = ipc::communityTemplate(server.socketPath, "missing", deadline());
+    TEST_CHECK(!unknown && unknown.error() == "unknown template");
+    server.templateReply = TemplateReply::Offline;
+    TEST_CHECK(catalog() == community::TemplateCatalog{.state = State::Offline});
+    TEST_CHECK(review() == community::TemplateReview{.state = State::Offline});
+    server.templateReply = TemplateReply::Malformed;
+    TEST_CHECK(!catalog() && !review());
+  }
 
   TEST_CHECK(std::get<std::string>(model.get("shell.panel.control_center_placement")) == "Attached");
 
@@ -326,6 +395,20 @@ int main() {
   TEST_CHECK(std::get<bool>(reopened.get("theme.pure_black_dark")) == true);
   TEST_CHECK(std::get<bool>(reopened.get("theme.templates.enable_builtin_templates")) == false);
   TEST_CHECK(std::get<int>(reopened.get("shell.corner_radius_scale")) == 125);
+
+  {
+    const auto& field = setting("theme.templates.community_ids");
+    const pollen::StringList inherited{"tern", "unknown_app"};
+    TEST_CHECK(reopened.get(field) == pollen::Value{inherited});
+    const pollen::StringList added{"tern", "unknown_app", "test-app"};
+    TEST_CHECK(reopened.set(field, added) && reopenedStore.save(reopened));
+    TEST_CHECK(store.load(model) && model.get(field) == pollen::Value{added});
+    const pollen::StringList removed{"unknown_app", "test-app"};
+    TEST_CHECK(model.set(field, removed) && store.save(model));
+    TEST_CHECK(reopenedStore.load(reopened) && reopened.get(field) == pollen::Value{removed});
+    TEST_CHECK(reopened.resetPage("templates") && reopenedStore.save(reopened));
+    TEST_CHECK(reopened.get(field) == pollen::Value{inherited} && server.overrides.empty());
+  }
 
   const auto& black = setting("theme.pure_black_dark");
   TEST_CHECK(!reopened.changed(black));

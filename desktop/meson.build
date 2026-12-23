@@ -669,7 +669,7 @@ if build_tests
     suite: 'desktop',
   )
   test('desktop-theme',
-    executable('desktop-theme-test', 'tests/theme_test.cpp',
+    executable('desktop-theme-test', 'tests/theme_test.cpp', 'tests/community_template_cache_test.cpp',
       include_directories: [_desktop_include, include_directories('../toolkit/tests')],
       link_with: _theme_generator_lib,
       dependencies: [toolkit_dep, _desktop_toml_dep, _desktop_json_dep, _desktop_sdbus_dep],

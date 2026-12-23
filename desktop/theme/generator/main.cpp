@@ -4,6 +4,7 @@
 #include "cli/schema_theme.h"
 #include "core/files/resource_paths.h"
 #include "render/codecs/codecs.h"
+#include "system/process/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/builtin_templates.h"
 #include "theme/community_palettes.h"
@@ -18,6 +19,8 @@
 #include "theme/json_output.h"
 #include "theme/scheme.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -26,7 +29,6 @@
 #include <print>
 #include <string>
 #include <string_view>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -35,8 +37,10 @@ namespace {
   using namespace pollen::desktop::theme;
   using nlohmann::json;
 
-  int undoBuiltin(const std::string& id, const GeneratedPalette& palette, TemplateEngine::Options options) {
-    const auto path = paths::assetPath("templates/builtin.toml");
+  int undoTemplates(
+      const std::filesystem::path& path, const std::optional<std::string>& builtinId, const GeneratedPalette& palette,
+      TemplateEngine::Options options
+  ) {
     toml::table root;
     try {
       root = toml::parse_file(path.string());
@@ -49,30 +53,65 @@ namespace {
       std::println(stderr, "pollen-theme: missing templates in '{}'", path.string());
       return 1;
     }
-    const auto* entry = (*templates)[id].as_table();
-    if (!entry) {
-      std::println(stderr, "pollen-theme: cannot undo unknown built-in template '{}'", id);
+    if (builtinId && !templates->contains(*builtinId)) {
+      std::println(stderr, "pollen-theme: cannot undo unknown built-in template '{}'", *builtinId);
       return 0;
     }
-    const auto* hook = entry->get_as<std::string>("undo_hook");
-    if (!hook) {
+    struct Hook {
+      std::string_view id;
+      std::string_view command;
+      std::int64_t index;
+    };
+    std::vector<Hook> hooks;
+    for (const auto& [key, node] : *templates) {
+      if (builtinId && *builtinId != key.str()) {
+        continue;
+      }
+      const auto* entry = node.as_table();
+      if (!entry || (entry->contains("enabled") && !(*entry)["enabled"].is_boolean())) {
+        std::println(stderr, "pollen-theme: invalid template '{}'", key.str());
+        return 1;
+      }
+      if (!(*entry)["enabled"].value_or(true) || !entry->contains("undo_hook")) {
+        continue;
+      }
+      const auto* hook = entry->get_as<std::string>("undo_hook");
+      if (!hook) {
+        std::println(stderr, "pollen-theme: invalid undo hook for template '{}'", key.str());
+        return 1;
+      }
+      if (!hook->get().empty()) {
+        hooks.push_back({key.str(), hook->get(), (*entry)["index"].value_or(std::int64_t{0})});
+      }
+    }
+    if (hooks.empty()) {
       return 0;
     }
-
-    options.verbose = true;
+    std::ranges::stable_sort(hooks, {}, &Hook::index);
     options.configDir = path.parent_path().string();
     options.configFile = path.string();
     TemplateEngine engine(TemplateEngine::makeThemeData(palette), std::move(options));
-    const auto rendered = engine.render(hook->get());
-    if (rendered.errorCount != 0 || rendered.text.empty()) {
-      // Retrying cannot fix a hook that does not render.
-      std::println(stderr, "pollen-theme: failed to render undo hook for built-in template '{}'", id);
-      return 0;
+    int status = 0;
+    for (const auto& hook : hooks) {
+      const auto rendered = engine.render(hook.command);
+      if (rendered.errorCount != 0 || rendered.text.empty()) {
+        std::println(stderr, "pollen-theme: failed to render undo hook for template '{}'", hook.id);
+        // A broken built-in hook cannot be fixed by retrying.
+        if (!builtinId) {
+          status = 1;
+        }
+        continue;
+      }
+      const auto result = process::runSync(rendered.text, {.inheritProcessGroup = true});
+      if (!result.err.empty()) {
+        std::print(stderr, "{}", result.err);
+      }
+      if (!result) {
+        std::println(stderr, "pollen-theme: undo hook for '{}' exited with code {}", hook.id, result.exitCode);
+        status = 1;
+      }
     }
-    // Keep the hook in the helper's process group so desktop shutdown can cancel it.
-    ::execl("/bin/sh", "/bin/sh", "-lc", rendered.text.c_str(), nullptr);
-    std::perror("pollen-theme: failed to execute undo hook");
-    return 1;
+    return status;
   }
 
   int listPalettes() {
@@ -177,6 +216,11 @@ int main(int argc, char* argv[]) {
   const bool applyBuiltinTemplates = args->has("--apply-templates");
   const bool skipHooksWhenUnchanged = args->has("--skip-hooks-when-unchanged");
   const auto undoBuiltinId = option("--undo-builtin");
+  const std::optional<std::filesystem::path> undoConfig = option("--undo-config");
+  if (undoBuiltinId && undoConfig) {
+    std::println(stderr, "pollen-theme: choose either --undo-builtin or --undo-config");
+    return 1;
+  }
   const auto iconTheme = args->value("--icon-theme");
   const std::optional<std::filesystem::path> baseDir = option("--base-dir");
   const std::optional<std::filesystem::path> configTablePath = option("--config-table");
@@ -267,8 +311,9 @@ int main(int argc, char* argv[]) {
     applyHighContrast(outPalette);
   }
 
-  if (undoBuiltinId || applyBuiltinTemplates || configPath || !renders.empty()) {
+  if (undoBuiltinId || undoConfig || applyBuiltinTemplates || configPath || !renders.empty()) {
     TemplateEngine::Options options;
+    options.inheritHookProcessGroup = true;
     options.defaultMode = defaultMode;
     options.imagePath = imagePathMeta.value_or(imagePath.value_or(""));
     options.schemeType = schemeTypeMeta.value_or(std::string(schemeToString(*scheme)));
@@ -285,8 +330,9 @@ int main(int argc, char* argv[]) {
       options.configTable = std::make_shared<const toml::table>();
     }
 
-    if (undoBuiltinId) {
-      return undoBuiltin(*undoBuiltinId, outPalette, std::move(options));
+    if (undoBuiltinId || undoConfig) {
+      const auto path = undoConfig ? *undoConfig : paths::assetPath("templates/builtin.toml");
+      return undoTemplates(path, undoBuiltinId, outPalette, std::move(options));
     }
     if (!renders.empty()) {
       TemplateEngine engine(TemplateEngine::makeThemeData(outPalette), options);

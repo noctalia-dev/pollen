@@ -44,6 +44,17 @@ namespace pollen::desktop::cli {
       Flag{"--apply-templates", {}, {}, "Render built-in templates to pollen-theme.<ext>"},
       Flag{"--builtin-id", {}, "<id>", "Filter built-in templates (repeatable)", {}, {}, true},
       Flag{"--undo-builtin", {}, "<id>", "Run one built-in template's undo hook instead of rendering"},
+      Flag{
+          "--undo-config",
+          {},
+          "<path>",
+          "Run undo hooks from a template config instead of rendering",
+          {},
+          {},
+          false,
+          false,
+          Completion::Path
+      },
       Flag{"--skip-hooks-when-unchanged", {}, {}, "Skip template hooks whose output did not change"},
       Flag{
           "--base-dir",

@@ -5,6 +5,7 @@
 #include "calendar.h"
 #include "commands.h"
 #include "community_palettes_json.h"
+#include "community_templates_json.h"
 #include "ipc/exchange.h"
 #include "network_json.h"
 #include "request.h"
@@ -65,8 +66,8 @@ namespace pollen::desktop::ipc {
 
     template <class T>
     std::expected<T, std::string>
-    queryObject(std::string_view socket, std::string_view command, Deadline deadline, const char* invalid) {
-      auto reply = query(socket, {{"cmd", command}}, deadline, json::value_t::object, true);
+    queryObject(std::string_view socket, const json& request, Deadline deadline, const char* invalid) {
+      auto reply = query(socket, request, deadline, json::value_t::object, true);
       if (!reply) {
         return std::unexpected(reply.error());
       }
@@ -111,11 +112,11 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline) {
-    return queryObject<RecordingInputs>(socket, cmd::recordingInputs, deadline, "Invalid recording inputs");
+    return queryObject<RecordingInputs>(socket, {{"cmd", cmd::recordingInputs}}, deadline, "Invalid recording inputs");
   }
 
   std::expected<audio::Status, std::string> audioStatus(std::string_view socket, Deadline deadline) {
-    return queryObject<audio::Status>(socket, cmd::audioStatus, deadline, "Invalid audio status");
+    return queryObject<audio::Status>(socket, {{"cmd", cmd::audioStatus}}, deadline, "Invalid audio status");
   }
 
   Reply audioAction(std::string_view socket, const audio::Action& action, Deadline deadline) {
@@ -125,7 +126,9 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<bluetooth::Status, std::string> bluetoothStatus(std::string_view socket, Deadline deadline) {
-    return queryObject<bluetooth::Status>(socket, cmd::bluetoothStatus, deadline, "Invalid Bluetooth status");
+    return queryObject<bluetooth::Status>(
+        socket, {{"cmd", cmd::bluetoothStatus}}, deadline, "Invalid Bluetooth status"
+    );
   }
 
   Reply bluetoothAction(std::string_view socket, const bluetooth::Request& action, Deadline deadline) {
@@ -135,7 +138,7 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline) {
-    return queryObject<network::Status>(socket, cmd::networkStatus, deadline, network::invalidStatus);
+    return queryObject<network::Status>(socket, {{"cmd", cmd::networkStatus}}, deadline, network::invalidStatus);
   }
 
   Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline) {
@@ -219,7 +222,23 @@ namespace pollen::desktop::ipc {
   }
 
   std::expected<community::Catalog, std::string> communityPalettes(std::string_view socket, Deadline deadline) {
-    return queryObject<community::Catalog>(socket, cmd::communityPalettes, deadline, "Invalid community palettes");
+    return queryObject<community::Catalog>(
+        socket, {{"cmd", cmd::communityPalettes}}, deadline, "Invalid community palettes"
+    );
+  }
+
+  std::expected<community::TemplateCatalog, std::string>
+  communityTemplates(std::string_view socket, Deadline deadline) {
+    return queryObject<community::TemplateCatalog>(
+        socket, {{"cmd", cmd::communityTemplates}}, deadline, "Invalid community templates"
+    );
+  }
+
+  std::expected<community::TemplateReview, std::string>
+  communityTemplate(std::string_view socket, std::string_view id, Deadline deadline) {
+    return queryObject<community::TemplateReview>(
+        socket, {{"cmd", cmd::communityTemplate}, {community::kTemplateId, id}}, deadline, "Invalid community template"
+    );
   }
 
   Reply palettes(std::string_view socket, Deadline deadline) {

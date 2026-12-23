@@ -3592,15 +3592,15 @@
             "label": "Applications"
           },
           "community-ids": {
-            "description": "Desktop doesn’t provide a community catalog yet. Existing selections are kept.",
-            "label": "Community catalog"
+            "description": "Review the files and commands a template uses before adding it.",
+            "label": "Selected community templates"
           },
           "enable-builtin-templates": {
             "description": "Choose which apps follow your desktop palette.",
             "label": "Apply desktop colors"
           },
           "enable-community-templates": {
-            "description": "Allow Desktop to use community templates when available.",
+            "description": "Apply the selected templates and their scripts. Turning this off keeps your selections.",
             "label": "Allow community templates"
           }
         },
@@ -4050,7 +4050,33 @@
       "title": "Search results"
     },
     "templates": {
-      "empty": "Desktop returned no built-in templates."
+      "add": "Add template",
+      "all-added": "All community templates are already added.",
+      "catalog-failed": "Couldn’t load the community catalog.",
+      "config-dir": "{folder} refers to this template’s downloaded folder.",
+      "empty": "Desktop returned no built-in templates.",
+      "firefox": "Requires the Firefox native messaging host",
+      "gtk": "Requires GTK extension support",
+      "input-command": "Command to find the input file",
+      "link-failed": "Couldn’t open the link in your browser.",
+      "loading": "Loading community templates…",
+      "no-matches": "No templates match.",
+      "offline": "Turn off Offline mode to browse community templates.",
+      "output": "Writes to",
+      "output-command": "Command to find the output path",
+      "post-hook": "Runs after applying",
+      "pre-hook": "Runs before applying",
+      "remove": "Remove",
+      "requires": "Only if this path exists",
+      "review": "Review template",
+      "review-failed": "Couldn’t load this template.",
+      "review-loading": "Loading template details…",
+      "search": "Search apps or categories",
+      "selected": "{count} selected",
+      "setup": "Setup instructions",
+      "trust": "Updates from the community repository are applied automatically, including changes to scripts.",
+      "undo-hook": "Runs when removed or turned off",
+      "unsupported": "This template requires an unsupported feature."
     },
     "widgets": {
       "add": "Add widget",

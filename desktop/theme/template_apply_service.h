@@ -2,12 +2,14 @@
 
 #include "config/config_types.h"
 #include "config/toml.h" // IWYU pragma: keep
+#include "theme/community_template_service.h"
 #include "theme/palette.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -20,6 +22,7 @@
 #include <vector>
 
 class ConfigService;
+class HttpClient;
 class IpcService;
 
 namespace pollen::desktop::theme {
@@ -30,7 +33,7 @@ namespace pollen::desktop::theme {
     static constexpr std::chrono::milliseconds kDefaultHookShutdownGrace{5000};
 
     explicit TemplateApplyService(
-        ConfigService& config, std::chrono::milliseconds hookShutdownGrace = kDefaultHookShutdownGrace
+        ConfigService& config, HttpClient& http, std::chrono::milliseconds hookShutdownGrace = kDefaultHookShutdownGrace
     );
     ~TemplateApplyService();
 
@@ -65,6 +68,12 @@ namespace pollen::desktop::theme {
       bool loaded = false;
     };
 
+    struct CommunityManifest {
+      std::string id;
+      std::filesystem::path path;
+      bool operator==(const CommunityManifest&) const = default;
+    };
+
     struct ApplyRequest {
       GeneratedPalette palette;
       ThemeConfig::TemplatesConfig templates;
@@ -72,13 +81,13 @@ namespace pollen::desktop::theme {
       std::string defaultMode;
       std::string imagePath;
       std::string schemeType;
-      // Cache state of each enabled community template, so one that finishes downloading
-      // after an application is rendered by the next one.
-      std::vector<std::string> communityCacheStates;
+      // Immutable generation paths keep downloads from changing a queued or running application.
+      std::vector<CommunityManifest> community;
+      std::set<std::string> forceCommunity;
       // Templates Pollen Desktop has applied and that are no longer enabled: their undo hooks
       // run before this request's templates.
       std::vector<std::string> undoBuiltinIds;
-      std::vector<std::string> undoCommunityIds;
+      std::vector<CommunityManifest> undoCommunity;
       std::uint64_t generation = 0;
       // Forced requests run hooks even for entries whose outputs did not change.
       bool force = false;
@@ -88,10 +97,10 @@ namespace pollen::desktop::theme {
     ApplyRequest makeRequest(const GeneratedPalette& palette, std::string_view defaultMode) const;
     static bool sameInputs(const ApplyRequest& a, const ApplyRequest& b);
     // Diffs `enabled` against the ids Pollen Desktop has applied and returns the ids that still
-    // owe an undo; ids newly owed are stamped with `generation`. Sets `newlyEnabled` when
-    // `enabled` holds an id not applied before or still owed.
+    // owe an undo; ids newly owed are stamped with `generation`. Reports ids not applied before or still owed.
     [[nodiscard]] std::vector<std::string> syncAppliedIds(
-        AppliedTemplateIds& ids, const std::set<std::string>& enabled, std::uint64_t generation, bool& newlyEnabled
+        AppliedTemplateIds& ids, const std::set<std::string>& enabled, std::uint64_t generation,
+        std::set<std::string>& newlyEnabled
     ) const;
     // Clears ids whose undo hook ran in `generation` from the applied/owed sets, unless a
     // later generation disabled them again.
@@ -103,6 +112,7 @@ namespace pollen::desktop::theme {
     bool requestSuperseded(std::uint64_t generation) const;
 
     ConfigService& m_config;
+    mutable CommunityTemplateService m_community;
     mutable std::mutex m_mutex;
     mutable std::condition_variable m_cv;
     mutable std::optional<ApplyRequest> m_pendingRequest;

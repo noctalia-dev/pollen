@@ -338,6 +338,7 @@ namespace {
       }
     }
 
+    const bool ownGroup = !options.inheritProcessGroup || options.timeout || options.cancel;
     const pid_t pid = ::fork();
     if (pid < 0) {
       closePipe(inPipe);
@@ -349,7 +350,9 @@ namespace {
     if (pid == 0) {
       // Lead a new process group so a timeout can signal the whole tree
       // (e.g. checkupdates spawning pacman -Sy), not just the top-level shell.
-      ::setpgid(0, 0);
+      if (ownGroup) {
+        ::setpgid(0, 0);
+      }
       closeFd(outPipe[0]);
       closeFd(errPipe[0]);
       if (inPipe[0] >= 0) {
@@ -373,7 +376,9 @@ namespace {
 
     // Mirror the child's setpgid so the group exists regardless of which side
     // wins the race; harmless if the child has already exec'd.
-    ::setpgid(pid, pid);
+    if (ownGroup) {
+      ::setpgid(pid, pid);
+    }
 
     closeFd(inPipe[0]);
     closeFd(outPipe[1]);

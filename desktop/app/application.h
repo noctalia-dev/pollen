@@ -212,7 +212,7 @@ private:
   HttpClient m_httpClient;
   FileWatcher m_fileWatcher;
   pollen::desktop::theme::ThemeService m_themeService{m_configService, m_httpClient};
-  pollen::desktop::theme::TemplateApplyService m_templateApplyService{m_configService};
+  pollen::desktop::theme::TemplateApplyService m_templateApplyService{m_configService, m_httpClient};
   scripting::ScriptApiContext m_scriptApi;
   scripting::PluginManager m_pluginManager{m_configService};
   scripting::PluginRecommendations m_pluginRecommendations{m_configService, m_httpClient, m_pluginManager};

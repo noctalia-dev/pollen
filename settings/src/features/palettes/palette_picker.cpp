@@ -1,7 +1,7 @@
 #include "features/palettes/palette_picker.h"
 
 #include "app/config_sync.h"
-#include "core/log.h"
+#include "backends/desktop/community.h"
 #include "dialogs/dialogs.h"
 #include "pollen-desktop-ipc/client.h"
 #include "render/core/color.h"
@@ -12,8 +12,6 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
-#include <chrono>
-#include <thread>
 #include <utility>
 
 namespace pollen {
@@ -21,24 +19,6 @@ namespace pollen {
   namespace community = desktop::ipc::community;
 
   namespace {
-    community::Catalog waitForCatalog(GCancellable* cancel) {
-      using Clock = std::chrono::steady_clock;
-      const auto socket = desktop::ipc::socketPath();
-      const auto deadline = Clock::now() + std::chrono::seconds(30);
-      while (!g_cancellable_is_cancelled(cancel) && Clock::now() < deadline) {
-        auto catalog = desktop::ipc::communityPalettes(socket, Clock::now() + std::chrono::milliseconds(500));
-        if (!catalog) {
-          logWarn("Community palettes unavailable: {}", catalog.error());
-          return {};
-        }
-        if (catalog->state != community::State::Loading) {
-          return std::move(*catalog);
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      }
-      return {};
-    }
-
     std::unique_ptr<Flex> paletteRow(std::unique_ptr<Node> preview, std::unique_ptr<Label> label) {
       auto tile = row(Style::spaceMd);
       tile->setPadding(Style::spaceXs, Style::spaceSm);
@@ -85,15 +65,18 @@ namespace pollen {
     if (m_catalog.state != community::State::Ready) {
       m_catalog.state = community::State::Loading;
     }
-    m_job.start(waitForCatalog, [this](community::Catalog catalog) {
-      if (catalog == m_catalog) {
-        return;
-      }
-      m_catalog = std::move(catalog);
-      if (m_open) {
-        m_page.dialogs.rebuild();
-      }
-    });
+    m_job.start(
+        [](GCancellable* cancel) { return pollDesktop<community::Catalog>(cancel, desktop::ipc::communityPalettes); },
+        [this](community::Catalog catalog) {
+          if (catalog == m_catalog) {
+            return;
+          }
+          m_catalog = std::move(catalog);
+          if (m_open) {
+            m_page.dialogs.rebuild();
+          }
+        }
+    );
   }
 
   Dialog PalettePicker::describe() {

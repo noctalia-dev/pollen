@@ -74,9 +74,9 @@ Built-in templates write a separate theme file. Umbriel and Luciole read `pollen
 | Key | Type | Default | What it controls |
 | --- | --- | --- | --- |
 | `builtin_ids` | string array | `[]` | Built-in templates to apply. |
-| `community_ids` | string array | `[]` | Community templates to fetch and apply. |
+| `community_ids` | string array | `[]` | IDs of community templates you trust. Pollen downloads and applies them, including their scripts and future updates. |
 | `enable_builtin_templates` | bool | `true` | Allow built-in templates to run. |
-| `enable_community_templates` | bool | `true` | Allow community templates to run. |
+| `enable_community_templates` | bool | `true` | Apply the selected community templates. Turning this off runs any cleanup commands and keeps your selection. |
 
 ## `[theme.templates.user.<name>]`
 

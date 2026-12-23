@@ -13,7 +13,6 @@
 #include "pollen-desktop-ipc/recording.h"
 #include "render/render_context.h"
 #include "ui/action_overlay.h"
-#include "ui/controls/checkbox.h"
 #include "ui/controls/input.h"
 #include "ui/controls/list_editor.h"
 #include "ui/controls/scroll_view.h"
@@ -72,9 +71,7 @@ namespace pollen {
           copy->setFlexGrow(1);
           auto title = text(app.name, Style::fontSizeBody, ColorRole::OnSurface, FontWeight::SemiBold);
           title->setEllipsize(TextEllipsize::End);
-          ActionOverlayOptions options{
-              .style = {.restFill = colorSpecFromRole(ColorRole::Surface)}, .parts = {{title.get()}}
-          };
+          ActionOverlayOptions options{.chosen = active, .style = kCardStyle, .parts = {{title.get()}}};
           copy->addChild(std::move(title));
           if (!app.outputs.empty()) {
             auto file = text(
@@ -86,16 +83,11 @@ namespace pollen {
             copy->addChild(std::move(file));
           }
           tile->addChild(std::move(copy));
-          // The entire tile is one tab stop and one click target.
-          tile->addChild(
-              ui::checkbox({
-                  .checked = active,
-                  .configure = [](Checkbox& check) {
-                    check.setHitTestVisible(false);
-                    check.setExcludeSubtreeFromTabOrder(true);
-                  },
-              })
-          );
+          if (active) {
+            auto check = icon("check", Style::fontSizeTitle);
+            options.parts.push_back({check.get()});
+            tile->addChild(std::move(check));
+          }
           auto card = ui::actionItem(
               std::move(tile),
               [&model, &field, id = app.id, change] {
@@ -142,7 +134,7 @@ namespace pollen {
   } // namespace
 
   SettingControls::SettingControls(PageHost page, SettingControlsHost host)
-      : m_page(std::move(page)), m_host(std::move(host)), m_palettes(m_page) {}
+      : m_page(std::move(page)), m_host(std::move(host)), m_palettes(m_page), m_templates(m_page) {}
 
   void SettingControls::addSections(
       Flex& content, const std::vector<const Setting*>& all, bool nested, std::unique_ptr<Node> reset
@@ -218,11 +210,18 @@ namespace pollen {
     if (s.control == Control::List || s.control == Control::MultiSelect) {
       auto block = column(Style::spaceSm);
       block->setPadding(Style::spaceMd);
-      if (s.id != "theme.templates.builtin_ids") {
+      const bool community = s.id == "theme.templates.community_ids";
+      if (s.id != "theme.templates.builtin_ids" && !community) {
         block->addChild(settingCopy(s, m_page));
       }
       const bool home = s.id == "control_center.home_left";
-      if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
+      if (community) {
+        m_templates.addControls(*block, s, [this, &s](StringList next) {
+          if (controlEnabled(s) && m_page.model.isVisible(s)) {
+            change(s, std::move(next));
+          }
+        });
+      } else if (!controlEnabled(s) || (home && !controlEnabled(setting("control_center.home_right")))) {
         if (!s.placeholder()) {
           block->addChild(
               text(i18n::tr("settings.controls.unused"), Style::fontSizeCaption, ColorRole::OnSurfaceVariant)
@@ -233,11 +232,6 @@ namespace pollen {
             *block, m_page.model, s, m_page.layout.width - 2 * (Style::spaceMd + Style::spaceXs),
             [this, &s](StringList next) { change(s, std::move(next)); }
         );
-      } else if (s.id == "theme.templates.community_ids") {
-        // Only built-ins have output metadata. Do not offer blind opt-in by ID.
-        for (const auto& id : std::get<StringList>(m_page.model.get(s))) {
-          block->addChild(text(id));
-        }
       } else if (home) {
         m_host.addHomeLayout(*block, s);
       } else if (s.id == kAutostart) {
