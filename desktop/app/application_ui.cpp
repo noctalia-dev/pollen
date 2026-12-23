@@ -127,7 +127,7 @@ void Application::refreshFontConsumers() {
 }
 
 void Application::initLockScreenAndSession() {
-  m_wallpaper.setAutomationGate([this] {
+  m_wallpaper.rotation().setAutomationGate([this] {
     return !m_configService.config().wallpaper.automation.pauseOnFullscreen
         || !m_compositorPlatform.foreignToplevels().hasFullscreenToplevel();
   });
@@ -683,12 +683,12 @@ void Application::initWidgetControllersAndCallbacks() {
   );
 
   m_timeService.setTickCallback([this] {
-    m_wallpaper.onSecondTick();
+    m_wallpaper.rotation().onSecondTick();
     m_bar.onSecondTick();
     m_desktopWidgetsController.onSecondTick();
   });
   m_timeService.setPrecisionProvider([this] { return timePrecisionNeeded(); });
-  m_timeService.setDeadlineProvider([this] { return m_wallpaper.nextAutomationDeadline(); });
+  m_timeService.setDeadlineProvider([this] { return m_wallpaper.rotation().nextAutomationDeadline(); });
 
   if (m_pipewireService != nullptr) {
     m_pipewireService->setChangeCallback([this, shouldRefreshControlCenter] {

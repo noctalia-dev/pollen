@@ -259,6 +259,7 @@ _desktop_shell_sources = files(
   'wallpaper/wallpaper.cpp',
   'wallpaper/wallpaper_geometry.cpp',
   'wallpaper/wallpaper_paths.cpp',
+  'wallpaper/wallpaper_rotation.cpp',
   'wallpaper/wallpaper_shuffle_state.cpp',
   'wayland/capture_globals.cpp',
   'wayland/clipboard_globals.cpp',
