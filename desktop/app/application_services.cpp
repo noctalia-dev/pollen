@@ -1,3 +1,4 @@
+#include "app/script_api_wiring.h"
 #include "application.h"
 #include "application_internal.h"
 #include "config/config_types.h"
@@ -7,7 +8,6 @@
 #include "dbus/accounts/accounts_service.h"
 #include "dbus/bluetooth/bluetooth_agent.h"
 #include "dbus/bluetooth/bluetooth_service.h"
-#include "dbus/idle/screensaver_service.h"
 #include "dbus/logind/logind_service.h"
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/mpris/mpris_service.h"
@@ -32,12 +32,10 @@
 #include "pipewire/sound_player.h"
 #include "pipewire/wireplumber_mixer.h"
 #include "render/animation/motion_service.h"
-#include "render/backend/render_backend.h"
 #include "render/core/texture_manager.h"
 #include "scripting/script_runtime.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/tray/tray_activation_token.h"
-#include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/clipboard_globals.h"
 #include "shell/wayland/compositor_globals.h"
 #include "shell/wayland/layer_shell.h"
@@ -52,19 +50,15 @@
 #include "ui/controls/input.h"
 #include "ui/style.h"
 #include "umbriel-shell-material-v1-client-protocol.h"
-#include "umbriel/compositor_event_subscriptions.h"
 #include "umbriel/umbriel_audio_provider.h"
 #include "umbriel/umbriel_runtime.h"
 
-#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 
 namespace {
@@ -227,131 +221,40 @@ void Application::initStyleThemeAndWayland() {
     setDesktopEntryLanguage(i18n::Service::instance().requestedLanguage());
   });
 
+  script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
+  script_api_wiring::connectShell(
+      m_scriptApi,
+      {.platform = m_compositorPlatform,
+       .wallpaper = m_wallpaper,
+       .desktopWidgets = m_desktopWidgetsController,
+       .panels = m_panelManager,
+       .idleWatches = m_pluginIdleWatches,
+       .layers = m_pluginLayerHost}
+  );
+
   // Apply theme before any UI constructs palette-dependent scene nodes.
-  auto syncScriptApiWallpaperDirectory = [this] {
-    // Wallpapers are a shell surface, so they follow Pollen Desktop's own mode.
-    const ThemeMode mode = m_themeService.isLightMode() ? ThemeMode::Light : ThemeMode::Dark;
-    m_scriptApi.setWallpaperDirectory(
-        wallpaper::resolveGlobalWallpaperDirectory(m_configService.config().wallpaper, mode)
-    );
-  };
-
-  auto syncScriptApiShellTimeFormats = [this] {
-    m_scriptApi.setTimeFormat(m_configService.config().shell.timeFormat);
-    m_scriptApi.setDateFormat(m_configService.config().shell.dateFormat);
-  };
-
-  // Publish the connected outputs to plugin scripts (platform.outputs()), refreshed on every
-  // output change so the worker-thread binding reads a race-free copy.
-  m_syncScriptApiOutputs = [this] {
-    std::vector<scripting::ScriptOutputInfo> infos;
-    std::unordered_map<std::string, std::string> wallpaperPaths;
-    wl_output* const focused = m_compositorPlatform.preferredInteractiveOutput();
-    for (const auto& out : m_wayland.outputs()) {
-      if (!out.done || out.connectorName.empty()) {
-        continue;
+  m_themeService.setResolvedCallback(
+      [this](const pollen::desktop::theme::GeneratedPalette& generated, std::string_view mode) {
+        if (m_desktopIpcServer) {
+          m_desktopIpcServer->paletteChanged();
+        }
+        m_scriptApi.setDarkMode(!m_themeService.isLightMode());
+        script_api_wiring::publishWallpaperDirectory(m_scriptApi, m_configService, m_themeService);
+        m_appThemeSync.onThemeResolved(generated, mode);
       }
-      infos.push_back({
-          .name = out.connectorName,
-          .description = out.description,
-          .width = out.effectiveLogicalWidth(),
-          .height = out.effectiveLogicalHeight(),
-          .x = out.logicalX,
-          .y = out.logicalY,
-          .scale = out.scale,
-          .pixelWidth = out.effectivePixelWidth(),
-          .pixelHeight = out.effectivePixelHeight(),
-          .scaleFactor = out.configuredScale(),
-          .focused = out.output == focused,
-      });
-      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.wallpaper().pathFor(out.connectorName));
-    }
-    const auto* focusedInfo = m_compositorPlatform.findOutputByWl(focused);
-    m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
-    m_scriptApi.setOutputs(std::move(infos));
-    m_scriptApi.setWallpaperPaths(std::move(wallpaperPaths));
-  };
-  m_syncScriptApiOutputs();
-
-  // Let a plugin (e.g. mpvpaper) take over an output's wallpaper surface.
-  m_scriptApi.setWallpaperEnabledHook([this](const std::string& connector, bool enabled) {
-    m_wallpaper.setOutputExternallyManaged(connector, !enabled);
-  });
-
-  // Let a plugin apply a wallpaper image (e.g. wallhaven)
-  m_scriptApi.setWallpaperHook([this](const std::string& connector, const std::string& path) {
-    const std::optional<std::string> target = connector.empty() ? std::nullopt : std::optional<std::string>{connector};
-    if (!m_wallpaper.applyWallpaperImage(target, path)) {
-      kLog.warn("plugin setWallpaper failed for \"{}\"", path);
-    }
-  });
-
-  m_scriptApi.setWallpaperMaskHook([this](
-                                       std::uint64_t ownerId, const std::string& outputName, const std::string& path,
-                                       const std::string& wallpaperPath
-                                   ) {
-    if (path.empty()) {
-      m_desktopWidgetsController.setWallpaperMask(ownerId, outputName, std::nullopt);
-      return;
-    }
-    m_desktopWidgetsController.setWallpaperMask(
-        ownerId, outputName, OutputWallpaperMask{.ownerId = ownerId, .path = path, .wallpaperPath = wallpaperPath}
-    );
-  });
-  m_scriptApi.setClearWallpaperMasksHook([this](std::uint64_t ownerId) {
-    m_desktopWidgetsController.clearWallpaperMasks(ownerId);
-  });
-
-  // Let a plugin toggle one of its own panels.
-  m_scriptApi.setTogglePanelHook([this](const std::string& panelId) { m_panelManager.togglePanel(panelId); });
-
-  m_scriptApi.setIdleWatchHook([this](
-                                   std::uint64_t hostId, int watchId, std::uint32_t timeoutMs, bool ignoreInhibitors,
-                                   scripting::ScriptApiContext::IdleWatchDelivery delivery
-                               ) {
-    m_pluginIdleWatches.watch(hostId, watchId, timeoutMs, ignoreInhibitors, std::move(delivery));
-  });
-  m_scriptApi.setIdleUnwatchHook([this](std::uint64_t hostId, int watchId) {
-    m_pluginIdleWatches.unwatch(hostId, watchId);
-  });
-  m_scriptApi.setReleaseIdleWatchesHook([this](std::uint64_t hostId) { m_pluginIdleWatches.release(hostId); });
-  m_scriptApi.setCompositorSubscribeHook([this](
-                                             std::uint64_t hostId, int subscriptionId, std::vector<std::string> events,
-                                             scripting::ScriptApiContext::CompositorEventDelivery delivery
-                                         ) {
-    m_compositorPlatform.eventSubscriptions().subscribe(hostId, subscriptionId, std::move(events), std::move(delivery));
-  });
-  m_scriptApi.setCompositorUnsubscribeHook([this](std::uint64_t hostId, int subscriptionId) {
-    m_compositorPlatform.eventSubscriptions().unsubscribe(hostId, subscriptionId);
-  });
-  m_scriptApi.setReleaseCompositorSubscriptionsHook([this](std::uint64_t hostId) {
-    m_compositorPlatform.eventSubscriptions().release(hostId);
-  });
-  m_scriptApi.setLayerCommandHook([this](
-                                      scripting::PluginLayerCommand command, const std::string& entryId,
-                                      const scripting::PluginLayerConfigPatch& patch
-                                  ) { m_pluginLayerHost.command(command, entryId, patch); });
-
-  m_scriptApi.setOpenPluginSettingsHook([this](const std::string&) { m_panelManager.openSettingsWindow("plugins"); });
-
-  m_themeService.setResolvedCallback([this, syncScriptApiWallpaperDirectory](
-                                         const pollen::desktop::theme::GeneratedPalette& generated,
-                                         std::string_view mode
-                                     ) {
-    if (m_desktopIpcServer) {
-      m_desktopIpcServer->paletteChanged();
-    }
-    m_scriptApi.setDarkMode(!m_themeService.isLightMode());
-    syncScriptApiWallpaperDirectory();
-    m_appThemeSync.onThemeResolved(generated, mode);
-  });
+  );
   m_themeService.apply();
   m_configService.addReloadCallback([this] { m_appThemeSync.onConfigReload(); }, "theme-color-scheme-sync");
-  syncScriptApiWallpaperDirectory();
-  syncScriptApiShellTimeFormats();
+  script_api_wiring::publishWallpaperDirectory(m_scriptApi, m_configService, m_themeService);
+  script_api_wiring::publishTimeFormats(m_scriptApi, m_configService);
   m_configService.addReloadCallback([this] { m_themeService.onConfigReload(); }, "theme");
-  m_configService.addReloadCallback(syncScriptApiWallpaperDirectory, "wallpaper");
-  m_configService.addReloadCallback(syncScriptApiShellTimeFormats, "shell-time-formats");
+  m_configService.addReloadCallback(
+      [this] { script_api_wiring::publishWallpaperDirectory(m_scriptApi, m_configService, m_themeService); },
+      "wallpaper"
+  );
+  m_configService.addReloadCallback(
+      [this] { script_api_wiring::publishTimeFormats(m_scriptApi, m_configService); }, "shell-time-formats"
+  );
   {
     static ShellAppIconColorizationSettings lastAppIconColorization =
         shellAppIconColorizationSettings(m_configService.config().shell);
@@ -448,9 +351,7 @@ void Application::reconcileOutputSurfaces() {
 
 void Application::initWaylandCallbacks() {
   m_wayland.setOutputChangeCallback([this] {
-    if (m_syncScriptApiOutputs) {
-      m_syncScriptApiOutputs();
-    }
+    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
     if (m_brightnessService != nullptr) {
       m_brightnessService->onOutputsChanged();
     }
@@ -461,9 +362,7 @@ void Application::initWaylandCallbacks() {
   m_clipboardService.history().setChangeCallback([this] { m_panelManager.refreshPanel("clipboard"); });
   m_compositorPlatform.setWorkspaceChangeCallback([this] {
     // Workspace switches follow focus moves across outputs.
-    wl_output* const output = m_compositorPlatform.preferredInteractiveOutput();
-    const auto* focusedInfo = m_compositorPlatform.findOutputByWl(output);
-    m_scriptApi.setFocusedOutputName(focusedInfo != nullptr ? focusedInfo->connectorName : std::string{});
+    script_api_wiring::publishFocusedOutput(m_scriptApi, m_compositorPlatform);
     m_bar.onWorkspaceChanged();
     m_bar.refresh();
   });
@@ -531,44 +430,7 @@ void Application::initAuxServicesAndHooks() {
       m_osdOverlay.show(nightLightOsdContent(m_gammaService));
     }
   });
-  const auto syncScriptApiNightLight = [this] {
-    m_scriptApi.setNightLightState({
-        .enabled = m_gammaService.enabled(),
-        .force = m_gammaService.forceEnabled(),
-        .active = m_gammaService.active(),
-        .transitioning = m_gammaService.transitioning(),
-        .phase = m_gammaService.nightPhase() ? "night" : "day",
-        .currentTemperature = m_gammaService.currentKelvin(),
-        .targetTemperature = m_gammaService.targetKelvin(),
-        .dayTemperature = m_gammaService.dayTemperature(),
-        .nightTemperature = m_gammaService.nightTemperature(),
-        .temperatureOverride = m_gammaService.temperatureOverride().value_or(-1),
-    });
-  };
-  m_gammaService.setStateSnapshotCallback(syncScriptApiNightLight);
-  syncScriptApiNightLight();
-  m_scriptApi.setNightLightCommandHook([this](scripting::ScriptNightLightCommand command, bool value) {
-    switch (command) {
-    case scripting::ScriptNightLightCommand::SetEnabled:
-      m_gammaService.setEnabled(value);
-      break;
-    case scripting::ScriptNightLightCommand::Toggle:
-      m_gammaService.toggleEnabled();
-      break;
-    case scripting::ScriptNightLightCommand::SetForce:
-      m_gammaService.setForceEnabled(value);
-      break;
-    case scripting::ScriptNightLightCommand::ToggleForce:
-      m_gammaService.toggleForceEnabled();
-      break;
-    }
-  });
-  m_scriptApi.setNightLightTemperatureHook([this](std::uint64_t hostId, std::optional<int> kelvin) {
-    m_gammaService.setTemperatureOverride(kelvin, hostId);
-  });
-  m_scriptApi.setReleaseNightLightTemperatureHook([this](std::uint64_t hostId) {
-    m_gammaService.releaseTemperatureOverride(hostId);
-  });
+  script_api_wiring::connectNightLight(m_scriptApi, m_gammaService);
   m_configService.addReloadCallback([this] {
     m_gammaService.reload(m_configService.config().nightlight, m_configService.config().location);
   });
@@ -577,9 +439,7 @@ void Application::initAuxServicesAndHooks() {
   m_configService.setWallpaperChangeCallback([this] {
     const auto wallpaperChanges = m_wallpaper.onStateChange();
     m_appThemeSync.onWallpaperChange();
-    if (m_syncScriptApiOutputs) {
-      m_syncScriptApiOutputs();
-    }
+    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
     m_themeService.onWallpaperChange();
     // The config watcher skips our own writes, so Settings would keep showing the old wallpaper.
     if (m_desktopIpcServer) {
@@ -1022,28 +882,7 @@ void Application::initBrightnessAndPipewire() {
     m_wirePlumberMixer.reset();
   }
 
-  const std::weak_ptr<SoundPlayer> soundPlayer = m_soundPlayer;
-  m_scriptApi.setLoadSoundHook(
-      [soundPlayer](
-          std::uint64_t ownerId, const std::string& name, const std::string& path
-      ) -> std::optional<std::string> {
-        const auto player = soundPlayer.lock();
-        if (player == nullptr) {
-          return "sound playback is unavailable";
-        }
-        return player->loadPluginSound(ownerId, name, std::filesystem::path(path));
-      }
-  );
-  m_scriptApi.setPlaySoundHook([soundPlayer](std::uint64_t ownerId, const std::string& name) {
-    if (const auto player = soundPlayer.lock()) {
-      player->playPluginSound(ownerId, name);
-    }
-  });
-  m_scriptApi.setUnloadPluginSoundsHook([soundPlayer](std::uint64_t ownerId) {
-    if (const auto player = soundPlayer.lock()) {
-      player->unloadPluginSounds(ownerId);
-    }
-  });
+  script_api_wiring::connectSounds(m_scriptApi, m_soundPlayer);
 }
 
 void Application::initEarlySessionBusAndTray() {
@@ -1090,46 +929,13 @@ void Application::initSessionBusServices() {
       };
       applyMprisConfig();
       m_configService.addReloadCallback(applyMprisConfig);
-      m_scriptApi.setMediaCommandHook([this](scripting::ScriptMediaCommand command, double milliseconds) {
-        if (m_mprisService == nullptr) {
-          return;
-        }
-        const auto us = static_cast<std::int64_t>(milliseconds * 1000.0);
-        switch (command) {
-        case scripting::ScriptMediaCommand::PlayPause:
-          m_mprisService->playPauseActive();
-          break;
-        case scripting::ScriptMediaCommand::Play:
-          m_mprisService->playActive();
-          break;
-        case scripting::ScriptMediaCommand::Pause:
-          m_mprisService->pauseActive();
-          break;
-        case scripting::ScriptMediaCommand::Stop:
-          m_mprisService->stopActive();
-          break;
-        case scripting::ScriptMediaCommand::Next:
-          m_mprisService->nextActive();
-          break;
-        case scripting::ScriptMediaCommand::Previous:
-          m_mprisService->previousActive();
-          break;
-        case scripting::ScriptMediaCommand::Seek:
-          if (const auto player = m_mprisService->activePlayer()) {
-            m_mprisService->seek(player->busName, us);
-          }
-          break;
-        case scripting::ScriptMediaCommand::SetPosition:
-          m_mprisService->setPositionActive(us);
-          break;
-        }
-      });
       m_mprisService->setChangeCallback([this] {
         m_bar.refresh();
         m_desktopWidgetsController.requestUpdate();
         m_mediaOsd.onMprisChanged(*m_mprisService);
         m_panelManager.refreshPanel("control-center");
       });
+      script_api_wiring::connectMedia(m_scriptApi, *m_mprisService);
       kLog.info("mpris discovery active");
     } catch (const std::exception& e) {
       kLog.warn("mpris disabled: {}", e.what());

@@ -2,6 +2,7 @@
 
 #include "app/build_info.h"
 #include "app/main_loop.h"
+#include "app/script_api_wiring.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -170,9 +171,7 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
   runStartupPhase("initPluginServices", [this] {
     // Outputs are enumerated by now (wallpaper created its surfaces in initUi); refresh
     // the script-visible output snapshot before any service/panel reads platform.outputs().
-    if (m_syncScriptApiOutputs) {
-      m_syncScriptApiOutputs();
-    }
+    script_api_wiring::publishOutputs(m_scriptApi, m_compositorPlatform, m_configService);
     m_pluginServiceHost.start(m_configService.config().plugins.pluginSettings);
     // Reconcile services when plugin settings change (start new, stop removed, re-seed
     // changed). Guarded by the plugins change flag so unrelated reloads don't churn.
