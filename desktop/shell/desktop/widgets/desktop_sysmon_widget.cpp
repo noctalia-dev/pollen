@@ -633,7 +633,7 @@ double DesktopSysmonWidget::currentGradientValue() const {
   case DesktopSysmonStat::CpuUsage:
     return std::max(stats.cpuUsagePercent, 0.0);
   case DesktopSysmonStat::CpuTemp:
-    return stats.cpuTempC.value_or(0.0);
+    return stats.cpuTempAvailable ? stats.cpuTempC.value_or(0.0) : 0.0;
   case DesktopSysmonStat::CpuFreq:
     return stats.cpuFreqAvailable ? stats.cpuFreqMhz / 1000.0 : 0.0;
   case DesktopSysmonStat::GpuTemp:
@@ -701,7 +701,7 @@ double DesktopSysmonWidget::normalizedFromStats(
     return stats.cpuUsagePercent / 100.0;
 
   case DesktopSysmonStat::CpuTemp:
-    if (stats.cpuTempC.has_value()) {
+    if (stats.cpuTempAvailable && stats.cpuTempC.has_value()) {
       const double temp = *stats.cpuTempC;
       tempMin = std::min(tempMin, temp);
       tempMax = std::max(tempMax, temp);
@@ -795,7 +795,7 @@ std::string DesktopSysmonWidget::formatValueFor(DesktopSysmonStat stat) const {
     return std::format("{:.0F}%", stats.cpuUsagePercent);
 
   case DesktopSysmonStat::CpuTemp:
-    if (stats.cpuTempC.has_value()) {
+    if (stats.cpuTempAvailable && stats.cpuTempC.has_value()) {
       return std::format("{:.0F}°C", *stats.cpuTempC);
     }
     return "--";
