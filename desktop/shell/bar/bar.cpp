@@ -127,13 +127,12 @@ namespace {
         }
       }
     }
-    if (auto* widget = widgetAtPoint(instance.endWidgets, sceneX, sceneY); widget != nullptr) {
-      return widget;
+    for (const auto& lane : std::views::reverse(instance.lanes)) {
+      if (auto* widget = widgetAtPoint(lane.widgets, sceneX, sceneY); widget != nullptr) {
+        return widget;
+      }
     }
-    if (auto* widget = widgetAtPoint(instance.centerWidgets, sceneX, sceneY); widget != nullptr) {
-      return widget;
-    }
-    return widgetAtPoint(instance.startWidgets, sceneX, sceneY);
+    return nullptr;
   }
 
   std::pair<float, float> surfaceOriginForOutputLocal(const BarInstance& instance, const WaylandOutput& outputInfo) {
@@ -171,9 +170,9 @@ namespace {
     if (widgetAtPoint(instance, sceneX, sceneY) != nullptr) {
       return false;
     }
-    return pointInsideNode(instance.startSection, sceneX, sceneY)
-        || pointInsideNode(instance.centerSection, sceneX, sceneY)
-        || pointInsideNode(instance.endSection, sceneX, sceneY)
+    return std::ranges::any_of(
+               instance.lanes, [&](const BarLane& lane) { return pointInsideNode(lane.section, sceneX, sceneY); }
+           )
         || pointInsideNode(instance.sceneRoot.get(), sceneX, sceneY);
   }
 
@@ -403,13 +402,13 @@ namespace {
         return;
       }
     }
-    auto appendLane = [&](const auto& widgets, const Node* slot) {
+    for (const auto& [slot, section, widgets, runs] : instance.lanes) {
       if (widgets.empty() || !slot) {
-        return;
+        continue;
       }
       const auto exposed = intersectInput(sceneBounds(*slot), surface);
       if ((vertical ? exposed.height : exposed.width) <= 0) {
-        return;
+        continue;
       }
       // Keep the route from the trigger to the resting widget available throughout a slide.
       const InputRect lane = vertical ? InputRect{body.x, exposed.y, body.width, exposed.height}
@@ -452,10 +451,7 @@ namespace {
         }
         rects.resize(write);
       }
-    };
-    appendLane(instance.startWidgets, instance.startSlot);
-    appendLane(instance.centerWidgets, instance.centerSlot);
-    appendLane(instance.endWidgets, instance.endSlot);
+    }
   }
 
   void tickWidgets(std::vector<std::unique_ptr<Widget>>& widgets, float deltaMs) {
@@ -1429,9 +1425,9 @@ void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, cons
     prepareFrame(*inst, needsUpdate, needsLayout);
   });
   instance->surface->setFrameTickCallback([this, inst](float deltaMs) {
-    tickWidgets(inst->startWidgets, deltaMs);
-    tickWidgets(inst->centerWidgets, deltaMs);
-    tickWidgets(inst->endWidgets, deltaMs);
+    for (auto& lane : inst->lanes) {
+      tickWidgets(lane.widgets, deltaMs);
+    }
     if (inst->inwardOutset > 0) {
       syncBarAutoHideInputRegion(*inst);
     }
@@ -1573,9 +1569,10 @@ void Bar::populateWidgets(BarInstance& instance) {
   };
 
   instance.inwardOutset = 0;
-  createWidgets(instance.barConfig.startWidgets, instance.startWidgets);
-  createWidgets(instance.barConfig.centerWidgets, instance.centerWidgets);
-  createWidgets(instance.barConfig.endWidgets, instance.endWidgets);
+  auto& [start, center, end] = instance.lanes;
+  createWidgets(instance.barConfig.startWidgets, start.widgets);
+  createWidgets(instance.barConfig.centerWidgets, center.widgets);
+  createWidgets(instance.barConfig.endWidgets, end.widgets);
 
 #ifndef NDEBUG
   // A fitted host must be able to disappear when its last configured widget is empty.
@@ -1594,7 +1591,7 @@ void Bar::populateWidgets(BarInstance& instance) {
         "widget.debug_indicator"
     );
     debugWidget->create();
-    instance.endWidgets.insert(instance.endWidgets.begin(), std::move(debugWidget));
+    end.widgets.insert(end.widgets.begin(), std::move(debugWidget));
   }
 #endif
 }
@@ -1937,9 +1934,9 @@ void Bar::attachWidgetsToSections(BarInstance& instance) {
     }
   };
 
-  attach(instance.startWidgets, instance.startCapsuleRuns, instance.startSection);
-  attach(instance.centerWidgets, instance.centerCapsuleRuns, instance.centerSection);
-  attach(instance.endWidgets, instance.endCapsuleRuns, instance.endSection);
+  for (auto& lane : instance.lanes) {
+    attach(lane.widgets, lane.runs, lane.section);
+  }
 }
 
 void Bar::updateWidgetHoverHighlight(BarInstance& instance, InputArea* hoveredArea) {
@@ -2021,9 +2018,9 @@ void Bar::updateAccordionExpansion(BarInstance& instance, InputArea* hoveredArea
       );
     }
   };
-  updateRuns(instance.startCapsuleRuns);
-  updateRuns(instance.centerCapsuleRuns);
-  updateRuns(instance.endCapsuleRuns);
+  for (auto& lane : instance.lanes) {
+    updateRuns(lane.runs);
+  }
   // animate() only queues; the first tick needs a frame requested here.
   if (changed && instance.surface != nullptr) {
     instance.surface->requestLayout();
@@ -2089,8 +2086,8 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
     instance.autoHideDelayTimer.stop();
   }
 
-  for (const auto* lane : {&instance.startWidgets, &instance.centerWidgets, &instance.endWidgets}) {
-    for (const auto& widget : *lane) {
+  for (const auto& lane : instance.lanes) {
+    for (const auto& widget : lane.widgets) {
       widget->setAttachedPopupOpen(false);
     }
   }
@@ -2112,22 +2109,20 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
     }
   };
   // Popup teardown may still touch its anchor. Destroy widgets before their nodes, as on output removal.
-  instance.startWidgets.clear();
-  instance.centerWidgets.clear();
-  instance.endWidgets.clear();
-  clearChildren(instance.startSection);
-  clearChildren(instance.centerSection);
-  clearChildren(instance.endSection);
-  instance.startCapsuleRuns.clear();
-  instance.centerCapsuleRuns.clear();
-  instance.endCapsuleRuns.clear();
+  for (auto& lane : instance.lanes) {
+    lane.widgets.clear();
+  }
+  for (auto& lane : instance.lanes) {
+    clearChildren(lane.section);
+    lane.runs.clear();
+  }
 
   // Refresh section-level layout knobs that may have changed (gap; direction
   // doesn't change because position is part of the surface-fields gate).
   const auto widgetSpacing = static_cast<float>(instance.barConfig.widgetSpacing);
-  for (auto* section : {instance.startSection, instance.centerSection, instance.endSection}) {
-    if (section != nullptr) {
-      section->setGap(widgetSpacing);
+  for (auto& lane : instance.lanes) {
+    if (lane.section != nullptr) {
+      lane.section->setGap(widgetSpacing);
     }
   }
 
@@ -2155,15 +2150,11 @@ void Bar::rebuildInstanceContents(BarInstance& instance, const BarConfig& newCon
 }
 
 bool Bar::instanceNeedsFrameTick(const BarInstance& instance) {
-  return widgetsNeedFrameTick(instance.startWidgets)
-      || widgetsNeedFrameTick(instance.centerWidgets)
-      || widgetsNeedFrameTick(instance.endWidgets);
+  return std::ranges::any_of(instance.lanes, [](const BarLane& lane) { return widgetsNeedFrameTick(lane.widgets); });
 }
 
 bool Bar::instanceWantsSecondTicks(const BarInstance& instance) {
-  return widgetsWantSecondTicks(instance.startWidgets)
-      || widgetsWantSecondTicks(instance.centerWidgets)
-      || widgetsWantSecondTicks(instance.endWidgets);
+  return std::ranges::any_of(instance.lanes, [](const BarLane& lane) { return widgetsWantSecondTicks(lane.widgets); });
 }
 
 bool Bar::wantsSecondTicks() const {
@@ -2372,9 +2363,9 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       slot->setClipChildren(true);
       return instance.contentClip->addChild(std::move(slot));
     };
-    instance.startSlot = makeSlot();
-    instance.centerSlot = makeSlot();
-    instance.endSlot = makeSlot();
+    for (auto& lane : instance.lanes) {
+      lane.slot = makeSlot();
+    }
 
     // Create section boxes
     auto makeSection = [widgetSpacing, isVertical] {
@@ -2389,9 +2380,9 @@ void Bar::buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t h
       return section;
     };
 
-    instance.startSection = static_cast<Flex*>(instance.startSlot->addChild(makeSection()));
-    instance.centerSection = static_cast<Flex*>(instance.centerSlot->addChild(makeSection()));
-    instance.endSection = static_cast<Flex*>(instance.endSlot->addChild(makeSection()));
+    for (auto& lane : instance.lanes) {
+      lane.section = static_cast<Flex*>(lane.slot->addChild(makeSection()));
+    }
 
     attachWidgetsToSections(instance);
 
@@ -2463,8 +2454,8 @@ void Bar::prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout
   }
   auto& renderer = target.renderer();
   if (needsUpdate) {
-    for (const auto* lane : {&instance.startWidgets, &instance.centerWidgets, &instance.endWidgets}) {
-      for (const auto& widget : *lane) {
+    for (const auto& lane : instance.lanes) {
+      for (const auto& widget : lane.widgets) {
         if (widget->root()) {
           widget->update(renderer);
         }
@@ -2501,7 +2492,7 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
       }
       return false;
     };
-    return routeGroup(instance.startWidgets) || routeGroup(instance.centerWidgets) || routeGroup(instance.endWidgets);
+    return std::ranges::any_of(instance.lanes, [&](BarLane& lane) { return routeGroup(lane.widgets); });
   };
   if (targetInstance != nullptr) {
     if (!instanceAcceptsPointerInput(*targetInstance)) {
@@ -2850,8 +2841,8 @@ DockWidget* Bar::findDockWidget(const IpcInvocationContext& context) const {
     if (instance->barConfig.name != context.barName || instance->output != context.output) {
       continue;
     }
-    for (const auto* section : {&instance->startWidgets, &instance->centerWidgets, &instance->endWidgets}) {
-      if (auto* dock = findIn(*section); dock != nullptr) {
+    for (const auto& lane : instance->lanes) {
+      if (auto* dock = findIn(lane.widgets); dock != nullptr) {
         return dock;
       }
     }

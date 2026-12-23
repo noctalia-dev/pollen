@@ -386,9 +386,10 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
   const float contentMainSpan = contentMainEnd - contentMainStart;
   auto mainSize = [isVertical](const Node& node) { return isVertical ? node.height() : node.width(); };
 
-  Lane start{instance.startSection, instance.startSlot, instance.startWidgets, instance.startCapsuleRuns};
-  Lane center{instance.centerSection, instance.centerSlot, instance.centerWidgets, instance.centerCapsuleRuns};
-  Lane end{instance.endSection, instance.endSlot, instance.endWidgets, instance.endCapsuleRuns};
+  auto makeLane = [](BarLane& lane) { return Lane{lane.section, lane.slot, lane.widgets, lane.runs}; };
+  Lane start = makeLane(instance.lanes[0]);
+  Lane center = makeLane(instance.lanes[1]);
+  Lane end = makeLane(instance.lanes[2]);
   const auto lanes = {&start, &center, &end};
   start.section->setJustify(FlexJustify::Start);
   center.section->setJustify(FlexJustify::Center);
@@ -780,9 +781,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         }
       }
     };
-    placeGhostPills(instance.startWidgets);
-    placeGhostPills(instance.centerWidgets);
-    placeGhostPills(instance.endWidgets);
+    for (auto* lane : lanes) {
+      placeGhostPills(lane->widgets);
+    }
 
     auto placeGroupHoverPills = [&](std::vector<BarCapsuleRun>& runs) {
       for (auto& run : runs) {
@@ -832,9 +833,9 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
         }
       }
     };
-    placeGroupHoverPills(instance.startCapsuleRuns);
-    placeGroupHoverPills(instance.centerCapsuleRuns);
-    placeGroupHoverPills(instance.endCapsuleRuns);
+    for (auto* lane : lanes) {
+      placeGroupHoverPills(lane->runs);
+    }
   }
   if (screenEdgeClick) {
     auto extendHitTestOutsetToScreenEdge = [&](Node* node, bool atStart) {
@@ -857,13 +858,13 @@ void layoutBarSections(BarInstance& instance, Renderer& renderer) {
       }
       node->setHitTestOutset(hitTestOutset);
     };
-    if (!instance.startWidgets.empty()) {
-      auto* widget = instance.startWidgets.front().get();
+    if (!start.widgets.empty()) {
+      auto* widget = start.widgets.front().get();
       extendHitTestOutsetToScreenEdge(widget->outerNode(), true);
       extendHitTestOutsetToScreenEdge(widget->root(), true);
     }
-    if (!instance.endWidgets.empty()) {
-      auto* widget = instance.endWidgets.back().get();
+    if (!end.widgets.empty()) {
+      auto* widget = end.widgets.back().get();
       extendHitTestOutsetToScreenEdge(widget->outerNode(), false);
       extendHitTestOutsetToScreenEdge(widget->root(), false);
     }

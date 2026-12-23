@@ -6,46 +6,16 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "shell/bar/widget.h"
+#include "shell/bar/bar_lane.h"
 #include "shell/wayland/layer_surface.h"
 #include "ui/signal.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <unordered_map>
 #include <vector>
-
-class Box;
-class Flex;
-class Node;
-
-struct BarCapsuleRun {
-  Node* shell = nullptr;
-  Box* bg = nullptr;
-  Flex* container = nullptr;
-  Node* content = nullptr;
-  WidgetBarCapsuleSpec spec{};
-  float contentScale = 1.0F;
-  // Capsule geometry can exist without a painted fill or border.
-  bool hasPaintedCapsuleBackground = false;
-  std::vector<Widget*> widgets;
-  // Hover highlight overlays, parallel to `widgets` for group runs; one shared box for single runs.
-  std::vector<Box*> hoverBoxes;
-  bool accordion = false;
-  // Unfold animation time in milliseconds. Always overwritten from the group's accordion_duration
-  // setting (default kBarRevealDurationMs) when the run is built.
-  float accordionDurationMs = static_cast<float>(kBarRevealDurationMs);
-  // Hover time in milliseconds before unfolding starts (expand only; collapse is immediate).
-  float accordionDelayMs = static_cast<float>(kBarRevealDelayMs);
-  // Pending delayed expand; cancelled when the pointer leaves, the state resolves, or the run dies.
-  Timer accordionDelayTimer;
-  // Clips accordion members to the reveal window (inside the capsule padding).
-  Node* accordionClip = nullptr;
-  BarAccordionDirection accordionDirection = BarAccordionDirection::End;
-  bool accordionExpanded = false;
-  float accordionProgress = 0.0F; // 0 = collapsed, 1 = fully expanded
-};
 
 struct BarInstance {
   ~BarInstance();
@@ -97,19 +67,7 @@ struct BarInstance {
   // Unclipped layer between the bar background and contentClip; hosts the hover pills of
   // capsule-less widgets so they neither affect layout nor get clipped at section boundaries.
   Node* hoverUnderlay = nullptr;
-  Node* startSlot = nullptr;
-  Node* centerSlot = nullptr;
-  Node* endSlot = nullptr;
-  Flex* startSection = nullptr;
-  Flex* centerSection = nullptr;
-  Flex* endSection = nullptr;
-
-  std::vector<std::unique_ptr<Widget>> startWidgets;
-  std::vector<std::unique_ptr<Widget>> centerWidgets;
-  std::vector<std::unique_ptr<Widget>> endWidgets;
-  std::vector<BarCapsuleRun> startCapsuleRuns;
-  std::vector<BarCapsuleRun> centerCapsuleRuns;
-  std::vector<BarCapsuleRun> endCapsuleRuns;
+  std::array<BarLane, 3> lanes; // start, center, end
 
   // Maps each widget's root node to its Widget so hover-change events resolve to the owning widget.
   std::unordered_map<const Node*, Widget*> widgetByRoot;
