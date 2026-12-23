@@ -502,66 +502,6 @@ namespace {
     return 0;
   }
 
-  std::string numberToString(double n) {
-    if (std::isfinite(n) && n == std::floor(n)) {
-      return std::to_string(static_cast<long long>(n));
-    }
-    return std::to_string(n);
-  }
-
-  // Read an optional `{ name = value }` substitutions table at stack index `idx`.
-  std::unordered_map<std::string, std::string> readSubstTable(lua_State* L, int idx) {
-    std::unordered_map<std::string, std::string> subst;
-    if (lua_gettop(L) < idx || !lua_istable(L, idx)) {
-      return subst;
-    }
-    lua_pushnil(L);
-    while (lua_next(L, idx) != 0) {
-      if (lua_type(L, -2) == LUA_TSTRING) {
-        std::string value;
-        if (lua_type(L, -1) == LUA_TSTRING) {
-          size_t vlen = 0;
-          const char* vs = lua_tolstring(L, -1, &vlen);
-          value.assign(vs, vlen);
-        } else if (lua_type(L, -1) == LUA_TNUMBER) {
-          value = numberToString(lua_tonumber(L, -1));
-        } else if (lua_type(L, -1) == LUA_TBOOLEAN) {
-          value = lua_toboolean(L, -1) != 0 ? "true" : "false";
-        }
-        subst.emplace(lua_tostring(L, -2), std::move(value));
-      }
-      lua_pop(L, 1);
-    }
-    return subst;
-  }
-
-  int luau_tr(lua_State* L) {
-    const std::string_view key = checkString(L, 1);
-    auto& host = boundOwner<LuauHost>(L);
-    const auto subst = readSubstTable(L, 2);
-    const std::string result = host.translate(key, subst);
-    pushString(L, result);
-    return 1;
-  }
-
-  int luau_trp(lua_State* L) {
-    const std::string_view key = checkString(L, 1);
-    const double count = luaL_checknumber(L, 2);
-    auto& host = boundOwner<LuauHost>(L);
-    auto subst = readSubstTable(L, 3);
-    subst.insert_or_assign("count", numberToString(count));
-
-    const std::string base(key);
-    // Plural selection: prefer `<key>.one` / `<key>.other`, else the bare key.
-    const std::string variant = base + (count == 1.0 ? ".one" : ".other");
-    const std::string useKey = host.hasTranslation(variant) ? variant : base;
-    const std::string result = host.translate(useKey, subst);
-    pushString(L, result);
-    return 1;
-  }
-
-  // ── Lua <-> JSON (for the shared state store; values cross runtimes as JSON) ──
-
   // platform.media.playPause() / play() / pause() / stop() / next() / previous(): transport on the
   // active player (the same player as platform.mediaPlayer() and the bar media widget).
   template <ScriptMediaCommand Command> int luau_media_transport(lua_State* L) {
@@ -734,82 +674,9 @@ namespace {
       {"configure", luau_layer_configure},
   };
 
-  int luau_json_decode(lua_State* L) {
-    const std::string_view str = checkString(L, 1);
-    const ScriptCaller::CrossingScope budgetScope(boundOwner<LuauHost>(L).context().calls, "json.decode", {});
-    try {
-      jsonToLua(L, nlohmann::json::parse(str));
-      return 1;
-    } catch (const nlohmann::json::exception& e) {
-      lua_pushnil(L);
-      lua_pushstring(L, e.what());
-      return 2;
-    }
-  }
-
-  int luau_json_encode(lua_State* L) {
-    const nlohmann::json value = lua_gettop(L) >= 1 ? luaToJson(L, 1) : nlohmann::json(nullptr);
-    const bool pretty = lua_toboolean(L, 2) != 0;
-    const ScriptCaller::CrossingScope budgetScope(boundOwner<LuauHost>(L).context().calls, "json.encode", {});
-    try {
-      const std::string out = value.dump(pretty ? 2 : -1);
-      pushString(L, out);
-      return 1;
-    } catch (const nlohmann::json::exception& e) {
-      lua_pushnil(L);
-      lua_pushstring(L, e.what());
-      return 2;
-    }
-  }
-
   constexpr luaL_Reg kPlatformOsdLib[] = {
       {"show", luau_osd_show},
   };
-
-  constexpr luaL_Reg kPlatformJsonLib[] = {
-      {"decode", luau_json_decode},
-      {"encode", luau_json_encode},
-  };
-
-  int luau_string_trim(lua_State* L) {
-    const std::string_view str = checkString(L, 1);
-    const std::string out = StringUtils::trim(str);
-    pushString(L, out);
-    return 1;
-  }
-
-  int luau_string_urlEncode(lua_State* L) {
-    const std::string_view str = checkString(L, 1);
-    const std::string out = StringUtils::urlEncode(str);
-    pushString(L, out);
-    return 1;
-  }
-
-  int luau_string_urlDecode(lua_State* L) {
-    const std::string_view str = checkString(L, 1);
-    const std::string out = StringUtils::urlDecode(str);
-    pushString(L, out);
-    return 1;
-  }
-
-  constexpr luaL_Reg kPlatformStringLib[] = {
-      {"trim", luau_string_trim},
-      {"urlEncode", luau_string_urlEncode},
-      {"urlDecode", luau_string_urlDecode},
-  };
-
-  int luau_fuzzyScore(lua_State* L) {
-    const std::string_view pattern = checkString(L, 1);
-    const std::string_view text = checkString(L, 2);
-
-    const double score = FuzzyMatch::score(pattern, text);
-    if (!FuzzyMatch::isMatch(score)) {
-      lua_pushnil(L);
-      return 1;
-    }
-    lua_pushnumber(L, score);
-    return 1;
-  }
 
   constexpr luaL_Reg kPlatformBaseLib[] = {
       {"log", luau_log},
@@ -832,9 +699,6 @@ namespace {
       {"dateFormat", luau_dateFormat},
       {"isValidTimezone", luau_isValidTimezone},
       {"setUpdateInterval", luau_setUpdateInterval},
-      {"tr", luau_tr},
-      {"trp", luau_trp},
-      {"fuzzyScore", luau_fuzzyScore},
   };
 
   void registerPlatformLib(lua_State* L, LuauHost& host) {
@@ -842,9 +706,7 @@ namespace {
     luaL_register(L, "platform", kNoFunctions);
     host.platform().bindTo(L);
     bind(L, kPlatformBaseLib, host);
-    bindTable(L, "json", kPlatformJsonLib, host);
     bindTable(L, "osd", kPlatformOsdLib, host);
-    bindTable(L, "string", kPlatformStringLib, host);
     bindTable(L, "media", kPlatformMediaLib, host);
     bindTable(L, "layer", kPlatformLayerLib, host);
     lua_pop(L, 1);
@@ -894,7 +756,6 @@ LuauHost::LuauHost(
   if (!isValidPluginEntryId(runtimeName)) {
     throw std::invalid_argument("LuauHost: invalid entry id '" + runtimeName + "' (expected author/plugin:entry)");
   }
-  m_translations.load(m_context.pluginDir);
 
   m_mainState = lua_newstate(&LuauHost::allocate, this);
   lua_callbacks(m_mainState)->userdata = this;
@@ -921,10 +782,6 @@ LuauHost::LuauHost(
 LuauHost::~LuauHost() {
   // Frees every registry ref with it.
   lua_close(m_mainState);
-}
-
-std::string LuauHost::translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const {
-  return m_translations.translate(key, subst);
 }
 
 void LuauHost::scriptSetUpdateInterval(int ms) { m_context.binding.patch.updateIntervalMs = std::max(16, ms); }

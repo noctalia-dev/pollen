@@ -15,6 +15,7 @@ namespace scripting {
     color.bindTo(L);
     wallpaper.bindTo(L);
     settings.bindTo(L);
+    text.bindTo(L);
   }
 
 } // namespace scripting

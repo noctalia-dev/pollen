@@ -2,7 +2,6 @@
 
 #include "scripting/api/api_module_context.h"
 #include "scripting/api/platform_api.h"
-#include "scripting/plugin_i18n.h"
 #include "scripting/plugin_layer_config.h"
 #include "scripting/script_arg.h"
 
@@ -73,10 +72,6 @@ public:
   scripting::ApiModuleContext& context() noexcept { return m_context; }
   scripting::PlatformApi& platform() noexcept { return m_platform; }
 
-  // Resolve `key` in the plugin catalog and interpolate {name} placeholders from `subst`.
-  // A missing key is logged and returned verbatim (no silent fallback chain).
-  std::string translate(std::string_view key, const std::unordered_map<std::string, std::string>& subst) const;
-  bool hasTranslation(std::string_view key) const { return m_translations.has(key); }
   void scriptLog(std::string message);
   // Request the runtime tick rate (how often update() fires). A runtime concern, so
   // it lives on platform.* and works for every entry type, including headless services.
@@ -121,7 +116,6 @@ private:
 
   scripting::ApiModuleContext m_context;
   scripting::PlatformApi m_platform;
-  scripting::PluginTranslationCatalog m_translations;
   lua_State* m_mainState = nullptr; // main state, frozen by luaL_sandbox
   // ref into the registry, keyed by canonical module path
   std::unordered_map<std::string, int> m_moduleCache;

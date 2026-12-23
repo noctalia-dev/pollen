@@ -11,6 +11,7 @@
 #include "scripting/api/sound_api.h"
 #include "scripting/api/state_api.h"
 #include "scripting/api/system_stats_api.h"
+#include "scripting/api/text_api.h"
 #include "scripting/api/wallpaper_api.h"
 
 struct lua_State;
@@ -25,7 +26,7 @@ namespace scripting {
     PlatformApi(ApiModuleContext& context, HttpClient* httpClient)
         : files(context), process(context), http(context, httpClient), state(context), systemStats(context),
           idle(context), nightLight(context), sound(context), compositor(context), color(context), wallpaper(context),
-          settings(context) {}
+          settings(context), text(context) {}
 
     void bindTo(lua_State* L);
 
@@ -41,6 +42,7 @@ namespace scripting {
     ColorApi color;
     WallpaperApi wallpaper;
     SettingsApi settings;
+    TextApi text;
   };
 
 } // namespace scripting
