@@ -1,9 +1,8 @@
 #pragma once
 
-#include "icons/app_icon_state.h"
-#include "icons/icon_resolver.h"
 #include "render/animation/animation_manager.h"
 #include "shell/bar/widget.h"
+#include "shell/bar/widgets/workspaces/focused_app.h"
 #include "shell/bar/widgets/workspaces/model.h"
 #include "ui/palette.h"
 #include "ui/signal.h"
@@ -50,7 +49,6 @@ private:
   float workspacePillRadius(float width, float height) const noexcept;
   float workspaceMainAxisMinWidth(float baseSize, bool active) const noexcept;
 
-  std::optional<ActiveToplevel> activeWindow() const;
   bool hasFocusedApp() const;
   float focusedPillIconSize() const noexcept;
   float focusedPillDotSize() const noexcept;
@@ -59,9 +57,6 @@ private:
   ) const noexcept;
   void syncActiveWindowIcon(Renderer& renderer, Item& item);
   bool isMinimal() const noexcept { return m_options.style == WorkspacesStyle::Minimal; }
-  bool isFocusHint() const noexcept { return m_options.style == WorkspacesStyle::FocusHint; }
-  // FocusHint is the only style that draws the focused app icon.
-  bool showsActiveIcon() const noexcept { return isFocusHint() && m_options.showIcons; }
   void syncWidgetVisibility(bool showWidget);
   void recalculateItemMetrics(Renderer& renderer, Item& item, const Workspace& workspace, std::size_t displayIndex);
   void ensureItemLabel(Renderer& renderer, Item& item, const Workspace& workspace);
@@ -99,14 +94,10 @@ private:
   bool usesFocusedColor(const Workspace& workspace, wl_output* output) const;
 
   CompositorPlatform& m_platform;
-  ConfigService& m_configService;
   wl_output* m_output = nullptr;
   const WorkspacesWidgetOptions m_options;
   wl_output* m_lastFocusedOutput = nullptr;
-  std::string m_cachedActiveWindowAppId;
-  IconResolver m_iconResolver;
-  ToplevelIcon m_windowIcon;
-  AppIconState m_iconState;
+  shell::workspaces::FocusedApp m_focusedApp;
   Node* m_container = nullptr;
   std::vector<shell::workspaces::State> m_cachedState;
   std::vector<Item> m_items;

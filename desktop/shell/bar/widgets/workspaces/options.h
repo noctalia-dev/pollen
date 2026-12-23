@@ -38,4 +38,7 @@ struct WorkspacesWidgetOptions {
   float activePillSize = 2.2F;
   float inactivePillSize = 1.0F;
   bool focusedOutputOnly = false;
+
+  // FocusHint is the only style that draws the focused app icon.
+  bool showsFocusedApp() const noexcept { return style == WorkspacesStyle::FocusHint && showIcons; }
 };

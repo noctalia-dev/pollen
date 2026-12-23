@@ -1,9 +1,7 @@
 #include "shell/bar/widgets/workspaces/widget.h"
 
-#include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/ui_phase.h"
-#include "icons/icon_resolver.h"
 #include "render/animation/animation.h"
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
@@ -38,14 +36,19 @@ namespace {
 WorkspacesWidget::WorkspacesWidget(
     CompositorPlatform& platform, ConfigService& config, wl_output* output, WorkspacesWidgetOptions options
 )
-    : m_platform(platform), m_configService(config), m_output(output), m_options(std::move(options)) {}
+    : m_platform(platform), m_output(output), m_options(std::move(options)),
+      m_focusedApp(platform, config, output, m_options.colorizeIcons, [this] {
+        // applyItemLayout shows the icon only once it has a texture.
+        applyItemLayouts();
+        requestRedraw();
+      }) {}
 
 void WorkspacesWidget::create() {
   auto container = ui::inputArea({});
   m_container = container.get();
   setRoot(std::move(container));
 
-  if (showsActiveIcon()) {
+  if (m_options.showsFocusedApp()) {
     m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] {
       m_iconColorizeRefreshPending = true;
       requestUpdate();
@@ -95,7 +98,7 @@ void WorkspacesWidget::applyItemVisualStyle(Item& item) {
 }
 
 void WorkspacesWidget::doUpdate(Renderer& renderer) {
-  if (m_iconColorizeRefreshPending && showsActiveIcon()) {
+  if (m_iconColorizeRefreshPending && m_options.showsFocusedApp()) {
     for (auto& item : m_items) {
       syncActiveWindowIcon(renderer, item);
     }
@@ -167,17 +170,8 @@ void WorkspacesWidget::doUpdate(Renderer& renderer) {
   }
 
   auto change = compare(m_cachedState, current, m_options);
-  if (showsActiveIcon()) {
-    const auto active = activeWindow();
-    const auto appId = active ? active->appId : std::string{};
-    const auto icon = active ? active->icon : ToplevelIcon{};
-    if (m_iconState.update(m_configService.config().shell.appIconSource)
-        || appId != m_cachedActiveWindowAppId
-        || icon != m_windowIcon) {
-      m_cachedActiveWindowAppId = appId;
-      m_windowIcon = icon;
-      change = std::max(change, Change::State);
-    }
+  if (m_options.showsFocusedApp() && m_focusedApp.update()) {
+    change = std::max(change, Change::State);
   }
   if (m_rebuildPending
       && !m_items.empty()
@@ -279,7 +273,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
       continue;
     }
 
-    if (isFocusHint()) {
+    if (m_options.style == WorkspacesStyle::FocusHint) {
       const float dotSize = focusedPillDotSize();
       const bool hasIcon = entry.workspace.active && hasFocusedApp();
       if (!entry.workspace.active) {
@@ -383,7 +377,7 @@ void WorkspacesWidget::rebuild(Renderer& renderer) {
       item.text->measure(renderer);
     }
 
-    if (showsActiveIcon() && ws.active) {
+    if (m_options.showsFocusedApp() && ws.active) {
       item.icon = static_cast<Image*>(area->addChild(
           ui::image({
               .fit = ImageFit::Contain,
@@ -611,7 +605,7 @@ void WorkspacesWidget::recalculateItemMetrics(
       item.inactiveWidth = std::max(minWidth, textBasedWidth);
       item.activeWidth = item.inactiveWidth;
     }
-  } else if (isFocusHint()) {
+  } else if (m_options.style == WorkspacesStyle::FocusHint) {
     const float dotSize = focusedPillDotSize();
     const bool hasIcon = workspace.active && hasFocusedApp();
     if (!workspace.active) {
@@ -636,7 +630,7 @@ void WorkspacesWidget::recalculateItemMetrics(
   }
 
   ensureItemLabel(renderer, item, workspace);
-  if (showsActiveIcon() && workspace.active && item.icon == nullptr) {
+  if (m_options.showsFocusedApp() && workspace.active && item.icon == nullptr) {
     item.icon = static_cast<Image*>(item.area->addChild(
         ui::image({
             .fit = ImageFit::Contain,
@@ -831,7 +825,7 @@ void WorkspacesWidget::applyItemLayout(Item& it) {
   it.area->setPosition(m_isVertical ? crossPosition : position, m_isVertical ? position : crossPosition);
   it.area->setFrameSize(itemW, itemH);
   if (it.indicator != nullptr) {
-    if (isFocusHint() && !it.workspace.active) {
+    if (m_options.style == WorkspacesStyle::FocusHint && !it.workspace.active) {
       const float dotSize = focusedPillDotSize();
       const float dotX = (itemW - dotSize) * 0.5F;
       const float dotY = (itemH - dotSize) * 0.5F;
@@ -857,8 +851,8 @@ void WorkspacesWidget::applyItemLayout(Item& it) {
       && it.text != nullptr
       && !it.label.empty()
       && it.currentWidth + 0.5F >= it.inactiveWidth
-      && (!isFocusHint() || it.workspace.active);
-  const bool showIcon = showsActiveIcon() && it.workspace.active && it.icon != nullptr && it.icon->hasImage();
+      && (m_options.style != WorkspacesStyle::FocusHint || it.workspace.active);
+  const bool showIcon = m_options.showsFocusedApp() && it.workspace.active && it.icon != nullptr && it.icon->hasImage();
   if (it.text != nullptr) {
     it.text->setVisible(showText);
   }
@@ -961,19 +955,7 @@ float WorkspacesWidget::workspaceMainAxisMinWidth(float baseSize, bool active) c
 
 WorkspacesWidget::~WorkspacesWidget() { cancelAnimation(); }
 
-std::optional<ActiveToplevel> WorkspacesWidget::activeWindow() const {
-  auto active = m_platform.activeToplevel();
-  if (!active.has_value() || active->appId.empty()) {
-    return {};
-  }
-  wl_output* const toplevelOutput = m_platform.activeToplevelOutput();
-  if (toplevelOutput != nullptr && m_output != nullptr && toplevelOutput != m_output) {
-    return {};
-  }
-  return active;
-}
-
-bool WorkspacesWidget::hasFocusedApp() const { return showsActiveIcon() && activeWindow().has_value(); }
+bool WorkspacesWidget::hasFocusedApp() const { return m_options.showsFocusedApp() && m_focusedApp.present(); }
 
 float WorkspacesWidget::focusedPillIconSize() const noexcept {
   return Style::baseGlyphSize * 0.75F * m_contentScale * m_options.pillScale;
@@ -998,7 +980,7 @@ float WorkspacesWidget::focusedPillActiveMainAxisSize(
 }
 
 void WorkspacesWidget::syncActiveWindowIcon(Renderer& renderer, Item& item) {
-  if (!showsActiveIcon() || item.icon == nullptr) {
+  if (!m_options.showsFocusedApp() || item.icon == nullptr) {
     return;
   }
 
@@ -1011,37 +993,7 @@ void WorkspacesWidget::syncActiveWindowIcon(Renderer& renderer, Item& item) {
     return;
   }
 
-  item.icon->setAppIconColorization(
-      effectiveShellAppIconColorizationTint(m_configService.config().shell, m_options.colorizeIcons)
-  );
-
-  const auto active = activeWindow();
-  const int size = static_cast<int>(std::round(focusedPillIconSize()));
-  const auto icon = !active
-      ? ResolvedAppIcon{}
-      : m_iconResolver.resolveAppIcon(
-            {
-                .appId = active->appId,
-                .windowIcon = active->icon.name,
-                .windowPixels = active->icon.pixels,
-                .source = m_configService.config().shell.appIconSource,
-            },
-            static_cast<int>(std::round(focusedPillIconSize() * std::max(1.0F, renderer.renderScale())))
-        );
-  if (!m_iconColorizeRefreshPending && icon == item.iconSource) {
-    return;
-  }
-  item.iconSource = icon;
-  if (!icon.empty()) {
-    // applyItemLayout shows the icon only once it has a texture.
-    item.icon->setAsyncReadyCallback([this] {
-      applyItemLayouts();
-      requestRedraw();
-    });
-    item.icon->setSourceAppIcon(renderer, icon, size);
-  } else {
-    item.icon->clear(renderer);
-  }
+  m_focusedApp.draw(renderer, *item.icon, item.iconSource, focusedPillIconSize(), m_iconColorizeRefreshPending);
 }
 
 void WorkspacesWidget::syncItemTooltip(Item& item, const Workspace& workspace) {
