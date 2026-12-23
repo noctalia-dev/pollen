@@ -754,6 +754,8 @@
       "hdr-display": "Using SDR. This display doesn’t report support for the HDR format Umbriel needs.",
       "hdr-fallback": "Using SDR because HDR couldn’t start in this display mode.",
       "hdr-renderer": "Using SDR because the renderer can’t process HDR colors.",
+      "identify": "Identify",
+      "identify-failed": "Couldn’t show display numbers. Check that Pollen Desktop is running and try again.",
       "instructions": "Drag displays along their edges. Hold Shift for one-pixel adjustments without snapping.",
       "keep": "Keep changes",
       "keep-one": "Keep at least one display enabled.",

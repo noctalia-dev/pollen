@@ -102,6 +102,13 @@ namespace pollen::desktop::ipc {
     return std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
   }
 
+  Reply identifyDisplays(std::string_view socket, std::span<const std::string> connectors, Deadline deadline) {
+    return query(
+        socket, {{"cmd", cmd::identifyDisplays}, {displayConnectors, connectors}}, deadline, json::value_t::boolean,
+        true
+    );
+  }
+
   std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline) {
     return queryObject<RecordingInputs>(socket, cmd::recordingInputs, deadline, "Invalid recording inputs");
   }

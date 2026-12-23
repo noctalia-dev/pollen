@@ -6,9 +6,12 @@
 #include <cstring>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 
 namespace pollen::desktop::ipc {
   inline constexpr std::size_t kMaxRequestBytes = 64 * 1024;
+  // Settings numbers all connectors in this order, including disabled displays (displayLayout in model_test).
+  inline constexpr std::string_view displayConnectors = "connectors";
 
   // Both ends own a parsed password, including when validation or transport fails.
   struct PasswordGuard {

@@ -243,6 +243,9 @@ void OsdOverlay::initialize(
 }
 
 void OsdOverlay::registerIpc(IpcService& ipc) {
+  if (m_wayland && m_renderContext) {
+    m_displayLabels.registerIpc(ipc, *m_wayland, *m_renderContext);
+  }
   ipc.bind(pollen::desktop::cli::msg::osdEnable, [this](const IpcService::Args&) -> IpcService::Result {
     setEnabledOverride(true);
     return {};
@@ -440,6 +443,7 @@ bool OsdOverlay::shouldRenderOnOutput(const WaylandOutput& output) const {
 }
 
 void OsdOverlay::onOutputChange() {
+  m_displayLabels.hide();
   if (m_instances.empty()) {
     return;
   }

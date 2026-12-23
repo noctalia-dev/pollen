@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/animation/animation_manager.h"
+#include "shell/osd/display_labels.h"
 #include "shell/wayland/layer_surface.h"
 
 #include <cstdint>
@@ -143,4 +144,5 @@ private:
   std::optional<bool> m_runtimeEnabledOverride;
   bool m_lastConfiguredEnabled = true;
   std::vector<std::unique_ptr<Instance>> m_instances;
+  DisplayLabels m_displayLabels;
 };

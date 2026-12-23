@@ -57,6 +57,9 @@ namespace {
     TEST_CHECK(layout[0].width == 617 && layout[0].height == 1097);
     TEST_CHECK(model.set(setting("output.enabled"), false));
     TEST_CHECK(!model.moveDisplay(0, {20, 20}) && model.displayLayout().size() == 2);
+    // Identify uses the connector list even when the map omits a disabled screen.
+    TEST_CHECK((model.outputNames() == StringList{"DP-1", "DP-2", "DP-3"}));
+    TEST_CHECK(model.displayLayout()[0].index == 1 && model.displayLayout()[1].index == 2);
     TEST_CHECK(model.moveDisplay(1, {-1200, 0}) && model.beginDisplayPreview());
     model.keepDisplays();
     TEST_CHECK(!model.displays().positions.contains(0));

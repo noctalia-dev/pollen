@@ -14,7 +14,9 @@ Use your second display for a call, a browser or a document you want to keep in 
 
 ## Arrange your screens
 
-Open **Settings → Devices → Displays**. Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
+Open **Settings → Devices → Displays**. Choose **Identify** to show each active screen’s number and connector name for three seconds. The numbers match the display arrangement in Settings.
+
+Select a numbered screen to change its resolution, scale or orientation. Drag the screens to match your desk. The screens stay edge to edge so the pointer can cross between them. Their ends and centers snap into alignment. Hold **Shift** to turn off alignment snapping and move one pixel at a time.
 
 Use **−** and **+** to adjust the scale by five percentage points, or type any whole percentage from 25% to 400% and press **Enter**.
 

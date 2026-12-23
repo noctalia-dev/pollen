@@ -53,6 +53,7 @@ namespace pollen::desktop::ipc {
   std::expected<network::Status, std::string> networkStatus(std::string_view socket, Deadline deadline);
   Reply networkSave(std::string_view socket, const network::Edit& edit, Deadline deadline);
   Reply defaultTerminal(std::string_view socket, Deadline deadline, std::optional<std::string_view> id = {});
+  Reply identifyDisplays(std::string_view socket, std::span<const std::string> connectors, Deadline deadline);
   Reply calendarAccounts(std::string_view socket, Deadline deadline);
   Reply calendarSave(std::string_view socket, nlohmann::json request, Deadline deadline);
   Reply calendarRemove(std::string_view socket, std::string_view id, std::string_view revision, Deadline deadline);

@@ -28,6 +28,7 @@ namespace pollen::desktop::ipc::cmd {
   inline constexpr std::string_view configReload = "config-reload";
   inline constexpr std::string_view defaultTerminal = "default-terminal";
   inline constexpr std::string_view iconTheme = "icon-theme";
+  inline constexpr std::string_view identifyDisplays = "identify-displays";
   inline constexpr std::string_view networkStatus = "network-status";
   inline constexpr std::string_view networkSave = "network-save";
   inline constexpr std::string_view networkSignIn = "network-sign-in";

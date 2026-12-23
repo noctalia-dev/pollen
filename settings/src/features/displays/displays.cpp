@@ -1,6 +1,7 @@
 #include "core/log.h"
 #include "features/displays/display_controller.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/client.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/ui_parts.h"
@@ -71,7 +72,27 @@ namespace pollen {
   Flex& DisplayController::addDisplays(Flex& content, float width) {
     auto& model = m_host.model;
     const bool editable = m_host.umbriel.writable() && !model.displayPreviewing();
-    auto& rows = optionGroup(content, i18n::tr("settings.displays.connected"));
+    auto heading = row();
+    heading->addChild(sectionTitle(i18n::tr("settings.displays.connected")));
+    if (model.monitors().size() > 1) {
+      heading->addChild(ui::spacer());
+      auto identify = button(
+          i18n::tr("settings.displays.identify"), "device-desktop-search",
+          [this] {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+            auto result =
+                desktop::ipc::identifyDisplays(desktop::ipc::socketPath(), m_host.model.outputNames(), deadline);
+            if (!result || !result->get<bool>()) {
+              m_host.feedback(i18n::tr("settings.displays.identify-failed"), Notice::Error);
+            }
+          },
+          ButtonVariant::Outline, Style::controlHeightSm
+      );
+      identify->inputArea()->setTabFocusKey("display-identify");
+      heading->addChild(std::move(identify));
+    }
+    content.addChild(std::move(heading));
+    auto& rows = optionGroup(content, {});
     for (std::size_t i = 0; i < model.monitors().size(); ++i) {
       const auto& name = model.monitors()[i].name;
       const bool enabled = model.displayEnabled(i);

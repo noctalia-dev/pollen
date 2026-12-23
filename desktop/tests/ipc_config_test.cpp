@@ -7,6 +7,7 @@
 #include "ipc/server.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/control_center.h"
+#include "pollen-desktop-ipc/request.h"
 #include "screenshot/screenshot_ipc.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
@@ -473,6 +474,9 @@ int main(int argc, char** argv) {
   commands.bindRequest(ipc::cmd::templates, [](const json&) -> IpcService::Result {
     return json::array({{{"id", "gtk3"}, {"name", "GTK 3"}, {"category", "system"}}});
   });
+  commands.bindRequest(ipc::cmd::identifyDisplays, [](const json& request) -> IpcService::Result {
+    return request.at(ipc::displayConnectors) == json::array({"HDMI-A-1", "DP-2", "DP-1"});
+  });
 
   // Reject malformed requests before they can mutate the overrides.
   TEST_CHECK(!commands.dispatch({{"cmd", "config-overrides"}, {"unset_all", "true"}}));
@@ -578,6 +582,11 @@ static void checkClients(
   TEST_CHECK(dump->at("overrides_path") == overridesPath.string());
   TEST_CHECK(dump->at("effective")["theme"]["mode"] == "dark");
   TEST_CHECK(dump->at("overrides").empty());
+
+  // Preserve the order supplied by Settings, even when it differs from connector name order.
+  const std::vector<std::string> connectors{"HDMI-A-1", "DP-2", "DP-1"};
+  const auto identified = ipc::identifyDisplays(socketPath, connectors, soon());
+  TEST_CHECK(identified && *identified == true);
 
   const auto& inherited = dump->at("effective").at("control_center");
   json layout = {

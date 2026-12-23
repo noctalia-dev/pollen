@@ -196,6 +196,7 @@ _desktop_shell_sources = files(
   'notification/timeouts.cpp',
   'osd/audio_osd.cpp',
   'osd/brightness_osd.cpp',
+  'osd/display_labels.cpp',
   'osd/keyboard_backlight_osd.cpp',
   'osd/keyboard_layout_osd.cpp',
   'osd/lock_keys_osd.cpp',
