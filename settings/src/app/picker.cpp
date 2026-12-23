@@ -21,6 +21,37 @@ namespace pollen {
   using namespace parts;
   namespace fs = std::filesystem;
 
+  namespace {
+    std::unique_ptr<Box> dialogFrame(ColorRole role, float width, float height) {
+      auto dialog = box(role, width, height, Style::radiusXl);
+      dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
+      return dialog;
+    }
+
+    // Centers a finished dialog over the dimmed window. Clicking outside the dialog dismisses it.
+    Box* presentDialog(Node& root, std::unique_ptr<Box> dialog, int zIndex, std::function<void()> dismiss) {
+      const float width = root.width(), height = root.height();
+      const float x = (width - dialog->width()) * .5F, y = (height - dialog->height()) * .5F;
+      auto overlay = box(ColorRole::Scrim, width, height);
+      overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
+      overlay->setZIndex(zIndex);
+      place(
+          *overlay,
+          ui::inputArea(
+              {.width = width, .height = height, .onClick = [dismiss = std::move(dismiss)](const auto&) { dismiss(); }}
+          ),
+          0, 0
+      );
+      // Keeps clicks on empty parts of the dialog from dismissing it.
+      place(
+          *overlay,
+          ui::inputArea({.width = dialog->width(), .height = dialog->height(), .onClick = [](const auto&) {}}), x, y
+      );
+      place(*overlay, std::move(dialog), x, y);
+      return place(root, std::move(overlay), 0, 0);
+    }
+  } // namespace
+
   void SettingsWindow::openForm(Modal modal, std::string focus) {
     m_dispatcher.stashTabFocus();
     m_dispatcher.setFocus(nullptr);
@@ -240,20 +271,7 @@ namespace pollen {
       return;
     }
     const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
-    auto overlay = box(ColorRole::Scrim, w, h);
-    if (widget || form) {
-      overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
-    }
-    overlay->setZIndex(100);
-    auto scrim = std::make_unique<InputArea>();
-    scrim->setSize(w, h);
     const bool preview = m_model.displayPreviewing();
-    scrim->setOnClick([this](const auto&) {
-      if (!m_model.displayPreviewing()) {
-        closePicker();
-      }
-    });
-    overlay->addChild(std::move(scrim));
     const bool keybind = activeKeybind() != nullptr;
     const bool rule = activeRuleModal() != nullptr;
     const bool optionPicker = browsingOptions();
@@ -262,12 +280,7 @@ namespace pollen {
     const float dw = std::min(w - 48, keybind ? 710.F : editor ? 704.F : (scratchpad || preview) ? 480.F : 620.F);
     const float pickerHeight = keybind ? 850.F : editor ? 660.F : preview ? 174.F : scratchpad ? 250.F : 540.F;
     const float dh = editingKeybind() ? h - 48 : std::min(h - 48, pickerHeight);
-    auto dialog = box(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh, Style::radiusXl);
-    dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
-    auto shield = std::make_unique<InputArea>();
-    auto* backdrop = shield.get();
-    shield->setOnClick([](const auto&) {});
-    dialog->addChild(std::move(shield));
+    auto dialog = dialogFrame(editor ? ColorRole::Surface : ColorRole::SurfaceContainerLow, dw, dh);
     auto header = row(Style::spaceSm);
     const float inset = editor ? 22 : 16;
     header->setSize(dw - 2 * inset, Style::controlHeightLg);
@@ -405,10 +418,11 @@ namespace pollen {
     } else {
       m_widgets.addPicker(*dialog);
     }
-    backdrop->setSize(dw, dialog->height());
-    const auto top = (h - dialog->height()) * .5F;
-    place(*overlay, std::move(dialog), (w - dw) * .5F, top);
-    m_pickerOverlay = place(*m_root, std::move(overlay), 0, 0);
+    m_pickerOverlay = presentDialog(*m_root, std::move(dialog), 100, [this] {
+      if (!m_model.displayPreviewing()) {
+        closePicker();
+      }
+    });
     if (m_pickerSearch) {
       m_dispatcher.setFocus(m_pickerSearch->inputArea());
     } else {
@@ -463,15 +477,6 @@ namespace pollen {
     if (!m_colorFocus.index && !m_colorFocus.key) {
       m_colorFocus = m_dispatcher.captureTabFocus();
     }
-    const auto w = static_cast<float>(m_width), h = static_cast<float>(m_height);
-    auto overlay = box(ColorRole::Scrim, w, h);
-    overlay->setFill(colorSpecFromRole(ColorRole::Scrim, .5F));
-    overlay->setZIndex(101);
-    auto scrim = std::make_unique<InputArea>();
-    scrim->setSize(w, h);
-    scrim->setOnClick([this](const auto&) { closeColorPicker(); });
-    overlay->addChild(std::move(scrim));
-
     constexpr float width = 340, inset = Style::spaceLg;
     auto content = column(Style::spaceMd);
     content->setAlign(FlexAlign::Stretch);
@@ -504,15 +509,9 @@ namespace pollen {
     constraints.setExactWidth(width - 2 * inset);
     const float height = content->measure(m_surface.renderTarget().renderer(), constraints).height + 2 * inset;
     content->setSize(width - 2 * inset, height - 2 * inset);
-    auto dialog = box(ColorRole::SurfaceContainerLow, width, height, Style::radiusXl);
-    dialog->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth);
-    auto shield = std::make_unique<InputArea>();
-    shield->setSize(width, height);
-    shield->setOnClick([](const auto&) {});
-    dialog->addChild(std::move(shield));
+    auto dialog = dialogFrame(ColorRole::SurfaceContainerLow, width, height);
     place(*dialog, std::move(content), inset, inset);
-    place(*overlay, std::move(dialog), (w - width) * .5F, (h - height) * .5F);
-    m_colorOverlay = place(*m_root, std::move(overlay), 0, 0);
+    m_colorOverlay = presentDialog(*m_root, std::move(dialog), 101, [this] { closeColorPicker(); });
     m_dispatcher.setFocus(hex);
   }
 
