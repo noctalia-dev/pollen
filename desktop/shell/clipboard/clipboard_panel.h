@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/timer_manager.h"
+#include "shell/clipboard/clipboard_filter.h"
 #include "shell/panel/panel.h"
 
 #include <cstddef>
@@ -8,7 +9,6 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include <vector>
 
 class Button;
 class AsyncTextureCache;
@@ -68,8 +68,6 @@ private:
   void performDeleteSelectedEntry();
   void resetDeleteConfirmation();
   void resetClearConfirmation();
-  void applyFilter();
-  void onFilterChanged(const std::string& text);
   std::size_t selectedHistoryIndex() const;
   // Null while nothing is selected.
   const ClipboardEntry* selectedEntry() const;
@@ -92,9 +90,8 @@ private:
   Glyph* m_emptyGlyph = nullptr;
   Label* m_emptyTitle = nullptr;
   Label* m_emptyMessage = nullptr;
+  ClipboardFilter m_filter;
   std::unique_ptr<ClipboardListAdapter> m_listAdapter;
-  std::vector<std::size_t> m_filteredIndices;
-  std::string m_filterQuery;
 
   Label* m_previewTitle = nullptr;
   Label* m_previewMeta = nullptr;
@@ -112,8 +109,6 @@ private:
   std::size_t m_previewPayloadIndex = static_cast<std::size_t>(-1);
   std::size_t m_pendingPreviewPayloadIndex = static_cast<std::size_t>(-1);
   Timer m_previewPayloadDebounceTimer;
-  Timer m_filterDebounceTimer;
-  std::string m_pendingFilterQuery;
   std::string m_deleteConfirmStorageId;
   std::uint64_t m_lastChangeSerial = 0;
   bool m_clearConfirm = false;

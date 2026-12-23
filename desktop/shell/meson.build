@@ -93,6 +93,7 @@ _desktop_shell_sources = files(
   'bar/widgets/workspaces_widget_definition.cpp',
   'calendar/calendar_view.cpp',
   'clipboard/clipboard_entry_text.cpp',
+  'clipboard/clipboard_filter.cpp',
   'clipboard/clipboard_history.cpp',
   'clipboard/clipboard_list_adapter.cpp',
   'clipboard/clipboard_mime.cpp',
