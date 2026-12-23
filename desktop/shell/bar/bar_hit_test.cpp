@@ -104,11 +104,7 @@ void appendBarInputRegion(const BarInstance& instance, std::vector<InputRect>& r
   const auto& cfg = instance.barConfig;
   const bool vertical = cfg.position == "left" || cfg.position == "right";
   const bool autoHide = cfg.isAutoHideEnabled();
-  const bool triggerOnly = autoHide
-      && !instance.pointer.inside
-      && instance.attachedPopupCount == 0
-      && instance.hideOpacity <= 0.5F
-      && !instance.smartAutoHidePinnedVisible;
+  const bool triggerOnly = instance.waitsForEdgeTrigger();
   const auto body = intersectInput(instance.body, surface);
   if (body.width <= 0 || body.height <= 0) {
     return;

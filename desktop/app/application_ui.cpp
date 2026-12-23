@@ -515,35 +515,44 @@ void Application::initBarAndLayout() {
   m_trayMenu.initialize(m_wayland, &m_configService, m_trayService.get(), &m_renderContext);
   m_trayMenu.setClosedCallback([this] { m_bar.reevaluateAutoHideAfterPopup(); });
 
-  m_bar.initialize({
-      .platform = m_compositorPlatform,
-      .config = m_configService,
-      .notifications = &m_notificationManager,
-      .tray = m_trayService.get(),
-      .audio = m_pipewireService.get(),
-      .easyEffects = m_easyEffectsService.get(),
-      .upower = m_upowerService.get(),
-      .sysmon = m_systemMonitor.get(),
-      .powerProfiles = m_powerProfilesService.get(),
-      .network = m_networkService.get(),
-      .modem = m_modemManagerService.get(),
-      .externalIp = &m_externalIpService,
-      .idleInhibitor = &m_idleInhibitor,
-      .mpris = m_mprisService.get(),
-      .audioSpectrum = m_pipewireSpectrum.get(),
-      .httpClient = &m_httpClient,
-      .weather = &m_weatherService,
-      .renderContext = &m_renderContext,
-      .nightLight = &m_gammaService,
-      .theme = &m_themeService,
-      .bluetooth = m_bluetoothService.get(),
-      .brightness = m_brightnessService.get(),
-      .lockKeys = kLockKeysEnabled ? &m_lockKeysService : nullptr,
-      .clipboard = &m_clipboardService,
-      .fileWatcher = &m_fileWatcher,
-      .screenshots = &m_screenshotService,
-      .scriptApi = &m_scriptApi,
-  });
+  m_bar.initialize(
+      {
+          .platform = m_compositorPlatform,
+          .config = m_configService,
+          .notifications = &m_notificationManager,
+          .tray = m_trayService.get(),
+          .audio = m_pipewireService.get(),
+          .easyEffects = m_easyEffectsService.get(),
+          .upower = m_upowerService.get(),
+          .sysmon = m_systemMonitor.get(),
+          .powerProfiles = m_powerProfilesService.get(),
+          .network = m_networkService.get(),
+          .modem = m_modemManagerService.get(),
+          .externalIp = &m_externalIpService,
+          .idleInhibitor = &m_idleInhibitor,
+          .mpris = m_mprisService.get(),
+          .audioSpectrum = m_pipewireSpectrum.get(),
+          .httpClient = &m_httpClient,
+          .weather = &m_weatherService,
+          .renderContext = &m_renderContext,
+          .nightLight = &m_gammaService,
+          .theme = &m_themeService,
+          .bluetooth = m_bluetoothService.get(),
+          .brightness = m_brightnessService.get(),
+          .lockKeys = kLockKeysEnabled ? &m_lockKeysService : nullptr,
+          .clipboard = &m_clipboardService,
+          .fileWatcher = &m_fileWatcher,
+          .screenshots = &m_screenshotService,
+          .scriptApi = &m_scriptApi,
+      },
+      [this](const BarInstance& instance) {
+        if (m_trayMenu.isOpen()) {
+          return true;
+        }
+        return m_panelManager.attachedPanelOutput() == instance.output
+            && m_panelManager.hostBarName() == instance.barConfig.name;
+      }
+  );
   m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {
     if (!m_bar.rightClickNearest(output, x, y)) {
       m_panelManager.togglePanel(
@@ -564,13 +573,6 @@ void Application::initBarAndLayout() {
   });
   m_panelManager.setAttachedPanelBarSettledCallback([this](wl_output* output, std::string_view barName) {
     return m_bar.isAttachedPanelBarSettled(output, barName);
-  });
-  m_bar.setAutoHideSuppressionCallback([this](const BarInstance& instance) {
-    if (m_trayMenu.isOpen()) {
-      return true;
-    }
-    return m_panelManager.attachedPanelOutput() == instance.output
-        && m_panelManager.hostBarName() == instance.barConfig.name;
   });
   m_configService.addReloadCallback([this] { m_panelManager.onConfigReloaded(); });
   m_configService.addReloadCallback([this] {

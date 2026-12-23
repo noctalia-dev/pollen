@@ -1,24 +1,171 @@
 #include "shell/bar/bar_instance.h"
 
+#include "config/config_service.h"
+#include "core/deferred_call.h"
+#include "core/log.h"
+#include "core/ui_phase.h"
+#include "render/render_context.h"
 #include "shell/bar/bar_context.h"
+#include "shell/bar/bar_hit_test.h"
+#include "shell/bar/bar_surface_geometry.h"
+#include "shell/bar/bar_widgets.h"
+#include "shell/bar/section_layout.h"
+#include "shell/panel/attached_panel_context.h"
 #include "shell/panel/panel_manager.h"
+#include "shell/smart_auto_hide.h"
 #include "shell/tooltip/tooltip_manager.h"
+#include "shell/tooltip/tooltip_placement.h"
+#include "shell/wayland/layer_shell.h"
+#include "ui/builders.h"
+#include "ui/palette.h"
+#include "ui/style.h"
 #include "umbriel/compositor_platform.h"
+#include "wayland/wayland_seat.h"
 
 #include <algorithm>
+#include <chrono>
+
+namespace {
+  constexpr Logger kLog("bar");
+  constexpr float kAutoHideSlideExtraPx = 4.0F;
+
+  std::uint32_t positionToAnchor(const std::string& position) {
+    if (position == "bottom") {
+      return LayerShellAnchor::Bottom | LayerShellAnchor::Left | LayerShellAnchor::Right;
+    }
+    if (position == "left") {
+      return LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Left;
+    }
+    if (position == "right") {
+      return LayerShellAnchor::Top | LayerShellAnchor::Bottom | LayerShellAnchor::Right;
+    }
+    // Default: top
+    return LayerShellAnchor::Top | LayerShellAnchor::Left | LayerShellAnchor::Right;
+  }
+
+  void clearChildren(Node* node) {
+    if (node == nullptr) {
+      return;
+    }
+    while (!node->children().empty()) {
+      node->removeChild(node->children().back().get());
+    }
+  }
+} // namespace
 
 BarInstance::BarInstance(
     const BarContext& context, const WaylandOutput& onOutput, std::size_t index, const BarConfig& config
 )
-    : outputName(onOutput.name), output(onOutput.output), outputLogicalX(onOutput.logicalX),
-      outputLogicalY(onOutput.logicalY), outputLogicalWidth(onOutput.effectiveLogicalWidth()),
-      outputLogicalHeight(onOutput.effectiveLogicalHeight()), barIndex(index), barConfig(config), m_context(context) {}
+    : outputName(onOutput.name), output(onOutput.output), barIndex(index), barConfig(config), m_context(context),
+      m_outputLogicalX(onOutput.logicalX), m_outputLogicalY(onOutput.logicalY),
+      m_outputLogicalWidth(onOutput.effectiveLogicalWidth()), m_outputLogicalHeight(onOutput.effectiveLogicalHeight()) {
+}
 
 BarInstance::~BarInstance() {
   // The dispatcher dies before the scene, so it cannot report the hovered area's destruction.
   if (surface) {
     TooltipManager::instance().forceDestroyForParent(surface->layerSurface());
   }
+}
+
+bool BarInstance::createSurface(const WaylandOutput& onOutput) {
+  createBarWidgets(*this, m_context);
+  const auto surfaceSpec = computeBarSurfaceSpec(barConfig, inwardOutset);
+
+  kLog.info(
+      "creating #{} \"{}\" on {} ({}), thickness={} position={} reserve_space={} exclusive_zone={}", barIndex,
+      barConfig.name, onOutput.connectorName, onOutput.description, barConfig.thickness, barConfig.position,
+      barConfig.reserveSpace, surfaceSpec.exclusiveZone
+  );
+
+  auto surfaceConfig = LayerSurfaceConfig{
+      .nameSpace = "pollen-bar-" + barConfig.name,
+      .layer = restingLayer(),
+      .anchor = positionToAnchor(barConfig.position),
+      .width = surfaceSpec.surfaceWidth,
+      .height = surfaceSpec.surfaceHeight,
+      .exclusiveZone = barConfig.fitContent ? 0 : surfaceSpec.exclusiveZone,
+      .marginTop = surfaceSpec.marginTop,
+      .marginRight = surfaceSpec.marginRight,
+      .marginBottom = surfaceSpec.marginBottom,
+      .marginLeft = surfaceSpec.marginLeft,
+      .defaultHeight = surfaceSpec.surfaceHeight,
+  };
+
+  surface = std::make_unique<LayerSurface>(m_context.platform.wayland(), std::move(surfaceConfig));
+  surface->setRenderContext(&m_context.renderContext);
+  surface->setConfigureCallback([this](std::uint32_t width, std::uint32_t height) { buildScene(width, height); });
+  surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
+    prepareFrame(needsUpdate, needsLayout);
+  });
+  surface->setFrameTickCallback([this](float deltaMs) { tick(deltaMs); });
+  surface->setAnimationManager(&animations);
+
+  if (!surface->initialize(onOutput.output)) {
+    kLog.warn("failed to initialize surface for output {}", onOutput.name);
+    return false;
+  }
+  return true;
+}
+
+void BarInstance::rebuildContents(const BarConfig& newConfig) {
+  const bool restartHideDelay = m_autoHideDelayTimer.active() && barConfig.autoHideDelayMs != newConfig.autoHideDelayMs;
+  if (restartHideDelay) {
+    m_autoHideDelayTimer.stop();
+  }
+
+  for (const auto& lane : lanes) {
+    for (const auto& widget : lane.widgets) {
+      widget->setAttachedPopupOpen(false);
+    }
+  }
+  // Drop any pointer hover/capture state pointing into the widgets we're about
+  // to destroy. Hover will be re-acquired on the next pointer motion.
+  inputDispatcher.pointerLeave();
+
+  barConfig = newConfig;
+
+  // Widgets release their root into the section on creation, so the section owns those nodes.
+  // Popup teardown may still touch its anchor. Destroy widgets before their nodes, as on output removal.
+  for (auto& lane : lanes) {
+    lane.widgets.clear();
+  }
+  for (auto& lane : lanes) {
+    clearChildren(lane.section);
+    lane.runs.clear();
+  }
+
+  // Refresh section-level layout knobs that may have changed (gap; direction
+  // doesn't change because position is part of the surface-fields gate).
+  for (auto& lane : lanes) {
+    if (lane.section != nullptr) {
+      lane.section->setGap(static_cast<float>(barConfig.widgetSpacing));
+    }
+  }
+
+  const int previousOutset = inwardOutset;
+  createBarWidgets(*this, m_context);
+  mountBarWidgets(*this, m_context);
+
+  if (previousOutset != inwardOutset) {
+    const auto spec = computeBarSurfaceSpec(newConfig, inwardOutset);
+    surface->requestSize(spec.surfaceWidth, spec.surfaceHeight);
+  }
+  if (sceneRoot) {
+    prepareFrame(true, true);
+    syncChrome();
+    surface->requestRedraw();
+  }
+  if (restartHideDelay && !pointer.inside && attachedPopupCount == 0 && pointerHideAllowed()) {
+    hide();
+  }
+}
+
+bool BarInstance::matchesGeometry(const WaylandOutput& outputInfo) const {
+  return m_outputLogicalX == outputInfo.logicalX
+      && m_outputLogicalY == outputInfo.logicalY
+      && m_outputLogicalWidth == outputInfo.effectiveLogicalWidth()
+      && m_outputLogicalHeight == outputInfo.effectiveLogicalHeight();
 }
 
 std::pair<float, float> BarInstance::originOnOutput(const WaylandOutput& outputInfo) const {
@@ -75,5 +222,650 @@ void BarInstance::openPanelAt(
     panelManager.showPanel("control-center", request);
   } else {
     panelManager.openPanel(std::string(panelId), request);
+  }
+}
+
+std::optional<LayerPopupParentContext> BarInstance::popupParentContext() const noexcept {
+  auto* layerSurface = surface->layerSurface();
+  const auto width = surface->width();
+  const auto height = surface->height();
+  if (layerSurface == nullptr || width == 0 || height == 0) {
+    return std::nullopt;
+  }
+
+  return LayerPopupParentContext{
+      .surface = surface->wlSurface(),
+      .attach = LayerShell::popupAttach(layerSurface),
+      .output = output,
+      .width = width,
+      .height = height,
+  };
+}
+
+bool BarInstance::effectivelyVisible() const noexcept {
+  return (!barConfig.isAutoHideEnabled() && m_slideRoot == nullptr) || m_hideOpacity > 0.5F;
+}
+
+bool BarInstance::contentVisuallyShown() const noexcept {
+  if (body.width <= 0 || body.height <= 0) {
+    return false;
+  }
+  constexpr float kShownThreshold = 0.02F;
+  return (!barConfig.isAutoHideEnabled() && m_slideRoot == nullptr) || m_hideOpacity > kShownThreshold;
+}
+
+bool BarInstance::acceptsPointerInput() const noexcept { return !m_released && body.width > 0 && body.height > 0; }
+
+bool BarInstance::waitsForEdgeTrigger() const noexcept {
+  return barConfig.isAutoHideEnabled()
+      && !pointer.inside
+      && attachedPopupCount == 0
+      && m_hideOpacity <= 0.5F
+      && !m_smartPinnedVisible;
+}
+
+bool BarInstance::reservesExclusiveZone() const noexcept {
+  return body.width > 0
+      && body.height > 0
+      && barShouldReserveExclusiveZone(barConfig, m_released, contentVisuallyShown());
+}
+
+bool BarInstance::canHostPanel() const noexcept {
+  return barConfig.enabled
+      && surface->wlSurface() != nullptr
+      && !m_released
+      && (barConfig.isAutoHideEnabled() || effectivelyVisible());
+}
+
+LayerShellLayer BarInstance::restingLayer() const {
+  return barConfig.layer == "auto" ? LayerShellLayer::Top : layerShellLayerFromConfig(barConfig.layer);
+}
+
+LayerShellLayer BarInstance::effectiveLayer() const {
+  if (barConfig.layer == "auto" && (m_attachedPanelOpen || m_autoLayerDemotionPending)) {
+    return LayerShellLayer::Overlay;
+  }
+  return restingLayer();
+}
+
+void BarInstance::setLayerPolicy(std::string_view layer) {
+  barConfig.layer = layer;
+  if (layer != "auto") {
+    m_autoLayerDemotionPending = false;
+    ++m_autoLayerTransitionGeneration;
+  }
+  surface->setLayer(effectiveLayer());
+}
+
+void BarInstance::setIpcVisible(bool visible) {
+  m_released = !visible;
+  if (!visible) {
+    clearPointerState();
+  }
+  syncInputRegion();
+  if (barConfig.isAutoHideEnabled()) {
+    if (visible) {
+      reveal();
+    } else {
+      hide(true);
+    }
+  } else if (m_slideRoot != nullptr) {
+    ++m_autoLayerTransitionGeneration;
+    animations.cancelForOwner(m_slideRoot);
+    m_slideRoot->setOpacity(1.0F);
+    animations.animate(
+        m_hideOpacity, visible ? 1.0F : 0.0F, Style::animNormal, visible ? Easing::EaseOutCubic : Easing::EaseInQuad,
+        [this](float v) { setHideOpacity(v); },
+        [this] {
+          syncSlide();
+          syncInputRegion();
+          syncChrome();
+          surface->requestRedraw();
+          finishAutoLayerTransition();
+        },
+        m_slideRoot
+    );
+    syncInputRegion();
+    surface->requestRedraw();
+  }
+  syncChrome();
+}
+
+void BarInstance::setAutoHide(bool enabled, bool smart) {
+  m_released = false;
+  ++m_autoLayerTransitionGeneration;
+  m_autoHideDelayTimer.stop();
+  animations.cancelForOwner(m_slideRoot);
+
+  barConfig.autoHide = enabled;
+  barConfig.smartAutoHide = smart;
+
+  if (enabled || smart) {
+    applySurfaceSpec();
+    if (m_slideRoot != nullptr) {
+      m_slideRoot->setOpacity(1.0F);
+    }
+    if (pointer.inside || attachedPopupCount > 0 || autoHideSuppressed()) {
+      reveal();
+    } else {
+      hide(true);
+    }
+    return;
+  }
+
+  m_hideOpacity = 1.0F;
+  if (m_slideRoot != nullptr) {
+    m_slideRoot->setOpacity(1.0F);
+  }
+  applySurfaceSpec();
+  syncSlide();
+  syncInputRegion();
+  syncChrome();
+  finishAutoLayerTransition();
+  surface->requestRedraw();
+}
+
+void BarInstance::setAttachedPanelOpen(bool open) {
+  if (m_attachedPanelOpen == open) {
+    return;
+  }
+  m_attachedPanelOpen = open;
+  m_autoLayerDemotionPending = false;
+  ++m_autoLayerTransitionGeneration;
+  if (barConfig.layer != "auto") {
+    return;
+  }
+  if (!open && barConfig.isAutoHideEnabled() && m_hideOpacity > 0.0F) {
+    const bool shouldHide = !autoHideSuppressed() && pointerHideAllowed() && !pointer.inside && attachedPopupCount == 0;
+    if (shouldHide || m_hideOpacity < 1.0F) {
+      m_autoLayerDemotionPending = true;
+      if (shouldHide) {
+        hide();
+      } else {
+        reveal();
+      }
+      return;
+    }
+  }
+  surface->setLayer(effectiveLayer());
+}
+
+void BarInstance::setAttachedPopupOpen(bool open) {
+  if (open) {
+    ++attachedPopupCount;
+    syncInputRegion();
+    surface->requestRedraw();
+    return;
+  }
+  if (attachedPopupCount > 0) {
+    --attachedPopupCount;
+  }
+  if (attachedPopupCount == 0) {
+    syncInputRegion();
+  }
+}
+
+void BarInstance::toggleReserveSpace() {
+  barConfig.reserveSpace = !barConfig.reserveSpace;
+  syncExclusiveZone();
+}
+
+void BarInstance::reveal() {
+  if (m_released || !barConfig.isAutoHideEnabled() || m_slideRoot == nullptr) {
+    return;
+  }
+
+  m_autoHideDelayTimer.stop();
+  ++m_autoLayerTransitionGeneration;
+  animations.cancelForOwner(m_slideRoot);
+  const auto notifyAttachedPanel = [this, bar = output, barName = barConfig.name] {
+    syncInputRegion();
+    if (pointer.inside && attachedPopupCount == 0) {
+      inputDispatcher.syncPointerHover();
+    }
+    finishAutoLayerTransition();
+    PanelManager::instance().onAttachedBarRevealSettled(bar, barName);
+  };
+
+  constexpr float kSettledThreshold = 0.999F;
+  if (m_hideOpacity >= kSettledThreshold) {
+    syncChrome();
+    surface->requestRedraw();
+    notifyAttachedPanel();
+    return;
+  }
+
+  animations.animate(
+      m_hideOpacity, 1.0F, Style::animNormal, Easing::EaseOutCubic, [this](float v) { setHideOpacity(v); },
+      notifyAttachedPanel, m_slideRoot
+  );
+  syncInputRegion();
+  syncChrome();
+  surface->requestRedraw();
+}
+
+void BarInstance::hide(bool immediate) {
+  if (!m_released && m_smartPinnedVisible) {
+    return;
+  }
+  if (!immediate && barConfig.autoHide && !barConfig.smartAutoHide && barConfig.autoHideDelayMs > 0) {
+    if (!m_autoHideDelayTimer.active()) {
+      m_autoHideDelayTimer.start(std::chrono::milliseconds(barConfig.autoHideDelayMs), [this] {
+        if (!pointer.inside && attachedPopupCount == 0 && pointerHideAllowed() && !autoHideSuppressed()) {
+          hide(true);
+        }
+      });
+    }
+    return;
+  }
+  m_autoHideDelayTimer.stop();
+  ++m_autoLayerTransitionGeneration;
+  animations.cancelForOwner(m_slideRoot);
+  animations.animate(
+      m_hideOpacity, 0.0F, Style::animNormal, Easing::EaseInQuad, [this](float v) { setHideOpacity(v); },
+      [this] {
+        syncInputRegion();
+        syncChrome();
+        surface->requestRedraw();
+        finishAutoLayerTransition();
+      },
+      m_slideRoot
+  );
+  syncChrome();
+  surface->requestRedraw();
+}
+
+bool BarInstance::pointerHideAllowed() const noexcept {
+  return barConfig.smartAutoHide ? !m_smartPinnedVisible : barConfig.autoHide;
+}
+
+bool BarInstance::autoHideSuppressed() const { return m_context.autoHideSuppressed(*this); }
+
+void BarInstance::hideIfIdle() {
+  if (pointerHideAllowed()
+      && !pointer.inside
+      && attachedPopupCount == 0
+      && !autoHideSuppressed()
+      && m_hideOpacity > 0.001F) {
+    hide();
+  }
+}
+
+void BarInstance::syncSmartAutoHide(bool workspacePeekActive) {
+  if (!barConfig.enabled || !barConfig.smartAutoHide) {
+    return;
+  }
+
+  const bool wantsPinned = shell::smart_auto_hide::smartWantsPinnedVisible(m_context.platform, output);
+  const bool pinnedChanged = wantsPinned != m_smartPinnedVisible;
+  m_smartPinnedVisible = wantsPinned;
+
+  bool needsRedraw = pinnedChanged;
+  if (wantsPinned) {
+    if (m_hideOpacity < 1.0F || pinnedChanged) {
+      reveal();
+      syncInputRegion();
+      syncChrome();
+      needsRedraw = true;
+    }
+  } else if (
+      !pointer.inside
+      && attachedPopupCount == 0
+      && !autoHideSuppressed()
+      && (m_hideOpacity > 0.0F || pinnedChanged)
+      && (!barConfig.showOnWorkspaceSwitch || !workspacePeekActive)
+  ) {
+    hide();
+    needsRedraw = true;
+  }
+
+  if (needsRedraw) {
+    surface->requestRedraw();
+  }
+}
+
+void BarInstance::setHideOpacity(float opacity) {
+  m_hideOpacity = opacity;
+  syncSlide();
+  syncChrome();
+}
+
+void BarInstance::finishAutoLayerTransition() {
+  // A scheduled delayed hide means the bar has not reached its final state yet.
+  if (!m_autoLayerDemotionPending || m_autoHideDelayTimer.active()) {
+    return;
+  }
+  syncSlide();
+  syncInputRegion();
+  syncChrome();
+  m_autoLayerSettledGeneration = m_autoLayerTransitionGeneration;
+  surface->requestRedraw();
+  surface->requestFrameTick();
+}
+
+void BarInstance::tick(float deltaMs) {
+  for (auto& lane : lanes) {
+    for (auto& widget : lane.widgets) {
+      if (widget->needsFrameTick()) {
+        widget->onFrameTick(deltaMs);
+      }
+    }
+  }
+  if (inwardOutset > 0) {
+    syncInputRegion();
+  }
+  if (m_autoLayerSettledGeneration != m_autoLayerTransitionGeneration) {
+    return;
+  }
+  m_autoLayerSettledGeneration.reset();
+  // Frame work is followed by rendering, then deferred calls on the next loop iteration.
+  DeferredCall::callLater([this, alive = std::weak_ptr<void>(m_aliveGuard),
+                           generation = m_autoLayerTransitionGeneration] {
+    if (alive.expired()
+        || !m_autoLayerDemotionPending
+        || m_attachedPanelOpen
+        || m_autoLayerTransitionGeneration != generation) {
+      return;
+    }
+    m_autoLayerDemotionPending = false;
+    surface->setLayer(effectiveLayer());
+  });
+}
+
+bool BarInstance::needsFrameTick() const {
+  return std::ranges::any_of(lanes, [](const BarLane& lane) {
+    return std::ranges::any_of(lane.widgets, [](const auto& widget) { return widget->needsFrameTick(); });
+  });
+}
+
+bool BarInstance::wantsSecondTicks() const {
+  return std::ranges::any_of(lanes, [](const BarLane& lane) {
+    return std::ranges::any_of(lane.widgets, [](const auto& widget) { return widget->wantsSecondTicks(); });
+  });
+}
+
+void BarInstance::applySurfaceSpec() {
+  const auto spec = computeBarSurfaceSpec(barConfig, inwardOutset);
+  surface->setMargins(spec.marginTop, spec.marginRight, spec.marginBottom, spec.marginLeft);
+  surface->requestSize(spec.surfaceWidth, spec.surfaceHeight);
+}
+
+void BarInstance::syncExclusiveZone() {
+  surface->setExclusiveZone(reservesExclusiveZone() ? reservedBarExclusiveZone(barConfig) : 0);
+}
+
+void BarInstance::syncChrome() {
+  syncExclusiveZone();
+  applyMaterial();
+}
+
+void BarInstance::syncInputRegion() {
+  auto& next = m_nextInputRegion;
+  next.clear();
+  if (acceptsPointerInput()) {
+    appendBarInputRegion(*this, next);
+  }
+  if (inputRegion != next) {
+    surface->setInputRegion(next);
+    if (!inputRegion) {
+      inputRegion.emplace();
+    }
+    inputRegion->swap(next);
+  }
+}
+
+void BarInstance::syncSlide() {
+  if (m_slideRoot == nullptr) {
+    return;
+  }
+  if (barConfig.autoHide || barConfig.smartAutoHide || m_released || m_hideOpacity < 0.999F) {
+    const float t = 1.0F - m_hideOpacity;
+    m_slideRoot->setPosition(m_slideHiddenDx * t, m_slideHiddenDy * t);
+  } else {
+    m_slideRoot->setPosition(0.0F, 0.0F);
+  }
+}
+
+void BarInstance::applyMaterial() {
+  if (contentClip == nullptr) {
+    return;
+  }
+  const bool settled = m_hideOpacity >= 0.999F;
+  if (m_materialReady != settled) {
+    m_materialReady = settled;
+    // Let the bar commit before an open panel binds to the replacement surface.
+    if (m_attachedPanelOpen) {
+      DeferredCall::callLater([bar = output, name = barConfig.name] {
+        PanelManager::instance().onAttachedBarRevealSettled(bar, name);
+      });
+    }
+  }
+  if (!contentVisuallyShown()) {
+    surface->clearMaterial();
+    return;
+  }
+  auto material = shell::sharedMaterial(m_context.config.config().shell.material);
+  material.edge = static_cast<int>(attached_panel::revealDirection(barConfig.position));
+  Node::absolutePosition(contentClip, material.x, material.y);
+  material.width = contentClip->width();
+  material.height = contentClip->height();
+  material.radii = {
+      static_cast<float>(barConfig.radiusTopLeft), static_cast<float>(barConfig.radiusTopRight),
+      static_cast<float>(barConfig.radiusBottomRight), static_cast<float>(barConfig.radiusBottomLeft)
+  };
+  material.concave = barConfig.concaveEdgeCorners;
+  surface->setMaterial(material);
+}
+
+void BarInstance::buildScene(std::uint32_t width, std::uint32_t height) {
+  uiAssertNotRendering("BarInstance::buildScene");
+  const bool firstFrame = !sceneRoot;
+  const auto w = static_cast<float>(width);
+  const auto h = static_cast<float>(height);
+  if (firstFrame) {
+    createScene(w, h);
+  }
+
+  // Update root size on reconfigure
+  sceneRoot->setSize(w, h);
+  m_slideRoot->setSize(w, h);
+  hoverUnderlay->setSize(w, h);
+
+  // IPC hide also has to cross the external margin of a floating bar.
+  const bool isRight = barConfig.position == "right";
+  const bool isVertical = barConfig.position == "left" || isRight;
+  const float travel = (isVertical ? w : h) + static_cast<float>(barEdgeLayerMargin(barConfig)) + kAutoHideSlideExtraPx;
+  m_slideHiddenDx = isVertical ? (isRight ? travel : -travel) : 0.0F;
+  m_slideHiddenDy = isVertical ? 0.0F : (barConfig.position == "bottom" ? travel : -travel);
+  syncSlide();
+
+  prepareFrame(firstFrame, true);
+  syncChrome();
+}
+
+void BarInstance::createScene(float width, float height) {
+  sceneRoot = ui::node({});
+  sceneRoot->setAnimationManager(&animations);
+  sceneRoot->setSize(width, height);
+
+  auto slide = ui::node({});
+  slide->setParticipatesInLayout(false);
+  m_slideRoot = sceneRoot->addChild(std::move(slide));
+
+  m_paletteConn = paletteChanged().connect([this] { applyMaterial(); });
+
+  auto clip = ui::node({});
+  clip->setClipChildren(true);
+  contentClip = m_slideRoot->addChild(std::move(clip));
+
+  auto underlay = ui::node({});
+  underlay->setHitTestVisible(false);
+  underlay->setSize(width, height);
+  hoverUnderlay = m_slideRoot->addChild(std::move(underlay));
+
+  const bool isVertical = barConfig.position == "left" || barConfig.position == "right";
+  for (auto& lane : lanes) {
+    auto slot = ui::node({});
+    slot->setClipChildren(true);
+    lane.slot = contentClip->addChild(std::move(slot));
+
+    auto section = ui::flex(
+        isVertical ? FlexDirection::Vertical : FlexDirection::Horizontal,
+        {
+            .align = FlexAlign::Center,
+            .gap = static_cast<float>(barConfig.widgetSpacing),
+        }
+    );
+    section->setMirrorInRtl(false);
+    lane.section = static_cast<Flex*>(lane.slot->addChild(std::move(section)));
+  }
+
+  mountBarWidgets(*this, m_context);
+
+  // Wire up InputDispatcher for this instance
+  inputDispatcher.setSceneRoot(sceneRoot.get());
+  inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
+    m_context.platform.setCursorShape(serial, shape);
+  });
+  inputDispatcher.setHoverChangeCallback([this](InputArea* /*old*/, InputArea* next) {
+    if (next != nullptr) {
+      next->setTooltipPlacement(tooltipPlacementAwayFromEdge(barConfig.position));
+    }
+    showTooltipFor(next);
+    hover.update(next);
+  });
+
+  if (barConfig.smartAutoHide) {
+    m_smartPinnedVisible = shell::smart_auto_hide::smartWantsPinnedVisible(m_context.platform, output);
+  }
+  m_slideRoot->setOpacity(1.0F);
+  m_hideOpacity = m_released || (pointerHideAllowed() && !m_attachedPanelOpen) ? 0.0F : 1.0F;
+  surface->setSceneRoot(sceneRoot.get());
+}
+
+void BarInstance::prepareFrame(bool needsUpdate, bool needsLayout) {
+  if (!sceneRoot || (!needsUpdate && !needsLayout)) {
+    return;
+  }
+  auto& target = surface->renderTarget();
+  if (!target.isReady() || !m_context.renderContext.makeCurrent(target)) {
+    surface->requestUpdate();
+    return;
+  }
+  auto& renderer = target.renderer();
+  if (needsUpdate) {
+    for (const auto& lane : lanes) {
+      for (const auto& widget : lane.widgets) {
+        if (widget->root()) {
+          widget->update(renderer);
+        }
+      }
+    }
+  }
+
+  const auto previousBody = body;
+  layoutBarSections(*this, renderer);
+  if (body != previousBody) {
+    syncChrome();
+  }
+  if (pointer.inside && attachedPopupCount == 0) {
+    inputDispatcher.syncPointerHover();
+  }
+  syncInputRegion();
+}
+
+bool BarInstance::routeToWidgets(const PointerEvent& event) {
+  return std::ranges::any_of(lanes, [&event](BarLane& lane) {
+    return std::ranges::any_of(lane.widgets, [&event](auto& widget) { return widget->onPointerEvent(event); });
+  });
+}
+
+void BarInstance::pointerEnter(const PointerEvent& event) {
+  pointer = {.inside = true, .x = static_cast<float>(event.sx), .y = static_cast<float>(event.sy)};
+  inputDispatcher.pointerEnter(pointer.x, pointer.y, event.serial);
+}
+
+void BarInstance::pointerLeave() {
+  clearPointerState();
+  syncInputRegion();
+  hover.collapse();
+  if (pointerHideAllowed() && !autoHideSuppressed()) {
+    hide();
+  }
+}
+
+void BarInstance::pointerMotion(const PointerEvent& event) {
+  pointer.x = static_cast<float>(event.sx);
+  pointer.y = static_cast<float>(event.sy);
+  inputDispatcher.pointerMotion(pointer.x, pointer.y, 0);
+}
+
+bool BarInstance::pointerButton(const PointerEvent& event) {
+  const auto sx = static_cast<float>(event.sx);
+  const auto sy = static_cast<float>(event.sy);
+  pointer.x = sx;
+  pointer.y = sy;
+  return inputDispatcher.pointerButton(sx, sy, event.button, event.pressed, event.serial, event.time, event.touch)
+      || (event.pressed && deadZone.handleButton(*this, sx, sy, event.button, m_context.actions));
+}
+
+void BarInstance::pointerAxis(const PointerEvent& event) {
+  pointer.x = static_cast<float>(event.sx);
+  pointer.y = static_cast<float>(event.sy);
+  if (!inputDispatcher.pointerAxis(
+          pointer.x, pointer.y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120,
+          event.axisLines, event.axisGestureSerial
+      )) {
+    deadZone.handleAxis(*this, event, m_context.actions);
+  }
+}
+
+void BarInstance::clearPointerState() {
+  pointer.inside = false;
+  inputDispatcher.pointerLeave();
+}
+
+void BarInstance::resyncPointer() {
+  const auto& platform = m_context.platform;
+  wl_surface* const wlSurface = surface->wlSurface();
+  pointer.inside = acceptsPointerInput()
+      && wlSurface != nullptr
+      && platform.hasPointerPosition()
+      && platform.lastPointerSurface() == wlSurface;
+  if (pointer.inside) {
+    pointer.x = static_cast<float>(platform.lastPointerX());
+    pointer.y = static_cast<float>(platform.lastPointerY());
+    inputDispatcher.pointerEnter(pointer.x, pointer.y, platform.lastInputSerial());
+  } else {
+    inputDispatcher.pointerLeave();
+  }
+}
+
+void BarInstance::rearmTooltip() {
+  auto* hovered = inputDispatcher.hoveredArea();
+  if (!pointer.inside || hovered == nullptr) {
+    return;
+  }
+  // Same path a real hover takes, so the usual show delay still applies: the
+  // tooltip must not blink into existence the instant the panel disappears.
+  showTooltipFor(hovered);
+}
+
+void BarInstance::showTooltipFor(InputArea* hoveredArea) {
+  // None when the owning widget disables tooltips.
+  const Widget* owner = hover.widgetFor(hoveredArea);
+  TooltipManager::instance().onBarHoverChange(
+      owner != nullptr && !owner->showsTooltip() ? nullptr : hoveredArea, surface->layerSurface(), output
+  );
+}
+
+void BarInstance::requestDirtyFrame() {
+  if (sceneRoot == nullptr) {
+    return;
+  }
+  if (sceneRoot->layoutDirty()) {
+    surface->requestLayout();
+  } else if (sceneRoot->paintDirty()) {
+    surface->requestRedraw();
   }
 }

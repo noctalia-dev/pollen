@@ -38,7 +38,8 @@ public:
   Bar();
   ~Bar();
 
-  void initialize(const BarServices& services);
+  // `autoHideSuppressed` tells whether something outside the bar, such as its open panel, keeps it shown.
+  void initialize(const BarServices& services, std::function<bool(const BarInstance&)> autoHideSuppressed);
   void reload();
   void closeAllInstances();
   bool isVisible() const noexcept;
@@ -51,7 +52,6 @@ public:
   bool wantsSecondTicks() const;
   void refresh();
   void requestLayout();
-  void setAutoHideSuppressionCallback(std::function<bool(const BarInstance&)> callback);
   // Re-run auto-hide after a panel closes so unrelated bars are not left visible.
   void reevaluateAutoHide();
   // A panel closed without the pointer moving (key press, etc.). Hover state is
@@ -94,36 +94,16 @@ public:
   void registerIpc(IpcService& ipc);
 
 private:
-  void setInstanceIpcVisible(BarInstance& instance, bool visible);
-  bool instanceEffectivelyVisible(const BarInstance& instance) const noexcept;
-  static bool instanceNeedsFrameTick(const BarInstance& instance);
-  static bool instanceWantsSecondTicks(const BarInstance& instance);
+  void setInstanceVisible(BarInstance& instance, bool visible);
   void syncInstances();
   void createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig);
   DockWidget* findDockWidget(const IpcInvocationContext& context) const;
-  void rebuildInstanceContents(BarInstance& instance, const BarConfig& newConfig);
-  void buildScene(BarInstance& instance, std::uint32_t width, std::uint32_t height);
-  void prepareFrame(BarInstance& instance, bool needsUpdate, bool needsLayout);
-  void applyBarMaterial(BarInstance& instance) const;
-  void syncBarSlideLayerTransform(BarInstance& instance) const;
-  void syncBarAutoHideInputRegion(BarInstance& instance) const;
-  void syncBarExclusiveZone(BarInstance& instance);
-  void syncBarSurfaceChrome(BarInstance& instance);
-  void clearInstancePointerState(BarInstance& instance);
-  bool instanceAcceptsPointerInput(const BarInstance& instance) const noexcept;
-  bool shouldReserveExclusiveZone(const BarInstance& instance) const noexcept;
-  bool barContentVisuallyShown(const BarInstance& instance) const noexcept;
-  void revealAutoHideBar(BarInstance& instance);
   bool isWorkspacePeekActive() const noexcept;
   void applyPendingWorkspaceReveal();
   void reevaluateSmartAutoHide();
-  void startHideFadeOut(BarInstance& instance, bool immediate = false);
-  void finishAutoLayerTransition(BarInstance& instance);
-  void applyTransientAutoHide(BarInstance& instance, bool enabled, bool smart);
   [[nodiscard]] std::expected<std::vector<BarInstance*>, std::string>
   collectBarIpcInstances(std::span<const std::string_view> selectors);
   BarInstance* instanceForSurface(wl_surface* surface) const noexcept;
-  BarInstance* instanceForOutput(wl_output* output) const noexcept;
   BarInstance* instanceForBar(wl_output* output, std::string_view barName) const noexcept;
 
   CompositorPlatform* m_platform = nullptr;
@@ -151,7 +131,6 @@ private:
   // Surface → BarInstance mapping for pointer event routing
   std::unordered_map<wl_surface*, BarInstance*> m_surfaceMap;
   BarInstance* m_hoveredInstance = nullptr;
-  std::function<bool(const BarInstance&)> m_autoHideSuppressionCallback;
   pollen::desktop::bar::WidgetActionDispatcher m_actionDispatcher;
   Timer m_workspaceRevealDebounce;
   Timer m_workspacePeekHideTimer;
