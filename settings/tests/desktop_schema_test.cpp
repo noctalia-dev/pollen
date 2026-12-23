@@ -2,6 +2,7 @@
 #include "model/model.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/client.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "test_check.h"
 
 #include <cstdio>
@@ -81,6 +82,44 @@ int main(int argc, char** argv) {
   save();
   TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("launcher"));
 
+  TEST_CHECK(model.get("shell.recording.container") == Value{"mp4"});
+  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mkv")));
+  TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("vp8")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mkv"});
+  TEST_CHECK(model.set(setting("shell.recording.container"), std::string("mp4")));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.recording.container") == Value{"mp4"});
+  TEST_CHECK(model.get("shell.recording.video_codec") == Value{"vp8"});
+  TEST_CHECK(model.get("shell.recording.record_desktop_audio") == Value{true});
+  TEST_CHECK(model.get("shell.recording.record_microphone") == Value{false});
+  TEST_CHECK(!model.isVisible(setting("shell.recording.microphone_device")));
+  TEST_CHECK(model.set(setting("shell.recording.video_codec"), std::string("av1")));
+  TEST_CHECK(model.set(setting("shell.recording.encoder"), std::string("cpu")));
+  TEST_CHECK(model.set(setting("shell.recording.audio_bitrate"), 192));
+  TEST_CHECK(model.set(setting("shell.recording.record_desktop_audio"), false));
+  TEST_CHECK(model.set(setting("shell.recording.microphone_device"), std::string("alsa_input.usb-Test.analog-stereo")));
+  save();
+  TEST_CHECK(store.load(model));
+  TEST_CHECK(!model.isVisible(setting("shell.recording.video_codec")));
+  TEST_CHECK(!model.isVisible(setting("shell.recording.audio_codec")));
+  TEST_CHECK(!model.isVisible(setting("shell.recording.audio_bitrate")));
+  TEST_CHECK(model.set(setting("shell.recording.encoder"), std::string("gpu")));
+  TEST_CHECK(model.set(setting("shell.recording.record_microphone"), true));
+  TEST_CHECK(model.isVisible(setting("shell.recording.microphone_device")));
+  TEST_CHECK(model.get("shell.recording.microphone_device") == Value{"alsa_input.usb-Test.analog-stereo"});
+  TEST_CHECK(model.isVisible(setting("shell.recording.video_codec")));
+  TEST_CHECK(model.isVisible(setting("shell.recording.audio_codec")));
+  TEST_CHECK(model.isVisible(setting("shell.recording.audio_bitrate")));
+  TEST_CHECK(model.get("shell.recording.video_codec") == Value{"av1"});
+  TEST_CHECK(model.get("shell.recording.audio_bitrate") == Value{192});
+  TEST_CHECK(model.set(setting("shell.recording.record_desktop_audio"), true));
+  save();
+  TEST_CHECK(store.load(model) && model.get("shell.recording.record_microphone") == Value{true});
+  TEST_CHECK(model.resetPage(ipc::recording::page));
+  save();
+  TEST_CHECK(!store.read()->overrides.contains("shell") || !store.read()->overrides.at("shell").contains("recording"));
+
   // The first sparse edit must leave the implicit layout intact.
   TEST_CHECK(model.bars().size() == 2 && model.surfaceProfile().name == "default");
   TEST_CHECK((model.get("bar.start") == Value{StringList{"wallpaper", "workspaces"}}));
@@ -112,6 +151,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(model.get("bar.thickness") == Value{56} && model.get("bar.position") == Value{"Bottom"});
   TEST_CHECK(model.resetPage("bars") && !model.barsPending());
   TEST_CHECK(model.get("bar.fit_content") == Value{true} && model.get("bar.thickness") == Value{56});
+
+  const auto recorder = model.addWidget(ipc::recording::widgetType);
+  TEST_CHECK(model.set(setting("bar.end"), StringList{recorder}));
+  model.selectWidget(recorder);
+  TEST_CHECK(model.set(setting("widget.common.show_tooltip"), false));
+  save();
+  TEST_CHECK(store.load(model) && model.get("bar.end") == Value{StringList{recorder}});
+  TEST_CHECK(model.widgetType(recorder) == ipc::recording::widgetType);
+  TEST_CHECK(model.get("widget.common.show_tooltip") == Value{false});
+  TEST_CHECK(model.resetPage("bars"));
+  save();
 
   model.selectWidget("dock");
   const auto checkEffects = [&](bool visible) {
@@ -250,8 +300,9 @@ int main(int argc, char** argv) {
   const auto inheritedRight = std::get<StringList>(model.get("control_center.home_right"));
   auto leftControls = inheritedLeft, rightControls = inheritedRight;
   TEST_CHECK(std::erase(rightControls, "volume") == 1);
-  leftControls.push_back("volume");
-  rightControls.push_back("tile:media");
+  leftControls.emplace_back("volume");
+  rightControls.emplace_back("tile:media");
+  rightControls.emplace_back("tile:recorder");
   TEST_CHECK(model.setHomeLayout(leftControls, rightControls));
   save();
   TEST_CHECK(store.load(model));

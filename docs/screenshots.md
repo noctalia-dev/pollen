@@ -2,14 +2,15 @@
 section: Everyday tasks
 order: 1
 icon: screenshot
-label: Take a screenshot
+label: Screenshots and recordings
 references:
   Screenshots: reference/activity.md#shell-screenshot
+  Screen recording: reference/activity.md#shell-recording
 ---
 
-# Take a screenshot
+# Take a screenshot or record your screen
 
-Capture just the part you want to share, a single display or the entire desktop. By default, a copy goes to your Pictures folder and to the clipboard.
+Capture just the part you want to share, a single display or the entire desktop. Screenshots go to your Pictures folder and the clipboard by default. To save a video, [record your screen](#record-your-screen).
 
 ## Capture part of the screen
 
@@ -47,3 +48,30 @@ Turn on **Annotate before delivering** in **Settings → Desktop → Screenshots
 Run `pollen-msg screenshot-annotate` to freeze every display at its own resolution. To draw over the live desktop, run `pollen-msg annotate` and press **Z** when you want to freeze it. **Ctrl + W** captures the window that had focus when the editor opened.
 
 You can change the **Output directory** in **Settings → Desktop → Screenshots**. If pasting a capture doesn’t work, check that copying is enabled there and that [clipboard history](clipboard.md) is on.
+
+## Record your screen
+
+Install `gpu-screen-recorder` 5 or 6 so Pollen can find it on your `PATH`. Recording uses PipeWire and Umbriel’s screen sharing portal.
+
+To record from Control Center, [add the Recorder tile](controls.md#customize-home). You can also [add the Screen Recorder widget](bar.md#add-or-move-a-widget) to a bar. Both show the elapsed recording time and a pause icon when paused.
+
+1. Click the tile or widget, or run `pollen-msg recording-start`.
+2. Choose a screen, window or region in the share picker and select **Share**. Press **Esc** to cancel.
+3. Right-click either control to pause and right-click again to resume. From a terminal, use `pollen-msg recording-pause` and `pollen-msg recording-resume`.
+4. Click either control or run `pollen-msg recording-stop` to save the video.
+
+By default, Pollen saves MP4 files in **Recordings** inside your Videos folder. It records H.264 video at up to 60 FPS with the pointer and desktop audio. The microphone stays off.
+
+Open **Settings → Desktop → Screen Recording** to choose a folder, file format, frame rate and whether to include the pointer. Changes apply the next time you start a recording, even if the share picker is still open.
+
+Choose **MKV** under **File format** to use VP8. If you switch to **MP4** with VP8 selected, Pollen uses H.264. Switching back to MKV restores VP8.
+
+Turn on **Record microphone** to choose an input for screen recordings. **System default** follows your current microphone. **Record desktop audio** captures the default output. Turn both on to mix them into one track or both off for a silent video.
+
+If a selected microphone shows **Unavailable**, reconnect it, choose another input or turn off **Record microphone** before starting.
+
+Expand **Screen Recording** for [video and audio encoding settings](reference/activity.md#shell-recording). CPU encoding uses H.264. Switching back to GPU restores your selected video codec. Choose **Constant** for video editors that require a fixed frame rate.
+
+For [keyboard shortcuts](reference/shortcuts.md#keybinds), bind `spawn pollen-msg recording-toggle` to start and stop and `spawn pollen-msg recording-pause-toggle` to pause and resume.
+
+Run `pollen-msg recording-status` to check the current state, elapsed recording time, last saved path and any error. The state stays `starting` while the picker is open.

@@ -730,7 +730,7 @@
           "title": "Bars & Panels"
         },
         "desktop": {
-          "summary": "Notifications, desktop widgets, calendar and screenshots.",
+          "summary": "Notifications, desktop widgets, calendar, screenshots and screen recording.",
           "title": "Desktop"
         },
         "system": {
@@ -814,6 +814,8 @@
         "privacy-blur": "Privacy & Blur",
         "readability": "Readability",
         "scratchpad": "Scratchpad",
+        "recording-audio": "Audio encoding",
+        "recording-video": "Video encoding",
         "screen-corners": "Screen corners",
         "screen-frame": "Screen frame",
         "scrolling": "Scrolling",
@@ -1026,6 +1028,10 @@
           "summary": "Keep groups of windows ready to show or hide together.",
           "title": "Scratchpads"
         },
+        "screen-recording": {
+          "summary": "Choose where videos are saved and how to record video and sound.",
+          "title": "Screen Recording"
+        },
         "screenshots": {
           "summary": "Capture, edit, copy and save screenshots.",
           "title": "Screenshots"
@@ -1087,6 +1093,7 @@
       "24-hour": "24-hour",
       "60-hz": "60 Hz",
       "8-bit": "8 bit",
+      "aac": "AAC",
       "adaptive": "Adaptive",
       "after-active": "After active",
       "all": "All",
@@ -1102,6 +1109,7 @@
       "audio": "Audio",
       "auto": "Auto",
       "automatic": "Automatic",
+      "av1": "AV1",
       "back": "Back",
       "background": "Background",
       "bars": "Bars",
@@ -1193,7 +1201,10 @@
       "graph": "Graph",
       "graphic": "Graphic",
       "grid": "Grid",
+      "h264": "H.264",
+      "hevc": "H.265 (HEVC)",
       "hidden": "Hidden",
+      "high": "High",
       "honeycomb": "Honeycomb",
       "horizontal": "Horizontal",
       "hover": "Hover",
@@ -1216,6 +1227,7 @@
       "maximize": "Maximize",
       "media": "Media",
       "media-brightness": "Media & Brightness",
+      "medium": "Medium",
       "melt": "Melt",
       "middle": "Middle",
       "middle-button": "Middle button",
@@ -1240,6 +1252,7 @@
       "on": "On",
       "on-hover": "On Hover",
       "on-overflow": "On overflow",
+      "opus": "Opus",
       "outline": "Outline",
       "output": "Output",
       "overlay": "Overlay",
@@ -1255,6 +1268,12 @@
       "random": "Random",
       "rate": "Rate",
       "recent": "Recent",
+      "recording-constant": "Constant",
+      "recording-content": "Match content",
+      "recording-cpu": "CPU (H.264)",
+      "recording-gpu": "GPU",
+      "recording-unavailable": "Unavailable",
+      "recording-variable": "Variable",
       "regular": "Regular",
       "repeat": "Repeat",
       "replace": "Replace",
@@ -1304,6 +1323,7 @@
       "top-right": "Top right",
       "trail": "Trail",
       "two-fingers": "Two fingers",
+      "ultra": "Ultra",
       "until-the-next-tap": "Until the next tap",
       "verdant-hills": "Verdant hills",
       "vertical": "Vertical",
@@ -1343,6 +1363,10 @@
       "dark-mode": "Dark mode",
       "weather": "Weather",
       "keyboard-layout": "Keyboard layout",
+      "mkv": "MKV",
+      "mp4": "MP4",
+      "vp8": "VP8",
+      "vp9": "VP9",
       "wallpaper": "Wallpaper",
       "session": "Session",
       "clipboard": "Clipboard",
@@ -1355,6 +1379,7 @@
       "m3-fruit-salad": "Fruit salad",
       "m3-monochrome": "Monochrome",
       "m3-rainbow": "Rainbow",
+      "very-high": "Very high",
       "vibrant": "Vibrant",
       "faithful": "Faithful",
       "dysfunctional": "Dysfunctional",
@@ -3289,6 +3314,58 @@
             "label": "Frame thickness"
           }
         },
+        "recording": {
+          "audio-bitrate": {
+            "description": "Set to 0 to use the codec’s default bitrate.",
+            "label": "Audio bitrate"
+          },
+          "audio-codec": {
+            "label": "Audio codec"
+          },
+          "container": {
+            "description": "Choose MKV to use VP8.",
+            "label": "File format"
+          },
+          "directory": {
+            "description": "Leave blank to save in Recordings inside your Videos folder.",
+            "label": "Save videos to"
+          },
+          "encoder": {
+            "description": "CPU encoding uses H.264 and keeps your GPU codec preference.",
+            "label": "Video encoder"
+          },
+          "frame-rate": {
+            "description": "Maximum frames per second for variable frame rates.",
+            "label": "Frame rate"
+          },
+          "frame-rate-mode": {
+            "description": "Choose Constant for editors that require a fixed frame rate.",
+            "label": "Frame rate mode"
+          },
+          "microphone-device": {
+            "description": "Choose an input for recordings without changing the system default.",
+            "label": "Microphone input"
+          },
+          "record-desktop-audio": {
+            "description": "Capture sound from the default audio output.",
+            "label": "Record desktop audio"
+          },
+          "record-microphone": {
+            "description": "Mix the microphone and desktop audio into one track when both are on.",
+            "label": "Record microphone"
+          },
+          "quality": {
+            "description": "Higher quality generally produces larger files.",
+            "label": "Video quality"
+          },
+          "show-cursor": {
+            "label": "Include mouse pointer"
+          },
+          "video-codec": {
+            "description": "If your GPU can’t encode this format, GPU Screen Recorder may use H.264.",
+            "label": "Video codec"
+          }
+        },
         "screenshot": {
           "annotate": {
             "description": "Open the annotation editor on every screenshot; Done applies the save, clipboard, and pipe settings.",
@@ -3909,6 +3986,7 @@
         "notifications": "Notifications",
         "power-profile": "Power profile",
         "privacy": "Privacy",
+        "screen-recorder": "Screen Recorder",
         "screenshot": "Screenshot",
         "session": "Session",
         "spacer": "Spacer",

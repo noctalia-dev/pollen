@@ -5,6 +5,8 @@
 #include "ipc/ipc_arg_parse.h"
 #include "ipc/ipc_service.h"
 #include "pipewire/pipewire_service.h"
+#include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/recording.h"
 
 #include <algorithm>
 #include <optional>
@@ -72,6 +74,18 @@ namespace pipewire_ipc {
   void registerIpc(IpcService& ipc, const ConfigService& config, PipeWireService& service) {
     namespace msg = pollen::desktop::cli::msg;
     const auto maxVolume = [&config] { return maxAudioVolume(config.config().audio); };
+
+    ipc.bindRequest(
+        pollen::desktop::ipc::cmd::recordingInputs, [&service](const nlohmann::json&) -> IpcService::Result {
+          auto inputs = nlohmann::json::object();
+          for (const auto& source : service.state().sources) {
+            if (source.available && pollen::desktop::ipc::recording::validMicrophone(source.name)) {
+              inputs[source.name] = audioDeviceLabel(source);
+            }
+          }
+          return inputs;
+        }
+    );
 
     ipc.bind(msg::volumeSet, [&service, maxVolume](const IpcService::Args& args) {
       return setVolume(service, kSpeaker, maxVolume(), args.positionals.front());

@@ -137,6 +137,21 @@
         "microphone": "Microphone",
         "screen-sharing": "Screen Sharing"
       },
+      "recorder": {
+        "cancel": "Cancel",
+        "idle": "Screen Recorder",
+        "left": "Left-click",
+        "pause": "Pause",
+        "paused": "Recording paused",
+        "recording": "Recording",
+        "resume": "Resume",
+        "right": "Right-click",
+        "start": "Start recording",
+        "starting": "Choosing a source…",
+        "stop": "Stop and save",
+        "stopping": "Saving recording…",
+        "unavailable": "Install gpu-screen-recorder to record your screen."
+      },
       "scripted": {
         "reload-failed": "Script reload failed",
         "reloaded": "Reloaded script"
@@ -508,8 +523,12 @@
         "scheduled-night": "Running"
       },
       "notification": "DND",
+      "paused": "Paused",
       "power-profile": "Power",
+      "recorder": "Recorder",
+      "saving": "Saving…",
       "session": "Session",
+      "starting": "Starting…",
       "system": "System",
       "unavailable": "Unavailable",
       "wallpaper": "Wallpaper",
@@ -1006,6 +1025,8 @@
       "network-connect-failed-title": "Could not connect to {ssid}",
       "polkit-agent": "Polkit Agent",
       "polkit-no-session": "Polkit agent needs logind, elogind, or XDG_SESSION_ID. On seatd-only setups it cannot register for graphical prompts. Use terminal pkexec for greeter sync, or install elogind for in-session authentication.",
+      "recording-failed": "Screen recording failed",
+      "recording-saved": "Screen recording saved",
       "session-bus-unavailable": "Session bus unavailable",
       "wallpaper-palette-export": "Custom Palette",
       "wallpaper-palette-export-success": "Saved \"{name}\" and switched palette source to custom."
@@ -3731,6 +3752,34 @@
           "power-set": {
             "description": "Set the UPower power profile (e.g. performance, balanced, power-saver)",
             "label": "Set power profile"
+          },
+          "recording-pause": {
+            "description": "Pause the current screen recording",
+            "label": "Pause screen recording"
+          },
+          "recording-pause-toggle": {
+            "description": "Pause or resume the current screen recording",
+            "label": "Pause or resume screen recording"
+          },
+          "recording-resume": {
+            "description": "Resume a paused screen recording",
+            "label": "Resume screen recording"
+          },
+          "recording-start": {
+            "description": "Choose what to record with the desktop portal",
+            "label": "Start screen recording"
+          },
+          "recording-status": {
+            "description": "Show the recording state, elapsed time and last saved file",
+            "label": "Show screen recording status"
+          },
+          "recording-stop": {
+            "description": "Save the screen recording or cancel source selection",
+            "label": "Stop screen recording"
+          },
+          "recording-toggle": {
+            "description": "Start or stop a screen recording",
+            "label": "Toggle screen recording"
           },
           "screenshot-annotate": {
             "description": "Freeze the screen and annotate it, then copy or save",

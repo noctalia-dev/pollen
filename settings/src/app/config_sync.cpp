@@ -2,6 +2,7 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "i18n/i18n.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "render/animation/motion_service.h"
 #include "render/render_context.h"
 #include "render/text/font_family.h"
@@ -74,14 +75,16 @@ namespace pollen {
   void SettingsWindow::refreshConfig(bool desktopOnly) {
     const bool readUmbriel = !desktopOnly && m_umbrielFailure != Operation::Save;
     const bool readDesktop = (m_desktopDirty || !m_events.connected()) && m_desktopFailure != Operation::Save;
-    if (m_refresh || (!readUmbriel && !readDesktop) || !canRefreshConfig()) {
+    const bool readInputs =
+        m_location.domain == page(desktop::ipc::recording::page).domain && m_location.page.empty() && m_query.empty();
+    if (m_refresh || (!readUmbriel && !readDesktop && !readInputs) || !canRefreshConfig()) {
       return;
     }
     if (readDesktop) {
       m_desktopDirty = true;
     }
     m_refresh = std::make_shared<Refresh>();
-    m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop] {
+    m_refreshWorker = std::jthread([this, pending = std::weak_ptr(m_refresh), readUmbriel, readDesktop, readInputs] {
       auto read = []<class Store>(const Store& store, bool enabled) -> std::optional<typename Store::Snapshot> {
         if (enabled) {
           if (auto result = store.read()) {
@@ -90,25 +93,33 @@ namespace pollen {
         }
         return {};
       };
-      DeferredCall::callLater([this, pending, umbriel = read(m_umbriel, readUmbriel),
+      std::optional<desktop::ipc::RecordingInputs> inputs;
+      if (readInputs) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
+        if (auto result = desktop::ipc::recordingInputs(desktop::ipc::socketPath(), deadline)) {
+          inputs = std::move(*result);
+        }
+      }
+      DeferredCall::callLater([this, pending, inputs = std::move(inputs), umbriel = read(m_umbriel, readUmbriel),
                                desktop = read(m_desktop, readDesktop)] mutable {
         auto refresh = pending.lock();
         if (!refresh) {
           return;
         }
-        if ((!umbriel && !desktop) || !canRefreshConfig()) {
+        if ((!umbriel && !desktop && !inputs) || !canRefreshConfig()) {
           m_refresh.reset();
           return;
         }
         refresh->umbriel = std::move(umbriel);
         refresh->desktop = std::move(desktop);
+        refresh->inputs = std::move(inputs);
         m_surface.requestUpdateOnly();
       });
     });
   }
 
   void SettingsWindow::applyConfigRefresh() {
-    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop)) {
+    if (!m_refresh || (!m_refresh->umbriel && !m_refresh->desktop && !m_refresh->inputs)) {
       return;
     }
     // Replace controls and the model entries they reference in the same frame.
@@ -136,9 +147,13 @@ namespace pollen {
         && !m_model.barsPending()) {
       m_desktopDirty = false;
     }
+    const bool inputsChanged = refresh->inputs && *refresh->inputs != m_recordingInputs;
+    if (inputsChanged) {
+      m_recordingInputs = std::move(*refresh->inputs);
+    }
     if (desktop) {
       applyEffects(Effect::Theme | Effect::Font | Effect::Language);
-    } else if (umbriel) {
+    } else if (umbriel || inputsChanged) {
       requestBody(true);
     }
     if (refresh->staleDesktop && m_desktopDirty) {

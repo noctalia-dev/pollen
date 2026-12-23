@@ -319,11 +319,13 @@ namespace pollen {
     desktop::ipc::Subscription m_events;
     bool m_desktopDirty = false;
     Toggle* m_discoverable = nullptr;
+    desktop::ipc::RecordingInputs m_recordingInputs;
     Timer m_refreshTimer;
     struct Refresh {
       bool staleUmbriel = false, staleDesktop = false;
       std::optional<umbriel::Store::Snapshot> umbriel;
       std::optional<desktop::Store::Snapshot> desktop;
+      std::optional<desktop::ipc::RecordingInputs> inputs;
     };
     std::shared_ptr<Refresh> m_refresh;
     std::jthread m_refreshWorker;

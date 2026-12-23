@@ -28,6 +28,7 @@
 #include "shell/bar/widgets/notification_widget_definition.h"
 #include "shell/bar/widgets/power_profile_widget_definition.h"
 #include "shell/bar/widgets/privacy_widget_definition.h"
+#include "shell/bar/widgets/recorder_widget_definition.h"
 #include "shell/bar/widgets/screenshot_widget_definition.h"
 #include "shell/bar/widgets/session_widget_definition.h"
 #include "shell/bar/widgets/settings_widget_definition.h"
@@ -145,6 +146,7 @@ namespace settings {
         projectWidgetDefinition<notificationWidgetDefinition>(),
         projectWidgetDefinition<powerProfileWidgetDefinition>(),
         projectWidgetDefinition<privacyWidgetDefinition>(),
+        projectWidgetDefinition<recorderWidgetDefinition>(),
         projectWidgetDefinition<screenshotWidgetDefinition>(),
         projectWidgetDefinition<sessionWidgetDefinition>(),
         projectWidgetDefinition<settingsWidgetDefinition>(),
@@ -213,24 +215,6 @@ namespace settings {
         }
       }
     }
-
-    constexpr auto kBuiltInWidgetTypes = std::to_array<std::string_view>({"active_window", "audio_visualizer",
-                                                                          "battery",       "bluetooth",
-                                                                          "brightness",    "clock",
-                                                                          "color_picker",  "control-center",
-                                                                          "clipboard",     "custom_button",
-                                                                          "caffeine",      "keyboard_layout",
-                                                                          "launcher",      "lock_keys",
-                                                                          "media",         "network",
-                                                                          "nightlight",    "notifications",
-                                                                          "power_profile", "privacy",
-                                                                          "screenshot",    "session",
-                                                                          "settings",      "spacer",
-                                                                          "sysmon",        "dock",
-                                                                          "text",          "theme_mode",
-                                                                          "tray",          "volume",
-                                                                          "wallpaper",     "weather",
-                                                                          "workspaces"});
 
     // Resolve a widget `type` to a plugin [[widget]] entry, or nullopt for built-ins.
     std::optional<scripting::ResolvedPluginEntry>
@@ -334,7 +318,7 @@ namespace settings {
 
   } // namespace
 
-  bool isBuiltInWidgetType(std::string_view type) { return std::ranges::contains(kBuiltInWidgetTypes, type); }
+  bool isBuiltInWidgetType(std::string_view type) { return findTypedWidgetDefinitionProjection(type) != nullptr; }
 
   std::optional<std::string> validateWidgetSemantics(std::string_view type, const WidgetConfig* config) {
     const auto* projection = findTypedWidgetDefinitionProjection(type);

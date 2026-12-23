@@ -26,7 +26,7 @@ Take a quick tour of Pollen or go straight to the task you want to do. This prev
 - [Find a missing window](windows.md "Look across screens and workspaces.")
 - [Make the desktop yours](wallpaper.md "Match your desktop colors to a photo.")
 - [Connect to Wi-Fi](network.md "Join a network or retry a failed connection.")
-- [Take a screenshot](screenshots.md "Capture part of the screen and mark it up.")
+- [Take a screenshot or record your screen](screenshots.md "Mark up a picture or save a video with desktop audio.")
 - [Find a file](find-files.md "Search folders or revisit recent files.")
 - [Use two folders at once](file-tabs.md "Copy files between two panes.")
 

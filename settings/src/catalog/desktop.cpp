@@ -2,6 +2,7 @@
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/control_center.h"
 #include "pollen-desktop-ipc/launcher.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "pollen-desktop-ipc/scheme.h"
 #include "pollen-desktop-ipc/screenshot.h"
 
@@ -167,6 +168,48 @@ namespace pollen {
       plugins.page = "plugins";
       plugins.group = "enabled-plugins";
       plugins.items("enabled", {});
+    }
+
+    void recordingSettings(std::vector<Setting>& out) {
+      namespace rec = pollen::desktop::ipc::recording;
+      Section section{out, desktop, rec::page, "capture", std::string("shell.") + rec::section + "."};
+      auto select = [&](const char* key, const auto& options, auto initial) -> Setting& {
+        auto& field = section.select(key, enumChoices(options));
+        for (const auto& option : options) {
+          field.choiceLabelKeys.push_back(option.labelKey);
+          if (option.value == initial) {
+            field.initial = std::string(option.key);
+          }
+        }
+        return field;
+      };
+
+      section.text(rec::directory).withPath(PathKind::Directory).asEssential();
+      select(rec::container, rec::containers, rec::Container::Mp4).asEssential().effect(Effect::Rebuild);
+      section.flag(rec::recordDesktopAudio, true).asEssential();
+      section.flag(rec::recordMicrophone, false).asEssential().keywords = "mic input";
+      section.select(rec::microphoneDevice, {""})
+          .labels(ChoiceSource::RecordingInputs)
+          .showWhen(section.prefix + rec::recordMicrophone)
+          .asEssential();
+      section.number(rec::frameRate, rec::defaultFrameRate, rec::minFrameRate, rec::maxFrameRate, " FPS").asEssential();
+      section.flag(rec::showCursor, true).asEssential();
+
+      section.group = "recording-video";
+      const auto gpu = select(rec::encoder, rec::encoders, rec::Encoder::Gpu).initial;
+      select(rec::videoCodec, rec::videoCodecs, rec::VideoCodec::H264)
+          .labels(ChoiceSource::RecordingVideoCodecs)
+          .showWhen(section.prefix + rec::encoder, gpu);
+      select(rec::quality, rec::qualities, rec::Quality::VeryHigh);
+      select(rec::frameRateMode, rec::frameRateModes, rec::FrameRateMode::Variable);
+
+      section.group = "recording-audio";
+      const std::vector<Condition> silent{
+          Condition::equal(section.prefix + rec::recordDesktopAudio, false),
+          Condition::equal(section.prefix + rec::recordMicrophone, false),
+      };
+      select(rec::audioCodec, rec::audioCodecs, rec::AudioCodec::Opus).hiddenWhen = silent;
+      section.slider(rec::audioBitrate, 0, 0, rec::maxAudioBitrate, 16, " kbps").hiddenWhen = silent;
     }
 
     void calendarSettings(std::vector<Setting>& out) {
@@ -396,6 +439,7 @@ namespace pollen {
     );
     appearance(out);
     panels(out);
+    recordingSettings(out);
     calendarSettings(out);
     session(out);
   }

@@ -26,6 +26,7 @@
 #ifndef NDEBUG
 #include "shell/bar/widgets/debug_indicator_widget.h"
 #endif
+#include "pollen-desktop-ipc/recording.h"
 #include "screenshot/screenshot_service.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
@@ -49,6 +50,7 @@
 #include "shell/bar/widgets/power_profile_widget.h"
 #include "shell/bar/widgets/privacy_widget.h"
 #include "shell/bar/widgets/privacy_widget_definition.h"
+#include "shell/bar/widgets/recorder_widget.h"
 #include "shell/bar/widgets/screenshot_widget.h"
 #include "shell/bar/widgets/screenshot_widget_definition.h"
 #include "shell/bar/widgets/session_widget.h"
@@ -96,15 +98,15 @@ namespace {
 
 WidgetFactory::WidgetFactory(const BarServices& services)
     : m_platform(services.platform), m_configService(services.config), m_config(services.config.config()),
-      m_notifications(services.notifications), m_tray(services.tray), m_audio(services.audio),
-      m_easyEffects(services.easyEffects), m_upower(services.upower), m_sysmon(services.sysmon),
-      m_powerProfiles(services.powerProfiles), m_network(services.network), m_modem(services.modem),
-      m_externalIp(services.externalIp), m_idleInhibitor(services.idleInhibitor), m_mpris(services.mpris),
-      m_audioSpectrum(services.audioSpectrum), m_httpClient(services.httpClient), m_weather(services.weather),
-      m_nightLight(services.nightLight), m_themeService(services.theme), m_bluetooth(services.bluetooth),
-      m_brightness(services.brightness), m_lockKeys(services.lockKeys), m_clipboard(services.clipboard),
-      m_fileWatcher(services.fileWatcher), m_screenshots(services.screenshots), m_renderContext(services.renderContext),
-      m_scriptApi(services.scriptApi) {
+      m_recorder(services.recorder), m_notifications(services.notifications), m_tray(services.tray),
+      m_audio(services.audio), m_easyEffects(services.easyEffects), m_upower(services.upower),
+      m_sysmon(services.sysmon), m_powerProfiles(services.powerProfiles), m_network(services.network),
+      m_modem(services.modem), m_externalIp(services.externalIp), m_idleInhibitor(services.idleInhibitor),
+      m_mpris(services.mpris), m_audioSpectrum(services.audioSpectrum), m_httpClient(services.httpClient),
+      m_weather(services.weather), m_nightLight(services.nightLight), m_themeService(services.theme),
+      m_bluetooth(services.bluetooth), m_brightness(services.brightness), m_lockKeys(services.lockKeys),
+      m_clipboard(services.clipboard), m_fileWatcher(services.fileWatcher), m_screenshots(services.screenshots),
+      m_renderContext(services.renderContext), m_scriptApi(services.scriptApi) {
   scripting::PluginRegistry::instance().ensureScanned();
 }
 
@@ -276,6 +278,9 @@ std::unique_ptr<Widget> WidgetFactory::create(
                 context.contentScale, f.m_audio, &f.m_configService,
                 privacyWidgetDefinition().resolve(context.config, context.settingContext)
             );
+          }},
+      {pollen::desktop::ipc::recording::widgetType, [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
+            return createWidget<RecorderWidget>(context.contentScale, f.m_recorder, context.verticalBar);
           }},
       {"screenshot", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             if (f.m_screenshots == nullptr || f.m_renderContext == nullptr

@@ -1,6 +1,7 @@
 #include "features/widgets/widgets_editor.h"
 #include "i18n/i18n.h"
 #include "icons/desktop_entry.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/drop_zone.h"
 #include "ui/controls/input.h"
@@ -276,6 +277,8 @@ namespace pollen {
           {"nightlight", i18n::tr("settings.widgets.names.nightlight"), "moon"},
           {"power_profile", i18n::tr("settings.widgets.names.power-profile"), "bolt"},
           {"privacy", i18n::tr("settings.widgets.names.privacy"), "shield-lock"},
+          {desktop::ipc::recording::widgetType, i18n::tr("settings.widgets.names.screen-recorder"),
+           desktop::ipc::recording::widgetIcon},
           {"screenshot", i18n::tr("settings.widgets.names.screenshot"), "camera"},
           {"settings", i18n::tr("settings.window.title"), "settings"},
           {"spacer", i18n::tr("settings.widgets.names.spacer"), "space"},

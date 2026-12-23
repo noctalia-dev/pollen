@@ -86,6 +86,18 @@ namespace pollen::desktop::ipc {
     return std::string(runtime) + "/pollen-desktop-" + std::string(wayland) + ".sock";
   }
 
+  std::expected<RecordingInputs, std::string> recordingInputs(std::string_view socket, Deadline deadline) {
+    auto reply = query(socket, {{"cmd", cmd::recordingInputs}}, deadline, json::value_t::object, true);
+    if (!reply) {
+      return std::unexpected(reply.error());
+    }
+    try {
+      return reply->get<RecordingInputs>();
+    } catch (const json::exception&) {
+      return std::unexpected("Invalid recording inputs");
+    }
+  }
+
   Reply bluetoothDiscoverable(std::string_view socket, Deadline deadline, std::optional<bool> enabled) {
     json request{{"cmd", cmd::bluetoothDiscoverable}};
     if (enabled) {

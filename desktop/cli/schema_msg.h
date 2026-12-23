@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cli/schema.h"
+#include "cli/schema_capture.h"
 #include "pollen-desktop-ipc/commands.h"
 #include "theme/builtin_palette_names.h"
 #include "theme/scheme.h"
@@ -60,9 +61,6 @@ namespace pollen::desktop::cli {
   inline constexpr std::array<std::string_view, 2> kMsgDirectionChoices{"next", "previous"};
   inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{"dark", "light", "auto"};
 
-  inline constexpr std::array kMsgAnnotatePositionals{
-      Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true, Completion::Path},
-  };
   inline constexpr std::array kMsgBarAutoHideSetPositionals{
       Positional{"state", {}, kMsgBarAutoHideSetStateChoices, true, false, false},
       Positional{"bar-name", {}, {}, false, false, false},
@@ -191,16 +189,6 @@ namespace pollen::desktop::cli {
   inline constexpr std::array kMsgPowerSetPositionals{
       Positional{"profile", {}, {}, true, false, false},
   };
-  inline constexpr std::array kMsgScreenshotFullscreenPositionals{
-      Positional{
-          "target",
-          "pick, all, or a monitor connector or description; the focused monitor when omitted",
-          {},
-          false,
-          false,
-          true
-      },
-  };
   inline constexpr std::array kMsgSettingsOpenPositionals{
       Positional{"context", {}, {}, false, false, true},
   };
@@ -260,72 +248,8 @@ namespace pollen::desktop::cli {
   inline constexpr std::array kMsgWorkspaceSwitchPositionals{
       Positional{"direction", {}, kMsgDirectionChoices, true, false, false},
   };
-  inline constexpr std::array<std::string_view, 4> kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
-  inline constexpr std::array kMsgScreenshotFlags{
-      Flag{"--save-to-file", {}, {}, "Set save_to_file = true for this call", {}, {}, false, false},
-      Flag{"--no-save-to-file", {}, {}, "Set save_to_file = false for this call", {}, {}, false, false},
-      Flag{"--copy-to-clipboard", {}, {}, "Set copy_to_clipboard = true for this call", {}, {}, false, false},
-      Flag{"--no-copy-to-clipboard", {}, {}, "Set copy_to_clipboard = false for this call", {}, {}, false, false},
-      Flag{"--pipe-to-command", {}, {}, "Set pipe_to_command = true for this call", {}, {}, false, false},
-      Flag{"--no-pipe-to-command", {}, {}, "Set pipe_to_command = false for this call", {}, {}, false, false},
-      Flag{"--freeze-screen", {}, {}, "Set freeze_screen = true for this call", {}, {}, false, false},
-      Flag{"--no-freeze-screen", {}, {}, "Set freeze_screen = false for this call", {}, {}, false, false},
-      Flag{"--confirm-region", {}, {}, "Set confirm_region = true for this call", {}, {}, false, false},
-      Flag{"--no-confirm-region", {}, {}, "Set confirm_region = false for this call", {}, {}, false, false},
-      Flag{"--remember-last-region", {}, {}, "Set remember_last_region = true for this call", {}, {}, false, false},
-      Flag{"--no-remember-last-region", {}, {}, "Set remember_last_region = false for this call", {}, {}, false, false},
-      Flag{"--show-cursor", {}, {}, "Set show_cursor = true for this call", {}, {}, false, false},
-      Flag{"--no-show-cursor", {}, {}, "Set show_cursor = false for this call", {}, {}, false, false},
-      Flag{"--annotate", {}, {}, "Set annotate = true for this call", {}, {}, false, false},
-      Flag{"--no-annotate", {}, {}, "Set annotate = false for this call", {}, {}, false, false},
-      Flag{
-          "--skip-annotate-on-copy-save",
-          {},
-          {},
-          "Set skip_annotate_on_copy_save = true for this call",
-          {},
-          {},
-          false,
-          false
-      },
-      Flag{
-          "--no-skip-annotate-on-copy-save",
-          {},
-          {},
-          "Set skip_annotate_on_copy_save = false for this call",
-          {},
-          {},
-          false,
-          false
-      },
-      Flag{
-          "--pipe-command", {}, "<command>", "Set pipe_command for this call", {}, {}, false, false, Completion::Command
-      },
-      Flag{
-          .longName = "--directory",
-          .valueName = "<dir>",
-          .description = "Set directory for this call; relative paths resolve against the caller's directory",
-          .completion = Completion::Path
-      },
-      Flag{"--filename-pattern", {}, "<pattern>", "Set filename_pattern for this call", {}, {}, false, false},
-      Flag{"--append-mode-suffix", {}, {}, "Set append_mode_suffix = true for this call", {}, {}, false, false},
-      Flag{"--no-append-mode-suffix", {}, {}, "Set append_mode_suffix = false for this call", {}, {}, false, false},
-      Flag{"--format", {}, "<format>", "Set format for this call", kMsgScreenshotFormatChoices, {}, false, false},
-      Flag{"--quality", {}, "<1-100>", "Set quality for this call", {}, {}, false, false},
-  };
 
   namespace msg {
-    inline constexpr Command annotate{
-        "annotate",
-        "Draw on the screen over running apps, or annotate an image file; press Z or the Freeze button to capture the "
-        "background",
-        {},
-        {},
-        kMsgScreenshotFlags,
-        kMsgAnnotatePositionals,
-        {},
-        false
-    };
     inline constexpr Command barAutoHideSet{
         "bar-auto-hide-set", "Set auto-hide state for a bar", {}, {}, {}, kMsgBarAutoHideSetPositionals, {}, false
     };
@@ -417,9 +341,6 @@ namespace pollen::desktop::cli {
         {},
         {},
         false
-    };
-    inline constexpr Command colorPick{
-        "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command colorSchemeGet{
         "color-scheme-get", "Print the active color scheme source and name as JSON", {}, {}, {}, {}, {}, false
@@ -755,32 +676,6 @@ namespace pollen::desktop::cli {
         {},          kMsgPowerSetPositionals,
         {},          false
     };
-    inline constexpr Command screenshotAnnotate{
-        "screenshot-annotate",
-        "Freeze the screen and annotate it, then copy or save",
-        {},
-        {},
-        kMsgScreenshotFlags,
-        {},
-        {},
-        false
-    };
-    inline constexpr Command screenshotFullscreen{
-        "screenshot-fullscreen",
-        "Capture the focused monitor by default, pick interactively with pick, or all outputs with all",
-        {},
-        {},
-        kMsgScreenshotFlags,
-        kMsgScreenshotFullscreenPositionals,
-        {},
-        false
-    };
-    inline constexpr Command screenshotRegion{
-        "screenshot-region", "Start an interactive region screenshot", {}, {}, kMsgScreenshotFlags, {}, {}, false
-    };
-    inline constexpr Command screenshotWindow{
-        "screenshot-window", "Capture the focused window", {}, {}, kMsgScreenshotFlags, {}, {}, false
-    };
     inline constexpr Command sessionLock{"session-lock", "Lock the session", {}, {}, {}, {}, {}, false};
     inline constexpr Command sessionReboot{"session-reboot", "Reboot the computer", {}, {}, {}, {}, {}, false};
     inline constexpr Command sessionShutdown{"session-shutdown", "Shut down the computer", {}, {}, {}, {}, {}, false};
@@ -1041,6 +936,13 @@ namespace pollen::desktop::cli {
       msg::pluginSourceUpdate,
       msg::powerCycle,
       msg::powerSet,
+      msg::recordingPause,
+      msg::recordingPauseToggle,
+      msg::recordingResume,
+      msg::recordingStart,
+      msg::recordingStatus,
+      msg::recordingStop,
+      msg::recordingToggle,
       msg::screenshotAnnotate,
       msg::screenshotFullscreen,
       msg::screenshotRegion,

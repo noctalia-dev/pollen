@@ -1,0 +1,142 @@
+#pragma once
+
+#include "cli/schema.h"
+
+#include <array>
+#include <string_view>
+
+namespace pollen::desktop::cli {
+
+  inline constexpr std::array kMsgAnnotatePositionals{
+      Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true, Completion::Path},
+  };
+
+  inline constexpr std::array kMsgScreenshotFullscreenPositionals{
+      Positional{
+          "target",
+          "pick, all, or a monitor connector or description; the focused monitor when omitted",
+          {},
+          false,
+          false,
+          true
+      },
+  };
+
+  inline constexpr std::array<std::string_view, 4> kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
+  inline constexpr std::array kMsgScreenshotFlags{
+      Flag{"--save-to-file", {}, {}, "Set save_to_file = true for this call", {}, {}, false, false},
+      Flag{"--no-save-to-file", {}, {}, "Set save_to_file = false for this call", {}, {}, false, false},
+      Flag{"--copy-to-clipboard", {}, {}, "Set copy_to_clipboard = true for this call", {}, {}, false, false},
+      Flag{"--no-copy-to-clipboard", {}, {}, "Set copy_to_clipboard = false for this call", {}, {}, false, false},
+      Flag{"--pipe-to-command", {}, {}, "Set pipe_to_command = true for this call", {}, {}, false, false},
+      Flag{"--no-pipe-to-command", {}, {}, "Set pipe_to_command = false for this call", {}, {}, false, false},
+      Flag{"--freeze-screen", {}, {}, "Set freeze_screen = true for this call", {}, {}, false, false},
+      Flag{"--no-freeze-screen", {}, {}, "Set freeze_screen = false for this call", {}, {}, false, false},
+      Flag{"--confirm-region", {}, {}, "Set confirm_region = true for this call", {}, {}, false, false},
+      Flag{"--no-confirm-region", {}, {}, "Set confirm_region = false for this call", {}, {}, false, false},
+      Flag{"--remember-last-region", {}, {}, "Set remember_last_region = true for this call", {}, {}, false, false},
+      Flag{"--no-remember-last-region", {}, {}, "Set remember_last_region = false for this call", {}, {}, false, false},
+      Flag{"--show-cursor", {}, {}, "Set show_cursor = true for this call", {}, {}, false, false},
+      Flag{"--no-show-cursor", {}, {}, "Set show_cursor = false for this call", {}, {}, false, false},
+      Flag{"--annotate", {}, {}, "Set annotate = true for this call", {}, {}, false, false},
+      Flag{"--no-annotate", {}, {}, "Set annotate = false for this call", {}, {}, false, false},
+      Flag{
+          "--skip-annotate-on-copy-save",
+          {},
+          {},
+          "Set skip_annotate_on_copy_save = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-skip-annotate-on-copy-save",
+          {},
+          {},
+          "Set skip_annotate_on_copy_save = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--pipe-command", {}, "<command>", "Set pipe_command for this call", {}, {}, false, false, Completion::Command
+      },
+      Flag{
+          .longName = "--directory",
+          .valueName = "<dir>",
+          .description = "Set directory for this call; relative paths resolve against the caller's directory",
+          .completion = Completion::Path
+      },
+      Flag{"--filename-pattern", {}, "<pattern>", "Set filename_pattern for this call", {}, {}, false, false},
+      Flag{"--append-mode-suffix", {}, {}, "Set append_mode_suffix = true for this call", {}, {}, false, false},
+      Flag{"--no-append-mode-suffix", {}, {}, "Set append_mode_suffix = false for this call", {}, {}, false, false},
+      Flag{"--format", {}, "<format>", "Set format for this call", kMsgScreenshotFormatChoices, {}, false, false},
+      Flag{"--quality", {}, "<1-100>", "Set quality for this call", {}, {}, false, false},
+  };
+
+  namespace msg {
+    inline constexpr Command annotate{
+        "annotate",
+        "Draw on the screen over running apps, or annotate an image file; press Z or the Freeze button to capture the "
+        "background",
+        {},
+        {},
+        kMsgScreenshotFlags,
+        kMsgAnnotatePositionals,
+        {},
+        false
+    };
+    inline constexpr Command colorPick{
+        "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingPause{
+        "recording-pause", "Pause the current screen recording", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingPauseToggle{
+        "recording-pause-toggle", "Pause or resume the current screen recording", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingResume{
+        "recording-resume", "Resume a paused screen recording", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingStart{
+        "recording-start", "Choose what to record with the desktop portal", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingStatus{
+        "recording-status", "Show the recording state, elapsed time and last saved file", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingStop{
+        "recording-stop", "Save the screen recording or cancel source selection", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command recordingToggle{
+        "recording-toggle", "Start or stop a screen recording", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command screenshotAnnotate{
+        "screenshot-annotate",
+        "Freeze the screen and annotate it, then copy or save",
+        {},
+        {},
+        kMsgScreenshotFlags,
+        {},
+        {},
+        false
+    };
+    inline constexpr Command screenshotFullscreen{
+        "screenshot-fullscreen",
+        "Capture the focused monitor by default, pick interactively with pick, or all outputs with all",
+        {},
+        {},
+        kMsgScreenshotFlags,
+        kMsgScreenshotFullscreenPositionals,
+        {},
+        false
+    };
+    inline constexpr Command screenshotRegion{
+        "screenshot-region", "Start an interactive region screenshot", {}, {}, kMsgScreenshotFlags, {}, {}, false
+    };
+    inline constexpr Command screenshotWindow{
+        "screenshot-window", "Capture the focused window", {}, {}, kMsgScreenshotFlags, {}, {}, false
+    };
+  } // namespace msg
+} // namespace pollen::desktop::cli

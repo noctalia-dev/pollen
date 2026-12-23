@@ -45,6 +45,7 @@ namespace control_center {
   }
 
   void HomeControls::Tile::sync(float opacity) {
+    control.sync();
     const bool enabled = control.enabled();
     button->setState(enabled, control.isToggle() && control.active(), opacity);
     button->action().setGlyph(control.displayIcon());

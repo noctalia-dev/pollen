@@ -57,6 +57,7 @@ _desktop_shell_sources = files(
   'bar/widgets/power_profile_widget_definition.cpp',
   'bar/widgets/privacy_widget.cpp',
   'bar/widgets/privacy_widget_definition.cpp',
+  'bar/widgets/recorder_widget.cpp',
   'bar/widgets/screenshot_widget.cpp',
   'bar/widgets/screenshot_widget_definition.cpp',
   'bar/widgets/session_widget.cpp',

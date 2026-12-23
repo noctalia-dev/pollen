@@ -1,6 +1,8 @@
 #include "shell/bar/widget_gesture_defaults.h"
 
+#include "cli/schema_capture.h"
 #include "core/log.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "scripting/plugin_registry.h"
 #include "shell/bar/widgets/volume_widget_definition.h"
 
@@ -69,6 +71,9 @@ namespace pollen::desktop::bar {
          {Gesture::ScrollUp, "power-cycle next"},
          {Gesture::ScrollDown, "power-cycle previous"}}
     };
+    constexpr std::array<GestureBinding, 2> kRecorder{
+        {{Gesture::Left, cli::msg::recordingToggle.name}, {Gesture::Right, cli::msg::recordingPauseToggle.name}}
+    };
     constexpr std::array<GestureBinding, 1> kScreenshot{{{Gesture::Left, "screenshot-region"}}};
     constexpr std::array<GestureBinding, 1> kSession{{{Gesture::Left, "panel-toggle session"}}};
     constexpr std::array<GestureBinding, 2> kDock{
@@ -96,7 +101,7 @@ namespace pollen::desktop::bar {
     };
     constexpr std::array<GestureBinding, 1> kWeather{{{Gesture::Left, "panel-toggle control-center weather"}}};
 
-    constexpr std::array<TypeDefaults, 24> kTypeDefaults{{
+    constexpr auto kTypeDefaults = std::to_array<TypeDefaults>({
         {"battery", kBattery},
         {"bluetooth", kBluetooth},
         {"brightness", kBrightness},
@@ -112,6 +117,7 @@ namespace pollen::desktop::bar {
         {"nightlight", kNightlight},
         {"notifications", kNotification},
         {"power_profile", kPowerProfile},
+        {ipc::recording::widgetType, kRecorder},
         {"screenshot", kScreenshot},
         {"session", kSession},
         {"settings", kSettings},
@@ -121,7 +127,7 @@ namespace pollen::desktop::bar {
         {"wallpaper", kWallpaper},
         {"weather", kWeather},
         {"workspaces", kWorkspaces},
-    }};
+    });
 
     struct TypeReserved {
       std::string_view type;

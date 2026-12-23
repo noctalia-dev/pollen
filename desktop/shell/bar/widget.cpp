@@ -304,7 +304,7 @@ void Widget::layoutGlyphValue(const GlyphValueLayout& layout) {
       glyph != nullptr && value != nullptr ? (layout.vertical ? layout.verticalGap : layout.horizontalGap) : 0.0F;
   const float glyphMain = mainOf(glyph);
   const float contentMain = glyphMain + gap + mainOf(value);
-  const float cross = std::max(crossOf(glyph), crossOf(value));
+  const float cross = std::max({crossOf(glyph), crossOf(value), layout.minCross});
   if (layout.vertical) {
     rootNode->setSize(cross, contentMain);
   } else {

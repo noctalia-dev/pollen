@@ -296,6 +296,7 @@ void Application::initPanelManagerAndPanels() {
       .spectrum = m_pipewireSpectrum.get(),
       .upower = m_upowerService.get(),
       .powerProfiles = m_powerProfilesService.get(),
+      .recorder = &m_recorderService,
       .network = m_networkService.get(),
       .modem = m_modemManagerService.get(),
       .networkSecrets = m_networkSecretAgent.get(),
@@ -516,10 +517,15 @@ void Application::initBarAndLayout() {
   m_trayMenu.initialize(m_wayland, &m_configService, m_trayService.get(), &m_renderContext);
   m_trayMenu.setClosedCallback([this] { m_bar.reevaluateAutoHideAfterPopup(); });
 
+  m_recorderService.setChangeCallback([this] {
+    m_bar.refresh();
+    m_panelManager.refreshPanel("control-center");
+  });
   m_bar.initialize(
       {
           .platform = m_compositorPlatform,
           .config = m_configService,
+          .recorder = m_recorderService,
           .notifications = &m_notificationManager,
           .tray = m_trayService.get(),
           .audio = m_pipewireService.get(),
@@ -729,8 +735,7 @@ void Application::initWidgetControllersAndCallbacks() {
 }
 
 TimeService::Precision Application::timePrecisionNeeded() const {
-  // Only a visible clock that renders seconds needs the finer boundary. The
-  // bar, desktop, and lockscreen hosts each report only their live widgets.
+  // Each host reports its live widgets, including clocks that show seconds.
   if (m_bar.wantsSecondTicks() || m_desktopWidgetsController.wantsSecondTicks()) {
     return TimeService::Precision::Second;
   }

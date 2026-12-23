@@ -29,6 +29,7 @@ class ControlTile {
 public:
   virtual ~ControlTile() = default;
 
+  virtual void sync() {}
   virtual std::string defaultLabel() const = 0;
   virtual std::string status() const;
   virtual std::string_view detailTab() const { return {}; }

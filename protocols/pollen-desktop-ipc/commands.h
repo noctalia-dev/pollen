@@ -3,6 +3,7 @@
 #include <string_view>
 
 namespace pollen::desktop::ipc::cmd {
+  inline constexpr std::string_view recordingInputs = "recording-inputs";
   inline constexpr std::string_view bluetoothDiscoverable = "bluetooth-discoverable";
   inline constexpr std::string_view calendarAccounts = "calendar-accounts";
   inline constexpr std::string_view calendarSave = "calendar-save";

@@ -223,6 +223,7 @@ protected:
     bool vertical = false;
     float horizontalGap = 0.0F; // applied only when both nodes are shown
     float verticalGap = 0.0F;
+    float minCross = 0.0F; // Keep a stable height or width when a value disappears.
   };
   // Places glyph and value (direct children of root()) along the bar's main axis, sizes root(), applies peek.
   void layoutGlyphValue(const GlyphValueLayout& layout);

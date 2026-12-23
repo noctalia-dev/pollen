@@ -3,6 +3,7 @@
 #include "i18n/i18n.h"
 #include "pollen-desktop-ipc/calendar.h"
 #include "pollen-desktop-ipc/network.h"
+#include "pollen-desktop-ipc/recording.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -57,6 +58,7 @@ namespace pollen {
         {.id = "desktop-widgets", .domain = "desktop", .icon = "layout-dashboard", .extra = PageExtra::DesktopWidgets},
         {desktop::ipc::calendar::page, "desktop", "calendar-event"},
         {"screenshots", "desktop", "camera"},
+        {desktop::ipc::recording::page, "desktop", "video"},
         {.id = "layout", .domain = "workflow", .icon = "layout-grid", .extra = PageExtra::LayoutPicker},
         {"overview", "workflow", "layout-dashboard"},
         {.id = "workspaces", .domain = "workflow", .icon = "layers-subtract", .extra = PageExtra::WorkspaceOutput},

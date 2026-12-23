@@ -1,6 +1,7 @@
 #include "shell/control_center/control_registry.h"
 
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "dbus/bluetooth/bluetooth_service.h"
 #include "dbus/mpris/mpris_service.h"
 #include "dbus/network/inetwork_service.h"
@@ -9,7 +10,9 @@
 #include "i18n/i18n.h"
 #include "idle/idle_inhibitor.h"
 #include "notification/notification_manager.h"
+#include "notification/notifications.h"
 #include "pipewire/pipewire_service.h"
+#include "recording/recorder_indicator.h"
 #include "scripting/plugin_manifest.h"
 #include "scripting/plugin_registry.h"
 #include "shell/control_center/control_center_services.h"
@@ -18,6 +21,7 @@
 #include "system/gamma_service.h"
 #include "system/weather_service.h"
 #include "theme/theme_service.h"
+#include "time/time_format.h"
 #include "umbriel/compositor_platform.h"
 
 #include <algorithm>
@@ -25,6 +29,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <utility>
 #include <vector>
 
 std::string ControlTile::status() const {
@@ -473,6 +478,79 @@ namespace {
     }
   };
 
+  class RecorderTile final : public ControlTile {
+    using State = RecorderService::State;
+
+  public:
+    static constexpr auto kLabel = "control-center.tiles.recorder";
+
+    explicit RecorderTile(RecorderService* recorder)
+        : m_recorder(recorder), m_available(recorder && RecorderService::available()) {}
+    void sync() override {
+      if (m_recorder) {
+        m_status = m_recorder->status();
+      }
+    }
+
+    bool isToggle() const override { return true; }
+    bool active() const override { return m_status.state != State::Idle; }
+    bool enabled() const override { return m_available || active(); }
+    std::string_view iconOn() const override { return recording::indicator(m_status.state, true).icon; }
+    std::string_view iconOff() const override { return recording::indicator(State::Idle, m_available).icon; }
+
+    std::string defaultLabel() const override {
+      if (m_status.state == State::Paused) {
+        return i18n::tr("control-center.tiles.paused");
+      }
+      return i18n::tr(m_status.state == State::Recording ? recording::indicator(m_status.state, true).title : kLabel);
+    }
+    std::string status() const override {
+      switch (m_status.state) {
+      case State::Idle:
+        return ControlTile::status();
+      case State::Starting:
+        return i18n::tr("control-center.tiles.starting");
+      case State::Stopping:
+        return i18n::tr("control-center.tiles.saving");
+      case State::Recording:
+      case State::Paused:
+        return formatClockTime(m_status.elapsed.count());
+      }
+      std::unreachable();
+    }
+
+    void onClick() override {
+      if (!enabled() || m_status.state == State::Stopping) {
+        return;
+      }
+      if (active()) {
+        check(m_recorder->stop());
+        return;
+      }
+      // The panel owns this tile. Only the service survives the handoff to the picker.
+      DeferredCall::callLater([recorder = m_recorder] {
+        PanelManager::instance().closePanelForCapture([recorder] { check(recorder->start()); });
+      });
+    }
+    std::function<void()> rightClickAction() override {
+      return [this] {
+        if (m_status.state == State::Recording || m_status.state == State::Paused) {
+          check(m_recorder->togglePause());
+        }
+      };
+    }
+
+  private:
+    static void check(const RecorderService::Result& result) {
+      if (!result) {
+        notify::error("Pollen Desktop", i18n::tr("notifications.internal.recording-failed"), result.error());
+      }
+    }
+    RecorderService* m_recorder;
+    bool m_available;
+    RecorderService::Status m_status;
+  };
+
   class WallpaperTile final : public ControlTile {
   public:
     std::string defaultLabel() const override { return i18n::tr("control-center.tiles.wallpaper"); }
@@ -612,6 +690,11 @@ namespace {
           .labelKey = "control-center.tiles.keyboard-layout",
           .icon = KeyboardLayoutTile::kIcon,
       }),
+      tile<RecorderTile, &ControlCenterServices::recorder>({
+          .id = "tile:recorder",
+          .labelKey = RecorderTile::kLabel,
+          .icon = pollen::desktop::ipc::recording::widgetIcon,
+      }),
       tile<WallpaperTile>({
           .id = "tile:wallpaper",
           .labelKey = "control-center.tiles.wallpaper",
@@ -663,7 +746,7 @@ std::vector<ControlRegistry::CatalogEntry> ControlRegistry::catalog(const Config
 }
 
 std::optional<control_center::HomeCard> ControlRegistry::card(std::string_view id) {
-  const auto it = std::ranges::find(kCards, id, &CardDescriptor::id);
+  const auto* const it = std::ranges::find(kCards, id, &CardDescriptor::id);
   if (it == kCards.end()) {
     return std::nullopt;
   }
@@ -671,7 +754,7 @@ std::optional<control_center::HomeCard> ControlRegistry::card(std::string_view i
 }
 
 std::unique_ptr<ControlTile> ControlRegistry::createTile(std::string_view id, const ControlCenterServices& services) {
-  const auto it = std::ranges::find(kTiles, id, &TileDescriptor::id);
+  const auto* const it = std::ranges::find(kTiles, id, &TileDescriptor::id);
   if (it == kTiles.end() || (it->isAvailable && services.config && !it->isAvailable(services.config->config()))) {
     return nullptr;
   }

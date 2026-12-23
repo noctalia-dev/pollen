@@ -64,6 +64,12 @@ namespace pollen {
       return it == names.end() ? choiceToken(label) : std::string(it->second);
     }
 
+    bool hasFixedDesktopChoices(const Setting& field) {
+      return !field.choices.empty()
+          && field.source != ChoiceSource::Palettes
+          && field.source != ChoiceSource::RecordingInputs;
+    }
+
     std::string desktopToken(const Setting& field, const std::string& value) {
       for (const auto& [label, wire] : field.desktop.tokens) {
         if (label == value) {
@@ -158,9 +164,7 @@ namespace pollen {
     }
     if (const auto* text = std::get_if<std::string>(&value)) {
       if (field.storage == Storage::Desktop) {
-        if (field.source != ChoiceSource::Palettes
-            && !field.choices.empty()
-            && !std::ranges::contains(field.choices, *text)) {
+        if (hasFixedDesktopChoices(field) && !std::ranges::contains(field.choices, *text)) {
           return {};
         }
         return desktopToken(field, *text);
@@ -239,7 +243,7 @@ namespace pollen {
       if (!text) {
         return {};
       }
-      if (field.source != ChoiceSource::Palettes && !field.choices.empty()) {
+      if (hasFixedDesktopChoices(field)) {
         for (const auto& label : field.choices) {
           if (desktopToken(field, label) == *text) {
             return label;

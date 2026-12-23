@@ -64,7 +64,7 @@ private:
   bool m_open = false;
   Timer m_updateTimer;
   int m_updateIntervalMs = 1000;
-  std::filesystem::file_time_type m_loadedSourceMtime{};
+  std::filesystem::file_time_type m_loadedSourceMtime;
   std::unordered_map<std::filesystem::path, std::filesystem::file_time_type> m_loadedModuleMtimes;
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };

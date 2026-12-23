@@ -44,6 +44,8 @@ namespace pollen {
     Fixed,
     Verbatim,
     Palettes,
+    RecordingInputs,
+    RecordingVideoCodecs,
     Languages,
     SoundThemes,
     IconThemes,
